@@ -99,7 +99,7 @@ test("an open PR's merge verdict is read, with the last one kept while unknown",
   expect(readPrView(view("UNKNOWN", "UNKNOWN"), undefined)).not.toHaveProperty("merge")
 })
 
-test("the poll slows down to 3 minutes and speeds up to 45 seconds while checks run", () => {
+test("a fetch is due every 3 minutes, and every 30 seconds while checks run or for 5 minutes after a push", () => {
   expect(pollEveryFor({ checks: "pending" })).toBe(30_000)
   expect(pollEveryFor({ checks: "passing" })).toBe(180_000)
   expect(pollEveryFor({})).toBe(180_000)

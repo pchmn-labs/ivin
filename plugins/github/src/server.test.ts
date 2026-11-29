@@ -209,7 +209,6 @@ test("the status poll writes the PR's fields and fetches more often while checks
     replies: [[`gh pr view ${PR}`, view({ statusCheckRollup: pending })]],
   })
   expect(plugin.pollKeys()).toContain(POLL)
-  expect(plugin.pollEvery(POLL)).toBe(POLL_TICK)
   await plugin.tick(POLL)
   expect(plugin.prAnnotations("s1")[0]).toMatchObject({
     relation: "created",
@@ -251,6 +250,30 @@ test("a push by the agent fetches the session's PR a few seconds later, then oft
   expect(fetches(plugin)).toBe(2)
   await tickFor(plugin, POLL_EVERY_WHILE_PENDING)
   expect(fetches(plugin)).toBe(3)
+})
+
+test("a PR the agent creates after pushing is fetched often while its checks start", async () => {
+  const session = makeSession("s1", { branch: "feat/x" })
+  const plugin = await startPlugin({
+    sessions: [session],
+    storage: { "branch:s1": { branch: "feat/x" } },
+    replies: [[`gh pr view ${PR}`, view({ statusCheckRollup: [] })]],
+  })
+  for (const event of created(`${PR}\n`)) plugin.emit(session, event)
+  await settle()
+  await plugin.tick(POLL)
+  expect(fetches(plugin)).toBe(1)
+  await tickFor(plugin, POLL_EVERY_WHILE_PENDING)
+  expect(fetches(plugin)).toBe(2)
+})
+
+test("the window showing again does not fetch a PR a refresh just fetched", async () => {
+  const plugin = await withCreatedPr({ replies: [[`gh pr view ${PR}`, view()]] })
+  await plugin.tick(POLL)
+  later(3 * POLL_TICK)
+  await plugin.runCommand("github.refresh", null)
+  await plugin.tick(POLL)
+  expect(fetches(plugin)).toBe(2)
 })
 
 test("a failed push changes nothing", async () => {
