@@ -63,7 +63,7 @@ export const groupPrs = (sources: ReadonlyArray<Source>): ReadonlyArray<Pr> => {
   )
 }
 
-export type TileMark = "check" | "cross" | "exclamation"
+export type TileDot = "accent" | "attention" | "danger"
 export type TileTone = "danger" | "muted" | "hue-0" | "hue-3" | "hue-4"
 
 export interface Tile {
@@ -73,8 +73,7 @@ export interface Tile {
     | "git-merge"
     | "git-pull-request-closed"
   readonly tone: TileTone
-  readonly mark?: TileMark
-  readonly pulse: boolean
+  readonly dot?: TileDot
   readonly label: string
 }
 
@@ -87,38 +86,31 @@ const ICON = {
 
 const LEAD_TONE = { open: "hue-0", draft: "muted", merged: "hue-3", closed: "hue-4" } as const
 
-const markOf = (live: ReadonlyArray<Pr>): TileMark | undefined => {
-  if (live.some((pr) => pr.merge === "conflict" || pr.checks === "failing")) return "cross"
-  const open = live.filter((pr) => pr.state === "open")
-  if (open.some((pr) => pr.merge === "ready")) return "check"
-  if (open.some((pr) => pr.review === "review_required" || pr.review === "changes_requested")) {
-    return "exclamation"
-  }
-  return undefined
-}
+const DOT_LABEL = {
+  danger: "needs attention",
+  attention: "checks running",
+  accent: "ready to merge",
+} as const
 
-const labelOf = (lead: Pr | undefined, mark: TileMark | undefined, pulse: boolean) => {
-  const parts = [lead?.state === undefined ? "Pull request" : `Pull request, ${lead.state}`]
-  if (mark === "cross") parts.push("needs attention")
-  else if (mark === "check") parts.push("ready to merge")
-  else if (mark === "exclamation") parts.push("waiting for review")
-  if (pulse) parts.push("checks running")
-  return parts.join(", ")
+const dotOf = (live: ReadonlyArray<Pr>): TileDot | undefined => {
+  if (live.some((pr) => pr.merge === "conflict" || pr.checks === "failing")) return "danger"
+  if (live.some((pr) => pr.checks === "pending")) return "attention"
+  if (live.some((pr) => pr.state === "open" && pr.merge === "ready")) return "accent"
+  return undefined
 }
 
 // `prs` is in lead order, so its first pull request is the lead.
 export const tileOf = (prs: ReadonlyArray<Pr>): Tile => {
   const lead = prs[0]
   const live = prs.filter(isLive)
-  const mark = markOf(live)
-  const pulse = live.some((pr) => pr.checks === "pending")
+  const dot = dotOf(live)
   const failing = live.some((pr) => pr.checks === "failing")
+  const state = lead?.state === undefined ? "Pull request" : `Pull request, ${lead.state}`
   return {
     icon: lead?.state === undefined ? "git-pull-request" : ICON[lead.state],
     tone: failing ? "danger" : lead?.state === undefined ? "muted" : LEAD_TONE[lead.state],
-    ...(mark !== undefined && { mark }),
-    pulse,
-    label: labelOf(lead, mark, pulse),
+    ...(dot !== undefined && { dot }),
+    label: dot === undefined ? state : `${state}, ${DOT_LABEL[dot]}`,
   }
 }
 

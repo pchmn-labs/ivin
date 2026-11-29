@@ -12,7 +12,7 @@ The built-in plugin that knows GitHub. Its server half (`src/server.ts`) finds e
 ## Poll keys
 
 - `github:sweep`, every 60 s: branch lookups that did not finish, citations, and starting a status poll for each GitHub PR not merged or closed.
-- `github:pr:<url>`, one per PR whatever the number of sessions holding it: `gh pr view`, every 3 min, every 45 s while checks are pending. It stops once the PR is merged or closed, and when no session holds the URL any more (the user removed it from the card); the sweep does not restart a merged or closed one.
+- `github:pr:<url>`, one per PR whatever the number of sessions holding it: ticks every 15 s and runs `gh pr view` when a fetch is due: every 3 min, every 30 s while checks are pending and for 5 min after a `git push` the agent ran in a session holding the PR (the first fetch 10 s after the push), and at the first tick after the window was hidden. The `github.refresh` command (`{ sessionId }` for one session's PRs, none for all) fetches at once each PR not fetched in the last 5 s; the UI half runs it when the window takes the focus and when a session's card opens. It stops once the PR is merged or closed, and when no session holds the URL any more (the user removed it from the card); the sweep does not restart a merged or closed one.
 
 A failed check stores a plain message in `error` next to the last known fields (`rules/gh-failure.ts`); the next success removes it.
 

@@ -45,22 +45,19 @@ test("pull requests are ordered open, draft, merged, closed, unknown, then by la
   expect(ordered.map((p) => p.url)).toEqual([url(4), url(2), url(6), url(5), url(1), url(3)])
 })
 
-test("the corner mark reports the worst of the open and draft pull requests", () => {
+test("the corner dot reports the worst of the open and draft pull requests", () => {
   const ready = pr({ state: "open", merge: "ready" })
-  const waiting = pr({ state: "open", review: "review_required" })
-  expect(tileOf([ready, pr({ state: "draft", merge: "conflict" })]).mark).toBe("cross")
-  expect(tileOf([ready, pr({ state: "open", checks: "failing" })]).mark).toBe("cross")
-  expect(tileOf([ready, waiting]).mark).toBe("check")
-  expect(tileOf([waiting]).mark).toBe("exclamation")
-  expect(tileOf([pr({ state: "open", review: "changes_requested" })]).mark).toBe("exclamation")
-  expect(tileOf([pr({ state: "open", review: "approved" })]).mark).toBeUndefined()
+  const running = pr({ state: "open", checks: "pending", merge: "ready" })
+  expect(tileOf([ready, pr({ state: "draft", merge: "conflict" })]).dot).toBe("danger")
+  expect(tileOf([running, pr({ state: "open", checks: "failing" })]).dot).toBe("danger")
+  expect(tileOf([ready, running]).dot).toBe("attention")
+  expect(tileOf([ready, pr({ state: "open", review: "review_required" })]).dot).toBe("accent")
+  expect(tileOf([pr({ state: "open", review: "review_required" })]).dot).toBeUndefined()
 })
 
-test("a draft never gets a check or an exclamation, and a merged pull request no mark", () => {
-  expect(tileOf([pr({ state: "draft", merge: "ready", review: "review_required" })]).mark).toBe(
-    undefined,
-  )
-  expect(tileOf([pr({ state: "merged", merge: "conflict" })]).mark).toBeUndefined()
+test("a draft is never ready to merge, and a merged pull request has no dot", () => {
+  expect(tileOf([pr({ state: "draft", merge: "ready" })]).dot).toBeUndefined()
+  expect(tileOf([pr({ state: "merged", merge: "conflict" })]).dot).toBeUndefined()
 })
 
 test("the second pill says why an open pull request cannot merge, or that it can", () => {

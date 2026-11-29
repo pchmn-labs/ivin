@@ -686,10 +686,8 @@ export type Tone =
 export interface StatusTileProps {
   readonly icon: IconName
   readonly tone: Tone
-  // A disc on the square's bottom-right corner: a check in the accent, a cross in red, a "!" in grey.
-  readonly mark?: "check" | "cross" | "exclamation"
-  // The icon breathes, while something runs; still under reduced motion.
-  readonly pulse?: boolean
+  // A plain dot on the square's bottom-right corner.
+  readonly dot?: "accent" | "attention" | "danger"
   readonly label: string
 }
 

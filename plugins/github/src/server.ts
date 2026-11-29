@@ -16,12 +16,13 @@ import {
   readRepoView,
   type RepoInfo,
 } from "./rules/branch-pr.ts"
-import { createdPrUrls, createsPullRequest } from "./rules/created-prs.ts"
+import { createdPrUrls, createsPullRequest, pushesBranch } from "./rules/created-prs.ts"
 import { classifyGhFailure, failureMessage, GhError } from "./rules/gh-failure.ts"
 import { githubIssueUrl, githubPrUrl } from "./rules/github-url.ts"
 import {
   isFinished,
   POLL_EVERY,
+  POLL_TICK,
   pollEveryFor,
   PR_VIEW_FIELDS,
   readPrView,
@@ -29,6 +30,8 @@ import {
 import { isRecord } from "./rules/is-record.ts"
 
 const SWEEP_EVERY = 60_000
+const AFTER_PUSH = 10_000
+const REFRESH_AFTER = 5_000
 const CACHE_FOR = 5 * 60_000
 const SPAWN_BUDGET = 1_500
 const ACCOUNT_SETTING = "ivin.githubUser"
@@ -186,12 +189,22 @@ export const activate = defineServer(async (ctx: ServerContext) => {
       return held === undefined ? relation : strongerRelation(relation, held)
     }, "referenced")
 
-  const polls = new Map<string, () => void>()
+  interface Watch {
+    readonly stop: () => void
+    dueAt: number
+    lastTickAt: number
+    fetchedAt: number
+    pushedAt: number | undefined
+    fetching: boolean
+  }
+
+  const watched = new Map<string, Watch>()
   const finished = new Set<string>()
+  const sessionPushedAt = new Map<string, number>()
 
   const unwatch = (url: string) => {
-    polls.get(url)?.()
-    polls.delete(url)
+    watched.get(url)?.stop()
+    watched.delete(url)
   }
 
   const markError = async (holders: ReadonlyArray<Holder>, url: string, error: unknown) => {
@@ -207,7 +220,20 @@ export const activate = defineServer(async (ctx: ServerContext) => {
     }
   }
 
-  const checkPr = async (url: string) => {
+  const fetchPr = async (url: string, pr: Watch) => {
+    if (pr.fetching) return
+    pr.fetching = true
+    try {
+      await readPrStatus(url, pr)
+    } finally {
+      pr.fetching = false
+    }
+  }
+
+  const readPrStatus = async (url: string, pr: Watch) => {
+    const now = Date.now()
+    pr.fetchedAt = now
+    pr.dueAt = now + POLL_EVERY
     const holders = await holdersOf(url)
     if (holders.length === 0) {
       unwatch(url)
@@ -242,15 +268,45 @@ export const activate = defineServer(async (ctx: ServerContext) => {
       finished.add(url)
       return
     }
-    return { every: pollEveryFor(fields) }
+    pr.dueAt = now + pollEveryFor(fields, now - (pr.pushedAt ?? -Infinity))
   }
 
-  const watch = (url: string) => {
-    if (polls.has(url) || finished.has(url)) return
-    polls.set(
-      url,
-      ctx.poll(`github:pr:${url}`, () => checkPr(url), { every: POLL_EVERY }),
-    )
+  const isFresh = (pr: Watch, now: number) => now - pr.fetchedAt < REFRESH_AFTER
+
+  const onPollTick = async (url: string) => {
+    const pr = watched.get(url)
+    if (pr === undefined) return
+    const now = Date.now()
+    // Missed ticks mean the window was hidden, so its status is stale.
+    const missedTicks = now - pr.lastTickAt > 2 * POLL_TICK
+    pr.lastTickAt = now
+    if ((missedTicks && !isFresh(pr, now)) || now >= pr.dueAt) await fetchPr(url, pr)
+  }
+
+  const refresh = async (urls: Iterable<string>) => {
+    const now = Date.now()
+    const stale = [...urls].flatMap((url) => {
+      const pr = watched.get(url)
+      return pr === undefined || isFresh(pr, now) ? [] : [fetchPr(url, pr)]
+    })
+    await Promise.all(stale)
+  }
+
+  const watch = (url: string, pushedAt?: number) => {
+    const pr = watched.get(url)
+    if (pr !== undefined) {
+      if (pushedAt !== undefined) pr.pushedAt = Math.max(pr.pushedAt ?? 0, pushedAt)
+      return
+    }
+    if (finished.has(url)) return
+    watched.set(url, {
+      stop: ctx.poll(`github:pr:${url}`, () => onPollTick(url), { every: POLL_TICK }),
+      dueAt: 0,
+      lastTickAt: 0,
+      fetchedAt: 0,
+      pushedAt,
+      fetching: false,
+    })
   }
 
   const adopt = async (
@@ -265,7 +321,8 @@ export const activate = defineServer(async (ctx: ServerContext) => {
         : { ...existing, relation: strongerRelation(existing.relation, relation) },
     )
     if (isFinished(data.state)) finished.add(url)
-    else watch(url)
+    // `gh pr create` may push the branch itself, and a push just before it found no PR to speed up.
+    else watch(url, relation === "created" ? Date.now() : sessionPushedAt.get(session.id))
   }
 
   const seenBranch = new Map<string, string | null>()
@@ -411,17 +468,35 @@ export const activate = defineServer(async (ctx: ServerContext) => {
     lookupBranch(session).catch((error) => report("branch lookup", error))
   })
 
+  const speedUpAfterPush = async (session: Session) => {
+    const now = Date.now()
+    sessionPushedAt.set(session.id, now)
+    for (const link of await ctx.annotations.listAll(sessionTarget(session.id), "pr")) {
+      const url = urlOf(link)
+      const pr = url === null ? undefined : watched.get(url)
+      if (pr === undefined) continue
+      pr.pushedAt = now
+      pr.dueAt = Math.min(pr.dueAt, now + AFTER_PUSH)
+    }
+  }
+
   const creating = new Map<string, Set<string>>()
+  const pushing = new Map<string, Set<string>>()
+  const track = (calls: Map<string, Set<string>>, sessionId: string, toolCallId: string) =>
+    calls.set(sessionId, (calls.get(sessionId) ?? new Set()).add(toolCallId))
+
   ctx.transcript.onEvent((session, event) => {
     const toolCallId = event.toolCallId
     if (typeof toolCallId !== "string") return
     if (event.type === "tool_call") {
       if (typeof event.name === "string" && createsPullRequest(event.name, event.input)) {
-        const calls = creating.get(session.id) ?? new Set<string>()
-        calls.add(toolCallId)
-        creating.set(session.id, calls)
+        track(creating, session.id, toolCallId)
       }
+      if (pushesBranch(event.input)) track(pushing, session.id, toolCallId)
     } else if (event.type === "tool_result") {
+      if (pushing.get(session.id)?.delete(toolCallId) === true && event.isError !== true) {
+        speedUpAfterPush(session).catch((error) => report("push", error))
+      }
       const calls = creating.get(session.id)
       if (calls === undefined || !calls.delete(toolCallId)) return
       if (event.isError === true || typeof event.output !== "string") return
@@ -454,6 +529,17 @@ export const activate = defineServer(async (ctx: ServerContext) => {
     }
     throw new Error("A project path is required.")
   }
+
+  ctx.commands.register("github.refresh", async (args) => {
+    const sessionId = isRecord(args) && typeof args.sessionId === "string" ? args.sessionId : null
+    if (sessionId === null) {
+      await refresh(watched.keys())
+      return null
+    }
+    const links = await ctx.annotations.listAll(sessionTarget(sessionId), "pr")
+    await refresh(new Set(links.map(urlOf).filter((url) => url !== null)))
+    return null
+  })
 
   ctx.commands.register("github.projectAccount", async (args) => ({
     login: await readProjectAccount(projectPathOf(args)),

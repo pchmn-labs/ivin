@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs"
-import { expect, test } from "vitest"
+import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import type { Json } from "@ivin/plugin-api/server"
+import { POLL_EVERY, POLL_EVERY_WHILE_PENDING, POLL_TICK } from "./rules/pr-status.ts"
 import { makeSession, startPlugin, type Start } from "./test-ctx.ts"
 
 const fixture = (name: string) =>
@@ -59,6 +60,26 @@ const withCreatedPr = async (extra: Start = {}) => {
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] })
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+const later = (ms: number) => vi.setSystemTime(Date.now() + ms)
+
+const fetches = (plugin: { calls: ReadonlyArray<{ args: ReadonlyArray<string> }> }) =>
+  plugin.calls.filter((c) => c.args.includes("view")).length
+
+// Runs the status poll at its pace for `ms`, as the scheduler would while the window is shown.
+const tickFor = async (plugin: { tick: (key: string) => Promise<void> }, ms: number) => {
+  for (let elapsed = 0; elapsed < ms; elapsed += POLL_TICK) {
+    later(POLL_TICK)
+    await plugin.tick(POLL)
+  }
+}
 
 test("a new session's branch PR is attached with its state, and its status poll starts", async () => {
   const plugin = await startPlugin({
@@ -183,7 +204,7 @@ test("PRs the agent only reads, and a failed creation, are ignored", async () =>
   expect(plugin.annotations).toEqual([])
 })
 
-test("the status poll writes the PR's fields and speeds up while checks are pending", async () => {
+test("the status poll writes the PR's fields and fetches more often while checks are pending", async () => {
   const plugin = await withCreatedPr({
     replies: [[`gh pr view ${PR}`, view({ statusCheckRollup: pending })]],
   })
@@ -196,11 +217,105 @@ test("the status poll writes the PR's fields and speeds up while checks are pend
     checkCounts: { passed: 0, failed: 0, pending: 1 },
     merge: "ready",
   })
-  expect(plugin.pollEvery(POLL)).toBe(45_000)
+  await tickFor(plugin, POLL_EVERY_WHILE_PENDING - POLL_TICK)
+  expect(fetches(plugin)).toBe(1)
   plugin.reply(`gh pr view ${PR}`, view())
-  await plugin.tick(POLL)
+  await tickFor(plugin, POLL_TICK)
+  expect(fetches(plugin)).toBe(2)
   expect(plugin.prAnnotations("s1")[0]).toMatchObject({ checks: "passing" })
-  expect(plugin.pollEvery(POLL)).toBe(180_000)
+  await tickFor(plugin, POLL_EVERY - POLL_TICK)
+  expect(fetches(plugin)).toBe(2)
+  await tickFor(plugin, POLL_TICK)
+  expect(fetches(plugin)).toBe(3)
+})
+
+test("a push by the agent fetches the session's PR a few seconds later, then often for a while", async () => {
+  const plugin = await withCreatedPr({ replies: [[`gh pr view ${PR}`, view()]] })
+  await plugin.tick(POLL)
+  plugin.emit(makeSession("s1", { branch: "feat/x" }), {
+    type: "tool_call",
+    toolCallId: "p1",
+    name: "Bash",
+    input: { command: "git push origin feat/x" },
+  })
+  plugin.emit(makeSession("s1", { branch: "feat/x" }), {
+    type: "tool_result",
+    toolCallId: "p1",
+    output: "",
+    isError: false,
+  })
+  await settle()
+  plugin.reply(`gh pr view ${PR}`, view({ statusCheckRollup: [] }))
+  await tickFor(plugin, POLL_TICK)
+  expect(fetches(plugin)).toBe(2)
+  await tickFor(plugin, POLL_EVERY_WHILE_PENDING)
+  expect(fetches(plugin)).toBe(3)
+})
+
+test("a PR the agent creates after pushing is fetched often while its checks start", async () => {
+  const session = makeSession("s1", { branch: "feat/x" })
+  const plugin = await startPlugin({
+    sessions: [session],
+    storage: { "branch:s1": { branch: "feat/x" } },
+    replies: [[`gh pr view ${PR}`, view({ statusCheckRollup: [] })]],
+  })
+  for (const event of created(`${PR}\n`)) plugin.emit(session, event)
+  await settle()
+  await plugin.tick(POLL)
+  expect(fetches(plugin)).toBe(1)
+  await tickFor(plugin, POLL_EVERY_WHILE_PENDING)
+  expect(fetches(plugin)).toBe(2)
+})
+
+test("the window showing again does not fetch a PR a refresh just fetched", async () => {
+  const plugin = await withCreatedPr({ replies: [[`gh pr view ${PR}`, view()]] })
+  await plugin.tick(POLL)
+  later(3 * POLL_TICK)
+  await plugin.runCommand("github.refresh", null)
+  await plugin.tick(POLL)
+  expect(fetches(plugin)).toBe(2)
+})
+
+test("a failed push changes nothing", async () => {
+  const plugin = await withCreatedPr({ replies: [[`gh pr view ${PR}`, view()]] })
+  await plugin.tick(POLL)
+  plugin.emit(makeSession("s1", { branch: "feat/x" }), {
+    type: "tool_call",
+    toolCallId: "p1",
+    name: "Bash",
+    input: { command: "git push" },
+  })
+  plugin.emit(makeSession("s1", { branch: "feat/x" }), {
+    type: "tool_result",
+    toolCallId: "p1",
+    output: "",
+    isError: true,
+  })
+  await settle()
+  await tickFor(plugin, POLL_EVERY_WHILE_PENDING)
+  expect(fetches(plugin)).toBe(1)
+})
+
+test("the first tick after the window was hidden fetches at once", async () => {
+  const plugin = await withCreatedPr({ replies: [[`gh pr view ${PR}`, view()]] })
+  await plugin.tick(POLL)
+  later(3 * POLL_TICK)
+  await plugin.tick(POLL)
+  expect(fetches(plugin)).toBe(2)
+})
+
+test("a refresh fetches the session's PR at once, unless it was fetched less than 5 s ago", async () => {
+  const plugin = await withCreatedPr({ replies: [[`gh pr view ${PR}`, view()]] })
+  await plugin.tick(POLL)
+  await plugin.runCommand("github.refresh", { sessionId: "s1" })
+  expect(fetches(plugin)).toBe(1)
+  later(5_000)
+  await plugin.runCommand("github.refresh", { sessionId: "s1" })
+  expect(fetches(plugin)).toBe(2)
+  await plugin.runCommand("github.refresh", { sessionId: "other" })
+  later(5_000)
+  await plugin.runCommand("github.refresh", null)
+  expect(fetches(plugin)).toBe(3)
 })
 
 test("a merged PR is written once more, then never fetched again, even after a restart", async () => {
@@ -236,6 +351,7 @@ test("an unknown mergeability keeps the last known value", async () => {
   await plugin.tick(POLL)
   expect(plugin.prAnnotations("s1")[0]).toMatchObject({ merge: "conflict" })
   plugin.reply(`gh pr view ${PR}`, view({ mergeable: "UNKNOWN", mergeStateStatus: "UNKNOWN" }))
+  later(POLL_EVERY)
   await plugin.tick(POLL)
   expect(plugin.prAnnotations("s1")[0]).toMatchObject({ merge: "conflict" })
 })
@@ -270,10 +386,12 @@ test.each([
     })
     await plugin.tick(POLL)
     plugin.reply(`gh pr view ${PR}`, failure)
+    later(POLL_EVERY)
     await plugin.tick(POLL)
     expect(plugin.prAnnotations("s1")[0]).toMatchObject({ checks: "pending", error: message })
     expect(plugin.pollStopped(POLL)).toBe(false)
     plugin.reply(`gh pr view ${PR}`, view())
+    later(POLL_EVERY)
     await plugin.tick(POLL)
     expect(plugin.prAnnotations("s1")[0]).not.toHaveProperty("error")
     expect(plugin.prAnnotations("s1")[0]).toMatchObject({ checks: "passing" })

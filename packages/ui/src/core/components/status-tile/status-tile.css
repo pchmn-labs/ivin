@@ -22,35 +22,25 @@
   height: 13px;
 }
 
-.iv-status-tile[data-pulse] .iv-status-tile__icon {
-  animation: iv-status-tile-pulse var(--iv-duration-pulse) ease-in-out infinite;
-}
-
-@keyframes iv-status-tile-pulse {
-  50% {
-    opacity: 0.4;
-  }
-}
-
-.iv-status-tile__mark {
+.iv-status-tile__dot {
   position: absolute;
   right: -2px;
   bottom: -2px;
-  display: grid;
   width: 8px;
   height: 8px;
-  place-items: center;
   border-radius: var(--iv-radius-pill);
-  background: var(--iv-text-muted);
   box-shadow: 0 0 0 1px var(--iv-status-tile-ring);
-  color: var(--iv-bg-raised);
 }
 
-.iv-status-tile__mark[data-mark="check"] {
+.iv-status-tile__dot[data-dot="accent"] {
   background: var(--iv-accent);
 }
 
-.iv-status-tile__mark[data-mark="cross"] {
+.iv-status-tile__dot[data-dot="attention"] {
+  background: var(--iv-attention);
+}
+
+.iv-status-tile__dot[data-dot="danger"] {
   background: var(--iv-danger);
 }
 
