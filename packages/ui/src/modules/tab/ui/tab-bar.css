@@ -63,9 +63,21 @@
 
 .iv-tab-bar__title {
   min-width: 0;
+  /* The cut text runs on into most of the gap before the badge, where it fades out. */
+  margin-right: calc(-1 * var(--iv-space-1));
+  padding-right: var(--iv-space-1);
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
+  /* A scroll timeline is inactive while the title fits, so only a cut title fades. */
+  animation: iv-tab-title-fade linear both;
+  animation-timeline: scroll(self inline);
+}
+
+@keyframes iv-tab-title-fade {
+  from,
+  to {
+    mask-image: linear-gradient(to right, var(--iv-bg) calc(100% - 40px), transparent);
+  }
 }
 
 .iv-tab-bar__badge {
@@ -106,24 +118,20 @@
   pointer-events: auto;
 }
 
-/* The badge takes the close button's place while it is hidden. */
-.iv-tab-bar__item:not([data-selected], :focus-within):has(.iv-tab-bar__badge:not(:empty))
-  .iv-tab-bar__tab {
-  padding-right: var(--iv-space-1);
+/* The title and badge take the close button's place while it is hidden. */
+.iv-tab-bar__item:not([data-selected], :focus-within) .iv-tab-bar__tab {
+  padding-right: var(--iv-space-2);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .iv-tab-bar__item:hover .iv-tab-bar__tab {
+    padding-right: calc(var(--iv-tab-close-size) + var(--iv-space-2));
     color: var(--iv-text);
   }
 
   .iv-tab-bar__item:hover .iv-tab-bar__close {
     opacity: 1;
     pointer-events: auto;
-  }
-
-  .iv-tab-bar__item:hover:has(.iv-tab-bar__badge:not(:empty)) .iv-tab-bar__tab {
-    padding-right: calc(var(--iv-tab-close-size) + var(--iv-space-2));
   }
 
   .iv-tab-bar__item:not([data-selected]):hover {
