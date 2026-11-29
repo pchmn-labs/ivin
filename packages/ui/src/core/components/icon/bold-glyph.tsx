@@ -1,9 +1,8 @@
 import check from "@phosphor-icons/core/assets/bold/check-bold.svg?raw"
-import exclamation from "@phosphor-icons/core/assets/bold/exclamation-mark-bold.svg?raw"
 import x from "@phosphor-icons/core/assets/bold/x-bold.svg?raw"
 import { innerOf } from "./icon.tsx"
 
-const glyphs = { check, x, exclamation }
+const glyphs = { check, x }
 
 // The regular weight is too thin to read at 5 to 8 px, so a mark inside a disc uses the bold one.
 export function BoldGlyph({ name, size }: { name: keyof typeof glyphs; size: number }) {

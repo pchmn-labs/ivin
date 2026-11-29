@@ -5,7 +5,8 @@ export const PR_VIEW_FIELDS =
   "state,isDraft,title,statusCheckRollup,reviewDecision,mergeable,mergeStateStatus,updatedAt"
 
 export const POLL_EVERY = 180_000
-export const POLL_EVERY_WHILE_PENDING = 45_000
+export const POLL_EVERY_WHILE_PENDING = 30_000
+export const POLL_TICK = 15_000
 
 type Fields = Pick<
   PrAnnotationData,
@@ -106,5 +107,8 @@ export const readPrView = (json: string, lastMerge: PrAnnotationData["merge"]): 
 export const isFinished = (state: PrAnnotationData["state"]) =>
   state === "merged" || state === "closed"
 
-export const pollEveryFor = (fields: Fields): number =>
-  fields.checks === "pending" ? POLL_EVERY_WHILE_PENDING : POLL_EVERY
+// Checks take a few seconds to appear after a push, so the fast pace holds for a while.
+export const PUSH_WINDOW = 5 * 60_000
+
+export const pollEveryFor = (fields: Fields, sincePush = Infinity): number =>
+  fields.checks === "pending" || sincePush < PUSH_WINDOW ? POLL_EVERY_WHILE_PENDING : POLL_EVERY

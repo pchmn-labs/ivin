@@ -100,7 +100,9 @@ test("an open PR's merge verdict is read, with the last one kept while unknown",
 })
 
 test("the poll slows down to 3 minutes and speeds up to 45 seconds while checks run", () => {
-  expect(pollEveryFor({ checks: "pending" })).toBe(45_000)
+  expect(pollEveryFor({ checks: "pending" })).toBe(30_000)
   expect(pollEveryFor({ checks: "passing" })).toBe(180_000)
   expect(pollEveryFor({})).toBe(180_000)
+  expect(pollEveryFor({ checks: "passing" }, 60_000)).toBe(30_000)
+  expect(pollEveryFor({ checks: "passing" }, 6 * 60_000)).toBe(180_000)
 })

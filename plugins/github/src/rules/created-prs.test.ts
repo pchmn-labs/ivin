@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { createdPrUrls, createsPullRequest } from "./created-prs.ts"
+import { createdPrUrls, createsPullRequest, pushesBranch } from "./created-prs.ts"
 
 test("a shell command that creates a PR is found anywhere in the input's strings", () => {
   expect(createsPullRequest("Bash", { command: 'gh pr create --title "x" --body "y"' })).toBe(true)
@@ -25,4 +25,14 @@ test("the created PR is the URL gh prints, among other lines", () => {
   expect(createdPrUrls("Creating pull request...\nhttps://github.com/o/r/pull/5\n")).toEqual([
     "https://github.com/o/r/pull/5",
   ])
+})
+
+test("a git push counts as a push, wherever it sits in the command", () => {
+  expect(pushesBranch({ command: "git push" })).toBe(true)
+  expect(pushesBranch({ command: "git add . && git commit -m x && git push -u origin HEAD" })).toBe(
+    true,
+  )
+  expect(pushesBranch({ command: "git -C ../app push --force-with-lease" })).toBe(true)
+  expect(pushesBranch({ command: 'git commit -m "push the fix"' })).toBe(false)
+  expect(pushesBranch({ command: "git log --oneline" })).toBe(false)
 })

@@ -43,11 +43,11 @@ export function PrRow({ pr }: { pr: Pr }) {
     }
   }
 
-  const { mark, ...tile } = tileOf([pr])
+  const tile = tileOf([pr])
   return (
     <ListRow
       href={pr.url}
-      leading={<StatusTile {...tile} {...(mark !== undefined && { mark })} />}
+      leading={<StatusTile {...tile} />}
       title={<Text weight="medium">{pr.title ?? fallbackTitle(pr.url)}</Text>}
       subtitle={<Subtitle pr={pr} />}
       actions={
