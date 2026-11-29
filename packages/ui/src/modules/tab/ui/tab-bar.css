@@ -63,7 +63,7 @@
 
 .iv-tab-bar__title {
   min-width: 0;
-  /* The cut text runs on into most of the gap before the badge, where it fades out. */
+  /* The cut text runs 4px past the title, into the gap before the badge, where it fades out. */
   margin-right: calc(-1 * var(--iv-space-1));
   padding-right: var(--iv-space-1);
   overflow: hidden;
