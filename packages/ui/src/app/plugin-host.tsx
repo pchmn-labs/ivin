@@ -30,7 +30,7 @@ import {
 } from "@ivin/plugin-api/ui"
 import { removeAnnotationAtom } from "../modules/annotation/atoms/remove-annotation.ts"
 import { removeAnnotationFailure } from "../modules/annotation/rules/failure-message.ts"
-import { runCommandAtom } from "../modules/plugin/atoms/run-command.ts"
+import { runServerCommand } from "../modules/plugin/atoms/run-command.ts"
 import { commandFailureMessage } from "../modules/plugin/rules/command-failure.ts"
 import { sessionAnnotationsOf } from "../modules/annotation/atoms/list-annotations.ts"
 import { projectsAtom } from "../modules/project/atoms/list-projects.ts"
@@ -214,9 +214,9 @@ const host: UiHost = {
     }
   },
   useRunServerCommand: () => {
-    const run = useAtomSet(runCommandAtom, { mode: "promiseExit" })
+    const registry = useContext(RegistryContext)
     return async (command, args = null) => {
-      const exit = await run({ command, args })
+      const exit = await runServerCommand(registry, command, args)
       return Exit.isSuccess(exit)
         ? { value: exit.value }
         : { failure: commandFailureMessage(Cause.squash(exit.cause), command) }
