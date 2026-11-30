@@ -20,7 +20,7 @@ import { imageDataUrl } from "../../transcript/rules/image-url.ts"
 import { ImagePreview } from "../../transcript/ui/image-preview.tsx"
 import { readImageFile } from "../adapters/read-image-file.ts"
 import { openSessionsAtom } from "../atoms/open-sessions.ts"
-import { completionWord, pickedText, wordKey } from "../rules/completion-word.ts"
+import { chosenWordEnd, completionWord, pickedText, wordKey } from "../rules/completion-word.ts"
 import { draftImages, nextImageNumber } from "../rules/draft.ts"
 import { HARNESSES } from "../rules/harnesses.ts"
 import { type ImageRefusal, imageRefusal, refusalMessage } from "../rules/image-refusal.ts"
@@ -77,6 +77,7 @@ export function MessageField({
     setActive(0)
   }
   const highlighted = Math.min(active, items.length - 1)
+  const agentCommandEnd = completion ? chosenWordEnd(draft.text, completion) : null
 
   // The sheet docks above the field and must not cover the tab bar when the field sits high.
   useLayoutEffect(() => {
@@ -224,6 +225,7 @@ export function MessageField({
         value={draft.text}
         images={draft.images}
         hotImageId={hoveredImage}
+        agentCommandEnd={agentCommandEnd}
         onChange={(next) => onDraftChange((current) => ({ ...current, text: next }))}
         onImageFiles={(files, at) => void addImageFiles(files, at)}
         onOpenImage={openDraftImage}
