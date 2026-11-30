@@ -14,7 +14,7 @@ function Ring({ share }: { share: number }) {
       height={RING_SIZE}
       viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`}
       aria-hidden="true"
-      style={{ flexShrink: 0, transform: "rotate(-90deg)" }}
+      style={{ display: "block", flexShrink: 0, transform: "rotate(-90deg)" }}
     >
       <circle
         cx={RING_SIZE / 2}
@@ -49,17 +49,12 @@ function UsageStatus({ sessionId }: SlotProps["composer.status"]) {
         <div key={line}>{line}</div>
       ))}
     >
-      <span
-        data-testid="usage-status"
-        style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
-      >
-        <Text size="sm" tone="muted" as="span">
+      <Text size="xs" tone="muted" as="div" data-testid="usage-status">
+        <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
           {share === null ? null : <Ring share={share} />}
-        </Text>
-        <Text size="sm" tone="muted">
           {formatUsage(usage)}
-        </Text>
-      </span>
+        </span>
+      </Text>
     </Tooltip>
   )
 }
