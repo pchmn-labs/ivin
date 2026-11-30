@@ -19,6 +19,7 @@ test("a setting in the file replaces its default, and one left out falls back to
       files: { folderIcons: false },
       window: { layout: "plane" as const },
       sidebar: { layout: "rail" as const },
+      transcript: { stepLine: "onHover" as const },
       agents: { stopWhenIdleMinutes: 0 },
       updates: { automaticCheck: true, beta: false },
     },
@@ -31,6 +32,7 @@ test("a setting in the file replaces its default, and one left out falls back to
     "files": { "folderIcons": false },
     "window": { "layout": "plane" },
     "sidebar": { "layout": "rail" },
+    "transcript": { "stepLine": "always" },
     "agents": { "stopWhenIdleMinutes": 0 },
     "editor": { "fontSize": 13 },
   }`
@@ -41,6 +43,7 @@ test("a setting in the file replaces its default, and one left out falls back to
       files: { folderIcons: false },
       window: { layout: "plane" },
       sidebar: { layout: "rail" },
+      transcript: { stepLine: "always" },
       agents: { stopWhenIdleMinutes: 0 },
       updates: { automaticCheck: true, beta: false },
     },

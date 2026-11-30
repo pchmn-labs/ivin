@@ -76,44 +76,109 @@
   padding-left: calc(14px + var(--iv-space-1));
 }
 
-/* Starts 4px under the open chevron, centred on its ink. */
+/* Starts 4px under the open chevron, on the lead column's axis. */
 .iv-turn[data-ended] > .iv-turn__steps::before {
   content: "";
   position: absolute;
   top: -10px;
   bottom: 0;
-  left: 3.5px;
+  left: 6.5px;
   width: 1px;
   background: var(--iv-border);
 }
 
-.iv-turn[data-outcome="stopped"] > .iv-turn__steps::before,
-.iv-turn[data-outcome="failed"] > .iv-turn__steps::before {
-  left: 6.5px;
-}
-
-.iv-turn[data-ended] > .iv-turn__steps > .iv-turn__step {
+.iv-turn:is([data-ended], [data-step-line]) > .iv-turn__steps > .iv-turn__step {
   position: relative;
 }
 
-.iv-turn[data-ended] > .iv-turn__steps > .iv-turn__step::before {
+.iv-turn:is([data-ended], [data-step-line]) > .iv-turn__steps > .iv-turn__step::before {
   content: "";
   position: absolute;
   top: 9px;
-  left: -16.5px;
+  left: -13.5px;
   width: 5px;
   height: 5px;
   border-radius: 50%;
   background: var(--iv-text-faint);
 }
 
-.iv-turn[data-ended] > .iv-turn__steps > .iv-turn__step[data-failed]::before {
+.iv-turn:is([data-ended], [data-step-line])
+  > .iv-turn__steps
+  > .iv-turn__step[data-failed]::before {
   background: var(--iv-danger);
 }
 
-.iv-turn[data-outcome="stopped"] > .iv-turn__steps > .iv-turn__step::before,
-.iv-turn[data-outcome="failed"] > .iv-turn__steps > .iv-turn__step::before {
-  left: -14px;
+/* In the column's 24px side padding, so showing it moves no text. */
+.iv-turn[data-step-line] > .iv-turn__steps {
+  position: relative;
+}
+
+.iv-turn[data-step-line] > .iv-turn__steps::before,
+.iv-turn[data-step-line] > .iv-turn__steps > .iv-turn__step::before {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--iv-duration-base) var(--iv-ease-out);
+}
+
+/* Bends from the turn line's centre (8px margin + half its 24px), stopping 4px short of its ring. */
+.iv-turn[data-step-line] > .iv-turn__steps::before {
+  content: "";
+  position: absolute;
+  top: -20.5px;
+  /* Ends level with the centre of the last step's last line. */
+  bottom: 12px;
+  left: -14.5px;
+  box-sizing: border-box;
+  width: 12.5px;
+  border-top: 1px solid var(--iv-border);
+  border-left: 1px solid var(--iv-border);
+  border-top-left-radius: var(--iv-radius-md);
+}
+
+.iv-turn[data-step-line]
+  > .iv-turn__steps:has(> .iv-turn__step:last-child > .iv-turn__calls)::before {
+  /* Meets the bottom of the last call's dash; the list's bottom margin collapses out of the steps. */
+  bottom: 13.5px;
+}
+
+.iv-turn[data-step-line] > .iv-turn__steps > .iv-turn__step::before {
+  left: -16.5px;
+}
+
+.iv-turn[data-step-line] > .iv-turn__steps > .iv-turn__earlier {
+  position: relative;
+}
+
+/* Breaks the line where the earlier steps are hidden, centred on the label's vertical ellipsis. */
+.iv-turn[data-step-line] > .iv-turn__steps > .iv-turn__earlier::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: -16px;
+  width: 4px;
+  height: 10px;
+  background: var(--iv-bg);
+}
+
+.iv-turn[data-step-line]
+  > .iv-turn__steps
+  > .iv-turn__earlier:has(> [aria-expanded="true"])::before {
+  display: none;
+}
+
+.iv-turn[data-step-line]:is(:hover, :focus-within, [data-step-line="always"])
+  > .iv-turn__steps::before,
+.iv-turn[data-step-line]:is(:hover, :focus-within, [data-step-line="always"])
+  > .iv-turn__steps
+  > .iv-turn__step::before {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iv-turn[data-step-line] > .iv-turn__steps::before,
+  .iv-turn[data-step-line] > .iv-turn__steps > .iv-turn__step::before {
+    transition: none;
+  }
 }
 
 .iv-turn__step + .iv-turn__step {
@@ -212,6 +277,10 @@
   user-select: none;
 }
 
+.iv-turn__ellipsis {
+  rotate: 90deg;
+}
+
 .iv-turn__earlier-line:hover {
   color: var(--iv-text-muted);
 }
@@ -285,7 +354,6 @@
 .iv-turn__earlier-line .iv-turn__chevron {
   display: inline-flex;
   grid-area: 1 / 1;
-  justify-self: start;
   transition:
     opacity var(--iv-duration-fast) ease-out,
     rotate var(--iv-duration-fast) var(--iv-ease-out);
@@ -293,15 +361,6 @@
 
 .iv-turn__chevron {
   opacity: 0;
-}
-
-/* Offsets the caret's own padding, so its ink starts where the stack icon's does. */
-.iv-turn__lead > .iv-turn__chevron {
-  margin-left: -2px;
-}
-
-.iv-turn__mark > .iv-turn__live {
-  margin-left: 1px;
 }
 
 .iv-turn__line--toggle:hover .iv-turn__mark,
@@ -381,7 +440,7 @@
   content: "";
   position: absolute;
   top: 13.5px;
-  left: 1.5px;
+  left: 4.5px;
   width: 5px;
   height: 1px;
   background: color-mix(in srgb, var(--iv-text-faint) 40%, var(--iv-border-strong));

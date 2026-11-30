@@ -54,6 +54,7 @@ export interface Settings {
   readonly files: { readonly folderIcons: boolean }
   readonly window: { readonly layout: "panels" | "plane" }
   readonly sidebar: { readonly layout: "rail" | "strip" }
+  readonly transcript: { readonly stepLine: "onHover" | "always" }
   readonly agents: { readonly stopWhenIdleMinutes: number }
   readonly updates: { readonly automaticCheck: boolean; readonly beta: boolean }
   // Each plugin's own settings by plugin id, as its manifest declares them.

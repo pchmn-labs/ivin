@@ -4,6 +4,7 @@ import { Slot } from "../../../app/slot-renderer.tsx"
 import { Icon, type IconName } from "../../../core/components/icon/icon.tsx"
 import { ItemSlot } from "./transcript-row.tsx"
 import { transcriptOf } from "../atoms/get-items.ts"
+import { settingsAtom } from "../../setting/atoms/settings.ts"
 import { foldsOf } from "../atoms/folds.ts"
 import { useFollowEnd } from "../hooks/use-follow-end.ts"
 import { useLeavingIds } from "../hooks/use-leaving-ids.ts"
@@ -208,8 +209,13 @@ export function EarlierStepsLine({
         data-testid="earlier-steps"
         onClick={onToggle}
       >
+        <span className="iv-turn__lead">
+          <span className="iv-turn__ellipsis">
+            <Icon name="ellipsis" size={14} />
+          </span>
+        </span>
         <span>
-          {open ? "Hide " : <span aria-hidden="true">⋮ </span>}
+          {open && "Hide "}
           <span
             key={counted.flashes}
             className="iv-turn__count"
@@ -238,6 +244,7 @@ export function TurnWork({
   live: boolean
 }) {
   const work = useAtomValue(transcriptOf(sessionId).work(live)(rowId))
+  const stepLine = useAtomValue(settingsAtom).transcript.stepLine
   const [folds, setFolds] = useAtom(foldsOf(sessionId))
   const earlierOpen = folds.get(earlierStepsKey(rowId)) ?? false
   const earlier = work === null ? [] : earlierSteps(work, live)
@@ -257,6 +264,7 @@ export function TurnWork({
       data-live={live || undefined}
       data-ended={!live || undefined}
       data-outcome={live ? undefined : work.outcome}
+      data-step-line={live ? stepLine : undefined}
     >
       {work.steps.length === 0 ? (
         <div className="iv-turn__line">
