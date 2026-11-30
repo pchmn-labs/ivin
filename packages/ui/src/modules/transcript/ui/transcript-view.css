@@ -58,6 +58,11 @@
   padding: 0;
 }
 
+/* A turn-end plugin may render nothing; the row's other children keep it above zero height. */
+.iv-transcript__turn-end:empty {
+  display: none;
+}
+
 .iv-transcript__empty {
   display: flex;
   align-items: center;

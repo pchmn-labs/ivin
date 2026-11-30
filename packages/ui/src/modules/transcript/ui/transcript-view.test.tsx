@@ -1,6 +1,7 @@
 import { RegistryContext, RegistryProvider, useAtomMount } from "@effect/atom-react"
 import type { AtomRegistry } from "effect/reactivity"
 import { useContext, useEffect } from "react"
+import type { TranscriptItem } from "@ivin/contracts/transcript"
 import { expect, test, vi } from "vitest"
 import { page } from "vitest/browser"
 import { render } from "vitest-browser-react"
@@ -372,6 +373,52 @@ test("the pointer on the skill a sent message starts with shows the skill's desc
   await page.getByText("/prototype", { exact: true }).hover()
   await expect.element(page.getByText("Builds a UI prototype.")).toBeVisible()
   await expect.element(page.getByText("User skill")).toBeVisible()
+})
+
+const editedTurn = (end: "answer" | "stopped"): TranscriptItem[] => {
+  const base = { sessionId: "s1", at: 0 }
+  return [
+    { ...userMessage(0), ...base },
+    {
+      ...base,
+      id: "m1",
+      position: 1,
+      type: "tool_call",
+      toolCallId: "t1",
+      name: "Edit",
+      kind: "edit",
+      input: { file_path: "/w/src/a.ts", old_string: "a", new_string: "b" },
+      status: "done",
+      output: "updated",
+    },
+    end === "answer"
+      ? { ...message(2, "All done"), ...base }
+      : { ...base, id: "m2", position: 2, type: "interruption" },
+  ]
+}
+
+test.each([
+  ["answer", true],
+  ["stopped", false],
+] as const)("a turn that ends by %s: the changed files card shows is %s", async (end, shows) => {
+  const server = makeFakeServer()
+  server.seedItems("s1", editedTurn(end))
+  server.sessions.set("s1", makeTestSession({ id: "s1", started: false, title: "New session" }))
+
+  await render(
+    <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
+      <div style={{ height: 400 }}>
+        <PluginsProvider plugins={builtinPlugins}>
+          <TranscriptView sessionId="s1" />
+        </PluginsProvider>
+      </div>
+    </RegistryProvider>,
+  )
+
+  await expect.element(page.getByText("question 0")).toBeVisible()
+  const card = page.getByText("Changed 1 file", { exact: true })
+  if (shows) await expect.element(card).toBeVisible()
+  else await expect.element(card).not.toBeInTheDocument()
 })
 
 test("the first message keeps its place when the line of the worktree made for it arrives above it", async () => {

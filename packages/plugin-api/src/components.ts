@@ -301,6 +301,37 @@ export interface FilePathProps {
   readonly path: string
 }
 
+export interface DiffLineData {
+  readonly kind: "added" | "removed" | "context"
+  readonly text: string
+}
+
+// One diff per edited string, drawn in order with a separator between them.
+export type DiffHunks = ReadonlyArray<ReadonlyArray<DiffLineData>>
+
+export interface DiffTextProps {
+  readonly hunks: DiffHunks
+}
+
+export interface ChangeChipProps {
+  readonly sessionId: string
+  readonly path: string
+  readonly added: number
+  readonly removed: number
+  readonly hunks: DiffHunks
+  // Shows "New file" in the card's head; null when it is not known.
+  readonly created: boolean | null
+}
+
+export interface ChangedFilesProps {
+  readonly files: ReadonlyArray<{
+    readonly path: string
+    readonly added: number
+    readonly removed: number
+  }>
+  readonly onOpen: (path: string) => void
+}
+
 export interface KeyHintsProps {
   readonly hints: ReadonlyArray<{ readonly key: string; readonly label: string }>
 }
@@ -770,6 +801,9 @@ export interface HostComponents {
   readonly StatusMark: ComponentType<StatusMarkProps>
   readonly Markdown: ComponentType<MarkdownProps>
   readonly FilePath: ComponentType<FilePathProps>
+  readonly ChangeChip: ComponentType<ChangeChipProps>
+  readonly DiffText: ComponentType<DiffTextProps>
+  readonly ChangedFiles: ComponentType<ChangedFilesProps>
   readonly ActionSheet: ComponentType<ActionSheetProps>
   readonly KeyHints: ComponentType<KeyHintsProps>
   readonly OptionList: ComponentType<OptionListProps>
@@ -828,6 +862,9 @@ export const CodeBlock = hostComponent((c) => c.CodeBlock)
 export const StatusMark = hostComponent((c) => c.StatusMark)
 export const Markdown = hostComponent((c) => c.Markdown)
 export const FilePath = hostComponent((c) => c.FilePath)
+export const ChangeChip = hostComponent((c) => c.ChangeChip)
+export const DiffText = hostComponent((c) => c.DiffText)
+export const ChangedFiles = hostComponent((c) => c.ChangedFiles)
 export const ActionSheet = hostComponent((c) => c.ActionSheet)
 export const KeyHints = hostComponent((c) => c.KeyHints)
 export const OptionList = hostComponent((c) => c.OptionList)

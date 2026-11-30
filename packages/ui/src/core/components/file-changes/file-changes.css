@@ -1,0 +1,256 @@
+.iv-line-counts {
+  display: inline-flex;
+  flex: none;
+  gap: var(--iv-space-1);
+  font-family: var(--iv-font-mono);
+  font-size: var(--iv-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.iv-line-counts__added {
+  color: var(--iv-git-added);
+}
+
+.iv-line-counts__removed {
+  color: var(--iv-git-deleted);
+}
+
+.iv-diff-text {
+  max-height: 220px;
+  overflow: auto;
+  background: var(--iv-bg-subtle);
+  font-family: var(--iv-font-mono);
+  font-size: var(--iv-text-xs);
+  line-height: var(--iv-text-xs-lh);
+}
+
+.iv-diff-text__hunk + .iv-diff-text__hunk {
+  border-top: 1px solid var(--iv-border);
+}
+
+.iv-diff-text__line {
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  padding-right: var(--iv-space-3);
+  white-space: pre;
+}
+
+.iv-diff-text__sign {
+  flex: none;
+  width: 20px;
+  text-align: center;
+}
+
+.iv-diff-text__line[data-kind="added"] {
+  background: var(--iv-diff-added);
+}
+
+.iv-diff-text__line[data-kind="removed"] {
+  background: var(--iv-diff-deleted);
+}
+
+.iv-diff-text__line[data-kind="added"] .iv-diff-text__sign {
+  color: var(--iv-git-added);
+}
+
+.iv-diff-text__line[data-kind="removed"] .iv-diff-text__sign {
+  color: var(--iv-git-deleted);
+}
+
+.iv-change-chip {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--iv-space-2);
+}
+
+.iv-change-chip__chip {
+  display: inline-flex;
+  min-width: 0;
+  height: 22px;
+  align-items: center;
+  gap: var(--iv-space-2);
+  padding: 0 var(--iv-space-2);
+  border: 0;
+  border-radius: var(--iv-radius-sm);
+  background: var(--iv-bg-subtle);
+  color: var(--iv-text);
+  font: inherit;
+  font-size: var(--iv-text-sm);
+  cursor: pointer;
+}
+
+.iv-change-chip__chip:focus-visible {
+  outline: 2px solid var(--iv-accent);
+}
+
+.iv-change-chip__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--iv-tree-icon-size);
+  height: var(--iv-tree-icon-size);
+  color: var(--iv-text-faint);
+}
+
+.iv-change-chip__icon img {
+  display: block;
+  width: var(--iv-tree-icon-size);
+  height: var(--iv-tree-icon-size);
+}
+
+.iv-change-chip__name {
+  flex: none;
+}
+
+/* Cut from the left, so the folder nearest the file stays in view. */
+.iv-change-chip__folder {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--iv-text-faint);
+  font-family: var(--iv-font-mono);
+  font-size: var(--iv-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+}
+
+.iv-change-card {
+  width: 520px;
+  max-width: calc(100vw - 16px);
+  overflow: hidden;
+  border: 1px solid var(--iv-border-strong);
+  border-radius: var(--iv-radius-md);
+  background: var(--iv-bg-raised);
+  box-shadow: var(--iv-shadow-overlay);
+  transition:
+    opacity var(--iv-duration-fast) var(--iv-ease-out),
+    transform var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-change-card[data-starting-style],
+.iv-change-card[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.97);
+}
+
+.iv-change-card__label {
+  padding: var(--iv-space-2) var(--iv-space-3);
+  border-bottom: 1px solid var(--iv-border);
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+}
+
+.iv-change-card__head {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+  padding: var(--iv-space-2) var(--iv-space-3);
+  font-size: var(--iv-text-sm);
+}
+
+.iv-change-card__head .iv-line-counts {
+  margin-left: auto;
+}
+
+.iv-change-card__name {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--iv-font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iv-change-card__new {
+  flex: none;
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+}
+
+.iv-changed-files {
+  overflow: hidden;
+  border: 1px solid var(--iv-border);
+  border-radius: var(--iv-radius-md);
+  background: var(--iv-bg-raised);
+}
+
+.iv-changed-files__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--iv-space-3);
+  padding: var(--iv-space-2) var(--iv-space-3);
+  background: var(--iv-bg-hover);
+  color: var(--iv-text-muted);
+  font-size: var(--iv-text-sm);
+  line-height: var(--iv-text-sm-lh);
+  font-weight: var(--iv-weight-medium);
+}
+
+.iv-changed-files__row {
+  display: flex;
+  width: 100%;
+  height: 28px;
+  align-items: center;
+  gap: var(--iv-space-2);
+  padding: 0 var(--iv-space-3);
+  border: 0;
+  background: transparent;
+  color: var(--iv-text);
+  font: inherit;
+  font-size: var(--iv-text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.iv-changed-files__row:focus-visible,
+.iv-changed-files__more:focus-visible {
+  outline: 2px solid var(--iv-accent);
+  outline-offset: -2px;
+}
+
+.iv-changed-files__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--iv-tree-icon-size);
+  height: var(--iv-tree-icon-size);
+  color: var(--iv-text-faint);
+}
+
+.iv-changed-files__icon img {
+  display: block;
+  width: var(--iv-tree-icon-size);
+  height: var(--iv-tree-icon-size);
+}
+
+.iv-changed-files__name {
+  flex: none;
+}
+
+/* Cut from the left, so the folder nearest the file stays in view. */
+.iv-changed-files__folder {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--iv-text-faint);
+  font-family: var(--iv-font-mono);
+  font-size: var(--iv-text-xs);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+}
+
+.iv-changed-files__more {
+  display: block;
+  width: 100%;
+  height: 28px;
+  border: 0;
+  background: transparent;
+  color: var(--iv-text-faint);
+  font: inherit;
+  font-size: var(--iv-text-sm);
+  cursor: pointer;
+}
