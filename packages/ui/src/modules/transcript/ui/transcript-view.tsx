@@ -7,6 +7,7 @@ import {
   FailureHeader,
   FailureSkeleton,
 } from "../../../core/components/failure-state/failure-state.tsx"
+import { Icon } from "../../../core/components/icon/icon.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
 import { shownRows, type TranscriptRow as RowData } from "../rules/turns.ts"
 import { useLoadBefore } from "../hooks/use-load-before.ts"
@@ -29,12 +30,14 @@ export function TranscriptView({
   live = false,
   sessionGone = false,
   background = [],
+  firstWorktreePending = false,
 }: {
   sessionId: string
   live?: boolean
   sessionGone?: boolean
   // The tasks the agent rests on; the fold under the last turn lists them.
   background?: ReadonlyArray<BackgroundTask>
+  firstWorktreePending?: boolean
 }) {
   const { loaded, failed, hasBefore, prepended, rows, oldestId } = useAtomValue(
     transcriptOf(sessionId).view,
@@ -42,6 +45,11 @@ export function TranscriptView({
   const retry = useAtomRefresh(transcriptOf(sessionId).list.status)
   const loadItemsBefore = useAtomSet(loadItemsBeforeAtom)
   const shown = useMemo(() => shownRows(rows, live), [rows, live])
+  const first = shown[0]
+  const firstItem = useAtomValue(
+    transcriptOf(sessionId).list.item(first?.type === "item" ? first.id : ""),
+  )
+  const folderLineDue = firstWorktreePending && firstItem?.type !== "working_folder"
   const liveId = live ? shown.findLast((row) => row.type === "work")?.id : undefined
   const firstIndex = FIRST_ITEM_INDEX - prepended
   const restored = useRestoredPlace({ sessionId, loaded, firstIndex })
@@ -80,8 +88,8 @@ export function TranscriptView({
           : { initialTopMostItemIndex: { index: "LAST", align: "end" } as const })}
         computeItemKey={(_, row) => row.id}
         totalListHeightChanged={totalListHeightChanged}
-        components={{ Footer: TranscriptFooter }}
-        context={{ sessionId, background }}
+        components={{ Header: TranscriptHeader, Footer: TranscriptFooter }}
+        context={{ sessionId, background, folderLineDue }}
         rangeChanged={rangeChanged}
         startReached={startReached}
         itemContent={(_, row) => (
@@ -115,11 +123,29 @@ function RowContent({ sessionId, row, live }: { sessionId: string; row: RowData;
   )
 }
 
-function TranscriptFooter({
-  context,
-}: {
-  context?: { sessionId: string; background: ReadonlyArray<BackgroundTask> }
-}) {
+type ListContext = {
+  sessionId: string
+  background: ReadonlyArray<BackgroundTask>
+  folderLineDue: boolean
+}
+
+function TranscriptHeader({ context }: { context?: ListContext }) {
+  if (!context?.folderLineDue) return null
+  return (
+    <div className="iv-transcript__column" data-testid="preparing-worktree">
+      <div className="iv-transcript__item">
+        <div className="iv-transcript__folder-due">
+          <Icon name="loader" size={14} />
+          <Text size="sm" tone="muted">
+            Creating a worktree…
+          </Text>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function TranscriptFooter({ context }: { context?: ListContext }) {
   return (
     <>
       {context && <BackgroundFold sessionId={context.sessionId} tasks={context.background} />}

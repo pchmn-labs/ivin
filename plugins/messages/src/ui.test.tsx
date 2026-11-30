@@ -88,10 +88,12 @@ const worktree = {
   cause: "creation" as const,
 }
 
-test("a new worktree names its branch and folder", async () => {
+test("a new worktree names its branch, and its folder once unfolded", async () => {
   await mount({ ...worktree, worktreesIgnored: true })
   await expect.element(page.getByText("Started in a new worktree on")).toBeVisible()
   await expect.element(page.getByText("feat/login")).toBeVisible()
+  expect(page.getByText("/repo/.worktrees/feat-login").query()).toBeNull()
+  await page.getByText("Started in a new worktree on").click()
   await expect.element(page.getByText("/repo/.worktrees/feat-login")).toBeVisible()
   expect(page.getByText(/not ignored by git/).query()).toBeNull()
 })
@@ -137,5 +139,6 @@ test("a branch picked in the branch picker names the branch and the folder it is
   })
   await expect.element(page.getByText("Switched to")).toBeVisible()
   await expect.element(page.getByText("fix/typo")).toBeVisible()
+  await page.getByText("Switched to").click()
   await expect.element(page.getByText("/repo", { exact: true })).toBeVisible()
 })

@@ -11,6 +11,7 @@ export function Disclosure({
   defaultOpen = false,
   variant = "default",
   actions,
+  lead,
   "data-testid": testId,
 }: DisclosureProps) {
   const [open, setOpen] = useState(defaultOpen)
@@ -28,10 +29,19 @@ export function Disclosure({
         // Chromium shows the focus ring on a clicked summary; only the keyboard should focus it.
         onMouseDown={(event) => event.preventDefault()}
       >
-        {variant !== "row" && (
-          <span className="iv-disclosure__chevron">
-            <Icon name="chevron-right" size={12} />
+        {lead !== undefined ? (
+          <span className="iv-disclosure__lead">
+            <span className="iv-disclosure__lead-icon">{lead}</span>
+            <span className="iv-disclosure__chevron">
+              <Icon name="chevron-right" size={12} />
+            </span>
           </span>
+        ) : (
+          variant !== "row" && (
+            <span className="iv-disclosure__chevron">
+              <Icon name="chevron-right" size={12} />
+            </span>
+          )
         )}
         {typeof summary === "function" ? summary(open) : summary}
       </summary>

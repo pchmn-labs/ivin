@@ -25,6 +25,38 @@
   rotate: 90deg;
 }
 
+.iv-disclosure__lead {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  /* The icons would otherwise sit on a text line box and drop below the label's centre. */
+  line-height: 0;
+}
+
+.iv-disclosure__lead > * {
+  display: inline-flex;
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--iv-duration-fast) ease-out,
+    rotate var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-disclosure__lead > .iv-disclosure__chevron {
+  opacity: 0;
+}
+
+.iv-disclosure__summary:is(:hover, :focus-visible) .iv-disclosure__lead-icon,
+.iv-disclosure[open] > .iv-disclosure__summary .iv-disclosure__lead-icon {
+  opacity: 0;
+}
+
+.iv-disclosure__summary:is(:hover, :focus-visible) .iv-disclosure__lead > .iv-disclosure__chevron,
+.iv-disclosure[open] > .iv-disclosure__summary .iv-disclosure__lead > .iv-disclosure__chevron {
+  opacity: 1;
+}
+
 .iv-disclosure__body {
   padding-top: var(--iv-space-2);
 }
@@ -44,7 +76,39 @@
   color: var(--iv-text-muted);
 }
 
-.iv-disclosure--section > .iv-disclosure__body {
+.iv-disclosure--section > .iv-disclosure__lead {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  /* The icons would otherwise sit on a text line box and drop below the label's centre. */
+  line-height: 0;
+}
+
+.iv-disclosure__lead > * {
+  display: inline-flex;
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--iv-duration-fast) ease-out,
+    rotate var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-disclosure__lead > .iv-disclosure__chevron {
+  opacity: 0;
+}
+
+.iv-disclosure__summary:is(:hover, :focus-visible) .iv-disclosure__lead-icon,
+.iv-disclosure[open] > .iv-disclosure__summary .iv-disclosure__lead-icon {
+  opacity: 0;
+}
+
+.iv-disclosure__summary:is(:hover, :focus-visible) .iv-disclosure__lead > .iv-disclosure__chevron,
+.iv-disclosure[open] > .iv-disclosure__summary .iv-disclosure__lead > .iv-disclosure__chevron {
+  opacity: 1;
+}
+
+.iv-disclosure__body {
   padding-top: 0;
 }
 
@@ -68,7 +132,39 @@
   margin-left: auto;
 }
 
-.iv-disclosure--panel > .iv-disclosure__body {
+.iv-disclosure--panel > .iv-disclosure__lead {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  /* The icons would otherwise sit on a text line box and drop below the label's centre. */
+  line-height: 0;
+}
+
+.iv-disclosure__lead > * {
+  display: inline-flex;
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--iv-duration-fast) ease-out,
+    rotate var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-disclosure__lead > .iv-disclosure__chevron {
+  opacity: 0;
+}
+
+.iv-disclosure__summary:is(:hover, :focus-visible) .iv-disclosure__lead-icon,
+.iv-disclosure[open] > .iv-disclosure__summary .iv-disclosure__lead-icon {
+  opacity: 0;
+}
+
+.iv-disclosure__summary:is(:hover, :focus-visible) .iv-disclosure__lead > .iv-disclosure__chevron,
+.iv-disclosure[open] > .iv-disclosure__summary .iv-disclosure__lead > .iv-disclosure__chevron {
+  opacity: 1;
+}
+
+.iv-disclosure__body {
   padding-top: 0;
 }
 
@@ -81,7 +177,39 @@
   color: var(--iv-text-muted);
 }
 
-.iv-disclosure--row > .iv-disclosure__body {
+.iv-disclosure--row > .iv-disclosure__lead {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  /* The icons would otherwise sit on a text line box and drop below the label's centre. */
+  line-height: 0;
+}
+
+.iv-disclosure__lead > * {
+  display: inline-flex;
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--iv-duration-fast) ease-out,
+    rotate var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-disclosure__lead > .iv-disclosure__chevron {
+  opacity: 0;
+}
+
+.iv-disclosure__summary:is(:hover, :focus-visible) .iv-disclosure__lead-icon,
+.iv-disclosure[open] > .iv-disclosure__summary .iv-disclosure__lead-icon {
+  opacity: 0;
+}
+
+.iv-disclosure__summary:is(:hover, :focus-visible) .iv-disclosure__lead > .iv-disclosure__chevron,
+.iv-disclosure[open] > .iv-disclosure__summary .iv-disclosure__lead > .iv-disclosure__chevron {
+  opacity: 1;
+}
+
+.iv-disclosure__body {
   padding-left: 22px;
 }
 

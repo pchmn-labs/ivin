@@ -49,12 +49,14 @@ export const sendMessageAtom = serverRuntime
           }
         })
 
+      const makesWorktree = session?.started === false && workingFolder?.kind === "new_worktree"
       const lastId = get.registry.get(transcript.list.ids).at(-1)
       const last = lastId === undefined ? undefined : yield* transcript.list.get(lastId)
       const shown: TranscriptItem = {
         ...unsent,
         sessionId,
-        position: (last?.position ?? -1) + 1,
+        // Position 0 goes to the worktree's folder line, which the server stores before the message.
+        position: (last?.position ?? -1) + (makesWorktree ? 2 : 1),
         at: Date.now(),
         type: "message",
         role: "user",
@@ -66,6 +68,12 @@ export const sendMessageAtom = serverRuntime
         }
       })
       rememberSentImages(images)
+      const setStatus = (from: Session["status"], to: Session["status"]) =>
+        Effect.gen(function* () {
+          const current = yield* sessions.get(sessionId)
+          if (current?.status === from) yield* sessions.upsert([{ ...current, status: to }])
+        })
+      const statusBefore = session?.status ?? "idle"
 
       const update = working
         ? {
@@ -74,9 +82,19 @@ export const sendMessageAtom = serverRuntime
             reconcile: (answer: Session) => sessions.upsert([answer]),
           }
         : {
-            apply: transcript.list.upsert([shown]),
+            apply: transcript.list
+              .upsert([shown])
+              .pipe(
+                Effect.andThen(
+                  makesWorktree ? setStatus(statusBefore, "preparing_worktree") : Effect.void,
+                ),
+              ),
             // The server may have stored the message already, and its item then replaced the shown one.
-            rollback: removeShown,
+            rollback: removeShown.pipe(
+              Effect.andThen(
+                makesWorktree ? setStatus("preparing_worktree", statusBefore) : Effect.void,
+              ),
+            ),
             reconcile: (answer: Session) =>
               sessions
                 .upsert([answer])
