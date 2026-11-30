@@ -82,6 +82,13 @@ const read = (text: string | null, defaults: Settings): Settings => {
         "removeOnTabClose",
         defaults.worktrees.removeOnTabClose,
       ),
+      newSessionFolder: choiceOf(
+        file,
+        "worktrees",
+        "newSessionFolder",
+        Settings.fields.worktrees.fields.newSessionFolder.literals,
+        defaults.worktrees.newSessionFolder,
+      ),
     },
     files: {
       folderIcons: booleanOf(file, "files", "folderIcons", defaults.files.folderIcons),

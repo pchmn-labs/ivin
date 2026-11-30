@@ -451,7 +451,7 @@ The server reads `settings.json` and streams it (`setting.watch`). `setting.get`
 ```jsonc
 {
   "tabs": { "stopAgentOnClose": true, "newTabPosition": "end" }, // or "afterCurrent"
-  "worktrees": { "removeOnTabClose": true },
+  "worktrees": { "removeOnTabClose": true, "newSessionFolder": "checkout" }, // or "newWorktree"
   "files": { "folderIcons": true },
   "window": { "layout": "panels" }, // or "plane"
   "sidebar": { "layout": "strip" }, // or "rail"

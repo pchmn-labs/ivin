@@ -15,7 +15,7 @@ test("a setting in the file replaces its default, and one left out falls back to
   const off = {
     settings: {
       tabs: { stopAgentOnClose: false, newTabPosition: "afterCurrent" as const },
-      worktrees: { removeOnTabClose: false },
+      worktrees: { removeOnTabClose: false, newSessionFolder: "checkout" as const },
       files: { folderIcons: false },
       window: { layout: "plane" as const },
       sidebar: { layout: "rail" as const },
@@ -27,6 +27,7 @@ test("a setting in the file replaces its default, and one left out falls back to
   const text = `{
     // keep agents running
     "tabs": { "stopAgentOnClose": false, "newTabPosition": "afterCurrent" },
+    "worktrees": { "newSessionFolder": "newWorktree" },
     "files": { "folderIcons": false },
     "window": { "layout": "plane" },
     "sidebar": { "layout": "rail" },
@@ -36,7 +37,7 @@ test("a setting in the file replaces its default, and one left out falls back to
   expect(readWithDefaults(off, text)).toEqual({
     settings: {
       tabs: { stopAgentOnClose: false, newTabPosition: "afterCurrent" as const },
-      worktrees: { removeOnTabClose: true },
+      worktrees: { removeOnTabClose: true, newSessionFolder: "newWorktree" },
       files: { folderIcons: false },
       window: { layout: "plane" },
       sidebar: { layout: "rail" },

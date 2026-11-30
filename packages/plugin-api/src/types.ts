@@ -47,7 +47,10 @@ export interface Settings {
     readonly stopAgentOnClose: boolean
     readonly newTabPosition: "end" | "afterCurrent"
   }
-  readonly worktrees: { readonly removeOnTabClose: boolean }
+  readonly worktrees: {
+    readonly removeOnTabClose: boolean
+    readonly newSessionFolder: "checkout" | "newWorktree"
+  }
   readonly files: { readonly folderIcons: boolean }
   readonly window: { readonly layout: "panels" | "plane" }
   readonly sidebar: { readonly layout: "rail" | "strip" }

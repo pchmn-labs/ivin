@@ -89,7 +89,7 @@ test("an unknown setting exits 1 with the known ones, and the file is untouched"
   expect(run.code).toBe(1)
   expect(run.stderr).toContain('No setting is named "tabs.nope"')
   expect(run.stderr).toContain(
-    "tabs.stopAgentOnClose, tabs.newTabPosition, worktrees.removeOnTabClose, files.folderIcons",
+    "tabs.stopAgentOnClose, tabs.newTabPosition, worktrees.removeOnTabClose, worktrees.newSessionFolder, files.folderIcons",
   )
   expect(run.file).toBe(text)
 }, 10_000)
