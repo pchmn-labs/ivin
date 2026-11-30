@@ -6,15 +6,11 @@ export const childPath = (folder: string, name: string) =>
 export const treeRows = (
   listed: ReadonlyMap<string, ReadonlyArray<FolderEntry>>,
   open: ReadonlySet<string>,
-  {
-    showIgnored,
-    statuses,
-  }: { readonly showIgnored: boolean; readonly statuses: ReadonlyMap<string, GitFileStatus> },
+  statuses: ReadonlyMap<string, GitFileStatus>,
 ): ReadonlyArray<TreeRow> => {
   const rows: TreeRow[] = []
   const add = (folder: string, depth: number) => {
     for (const entry of listed.get(folder) ?? []) {
-      if (entry.ignored && !showIgnored) continue
       const path = childPath(folder, entry.name)
       const status: TreeRowStatus | undefined = entry.ignored ? "ignored" : statuses.get(path)
       const row = { id: path, name: entry.name, depth, ...(status !== undefined && { status }) }

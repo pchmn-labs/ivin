@@ -144,19 +144,12 @@ test("Go to file shows a listing that failed with Retry, and lists again on Retr
   await expect.element(page.getByText("4 files")).toBeVisible()
 })
 
-test("the eye button shows what git ignores, marked as ignored, and hides it again", async () => {
+test("the tree shows what git ignores, marked as ignored", async () => {
   await mount(makeServer())
-  await expect.element(item("dist")).not.toBeInTheDocument()
-
-  await page.getByRole("button", { name: "Show ignored files" }).click()
   await expect.element(item("dist")).toHaveAttribute("data-status", "ignored")
   await expect.element(item(".env")).toBeVisible()
   await item("dist").click()
   await expect.element(item("bundle.js")).toHaveAttribute("data-status", "ignored")
-
-  await page.getByRole("button", { name: "Hide ignored files" }).click()
-  await expect.element(item("dist")).not.toBeInTheDocument()
-  await expect.element(item(".env")).not.toBeInTheDocument()
 })
 
 test("the filter keeps the files whose name holds the text, in every folder, opened", async () => {
