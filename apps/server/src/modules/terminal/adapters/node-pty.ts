@@ -1,4 +1,4 @@
-import { chmodSync, existsSync } from "node:fs"
+import { accessSync, chmodSync, constants, existsSync, statSync } from "node:fs"
 import { createRequire } from "node:module"
 import { dirname, join } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
@@ -37,6 +37,12 @@ const loadNodePty = Effect.tryPromise({
   },
   catch: failed,
 })
+
+// On Linux node-pty reports a missing shell as output and an exit, which reads as a shell that ran.
+const checkLaunchable = (command: string, cwd: string) => {
+  if (!statSync(cwd).isDirectory()) throw new Error(`${cwd} is not a folder`)
+  if (command.includes("/")) accessSync(command, constants.X_OK)
+}
 
 const signalGroup = (pid: number, signal: NodeJS.Signals) => {
   try {
@@ -84,14 +90,16 @@ export const layerNodePty = Layer.effect(Pty)(
           let markExited = () => {}
           const exited = new Promise<void>((resolve) => (markExited = resolve))
           const pty = yield* Effect.try({
-            try: () =>
-              spawn(options.command, [...options.args], {
+            try: () => {
+              checkLaunchable(options.command, options.cwd)
+              return spawn(options.command, [...options.args], {
                 name: "xterm-256color",
                 cwd: options.cwd,
                 env: options.env,
                 cols: Math.max(1, options.cols),
                 rows: Math.max(1, options.rows),
-              }),
+              })
+            },
             catch: failed,
           })
           pty.onData(onData)

@@ -13,7 +13,7 @@ import { layerServices } from "./handlers.ts"
 import { newDatabase, withServer as withTestServer, type Client } from "./test-server.ts"
 
 // Real shells and git: a test takes about a second alone, and the whole suite slows it down.
-vi.setConfig({ testTimeout: 15_000 })
+vi.setConfig({ testTimeout: 30_000 })
 
 const turn: readonly HarnessOutput[] = [
   { type: "status", status: "running", raw: null },
@@ -142,7 +142,7 @@ test("a terminal keeps the folder it opened in after a cd, and is found again by
 })
 
 test("closing a terminal ends what runs in it", async () => {
-  const { closed, pid, alivePids } = await withServer((client) =>
+  const { closed, pid } = await withServer((client) =>
     Effect.gen(function* () {
       const sessionId = yield* newSession(client)
       const terminal = yield* openTerminal(client, sessionId)
@@ -158,13 +158,13 @@ test("closing a terminal ends what runs in it", async () => {
         Effect.timeout("10 seconds"),
       )
       yield* client["terminal.close"]({ terminalId: terminal.id })
-      const alivePids = [alive(pid)]
-      return { closed: yield* terminalsOf(client, sessionId), pid, alivePids, busy }
+      return { closed: yield* terminalsOf(client, sessionId), pid, busy }
     }),
   )
 
   expect(pid).toBeGreaterThan(0)
-  expect(alivePids).toEqual([false])
+  // Where the shell does not pass the hangup on (dash), the kernel sends it to the job once the shell is gone.
+  await expect.poll(() => alive(pid), { timeout: 5_000 }).toBe(false)
   expect(closed).toEqual([])
 })
 

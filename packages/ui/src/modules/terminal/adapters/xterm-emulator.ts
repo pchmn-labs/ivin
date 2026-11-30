@@ -40,7 +40,7 @@ export const createXtermEmulator = ({
   openLink,
 }: TerminalEmulatorOptions): TerminalEmulator => {
   const term = new Terminal({
-    fontFamily: token("--iv-font-mono"),
+    fontFamily: token("--iv-font-terminal"),
     fontSize: 12,
     lineHeight: 1.4,
     cursorBlink: true,
