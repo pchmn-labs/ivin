@@ -22,6 +22,7 @@ It replaces a fork of MonoCode that grew to 167 commits, 54 features and 142 tou
 | UI | React + TypeScript | What agents write best; plugin UI is just React components |
 | Terminal | xterm.js 6, with `node-pty` in the server | The PTY only speaks bytes over RPC, so the emulator stays behind one adapter in the UI ([ADR-0021](../adr/0021-the-terminal-emulator-is-xterm-js-and-its-shell-runs-in-the-server-through-node-pty.md)) |
 | Code view | CodeMirror 6 | Viewport rendering and incremental parsing keep a large file responsive; each language package loads only when a file of its language opens. One setup (`core/components/code-view`) for reading, editing and diffs |
+| TypeScript help | `tsgo --lsp` from the project, run by the server; `@codemirror/lsp-client` in the window | The server relays the language server's JSON-RPC over RPC, as it does a terminal's bytes, and only a trusted project's own tsgo runs ([ADR-0022](../adr/0022-the-file-view-gets-typescript-help-from-the-projects-tsgo-run-by-the-server.md)) |
 | UI state | Effect `Atom` (`effect/reactivity`) + `@effect/atom-react` | One model from server to screen: RPC streams feed atoms, components read atoms |
 | Core | Effect v4 (stable since 2026-09-30) | Long-lived processes, streams, cancellation and scoped resources are the harness layer's daily work |
 | Contracts | Effect `Schema` | One definition for RPC payloads, persisted data and transcript parsing |

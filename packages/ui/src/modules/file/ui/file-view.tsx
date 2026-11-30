@@ -1,7 +1,7 @@
 import { RegistryContext, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { FileNotRead } from "@ivin/contracts/file"
 import { Cause } from "effect"
-import { useContext, useEffect, useState, type ReactNode } from "react"
+import { useContext, useEffect, useMemo, useState, type ReactNode } from "react"
 import { AsyncResult } from "effect/reactivity"
 import { Button } from "../../../core/components/button/button.tsx"
 import { CodeView } from "../../../core/components/code-view/code-view.tsx"
@@ -12,6 +12,8 @@ import { Text } from "../../../core/components/text/text.tsx"
 import { errorTag } from "../../../shared/rules/error-tag.ts"
 import { useCommandHandler } from "../../command/hooks/use-command-handler.ts"
 import { editorExtensionsAtom } from "../../plugin/atoms/contributions.ts"
+import { useLanguageServer } from "../../language-server/hooks/use-language-server.ts"
+import { LanguageNoticeBar } from "../../language-server/ui/language-notice.tsx"
 import { fileContentOf } from "../atoms/read-file.ts"
 import { fileEditOf } from "../atoms/file-edit.ts"
 import { fileScrollOf } from "../atoms/file-scroll.ts"
@@ -53,10 +55,15 @@ export function FileView({
   useEffect(() => () => registry.set(shownLinesAtom, undefined), [registry, shownLinesAtom])
   const editAtom = fileEditOf(sessionId, workingFolder, path)
   const edit = useAtomValue(editAtom)
-  const extensions = useAtomValue(editorExtensionsAtom)
+  const pluginExtensions = useAtomValue(editorExtensionsAtom)
   const write = useAtomSet(writeFileAtom)
   const save = (force = false) => write({ sessionId, workingFolder, path, force })
   const outside = isOutsidePath(path)
+  const language = useLanguageServer({ sessionId, workingFolder, path, enabled: !outside })
+  const extensions = useMemo(
+    () => [pluginExtensions, language.extensions],
+    [pluginExtensions, language.extensions],
+  )
   const [svgShown, setSvgShown] = useState<SvgShown>("image")
 
   const read =
@@ -151,6 +158,9 @@ export function FileView({
               extensions={extensions}
               {...(shownLines && { shownLines })}
             />
+            {language.notice !== null && (
+              <LanguageNoticeBar notice={language.notice} onHide={language.dismiss} />
+            )}
           </>
         )}
       </div>

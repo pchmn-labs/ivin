@@ -132,6 +132,13 @@ import { layerTerminalPorts } from "../modules/terminal/usecases/terminal-ports.
 import { terminalOutput } from "../modules/terminal/usecases/terminal-output.ts"
 import { watchTerminals } from "../modules/terminal/usecases/watch-terminals.ts"
 import { writeTerminal } from "../modules/terminal/usecases/write-terminal.ts"
+import { layerChildProcessLauncher } from "../modules/language-server/adapters/child-process-launcher.ts"
+import { layerFsTsgoFinder } from "../modules/language-server/adapters/fs-tsgo-finder.ts"
+import {
+  layerLanguageServers,
+  LanguageServers,
+} from "../modules/language-server/usecases/language-servers.ts"
+import { layerLanguageServerFiles } from "./language-server-files.ts"
 import { layerGitCli } from "../modules/worktree/adapters/git-cli.ts"
 import { layerFirstMessageReading } from "../modules/session/usecases/first-message-reading.ts"
 import { layerOriginFetch } from "../modules/worktree/usecases/origin-fetch.ts"
@@ -152,6 +159,7 @@ export const layerServicesWith = (sessionRuns: typeof layerSessionRuns) =>
     layerProjectPluginUpdates,
     layerProjectPluginLock,
     layerUiHalfPermissions,
+    layerLanguageServers,
   ).pipe(
     Layer.provideMerge(Layer.mergeAll(layerWorktreeCleanup, layerImageCompression)),
     Layer.provideMerge(Layer.mergeAll(layerSessionTabs, layerSessionsWithTab)),
@@ -161,6 +169,9 @@ export const layerServicesWith = (sessionRuns: typeof layerSessionRuns) =>
     Layer.provideMerge(layerPluginProjects),
     Layer.provideMerge(layerSessionFeed),
     Layer.provideMerge(layerOriginFetch),
+    Layer.provideMerge(
+      Layer.mergeAll(layerLanguageServerFiles, layerFsTsgoFinder, layerChildProcessLauncher),
+    ),
     Layer.provideMerge(Layer.mergeAll(layerChangeFeed, layerCommittedListings)),
     Layer.provideMerge(layerSharedFolderWatch),
     Layer.provideMerge(layerTerminalPorts),
@@ -309,6 +320,14 @@ export const handlers = Rpcs.toLayer(
       "terminal.close": ({ terminalId }) => closeTerminal(terminalId),
       "terminal.watch": ({ sessionId }) => watchTerminals(sessionId),
       "terminal.output": ({ terminalId }) => terminalOutput(terminalId),
+      "languageServer.resolve": ({ sessionId, path }) =>
+        Effect.flatMap(LanguageServers, (servers) => servers.resolve(sessionId, path)),
+      "languageServer.messages": ({ serverId }) =>
+        Stream.unwrap(Effect.map(LanguageServers, (servers) => servers.messages(serverId))),
+      "languageServer.send": ({ serverId, data }) =>
+        Effect.flatMap(LanguageServers, (servers) => servers.send(serverId, data)),
+      "languageServer.show": ({ serverId, viewId, shown }) =>
+        Effect.flatMap(LanguageServers, (servers) => servers.show(serverId, viewId, shown)),
       "file.listFolder": ({ sessionId, path }) => listFolder(sessionId, path),
       "file.readFile": ({ sessionId, path }) => readFile(sessionId, path),
       "file.readOutsideFile": ({ sessionId, path }) => readOutsideFile(sessionId, path),

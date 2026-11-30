@@ -3,6 +3,7 @@ import { AnnotationRpcs } from "./annotation.ts"
 import { CliRpcs } from "./cli.ts"
 import { FileRpcs } from "./file.ts"
 import { KeybindingRpcs } from "./keybinding.ts"
+import { LanguageServerRpcs } from "./language-server.ts"
 import { LogRpcs } from "./log.ts"
 import { PluginRpcs } from "./plugin.ts"
 import { ProjectRpcs } from "./project.ts"
@@ -19,6 +20,7 @@ export const Rpcs = ServerRpcs.merge(
   CliRpcs,
   FileRpcs,
   KeybindingRpcs,
+  LanguageServerRpcs,
   LogRpcs,
   PluginRpcs,
   ProjectRpcs,

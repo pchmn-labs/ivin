@@ -12,6 +12,7 @@
     "./log": "./src/log.ts",
     "./plugin": "./src/plugin.ts",
     "./plugin-fetch": "./src/plugin-fetch.ts",
+    "./language-server": "./src/language-server.ts",
     "./project": "./src/project.ts",
     "./rpcs": "./src/rpcs.ts",
     "./server": "./src/server.ts",

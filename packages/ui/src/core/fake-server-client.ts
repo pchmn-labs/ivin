@@ -58,6 +58,11 @@ import {
   type UserSettings,
 } from "@ivin/contracts/setting"
 import type { ProjectTabs, SubView, TabSubViews } from "@ivin/contracts/tab"
+import {
+  type LanguageServerEvent,
+  LanguageServerNotFound,
+  type LanguageServerResolution,
+} from "@ivin/contracts/language-server"
 import { TerminalNotFound, type Terminal, type TerminalOutput } from "@ivin/contracts/terminal"
 import type {
   ImageData,
@@ -222,6 +227,20 @@ export interface FakeServer {
   readonly setUserSettings: (state: UserSettings) => void
   readonly shell: FakeShell
   readonly terminals: FakeTerminals
+  readonly languageServer: FakeLanguageServer
+}
+
+export interface FakeLanguageServer {
+  // What `languageServer.resolve` answers, by path; `none` when missing here.
+  readonly resolutions: Map<string, LanguageServerResolution>
+  // Streams an event to the `languageServer.messages` calls running now; a message is kept for the
+  // next call when none runs.
+  readonly emit: (event: LanguageServerEvent) => void
+  onSend: ((data: string) => void) | null
+  // Makes `languageServer.messages` fail as a server the process no longer knows.
+  unknown: boolean
+  readonly sent: Array<string>
+  readonly shows: Array<{ readonly viewId: string; readonly shown: boolean }>
 }
 
 export interface FakeTerminals {
@@ -397,6 +416,20 @@ export const makeFakeServer = (
   const terminalOutputs = Effect.runSync(PubSub.unbounded<{ id: string; event: TerminalOutput }>())
   const emitOutput = (id: string, event: TerminalOutput) =>
     Effect.runSync(PubSub.publish(terminalOutputs, { id, event }))
+  const languageEvents = Effect.runSync(PubSub.unbounded<LanguageServerEvent>())
+  let languageListeners = 0
+  const unheardMessages: Array<LanguageServerEvent> = []
+  const languageServer: FakeLanguageServer = {
+    resolutions: new Map(),
+    emit: (event) => {
+      if (languageListeners === 0 && event._tag === "message") unheardMessages.push(event)
+      else void Effect.runSync(PubSub.publish(languageEvents, event))
+    },
+    onSend: null,
+    unknown: false,
+    sent: [],
+    shows: [],
+  }
   const terminals: FakeTerminals = {
     list: (sessionId) => [...terminalList.values()].filter((t) => t.sessionId === sessionId),
     add: (sessionId, change) => {
@@ -1461,6 +1494,40 @@ export const makeFakeServer = (
             : Stream.fail(new TerminalNotFound({ terminalId })),
         ),
       ),
+    "languageServer.resolve": ({ path }: { path: string }) =>
+      Effect.succeed(
+        languageServer.resolutions.get(path) ?? {
+          _tag: "unavailable" as const,
+          reason: "none" as const,
+        },
+      ),
+    "languageServer.messages": ({ serverId }: { serverId: string }) =>
+      Stream.unwrap(
+        Effect.suspend(() =>
+          languageServer.unknown
+            ? Effect.fail(new LanguageServerNotFound({ serverId }))
+            : Effect.void,
+        ).pipe(
+          Effect.andThen(
+            Effect.map(PubSub.subscribe(languageEvents), (subscription) => {
+              languageListeners++
+              for (const event of unheardMessages.splice(0)) {
+                Effect.runSync(PubSub.publish(languageEvents, event))
+              }
+              return Stream.fromSubscription(subscription).pipe(
+                Stream.ensuring(Effect.sync(() => void languageListeners--)),
+              )
+            }),
+          ),
+        ),
+      ),
+    "languageServer.send": ({ data }: { data: string }) =>
+      Effect.sync(() => {
+        languageServer.sent.push(data)
+        languageServer.onSend?.(data)
+      }),
+    "languageServer.show": ({ viewId, shown }: { viewId: string; shown: boolean }) =>
+      Effect.sync(() => void languageServer.shows.push({ viewId, shown })),
     "worktree.list": ({ projectPath }: { projectPath: string }) =>
       listingFailure === null
         ? Effect.sync(() => [...worktrees])
@@ -1895,6 +1962,7 @@ export const makeFakeServer = (
     },
     subViews,
     terminals,
+    languageServer,
   }
   return fake
 }
