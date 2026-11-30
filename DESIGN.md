@@ -310,12 +310,12 @@ The palette is green-tinted neutrals, one yew-green accent, an amber and a curso
 - **Forest Ground** (`--iv-bg`): the window, the main area and the transcript.
 - **Card Ground** (`--iv-bg-card`): the sidebar, the sub-views beside the chat and the tab bar of One plane. In both themes it is a step darker than the ground; in dark it shares the deep ground's tone.
 - **Window Ground** (`--iv-bg-window`): the ground under the two cards of Two panels, darker than both, near black in dark and a deeper moss in light.
-- **Deep Ground** (`--iv-bg-subtle`): code blocks, subtle blocks and table headers.
-- **Raised Ground** (`--iv-bg-raised`): controls, the composer, the action sheet, menus, tooltips and dialogs.
-- **Hover Wash / Active Wash** (`--iv-bg-hover`, `--iv-bg-active`): translucent washes (green in dark, olive in light) for hover, press, the selected row, the selected option, the highlighted menu item and inline code.
+- **Deep Ground** (`--iv-bg-subtle`): code blocks and subtle blocks.
+- **Raised Ground** (`--iv-bg-raised`): Markdown tables, controls, the composer, the action sheet, menus, tooltips and dialogs.
+- **Hover Wash / Active Wash** (`--iv-bg-hover`, `--iv-bg-active`): translucent washes (green in dark, olive in light) for hover, press, the selected row, the selected option, the highlighted menu item, inline code and a Markdown table's header row.
 - **Hairline / Strong Hairline** (`--iv-border`, `--iv-border-strong`): dividers, the cards of Two panels and block borders (hairline); controls, overlays, the composer and the action sheet, and scrollbar thumbs (strong).
 - **Text / Muted / Faint** (`--iv-text`, `--iv-text-muted`, `--iv-text-faint`): primary copy; secondary copy, ghost buttons and the composer's run options button; metadata, group labels, key hints, placeholders, timestamps and the idle status.
-- **Prose** (`--iv-text-prose`): the transcript's prose: the user's messages, the agent's sentences and its Markdown answer. In dark it is slightly dimmer than Text, to soften the contrast of long text on the dark background; in light it equals Text. Image chips in the transcript keep Text; a tool call's name and argument are faint.
+- **Prose** (`--iv-text-prose`): the transcript's prose: the user's messages, the agent's sentences and its Markdown answer. In dark it is slightly dimmer than Text, to soften the contrast of long text on the dark background; in light it equals Text. Image chips in the transcript and the first column of a Markdown table keep Text; a tool call's name and argument are faint.
 
 ### Named Rules
 **The One Accent Rule.** Yew green marks focus, selection, the primary action and "working". It never decorates. Inside the transcript, a running turn's ring takes the faint text colour of its line.
@@ -337,7 +337,7 @@ The palette is green-tinted neutrals, one yew-green accent, an amber and a curso
 - **Title** (600, 14px/20px): the project name at the head of the session list and level-3/4 Markdown headings.
 - **Body** (400, 13px/20px): the default for the whole app: row titles, options, controls, the composer.
 - **Transcript Body** (400, 14px/24px): the user's message, the agent's text and the Markdown answer in the transcript.
-- **Label** (500, 12px/16px): small buttons, field labels, tooltips, status labels, the session title in the main title bar, the composer's run options button, tool arguments and a failed tool's status.
+- **Label** (500, 12px/16px): small buttons, field labels, tooltips, status labels, the session title in the main title bar, the composer's run options button, tool arguments, a failed tool's status and a Markdown table's header row, muted.
 - **Caption** (500, 11px/16px): the session group labels with their counts, the project badge (600), and the key shown on an option list row.
 - **Mono** (400, 12px/20px): code blocks, tool arguments, file paths and the approval detail (clamped to three lines). Inline code is 0.92em. A command on a row (`Text` `code`, a Working panel approval) is 11px mono on the subtle ground in a hairline frame with 4px corners.
 - **Transcript Mono** (400, 13px/20px): tool arguments, file paths, code blocks and other mono text in the transcript. Inline code stays 0.92em of its line.

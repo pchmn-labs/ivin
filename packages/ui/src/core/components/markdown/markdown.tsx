@@ -28,7 +28,7 @@ const InBlock = createContext(false)
 
 export const useInCodeBlock = () => useContext(InBlock)
 
-function MarkdownCode({ node: _node, ...props }: ComponentProps<"pre"> & { node?: unknown }) {
+function MarkdownCode({ node: _node, ...props }: ComponentProps<"pre"> & ExtraProps) {
   const pre = useRef<HTMLPreElement>(null)
   return (
     <div className="iv-markdown__code">
@@ -40,14 +40,24 @@ function MarkdownCode({ node: _node, ...props }: ComponentProps<"pre"> & { node?
   )
 }
 
+function MarkdownTable({ node: _node, ...props }: ComponentProps<"table"> & ExtraProps) {
+  return (
+    <div className="iv-markdown__table">
+      <table {...props} />
+    </div>
+  )
+}
+
+const blockComponents: Components = { pre: MarkdownCode, table: MarkdownTable }
+
 const Block = memo(function Block({ source, linkRendering }: BlockProps) {
   const components: Components = linkRendering
     ? {
-        pre: MarkdownCode,
+        ...blockComponents,
         a: linkRendering.component,
         ...(linkRendering.code && { code: linkRendering.code }),
       }
-    : { pre: MarkdownCode }
+    : blockComponents
   return (
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}
