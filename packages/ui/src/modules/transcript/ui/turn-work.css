@@ -36,8 +36,8 @@
 .iv-turn__live {
   display: block;
   box-sizing: border-box;
-  width: 12px;
-  height: 12px;
+  width: 10px;
+  height: 10px;
   border: 1.5px solid var(--iv-text-faint);
   border-right-color: transparent;
   border-radius: 50%;
