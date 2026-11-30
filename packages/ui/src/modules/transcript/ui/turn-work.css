@@ -1,13 +1,8 @@
-.iv-transcript,
-.iv-turn {
-  --iv-turn-indent: 22px;
-}
-
 .iv-turn__line {
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--iv-space-2);
+  gap: var(--iv-space-1);
   width: 100%;
   min-height: 24px;
   padding: 0;
@@ -69,100 +64,45 @@
   }
 }
 
-.iv-turn__timeline {
-  position: relative;
-  margin: var(--iv-space-1) 0 var(--iv-space-2);
+.iv-turn__steps {
+  margin: var(--iv-space-2) 0;
 }
 
-.iv-turn__timeline::before {
+.iv-turn[data-ended] > .iv-turn__steps {
+  position: relative;
+  padding-left: calc(14px + var(--iv-space-1));
+}
+
+/* Starts 4px under the open chevron, centred on its ink. */
+.iv-turn[data-ended] > .iv-turn__steps::before {
   content: "";
   position: absolute;
-  top: -4px;
-  left: 6.5px;
+  top: -10px;
+  bottom: 0;
+  left: 3.5px;
   width: 1px;
-  height: 10px;
   background: var(--iv-border);
 }
 
-/* The live dot is half the height of an outcome icon, so the line starts higher. */
-.iv-turn[data-live] > .iv-turn__timeline::before {
-  top: -5.5px;
-  height: 11.5px;
-}
-
-.iv-turn__step {
-  position: relative;
-  padding-left: var(--iv-turn-indent);
+.iv-turn[data-outcome="stopped"] > .iv-turn__steps::before,
+.iv-turn[data-outcome="failed"] > .iv-turn__steps::before {
+  left: 6.5px;
 }
 
 .iv-turn__step + .iv-turn__step {
   margin-top: 10px;
 }
 
-.iv-turn__step::before {
-  content: "";
-  position: absolute;
-  top: 9px;
-  left: 4.5px;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--iv-text-faint);
-}
-
-.iv-turn__step[data-failed]::before {
-  background: var(--iv-danger);
-}
-
-.iv-turn__step[data-steer]:not([data-current])::before {
-  background: color-mix(in srgb, var(--iv-text) 40%, var(--iv-bg));
-}
-
-.iv-turn__step[data-current]::before {
-  background: var(--iv-accent);
-  animation: iv-turn-live-ripple var(--iv-duration-pulse) ease-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .iv-turn__step[data-current]::before {
-    animation: none;
-  }
-}
-
-.iv-turn__step:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  top: 17px;
-  /* Stops 3px above the next dot: the 10px between steps, its 9px top, less 3px. */
-  bottom: -16px;
-  left: 6.5px;
-  width: 1px;
-  background: var(--iv-border);
-}
-
-.iv-turn__timeline:has(> .iv-turn__earlier)::before {
-  display: none;
+.iv-turn__step[data-failed] > .iv-turn__summary .iv-turn__mark {
+  color: var(--iv-danger);
 }
 
 .iv-turn__earlier {
-  position: relative;
-  padding: 5px 0 2px var(--iv-turn-indent);
-}
-
-.iv-turn__earlier::before {
-  content: "";
-  position: absolute;
-  /* Centred on the label, which the padding pushes 1.5px below the row's middle. */
-  top: calc(50% + 1.5px - 7.5px);
-  left: 6px;
-  width: 2px;
-  height: 15px;
-  background: radial-gradient(circle, var(--iv-text-faint) 0.9px, transparent 1.15px) 0 0 / 2px 5px
-    repeat-y;
+  padding-bottom: 2px;
 }
 
 .iv-turn__earlier + .iv-turn__step {
-  margin-top: calc(10px - var(--iv-space-1));
+  margin-top: 8px;
 }
 
 .iv-turn__earlier-line {
@@ -257,6 +197,7 @@
 .iv-turn__earlier-line .iv-turn__chevron {
   display: inline-flex;
   grid-area: 1 / 1;
+  justify-self: start;
   transition:
     opacity var(--iv-duration-fast) ease-out,
     rotate var(--iv-duration-fast) var(--iv-ease-out);
@@ -266,8 +207,18 @@
   opacity: 0;
 }
 
+/* Offsets the caret's own padding, so its ink starts where the stack icon's does. */
+.iv-turn__lead > .iv-turn__chevron {
+  margin-left: -2px;
+}
+
+.iv-turn__mark > .iv-turn__live {
+  margin-left: 1px;
+}
+
 .iv-turn__line--toggle:hover .iv-turn__mark,
 .iv-turn__line--toggle:focus-visible .iv-turn__mark,
+.iv-turn__line[aria-expanded="true"] .iv-turn__mark:not([data-state]),
 .iv-turn__summary:hover .iv-turn__mark,
 .iv-turn__summary:focus-visible .iv-turn__mark,
 .iv-turn__summary[aria-expanded="true"] .iv-turn__mark:not([data-state]) {
@@ -342,7 +293,7 @@
   content: "";
   position: absolute;
   top: 13.5px;
-  left: 4.5px;
+  left: 1.5px;
   width: 5px;
   height: 1px;
   background: color-mix(in srgb, var(--iv-text-faint) 40%, var(--iv-border-strong));

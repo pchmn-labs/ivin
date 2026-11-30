@@ -38,7 +38,7 @@ export function AgentRun({
       {!preview && task.prompt !== undefined && <PromptBubble prompt={task.prompt} />}
       {!preview && <RunLine task={task} work={work} />}
       {work.steps.length > 0 && (
-        <div className="iv-turn__timeline">
+        <div className="iv-turn__steps">
           {earlier.length > 0 && (
             <EarlierStepsLine
               steps={earlier}
@@ -91,7 +91,7 @@ function RunLine({ task, work }: { task: TaskItem; work: Work }) {
           ) : (
             <Icon
               name={failed ? "circle-alert" : task.status === "stopped" ? "square" : "check"}
-              size={14}
+              size={failed || task.status === "stopped" ? 14 : 12}
             />
           )}
         </span>

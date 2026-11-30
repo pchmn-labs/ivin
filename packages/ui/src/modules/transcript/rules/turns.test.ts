@@ -155,6 +155,15 @@ test("each sentence starts a step, and calls before any sentence form a first st
   expect(work).toMatchObject({ calls: 3, failed: 1, outcome: "silent" })
 })
 
+test("a thinking or usage item alone does not open a step", () => {
+  const thinking: TranscriptItem = { ...base("k"), type: "thinking", text: "hm" }
+  const work = turnWork("w", [thinking, usage("x"), call("c")], [])
+
+  expect(work.steps.map((step) => step.id)).toEqual(["w:start"])
+  expect(work.steps[0]!.calls).toHaveLength(1)
+  expect(turnWork("w", [thinking, usage("x")], []).steps).toEqual([])
+})
+
 test("the turn is timed from its first item to its last", () => {
   const items = [user("u"), call("c"), text("a"), usage("x")]
   const work = turnWork("w", items.slice(1, 2), items)
@@ -171,11 +180,14 @@ test("a turn without an answer is stopped when interrupted and failed on an erro
   expect(turnWork("w", [call("c")], [user("u"), call("c"), error]).outcome).toBe("failed")
 })
 
-test("while the turn runs only its last step is open; once it ends every step is, up to 8 calls", () => {
+test("while the turn runs only its last step is open; once it ends every step is folded", () => {
   const work = turnWork("w", [text("t1"), call("c1"), text("t2"), call("c2")], [])
 
   expect(work.steps.map((_, index) => stepOpenByDefault(work, index, true))).toEqual([false, true])
-  expect(work.steps.map((_, index) => stepOpenByDefault(work, index, false))).toEqual([true, true])
+  expect(work.steps.map((_, index) => stepOpenByDefault(work, index, false))).toEqual([
+    false,
+    false,
+  ])
 })
 
 test("while the turn runs, the steps before its last 3 are earlier steps; once it ends, none are", () => {
@@ -190,24 +202,14 @@ test("while the turn runs, the steps before its last 3 are earlier steps; once i
   expect(earlierSteps({ ...work, steps: work.steps.slice(2) }, true)).toEqual([])
 })
 
-test("a finished turn of more than 8 calls opens its steps folded", () => {
-  const calls = Array.from({ length: 9 }, (_, index) => call(`c${index}`))
-  const work = turnWork("w", [text("t1"), ...calls.slice(0, 4), text("t2"), ...calls.slice(4)], [])
-
-  expect(work.steps.map((_, index) => stepOpenByDefault(work, index, false))).toEqual([
-    false,
-    false,
-  ])
-})
-
-test("a folded step keeps its failed calls and its subagent calls", () => {
+test("a folded step keeps its subagent calls, not its failed calls", () => {
   const [step] = turnWork(
     "w",
     [call("a"), call("b", "agent"), call("c", "read", "error")],
     [],
   ).steps
 
-  expect(pinnedCalls(step!).map((c) => c.id)).toEqual(["b", "c"])
+  expect(pinnedCalls(step!).map((c) => c.id)).toEqual(["b"])
 })
 
 test("a step's calls read as one phrase per kind, in the order they first appear", () => {

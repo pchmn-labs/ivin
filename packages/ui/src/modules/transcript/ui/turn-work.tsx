@@ -76,8 +76,6 @@ export function StepView({
       className="iv-turn__step"
       data-testid="turn-step"
       data-failed={step.failed > 0 || undefined}
-      data-current={current || undefined}
-      data-steer={step.steer ? true : undefined}
     >
       {step.steer && (
         <div className="iv-turn__steer" data-testid="turn-steer">
@@ -136,8 +134,9 @@ export function StepView({
   )
 }
 
-// A turn that finished well has no mark.
-const MARKS: Partial<Record<Outcome, IconName>> = {
+const MARKS: Record<Outcome, IconName> = {
+  answered: "check",
+  silent: "check",
   stopped: "square",
   failed: "circle-alert",
 }
@@ -145,15 +144,16 @@ const MARKS: Partial<Record<Outcome, IconName>> = {
 function TurnLine({ work, live }: { work: Work; live: boolean }): ReactNode {
   const verb = turnVerb(work.outcome, live)
   const mark = MARKS[work.outcome]
+  const staysInView = work.outcome === "stopped" || work.outcome === "failed"
   return (
     <>
       <span className="iv-turn__lead">
         <span
           className="iv-turn__mark"
           data-outcome={live ? undefined : work.outcome}
-          data-state={live ? "running" : mark ? work.outcome : undefined}
+          data-state={live ? "running" : staysInView ? work.outcome : undefined}
         >
-          {live ? <LiveDot /> : mark ? <Icon name={mark} size={14} /> : null}
+          {live ? <LiveDot /> : <Icon name={mark} size={mark === "check" ? 12 : 14} />}
         </span>
         <span className="iv-turn__chevron">
           <Icon name="chevron-right" size={12} />
@@ -229,7 +229,13 @@ export function TurnWork({
   const firstShown = earlierOpen ? 0 : earlier.length
 
   return (
-    <div className="iv-turn" data-testid="turn" data-live={live || undefined}>
+    <div
+      className="iv-turn"
+      data-testid="turn"
+      data-live={live || undefined}
+      data-ended={!live || undefined}
+      data-outcome={live ? undefined : work.outcome}
+    >
       {work.steps.length === 0 ? (
         <div className="iv-turn__line">
           <TurnLine work={work} live={live} />
@@ -246,7 +252,7 @@ export function TurnWork({
         </button>
       )}
       {open && work.steps.length > 0 && (
-        <div className="iv-turn__timeline">
+        <div className="iv-turn__steps">
           {earlier.length > 0 && (
             <EarlierStepsLine
               steps={earlier}

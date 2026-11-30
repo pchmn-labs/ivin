@@ -132,6 +132,7 @@
   --iv-text-prose: #cbd2ce;
   --iv-text-muted: #9daba2;
   --iv-text-faint: #788a7e;
+  --iv-shimmer-base: var(--iv-text-faint);
   --iv-accent: #a9d9a0;
   --iv-accent-hover: #bde5b5;
   --iv-accent-contrast: #0b2318;
@@ -166,6 +167,7 @@
     --iv-text-prose: var(--iv-text);
     --iv-text-muted: #4f5a49;
     --iv-text-faint: #5b6555;
+    --iv-shimmer-base: color-mix(in srgb, var(--iv-text-faint) 62%, var(--iv-bg));
     --iv-accent: #2f6a3c;
     --iv-accent-hover: #265833;
     --iv-accent-contrast: #ffffff;
@@ -233,6 +235,7 @@
   --iv-text-prose: var(--iv-text);
   --iv-text-muted: #4f5a49;
   --iv-text-faint: #5b6555;
+  --iv-shimmer-base: color-mix(in srgb, var(--iv-text-faint) 62%, var(--iv-bg));
   --iv-accent: #2f6a3c;
   --iv-accent-hover: #265833;
   --iv-accent-contrast: #ffffff;
