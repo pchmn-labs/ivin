@@ -31,3 +31,8 @@ test("code tagged as unnecessary is faded, even when reported as a warning", () 
   })
   expect(toViewDiagnostic(item({ severity: 2, tags: [2] }), offsetOf).markClass).toBeUndefined()
 })
+
+test("the source shows the server's error code in parentheses", () => {
+  expect(toViewDiagnostic(item({ source: "ts", code: 2304 }), offsetOf).source).toBe("ts(2304)")
+  expect(toViewDiagnostic(item({ source: "ts" }), offsetOf).source).toBe("ts")
+})
