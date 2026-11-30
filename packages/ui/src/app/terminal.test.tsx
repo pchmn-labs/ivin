@@ -12,8 +12,6 @@ vi.mock("@xterm/addon-webgl", () => ({
   },
 }))
 
-const mod = navigator.platform.includes("Mac") ? "Meta" : "Control"
-
 const makeServer = () => {
   const server = makeShopServer()
   server.openTab("s1")
@@ -24,6 +22,10 @@ const mount = (server: FakeServer) => mountApp(server, { height: 800 })
 const card = () => page.getByRole("region", { name: "Open files" })
 const newTerminal = async () => {
   await expect.element(page.getByTestId("composer-status")).toBeInTheDocument()
+  // The plugin is active once its corner button or a terminal tab is drawn.
+  await expect
+    .element(page.getByRole("button", { name: "New terminal", exact: true }).or(card()))
+    .toBeVisible()
   await userEvent.keyboard("{Control>}`{/Control}")
 }
 const typeInTerminal = (text: string) => userEvent.keyboard(text)
@@ -164,7 +166,8 @@ test("find opens on the find key while the terminal has the focus, and Escape cl
   await expect.element(card().getByText("needle in a haystack")).toBeVisible()
   await vi.waitFor(() => expect(document.querySelector(".xterm-helper-textarea")).not.toBeNull())
   ;(document.querySelector(".xterm-helper-textarea") as HTMLElement).focus()
-  await userEvent.keyboard(`{${mod}>}f{/${mod}}`)
+  // Ctrl+Shift+F finds on every platform; a plain Ctrl+F belongs to the shell where `mod` is Ctrl.
+  await userEvent.keyboard("{Control>}{Shift>}f{/Shift}{/Control}")
   const field = page.getByRole("textbox", { name: "Find in terminal" })
   await expect.element(field).toBeVisible()
   await field.fill("needle")
