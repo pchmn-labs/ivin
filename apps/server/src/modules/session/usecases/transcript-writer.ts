@@ -197,8 +197,6 @@ export const openTranscriptWriter = (session: Session) =>
 
     const openTask = (taskId: string) => itemState.openTasks.get(taskId)
     const hasOpenTasks = () => itemState.openTasks.size > 0
-    const runsTask = (toolCallId: string) =>
-      [...itemState.openTasks.values()].some((task) => task.toolCallId === toolCallId)
 
     const stream = (delta: HarnessDelta) =>
       writing.withPermits(1)(
@@ -228,7 +226,6 @@ export const openTranscriptWriter = (session: Session) =>
       afterTaskEnded,
       openTask,
       hasOpenTasks,
-      runsTask,
       closeRequests,
       hasOpenRequests,
       fail,

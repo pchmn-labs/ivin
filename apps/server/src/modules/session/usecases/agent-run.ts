@@ -225,9 +225,8 @@ const buildRun = (
         return Effect.void
       }
       if (output.type === "task_ended") return endedTask(output)
-      // Steps of a subagent the turn waits for are the tool call's own business, not a task's.
       if ("parentToolCallId" in output && output.parentToolCallId !== undefined) {
-        return writer.runsTask(output.parentToolCallId) ? writer.record(output) : Effect.void
+        return writer.record(output)
       }
       if (output.type === "task_started") {
         return writer.record(output).pipe(Effect.andThen(writer.afterTaskStarted(busy)))

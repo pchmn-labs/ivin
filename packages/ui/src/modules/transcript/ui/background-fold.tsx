@@ -3,6 +3,7 @@ import type { BackgroundTask } from "@ivin/contracts/session"
 import { Exit } from "effect"
 import { useContext, useRef, useState } from "react"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
+import { Button } from "../../../core/components/button/button.tsx"
 import { Icon } from "../../../core/components/icon/icon.tsx"
 import { foldsOf } from "../atoms/folds.ts"
 import { stopTaskAtom } from "../../session/atoms/stop-task.ts"
@@ -45,43 +46,6 @@ export function TaskMeta({ sessionId, task }: { sessionId: string; task: TaskIte
   )
 }
 
-// A button inside the row's own button: it keeps the row from unfolding.
-function RowPill({
-  testId,
-  label,
-  danger = false,
-  onActivate,
-  children,
-}: {
-  testId: string
-  label?: string
-  danger?: boolean
-  onActivate: () => void
-  children: string
-}) {
-  return (
-    <span
-      role="button"
-      tabIndex={0}
-      className={danger ? "iv-task__pill iv-task__pill--danger" : "iv-task__pill"}
-      data-testid={testId}
-      aria-label={label}
-      onClick={(event) => {
-        event.stopPropagation()
-        onActivate()
-      }}
-      onKeyDown={(event) => {
-        if (event.key !== "Enter" && event.key !== " ") return
-        event.preventDefault()
-        event.stopPropagation()
-        onActivate()
-      }}
-    >
-      {children}
-    </span>
-  )
-}
-
 function TaskRow({ sessionId, task }: { sessionId: string; task: TaskItem }) {
   const [folds, setFolds] = useAtom(foldsOf(sessionId))
   const key = `task:${task.taskId}`
@@ -111,37 +75,48 @@ function TaskRow({ sessionId, task }: { sessionId: string; task: TaskItem }) {
   }
   return (
     <div className="iv-task" data-active={active || undefined} data-testid="background-task">
-      <button
-        type="button"
-        className="iv-task__row"
-        aria-expanded={open}
-        onClick={() => setFolds(new Map(folds).set(key, !open))}
-      >
+      <div className="iv-task__row">
+        <button
+          type="button"
+          className="iv-task__toggle"
+          aria-expanded={open}
+          aria-label={task.description}
+          onClick={() => setFolds(new Map(folds).set(key, !open))}
+        />
         <Icon name={taskIcon(task.kind)} size={14} />
         <span className="iv-task__name">{task.description}</span>
-        <RowPill testId="task-details" onActivate={() => void openDetails()}>
-          {task.kind === "agent" ? "Details" : "Output"}
-        </RowPill>
-        {stopping ? (
+        <span className="iv-task__actions">
+          <Button
+            variant="ghost"
+            size="sm"
+            data-testid="task-details"
+            onClick={() => void openDetails()}
+          >
+            {task.kind === "agent" ? "Details" : "Output"}
+          </Button>
+          {!stopping && (
+            <Button
+              variant="danger"
+              size="sm"
+              data-testid="task-stop"
+              aria-label={`Stop ${task.description}`}
+              onClick={() => void stop()}
+            >
+              Stop
+            </Button>
+          )}
+        </span>
+        {stopping && (
           <span className="iv-task__stopping" data-testid="task-stopping">
             Stopping…
           </span>
-        ) : (
-          <RowPill
-            testId="task-stop"
-            danger
-            label={`Stop ${task.description}`}
-            onActivate={() => void stop()}
-          >
-            Stop
-          </RowPill>
         )}
         <span className="iv-task__spacer" />
         <TaskMeta sessionId={sessionId} task={task} />
         <span className="iv-task__chevron" data-open={open || undefined}>
           <Icon name="chevron-right" size={12} />
         </span>
-      </button>
+      </div>
       {open && (
         <div className="iv-task__peek">
           {task.kind === "agent" ? (

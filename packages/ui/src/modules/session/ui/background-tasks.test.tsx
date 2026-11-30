@@ -129,4 +129,7 @@ test("a task started before the loaded page of the transcript still shows in the
   await expect.element(page.getByText("End-to-end tests")).toBeVisible()
   await page.getByTestId("task-details").click()
   await expect.element(page.getByTestId("view-sheet")).toBeVisible()
+  await expect
+    .element(page.getByRole("button", { name: "End-to-end tests", expanded: false }))
+    .toBeVisible()
 })
