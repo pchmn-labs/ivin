@@ -26,6 +26,8 @@ const newTerminal = async () => {
   await expect
     .element(page.getByRole("button", { name: "New terminal", exact: true }).or(card()))
     .toBeVisible()
+  // A view opens only for a session the window has loaded, which the run options show.
+  await expect.element(page.getByRole("button", { name: /^Run options/ })).toBeVisible()
   await userEvent.keyboard("{Control>}`{/Control}")
 }
 const typeInTerminal = (text: string) => userEvent.keyboard(text)
