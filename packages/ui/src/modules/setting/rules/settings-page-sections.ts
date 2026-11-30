@@ -1,4 +1,9 @@
-import { settingSections, type PluginSetting } from "@ivin/contracts/setting"
+import {
+  settingSections,
+  isSettingsSectionKey,
+  type PluginSetting,
+  type SettingsSectionKey,
+} from "@ivin/contracts/setting"
 
 export interface PageSetting {
   readonly path: string
@@ -11,31 +16,35 @@ export interface PageSetting {
 
 export interface PageSection {
   readonly key: string
+  readonly group: "app" | "plugins"
   readonly title: string
   readonly description: string
   readonly settings: ReadonlyArray<PageSetting>
   readonly pluginId?: string
+  readonly pluginIds: ReadonlyArray<string>
 }
 
-const images: PageSection = {
-  key: "images",
-  title: "Images",
-  description: "The images you sent to agents. ivin keeps them until you delete them here.",
+export interface PluginEntry {
+  readonly name: string
+  readonly settingsSection?: string
+}
+
+const installed: PageSection = {
+  key: "installed",
+  group: "plugins",
+  title: "Installed",
+  description: "Every plugin ivin runs: the ones it ships, your own and those of your projects.",
   settings: [],
+  pluginIds: [],
 }
 
-const projectPlugins: PageSection = {
-  key: "plugins",
-  title: "Plugins",
+const trust: PageSection = {
+  key: "trust",
+  group: "plugins",
+  title: "Trust",
   description: "The plugins your trusted projects ship, and which of their changes run.",
   settings: [],
-}
-
-const commandLine: PageSection = {
-  key: "commandLine",
-  title: "Command line",
-  description: "Run ivin from your own terminal.",
-  settings: [],
+  pluginIds: [],
 }
 
 const pluginSetting = (setting: PluginSetting): PageSetting => ({
@@ -48,34 +57,80 @@ const pluginSetting = (setting: PluginSetting): PageSetting => ({
   plugin: setting,
 })
 
-// A plugin with a `settings.section` contribution gets a section too, with none generated.
+// A dotted key is one the app generates for a view's placement, which shows in Views.
+const sectionOfSetting = (
+  setting: PluginSetting,
+  plugins: ReadonlyMap<string, PluginEntry>,
+): SettingsSectionKey | null => {
+  if (setting.key.includes(".")) return "views"
+  const named = plugins.get(setting.pluginId)?.settingsSection
+  return isSettingsSectionKey(named) ? named : null
+}
+
 export const settingsPageSections = (
   pluginSettings: ReadonlyArray<PluginSetting>,
+  // The plugins with a settings.section contribution.
   pluginsWithOwnSection: ReadonlyArray<string>,
-  // The plugins' names by id; a plugin left out is named by its id.
-  pluginNames: ReadonlyMap<string, string> = new Map(),
+  plugins: ReadonlyMap<string, PluginEntry> = new Map(),
 ): ReadonlyArray<PageSection> => {
-  const plugins = new Map<string, { name: string; settings: PluginSetting[] }>()
+  const hosted = new Map<SettingsSectionKey, PluginSetting[]>()
+  const own = new Map<string, { name: string; settings: PluginSetting[] }>()
   for (const setting of pluginSettings) {
-    const plugin = plugins.get(setting.pluginId) ?? { name: setting.pluginName, settings: [] }
-    plugin.settings.push(setting)
-    plugins.set(setting.pluginId, plugin)
+    const key = sectionOfSetting(setting, plugins)
+    if (key !== null) {
+      hosted.set(key, [...(hosted.get(key) ?? []), setting])
+      continue
+    }
+    const entry = own.get(setting.pluginId) ?? { name: setting.pluginName, settings: [] }
+    entry.settings.push(setting)
+    own.set(setting.pluginId, entry)
   }
+  const contributedTo = new Map<SettingsSectionKey, string[]>()
   for (const id of pluginsWithOwnSection) {
-    if (!plugins.has(id)) plugins.set(id, { name: pluginNames.get(id) ?? id, settings: [] })
+    const named = plugins.get(id)?.settingsSection
+    if (isSettingsSectionKey(named)) {
+      contributedTo.set(named, [...(contributedTo.get(named) ?? []), id])
+    } else if (!own.has(id)) {
+      own.set(id, { name: plugins.get(id)?.name ?? id, settings: [] })
+    }
   }
+  const app = settingSections.map((section): PageSection => {
+    const fromPlugins = hosted.get(section.key) ?? []
+    const ids = new Set([
+      ...fromPlugins.map(({ pluginId }) => pluginId),
+      ...(contributedTo.get(section.key) ?? []),
+    ])
+    return {
+      key: section.key,
+      group: "app",
+      title: section.title,
+      description: section.description,
+      settings: [...section.settings, ...fromPlugins.map(pluginSetting)],
+      pluginIds: [...ids],
+    }
+  })
   return [
-    ...settingSections.filter((section) => section.key !== "updates"),
-    images,
-    ...settingSections.filter((section) => section.key === "updates"),
-    projectPlugins,
-    ...[...plugins].map(([pluginId, { name, settings }]) => ({
-      key: `plugin:${pluginId}`,
-      title: name,
-      description: `Settings of the ${name} plugin.`,
-      settings: settings.map(pluginSetting),
-      pluginId,
-    })),
-    commandLine,
+    ...app,
+    installed,
+    trust,
+    ...[...own].map(([pluginId, { name, settings }]): PageSection => {
+      return {
+        key: `plugin:${pluginId}`,
+        group: "plugins",
+        title: name,
+        description: `Settings of the ${name} plugin.`,
+        settings: settings.map(pluginSetting),
+        pluginId,
+        pluginIds: [pluginId],
+      }
+    }),
   ]
 }
+
+export const sectionOfPlugin = (
+  sections: ReadonlyArray<PageSection>,
+  pluginId: string,
+): PageSection | null =>
+  sections.find((section) => section.pluginId === pluginId) ??
+  sections.find((section) => section.pluginIds.includes(pluginId)) ??
+  null

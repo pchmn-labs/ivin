@@ -1,4 +1,5 @@
 import { useAtom, useAtomValue } from "@effect/atom-react"
+import { AsyncResult } from "effect/reactivity"
 import { useEffect, useRef, type KeyboardEvent } from "react"
 import { IconButton } from "../../../core/components/button/button.tsx"
 import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
@@ -6,6 +7,8 @@ import { Icon, type IconName } from "../../../core/components/icon/icon.tsx"
 import { ListRow } from "../../../core/components/list-row/list-row.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
 import { useKeyHint } from "../../keybinding/hooks/use-key-hint.ts"
+import { pluginStatusAtom } from "../../plugin/atoms/plugin-status.ts"
+import { healthOf } from "../../plugin/rules/installed-plugins.ts"
 import { connectionAtom } from "../../server/atoms/connection.ts"
 import { settingsPageSectionsAtom, settingsSectionAtom } from "../atoms/settings-page.ts"
 import { useOpenSettingsFile } from "../hooks/use-open-settings-file.ts"
@@ -13,16 +16,21 @@ import { SETTINGS_FILE } from "../rules/setting-message.ts"
 import "./settings-nav.css"
 
 const sectionIcons: Record<string, IconName> = {
-  tabs: "app-window",
-  worktrees: "worktree",
+  sessions: "app-window",
+  appearance: "split",
   files: "folder",
-  window: "split",
-  sidebar: "panel-left",
-  agents: "robot",
-  images: "image",
+  views: "diff",
+  storage: "image",
   updates: "download",
   commandLine: "terminal",
+  installed: "stack",
+  trust: "lock",
 }
+
+const GROUPS = [
+  { group: "app", label: "App" },
+  { group: "plugins", label: "Plugins" },
+] as const
 
 const rowButtons = (list: HTMLElement) => [
   ...list.querySelectorAll<HTMLButtonElement>(".iv-list-row__main"),
@@ -35,6 +43,10 @@ export function SettingsNav({ onClose }: { onClose: () => void }) {
   const file = useOpenSettingsFile()
   const backHint = useKeyHint("Back to sessions", "settings.close")
   const connection = useAtomValue(connectionAtom)
+  const statuses = useAtomValue(pluginStatusAtom)
+  const pluginFailed =
+    AsyncResult.isSuccess(statuses) &&
+    statuses.value.some((status) => healthOf(status) === "failed")
 
   useEffect(() => {
     list.current?.querySelector<HTMLButtonElement>('[aria-current="true"]')?.focus()
@@ -64,14 +76,38 @@ export function SettingsNav({ onClose }: { onClose: () => void }) {
         <h1 className="iv-settings-nav__title">Settings</h1>
       </div>
       <ul className="iv-settings-nav__list" ref={list} onKeyDown={onKeyDown}>
-        {sections.map((section) => (
-          <li key={section.key}>
-            <ListRow
-              leading={<Icon name={sectionIcons[section.key] ?? "stack"} size={14} />}
-              title={section.title}
-              selected={section.key === selected}
-              onSelect={() => select(section.key)}
-            />
+        {GROUPS.map(({ group, label }) => (
+          <li key={group}>
+            <p className="iv-settings-nav__group" id={`iv-settings-nav-${group}`}>
+              {label}
+            </p>
+            <ul
+              className="iv-settings-nav__group-list"
+              aria-labelledby={`iv-settings-nav-${group}`}
+            >
+              {sections
+                .filter((section) => section.group === group)
+                .map((section) => (
+                  <li key={section.key}>
+                    <ListRow
+                      leading={<Icon name={sectionIcons[section.key] ?? "stack"} size={14} />}
+                      title={section.title}
+                      selected={section.key === selected}
+                      onSelect={() => select(section.key)}
+                      {...(section.key === "installed" &&
+                        pluginFailed && {
+                          meta: (
+                            <span
+                              className="iv-settings-nav__alert"
+                              role="img"
+                              aria-label="A plugin failed"
+                            />
+                          ),
+                        })}
+                    />
+                  </li>
+                ))}
+            </ul>
           </li>
         ))}
       </ul>

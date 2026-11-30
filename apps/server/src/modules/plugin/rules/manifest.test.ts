@@ -14,7 +14,18 @@ test("a manifest with an id and a UI entry is valid, and its name defaults to it
       permissions: { harness: [], exec: [], fetch: [] },
       settings: [],
       views: [],
+      settingsSection: null,
     },
+  })
+})
+
+test("a manifest may name the section of the settings page that shows its settings", () => {
+  expect(
+    readManifest(manifest({ id: "x", ui: "src/ui.tsx", settingsSection: "files" })),
+  ).toMatchObject({ kind: "valid", manifest: { settingsSection: "files" } })
+  expect(readManifest(manifest({ id: "x", ui: "src/ui.tsx", settingsSection: 3 }))).toMatchObject({
+    kind: "invalid",
+    reason: expect.stringContaining("ivin.settingsSection"),
   })
 })
 

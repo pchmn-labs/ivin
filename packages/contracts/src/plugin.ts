@@ -38,6 +38,7 @@ export const UserPlugin = Schema.Union([
     name: Schema.String,
     bundle: Schema.String,
     views: Schema.Array(ViewDeclaration),
+    settingsSection: Schema.optionalKey(Schema.String),
   }),
   Schema.TaggedStruct("failed", { id: Schema.String, reason: Schema.String }),
   // The plugin is gone from the window: disabled, deleted, or no longer trusted.
@@ -138,9 +139,13 @@ export class PluginNotLocked extends Schema.TaggedError<PluginNotLocked>()("Plug
 export const PluginHalfState = Schema.Literals(["none", "active", "failed", "disabled"])
 export type PluginHalfState = typeof PluginHalfState.Type
 
+export const PluginSource = Schema.Literals(["builtin", "user", "project"])
+export type PluginSource = typeof PluginSource.Type
+
 export const PluginStatus = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
+  source: PluginSource,
   ui: PluginHalfState,
   server: PluginHalfState,
 })

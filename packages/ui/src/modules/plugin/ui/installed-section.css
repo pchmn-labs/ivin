@@ -1,0 +1,87 @@
+.iv-installed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-5);
+  margin-top: var(--iv-space-4);
+}
+
+.iv-installed__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-2);
+}
+
+.iv-installed__cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.iv-installed__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-2);
+  padding: var(--iv-space-3) var(--iv-space-4);
+  border: 1px dashed var(--iv-attention-outline);
+  border-radius: var(--iv-radius-lg);
+  background: var(--iv-attention-subtle);
+}
+
+.iv-installed__card[data-health="failed"] {
+  border: 1px solid color-mix(in srgb, var(--iv-danger) 45%, transparent);
+  background: transparent;
+}
+
+.iv-installed__line {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+}
+
+.iv-installed__mark {
+  flex: none;
+  width: var(--iv-dot-size);
+  height: var(--iv-dot-size);
+  border-radius: 50%;
+  background: var(--iv-text-faint);
+}
+
+.iv-installed__mark[data-health="failed"] {
+  background: var(--iv-danger);
+}
+
+.iv-installed__mark[data-health="disabled"] {
+  background: var(--iv-attention);
+}
+
+.iv-installed__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.iv-installed__table th {
+  padding: 0 var(--iv-space-2) var(--iv-space-2);
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+  font-weight: var(--iv-weight-medium);
+  text-align: left;
+}
+
+.iv-installed__table td {
+  height: 32px;
+  padding: 0 var(--iv-space-2);
+  border-top: 1px solid var(--iv-border);
+}
+
+.iv-installed__table tr[data-open] td {
+  background: var(--iv-bg-hover);
+}
+
+.iv-installed__detail td {
+  height: auto;
+  padding: var(--iv-space-1) var(--iv-space-2) var(--iv-space-2);
+  background: transparent;
+}

@@ -20,7 +20,7 @@ import { permissionWords } from "../rules/permission-words.ts"
 import { PluginReview } from "./plugin-review.tsx"
 import "./plugins-section.css"
 
-function WaitingPlugin({ project, plugin }: { project: string; plugin: ProjectPlugin }) {
+export function WaitingPlugin({ project, plugin }: { project: string; plugin: ProjectPlugin }) {
   const [reviewing, setReviewing] = useState(false)
   const own = useTrustProjectPlugin(project, plugin)
   const isNew = plugin.state === "new"

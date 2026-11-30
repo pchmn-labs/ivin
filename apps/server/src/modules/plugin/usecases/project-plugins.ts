@@ -180,7 +180,7 @@ export const toProjectPlugins = (
     }))
 
 // Every folder that loads, in load order: user plugins first, then each trusted project's; a later one with the same id replaces an earlier one.
-export const pluginFolders = Effect.gen(function* () {
+export const sourcedPluginFolders = Effect.gen(function* () {
   const plugins = yield* UserPlugins
   const switches = yield* PluginSwitches
   if (plugins === null || switches?.safe === true) return []
@@ -199,10 +199,18 @@ export const pluginFolders = Effect.gen(function* () {
     if (id !== null) projectFolderOfId.set(id, folder)
   }
   return [
-    ...user.filter((folder) => !projectFolderOfId.has(idOf(folder) ?? "")),
-    ...project.filter((folder) => {
-      const id = idOf(folder)
-      return id === null || projectFolderOfId.get(id) === folder
-    }),
+    ...user
+      .filter((folder) => !projectFolderOfId.has(idOf(folder) ?? ""))
+      .map((folder) => ({ folder, source: "user" as const })),
+    ...project
+      .filter((folder) => {
+        const id = idOf(folder)
+        return id === null || projectFolderOfId.get(id) === folder
+      })
+      .map((folder) => ({ folder, source: "project" as const })),
   ]
 })
+
+export const pluginFolders = sourcedPluginFolders.pipe(
+  Effect.map((sourced) => sourced.map(({ folder }) => folder)),
+)

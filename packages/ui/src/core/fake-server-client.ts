@@ -34,6 +34,7 @@ import {
   PluginContentChanged,
   PluginNotFound,
   type PluginFailure,
+  type PluginStatus,
   type ProjectPlugins,
   type UserPlugin,
 } from "@ivin/contracts/plugin"
@@ -99,6 +100,7 @@ export interface FakeServer {
   // Streams one more plugin to `plugin.list`, as the server does once its dependencies install.
   readonly addUserPlugin: (plugin: UserPlugin) => void
   readonly pluginFailures: Array<PluginFailure>
+  readonly pluginStatuses: Array<PluginStatus>
   // What `plugin.projectPlugins` streams; `plugin.trust`, `setFullTrust` and `markChangesSeen` change it as the server would.
   readonly projectPlugins: Array<ProjectPlugins>
   // Streams `projectPlugins` again, as after a change to a project's plugin files.
@@ -321,6 +323,7 @@ export const makeFakeServer = (
   const builtinPlugins: Array<UserPlugin> = []
   const laterPlugins = Effect.runSync(PubSub.unbounded<UserPlugin>())
   const pluginFailures: Array<PluginFailure> = []
+  const pluginStatuses: Array<PluginStatus> = []
   const projectPlugins: Array<ProjectPlugins> = []
   const projectPluginChanges = Effect.runSync(PubSub.unbounded<ReadonlyArray<ProjectPlugins>>())
   const publishProjectPlugins = () =>
@@ -547,14 +550,20 @@ export const makeFakeServer = (
         : Effect.fail(new PluginNotFound({ id })),
     "plugin.readLog": ({ id }: { id: string }) =>
       Effect.sync(() => pluginFailures.filter((f) => f.id === id).map((f) => f.reason)),
-    "plugin.status": () => Effect.succeed([]),
+    "plugin.status": () => Effect.sync(() => [...pluginStatuses]),
     "plugin.run": ({ command }: { command: string }) =>
       Effect.fail(new CommandNotFound({ command })),
     "plugin.fetch": () => Effect.fail(new PluginFetchFailed({ reason: "No network in tests." })),
     "plugin.setWindowVisible": () => Effect.void,
     "plugin.reload": ({ id }) =>
       userPlugins.some((plugin) => plugin.id === id)
-        ? Effect.succeed({ id, name: id, ui: "active" as const, server: "none" as const })
+        ? Effect.succeed({
+            id,
+            name: id,
+            source: "user" as const,
+            ui: "active" as const,
+            server: "none" as const,
+          })
         : Effect.fail(new PluginNotFound({ id })),
     "plugin.check": ({ id }) =>
       userPlugins.some((plugin) => plugin.id === id)
@@ -1586,6 +1595,7 @@ export const makeFakeServer = (
     builtinPlugins,
     addUserPlugin: (plugin) => void Effect.runSync(PubSub.publish(laterPlugins, plugin)),
     pluginFailures,
+    pluginStatuses,
     projectPlugins,
     publishProjectPlugins,
     pluginTrusts,

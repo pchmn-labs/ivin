@@ -1,0 +1,37 @@
+import type { PluginStatus } from "@ivin/contracts/plugin"
+import { expect, test } from "vitest"
+import { halvesText, healthOf, installedPlugins } from "./installed-plugins.ts"
+
+const status = (id: string, extra: Partial<PluginStatus> = {}): PluginStatus => ({
+  id,
+  name: id,
+  source: "builtin",
+  ui: "active",
+  server: "none",
+  ...extra,
+})
+
+test("a plugin with a failed half is failed, then one with a disabled half is disabled", () => {
+  expect(healthOf(status("a"))).toBe("active")
+  expect(healthOf(status("a", { server: "failed" }))).toBe("failed")
+  expect(healthOf(status("a", { ui: "disabled", server: "disabled" }))).toBe("disabled")
+  expect(healthOf(status("a", { ui: "disabled", server: "failed" }))).toBe("failed")
+})
+
+test("the halves a plugin has", () => {
+  expect(halvesText(status("a"))).toBe("UI")
+  expect(halvesText(status("a", { ui: "none", server: "active" }))).toBe("Server")
+  expect(halvesText(status("a", { server: "active" }))).toBe("UI + server")
+})
+
+test("plugins that need the user leave the running list, which lists the user's own first", () => {
+  const { needsYou, running } = installedPlugins([
+    status("files"),
+    status("zed", { source: "user" }),
+    status("linter", { source: "user", server: "failed" }),
+    status("snippets", { source: "project" }),
+    status("alpha", { source: "user" }),
+  ])
+  expect(needsYou.map(({ id }) => id)).toEqual(["linter"])
+  expect(running.map(({ id }) => id)).toEqual(["alpha", "zed", "snippets", "files"])
+})

@@ -8,10 +8,9 @@ const leafPaths = (value: object, prefix = ""): string[] =>
       : [`${prefix}${key}`],
   )
 
-test("every setting has a label and a description, once, in the section of its first key", () => {
+test("every setting has a label and a description, once", () => {
   const described = settingSections.flatMap((section) =>
     section.settings.map((setting) => {
-      expect(setting.path.split(".")[0]).toBe(section.key)
       expect(setting.label).not.toBe("")
       expect(setting.description).not.toBe("")
       return setting.path

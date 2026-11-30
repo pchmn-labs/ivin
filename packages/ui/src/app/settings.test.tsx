@@ -70,8 +70,8 @@ test("⌘, opens the page on its first section, and Escape closes it with the fo
   ;(toggle.element() as HTMLElement).focus()
 
   await userEvent.keyboard(`{${mod}>},{/${mod}}`)
-  await expect.element(sections().getByRole("button", { name: "Tabs" })).toHaveFocus()
-  await expect.element(page.getByRole("heading", { name: "Tabs" })).toBeVisible()
+  await expect.element(sections().getByRole("button", { name: "Sessions" })).toHaveFocus()
+  await expect.element(page.getByRole("heading", { name: "Sessions" })).toBeVisible()
   await expect.element(stopAgent()).toBeChecked()
   await expect.element(page.getByTestId("project-name")).not.toBeVisible()
 
@@ -84,35 +84,37 @@ test("the gear in the sidebar's top row opens the page, and the back arrow close
   await mountApp()
   const gear = page.getByRole("button", { name: "Settings" })
   await gear.click()
-  await expect.element(page.getByRole("heading", { name: "Tabs" })).toBeVisible()
+  await expect.element(page.getByRole("heading", { name: "Sessions" })).toBeVisible()
 
   await page.getByRole("button", { name: "Back to sessions" }).click()
-  await expect.element(page.getByRole("heading", { name: "Tabs" })).not.toBeInTheDocument()
+  await expect.element(page.getByRole("heading", { name: "Sessions" })).not.toBeInTheDocument()
   await expect.element(gear).toHaveFocus()
 })
 
 test("the keyboard alone reaches each section and changes its setting", async () => {
   await mountApp()
   await userEvent.keyboard(`{${mod}>},{/${mod}}`)
-  await expect.element(sections().getByRole("button", { name: "Tabs" })).toHaveFocus()
+  await expect.element(sections().getByRole("button", { name: "Sessions" })).toHaveFocus()
 
   await userEvent.keyboard("{ArrowDown}")
-  await expect.element(sections().getByRole("button", { name: "Worktrees" })).toHaveFocus()
-  await expect.element(page.getByRole("heading", { name: "Worktrees" })).toBeVisible()
+  await expect.element(sections().getByRole("button", { name: "Appearance" })).toHaveFocus()
+  await expect.element(page.getByRole("heading", { name: "Appearance" })).toBeVisible()
 
+  await userEvent.keyboard("{ArrowUp}")
+  await expect.element(sections().getByRole("button", { name: "Sessions" })).toHaveFocus()
   ;(removeWorktree().element() as HTMLElement).focus()
   await userEvent.keyboard(" ")
   await expect.element(removeWorktree()).not.toBeChecked()
 
   await userEvent.keyboard("{Escape}")
   await userEvent.keyboard(`{${mod}>},{/${mod}}`)
-  await expect.element(sections().getByRole("button", { name: "Worktrees" })).toHaveFocus()
+  await expect.element(sections().getByRole("button", { name: "Sessions" })).toHaveFocus()
   await expect.element(removeWorktree()).not.toBeChecked()
 })
 
 test("a change made outside the page, by the CLI or in the file, shows on its switch", async () => {
   const server = await mountApp()
-  await openSection("tabs", "Tabs")
+  await openSection("sessions", "Sessions")
   await expect.element(stopAgent()).toBeChecked()
 
   server.setUserSettings({
@@ -124,7 +126,7 @@ test("a change made outside the page, by the CLI or in the file, shows on its sw
 
 test("a broken settings.json shows what is wrong and what to do, with the switches disabled", async () => {
   const server = await mountApp()
-  await openSection("tabs", "Tabs")
+  await openSection("sessions", "Sessions")
   server.setUserSettings({
     settings: defaultSettings,
     problem: { reason: "notJson", setting: null },
@@ -149,7 +151,7 @@ test("a broken settings.json shows what is wrong and what to do, with the switch
 
 test("a failed write shows its message next to the switch, keeps the choice, and Retry saves it", async () => {
   const server = await mountApp()
-  await openSection("tabs", "Tabs")
+  await openSection("sessions", "Sessions")
   server.failNextCall("setting.set")
 
   await stopAgent().click()
@@ -165,7 +167,7 @@ test("a failed write shows its message next to the switch, keeps the choice, and
 
 test("Open settings.json opens the file, and says so when it could not", async () => {
   const server = await mountApp()
-  await openSection("tabs", "Tabs")
+  await openSection("sessions", "Sessions")
   const open = sections().getByRole("button", { name: "Open settings.json" })
 
   openSettingsFile.mockResolvedValue("could not open settings.json: no application")
@@ -180,7 +182,7 @@ test("Open settings.json opens the file, and says so when it could not", async (
   expect(openSettingsFile).toHaveBeenCalledTimes(2)
 })
 
-const openAgents = () => openSection("agents", "Agents")
+const openAgents = () => openSection("sessions", "Sessions")
 
 test("the idle limit shows its value in minutes, Enter saves a new one, and 0 is accepted as the limit that never stops agents", async () => {
   await mountApp()
@@ -491,11 +493,11 @@ const openImages = async () => {
       sentAt: Date.now() - 2 * DAY,
     },
   ])
-  await openSection("images", "Images")
+  await openSection("storage", "Storage")
   return server
 }
 
-test("the Images section shows the space the sent images take; deleting the images older than N days asks first with the space it frees, then shows the new size", async () => {
+test("the Storage section shows the space the sent images take; deleting the images older than N days asks first with the space it frees, then shows the new size", async () => {
   await openImages()
   await expect.element(page.getByText("3.7 MB")).toBeVisible()
   await expect.element(page.getByText("2 images")).toBeVisible()
@@ -573,4 +575,62 @@ test("deleting the images of inactive sessions asks first with the space it free
 
   await expect.element(page.getByText("No inactive session has an image.")).toBeVisible()
   await expect.element(page.getByText("No image is stored.")).toBeVisible()
+})
+
+test("the sections are listed in an App group, then a Plugins group", async () => {
+  await mountApp()
+  await openSection("sessions", "Sessions")
+
+  const names = (group: string) =>
+    sections()
+      .getByRole("list", { name: group })
+      .getByRole("button")
+      .elements()
+      .map((button) => button.textContent)
+  expect(names("App")).toEqual([
+    "Sessions",
+    "Appearance",
+    "Files",
+    "Views",
+    "Storage",
+    "Updates",
+    "Command line",
+  ])
+  expect(names("Plugins")).toEqual(["Installed", "Trust", "github"])
+})
+
+test("Installed puts a plugin that failed first, with its log, and the running ones in a table", async () => {
+  const server = await mountApp()
+  server.pluginStatuses.push(
+    { id: "files", name: "Files", source: "builtin", ui: "active", server: "active" },
+    { id: "release-notes", name: "Release notes", source: "user", ui: "active", server: "none" },
+    { id: "my-linter", name: "my-linter", source: "user", ui: "none", server: "failed" },
+  )
+  server.pluginFailures.push({ id: "my-linter", reason: "Cannot find module 'eslint'" })
+  await openSection("installed", "Installed")
+
+  await expect.element(page.getByText("Needs you · 1")).toBeVisible()
+  await expect.element(page.getByText("Running · 2")).toBeVisible()
+  await expect.element(sections().getByRole("img", { name: "A plugin failed" })).toBeVisible()
+  const rows = page.getByRole("row").elements()
+  expect(rows.map((row) => row.textContent)).toEqual([
+    "PluginFromRunsState",
+    "Release notesUserUIActive",
+    "FilesBuilt-inUI + serverActive",
+  ])
+
+  await page.getByRole("button", { name: "Show the log of my-linter" }).click()
+  await expect.element(page.getByText("Cannot find module 'eslint'")).toBeVisible()
+
+  await page.getByRole("button", { name: "Release notes" }).click()
+  await expect.element(page.getByText("It has no settings.")).toBeVisible()
+})
+
+test("Installed says so when no plugin is installed, and the sections show no failure mark", async () => {
+  await mountApp()
+  await openSection("installed", "Installed")
+  await expect.element(page.getByText("No plugin is installed.")).toBeVisible()
+  await expect
+    .element(sections().getByRole("img", { name: "A plugin failed" }))
+    .not.toBeInTheDocument()
 })

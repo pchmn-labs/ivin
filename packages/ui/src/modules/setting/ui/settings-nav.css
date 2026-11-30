@@ -45,3 +45,29 @@
 .iv-settings-nav__version {
   padding: 0 var(--iv-space-2);
 }
+
+.iv-settings-nav__group {
+  margin: 0;
+  padding: var(--iv-space-3) var(--iv-space-2) var(--iv-space-1);
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+  font-weight: var(--iv-weight-medium);
+  line-height: var(--iv-text-xs-lh);
+}
+
+.iv-settings-nav__group-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.iv-settings-nav__alert {
+  display: block;
+  width: var(--iv-dot-size);
+  height: var(--iv-dot-size);
+  border-radius: 50%;
+  background: var(--iv-danger);
+}
