@@ -31,6 +31,10 @@ export function ElapsedClock({ since }: { since: number }) {
   return <span data-testid="turn-clock">{duration(now - since)}</span>
 }
 
+export function LiveDot() {
+  return <span className="iv-turn__live" aria-hidden="true" />
+}
+
 export function Failed({ count }: { count: number }) {
   if (count === 0) return null
   return (
@@ -59,7 +63,6 @@ export function StepView({
   const shown = step.calls.length === 0 || open ? step.children : pinnedCalls(step)
   const scrolls = live && open && shown.length > SHOWN_CALLS_WHILE_LIVE
   const follow = useFollowEnd<HTMLDivElement>(scrolls ? shown : null)
-  const running = current && step.calls.some((call) => call.status === "running")
   return (
     <div
       className="iv-turn__step"
@@ -87,15 +90,17 @@ export function StepView({
           onClick={onToggle}
         >
           <span className="iv-turn__lead">
-            <span className="iv-turn__mark" data-state={running ? "running" : undefined}>
-              {running ? <Icon name="loader" size={12} /> : <Icon name="stack" size={14} />}
+            <span className="iv-turn__mark">
+              <Icon name="stack" size={14} />
             </span>
             <span className="iv-turn__chevron">
               <Icon name="chevron-right" size={12} />
             </span>
           </span>
           <span className="iv-turn__phrases">
-            {callPhrases(step.calls).join(" · ")}
+            <span className={current ? "iv-shimmer" : undefined}>
+              {callPhrases(step.calls).join(" · ")}
+            </span>
             <Failed count={step.failed} />
           </span>
         </button>
@@ -139,14 +144,20 @@ function TurnLine({ work, live }: { work: Work; live: boolean }): ReactNode {
           data-outcome={live ? undefined : work.outcome}
           data-state={live ? "running" : STATE_MARKS.has(work.outcome) ? work.outcome : undefined}
         >
-          {live ? <Icon name="loader" size={12} /> : <Icon name={MARKS[work.outcome]} size={14} />}
+          {live ? <LiveDot /> : <Icon name={MARKS[work.outcome]} size={14} />}
         </span>
         <span className="iv-turn__chevron">
           <Icon name="chevron-right" size={12} />
         </span>
       </span>
       <span className="iv-turn__label">
-        {verb} {live ? <ElapsedClock since={work.startAt} /> : duration(work.endAt - work.startAt)}
+        {live ? (
+          <span className="iv-shimmer">
+            {verb} <ElapsedClock since={work.startAt} />
+          </span>
+        ) : (
+          `${verb} ${duration(work.endAt - work.startAt)}`
+        )}
         {!live && (
           <>
             <span className="iv-turn__dot"> · </span>
@@ -155,7 +166,6 @@ function TurnLine({ work, live }: { work: Work; live: boolean }): ReactNode {
         )}
         <Failed count={work.failed} />
       </span>
-      <span className="iv-turn__rule" />
     </>
   )
 }
