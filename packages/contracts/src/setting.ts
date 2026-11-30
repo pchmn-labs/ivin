@@ -13,6 +13,7 @@ export const Settings = Schema.Struct({
   files: Schema.Struct({ folderIcons: Schema.Boolean }),
   window: Schema.Struct({ layout: Schema.Literals(["panels", "plane"]) }),
   sidebar: Schema.Struct({ layout: Schema.Literals(["rail", "strip"]) }),
+  transcript: Schema.Struct({ stepLine: Schema.Literals(["onHover", "always"]) }),
   agents: Schema.Struct({
     stopWhenIdleMinutes: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   }),
@@ -26,6 +27,7 @@ export const defaultSettings: Settings = {
   files: { folderIcons: true },
   window: { layout: "panels" },
   sidebar: { layout: "strip" },
+  transcript: { stepLine: "onHover" },
   agents: { stopWhenIdleMinutes: 10 },
   updates: { automaticCheck: true, beta: false },
 }
@@ -143,6 +145,16 @@ export const settingSections: ReadonlyArray<SettingSection> = [
         choices: choicesOf(Settings.fields.sidebar.fields.layout, {
           rail: "Rail",
           strip: "Strip",
+        }),
+      },
+      {
+        path: "transcript.stepLine",
+        label: "Line of a running turn's steps",
+        description:
+          "While the agent works, a line in the margin joins the turn's steps, with a dot at each. On hover shows it only while the pointer or the keyboard focus is on the turn. A finished turn always shows it.",
+        choices: choicesOf(Settings.fields.transcript.fields.stepLine, {
+          onHover: "On hover",
+          always: "Always",
         }),
       },
     ],

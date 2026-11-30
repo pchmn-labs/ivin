@@ -455,6 +455,7 @@ The server reads `settings.json` and streams it (`setting.watch`). `setting.get`
   "files": { "folderIcons": true },
   "window": { "layout": "panels" }, // or "plane"
   "sidebar": { "layout": "strip" }, // or "rail"
+  "transcript": { "stepLine": "onHover" }, // or "always"
   "agents": { "stopWhenIdleMinutes": 10 }, // 0 keeps idle agents running
   // automaticCheck false: no check until Check for updates is run.
   // beta: the newest release, beta or not; on by default when the installed version is a beta.

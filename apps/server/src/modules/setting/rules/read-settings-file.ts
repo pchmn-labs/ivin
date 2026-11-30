@@ -111,6 +111,15 @@ const read = (text: string | null, defaults: Settings): Settings => {
         defaults.sidebar.layout,
       ),
     },
+    transcript: {
+      stepLine: choiceOf(
+        file,
+        "transcript",
+        "stepLine",
+        Settings.fields.transcript.fields.stepLine.literals,
+        defaults.transcript.stepLine,
+      ),
+    },
     agents: {
       stopWhenIdleMinutes: minutesOf(
         file,

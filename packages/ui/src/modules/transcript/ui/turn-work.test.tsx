@@ -2,6 +2,7 @@ import { RegistryProvider } from "@effect/atom-react"
 import { expect, test, vi } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
+import { defaultSettings } from "@ivin/contracts/setting"
 import type { ToolKind, TranscriptItem } from "@ivin/contracts/transcript"
 import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
 import { PluginsProvider } from "../../../app/plugin-host.tsx"
@@ -116,6 +117,33 @@ test("while the turn runs, a sentence streamed after the last call heads a step 
   })
   observer.disconnect()
   expect(outsideTurn).toEqual([])
+})
+
+const stepDotOpacity = () =>
+  getComputedStyle(page.getByTestId("turn-step").nth(0).element(), "::before").opacity
+
+test("a running turn's step line shows only on hover by default", async () => {
+  const { user, text, call } = items(Date.now())
+  await mount([user("u1"), text("t1", "Looking"), call("c1", "command", "running")], true)
+  await expect.element(page.getByText("tool-c1")).toBeVisible()
+  await userEvent.unhover(page.getByTestId("turn"))
+  await expect.poll(stepDotOpacity).toBe("0")
+  await userEvent.hover(page.getByTestId("turn"))
+  await expect.poll(stepDotOpacity).toBe("1")
+})
+
+test("a running turn's step line shows at all times when the setting says Always", async () => {
+  const { user, text, call } = items(Date.now())
+  const server = makeFakeServer()
+  server.seedItems("s1", [user("u1"), text("t1", "Looking"), call("c1", "command", "running")])
+  server.setUserSettings({
+    settings: { ...defaultSettings, transcript: { stepLine: "always" } },
+    problem: null,
+  })
+  await render(view(server, { live: true }))
+  await expect.element(page.getByText("tool-c1")).toBeVisible()
+  await userEvent.unhover(page.getByTestId("turn"))
+  await expect.poll(stepDotOpacity).toBe("1")
 })
 
 test("when the turn ends, the text after its last call leaves the steps and becomes the answer", async () => {
@@ -272,7 +300,8 @@ test("a click and Enter unfold and fold the earlier steps, and the line stays in
   expect(topOf(earlierLine().element())).toBe(before)
 
   await userEvent.keyboard("{Enter}")
-  await expect.element(earlierLine()).toHaveTextContent("⋮ 10 earlier steps · 1 failed")
+  await expect.element(earlierLine()).toHaveTextContent("10 earlier steps · 1 failed")
+  await expect.element(earlierLine()).not.toHaveTextContent("Hide")
   expect(page.getByTestId("turn-step").all()).toHaveLength(3)
   expect(topOf(earlierLine().element())).toBe(before)
 
@@ -307,7 +336,7 @@ test("while the turn runs, a step that leaves the last 3 goes, and the earlier l
   expect(earlierLine().query()).toBeNull()
 
   server.pushItem(text("t4", "Step 4"))
-  await expect.element(earlierLine()).toHaveTextContent("⋮ 1 earlier step")
+  await expect.element(earlierLine()).toHaveTextContent("1 earlier step")
   await expect.element(page.getByText("Step 1")).not.toBeInTheDocument()
 })
 
