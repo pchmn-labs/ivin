@@ -16,7 +16,7 @@ export const makeOutputQueue = (): OutputQueue => ({
   wake: null,
 })
 
-// Above the server's 2 MiB scrollback, so the reset that follows an overflow fits with room to spare.
+// Above the server's 2 MB scrollback, so the reset that follows an overflow fits with room to spare.
 export const QUEUE_LIMIT = 4 * 1024 * 1024
 
 // True when the queue overflowed and dropped its output: the feed then subscribes again, for a reset.

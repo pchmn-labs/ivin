@@ -383,7 +383,7 @@ export const makeFakeServer = (
   const listedFolders: Array<string> = []
   const files = new Map<string, FakeFile>()
   let holdRead: Promise<void> | null = null
-  // The server's scrollback bound: a resubscribe after the window's queue overflows gets no more.
+  // Mirrors the server's SCROLLBACK_LIMIT in terminals.ts.
   const FAKE_SCROLLBACK_LIMIT = 2 * 1024 * 1024
   const terminalList = new Map<string, Terminal>()
   const terminalScreens = new Map<string, string>()

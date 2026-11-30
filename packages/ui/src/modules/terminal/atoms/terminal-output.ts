@@ -11,9 +11,8 @@ export const terminalOutputOf = Atom.family((terminalId: string) =>
     Effect.gen(function* () {
       const client = yield* ServerClient
       const queue = get(outputQueueOf(terminalId))
-      let overflowed = true
-      while (overflowed) {
-        overflowed = false
+      let overflowed = false
+      do {
         yield* client["terminal.output"]({ terminalId }).pipe(
           Stream.runForEachWhile((event) =>
             Effect.sync(() => {
@@ -22,7 +21,7 @@ export const terminalOutputOf = Atom.family((terminalId: string) =>
             }),
           ),
         )
-      }
+      } while (overflowed)
     }),
   ),
 )
