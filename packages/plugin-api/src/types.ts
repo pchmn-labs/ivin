@@ -161,7 +161,16 @@ export interface Session {
 }
 
 // Null until the session has any usage.
-export type SessionUsage = { readonly tokens: number; readonly costUsd: number } | null
+export type SessionUsage = {
+  readonly contextTokens: number
+  readonly contextSize: number | null
+  readonly model: string | null
+  readonly inputTokens: number
+  readonly outputTokens: number
+  readonly cacheReadTokens: number
+  readonly cacheWriteTokens: number
+  readonly costUsd: number
+} | null
 
 export type ChangeStatus = "modified" | "added" | "deleted" | "renamed" | "untracked"
 

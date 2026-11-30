@@ -27,7 +27,11 @@ export const watchItems = (sessionId: string, before: number) =>
       const context = yield* Effect.context<HarnessProvider | TranscriptStore>()
       const changes = yield* (yield* ItemFeed).watch(sessionId, Effect.provide(current, context))
       return Stream.fromIterable(yield* currentItems(sessionId, before)).pipe(
-        Stream.concat(changes),
+        Stream.concat(
+          changes.pipe(
+            Stream.filter((change): change is TranscriptItemChange => change.type !== "context"),
+          ),
+        ),
       )
     }),
   )

@@ -20,9 +20,25 @@ const mountStatus = async (total: SessionUsage) => {
   )
 }
 
-test("the status line shows the session's total tokens and cost, as the server sums them", async () => {
-  await mountStatus({ tokens: 1540, costUsd: 0.0123 })
-  await expect.element(page.getByText("1,540 tokens · $0.0123")).toBeVisible()
+const usage = {
+  contextTokens: 51_200,
+  contextSize: 200_000,
+  model: "claude-sonnet-5-5",
+  inputTokens: 1000,
+  outputTokens: 340,
+  cacheReadTokens: 0,
+  cacheWriteTokens: 0,
+  costUsd: 1.234,
+}
+
+test("the status line shows the context's tokens and share with a ring, then the cost", async () => {
+  await mountStatus(usage)
+  await expect.element(page.getByText("51.2k tokens (26%) • $1.23")).toBeVisible()
+})
+
+test("the status line has no ring and no share while the context size is unknown", async () => {
+  await mountStatus({ ...usage, contextSize: null })
+  await expect.element(page.getByText("51.2k tokens • $1.23")).toBeVisible()
 })
 
 test("the status line is empty without usage", async () => {

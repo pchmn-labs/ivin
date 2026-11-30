@@ -137,7 +137,7 @@ export interface UiHost {
   readonly usePendingApproval: (sessionId: string) => ApprovalItem | undefined
   // The questions the session waits on: the last ones still unanswered.
   readonly usePendingQuestion: (sessionId: string) => QuestionItem | undefined
-  // Tokens and cost summed over the whole session by the server; null until it has any usage.
+  // The main agent's context size and the session's tokens and cost, kept by the server; null until the session has any usage.
   readonly useUsage: (sessionId: string) => SessionUsage
   // The session's annotations of this kind, oldest first.
   readonly useAnnotations: (sessionId: string, kind: string) => ReadonlyArray<Annotation>

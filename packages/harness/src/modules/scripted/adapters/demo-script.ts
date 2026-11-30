@@ -10,7 +10,11 @@ export const demoUsage = {
   cacheReadTokens: 0,
   cacheWriteTokens: 0,
   costUsd: 0.0123,
+  contextSize: 200_000,
+  model: "claude-sonnet-5-5",
 }
+
+export const demoContextTokens = 84_000
 
 export const demoTurn: readonly HarnessOutput[] = [
   { type: "status", status: "running", raw: null },
@@ -34,6 +38,7 @@ export const demoTurn: readonly HarnessOutput[] = [
   { type: "delta", kind: "assistant_text", text: "The scripted answer: this project has 3 files" },
   { type: "delta", kind: "assistant_text", text: " and every test passes." },
   { type: "assistant_text", text: demoAnswer, raw: null },
+  { type: "context", tokens: demoContextTokens, raw: null },
   { type: "usage", ...demoUsage, raw: null },
   { type: "status", status: "idle", raw: null },
 ]
@@ -97,6 +102,7 @@ export const demoWorkTurn: readonly HarnessOutput[] = [
   ),
   ...call("demo-work-5", "Bash", { command: "pnpm test src/orders" }, "7 passed"),
   { type: "assistant_text", text: demoFixAnswer, raw: null },
+  { type: "context", tokens: demoContextTokens, raw: null },
   { type: "usage", ...demoUsage, raw: null },
   { type: "status", status: "idle", raw: null },
 ]
@@ -238,6 +244,7 @@ const demoTypecheckTurn: readonly HarnessOutput[] = [
   { type: "delta", kind: "assistant_text", text: "The orders folder " },
   { type: "delta", kind: "assistant_text", text: "type checks with no error." },
   { type: "assistant_text", text: "The orders folder type checks with no error.", raw: null },
+  { type: "context", tokens: demoContextTokens, raw: null },
   { type: "usage", ...demoUsage, raw: null },
   { type: "status", status: "idle", raw: null },
 ]
@@ -300,6 +307,7 @@ const demoBackgroundTurn: readonly HarnessOutput[] = [
     text: "Every order route answers 200. The dev server keeps running in the background.",
     raw: null,
   },
+  { type: "context", tokens: demoContextTokens, raw: null },
   { type: "usage", ...demoUsage, raw: null },
   { type: "status", status: "idle", raw: null },
 ]
@@ -367,6 +375,7 @@ const demoSubagentTurn: readonly HarnessOutput[] = [
     raw: null,
   },
   { type: "assistant_text", text: "The review is done: two violations to fix.", raw: null },
+  { type: "context", tokens: demoContextTokens, raw: null },
   { type: "usage", ...demoUsage, raw: null },
   { type: "status", status: "idle", raw: null },
 ]

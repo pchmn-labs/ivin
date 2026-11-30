@@ -24,6 +24,7 @@ export const watchUsage = (sessionId: string) =>
             Stream.filter(
               (change) =>
                 change.type === "page" ||
+                change.type === "context" ||
                 (change.type === "upsert" && change.item.type === "usage"),
             ),
             Stream.mapEffect(() => total),

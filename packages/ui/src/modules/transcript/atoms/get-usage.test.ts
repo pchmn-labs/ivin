@@ -37,21 +37,27 @@ test("the usage total covers the whole session, loaded or not, and survives drop
   registry.mount(trimTranscriptAtom)
   registry.mount(loadItemsBeforeAtom)
 
-  await vi.waitFor(() =>
-    expect(total(registry)).toEqual({ tokens: 15 * PAGE_SIZE * 3, costUsd: 75 }),
-  )
-  const everything = { tokens: 15 * PAGE_SIZE * 3, costUsd: 75 }
+  const everything = {
+    inputTokens: 10 * PAGE_SIZE * 3,
+    outputTokens: 5 * PAGE_SIZE * 3,
+    costUsd: 75,
+  }
+  await vi.waitFor(() => expect(total(registry)).toMatchObject(everything))
   const loaded = () => registry.get(transcript.list.ids).length
 
   registry.set(loadItemsBeforeAtom, "s1")
   await vi.waitFor(() => expect(loaded()).toBe(PAGE_SIZE * 2))
-  expect(total(registry)).toEqual(everything)
+  expect(total(registry)).toMatchObject(everything)
   registry.set(trimTranscriptAtom, "s1")
   await vi.waitFor(() => expect(loaded()).toBe(PAGE_SIZE))
-  expect(total(registry)).toEqual(everything)
+  expect(total(registry)).toMatchObject(everything)
 
   server.pushItem(usage(PAGE_SIZE * 3))
   await vi.waitFor(() =>
-    expect(total(registry)).toEqual({ tokens: 15 * (PAGE_SIZE * 3 + 1), costUsd: 75.5 }),
+    expect(total(registry)).toMatchObject({
+      inputTokens: 10 * (PAGE_SIZE * 3 + 1),
+      outputTokens: 5 * (PAGE_SIZE * 3 + 1),
+      costUsd: 75.5,
+    }),
   )
 })

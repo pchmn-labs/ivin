@@ -1,6 +1,6 @@
 import type { HarnessOutput } from "@ivin/contracts/transcript"
 import { expect, test } from "vitest"
-import { decodeClaudeLine } from "./decode-claude-line.ts"
+import { decodeClaudeLine, decodeParsedLine } from "./decode-claude-line.ts"
 import apiError from "./fixtures/api-error.jsonl?raw"
 import backgroundAgent from "./fixtures/background-agent.jsonl?raw"
 import backgroundCommand from "./fixtures/background-command.jsonl?raw"
@@ -53,7 +53,11 @@ const fixture = (name: keyof typeof fixtures): HarnessOutput[] =>
 
 const stored = (outputs: HarnessOutput[]) =>
   outputs.filter(
-    (o) => o.type !== "delta" && o.type !== "provider_session" && o.type !== "task_output_file",
+    (o) =>
+      o.type !== "delta" &&
+      o.type !== "provider_session" &&
+      o.type !== "task_output_file" &&
+      o.type !== "context",
   )
 const types = (outputs: HarnessOutput[]) => stored(outputs).map((o) => o.type)
 
@@ -501,4 +505,42 @@ test("a subagent's SubagentHandback call is its assistant message under the call
     { type: "assistant_text", text: "Done.", parentToolCallId: "t1" },
   ])
   expect(handback(null)).toMatchObject([{ type: "tool_call", name: "SubagentHandback" }])
+})
+
+test("a main agent request reports its context: input, cache read and cache write tokens", () => {
+  const line = JSON.stringify({
+    type: "assistant",
+    message: {
+      content: [{ type: "text", text: "hi" }],
+      usage: { input_tokens: 5, cache_read_input_tokens: 100, cache_creation_input_tokens: 20 },
+    },
+  })
+
+  expect(decodeParsedLine(JSON.parse(line)).find((o) => o.type === "context")).toMatchObject({
+    tokens: 125,
+  })
+})
+
+test("a subagent's request reports no context", () => {
+  const line = {
+    type: "assistant",
+    parent_tool_use_id: "toolu_1",
+    message: { content: [{ type: "text", text: "hi" }], usage: { input_tokens: 5 } },
+  }
+
+  expect(decodeParsedLine(line).some((o) => o.type === "context")).toBe(false)
+})
+
+test("the result line reports the context size and the model of the turn", () => {
+  const line = {
+    type: "result",
+    subtype: "success",
+    is_error: false,
+    modelUsage: { "claude-sonnet-5-5": { contextWindow: 200000 } },
+  }
+
+  expect(decodeParsedLine(line).find((o) => o.type === "usage")).toMatchObject({
+    contextSize: 200000,
+    model: "claude-sonnet-5-5",
+  })
 })

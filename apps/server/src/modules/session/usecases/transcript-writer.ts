@@ -72,6 +72,8 @@ export const openTranscriptWriter = (session: Session) =>
         )
         itemState = next.state
         if (next.item) yield* feed.publish({ type: "upsert", item: next.item })
+        else if (event.type === "context")
+          yield* feed.publish({ type: "context", sessionId: session.id })
         yield* sessionFeed.publish(session.id)
         yield* bridge.publish(
           "transcript",

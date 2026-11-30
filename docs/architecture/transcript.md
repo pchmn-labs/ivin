@@ -13,7 +13,11 @@ What the design adds to the [glossary](../../GLOSSARY.md)'s terms in the `transc
 - A session whose items are absent or derived with older rules (`ITEMS_VERSION`) gets them derived from all its events on its next read or write, once. A change to the rules that alters stored items bumps that version. A tool call's `kind` is computed again on each read, so a change to the harness's tool table needs no new version.
 - When a turn or a run ends with approvals or questions still open, a `request_unanswered` event closes each one: an approval's decision, or a question's status, becomes `unanswered`, and the running tool call the approval was for gets a failed `tool_result` ("Not run: the approval was not answered."). At startup, a session left working or waiting gets the same events, and a new run gives them to any request its session still holds open, such as one left by a run from before this event existed.
 
-- `transcript.watchUsage` streams the session's total tokens and cost, summed in SQL over every stored `usage` item, then the new total after each one; a session without usage streams `null`. A plugin reads it through `useUsage`, so the total does not depend on which pages the window holds.
+- `transcript.watchUsage` streams the session's usage, then its new value after each `usage` or `context` event; a session with neither streams `null`. A plugin reads it through `useUsage`, so the value does not depend on which pages the window holds. It holds:
+  - The context's tokens: the `tokens` of the last `context` event, which the Claude decoder emits for each model request of the main agent (its input, cache read and cache write tokens; a subagent's requests emit none). A session stored before `context` events existed falls back to its last `usage` event's input and cache tokens until its next request.
+  - The context's size and the model: the `contextSize` and `model` of the last `usage` event, which the decoder reads from the `result` line's `modelUsage` when a turn ends. Both are absent until a turn ends. ivin keeps no table of model sizes.
+  - The session's input, output, cache read and cache write tokens and its cost, summed in SQL over every `usage` event.
+  A `context` event is stored as an event only and makes no item, so it never counts toward a page.
 
 ## In the window
 

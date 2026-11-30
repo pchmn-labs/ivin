@@ -40,12 +40,12 @@ export const finishedEventId = (
 ): string | undefined =>
   block && block.kind === type && !block.joinsOpenMessage ? block.itemId : undefined
 
-// Status and usage change no item, so they leave a streamed block waiting for its finished event.
+// Status, usage and context change no item, so they leave a streamed block waiting for its finished event.
 export const blockAfterEvent = (
   block: StreamedBlock | null,
   event: HarnessEvent,
 ): StreamedBlock | null => {
-  if (event.type === "usage") return block
+  if (event.type === "usage" || event.type === "context") return block
   if (event.type === "status") {
     return event.status === "idle" && block?.joinsOpenMessage ? null : block
   }
