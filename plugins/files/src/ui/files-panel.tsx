@@ -18,7 +18,10 @@ export function FilesPanel({ state }: { state: PluginState }) {
   if (session.workingFolderDeleted) {
     return (
       <Stack direction="column" gap={2} grow>
-        <FolderRow session={session} />
+        {/* FolderRow grows; straight in this column it would fill the panel's height. */}
+        <Stack direction="row" align="center">
+          <FolderRow session={session} />
+        </Stack>
         <EmptyMessage>{FOLDER_DELETED}</EmptyMessage>
       </Stack>
     )
