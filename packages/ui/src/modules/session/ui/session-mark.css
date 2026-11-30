@@ -1,5 +1,6 @@
 .iv-session-mark {
-  --iv-mark-overlay-size: 10px;
+  --iv-mark-overlay-size: 8px;
+  --iv-mark-overlay-overhang: 2px;
 
   position: relative;
   display: grid;
@@ -10,14 +11,14 @@
 }
 
 .iv-session-mark[data-status="waiting"] {
-  --iv-mark-overlay-size: 11px;
+  --iv-mark-overlay-size: 10px;
 }
 
 .iv-session-mark:not([data-status="idle"]) > .iv-harness-mark {
   /* Only alpha counts in a mask. */
   mask-image: radial-gradient(
-    circle at calc(100% + 4px - var(--iv-mark-overlay-size) / 2)
-      calc(100% + 4px - var(--iv-mark-overlay-size) / 2),
+    circle at calc(100% + var(--iv-mark-overlay-overhang) - var(--iv-mark-overlay-size) / 2)
+      calc(100% + var(--iv-mark-overlay-overhang) - var(--iv-mark-overlay-size) / 2),
     transparent calc(var(--iv-mark-overlay-size) / 2),
     var(--iv-bg) calc(var(--iv-mark-overlay-size) / 2 + 0.5px)
   );
@@ -25,8 +26,8 @@
 
 .iv-session-mark__overlay {
   position: absolute;
-  right: -4px;
-  bottom: -4px;
+  right: calc(-1 * var(--iv-mark-overlay-overhang));
+  bottom: calc(-1 * var(--iv-mark-overlay-overhang));
   display: none;
   width: var(--iv-mark-overlay-size);
   height: var(--iv-mark-overlay-size);
@@ -40,13 +41,13 @@
 
 .iv-session-mark[data-status="working"] .iv-session-mark__overlay,
 .iv-session-mark[data-status="preparing_worktree"] .iv-session-mark__overlay {
-  border: 1.5px solid var(--iv-status-working);
+  border: 1.25px solid var(--iv-status-working);
   border-right-color: transparent;
   animation: iv-spin var(--iv-duration-spin) linear infinite;
 }
 
 .iv-session-mark[data-status="in_background"] {
-  --iv-mark-overlay-size: 9px;
+  --iv-mark-overlay-size: 7px;
 }
 
 /* A dot that breathes: the agent rests on tasks, and no turn runs. */
