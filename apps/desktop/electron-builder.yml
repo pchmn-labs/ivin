@@ -40,11 +40,12 @@ extraResources:
     to: plugins
     filter: ["**/*", "!**/*.ts", "!**/*.tsx"]
 # Worker threads, native bindings and executables cannot load from the asar; `webp-encoder.ts`, Rolldown's loader and node-pty's `spawn-helper` point here.
+# electron-builder matches a file from outside this folder against a mangled path (`../server/dist/x` becomes `ist/x`): start each pattern with `**/`.
 asarUnpack:
-  - server/webp-worker.js
-  - server/webp_enc*.js
-  - server/wasm/**
-  - server/native/**
+  - "**/webp-worker.js"
+  - "**/webp_enc*.js"
+  - "**/wasm/*.wasm"
+  - "**/rolldown-binding.node"
   - "**/node-pty/**"
 extraMetadata:
   main: main.js
