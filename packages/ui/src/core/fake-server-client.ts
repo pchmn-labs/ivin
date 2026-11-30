@@ -1414,7 +1414,13 @@ export const makeFakeServer = (
             return usages.length === 0
               ? null
               : {
-                  tokens: usages.reduce((sum, u) => sum + u.inputTokens + u.outputTokens, 0),
+                  contextTokens: usages.at(-1)!.inputTokens,
+                  contextSize: null,
+                  model: null,
+                  inputTokens: usages.reduce((sum, u) => sum + u.inputTokens, 0),
+                  outputTokens: usages.reduce((sum, u) => sum + u.outputTokens, 0),
+                  cacheReadTokens: 0,
+                  cacheWriteTokens: 0,
                   costUsd: usages.reduce((sum, u) => sum + (u.costUsd ?? 0), 0),
                 }
           }

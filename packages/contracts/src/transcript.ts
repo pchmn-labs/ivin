@@ -147,6 +147,14 @@ const UsageBody = Schema.Struct({
   cacheReadTokens: Schema.Int,
   cacheWriteTokens: Schema.Int,
   costUsd: Schema.NullOr(Schema.Number),
+  // Absent on events stored before the context size was kept.
+  contextSize: Schema.optional(Schema.NullOr(Schema.Int)),
+  model: Schema.optional(Schema.NullOr(Schema.String)),
+})
+// The context the main agent's latest model request used: input, cache read and cache write tokens.
+const ContextBody = Schema.Struct({
+  type: Schema.Literal("context"),
+  tokens: Schema.Int,
 })
 const ErrorBody = Schema.Struct({
   type: Schema.Literal("error"),
@@ -235,6 +243,7 @@ export const HarnessEvent = Schema.Union([
   QuestionAnswerBody.mapFields((f) => ({ ...f, ...raw })),
   RequestUnansweredBody.mapFields((f) => ({ ...f, ...raw })),
   UsageBody.mapFields((f) => ({ ...f, ...raw })),
+  ContextBody.mapFields((f) => ({ ...f, ...raw })),
   StatusBody.mapFields((f) => ({ ...f, ...raw })),
   ErrorBody.mapFields((f) => ({ ...f, ...raw })),
   InterruptionBody.mapFields((f) => ({ ...f, ...raw })),
@@ -297,6 +306,7 @@ export const TranscriptEvent = Schema.Union([
   QuestionAnswerBody.mapFields((f) => ({ ...f, ...stored })),
   RequestUnansweredBody.mapFields((f) => ({ ...f, ...stored })),
   UsageBody.mapFields((f) => ({ ...f, ...stored })),
+  ContextBody.mapFields((f) => ({ ...f, ...stored })),
   StatusBody.mapFields((f) => ({ ...f, ...stored })),
   ErrorBody.mapFields((f) => ({ ...f, ...stored })),
   InterruptionBody.mapFields((f) => ({ ...f, ...stored })),
@@ -448,9 +458,19 @@ export const TranscriptPage = Schema.Struct({
 })
 export type TranscriptPage = typeof TranscriptPage.Type
 
-// The sum of the session's `usage` items; null while it has none.
+// Null while the session has no model request. Input, output, cache and cost sum its `usage` events.
 export const SessionUsage = Schema.NullOr(
-  Schema.Struct({ tokens: Schema.Int, costUsd: Schema.Number }),
+  Schema.Struct({
+    contextTokens: Schema.Int,
+    // Null until a turn ends with a size reported.
+    contextSize: Schema.NullOr(Schema.Int),
+    model: Schema.NullOr(Schema.String),
+    inputTokens: Schema.Int,
+    outputTokens: Schema.Int,
+    cacheReadTokens: Schema.Int,
+    cacheWriteTokens: Schema.Int,
+    costUsd: Schema.Number,
+  }),
 )
 export type SessionUsage = typeof SessionUsage.Type
 
@@ -487,7 +507,7 @@ export const TranscriptRpcs = RpcGroup.make(
     success: TranscriptItemChange,
     stream: true,
   }),
-  // First element: the session's usage so far; then its new total after each `usage` item.
+  // First element: the session's usage so far; then its new total after each `usage` or `context` event.
   Rpc.make("transcript.watchUsage", {
     payload: { sessionId: Schema.String },
     success: SessionUsage,

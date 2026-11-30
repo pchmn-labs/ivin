@@ -241,15 +241,57 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
         ),
       usageTotal: (sessionId) =>
         Effect.sync(() => {
-          const row = db
+          const sums = db
             .prepare(
               `SELECT COUNT(*) AS count,
-                      COALESCE(SUM((payload ->> '$.inputTokens') + (payload ->> '$.outputTokens')), 0) AS tokens,
+                      COALESCE(SUM(payload ->> '$.inputTokens'), 0) AS inputTokens,
+                      COALESCE(SUM(payload ->> '$.outputTokens'), 0) AS outputTokens,
+                      COALESCE(SUM(payload ->> '$.cacheReadTokens'), 0) AS cacheReadTokens,
+                      COALESCE(SUM(payload ->> '$.cacheWriteTokens'), 0) AS cacheWriteTokens,
                       COALESCE(SUM(payload ->> '$.costUsd'), 0) AS costUsd
-               FROM transcript_items WHERE session_id = ? AND type = 'usage'`,
+               FROM transcript_events WHERE session_id = ? AND type = 'usage'`,
             )
-            .get(sessionId) as { count: number; tokens: number; costUsd: number }
-          return row.count === 0 ? null : { tokens: row.tokens, costUsd: row.costUsd }
+            .get(sessionId) as {
+            count: number
+            inputTokens: number
+            outputTokens: number
+            cacheReadTokens: number
+            cacheWriteTokens: number
+            costUsd: number
+          }
+          const latest = (type: string) =>
+            db
+              .prepare(
+                `SELECT payload FROM transcript_events
+                 WHERE session_id = ? AND type = ? ORDER BY sequence DESC LIMIT 1`,
+              )
+              .get(sessionId, type) as { payload: string } | undefined
+          const usageRow = latest("usage")
+          const lastContext = latest("context")
+          if (!usageRow && !lastContext) return null
+          const lastUsage = (usageRow ? JSON.parse(usageRow.payload) : {}) as {
+            inputTokens?: number
+            cacheReadTokens?: number
+            cacheWriteTokens?: number
+            contextSize?: number | null
+            model?: string | null
+          }
+          // Sessions stored before context events existed fall back to their last turn's input.
+          const contextTokens = lastContext
+            ? (JSON.parse(lastContext.payload) as { tokens: number }).tokens
+            : (lastUsage.inputTokens ?? 0) +
+              (lastUsage.cacheReadTokens ?? 0) +
+              (lastUsage.cacheWriteTokens ?? 0)
+          return {
+            contextTokens,
+            contextSize: lastUsage.contextSize ?? null,
+            model: lastUsage.model ?? null,
+            inputTokens: sums.inputTokens,
+            outputTokens: sums.outputTokens,
+            cacheReadTokens: sums.cacheReadTokens,
+            cacheWriteTokens: sums.cacheWriteTokens,
+            costUsd: sums.costUsd,
+          }
         }),
       itemState: (sessionId) =>
         decoding((report): ItemState => {

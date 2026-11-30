@@ -21,6 +21,7 @@ export {
   demoShotScript,
   demoScript,
   demoUsage,
+  demoContextTokens,
 } from "./modules/scripted/adapters/demo-script.ts"
 export {
   layerScripted,

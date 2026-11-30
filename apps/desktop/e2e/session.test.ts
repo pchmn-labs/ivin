@@ -5,8 +5,8 @@ import { join } from "node:path"
 import { launchPackagedApp, makeTempDir } from "./launch-app.ts"
 
 const usageTotals = (turns: number) => ({
-  tokens: ((demoUsage.inputTokens + demoUsage.outputTokens) * turns).toLocaleString("en-US"),
-  cost: `$${(demoUsage.costUsd * turns).toFixed(4)}`,
+  tokens: "84k tokens (42%)",
+  cost: `$${(demoUsage.costUsd * turns).toFixed(2)}`,
 })
 
 test("a message sent in a new session gets the scripted answer, and both are back after a relaunch", async () => {

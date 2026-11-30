@@ -327,23 +327,34 @@ const usage = (
   inputTokens: number,
   outputTokens: number,
   costUsd: number | null,
+  extra: { contextSize?: number; model?: string } = {},
 ): HarnessOutput => ({
   type: "usage",
   inputTokens,
   outputTokens,
-  cacheReadTokens: 0,
-  cacheWriteTokens: 0,
+  cacheReadTokens: 7,
+  cacheWriteTokens: 3,
   costUsd,
+  ...extra,
   raw: null,
 })
 
-test("a session's usage is summed from every stored usage item, and grows with each new one", async () => {
+const context = (tokens: number): HarnessOutput => ({ type: "context", tokens, raw: null })
+
+test("a session's usage sums its turns, keeps the latest context and grows with each model request", async () => {
   const db = newDatabase()
   const totals = await withServer(
     db,
     [
-      [running, usage(100, 20, 0.5), usage(10, 5, null), idle],
-      [running, usage(1, 1, 0.25), idle],
+      [
+        running,
+        context(40),
+        context(60),
+        usage(100, 20, 0.5, { contextSize: 200_000, model: "m-1" }),
+        usage(10, 5, null, { contextSize: 200_000, model: "m-1" }),
+        idle,
+      ],
+      [running, context(90), usage(1, 1, 0.25, { contextSize: 1_000_000, model: "m-2" }), idle],
     ],
     (client) =>
       Effect.gen(function* () {
@@ -361,11 +372,11 @@ test("a session's usage is summed from every stored usage item, and grows with e
         // The next message is sent once the stream has delivered its first total.
         const grown = yield* client["transcript.watchUsage"]({ sessionId: id }).pipe(
           Stream.tap((total) =>
-            total?.tokens === 135
+            total?.inputTokens === 110
               ? client["session.sendMessage"]({ sessionId: id, messageId: "m2", text: "more" })
               : Effect.void,
           ),
-          Stream.take(2),
+          Stream.takeUntil((total) => total?.inputTokens === 111),
           Stream.runCollect,
         )
         return { empty, first, grown }
@@ -373,9 +384,26 @@ test("a session's usage is summed from every stored usage item, and grows with e
   )
 
   expect(totals.empty).toEqual([null])
-  expect(totals.first).toEqual([{ tokens: 135, costUsd: 0.5 }])
-  expect(totals.grown).toEqual([
-    { tokens: 135, costUsd: 0.5 },
-    { tokens: 137, costUsd: 0.75 },
-  ])
+  const afterFirstTurn = {
+    contextTokens: 60,
+    contextSize: 200_000,
+    model: "m-1",
+    inputTokens: 110,
+    outputTokens: 25,
+    cacheReadTokens: 14,
+    cacheWriteTokens: 6,
+    costUsd: 0.5,
+  }
+  expect(totals.first).toEqual([afterFirstTurn])
+  expect(totals.grown.at(0)).toEqual(afterFirstTurn)
+  expect(totals.grown.at(-1)).toEqual({
+    contextTokens: 90,
+    contextSize: 1_000_000,
+    model: "m-2",
+    inputTokens: 111,
+    outputTokens: 26,
+    cacheReadTokens: 21,
+    cacheWriteTokens: 9,
+    costUsd: 0.75,
+  })
 })

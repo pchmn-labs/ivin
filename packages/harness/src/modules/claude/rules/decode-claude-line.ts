@@ -51,7 +51,16 @@ const AssistantBlock = Schema.Union([TextBlock, ThinkingBlock, ToolUseBlock])
 
 const AssistantLine = Schema.Struct({
   error: Schema.optional(Schema.Unknown),
-  message: Schema.Struct({ content: Schema.Array(Schema.Unknown) }),
+  message: Schema.Struct({
+    content: Schema.Array(Schema.Unknown),
+    usage: Schema.optional(
+      Schema.Struct({
+        input_tokens: Schema.optional(Schema.Int),
+        cache_read_input_tokens: Schema.optional(Schema.Int),
+        cache_creation_input_tokens: Schema.optional(Schema.Int),
+      }),
+    ),
+  }),
 })
 
 const ToolResultBlock = Schema.Struct({
@@ -73,6 +82,9 @@ const ResultLine = Schema.Struct({
   result: Schema.optional(Schema.String),
   errors: Schema.optional(Schema.Array(Schema.String)),
   total_cost_usd: Schema.optional(Schema.NullOr(Schema.Number)),
+  modelUsage: Schema.optional(
+    Schema.Record(Schema.String, Schema.Struct({ contextWindow: Schema.optional(Schema.Int) })),
+  ),
   usage: Schema.optional(
     Schema.Struct({
       input_tokens: Schema.optional(Schema.Int),
@@ -124,7 +136,21 @@ const fromAssistant = (line: unknown, parent: string | null): HarnessOutput[] =>
   const decoded = Schema.decodeUnknownSync(AssistantLine)(line)
   // A synthetic API error message; the closing result line reports it.
   if (decoded.error !== undefined) return []
-  return decoded.message.content.filter(isBlock).flatMap((block): HarnessEvent[] => {
+  const requestUsage = decoded.message.usage
+  const context: HarnessEvent[] =
+    parent || !requestUsage
+      ? []
+      : [
+          {
+            type: "context",
+            tokens:
+              (requestUsage.input_tokens ?? 0) +
+              (requestUsage.cache_read_input_tokens ?? 0) +
+              (requestUsage.cache_creation_input_tokens ?? 0),
+            raw: null,
+          },
+        ]
+  const steps = decoded.message.content.filter(isBlock).flatMap((block): HarnessEvent[] => {
     if (block.type === "text") {
       return block.text === ""
         ? []
@@ -149,6 +175,7 @@ const fromAssistant = (line: unknown, parent: string | null): HarnessOutput[] =>
       },
     ]
   })
+  return [...steps, ...context]
 }
 
 const INTERRUPTION_TEXT = "[Request interrupted by user"
@@ -196,6 +223,7 @@ const fromResult = (line: unknown, subtype: string | undefined): HarnessOutput[]
   const failed = !aborted && (result.is_error || (subtype !== undefined && subtype !== "success"))
   const message = result.result || result.errors?.join("\n") || subtype || "The run failed"
   const usage = result.usage
+  const [model, modelUsage] = Object.entries(result.modelUsage ?? {})[0] ?? []
   return [
     ...(failed ? [{ type: "error", message, raw: line } as const] : []),
     {
@@ -205,6 +233,8 @@ const fromResult = (line: unknown, subtype: string | undefined): HarnessOutput[]
       cacheReadTokens: usage?.cache_read_input_tokens ?? 0,
       cacheWriteTokens: usage?.cache_creation_input_tokens ?? 0,
       costUsd: result.total_cost_usd ?? null,
+      contextSize: modelUsage?.contextWindow ?? null,
+      model: model ?? null,
       raw: line,
     },
     { type: "status", status: "idle", raw: line },

@@ -228,6 +228,8 @@ export const applyEvent = (
       const item: TranscriptItem = { ...base, ...change }
       return { state: { ...state, openMessage: null }, item }
     }
+    case "context":
+      return { state, item: null }
     case "status":
       return {
         state: event.status === "idle" ? { ...state, openMessage: null } : state,
