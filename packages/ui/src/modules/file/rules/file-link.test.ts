@@ -1,5 +1,12 @@
 import { expect, test } from "vitest"
-import { fileLink, hasFileScheme, inlineCodeTarget, type ListedFiles } from "./file-link.ts"
+import {
+  fileLink,
+  hasFileScheme,
+  inlineCodeTarget,
+  pathsToCheck,
+  type CheckedFiles,
+  type ListedFiles,
+} from "./file-link.ts"
 
 const folder = "/Users/me/repo"
 
@@ -103,8 +110,12 @@ test("a file URL or a name followed by a line has a file scheme; a web or script
 
 const listed = (...paths: Array<string>) => ({ paths: new Set(paths), truncated: false })
 const files = listed("src/main.ts", "bin/ivin", "LICENSE", ".env.example", "example.com")
-const target = (code: string, listing: ListedFiles = files) =>
-  inlineCodeTarget(code, folder, listing).kind
+const checked = (asked: Array<string>, existing: Array<string> = []): CheckedFiles => ({
+  asked: new Set(asked),
+  existing: new Set(existing),
+})
+const target = (code: string, listing: ListedFiles = files, answers?: CheckedFiles) =>
+  inlineCodeTarget(code, folder, listing, answers).kind
 
 test("inline code naming a listed file, with an optional line, opens it", () => {
   for (const code of [
@@ -161,18 +172,60 @@ test("a relative path the list does not hold, a branch or a name stays code", ()
     expect(target(code), code).toBe("code")
 })
 
-test("a domain the list does not hold opens as a web link", () => {
-  expect(inlineCodeTarget("github.com", folder, files)).toEqual({
+const asked = checked([
+  "github.com",
+  "github.com/pchmn-labs/ivin",
+  "docs.example.fr/a?b=1",
+  "Example.COM",
+  "vercel.app",
+  "anthropic.ai",
+  "console.log",
+  "window.dev",
+  "this.app",
+  "notes.io",
+  "shots/22.png",
+  "origin/main",
+  "notes.md",
+])
+
+test("a domain that names no file on disk opens as a web link", () => {
+  expect(inlineCodeTarget("github.com", folder, files, asked)).toEqual({
     kind: "web",
     url: "https://github.com",
   })
-  expect(inlineCodeTarget("github.com/pchmn-labs/ivin", folder, files)).toEqual({
+  expect(inlineCodeTarget("github.com/pchmn-labs/ivin", folder, files, asked)).toEqual({
     kind: "web",
     url: "https://github.com/pchmn-labs/ivin",
   })
-  expect(target("docs.example.fr/a?b=1")).toBe("web")
-  expect(target("Example.COM")).toBe("web")
-  expect(target("a@example.com")).toBe("code")
+  for (const code of ["docs.example.fr/a?b=1", "Example.COM", "vercel.app", "anthropic.ai"])
+    expect(target(code, files, asked), code).toBe("web")
+  expect(target("a@example.com", files, asked)).toBe("code")
+})
+
+test("a name that looks like a property of the code is not a domain", () => {
+  for (const code of ["console.log", "window.dev", "this.app", "notes.md"])
+    expect(target(code, files, asked), code).toBe("code")
+})
+
+test("a path the list does not hold opens when the disk has the file, and stays code otherwise", () => {
+  const answers = checked([...asked.asked], ["shots/22.png", "notes.io"])
+  expect(target("shots/22.png", files, answers)).toBe("file")
+  expect(target("shots/22.png:3", files, checked(["shots/22.png"], ["shots/22.png"]))).toBe("file")
+  expect(target("notes.io", files, answers)).toBe("file")
+  expect(target("origin/main", files, answers)).toBe("code")
+})
+
+test("a path the disk has not been asked about yet stays code, even one shaped like a domain", () => {
+  expect(target("shots/22.png")).toBe("code")
+  expect(target("vercel.app")).toBe("code")
+})
+
+test("the paths to ask the disk about are the inline code the list does not hold", () => {
+  const markdown =
+    "See `src/main.ts`, `shots/22.png:3`, `shots/22.png`, `npm install`, `/abs/x.ts`.\n\n```\nin/block.ts\n```"
+  expect(pathsToCheck(markdown, folder, files)).toEqual(["shots/22.png"])
+  expect(pathsToCheck(markdown, folder, "loading")).toEqual([])
+  expect(pathsToCheck(markdown, folder, "unreadable")).toEqual([])
 })
 
 test("while the list loads, only an absolute path opens", () => {

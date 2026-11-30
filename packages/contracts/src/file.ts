@@ -24,6 +24,9 @@ export type GitStatusEntry = typeof GitStatusEntry.Type
 
 export const FILE_LIST_LIMIT = 50_000
 
+// The most paths one `file.exists` call answers for; the paths after them are not checked.
+export const FILE_EXISTS_LIMIT = 500
+
 // `truncated`: the working folder holds more than `FILE_LIST_LIMIT` files, and only that many are listed.
 export const FileList = Schema.Struct({
   paths: Schema.Array(Schema.String),
@@ -211,6 +214,13 @@ export const FileRpcs = RpcGroup.make(
     payload: { sessionId: Schema.String },
     success: FileList,
     error: Schema.Union([SessionNotFound, WorkingFolderDeleted, GitFailed]),
+  }),
+  // The `paths` that name a file of the working folder on disk, git-ignored or not; a folder, a
+  // missing path and one that leads out of the working folder, through `..` or a symlink, are left out.
+  Rpc.make("file.exists", {
+    payload: { sessionId: Schema.String, paths: Schema.Array(Schema.String) },
+    success: Schema.Array(Schema.String),
+    error: Schema.Union([SessionNotFound, WorkingFolderDeleted]),
   }),
   // The changed files inside the working folder, with paths in the form of `file.listFolder`;
   // none outside a git repository.

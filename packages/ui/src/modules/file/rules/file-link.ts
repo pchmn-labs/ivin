@@ -82,14 +82,51 @@ const URL_SCHEME = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//
 const LINE_TAIL = /(?::\d+(?::\d+|-\d+)?|#L\d+(?:-L?\d+)?)$/
 const NOT_IN_PATH = /[\s()<>{}[\]'"`,;:&|=*?$!#\\^]/
 const EXTENSION = /\.[a-zA-Z0-9]*[a-zA-Z][a-zA-Z0-9]*$/
-// Common top-level domains only: `.md`, `.sh` or `.app` are file extensions as often as domains.
+// Top-level domains that are rarely a file extension or a property name: `.md`, `.sh`, `.store` or `.page` are.
 const DOMAIN =
-  /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:com|net|org|io|dev|co|fr|de|uk|eu|edu|gov|info|me)(?::\d+)?(?:\/\S*)?$/i
+  /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:com|net|org|io|dev|co|app|ai|xyz|tech|cloud|info|me|edu|gov|eu|us|uk|fr|de|nl|be|ch|es|se|dk|fi|pt|jp|cn|br|kr|ca|au|tv|fm|gg|ly)(?::\d+)?(?:\/\S*)?$/i
+// A first label that names a value of the code, as in `window.dev` or `this.app`.
+const IDENTIFIER_HEADS = new Set([
+  "console",
+  "window",
+  "document",
+  "process",
+  "this",
+  "self",
+  "globalThis",
+  "global",
+  "module",
+  "exports",
+  "props",
+  "state",
+  "ctx",
+  "req",
+  "res",
+  "args",
+  "options",
+  "config",
+  "event",
+  "navigator",
+  "location",
+])
+
+const isDomain = (code: string) =>
+  DOMAIN.test(code) &&
+  !/[()]/.test(code) &&
+  !IDENTIFIER_HEADS.has(code.split(".")[0]!.toLowerCase())
 
 export type ListedFiles =
   | { readonly paths: ReadonlySet<string>; readonly truncated: boolean }
   | "loading"
   | "unreadable"
+
+// What `file.exists` answered: the paths it was asked about, and the ones that name a file.
+export interface CheckedFiles {
+  readonly asked: ReadonlySet<string>
+  readonly existing: ReadonlySet<string>
+}
+
+export const NOTHING_CHECKED: CheckedFiles = { asked: new Set(), existing: new Set() }
 
 export type InlineCodeTarget =
   | { readonly kind: "file" }
@@ -107,10 +144,41 @@ const pathPart = (code: string): string | null => {
 
 const isPathShaped = (target: string) => target.includes("/") || EXTENSION.test(target)
 
+// The relative path of inline code that has the shape of a file the list does not hold: the disk
+// decides whether it is one.
+export const pathToCheck = (
+  code: string,
+  workingFolder: string,
+  files: ListedFiles,
+): string | null => {
+  if (files === "loading" || files === "unreadable" || files.truncated) return null
+  const target = pathPart(code)
+  if (target === null || target.startsWith("/") || !isPathShaped(target)) return null
+  const link = fileLink(code, workingFolder)
+  return link.kind === "file" && !files.paths.has(link.path) ? link.path : null
+}
+
+const INLINE_CODE = /`([^`\n]+)`/g
+const FENCED_CODE = /```[\s\S]*?(?:```|$)/g
+
+export const pathsToCheck = (
+  markdown: string,
+  workingFolder: string,
+  files: ListedFiles,
+): ReadonlyArray<string> => {
+  const paths = new Set<string>()
+  for (const [, code = ""] of markdown.replace(FENCED_CODE, "").matchAll(INLINE_CODE)) {
+    const path = pathToCheck(code, workingFolder, files)
+    if (path !== null) paths.add(path)
+  }
+  return [...paths]
+}
+
 export const inlineCodeTarget = (
   code: string,
   workingFolder: string,
   files: ListedFiles,
+  checked: CheckedFiles = NOTHING_CHECKED,
 ): InlineCodeTarget => {
   const target = pathPart(code)
   const link = target === null ? NONE : fileLink(code, workingFolder)
@@ -119,6 +187,11 @@ export const inlineCodeTarget = (
     if (files === "unreadable" || (files !== "loading" && files.truncated))
       return isPathShaped(target) ? FILE : CODE
     if (files !== "loading" && files.paths.has(link.path)) return FILE
+    const path = pathToCheck(code, workingFolder, files)
+    if (path !== null) {
+      if (!checked.asked.has(path)) return CODE
+      if (checked.existing.has(path)) return FILE
+    }
   }
-  return files !== "loading" && DOMAIN.test(code) ? { kind: "web", url: `https://${code}` } : CODE
+  return files !== "loading" && isDomain(code) ? { kind: "web", url: `https://${code}` } : CODE
 }

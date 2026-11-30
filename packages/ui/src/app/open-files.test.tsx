@@ -341,6 +341,20 @@ test("a file the agent creates after its answer becomes a link to it", async () 
   await expect.element(code("shop")).toHaveTextContent("#!/bin/sh")
 })
 
+test("inline code naming a file git ignores opens it, and a name with no file stays code", async () => {
+  const server = makeServer()
+  server.folders.set(project, [...server.folders.get(project)!, ...folder("!shots/")])
+  server.folders.set(`${project}/shots`, folder("!22.png"))
+  server.files.set(`${project}/shots/22.png`, { kind: "text", text: "shot\n" })
+  server.seedItems("s1", [answer("See `shots/22.png`, not `origin/main`, and `vercel.app`.")])
+  await mount(server)
+  await transcriptLink("shots/22.png").click()
+  await expect.element(code("22.png")).toHaveTextContent("shot")
+  await expect.element(page.getByText("origin/main")).toBeVisible()
+  await expect.element(transcriptLink("origin/main")).not.toBeInTheDocument()
+  expect(transcriptLink("vercel.app").element().getAttribute("href")).toBe("https://vercel.app")
+})
+
 test("the file on a tool row that read it opens beside the chat", async () => {
   const server = makeServer()
   server.seedItems("s1", [

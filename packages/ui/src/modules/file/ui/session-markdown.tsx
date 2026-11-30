@@ -7,9 +7,15 @@ import {
   useInCodeBlock,
   type MarkdownLinkRendering,
 } from "../../../core/components/markdown/markdown.tsx"
+import { useCheckedFiles } from "../hooks/use-checked-files.ts"
 import { useListedFiles } from "../hooks/use-listed-files.ts"
 import { useOpenFileLink } from "../hooks/use-open-file-link.ts"
-import { hasFileScheme, inlineCodeTarget, type InlineCodeTarget } from "../rules/file-link.ts"
+import {
+  hasFileScheme,
+  inlineCodeTarget,
+  pathsToCheck,
+  type InlineCodeTarget,
+} from "../rules/file-link.ts"
 import "./session-markdown.css"
 
 interface Links {
@@ -80,8 +86,12 @@ const linkRendering: MarkdownLinkRendering = {
 function LinkedMarkdown({ text, sessionId }: { text: string; sessionId: string }) {
   const { openLink, failure, workingFolder } = useOpenFileLink(sessionId)
   const files = useListedFiles(sessionId, workingFolder ?? "")
+  const toCheck = workingFolder === undefined ? [] : pathsToCheck(text, workingFolder, files)
+  const checked = useCheckedFiles(sessionId, workingFolder ?? "", toCheck)
   const targetOf = (code: string): InlineCodeTarget =>
-    workingFolder === undefined ? { kind: "code" } : inlineCodeTarget(code, workingFolder, files)
+    workingFolder === undefined
+      ? { kind: "code" }
+      : inlineCodeTarget(code, workingFolder, files, checked)
   return (
     <LinksContext.Provider value={{ targetOf, openLink }}>
       <Markdown text={text} linkRendering={linkRendering} />
