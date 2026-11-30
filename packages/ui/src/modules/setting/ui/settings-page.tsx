@@ -208,6 +208,9 @@ export function SettingsPage() {
         : section.pluginIds.includes(c.pluginId)),
   )
   const ownsPage = section.pluginId !== undefined && sectionContributions.length > 0
+  const settingRows = section.settings.map((setting) => (
+    <SettingRow key={setting.path} setting={setting} disabled={problem !== null} />
+  ))
   const rows = (
     <ul className="iv-settings-page__list">
       {section.key === "commandLine" ? (
@@ -216,11 +219,8 @@ export function SettingsPage() {
         <ImagesSection />
       ) : section.key === "trust" ? (
         <PluginsSection />
-      ) : (
-        section.settings.map((setting) => (
-          <SettingRow key={setting.path} setting={setting} disabled={problem !== null} />
-        ))
-      )}
+      ) : null}
+      {settingRows}
     </ul>
   )
   return (

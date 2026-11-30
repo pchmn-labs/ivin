@@ -56,6 +56,11 @@ function NeedsYouCard({ status }: { status: PluginStatus }) {
       <Text size="sm" tone="muted">
         {SOURCE_TEXT[status.source]} · {halvesText(status)}
       </Text>
+      {health === "disabled" && (
+        <Text size="sm" tone="muted">
+          Turn it back on with ivin plugin enable {status.id}.
+        </Text>
+      )}
       <div>
         <Button
           size="sm"

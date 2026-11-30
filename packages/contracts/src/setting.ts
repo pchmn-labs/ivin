@@ -52,6 +52,9 @@ export const settingsSectionKeys = [
 ] as const
 export type SettingsSectionKey = (typeof settingsSectionKeys)[number]
 
+export const isSettingsSectionKey = (name: string | undefined): name is SettingsSectionKey =>
+  (settingsSectionKeys as ReadonlyArray<string>).includes(name ?? "")
+
 export interface SettingSection {
   readonly key: SettingsSectionKey
   readonly title: string

@@ -1,5 +1,5 @@
 import type { UserPlugin } from "@ivin/contracts/plugin"
-import { settingsSectionKeys } from "@ivin/contracts/setting"
+import { isSettingsSectionKey, settingsSectionKeys } from "@ivin/contracts/setting"
 import { Effect, Stream } from "effect"
 import { readManifest } from "../rules/manifest.ts"
 import { disabledPlugins } from "./plugin-switches.ts"
@@ -10,9 +10,6 @@ import { UserPlugins, type PluginFolder, type UserPluginsService } from "./user-
 
 const failed = (id: string, reason: string) =>
   reportPluginFailure(id, reason).pipe(Effect.as<UserPlugin>({ _tag: "failed", id, reason }))
-
-const isSettingsSection = (name: string) =>
-  (settingsSectionKeys as ReadonlyArray<string>).includes(name)
 
 // Null for a plugin with no UI half: it has nothing for the window.
 export const loadUiHalf = (
@@ -30,7 +27,7 @@ export const loadUiHalf = (
       ),
     ),
     Effect.tap(() =>
-      settingsSection === null || isSettingsSection(settingsSection)
+      settingsSection === null || isSettingsSectionKey(settingsSection)
         ? Effect.void
         : reportPluginFailure(
             id,

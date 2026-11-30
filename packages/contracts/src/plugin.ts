@@ -38,7 +38,6 @@ export const UserPlugin = Schema.Union([
     name: Schema.String,
     bundle: Schema.String,
     views: Schema.Array(ViewDeclaration),
-    // The section of the settings page that shows this plugin's settings, instead of one of its own.
     settingsSection: Schema.optionalKey(Schema.String),
   }),
   Schema.TaggedStruct("failed", { id: Schema.String, reason: Schema.String }),

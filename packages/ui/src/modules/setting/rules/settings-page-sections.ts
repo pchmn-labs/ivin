@@ -1,6 +1,6 @@
 import {
   settingSections,
-  settingsSectionKeys,
+  isSettingsSectionKey,
   type PluginSetting,
   type SettingsSectionKey,
 } from "@ivin/contracts/setting"
@@ -20,9 +20,7 @@ export interface PageSection {
   readonly title: string
   readonly description: string
   readonly settings: ReadonlyArray<PageSetting>
-  // A plugin's own entry under Plugins.
   readonly pluginId?: string
-  // The plugins whose settings or settings.section contribution show in this section.
   readonly pluginIds: ReadonlyArray<string>
 }
 
@@ -30,9 +28,6 @@ export interface PluginEntry {
   readonly name: string
   readonly settingsSection?: string
 }
-
-const isSectionKey = (name: string | undefined): name is SettingsSectionKey =>
-  (settingsSectionKeys as ReadonlyArray<string>).includes(name ?? "")
 
 const installed: PageSection = {
   key: "installed",
@@ -69,7 +64,7 @@ const sectionOfSetting = (
 ): SettingsSectionKey | null => {
   if (setting.key.includes(".")) return "views"
   const named = plugins.get(setting.pluginId)?.settingsSection
-  return isSectionKey(named) ? named : null
+  return isSettingsSectionKey(named) ? named : null
 }
 
 export const settingsPageSections = (
@@ -93,7 +88,7 @@ export const settingsPageSections = (
   const contributedTo = new Map<SettingsSectionKey, string[]>()
   for (const id of pluginsWithOwnSection) {
     const named = plugins.get(id)?.settingsSection
-    if (isSectionKey(named)) {
+    if (isSettingsSectionKey(named)) {
       contributedTo.set(named, [...(contributedTo.get(named) ?? []), id])
     } else if (!own.has(id)) {
       own.set(id, { name: plugins.get(id)?.name ?? id, settings: [] })
@@ -132,8 +127,10 @@ export const settingsPageSections = (
   ]
 }
 
-// Where a plugin's settings show, when they show anywhere.
 export const sectionOfPlugin = (
   sections: ReadonlyArray<PageSection>,
   pluginId: string,
-): PageSection | null => sections.find((section) => section.pluginIds.includes(pluginId)) ?? null
+): PageSection | null =>
+  sections.find((section) => section.pluginId === pluginId) ??
+  sections.find((section) => section.pluginIds.includes(pluginId)) ??
+  null

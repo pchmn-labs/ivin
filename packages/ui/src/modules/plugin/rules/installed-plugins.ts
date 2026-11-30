@@ -20,7 +20,6 @@ export const SOURCE_TEXT: Record<PluginSource, string> = {
 
 const SOURCE_ORDER: ReadonlyArray<PluginSource> = ["user", "project", "builtin"]
 
-// The plugins that need the user come out of the table; the rest are listed with the user's own first.
 export const installedPlugins = (statuses: ReadonlyArray<PluginStatus>) => ({
   needsYou: statuses.filter((status) => healthOf(status) !== "active"),
   running: statuses

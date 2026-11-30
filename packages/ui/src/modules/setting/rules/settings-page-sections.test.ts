@@ -122,3 +122,17 @@ test("a name that is not a section of the app leaves the plugin its own entry", 
 test("a plugin with no settings is in no section", () => {
   expect(sectionOfPlugin(settingsPageSections([], []), "usage")).toBeNull()
 })
+
+test("a plugin with its own entry is linked to it, not to the section that hosts its placement", () => {
+  const placement = setting("file.placement", { type: "string", default: "sheet", value: "sheet" })
+  const sections = settingsPageSections([placement, setting("a")], [])
+  expect(sectionOfPlugin(sections, "prs")?.key).toBe("plugin:prs")
+})
+
+test("a plugin that names Storage or Command line keeps its settings in that section", () => {
+  const plugins = new Map([["prs", { name: "Session PRs", settingsSection: "storage" }]])
+  const sections = settingsPageSections([setting("a")], [], plugins)
+  expect(sections.find(({ key }) => key === "storage")?.settings.map((s) => s.path)).toEqual([
+    "prs.a",
+  ])
+})
