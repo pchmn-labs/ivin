@@ -6,7 +6,10 @@ export const Settings = Schema.Struct({
     stopAgentOnClose: Schema.Boolean,
     newTabPosition: Schema.Literals(["end", "afterCurrent"]),
   }),
-  worktrees: Schema.Struct({ removeOnTabClose: Schema.Boolean }),
+  worktrees: Schema.Struct({
+    removeOnTabClose: Schema.Boolean,
+    newSessionFolder: Schema.Literals(["checkout", "newWorktree"]),
+  }),
   files: Schema.Struct({ folderIcons: Schema.Boolean }),
   window: Schema.Struct({ layout: Schema.Literals(["panels", "plane"]) }),
   sidebar: Schema.Struct({ layout: Schema.Literals(["rail", "strip"]) }),
@@ -19,7 +22,7 @@ export type Settings = typeof Settings.Type
 
 export const defaultSettings: Settings = {
   tabs: { stopAgentOnClose: true, newTabPosition: "end" },
-  worktrees: { removeOnTabClose: true },
+  worktrees: { removeOnTabClose: true, newSessionFolder: "checkout" },
   files: { folderIcons: true },
   window: { layout: "panels" },
   sidebar: { layout: "strip" },
@@ -98,6 +101,16 @@ export const settingSections: ReadonlyArray<SettingSection> = [
         description:
           "An agent whose session has had no turn for this long is stopped, which ends the background commands it started; an agent that still runs background tasks is left alone. The session stays as it was, and your next message starts the agent again. 0 keeps agents running until their tab closes.",
         count: { min: 0, unit: "minutes" },
+      },
+      {
+        path: "worktrees.newSessionFolder",
+        label: "A new session starts in",
+        description:
+          "The working folder a new session's picker selects until you pick another. A new worktree is created on a new branch when the first message is sent. In a workspace, the default is still new worktrees of all its projects.",
+        choices: choicesOf(Settings.fields.worktrees.fields.newSessionFolder, {
+          checkout: "Current checkout",
+          newWorktree: "New worktree",
+        }),
       },
       {
         path: "worktrees.removeOnTabClose",

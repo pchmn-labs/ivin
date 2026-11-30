@@ -1,5 +1,6 @@
 import { RegistryProvider } from "@effect/atom-react"
 import type { Harness, SessionStatus } from "@ivin/contracts/session"
+import { defaultSettings } from "@ivin/contracts/setting"
 import { DateTime } from "effect"
 import { expect, test, vi } from "vitest"
 import { page, userEvent } from "vitest/browser"
@@ -339,6 +340,23 @@ test("a worktree git cannot create shows git's message in the transcript and kee
     .toBeVisible()
   await expect.poll(composerText).toBe("go")
   expect(picker().element().textContent).toBe("New worktree")
+})
+
+test("with new sessions set to start in a new worktree, the picker starts there until the user picks another place", async () => {
+  const server = await mountNewSession()
+  await expect.element(picker()).toHaveTextContent("Current checkout")
+
+  server.setUserSettings({
+    settings: {
+      ...defaultSettings,
+      worktrees: { ...defaultSettings.worktrees, newSessionFolder: "newWorktree" },
+    },
+    problem: null,
+  })
+  await expect.element(picker()).toHaveTextContent("New worktree")
+
+  await choose("Current checkout")
+  await expect.element(picker()).toHaveTextContent("Current checkout")
 })
 
 const switchButton = () => page.getByRole("button", { name: "Switch to main" })
