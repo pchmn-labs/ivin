@@ -1,21 +1,21 @@
-.iv-session-action-dialog__lists {
+.iv-confirmation-lists {
   display: flex;
   flex-direction: column;
   gap: var(--iv-space-3);
 }
 
-.iv-session-action-dialog__list {
+.iv-confirmation-lists__list {
   display: flex;
   flex-direction: column;
   gap: var(--iv-space-1);
 }
 
-.iv-session-action-dialog__label {
+.iv-confirmation-lists__label {
   margin: 0;
   color: var(--iv-text-muted);
 }
 
-.iv-session-action-dialog__items {
+.iv-confirmation-lists__items {
   display: flex;
   flex-direction: column;
   gap: var(--iv-space-1);
@@ -27,20 +27,20 @@
   color: var(--iv-text);
 }
 
-.iv-session-action-dialog__items[data-files] {
+.iv-confirmation-lists__items[data-files] {
   font-family: var(--iv-font-mono);
   font-size: var(--iv-text-xs);
   line-height: var(--iv-text-xs-lh);
 }
 
-.iv-session-action-dialog__item {
+.iv-confirmation-lists__item {
   display: flex;
   align-items: center;
   gap: var(--iv-space-2);
   overflow-wrap: anywhere;
 }
 
-.iv-session-action-dialog__items[data-marked] > .iv-session-action-dialog__item::before {
+.iv-confirmation-lists__items[data-marked] > .iv-confirmation-lists__item::before {
   content: "";
   flex: none;
   width: 5px;

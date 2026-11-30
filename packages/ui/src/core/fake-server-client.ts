@@ -226,6 +226,11 @@ export interface FakeServer {
 export interface FakeTerminals {
   // What `terminal.watch` streams for a session, in the order opened.
   readonly list: (sessionId: string) => ReadonlyArray<Terminal>
+  // Opens a running terminal for the session, as `terminal.open` does, and streams it.
+  readonly add: (
+    sessionId: string,
+    change?: Partial<Omit<Terminal, "id" | "sessionId">>,
+  ) => Terminal
   // Changes a terminal as the server does (its process, its state) and streams it.
   readonly update: (terminalId: string, change: Partial<Omit<Terminal, "id">>) => void
   // Streams output to the terminal's watchers and keeps it for the next one's snapshot.
@@ -391,6 +396,23 @@ export const makeFakeServer = (
     Effect.runSync(PubSub.publish(terminalOutputs, { id, event }))
   const terminals: FakeTerminals = {
     list: (sessionId) => [...terminalList.values()].filter((t) => t.sessionId === sessionId),
+    add: (sessionId, change) => {
+      const session = sessions.get(sessionId)
+      const terminal: Terminal = {
+        id: `t${nextId++}`,
+        sessionId,
+        projectPath: session?.projectPath ?? "",
+        folder: session?.workingFolder ?? "",
+        title: "zsh",
+        renamed: false,
+        busy: false,
+        state: { _tag: "running" },
+        ...change,
+      }
+      terminalList.set(terminal.id, terminal)
+      Effect.runSync(PubSub.publish(terminalChanges, sessionId))
+      return terminal
+    },
     update: (terminalId, change) => {
       const current = terminalList.get(terminalId)
       if (current === undefined) return

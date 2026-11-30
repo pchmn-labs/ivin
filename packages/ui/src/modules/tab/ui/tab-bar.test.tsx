@@ -25,6 +25,7 @@ const setup = async (
     newTabPosition?: "end" | "afterCurrent"
     harness?: Harness
     others?: ReadonlyArray<string>
+    terminals?: ReadonlyArray<{ title: string; busy: boolean }>
   } = {},
 ) => {
   const server = makeFakeServer({
@@ -56,6 +57,7 @@ const setup = async (
     server.openTab(title)
   }
   server.openTab("s1")
+  for (const terminal of options.terminals ?? []) server.terminals.add("s1", terminal)
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
       <WithKeys>
@@ -113,6 +115,56 @@ test("closing the tab of a session in background asks before it stops the tasks"
 
   await closeTab()
   await expect.element(confirmation()).toBeVisible()
+})
+
+const setupTerminals = (terminals: ReadonlyArray<{ title: string; busy: boolean }>) =>
+  setup("idle", { terminals })
+const terminalConfirmation = () =>
+  page.getByRole("dialog", { name: "Close the tab and stop its terminals?" })
+
+test("closing a tab whose terminals run a process asks first, naming them, and Cancel keeps the tab", async () => {
+  const server = await setupTerminals([
+    { title: "vite", busy: true },
+    { title: "zsh", busy: false },
+    { title: "vitest", busy: true },
+  ])
+  await closeTab()
+  const dialog = terminalConfirmation()
+  await expect.element(dialog).toBeVisible()
+  await expect
+    .element(dialog.getByText("These terminals are still running and stop:"))
+    .toBeVisible()
+  expect(
+    dialog
+      .getByRole("listitem")
+      .elements()
+      .map((item) => item.textContent),
+  ).toEqual(["vite", "vitest"])
+
+  await page.getByRole("button", { name: "Cancel" }).click()
+  await expect.element(dialog).not.toBeInTheDocument()
+  expect(server.tabOrder("/p")).toEqual(["s1"])
+})
+
+test("confirming the stop of a tab's terminals closes the tab", async () => {
+  const server = await setupTerminals([
+    { title: "vite", busy: true },
+    { title: "pnpm", busy: true },
+  ])
+  await closeTab()
+  await terminalConfirmation().getByRole("button", { name: "Stop and close" }).click()
+
+  await expect.element(page.getByTestId("tab")).not.toBeInTheDocument()
+  expect(server.tabOrder("/p")).toEqual([])
+})
+
+test("closing a tab whose terminals are all idle asks nothing", async () => {
+  const server = await setupTerminals([{ title: "zsh", busy: false }])
+  await closeTab()
+
+  await expect.element(page.getByTestId("tab")).not.toBeInTheDocument()
+  expect(page.getByRole("dialog").query()).toBeNull()
+  expect(server.tabOrder("/p")).toEqual([])
 })
 
 test("Ctrl+Shift+PageUp and PageDown move the selected tab one place, and stop at either end", async () => {
