@@ -1,5 +1,9 @@
 import type { CompletionItem } from "@ivin/plugin-api/ui"
+import { useAtomValue } from "@effect/atom-react"
 import { useEffect, useRef } from "react"
+import { fileIconsAtom } from "../../../modules/plugin/atoms/contributions.ts"
+import { fileIconOf } from "../../../modules/plugin/rules/file-icon.ts"
+import { Icon } from "../icon/icon.tsx"
 import { KeyHints } from "../key-hints/key-hints.tsx"
 import { type CompletionSheetProps, completionOptionId } from "./completion-sheet.tsx"
 import "./completion-sheet.css"
@@ -12,9 +16,21 @@ const HINTS = [
 
 function Label({ item, trigger }: { item: CompletionItem; trigger: string }) {
   const marked = new Set(item.match ?? [])
+  const fileIcons = useAtomValue(fileIconsAtom)
+  const { fileIcon } = item
   return (
     <span className="iv-completion-sheet__label">
-      <span className="iv-completion-sheet__trigger">{trigger}</span>
+      {fileIcon === undefined ? (
+        <span className="iv-completion-sheet__trigger">{trigger}</span>
+      ) : (
+        <span className="iv-completion-sheet__icon" aria-hidden>
+          {fileIconOf(fileIcons, {
+            name: item.label.replace(/\/$/, ""),
+            folder: fileIcon.folder,
+            open: false,
+          }) ?? <Icon name={fileIcon.folder ? "folder" : "file"} size={14} />}
+        </span>
+      )}
       {Array.from(item.label).map((char, index) =>
         marked.has(index) ? (
           // oxlint-disable-next-line react/no-array-index-key
@@ -36,6 +52,7 @@ export default function CompletionSheetList({
   items,
   active,
   message,
+  footer,
   onHover,
   onPick,
 }: CompletionSheetProps) {
@@ -72,6 +89,7 @@ export default function CompletionSheetList({
               id={completionOptionId(listId, index)}
               role="option"
               aria-selected={index === active}
+              data-compact={item.description === undefined || undefined}
               className="iv-completion-sheet__option"
               onMouseMove={() => onHover(index)}
               onClick={() => onPick(item)}
@@ -92,6 +110,7 @@ export default function CompletionSheetList({
           ))}
         </div>
       )}
+      {footer === undefined ? null : <div className="iv-completion-sheet__footer">{footer}</div>}
     </div>
   )
 }

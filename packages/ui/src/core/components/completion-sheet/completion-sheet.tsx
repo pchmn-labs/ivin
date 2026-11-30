@@ -11,6 +11,7 @@ export interface CompletionSheetProps {
   readonly active: number
   // In place of the items: a message of the caller's, or what shows when none matches.
   readonly message: ReactNode
+  readonly footer?: ReactNode
   readonly onHover: (index: number) => void
   readonly onPick: (item: CompletionItem) => void
 }

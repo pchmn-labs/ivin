@@ -1,4 +1,4 @@
-import type { FileListing } from "@ivin/plugin-api/ui"
+import type { FileListing } from "./host-context.ts"
 import { expect, test } from "vitest"
 import { keepListing } from "./keep-listing.ts"
 

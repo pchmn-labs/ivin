@@ -64,6 +64,10 @@
   cursor: default;
 }
 
+.iv-completion-sheet__option[data-compact] {
+  height: var(--iv-control-md);
+}
+
 .iv-completion-sheet__option[aria-selected="true"] {
   background: var(--iv-bg-active);
 }
@@ -84,6 +88,26 @@
   font-size: var(--iv-text-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.iv-completion-sheet__icon {
+  display: inline-flex;
+  align-items: center;
+  margin-right: var(--iv-space-2);
+  vertical-align: middle;
+}
+
+.iv-completion-sheet__icon img {
+  width: var(--iv-tree-icon-size, 14px);
+  height: var(--iv-tree-icon-size, 14px);
+}
+
+.iv-completion-sheet__footer {
+  flex: none;
+  padding: var(--iv-space-1) var(--iv-space-3);
+  border-top: 1px solid var(--iv-border);
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
 }
 
 .iv-completion-sheet__trigger {
@@ -135,4 +159,8 @@
   padding: var(--iv-space-2) var(--iv-space-3);
   color: var(--iv-text-muted);
   font-size: var(--iv-text-sm);
+}
+
+.iv-completion-sheet__option[data-compact] .iv-completion-sheet__detail {
+  text-align: right;
 }

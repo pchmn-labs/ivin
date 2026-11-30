@@ -35,6 +35,7 @@ import {
   type Session,
 } from "@ivin/plugin-api/ui"
 import { useCommandCompletion } from "./hooks/use-command-completion.tsx"
+import { useFileCompletion } from "./hooks/use-file-completion.tsx"
 import { pendingText, withRelaunchMessage } from "./rules/draft.ts"
 import { changedRunOption, goBackLabel, relaunchFailureText } from "./rules/relaunch-failure.ts"
 
@@ -96,7 +97,9 @@ function Composer({ sessionId }: { sessionId: string }) {
   const preparing = session?.status === "preparing_worktree"
   const setRunOptions = useSetRunOptions(sessionId)
   const offered = useOfferedRunOptions(sessionId)
-  const completion = useCommandCompletion(sessionId)
+  const commandCompletion = useCommandCompletion(sessionId)
+  const fileCompletion = useFileCompletion(sessionId, text)
+  const completion = commandCompletion ? [commandCompletion, fileCompletion] : fileCompletion
   const [optionsFailure, setOptionsFailure] = useState<
     (ActionFailure & { options: Partial<RunOptions> }) | null
   >(null)
@@ -223,7 +226,7 @@ function Composer({ sessionId }: { sessionId: string }) {
         ref={field}
         sessionId={sessionId}
         label="Message"
-        placeholder="Ask, build, or paste an image…"
+        placeholder="Ask the agent, paste an image, /skills, @files"
         draft={draft}
         onDraftChange={setDraft}
         onRefusal={setRefusal}

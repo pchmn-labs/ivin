@@ -24,8 +24,13 @@ export const completionWord = (
 // Escape closes the sheet on this word until it changes.
 export const wordKey = (start: number, word: string) => `${start}:${word}`
 
-export const pickedText = (word: CompletionWord, trigger: string, label: string, text: string) =>
-  `${trigger}${label}${/^\s/.test(text.slice(word.end)) ? "" : " "}`
+export const pickedText = (
+  word: CompletionWord,
+  trigger: string,
+  inserted: string,
+  text: string,
+  keepOpen: boolean,
+) => `${trigger}${inserted}${keepOpen || /^\s/.test(text.slice(word.end)) ? "" : " "}`
 
 export const chosenWordEnd = (text: string, completion: MessageFieldCompletion): number | null => {
   if (!completion.atStart) return null

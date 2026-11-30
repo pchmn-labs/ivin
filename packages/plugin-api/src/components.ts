@@ -537,8 +537,13 @@ export interface QuickPickProps {
 
 export interface CompletionItem {
   readonly id: string
-  // What picking it puts after the trigger, followed by a space.
+  // What picking it puts after the trigger, followed by a space, unless `insert` says otherwise.
   readonly label: string
+  readonly insert?: string
+  // Drawn with the file icon theme's icon for `label`, in place of the trigger.
+  readonly fileIcon?: { readonly folder: boolean }
+  // Picking it puts `insert` with no space after and leaves the sheet open, to go on typing.
+  readonly keepOpen?: boolean
   // Positions of the label's characters to highlight.
   readonly match?: ReadonlyArray<number>
   // Faint mono text after the label, such as an argument hint.
@@ -558,6 +563,8 @@ export interface MessageFieldCompletion {
   // Shown in place of the items, such as while they load or after they failed.
   readonly message?: ReactNode
   readonly empty: (query: string) => ReactNode
+  // Under the items, such as a note that the list is cut.
+  readonly footer?: ReactNode
   readonly onOpen?: () => void
 }
 
@@ -630,7 +637,8 @@ export interface MessageFieldProps {
   readonly label: string
   readonly placeholder: string
   readonly footer?: ReactNode
-  readonly completion?: MessageFieldCompletion
+  // With several, the first whose trigger starts the word at the caret opens.
+  readonly completion?: MessageFieldCompletion | ReadonlyArray<MessageFieldCompletion>
 }
 
 // The file of the session's working folder, in an editor; `line` shows that line first.

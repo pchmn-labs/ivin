@@ -8,7 +8,7 @@ import { render } from "vitest-browser-react"
 import { makeFakeServer } from "../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../core/server-client.ts"
 import { makeTestSession } from "../core/test-session.ts"
-import type * as RankFiles from "../../../../plugins/files/src/rules/rank-files.ts"
+import type * as RankFiles from "../../../plugin-api/src/rank-files.ts"
 import { App } from "./app.tsx"
 
 const FRAME_BUDGET_MS = 1000 / 60
@@ -21,7 +21,7 @@ const project = "/dev/shop"
 
 const rankings = vi.hoisted(() => new Map<string, number>())
 
-vi.mock("../../../../plugins/files/src/rules/rank-files.ts", async (load) => {
+vi.mock("../../../plugin-api/src/rank-files.ts", async (load) => {
   const actual = await load<typeof RankFiles>()
   return {
     ...actual,
