@@ -20,7 +20,7 @@ const makeServer = () => {
 
 const mount = (server: FakeServer) => mountApp(server, { height: 800 })
 const card = () => page.getByRole("region", { name: "Open files" })
-const newTerminal = async () => {
+const ready = async () => {
   await expect.element(page.getByTestId("composer-status")).toBeInTheDocument()
   // The plugin is active once its corner button or a terminal tab is drawn.
   await expect
@@ -32,6 +32,9 @@ const newTerminal = async () => {
       page.getByRole("region", { name: "Sessions" }).getByRole("button", { name: /Checkout flow/ }),
     )
     .toBeVisible()
+}
+const newTerminal = async () => {
+  await ready()
   await userEvent.keyboard("{Control>}`{/Control}")
 }
 const typeInTerminal = (text: string) => userEvent.keyboard(text)
@@ -46,7 +49,7 @@ afterEach(() => localStorage.clear())
 test("the command opens a terminal for the session on screen as a sub-view, and a second one beside it", async () => {
   const server = makeServer()
   await mount(server)
-  await userEvent.keyboard("{Control>}`{/Control}")
+  await newTerminal()
   await expect.element(card().getByRole("tab", { name: "zsh" })).toBeVisible()
   expect(server.terminals.list("s1")).toHaveLength(1)
 
@@ -185,6 +188,7 @@ test("find opens on the find key while the terminal has the focus, and Escape cl
 test("the corner button opens a terminal for the session while nothing is open beside the chat", async () => {
   const server = makeServer()
   await mount(server)
+  await ready()
   await page.getByRole("button", { name: "New terminal", exact: true }).click()
   await vi.waitFor(() => expect(server.terminals.list("s1")).toHaveLength(1))
   expect(server.terminals.list("s1")[0]!.sessionId).toBe("s1")
