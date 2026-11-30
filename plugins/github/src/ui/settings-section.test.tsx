@@ -49,7 +49,9 @@ test("choosing an account for a project saves it, and a failure shows under the 
       failing ? { failure: "git could not save the account." } : { value: args },
   })
 
-  await expect.element(page.getByLabelText("gh account for blog")).toHaveTextContent("ada")
+  await expect
+    .element(page.getByLabelText("gh account for blog").getByText("ada", { exact: true }))
+    .toBeVisible()
   await page.getByLabelText("gh account for shop").click()
   await page.getByRole("option", { name: "ada-work" }).click()
   expect(calls.at(-1)).toEqual({

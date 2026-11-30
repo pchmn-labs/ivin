@@ -2,7 +2,7 @@ import { ContextMenu as BaseContextMenu } from "@base-ui/react/context-menu"
 import { Menu as BaseMenu } from "@base-ui/react/menu"
 import { useEffect, useRef, type ReactElement } from "react"
 import { Icon } from "../icon/icon.tsx"
-import type { OpenedBy } from "../lazy-popup/lazy-popup.tsx"
+import { useOpenFromKeyboard, type OpenedBy } from "../lazy-popup/lazy-popup.tsx"
 import type { CoreMenuAction, CoreMenuItem, CoreMenuProps } from "./menu.tsx"
 import "./menu.css"
 
@@ -77,13 +77,7 @@ export function MenuPopup({
   openedBy,
 }: CoreMenuProps & { openedBy: OpenedBy | undefined }) {
   const triggerRef = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    // Only a keydown on the trigger makes the menu highlight its first item.
-    if (openedBy !== "keyboard") return
-    triggerRef.current?.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }),
-    )
-  }, [openedBy])
+  useOpenFromKeyboard(triggerRef, openedBy)
   return (
     <BaseMenu.Root defaultOpen={openedBy === "pointer"} {...(onOpenChange && { onOpenChange })}>
       <BaseMenu.Trigger ref={triggerRef} render={trigger} />

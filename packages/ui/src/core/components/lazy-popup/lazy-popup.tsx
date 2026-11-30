@@ -1,11 +1,13 @@
 import {
   Suspense,
   cloneElement,
+  useEffect,
   useState,
   type KeyboardEvent,
   type MouseEvent,
   type ReactElement,
   type ReactNode,
+  type RefObject,
 } from "react"
 
 interface TriggerProps {
@@ -16,6 +18,19 @@ interface TriggerProps {
 }
 
 export type OpenedBy = "pointer" | "keyboard"
+
+export function useOpenFromKeyboard(
+  trigger: RefObject<HTMLElement | null>,
+  openedBy: OpenedBy | undefined,
+) {
+  useEffect(() => {
+    // Only a keydown on the trigger makes the popup highlight an item.
+    if (openedBy !== "keyboard") return
+    trigger.current?.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }),
+    )
+  }, [trigger, openedBy])
+}
 
 // The popup's code loads at the first hover, focus or click on the trigger, and opens as it mounts.
 export function LazyPopup({

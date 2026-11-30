@@ -1,7 +1,7 @@
 import { Select as BaseSelect } from "@base-ui/react/select"
-import { useEffect, useRef, type ReactElement } from "react"
+import { useRef, type ReactElement } from "react"
 import { Icon } from "../icon/icon.tsx"
-import type { OpenedBy } from "../lazy-popup/lazy-popup.tsx"
+import { useOpenFromKeyboard, type OpenedBy } from "../lazy-popup/lazy-popup.tsx"
 import "../menu/menu.css"
 import type { SelectProps } from "./select.tsx"
 
@@ -14,12 +14,7 @@ export function SelectPopup({
   openedBy,
 }: SelectProps & { trigger: ReactElement; openedBy: OpenedBy | undefined }) {
   const triggerRef = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    if (openedBy !== "keyboard") return
-    triggerRef.current?.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }),
-    )
-  }, [openedBy])
+  useOpenFromKeyboard(triggerRef, openedBy)
   return (
     <BaseSelect.Root
       value={value}
