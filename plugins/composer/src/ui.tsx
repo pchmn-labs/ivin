@@ -226,7 +226,7 @@ function Composer({ sessionId }: { sessionId: string }) {
         ref={field}
         sessionId={sessionId}
         label="Message"
-        placeholder="Ask, build, or paste an image…"
+        placeholder="Ask, build, / for skills, @ for files, or paste an image…"
         draft={draft}
         onDraftChange={setDraft}
         onRefusal={setRefusal}
