@@ -223,7 +223,7 @@ test("stopping a task the session does not list asks nothing and writes no line"
   expect(itemsOf(db, id, "task_stop")).toEqual([])
 })
 
-test("a subagent's steps are stored under its call, and the steps of a call that is no task are not", async () => {
+test("a subagent's steps are stored under its call, whether the call started a task or the turn waits for it", async () => {
   const db = newDatabase()
   const step = (parent: string): HarnessOutput => ({
     type: "tool_call",
@@ -244,12 +244,18 @@ test("a subagent's steps are stored under its call, and the steps of a call that
         yield* untilSession(client, created.id, (s) => s.status === "in_background")
         expect(itemsOf(db, created.id, "tool_call")).toMatchObject([
           { toolCallId: "call-k1-ls", parentToolCallId: "call-k1" },
+          { toolCallId: "foreground-ls", parentToolCallId: "foreground" },
         ])
-        const steps = yield* client["transcript.getTaskItems"]({
-          sessionId: created.id,
-          toolCallId: "call-k1",
-        })
-        expect(steps).toMatchObject([{ type: "tool_call", toolCallId: "call-k1-ls" }])
+        for (const [call, step] of [
+          ["call-k1", "call-k1-ls"],
+          ["foreground", "foreground-ls"],
+        ] as const) {
+          const steps = yield* client["transcript.getTaskItems"]({
+            sessionId: created.id,
+            toolCallId: call,
+          })
+          expect(steps).toMatchObject([{ type: "tool_call", toolCallId: step }])
+        }
       }),
   )
 })
