@@ -12,3 +12,8 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.iv-message-text__command {
+  color: var(--iv-accent);
+  font-weight: var(--iv-weight-semibold);
+}

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { completionWord, pickedText } from "./completion-word.ts"
+import { chosenWordEnd, completionWord, pickedText } from "./completion-word.ts"
 
 test("a / that starts the draft opens on the letters after it", () => {
   expect(completionWord("/", 1, "/", true)).toEqual({ start: 0, end: 1, query: "" })
@@ -34,4 +34,20 @@ test("a caret before the trigger, or no caret, opens nothing", () => {
 test("a pick adds a space after the label unless one follows already", () => {
   expect(pickedText({ start: 0, end: 4, query: "rev" }, "/", "review", "/rev")).toBe("/review ")
   expect(pickedText({ start: 0, end: 4, query: "rev" }, "/", "review", "/rev it")).toBe("/review")
+})
+
+test("the first word is chosen once it is the trigger and an item's exact label", () => {
+  const completion = {
+    trigger: "/",
+    atStart: true,
+    title: "",
+    items: (query: string) =>
+      ["review", "prototype"]
+        .filter((name) => name.startsWith(query))
+        .map((name) => ({ id: name, label: name })),
+    empty: () => "",
+  }
+  expect(chosenWordEnd("/prototype some text", completion)).toBe(10)
+  expect(chosenWordEnd("/proto", completion)).toBeNull()
+  expect(chosenWordEnd("run /review", completion)).toBeNull()
 })

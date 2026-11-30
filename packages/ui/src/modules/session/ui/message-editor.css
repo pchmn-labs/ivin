@@ -22,3 +22,9 @@
   color: var(--iv-text-faint);
   pointer-events: none;
 }
+
+/* Highlights take no font-weight; the stroke thickens the glyphs without moving the caret. */
+::highlight(iv-command) {
+  color: var(--iv-accent);
+  -webkit-text-stroke: 0.5px currentColor;
+}

@@ -34,6 +34,8 @@ export interface MessageEditorProps {
   readonly label: string
   readonly placeholder: string
   readonly hotImageId: string | null
+  // The first `commandEnd` characters of `value` are a chosen command, drawn in the accent.
+  readonly commandEnd?: number | null
   readonly onChange: (text: string) => void
   readonly onImageFiles: (files: ReadonlyArray<File>, at: Range | null) => void
   readonly onOpenImage: (imageId: string) => void
@@ -62,6 +64,26 @@ const markerElement = (image: DraftImage) => {
   frame.append(picture)
   marker.append(frame, `#${image.number}`)
   return marker
+}
+
+// Highlights style text without touching the DOM, so the caret and the undo stack stay put.
+const commandHighlight = typeof Highlight === "undefined" ? null : new Highlight()
+if (commandHighlight) CSS.highlights.set("iv-command", commandHighlight)
+
+const rangeOfStart = (field: HTMLElement, length: number): Range | null => {
+  const walker = document.createTreeWalker(field, NodeFilter.SHOW_TEXT)
+  const range = document.createRange()
+  let left = length
+  for (let node = walker.nextNode(); node && left > 0; node = walker.nextNode()) {
+    const size = node.nodeValue?.length ?? 0
+    if (left === length) range.setStart(node, 0)
+    if (size >= left) {
+      range.setEnd(node, left)
+      return range
+    }
+    left -= size
+  }
+  return null
 }
 
 export const carriesFiles = (data: DataTransfer) => data.types.includes("Files")
@@ -129,6 +151,7 @@ export function MessageEditor({
   label,
   placeholder,
   hotImageId,
+  commandEnd = null,
   onChange,
   onImageFiles,
   onOpenImage,
@@ -152,6 +175,14 @@ export function MessageEditor({
       marker.toggleAttribute("data-hot", marker.dataset.imageId === hotImageId)
     })
   }, [hotImageId, value])
+
+  useLayoutEffect(() => {
+    if (!commandHighlight || !field.current || commandEnd === null) return
+    const range = rangeOfStart(field.current, commandEnd)
+    if (!range) return
+    commandHighlight.add(range)
+    return () => void commandHighlight.delete(range)
+  }, [commandEnd, value])
 
   const emit = () => {
     if (!field.current) return
