@@ -59,11 +59,6 @@ export function FolderTreeView({ session, state }: { session: Session; state: Pl
     setSearching(false)
   }
 
-  const [showIgnored, setShowIgnored] = useState(state.showIgnored)
-  useEffect(() => {
-    state.showIgnored = showIgnored
-  }, [state, showIgnored])
-
   const load = (path: string) => {
     setTree((current) =>
       // A folder listed before keeps its rows while it is listed again.
@@ -104,13 +99,10 @@ export function FolderTreeView({ session, state }: { session: Session; state: Pl
   }, [fileOnScreen])
 
   const closeAll = () => setTree((current) => ({ ...current, open: new Set() }))
-  const toggleIgnored = () => setShowIgnored((shown) => !shown)
   useEffect(() => {
     state.collapseAll.add(closeAll)
-    state.toggleIgnored.add(toggleIgnored)
     return () => {
       state.collapseAll.delete(closeAll)
-      state.toggleIgnored.delete(toggleIgnored)
     }
   }, [state])
 
@@ -150,13 +142,6 @@ export function FolderTreeView({ session, state }: { session: Session; state: Pl
           </>
         )}
         <IconButton
-          icon={showIgnored ? "eye" : "eye-slash"}
-          label={showIgnored ? "Hide ignored files" : "Show ignored files"}
-          aria-pressed={showIgnored}
-          size="sm"
-          onClick={toggleIgnored}
-        />
-        <IconButton
           icon="collapse-all"
           label="Collapse all folders"
           size="sm"
@@ -173,7 +158,7 @@ export function FolderTreeView({ session, state }: { session: Session; state: Pl
       {filter.trim() === "" ? (
         <FolderContent
           tree={tree}
-          rows={treeRows(listedFolders(tree), tree.open, { showIgnored, statuses: marks })}
+          rows={treeRows(listedFolders(tree), tree.open, marks)}
           load={(path) => void load(path)}
           toggle={toggle}
           openFailure={openFailure}

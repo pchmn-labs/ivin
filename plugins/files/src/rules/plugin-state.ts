@@ -15,9 +15,7 @@ export const NOTHING_OPEN: SessionView = {
 export interface PluginState {
   // What each session had open, and its filter.
   readonly remembered: Map<string, SessionView>
-  showIgnored: boolean
   readonly collapseAll: Set<() => void>
-  readonly toggleIgnored: Set<() => void>
   readonly openGoToFile: Set<() => void>
 }
 

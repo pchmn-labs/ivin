@@ -12,9 +12,7 @@ const FilesPanel = lazy(() =>
 export const activate = defineUi((ctx) => {
   const state: PluginState = {
     remembered: new Map(),
-    showIgnored: false,
     collapseAll: new Set(),
-    toggleIgnored: new Set(),
     openGoToFile: new Set(),
   }
   ctx.views.register("file", {
@@ -36,13 +34,6 @@ export const activate = defineUi((ctx) => {
   ctx.commands.register("files.collapseAll", {
     title: "Collapse all folders",
     run: () => state.collapseAll.forEach((run) => run()),
-  })
-  ctx.commands.register("files.toggleIgnored", {
-    title: "Show or hide ignored files",
-    run: () => {
-      if (state.toggleIgnored.size === 0) state.showIgnored = !state.showIgnored
-      state.toggleIgnored.forEach((run) => run())
-    },
   })
   ctx.commands.register("files.goToFile", {
     title: "Go to file",
