@@ -16,7 +16,17 @@ export const makeOutputQueue = (): OutputQueue => ({
   wake: null,
 })
 
-export const pushOutput = (queue: OutputQueue, event: TerminalOutput): void => {
+// Above the server's 2 MB scrollback, so the reset that follows an overflow fits with room to spare.
+export const QUEUE_LIMIT = 4 * 1024 * 1024
+
+// True when the queue overflowed and dropped its output: the feed then subscribes again, for a reset.
+export const pushOutput = (queue: OutputQueue, event: TerminalOutput): boolean => {
+  if (event._tag === "data" && queue.size + event.data.length > QUEUE_LIMIT) {
+    queue.reset = false
+    queue.chunks = []
+    queue.size = 0
+    return true
+  }
   if (event._tag === "reset") {
     queue.reset = true
     queue.chunks = []
@@ -27,6 +37,7 @@ export const pushOutput = (queue: OutputQueue, event: TerminalOutput): void => {
     queue.size += event.data.length
   }
   queue.wake?.()
+  return false
 }
 
 // Takes about `limit` characters, whole chunks first, so one frame never parses the whole backlog.

@@ -384,6 +384,8 @@ export const makeFakeServer = (
   const listedFolders: Array<string> = []
   const files = new Map<string, FakeFile>()
   let holdRead: Promise<void> | null = null
+  // Mirrors the server's SCROLLBACK_LIMIT in terminals.ts.
+  const FAKE_SCROLLBACK_LIMIT = 2 * 1024 * 1024
   const terminalList = new Map<string, Terminal>()
   const terminalScreens = new Map<string, string>()
   const terminalChanges = Effect.runSync(PubSub.unbounded<string>())
@@ -399,7 +401,8 @@ export const makeFakeServer = (
       Effect.runSync(PubSub.publish(terminalChanges, current.sessionId))
     },
     output: (terminalId, data) => {
-      terminalScreens.set(terminalId, (terminalScreens.get(terminalId) ?? "") + data)
+      const screen = (terminalScreens.get(terminalId) ?? "") + data
+      terminalScreens.set(terminalId, screen.slice(-FAKE_SCROLLBACK_LIMIT))
       emitOutput(terminalId, { _tag: "data", data })
     },
     remove: (terminalId) => {
