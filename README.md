@@ -15,7 +15,7 @@ Work in progress, version 0.x: the app runs from source, with Claude Code as its
 
 ## Run it
 
-Needs Node 22.18 or later and pnpm (the version is pinned by `packageManager` in `package.json`).
+Needs Node 24.11 or later and pnpm (the version is pinned by `packageManager` in `package.json`).
 
 ```sh
 pnpm install
