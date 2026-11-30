@@ -210,9 +210,10 @@ test("a file keeps its scroll position when another file or session comes and go
   await expect.element(code("main.ts").getByText("line 0", { exact: true })).toBeVisible()
 
   const scroller = () => document.querySelector<HTMLElement>(".iv-sub-view-card .cm-scroller")!
-  await expect
-    .poll(() => scroller().scrollHeight - scroller().clientHeight)
-    .toBeGreaterThanOrEqual(6000)
+  // Until CodeMirror measures a line, the height of the 2000 lines is only an estimate.
+  const measuredHeight = () =>
+    2000 * scroller().querySelector<HTMLElement>(".cm-line")!.getBoundingClientRect().height
+  await expect.poll(() => scroller().scrollHeight).toBeGreaterThanOrEqual(measuredHeight())
   scroller().scrollTop = 6000
   scroller().dispatchEvent(new Event("scroll"))
   await fileTab("README.md").click()
