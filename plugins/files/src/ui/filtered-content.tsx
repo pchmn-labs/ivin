@@ -3,10 +3,10 @@ import {
   EmptyMessage,
   ErrorMessage,
   Tree,
+  useFileList,
   type ActionFailure,
   type Session,
 } from "@ivin/plugin-api/ui"
-import { useFileList } from "../hooks/use-file-list.ts"
 import { filterRows } from "../rules/filter-rows.ts"
 import type { gitMarks } from "../rules/git-marks.ts"
 import { FOLDER_DELETED, LIST_TRUNCATED } from "../rules/messages.ts"
@@ -27,7 +27,7 @@ export function FilteredContent({
   open: (path: string) => Promise<void>
   revealId: string | null
 }) {
-  const { listing, retry } = useFileList(session, true)
+  const { listing, retry } = useFileList(session.id, true)
   const query = useDeferredValue(filter)
   const rows = useMemo(
     () => (listing?.kind === "listed" ? filterRows(listing.paths, query, marks) : []),

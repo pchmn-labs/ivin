@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from "react"
-import { useFolderChanges, useListFiles, type FileListing, type Session } from "@ivin/plugin-api/ui"
-import { keepListing } from "../rules/keep-listing.ts"
+import { type FileListing, useHost } from "./host-context.ts"
+import { keepListing } from "./keep-listing.ts"
 
-// Listed again after each change on disk while `active`.
-export function useFileList(session: Session, active: boolean) {
-  const listFiles = useListFiles()
+// The session's files, listed again after each change on disk while `active`.
+export function useFileList(sessionId: string, active: boolean) {
+  const host = useHost()
+  const listFiles = host.useListFiles()
   const [listing, setListing] = useState<FileListing | null>(null)
   const asked = useRef(0)
   const shown = useRef(0)
   const load = () => {
     const call = ++asked.current
-    void listFiles(session.id).then((next) => {
+    void listFiles(sessionId).then((next) => {
       // A listing asked before the one shown is older, however late it arrives.
       if (call < shown.current) return
       shown.current = call
@@ -24,7 +25,7 @@ export function useFileList(session: Session, active: boolean) {
       setListing(null)
     }
   }, [active])
-  useFolderChanges(session.id, (paths) => {
+  host.useFolderChanges(sessionId, (paths) => {
     if (active && paths.length > 0) load()
   })
   return { listing, retry: load }

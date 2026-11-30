@@ -348,3 +348,5 @@ export const useSettings = () => useHost().useSettings()
 export const useDiscardChanges = () => useHost().useDiscardChanges()
 export { formatToolInput } from "./format-tool-input.ts"
 export { statusLabel } from "./status-label.ts"
+export { useFileList } from "./use-file-list.ts"
+export { indexFiles, rankFiles, type FileIndex, type RankedFile } from "./rank-files.ts"

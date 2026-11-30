@@ -1,4 +1,4 @@
-import type { FileListing } from "@ivin/plugin-api/ui"
+import type { FileListing } from "./host-context.ts"
 
 // `current` when `next` says the same, so what reads the listing sees no new value.
 export const keepListing = (current: FileListing | null, next: FileListing): FileListing => {

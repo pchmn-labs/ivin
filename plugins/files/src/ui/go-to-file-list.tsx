@@ -1,18 +1,19 @@
 import { useDeferredValue, useMemo, useState, type ReactNode } from "react"
 import {
   ErrorMessage,
+  indexFiles,
+  rankFiles,
+  useFileList,
   useGitStatus,
   useOpenFile,
   type ActionFailure,
   type QuickPickItem,
   type Session,
 } from "@ivin/plugin-api/ui"
-import { useFileList } from "../hooks/use-file-list.ts"
 import { useFolderLabel } from "../hooks/use-folder-label.ts"
 import { gitMarks } from "../rules/git-marks.ts"
 import { FOLDER_DELETED } from "../rules/messages.ts"
 import { nameOf, parentOf } from "../rules/paths.ts"
-import { indexFiles, rankFiles } from "../rules/rank-files.ts"
 
 const GO_TO_FILE_LIMIT = 50
 
@@ -33,7 +34,7 @@ export function GoToFileList({
     onPick: (path: string) => void
   }) => ReactNode
 }) {
-  const { listing, retry } = useFileList(session, true)
+  const { listing, retry } = useFileList(session.id, true)
   const { entries: statuses } = useGitStatus(session.id)
   const marks = useMemo(() => gitMarks(statuses), [statuses])
   const openFile = useOpenFile()

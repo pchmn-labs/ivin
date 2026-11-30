@@ -1,5 +1,10 @@
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
-import type { DraftImage, MessageFieldCompletion, MessageFieldProps } from "@ivin/plugin-api/ui"
+import type {
+  CompletionItem,
+  DraftImage,
+  MessageFieldCompletion,
+  MessageFieldProps,
+} from "@ivin/plugin-api/ui"
 import {
   type KeyboardEvent,
   useEffect,
@@ -47,7 +52,7 @@ export function MessageField({
   label,
   placeholder,
   footer,
-  completion,
+  completion: completionProp,
 }: MessageFieldProps) {
   const surface = useRef<HTMLDivElement>(null)
   const editor = useRef<MessageEditorHandle>(null)
@@ -65,6 +70,12 @@ export function MessageField({
   // The word Escape closed the sheet on, until the word changes.
   const [dismissed, setDismissed] = useState<string | null>(null)
   const [active, setActive] = useState(0)
+  const completions: ReadonlyArray<MessageFieldCompletion> =
+    completionProp === undefined ? [] : [completionProp].flat()
+  const completion = completions.find(
+    (candidate) =>
+      completionWord(draft.text, caret, candidate.trigger, candidate.atStart ?? false) !== null,
+  )
   const word = completion
     ? completionWord(draft.text, caret, completion.trigger, completion.atStart ?? false)
     : null
@@ -80,7 +91,8 @@ export function MessageField({
     setActive(0)
   }
   const highlighted = Math.min(active, items.length - 1)
-  const agentCommandEnd = completion ? chosenWordEnd(draft.text, completion) : null
+  const commandCompletion = completions.find((candidate) => candidate.atStart)
+  const agentCommandEnd = commandCompletion ? chosenWordEnd(draft.text, commandCompletion) : null
 
   // The sheet docks above the field and must not cover the tab bar when the field sits high.
   useLayoutEffect(() => {
@@ -101,10 +113,12 @@ export function MessageField({
     if (open) opened()
   }, [open])
 
-  const pick = (label: string) => {
+  const pick = (item: CompletionItem) => {
     if (!completion || !word || caret === null) return
-    const text = pickedText(word, completion.trigger, label, draft.text)
-    setDismissed(wordKey(word.start, `${completion.trigger}${label}`))
+    const inserted = item.insert ?? item.label
+    const keepOpen = item.keepOpen ?? false
+    const text = pickedText(word, completion.trigger, inserted, draft.text, keepOpen)
+    if (!keepOpen) setDismissed(wordKey(word.start, `${completion.trigger}${inserted}`))
     editor.current?.replaceAroundCaret(caret - word.start, word.end - caret, text)
   }
 
@@ -124,7 +138,7 @@ export function MessageField({
       setActive(Math.max(0, Math.min(items.length - 1, highlighted + step)))
     } else if (event.key === "Enter" || event.key === "Tab") {
       event.preventDefault()
-      pick(current.label)
+      pick(current)
     }
   }
 
@@ -209,8 +223,9 @@ export function MessageField({
           items={items}
           active={highlighted}
           message={message}
+          footer={completion.footer}
           onHover={setActive}
-          onPick={(item) => pick(item.label)}
+          onPick={pick}
         />
       )}
       <DraftImages
@@ -249,10 +264,10 @@ export function MessageField({
           setPreview(image && anchor ? { image, anchor } : null)
         }}
       />
-      {agentCommandAnchor && completion && agentCommandEnd !== null && (
+      {agentCommandAnchor && commandCompletion && agentCommandEnd !== null && (
         <AgentCommandHover
           anchor={agentCommandAnchor}
-          completion={completion}
+          completion={commandCompletion}
           name={draft.text.slice(0, agentCommandEnd)}
         />
       )}

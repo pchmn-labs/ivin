@@ -543,11 +543,13 @@ This table lists what the fork added, not what it sits on. The base app MonoCode
 |---|---|---|
 | Core (not plugins) | worktree adoption, default-branch start, steer delivery, background tasks, stop on tab close, worktree cleanup, git spawn perf, dev builds | harness layer, session lifecycle |
 | Transcript | expandable commands, background command logs, subagent detail view, sent skill highlight, inline code links, inline images, image gallery, user bubble | `transcript.*`, `composer.above`, themes |
-| Composer | approval sheet, double Escape clear, `/clear`, Claude native commands, `#` issue mentions, `@../` mentions, status line | `composer.*`, `commands`, `keybindings` |
+| Composer | approval sheet, double Escape clear, `/clear`, Claude native commands, `#` issue mentions, `@` file mentions (built; `@../`, outside the working folder, not yet), status line | `composer.*`, `commands`, `keybindings` |
 | Sessions & GitHub | branch PR link, multiple PRs, title-tab session card, GitHub account per project | `session.badge`, `session.card`, `tab.decoration`, annotations, `harness.beforeSpawn` (env `GH_TOKEN`) |
 | Sidebar & layout | inactive sessions, Working panel, Monos collapse, stacked side panels, swap side panels, session sub-tabs, dock follows session | `sidebar.*`, `view`, layout API |
 | Files & editor | explorer reveal and toolbar, code fonts, VS Code keys, tsgo navigation, HTML preview, tab git status, worktree icons, branch picker fetch and worktrees, code workspaces, project on-save commands | `editorExtensions`, `fileOpeners`, `fileIcons`, `tab.decoration`, project settings |
 | Look | Gruvbox theme, tab dividers | `themes`, `fileIcons` |
+
+The composer's `@` menu lists the working folder's files and folders from `file.listFiles`, kept up to date by `file.watch` (`useFileList`); folders are derived from the file paths, and the letters typed are ranked by `rankFiles`, the ranking behind Go to file. `@folder/` lists that folder's content. The message goes to the agent as typed, and Claude reads `@path` in a `stream-json` user message as it does in its terminal interface.
 
 ### Window shell
 

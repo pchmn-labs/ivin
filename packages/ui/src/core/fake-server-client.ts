@@ -210,6 +210,8 @@ export interface FakeServer {
   readonly files: Map<string, FakeFile>
   // Makes the writes of `file.writeFile` fail as a file that cannot be written.
   unwritable: boolean
+  // Makes `file.listFiles` say the working folder holds more files than it lists.
+  truncatedListing: boolean
   // Makes the next file.readFile wait until `release` is called.
   readonly holdNextRead: () => { readonly release: () => void }
   // Each session's sub-views, as `tab.listSubViews` returns them.
@@ -1112,7 +1114,10 @@ export const makeFakeServer = (
         if (!folders.has(session.workingFolder))
           return Effect.fail(new WorkingFolderDeleted({ sessionId }))
         fileListings++
-        return Effect.succeed({ paths: filesUnder(session.workingFolder, ""), truncated: false })
+        return Effect.succeed({
+          paths: filesUnder(session.workingFolder, ""),
+          truncated: fake.truncatedListing,
+        })
       }),
     "file.gitStatus": ({ sessionId }: { sessionId: string }) =>
       Effect.suspend(() => {
@@ -1690,6 +1695,7 @@ export const makeFakeServer = (
       Effect.runSync(PubSub.publish(diskChanges, { workingFolder, change: { paths } })),
     files,
     unwritable: false,
+    truncatedListing: false,
     agentCommands: null,
     annotationRemovalFails: false,
     holdNextRead: () => {
