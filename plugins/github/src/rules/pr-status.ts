@@ -37,10 +37,31 @@ const outcomeOf = (item: Record<string, unknown>): CheckOutcome => {
   return FAILED.has(text(item.conclusion)) ? "failed" : "passed"
 }
 
+// A queued re-run has no real `startedAt`, so an unfinished run always counts as the newest.
+const startOf = (item: Record<string, unknown>): string =>
+  text(item.status) === "COMPLETED" ? text(item.startedAt) : "\uffff"
+
+// A re-run (new push, added label) leaves the superseded run in the rollup: keep the latest per check.
+const latestRuns = (rollup: unknown[]): Record<string, unknown>[] => {
+  const latest = new Map<string, Record<string, unknown>>()
+  const others: Record<string, unknown>[] = []
+  for (const item of rollup) {
+    if (!isRecord(item)) continue
+    if (item.__typename !== "CheckRun" || text(item.name) === "") {
+      others.push(item)
+      continue
+    }
+    const key = `${text(item.workflowName)}\0${text(item.name)}`
+    const seen = latest.get(key)
+    if (seen === undefined || startOf(item) >= startOf(seen)) latest.set(key, item)
+  }
+  return [...latest.values(), ...others]
+}
+
 export const checksOf = (rollup: unknown): Pick<Fields, "checks" | "checkCounts"> => {
   if (!Array.isArray(rollup) || rollup.length === 0) return {}
   const counts = { passed: 0, failed: 0, pending: 0 }
-  for (const item of rollup) if (isRecord(item)) counts[outcomeOf(item)] += 1
+  for (const item of latestRuns(rollup)) counts[outcomeOf(item)] += 1
   if (counts.passed + counts.failed + counts.pending === 0) return {}
   const checks = counts.failed > 0 ? "failing" : counts.pending > 0 ? "pending" : "passing"
   return { checks, checkCounts: counts }

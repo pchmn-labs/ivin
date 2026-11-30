@@ -62,6 +62,44 @@ test("checks: failing beats pending beats passing, and none is omitted", () => {
   }
 })
 
+test("a superseded run of the same check is ignored", () => {
+  const named = (conclusion: string, startedAt: string) => ({
+    ...run("COMPLETED", conclusion),
+    workflowName: "CI",
+    name: "Lint",
+    startedAt,
+  })
+  expect(
+    checksOf([
+      named("CANCELLED", "2026-11-30T11:05:50Z"),
+      named("SUCCESS", "2026-11-30T11:05:52Z"),
+    ]),
+  ).toEqual({
+    checks: "passing",
+    checkCounts: { passed: 1, failed: 0, pending: 0 },
+  })
+  expect(
+    checksOf([named("SUCCESS", "2026-11-30T11:05:50Z"), named("FAILURE", "2026-11-30T11:05:52Z")])
+      .checks,
+  ).toBe("failing")
+})
+
+test("a queued re-run replaces the superseded run", () => {
+  const old = {
+    ...run("COMPLETED", "CANCELLED"),
+    workflowName: "CI",
+    name: "Lint",
+    startedAt: "2026-11-30T11:05:50Z",
+  }
+  const queued = {
+    ...run("QUEUED", null),
+    workflowName: "CI",
+    name: "Lint",
+    startedAt: "0001-01-01T00:00:00Z",
+  }
+  expect(checksOf([old, queued]).checks).toBe("pending")
+})
+
 test("commit statuses count like check runs", () => {
   expect(checksOf([context("PENDING")]).checks).toBe("pending")
   expect(checksOf([context("EXPECTED")]).checks).toBe("pending")
