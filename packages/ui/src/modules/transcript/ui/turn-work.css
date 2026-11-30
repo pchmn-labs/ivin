@@ -38,13 +38,35 @@
   color: var(--iv-danger);
 }
 
+.iv-turn,
+.iv-task-fold {
+  --iv-live: var(--iv-status-working);
+}
+
 .iv-turn__live {
   display: block;
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--iv-status-working);
-  animation: iv-background-pulse var(--iv-duration-pulse) ease-in-out infinite;
+  background: var(--iv-live);
+  animation: iv-turn-live-ripple var(--iv-duration-pulse) ease-out infinite;
+}
+
+/* A background task rests on its own: grey, so it does not read as the turn working. */
+.iv-turn__live[data-quiet] {
+  --iv-live: var(--iv-text-muted);
+}
+
+/* The names of both keyframes are listed in use-synced-pulse.ts. */
+@keyframes iv-turn-live-ripple {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--iv-live) 45%, transparent);
+  }
+
+  70%,
+  to {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--iv-live) 0%, transparent);
+  }
 }
 
 .iv-turn__timeline {
@@ -98,13 +120,7 @@
 
 .iv-turn__step[data-current]::before {
   background: var(--iv-accent);
-  animation: iv-turn-dot-pulse var(--iv-duration-pulse) ease-in-out infinite;
-}
-
-@keyframes iv-turn-dot-pulse {
-  50% {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--iv-accent) 18%, transparent);
-  }
+  animation: iv-turn-live-ripple var(--iv-duration-pulse) ease-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -252,7 +268,6 @@
 
 .iv-turn__line--toggle:hover .iv-turn__mark,
 .iv-turn__line--toggle:focus-visible .iv-turn__mark,
-.iv-turn__line[aria-expanded="true"] .iv-turn__mark:not([data-state]),
 .iv-turn__summary:hover .iv-turn__mark,
 .iv-turn__summary:focus-visible .iv-turn__mark,
 .iv-turn__summary[aria-expanded="true"] .iv-turn__mark:not([data-state]) {
@@ -312,6 +327,11 @@
   padding: 2px 0 2px 18px;
 }
 
+/* A call's detail lines up with its icon, not with its name. */
+.iv-turn__call .iv-disclosure--row > .iv-disclosure__body {
+  padding-left: 0;
+}
+
 /* A pending approval renders nothing here: it waits on the composer. */
 .iv-turn__call:empty {
   display: none;
@@ -319,16 +339,25 @@
 
 /* Under the summary's stack icon, so the call's own icon lines up with the summary's text. */
 .iv-turn__call::before {
-  content: "–";
+  content: "";
   position: absolute;
-  top: 2px;
-  left: 0;
-  width: 14px;
-  color: color-mix(in srgb, var(--iv-text-faint) 40%, var(--iv-border-strong));
-  font-size: var(--iv-text-sm);
-  line-height: 24px;
-  text-align: center;
+  top: 13.5px;
+  left: 4.5px;
+  width: 5px;
+  height: 1px;
+  background: color-mix(in srgb, var(--iv-text-faint) 40%, var(--iv-border-strong));
   pointer-events: none;
+}
+
+.iv-turn__call[data-running]::before {
+  background: var(--iv-text-muted);
+  animation: iv-turn-dash-blink var(--iv-duration-pulse) ease-in-out infinite;
+}
+
+@keyframes iv-turn-dash-blink {
+  50% {
+    opacity: 0.25;
+  }
 }
 
 .iv-turn__prompt {

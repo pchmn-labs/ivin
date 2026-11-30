@@ -52,20 +52,18 @@
 
 /* A dot that breathes: the agent rests on tasks, and no turn runs. */
 .iv-session-mark[data-status="in_background"] .iv-session-mark__overlay {
-  background: var(--iv-status-working);
-  animation: iv-background-pulse var(--iv-duration-pulse) ease-in-out infinite;
+  background: var(--iv-text-muted);
+  animation: iv-background-pulse var(--iv-duration-pulse) ease-out infinite;
 }
 
 @keyframes iv-background-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--iv-accent) 45%, transparent);
-    opacity: 1;
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--iv-text-muted) 45%, transparent);
   }
 
-  50% {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--iv-accent) 0%, transparent);
-    opacity: 0.55;
+  70%,
+  to {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--iv-text-muted) 0%, transparent);
   }
 }
 

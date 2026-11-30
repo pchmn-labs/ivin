@@ -29,15 +29,12 @@ function ToolHeader({
   action?: ReactNode
 }) {
   const path = filePathArgument(item.name, item.input)
-  const running = item.status === "running"
   return (
     <Stack as="span" direction="row" gap={2} align="center" grow>
       <Icon name={toolIcon(item.kind)} size={12} />
-      <Text tone="faint" shimmer={running}>
-        {item.name}
-      </Text>
+      <Text tone="faint">{item.name}</Text>
       <Stack as="span" grow>
-        <Text size="sm" tone="faint" mono truncate shimmer={running}>
+        <Text size="sm" tone="faint" mono truncate>
           {path === null ? (main ?? "") : <FilePath sessionId={sessionId} path={path} />}
         </Text>
       </Stack>

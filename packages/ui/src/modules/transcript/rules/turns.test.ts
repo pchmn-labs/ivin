@@ -219,6 +219,12 @@ test("a step's calls read as one phrase per kind, in the order they first appear
     "searched",
     "used a tool",
   ])
+  expect(
+    callPhrases(
+      kinds.slice(0, 3).map((kind) => ({ kind })),
+      true,
+    ),
+  ).toEqual(["Running 2 commands", "reading 1 file"])
   expect(callPhrases([{ kind: "agent" }, { kind: "edit" }, { kind: "edit" }])).toEqual([
     "Ran an agent",
     "edited 2 files",

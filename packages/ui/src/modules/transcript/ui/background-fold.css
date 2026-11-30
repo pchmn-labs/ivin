@@ -1,3 +1,20 @@
+.iv-task-fold {
+  position: relative;
+  margin-top: var(--iv-space-3);
+  padding-top: var(--iv-space-2);
+}
+
+/* Starts where the messages do: the item itself hangs by the turn indent. */
+.iv-task-fold::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: var(--iv-turn-indent);
+  height: 1px;
+  background: var(--iv-border);
+}
+
 .iv-task__list {
   display: flex;
   flex-direction: column;

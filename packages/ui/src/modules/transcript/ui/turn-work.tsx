@@ -6,6 +6,7 @@ import { ItemSlot } from "./transcript-row.tsx"
 import { transcriptOf } from "../atoms/get-items.ts"
 import { foldsOf } from "../atoms/folds.ts"
 import { useFollowEnd } from "../hooks/use-follow-end.ts"
+import { useSyncedPulse } from "../hooks/use-synced-pulse.ts"
 import {
   SHOWN_CALLS_WHILE_LIVE,
   callPhrases,
@@ -31,8 +32,12 @@ export function ElapsedClock({ since }: { since: number }) {
   return <span data-testid="turn-clock">{duration(now - since)}</span>
 }
 
-export function LiveDot() {
-  return <span className="iv-turn__live" aria-hidden="true" />
+export function LiveDot({ quiet = false }: { quiet?: boolean }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  useSyncedPulse(ref)
+  return (
+    <span ref={ref} className="iv-turn__live" data-quiet={quiet || undefined} aria-hidden="true" />
+  )
 }
 
 export function Failed({ count }: { count: number }) {
@@ -63,8 +68,11 @@ export function StepView({
   const shown = step.calls.length === 0 || open ? step.children : pinnedCalls(step)
   const scrolls = live && open && shown.length > SHOWN_CALLS_WHILE_LIVE
   const follow = useFollowEnd<HTMLDivElement>(scrolls ? shown : null)
+  const stepRef = useRef<HTMLDivElement>(null)
+  useSyncedPulse(stepRef)
   return (
     <div
+      ref={stepRef}
       className="iv-turn__step"
       data-testid="turn-step"
       data-failed={step.failed > 0 || undefined}
@@ -99,7 +107,7 @@ export function StepView({
           </span>
           <span className="iv-turn__phrases">
             <span className={current ? "iv-shimmer" : undefined}>
-              {callPhrases(step.calls).join(" · ")}
+              {callPhrases(step.calls, current).join(" · ")}
             </span>
             <Failed count={step.failed} />
           </span>
@@ -114,7 +122,11 @@ export function StepView({
           onWheel={scrolls ? follow.onWheel : undefined}
         >
           {shown.map((item) => (
-            <div key={item.id} className="iv-turn__call">
+            <div
+              key={item.id}
+              className="iv-turn__call"
+              data-running={(item.type === "tool_call" && item.status === "running") || undefined}
+            >
               <ItemSlot item={item} sessionId={sessionId} />
             </div>
           ))}
@@ -124,27 +136,24 @@ export function StepView({
   )
 }
 
-// Kept in view while the turn is open; a check gives way to the chevron.
-const STATE_MARKS = new Set<Outcome>(["stopped", "failed"])
-
-const MARKS: Record<Outcome, IconName> = {
-  answered: "check",
-  silent: "check",
+// A turn that finished well has no mark.
+const MARKS: Partial<Record<Outcome, IconName>> = {
   stopped: "square",
   failed: "circle-alert",
 }
 
 function TurnLine({ work, live }: { work: Work; live: boolean }): ReactNode {
   const verb = turnVerb(work.outcome, live)
+  const mark = MARKS[work.outcome]
   return (
     <>
       <span className="iv-turn__lead">
         <span
           className="iv-turn__mark"
           data-outcome={live ? undefined : work.outcome}
-          data-state={live ? "running" : STATE_MARKS.has(work.outcome) ? work.outcome : undefined}
+          data-state={live ? "running" : mark ? work.outcome : undefined}
         >
-          {live ? <LiveDot /> : <Icon name={MARKS[work.outcome]} size={14} />}
+          {live ? <LiveDot /> : mark ? <Icon name={mark} size={14} /> : null}
         </span>
         <span className="iv-turn__chevron">
           <Icon name="chevron-right" size={12} />
