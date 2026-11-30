@@ -14,6 +14,7 @@ import { countOf } from "../rules/count-of.ts"
 import { settingsProblemAtom } from "../atoms/settings.ts"
 import { ignoredPluginSettingMessage } from "../rules/setting-message.ts"
 import type { PageSetting } from "../rules/settings-page-sections.ts"
+import { InstalledSection } from "../../plugin/ui/installed-section.tsx"
 import { PluginsSection } from "../../plugin/ui/plugins-section.tsx"
 import { CommandLineSection } from "./command-line-section.tsx"
 import { ImagesSection } from "./images-section.tsx"
@@ -199,8 +200,28 @@ export function SettingsPage() {
   const sections = useAtomValue(settingsPageSectionsAtom)
   const contributions = useAtomValue(contributionsAtom)
   const section = sections.find((s) => s.key === selected) ?? sections[0]!
-  const own = contributions.filter(
-    (c) => c.slot === "settings.section" && c.pluginId === section.pluginId,
+  const sectionContributions = contributions.filter(
+    (c) =>
+      c.slot === "settings.section" &&
+      (section.pluginId !== undefined
+        ? c.pluginId === section.pluginId
+        : section.pluginIds.includes(c.pluginId)),
+  )
+  const ownsPage = section.pluginId !== undefined && sectionContributions.length > 0
+  const rows = (
+    <ul className="iv-settings-page__list">
+      {section.key === "commandLine" ? (
+        <CommandLineSection />
+      ) : section.key === "storage" ? (
+        <ImagesSection />
+      ) : section.key === "trust" ? (
+        <PluginsSection />
+      ) : (
+        section.settings.map((setting) => (
+          <SettingRow key={setting.path} setting={setting} disabled={problem !== null} />
+        ))
+      )}
+    </ul>
   )
   return (
     <div className="iv-settings-page">
@@ -210,24 +231,19 @@ export function SettingsPage() {
           {section.title}
         </h2>
         <Text tone="muted">{section.description}</Text>
-        {own.length > 0 ? (
-          own.map((contribution) => (
+        {section.key === "installed" ? (
+          <InstalledSection />
+        ) : ownsPage ? (
+          sectionContributions.map((contribution) => (
             <SlotContribution key={contribution.id} contribution={contribution} props={{}} />
           ))
         ) : (
-          <ul className="iv-settings-page__list">
-            {section.key === "commandLine" ? (
-              <CommandLineSection />
-            ) : section.key === "images" ? (
-              <ImagesSection />
-            ) : section.key === "plugins" ? (
-              <PluginsSection />
-            ) : (
-              section.settings.map((setting) => (
-                <SettingRow key={setting.path} setting={setting} disabled={problem !== null} />
-              ))
-            )}
-          </ul>
+          <>
+            {rows}
+            {sectionContributions.map((contribution) => (
+              <SlotContribution key={contribution.id} contribution={contribution} props={{}} />
+            ))}
+          </>
         )}
       </section>
     </div>

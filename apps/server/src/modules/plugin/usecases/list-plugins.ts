@@ -1,4 +1,5 @@
 import type { UserPlugin } from "@ivin/contracts/plugin"
+import { settingsSectionKeys } from "@ivin/contracts/setting"
 import { Effect, Stream } from "effect"
 import { readManifest } from "../rules/manifest.ts"
 import { disabledPlugins } from "./plugin-switches.ts"
@@ -10,6 +11,9 @@ import { UserPlugins, type PluginFolder, type UserPluginsService } from "./user-
 const failed = (id: string, reason: string) =>
   reportPluginFailure(id, reason).pipe(Effect.as<UserPlugin>({ _tag: "failed", id, reason }))
 
+const isSettingsSection = (name: string) =>
+  (settingsSectionKeys as ReadonlyArray<string>).includes(name)
+
 // Null for a plugin with no UI half: it has nothing for the window.
 export const loadUiHalf = (
   plugins: UserPluginsService,
@@ -17,7 +21,7 @@ export const loadUiHalf = (
 ): Effect.Effect<UserPlugin | null, never, UiHalfPermissions> => {
   const reading = readManifest(folder.manifest)
   if (reading.kind === "invalid") return failed(folder.label ?? folder.name, reading.reason)
-  const { id, name, ui, views, permissions } = reading.manifest
+  const { id, name, ui, views, permissions, settingsSection } = reading.manifest
   if (ui === null) return Effect.succeed(null)
   return plugins.compile({ id, path: folder.path, entry: ui, half: "ui" }).pipe(
     Effect.tap(() =>
@@ -25,7 +29,22 @@ export const loadUiHalf = (
         Effect.sync(() => known.set(id, "folder", permissions)),
       ),
     ),
-    Effect.map((bundle): UserPlugin => ({ _tag: "compiled", id, name, bundle, views })),
+    Effect.tap(() =>
+      settingsSection === null || isSettingsSection(settingsSection)
+        ? Effect.void
+        : reportPluginFailure(
+            id,
+            `ivin.settingsSection "${settingsSection}" is not a settings section (${settingsSectionKeys.join(", ")}): its settings have their own entry under Plugins.`,
+          ),
+    ),
+    Effect.map((bundle): UserPlugin => ({
+      _tag: "compiled",
+      id,
+      name,
+      bundle,
+      views,
+      ...(settingsSection !== null && { settingsSection }),
+    })),
     Effect.catchTag("PluginNotCompiled", ({ reason }) => failed(id, reason)),
   )
 }

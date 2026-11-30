@@ -22,7 +22,7 @@ test("choosing One plane in Settings moves the traffic lights at once", async ()
   await page.getByRole("button", { name: "Settings" }).click()
   await page
     .getByRole("navigation", { name: "Settings sections" })
-    .getByRole("button", { name: "Window" })
+    .getByRole("button", { name: "Appearance" })
     .click()
   await page.getByRole("combobox", { name: "Layout" }).selectOptions("plane")
   await page.getByRole("button", { name: "Back to sessions" }).click()

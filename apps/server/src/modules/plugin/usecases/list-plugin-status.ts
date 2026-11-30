@@ -4,7 +4,7 @@ import { readManifest } from "../rules/manifest.ts"
 import { BuiltinPlugins } from "./builtin-plugins.ts"
 import { PluginHost } from "./plugin-host.ts"
 import { disabledPlugins } from "./plugin-switches.ts"
-import { pluginFolders } from "./project-plugins.ts"
+import { sourcedPluginFolders } from "./project-plugins.ts"
 import { ServerHalves } from "./server-halves.ts"
 import { UserPlugins } from "./user-plugins.ts"
 
@@ -14,18 +14,18 @@ export const listPluginStatus = Effect.gen(function* () {
   const host = yield* PluginHost
   const halves = yield* ServerHalves
   const disabled = yield* disabledPlugins
-  const folders = yield* pluginFolders
+  const folders = yield* sourcedPluginFolders
   const statuses: PluginStatus[] = []
-  for (const folder of folders) {
+  for (const { folder, source } of folders) {
     const reading = readManifest(folder.manifest)
     if (reading.kind === "invalid") {
       const id = folder.label ?? folder.name
-      statuses.push({ id, name: id, ui: "failed", server: "failed" })
+      statuses.push({ id, name: id, source, ui: "failed", server: "failed" })
       continue
     }
     const { id, name, ui, server } = reading.manifest
     if (disabled.has(id)) {
-      statuses.push({ id, name, ui: "disabled", server: "disabled" })
+      statuses.push({ id, name, source, ui: "disabled", server: "disabled" })
       continue
     }
     const uiState: PluginHalfState =
@@ -40,17 +40,28 @@ export const listPluginStatus = Effect.gen(function* () {
       server === null
         ? "none"
         : ((yield* halves.get(id)) ?? (host === null ? "disabled" : "failed"))
-    statuses.push({ id, name, ui: uiState, server: serverState })
+    statuses.push({ id, name, source, ui: uiState, server: serverState })
   }
-  // A disabled built-in plugin is listed so it can be turned on; an active one is not.
   const listed = new Set(statuses.map(({ id }) => id))
   for (const builtin of (yield* BuiltinPlugins)?.plugins ?? []) {
     const reading = readManifest(builtin.manifest)
-    if (reading.kind !== "valid") continue
+    if (reading.kind !== "valid" || listed.has(reading.manifest.id)) continue
     const { id, name } = reading.manifest
-    if (disabled.has(id) && !listed.has(id)) {
-      statuses.push({ id, name, ui: "disabled", server: "disabled" })
+    if (disabled.has(id)) {
+      statuses.push({ id, name, source: "builtin", ui: "disabled", server: "disabled" })
+      continue
     }
+    const serverState: PluginHalfState =
+      builtin.server === null
+        ? "none"
+        : ((yield* halves.get(id)) ?? (host === null ? "disabled" : "failed"))
+    statuses.push({
+      id,
+      name,
+      source: "builtin",
+      ui: builtin.ui === null ? "none" : "active",
+      server: serverState,
+    })
   }
   return statuses
 })

@@ -41,8 +41,19 @@ export type SettingPath = {
   [Section in keyof Settings]: `${Section}.${keyof Settings[Section] & string}`
 }[keyof Settings]
 
+export const settingsSectionKeys = [
+  "sessions",
+  "appearance",
+  "files",
+  "views",
+  "storage",
+  "updates",
+  "commandLine",
+] as const
+export type SettingsSectionKey = (typeof settingsSectionKeys)[number]
+
 export interface SettingSection {
-  readonly key: keyof Settings
+  readonly key: SettingsSectionKey
   readonly title: string
   readonly description: string
   readonly settings: ReadonlyArray<{
@@ -58,9 +69,9 @@ export interface SettingSection {
 
 export const settingSections: ReadonlyArray<SettingSection> = [
   {
-    key: "tabs",
-    title: "Tabs",
-    description: "How session tabs open and close.",
+    key: "sessions",
+    title: "Sessions",
+    description: "How session tabs open and close, and how long a session's agent keeps running.",
     settings: [
       {
         path: "tabs.stopAgentOnClose",
@@ -78,18 +89,45 @@ export const settingSections: ReadonlyArray<SettingSection> = [
           afterCurrent: "Next to the selected tab",
         }),
       },
-    ],
-  },
-  {
-    key: "worktrees",
-    title: "Worktrees",
-    description: "The worktrees ivin makes for your sessions.",
-    settings: [
+      {
+        path: "agents.stopWhenIdleMinutes",
+        label: "Stop an idle agent after",
+        description:
+          "An agent whose session has had no turn for this long is stopped, which ends the background commands it started; an agent that still runs background tasks is left alone. The session stays as it was, and your next message starts the agent again. 0 keeps agents running until their tab closes.",
+        count: { min: 0, unit: "minutes" },
+      },
       {
         path: "worktrees.removeOnTabClose",
         label: "Remove a merged worktree when its tab closes",
         description:
           "Closing a session's tab deletes its worktree once the branch is merged and nothing in it is left uncommitted. Off, worktrees stay until you remove them.",
+      },
+    ],
+  },
+  {
+    key: "appearance",
+    title: "Appearance",
+    description: "How the window lays out the sidebar and the session area.",
+    settings: [
+      {
+        path: "window.layout",
+        label: "Layout",
+        description:
+          "Two panels sets the sidebar and the session area apart as two cards on a darker ground. One plane joins them edge to edge, with the tab bar level with the sidebar's top row.",
+        choices: choicesOf(Settings.fields.window.fields.layout, {
+          panels: "Two panels",
+          plane: "One plane",
+        }),
+      },
+      {
+        path: "sidebar.layout",
+        label: "Projects",
+        description:
+          "Rail lists the projects in a column beside the sessions. Strip names the selected project above the sessions and lines up the others at the sidebar's foot.",
+        choices: choicesOf(Settings.fields.sidebar.fields.layout, {
+          rail: "Rail",
+          strip: "Strip",
+        }),
       },
     ],
   },
@@ -107,52 +145,16 @@ export const settingSections: ReadonlyArray<SettingSection> = [
     ],
   },
   {
-    key: "window",
-    title: "Window",
-    description: "How the window lays out the sidebar and the session area.",
-    settings: [
-      {
-        path: "window.layout",
-        label: "Layout",
-        description:
-          "Two panels sets the sidebar and the session area apart as two cards on a darker ground. One plane joins them edge to edge, with the tab bar level with the sidebar's top row.",
-        choices: choicesOf(Settings.fields.window.fields.layout, {
-          panels: "Two panels",
-          plane: "One plane",
-        }),
-      },
-    ],
+    key: "views",
+    title: "Views",
+    description: "Where the file view, the diff and the task view open.",
+    settings: [],
   },
   {
-    key: "sidebar",
-    title: "Sidebar",
-    description: "How the sidebar shows your open projects.",
-    settings: [
-      {
-        path: "sidebar.layout",
-        label: "Projects",
-        description:
-          "Rail lists the projects in a column beside the sessions. Strip names the selected project above the sessions and lines up the others at the sidebar's foot.",
-        choices: choicesOf(Settings.fields.sidebar.fields.layout, {
-          rail: "Rail",
-          strip: "Strip",
-        }),
-      },
-    ],
-  },
-  {
-    key: "agents",
-    title: "Agents",
-    description: "How long ivin keeps a session's agent running.",
-    settings: [
-      {
-        path: "agents.stopWhenIdleMinutes",
-        label: "Stop an idle agent after",
-        description:
-          "An agent whose session has had no turn for this long is stopped, which ends the background commands it started; an agent that still runs background tasks is left alone. The session stays as it was, and your next message starts the agent again. 0 keeps agents running until their tab closes.",
-        count: { min: 0, unit: "minutes" },
-      },
-    ],
+    key: "storage",
+    title: "Storage",
+    description: "The images you sent to agents. ivin keeps them until you delete them here.",
+    settings: [],
   },
   {
     key: "updates",
@@ -172,6 +174,12 @@ export const settingSections: ReadonlyArray<SettingSection> = [
           "ivin updates to the newest version, beta or not. Betas get new features first and may break. Off, ivin waits for the next stable version. On by default when the installed version is a beta.",
       },
     ],
+  },
+  {
+    key: "commandLine",
+    title: "Command line",
+    description: "Run ivin from your own terminal.",
+    settings: [],
   },
 ]
 
