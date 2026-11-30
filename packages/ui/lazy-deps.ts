@@ -1,4 +1,4 @@
-// Imported on demand by the code view; pre-bundled, or Vite reloads the page at the first import.
+// Imported on demand by the code view and the terminal; pre-bundled, or Vite reloads the page at the first import.
 export const lazyDeps = [
   "@codemirror/lang-css",
   "@codemirror/lang-go",
@@ -12,4 +12,10 @@ export const lazyDeps = [
   "@codemirror/legacy-modes/mode/dockerfile",
   "@codemirror/legacy-modes/mode/shell",
   "@codemirror/legacy-modes/mode/toml",
+  "@xterm/addon-fit",
+  "@xterm/addon-search",
+  "@xterm/addon-unicode-graphemes",
+  "@xterm/addon-web-links",
+  "@xterm/addon-webgl",
+  "@xterm/xterm",
 ]

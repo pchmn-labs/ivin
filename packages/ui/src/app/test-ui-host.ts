@@ -48,5 +48,11 @@ export const testUiHost: UiHost = {
   useDiffOnScreen: () => null,
   useSettings: () => ({ ...defaultSettings, plugins: {} }),
   useDiscardChanges: () => async () => undefined,
+  useTerminals: () => [],
+  useTerminal: () => undefined,
+  useOpenTerminal: () => async () => ({ failure: { text: "", retryable: false } }),
+  useRestartTerminal: () => async () => undefined,
+  useRenameTerminal: () => async () => undefined,
+  useCloseTerminal: () => async () => undefined,
   components: hostComponents,
 }

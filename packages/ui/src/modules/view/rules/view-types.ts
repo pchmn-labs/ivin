@@ -7,7 +7,7 @@ export interface DeclaredView extends ViewDeclaration {
   readonly pluginId: string
 }
 
-export interface RegisteredView extends Partial<Pick<ViewOptions, "title" | "icon">> {
+export interface RegisteredView extends Partial<Pick<ViewOptions, "title" | "icon" | "useLive">> {
   readonly id: string
   readonly pluginId: string
   readonly component: ViewOptions["component"]

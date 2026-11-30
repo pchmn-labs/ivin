@@ -122,6 +122,7 @@ const eagerIcons = {
   worktree: gitFork,
   user: user,
   "arrow-down": arrowDown,
+  "arrow-up": arrowUp,
   "panel-left": sidebarSimple,
   "new-session": notePencil,
   search: magnifyingGlass,

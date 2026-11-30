@@ -5,6 +5,7 @@ import { useContext, useState, type RefObject } from "react"
 import { fileEditOf, unsavedPathsOf } from "../../file/atoms/file-edit.ts"
 import { writeFileAtom } from "../../file/atoms/write-file.ts"
 import { noEdit } from "../../file/rules/file-edit.ts"
+import { closingOf, confirmViewClosing } from "../../view/atoms/confirm-closing.ts"
 import { editedFileOf } from "../rules/sub-views.ts"
 import { closeSubViewAtom } from "../atoms/close-sub-view.ts"
 import { openSubViewAtom } from "../atoms/open-sub-view.ts"
@@ -41,6 +42,7 @@ export function useSubViewActions(
   const closeNow = async (subView: SubView) => {
     const hadFocus = card.current?.contains(document.activeElement) ?? false
     setFailure(null)
+    const viewClosing = closingOf(registry, sessionId, subView)
     const exit = await close({ sessionId, workingFolder, subView })
     if (Exit.isFailure(exit))
       return setFailure({
@@ -49,6 +51,7 @@ export function useSubViewActions(
       })
     const edited = editedFileOf(subView)
     if (edited !== null) registry.set(fileEditOf(sessionId, workingFolder, edited), noEdit)
+    viewClosing?.onClose?.()
     // The focused close button is gone with its tab.
     if (hadFocus)
       card.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus()
@@ -60,7 +63,10 @@ export function useSubViewActions(
   }
 
   const closeFile = async (subView: SubView) => {
-    if (!isUnsaved(subView)) return closeNow(subView)
+    if (!isUnsaved(subView)) {
+      if (!(await confirmViewClosing(registry, sessionId, subView))) return
+      return closeNow(subView)
+    }
     setClosing(subView)
     setConfirming(true)
   }

@@ -17,6 +17,7 @@ import {
   workspaceWorkingFolders,
 } from "../../worktree/usecases/list-worktrees.ts"
 import { newWorktreeBase } from "../../worktree/usecases/new-worktree-base.ts"
+import { OpenTerminals } from "../../worktree/usecases/open-terminals.ts"
 import { OriginFetch } from "../../worktree/usecases/origin-fetch.ts"
 import { WorkingFolders } from "../../worktree/usecases/working-folders.ts"
 import { checkWorkingFolders } from "./check-working-folder.ts"
@@ -32,6 +33,9 @@ const fetchOrigin = (repository: string) =>
       .fetch(repository, { reuseMs: 0, afterFailure: "retry" })
       .pipe(Effect.catch((error) => Effect.logWarning(`could not fetch ${repository}`, error)))
   })
+
+const terminalOpenIn = (path: string) =>
+  Effect.flatMap(OpenTerminals, (terminals) => terminals.isOpenIn(path))
 
 const sessionUses = (
   projectPath: string,
@@ -103,11 +107,12 @@ const removeMergedCheckoutWorktrees = (
 
     yield* Effect.forEach(candidates, ({ path, origin }) =>
       Effect.gen(function* () {
+        if (yield* terminalOpenIn(path)) return
         const clean = yield* git.isClean(path)
         const state = { clean, ...(yield* git.isMergedInto(path, target)) }
         if (!isRemovable(origin, state)) return
-        // A tab may have reopened, or an agent started, while git answered.
-        if (isInUse(path, yield* uses)) return
+        // A tab may have reopened, an agent started or a terminal opened while git answered.
+        if (isInUse(path, yield* uses) || (yield* terminalOpenIn(path))) return
         yield* git.removeWorktree(projectPath, path)
       }).pipe(
         Effect.catch((error) =>
@@ -175,6 +180,7 @@ const removeMergedWorkingFolders = (workspace: string, uses: SessionUses) =>
 
     yield* Effect.forEach(candidates, ({ path, origin }) =>
       Effect.gen(function* () {
+        if (yield* terminalOpenIn(path)) return
         const folder = folders.find((f) => f.path === path)!
         const names = new Set(folder.worktrees.map((w) => w.path.slice(path.length + 1)))
         if ((yield* files.entries(path)).some((name) => !names.has(name))) return
@@ -186,7 +192,7 @@ const removeMergedWorkingFolders = (workspace: string, uses: SessionUses) =>
           states.push({ clean, ...(yield* git.isMergedInto(worktree.path, target)) })
         }
         if (!isRemovable(origin, workingFolderState(states))) return
-        if (isInUse(path, yield* uses)) return
+        if (isInUse(path, yield* uses) || (yield* terminalOpenIn(path))) return
         for (const worktree of folder.worktrees)
           yield* git.removeWorktree(worktree.repository, worktree.path)
         yield* files.remove(path)

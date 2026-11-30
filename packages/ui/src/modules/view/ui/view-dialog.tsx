@@ -1,8 +1,10 @@
-import { useAtom } from "@effect/atom-react"
+import { RegistryContext, useAtom } from "@effect/atom-react"
+import { useContext } from "react"
 import { Dialog } from "@base-ui/react/dialog"
 import { subViewKey, type SubView } from "@ivin/contracts/tab"
 import { Icon } from "../../../core/components/icon/icon.tsx"
 import { Menu } from "../../../core/components/menu/menu.tsx"
+import { closingOf, confirmViewClosing } from "../atoms/confirm-closing.ts"
 import { dialogViewOf } from "../atoms/overlay-views.ts"
 import { useMoveTo } from "../hooks/use-move-to.ts"
 import { useViewLook } from "../hooks/use-view-look.tsx"
@@ -19,13 +21,19 @@ export function ViewDialog({
   workingFolder: string
 }) {
   const [view, setView] = useAtom(dialogViewOf(sessionId, workingFolder))
+  const registry = useContext(RegistryContext)
   if (view === null) return null
   return (
     <OpenViewDialog
       sessionId={sessionId}
       workingFolder={workingFolder}
       view={view}
-      onClose={() => setView(null)}
+      onClose={async () => {
+        if (!(await confirmViewClosing(registry, sessionId, view))) return
+        const closing = closingOf(registry, sessionId, view)
+        setView(null)
+        closing?.onClose?.()
+      }}
     />
   )
 }
@@ -39,12 +47,12 @@ function OpenViewDialog({
   sessionId: string
   workingFolder: string
   view: SubView
-  onClose: () => void
+  onClose: () => void | Promise<void>
 }) {
-  const { title } = useViewLook(view)
+  const { title } = useViewLook(sessionId, view)
   const moveTo = useMoveTo(sessionId, workingFolder, view, "dialog")
   return (
-    <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
+    <Dialog.Root open onOpenChange={(open) => !open && void onClose()}>
       <Dialog.Portal>
         <Dialog.Backdrop className="iv-dialog__backdrop" />
         <Dialog.Popup className="iv-dialog iv-view-dialog" data-view-frame="dialog">
@@ -74,7 +82,7 @@ function OpenViewDialog({
               sessionId={sessionId}
               view={view}
               placement="dialog"
-              close={onClose}
+              close={() => void onClose()}
             />
           </div>
         </Dialog.Popup>

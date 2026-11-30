@@ -13,6 +13,7 @@ import { newWorktreeBaseOf, worktreesOf } from "../../worktree/atoms/list-worktr
 import { sessionsOf } from "../atoms/list-sessions.ts"
 import { pickWorkingFolderAtom } from "../atoms/pick-working-folder.ts"
 import { workingFolderChoiceOf } from "../atoms/working-folder-choice.ts"
+import { useConfirmClosingViews } from "../../view/hooks/use-confirm-closing-views.ts"
 import { listWorktreesFailure, pickWorkingFolderFailure } from "../rules/failure-message.ts"
 import { folderName, newBranchLabel } from "../rules/session-location.ts"
 import {
@@ -84,6 +85,7 @@ export function WorkspaceFolderPicker({
   const base = useProjectBase(current, folders)
   const sessions = useAtomValue(sessionsOf(session.projectPath).items)
   const pick = useAtomSet(pickWorkingFolderAtom, { mode: "promiseExit" })
+  const confirmClosingViews = useConfirmClosingViews(session.id)
 
   const usedBy = (path: string) =>
     sessions.find((other) => other.id !== session.id && other.workingFolder === path)?.title
@@ -179,6 +181,7 @@ export function WorkspaceFolderPicker({
       return
     }
     if (place.move === undefined || pending) return
+    if (!(await confirmClosingViews())) return
     setPending(true)
     const exit = await pick({
       projectPath: session.projectPath,

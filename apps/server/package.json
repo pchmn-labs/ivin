@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vp pack && node scripts/build-builtin-plugins.ts",
+    "build": "vp pack && node scripts/allow-node-pty-helper.ts && node scripts/build-builtin-plugins.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -17,6 +17,7 @@
     "@jsquash/webp": "1.5.0",
     "effect": "4.1.5",
     "jsonc-parser": "3.3.1",
+    "node-pty": "1.1.0",
     "pnpm": "11.29.0",
     "rolldown": "1.3.3",
     "typescript-compiler-api": "npm:typescript@^5.9.0"

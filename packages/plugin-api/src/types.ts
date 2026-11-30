@@ -23,6 +23,23 @@ export interface ViewProps<P extends ViewParams = ViewParams> {
   readonly close: () => void
 }
 
+export type TerminalState =
+  | { readonly _tag: "running" }
+  // `code` is null when a signal ended the shell.
+  | { readonly _tag: "exited"; readonly code: number | null }
+  | { readonly _tag: "failed"; readonly message: string }
+
+// `title` is the user's name for the terminal, else the foreground process. `busy`: a process other
+// than the shell runs in the foreground.
+export interface Terminal {
+  readonly id: string
+  readonly sessionId: string
+  readonly title: string
+  readonly renamed: boolean
+  readonly busy: boolean
+  readonly state: TerminalState
+}
+
 export interface Project {
   // The folder, or the `.code-workspace` file.
   readonly path: string

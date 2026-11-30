@@ -1,0 +1,45 @@
+.iv-terminal-find {
+  position: absolute;
+  top: var(--iv-space-2);
+  right: var(--iv-space-3);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-1);
+  width: 340px;
+  max-width: calc(100% - var(--iv-space-6));
+  padding: var(--iv-space-1);
+  border: 1px solid var(--iv-border-strong);
+  border-radius: var(--iv-radius-md);
+  background: var(--iv-bg-raised);
+  box-shadow: var(--iv-shadow-overlay);
+  transform-origin: top right;
+  animation: iv-terminal-find-in var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-terminal-find .iv-search-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.iv-terminal-find__count {
+  flex: none;
+  min-width: 64px;
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+@keyframes iv-terminal-find-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iv-terminal-find {
+    animation: none;
+  }
+}

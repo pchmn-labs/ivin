@@ -15,6 +15,7 @@ import { KeyHints } from "../../../core/components/key-hints/key-hints.tsx"
 import { branchesOf } from "../../worktree/atoms/list-branches.ts"
 import { pickBranchAtom } from "../atoms/pick-branch.ts"
 import { branchMark, pickPreview } from "../rules/branch-pick.ts"
+import { useConfirmClosingViews } from "../../view/hooks/use-confirm-closing-views.ts"
 import { listBranchesFailure, pickBranchFailure } from "../rules/failure-message.ts"
 import { isRunning } from "../rules/is-running.ts"
 import "./branch-picker.css"
@@ -44,6 +45,7 @@ export function BranchPicker({
   const listed = useAtomValue(branchesAtom)
   const refresh = useAtomRefresh(branchesAtom)
   const pickBranch = useAtomSet(pickBranchAtom, { mode: "promiseExit" })
+  const confirmClosingViews = useConfirmClosingViews(session.id)
 
   const listFailure = AsyncResult.isFailure(listed)
     ? listBranchesFailure(Cause.squash(listed.cause))
@@ -55,6 +57,10 @@ export function BranchPicker({
   const hasRemote = branches.some((b) => b.remote)
 
   const pick = async (picked: Branch) => {
+    // A branch held by another folder moves the session there, which closes its views.
+    if (branchMark(picked, place) !== "current" && picked.worktreePath !== null) {
+      if (!(await confirmClosingViews())) return
+    }
     setPicking(true)
     setFailure(null)
     const exit = await pickBranch({

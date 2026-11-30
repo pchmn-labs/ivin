@@ -5,13 +5,17 @@ import { Icon } from "../../../core/components/icon/icon.tsx"
 import { fileName } from "../../file/rules/file-name.ts"
 import { fileIconsAtom } from "../../plugin/atoms/contributions.ts"
 import { fileIconOf } from "../../plugin/rules/file-icon.ts"
+import { liveKey, viewLivesAtom } from "../atoms/view-lives.ts"
+import { subViewKey } from "../../tab/rules/sub-views.ts"
 import { declaredViewsAtom, registeredViewsAtom } from "../atoms/registered-views.ts"
 import { declaredViewOf, registeredViewOf, viewTitle } from "../rules/view-title.ts"
 
-export function useViewLook(view: SubView) {
+export function useViewLook(sessionId: string, view: SubView) {
   const registration = registeredViewOf(useAtomValue(registeredViewsAtom), view)
   const declaration = declaredViewOf(useAtomValue(declaredViewsAtom), view)
   const fileIcons = useAtomValue(fileIconsAtom)
+  const live = useAtomValue(viewLivesAtom).get(liveKey(sessionId, subViewKey(view)))?.live
+  const liveTitle = live?.title
   let icon = null
   try {
     icon = registration?.icon?.(view.params) ?? null
@@ -25,7 +29,8 @@ export function useViewLook(view: SubView) {
       ? fileIconOf(fileIcons, { name: fileName(path), folder: false, open: false })
       : null
   return {
-    title: viewTitle(registration, declaration, view),
+    rename: live?.rename,
+    title: liveTitle ?? viewTitle(registration, declaration, view),
     icon: icon ?? typeIcon ?? <Icon name={(declaration?.icon ?? "file") as IconName} size={14} />,
   }
 }

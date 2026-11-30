@@ -39,12 +39,13 @@ extraResources:
   - from: ../../plugins
     to: plugins
     filter: ["**/*", "!**/*.ts", "!**/*.tsx"]
-# Worker threads and native bindings cannot load from the asar; `webp-encoder.ts` and Rolldown's loader point here.
+# Worker threads, native bindings and executables cannot load from the asar; `webp-encoder.ts`, Rolldown's loader and node-pty's `spawn-helper` point here.
 asarUnpack:
   - server/webp-worker.js
   - server/webp_enc*.js
   - server/wasm/**
   - server/native/**
+  - "**/node-pty/**"
 extraMetadata:
   main: main.js
 mac:

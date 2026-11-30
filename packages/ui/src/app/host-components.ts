@@ -45,6 +45,7 @@ import { HostTextField } from "./host-text-field.tsx"
 import { HostSlot } from "./slot-renderer.tsx"
 import { MessageImages } from "../modules/transcript/ui/message-images.tsx"
 import { MessageText } from "../modules/transcript/ui/message-text.tsx"
+import { TerminalScreen } from "../modules/terminal/ui/terminal-screen.tsx"
 import { HostTaskRun } from "../modules/transcript/ui/task-run.tsx"
 
 export const hostComponents = {
@@ -92,6 +93,7 @@ export const hostComponents = {
   FileView: HostFileView,
   DiffView: HostDiffView,
   TaskRun: HostTaskRun,
+  TerminalScreen,
   StatusTile,
   Pill,
   SessionCardTrigger,

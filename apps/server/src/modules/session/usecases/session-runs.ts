@@ -29,6 +29,7 @@ import { makeIdleStop } from "./idle-stop.ts"
 import { SessionFeed } from "./session-feed.ts"
 import { setSessionStatus } from "./session-status.ts"
 import { SessionStore } from "./session-store.ts"
+import type { SessionTerminals } from "./session-terminals.ts"
 import {
   closeRequestsLeftOpen,
   openTranscriptWriter,
@@ -93,6 +94,7 @@ export const layerSessionRunsWith = (
         | PluginBridge
         | ProjectStore
         | ProjectTrust
+        | SessionTerminals
       >()
       const sessions = yield* SessionStore
       const sessionFeed = yield* SessionFeed

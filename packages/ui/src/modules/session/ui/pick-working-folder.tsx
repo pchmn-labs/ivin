@@ -12,6 +12,7 @@ import { Text } from "../../../core/components/text/text.tsx"
 import { newWorktreeBaseOf, worktreesOf } from "../../worktree/atoms/list-worktrees.ts"
 import { sessionsOf } from "../atoms/list-sessions.ts"
 import { pickWorkingFolderAtom } from "../atoms/pick-working-folder.ts"
+import { useConfirmClosingViews } from "../../view/hooks/use-confirm-closing-views.ts"
 import { listWorktreesFailure, pickWorkingFolderFailure } from "../rules/failure-message.ts"
 import { contractSession } from "../rules/plugin-session.ts"
 import { folderName, newBranchLabel } from "../rules/session-location.ts"
@@ -36,6 +37,7 @@ export function PickWorkingFolder(props: PickWorkingFolderProps) {
   const base = AsyncResult.getOrElse(useAtomValue(newWorktreeBaseOf(projectPath)), () => null)
   const sessions = useAtomValue(sessionsOf(projectPath).items)
   const pick = useAtomSet(pickWorkingFolderAtom, { mode: "promiseExit" })
+  const confirmClosingViews = useConfirmClosingViews(session.id)
   const [chosen, setChosen] = useState("checkout")
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState<ActionFailure | null>(null)
@@ -82,8 +84,9 @@ export function PickWorkingFolder(props: PickWorkingFolderProps) {
     })
   const selected = [...fixed, ...existing].find((option) => option.id === chosen) ?? fixed[0]!
 
-  const submit = () => {
+  const submit = async () => {
     if (pending) return
+    if (!(await confirmClosingViews())) return
     setPending(true)
     setFailure(null)
     void pick({ projectPath, sessionId: session.id, workingFolder: selected.choice }).then(
@@ -131,7 +134,7 @@ export function PickWorkingFolder(props: PickWorkingFolderProps) {
       data-testid="pick-working-folder"
       onSubmit={(event) => {
         event.preventDefault()
-        submit()
+        void submit()
       }}
     >
       <Stack gap={1}>
@@ -153,7 +156,7 @@ export function PickWorkingFolder(props: PickWorkingFolderProps) {
           if (event.key !== "Enter") return
           // A radio does not submit its form on Enter.
           event.preventDefault()
-          submit()
+          void submit()
         }}
       >
         <legend className="iv-visually-hidden">Working folder</legend>
@@ -172,7 +175,10 @@ export function PickWorkingFolder(props: PickWorkingFolderProps) {
       </fieldset>
       {failure && (
         <div data-testid="pick-working-folder-alert">
-          <ErrorMessage message={failure.text} {...(failure.retryable && { onRetry: submit })} />
+          <ErrorMessage
+            message={failure.text}
+            {...(failure.retryable && { onRetry: () => void submit() })}
+          />
         </div>
       )}
       <Stack direction="row" justify="end">
