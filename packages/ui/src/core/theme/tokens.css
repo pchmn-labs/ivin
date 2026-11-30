@@ -32,6 +32,11 @@
   --iv-font-sans:
     -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", sans-serif;
   --iv-font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  /* The Nerd Fonts give shell prompts their icons, which the mono fonts lack; each is used only if installed. */
+  --iv-font-terminal:
+    ui-monospace, "SF Mono", Menlo, "Symbols Nerd Font Mono", "JetBrainsMono Nerd Font",
+    "JetBrainsMonoNL Nerd Font", "MesloLGS NF", "MesloLGS Nerd Font", "Hack Nerd Font",
+    "FiraCode Nerd Font", "Iosevka Nerd Font", "CaskaydiaCove Nerd Font", monospace;
 
   --iv-text-xs: 11px;
   --iv-text-xs-lh: 16px;

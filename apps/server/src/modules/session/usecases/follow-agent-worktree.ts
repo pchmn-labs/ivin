@@ -8,6 +8,7 @@ import { Git } from "../../worktree/usecases/git.ts"
 import { listCheckoutWorktreesOrNone } from "../../worktree/usecases/list-worktrees.ts"
 import { folderAfterTool, folderMovedTo, needsWorktreeList } from "../rules/agent-worktree.ts"
 import { SessionStore } from "./session-store.ts"
+import { SessionTerminals } from "./session-terminals.ts"
 
 export const followAgentWorktree = (
   session: Session,
@@ -21,6 +22,7 @@ export const followAgentWorktree = (
     }
     const git = yield* Git
     const store = yield* SessionStore
+    const terminals = yield* SessionTerminals
     const known = new Set<string>()
     const created = new Set<string>()
     const calls = new Map<string, ToolUse>()
@@ -44,6 +46,7 @@ export const followAgentWorktree = (
           : yield* git.currentBranch(path)
         created.delete(path)
         yield* store.setWorkingFolder(session.id, path, branch)
+        yield* terminals.closeOutside(session.id, path)
         yield* record({
           type: "working_folder",
           path,

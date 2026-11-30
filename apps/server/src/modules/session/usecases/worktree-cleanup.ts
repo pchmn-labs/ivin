@@ -6,6 +6,7 @@ import type { WorkingFolderRoot } from "../../project/usecases/working-folder-ro
 import type { CurrentSettings } from "../../setting/usecases/current-settings.ts"
 import type { WorkingFolders } from "../../worktree/usecases/working-folders.ts"
 import type { Git } from "../../worktree/usecases/git.ts"
+import type { OpenTerminals } from "../../worktree/usecases/open-terminals.ts"
 import type { OriginFetch } from "../../worktree/usecases/origin-fetch.ts"
 import { removeMergedWorktrees } from "./remove-merged-worktrees.ts"
 import type { SessionFeed } from "./session-feed.ts"
@@ -35,6 +36,7 @@ export const layerWorktreeCleanup = Layer.effect(WorktreeCleanup)(
       | ProjectStore
       | WorkingFolderRoot
       | WorkingFolders
+      | OpenTerminals
       | OriginFetch
       | SessionFeed
       | SessionRuns

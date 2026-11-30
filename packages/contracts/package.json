@@ -18,6 +18,7 @@
     "./session": "./src/session.ts",
     "./setting": "./src/setting.ts",
     "./tab": "./src/tab.ts",
+    "./terminal": "./src/terminal.ts",
     "./transcript": "./src/transcript.ts",
     "./update": "./src/update.ts",
     "./worktree": "./src/worktree.ts"

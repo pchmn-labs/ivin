@@ -1,0 +1,17 @@
+.iv-terminal-surface {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: var(--iv-bg-card);
+}
+
+.iv-terminal-surface__host {
+  position: absolute;
+  inset: var(--iv-space-2) 0 0 var(--iv-space-3);
+}
+
+.iv-terminal-surface__host .xterm-viewport {
+  scrollbar-width: thin;
+  scrollbar-color: var(--iv-border-strong) transparent;
+}

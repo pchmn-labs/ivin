@@ -14,6 +14,7 @@ import {
 import { SessionFeed } from "./session-feed.ts"
 import { SessionRuns } from "./session-runs.ts"
 import { SessionStore } from "./session-store.ts"
+import { SessionTerminals } from "./session-terminals.ts"
 
 type Cause = Extract<HarnessEvent, { type: "working_folder" }>["cause"]
 
@@ -36,6 +37,7 @@ const moveTo = (
       folder.branch,
       folder.inWorktree,
     )
+    yield* (yield* SessionTerminals).closeOutside(session.id, folder.path)
     yield* (yield* SessionRuns).record(session, {
       type: "working_folder",
       ...folder,
@@ -138,6 +140,7 @@ export const moveToWorkspaceStart = (session: Session) =>
     const start = checkoutStart(folders)
     if (start !== null) {
       yield* (yield* SessionStore).setWorkingFolder(session.id, start.cwd, null, false)
+      yield* (yield* SessionTerminals).closeOutside(session.id, start.cwd)
     }
   })
 

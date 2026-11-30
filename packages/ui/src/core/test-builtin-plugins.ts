@@ -20,6 +20,8 @@ import prsPackage from "../../../../plugins/prs/package.json"
 import * as prs from "../../../../plugins/prs/src/ui.tsx"
 import questionsPackage from "../../../../plugins/questions/package.json"
 import * as questions from "../../../../plugins/questions/src/ui.tsx"
+import terminalPackage from "../../../../plugins/terminal/package.json"
+import * as terminal from "../../../../plugins/terminal/src/ui.tsx"
 import toolCallsPackage from "../../../../plugins/tool-calls/package.json"
 import * as toolCalls from "../../../../plugins/tool-calls/src/ui.tsx"
 import usagePackage from "../../../../plugins/usage/package.json"
@@ -47,6 +49,10 @@ export const builtinPlugins: ReadonlyArray<UiPluginEntry> = [
   { manifest: messagesPackage.ivin, activate: messages.activate },
   { manifest: questionsPackage.ivin, activate: questions.activate },
   { manifest: sessionsPackage.ivin, activate: sessions.activate },
+  {
+    manifest: { ...terminalPackage.ivin, views: builtinViews(terminalPackage.ivin.views) },
+    activate: terminal.activate,
+  },
   {
     manifest: { ...toolCallsPackage.ivin, views: builtinViews(toolCallsPackage.ivin.views) },
     activate: toolCalls.activate,

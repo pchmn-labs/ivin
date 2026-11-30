@@ -37,11 +37,15 @@ export function useMoveTo(
   ]
 }
 
-// A tab's right-click menu: its "Move to" section, then Close.
+// A tab's right-click menu: Rename when the view has it, its "Move to" section, then Close.
 export const tabMenu = (
   moveTo: ReadonlyArray<CoreMenuItem>,
   close: () => void,
+  rename?: () => void,
 ): ReadonlyArray<CoreMenuItem> => [
+  ...(rename
+    ? [{ label: "Rename", icon: "pencil" as const, onSelect: rename }, "separator" as const]
+    : []),
   ...moveTo,
   ...(moveTo.length > 0 ? ["separator" as const] : []),
   { label: "Close", icon: "x", onSelect: close },

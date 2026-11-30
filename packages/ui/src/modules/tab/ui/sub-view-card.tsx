@@ -15,6 +15,7 @@ import { openSubViewAtom } from "../atoms/open-sub-view.ts"
 import { useSubViewActions } from "../hooks/use-sub-view-actions.ts"
 import { adjacentRowTab, editedFileOf, pathOf, subViewKey } from "../rules/sub-views.ts"
 import { SubViewTabs } from "./sub-view-tabs.tsx"
+import { ViewLauncherMenu } from "../../view/ui/view-launcher-menu.tsx"
 import { ViewBody } from "../../view/ui/view-body.tsx"
 import { useViewLook } from "../../view/hooks/use-view-look.tsx"
 import "./sub-view-card.css"
@@ -39,7 +40,7 @@ function SubViewBody({
   selected: SubView
   close: () => void
 }) {
-  const { title } = useViewLook(selected)
+  const { title } = useViewLook(sessionId, selected)
   return (
     <div className="iv-sub-view-card__body" role="tabpanel" aria-label={title}>
       <ViewBody sessionId={sessionId} view={selected} placement="subView" close={close} />
@@ -125,6 +126,7 @@ export function SubViewCard({
           closeFile={closeFile}
           showSession={showSession}
         />
+        <ViewLauncherMenu />
         {fullWidth ? (
           <Tooltip content={besideHint}>
             <Button variant="ghost" size="sm" icon="split" onClick={() => void switchMode(false)}>

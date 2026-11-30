@@ -204,3 +204,16 @@
 .iv-sub-view-card__item[data-unsaved]:focus-within .iv-sub-view-card__close > svg {
   display: block;
 }
+
+.iv-sub-view-card__rename {
+  width: 140px;
+  height: var(--iv-control-sm);
+  padding: 0 var(--iv-space-2);
+  border: 1px solid var(--iv-focus-ring);
+  border-radius: var(--iv-radius-sm);
+  outline: none;
+  background: var(--iv-bg);
+  color: var(--iv-text);
+  font: inherit;
+  font-size: var(--iv-text-sm);
+}

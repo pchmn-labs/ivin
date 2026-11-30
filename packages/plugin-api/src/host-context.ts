@@ -18,6 +18,7 @@ import type {
   Settings,
   Tab,
   TaskItem,
+  Terminal,
   ViewParams,
   ViewPlacement,
 } from "./types.ts"
@@ -113,6 +114,11 @@ export interface SessionLocationLabel {
   // Null when there is none yet, or outside a git repository.
   readonly branch: string | null
   readonly deleted?: true
+}
+
+export interface TerminalSize {
+  readonly cols: number
+  readonly rows: number
 }
 
 export interface UiHost {
@@ -270,6 +276,25 @@ export interface UiHost {
     sessionId: string,
     paths: ReadonlyArray<string>,
   ) => Promise<DiscardFailure | undefined>
+  // The session's terminals in the order they were opened, kept up to date with the server.
+  readonly useTerminals: (sessionId: string) => ReadonlyArray<Terminal>
+  // One terminal of the session, so a component re-renders only when this one changes.
+  readonly useTerminal: (sessionId: string, terminalId: string) => Terminal | undefined
+  // Starts a shell in the session's working folder; `terminal` is where it is, to open its view.
+  readonly useOpenTerminal: () => (
+    sessionId: string,
+  ) => Promise<{ readonly terminal: Terminal } | { readonly failure: ActionFailure }>
+  // Starts a new shell in an exited or failed terminal; `size` is the screen's, 80 by 24 when absent.
+  readonly useRestartTerminal: () => (
+    terminalId: string,
+    size?: TerminalSize,
+  ) => Promise<ActionFailure | undefined>
+  // `null` gives the terminal back its foreground process's name.
+  readonly useRenameTerminal: () => (
+    terminalId: string,
+    title: string | null,
+  ) => Promise<ActionFailure | undefined>
+  readonly useCloseTerminal: () => (terminalId: string) => Promise<ActionFailure | undefined>
   readonly components: HostComponents
 }
 

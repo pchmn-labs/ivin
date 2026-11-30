@@ -1,6 +1,6 @@
 import { useAtomSet } from "@effect/atom-react"
 import type { SubView } from "@ivin/contracts/tab"
-import { useId, type KeyboardEvent } from "react"
+import { useId, useState, type KeyboardEvent } from "react"
 import { HarnessMark, type MarkName } from "../../../core/components/harness-mark/harness-mark.tsx"
 import { Icon } from "../../../core/components/icon/icon.tsx"
 import { ContextMenu } from "../../../core/components/menu/menu.tsx"
@@ -45,10 +45,18 @@ function SubViewTab({
   onClose: () => Promise<void>
 }) {
   const unsavedId = `${useId()}-unsaved`
-  const { title, icon } = useViewLook(subView)
+  const { title, icon, rename } = useViewLook(sessionId, subView)
   const moveTo = useMoveTo(sessionId, workingFolder, subView, "subView")
+  const [draft, setDraft] = useState<string | null>(null)
+  const startRename = rename && (() => setDraft(title))
+  const saveRename = () => {
+    if (draft === null) return
+    const name = draft.trim()
+    setDraft(null)
+    rename?.(name === "" ? null : name)
+  }
   return (
-    <ContextMenu items={tabMenu(moveTo, () => void onClose())}>
+    <ContextMenu items={tabMenu(moveTo, () => void onClose(), startRename)}>
       <div
         className="iv-sub-view-card__item"
         role="presentation"
@@ -61,23 +69,46 @@ function SubViewTab({
           void onClose()
         }}
       >
-        <button
-          type="button"
-          role="tab"
-          className="iv-sub-view-card__tab"
-          aria-selected={selected}
-          tabIndex={selected ? 0 : -1}
-          title={pathOf(subView) ?? title}
-          aria-describedby={unsaved ? unsavedId : undefined}
-          data-view-tab={subViewKey(subView)}
-          data-movable={moveTo.length > 0 || undefined}
-          onClick={onOpen}
-        >
-          <span className="iv-sub-view-card__icon" aria-hidden>
-            {icon}
+        {draft !== null ? (
+          <span className="iv-sub-view-card__tab" role="presentation">
+            <span className="iv-sub-view-card__icon" aria-hidden>
+              {icon}
+            </span>
+            <input
+              className="iv-sub-view-card__rename"
+              aria-label={`Name of ${title}`}
+              value={draft}
+              autoFocus
+              spellCheck={false}
+              onFocus={(event) => event.currentTarget.select()}
+              onChange={(event) => setDraft(event.target.value)}
+              onBlur={saveRename}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") event.currentTarget.blur()
+                if (event.key === "Escape") setDraft(null)
+              }}
+            />
           </span>
-          <span className="iv-sub-view-card__name">{title}</span>
-        </button>
+        ) : (
+          <button
+            type="button"
+            role="tab"
+            className="iv-sub-view-card__tab"
+            aria-selected={selected}
+            tabIndex={selected ? 0 : -1}
+            title={pathOf(subView) ?? title}
+            aria-describedby={unsaved ? unsavedId : undefined}
+            data-view-tab={subViewKey(subView)}
+            data-movable={moveTo.length > 0 || undefined}
+            onClick={onOpen}
+            onDoubleClick={startRename}
+          >
+            <span className="iv-sub-view-card__icon" aria-hidden>
+              {icon}
+            </span>
+            <span className="iv-sub-view-card__name">{title}</span>
+          </button>
+        )}
         {unsaved && (
           <span id={unsavedId} className="iv-visually-hidden">
             Unsaved edits

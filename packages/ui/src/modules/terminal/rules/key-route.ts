@@ -1,0 +1,18 @@
+import type { KeyRoute } from "./terminal-emulator.ts"
+
+// A plain Ctrl+letter is a control character the shell reads (^W, ^R…), even when a window keybinding uses it.
+const isControlCharacter = (
+  event: Pick<KeyboardEvent, "metaKey" | "ctrlKey" | "shiftKey" | "altKey" | "key">,
+) =>
+  event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && /^[a-z]$/i.test(event.key)
+
+// Keys with ⌘ or Ctrl that a keybinding of the window takes go to it; every other key goes to the shell.
+export const routeKey = (
+  event: Pick<KeyboardEvent, "metaKey" | "ctrlKey" | "shiftKey" | "altKey" | "key">,
+  boundToWindow: boolean,
+  enterWhileExited: boolean,
+): KeyRoute => {
+  if (enterWhileExited && event.key === "Enter") return "handled"
+  if (isControlCharacter(event)) return "terminal"
+  return (event.metaKey || event.ctrlKey) && boundToWindow ? "app" : "terminal"
+}

@@ -34,6 +34,8 @@ import type {
   RunOptionItem,
   TaskItem,
   TaskStopItem,
+  Terminal,
+  TerminalState,
   RunOptions,
   Session,
   SessionStatus,
@@ -49,6 +51,7 @@ import type {
   ViewProps,
   WorkingFolderItem,
 } from "./types.ts"
+import type { IconName } from "./components.ts"
 import { HostContext, useHost } from "./host-context.ts"
 import type {
   ActionError,
@@ -65,6 +68,7 @@ import type {
   FileListing,
   FolderListing,
   SessionLocationLabel,
+  TerminalSize,
   UiHost,
 } from "./host-context.ts"
 
@@ -101,6 +105,8 @@ export type {
   RunOptionItem,
   TaskItem,
   TaskStopItem,
+  Terminal,
+  TerminalState,
   RunOptions,
   Session,
   SessionStatus,
@@ -151,6 +157,8 @@ export interface SlotProps {
   "window.overlay": Record<string, never>
   // The plugin's section of the settings page, in place of the one generated from its manifest.
   "settings.section": Record<string, never>
+  // At the top right of the chat while the session's tab has no sub-view open beside it.
+  "session.corner": { readonly sessionId: string }
   // After the session's title, on its sidebar row and on its tab.
   "session.badge": { readonly session: Session }
   // A section of the card that opens after a hover on the session's row or tab; the card stays closed while no section renders.
@@ -201,12 +209,45 @@ export interface FileIconRow {
 // Null leaves the row to the next `fileIcons` contribution, then to the `Tree`'s own icon.
 export type FileIcon = (row: FileIconRow) => ReactNode | null
 
+// What closing a view asks first.
+export interface CloseConfirmation {
+  readonly title: string
+  readonly description?: string
+  // The button that closes, drawn as a danger button.
+  readonly confirmLabel: string
+}
+
+export interface ViewClosing {
+  // Asks before the user closes the view, or before the session moves to another working folder; null closes at once.
+  readonly confirmation: CloseConfirmation | null
+  // Runs once the user has closed the view, not when it moves to another placement.
+  readonly onClose?: () => void
+}
+
+// What changes while a view is open, beyond its parameters.
+export interface ViewLive {
+  // The view's tab title, in place of `ViewOptions.title`.
+  readonly title?: string
+  // Adds Rename to the view's tab menu and a double click on its title; receives the name trimmed, `null` when the user emptied it.
+  readonly rename?: (name: string | null) => void
+  readonly closing?: ViewClosing
+}
+
 export interface ViewOptions {
   readonly component: ComponentType<ViewProps>
+  // A hook the host calls in a component mounted for every open view of the session, selected or not.
+  readonly useLive?: (props: Pick<ViewProps, "sessionId" | "params">) => ViewLive
   // The view's tab; the manifest's title when absent.
   readonly title?: (params: ViewParams) => string
   // The view's tab icon; the manifest's icon when absent.
   readonly icon?: (params: ViewParams) => ReactNode
+}
+
+// An entry of the "+" menu in the sub-view row: it runs `command`, such as one that opens the plugin's view.
+export interface ViewLauncher {
+  readonly title: string
+  readonly icon: IconName
+  readonly command: string
 }
 
 export interface OpenViewOptions {
@@ -245,6 +286,8 @@ export interface UiContext {
   readonly views: {
     // The component of a view the manifest declares under `ivin.views`; refused for any other name.
     register: (name: string, view: ViewOptions) => void
+    // Adds an entry to the "+" menu of the sub-view row; the menu shows the command's key as the entry's hint.
+    addLauncher: (launcher: ViewLauncher) => void
     // Opens a view of any plugin for the session, `view` as `"<plugin>/<view>"`.
     open: (
       sessionId: string,
@@ -280,6 +323,7 @@ export type {
   FileListing,
   FolderListing,
   SessionLocationLabel,
+  TerminalSize,
   UiHost,
 }
 export * from "./components.ts"
@@ -346,6 +390,13 @@ export const useTaskOutput = (sessionId: string, taskId: string) =>
   useHost().useTaskOutput(sessionId, taskId)
 export const useSettings = () => useHost().useSettings()
 export const useDiscardChanges = () => useHost().useDiscardChanges()
+export const useTerminals = (sessionId: string) => useHost().useTerminals(sessionId)
+export const useTerminal = (sessionId: string, terminalId: string) =>
+  useHost().useTerminal(sessionId, terminalId)
+export const useOpenTerminal = () => useHost().useOpenTerminal()
+export const useRestartTerminal = () => useHost().useRestartTerminal()
+export const useRenameTerminal = () => useHost().useRenameTerminal()
+export const useCloseTerminal = () => useHost().useCloseTerminal()
 export { formatToolInput } from "./format-tool-input.ts"
 export { statusLabel } from "./status-label.ts"
 export { useFileList } from "./use-file-list.ts"

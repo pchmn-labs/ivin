@@ -122,6 +122,16 @@ import { listImages } from "../modules/transcript/usecases/list-images.ts"
 import { layerItemFeed } from "../modules/transcript/usecases/item-feed.ts"
 import { watchItems } from "../modules/transcript/usecases/watch-items.ts"
 import { watchUsage } from "../modules/transcript/usecases/watch-usage.ts"
+import { layerNodePty } from "../modules/terminal/adapters/node-pty.ts"
+import { closeTerminal } from "../modules/terminal/usecases/close-terminal.ts"
+import { openTerminal } from "../modules/terminal/usecases/open-terminal.ts"
+import { renameTerminal } from "../modules/terminal/usecases/rename-terminal.ts"
+import { resizeTerminal } from "../modules/terminal/usecases/resize-terminal.ts"
+import { restartTerminal } from "../modules/terminal/usecases/restart-terminal.ts"
+import { layerTerminalPorts } from "../modules/terminal/usecases/terminal-ports.ts"
+import { terminalOutput } from "../modules/terminal/usecases/terminal-output.ts"
+import { watchTerminals } from "../modules/terminal/usecases/watch-terminals.ts"
+import { writeTerminal } from "../modules/terminal/usecases/write-terminal.ts"
 import { layerGitCli } from "../modules/worktree/adapters/git-cli.ts"
 import { layerFirstMessageReading } from "../modules/session/usecases/first-message-reading.ts"
 import { layerOriginFetch } from "../modules/worktree/usecases/origin-fetch.ts"
@@ -153,9 +163,11 @@ export const layerServicesWith = (sessionRuns: typeof layerSessionRuns) =>
     Layer.provideMerge(layerOriginFetch),
     Layer.provideMerge(Layer.mergeAll(layerChangeFeed, layerCommittedListings)),
     Layer.provideMerge(layerSharedFolderWatch),
+    Layer.provideMerge(layerTerminalPorts),
     Layer.provideMerge(
       Layer.mergeAll(
         layerGitCli,
+        layerNodePty,
         layerFsWorkingFolders,
         layerFsFolderReader,
         layerFsFolderWatcher,
@@ -289,6 +301,14 @@ export const handlers = Rpcs.toLayer(
           Effect.orElseSucceed(() => null),
         ),
       "worktree.listBranches": ({ projectPath }) => listBranches(projectPath),
+      "terminal.open": ({ sessionId, cols, rows }) => openTerminal(sessionId, cols, rows),
+      "terminal.restart": ({ terminalId, cols, rows }) => restartTerminal(terminalId, cols, rows),
+      "terminal.write": ({ terminalId, data }) => writeTerminal(terminalId, data),
+      "terminal.resize": ({ terminalId, cols, rows }) => resizeTerminal(terminalId, cols, rows),
+      "terminal.rename": ({ terminalId, title }) => renameTerminal(terminalId, title),
+      "terminal.close": ({ terminalId }) => closeTerminal(terminalId),
+      "terminal.watch": ({ sessionId }) => watchTerminals(sessionId),
+      "terminal.output": ({ terminalId }) => terminalOutput(terminalId),
       "file.listFolder": ({ sessionId, path }) => listFolder(sessionId, path),
       "file.readFile": ({ sessionId, path }) => readFile(sessionId, path),
       "file.readOutsideFile": ({ sessionId, path }) => readOutsideFile(sessionId, path),

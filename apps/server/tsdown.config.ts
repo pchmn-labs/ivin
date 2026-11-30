@@ -53,6 +53,11 @@ const typePackageCopies = typePackages.map((name) => {
   return { from: folder, to: `dist/plugin-tools/plugin-types/modules${scope}` }
 })
 
+// Not under `node_modules`, which electron-builder leaves out of the app.
+const nodePtyFolder = dirname(createRequire(import.meta.url).resolve("node-pty/package.json"))
+const nodePtyNative =
+  process.platform === "linux" ? "build/Release" : `prebuilds/${process.platform}-${process.arch}`
+
 const server = {
   entry: {
     main: "src/main.ts",
@@ -75,13 +80,19 @@ const server = {
       /^@rolldown\/pluginutils/,
       /^@oxc-project\//,
     ],
-    neverBundle: [/^@rolldown\/binding-/],
+    neverBundle: [/^@rolldown\/binding-/, /^node-pty/],
     onlyBundle: false,
   },
-  // `webp-codec.ts` reads these from `dist/wasm`, `fs-user-plugins.ts` the binding from `dist/native`, the desktop app pnpm from `dist/pnpm`, the desktop app the compiler and the plugin types from `dist/plugin-tools`.
+  // `webp-codec.ts` reads these from `dist/wasm`, `fs-user-plugins.ts` the binding from `dist/native`, `node-pty.ts` the shell library from `dist/node-pty`, the desktop app pnpm from `dist/pnpm`, the desktop app the compiler and the plugin types from `dist/plugin-tools`.
   copy: [
     { from: rolldownBinding, to: "dist/native", rename: "rolldown-binding.node" },
     { from: pnpmFolder, to: "dist" },
+    { from: join(nodePtyFolder, "package.json"), to: "dist/node-pty" },
+    { from: join(nodePtyFolder, "lib"), to: "dist/node-pty" },
+    {
+      from: join(nodePtyFolder, nodePtyNative),
+      to: `dist/node-pty/${dirname(nodePtyNative)}`,
+    },
     // `.cjs`, because the server's package is an ES module package and the compiler is CommonJS.
     {
       from: join(typescriptFolder, "typescript.js"),

@@ -1,0 +1,25 @@
+{
+  "name": "@ivin/plugin-terminal",
+  "version": "0.0.0",
+  "private": true,
+  "peerDependencies": {
+    "@ivin/plugin-api": "^0"
+  },
+  "ivin": {
+    "id": "terminal",
+    "name": "Terminal",
+    "ui": "src/ui.tsx",
+    "views": {
+      "shell": {
+        "title": "Terminal",
+        "icon": "terminal",
+        "placements": [
+          "subView",
+          "dialog"
+        ],
+        "defaultPlacement": "subView",
+        "restore": false
+      }
+    }
+  }
+}

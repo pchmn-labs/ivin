@@ -1,9 +1,11 @@
-import { useAtom } from "@effect/atom-react"
+import { RegistryContext, useAtom } from "@effect/atom-react"
+import { useContext } from "react"
 import { sameSubView, subViewKey, type SubView } from "@ivin/contracts/tab"
 import { SheetFrame } from "../../../core/components/sheet-frame/sheet-frame.tsx"
 import { Icon } from "../../../core/components/icon/icon.tsx"
 import { ContextMenu } from "../../../core/components/menu/menu.tsx"
 import { useCommandHandler } from "../../command/hooks/use-command-handler.ts"
+import { closingOf, confirmViewClosing } from "../atoms/confirm-closing.ts"
 import { sheetViewsOf } from "../atoms/overlay-views.ts"
 import { withSheetViewClosed, withSheetViewOpen } from "../rules/overlay-views.ts"
 import { tabMenu, useMoveTo } from "../hooks/use-move-to.ts"
@@ -25,7 +27,7 @@ function SheetTab({
   onSelect: () => void
   onClose: () => void
 }) {
-  const { title, icon } = useViewLook(view)
+  const { title, icon } = useViewLook(sessionId, view)
   const moveTo = useMoveTo(sessionId, workingFolder, view, "sheet")
   return (
     <ContextMenu items={tabMenu(moveTo, onClose)}>
@@ -72,9 +74,15 @@ export function ViewSheet({
 }) {
   const [state, setState] = useAtom(sheetViewsOf(sessionId, workingFolder))
   const { views, selected } = state
-  const close = (view: SubView) => setState((current) => withSheetViewClosed(current, view))
+  const registry = useContext(RegistryContext)
+  const close = async (view: SubView) => {
+    if (!(await confirmViewClosing(registry, sessionId, view))) return
+    const closing = closingOf(registry, sessionId, view)
+    setState((current) => withSheetViewClosed(current, view))
+    closing?.onClose?.()
+  }
   // The last handler registered wins, so Escape closes the sheet before it interrupts the agent.
-  useCommandHandler("session.interrupt", () => selected && close(selected), selected !== null)
+  useCommandHandler("session.interrupt", () => selected && void close(selected), selected !== null)
   if (selected === null) return null
   return (
     <SheetFrame
@@ -83,7 +91,7 @@ export function ViewSheet({
       resizeLabel="Resize the view sheet"
       resizeName="view-sheet"
       closeLabel="Close the view"
-      onClose={() => close(selected)}
+      onClose={() => void close(selected)}
       tabs={
         <div className="iv-sub-view-card__tabs" role="tablist" aria-label="Open views">
           {views.map((view) => (
@@ -94,7 +102,7 @@ export function ViewSheet({
               view={view}
               selected={sameSubView(view, selected)}
               onSelect={() => setState((current) => withSheetViewOpen(current, view))}
-              onClose={() => close(view)}
+              onClose={() => void close(view)}
             />
           ))}
         </div>
@@ -105,7 +113,7 @@ export function ViewSheet({
         sessionId={sessionId}
         view={selected}
         placement="sheet"
-        close={() => close(selected)}
+        close={() => void close(selected)}
       />
     </SheetFrame>
   )

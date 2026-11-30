@@ -20,6 +20,7 @@ It replaces a fork of MonoCode that grew to 167 commits, 54 features and 142 tou
 |---|---|---|
 | Shell | Electron | Node in the backend, so plugins have a backend half in TS; one Chromium everywhere; most mature desktop runtime |
 | UI | React + TypeScript | What agents write best; plugin UI is just React components |
+| Terminal | xterm.js 6, with `node-pty` in the server | The PTY only speaks bytes over RPC, so the emulator stays behind one adapter in the UI ([ADR-0021](../adr/0021-the-terminal-emulator-is-xterm-js-and-its-shell-runs-in-the-server-through-node-pty.md)) |
 | Code view | CodeMirror 6 | Viewport rendering and incremental parsing keep a large file responsive; each language package loads only when a file of its language opens. One setup (`core/components/code-view`) for reading, editing and diffs |
 | UI state | Effect `Atom` (`effect/reactivity`) + `@effect/atom-react` | One model from server to screen: RPC streams feed atoms, components read atoms |
 | Core | Effect v4 (stable since 2026-09-30) | Long-lived processes, streams, cancellation and scoped resources are the harness layer's daily work |
@@ -145,6 +146,7 @@ Each module this list describes has its own file, covering its server and UI sid
 - [Annotation](annotation.md): the shape, storage and kinds of annotations.
 - [Project](project.md): the open projects and tabs restored at launch.
 - [Tab](tab.md): a tab's position, its sub-views and other views, and closing it.
+- [Terminal](terminal.md): the shell, its output stream, its title, and what closes it.
 - [File](file.md): file links in answers, reading, listing, watching, diffing, discarding and writing files, unsaved edits.
 
 The server is the source of truth and persists to SQLite; the renderer holds a read model fed by RPC streams, in atoms that the plugin hooks wrap (see [UI state](#ui-state)). Plugin storage is a namespaced key-value store in the same database.
@@ -582,5 +584,4 @@ Layout features (stacked or swapped panels, sub-tabs) are where the slot model i
 
 ## Open questions
 
-- Terminal emulator, to settle at milestone 2: xterm.js, or `libghostty-vt` compiled to WASM (e.g. `ghostty-web`, which keeps the xterm.js API, so the swap is cheap either way). The PTY lives in the server (`node-pty`) and only speaks bytes over RPC, so the choice stays local to one UI component. The full libghostty with its native renderer is out: a Metal surface doesn't compose inside a Chromium window.
 - Evolving stored data. Owning the transcript means a change to an event's shape meets events already stored. The SQLite schema moves by numbered, forward-only migrations, run at server start in one transaction and recorded in the database; a server that finds a newer schema than it knows refuses to start. Still to settle: a version on transcript events and annotations, and whether old ones are rewritten or upcast on read.

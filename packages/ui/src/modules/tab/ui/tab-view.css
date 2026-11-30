@@ -61,3 +61,25 @@
   position: absolute;
   inset: auto 0 0;
 }
+
+.iv-tab-view__session {
+  position: relative;
+}
+
+.iv-tab-view__corner {
+  position: absolute;
+  top: var(--iv-space-2);
+  right: var(--iv-space-2);
+  z-index: 2;
+  display: flex;
+  gap: var(--iv-space-1);
+}
+
+.iv-tab-view__corner:empty {
+  display: none;
+}
+
+/* Keeps the first message from running under the corner button. */
+.iv-tab-view__session[data-corner] .iv-session-view__transcript {
+  margin-top: calc(var(--iv-control-sm) + var(--iv-space-2));
+}

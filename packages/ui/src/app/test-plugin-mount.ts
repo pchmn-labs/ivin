@@ -14,7 +14,7 @@ export const activatePlugin = (activate: (ctx: UiContext) => void, pluginId: str
     editorExtensions: { add: () => undefined },
     fileIcons: { add: () => undefined },
     fileUrl: (path) => path,
-    views: { register: () => undefined, open: async () => undefined },
+    views: { register: () => undefined, addLauncher: () => undefined, open: async () => undefined },
     notify: () => undefined,
     fetch: () => Promise.reject(new Error("No network in tests.")),
     sidebar: { showPanel: () => undefined },

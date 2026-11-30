@@ -2,6 +2,7 @@ import type { Atom, AtomRegistry } from "effect/reactivity"
 import type { ViewDeclaration } from "@ivin/contracts/plugin"
 import { decodeFetchResponse, encodeFetchRequest } from "@ivin/state/plugin-fetch-wire"
 import type { UiContext, UiPlugin } from "@ivin/plugin-api/ui"
+import { viewLaunchersAtom } from "../../view/atoms/view-launchers.ts"
 import { declaredViewsAtom, registeredViewsAtom } from "../../view/atoms/registered-views.ts"
 import { runOpenView } from "../../view/atoms/open-view.ts"
 import { openViewFailure } from "../../tab/rules/sub-view-failure.ts"
@@ -55,6 +56,7 @@ export const activatePlugin = (
     removeFrom(fileIconContributionsAtom)
     removeFrom(declaredViewsAtom)
     removeFrom(registeredViewsAtom)
+    removeFrom(viewLaunchersAtom)
   }
   const declared = manifest.views ?? []
   registry.set(declaredViewsAtom, [
@@ -145,7 +147,7 @@ export const activatePlugin = (
       },
     },
     views: {
-      register: (name, { component, title, icon }) => {
+      register: (name, { component, title, icon, useLive }) => {
         if (!declared.some((view) => view.name === name)) {
           console.error(`plugin ${pluginId} registered the undeclared view ${name}`)
           registry.set(reportPluginFailureAtom, {
@@ -159,9 +161,21 @@ export const activatePlugin = (
         if (current.some((view) => view.id === id)) throw new Error(`View ${id} already exists`)
         registry.set(registeredViewsAtom, [
           ...current,
-          { id, pluginId, component, ...(title && { title }), ...(icon && { icon }) },
+          {
+            id,
+            pluginId,
+            component,
+            ...(title && { title }),
+            ...(icon && { icon }),
+            ...(useLive && { useLive }),
+          },
         ])
       },
+      addLauncher: (launcher) =>
+        registry.set(viewLaunchersAtom, [
+          ...registry.get(viewLaunchersAtom),
+          { ...launcher, pluginId },
+        ]),
       open: (sessionId, view, params, options) =>
         runOpenView(registry, { sessionId, view, params, placement: options?.placement }, (error) =>
           openViewFailure(error, view),

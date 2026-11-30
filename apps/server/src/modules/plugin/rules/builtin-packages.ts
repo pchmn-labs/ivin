@@ -9,6 +9,7 @@ import messages from "../../../../../../plugins/messages/package.json" with { ty
 import prs from "../../../../../../plugins/prs/package.json" with { type: "json" }
 import questions from "../../../../../../plugins/questions/package.json" with { type: "json" }
 import sessions from "../../../../../../plugins/sessions/package.json" with { type: "json" }
+import terminal from "../../../../../../plugins/terminal/package.json" with { type: "json" }
 import toolCalls from "../../../../../../plugins/tool-calls/package.json" with { type: "json" }
 import usage from "../../../../../../plugins/usage/package.json" with { type: "json" }
 import working from "../../../../../../plugins/working/package.json" with { type: "json" }
@@ -26,6 +27,7 @@ export const builtinPackages: ReadonlyArray<string> = [
   JSON.stringify(prs),
   JSON.stringify(questions),
   JSON.stringify(sessions),
+  JSON.stringify(terminal),
   JSON.stringify(toolCalls),
   JSON.stringify(usage),
   JSON.stringify(working),

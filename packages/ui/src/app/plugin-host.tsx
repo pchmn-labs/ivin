@@ -104,6 +104,18 @@ import { useBuiltinPlugins } from "../modules/plugin/hooks/use-builtin-plugins.t
 import { importPluginBundle, type ImportBundle } from "../modules/plugin/adapters/plugin-bundle.ts"
 import { useUserPlugins } from "../modules/plugin/hooks/use-user-plugins.ts"
 import { useKeyboardHandler } from "../modules/keybinding/hooks/use-keyboard-handler.ts"
+import { terminalsOf } from "../modules/terminal/atoms/watch-terminals.ts"
+import { DEFAULT_TERMINAL_SIZE } from "../modules/terminal/rules/terminal-emulator.ts"
+import { openTerminalAtom } from "../modules/terminal/atoms/open-terminal.ts"
+import { restartTerminalAtom } from "../modules/terminal/atoms/restart-terminal.ts"
+import { renameTerminalAtom } from "../modules/terminal/atoms/rename-terminal.ts"
+import { closeTerminalAtom } from "../modules/terminal/atoms/close-terminal.ts"
+import {
+  closeTerminalFailure,
+  openTerminalFailure,
+  renameTerminalFailure,
+  restartTerminalFailure,
+} from "../modules/terminal/rules/failure-message.ts"
 import { taskOf } from "../modules/transcript/atoms/background-tasks.ts"
 import { useTaskOutput } from "../modules/transcript/hooks/use-task-output.ts"
 
@@ -446,6 +458,31 @@ const host: UiHost = {
       const exit = await discard({ sessionId, paths })
       return Exit.isFailure(exit) ? discardFailure(Cause.squash(exit.cause), paths) : undefined
     }
+  },
+  useTerminals: (sessionId) => useAtomValue(terminalsOf(sessionId).items),
+  useTerminal: (sessionId, terminalId) => useAtomValue(terminalsOf(sessionId).item(terminalId)),
+  useOpenTerminal: () => {
+    const open = useAtomSet(openTerminalAtom, { mode: "promiseExit" })
+    return async (sessionId) => {
+      const exit = await open({ sessionId, ...DEFAULT_TERMINAL_SIZE })
+      return Exit.isSuccess(exit)
+        ? { terminal: exit.value }
+        : { failure: openTerminalFailure(Cause.squash(exit.cause)) }
+    }
+  },
+  useRestartTerminal: () => {
+    const restart = useAtomSet(restartTerminalAtom, { mode: "promiseExit" })
+    return async (terminalId, size = DEFAULT_TERMINAL_SIZE) =>
+      failureOf(await restart({ terminalId, ...size }), restartTerminalFailure)
+  },
+  useRenameTerminal: () => {
+    const rename = useAtomSet(renameTerminalAtom, { mode: "promiseExit" })
+    return async (terminalId, title) =>
+      failureOf(await rename({ terminalId, title }), renameTerminalFailure)
+  },
+  useCloseTerminal: () => {
+    const close = useAtomSet(closeTerminalAtom, { mode: "promiseExit" })
+    return async (terminalId) => failureOf(await close({ terminalId }), () => closeTerminalFailure)
   },
   components: hostComponents,
 }

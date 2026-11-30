@@ -49,6 +49,7 @@ export type IconName =
   | "user"
   | "sparkles"
   | "arrow-down"
+  | "arrow-up"
   | "arrow-left"
   | "arrow-right"
   | "arrows-left-right"
@@ -680,6 +681,18 @@ export interface ComposerFrameProps {
   readonly children?: ReactNode
 }
 
+// A terminal's screen, filling its parent: its output, a find panel, and a row to start a new shell
+// once the shell ended. What the user types and the screen's size go to the server.
+export interface TerminalScreenProps {
+  readonly sessionId: string
+  readonly terminalId: string
+  // Closes the view; offered by the "This terminal was closed." message when the terminal is gone.
+  readonly onClose?: () => void
+  // The command that opens the find panel; it runs while the focus is in the screen.
+  readonly findCommand?: string
+  readonly autoFocus?: boolean
+}
+
 export type Tone =
   | "accent"
   | "danger"
@@ -783,6 +796,7 @@ export interface HostComponents {
   readonly FileView: ComponentType<FileViewProps>
   readonly DiffView: ComponentType<DiffViewProps>
   readonly TaskRun: ComponentType<TaskRunProps>
+  readonly TerminalScreen: ComponentType<TerminalScreenProps>
   readonly StatusTile: ComponentType<StatusTileProps>
   readonly Pill: ComponentType<PillProps>
   readonly SessionCardTrigger: ComponentType<SessionCardTriggerProps>
@@ -839,6 +853,7 @@ export const ComposerFrame = hostComponent((c) => c.ComposerFrame)
 export const FileView = hostComponent((c) => c.FileView)
 export const DiffView = hostComponent((c) => c.DiffView)
 export const TaskRun = hostComponent((c) => c.TaskRun)
+export const TerminalScreen = hostComponent((c) => c.TerminalScreen)
 export const StatusTile = hostComponent((c) => c.StatusTile)
 export const Pill = hostComponent((c) => c.Pill)
 export const SessionCardTrigger = hostComponent((c) => c.SessionCardTrigger)
