@@ -241,6 +241,8 @@ export interface ListRowProps {
   readonly attention?: boolean
   readonly onSelect?: () => void
   readonly actions?: ReactNode
+  // Opens at the pointer on a right click on the row.
+  readonly contextMenu?: ReadonlyArray<MenuItem>
   // Controls under the row, inside its frame and its hover.
   readonly below?: ReactNode
   // Shown on the row's right after a hover.

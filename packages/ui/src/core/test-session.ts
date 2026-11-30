@@ -14,6 +14,7 @@ export const makeTestSession = (
   started: true,
   workingFolderDeleted: false,
   harness: "claude",
+  providerSessionId: null,
   model: "sonnet",
   effort: "high",
   permissionMode: "manual",

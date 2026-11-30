@@ -22,6 +22,7 @@ import {
   useSessions,
   useTabs,
   useSessionListStatus,
+  type MenuItem,
   type Session,
 } from "@ivin/plugin-api/ui"
 import { openSessions } from "./rules/open-sessions.ts"
@@ -32,6 +33,12 @@ function SessionRow({ session, selected }: { session: Session; selected: boolean
   const [draft, setDraft] = useState<string | null>(null)
   const location = useSessionLocation(session)
   const actions = useSessionActions(session)
+
+  const menu: ReadonlyArray<MenuItem> = [
+    { label: "Rename", icon: "pencil", onSelect: () => setDraft(session.title) },
+    "separator",
+    ...actions.items,
+  ]
 
   const commit = () => {
     const title = draft?.trim()
@@ -91,13 +98,10 @@ function SessionRow({ session, selected }: { session: Session; selected: boolean
             <Menu
               align="end"
               trigger={<IconButton icon="ellipsis" label="Session actions" size="sm" />}
-              items={[
-                { label: "Rename", icon: "pencil", onSelect: () => setDraft(session.title) },
-                "separator",
-                ...actions.items,
-              ]}
+              items={menu}
             />
           }
+          contextMenu={menu}
           {...(below && { below })}
         />
       </SessionCardTrigger>

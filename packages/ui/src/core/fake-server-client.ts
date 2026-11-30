@@ -114,6 +114,7 @@ export interface FakeServer {
   readonly pushChange: (change: TranscriptItemChange) => void
   // Changes a session's status as the server would, and streams it to `session.watch`.
   readonly setStatus: (sessionId: string, status: SessionStatus, waitingFor?: WaitingFor) => void
+  readonly setProviderSessionId: (sessionId: string, providerSessionId: string) => void
   // Marks the first turn after a change of run options as failed, as the server would.
   readonly failRelaunch: (sessionId: string, failure: RelaunchFailure) => void
   readonly seedItems: (sessionId: string, items: ReadonlyArray<TranscriptItem>) => void
@@ -848,6 +849,7 @@ export const makeFakeServer = (
           started: false,
           workingFolderDeleted: false,
           harness,
+          providerSessionId: null,
           model: runOptions.model.default,
           effort: runOptions.effort.default,
           permissionMode: runOptions.permissionMode.default,
@@ -1781,6 +1783,9 @@ export const makeFakeServer = (
     failCheckoutWith: (gitMessage) => void (checkoutFailure = gitMessage),
     pushItem: publish,
     pushChange: (change) => Effect.runSync(PubSub.publish(pubsub, change)),
+    setProviderSessionId: (sessionId, providerSessionId) => {
+      saveSession({ ...sessions.get(sessionId)!, providerSessionId })
+    },
     setStatus: (sessionId, status, waitingFor) => {
       const session = sessions.get(sessionId)!
       saveSession({

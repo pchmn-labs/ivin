@@ -820,6 +820,8 @@ test("a session resumes with the provider session id stored by an earlier server
           text: "go",
         })
         yield* untilItems(client, session.id, 4)
+        const [listed] = yield* client["session.list"]({ projectPath: "/p" })
+        expect(listed?.providerSessionId).toBe(`scripted-${session.id}`)
         return session.id
       }),
     { starts },

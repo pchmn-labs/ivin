@@ -5,7 +5,9 @@ import { useCallback, useContext, useEffect } from "react"
 import { unsavedPathsOf } from "../../file/atoms/file-edit.ts"
 import { notifyCommandFailure } from "../../command/atoms/run-command.ts"
 import { CommandFailure } from "../../command/rules/command-failure.ts"
+import { copyText } from "../../../shared/adapters/clipboard.ts"
 import { archiveSessionAtom } from "../atoms/archive-session.ts"
+import { HARNESSES } from "../rules/harnesses.ts"
 import {
   sessionActionFailureOf,
   sessionActionFailureShownBy,
@@ -72,8 +74,20 @@ export function useSessionActions(
     return () => registry.set(shownBy, registry.get(shownBy) - 1)
   }, [registry, sessionId, showsFailure])
   if (session === undefined) return { items: [], failure: null }
+  const providerSessionId = session.providerSessionId
   return {
     items: [
+      { label: "Copy session ID", icon: "copy", onSelect: () => void copyText(session.id) },
+      ...(providerSessionId === null
+        ? []
+        : [
+            {
+              label: `Copy ${HARNESSES[session.harness].name.replace(/^the /, "")} session ID`,
+              icon: "copy" as const,
+              onSelect: () => void copyText(providerSessionId),
+            },
+          ]),
+      "separator",
       { label: "Archive", icon: "archive", onSelect: () => void request("archive", session) },
       {
         label: "Delete…",

@@ -459,6 +459,31 @@ test("a failed archive from a session's menu says so under its row, shows no not
   await expect.element(openSessions().getByRole("tab")).toHaveLength(2)
 })
 
+test("a right click on a session's row opens its menu, which copies the session's id and its agent's", async () => {
+  const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue()
+  const server = await mountWithSessions()
+  server.setProviderSessionId("s1", "claude-1")
+  const row = page.getByTestId("session-item").filter({ hasText: "First" })
+
+  await row.getByText("First").click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Copy session ID" }).click()
+  expect(writeText).toHaveBeenLastCalledWith("s1")
+
+  await row.getByText("First").click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Copy Claude session ID" }).click()
+  expect(writeText).toHaveBeenLastCalledWith("claude-1")
+
+  await page
+    .getByTestId("session-item")
+    .filter({ hasText: "Second" })
+    .getByText("Second")
+    .click({ button: "right" })
+  await expect.element(page.getByRole("menuitem", { name: "Copy session ID" })).toBeVisible()
+  await expect
+    .element(page.getByRole("menuitem", { name: "Copy Claude session ID" }))
+    .not.toBeInTheDocument()
+})
+
 test("mod+shift+m in the composer opens the run options menu", async () => {
   await mountWithSessions()
   await page.getByRole("textbox", { name: "Message" }).click()
