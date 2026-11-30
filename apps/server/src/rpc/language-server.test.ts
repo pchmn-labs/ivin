@@ -1,7 +1,16 @@
 import type { LanguageServerEvent } from "@ivin/contracts/language-server"
 import { Effect, Fiber, Layer, type Scope, Stream } from "effect"
 import { TestClock } from "effect/testing"
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs"
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  mkdtempSync,
+  realpathSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { expect, test, vi } from "vitest"
@@ -14,7 +23,9 @@ import { until } from "./test-waits.ts"
 vi.setConfig({ testTimeout: 30_000 })
 
 // Answers each request with its pid and folder, reports each notification, and exits on `crash`.
+// Each start is recorded in `<folder>.starts`.
 const FAKE_TSGO = `#!/usr/bin/env node
+require("node:fs").appendFileSync(process.cwd() + ".starts", process.pid + "\\n")
 let pending = Buffer.alloc(0)
 const send = (message) => {
   const body = Buffer.from(JSON.stringify(message))
@@ -80,7 +91,7 @@ const resolveIn = (client: Client, folder: string, path = "src/a.ts") =>
     yield* client["project.open"]({ path: folder })
     const { id } = yield* client["session.create"]({ projectPath: folder })
     yield* client["tab.open"]({ sessionId: id })
-    return yield* client["languageServer.resolve"]({ sessionId: id, workingFolder: folder, path })
+    return yield* client["languageServer.resolve"]({ sessionId: id, path })
   })
 
 const serverOf = (client: Client, folder: string) =>
@@ -302,7 +313,6 @@ test("an untrusted project resolves to unavailable, with nothing started", async
         db.prepare("DELETE FROM trusted_projects").run()
         return yield* client["languageServer.resolve"]({
           sessionId: id,
-          workingFolder: repository,
           path: "src/a.ts",
         })
       }),
@@ -382,4 +392,103 @@ test("files changed on disk reach a running process as watched-file changes", as
     method: "workspace/didChangeWatchedFiles",
     params: { changes: [{ uri: expect.stringContaining("changed.ts"), type: 2 }] },
   })
+})
+
+const starts = (repository: string) => {
+  const log = `${repository}.starts`
+  return existsSync(log) ? readFileSync(log, "utf8").split("\n").filter(Boolean).length : 0
+}
+
+test("a message sent while no process runs starts it, so the first one is not dropped", async () => {
+  const repository = newRepository()
+  const startsAfterCrash = await withServer((client) =>
+    Effect.gen(function* () {
+      const serverId = yield* serverOf(client, repository)
+      const { events } = yield* listen(client, serverId)
+      yield* pidOf(client, serverId, events)
+      yield* client["languageServer.send"]({ serverId, data: request(2, "crash") })
+      yield* until(
+        Effect.sync(() => exited(events)),
+        (event) => event !== undefined,
+      )
+
+      yield* client["languageServer.send"]({ serverId, data: request(3) })
+
+      return yield* until(
+        Effect.sync(() => starts(repository)),
+        (count) => count >= 2,
+      )
+    }),
+  )
+
+  expect(startsAfterCrash).toBe(2)
+})
+
+test("a message sent to a server that gave up starts nothing", async () => {
+  const repository = newRepository()
+  const count = await withServer((client) =>
+    Effect.gen(function* () {
+      const serverId = yield* serverOf(client, repository)
+      for (let round = 0; round < 3; round++) {
+        const { events } = yield* listen(client, serverId)
+        yield* pidOf(client, serverId, events)
+        yield* client["languageServer.send"]({ serverId, data: request(2, "crash") })
+        yield* until(
+          Effect.sync(() => exited(events)),
+          (event) => event !== undefined,
+        )
+      }
+      yield* client["languageServer.send"]({ serverId, data: request(3) })
+      yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 500)))
+      return starts(repository)
+    }),
+  )
+
+  expect(count).toBe(3)
+})
+
+test("a file deleted on disk reaches a running process as a deleted watched file", async () => {
+  const repository = newRepository()
+  const file = join(repository, "gone.ts")
+  const types = await Effect.runPromise(
+    makeClient().pipe(
+      Effect.flatMap((client) =>
+        Effect.gen(function* () {
+          const serverId = yield* serverOf(client, repository)
+          const { events, fiber } = yield* listen(client, serverId)
+          yield* pidOf(client, serverId, events)
+          const typesOf = () =>
+            events.flatMap((event) =>
+              event._tag === "message"
+                ? (JSON.parse(event.data).params?.params?.changes ?? [])
+                    .filter((change: { uri: string }) => change.uri.endsWith("gone.ts"))
+                    .map((change: { type: number }) => change.type)
+                : [],
+            )
+          yield* until(
+            Effect.sync(() => {
+              writeFileSync(file, `${Date.now()}`)
+              return typesOf()
+            }),
+            (all) => all.length > 0,
+          )
+          const deleted = yield* until(
+            Effect.sync(() => {
+              try {
+                unlinkSync(file)
+              } catch {}
+              return typesOf()
+            }),
+            (all) => all.includes(3),
+          )
+          yield* Fiber.interrupt(fiber)
+          return deleted
+        }),
+      ),
+      Effect.provide(serverLayer({ db: newDatabase() })),
+      Effect.scoped,
+    ),
+  )
+
+  expect(types).toContain(3)
 })

@@ -11,6 +11,12 @@ const KILL_GRACE = "500 millis"
 export const layerChildProcessLauncher = Layer.succeed(LanguageServerLauncher)({
   spawn: (command, cwd, { onData, onExit }) =>
     Effect.callback<ReturnType<typeof spawn>, LanguageServerSpawnFailed>((resume) => {
+      let exited = false
+      const exitOnce = () => {
+        if (exited) return
+        exited = true
+        onExit()
+      }
       const child = spawn(command, ["--lsp", "--stdio"], {
         cwd,
         stdio: ["pipe", "pipe", "ignore"],
@@ -18,11 +24,13 @@ export const layerChildProcessLauncher = Layer.succeed(LanguageServerLauncher)({
       child.once("spawn", () => resume(Effect.succeed(child)))
       child.once("error", (error) => {
         resume(Effect.fail(new LanguageServerSpawnFailed({ message: error.message })))
-        onExit()
+        exitOnce()
       })
       child.stdout?.on("data", onData)
       child.stdin?.on("error", () => {})
-      child.once("exit", onExit)
+      child.once("exit", exitOnce)
+      // Only runs when interrupted before the child is handed over.
+      return Effect.sync(() => void child.kill("SIGKILL"))
     }).pipe(
       Effect.map((child) => {
         const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()))

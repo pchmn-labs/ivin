@@ -60,6 +60,7 @@ import {
 import type { ProjectTabs, SubView, TabSubViews } from "@ivin/contracts/tab"
 import {
   type LanguageServerEvent,
+  LanguageServerNotFound,
   type LanguageServerResolution,
 } from "@ivin/contracts/language-server"
 import { TerminalNotFound, type Terminal, type TerminalOutput } from "@ivin/contracts/terminal"
@@ -235,8 +236,9 @@ export interface FakeLanguageServer {
   // Streams an event to the `languageServer.messages` calls running now; a message is kept for the
   // next call when none runs.
   readonly emit: (event: LanguageServerEvent) => void
-  // Called with each message `languageServer.send` receives.
   onSend: ((data: string) => void) | null
+  // Makes `languageServer.messages` fail as a server the process no longer knows.
+  unknown: boolean
   readonly sent: Array<string>
   readonly shows: Array<{ readonly viewId: string; readonly shown: boolean }>
 }
@@ -424,6 +426,7 @@ export const makeFakeServer = (
       else void Effect.runSync(PubSub.publish(languageEvents, event))
     },
     onSend: null,
+    unknown: false,
     sent: [],
     shows: [],
   }
@@ -1498,17 +1501,25 @@ export const makeFakeServer = (
           reason: "none" as const,
         },
       ),
-    "languageServer.messages": () =>
+    "languageServer.messages": ({ serverId }: { serverId: string }) =>
       Stream.unwrap(
-        Effect.map(PubSub.subscribe(languageEvents), (subscription) => {
-          languageListeners++
-          for (const event of unheardMessages.splice(0)) {
-            Effect.runSync(PubSub.publish(languageEvents, event))
-          }
-          return Stream.fromSubscription(subscription).pipe(
-            Stream.ensuring(Effect.sync(() => void languageListeners--)),
-          )
-        }),
+        Effect.suspend(() =>
+          languageServer.unknown
+            ? Effect.fail(new LanguageServerNotFound({ serverId }))
+            : Effect.void,
+        ).pipe(
+          Effect.andThen(
+            Effect.map(PubSub.subscribe(languageEvents), (subscription) => {
+              languageListeners++
+              for (const event of unheardMessages.splice(0)) {
+                Effect.runSync(PubSub.publish(languageEvents, event))
+              }
+              return Stream.fromSubscription(subscription).pipe(
+                Stream.ensuring(Effect.sync(() => void languageListeners--)),
+              )
+            }),
+          ),
+        ),
       ),
     "languageServer.send": ({ data }: { data: string }) =>
       Effect.sync(() => {

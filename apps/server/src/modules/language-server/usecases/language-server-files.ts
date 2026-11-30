@@ -1,6 +1,11 @@
 import type { SessionNotFound, WorkingFolderDeleted } from "@ivin/contracts/session"
 import { Context, type Effect, type Stream } from "effect"
 
+export interface ChangedPath {
+  readonly path: string
+  readonly deleted: boolean
+}
+
 export class LanguageServerFiles extends Context.Service<
   LanguageServerFiles,
   {
@@ -12,7 +17,7 @@ export class LanguageServerFiles extends Context.Service<
       { readonly file: string; readonly workingFolder: string },
       SessionNotFound | WorkingFolderDeleted
     >
-    // Batches of absolute paths changed under `root`, while it is read.
-    readonly changes: (root: string) => Stream.Stream<readonly string[]>
+    // Batches of paths changed under `root`, while it is read; `deleted` when the path is gone.
+    readonly changes: (root: string) => Stream.Stream<readonly ChangedPath[]>
   }
 >()("ivin/server/LanguageServerFiles") {}

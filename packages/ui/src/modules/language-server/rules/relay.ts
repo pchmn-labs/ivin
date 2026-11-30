@@ -1,15 +1,11 @@
 export interface Relay {
-  // What `LSPClient.connect` takes: `send` writes to the server, `subscribe` reads from it.
   readonly transport: {
     send: (message: string) => void
     subscribe: (handler: (message: string) => void) => void
     unsubscribe: (handler: (message: string) => void) => void
   }
-  // A message from the server, as `languageServer.messages` streams it.
   readonly deliver: (message: string) => void
-  // Called when the server asks the client to ask for its diagnostics again.
-  onDiagnosticsStale: (() => void) | null
-  // The server's stream ended: nothing more is delivered.
+  onDiagnosticsStale: ((delayMs: number) => void) | null
   readonly close: () => void
   onClose: (() => void) | null
 }
@@ -45,7 +41,7 @@ export const makeRelay = (send: (message: string) => void): Relay => {
         return
       }
       send(JSON.stringify({ jsonrpc: "2.0", id, result: null }))
-      relay.onDiagnosticsStale?.()
+      relay.onDiagnosticsStale?.(0)
     },
     onDiagnosticsStale: null,
     close: () => relay.onClose?.(),

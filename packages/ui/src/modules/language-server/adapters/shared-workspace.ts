@@ -24,7 +24,7 @@ export class SharedWorkspace extends Workspace {
   // Of the editor that opened a file last: sessions that share a server share its files.
   host: WorkspaceHost | null = null
   // What each editor runs to ask the server for its diagnostics again.
-  readonly staleDiagnostics = new Set<() => void>()
+  readonly staleDiagnostics = new Set<(delayMs: number) => void>()
   private versions = new Map<string, number>()
   private waiting: Array<{ uri: string; resolve: (view: EditorView | null) => void }> = []
 

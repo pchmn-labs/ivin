@@ -8,6 +8,9 @@ import { LanguageServerFiles } from "../modules/language-server/usecases/languag
 import type { ProjectStore } from "../modules/project/usecases/project-store.ts"
 import { SessionStore } from "../modules/session/usecases/session-store.ts"
 
+// Above this, a batch is sent as plain changes rather than checking each path on disk.
+const MAX_PATHS_CHECKED = 500
+
 export const layerLanguageServerFiles = Layer.effect(LanguageServerFiles)(
   Effect.gen(function* () {
     const sessions = yield* SessionStore
@@ -33,7 +36,21 @@ export const layerLanguageServerFiles = Layer.effect(LanguageServerFiles)(
       changes: (root) =>
         Stream.unwrap(
           Effect.map(feed.subscribe(root), (changes) =>
-            changes.pipe(Stream.map(({ paths }) => paths.map((path) => `${root}/${path}`))),
+            changes.pipe(
+              Stream.mapEffect(({ paths }) =>
+                Effect.forEach(
+                  paths,
+                  (path) =>
+                    paths.length > MAX_PATHS_CHECKED
+                      ? Effect.succeed({ path: `${root}/${path}`, deleted: false })
+                      : Effect.map(reader.realPath(`${root}/${path}`), (found) => ({
+                          path: `${root}/${path}`,
+                          deleted: found === null,
+                        })),
+                  { concurrency: 16 },
+                ),
+              ),
+            ),
           ),
         ),
     }

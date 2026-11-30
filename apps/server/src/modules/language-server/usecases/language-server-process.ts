@@ -6,12 +6,13 @@ export class LanguageServerSpawnFailed extends Data.TaggedError("LanguageServerS
 
 export interface LanguageServerListeners {
   readonly onData: (chunk: Buffer) => void
+  // Called once, whether the process failed to start, died, or was killed.
   readonly onExit: () => void
 }
 
 export interface LanguageServerProcess {
   readonly write: (data: Buffer) => Effect.Effect<void>
-  // The resident memory in kilobytes, null when it cannot be read.
+  // Resident kilobytes; null when unreadable.
   readonly memory: Effect.Effect<number | null>
   readonly kill: Effect.Effect<void>
 }
@@ -19,7 +20,6 @@ export interface LanguageServerProcess {
 export class LanguageServerLauncher extends Context.Service<
   LanguageServerLauncher,
   {
-    // Runs `<command> --lsp --stdio` in `cwd`.
     readonly spawn: (
       command: string,
       cwd: string,

@@ -4,11 +4,13 @@ import { useContext, useEffect, useId, useMemo, useRef, useState } from "react"
 import { AsyncResult, Atom } from "effect/reactivity"
 import type * as LanguageClientAdapter from "../adapters/language-client.ts"
 import { useOpenFileLink } from "../../file/hooks/use-open-file-link.ts"
+import { folderChangesOf } from "../../file/atoms/watch-folder.ts"
 import {
   connectionOf,
   languageServerKeyOf,
   languageServerOf,
   readLanguageFileAtom,
+  reresolveLanguageServerAtom,
   restartLanguageServer,
   showLanguageServerView,
 } from "../atoms/language-server.ts"
@@ -18,6 +20,9 @@ import { noticeOf, type LanguageNotice } from "../rules/notice.ts"
 import { useDocumentVisible } from "./use-document-visible.ts"
 
 type Adapter = typeof LanguageClientAdapter
+
+// Lets the server read the changed files before it is asked again.
+const FILES_CHANGED_DELAY_MS = 300
 
 const noExtensions: Extension = []
 let loadedAdapter: Adapter | null = null
@@ -73,12 +78,26 @@ export function useLanguageServer(file: {
     return showLanguageServerView(registry, serverId, viewId)
   }, [registry, serverId, viewId, visible])
 
-  const ended = connection?.kind === "ended"
+  const reresolve = useAtomSet(reresolveLanguageServerAtom, { mode: "promise" })
+  const lost = connection?.kind === "ended" && connection.reason === "not-found"
   useEffect(() => {
-    if (serverId !== undefined && visible && ended) {
-      restartLanguageServer(registry, serverId, "ended")
+    if (serverId === undefined || !visible || !lost) return
+    let cancelled = false
+    void reresolve({ sessionId, path }).then(() => {
+      if (!cancelled) restartLanguageServer(registry, serverId, "ended")
+    })
+    return () => {
+      cancelled = true
     }
-  }, [registry, serverId, visible, ended])
+  }, [registry, reresolve, serverId, sessionId, path, visible, lost])
+
+  const relay = connection?.kind === "on" ? connection.relay : null
+  useEffect(() => {
+    if (relay === null) return
+    return registry.subscribe(folderChangesOf(sessionId, workingFolder), (result) => {
+      if (AsyncResult.isSuccess(result)) relay.onDiagnosticsStale?.(FILES_CHANGED_DELAY_MS)
+    })
+  }, [registry, relay, sessionId, workingFolder])
 
   const { openLink } = useOpenFileLink(sessionId)
   const readFile = useAtomSet(readLanguageFileAtom, { mode: "promise" })
@@ -93,7 +112,6 @@ export function useLanguageServer(file: {
     }
   })
 
-  const relay = connection?.kind === "on" ? connection.relay : null
   const adapter = useLanguageClientAdapter(relay !== null)
   const handle =
     relay === null || adapter === null || root === undefined

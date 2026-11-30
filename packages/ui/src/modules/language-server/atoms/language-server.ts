@@ -6,12 +6,15 @@ import { makeRelay, type Relay } from "../rules/relay.ts"
 export type LanguageConnection =
   | { readonly kind: "starting" }
   | { readonly kind: "on"; readonly relay: Relay }
-  | { readonly kind: "ended" }
+  | { readonly kind: "ended"; readonly reason: EndReason }
   | { readonly kind: "gave-up" }
 
-const RECONNECT_DELAY_MS = 250
+export type EndReason = "idle" | "evicted" | "crashed" | "not-found" | "lost"
 
-const connectionFamily = Atom.family((_key: string) =>
+const RECONNECT_DELAY_MS = 250
+const RERESOLVE_DELAY_MS = 1000
+
+export const connectionOf = Atom.family((_key: string) =>
   Atom.make<LanguageConnection>({ kind: "starting" }).pipe(Atom.keepAlive),
 )
 
@@ -19,8 +22,6 @@ const connectionFamily = Atom.family((_key: string) =>
 const shownViewsFamily = Atom.family((_key: string) =>
   Atom.make<ReadonlyArray<string>>([]).pipe(Atom.keepAlive),
 )
-
-export const connectionOf = connectionFamily
 
 // The client outlives the views: a server that runs gets its `initialize` once, not once per view.
 const runnerFamily = Atom.family((serverId: string) => {
@@ -30,7 +31,7 @@ const runnerFamily = Atom.family((serverId: string) => {
         const registry = yield* AtomRegistry.AtomRegistry
         const client = yield* ServerClient
         const context = yield* Effect.context<ServerClient>()
-        const connection = connectionFamily(serverId)
+        const connection = connectionOf(serverId)
         let carryOn = true
         while (carryOn) {
           const relay = makeRelay((data) =>
@@ -41,7 +42,7 @@ const runnerFamily = Atom.family((serverId: string) => {
               ),
             ),
           )
-          const outcome = { ended: "lost" as "exited" | "gave-up" | "lost" }
+          const outcome = { ended: "lost" as EndReason | "gave-up" }
           const streaming = yield* Effect.forkChild(
             client["languageServer.messages"]({ serverId }).pipe(
               Stream.runForEachWhile((event) =>
@@ -50,9 +51,12 @@ const runnerFamily = Atom.family((serverId: string) => {
                     relay.deliver(event.data)
                     return true
                   }
-                  outcome.ended = event._tag
+                  outcome.ended = event._tag === "exited" ? event.reason : "gave-up"
                   return false
                 }),
+              ),
+              Effect.catchTag("LanguageServerNotFound", () =>
+                Effect.sync(() => void (outcome.ended = "not-found")),
               ),
               Effect.exit,
             ),
@@ -66,9 +70,10 @@ const runnerFamily = Atom.family((serverId: string) => {
             registry.set(connection, { kind: "gave-up" })
             return
           }
-          registry.set(connection, { kind: "ended" })
+          registry.set(connection, { kind: "ended", reason: outcome.ended })
+          // `idle` and `evicted` wait for a view to show again: reconnecting here could evict another server forever.
           carryOn =
-            outcome.ended === "exited" && registry.get(shownViewsFamily(serverId)).length > 0
+            outcome.ended === "crashed" && registry.get(shownViewsFamily(serverId)).length > 0
           if (carryOn) yield* Effect.sleep(RECONNECT_DELAY_MS)
         }
       }),
@@ -113,7 +118,7 @@ export const restartLanguageServer = (
 ) => {
   const runner = runnerFamily(serverId)
   registry.mount(runner)
-  const connection = connectionFamily(serverId)
+  const connection = connectionOf(serverId)
   const { kind } = registry.get(connection)
   if (kind === "ended" || (restart === "gave-up" && kind === "gave-up")) {
     registry.set(connection, { kind: "starting" })
@@ -141,14 +146,26 @@ export const readLanguageFileAtom = serverRuntime.fn<{
   }),
 )
 
+// After the server process restarted, its entry is gone until a file resolves again.
+export const reresolveLanguageServerAtom = serverRuntime.fn<{
+  readonly sessionId: string
+  readonly path: string
+}>()(
+  Effect.fnUntraced(function* ({ sessionId, path }) {
+    yield* Effect.sleep(RERESOLVE_DELAY_MS)
+    const client = yield* ServerClient
+    yield* client["languageServer.resolve"]({ sessionId, path }).pipe(Effect.ignore)
+  }),
+)
+
 const NO_SERVER = { _tag: "unavailable", reason: "none" } as const
 
 export const languageServerOf = Atom.family((key: string) => {
-  const [sessionId = "", workingFolder = "", path = ""] = key.split("\n")
+  const [sessionId = "", , path = ""] = key.split("\n")
   return serverRuntime.atom(
     Effect.gen(function* () {
       const client = yield* ServerClient
-      return yield* client["languageServer.resolve"]({ sessionId, workingFolder, path }).pipe(
+      return yield* client["languageServer.resolve"]({ sessionId, path }).pipe(
         Effect.orElseSucceed(() => NO_SERVER),
       )
     }),

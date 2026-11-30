@@ -71,7 +71,7 @@ const pullDiagnostics = ViewPlugin.fromClass(
     private latest = 0
     private destroyed = false
     private readonly workspace: SharedWorkspace | undefined
-    private readonly refresh = () => this.schedule(0)
+    private readonly refresh = (delayMs: number) => this.schedule(delayMs)
 
     constructor(private readonly view: EditorView) {
       this.workspace = LSPPlugin.get(view)?.client.workspace as SharedWorkspace | undefined
@@ -155,6 +155,7 @@ const modClick = ViewPlugin.fromClass(
     decorations: DecorationSet = Decoration.none
     private pointer: { x: number; y: number } | null = null
     private mod = false
+    private linked: { from: number; to: number } | null = null
 
     constructor(private readonly view: EditorView) {
       document.addEventListener("keydown", this.onKey)
@@ -173,6 +174,8 @@ const modClick = ViewPlugin.fromClass(
       this.mod = mod
       const pos = pointer && mod ? this.view.posAtCoords(pointer) : null
       const word = pos === null ? null : this.view.state.wordAt(pos)
+      if (word?.from === this.linked?.from && word?.to === this.linked?.to) return
+      this.linked = word
       this.decorations = word
         ? Decoration.set([underlined.range(word.from, word.to)])
         : Decoration.none
@@ -234,7 +237,6 @@ export interface LanguageClientHandle {
 
 const handles = new WeakMap<Relay, LanguageClientHandle>()
 
-// One client per connection to the server, shared by every file view that uses it.
 export const languageClientFor = (relay: Relay, rootUri: string): LanguageClientHandle => {
   const known = handles.get(relay)
   if (known) return known
@@ -247,7 +249,7 @@ export const languageClientFor = (relay: Relay, rootUri: string): LanguageClient
     extensions: [hoverTooltips(), diagnostics()],
   })
   const workspace = client.workspace as SharedWorkspace
-  relay.onDiagnosticsStale = () => workspace.staleDiagnostics.forEach((ask) => ask())
+  relay.onDiagnosticsStale = (delayMs) => workspace.staleDiagnostics.forEach((ask) => ask(delayMs))
   relay.onClose = () => client.disconnect()
   client.connect(relay.transport)
   const handle: LanguageClientHandle = {
@@ -255,7 +257,11 @@ export const languageClientFor = (relay: Relay, rootUri: string): LanguageClient
       client.plugin(uri, languageId),
       ViewPlugin.define(() => {
         workspace.host = host
-        return {}
+        return {
+          destroy: () => {
+            if (workspace.host === host) workspace.host = null
+          },
+        }
       }),
       tooltips({ parent: document.body }),
       modClick,

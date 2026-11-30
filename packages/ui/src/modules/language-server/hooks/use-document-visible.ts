@@ -5,7 +5,6 @@ const subscribe = (onChange: () => void) => {
   return () => document.removeEventListener("visibilitychange", onChange)
 }
 
-// False while the window is hidden or minimised.
 export const useDocumentVisible = () =>
   useSyncExternalStore(
     subscribe,

@@ -22,7 +22,7 @@ import { fileUri } from "../rules/file-uri.ts"
 import { evictionCandidate } from "../rules/eviction.ts"
 import { frame, makeUnframer } from "../rules/lsp-framing.ts"
 import { hasGivenUp } from "../rules/restart-limit.ts"
-import { LanguageServerFiles } from "./language-server-files.ts"
+import { type ChangedPath, LanguageServerFiles } from "./language-server-files.ts"
 import { LanguageServerLauncher, type LanguageServerProcess } from "./language-server-process.ts"
 import { TsgoFinder } from "./tsgo-finder.ts"
 
@@ -30,7 +30,7 @@ const MAX_RUNNING = 3
 const IDLE_STOP = "2 minutes"
 const MEMORY_LOG = "1 minute"
 
-type StopReason = "idle" | "evicted" | "crashed"
+type StopReason = LanguageServerExit | "shutdown"
 
 interface Run {
   readonly process: LanguageServerProcess
@@ -72,11 +72,16 @@ export class LanguageServers extends Context.Service<
   }
 >()("ivin/server/LanguageServers") {}
 
-const changedFiles = (paths: readonly string[]) =>
+type LanguageServerExit = Extract<LanguageServerEvent, { _tag: "exited" }>["reason"]
+
+// Created files are sent as changed (type 2): the feed does not say which paths are new.
+const changedFiles = (changes: readonly ChangedPath[]) =>
   JSON.stringify({
     jsonrpc: "2.0",
     method: "workspace/didChangeWatchedFiles",
-    params: { changes: paths.map((path) => ({ uri: fileUri(path), type: 2 })) },
+    params: {
+      changes: changes.map(({ path, deleted }) => ({ uri: fileUri(path), type: deleted ? 3 : 2 })),
+    },
   })
 
 export const layerLanguageServers = Layer.effect(LanguageServers)(
@@ -124,7 +129,7 @@ export const layerLanguageServers = Layer.effect(LanguageServers)(
         entry.run = null
         yield* cancelIdle(entry)
         yield* Effect.logInfo(`language server stopped (${reason}): ${entry.id}`)
-        yield* broadcast(entry, { _tag: "exited", reason })
+        yield* broadcast(entry, { _tag: "exited", reason: reason === "shutdown" ? "idle" : reason })
         yield* endSubscribers(entry)
         if (reason !== "crashed") yield* run.process.kill
         yield* Scope.close(run.scope, Exit.void)
@@ -207,30 +212,38 @@ export const layerLanguageServers = Layer.effect(LanguageServers)(
         if (hasGivenUp(entry.exits, now)) return "gave-up" as const
         yield* evictForRoom(entry)
         const events = yield* Queue.unbounded<RunEvent>()
-        const spawned = yield* launcher
-          .spawn(entry.command, entry.id.replace(/\/$/, "") || "/", {
-            onData: (data) => void Queue.offerUnsafe(events, { data }),
-            onExit: () => void Queue.offerUnsafe(events, { exit: true }),
-          })
-          .pipe(Effect.result)
-        if (spawned._tag === "Failure") {
+        // Uninterruptible once spawned: a child nobody holds in `entry.run` would never be killed.
+        const attempt = yield* Effect.uninterruptibleMask((restore) =>
+          Effect.gen(function* () {
+            const spawned = yield* restore(
+              launcher.spawn(entry.command, entry.id.replace(/\/$/, "") || "/", {
+                onData: (data) => void Queue.offerUnsafe(events, { data }),
+                onExit: () => void Queue.offerUnsafe(events, { exit: true }),
+              }),
+            ).pipe(Effect.result)
+            if (spawned._tag === "Failure") return { failure: spawned.failure } as const
+            const run: Run = {
+              process: spawned.success,
+              scope: yield* Scope.make(),
+              startedAt: now,
+              heard: false,
+            }
+            entry.run = run
+            entry.lastUsedAt = now
+            return { run } as const
+          }),
+        )
+        if ("failure" in attempt) {
           yield* Effect.logWarning(
             `could not start the language server ${entry.command}`,
-            spawned.failure,
+            attempt.failure,
           )
           yield* recordExit(entry)
           yield* broadcast(entry, { _tag: "exited", reason: "crashed" })
           yield* endSubscribers(entry)
           return "failed" as const
         }
-        const run: Run = {
-          process: spawned.success,
-          scope: yield* Scope.make(),
-          startedAt: now,
-          heard: false,
-        }
-        entry.run = run
-        entry.lastUsedAt = now
+        const { run } = attempt
         yield* Effect.logInfo(
           `language server started: ${entry.id}, tsgo ${entry.version ?? "of unknown version"}`,
         )
@@ -256,7 +269,7 @@ export const layerLanguageServers = Layer.effect(LanguageServers)(
       })
 
     yield* Effect.addFinalizer(() =>
-      Effect.forEach([...entries.values()], (entry) => stopRun(entry, "idle"), {
+      Effect.forEach([...entries.values()], (entry) => stopRun(entry, "shutdown"), {
         concurrency: "unbounded",
         discard: true,
       }),
@@ -312,9 +325,9 @@ export const layerLanguageServers = Layer.effect(LanguageServers)(
         Effect.gen(function* () {
           const entry = yield* entryOf(serverId)
           yield* touch(entry)
-          // Waits for a start in progress, so the window's `initialize` is not dropped.
-          yield* startLock.withPermits(1)(Effect.void)
-          if (entry.run !== null) yield* entry.run.process.write(frame(data))
+          const result = yield* startLock.withPermits(1)(start(entry))
+          if (result === "gave-up" || result === "failed" || entry.run === null) return
+          yield* entry.run.process.write(frame(data))
         }),
       show: (serverId, viewId, shown) =>
         Effect.gen(function* () {

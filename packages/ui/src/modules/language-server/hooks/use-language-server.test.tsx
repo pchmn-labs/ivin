@@ -146,3 +146,38 @@ test("a server that gave up says it stopped", async () => {
   })
   await expect.element(page.getByRole("status").getByText("stopped")).toBeVisible()
 })
+
+test("a server the process forgot is resolved again, then connected to", async () => {
+  const { server } = await mount("a.ts", tsServer, (fake) => {
+    answerLikeTsgo(fake)
+    fake.languageServer.unknown = true
+  })
+  await vi.waitFor(() => expect(server.callsOf("languageServer.resolve")).toBe(2), {
+    timeout: 4000,
+  })
+
+  server.languageServer.unknown = false
+
+  await vi.waitFor(
+    () =>
+      expect(server.languageServer.sent.map((data) => JSON.parse(data).method)).toContain(
+        "initialize",
+      ),
+    { timeout: 4000 },
+  )
+})
+
+test("files changed on disk make the client ask for the errors again", async () => {
+  const { server } = await mount("a.ts", tsServer, answerLikeTsgo)
+  const pulls = () =>
+    server.languageServer.sent.filter(
+      (data) => JSON.parse(data).method === "textDocument/diagnostic",
+    ).length
+  await vi.waitFor(() => expect(pulls()).toBeGreaterThan(0))
+  const before = pulls()
+
+  const [session] = [...server.sessions.values()]
+  server.changeOnDisk(session!.workingFolder, ["b.ts"])
+
+  await vi.waitFor(() => expect(pulls()).toBeGreaterThan(before))
+})

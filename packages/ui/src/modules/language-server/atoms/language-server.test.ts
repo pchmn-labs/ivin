@@ -111,3 +111,33 @@ test("a server that gave up is not connected to again until a file view opens", 
   showLanguageServerView(registry, "s1", "view-b")
   await vi.waitFor(() => expect(server.callsOf("languageServer.messages")).toBe(2))
 })
+
+test.each(["evicted", "idle"] as const)(
+  "a server stopped as %s while a view is on screen is not connected to again by itself",
+  async (reason) => {
+    showLanguageServerView(registry, "s1", "view-a")
+    await vi.waitFor(() => expect(relayOf("s1")).not.toBeNull())
+
+    await vi.waitFor(
+      () => {
+        fake.emit({ _tag: "exited", reason })
+        expect(registry.get(connectionOf("s1")).kind).toBe("ended")
+      },
+      { timeout: 900 },
+    )
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(server.callsOf("languageServer.messages")).toBe(1)
+
+    showLanguageServerView(registry, "s1", "view-b")
+    await vi.waitFor(() => expect(server.callsOf("languageServer.messages")).toBe(2))
+  },
+)
+
+test("a server the process no longer knows ends the connection as not found", async () => {
+  fake.unknown = true
+  showLanguageServerView(registry, "s1", "view-a")
+
+  await vi.waitFor(() =>
+    expect(registry.get(connectionOf("s1"))).toEqual({ kind: "ended", reason: "not-found" }),
+  )
+})
