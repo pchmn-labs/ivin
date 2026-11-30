@@ -1,12 +1,12 @@
 import { useMemo } from "react"
 import { ErrorMessage, useFileList, type MessageFieldCompletion } from "@ivin/plugin-api/ui"
-import { indexMentions, mentionsFor } from "../rules/file-mentions.ts"
-
-// An `@` that starts a word; the listing is kept only while the draft holds one.
-export const mentionsDraft = (text: string) => /(^|\s)@/.test(text)
-
-const nameOf = (path: string) => path.slice(path.lastIndexOf("/") + 1)
-const parentOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf("/")))
+import {
+  indexMentions,
+  mentionsDraft,
+  mentionsFor,
+  nameOf,
+  parentOf,
+} from "../rules/file-mentions.ts"
 
 export function useFileCompletion(sessionId: string, draftText: string): MessageFieldCompletion {
   const { listing, retry } = useFileList(sessionId, mentionsDraft(draftText))

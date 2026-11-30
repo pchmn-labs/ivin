@@ -1,8 +1,8 @@
 import { expect, test } from "vitest"
-import { indexMentions, mentionsFor } from "./file-mentions.ts"
+import { FILE_LIST_LIMIT } from "@ivin/contracts/file"
+import { indexMentions, mentionsFor } from "../../../../plugins/composer/src/rules/file-mentions.ts"
 
 const FRAME_BUDGET_MS = 1000 / 60
-const FILE_LIST_LIMIT = 50_000
 
 test("typing 8 letters over a listing at FILE_LIST_LIMIT files narrows the list within a frame for each", () => {
   const files = Array.from(

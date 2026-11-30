@@ -1,5 +1,8 @@
 import { indexFiles, rankFiles, type FileIndex } from "@ivin/plugin-api/ui"
 
+// An `@` that starts a word; the listing is kept only while the draft holds one.
+export const mentionsDraft = (text: string) => /(^|\s)@/.test(text)
+
 export const MENTION_LIMIT = 50
 
 export interface Mention {
@@ -17,8 +20,8 @@ export interface MentionIndex {
   readonly inFolder: Map<string, FileIndex>
 }
 
-const parentOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf("/")))
-const nameOf = (path: string) => path.slice(path.lastIndexOf("/") + 1)
+export const parentOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf("/")))
+export const nameOf = (path: string) => path.slice(path.lastIndexOf("/") + 1)
 
 export const indexMentions = (files: ReadonlyArray<string>): MentionIndex => {
   const folders = new Set<string>()
