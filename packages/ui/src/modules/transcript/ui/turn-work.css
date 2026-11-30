@@ -154,11 +154,11 @@
   }
 }
 
-/* A step that leaves the last 3 closes upward, as its siblings close the gap; LEAVE_MS (use-leaving-ids.ts) removes it after. */
+/* LEAVE_MS (use-leaving-ids.ts) unmounts it when this ends. */
 .iv-turn__leaving {
   display: grid;
   grid-template-rows: 1fr;
-  animation: iv-turn-leave 180ms var(--iv-ease-out) forwards;
+  animation: iv-turn-leave var(--iv-duration-base) var(--iv-ease-out) forwards;
 }
 
 .iv-turn__leaving + .iv-turn__leaving {
@@ -169,7 +169,7 @@
   min-height: 0;
   padding-bottom: 2px;
   overflow: hidden;
-  animation: iv-turn-leave-body 180ms var(--iv-ease-out) forwards;
+  animation: iv-turn-leave-body var(--iv-duration-base) var(--iv-ease-out) forwards;
 }
 
 .iv-turn__leaving + .iv-turn__step {

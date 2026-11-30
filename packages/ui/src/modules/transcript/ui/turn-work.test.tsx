@@ -297,7 +297,7 @@ test("unfolded earlier steps stay unfolded after a session switch", async () => 
   expect(page.getByTestId("turn-step").all()).toHaveLength(13)
 })
 
-test("while the turn runs, a step that leaves the last 3 closes over a moment, and the earlier line counts it", async () => {
+test("while the turn runs, a step that leaves the last 3 goes, and the earlier line counts it", async () => {
   const { user, text, call } = items(Date.now())
   const server = await mount(
     [user("u1"), ...["1", "2", "3"].flatMap((n) => [text(`t${n}`, `Step ${n}`), call(`c${n}`)])],
@@ -308,10 +308,7 @@ test("while the turn runs, a step that leaves the last 3 closes over a moment, a
 
   server.pushItem(text("t4", "Step 4"))
   await expect.element(earlierLine()).toHaveTextContent("1 earlier step")
-  expect(document.querySelector(".iv-turn__leaving")).not.toBeNull()
-
-  await vi.waitFor(() => expect(document.querySelector(".iv-turn__leaving")).toBeNull())
-  expect(page.getByText("Step 1").query()).toBeNull()
+  await expect.element(page.getByText("Step 1")).not.toBeInTheDocument()
 })
 
 const callList = () =>

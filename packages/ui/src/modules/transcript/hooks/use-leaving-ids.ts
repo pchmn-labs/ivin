@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react"
 
-// Matches the duration of iv-turn-leave in turn-work.css.
+// --iv-duration-base, the duration of iv-turn-leave in turn-work.css.
 export const LEAVE_MS = 180
 
 const sameIds = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
   a.length === b.length && a.every((id, index) => id === b[index])
 
 // The ids that were shown last render and are not now, for as long as their exit plays.
-// A change of `scope` is the user's doing, not the turn's: nothing leaves then.
-export function useLeavingIds(ids: ReadonlyArray<string>, scope: unknown): ReadonlySet<string> {
+export function useLeavingIds(ids: ReadonlyArray<string>, scope: boolean): ReadonlySet<string> {
   const [seen, setSeen] = useState({ ids, scope })
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set())
+  // A change of scope is the user's doing, not the turn's: nothing leaves then.
   if (seen.scope !== scope) {
     setSeen({ ids, scope })
     setLeaving(new Set())
