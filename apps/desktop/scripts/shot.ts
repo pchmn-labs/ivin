@@ -420,6 +420,8 @@ try {
     .getByTestId("inactive-session")
     .filter({ hasText: "How many files are there?" })
     .click()
+  // A stopped turn's steps are folded, and a folded step hides its failed calls.
+  await window.getByTestId("step-summary").last().click()
   await window.getByText("Not answered:").waitFor()
   await window.waitForTimeout(300)
   await shoot("approval-not-answered")

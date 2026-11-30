@@ -90,9 +90,9 @@ kbd {
 .iv-shimmer {
   background: linear-gradient(
       100deg,
-      var(--iv-text-faint) 38%,
+      var(--iv-shimmer-base) 38%,
       var(--iv-text) 50%,
-      var(--iv-text-faint) 62%
+      var(--iv-shimmer-base) 62%
     )
     0 0 / 250% 100%;
   -webkit-background-clip: text;

@@ -6,6 +6,7 @@ import { ItemSlot } from "./transcript-row.tsx"
 import { transcriptOf } from "../atoms/get-items.ts"
 import { foldsOf } from "../atoms/folds.ts"
 import { useFollowEnd } from "../hooks/use-follow-end.ts"
+import { useLeavingIds } from "../hooks/use-leaving-ids.ts"
 import { useSyncedPulse } from "../hooks/use-synced-pulse.ts"
 import {
   SHOWN_CALLS_WHILE_LIVE,
@@ -76,8 +77,6 @@ export function StepView({
       className="iv-turn__step"
       data-testid="turn-step"
       data-failed={step.failed > 0 || undefined}
-      data-current={current || undefined}
-      data-steer={step.steer ? true : undefined}
     >
       {step.steer && (
         <div className="iv-turn__steer" data-testid="turn-steer">
@@ -136,8 +135,9 @@ export function StepView({
   )
 }
 
-// A turn that finished well has no mark.
-const MARKS: Partial<Record<Outcome, IconName>> = {
+const MARKS: Record<Outcome, IconName> = {
+  answered: "check",
+  silent: "check",
   stopped: "square",
   failed: "circle-alert",
 }
@@ -145,15 +145,16 @@ const MARKS: Partial<Record<Outcome, IconName>> = {
 function TurnLine({ work, live }: { work: Work; live: boolean }): ReactNode {
   const verb = turnVerb(work.outcome, live)
   const mark = MARKS[work.outcome]
+  const staysInView = work.outcome === "stopped" || work.outcome === "failed"
   return (
     <>
       <span className="iv-turn__lead">
         <span
           className="iv-turn__mark"
           data-outcome={live ? undefined : work.outcome}
-          data-state={live ? "running" : mark ? work.outcome : undefined}
+          data-state={live ? "running" : staysInView ? work.outcome : undefined}
         >
-          {live ? <LiveDot /> : mark ? <Icon name={mark} size={14} /> : null}
+          {live ? <LiveDot /> : <Icon name={mark} size={mark === "check" ? 12 : 14} />}
         </span>
         <span className="iv-turn__chevron">
           <Icon name="chevron-right" size={12} />
@@ -182,15 +183,24 @@ function TurnLine({ work, live }: { work: Work; live: boolean }): ReactNode {
 export function EarlierStepsLine({
   steps,
   open,
+  fresh = false,
   onToggle,
 }: {
   steps: ReadonlyArray<Step>
   open: boolean
+  fresh?: boolean
   onToggle: () => void
 }) {
-  const count = `${steps.length} ${steps.length === 1 ? "earlier step" : "earlier steps"}`
+  const [enters] = useState(fresh)
+  const [counted, setCounted] = useState({ steps: steps.length, flashes: fresh ? 1 : 0 })
+  if (steps.length !== counted.steps) {
+    setCounted({
+      steps: steps.length,
+      flashes: steps.length > counted.steps ? counted.flashes + 1 : counted.flashes,
+    })
+  }
   return (
-    <div className="iv-turn__earlier">
+    <div className="iv-turn__earlier" data-fresh={enters || undefined}>
       <button
         type="button"
         className="iv-turn__earlier-line"
@@ -199,7 +209,15 @@ export function EarlierStepsLine({
         onClick={onToggle}
       >
         <span>
-          {open ? `Hide ${count}` : count}
+          {open && "Hide "}
+          <span
+            key={counted.flashes}
+            className="iv-turn__count"
+            data-flash={counted.flashes > 0 || undefined}
+          >
+            {steps.length}
+          </span>{" "}
+          {steps.length === 1 ? "earlier step" : "earlier steps"}
           <Failed count={steps.reduce((sum, step) => sum + step.failed, 0)} />
         </span>
         <span className="iv-turn__chevron">
@@ -221,15 +239,25 @@ export function TurnWork({
 }) {
   const work = useAtomValue(transcriptOf(sessionId).work(live)(rowId))
   const [folds, setFolds] = useAtom(foldsOf(sessionId))
+  const earlierOpen = folds.get(earlierStepsKey(rowId)) ?? false
+  const earlier = work === null ? [] : earlierSteps(work, live)
+  const firstShown = earlierOpen ? 0 : earlier.length
+  const leaving = useLeavingIds(
+    work?.steps.slice(firstShown).map((step) => step.id) ?? [],
+    earlierOpen,
+  )
   if (work === null) return null
   const toggle = (key: string, open: boolean) => setFolds(new Map(folds).set(key, !open))
   const open = folds.get(rowId) ?? turnOpenByDefault(work, live)
-  const earlier = earlierSteps(work, live)
-  const earlierOpen = folds.get(earlierStepsKey(rowId)) ?? false
-  const firstShown = earlierOpen ? 0 : earlier.length
 
   return (
-    <div className="iv-turn" data-testid="turn" data-live={live || undefined}>
+    <div
+      className="iv-turn"
+      data-testid="turn"
+      data-live={live || undefined}
+      data-ended={!live || undefined}
+      data-outcome={live ? undefined : work.outcome}
+    >
       {work.steps.length === 0 ? (
         <div className="iv-turn__line">
           <TurnLine work={work} live={live} />
@@ -246,18 +274,20 @@ export function TurnWork({
         </button>
       )}
       {open && work.steps.length > 0 && (
-        <div className="iv-turn__timeline">
+        <div className="iv-turn__steps">
           {earlier.length > 0 && (
             <EarlierStepsLine
               steps={earlier}
               open={earlierOpen}
+              fresh={leaving.size > 0}
               onToggle={() => toggle(earlierStepsKey(rowId), earlierOpen)}
             />
           )}
-          {work.steps.slice(firstShown).map((step, shownIndex) => {
-            const index = firstShown + shownIndex
+          {work.steps.map((step, index) => {
+            const gone = index < firstShown
+            if (gone && !leaving.has(step.id)) return null
             const stepOpen = folds.get(step.id) ?? stepOpenByDefault(work, index, live)
-            return (
+            const view = (
               <StepView
                 key={step.id}
                 step={step}
@@ -267,6 +297,13 @@ export function TurnWork({
                 live={live}
                 onToggle={() => toggle(step.id, stepOpen)}
               />
+            )
+            return gone ? (
+              <div key={step.id} className="iv-turn__leaving">
+                <div className="iv-turn__leaving-body">{view}</div>
+              </div>
+            ) : (
+              view
             )
           })}
         </div>

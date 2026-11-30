@@ -374,6 +374,7 @@ test("the file on a tool row that read it opens beside the chat", async () => {
     },
   ])
   await mount(server)
+  await page.getByTestId("step-summary").click()
   await transcriptLink("/dev/shop/README.md").click()
   await expect.element(code("README.md")).toHaveTextContent("# Shop")
 })

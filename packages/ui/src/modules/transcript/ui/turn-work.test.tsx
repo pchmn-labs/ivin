@@ -103,7 +103,6 @@ test("while the turn runs, a sentence streamed after the last call heads a step 
   await expect.element(page.getByText("Running the tests")).toBeVisible()
   const steps = page.getByTestId("turn-step")
   await expect.element(steps.nth(1)).toHaveTextContent("Running the tests")
-  await expect.element(steps.nth(1)).toHaveAttribute("data-current")
   expect(steps.nth(1).element().querySelector('[data-testid="step-summary"]')).toBeNull()
   await expect
     .element(page.getByTestId("step-summary").nth(0))
@@ -119,7 +118,7 @@ test("while the turn runs, a sentence streamed after the last call heads a step 
   expect(outsideTurn).toEqual([])
 })
 
-test("when the turn ends, the text after its last call leaves the timeline and becomes the answer", async () => {
+test("when the turn ends, the text after its last call leaves the steps and becomes the answer", async () => {
   const { user, text, call } = items()
   const server = makeFakeServer()
   server.seedItems("s1", [user("u1", "fix it"), call("c1"), text("a", "Fixed it")])
@@ -133,7 +132,7 @@ test("when the turn ends, the text after its last call leaves the timeline and b
   expect(page.getByText("Fixed it").element().closest('[data-testid="turn"]')).toBeNull()
 })
 
-test("a turn of 9 calls opens its steps folded, but for a failed call and a subagent call", async () => {
+test("a finished turn opens its steps folded, but for a subagent call", async () => {
   const { user, text, call } = items()
   await mount([
     user("u1"),
@@ -151,10 +150,9 @@ test("a turn of 9 calls opens its steps folded, but for a failed call and a suba
   await turnLine().click()
 
   await expect.element(page.getByText("tool-c5")).toBeVisible()
-  await expect.element(page.getByText("tool-c7")).toBeVisible()
-  expect(toolRows()).toHaveLength(2)
+  expect(toolRows()).toHaveLength(1)
   await page.getByTestId("step-summary").nth(0).click()
-  expect(toolRows()).toHaveLength(6)
+  expect(toolRows()).toHaveLength(5)
 })
 
 test("the keyboard folds and unfolds the turn line and a step summary", async () => {
@@ -165,10 +163,14 @@ test("the keyboard folds and unfolds the turn line and a step summary", async ()
   ;(turnLine().element() as HTMLElement).focus()
   await userEvent.keyboard("{Enter}")
   await expect.element(turnLine()).toHaveAttribute("aria-expanded", "true")
-  await expect.element(page.getByText("tool-c1")).toBeVisible()
+  await expect.element(page.getByTestId("step-summary")).toHaveAttribute("aria-expanded", "false")
+  expect(toolRows()).toHaveLength(0)
 
   await userEvent.tab()
   await expect.element(page.getByTestId("step-summary")).toHaveFocus()
+  await userEvent.keyboard(" ")
+  await expect.element(page.getByTestId("step-summary")).toHaveAttribute("aria-expanded", "true")
+  await expect.element(page.getByText("tool-c1")).toBeVisible()
   await userEvent.keyboard(" ")
   await expect.element(page.getByTestId("step-summary")).toHaveAttribute("aria-expanded", "false")
   expect(toolRows()).toHaveLength(0)
@@ -199,7 +201,7 @@ test("unfolding the last turn does not scroll the transcript", async () => {
   await expect
     .element(page.getByTestId("turn-line").last())
     .toHaveAttribute("aria-expanded", "true")
-  await expect.element(page.getByTestId("tool-output").first()).toBeVisible()
+  await expect.element(page.getByTestId("step-summary").last()).toBeVisible()
 
   expect(scroller.scrollTop).toBe(before)
 })
@@ -293,6 +295,20 @@ test("unfolded earlier steps stay unfolded after a session switch", async () => 
 
   await expect.element(earlierLine()).toHaveAttribute("aria-expanded", "true")
   expect(page.getByTestId("turn-step").all()).toHaveLength(13)
+})
+
+test("while the turn runs, a step that leaves the last 3 goes, and the earlier line counts it", async () => {
+  const { user, text, call } = items(Date.now())
+  const server = await mount(
+    [user("u1"), ...["1", "2", "3"].flatMap((n) => [text(`t${n}`, `Step ${n}`), call(`c${n}`)])],
+    true,
+  )
+  await expect.element(page.getByText("Step 1")).toBeVisible()
+  expect(earlierLine().query()).toBeNull()
+
+  server.pushItem(text("t4", "Step 4"))
+  await expect.element(earlierLine()).toHaveTextContent("1 earlier step")
+  await expect.element(page.getByText("Step 1")).not.toBeInTheDocument()
 })
 
 const callList = () =>

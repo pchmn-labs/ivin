@@ -133,10 +133,10 @@ export const turnWork = (
       last.sentence = item
     else if (isAssistantText(item))
       steps.push({ id: item.id, steer: null, sentence: item, children: [] })
-    else {
+    else if (item.type !== "thinking" && item.type !== "usage") {
       if (steps.length === 0)
         steps.push({ id: `${id}:start`, steer: null, sentence: null, children: [] })
-      if (item.type !== "thinking" && item.type !== "usage") steps.at(-1)!.children.push(item)
+      steps.at(-1)!.children.push(item)
     }
   }
   const built: Step[] = steps.map((step) => {
@@ -163,10 +163,8 @@ export const turnWork = (
   }
 }
 
-export const OPEN_STEPS_UP_TO = 8
-
 export const stepOpenByDefault = (work: TurnWork, index: number, live: boolean) =>
-  live ? index === work.steps.length - 1 : work.calls <= OPEN_STEPS_UP_TO
+  live && index === work.steps.length - 1
 
 export const SHOWN_STEPS_WHILE_LIVE = 3
 export const SHOWN_CALLS_WHILE_LIVE = 8
@@ -176,8 +174,7 @@ export const earlierSteps = (work: TurnWork, live: boolean): ReadonlyArray<Step>
 
 export const earlierStepsKey = (rowId: string) => `${rowId}:earlier`
 
-export const pinnedCalls = (step: Step) =>
-  step.calls.filter((call) => call.status === "error" || call.kind === "agent")
+export const pinnedCalls = (step: Step) => step.calls.filter((call) => call.kind === "agent")
 
 const LIVE_PHRASES: Record<ToolKind, (count: number) => string> = {
   command: (n) => (n === 1 ? "running a command" : `running ${n} commands`),
