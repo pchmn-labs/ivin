@@ -209,7 +209,7 @@ export function EarlierStepsLine({
         onClick={onToggle}
       >
         <span>
-          {open && "Hide "}
+          {open ? "Hide " : "… "}
           <span
             key={counted.flashes}
             className="iv-turn__count"
