@@ -332,3 +332,44 @@ test("a transcript closed after a turn ended with a long answer opens again at i
   await expect.element(page.getByText("line 29", { exact: true })).toBeVisible()
   await vi.waitFor(() => expect(fromEnd()).toBeLessThan(2))
 })
+
+test("the pointer on the skill a sent message starts with shows the skill's description", async () => {
+  const server = makeFakeServer()
+  server.agentCommands = [
+    {
+      name: "prototype",
+      description: "Builds a UI prototype.",
+      argumentHint: "<idea>",
+      kind: "skill",
+      source: "user",
+    },
+  ]
+  server.seedItems("s1", [
+    {
+      id: "m0",
+      sessionId: "s1",
+      position: 0,
+      at: 0,
+      type: "message",
+      role: "user",
+      text: "/prototype a card",
+      images: [],
+      steer: false,
+    },
+  ])
+  server.sessions.set("s1", makeTestSession({ id: "s1", started: false, title: "New session" }))
+
+  await render(
+    <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
+      <div style={{ height: 300 }}>
+        <PluginsProvider plugins={builtinPlugins}>
+          <TranscriptView sessionId="s1" />
+        </PluginsProvider>
+      </div>
+    </RegistryProvider>,
+  )
+
+  await page.getByText("/prototype", { exact: true }).hover()
+  await expect.element(page.getByText("Builds a UI prototype.")).toBeVisible()
+  await expect.element(page.getByText("User skill")).toBeVisible()
+})

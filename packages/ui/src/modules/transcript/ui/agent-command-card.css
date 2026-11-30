@@ -1,0 +1,60 @@
+.iv-agent-command-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-1);
+  width: 280px;
+  padding: var(--iv-space-2) var(--iv-space-3);
+  border: 1px solid var(--iv-border-strong);
+  border-radius: var(--iv-radius-lg);
+  background: var(--iv-bg-raised);
+  box-shadow: var(--iv-shadow-overlay);
+  pointer-events: none;
+  transform-origin: var(--transform-origin);
+  animation: iv-agent-command-card-in var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-agent-command-card__head {
+  display: flex;
+  gap: var(--iv-space-2);
+  align-items: baseline;
+  font-family: var(--iv-font-mono);
+  font-size: var(--iv-text-sm);
+  line-height: var(--iv-text-sm-lh);
+}
+
+.iv-agent-command-card__name {
+  color: var(--iv-accent);
+  font-weight: var(--iv-weight-semibold);
+}
+
+.iv-agent-command-card__hint {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--iv-text-faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iv-agent-command-card__description {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--iv-text-muted);
+  font-size: var(--iv-text-sm);
+  line-height: var(--iv-text-sm-lh);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+}
+
+.iv-agent-command-card__tag {
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+  line-height: var(--iv-text-xs-lh);
+}
+
+@keyframes iv-agent-command-card-in {
+  from {
+    opacity: 0;
+    scale: 0.98;
+  }
+}

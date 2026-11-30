@@ -1,5 +1,5 @@
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
-import type { DraftImage, MessageFieldProps } from "@ivin/plugin-api/ui"
+import type { DraftImage, MessageFieldCompletion, MessageFieldProps } from "@ivin/plugin-api/ui"
 import {
   type KeyboardEvent,
   useEffect,
@@ -17,6 +17,8 @@ import {
 import { hoveredImageAtom, imageViewerAtom } from "../../transcript/atoms/image-viewer.ts"
 import { imageMarker } from "../../transcript/rules/message-parts.ts"
 import { imageDataUrl } from "../../transcript/rules/image-url.ts"
+import type { CardAnchor } from "../../transcript/ui/agent-command-card.tsx"
+import { AgentCommandPreview } from "../../transcript/ui/agent-command-preview.tsx"
 import { ImagePreview } from "../../transcript/ui/image-preview.tsx"
 import { readImageFile } from "../adapters/read-image-file.ts"
 import { openSessionsAtom } from "../atoms/open-sessions.ts"
@@ -51,6 +53,7 @@ export function MessageField({
   const editor = useRef<MessageEditorHandle>(null)
   const [dragging, setDragging] = useState(0)
   const [preview, setPreview] = useState<{ image: DraftImage; anchor: HTMLElement } | null>(null)
+  const [agentCommandAnchor, setAgentCommandAnchor] = useState<CardAnchor | null>(null)
   const [hoveredImage, setHoveredImage] = useAtom(hoveredImageAtom)
   const openViewer = useAtomSet(imageViewerAtom)
   const session = useAtomValue(openSessionsAtom).find((s) => s.id === sessionId)
@@ -226,6 +229,7 @@ export function MessageField({
         images={draft.images}
         hotImageId={hoveredImage}
         agentCommandEnd={agentCommandEnd}
+        onHoverAgentCommand={setAgentCommandAnchor}
         onChange={(next) => onDraftChange((current) => ({ ...current, text: next }))}
         onImageFiles={(files, at) => void addImageFiles(files, at)}
         onOpenImage={openDraftImage}
@@ -245,6 +249,13 @@ export function MessageField({
           setPreview(image && anchor ? { image, anchor } : null)
         }}
       />
+      {agentCommandAnchor && completion && agentCommandEnd !== null && (
+        <AgentCommandHover
+          anchor={agentCommandAnchor}
+          completion={completion}
+          name={draft.text.slice(0, agentCommandEnd)}
+        />
+      )}
       {preview && (
         <ImagePreview
           anchor={preview.anchor}
@@ -254,5 +265,28 @@ export function MessageField({
       )}
       {footer}
     </div>
+  )
+}
+
+function AgentCommandHover({
+  anchor,
+  completion,
+  name,
+}: {
+  anchor: CardAnchor
+  completion: MessageFieldCompletion
+  name: string
+}) {
+  const label = name.slice(completion.trigger.length)
+  const item = completion.items(label).find((candidate) => candidate.label === label)
+  if (!item) return null
+  return (
+    <AgentCommandPreview
+      anchor={anchor}
+      name={name}
+      argumentHint={item.detail ?? null}
+      description={item.description ?? ""}
+      tag={item.tag ?? ""}
+    />
   )
 }
