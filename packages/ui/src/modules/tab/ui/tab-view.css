@@ -78,8 +78,3 @@
 .iv-tab-view__corner:empty {
   display: none;
 }
-
-/* Keeps the first message from running under the corner button. */
-.iv-tab-view__session[data-corner] .iv-session-view__transcript {
-  margin-top: calc(var(--iv-control-sm) + var(--iv-space-2));
-}

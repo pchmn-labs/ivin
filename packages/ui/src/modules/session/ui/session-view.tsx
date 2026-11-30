@@ -54,6 +54,7 @@ function OpenSession({
     isAgentBusy(status),
   )
 
+  const firstWorktreePending = status === "preparing_worktree" && session?.started === false
   // Not waiting for the transcript to load, so a new session does not open docked then jump.
   const blank =
     session !== undefined &&
@@ -75,10 +76,11 @@ function OpenSession({
             live={isRunning(status)}
             sessionGone={session === undefined && sessionsLoaded}
             background={session?.backgroundTasks ?? []}
+            firstWorktreePending={firstWorktreePending}
           />
         </div>
       )}
-      {status === "preparing_worktree" && (
+      {status === "preparing_worktree" && !firstWorktreePending && (
         <div className="iv-session-view__preparing" data-testid="preparing-worktree">
           <Icon name="loader" size={14} />
           <Text size="sm" tone="muted">

@@ -373,3 +373,42 @@ test("the pointer on the skill a sent message starts with shows the skill's desc
   await expect.element(page.getByText("Builds a UI prototype.")).toBeVisible()
   await expect.element(page.getByText("User skill")).toBeVisible()
 })
+
+test("the first message keeps its place when the line of the worktree made for it arrives above it", async () => {
+  const server = makeFakeServer()
+  server.seedItems("s1", [userMessage(1)])
+  server.sessions.set("s1", makeTestSession({ id: "s1", started: false, title: "New session" }))
+  const view = (firstWorktreePending: boolean) => (
+    <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
+      <div style={{ height: 300 }}>
+        <PluginsProvider plugins={builtinPlugins}>
+          <TranscriptView sessionId="s1" firstWorktreePending={firstWorktreePending} />
+        </PluginsProvider>
+      </div>
+    </RegistryProvider>
+  )
+  const screen = await render(view(true))
+  const question = page.getByText("question 1", { exact: true })
+  await expect.element(question).toBeVisible()
+  await expect.element(page.getByTestId("preparing-worktree")).toBeVisible()
+  const top = question.element().getBoundingClientRect().top
+
+  server.pushItem({
+    id: "folder",
+    sessionId: "s1",
+    position: 0,
+    at: 0,
+    type: "working_folder",
+    path: "/project/.worktrees/project-s1",
+    inWorktree: true,
+    branch: "ivin/s1",
+    cause: "creation",
+    worktreesIgnored: true,
+  })
+  await expect.element(page.getByText("ivin/s1", { exact: true })).toBeVisible()
+  await expect.element(page.getByTestId("preparing-worktree")).not.toBeInTheDocument()
+  expect(question.element().getBoundingClientRect().top).toBe(top)
+
+  await screen.rerender(view(false))
+  expect(question.element().getBoundingClientRect().top).toBe(top)
+})

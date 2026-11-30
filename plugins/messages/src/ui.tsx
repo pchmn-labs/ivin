@@ -1,5 +1,6 @@
 import {
   Block,
+  Disclosure,
   Icon,
   Markdown,
   MessageImages,
@@ -40,18 +41,27 @@ function Message({ item, sessionId }: SlotProps["transcript.message"]) {
   if (item.type === "working_folder") {
     return (
       <Stack gap={1}>
-        <Stack direction="row" gap={1} align="center">
-          <Icon name={item.inWorktree ? "worktree" : "folder"} size={14} />
-          <Text size="sm" tone="muted">
-            {workingFolderLabel(item)}
-          </Text>
-          <Text size="sm" mono>
-            {item.branch}
-          </Text>
-        </Stack>
-        <Text size="xs" tone="faint" mono truncate title={item.path}>
-          {item.path}
-        </Text>
+        <Disclosure
+          variant="row"
+          data-testid="working-folder"
+          lead={<Icon name={item.inWorktree ? "worktree" : "folder"} size={14} />}
+          summary={
+            <Stack direction="row" gap={1} align="center">
+              <Text size="sm" tone="muted">
+                {workingFolderLabel(item)}
+              </Text>
+              <Text size="sm" mono>
+                {item.branch}
+              </Text>
+            </Stack>
+          }
+        >
+          <Stack>
+            <Text size="xs" tone="faint" mono>
+              {item.path}
+            </Text>
+          </Stack>
+        </Disclosure>
         {!item.worktreesIgnored && (
           <Text size="xs" tone="faint">
             {unignoredWorktrees}
