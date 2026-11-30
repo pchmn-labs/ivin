@@ -1,4 +1,6 @@
+import { lazy } from "react"
 import { Icon } from "../icon/icon.tsx"
+import { LazyPopup } from "../lazy-popup/lazy-popup.tsx"
 import "./select.css"
 
 export interface SelectProps {
@@ -11,35 +13,35 @@ export interface SelectProps {
   readonly "aria-describedby"?: string
 }
 
-export function Select({
-  label,
-  value,
-  onChange,
-  options,
-  disabled,
-  "data-testid": testId,
-  "aria-describedby": describedBy,
-}: SelectProps) {
-  return (
-    <span className="iv-select">
-      <select
-        className="iv-select__control"
-        aria-label={label}
-        value={value}
-        disabled={disabled}
-        data-testid={testId}
-        aria-describedby={describedBy}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+const loadSelectPopup = () => import("./select-popup.tsx")
+const SelectPopup = lazy(() => loadSelectPopup().then((m) => ({ default: m.SelectPopup })))
+
+export function Select(props: SelectProps) {
+  const current = props.options.find((option) => option.value === props.value)
+  const trigger = (
+    <button
+      type="button"
+      className="iv-select"
+      aria-label={props.label}
+      aria-describedby={props["aria-describedby"]}
+      data-testid={props["data-testid"]}
+      disabled={props.disabled}
+    >
+      <span className="iv-select__value">{current?.label ?? props.value}</span>
       <span className="iv-select__chevron">
         <Icon name="chevron-down" size={12} />
       </span>
-    </span>
+    </button>
+  )
+  return (
+    <LazyPopup
+      trigger={trigger}
+      disabled={props.disabled}
+      preload={loadSelectPopup}
+      haspopup="listbox"
+      role="combobox"
+    >
+      {(openedBy) => <SelectPopup {...props} trigger={trigger} openedBy={openedBy} />}
+    </LazyPopup>
   )
 }
