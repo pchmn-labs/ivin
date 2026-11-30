@@ -33,23 +33,26 @@
   color: var(--iv-danger);
 }
 
-.iv-turn,
-.iv-task-fold {
-  --iv-live: var(--iv-status-working);
-}
-
 .iv-turn__live {
   display: block;
-  width: 7px;
-  height: 7px;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  border: 1.25px solid var(--iv-status-working);
+  border-right-color: transparent;
   border-radius: 50%;
-  background: var(--iv-live);
-  animation: iv-turn-live-ripple var(--iv-duration-pulse) ease-out infinite;
+  animation: iv-spin var(--iv-duration-spin) linear infinite;
 }
 
-/* A background task rests on its own: grey, so it does not read as the turn working. */
+/* A background task rests on its own: a grey dot that breathes, so it does not read as the turn working. */
 .iv-turn__live[data-quiet] {
   --iv-live: var(--iv-text-muted);
+
+  width: 7px;
+  height: 7px;
+  border: 0;
+  background: var(--iv-live);
+  animation: iv-turn-live-ripple var(--iv-duration-pulse) ease-out infinite;
 }
 
 /* The names of both keyframes are listed in use-synced-pulse.ts. */
