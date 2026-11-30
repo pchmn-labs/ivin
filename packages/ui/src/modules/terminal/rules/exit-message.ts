@@ -1,7 +1,7 @@
 import type { Terminal } from "@ivin/contracts/terminal"
 
 export const exitMessage = (state: Terminal["state"]): string | null => {
-  if (state._tag === "failed") return `The shell could not start: ${state.message}`
+  if (state._tag === "failed") return `Your shell ${state.shell} could not start in this folder.`
   if (state._tag === "exited")
     return state.code === null || state.code === 0
       ? "The shell exited."

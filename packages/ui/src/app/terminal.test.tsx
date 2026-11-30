@@ -122,8 +122,8 @@ test("a shell that cannot start says why", async () => {
   await mount(server)
   await newTerminal()
   await vi.waitFor(() => expect(server.terminals.list("s1")).toHaveLength(1))
-  server.terminals.update(idOf(server, 0), { state: { _tag: "failed", message: "no such shell" } })
-  await expect.element(page.getByText("The shell could not start: no such shell")).toBeVisible()
+  server.terminals.update(idOf(server, 0), { state: { _tag: "failed", shell: "/bin/nope" } })
+  await expect.element(page.getByText(/\/bin\/nope could not start/)).toBeVisible()
 })
 
 test("a double click on the tab renames the terminal, and an empty name gives the process name back", async () => {

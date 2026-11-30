@@ -11,12 +11,10 @@ import { restartTerminalAtom } from "../atoms/restart-terminal.ts"
 import { terminalsOf } from "../atoms/watch-terminals.ts"
 import { exitMessage } from "../rules/exit-message.ts"
 import { restartTerminalFailure } from "../rules/failure-message.ts"
-import type { TerminalMatches } from "../rules/terminal-emulator.ts"
+import { DEFAULT_TERMINAL_SIZE, type TerminalMatches } from "../rules/terminal-emulator.ts"
 import { TerminalFind } from "./terminal-find.tsx"
 import { TerminalSurface, type TerminalSurfaceHandle } from "./terminal-surface.tsx"
 import "./terminal-screen.css"
-
-const DEFAULT_SIZE = { cols: 80, rows: 24 }
 
 export function TerminalScreen({
   terminalId,
@@ -35,7 +33,10 @@ export function TerminalScreen({
   const message = terminal === undefined ? null : exitMessage(terminal.state)
 
   const startShell = async () => {
-    const exit = await restart({ terminalId, ...(surface.current?.size() ?? DEFAULT_SIZE) })
+    const exit = await restart({
+      terminalId,
+      ...(surface.current?.size() ?? DEFAULT_TERMINAL_SIZE),
+    })
     if (Exit.isSuccess(exit)) return surface.current?.focus()
     notify({ message: restartTerminalFailure(Cause.squash(exit.cause)).text })
   }

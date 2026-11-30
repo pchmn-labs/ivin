@@ -22,7 +22,6 @@ export interface PtyListeners {
 export interface PtyProcess {
   readonly write: (data: string) => Effect.Effect<void>
   readonly resize: (cols: number, rows: number) => Effect.Effect<void>
-  // Name of the process in the terminal's foreground.
   readonly foreground: Effect.Effect<string>
   // Hangs up the process group, then kills what is left after a short grace.
   readonly kill: Effect.Effect<void>

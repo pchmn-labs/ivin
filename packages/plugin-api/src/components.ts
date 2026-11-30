@@ -690,7 +690,6 @@ export interface TerminalScreenProps {
   readonly onClose?: () => void
   // The command that opens the find panel; it runs while the focus is in the screen.
   readonly findCommand?: string
-  // Takes the focus once drawn.
   readonly autoFocus?: boolean
 }
 

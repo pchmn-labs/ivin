@@ -11,7 +11,7 @@ Each module imports only the modules below it, in this order, lowest first:
 5. transcript
 6. annotation
 7. session
-8. tab
+8. tab, terminal
 9. file, server
 
 Modules on the same line import none of each other.

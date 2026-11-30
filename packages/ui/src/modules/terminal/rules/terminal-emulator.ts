@@ -17,7 +17,6 @@ export interface TerminalEmulator {
   readonly find: (query: string, direction: "next" | "previous", incremental: boolean) => void
   readonly clearFind: () => void
   readonly focus: () => void
-  // Reads the theme's tokens again.
   readonly refreshTheme: () => void
   readonly dispose: () => void
 }
@@ -29,3 +28,6 @@ export interface TerminalEmulatorOptions {
   readonly routeKey: (event: KeyboardEvent) => KeyRoute
   readonly openLink: (url: string) => void
 }
+
+// Until the screen is drawn and measured.
+export const DEFAULT_TERMINAL_SIZE = { cols: 80, rows: 24 }

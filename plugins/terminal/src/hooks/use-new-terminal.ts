@@ -1,6 +1,6 @@
 import { useOpenTerminal, useOpenView, type NotifyOptions } from "@ivin/plugin-api/ui"
 
-// Opens a terminal for the session and shows it; a failure is shown as a notification.
+// A failure shows as a notification: the command runs from a key, with no place on screen of its own.
 export function useNewTerminal(notify: (notification: NotifyOptions) => void) {
   const openTerminal = useOpenTerminal()
   const openView = useOpenView()

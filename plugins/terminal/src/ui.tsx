@@ -20,4 +20,6 @@ export const activate = defineUi((ctx) => {
   )
   ctx.commands.register("terminal.find", { title: "Find in terminal", run: () => undefined })
   ctx.keybindings.add({ key: "mod+f", command: "terminal.find", when: "terminal" })
+  // Where `mod` is Ctrl, Ctrl+F is the shell's forward-char.
+  ctx.keybindings.add({ key: "ctrl+shift+f", command: "terminal.find", when: "terminal" })
 })

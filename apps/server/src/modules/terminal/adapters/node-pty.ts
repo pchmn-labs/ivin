@@ -17,7 +17,6 @@ const shippedFolder = () => {
   return existsSync(join(folder, "package.json")) ? folder : null
 }
 
-// The prebuilt helper ships without its execute bit, and spawning fails without it.
 const allowHelper = (folder: string) => {
   // node-pty itself looks for the helper outside the asar archive.
   const real = folder.replace("app.asar", "app.asar.unpacked")

@@ -165,10 +165,7 @@ export const layerTerminals = Layer.effect(Terminals)(
         if (ended === undefined || !("exit" in ended)) return
         entry.state =
           ended.exit !== 0 && !entry.heard
-            ? {
-                _tag: "failed",
-                message: `The shell ${entry.shell} could not start in ${entry.input.folder}.`,
-              }
+            ? { _tag: "failed", shell: entry.shell }
             : { _tag: "exited", code: ended.exit }
         entry.process = null
         entry.busy = false
@@ -218,10 +215,14 @@ export const layerTerminals = Layer.effect(Terminals)(
           )
           .pipe(
             Effect.map((process) => ({ process }) as const),
-            Effect.catch((error) => Effect.succeed({ failure: error.message } as const)),
+            Effect.catch((error) =>
+              Effect.logWarning(`could not start ${launch.command}`, error).pipe(
+                Effect.as({ failure: error.message } as const),
+              ),
+            ),
           )
         if ("failure" in spawned) {
-          entry.state = { _tag: "failed", message: spawned.failure }
+          entry.state = { _tag: "failed", shell: launch.command }
           changed(entry)
           return
         }

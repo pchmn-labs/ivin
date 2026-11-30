@@ -3,11 +3,12 @@ import { Rpc, RpcGroup } from "effect/rpc"
 import { ProjectNotTrusted } from "./project.ts"
 import { SessionNotFound, WorkingFolderDeleted } from "./session.ts"
 
-// `exited`: the shell ended, `code` null when a signal ended it. `failed`: the shell never started.
+// `exited`: the shell ended, `code` null when a signal ended it. `failed`: the shell never started;
+// why is in the server's log.
 export const TerminalState = Schema.Union([
   Schema.TaggedStruct("running", {}),
   Schema.TaggedStruct("exited", { code: Schema.NullOr(Schema.Number) }),
-  Schema.TaggedStruct("failed", { message: Schema.String }),
+  Schema.TaggedStruct("failed", { shell: Schema.String }),
 ])
 export type TerminalState = typeof TerminalState.Type
 

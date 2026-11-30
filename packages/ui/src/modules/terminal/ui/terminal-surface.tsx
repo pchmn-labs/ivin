@@ -10,7 +10,11 @@ import { resizeTerminalAtom } from "../atoms/resize-terminal.ts"
 import { writeTerminalAtom } from "../atoms/write-terminal.ts"
 import { routeKey } from "../rules/key-route.ts"
 import { hasOutput, takeOutput } from "../rules/output-queue.ts"
-import type { TerminalEmulator, TerminalMatches } from "../rules/terminal-emulator.ts"
+import {
+  DEFAULT_TERMINAL_SIZE,
+  type TerminalEmulator,
+  type TerminalMatches,
+} from "../rules/terminal-emulator.ts"
 import "./terminal-surface.css"
 
 export interface TerminalSurfaceHandle {
@@ -30,7 +34,6 @@ interface TerminalSurfaceProps {
 }
 
 const FRAME_LIMIT = 256_000
-const DEFAULT_SIZE = { cols: 80, rows: 24 }
 
 export function TerminalSurface({
   ref,
@@ -58,7 +61,7 @@ export function TerminalSurface({
     find: (query, direction, incremental = false) =>
       emulator.current?.find(query, direction, incremental),
     clearFind: () => emulator.current?.clearFind(),
-    size: () => emulator.current?.size() ?? DEFAULT_SIZE,
+    size: () => emulator.current?.size() ?? DEFAULT_TERMINAL_SIZE,
   }))
 
   useEffect(() => {

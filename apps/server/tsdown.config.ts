@@ -53,7 +53,7 @@ const typePackageCopies = typePackages.map((name) => {
   return { from: folder, to: `dist/plugin-tools/plugin-types/modules${scope}` }
 })
 
-// node-pty loads its native binary and `spawn-helper` by path, so it ships as a folder beside the bundle; not `node_modules`, which electron-builder leaves out of the app.
+// Not under `node_modules`, which electron-builder leaves out of the app.
 const nodePtyFolder = dirname(createRequire(import.meta.url).resolve("node-pty/package.json"))
 const nodePtyNative =
   process.platform === "linux" ? "build/Release" : `prebuilds/${process.platform}-${process.arch}`

@@ -105,6 +105,7 @@ import { importPluginBundle, type ImportBundle } from "../modules/plugin/adapter
 import { useUserPlugins } from "../modules/plugin/hooks/use-user-plugins.ts"
 import { useKeyboardHandler } from "../modules/keybinding/hooks/use-keyboard-handler.ts"
 import { terminalsOf } from "../modules/terminal/atoms/watch-terminals.ts"
+import { DEFAULT_TERMINAL_SIZE } from "../modules/terminal/rules/terminal-emulator.ts"
 import { openTerminalAtom } from "../modules/terminal/atoms/open-terminal.ts"
 import { restartTerminalAtom } from "../modules/terminal/atoms/restart-terminal.ts"
 import { renameTerminalAtom } from "../modules/terminal/atoms/rename-terminal.ts"
@@ -119,7 +120,6 @@ import { taskOf } from "../modules/transcript/atoms/background-tasks.ts"
 import { useTaskOutput } from "../modules/transcript/hooks/use-task-output.ts"
 
 const NO_PROJECT = ""
-const DEFAULT_TERMINAL_SIZE = { cols: 80, rows: 24 }
 const NO_CHANGES: ReadonlyArray<GitStatusEntry> = []
 
 const LOADING = { kind: "loading" } as const satisfies ChangeListing

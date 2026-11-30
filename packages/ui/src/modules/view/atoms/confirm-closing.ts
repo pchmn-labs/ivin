@@ -13,7 +13,6 @@ export const closingOf = (
 ): ViewClosing | undefined =>
   registry.get(viewLivesAtom).get(liveKey(sessionId, subViewKey(view)))?.live.closing
 
-// True when the view may close.
 export const confirmViewClosing = async (
   registry: AtomRegistry.AtomRegistry,
   sessionId: string,
