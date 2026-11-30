@@ -1,31 +1,32 @@
 .iv-select {
-  position: relative;
   display: inline-flex;
   align-items: center;
-}
-
-.iv-select__control {
+  gap: var(--iv-space-2);
   height: var(--iv-control-md);
-  padding: 0 var(--iv-space-6) 0 var(--iv-space-2);
+  flex: none;
+  padding: 0 var(--iv-space-2);
   border: 1px solid var(--iv-border-strong);
   border-radius: var(--iv-radius-md);
   background: var(--iv-bg-raised);
-  appearance: none;
+  color: var(--iv-text);
   transition: border-color var(--iv-duration-fast) var(--iv-ease-out);
 }
 
-.iv-select__control:hover:not(:disabled) {
+.iv-select:hover:not(:disabled),
+.iv-select[data-popup-open] {
   background: var(--iv-bg-hover);
 }
 
-.iv-select__control:disabled {
+.iv-select:disabled {
   opacity: var(--iv-opacity-disabled);
 }
 
+.iv-select__value {
+  white-space: nowrap;
+}
+
 .iv-select__chevron {
-  position: absolute;
-  right: var(--iv-space-2);
   display: inline-flex;
+  flex: none;
   color: var(--iv-text-muted);
-  pointer-events: none;
 }

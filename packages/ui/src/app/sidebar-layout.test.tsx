@@ -49,7 +49,8 @@ test("choosing Rail in Settings lists the projects beside the sessions, and the 
     .getByRole("navigation", { name: "Settings sections" })
     .getByRole("button", { name: "Appearance" })
     .click()
-  await page.getByRole("combobox", { name: "Projects" }).selectOptions("rail")
+  await page.getByRole("combobox", { name: "Projects" }).click()
+  await page.getByRole("option", { name: "Rail" }).click()
   await page.getByRole("button", { name: "Back to sessions" }).click()
 
   await expect.element(rail()).toBeVisible()
