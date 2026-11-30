@@ -89,6 +89,30 @@
   left: 6.5px;
 }
 
+.iv-turn[data-ended] > .iv-turn__steps > .iv-turn__step {
+  position: relative;
+}
+
+.iv-turn[data-ended] > .iv-turn__steps > .iv-turn__step::before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: -16.5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--iv-text-faint);
+}
+
+.iv-turn[data-ended] > .iv-turn__steps > .iv-turn__step[data-failed]::before {
+  background: var(--iv-danger);
+}
+
+.iv-turn[data-outcome="stopped"] > .iv-turn__steps > .iv-turn__step::before,
+.iv-turn[data-outcome="failed"] > .iv-turn__steps > .iv-turn__step::before {
+  left: -14px;
+}
+
 .iv-turn__step + .iv-turn__step {
   margin-top: 10px;
 }
@@ -103,6 +127,67 @@
 
 .iv-turn__earlier + .iv-turn__step {
   margin-top: 8px;
+}
+
+.iv-turn__earlier[data-fresh] {
+  animation: iv-turn-fade-in var(--iv-duration-base) var(--iv-ease-out);
+}
+
+.iv-turn__count {
+  display: inline-block;
+}
+
+.iv-turn__count[data-flash] {
+  animation: iv-turn-count-flash var(--iv-duration-slow) var(--iv-ease-out);
+}
+
+@keyframes iv-turn-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes iv-turn-count-flash {
+  from {
+    color: var(--iv-text);
+    transform: translateY(3px);
+  }
+}
+
+/* A step that leaves the last 3 closes upward, as its siblings close the gap; LEAVE_MS (use-leaving-ids.ts) removes it after. */
+.iv-turn__leaving {
+  display: grid;
+  grid-template-rows: 1fr;
+  animation: iv-turn-leave 180ms var(--iv-ease-out) forwards;
+}
+
+.iv-turn__leaving + .iv-turn__leaving {
+  margin-top: 8px;
+}
+
+.iv-turn__leaving-body {
+  min-height: 0;
+  padding-bottom: 2px;
+  overflow: hidden;
+  animation: iv-turn-leave-body 180ms var(--iv-ease-out) forwards;
+}
+
+.iv-turn__leaving + .iv-turn__step {
+  margin-top: 8px;
+}
+
+@keyframes iv-turn-leave {
+  to {
+    grid-template-rows: 0fr;
+    margin-top: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes iv-turn-leave-body {
+  to {
+    transform: translateY(-6px);
+  }
 }
 
 .iv-turn__earlier-line {

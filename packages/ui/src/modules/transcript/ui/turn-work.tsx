@@ -6,6 +6,7 @@ import { ItemSlot } from "./transcript-row.tsx"
 import { transcriptOf } from "../atoms/get-items.ts"
 import { foldsOf } from "../atoms/folds.ts"
 import { useFollowEnd } from "../hooks/use-follow-end.ts"
+import { useLeavingIds } from "../hooks/use-leaving-ids.ts"
 import { useSyncedPulse } from "../hooks/use-synced-pulse.ts"
 import {
   SHOWN_CALLS_WHILE_LIVE,
@@ -182,15 +183,24 @@ function TurnLine({ work, live }: { work: Work; live: boolean }): ReactNode {
 export function EarlierStepsLine({
   steps,
   open,
+  fresh = false,
   onToggle,
 }: {
   steps: ReadonlyArray<Step>
   open: boolean
+  // A step just left the turn's last steps: the line draws the eye to its count.
+  fresh?: boolean
   onToggle: () => void
 }) {
-  const count = `${steps.length} ${steps.length === 1 ? "earlier step" : "earlier steps"}`
+  const [counted, setCounted] = useState({ steps: steps.length, flashes: fresh ? 1 : 0 })
+  if (steps.length !== counted.steps) {
+    setCounted({
+      steps: steps.length,
+      flashes: steps.length > counted.steps ? counted.flashes + 1 : counted.flashes,
+    })
+  }
   return (
-    <div className="iv-turn__earlier">
+    <div className="iv-turn__earlier" data-fresh={fresh || undefined}>
       <button
         type="button"
         className="iv-turn__earlier-line"
@@ -199,7 +209,15 @@ export function EarlierStepsLine({
         onClick={onToggle}
       >
         <span>
-          {open ? `Hide ${count}` : count}
+          {open && "Hide "}
+          <span
+            key={counted.flashes}
+            className="iv-turn__count"
+            data-flash={counted.flashes > 0 || undefined}
+          >
+            {steps.length}
+          </span>{" "}
+          {steps.length === 1 ? "earlier step" : "earlier steps"}
           <Failed count={steps.reduce((sum, step) => sum + step.failed, 0)} />
         </span>
         <span className="iv-turn__chevron">
@@ -221,12 +239,16 @@ export function TurnWork({
 }) {
   const work = useAtomValue(transcriptOf(sessionId).work(live)(rowId))
   const [folds, setFolds] = useAtom(foldsOf(sessionId))
+  const earlierOpen = folds.get(earlierStepsKey(rowId)) ?? false
+  const firstShown = work === null || earlierOpen ? 0 : earlierSteps(work, live).length
+  const leaving = useLeavingIds(
+    work?.steps.slice(firstShown).map((step) => step.id) ?? [],
+    earlierOpen,
+  )
   if (work === null) return null
   const toggle = (key: string, open: boolean) => setFolds(new Map(folds).set(key, !open))
   const open = folds.get(rowId) ?? turnOpenByDefault(work, live)
   const earlier = earlierSteps(work, live)
-  const earlierOpen = folds.get(earlierStepsKey(rowId)) ?? false
-  const firstShown = earlierOpen ? 0 : earlier.length
 
   return (
     <div
@@ -257,13 +279,15 @@ export function TurnWork({
             <EarlierStepsLine
               steps={earlier}
               open={earlierOpen}
+              fresh={leaving.size > 0}
               onToggle={() => toggle(earlierStepsKey(rowId), earlierOpen)}
             />
           )}
-          {work.steps.slice(firstShown).map((step, shownIndex) => {
-            const index = firstShown + shownIndex
+          {work.steps.map((step, index) => {
+            const gone = index < firstShown
+            if (gone && !leaving.has(step.id)) return null
             const stepOpen = folds.get(step.id) ?? stepOpenByDefault(work, index, live)
-            return (
+            const view = (
               <StepView
                 key={step.id}
                 step={step}
@@ -273,6 +297,13 @@ export function TurnWork({
                 live={live}
                 onToggle={() => toggle(step.id, stepOpen)}
               />
+            )
+            return gone ? (
+              <div key={step.id} className="iv-turn__leaving">
+                <div className="iv-turn__leaving-body">{view}</div>
+              </div>
+            ) : (
+              view
             )
           })}
         </div>
