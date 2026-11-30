@@ -94,11 +94,7 @@ function TaskRow({ sessionId, task }: { sessionId: string; task: TaskItem }) {
           >
             {task.kind === "agent" ? "Details" : "Output"}
           </Button>
-          {stopping ? (
-            <span className="iv-task__stopping" data-testid="task-stopping">
-              Stopping…
-            </span>
-          ) : (
+          {!stopping && (
             <Button
               variant="danger"
               size="sm"
@@ -110,6 +106,11 @@ function TaskRow({ sessionId, task }: { sessionId: string; task: TaskItem }) {
             </Button>
           )}
         </span>
+        {stopping && (
+          <span className="iv-task__stopping" data-testid="task-stopping">
+            Stopping…
+          </span>
+        )}
         <span className="iv-task__spacer" />
         <TaskMeta sessionId={sessionId} task={task} />
         <span className="iv-task__chevron" data-open={open || undefined}>
