@@ -64,7 +64,7 @@ export const groupPrs = (sources: ReadonlyArray<Source>): ReadonlyArray<Pr> => {
 }
 
 export type TileDot = "accent" | "attention" | "danger"
-export type TileTone = "danger" | "muted" | "hue-0" | "hue-3" | "hue-4"
+export type TileTone = "muted" | "hue-0" | "hue-3" | "hue-4"
 
 export interface Tile {
   readonly icon:
@@ -104,11 +104,10 @@ export const tileOf = (prs: ReadonlyArray<Pr>): Tile => {
   const lead = prs[0]
   const live = prs.filter(isLive)
   const dot = dotOf(live)
-  const failing = live.some((pr) => pr.checks === "failing")
   const state = lead?.state === undefined ? "Pull request" : `Pull request, ${lead.state}`
   return {
     icon: lead?.state === undefined ? "git-pull-request" : ICON[lead.state],
-    tone: failing ? "danger" : lead?.state === undefined ? "muted" : LEAD_TONE[lead.state],
+    tone: lead?.state === undefined ? "muted" : LEAD_TONE[lead.state],
     ...(dot !== undefined && { dot }),
     label: dot === undefined ? state : `${state}, ${DOT_LABEL[dot]}`,
   }
