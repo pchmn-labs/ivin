@@ -4,13 +4,13 @@ import { Atom } from "effect/reactivity"
 import { settingsAtom } from "../../setting/atoms/settings.ts"
 
 export const workingFolderChoiceOf = strongFamily((_sessionId: string) => {
-  const picked = Atom.make<WorkingFolderChoice | null>(null).pipe(Atom.keepAlive)
+  const userChoice = Atom.make<WorkingFolderChoice | null>(null).pipe(Atom.keepAlive)
   return Atom.writable(
     (get): WorkingFolderChoice =>
-      get(picked) ??
+      get(userChoice) ??
       (get(settingsAtom).worktrees.newSessionFolder === "newWorktree"
         ? { kind: "new_worktree" }
         : { kind: "checkout" }),
-    (ctx, choice: WorkingFolderChoice) => ctx.set(picked, choice),
+    (ctx, choice: WorkingFolderChoice) => ctx.set(userChoice, choice),
   ).pipe(Atom.keepAlive)
 })
