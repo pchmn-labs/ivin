@@ -484,6 +484,43 @@ test("a right click on a session's row opens its menu, which copies the session'
     .not.toBeInTheDocument()
 })
 
+test("a session ID that cannot be copied says so in a notification", async () => {
+  vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"))
+  await mountWithSessions()
+
+  await page
+    .getByTestId("session-item")
+    .filter({ hasText: "First" })
+    .getByText("First")
+    .click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Copy session ID" }).click()
+
+  await expect
+    .element(
+      page
+        .getByRole("region", { name: "Notifications" })
+        .getByText("The ID could not be copied to the clipboard."),
+    )
+    .toBeVisible()
+})
+
+test("Rename from a session row's right-click menu edits its title in place", async () => {
+  const server = await mountWithSessions()
+
+  await page
+    .getByTestId("session-item")
+    .filter({ hasText: "First" })
+    .getByText("First")
+    .click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Rename" }).click()
+  const field = page.getByRole("textbox", { name: "Session title" })
+  await expect.element(field).toHaveFocus()
+  await field.fill("Renamed")
+  await userEvent.keyboard("{Enter}")
+
+  await expect.poll(() => server.sessions.get("s1")?.title).toBe("Renamed")
+})
+
 test("mod+shift+m in the composer opens the run options menu", async () => {
   await mountWithSessions()
   await page.getByRole("textbox", { name: "Message" }).click()
