@@ -92,7 +92,6 @@
 }
 
 .iv-markdown__table {
-  max-width: 100%;
   overflow-x: auto;
   border: 1px solid var(--iv-border);
   border-radius: var(--iv-radius-md);
