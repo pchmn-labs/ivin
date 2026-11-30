@@ -179,6 +179,16 @@ export const earlierStepsKey = (rowId: string) => `${rowId}:earlier`
 export const pinnedCalls = (step: Step) =>
   step.calls.filter((call) => call.status === "error" || call.kind === "agent")
 
+const LIVE_PHRASES: Record<ToolKind, (count: number) => string> = {
+  command: (n) => (n === 1 ? "running a command" : `running ${n} commands`),
+  read: (n) => `reading ${n} ${n === 1 ? "file" : "files"}`,
+  edit: (n) => `editing ${n} ${n === 1 ? "file" : "files"}`,
+  search: (n) => (n === 1 ? "searching" : `searching ${n} times`),
+  skill: (n) => (n === 1 ? "using a skill" : `using ${n} skills`),
+  agent: (n) => (n === 1 ? "running an agent" : `running ${n} agents`),
+  other: (n) => (n === 1 ? "using a tool" : `using ${n} tools`),
+}
+
 const PHRASES: Record<ToolKind, (count: number) => string> = {
   command: (n) => (n === 1 ? "ran a command" : `ran ${n} commands`),
   read: (n) => `read ${n} ${n === 1 ? "file" : "files"}`,
@@ -190,11 +200,14 @@ const PHRASES: Record<ToolKind, (count: number) => string> = {
 }
 
 // "Ran 4 commands", "read 1 file": one phrase per kind, in the order the kinds first appear.
-export const callPhrases = (calls: ReadonlyArray<{ readonly kind: ToolKind }>): string[] => {
+export const callPhrases = (
+  calls: ReadonlyArray<{ readonly kind: ToolKind }>,
+  live = false,
+): string[] => {
   const counts = new Map<ToolKind, number>()
   for (const call of calls) counts.set(call.kind, (counts.get(call.kind) ?? 0) + 1)
   return [...counts].map(([kind, count], index) => {
-    const phrase = PHRASES[kind](count)
+    const phrase = (live ? LIVE_PHRASES : PHRASES)[kind](count)
     return index === 0 ? phrase[0]!.toUpperCase() + phrase.slice(1) : phrase
   })
 }
