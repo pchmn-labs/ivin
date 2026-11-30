@@ -2,6 +2,8 @@ import { useAtomValue } from "@effect/atom-react"
 import { useState } from "react"
 import { AsyncResult } from "effect/reactivity"
 import type { MessageTextProps } from "@ivin/plugin-api/ui"
+import { openSessionsAtom } from "../../session/atoms/open-sessions.ts"
+import { projectsAtom } from "../../project/atoms/list-projects.ts"
 import { agentCommandsOf } from "../../session/atoms/list-agent-commands.ts"
 import { deletedImageIdsAtom } from "../atoms/delete-images.ts"
 import { imageSrc } from "../atoms/sent-images.ts"
@@ -73,6 +75,9 @@ function SentAgentCommandCard({
   anchor: HTMLElement
 }) {
   const result = useAtomValue(agentCommandsOf(sessionId))
+  const projectPath = useAtomValue(openSessionsAtom).find((s) => s.id === sessionId)?.projectPath
+  const projectName =
+    useAtomValue(projectsAtom.value).projects.find((p) => p.path === projectPath)?.name ?? ""
   const command = AsyncResult.isSuccess(result)
     ? result.value?.find((candidate) => `/${candidate.name}` === name)
     : undefined
@@ -83,7 +88,7 @@ function SentAgentCommandCard({
       name={name}
       argumentHint={command.argumentHint}
       description={command.description}
-      tag={agentCommandTag(command.source)}
+      tag={agentCommandTag(command.source, projectName)}
     />
   )
 }

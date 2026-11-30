@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useRef,
 } from "react"
+import type { CardAnchor } from "../../transcript/ui/agent-command-card.tsx"
 import { imageDataUrl } from "../../transcript/rules/image-url.ts"
 import { imageMarker, messageParts } from "../../transcript/rules/message-parts.ts"
 import type { DraftImage } from "@ivin/plugin-api/ui"
@@ -35,8 +36,7 @@ export interface MessageEditorProps {
   readonly placeholder: string
   readonly hotImageId: string | null
   readonly agentCommandEnd: number | null
-  // Called with the chosen command's place while the pointer is on it, and null once it leaves.
-  readonly onHoverAgentCommand?: (anchor: { getBoundingClientRect: () => DOMRect } | null) => void
+  readonly onHoverAgentCommand?: (anchor: CardAnchor | null) => void
   readonly onChange: (text: string) => void
   readonly onImageFiles: (files: ReadonlyArray<File>, at: Range | null) => void
   readonly onOpenImage: (imageId: string) => void
@@ -180,12 +180,15 @@ export function MessageEditor({
   }, [hotImageId, value])
 
   useLayoutEffect(() => {
+    // The hovered range points at nodes the redraw may have removed.
+    if (hoveringAgentCommand.current) onHoverAgentCommand?.(null)
+    hoveringAgentCommand.current = false
     if (!agentCommandHighlight || !field.current || agentCommandEnd === null) return
     const range = rangeOfStart(field.current, agentCommandEnd)
     if (!range) return
     agentCommandHighlight.add(range)
     return () => void agentCommandHighlight.delete(range)
-  }, [agentCommandEnd, value, images])
+  }, [agentCommandEnd, value, images, onHoverAgentCommand])
 
   const emit = () => {
     if (!field.current) return

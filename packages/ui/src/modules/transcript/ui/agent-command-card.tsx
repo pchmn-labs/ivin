@@ -1,8 +1,12 @@
 import { PreviewCard } from "@base-ui/react/preview-card"
 import "./agent-command-card.css"
 
+export interface CardAnchor {
+  readonly getBoundingClientRect: () => DOMRect
+}
+
 export interface AgentCommandCardProps {
-  readonly anchor: { getBoundingClientRect: () => DOMRect }
+  readonly anchor: CardAnchor
   readonly name: string
   readonly argumentHint: string | null
   readonly description: string

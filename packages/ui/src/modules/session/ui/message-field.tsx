@@ -17,6 +17,7 @@ import {
 import { hoveredImageAtom, imageViewerAtom } from "../../transcript/atoms/image-viewer.ts"
 import { imageMarker } from "../../transcript/rules/message-parts.ts"
 import { imageDataUrl } from "../../transcript/rules/image-url.ts"
+import type { CardAnchor } from "../../transcript/ui/agent-command-card.tsx"
 import { AgentCommandPreview } from "../../transcript/ui/agent-command-preview.tsx"
 import { ImagePreview } from "../../transcript/ui/image-preview.tsx"
 import { readImageFile } from "../adapters/read-image-file.ts"
@@ -52,9 +53,7 @@ export function MessageField({
   const editor = useRef<MessageEditorHandle>(null)
   const [dragging, setDragging] = useState(0)
   const [preview, setPreview] = useState<{ image: DraftImage; anchor: HTMLElement } | null>(null)
-  const [commandAnchor, setCommandAnchor] = useState<{
-    getBoundingClientRect: () => DOMRect
-  } | null>(null)
+  const [agentCommandAnchor, setAgentCommandAnchor] = useState<CardAnchor | null>(null)
   const [hoveredImage, setHoveredImage] = useAtom(hoveredImageAtom)
   const openViewer = useAtomSet(imageViewerAtom)
   const session = useAtomValue(openSessionsAtom).find((s) => s.id === sessionId)
@@ -230,7 +229,7 @@ export function MessageField({
         images={draft.images}
         hotImageId={hoveredImage}
         agentCommandEnd={agentCommandEnd}
-        onHoverAgentCommand={setCommandAnchor}
+        onHoverAgentCommand={setAgentCommandAnchor}
         onChange={(next) => onDraftChange((current) => ({ ...current, text: next }))}
         onImageFiles={(files, at) => void addImageFiles(files, at)}
         onOpenImage={openDraftImage}
@@ -250,9 +249,9 @@ export function MessageField({
           setPreview(image && anchor ? { image, anchor } : null)
         }}
       />
-      {commandAnchor && completion && agentCommandEnd !== null && (
+      {agentCommandAnchor && completion && agentCommandEnd !== null && (
         <AgentCommandHover
-          anchor={commandAnchor}
+          anchor={agentCommandAnchor}
           completion={completion}
           name={draft.text.slice(0, agentCommandEnd)}
         />
@@ -274,7 +273,7 @@ function AgentCommandHover({
   completion,
   name,
 }: {
-  anchor: { getBoundingClientRect: () => DOMRect }
+  anchor: CardAnchor
   completion: MessageFieldCompletion
   name: string
 }) {
