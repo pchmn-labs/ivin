@@ -3,7 +3,6 @@
   flex: 0 1 auto;
   width: var(--iv-tab-width);
   min-width: var(--iv-tab-min-width);
-  height: var(--iv-tab-height);
 }
 
 .iv-session-card__positioner {
