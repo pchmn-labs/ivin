@@ -35,6 +35,8 @@ export interface MessageEditorProps {
   readonly placeholder: string
   readonly hotImageId: string | null
   readonly agentCommandEnd: number | null
+  // Called with the chosen command's place while the pointer is on it, and null once it leaves.
+  readonly onHoverAgentCommand?: (anchor: { getBoundingClientRect: () => DOMRect } | null) => void
   readonly onChange: (text: string) => void
   readonly onImageFiles: (files: ReadonlyArray<File>, at: Range | null) => void
   readonly onOpenImage: (imageId: string) => void
@@ -151,6 +153,7 @@ export function MessageEditor({
   placeholder,
   hotImageId,
   agentCommandEnd,
+  onHoverAgentCommand,
   onChange,
   onImageFiles,
   onOpenImage,
@@ -162,6 +165,7 @@ export function MessageEditor({
   const field = useRef<HTMLDivElement>(null)
   // What the field holds, so a value it emitted itself does not redraw it under the caret.
   const shown = useRef<string | null>(null)
+  const hoveringAgentCommand = useRef(false)
 
   useLayoutEffect(() => {
     if (!field.current || value === shown.current) return
@@ -355,11 +359,32 @@ export function MessageEditor({
           const marker = markerOf(event.target)
           if (marker?.dataset.imageId) onOpenImage(marker.dataset.imageId)
         }}
+        onMouseMove={(event) => {
+          if (!onHoverAgentCommand) return
+          const range =
+            agentCommandEnd !== null && field.current
+              ? rangeOfStart(field.current, agentCommandEnd)
+              : null
+          const over = [...(range?.getClientRects() ?? [])].some(
+            (rect) =>
+              event.clientX >= rect.left &&
+              event.clientX <= rect.right &&
+              event.clientY >= rect.top &&
+              event.clientY <= rect.bottom,
+          )
+          if (over === hoveringAgentCommand.current) return
+          hoveringAgentCommand.current = over
+          onHoverAgentCommand(range && over ? range : null)
+        }}
         onMouseOver={(event) => {
           const marker = markerOf(event.target)
           onHoverImage(marker?.dataset.imageId ?? null, marker)
         }}
-        onMouseLeave={() => onHoverImage(null, null)}
+        onMouseLeave={() => {
+          onHoverImage(null, null)
+          if (hoveringAgentCommand.current) onHoverAgentCommand?.(null)
+          hoveringAgentCommand.current = false
+        }}
       />
     </div>
   )

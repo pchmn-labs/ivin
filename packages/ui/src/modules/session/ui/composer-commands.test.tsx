@@ -202,3 +202,29 @@ test("a harness without commands never opens the sheet", async () => {
   await expect.element(field()).toHaveTextContent("/")
   await expect.element(sheet()).not.toBeInTheDocument()
 })
+
+test("the pointer on a chosen skill's name shows its description, and off the name hides it", async () => {
+  await mount()
+  await userEvent.keyboard("/implement some text")
+  const element = field().element() as HTMLElement
+  const text = element.firstChild as Text
+  const name = document.createRange()
+  name.setStart(text, 0)
+  name.setEnd(text, "/implement".length)
+  const rect = name.getBoundingClientRect()
+  const moveTo = (x: number) =>
+    element.dispatchEvent(
+      new MouseEvent("mousemove", {
+        bubbles: true,
+        clientX: x,
+        clientY: rect.top + rect.height / 2,
+      }),
+    )
+
+  moveTo(rect.left + rect.width / 2)
+  await expect.element(page.getByText("Runs implement.")).toBeVisible()
+  await expect.element(page.getByText("<issue>")).toBeVisible()
+
+  moveTo(rect.right + 40)
+  await expect.element(page.getByText("Runs implement.")).not.toBeInTheDocument()
+})

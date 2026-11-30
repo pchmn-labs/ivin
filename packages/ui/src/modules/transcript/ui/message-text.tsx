@@ -1,10 +1,15 @@
 import { useAtomValue } from "@effect/atom-react"
+import { useState } from "react"
+import { AsyncResult } from "effect/reactivity"
 import type { MessageTextProps } from "@ivin/plugin-api/ui"
+import { agentCommandsOf } from "../../session/atoms/list-agent-commands.ts"
 import { deletedImageIdsAtom } from "../atoms/delete-images.ts"
 import { imageSrc } from "../atoms/sent-images.ts"
+import { agentCommandTag } from "../rules/agent-command-tag.ts"
 import { isImageDeleted } from "../rules/image-deleted.ts"
 import { leadingAgentCommand } from "../rules/leading-agent-command.ts"
 import { messageParts } from "../rules/message-parts.ts"
+import { AgentCommandPreview } from "./agent-command-preview.tsx"
 import { ImageMarker } from "./image-marker.tsx"
 import { useOpenSessionImage } from "./message-images.tsx"
 import "./message-images.css"
@@ -16,7 +21,7 @@ export function MessageText({ sessionId, text, images }: MessageTextProps) {
     <p className="iv-message-text">
       {messageParts(text, images).map((part, index) =>
         part.type === "text" ? (
-          <TextPart key={index} text={part.text} first={index === 0} />
+          <TextPart key={index} sessionId={sessionId} text={part.text} first={index === 0} />
         ) : (
           <ImageMarker
             key={index}
@@ -32,13 +37,53 @@ export function MessageText({ sessionId, text, images }: MessageTextProps) {
   )
 }
 
-function TextPart({ text, first }: { text: string; first: boolean }) {
+function TextPart({ sessionId, text, first }: { sessionId: string; text: string; first: boolean }) {
   const command = first ? leadingAgentCommand(text) : null
   if (command === null) return text
   return (
     <>
-      <span className="iv-message-text__agent-command">{command}</span>
+      <SentAgentCommand sessionId={sessionId} name={command} />
       {text.slice(command.length)}
     </>
+  )
+}
+
+function SentAgentCommand({ sessionId, name }: { sessionId: string; name: string }) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  return (
+    <span
+      className="iv-message-text__agent-command"
+      onPointerEnter={(event) => setAnchor(event.currentTarget)}
+      onPointerLeave={() => setAnchor(null)}
+    >
+      {name}
+      {anchor && <SentAgentCommandCard sessionId={sessionId} name={name} anchor={anchor} />}
+    </span>
+  )
+}
+
+// Reads the session's list only once the pointer is on the name.
+function SentAgentCommandCard({
+  sessionId,
+  name,
+  anchor,
+}: {
+  sessionId: string
+  name: string
+  anchor: HTMLElement
+}) {
+  const result = useAtomValue(agentCommandsOf(sessionId))
+  const command = AsyncResult.isSuccess(result)
+    ? result.value?.find((candidate) => `/${candidate.name}` === name)
+    : undefined
+  if (!command) return null
+  return (
+    <AgentCommandPreview
+      anchor={anchor}
+      name={name}
+      argumentHint={command.argumentHint}
+      description={command.description}
+      tag={agentCommandTag(command.source)}
+    />
   )
 }
