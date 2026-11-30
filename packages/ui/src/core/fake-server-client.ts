@@ -1079,6 +1079,23 @@ export const makeFakeServer = (
             : Effect.succeed(entries)
         },
       ),
+    // Lists a path of `files` that its folder in `folders` names, ignored or not.
+    "file.exists": ({ sessionId, paths }: { sessionId: string; paths: ReadonlyArray<string> }) =>
+      Effect.suspend((): Effect.Effect<ReadonlyArray<string>, SessionNotFound> => {
+        const session = sessions.get(sessionId)
+        if (session === undefined) return Effect.fail(new SessionNotFound({ sessionId }))
+        const onDisk = (path: string) => {
+          const at = path.lastIndexOf("/")
+          const parent =
+            at < 0 ? session.workingFolder : `${session.workingFolder}/${path.slice(0, at)}`
+          const name = path.slice(at + 1)
+          return (
+            files.has(`${session.workingFolder}/${path}`) &&
+            (folders.get(parent) ?? []).some((entry) => entry.name === name)
+          )
+        }
+        return Effect.succeed(paths.filter(onDisk))
+      }),
     "file.listFiles": ({ sessionId }: { sessionId: string }) =>
       Effect.suspend((): Effect.Effect<FileList, SessionNotFound | WorkingFolderDeleted> => {
         const session = sessions.get(sessionId)

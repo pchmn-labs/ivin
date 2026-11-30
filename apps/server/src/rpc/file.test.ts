@@ -784,3 +784,57 @@ test("writing in a folder that does not exist is reported as not written", async
 
   expect(result).toBe("FileNotWritten:missing")
 })
+
+// The `paths` that name a file in a new session of `project`, and the error's tag when it fails.
+const existing = (paths: string[]) =>
+  withServer((client) =>
+    Effect.gen(function* () {
+      const { id } = yield* client["session.create"]({ projectPath: project })
+      return yield* client["file.exists"]({ sessionId: id, paths })
+    }),
+  )
+
+test("answers the paths that name a file on disk, git-ignored ones included", async () => {
+  initRepo()
+  write(join(project, ".gitignore"), "shots/\n")
+  write(join(project, "shots/22.png"), "png")
+  write(join(project, "src/main.ts"), "")
+  mkdirSync(join(project, "docs"))
+
+  expect(
+    await existing([
+      "shots/22.png",
+      "src/main.ts",
+      "./src/main.ts",
+      "docs",
+      "origin/main",
+      "",
+      "x.ts",
+    ]),
+  ).toEqual(["shots/22.png", "src/main.ts", "./src/main.ts"])
+})
+
+test("does not answer a path that leads out of the working folder", async () => {
+  write(join(root, "secret/key.pem"), "key")
+  symlinkSync(join(root, "secret"), join(project, "escape"))
+  symlinkSync(join(root, "secret/key.pem"), join(project, "link.pem"))
+
+  expect(
+    await existing([
+      "../secret/key.pem",
+      join(root, "secret/key.pem"),
+      "escape/key.pem",
+      "link.pem",
+    ]),
+  ).toEqual([])
+})
+
+test("answers a missing session with its error", async () => {
+  expect(
+    await withServer((client) =>
+      client["file.exists"]({ sessionId: "nope", paths: ["a.txt"] }).pipe(
+        Effect.catch((error) => Effect.succeed(error._tag)),
+      ),
+    ),
+  ).toBe("SessionNotFound")
+})

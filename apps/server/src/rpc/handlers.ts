@@ -12,6 +12,7 @@ import { layerFsFileReader } from "../modules/file/adapters/fs-file-reader.ts"
 import { layerFsFileWriter } from "../modules/file/adapters/fs-file-writer.ts"
 import { layerFsFolderReader } from "../modules/file/adapters/fs-folder-reader.ts"
 import { layerFsFolderWatcher } from "../modules/file/adapters/fs-folder-watcher.ts"
+import { fileExists } from "../modules/file/usecases/file-exists.ts"
 import { listFiles } from "../modules/file/usecases/list-files.ts"
 import { readGitStatus } from "../modules/file/usecases/read-git-status.ts"
 import { layerSharedFolderWatch } from "../modules/file/usecases/shared-folder-watch.ts"
@@ -292,6 +293,7 @@ export const handlers = Rpcs.toLayer(
       "file.readFile": ({ sessionId, path }) => readFile(sessionId, path),
       "file.readOutsideFile": ({ sessionId, path }) => readOutsideFile(sessionId, path),
       "file.listFiles": ({ sessionId }) => listFiles(sessionId),
+      "file.exists": ({ sessionId, paths }) => fileExists(sessionId, paths),
       "file.gitStatus": ({ sessionId }) => readGitStatus(sessionId),
       "file.listChanges": ({ sessionId }) => listChanges(sessionId),
       "file.readDiff": ({ sessionId, path }) => readDiff(sessionId, path),
