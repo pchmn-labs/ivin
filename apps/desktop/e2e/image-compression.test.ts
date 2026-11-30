@@ -16,6 +16,7 @@ test("the packaged WebP worker encodes a PNG from outside the asar archive", asy
         const worker = new Worker(file, { workerData: { bytes, mediaType: "image/png" } })
         worker.once("message", (out: Uint8Array) => resolve(Buffer.from(out).toString("latin1")))
         worker.once("error", reject)
+        worker.once("exit", (code) => reject(new Error(`the WebP worker exited with code ${code}`)))
       })
     }, onePixelPng)
     expect(webp.slice(8, 12)).toBe("WEBP")
