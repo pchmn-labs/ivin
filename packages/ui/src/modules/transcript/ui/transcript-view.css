@@ -13,11 +13,13 @@
 
 .iv-transcript__list {
   height: 100%;
-  /* Only alpha counts in a mask; the fade fits in the first item's top padding, so text at rest stays whole. */
+  /* Only alpha counts in a mask; each fade fits in the first item's top padding or the footer, so text at rest stays whole. */
   mask-image: linear-gradient(
     to bottom,
     color-mix(in srgb, var(--iv-bg) 50%, transparent),
-    var(--iv-bg) var(--iv-space-2)
+    var(--iv-bg) var(--iv-space-2),
+    var(--iv-bg) calc(100% - var(--iv-space-6)),
+    transparent
   );
 }
 
