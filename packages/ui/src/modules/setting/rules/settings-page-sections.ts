@@ -33,7 +33,7 @@ const installed: PageSection = {
   key: "installed",
   group: "plugins",
   title: "Installed",
-  description: "Every plugin ivin runs, the ones it ships, yours and your projects'.",
+  description: "Every plugin ivin runs: the ones it ships, your own and those of your projects.",
   settings: [],
   pluginIds: [],
 }
