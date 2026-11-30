@@ -151,7 +151,6 @@ const UsageBody = Schema.Struct({
   contextSize: Schema.optional(Schema.NullOr(Schema.Int)),
   model: Schema.optional(Schema.NullOr(Schema.String)),
 })
-// The context the main agent's latest model request used: input, cache read and cache write tokens.
 const ContextBody = Schema.Struct({
   type: Schema.Literal("context"),
   tokens: Schema.Int,
@@ -462,7 +461,6 @@ export type TranscriptPage = typeof TranscriptPage.Type
 export const SessionUsage = Schema.NullOr(
   Schema.Struct({
     contextTokens: Schema.Int,
-    // Null until a turn ends with a size reported.
     contextSize: Schema.NullOr(Schema.Int),
     model: Schema.NullOr(Schema.String),
     inputTokens: Schema.Int,

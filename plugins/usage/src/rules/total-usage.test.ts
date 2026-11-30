@@ -33,9 +33,7 @@ test("the line drops the share while the context size is unknown", () => {
 test("the tooltip gives the context against its size, the session's tokens, the cost and the model", () => {
   expect(usageTooltipLines(usage)).toEqual([
     "Context 51.2k / 200k (26%)",
-    "Input 1k · Output 340",
-    "Cache read 60k · Cache write 2.5k",
-    "Cost $1.23",
-    "claude-sonnet-5-5",
+    "Input 1k · Output 340 · Cache read 60k · Cache write 2.5k",
+    "$1.23 · claude-sonnet-5-5",
   ])
 })

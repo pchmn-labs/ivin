@@ -267,16 +267,25 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
               )
               .get(sessionId, type) as { payload: string } | undefined
           const usageRow = latest("usage")
+          // A turn that reports no size (an aborted one) keeps the last size reported.
+          const sized = db
+            .prepare(
+              `SELECT payload FROM transcript_events
+               WHERE session_id = ? AND type = 'usage' AND payload ->> '$.contextSize' IS NOT NULL
+               ORDER BY sequence DESC LIMIT 1`,
+            )
+            .get(sessionId) as { payload: string } | undefined
+          const sizedUsage = (sized ? JSON.parse(sized.payload) : {}) as {
+            contextSize?: number | null
+            model?: string | null
+          }
           const lastContext = latest("context")
           if (!usageRow && !lastContext) return null
           const lastUsage = (usageRow ? JSON.parse(usageRow.payload) : {}) as {
             inputTokens?: number
             cacheReadTokens?: number
             cacheWriteTokens?: number
-            contextSize?: number | null
-            model?: string | null
           }
-          // Sessions stored before context events existed fall back to their last turn's input.
           const contextTokens = lastContext
             ? (JSON.parse(lastContext.payload) as { tokens: number }).tokens
             : (lastUsage.inputTokens ?? 0) +
@@ -284,8 +293,8 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
               (lastUsage.cacheWriteTokens ?? 0)
           return {
             contextTokens,
-            contextSize: lastUsage.contextSize ?? null,
-            model: lastUsage.model ?? null,
+            contextSize: sizedUsage.contextSize ?? null,
+            model: sizedUsage.model ?? null,
             inputTokens: sums.inputTokens,
             outputTokens: sums.outputTokens,
             cacheReadTokens: sums.cacheReadTokens,

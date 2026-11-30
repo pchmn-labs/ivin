@@ -5,7 +5,6 @@ import { makeWatcherFeed } from "../../../shared/usecases/watcher-feed.ts"
 
 const WATCHER_BUFFER = 1024
 
-// Tells `watchUsage` the session's context tokens changed; it is no item and `watchItems` drops it.
 export type ContextChange = { readonly type: "context"; readonly sessionId: string }
 export type FeedChange = Exclude<TranscriptItemChange, { type: "page" }> | ContextChange
 type WatchedChange = TranscriptItemChange | ContextChange

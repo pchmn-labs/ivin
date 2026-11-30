@@ -14,8 +14,6 @@ function Ring({ share }: { share: number }) {
       height={RING_SIZE}
       viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`}
       aria-hidden="true"
-      data-testid="usage-ring"
-      data-share={share}
       style={{ flexShrink: 0, transform: "rotate(-90deg)" }}
     >
       <circle

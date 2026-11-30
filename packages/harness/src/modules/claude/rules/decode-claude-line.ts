@@ -83,7 +83,15 @@ const ResultLine = Schema.Struct({
   errors: Schema.optional(Schema.Array(Schema.String)),
   total_cost_usd: Schema.optional(Schema.NullOr(Schema.Number)),
   modelUsage: Schema.optional(
-    Schema.Record(Schema.String, Schema.Struct({ contextWindow: Schema.optional(Schema.Int) })),
+    Schema.Record(
+      Schema.String,
+      Schema.Struct({
+        contextWindow: Schema.optional(Schema.Int),
+        inputTokens: Schema.optional(Schema.Number),
+        cacheReadInputTokens: Schema.optional(Schema.Number),
+        cacheCreationInputTokens: Schema.optional(Schema.Number),
+      }),
+    ),
   ),
   usage: Schema.optional(
     Schema.Struct({
@@ -216,6 +224,15 @@ const fromUser = (line: unknown, parent: string | null): HarnessOutput[] => {
   })
 }
 
+const inputRead = (usage: {
+  readonly inputTokens?: number | undefined
+  readonly cacheReadInputTokens?: number | undefined
+  readonly cacheCreationInputTokens?: number | undefined
+}) =>
+  (usage.inputTokens ?? 0) +
+  (usage.cacheReadInputTokens ?? 0) +
+  (usage.cacheCreationInputTokens ?? 0)
+
 const fromResult = (line: unknown, subtype: string | undefined): HarnessOutput[] => {
   const result = Schema.decodeUnknownSync(ResultLine)(line)
   // The interruption was already reported from the user line; the aborted result is not a failure.
@@ -223,7 +240,11 @@ const fromResult = (line: unknown, subtype: string | undefined): HarnessOutput[]
   const failed = !aborted && (result.is_error || (subtype !== undefined && subtype !== "success"))
   const message = result.result || result.errors?.join("\n") || subtype || "The run failed"
   const usage = result.usage
-  const [model, modelUsage] = Object.entries(result.modelUsage ?? {})[0] ?? []
+  // modelUsage also lists the models of subagents; the one that read the most input is the main agent's.
+  const [model, modelUsage] =
+    Object.entries(result.modelUsage ?? {}).toSorted(
+      ([, a], [, b]) => inputRead(b) - inputRead(a),
+    )[0] ?? []
   return [
     ...(failed ? [{ type: "error", message, raw: line } as const] : []),
     {

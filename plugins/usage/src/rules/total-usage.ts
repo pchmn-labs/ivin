@@ -30,9 +30,7 @@ export const usageTooltipLines = (usage: Usage): string[] => {
     share === null
       ? `Context ${formatTokens(usage.contextTokens)}`
       : `Context ${formatTokens(usage.contextTokens)} / ${formatTokens(usage.contextSize!)} (${Math.round(share * 100)}%)`,
-    `Input ${formatTokens(usage.inputTokens)} · Output ${formatTokens(usage.outputTokens)}`,
-    `Cache read ${formatTokens(usage.cacheReadTokens)} · Cache write ${formatTokens(usage.cacheWriteTokens)}`,
-    `Cost ${formatCost(usage.costUsd)}`,
-    ...(usage.model ? [usage.model] : []),
+    `Input ${formatTokens(usage.inputTokens)} · Output ${formatTokens(usage.outputTokens)} · Cache read ${formatTokens(usage.cacheReadTokens)} · Cache write ${formatTokens(usage.cacheWriteTokens)}`,
+    [formatCost(usage.costUsd), usage.model].filter(Boolean).join(" · "),
   ]
 }
