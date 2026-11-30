@@ -39,10 +39,7 @@ test("opening a session puts the focus in its composer, after the draft's text",
   await expect.element(field).toHaveFocus()
   await expect
     .element(field)
-    .toHaveAttribute(
-      "aria-placeholder",
-      "Ask, build, / for skills, @ for files, or paste an image…",
-    )
+    .toHaveAttribute("aria-placeholder", "Ask the agent, paste an image, /skills, @files")
 })
 
 test("opening a session that waits on an approval leaves the focus to the approval sheet", async () => {
