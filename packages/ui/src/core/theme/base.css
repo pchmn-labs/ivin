@@ -91,7 +91,7 @@ kbd {
   background: linear-gradient(
       100deg,
       var(--iv-shimmer-base) 38%,
-      var(--iv-text) 50%,
+      var(--iv-shimmer-light) 50%,
       var(--iv-shimmer-base) 62%
     )
     0 0 / 250% 100%;
@@ -137,6 +137,7 @@ kbd {
   /* A spinner that stops makes a waiting screen look stuck. */
   .iv-icon--spin,
   .iv-pill__spinner,
+  .iv-turn__live:not([data-quiet]),
   .iv-session-mark[data-status="working"] .iv-session-mark__overlay,
   .iv-session-mark[data-status="preparing_worktree"] .iv-session-mark__overlay {
     animation-duration: var(--iv-duration-spin) !important;
