@@ -463,6 +463,15 @@ try {
   await window.getByText("Stopped", { exact: true }).waitFor()
   await window.waitForTimeout(300)
   await shoot("background-task-stopped")
+  await window
+    .getByTestId("session-item")
+    .filter({ hasText: "How many" })
+    .getByTestId("session-title")
+    .click({ button: "right" })
+  await window.getByRole("menuitem", { name: "Copy scripted agent session ID" }).waitFor()
+  await window.waitForTimeout(300)
+  await shoot("session-row-context-menu")
+  await window.keyboard.press("Escape")
   await sendMessage(window, "Review the branch against the standards")
   await window.getByText("The review is done: two violations to fix.").first().waitFor()
   await window
