@@ -211,221 +211,159 @@ const pluginNavRows = (selected: string, select: (key: string) => void, attentio
   ...ownEntries.map((p) => navRow(`plugin:${p.id}`, p.name, "stack", selected, select)),
 ]
 
-/* 1. Labels: caption labels over each group, one flat list of plugins between hairlines. */
-function Labels() {
-  const [openLog, setOpenLog] = useState<string | null>(null)
+function Table({ plugins, go }: { plugins: ReadonlyArray<PluginInfo>; go: (section: string) => void }) {
+  const [open, setOpen] = useState<string | null>(null)
   return (
-    <Window
-      shell={{
-        nav: (selected, select) => (
-          <>
-            <li className="proto-group-label">App</li>
-            {APP_SECTIONS.map((s) => navRow(s.key, s.title, s.icon, selected, select))}
-            <li className="proto-group-label">Plugins</li>
-            {pluginNavRows(selected, select, false)}
-          </>
-        ),
-        installed: (go) => (
-          <Page title="Installed" description={`${PLUGINS.length} plugins: the ones ivin ships, yours and your projects'.`}>
-            <ul className="proto-list">
-              {PLUGINS.map((p) => (
-                <li key={p.id} className="proto-row">
-                  <div className="proto-row__text">
-                    <span className="proto-row__name">
-                      <StateMark state={p.state} />
-                      {p.name}
-                    </span>
-                    <Text tone="muted" size="sm">
-                      {p.source} · {p.halves}
-                    </Text>
-                    <InstalledNote plugin={p} go={go} />
-                    {openLog === p.id && <Log plugin={p} />}
-                  </div>
-                  <div className="proto-row__end">
-                    <Text tone={p.state === "failed" ? "danger" : "muted"} size="sm">
-                      {STATE_TEXT[p.state]}
-                    </Text>
-                    {p.log !== undefined && (
-                      <Button variant="ghost" size="sm" onClick={() => setOpenLog(openLog === p.id ? null : p.id)}>
-                        Logs
-                      </Button>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </Page>
-        ),
-      }}
-    />
-  )
-}
-
-/* 2. Folding: groups fold from their head, plugins sit in a dense table that opens a row for details. */
-function Folding() {
-  const [app, setApp] = useState(true)
-  const [plugins, setPlugins] = useState(true)
-  const [open, setOpen] = useState<string | null>("my-linter")
-  const head = (label: string, expanded: boolean, toggle: () => void) => (
-    <li>
-      <button type="button" className="proto-group-head" aria-expanded={expanded} onClick={toggle}>
-        {label}
-        <span className="proto-group-head__chevron">
-          <Icon name="chevron-right" size={12} />
-        </span>
-      </button>
-    </li>
-  )
-  return (
-    <Window
-      shell={{
-        nav: (selected, select) => (
-          <>
-            {head("App", app, () => setApp(!app))}
-            {app && APP_SECTIONS.map((s) => navRow(s.key, s.title, s.icon, selected, select))}
-            {head("Plugins", plugins, () => setPlugins(!plugins))}
-            {plugins && pluginNavRows(selected, select, false)}
-          </>
-        ),
-        installed: (go) => (
-          <Page title="Installed" description="Every plugin ivin runs. Select one for its logs and where its settings are.">
-            <table className="proto-table">
-              <thead>
-                <tr>
-                  <th>Plugin</th>
-                  <th>From</th>
-                  <th>Runs</th>
-                  <th>State</th>
-                </tr>
-              </thead>
-              <tbody>
-                {PLUGINS.flatMap((p) => {
-                  const expanded = open === p.id
-                  const rows = [
-                    <tr key={p.id} {...(expanded && { "data-open": "" })}>
-                      <td>
-                        <button type="button" className="proto-name" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : p.id)}>
-                          <StateMark state={p.state} />
-                          {p.name}
-                        </button>
-                      </td>
-                      <td>
-                        <Text tone="muted">{p.source}</Text>
-                      </td>
-                      <td>
-                        <Text tone="muted">{p.halves}</Text>
-                      </td>
-                      <td>
-                        <Text tone={p.state === "failed" ? "danger" : "muted"}>{STATE_TEXT[p.state]}</Text>
-                      </td>
-                    </tr>,
-                  ]
-                  if (expanded) {
-                    rows.push(
-                      <tr key={`${p.id}-detail`} className="proto-detail">
-                        <td colSpan={4}>
-                          {p.log === undefined && p.settings === "none" ? (
-                            <Text tone="faint" size="sm">
-                              Nothing to report. It has no settings.
-                            </Text>
-                          ) : (
-                            <>
-                              <InstalledNote plugin={p} go={go} />
-                              <Log plugin={p} />
-                            </>
-                          )}
-                        </td>
-                      </tr>,
-                    )
-                  }
-                  return rows
-                })}
-              </tbody>
-            </table>
-          </Page>
-        ),
-      }}
-    />
-  )
-}
-
-/* 3. Attention first: a hairline splits the groups, and the page opens on what needs the user. */
-function AttentionFirst() {
-  const [openLog, setOpenLog] = useState<string | null>("my-linter")
-  const by = (source: Source) => PLUGINS.filter((p) => p.source === source && p.state === "active")
-  const line = (p: PluginInfo, go: (section: string) => void) => (
-    <li key={p.id} className="proto-row">
-      <div className="proto-row__text">
-        <span className="proto-row__name">{p.name}</span>
-        <Text tone="muted" size="sm">
-          {p.halves}
-        </Text>
-      </div>
-      <div className="proto-row__end">
-        <InstalledNote plugin={p} go={go} />
-      </div>
-    </li>
-  )
-  return (
-    <Window
-      shell={{
-        nav: (selected, select) => (
-          <>
-            {APP_SECTIONS.map((s) => navRow(s.key, s.title, s.icon, selected, select))}
-            <li className="proto-group-rule" role="separator" />
-            {pluginNavRows(selected, select, true)}
-          </>
-        ),
-        installed: (go) => (
-          <Page title="Installed" description="Plugins that need you come first.">
-            <p className="proto-group-title">Needs you · {attention.length}</p>
-            {attention.map((p) => (
-              <div key={p.id} className={`proto-attention-card ${p.state === "failed" ? "proto-attention-card--failed" : ""}`}>
-                <div className="proto-row__name">
+    <table className="proto-table">
+      <thead>
+        <tr>
+          <th>Plugin</th>
+          <th>From</th>
+          <th>Runs</th>
+          <th>State</th>
+        </tr>
+      </thead>
+      <tbody>
+        {plugins.flatMap((p) => {
+          const expanded = open === p.id
+          const rows = [
+            <tr key={p.id} {...(expanded && { "data-open": "" })}>
+              <td>
+                <button type="button" className="proto-name" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : p.id)}>
                   <StateMark state={p.state} />
                   {p.name}
-                  <Text tone={p.state === "failed" ? "danger" : "attention"} size="sm">
-                    {STATE_TEXT[p.state]}
-                  </Text>
-                </div>
-                <Text tone="muted" size="sm">
-                  {p.source} · {p.halves}
-                </Text>
-                {p.state === "waiting" && (
-                  <div className="proto-row__end">
-                    <Button variant="ghost" size="sm">
-                      Review
-                    </Button>
-                    <Button variant="primary" size="sm">
-                      Trust this version
-                    </Button>
-                  </div>
-                )}
-                {p.log !== undefined && (
-                  <>
-                    <div>
-                      <Button variant="ghost" size="sm" onClick={() => setOpenLog(openLog === p.id ? null : p.id)}>
-                        {openLog === p.id ? "Hide logs" : "Show logs"}
-                      </Button>
-                    </div>
-                    {openLog === p.id && <Log plugin={p} />}
-                  </>
-                )}
-              </div>
-            ))}
-            {(["User", "Project"] as const).map((source) =>
-              by(source).length > 0 ? (
-                <div key={source}>
-                  <p className="proto-group-title">{source === "User" ? "Yours" : "From your projects"}</p>
-                  <ul className="proto-list">{by(source).map((p) => line(p, go))}</ul>
-                </div>
-              ) : null,
-            )}
-            <div style={{ marginTop: "var(--iv-space-6)" }}>
-              <Disclosure summary={`Built-in · ${by("Built-in").length}`}>
-                <ul className="proto-list">{by("Built-in").map((p) => line(p, go))}</ul>
-              </Disclosure>
+                </button>
+              </td>
+              <td>
+                <Text tone="muted">{p.source}</Text>
+              </td>
+              <td>
+                <Text tone="muted">{p.halves}</Text>
+              </td>
+              <td>
+                <Text tone="muted">{STATE_TEXT[p.state]}</Text>
+              </td>
+            </tr>,
+          ]
+          if (expanded) {
+            rows.push(
+              <tr key={`${p.id}-detail`} className="proto-detail">
+                <td colSpan={4}>
+                  {p.settings === "none" ? (
+                    <Text tone="faint" size="sm">
+                      It has no settings.
+                    </Text>
+                  ) : (
+                    <InstalledNote plugin={p} go={go} />
+                  )}
+                </td>
+              </tr>,
+            )
+          }
+          return rows
+        })}
+      </tbody>
+    </table>
+  )
+}
+
+function NeedsYou({ go }: { go: (section: string) => void }) {
+  const [openLog, setOpenLog] = useState<string | null>("my-linter")
+  void go
+  return (
+    <>
+      <p className="proto-group-title">Needs you · {attention.length}</p>
+      {attention.map((p) => (
+        <div key={p.id} className={`proto-attention-card ${p.state === "failed" ? "proto-attention-card--failed" : ""}`}>
+          <div className="proto-row__name">
+            <StateMark state={p.state} />
+            {p.name}
+            <Text tone={p.state === "failed" ? "danger" : "attention"} size="sm">
+              {STATE_TEXT[p.state]}
+            </Text>
+          </div>
+          <Text tone="muted" size="sm">
+            {p.source} · {p.halves}
+          </Text>
+          {p.state === "waiting" && (
+            <div className="proto-row__end">
+              <Button variant="ghost" size="sm">
+                Review
+              </Button>
+              <Button variant="primary" size="sm">
+                Trust this version
+              </Button>
             </div>
+          )}
+          {p.log !== undefined && (
+            <>
+              <div>
+                <Button variant="ghost" size="sm" onClick={() => setOpenLog(openLog === p.id ? null : p.id)}>
+                  {openLog === p.id ? "Hide logs" : "Show logs"}
+                </Button>
+              </div>
+              {openLog === p.id && <Log plugin={p} />}
+            </>
+          )}
+        </div>
+      ))}
+    </>
+  )
+}
+
+const labelsNav = (selected: string, select: (key: string) => void) => (
+  <>
+    <li className="proto-group-label">App</li>
+    {APP_SECTIONS.map((s) => navRow(s.key, s.title, s.icon, selected, select))}
+    <li className="proto-group-label">Plugins</li>
+    {pluginNavRows(selected, select, true)}
+  </>
+)
+
+const healthy = PLUGINS.filter((p) => p.state === "active")
+
+/* A. One table: the plugins that need you on top as cards, everything else in a single table. */
+function OneTable() {
+  return (
+    <Window
+      shell={{
+        nav: labelsNav,
+        installed: (go) => (
+          <Page title="Installed" description={`${PLUGINS.length} plugins: the ones ivin ships, yours and your projects'.`}>
+            <NeedsYou go={go} />
+            <p className="proto-group-title">Running · {healthy.length}</p>
+            <Table plugins={healthy} go={go} />
+          </Page>
+        ),
+      }}
+    />
+  )
+}
+
+/* B. Tables by origin: the same cards on top, then one table per origin that folds, Built-in folded. */
+function ByOrigin() {
+  const groups: ReadonlyArray<{ source: Source; title: string; open: boolean }> = [
+    { source: "User", title: "Yours", open: true },
+    { source: "Project", title: "From your projects", open: true },
+    { source: "Built-in", title: "Built-in", open: false },
+  ]
+  return (
+    <Window
+      shell={{
+        nav: labelsNav,
+        installed: (go) => (
+          <Page title="Installed" description={`${PLUGINS.length} plugins: the ones ivin ships, yours and your projects'.`}>
+            <NeedsYou go={go} />
+            {groups.map((g) => {
+              const list = healthy.filter((p) => p.source === g.source)
+              return list.length === 0 ? null : (
+                <div key={g.source} style={{ marginTop: "var(--iv-space-5)" }}>
+                  <Disclosure defaultOpen={g.open} summary={`${g.title} · ${list.length}`}>
+                    <Table plugins={list} go={go} />
+                  </Disclosure>
+                </div>
+              )
+            })}
           </Page>
         ),
       }}
@@ -434,7 +372,6 @@ function AttentionFirst() {
 }
 
 export const VARIANTS: ReadonlyArray<{ name: string; render: () => ReactNode }> = [
-  { name: "Labels", render: Labels },
-  { name: "Folding", render: Folding },
-  { name: "Attention first", render: AttentionFirst },
+  { name: "One table", render: OneTable },
+  { name: "By origin", render: ByOrigin },
 ]
