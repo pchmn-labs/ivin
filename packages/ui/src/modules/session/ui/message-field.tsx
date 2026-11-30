@@ -77,7 +77,7 @@ export function MessageField({
     setActive(0)
   }
   const highlighted = Math.min(active, items.length - 1)
-  const commandEnd = completion ? chosenWordEnd(draft.text, completion) : null
+  const agentCommandEnd = completion ? chosenWordEnd(draft.text, completion) : null
 
   // The sheet docks above the field and must not cover the tab bar when the field sits high.
   useLayoutEffect(() => {
@@ -225,7 +225,7 @@ export function MessageField({
         value={draft.text}
         images={draft.images}
         hotImageId={hoveredImage}
-        commandEnd={commandEnd}
+        agentCommandEnd={agentCommandEnd}
         onChange={(next) => onDraftChange((current) => ({ ...current, text: next }))}
         onImageFiles={(files, at) => void addImageFiles(files, at)}
         onOpenImage={openDraftImage}

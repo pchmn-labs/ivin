@@ -27,7 +27,6 @@ export const wordKey = (start: number, word: string) => `${start}:${word}`
 export const pickedText = (word: CompletionWord, trigger: string, label: string, text: string) =>
   `${trigger}${label}${/^\s/.test(text.slice(word.end)) ? "" : " "}`
 
-// Where the draft's first word ends, when it is the trigger followed by the exact label of an item.
 export const chosenWordEnd = (text: string, completion: MessageFieldCompletion): number | null => {
   if (!completion.atStart) return null
   const word = /^\S+/.exec(text)?.[0]

@@ -13,7 +13,7 @@
   overflow-wrap: anywhere;
 }
 
-.iv-message-text__command {
+.iv-message-text__agent-command {
   color: var(--iv-accent);
   font-weight: var(--iv-weight-semibold);
 }

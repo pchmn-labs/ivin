@@ -3,7 +3,7 @@ import type { MessageTextProps } from "@ivin/plugin-api/ui"
 import { deletedImageIdsAtom } from "../atoms/delete-images.ts"
 import { imageSrc } from "../atoms/sent-images.ts"
 import { isImageDeleted } from "../rules/image-deleted.ts"
-import { leadingCommand } from "../rules/leading-command.ts"
+import { leadingAgentCommand } from "../rules/leading-agent-command.ts"
 import { messageParts } from "../rules/message-parts.ts"
 import { ImageMarker } from "./image-marker.tsx"
 import { useOpenSessionImage } from "./message-images.tsx"
@@ -33,11 +33,11 @@ export function MessageText({ sessionId, text, images }: MessageTextProps) {
 }
 
 function TextPart({ text, first }: { text: string; first: boolean }) {
-  const command = first ? leadingCommand(text) : null
+  const command = first ? leadingAgentCommand(text) : null
   if (command === null) return text
   return (
     <>
-      <span className="iv-message-text__command">{command}</span>
+      <span className="iv-message-text__agent-command">{command}</span>
       {text.slice(command.length)}
     </>
   )

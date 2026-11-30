@@ -34,8 +34,7 @@ export interface MessageEditorProps {
   readonly label: string
   readonly placeholder: string
   readonly hotImageId: string | null
-  // The first `commandEnd` characters of `value` are a chosen command, drawn in the accent.
-  readonly commandEnd?: number | null
+  readonly agentCommandEnd: number | null
   readonly onChange: (text: string) => void
   readonly onImageFiles: (files: ReadonlyArray<File>, at: Range | null) => void
   readonly onOpenImage: (imageId: string) => void
@@ -67,8 +66,8 @@ const markerElement = (image: DraftImage) => {
 }
 
 // Highlights style text without touching the DOM, so the caret and the undo stack stay put.
-const commandHighlight = typeof Highlight === "undefined" ? null : new Highlight()
-if (commandHighlight) CSS.highlights.set("iv-command", commandHighlight)
+const agentCommandHighlight = typeof Highlight === "undefined" ? null : new Highlight()
+if (agentCommandHighlight) CSS.highlights.set("iv-agent-command", agentCommandHighlight)
 
 const rangeOfStart = (field: HTMLElement, length: number): Range | null => {
   const walker = document.createTreeWalker(field, NodeFilter.SHOW_TEXT)
@@ -151,7 +150,7 @@ export function MessageEditor({
   label,
   placeholder,
   hotImageId,
-  commandEnd = null,
+  agentCommandEnd,
   onChange,
   onImageFiles,
   onOpenImage,
@@ -177,12 +176,12 @@ export function MessageEditor({
   }, [hotImageId, value])
 
   useLayoutEffect(() => {
-    if (!commandHighlight || !field.current || commandEnd === null) return
-    const range = rangeOfStart(field.current, commandEnd)
+    if (!agentCommandHighlight || !field.current || agentCommandEnd === null) return
+    const range = rangeOfStart(field.current, agentCommandEnd)
     if (!range) return
-    commandHighlight.add(range)
-    return () => void commandHighlight.delete(range)
-  }, [commandEnd, value])
+    agentCommandHighlight.add(range)
+    return () => void agentCommandHighlight.delete(range)
+  }, [agentCommandEnd, value, images])
 
   const emit = () => {
     if (!field.current) return
