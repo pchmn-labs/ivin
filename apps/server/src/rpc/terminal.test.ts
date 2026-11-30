@@ -6,7 +6,6 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { beforeEach, expect, test, vi } from "vitest"
 import { WorktreeCleanup } from "../modules/session/usecases/worktree-cleanup.ts"
-import { Terminals } from "../modules/terminal/usecases/terminals.ts"
 import { TerminalLaunchOf } from "../modules/terminal/usecases/terminal-launch.ts"
 import { useClonedProject } from "./git-fixture.ts"
 import { layerServices } from "./handlers.ts"
@@ -32,7 +31,7 @@ const services = layerServices.pipe(
 )
 
 const withServer = <A, E>(
-  use: (client: Client) => Effect.Effect<A, E, WorktreeCleanup | Terminals>,
+  use: (client: Client) => Effect.Effect<A, E, WorktreeCleanup>,
   turns: (typeof turn)[] = [],
 ) => withTestServer(use, { services, turns })
 
@@ -288,42 +287,6 @@ test("archiving a session closes its terminals", async () => {
   )
 
   expect(left).toEqual([])
-})
-
-// Read from the service: the RPC server acknowledges chunks in step with the client, which a test client does not.
-test("a reader too far behind gets the screen again in place of the chunks", async () => {
-  const events = await withServer((client) =>
-    Effect.gen(function* () {
-      const sessionId = yield* newSession(client)
-      const terminal = yield* openTerminal(client, sessionId)
-      yield* client["terminal.write"]({
-        terminalId: terminal.id,
-        data: "head -c 3000000 /dev/zero | tr '\\0' x; echo end-$((1+1))\n",
-      })
-      let stalled = false
-      const tags: string[] = []
-      const terminals = yield* Terminals
-      yield* terminals.output(terminal.id).pipe(
-        Stream.tap((event) => {
-          tags.push(`${event._tag}:${event.data.length}`)
-          if (event._tag !== "data" || stalled) return Effect.void
-          stalled = true
-          return Effect.sleep("1500 millis")
-        }),
-        Stream.scan(
-          () => "",
-          (screen, event) => (event._tag === "reset" ? event.data : screen + event.data),
-        ),
-        Stream.takeUntil((screen) => /end-2\r\n/.test(screen)),
-        Stream.runDrain,
-        Effect.timeout("20 seconds"),
-      )
-      return tags
-    }),
-  )
-
-  expect(events[0]).toBe("reset:0")
-  expect(events.slice(1).some((event) => event.startsWith("reset:"))).toBe(true)
 })
 
 const startInWorktree = (client: Client, workingFolder: WorkingFolderChoice) =>

@@ -17,3 +17,9 @@ test("without a newline it never starts inside a surrogate pair", () => {
   const code = trimmed.charCodeAt(0)
   expect(code >= 0xdc00 && code <= 0xdfff).toBe(false)
 })
+
+test("a flood whose only newline ends it keeps its last part and that line", () => {
+  const trimmed = appendScrollback("", `${"x".repeat(100)}end\r\n`, 40)
+  expect(trimmed.endsWith("end\r\n")).toBe(true)
+  expect(trimmed.length).toBe(30)
+})
