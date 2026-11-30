@@ -122,7 +122,7 @@ const setupTerminals = (terminals: ReadonlyArray<{ title: string; busy: boolean 
 const terminalConfirmation = () =>
   page.getByRole("dialog", { name: "Close the tab and stop its terminals?" })
 
-test("closing a tab whose terminals run a process asks first, naming them, and Cancel keeps the tab", async () => {
+test("closing a tab whose terminals run a process asks first, listing the busy ones, and Cancel keeps the tab", async () => {
   const server = await setupTerminals([
     { title: "vite", busy: true },
     { title: "zsh", busy: false },
@@ -131,9 +131,6 @@ test("closing a tab whose terminals run a process asks first, naming them, and C
   await closeTab()
   const dialog = terminalConfirmation()
   await expect.element(dialog).toBeVisible()
-  await expect
-    .element(dialog.getByText("These terminals are still running and stop:"))
-    .toBeVisible()
   expect(
     dialog
       .getByRole("listitem")

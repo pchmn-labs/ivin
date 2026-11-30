@@ -16,6 +16,7 @@ import { NewSessionButton } from "../../session/ui/new-session-button.tsx"
 import { SessionCardTrigger } from "../../session/ui/session-card.tsx"
 import { SessionMark } from "../../session/ui/session-mark.tsx"
 import { ConfirmationLists } from "../../session/ui/confirmation-lists.tsx"
+import { busyTerminalTitles } from "../../terminal/atoms/busy-terminals.ts"
 import { terminalsOf } from "../../terminal/atoms/watch-terminals.ts"
 import { Slot } from "../../../app/slot-renderer.tsx"
 import { closeTabAtom } from "../atoms/close-tab.ts"
@@ -53,7 +54,9 @@ function TabItem({
   const openTab = useAtomSet(openTabAtom)
   const closeTab = useAtomSet(closeTabAtom)
   const { tabs: settings } = useAtomValue(settingsAtom)
-  const terminals = useAtomValue(terminalsOf(sessionId).items)
+  // Both mounted, or the feed's writes to the unmounted one are dropped and a close never asks.
+  useAtomMount(terminalsOf(sessionId).items)
+  useAtomMount(terminalsOf(sessionId).loaded)
   const [confirming, setConfirming] = useState(false)
   // Read when the user closes, kept while the prompt fades out.
   const [closing, setClosing] = useState<TabClosing | null>(null)
@@ -65,21 +68,20 @@ function TabItem({
     if (selected && present) item.current?.scrollIntoView({ block: "nearest", inline: "nearest" })
   }, [selected, present])
   const stopsAgent = settings.stopAgentOnClose && isAgentBusy(session?.status)
-  const requestClose = () => {
+  const requestClose = async () => {
     if (!session) return
+    const unsaved = registry.get(unsavedPathsOf(sessionId, session.workingFolder))
     const next: TabClosing = {
       sessionTitle: session.title,
       stopsAgent,
-      unsaved: registry.get(unsavedPathsOf(sessionId, session.workingFolder)),
-      busyTerminals: terminals
-        .filter((terminal) => terminal.busy)
-        .map((terminal) => terminal.title),
+      unsaved,
+      busyTerminals: await busyTerminalTitles(registry, sessionId),
     }
     setClosing(next)
     if (needsClosePrompt(next)) setConfirming(true)
     else closeTab({ projectPath, sessionId })
   }
-  useCommandHandler("tab.close", requestClose, selected && present)
+  useCommandHandler("tab.close", () => void requestClose(), selected && present)
   if (!session) return null
 
   const prompt = closing === null ? null : closePrompt(closing)
@@ -122,7 +124,7 @@ function TabItem({
             onAuxClick={(event) => {
               if (event.button !== 1) return
               event.preventDefault()
-              requestClose()
+              void requestClose()
             }}
           >
             <button
@@ -153,7 +155,7 @@ function TabItem({
               aria-hidden
               aria-label={`Close ${session.title}`}
               data-testid="tab-close"
-              onClick={requestClose}
+              onClick={() => void requestClose()}
             >
               <Icon name="x" size={14} />
             </button>
