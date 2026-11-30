@@ -15,7 +15,7 @@
 .iv-markdown ol,
 .iv-markdown__code,
 .iv-markdown blockquote,
-.iv-markdown table {
+.iv-markdown__table {
   margin: 0 0 var(--iv-space-3);
 }
 
@@ -91,27 +91,48 @@
   color: var(--iv-text-muted);
 }
 
-.iv-markdown table {
-  display: block;
+.iv-markdown__table {
   max-width: 100%;
   overflow-x: auto;
+  border: 1px solid var(--iv-border);
+  border-radius: var(--iv-radius-md);
+  background: var(--iv-bg-raised);
+}
+
+.iv-markdown table {
+  width: 100%;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 }
 
 .iv-markdown th,
 .iv-markdown td {
-  padding: var(--iv-space-1) var(--iv-space-3);
-  border: 1px solid var(--iv-border);
+  padding: var(--iv-space-2) var(--iv-space-3);
   text-align: left;
   vertical-align: top;
   /* `anywhere` would let the table squeeze a column down to one letter per line. */
   overflow-wrap: break-word;
 }
 
+.iv-markdown th + th,
+.iv-markdown td + td {
+  border-left: 1px solid var(--iv-border);
+}
+
 .iv-markdown th {
-  background: var(--iv-bg-subtle);
-  font-weight: var(--iv-weight-semibold);
+  background: var(--iv-bg-hover);
+  color: var(--iv-text-muted);
+  font-size: var(--iv-text-sm);
+  line-height: var(--iv-text-sm-lh);
+  font-weight: var(--iv-weight-medium);
+}
+
+.iv-markdown td {
+  border-top: 1px solid var(--iv-border);
+}
+
+.iv-markdown td:first-child {
+  color: var(--iv-text);
 }
 
 .iv-markdown hr {

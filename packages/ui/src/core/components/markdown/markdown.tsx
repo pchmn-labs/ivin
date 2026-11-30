@@ -40,14 +40,23 @@ function MarkdownCode({ node: _node, ...props }: ComponentProps<"pre"> & { node?
   )
 }
 
+function MarkdownTable({ node: _node, ...props }: ComponentProps<"table"> & { node?: unknown }) {
+  return (
+    <div className="iv-markdown__table">
+      <table {...props} />
+    </div>
+  )
+}
+
 const Block = memo(function Block({ source, linkRendering }: BlockProps) {
   const components: Components = linkRendering
     ? {
         pre: MarkdownCode,
+        table: MarkdownTable,
         a: linkRendering.component,
         ...(linkRendering.code && { code: linkRendering.code }),
       }
-    : { pre: MarkdownCode }
+    : { pre: MarkdownCode, table: MarkdownTable }
   return (
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}

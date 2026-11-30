@@ -310,9 +310,9 @@ The palette is green-tinted neutrals, one yew-green accent, an amber and a curso
 - **Forest Ground** (`--iv-bg`): the window, the main area and the transcript.
 - **Card Ground** (`--iv-bg-card`): the sidebar, the sub-views beside the chat and the tab bar of One plane. In both themes it is a step darker than the ground; in dark it shares the deep ground's tone.
 - **Window Ground** (`--iv-bg-window`): the ground under the two cards of Two panels, darker than both, near black in dark and a deeper moss in light.
-- **Deep Ground** (`--iv-bg-subtle`): code blocks, subtle blocks and table headers.
-- **Raised Ground** (`--iv-bg-raised`): controls, the composer, the action sheet, menus, tooltips and dialogs.
-- **Hover Wash / Active Wash** (`--iv-bg-hover`, `--iv-bg-active`): translucent washes (green in dark, olive in light) for hover, press, the selected row, the selected option, the highlighted menu item and inline code.
+- **Deep Ground** (`--iv-bg-subtle`): code blocks and subtle blocks.
+- **Raised Ground** (`--iv-bg-raised`): Markdown tables, controls, the composer, the action sheet, menus, tooltips and dialogs.
+- **Hover Wash / Active Wash** (`--iv-bg-hover`, `--iv-bg-active`): translucent washes (green in dark, olive in light) for hover, press, the selected row, the selected option, the highlighted menu item, inline code and a Markdown table's header row.
 - **Hairline / Strong Hairline** (`--iv-border`, `--iv-border-strong`): dividers, the cards of Two panels and block borders (hairline); controls, overlays, the composer and the action sheet, and scrollbar thumbs (strong).
 - **Text / Muted / Faint** (`--iv-text`, `--iv-text-muted`, `--iv-text-faint`): primary copy; secondary copy, ghost buttons and the composer's run options button; metadata, group labels, key hints, placeholders, timestamps and the idle status.
 - **Prose** (`--iv-text-prose`): the transcript's prose: the user's messages, the agent's sentences and its Markdown answer. In dark it is slightly dimmer than Text, to soften the contrast of long text on the dark background; in light it equals Text. Image chips in the transcript keep Text; a tool call's name and argument are faint.
