@@ -38,7 +38,7 @@
   box-sizing: border-box;
   width: 8px;
   height: 8px;
-  border: 1.25px solid var(--iv-status-working);
+  border: 1.25px solid var(--iv-shimmer-base);
   border-right-color: transparent;
   border-radius: 50%;
   animation: iv-spin var(--iv-duration-spin) linear infinite;
