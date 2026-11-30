@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import type { ListRowProps } from "@ivin/plugin-api/ui"
+import { ContextMenu } from "../menu/menu.tsx"
 import { Tooltip } from "../tooltip/tooltip.tsx"
 import "./list-row.css"
 
@@ -16,6 +17,7 @@ export function ListRow({
   attention = false,
   onSelect,
   actions,
+  contextMenu,
   below,
   tooltip,
   "aria-current": ariaCurrent,
@@ -54,6 +56,30 @@ export function ListRow({
       )}
     </>
   )
+  const line = (
+    <div className="iv-list-row__line">
+      {href === undefined ? (
+        <button
+          type="button"
+          className="iv-list-row__main"
+          onClick={onSelect}
+          aria-current={ariaCurrent ?? (selected ? "true" : undefined)}
+        >
+          {content}
+        </button>
+      ) : (
+        <a
+          className="iv-list-row__main iv-list-row__main--link"
+          href={href}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {content}
+        </a>
+      )}
+      {actions === undefined ? null : <div className="iv-list-row__actions">{actions}</div>}
+    </div>
+  )
   const row = (
     <div
       className="iv-list-row"
@@ -61,28 +87,7 @@ export function ListRow({
       data-attention={attention || undefined}
       data-testid={testId}
     >
-      <div className="iv-list-row__line">
-        {href === undefined ? (
-          <button
-            type="button"
-            className="iv-list-row__main"
-            onClick={onSelect}
-            aria-current={ariaCurrent ?? (selected ? "true" : undefined)}
-          >
-            {content}
-          </button>
-        ) : (
-          <a
-            className="iv-list-row__main iv-list-row__main--link"
-            href={href}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {content}
-          </a>
-        )}
-        {actions === undefined ? null : <div className="iv-list-row__actions">{actions}</div>}
-      </div>
+      {contextMenu === undefined ? line : <ContextMenu items={contextMenu}>{line}</ContextMenu>}
       {below === undefined ? null : <div className="iv-list-row__below">{below}</div>}
     </div>
   )

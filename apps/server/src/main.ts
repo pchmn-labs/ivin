@@ -140,6 +140,7 @@ const layerHarnesses = {
   "scripted-question": layerScripted(demoQuestionScript),
   "scripted-pr": layerScripted(demoPrScript),
   "scripted-shot": layerScripted(demoShotScript, {
+    reportSession: true,
     listCommands: () => Effect.succeed(demoAgentCommands),
   }),
 } as const

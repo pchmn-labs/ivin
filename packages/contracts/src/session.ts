@@ -105,6 +105,8 @@ export const Session = Schema.Struct({
   workingFolderDeleted: Schema.Boolean,
   title: Schema.String,
   harness: Harness,
+  // The harness's own id for the conversation; null before the agent first starts.
+  providerSessionId: Schema.NullOr(Schema.String),
   model: Schema.String,
   effort: Schema.String,
   permissionMode: Schema.String,

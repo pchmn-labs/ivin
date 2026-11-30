@@ -30,6 +30,7 @@ interface SessionRow {
   working_folder_deleted: number
   title: string
   harness: Harness
+  provider_session_id: string | null
   model: string
   effort: string
   permission_mode: string
@@ -79,6 +80,7 @@ const toSession = (row: SessionRow, report: Report): Session => ({
   workingFolderDeleted: row.working_folder_deleted === 1,
   title: row.title,
   harness: row.harness,
+  providerSessionId: row.provider_session_id,
   model: row.model,
   effort: row.effort,
   permissionMode: row.permission_mode,
@@ -95,7 +97,7 @@ const toSession = (row: SessionRow, report: Report): Session => ({
   lastImageNumber: row.last_image_number,
 })
 
-const columns = `id, project_path, working_folder, in_worktree, working_folder_deleted, branch, title, harness, model,
+const columns = `id, project_path, working_folder, in_worktree, working_folder_deleted, branch, title, harness, provider_session_id, model,
   effort, permission_mode, relaunch_failure, pending_messages, unread_messages, status,
   waiting_for, background_tasks, status_changed_at, created_at, last_activity_at, archived_at, EXISTS (
     SELECT 1 FROM transcript_events e WHERE e.session_id = sessions.id AND e.type = 'user_message'

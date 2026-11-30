@@ -5,7 +5,10 @@ import { useCallback, useContext, useEffect } from "react"
 import { unsavedPathsOf } from "../../file/atoms/file-edit.ts"
 import { notifyCommandFailure } from "../../command/atoms/run-command.ts"
 import { CommandFailure } from "../../command/rules/command-failure.ts"
+import { copyText } from "../../../shared/adapters/clipboard.ts"
+import { notify } from "../../../core/components/notification/notification-manager.ts"
 import { archiveSessionAtom } from "../atoms/archive-session.ts"
+import { HARNESSES } from "../rules/harnesses.ts"
 import {
   sessionActionFailureOf,
   sessionActionFailureShownBy,
@@ -13,6 +16,9 @@ import {
 import { sessionConfirmationAtom } from "../atoms/session-confirmation.ts"
 import type { ConfirmedAction } from "../rules/session-action-failure.ts"
 import { needsConfirmation, type ActionOnAll } from "../rules/session-confirmation.ts"
+
+const copy = (text: string) =>
+  copyText(text).catch(() => notify({ message: "The ID could not be copied to the clipboard." }))
 
 export function useRequestSessionAction() {
   const confirm = useAtomSet(sessionConfirmationAtom)
@@ -72,8 +78,22 @@ export function useSessionActions(
     return () => registry.set(shownBy, registry.get(shownBy) - 1)
   }, [registry, sessionId, showsFailure])
   if (session === undefined) return { items: [], failure: null }
+  const providerSessionId = session.providerSessionId
+  const copyProviderId: ReadonlyArray<MenuItem> =
+    providerSessionId === null
+      ? []
+      : [
+          {
+            label: `Copy ${HARNESSES[session.harness].providerName} session ID`,
+            icon: "copy",
+            onSelect: () => void copy(providerSessionId),
+          },
+        ]
   return {
     items: [
+      { label: "Copy session ID", icon: "copy", onSelect: () => void copy(session.id) },
+      ...copyProviderId,
+      "separator",
       { label: "Archive", icon: "archive", onSelect: () => void request("archive", session) },
       {
         label: "Delete…",

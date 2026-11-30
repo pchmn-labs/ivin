@@ -43,6 +43,7 @@ function InactiveSession({ session }: { session: Session }) {
           items={actions.items}
         />
       }
+      contextMenu={actions.items}
       {...(actions.failure !== null && { below: <ErrorMessage message={actions.failure} /> })}
     />
   )

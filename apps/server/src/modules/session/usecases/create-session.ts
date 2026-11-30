@@ -26,6 +26,7 @@ export const createSession = (projectPath: string) =>
       workingFolderDeleted: false,
       title: defaultTitle,
       harness,
+      providerSessionId: null,
       ...newSessionRunOptions(yield* runOptions, yield* store.lastRunOptions(projectPath)),
       relaunchFailure: null,
       pendingMessages: [],

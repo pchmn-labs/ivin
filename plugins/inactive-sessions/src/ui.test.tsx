@@ -98,6 +98,16 @@ test("an inactive session's menu archives it, and a failure shows under its row"
   await expect.element(page.getByRole("alert")).toHaveTextContent("The session was not archived.")
 })
 
+test("a right click on an inactive session opens its menu", async () => {
+  const { archived } = await mountSection([session("s1", "Closed")], [])
+  await fold().click()
+
+  await page.getByText("Closed").click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Archive" }).click()
+
+  expect(archived).toEqual(["s1"])
+})
+
 test("the heading's menu acts on every inactive session, folded or not", async () => {
   const { archivedAll } = await mountSection(
     [session("s1", "Open one"), session("s2", "Closed one"), session("s3", "Closed two")],

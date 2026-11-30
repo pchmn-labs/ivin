@@ -3,6 +3,8 @@ import type { MarkName } from "../../../core/components/harness-mark/harness-mar
 
 export interface HarnessDisplay {
   readonly name: string
+  // Names the harness's own id for the session, in "Copy … session ID".
+  readonly providerName: string
   readonly mark: MarkName
   readonly maxImageBytes: number
 }
@@ -10,8 +12,13 @@ export interface HarnessDisplay {
 const FIVE_MB = 5 * 1024 * 1024
 
 export const HARNESSES: Record<Harness, HarnessDisplay> = {
-  claude: { name: "Claude", mark: "claude", maxImageBytes: FIVE_MB },
-  codex: { name: "Codex", mark: "agent", maxImageBytes: FIVE_MB },
-  acp: { name: "the agent", mark: "agent", maxImageBytes: FIVE_MB },
-  scripted: { name: "the scripted agent", mark: "agent", maxImageBytes: FIVE_MB },
+  claude: { name: "Claude", providerName: "Claude", mark: "claude", maxImageBytes: FIVE_MB },
+  codex: { name: "Codex", providerName: "Codex", mark: "agent", maxImageBytes: FIVE_MB },
+  acp: { name: "the agent", providerName: "agent", mark: "agent", maxImageBytes: FIVE_MB },
+  scripted: {
+    name: "the scripted agent",
+    providerName: "scripted agent",
+    mark: "agent",
+    maxImageBytes: FIVE_MB,
+  },
 }

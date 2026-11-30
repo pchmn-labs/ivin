@@ -235,7 +235,12 @@ const buildRun = (
       if (output.type === "provider_session") {
         if (output.providerSessionId === providerSessionId) return Effect.void
         providerSessionId = output.providerSessionId
-        return sessions.setProviderSessionId(session.id, output.providerSessionId)
+        return sessions
+          .setProviderSessionId(session.id, output.providerSessionId)
+          .pipe(
+            Effect.andThen(SessionFeed.use((feed) => feed.publish(session.id))),
+            Effect.provideContext(context),
+          )
       }
       if (output.type === "status") {
         if (output.status === "running" && !busy) turn += 1
