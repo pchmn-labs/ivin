@@ -37,6 +37,10 @@ const outcomeOf = (item: Record<string, unknown>): CheckOutcome => {
   return FAILED.has(text(item.conclusion)) ? "failed" : "passed"
 }
 
+// A queued re-run has no real `startedAt`, so an unfinished run always counts as the newest.
+const startOf = (item: Record<string, unknown>): string =>
+  text(item.status) === "COMPLETED" ? text(item.startedAt) : "\uffff"
+
 // A re-run (new push, added label) leaves the superseded run in the rollup: keep the latest per check.
 const latestRuns = (rollup: unknown[]): Record<string, unknown>[] => {
   const latest = new Map<string, Record<string, unknown>>()
@@ -49,7 +53,7 @@ const latestRuns = (rollup: unknown[]): Record<string, unknown>[] => {
     }
     const key = `${text(item.workflowName)}\0${text(item.name)}`
     const seen = latest.get(key)
-    if (seen === undefined || text(item.startedAt) >= text(seen.startedAt)) latest.set(key, item)
+    if (seen === undefined || startOf(item) >= startOf(seen)) latest.set(key, item)
   }
   return [...latest.values(), ...others]
 }

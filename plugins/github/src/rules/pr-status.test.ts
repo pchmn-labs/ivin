@@ -84,6 +84,22 @@ test("a superseded run of the same check is ignored", () => {
   ).toBe("failing")
 })
 
+test("a queued re-run replaces the superseded run", () => {
+  const old = {
+    ...run("COMPLETED", "CANCELLED"),
+    workflowName: "CI",
+    name: "Lint",
+    startedAt: "2026-11-30T11:05:50Z",
+  }
+  const queued = {
+    ...run("QUEUED", null),
+    workflowName: "CI",
+    name: "Lint",
+    startedAt: "0001-01-01T00:00:00Z",
+  }
+  expect(checksOf([old, queued]).checks).toBe("pending")
+})
+
 test("commit statuses count like check runs", () => {
   expect(checksOf([context("PENDING")]).checks).toBe("pending")
   expect(checksOf([context("EXPECTED")]).checks).toBe("pending")
