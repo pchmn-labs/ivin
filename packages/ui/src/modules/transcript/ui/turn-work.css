@@ -44,7 +44,7 @@
   animation: iv-spin var(--iv-duration-spin) linear infinite;
 }
 
-/* A background task rests on its own: a grey dot that breathes, so it does not read as the turn working. */
+/* A background task rests on its own, so it does not read as the turn working. */
 .iv-turn__live[data-quiet] {
   --iv-live: var(--iv-text-muted);
 
