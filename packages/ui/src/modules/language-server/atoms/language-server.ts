@@ -1,0 +1,159 @@
+import { Effect, Fiber, Stream } from "effect"
+import { Atom, AtomRegistry } from "effect/reactivity"
+import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { makeRelay, type Relay } from "../rules/relay.ts"
+
+export type LanguageConnection =
+  | { readonly kind: "starting" }
+  | { readonly kind: "on"; readonly relay: Relay }
+  | { readonly kind: "ended" }
+  | { readonly kind: "gave-up" }
+
+const RECONNECT_DELAY_MS = 250
+
+const connectionFamily = Atom.family((_key: string) =>
+  Atom.make<LanguageConnection>({ kind: "starting" }).pipe(Atom.keepAlive),
+)
+
+// The views on screen that use the server: only they keep it running, and reconnect it when it exits.
+const shownViewsFamily = Atom.family((_key: string) =>
+  Atom.make<ReadonlyArray<string>>([]).pipe(Atom.keepAlive),
+)
+
+export const connectionOf = connectionFamily
+
+// The client outlives the views: a server that runs gets its `initialize` once, not once per view.
+const runnerFamily = Atom.family((serverId: string) => {
+  return serverRuntime
+    .atom(
+      Effect.gen(function* () {
+        const registry = yield* AtomRegistry.AtomRegistry
+        const client = yield* ServerClient
+        const context = yield* Effect.context<ServerClient>()
+        const connection = connectionFamily(serverId)
+        let carryOn = true
+        while (carryOn) {
+          const relay = makeRelay((data) =>
+            Effect.runFork(
+              client["languageServer.send"]({ serverId, data }).pipe(
+                Effect.ignore,
+                Effect.provideContext(context),
+              ),
+            ),
+          )
+          const outcome = { ended: "lost" as "exited" | "gave-up" | "lost" }
+          const streaming = yield* Effect.forkChild(
+            client["languageServer.messages"]({ serverId }).pipe(
+              Stream.runForEachWhile((event) =>
+                Effect.sync(() => {
+                  if (event._tag === "message") {
+                    relay.deliver(event.data)
+                    return true
+                  }
+                  outcome.ended = event._tag
+                  return false
+                }),
+              ),
+              Effect.exit,
+            ),
+          )
+          // The client sends its first message once it sees `on`, after the call that starts the process.
+          yield* Effect.yieldNow
+          registry.set(connection, { kind: "on", relay })
+          yield* Fiber.join(streaming)
+          relay.close()
+          if (outcome.ended === "gave-up") {
+            registry.set(connection, { kind: "gave-up" })
+            return
+          }
+          registry.set(connection, { kind: "ended" })
+          carryOn =
+            outcome.ended === "exited" && registry.get(shownViewsFamily(serverId)).length > 0
+          if (carryOn) yield* Effect.sleep(RECONNECT_DELAY_MS)
+        }
+      }),
+    )
+    .pipe(Atom.keepAlive)
+})
+
+const reportShownAtom = serverRuntime
+  .fn<{ readonly serverId: string; readonly viewId: string; readonly shown: boolean }>()(
+    Effect.fnUntraced(function* (input) {
+      const client = yield* ServerClient
+      yield* client["languageServer.show"](input).pipe(Effect.ignore)
+    }),
+    { concurrent: true },
+  )
+  .pipe(Atom.keepAlive)
+
+// Starts the server's client when none runs, and tells the server this view is on screen; the result tells it is off.
+export const showLanguageServerView = (
+  registry: AtomRegistry.AtomRegistry,
+  serverId: string,
+  viewId: string,
+): (() => void) => {
+  const shown = shownViewsFamily(serverId)
+  registry.set(shown, [...registry.get(shown), viewId])
+  registry.set(reportShownAtom, { serverId, viewId, shown: true })
+  restartLanguageServer(registry, serverId, "gave-up")
+  return () => {
+    registry.set(
+      shown,
+      registry.get(shown).filter((id) => id !== viewId),
+    )
+    registry.set(reportShownAtom, { serverId, viewId, shown: false })
+  }
+}
+
+// Connects again a server whose client ended; `gave-up` too when a file view opens, as the server clears its limit then.
+export const restartLanguageServer = (
+  registry: AtomRegistry.AtomRegistry,
+  serverId: string,
+  restart: "ended" | "gave-up",
+) => {
+  const runner = runnerFamily(serverId)
+  registry.mount(runner)
+  const connection = connectionFamily(serverId)
+  const { kind } = registry.get(connection)
+  if (kind === "ended" || (restart === "gave-up" && kind === "gave-up")) {
+    registry.set(connection, { kind: "starting" })
+    registry.refresh(runner)
+  }
+}
+
+// null when the path is not a file the session can read as text.
+export const readLanguageFileAtom = serverRuntime.fn<{
+  readonly sessionId: string
+  readonly workingFolder: string
+  readonly uri: string
+}>()(
+  Effect.fnUntraced(function* ({ sessionId, workingFolder, uri }) {
+    const { fileLink } = yield* Effect.promise(() => import("../../file/rules/file-link.ts"))
+    const link = fileLink(uri, workingFolder)
+    if (link.kind === "none") return null
+    const client = yield* ServerClient
+    const read =
+      link.kind === "file"
+        ? client["file.readFile"]({ sessionId, path: link.path })
+        : client["file.readOutsideFile"]({ sessionId, path: link.path })
+    const content = yield* read.pipe(Effect.orElseSucceed(() => null))
+    return content?.kind === "text" ? content.text : null
+  }),
+)
+
+const NO_SERVER = { _tag: "unavailable", reason: "none" } as const
+
+export const languageServerOf = Atom.family((key: string) => {
+  const [sessionId = "", workingFolder = "", path = ""] = key.split("\n")
+  return serverRuntime.atom(
+    Effect.gen(function* () {
+      const client = yield* ServerClient
+      return yield* client["languageServer.resolve"]({ sessionId, workingFolder, path }).pipe(
+        Effect.orElseSucceed(() => NO_SERVER),
+      )
+    }),
+  )
+})
+
+export const languageServerKeyOf = (sessionId: string, workingFolder: string, path: string) =>
+  `${sessionId}\n${workingFolder}\n${path}`

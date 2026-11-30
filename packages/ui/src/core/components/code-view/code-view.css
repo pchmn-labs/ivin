@@ -68,54 +68,66 @@
   border-left-color: var(--iv-accent);
 }
 
-.iv-code-view .iv-syntax-keyword {
+.iv-code-view .iv-syntax-keyword,
+.cm-tooltip .iv-syntax-keyword {
   color: var(--iv-syntax-keyword);
 }
 
-.iv-code-view .iv-syntax-string {
+.iv-code-view .iv-syntax-string,
+.cm-tooltip .iv-syntax-string {
   color: var(--iv-syntax-string);
 }
 
-.iv-code-view .iv-syntax-comment {
+.iv-code-view .iv-syntax-comment,
+.cm-tooltip .iv-syntax-comment {
   color: var(--iv-syntax-comment);
   font-style: italic;
 }
 
-.iv-code-view .iv-syntax-number {
+.iv-code-view .iv-syntax-number,
+.cm-tooltip .iv-syntax-number {
   color: var(--iv-syntax-number);
 }
 
-.iv-code-view .iv-syntax-type {
+.iv-code-view .iv-syntax-type,
+.cm-tooltip .iv-syntax-type {
   color: var(--iv-syntax-type);
 }
 
-.iv-code-view .iv-syntax-function {
+.iv-code-view .iv-syntax-function,
+.cm-tooltip .iv-syntax-function {
   color: var(--iv-syntax-function);
 }
 
-.iv-code-view .iv-syntax-tag {
+.iv-code-view .iv-syntax-tag,
+.cm-tooltip .iv-syntax-tag {
   color: var(--iv-syntax-tag);
 }
 
-.iv-code-view .iv-syntax-property {
+.iv-code-view .iv-syntax-property,
+.cm-tooltip .iv-syntax-property {
   color: var(--iv-syntax-property);
 }
 
-.iv-code-view .iv-syntax-strong {
+.iv-code-view .iv-syntax-strong,
+.cm-tooltip .iv-syntax-strong {
   color: var(--iv-text);
   font-weight: var(--iv-weight-semibold);
 }
 
-.iv-code-view .iv-syntax-emphasis {
+.iv-code-view .iv-syntax-emphasis,
+.cm-tooltip .iv-syntax-emphasis {
   font-style: italic;
 }
 
-.iv-code-view .iv-syntax-link {
+.iv-code-view .iv-syntax-link,
+.cm-tooltip .iv-syntax-link {
   color: var(--iv-accent);
   text-decoration: underline;
 }
 
-.iv-code-view .iv-syntax-invalid {
+.iv-code-view .iv-syntax-invalid,
+.cm-tooltip .iv-syntax-invalid {
   color: var(--iv-danger);
 }
 
@@ -275,4 +287,97 @@
   background: var(--iv-bg-subtle);
   color: var(--iv-text-faint);
   font-size: var(--iv-text-xs);
+}
+
+/* Longhand properties: macOS WebKit drops a `text-decoration` shorthand that has a style or a colour. */
+.iv-code-view .cm-editor .cm-lintRange {
+  padding-bottom: 0;
+  background-image: none;
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.iv-code-view .cm-editor .cm-lintRange-error {
+  text-decoration-color: var(--iv-danger);
+}
+
+.iv-code-view .cm-editor .cm-lintRange-warning {
+  text-decoration-color: var(--iv-attention);
+}
+
+.iv-code-view .cm-editor .cm-lintRange-info {
+  text-decoration-color: var(--iv-text-faint);
+}
+
+.iv-code-view .cm-editor .cm-lintRange-hint {
+  text-decoration-line: none;
+}
+
+.iv-code-view .cm-editor .cm-lintRange-active {
+  background-color: color-mix(in srgb, var(--iv-text) 10%, transparent);
+}
+
+.iv-code-view .cm-editor .iv-lsp-unused {
+  opacity: 0.5;
+}
+
+.iv-code-view .cm-editor .iv-lsp-link {
+  cursor: pointer;
+  text-decoration-line: underline;
+  text-decoration-style: solid;
+  text-decoration-color: var(--iv-accent);
+}
+
+.cm-tooltip {
+  max-width: min(560px, 90vw);
+  border: 1px solid var(--iv-border-strong);
+  border-radius: var(--iv-radius-md);
+  background: var(--iv-bg-raised);
+  box-shadow: var(--iv-shadow-overlay);
+  color: var(--iv-text);
+  font-family: var(--iv-font-sans);
+  font-size: var(--iv-text-sm);
+  line-height: var(--iv-text-sm-lh);
+}
+
+.cm-tooltip .cm-lsp-documentation {
+  padding: var(--iv-space-1) var(--iv-space-2);
+}
+
+.cm-tooltip .cm-lsp-documentation pre,
+.cm-tooltip .cm-lsp-documentation code {
+  font-family: var(--iv-font-mono);
+  font-size: var(--iv-text-mono);
+  white-space: pre-wrap;
+}
+
+.cm-tooltip .cm-diagnostic {
+  padding: var(--iv-space-1) var(--iv-space-2);
+  border-left-width: var(--iv-line-bold);
+}
+
+.cm-tooltip .cm-diagnostic-error {
+  border-left-color: var(--iv-danger);
+}
+
+.cm-tooltip .cm-diagnostic-warning {
+  border-left-color: var(--iv-attention);
+}
+
+.cm-tooltip .cm-diagnostic-info,
+.cm-tooltip .cm-diagnostic-hint {
+  border-left-color: var(--iv-text-faint);
+}
+
+.iv-code-view .cm-lsp-reference-panel {
+  max-height: 30vh;
+  overflow: auto;
+  font-family: var(--iv-font-mono);
+  font-size: var(--iv-text-mono);
+}
+
+.iv-code-view .cm-lsp-reference[aria-selected] {
+  background: var(--iv-bg-active);
 }

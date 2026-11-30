@@ -1,0 +1,385 @@
+import type { LanguageServerEvent } from "@ivin/contracts/language-server"
+import { Effect, Fiber, Layer, type Scope, Stream } from "effect"
+import { TestClock } from "effect/testing"
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { expect, test, vi } from "vitest"
+import { TsgoSearchPath } from "../modules/language-server/adapters/fs-tsgo-finder.ts"
+import { layerServices } from "./handlers.ts"
+import { makeClient, newDatabase, serverLayer, type Client } from "./test-server.ts"
+import { until } from "./test-waits.ts"
+
+// Real child processes: a test takes about a second alone, and the whole suite slows it down.
+vi.setConfig({ testTimeout: 30_000 })
+
+// Answers each request with its pid and folder, reports each notification, and exits on `crash`.
+const FAKE_TSGO = `#!/usr/bin/env node
+let pending = Buffer.alloc(0)
+const send = (message) => {
+  const body = Buffer.from(JSON.stringify(message))
+  process.stdout.write(Buffer.concat([Buffer.from("Content-Length: " + body.length + "\\r\\n\\r\\n"), body]))
+}
+process.stdin.on("data", (chunk) => {
+  pending = Buffer.concat([pending, chunk])
+  for (;;) {
+    const end = pending.indexOf("\\r\\n\\r\\n")
+    if (end === -1) return
+    const length = Number(/Content-Length: (\\d+)/.exec(pending.subarray(0, end).toString())[1])
+    if (pending.length < end + 4 + length) return
+    const message = JSON.parse(pending.subarray(end + 4, end + 4 + length).toString())
+    pending = pending.subarray(end + 4 + length)
+    if (message.method === "crash") process.exit(1)
+    if (message.id === undefined) send({ jsonrpc: "2.0", method: "fake/saw", params: message })
+    else send({ jsonrpc: "2.0", id: message.id, result: { pid: process.pid, cwd: process.cwd() } })
+  }
+})
+`
+
+const suffix = `${process.platform}-${process.arch}`
+
+const newRepository = ({
+  tsgo = true,
+  packageJson = {},
+}: { tsgo?: boolean; packageJson?: object } = {}) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "ivin-lsp-")))
+  mkdirSync(join(root, ".git"))
+  writeFileSync(join(root, "package.json"), JSON.stringify(packageJson))
+  if (tsgo) {
+    const folder = join(root, "node_modules", "@typescript", `native-preview-${suffix}`)
+    mkdirSync(join(folder, "lib"), { recursive: true })
+    writeFileSync(join(folder, "package.json"), JSON.stringify({ version: "7.0.0-fake" }))
+    writeFileSync(join(folder, "lib", "tsgo"), FAKE_TSGO)
+    chmodSync(join(folder, "lib", "tsgo"), 0o755)
+  }
+  return root
+}
+
+const withServer = <A, E>(
+  use: (client: Client) => Effect.Effect<A, E, Scope.Scope | TestClock.TestClock>,
+  { db = newDatabase(), searchPath = "" } = {},
+) =>
+  Effect.runPromise(
+    makeClient().pipe(
+      Effect.flatMap(use),
+      Effect.provide(
+        serverLayer({
+          db,
+          services: layerServices.pipe(
+            Layer.provideMerge(Layer.succeed(TsgoSearchPath)(searchPath)),
+          ),
+        }),
+      ),
+      Effect.provide(TestClock.layer()),
+      Effect.scoped,
+    ),
+  )
+
+const resolveIn = (client: Client, folder: string, path = "src/a.ts") =>
+  Effect.gen(function* () {
+    yield* client["project.open"]({ path: folder })
+    const { id } = yield* client["session.create"]({ projectPath: folder })
+    yield* client["tab.open"]({ sessionId: id })
+    return yield* client["languageServer.resolve"]({ sessionId: id, workingFolder: folder, path })
+  })
+
+const serverOf = (client: Client, folder: string) =>
+  Effect.gen(function* () {
+    const resolution = yield* resolveIn(client, folder)
+    if (resolution._tag !== "server") throw new Error(`no server: ${JSON.stringify(resolution)}`)
+    return resolution.serverId
+  })
+
+const listen = (client: Client, serverId: string) =>
+  Effect.gen(function* () {
+    const events: LanguageServerEvent[] = []
+    const fiber = yield* client["languageServer.messages"]({ serverId }).pipe(
+      Stream.runForEach((event) => Effect.sync(() => void events.push(event))),
+      Effect.forkChild,
+    )
+    return { events, fiber }
+  })
+
+const request = (id: number, method = "initialize") =>
+  JSON.stringify({ jsonrpc: "2.0", id, method })
+
+const answers = (events: readonly LanguageServerEvent[]) =>
+  events.flatMap((event) =>
+    event._tag === "message"
+      ? [JSON.parse(event.data) as { result?: { pid: number; cwd: string } }]
+      : [],
+  )
+
+// Asks until the process is up and answers; what is sent before it runs is dropped.
+const pidOf = (client: Client, serverId: string, events: readonly LanguageServerEvent[]) =>
+  Effect.gen(function* () {
+    const before = answers(events).length
+    const found = yield* until(
+      client["languageServer.send"]({ serverId, data: request(1) }).pipe(
+        Effect.map(() => answers(events)),
+        Effect.orDie,
+      ),
+      (all) => all.length > before,
+    )
+    return found[before]!.result!
+  })
+
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+const exited = (events: readonly LanguageServerEvent[]) =>
+  events.find((event) => event._tag === "exited")
+
+test("messages starts the hoisted tsgo in its root and relays its answers", async () => {
+  const repository = newRepository()
+  const result = await withServer((client) =>
+    Effect.gen(function* () {
+      const resolution = yield* resolveIn(client, repository)
+      const id = resolution._tag === "server" ? resolution.serverId : ""
+      const { events } = yield* listen(client, id)
+      return { resolution, run: yield* pidOf(client, id, events) }
+    }),
+  )
+
+  expect(result.resolution).toEqual({ _tag: "server", serverId: repository, root: repository })
+  expect(result.run.cwd).toBe(repository)
+})
+
+test("two subscribers of one server share a single process", async () => {
+  const repository = newRepository()
+  const pids = await withServer((client) =>
+    Effect.gen(function* () {
+      const serverId = yield* serverOf(client, repository)
+      const first = yield* listen(client, serverId)
+      const second = yield* listen(client, serverId)
+      const pid = (yield* pidOf(client, serverId, first.events)).pid
+      yield* until(
+        Effect.sync(() => answers(second.events)),
+        (all) => all.length > 0,
+      )
+      return [pid, answers(second.events)[0]!.result!.pid]
+    }),
+  )
+
+  expect(pids[0]).toBe(pids[1])
+})
+
+test("the process stops 2 minutes after the last view goes off screen, and never while one is on", async () => {
+  const repository = newRepository()
+  const result = await withServer((client) =>
+    Effect.gen(function* () {
+      const serverId = yield* serverOf(client, repository)
+      yield* client["languageServer.show"]({ serverId, viewId: "a", shown: true })
+      yield* client["languageServer.show"]({ serverId, viewId: "b", shown: true })
+      const { events } = yield* listen(client, serverId)
+      const { pid } = yield* pidOf(client, serverId, events)
+      yield* TestClock.adjust("10 minutes")
+      const whileShown = alive(pid)
+      yield* client["languageServer.show"]({ serverId, viewId: "a", shown: false })
+      yield* TestClock.adjust("10 minutes")
+      const whileOneShown = alive(pid)
+      yield* client["languageServer.show"]({ serverId, viewId: "b", shown: false })
+      yield* TestClock.adjust("119 seconds")
+      const early = alive(pid)
+      yield* TestClock.adjust("1 second")
+      yield* until(
+        Effect.sync(() => alive(pid)),
+        (running) => !running,
+      )
+      return { whileShown, whileOneShown, early, event: exited(events) }
+    }),
+  )
+
+  expect(result).toMatchObject({
+    whileShown: true,
+    whileOneShown: true,
+    early: true,
+    event: { _tag: "exited", reason: "idle" },
+  })
+})
+
+test("a view that comes back within the 2 minutes keeps the process", async () => {
+  const repository = newRepository()
+  const alivePid = await withServer((client) =>
+    Effect.gen(function* () {
+      const serverId = yield* serverOf(client, repository)
+      yield* client["languageServer.show"]({ serverId, viewId: "a", shown: true })
+      const { events } = yield* listen(client, serverId)
+      const { pid } = yield* pidOf(client, serverId, events)
+      yield* client["languageServer.show"]({ serverId, viewId: "a", shown: false })
+      yield* TestClock.adjust("100 seconds")
+      yield* client["languageServer.show"]({ serverId, viewId: "a", shown: true })
+      yield* TestClock.adjust("10 minutes")
+      return alive(pid)
+    }),
+  )
+
+  expect(alivePid).toBe(true)
+})
+
+test("starting a fourth process stops the least recently used one with no view on screen", async () => {
+  const repositories = [newRepository(), newRepository(), newRepository(), newRepository()]
+  const result = await withServer((client) =>
+    Effect.gen(function* () {
+      const started: { serverId: string; events: LanguageServerEvent[]; pid: number }[] = []
+      for (const repository of repositories.slice(0, 3)) {
+        const serverId = yield* serverOf(client, repository)
+        const listener = yield* listen(client, serverId)
+        const { pid } = yield* pidOf(client, serverId, listener.events)
+        started.push({ serverId, ...listener, pid })
+        yield* TestClock.adjust("1 second")
+      }
+      // The oldest has a view on screen, so the next oldest goes.
+      yield* client["languageServer.show"]({
+        serverId: started[0]!.serverId,
+        viewId: "v",
+        shown: true,
+      })
+      const fourth = yield* serverOf(client, repositories[3]!)
+      const listener = yield* listen(client, fourth)
+      yield* pidOf(client, fourth, listener.events)
+      yield* until(
+        Effect.sync(() => alive(started[1]!.pid)),
+        (running) => !running,
+      )
+      return {
+        events: started.map(({ events }) => exited(events)),
+        alive: started.map(({ pid }) => alive(pid)),
+      }
+    }),
+  )
+
+  expect(result.alive).toEqual([true, false, true])
+  expect(result.events[1]).toEqual({ _tag: "exited", reason: "evicted" })
+})
+
+test("after 3 exits in 5 minutes it gives up until resolve clears the count", async () => {
+  const repository = newRepository()
+  const result = await withServer((client) =>
+    Effect.gen(function* () {
+      const serverId = yield* serverOf(client, repository)
+      const crashes: (LanguageServerEvent | undefined)[] = []
+      for (let round = 0; round < 3; round++) {
+        const { events } = yield* listen(client, serverId)
+        yield* pidOf(client, serverId, events)
+        yield* client["languageServer.send"]({ serverId, data: request(2, "crash") })
+        yield* until(
+          Effect.sync(() => exited(events)),
+          (event) => event !== undefined,
+        )
+        crashes.push(exited(events))
+      }
+      const refused = yield* listen(client, serverId)
+      yield* until(
+        Effect.sync(() => refused.events.length),
+        (count) => count > 0,
+      )
+      yield* serverOf(client, repository)
+      const again = yield* listen(client, serverId)
+      yield* pidOf(client, serverId, again.events)
+      return { crashes, refused: refused.events }
+    }),
+  )
+
+  expect(result.crashes).toEqual(Array(3).fill({ _tag: "exited", reason: "crashed" }))
+  expect(result.refused).toEqual([{ _tag: "gave-up" }])
+})
+
+test("an untrusted project resolves to unavailable, with nothing started", async () => {
+  const repository = newRepository()
+  const db = newDatabase()
+  const resolution = await withServer(
+    (client) =>
+      Effect.gen(function* () {
+        yield* client["project.open"]({ path: repository })
+        const { id } = yield* client["session.create"]({ projectPath: repository })
+        db.prepare("DELETE FROM trusted_projects").run()
+        return yield* client["languageServer.resolve"]({
+          sessionId: id,
+          workingFolder: repository,
+          path: "src/a.ts",
+        })
+      }),
+    { db },
+  )
+
+  expect(resolution).toEqual({ _tag: "unavailable", reason: "untrusted" })
+})
+
+test("a repository that declares TypeScript but has no tsgo needs TypeScript 7, even with one on PATH", async () => {
+  const onPath = join(
+    newRepository(),
+    "node_modules",
+    "@typescript",
+    `native-preview-${suffix}`,
+    "lib",
+  )
+  const repository = newRepository({
+    tsgo: false,
+    packageJson: { devDependencies: { typescript: "5" } },
+  })
+  const resolution = await withServer((client) => resolveIn(client, repository), {
+    searchPath: onPath,
+  })
+
+  expect(resolution).toEqual({ _tag: "unavailable", reason: "needs-typescript-7" })
+})
+
+test("a repository that declares neither uses the tsgo on PATH, and has none without it", async () => {
+  const onPath = join(
+    newRepository(),
+    "node_modules",
+    "@typescript",
+    `native-preview-${suffix}`,
+    "lib",
+  )
+  const repository = newRepository({ tsgo: false })
+  const [withPath, without] = await Promise.all([
+    withServer((client) => resolveIn(client, repository), { searchPath: onPath }),
+    withServer((client) => resolveIn(client, repository)),
+  ])
+
+  expect(withPath).toEqual({ _tag: "server", serverId: repository, root: repository })
+  expect(without).toEqual({ _tag: "unavailable", reason: "none" })
+})
+
+test("files changed on disk reach a running process as watched-file changes", async () => {
+  const repository = newRepository()
+  const saw = await Effect.runPromise(
+    makeClient().pipe(
+      Effect.flatMap((client) =>
+        Effect.gen(function* () {
+          const serverId = yield* serverOf(client, repository)
+          const { events, fiber } = yield* listen(client, serverId)
+          yield* pidOf(client, serverId, events)
+          // The watcher opens after the first answer; write until the change is seen.
+          const file = join(repository, "changed.ts")
+          const seen = yield* until(
+            Effect.sync(() => {
+              writeFileSync(file, `${Date.now()}`)
+              return events.flatMap((event) =>
+                event._tag === "message" ? [JSON.parse(event.data)] : [],
+              )
+            }),
+            (all) => all.some((message) => message.method === "fake/saw"),
+          )
+          yield* Fiber.interrupt(fiber)
+          return seen.find((message) => message.method === "fake/saw")
+        }),
+      ),
+      Effect.provide(serverLayer({ db: newDatabase() })),
+      Effect.scoped,
+    ),
+  )
+
+  expect(saw.params).toMatchObject({
+    method: "workspace/didChangeWatchedFiles",
+    params: { changes: [{ uri: expect.stringContaining("changed.ts"), type: 2 }] },
+  })
+})
