@@ -330,8 +330,11 @@
   text-decoration-color: var(--iv-accent);
 }
 
-.cm-tooltip {
+/* Doubled classes below outrank the light defaults CodeMirror scopes to `.cm-tooltip`. */
+.cm-tooltip.cm-tooltip {
   max-width: min(560px, 90vw);
+  max-height: min(50vh, 420px);
+  overflow: auto;
   border: 1px solid var(--iv-border-strong);
   border-radius: var(--iv-radius-md);
   background: var(--iv-bg-raised);
@@ -340,6 +343,24 @@
   font-family: var(--iv-font-sans);
   font-size: var(--iv-text-sm);
   line-height: var(--iv-text-sm-lh);
+}
+
+.cm-tooltip.cm-tooltip-hover {
+  display: flex;
+  flex-direction: column;
+}
+
+.cm-tooltip.cm-tooltip-hover > .cm-tooltip-section.cm-tooltip-section {
+  flex: none;
+  border-top: 0;
+}
+
+.cm-tooltip.cm-tooltip-hover > .cm-tooltip-lint {
+  order: -1;
+}
+
+.cm-tooltip.cm-tooltip-hover > .cm-tooltip-lint:not(:only-child) {
+  border-bottom: 1px solid var(--iv-border);
 }
 
 .cm-tooltip .cm-lsp-documentation {
@@ -354,21 +375,42 @@
 }
 
 .cm-tooltip .cm-diagnostic {
-  padding: var(--iv-space-1) var(--iv-space-2);
-  border-left-width: var(--iv-line-bold);
+  display: flex;
+  align-items: baseline;
+  gap: var(--iv-space-2);
+  margin: 0;
+  padding: var(--iv-space-2) var(--iv-space-3);
+  border-left: 0;
 }
 
-.cm-tooltip .cm-diagnostic-error {
-  border-left-color: var(--iv-danger);
+.cm-tooltip .cm-diagnostic::before {
+  content: "";
+  flex: none;
+  width: var(--iv-dot-size);
+  height: var(--iv-dot-size);
+  border-radius: 50%;
+  background: var(--iv-text-faint);
 }
 
-.cm-tooltip .cm-diagnostic-warning {
-  border-left-color: var(--iv-attention);
+.cm-tooltip .cm-diagnostic-error::before {
+  background: var(--iv-danger);
 }
 
-.cm-tooltip .cm-diagnostic-info,
-.cm-tooltip .cm-diagnostic-hint {
-  border-left-color: var(--iv-text-faint);
+.cm-tooltip .cm-diagnostic-warning::before {
+  background: var(--iv-attention);
+}
+
+.cm-tooltip .cm-diagnosticText {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cm-tooltip .cm-diagnosticSource {
+  flex: none;
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+  opacity: 1;
 }
 
 .iv-code-view .cm-lsp-reference-panel {
