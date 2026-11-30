@@ -169,7 +169,9 @@ export const activate = defineServer(() => { console.log("talker is active") })
       .poll(async () => (await runIvin(userDataDir, ["plugin", "list"])).output, {
         timeout: 60_000,
       })
-      .toMatch(/looper\s+ui: none\s+server: disabled\n.*talker\s+ui: none\s+server: active/s)
+      .toMatch(
+        /looper\s+user\s+ui: none\s+server: disabled\n.*talker\s+user\s+ui: none\s+server: active/s,
+      )
     expect((await runIvin(userDataDir, ["plugin", "logs", "talker"])).output).toContain(
       "talker is active",
     )
