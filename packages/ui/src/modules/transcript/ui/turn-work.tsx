@@ -136,7 +136,7 @@ export function StepView({
   )
 }
 
-// A finished turn that went well has no mark: the chevron shows on hover only.
+// A turn that finished well has no mark.
 const MARKS: Partial<Record<Outcome, IconName>> = {
   stopped: "square",
   failed: "circle-alert",
