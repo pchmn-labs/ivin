@@ -6,8 +6,8 @@ import { closeProjectAtom } from "../../project/atoms/close-project.ts"
 import { archiveSessionAtom } from "../atoms/archive-session.ts"
 import { deleteSessionAtom } from "../atoms/delete-session.ts"
 import { sessionConfirmationAtom } from "../atoms/session-confirmation.ts"
+import { ConfirmationLists } from "./confirmation-lists.tsx"
 import { confirmationText, type ConfirmationText } from "../rules/session-confirmation.ts"
-import "./session-action-dialog.css"
 
 const emptyText: ConfirmationText = { title: "", description: "", lists: [], confirm: "" }
 
@@ -54,28 +54,7 @@ export function SessionActionDialog() {
         </>
       }
     >
-      {text.lists.length > 0 && (
-        <div className="iv-session-action-dialog__lists">
-          {text.lists.map((list, index) => (
-            <div key={index} className="iv-session-action-dialog__list">
-              {list.label !== null && (
-                <p className="iv-session-action-dialog__label">{list.label}</p>
-              )}
-              <ul
-                className="iv-session-action-dialog__items"
-                data-files={list.files || undefined}
-                data-marked={list.files || list.label !== null || undefined}
-              >
-                {list.items.map((item, itemIndex) => (
-                  <li key={`${itemIndex}:${item}`} className="iv-session-action-dialog__item">
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      )}
+      <ConfirmationLists lists={text.lists} />
     </Dialog>
   )
 }

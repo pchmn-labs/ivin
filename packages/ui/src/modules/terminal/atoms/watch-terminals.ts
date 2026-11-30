@@ -28,7 +28,7 @@ export const terminalsOf = strongFamily((sessionId: string) => {
       ),
     ),
   )
-  // Reading it mounts the feed, which watches while a component shows a terminal.
+  // Reading it mounts the feed, which watches while a component reads it: an open view or a tab.
   const items = Atom.readable((get) => {
     get(feed)
     return get(state)

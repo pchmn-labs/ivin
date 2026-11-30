@@ -6,7 +6,6 @@ import { Icon } from "../../../core/components/icon/icon.tsx"
 import { ContextMenu } from "../../../core/components/menu/menu.tsx"
 import { useCommandHandler, useCommandHandlers } from "../../command/hooks/use-command-handler.ts"
 import { unsavedPathsOf } from "../../file/atoms/file-edit.ts"
-import { fileName } from "../../file/rules/file-name.ts"
 import { settingsAtom } from "../../setting/atoms/settings.ts"
 import { useWindowLayout } from "../../setting/hooks/use-window-layout.ts"
 import { isAgentBusy } from "../../session/rules/is-running.ts"
@@ -16,11 +15,15 @@ import { useSessionActions } from "../../session/hooks/use-session-actions.ts"
 import { NewSessionButton } from "../../session/ui/new-session-button.tsx"
 import { SessionCardTrigger } from "../../session/ui/session-card.tsx"
 import { SessionMark } from "../../session/ui/session-mark.tsx"
+import { ConfirmationLists } from "../../session/ui/confirmation-lists.tsx"
+import { busyTerminalTitles } from "../../terminal/atoms/busy-terminals.ts"
+import { terminalsOf } from "../../terminal/atoms/watch-terminals.ts"
 import { Slot } from "../../../app/slot-renderer.tsx"
 import { closeTabAtom } from "../atoms/close-tab.ts"
 import { tabsOf } from "../atoms/list-tabs.ts"
 import { openTabAtom } from "../atoms/open-tab.ts"
 import { reorderTabsAtom } from "../atoms/reorder-tabs.ts"
+import { closePrompt, needsClosePrompt, type TabClosing } from "../rules/close-prompt.ts"
 import { moveBy, moveTab } from "../rules/reorder.ts"
 import "./tab-bar.css"
 
@@ -51,9 +54,12 @@ function TabItem({
   const openTab = useAtomSet(openTabAtom)
   const closeTab = useAtomSet(closeTabAtom)
   const { tabs: settings } = useAtomValue(settingsAtom)
+  // Both mounted, or the feed's writes to the unmounted one are dropped and a close never asks.
+  useAtomMount(terminalsOf(sessionId).items)
+  useAtomMount(terminalsOf(sessionId).loaded)
   const [confirming, setConfirming] = useState(false)
   // Read when the user closes, kept while the prompt fades out.
-  const [unsaved, setUnsaved] = useState<ReadonlyArray<string>>([])
+  const [closing, setClosing] = useState<TabClosing | null>(null)
   const registry = useContext(RegistryContext)
   const actions = useSessionActions(session, false)
   const item = useRef<HTMLDivElement>(null)
@@ -62,35 +68,23 @@ function TabItem({
     if (selected && present) item.current?.scrollIntoView({ block: "nearest", inline: "nearest" })
   }, [selected, present])
   const stopsAgent = settings.stopAgentOnClose && isAgentBusy(session?.status)
-  const requestClose = () => {
+  const requestClose = async () => {
     if (!session) return
-    const paths = registry.get(unsavedPathsOf(sessionId, session.workingFolder))
-    setUnsaved(paths)
-    if (stopsAgent || paths.length > 0) setConfirming(true)
+    const unsaved = registry.get(unsavedPathsOf(sessionId, session.workingFolder))
+    const next: TabClosing = {
+      sessionTitle: session.title,
+      stopsAgent,
+      unsaved,
+      busyTerminals: await busyTerminalTitles(registry, sessionId),
+    }
+    setClosing(next)
+    if (needsClosePrompt(next)) setConfirming(true)
     else closeTab({ projectPath, sessionId })
   }
-  useCommandHandler("tab.close", requestClose, selected && present)
+  useCommandHandler("tab.close", () => void requestClose(), selected && present)
   if (!session) return null
 
-  const unsavedNames = unsaved.map(fileName)
-  const unsavedText =
-    unsavedNames.length === 1
-      ? `${unsavedNames[0]} has unsaved edits, which are lost.`
-      : `${unsavedNames.length} files have unsaved edits, which are lost: ${unsavedNames.join(", ")}.`
-  const prompt =
-    unsaved.length === 0
-      ? {
-          title: "Close the tab and stop its agent?",
-          description: `The agent of “${session.title}” is still running. The session stays under Inactive sessions.`,
-          confirm: "Stop and close",
-        }
-      : {
-          title: `Close “${session.title}” without saving its files?`,
-          description: stopsAgent
-            ? `${unsavedText} Its agent is still running and stops too.`
-            : unsavedText,
-          confirm: "Close without saving",
-        }
+  const prompt = closing === null ? null : closePrompt(closing)
 
   const placementAt = (event: DragEvent<HTMLDivElement>): Placement => {
     const box = event.currentTarget.getBoundingClientRect()
@@ -130,7 +124,7 @@ function TabItem({
             onAuxClick={(event) => {
               if (event.button !== 1) return
               event.preventDefault()
-              requestClose()
+              void requestClose()
             }}
           >
             <button
@@ -161,7 +155,7 @@ function TabItem({
               aria-hidden
               aria-label={`Close ${session.title}`}
               data-testid="tab-close"
-              onClick={requestClose}
+              onClick={() => void requestClose()}
             >
               <Icon name="x" size={14} />
             </button>
@@ -171,8 +165,8 @@ function TabItem({
       <Dialog
         open={confirming}
         onOpenChange={setConfirming}
-        title={prompt.title}
-        description={prompt.description}
+        title={prompt?.title ?? ""}
+        description={prompt?.description ?? ""}
         actions={
           <>
             <Button variant="secondary" onClick={() => setConfirming(false)}>
@@ -185,11 +179,13 @@ function TabItem({
                 closeTab({ projectPath, sessionId, discardEdits: true })
               }}
             >
-              {prompt.confirm}
+              {prompt?.confirm}
             </Button>
           </>
         }
-      />
+      >
+        {prompt && <ConfirmationLists lists={prompt.lists} />}
+      </Dialog>
     </>
   )
 }
