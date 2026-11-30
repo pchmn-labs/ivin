@@ -200,7 +200,6 @@ export interface FakeServer {
   // otherwise it drops the paths from `changes` and streams them to `file.watch`.
   readonly discardFailures: Map<string, string>
   // `file.listFiles` lists the files of `folders` that git does not ignore; this many times so far.
-  // `file.exists` answers the paths of `files` that their folder in `folders` lists, ignored or not.
   readonly fileListings: () => number
   // Streams paths changed on disk to `file.watch` for that working folder; change `folders` first.
   readonly changeOnDisk: (workingFolder: string, paths: ReadonlyArray<string>) => void
@@ -1080,6 +1079,7 @@ export const makeFakeServer = (
             : Effect.succeed(entries)
         },
       ),
+    // Lists a path of `files` that its folder in `folders` names, ignored or not.
     "file.exists": ({ sessionId, paths }: { sessionId: string; paths: ReadonlyArray<string> }) =>
       Effect.suspend((): Effect.Effect<ReadonlyArray<string>, SessionNotFound> => {
         const session = sessions.get(sessionId)

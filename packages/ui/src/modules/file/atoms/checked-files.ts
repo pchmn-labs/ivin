@@ -17,11 +17,9 @@ export const askAboutFiles = (
   const atom = askedFamily(`${sessionId}\n${workingFolder}`)
   const asked = registry.get(atom)
   const fresh = paths.filter((path) => !asked.includes(path))
-  if (fresh.length > 0) registry.set(atom, [...asked, ...fresh])
+  if (fresh.length > 0) registry.set(atom, [...asked, ...fresh].slice(-FILE_EXISTS_LIMIT))
 }
 
-// Which of the paths asked about name a file on disk, read again after each batch of changes on
-// disk; a path git ignores is not in `file.listFiles`, so only the disk says.
 const family = Atom.family((key: string) => {
   const [sessionId = ""] = key.split("\n")
   return serverRuntime.atom((get) => {
@@ -29,10 +27,10 @@ const family = Atom.family((key: string) => {
     return Stream.unwrap(
       Effect.gen(function* () {
         // Answers from the same render pass go out as one request.
-        yield* Effect.sleep("30 millis")
+        yield* Effect.sleep("100 millis")
         if (asked.length === 0) return Stream.empty
         const client = yield* ServerClient
-        const paths = asked.slice(-FILE_EXISTS_LIMIT)
+        const paths = asked
         return Stream.merge(Stream.make(undefined), client["file.watch"]({ sessionId })).pipe(
           Stream.buffer({ capacity: 1, strategy: "sliding" }),
           Stream.mapEffect(() => client["file.exists"]({ sessionId, paths })),

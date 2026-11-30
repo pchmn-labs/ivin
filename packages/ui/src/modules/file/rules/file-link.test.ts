@@ -186,6 +186,10 @@ const asked = checked([
   "shots/22.png",
   "origin/main",
   "notes.md",
+  "@types/node",
+  "image/png",
+  "user.name",
+  "src/*.ts",
 ])
 
 test("a domain that names no file on disk opens as a web link", () => {
@@ -212,7 +216,8 @@ test("a path the list does not hold opens when the disk has the file, and stays 
   expect(target("shots/22.png", files, answers)).toBe("file")
   expect(target("shots/22.png:3", files, checked(["shots/22.png"], ["shots/22.png"]))).toBe("file")
   expect(target("notes.io", files, answers)).toBe("file")
-  expect(target("origin/main", files, answers)).toBe("code")
+  for (const code of ["origin/main", "@types/node", "image/png", "user.name", "src/*.ts"])
+    expect(target(code, files, answers), code).toBe("code")
 })
 
 test("a path the disk has not been asked about yet stays code, even one shaped like a domain", () => {

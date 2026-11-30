@@ -24,7 +24,7 @@ export type GitStatusEntry = typeof GitStatusEntry.Type
 
 export const FILE_LIST_LIMIT = 50_000
 
-// The most paths one `file.exists` call answers for; the paths after them are not checked.
+// The most paths one `file.exists` call answers for; the paths after them are dropped.
 export const FILE_EXISTS_LIMIT = 500
 
 // `truncated`: the working folder holds more than `FILE_LIST_LIMIT` files, and only that many are listed.

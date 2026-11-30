@@ -120,7 +120,6 @@ export type ListedFiles =
   | "loading"
   | "unreadable"
 
-// What `file.exists` answered: the paths it was asked about, and the ones that name a file.
 export interface CheckedFiles {
   readonly asked: ReadonlySet<string>
   readonly existing: ReadonlySet<string>
@@ -144,8 +143,6 @@ const pathPart = (code: string): string | null => {
 
 const isPathShaped = (target: string) => target.includes("/") || EXTENSION.test(target)
 
-// The relative path of inline code that has the shape of a file the list does not hold: the disk
-// decides whether it is one.
 export const pathToCheck = (
   code: string,
   workingFolder: string,
