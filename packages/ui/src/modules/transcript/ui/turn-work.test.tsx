@@ -272,7 +272,7 @@ test("a click and Enter unfold and fold the earlier steps, and the line stays in
   expect(topOf(earlierLine().element())).toBe(before)
 
   await userEvent.keyboard("{Enter}")
-  await expect.element(earlierLine()).toHaveTextContent("… 10 earlier steps · 1 failed")
+  await expect.element(earlierLine()).toHaveTextContent("⋮ 10 earlier steps · 1 failed")
   expect(page.getByTestId("turn-step").all()).toHaveLength(3)
   expect(topOf(earlierLine().element())).toBe(before)
 
@@ -307,7 +307,7 @@ test("while the turn runs, a step that leaves the last 3 goes, and the earlier l
   expect(earlierLine().query()).toBeNull()
 
   server.pushItem(text("t4", "Step 4"))
-  await expect.element(earlierLine()).toHaveTextContent("… 1 earlier step")
+  await expect.element(earlierLine()).toHaveTextContent("⋮ 1 earlier step")
   await expect.element(page.getByText("Step 1")).not.toBeInTheDocument()
 })
 
