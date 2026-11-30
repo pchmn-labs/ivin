@@ -1,13 +1,13 @@
-import { useAtom, useAtomValue } from "@effect/atom-react"
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
-import { Slot } from "../../../app/slot-renderer.tsx"
-import { Icon, type IconName } from "../../../core/components/icon/icon.tsx"
-import { ItemSlot } from "./transcript-row.tsx"
-import { transcriptOf } from "../atoms/get-items.ts"
-import { foldsOf } from "../atoms/folds.ts"
-import { useFollowEnd } from "../hooks/use-follow-end.ts"
-import { useLeavingIds } from "../hooks/use-leaving-ids.ts"
-import { useSyncedPulse } from "../hooks/use-synced-pulse.ts"
+import { useAtom, useAtomValue } from "@effect/atom-react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Slot } from "../../../app/slot-renderer.tsx";
+import { Icon, type IconName } from "../../../core/components/icon/icon.tsx";
+import { ItemSlot } from "./transcript-row.tsx";
+import { transcriptOf } from "../atoms/get-items.ts";
+import { foldsOf } from "../atoms/folds.ts";
+import { useFollowEnd } from "../hooks/use-follow-end.ts";
+import { useLeavingIds } from "../hooks/use-leaving-ids.ts";
+import { useSyncedPulse } from "../hooks/use-synced-pulse.ts";
 import {
   SHOWN_CALLS_WHILE_LIVE,
   callPhrases,
@@ -21,34 +21,34 @@ import {
   type Outcome,
   type Step,
   type TurnWork as Work,
-} from "../rules/turns.ts"
-import "./turn-work.css"
+} from "../rules/turns.ts";
+import "./turn-work.css";
 
 export function ElapsedClock({ since }: { since: number }) {
-  const [now, setNow] = useState(() => Date.now())
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [])
-  return <span data-testid="turn-clock">{duration(now - since)}</span>
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return <span data-testid="turn-clock">{duration(now - since)}</span>;
 }
 
 export function LiveDot({ quiet = false }: { quiet?: boolean }) {
-  const ref = useRef<HTMLSpanElement>(null)
-  useSyncedPulse(ref)
+  const ref = useRef<HTMLSpanElement>(null);
+  useSyncedPulse(ref);
   return (
     <span ref={ref} className="iv-turn__live" data-quiet={quiet || undefined} aria-hidden="true" />
-  )
+  );
 }
 
 export function Failed({ count }: { count: number }) {
-  if (count === 0) return null
+  if (count === 0) return null;
   return (
     <>
       <span className="iv-turn__dot"> · </span>
       <span className="iv-turn__failed">{count} failed</span>
     </>
-  )
+  );
 }
 
 export function StepView({
@@ -59,18 +59,18 @@ export function StepView({
   live,
   onToggle,
 }: {
-  step: Step
-  sessionId: string
-  open: boolean
-  current: boolean
-  live: boolean
-  onToggle: () => void
+  step: Step;
+  sessionId: string;
+  open: boolean;
+  current: boolean;
+  live: boolean;
+  onToggle: () => void;
 }) {
-  const shown = step.calls.length === 0 || open ? step.children : pinnedCalls(step)
-  const scrolls = live && open && shown.length > SHOWN_CALLS_WHILE_LIVE
-  const follow = useFollowEnd<HTMLDivElement>(scrolls ? shown : null)
-  const stepRef = useRef<HTMLDivElement>(null)
-  useSyncedPulse(stepRef)
+  const shown = step.calls.length === 0 || open ? step.children : pinnedCalls(step);
+  const scrolls = live && open && shown.length > SHOWN_CALLS_WHILE_LIVE;
+  const follow = useFollowEnd<HTMLDivElement>(scrolls ? shown : null);
+  const stepRef = useRef<HTMLDivElement>(null);
+  useSyncedPulse(stepRef);
   return (
     <div
       ref={stepRef}
@@ -132,7 +132,7 @@ export function StepView({
         </div>
       )}
     </div>
-  )
+  );
 }
 
 const MARKS: Record<Outcome, IconName> = {
@@ -140,12 +140,12 @@ const MARKS: Record<Outcome, IconName> = {
   silent: "check",
   stopped: "square",
   failed: "circle-alert",
-}
+};
 
 function TurnLine({ work, live }: { work: Work; live: boolean }): ReactNode {
-  const verb = turnVerb(work.outcome, live)
-  const mark = MARKS[work.outcome]
-  const staysInView = work.outcome === "stopped" || work.outcome === "failed"
+  const verb = turnVerb(work.outcome, live);
+  const mark = MARKS[work.outcome];
+  const staysInView = work.outcome === "stopped" || work.outcome === "failed";
   return (
     <>
       <span className="iv-turn__lead">
@@ -177,7 +177,7 @@ function TurnLine({ work, live }: { work: Work; live: boolean }): ReactNode {
         <Failed count={work.failed} />
       </span>
     </>
-  )
+  );
 }
 
 export function EarlierStepsLine({
@@ -186,18 +186,18 @@ export function EarlierStepsLine({
   fresh = false,
   onToggle,
 }: {
-  steps: ReadonlyArray<Step>
-  open: boolean
-  fresh?: boolean
-  onToggle: () => void
+  steps: ReadonlyArray<Step>;
+  open: boolean;
+  fresh?: boolean;
+  onToggle: () => void;
 }) {
-  const [enters] = useState(fresh)
-  const [counted, setCounted] = useState({ steps: steps.length, flashes: fresh ? 1 : 0 })
+  const [enters] = useState(fresh);
+  const [counted, setCounted] = useState({ steps: steps.length, flashes: fresh ? 1 : 0 });
   if (steps.length !== counted.steps) {
     setCounted({
       steps: steps.length,
       flashes: steps.length > counted.steps ? counted.flashes + 1 : counted.flashes,
-    })
+    });
   }
   return (
     <div className="iv-turn__earlier" data-fresh={enters || undefined}>
@@ -209,7 +209,7 @@ export function EarlierStepsLine({
         onClick={onToggle}
       >
         <span>
-          {open ? "Hide " : "… "}
+          {open ? "Hide " : <span aria-hidden="true">… </span>}
           <span
             key={counted.flashes}
             className="iv-turn__count"
@@ -225,7 +225,7 @@ export function EarlierStepsLine({
         </span>
       </button>
     </div>
-  )
+  );
 }
 
 export function TurnWork({
@@ -233,22 +233,22 @@ export function TurnWork({
   rowId,
   live,
 }: {
-  sessionId: string
-  rowId: string
-  live: boolean
+  sessionId: string;
+  rowId: string;
+  live: boolean;
 }) {
-  const work = useAtomValue(transcriptOf(sessionId).work(live)(rowId))
-  const [folds, setFolds] = useAtom(foldsOf(sessionId))
-  const earlierOpen = folds.get(earlierStepsKey(rowId)) ?? false
-  const earlier = work === null ? [] : earlierSteps(work, live)
-  const firstShown = earlierOpen ? 0 : earlier.length
+  const work = useAtomValue(transcriptOf(sessionId).work(live)(rowId));
+  const [folds, setFolds] = useAtom(foldsOf(sessionId));
+  const earlierOpen = folds.get(earlierStepsKey(rowId)) ?? false;
+  const earlier = work === null ? [] : earlierSteps(work, live);
+  const firstShown = earlierOpen ? 0 : earlier.length;
   const leaving = useLeavingIds(
     work?.steps.slice(firstShown).map((step) => step.id) ?? [],
     earlierOpen,
-  )
-  if (work === null) return null
-  const toggle = (key: string, open: boolean) => setFolds(new Map(folds).set(key, !open))
-  const open = folds.get(rowId) ?? turnOpenByDefault(work, live)
+  );
+  if (work === null) return null;
+  const toggle = (key: string, open: boolean) => setFolds(new Map(folds).set(key, !open));
+  const open = folds.get(rowId) ?? turnOpenByDefault(work, live);
 
   return (
     <div
@@ -284,9 +284,9 @@ export function TurnWork({
             />
           )}
           {work.steps.map((step, index) => {
-            const gone = index < firstShown
-            if (gone && !leaving.has(step.id)) return null
-            const stepOpen = folds.get(step.id) ?? stepOpenByDefault(work, index, live)
+            const gone = index < firstShown;
+            if (gone && !leaving.has(step.id)) return null;
+            const stepOpen = folds.get(step.id) ?? stepOpenByDefault(work, index, live);
             const view = (
               <StepView
                 key={step.id}
@@ -297,30 +297,30 @@ export function TurnWork({
                 live={live}
                 onToggle={() => toggle(step.id, stepOpen)}
               />
-            )
+            );
             return gone ? (
               <div key={step.id} className="iv-turn__leaving">
                 <div className="iv-turn__leaving-body">{view}</div>
               </div>
             ) : (
               view
-            )
+            );
           })}
         </div>
       )}
     </div>
-  )
+  );
 }
 
 export function PromptBubble({ prompt }: { prompt: string }) {
-  const [open, setOpen] = useState(false)
-  const [overflows, setOverflows] = useState(false)
-  const text = useRef<HTMLSpanElement>(null)
+  const [open, setOpen] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+  const text = useRef<HTMLSpanElement>(null);
   // Measured only while folded: an open bubble has no clamp to overflow.
   useLayoutEffect(() => {
-    const el = text.current
-    if (!open && el) setOverflows(el.scrollHeight > el.clientHeight)
-  }, [prompt, open])
+    const el = text.current;
+    if (!open && el) setOverflows(el.scrollHeight > el.clientHeight);
+  }, [prompt, open]);
   return (
     <div className="iv-turn__prompt" data-testid="task-prompt" data-folded={!open || undefined}>
       <span ref={text} className="iv-turn__prompt-text">
@@ -337,5 +337,5 @@ export function PromptBubble({ prompt }: { prompt: string }) {
         </button>
       )}
     </div>
-  )
+  );
 }
