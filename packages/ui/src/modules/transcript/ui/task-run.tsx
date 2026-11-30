@@ -9,7 +9,7 @@ import type { TaskItem } from "../rules/background-tasks.ts"
 import { foldsOf } from "../atoms/folds.ts"
 import { useTaskOutput } from "../hooks/use-task-output.ts"
 import { duration, earlierSteps, turnWork, type TurnWork as Work } from "../rules/turns.ts"
-import { EarlierStepsLine, ElapsedClock, PromptBubble, StepView } from "./turn-work.tsx"
+import { EarlierStepsLine, ElapsedClock, LiveDot, PromptBubble, StepView } from "./turn-work.tsx"
 
 // A subagent's run drawn as the agent's own turn: its last steps in the fold, every step in the sheet.
 export function AgentRun({
@@ -87,7 +87,7 @@ function RunLine({ task, work }: { task: TaskItem; work: Work }) {
           data-outcome={running ? undefined : failed ? "failed" : "answered"}
         >
           {running ? (
-            <Icon name="loader" size={12} />
+            <LiveDot />
           ) : (
             <Icon
               name={failed ? "circle-alert" : task.status === "stopped" ? "square" : "check"}
@@ -97,10 +97,14 @@ function RunLine({ task, work }: { task: TaskItem; work: Work }) {
         </span>
       </span>
       <span className="iv-turn__label">
-        {running ? "Working for " : "Worked for "}
-        {running ? <ElapsedClock since={task.at} /> : duration(Math.max(0, work.endAt - task.at))}
+        {running ? (
+          <span className="iv-shimmer">
+            Working for <ElapsedClock since={task.at} />
+          </span>
+        ) : (
+          `Worked for ${duration(Math.max(0, work.endAt - task.at))}`
+        )}
       </span>
-      <span className="iv-turn__rule" />
     </div>
   )
 }

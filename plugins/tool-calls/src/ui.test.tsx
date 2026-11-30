@@ -46,11 +46,7 @@ test("a tool call's result stays folded under its row until the row is clicked",
   await expect.element(page.getByText("file contents")).toBeVisible()
 })
 
-test("a running tool call shows a spinner, a failed one says so, a finished one shows nothing", async () => {
-  await mount(tool("running", null))
-  await expect
-    .element(page.getByTestId("tool-status").getByRole("img", { name: "running" }))
-    .toBeVisible()
+test("a failed tool call says so, a finished one shows nothing", async () => {
   await mount({ ...tool("error", "boom"), id: "i1" })
   await expect.element(page.getByText("failed")).toBeVisible()
   await mount({ ...tool("done", "out"), id: "i2", name: "Bash", input: { command: "ls" } })

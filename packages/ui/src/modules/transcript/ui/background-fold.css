@@ -1,12 +1,3 @@
-.iv-task__dot {
-  display: block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--iv-status-working);
-  animation: iv-background-pulse var(--iv-duration-pulse) ease-in-out infinite;
-}
-
 .iv-task__list {
   display: flex;
   flex-direction: column;
@@ -134,10 +125,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .iv-task__dot {
-    animation: none;
-  }
-
   .iv-task__chevron {
     transition: none;
   }

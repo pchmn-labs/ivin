@@ -14,6 +14,7 @@ export function Text({
   preWrap = false,
   truncate = false,
   lines,
+  shimmer = false,
   children,
   ...rest
 }: TextProps) {
@@ -28,6 +29,7 @@ export function Text({
     preWrap && "iv-text--pre-wrap",
     truncate && "iv-text--truncate",
     lines !== undefined && `iv-text--lines-${lines}`,
+    shimmer && "iv-shimmer",
   ]
     .filter(Boolean)
     .join(" ")

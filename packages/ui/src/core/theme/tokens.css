@@ -115,6 +115,7 @@
   --iv-duration-press: 160ms;
   --iv-duration-spin: 900ms;
   --iv-duration-pulse: 1600ms;
+  --iv-duration-shimmer: 1800ms;
   --iv-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --iv-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 

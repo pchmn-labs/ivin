@@ -168,6 +168,8 @@ export interface TextProps {
   readonly preWrap?: boolean
   readonly truncate?: boolean
   readonly lines?: 3
+  // Set while the call or work the text names is running.
+  readonly shimmer?: boolean
   readonly title?: string
   readonly role?: string
   readonly "data-testid"?: string

@@ -87,7 +87,45 @@ kbd {
   white-space: nowrap;
 }
 
+.iv-shimmer {
+  background: linear-gradient(
+      100deg,
+      var(--iv-text-faint) 38%,
+      var(--iv-text) 50%,
+      var(--iv-text-faint) 62%
+    )
+    0 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  /* Above the tone a Text sets, and the colour a row's hover gives it. */
+  color: transparent !important;
+  animation: iv-shimmer var(--iv-duration-shimmer) linear infinite;
+}
+
+/* A descendant with its own colour would cover the sweep. */
+.iv-shimmer * {
+  color: transparent !important;
+}
+
+@keyframes iv-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0% 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .iv-shimmer {
+    background: none;
+    color: var(--iv-text-muted) !important;
+  }
+
+  .iv-shimmer * {
+    color: inherit !important;
+  }
+
   *,
   *::before,
   *::after {

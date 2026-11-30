@@ -11,7 +11,7 @@ import { runOpenView } from "../../view/atoms/open-view.ts"
 import { openViewFailure } from "../../tab/rules/sub-view-failure.ts"
 import { runningTasks, type TaskItem } from "../rules/background-tasks.ts"
 import { AgentRun, CommandOutput } from "./task-run.tsx"
-import { ElapsedClock } from "./turn-work.tsx"
+import { ElapsedClock, LiveDot } from "./turn-work.tsx"
 import "./background-fold.css"
 
 const FOLD_KEY = "background-tasks"
@@ -192,7 +192,7 @@ export function BackgroundFold({
         >
           <span className="iv-turn__lead">
             <span className="iv-turn__mark" data-state="running">
-              <span className="iv-task__dot" aria-hidden="true" />
+              <LiveDot />
             </span>
             <span className="iv-turn__chevron">
               <Icon name="chevron-right" size={12} />
@@ -201,7 +201,6 @@ export function BackgroundFold({
           <span className="iv-turn__label">
             {tasks.length} {tasks.length === 1 ? "task" : "tasks"} in background
           </span>
-          <span className="iv-turn__rule" />
         </button>
         {open && (
           <div className="iv-task__list">

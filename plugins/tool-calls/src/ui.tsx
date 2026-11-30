@@ -29,21 +29,19 @@ function ToolHeader({
   action?: ReactNode
 }) {
   const path = filePathArgument(item.name, item.input)
+  const running = item.status === "running"
   return (
     <Stack as="span" direction="row" gap={2} align="center" grow>
-      <Icon name={toolIcon(item.kind)} size={14} />
-      <Text weight="medium">{item.name}</Text>
+      <Icon name={toolIcon(item.kind)} size={12} />
+      <Text tone="faint" shimmer={running}>
+        {item.name}
+      </Text>
       <Stack as="span" grow>
-        <Text size="sm" tone="muted" mono truncate>
+        <Text size="sm" tone="faint" mono truncate shimmer={running}>
           {path === null ? (main ?? "") : <FilePath sessionId={sessionId} path={path} />}
         </Text>
       </Stack>
       {action}
-      {item.status === "running" && (
-        <Text size="sm" tone="muted" data-testid="tool-status">
-          <Icon name="loader" size={12} label="running" />
-        </Text>
-      )}
       {item.status === "error" && (
         <Text size="sm" tone="danger" data-testid="tool-status">
           failed
