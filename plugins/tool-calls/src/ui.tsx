@@ -33,14 +33,15 @@ function ToolHeader({
   main,
   sessionId,
   action,
+  change = null,
 }: {
   item: ToolCallItem
   main: string | null
   sessionId: string
   action?: ReactNode
+  change?: FileChange | null
 }) {
   const path = filePathArgument(item.name, item.input)
-  const change = useMemo(() => fileChangeOf(item), [item])
   return (
     <Stack as="span" direction="row" gap={2} align="center" grow>
       <Icon name={toolIcon(item.kind)} size={12} />
@@ -109,7 +110,7 @@ function PlainToolCall({ item, sessionId }: SlotProps["transcript.toolCall"]) {
   const main = mainArgument(item.name, item.input)
   const change = useMemo(() => fileChangeOf(item), [item])
   const showInput = main === null && item.input !== undefined
-  const header = <ToolHeader item={item} main={main} sessionId={sessionId} />
+  const header = <ToolHeader item={item} main={main} sessionId={sessionId} change={change} />
   // A successful skill call outputs only "Launching skill: <name>", already on the row.
   const quietSkill = item.kind === "skill" && item.status !== "error"
   if ((item.output === null || quietSkill) && !showInput && change === null) return header

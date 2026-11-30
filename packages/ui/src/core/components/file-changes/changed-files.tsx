@@ -4,7 +4,8 @@ import { useState } from "react"
 import { fileIconsAtom } from "../../../modules/plugin/atoms/contributions.ts"
 import { fileIconOf } from "../../../modules/plugin/rules/file-icon.ts"
 import { Icon } from "../icon/icon.tsx"
-import { LineCounts, fileNameOf, folderOf } from "./line-counts.tsx"
+import { fileName } from "../../../modules/file/rules/file-name.ts"
+import { LineCounts, folderOf } from "./line-counts.tsx"
 import "./file-changes.css"
 
 const SHOWN = 3
@@ -26,7 +27,7 @@ export function ChangedFiles({ files, onOpen }: ChangedFilesProps) {
         <LineCounts {...total} />
       </header>
       {shown.map((file) => {
-        const name = fileNameOf(file.path)
+        const name = fileName(file.path)
         return (
           <button
             key={file.path}

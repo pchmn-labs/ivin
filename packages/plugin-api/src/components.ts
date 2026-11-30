@@ -311,7 +311,6 @@ export interface DiffTextProps {
   readonly hunks: DiffHunks
 }
 
-// A file path as a chip with its line counts, and a preview card of the change after a hover or a focus.
 export interface ChangeChipProps {
   readonly sessionId: string
   readonly path: string

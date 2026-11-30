@@ -1,10 +1,7 @@
-export interface DiffLine {
-  readonly kind: "added" | "removed" | "context"
-  readonly text: string
-}
+import type { DiffLineData, DiffHunks } from "@ivin/plugin-api/ui"
 
-// A hunk is one edited string; a MultiEdit has one per edit.
-export type Hunk = ReadonlyArray<DiffLine>
+type DiffLine = DiffLineData
+type Hunk = DiffHunks[number]
 
 export interface FileChange {
   readonly path: string
@@ -24,7 +21,7 @@ interface CallLike {
 
 const CONTEXT_LINES = 3
 // Above this many cell comparisons the diff shows the whole old text removed, then the new one added.
-const MAX_CELLS = 4_000_000
+const MAX_CELLS = 1_000_000
 
 const linesOf = (text: string): string[] => {
   if (text === "") return []
@@ -128,7 +125,6 @@ const createdOf = (name: string, output: string | null): boolean | null => {
   return /has been updated|overwritten/i.test(output) ? false : null
 }
 
-// What a call that succeeded changed in its file; null for any other call, or one that failed.
 export const fileChangeOf = (call: CallLike): FileChange | null => {
   if (call.status !== "done" || !isRecord(call.input)) return null
   const path = call.input["file_path"]
@@ -144,7 +140,6 @@ export const fileChangeOf = (call: CallLike): FileChange | null => {
   }
 }
 
-// One entry per file, in the order the turn first changed them, with the counts summed.
 export const turnChanges = (calls: ReadonlyArray<CallLike>): FileChange[] => {
   const files = new Map<string, FileChange>()
   for (const call of calls) {
@@ -160,13 +155,10 @@ export const turnChanges = (calls: ReadonlyArray<CallLike>): FileChange[] => {
             hunks: [...known.hunks, ...change.hunks],
             added: known.added + change.added,
             removed: known.removed + change.removed,
+            // The first call decides: a later one finds the file there.
             created: known.created,
           },
     )
   }
   return [...files.values()]
 }
-
-export const fileName = (path: string) => path.slice(path.lastIndexOf("/") + 1)
-
-export const folderOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf("/")))

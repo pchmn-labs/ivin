@@ -8,13 +8,14 @@ import { fileIconOf } from "../../../modules/plugin/rules/file-icon.ts"
 import { ErrorMessage } from "../error-message/error-message.tsx"
 import { Icon } from "../icon/icon.tsx"
 import { DiffText } from "./diff-text.tsx"
-import { LineCounts, fileNameOf, folderOf } from "./line-counts.tsx"
+import { fileName } from "../../../modules/file/rules/file-name.ts"
+import { LineCounts, folderOf } from "./line-counts.tsx"
 import "./file-changes.css"
 
 export function ChangeChip({ sessionId, path, added, removed, hunks, created }: ChangeChipProps) {
   const fileIcons = useAtomValue(fileIconsAtom)
-  const { linkOf, openLink, failure } = useOpenFileLink(sessionId)
-  const name = fileNameOf(path)
+  const { openLink, failure } = useOpenFileLink(sessionId)
+  const name = fileName(path)
   const open = (event: MouseEvent) => {
     // Inside a row that folds, the click opens the file and leaves the row as it is.
     event.stopPropagation()
@@ -26,14 +27,7 @@ export function ChangeChip({ sessionId, path, added, removed, hunks, created }: 
         <PreviewCard.Trigger
           delay={300}
           closeDelay={150}
-          render={
-            <button
-              type="button"
-              className="iv-change-chip__chip"
-              disabled={linkOf(path).kind === "none"}
-              onClick={open}
-            />
-          }
+          render={<button type="button" className="iv-change-chip__chip" onClick={open} />}
         >
           <span className="iv-change-chip__icon" aria-hidden>
             {fileIconOf(fileIcons, { name, folder: false, open: false }) ?? (

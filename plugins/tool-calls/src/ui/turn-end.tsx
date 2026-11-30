@@ -7,19 +7,21 @@ import { pathInFolder } from "../rules/path-in-folder.ts"
 export function TurnEnd({ sessionId, calls }: SlotProps["transcript.turnEnd"]) {
   const session = useSession(sessionId)
   const openDiff = useOpenDiff()
-  const [failure, setFailure] = useState<string | null>(null)
+  const [failure, setFailure] = useState<{ text: string; path: string } | null>(null)
   const files = useMemo(() => turnChanges(calls), [calls])
   if (files.length === 0) return null
   const open = async (path: string) => {
     const relative = session === undefined ? null : pathInFolder(path, session.workingFolder)
     setFailure(null)
     const failed = await openDiff(sessionId, relative ?? path, "working")
-    if (failed !== undefined) setFailure(failed.text)
+    if (failed !== undefined) setFailure({ text: failed.text, path })
   }
   return (
     <Stack gap={2}>
       <ChangedFiles files={files} onOpen={(path) => void open(path)} />
-      {failure !== null && <ErrorMessage message={failure} />}
+      {failure !== null && (
+        <ErrorMessage message={failure.text} onRetry={() => void open(failure.path)} />
+      )}
     </Stack>
   )
 }
