@@ -364,6 +364,7 @@ Transcript slots render inside a virtualised list and once per item, so they rec
 |---|---|---|
 | `transcript.message` | item, session id | custom message rendering, skill highlights |
 | `transcript.toolCall` | tool call item (call, result, status), session id; matched by tool name | expandable commands, logs pill, subagent details |
+| `transcript.turnEnd` | session id, the turn's tool calls; shown under the answer of a finished turn that was neither stopped nor failed | the changed-files card (built in, `tool-calls/changed-files`) |
 | `transcript.inline` | markdown node | inline code links, issue mentions |
 | `transcript.approval` | approval item (tool, input, decision), session id | allow or deny a tool the agent asks to run |
 | `transcript.question` | question item (questions, status, answers), session id | the questions the agent asked and the answers given |

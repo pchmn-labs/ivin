@@ -97,8 +97,24 @@ export const demoWorkTurn: readonly HarnessOutput[] = [
   ...call(
     "demo-work-4",
     "Edit",
-    { file_path: "src/orders/list.tsx" },
+    {
+      file_path: "src/orders/list.tsx",
+      old_string:
+        "export function OrderList({ orders }: { orders?: Order[] }) {\n  return orders.map((order) => <OrderRow key={order.id} order={order} />)\n}",
+      new_string:
+        "export function OrderList({ orders = [] }: { orders?: Order[] }) {\n  return orders.map((order) => <OrderRow key={order.id} order={order} />)\n}",
+    },
     "Updated src/orders/list.tsx",
+  ),
+  ...call(
+    "demo-work-4b",
+    "Write",
+    {
+      file_path: "src/orders/list.test.ts",
+      content:
+        'import { render } from "@testing-library/react"\nimport { OrderList } from "./list.tsx"\n\ntest("lists an empty page", () => {\n  expect(() => render(<OrderList />)).not.toThrow()\n})\n',
+    },
+    "File created successfully at: src/orders/list.test.ts",
   ),
   ...call("demo-work-5", "Bash", { command: "pnpm test src/orders" }, "7 passed"),
   { type: "assistant_text", text: demoFixAnswer, raw: null },

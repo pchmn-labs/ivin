@@ -15,6 +15,13 @@ const mount = async (item: ToolCallItem, overrides: Partial<UiHost> = {}) => {
     components: {
       ...testUiHost.components,
       FilePath: ({ path }: { path: string }) => <a href={path}>{path}</a>,
+      ChangeChip: ({ path, added, removed }) => <span>{`chip ${path} +${added} -${removed}`}</span>,
+      DiffText: ({ hunks }) => <pre>{`diff of ${hunks.length} hunk`}</pre>,
+      ChangedFiles: ({ files, onOpen }) => (
+        <button type="button" onClick={() => onOpen(files[0]!.path)}>
+          {`changed ${files.length}`}
+        </button>
+      ),
       TaskRun: ({ taskId, preview }) => <p>{`run ${taskId}${preview ? " preview" : ""}`}</p>,
     },
   }
@@ -128,4 +135,63 @@ test("a subagent the turn waited for shows its run under its row, and Details op
   ])
   await page.getByText("Review the branch").click()
   await expect.element(page.getByText("run t0 preview")).toBeVisible()
+})
+
+const edit = (status: ToolCallItem["status"]): ToolCallItem => ({
+  ...tool(status, "updated"),
+  name: "Edit",
+  kind: "edit",
+  input: { file_path: "/w/a.ts", old_string: "a", new_string: "b\nc" },
+})
+
+test("a successful Edit shows its path as a chip with its line counts, and its diff once opened", async () => {
+  await mount(edit("done"))
+  await expect.element(page.getByText("chip /w/a.ts +2 -1")).toBeVisible()
+  await page.getByText("Edit").click()
+  await expect.element(page.getByText("diff of 1 hunk")).toBeVisible()
+})
+
+test("a failed Edit keeps the plain path, with no counts and no diff", async () => {
+  await mount(edit("error"))
+  await expect.element(page.getByText("/w/a.ts")).toBeVisible()
+  await expect.element(page.getByText(/chip/)).not.toBeInTheDocument()
+  await page.getByText("Edit").click()
+  await expect.element(page.getByText(/diff of/)).not.toBeInTheDocument()
+})
+
+const mountTurnEnd = async (calls: ToolCallItem[], openDiff: UiHost["useOpenDiff"]) => {
+  const TurnEnd = activatePlugin(activate, "tool-calls")("transcript.turnEnd")
+  const host: UiHost = {
+    ...testUiHost,
+    useSession: () => ({ workingFolder: "/w" }) as never,
+    useOpenDiff: openDiff,
+    components: {
+      ...testUiHost.components,
+      ChangedFiles: ({ files, onOpen }) => (
+        <button type="button" onClick={() => onOpen(files[0]!.path)}>
+          {`changed ${files.length}`}
+        </button>
+      ),
+    },
+  }
+  await render(
+    <UiHostProvider host={host}>
+      <TurnEnd sessionId="s1" calls={calls} />
+    </UiHostProvider>,
+  )
+}
+
+test("the turn's changed files open their diff by path from the working folder", async () => {
+  const opened: string[] = []
+  await mountTurnEnd([edit("done"), edit("done"), tool("done", "x")], () => async (_, path) => {
+    opened.push(path)
+    return undefined
+  })
+  await page.getByText("changed 1").click()
+  expect(opened).toEqual(["a.ts"])
+})
+
+test("a turn that changed no file shows no card", async () => {
+  await mountTurnEnd([tool("done", "x"), edit("error")], () => async () => undefined)
+  await expect.element(page.getByText(/changed/)).not.toBeInTheDocument()
 })

@@ -138,6 +138,8 @@ export type MessageSlotItem =
 export interface SlotProps {
   "transcript.message": { readonly item: MessageSlotItem; readonly sessionId: string }
   "transcript.toolCall": { readonly item: ToolCallItem; readonly sessionId: string }
+  // Under the answer of a turn that ended, with the turn's tool calls.
+  "transcript.turnEnd": { readonly sessionId: string; readonly calls: ReadonlyArray<ToolCallItem> }
   "transcript.approval": { readonly item: ApprovalItem; readonly sessionId: string }
   "transcript.question": { readonly item: QuestionItem; readonly sessionId: string }
   // The composer under the session's transcript, mounted again when the tab shows another session.

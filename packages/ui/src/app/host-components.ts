@@ -28,6 +28,9 @@ import { Select } from "../core/components/select/select.tsx"
 import { StatusTile } from "../core/components/status-tile/status-tile.tsx"
 import { ListSection } from "../core/components/list-section/list-section.tsx"
 import { FilePath } from "../modules/file/ui/file-path.tsx"
+import { ChangeChip } from "../core/components/file-changes/change-chip.tsx"
+import { ChangedFiles } from "../core/components/file-changes/changed-files.tsx"
+import { DiffText } from "../core/components/file-changes/diff-text.tsx"
 import { SessionMarkdown } from "../modules/file/ui/session-markdown.tsx"
 import { SettingList, SettingRow } from "../modules/setting/ui/setting-row.tsx"
 import { SessionCardTrigger } from "../modules/session/ui/session-card.tsx"
@@ -63,6 +66,9 @@ export const hostComponents = {
   StatusMark,
   Markdown: SessionMarkdown,
   FilePath,
+  ChangeChip,
+  DiffText,
+  ChangedFiles,
   ActionSheet,
   KeyHints,
   OptionList,

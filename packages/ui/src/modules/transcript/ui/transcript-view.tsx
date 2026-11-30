@@ -14,6 +14,7 @@ import { useRestoredPlace, useSavePlace } from "../hooks/use-transcript-place.ts
 import { useFollowTranscript } from "../hooks/use-follow-transcript.ts"
 import { TranscriptRow } from "./transcript-row.tsx"
 import { BackgroundFold } from "./background-fold.tsx"
+import { TurnEnd } from "./turn-end.tsx"
 import { TurnWork } from "./turn-work.tsx"
 import type { BackgroundTask } from "@ivin/contracts/session"
 import "./transcript-view.css"
@@ -109,6 +110,7 @@ function RowContent({ sessionId, row, live }: { sessionId: string; row: RowData;
       {row.answerIds.map((id) => (
         <TranscriptRow key={id} sessionId={sessionId} id={id} />
       ))}
+      {!live && row.itemIds.length > 0 && <TurnEnd sessionId={sessionId} rowId={row.id} />}
     </>
   )
 }

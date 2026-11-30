@@ -1,7 +1,9 @@
-import { lazy, type ReactNode } from "react"
+import { lazy, useMemo, type ReactNode } from "react"
 import {
   Button,
+  ChangeChip,
   CodeBlock,
+  DiffText,
   Disclosure,
   FilePath,
   Icon,
@@ -16,6 +18,15 @@ import type { SlotProps, ToolCallItem } from "@ivin/plugin-api/ui"
 import { taskIcon, taskTitle } from "./rules/task-params.ts"
 import { filePathArgument, mainArgument, prettyInput } from "./rules/tool-output.ts"
 import { toolIcon } from "./rules/tool-icon.ts"
+import { fileChangeOf, type FileChange } from "./rules/file-changes.ts"
+import { TurnEnd } from "./ui/turn-end.tsx"
+
+const chipOf = (change: FileChange) => ({
+  added: change.added,
+  removed: change.removed,
+  hunks: change.hunks,
+  created: change.created,
+})
 
 function ToolHeader({
   item,
@@ -29,13 +40,20 @@ function ToolHeader({
   action?: ReactNode
 }) {
   const path = filePathArgument(item.name, item.input)
+  const change = useMemo(() => fileChangeOf(item), [item])
   return (
     <Stack as="span" direction="row" gap={2} align="center" grow>
       <Icon name={toolIcon(item.kind)} size={12} />
       <Text tone="faint">{item.name}</Text>
       <Stack as="span" grow>
         <Text size="sm" tone="faint" mono truncate>
-          {path === null ? (main ?? "") : <FilePath sessionId={sessionId} path={path} />}
+          {path === null ? (
+            (main ?? "")
+          ) : change === null ? (
+            <FilePath sessionId={sessionId} path={path} />
+          ) : (
+            <ChangeChip sessionId={sessionId} path={path} {...chipOf(change)} />
+          )}
         </Text>
       </Stack>
       {action}
@@ -89,14 +107,16 @@ function ToolCall(props: SlotProps["transcript.toolCall"]) {
 
 function PlainToolCall({ item, sessionId }: SlotProps["transcript.toolCall"]) {
   const main = mainArgument(item.name, item.input)
+  const change = useMemo(() => fileChangeOf(item), [item])
   const showInput = main === null && item.input !== undefined
   const header = <ToolHeader item={item} main={main} sessionId={sessionId} />
   // A successful skill call outputs only "Launching skill: <name>", already on the row.
   const quietSkill = item.kind === "skill" && item.status !== "error"
-  if ((item.output === null || quietSkill) && !showInput) return header
+  if ((item.output === null || quietSkill) && !showInput && change === null) return header
   return (
     <Disclosure variant="row" data-testid="tool-output" summary={header}>
       <Stack gap={2}>
+        {change !== null && <DiffText hunks={change.hunks} />}
         {showInput && <CodeBlock text={prettyInput(item.input)} />}
         {item.output !== null && <CodeBlock text={item.output} />}
       </Stack>
@@ -108,6 +128,7 @@ const TaskView = lazy(() => import("./ui/task-view.tsx").then((m) => ({ default:
 
 export const activate = defineUi((ctx) => {
   ctx.slots.add("transcript.toolCall", ToolCall, { name: "default" })
+  ctx.slots.add("transcript.turnEnd", TurnEnd, { name: "changed-files" })
   ctx.views.register("task", {
     component: TaskView,
     title: taskTitle,
