@@ -37,6 +37,14 @@
   padding: var(--iv-space-2) 0;
 }
 
+/* As tall as the folded working folder line it stands for. */
+.iv-transcript__folder-due {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-1);
+  min-height: 24px;
+}
+
 .iv-transcript__item--turn[data-answer-below] {
   /* The answer row's top padding is the gap; while the turn runs, the steps' bottom margin stands in for it. */
   padding-bottom: 0;

@@ -41,7 +41,6 @@ function SessionTab({ projectPath, sessionId }: { projectPath: string; sessionId
           aria-label={fullWidth ? "Session" : undefined}
           // Kept mounted under a file, so the chat keeps its scroll and its draft.
           inert={(fullWidth && !onSession) || undefined}
-          data-corner={noneOpen || undefined}
         >
           {noneOpen && (
             <div className="iv-tab-view__corner">

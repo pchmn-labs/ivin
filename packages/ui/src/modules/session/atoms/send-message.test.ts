@@ -63,6 +63,35 @@ test("a message the server rejects disappears again", async () => {
   await vi.waitFor(() => expect(registry.get(transcript.list.ids)).toEqual([]))
 })
 
+test("a first message that makes a worktree shows the worktree being made at once, below the place of its folder line", async () => {
+  const { registry, server, sessions, transcript } = await setup()
+  const send = server.holdNextSend()
+
+  registry.set(sendMessageAtom, {
+    projectPath: project,
+    sessionId: "s1",
+    draft: draft("hello"),
+    workingFolder: { kind: "new_worktree" },
+  })
+  await vi.waitFor(() =>
+    expect(registry.get(sessions.item("s1"))?.status).toBe("preparing_worktree"),
+  )
+  const [id] = registry.get(transcript.list.ids)
+  expect(registry.get(transcript.list.item(id!))?.position).toBe(1)
+
+  send.fail()
+  await vi.waitFor(() => expect(registry.get(sessions.item("s1"))?.status).toBe("idle"))
+})
+
+test("a first message in the checkout leaves the status to the server", async () => {
+  const { registry, server, sessions, transcript } = await setup()
+  server.holdNextSend()
+
+  registry.set(sendMessageAtom, { projectPath: project, sessionId: "s1", draft: draft("hello") })
+  await vi.waitFor(() => expect(registry.get(transcript.list.ids)).toHaveLength(1))
+  expect(registry.get(sessions.item("s1"))?.status).toBe("idle")
+})
+
 test("a message sent while another is still on its way does not cancel it", async () => {
   const { registry, server, transcript } = await setup()
   const first = server.holdNextSend()
