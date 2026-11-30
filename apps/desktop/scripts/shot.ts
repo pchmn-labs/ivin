@@ -97,7 +97,7 @@ export const activate = defineServer((ctx) => {
     if ((await ctx.annotations.list(target, "pr")).length > 0) return
     await ctx.annotations.add(target, {
       kind: "pr",
-      data: { url, relation: "created", title: "Count the files", state: "open", checks: "passing" },
+      data: { url, relation: "created", title: "Count the files", state: "open", checks: "passing", merge: "ready" },
     })
   })
 })

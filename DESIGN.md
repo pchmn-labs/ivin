@@ -465,7 +465,7 @@ The signature of the session list: the 16px mark of the session's harness with a
 A labelled status for plugins. Working is a 6px yew dot pulsing over 1.6s (`--iv-duration-pulse`). Waiting is a larger 8px amber dot. Idle is a faint 1.5px ring. Failed is red. It always carries a label, visible or hidden.
 
 ### Status Tile
-An 18px square with 4px corners on a neutral ground (the muted text at 12%, whatever the tone), holding a 13px icon in its tone. An 8px plain dot, with no glyph, may sit on its bottom-right corner, 2px out, ringed by 1px of whatever lies behind the tile: yew for "done, go ahead", amber for "running", red for a failure. Nothing on the tile moves.
+An 18px square with 4px corners on a neutral ground (the muted text at 12%, whatever the tone), holding a 13px icon in its tone. A 6px plain dot (`--iv-dot-size`), with no glyph, may sit on its bottom-right corner, 1px out, ringed by 1px of whatever lies behind the tile: yew for "done, go ahead", amber for "running", red for a failure. Nothing on the tile moves.
 
 ### Pill
 A 20px tinted pill for a short status, such as a pull request's checks: the tone at 13% as its ground, its text in the tone, 11px 500-weight, 7px of side padding, then an optional 12px icon or a 10px status disc (a filled check, a filled cross, or a spinning ring) 4px before the text. Pills wrap 4px apart.
