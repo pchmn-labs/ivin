@@ -1,0 +1,50 @@
+.proto-stage { min-height: 100vh; background: var(--iv-bg-window); }
+.pt-window { display: flex; height: 100vh; padding: var(--iv-space-2); color: var(--iv-text); font-family: var(--iv-font-sans); font-size: var(--iv-text-md); line-height: var(--iv-text-md-lh); }
+.pt-column { flex: 1; display: flex; flex-direction: column; border: 1px solid var(--iv-border); border-radius: 12px; background: var(--iv-bg-card); }
+.pt-transcript { flex: 1; display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: var(--iv-content-width); margin: 0 auto; padding: 32px var(--iv-space-6) 24px; overflow: auto; }
+.pt-bubble--sent { align-self: flex-end; max-width: 80%; padding: 10px var(--iv-space-3); border-radius: var(--iv-radius-card) var(--iv-radius-card) var(--iv-radius-sm) var(--iv-radius-card); background: var(--iv-bubble); }
+.pt-prose { margin: 0; color: var(--iv-text-prose); }
+.pt-tool { display: flex; align-items: center; gap: 8px; color: var(--iv-text-muted); font-size: var(--iv-text-sm); }
+.pt-tool-name { color: var(--iv-text); font-weight: var(--iv-weight-medium); }
+.pt-tool-detail { min-width: 0; overflow: hidden; font-family: var(--iv-font-mono); font-size: var(--iv-text-mono); text-overflow: ellipsis; white-space: nowrap; }
+.pt-spinner { flex: none; width: 12px; height: 12px; border: 1.5px solid var(--iv-border-strong); border-top-color: var(--iv-text-muted); border-radius: 50%; animation: pt-spin var(--iv-duration-spin) linear infinite; }
+@keyframes pt-spin { to { transform: rotate(360deg); } }
+
+.pt-composer { padding-bottom: var(--iv-space-2); }
+.pt-field { padding: 12px 12px 8px; border: 1px solid var(--iv-border-strong); border-radius: var(--iv-radius-card); background: var(--iv-bg-raised); }
+.pt-field:focus-within { border-color: color-mix(in srgb, var(--iv-focus-ring) 45%, var(--iv-border-strong)); }
+.iv-composer:has(.iv-action-sheet) .pt-field { border-top-left-radius: 0; border-top-right-radius: 0; }
+.pt-textarea { display: block; width: 100%; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--iv-text); font: inherit; resize: none; outline: none; field-sizing: content; max-height: 200px; }
+.pt-textarea::placeholder { color: var(--iv-text-faint); }
+.pt-field-foot { display: flex; align-items: flex-end; justify-content: space-between; margin-top: 8px; }
+.pt-options { display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; color: var(--iv-text-muted); font-size: var(--iv-text-sm); font-weight: var(--iv-weight-medium); }
+.pt-reset { border: 0; background: none; color: var(--iv-text-faint); font: inherit; cursor: pointer; }
+.pt-reset:hover { color: var(--iv-text-muted); }
+
+.pt-list { display: flex; flex-direction: column; gap: var(--iv-space-2); margin: 0; padding: 0; list-style: none; }
+.pt-pending { position: relative; display: flex; align-items: center; gap: var(--iv-space-2); min-width: 0; min-height: 40px; padding: 0 var(--iv-space-3); border-radius: var(--iv-radius-card) var(--iv-radius-card) var(--iv-radius-sm) var(--iv-radius-card); background: var(--iv-bubble); font-size: var(--iv-text-sm); transition: opacity var(--iv-duration-fast) var(--iv-ease-out); }
+.pt-pending[data-busy] { opacity: 0.5; }
+.pt-pending-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Hover: the action appears over the bubble's end on hover or focus. */
+.pt-pending--hover { padding-right: var(--iv-space-1); }
+.pt-hover-action { flex: none; opacity: 0; transition: opacity var(--iv-duration-fast) var(--iv-ease-out); }
+.pt-pending--hover:hover .pt-hover-action, .pt-pending--hover:focus-within .pt-hover-action, .pt-pending--hover[data-busy] .pt-hover-action { opacity: 1; }
+@media (hover: none) { .pt-hover-action { opacity: 1; } }
+
+/* Visible: a labelled ghost button beside each bubble. */
+.pt-row { display: flex; align-items: center; gap: var(--iv-space-1); }
+.pt-row .pt-pending { flex: 1; }
+
+/* Whole bubble: the bubble is the button. */
+.pt-pending--button { width: 100%; border: 0; color: var(--iv-text); font: inherit; font-size: var(--iv-text-sm); text-align: left; cursor: pointer; transition: background-color var(--iv-duration-fast) var(--iv-ease-out), opacity var(--iv-duration-fast) var(--iv-ease-out), transform var(--iv-duration-press) var(--iv-ease-out); }
+.pt-pending--button:hover { background: color-mix(in srgb, var(--iv-accent) 22%, var(--iv-bg-raised)); }
+.pt-pending--button:active { transform: scale(0.99); }
+.pt-pending--button:focus-visible { outline: 2px solid var(--iv-focus-ring); outline-offset: 2px; }
+.pt-bubble-edit { display: inline-flex; flex: none; align-items: center; gap: 4px; color: var(--iv-text-muted); font-weight: var(--iv-weight-medium); opacity: 0; transition: opacity var(--iv-duration-fast) var(--iv-ease-out); }
+.pt-pending--button:hover .pt-bubble-edit, .pt-pending--button:focus-visible .pt-bubble-edit { opacity: 1; }
+
+/* Keyboard */
+.pt-kbd { flex: none; padding: 0 5px; border: 1px solid var(--iv-border-strong); border-radius: var(--iv-radius-sm); color: var(--iv-text-faint); font-family: var(--iv-font-sans); font-size: var(--iv-text-xs); line-height: 16px; }
+
+@media (prefers-reduced-motion: reduce) { .pt-pending--button:active { transform: none; } }
