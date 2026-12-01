@@ -1,5 +1,5 @@
 import { Atom } from "effect/reactivity"
-import type { EditorExtension, FileIcon, SlotName } from "@ivin/plugin-api/ui"
+import type { CompletionSource, EditorExtension, FileIcon, SlotName } from "@ivin/plugin-api/ui"
 
 export interface Contribution {
   readonly id: string
@@ -30,3 +30,7 @@ export const fileIconContributionsAtom = Atom.make<
 export const fileIconsAtom = Atom.readable((get): ReadonlyArray<FileIcon> =>
   get(fileIconContributionsAtom).map((contribution) => contribution.icon),
 )
+
+export const completionContributionsAtom = Atom.make<
+  ReadonlyArray<{ readonly id: string; readonly pluginId: string; readonly use: CompletionSource }>
+>([]).pipe(Atom.keepAlive)

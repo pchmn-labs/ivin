@@ -71,6 +71,25 @@ export const failureMessage = (failure: GhFailure): string => {
   }
 }
 
+export const referencesFailure = (failure: GhFailure): string => {
+  switch (failure.kind) {
+    case "missing":
+      return "gh is not installed, or not on the PATH ivin reads, so issues and pull requests cannot be listed."
+    case "not-logged-in":
+      return "gh is not logged in. Run gh auth login."
+    case "rate-limit":
+      return "GitHub's rate limit is reached."
+    case "network":
+      return "GitHub could not be reached."
+    default:
+      return failure.detail === ""
+        ? "gh failed to list issues and pull requests."
+        : `gh failed: ${failure.detail}`
+  }
+}
+
+export const issuesDisabled = (failure: GhFailure) => /disabled issues/i.test(failure.detail)
+
 export class GhError extends Error {
   readonly failure: GhFailure
   constructor(failure: GhFailure) {

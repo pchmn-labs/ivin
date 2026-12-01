@@ -606,7 +606,22 @@ export interface MessageFieldCompletion {
   // Under the items, such as a note that the list is cut.
   readonly footer?: ReactNode
   readonly onOpen?: () => void
+  // Toggles in the sheet's head; the user may turn on several.
+  readonly filter?: CompletionFilter
 }
+
+export interface CompletionFilter {
+  readonly options: ReadonlyArray<{ readonly id: string; readonly label: string }>
+  readonly selected: ReadonlyArray<string>
+  readonly onChange: (selected: ReadonlyArray<string>) => void
+}
+
+export interface CompletionSourceProps {
+  readonly sessionId: string
+  readonly draftText: string
+}
+
+export type CompletionSource = (props: CompletionSourceProps) => MessageFieldCompletion | undefined
 
 export interface TextFieldProps {
   readonly label: string

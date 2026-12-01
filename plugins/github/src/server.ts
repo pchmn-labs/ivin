@@ -17,7 +17,13 @@ import {
   type RepoInfo,
 } from "./rules/branch-pr.ts"
 import { createdPrUrls, createsPullRequest, pushesBranch } from "./rules/created-prs.ts"
-import { classifyGhFailure, failureMessage, GhError } from "./rules/gh-failure.ts"
+import {
+  classifyGhFailure,
+  failureMessage,
+  GhError,
+  issuesDisabled,
+  referencesFailure,
+} from "./rules/gh-failure.ts"
 import { githubIssueUrl, githubPrUrl } from "./rules/github-url.ts"
 import {
   isFinished,
@@ -28,11 +34,22 @@ import {
   readPrView,
 } from "./rules/pr-status.ts"
 import { isRecord } from "./rules/is-record.ts"
+import {
+  byRecentUpdate,
+  ghState,
+  readReferences,
+  readStates,
+  REFERENCE_FIELDS,
+  type Reference,
+  type ReferenceKind,
+} from "./rules/references.ts"
 
 const SWEEP_EVERY = 60_000
 const AFTER_PUSH = 10_000
 const REFRESH_AFTER = 5_000
 const CACHE_FOR = 5 * 60_000
+const REFERENCES_FOR = 2 * 60_000
+const REFERENCES_LIMIT = "100"
 const SPAWN_BUDGET = 1_500
 const ACCOUNT_SETTING = "ivin.githubUser"
 const LOGIN = /^[A-Za-z0-9_][\w.-]*$/
@@ -539,6 +556,59 @@ export const activate = defineServer(async (ctx: ServerContext) => {
     const links = await ctx.annotations.listAll(sessionTarget(sessionId), "pr")
     await refresh(new Set(links.map(urlOf).filter((url) => url !== null)))
     return null
+  })
+
+  const references = new Map<string, { value: ReadonlyArray<Reference>; at: number }>()
+  const listReferences = async (
+    session: Session,
+    repo: string,
+    kind: ReferenceKind,
+    state: "open" | "closed" | "all",
+  ): Promise<ReadonlyArray<Reference>> => {
+    const key = `${repo}:${kind}:${state}`
+    const hit = references.get(key)
+    if (hit !== undefined && Date.now() - hit.at < REFERENCES_FOR) return hit.value
+    const args = [kind === "pr" ? "pr" : "issue", "list", "--repo", repo, "--state", state]
+    let value: ReadonlyArray<Reference>
+    try {
+      const output = await gh(
+        [...args, "--limit", REFERENCES_LIMIT, "--json", REFERENCE_FIELDS],
+        session,
+      )
+      value = readReferences(output, kind)
+    } catch (error) {
+      if (!(error instanceof GhError && kind === "issue" && issuesDisabled(error.failure)))
+        throw error
+      value = []
+    }
+    references.set(key, { value, at: Date.now() })
+    return value
+  }
+
+  // The project's issues and pull requests in the asked states, for the composer's `#`.
+  ctx.commands.register("github.references", async (args) => {
+    const sessionId = isRecord(args) && typeof args.sessionId === "string" ? args.sessionId : null
+    const session = sessionId === null ? undefined : await ctx.sessions.get(sessionId)
+    if (session === undefined) throw new Error("A session id is required.")
+    const states = readStates(isRecord(args) ? args.states : undefined)
+    try {
+      const repo = await repoOf(session)
+      if (repo === null) return { repository: false }
+      const lists = await Promise.all(
+        (["issue", "pr"] as const).map((kind) => {
+          const state = ghState(kind, states)
+          return state === null
+            ? Promise.resolve([])
+            : listReferences(session, repo.nameWithOwner, kind, state)
+        }),
+      )
+      const items = byRecentUpdate(lists.flat().filter((item) => states.includes(item.state)))
+      return { repository: true, items: items.map((item) => ({ ...item })) }
+    } catch (error) {
+      if (!(error instanceof GhError)) throw error
+      if (error.failure.kind === "no-repo") return { repository: false }
+      return { repository: true, error: referencesFailure(error.failure) }
+    }
   })
 
   ctx.commands.register("github.projectAccount", async (args) => ({

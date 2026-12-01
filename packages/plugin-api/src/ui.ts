@@ -51,7 +51,7 @@ import type {
   ViewProps,
   WorkingFolderItem,
 } from "./types.ts"
-import type { IconName } from "./components.ts"
+import type { CompletionSource, IconName } from "./components.ts"
 import { HostContext, useHost } from "./host-context.ts"
 import type {
   ActionError,
@@ -284,6 +284,10 @@ export interface UiContext {
   // The icon of each row of the Files tab's tree; an `<img>` is drawn at `--iv-tree-icon-size`.
   readonly fileIcons: {
     add: (icon: FileIcon) => void
+  }
+  // A hook the composer's message field calls on each render; undefined opens nothing.
+  readonly completions: {
+    add: (useCompletion: CompletionSource) => void
   }
   readonly views: {
     // The component of a view the manifest declares under `ivin.views`; refused for any other name.

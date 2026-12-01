@@ -1,5 +1,10 @@
 import { useMemo } from "react"
-import { ErrorMessage, useFileList, type MessageFieldCompletion } from "@ivin/plugin-api/ui"
+import {
+  ErrorMessage,
+  useFileList,
+  type CompletionSourceProps,
+  type MessageFieldCompletion,
+} from "@ivin/plugin-api/ui"
 import {
   indexMentions,
   mentionsDraft,
@@ -8,7 +13,10 @@ import {
   parentOf,
 } from "../rules/file-mentions.ts"
 
-export function useFileCompletion(sessionId: string, draftText: string): MessageFieldCompletion {
+export function useFileCompletion({
+  sessionId,
+  draftText,
+}: CompletionSourceProps): MessageFieldCompletion {
   const { listing, retry } = useFileList(sessionId, mentionsDraft(draftText))
   const index = useMemo(
     () => (listing?.kind === "listed" ? indexMentions(listing.paths) : null),

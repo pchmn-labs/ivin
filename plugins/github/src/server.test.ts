@@ -581,3 +581,70 @@ test("the accounts gh knows are listed, and a gh that cannot run is an error", a
       "gh is not installed, or not on the PATH ivin reads, so the pull request's status cannot be read.",
   })
 })
+
+test("the references list the asked states of the repository's issues and pull requests, newest first", async () => {
+  const issues = JSON.stringify([
+    { number: 7, title: "Crash on start", state: "OPEN", updatedAt: "2026-11-03T10:00:00Z" },
+  ])
+  const prs = JSON.stringify([
+    { number: 9, title: "Fix the crash", state: "MERGED", updatedAt: "2026-11-04T10:00:00Z" },
+    { number: 8, title: "Try a fix", state: "CLOSED", updatedAt: "2026-11-05T10:00:00Z" },
+  ])
+  const plugin = await startPlugin({
+    sessions: [makeSession("s1")],
+    replies: [REPO, ["gh issue list", issues], ["gh pr list", prs]],
+  })
+  expect(
+    await plugin.runCommand("github.references", { sessionId: "s1", states: ["open", "merged"] }),
+  ).toEqual({
+    repository: true,
+    items: [
+      {
+        number: 9,
+        title: "Fix the crash",
+        kind: "pr",
+        state: "merged",
+        updatedAt: "2026-11-04T10:00:00Z",
+      },
+      {
+        number: 7,
+        title: "Crash on start",
+        kind: "issue",
+        state: "open",
+        updatedAt: "2026-11-03T10:00:00Z",
+      },
+    ],
+  })
+  const lists = plugin.calls.filter((c) => c.args.includes("list"))
+  expect(lists.map((c) => c.args.slice(0, 6).join(" "))).toEqual([
+    "issue list --repo pchmn-labs/ivin --state open",
+    "pr list --repo pchmn-labs/ivin --state all",
+  ])
+  await plugin.runCommand("github.references", { sessionId: "s1", states: ["open", "merged"] })
+  expect(plugin.calls.filter((c) => c.args.includes("list"))).toHaveLength(2)
+})
+
+test("a folder with no GitHub repository has no references, and a failed gh is an error", async () => {
+  const plugin = await startPlugin({
+    sessions: [makeSession("s1")],
+    replies: [["gh repo view", { exitCode: 1, stderr: "none of the git remotes configured" }]],
+  })
+  expect(
+    await plugin.runCommand("github.references", { sessionId: "s1", states: ["open"] }),
+  ).toEqual({
+    repository: false,
+  })
+  const other = await startPlugin({
+    sessions: [makeSession("s1")],
+    replies: [
+      REPO,
+      ["gh issue list", { exitCode: 1, stderr: "error connecting to api.github.com" }],
+    ],
+  })
+  expect(
+    await other.runCommand("github.references", { sessionId: "s1", states: ["open"] }),
+  ).toEqual({
+    repository: true,
+    error: "GitHub could not be reached.",
+  })
+})
