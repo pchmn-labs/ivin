@@ -1,3 +1,4 @@
+import { pastedBlock, splitPastes } from "@ivin/contracts/pasted-text"
 import type { ImageData } from "@ivin/contracts/transcript"
 import type { UserMessage } from "../../../shared/harness-provider.ts"
 
@@ -13,18 +14,24 @@ const contentOf = ({ text, images }: UserMessage) => {
   const placed = new Set<ImageData>()
   const blocks: unknown[] = []
   let pending = ""
-  let at = 0
-  for (const match of text.matchAll(MARKER)) {
-    const image = byNumber.get(Number(match[1]))
-    const end = match.index + match[0].length
-    pending += text.slice(at, end)
-    at = end
-    if (!image || placed.has(image)) continue
-    blocks.push({ type: "text", text: pending }, imageBlock(image))
-    placed.add(image)
-    pending = ""
+  for (const part of splitPastes(text)) {
+    if (part.type === "paste") {
+      pending += pastedBlock(part.text)
+      continue
+    }
+    let at = 0
+    for (const match of part.text.matchAll(MARKER)) {
+      const image = byNumber.get(Number(match[1]))
+      const end = match.index + match[0].length
+      pending += part.text.slice(at, end)
+      at = end
+      if (!image || placed.has(image)) continue
+      blocks.push({ type: "text", text: pending }, imageBlock(image))
+      placed.add(image)
+      pending = ""
+    }
+    pending += part.text.slice(at)
   }
-  pending += text.slice(at)
   // Claude refuses an empty text block.
   if (pending !== "") blocks.push({ type: "text", text: pending })
   return [...images.filter((image) => !placed.has(image)).map(imageBlock), ...blocks]

@@ -14,6 +14,11 @@ export const draftImages = (draft: Draft): ReadonlyArray<DraftImage> => {
 export const draftPastes = (draft: Draft): ReadonlyArray<string> =>
   splitPastes(draft.text).flatMap((part) => (part.type === "paste" ? [part.text] : []))
 
+const withoutPastes = (text: string) =>
+  splitPastes(text)
+    .map((part) => (part.type === "text" ? part.text : ""))
+    .join("")
+
 export const nextImageNumber = (lastImageNumber: number, draft: Draft) =>
   Math.max(lastImageNumber, ...draft.images.map((image) => image.number)) + 1
 
@@ -38,8 +43,9 @@ export const withUnreadMessages = (
       renumbered.set(old, number)
       added.push({ ...image, number: number++ })
     }
+    const typed = withoutPastes(message.text)
     const unmarked = message.images.flatMap(({ number: old }) =>
-      renumbered.has(old) && !message.text.includes(imageMarker(old)) ? [old] : [],
+      renumbered.has(old) && !typed.includes(imageMarker(old)) ? [old] : [],
     )
     const text = splitPastes(message.text)
       .map((part) =>

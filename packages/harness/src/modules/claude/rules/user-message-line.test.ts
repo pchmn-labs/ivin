@@ -1,3 +1,4 @@
+import { pastedBlock } from "@ivin/contracts/pasted-text"
 import type { ImageData } from "@ivin/contracts/transcript"
 import { expect, test } from "vitest"
 import { userMessageLine } from "./user-message-line.ts"
@@ -43,5 +44,13 @@ test("an image whose marker is missing comes first, and a message of images alon
 test("a marker with no image stays text", () => {
   expect(content(userMessageLine({ id: "m1", text: "[Image #9] is gone", images: [] }))).toEqual([
     { type: "text", text: "[Image #9] is gone" },
+  ])
+})
+
+test("an image marker inside a pasted text stays in the text", () => {
+  const text = `see ${pastedBlock("[Image #1] is a literal")} [Image #1]`
+  expect(content(userMessageLine({ id: "m1", text, images: [png] }))).toEqual([
+    { type: "text", text },
+    block(png),
   ])
 })

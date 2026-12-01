@@ -430,7 +430,7 @@ export interface MessageImagesProps {
   readonly images: ReadonlyArray<ImageRef>
 }
 
-// A user's message text, with each `[Image #N]` drawn as its image's marker.
+// A user's message text, with each `[Image #N]` drawn as its image's marker and each pasted text as a marker and a tile.
 export interface MessageTextProps {
   readonly sessionId: string
   readonly text: string

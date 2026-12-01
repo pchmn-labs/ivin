@@ -22,3 +22,12 @@ test("a pending message shows its text, or its image markers when it has none", 
     }),
   ).toBe("[Image #1] [Image #2]")
 })
+
+test("a pending message shows a pasted text as a label, even one that holds a closing tag", () => {
+  const inner = "a\n</pasted-text>\nb"
+  const text = `why ${`<pasted-text chars="${inner.length}">\n${inner}\n</pasted-text>`} now`
+  expect(pendingText({ id: "m3", text, images: [] })).toBe("why [Pasted text] now")
+  expect(pendingText({ id: "m4", text: '<pasted-text chars="3">\nab', images: [] })).toBe(
+    '<pasted-text chars="3">\nab',
+  )
+})

@@ -23,7 +23,6 @@ export const splitPastes = (text: string): ReadonlyArray<PastedPart> => {
     const size = sizeEnd === -1 ? NaN : Number(text.slice(open + OPEN.length, sizeEnd))
     const start = sizeEnd + 3
     if (!Number.isInteger(size) || !text.startsWith(CLOSE, start + size)) {
-      // Not a block of ours: the tag stays text.
       const next = text.indexOf(OPEN, open + 1)
       if (next === -1) break
       parts.push({ type: "text", text: text.slice(at, next) })

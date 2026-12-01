@@ -71,7 +71,7 @@ No modules and no layers; one file per concern, kebab-case.
 |---|---|
 | `apps/desktop` | Electron main and preload, packaging |
 | `apps/cli` | the `ivin` binary, one file per command |
-| `packages/contracts` | Effect `Schema` only, the pure functions their checks call, and each setting's label and description beside the `Settings` schema, one file per subject |
+| `packages/contracts` | Effect `Schema` only, the pure functions their checks call, the format of a block that the window and the server both read (`pasted-text`), and each setting's label and description beside the `Settings` schema, one file per subject |
 | `packages/state` | atom families, optimistic writes, stream bridging, the RPC message-port protocols |
 | `packages/plugin-api` | entry points `server.ts`, `ui.ts` and `editor.ts`: types and runtime shims, and the host's CodeMirror |
 

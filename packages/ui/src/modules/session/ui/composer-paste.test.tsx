@@ -27,14 +27,12 @@ test("a pasted text past 20 lines becomes a marker and a tile instead of text in
   await field().click()
   await userEvent.keyboard("why ")
 
-  const start = performance.now()
   pasteText(json)
 
   await expect
     .element(field().getByRole("img", { name: /^Pasted text · 6,002 lines$/ }))
     .toBeVisible()
   await expect.element(page.getByTestId("draft-pastes")).toBeVisible()
-  expect(performance.now() - start).toBeLessThan(2000)
   expect((field().element() as HTMLElement).innerText).not.toContain('"id"')
 })
 

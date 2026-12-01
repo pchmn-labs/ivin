@@ -1,6 +1,6 @@
+import { lazy } from "react"
 import {
   Block,
-  CodeBlock,
   Disclosure,
   Icon,
   Markdown,
@@ -10,7 +10,11 @@ import {
   Text,
   defineUi,
 } from "@ivin/plugin-api/ui"
-import type { RunOptionItem, SlotProps, ViewProps, WorkingFolderItem } from "@ivin/plugin-api/ui"
+import type { RunOptionItem, SlotProps, WorkingFolderItem } from "@ivin/plugin-api/ui"
+
+const PastedTextView = lazy(() =>
+  import("./ui/pasted-text-view.tsx").then((m) => ({ default: m.PastedTextView })),
+)
 
 const unignoredWorktrees =
   ".worktrees/ is not ignored by git, so the checkout lists it as untracked. Add .worktrees/ to .gitignore."
@@ -118,21 +122,6 @@ function Message({ item, sessionId }: SlotProps["transcript.message"]) {
     )
   }
   return <Markdown text={item.text} sessionId={sessionId} />
-}
-
-function PastedTextView({ params }: ViewProps) {
-  const text = typeof params.text === "string" ? params.text : ""
-  const lines = text.replace(/\n$/, "").split("\n").length
-  return (
-    <Stack gap={2}>
-      <Text size="sm" tone="faint">
-        {lines > 1
-          ? `${lines.toLocaleString("en-US")} lines`
-          : `${text.length.toLocaleString("en-US")} characters`}
-      </Text>
-      <CodeBlock text={text} unbounded />
-    </Stack>
-  )
 }
 
 export const activate = defineUi((ctx) => {

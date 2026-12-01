@@ -22,7 +22,6 @@ export interface MessageEditorHandle {
   // At `at` when it is still in the field, else at the caret, else at the end.
   readonly insertImages: (images: ReadonlyArray<DraftImage>, at: Range | null) => void
   readonly removeImage: (number: number) => void
-  // The `index`th pasted text of the field, counted from its start.
   readonly removePaste: (index: number) => void
   readonly focus: () => void
   // Replaces the characters from `before` behind the caret to `after` past it, on the undo stack.
