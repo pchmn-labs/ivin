@@ -34,6 +34,8 @@ import { DiffText } from "../core/components/file-changes/diff-text.tsx"
 import { SessionMarkdown } from "../modules/file/ui/session-markdown.tsx"
 import { SettingList, SettingRow } from "../modules/setting/ui/setting-row.tsx"
 import { SessionCardTrigger } from "../modules/session/ui/session-card.tsx"
+import { ReferenceChip } from "../core/components/reference-chip/reference-chip.tsx"
+import { ReferenceSummary } from "../core/components/reference-chip/reference-summary.tsx"
 import { PluginProjectMark } from "../modules/project/ui/plugin-project-mark.tsx"
 import { RelativeTime } from "../modules/session/ui/relative-time.tsx"
 import { SessionMark } from "../modules/session/ui/session-mark.tsx"
@@ -104,6 +106,8 @@ export const hostComponents = {
   StatusTile,
   Pill,
   SessionCardTrigger,
+  ReferenceChip,
+  ReferenceSummary,
   Select,
   SettingRow,
   SettingList,

@@ -1,0 +1,45 @@
+.iv-reference-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  padding: 0 var(--iv-space-1);
+  border-radius: var(--iv-radius-sm);
+  background: color-mix(in srgb, var(--iv-tone) 13%, transparent);
+  color: var(--iv-tone);
+  font-weight: var(--iv-weight-medium);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Out of baseline alignment, so the chip's text sits on the line's baseline. */
+.iv-reference-chip > :first-child {
+  align-self: center;
+}
+
+.iv-reference-chip:hover {
+  background: color-mix(in srgb, var(--iv-tone) 22%, transparent);
+}
+
+.iv-reference-chip:focus-visible {
+  outline: 2px solid var(--iv-accent);
+}
+
+.iv-reference-card {
+  width: 360px;
+  max-width: calc(100vw - 16px);
+  padding: var(--iv-space-3);
+  border: 1px solid var(--iv-border-strong);
+  border-radius: var(--iv-radius-md);
+  background: var(--iv-bg-raised);
+  box-shadow: var(--iv-shadow-overlay);
+  transition:
+    opacity var(--iv-duration-fast) var(--iv-ease-out),
+    transform var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-reference-card[data-starting-style],
+.iv-reference-card[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.97);
+}

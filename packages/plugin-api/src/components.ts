@@ -8,6 +8,7 @@ import type {
   RunOption,
   RunOptions,
   Session,
+  UtcDateTime,
 } from "./types.ts"
 import { useHost } from "./host-context.ts"
 import type { ChangeKind, Draft, SessionLocationLabel } from "./host-context.ts"
@@ -239,13 +240,18 @@ export interface ListRowProps {
   // Opens in the browser on a click, under a pointer cursor; `onSelect` is not called.
   readonly href?: string
   readonly leading?: ReactNode
-  readonly title: ReactNode
+  // Required unless `body` is given.
+  readonly title?: ReactNode
+  // In place of `leading`, `title` and `subtitle`: a block drawn as it is, such as a `ReferenceSummary`.
+  readonly body?: ReactNode
   readonly subtitle?: ReactNode
   readonly meta?: ReactNode
   // At the end of the subtitle line, with `meta` at the end of the title line; before `meta` on a row with no subtitle.
   readonly subtitleMeta?: ReactNode
   readonly selected?: boolean
   readonly attention?: boolean
+  // In a hairline frame, so rows of several lines stay apart from each other.
+  readonly framed?: boolean
   readonly onSelect?: () => void
   readonly actions?: ReactNode
   // Opens at the pointer on a right click on the row.
@@ -807,6 +813,39 @@ export interface PillProps {
   readonly children: ReactNode
 }
 
+// A reference written in a message, such as an issue's number, drawn as a chip that opens `href` and shows `card` after a hover.
+export interface ReferenceChipProps {
+  readonly icon: IconName
+  readonly tone: Tone
+  readonly label: string
+  readonly href: string
+  readonly card: ReferenceCard
+}
+
+export interface ReferenceCard {
+  // Where the reference lives, such as "acme/widgets · #45".
+  readonly source: string
+  // Said by the chip's icon in the card, such as "Open" or "Merged".
+  readonly state: string
+  readonly title: string
+  // Plain text, cut at three lines.
+  readonly excerpt?: string
+  readonly author?: string
+  readonly updatedAt?: UtcDateTime
+  readonly tags?: ReadonlyArray<string>
+}
+
+// What a reference card shows, as a block of its own, such as a pull request's row in the session card.
+export interface ReferenceSummaryProps {
+  readonly icon: IconName
+  readonly tone: Tone
+  readonly card: ReferenceCard
+  // Rows closer together, for a list of them.
+  readonly compact?: boolean
+  // Pills after the card's rows.
+  readonly children?: ReactNode
+}
+
 // Opens the session's card after a hover on its child, on the right of a row or under a tab; one card per place moves between triggers.
 export interface SessionCardTriggerProps {
   readonly session: Session
@@ -888,6 +927,8 @@ export interface HostComponents {
   readonly StatusTile: ComponentType<StatusTileProps>
   readonly Pill: ComponentType<PillProps>
   readonly SessionCardTrigger: ComponentType<SessionCardTriggerProps>
+  readonly ReferenceChip: ComponentType<ReferenceChipProps>
+  readonly ReferenceSummary: ComponentType<ReferenceSummaryProps>
   readonly Select: ComponentType<SelectProps>
   readonly SettingRow: ComponentType<SettingRowProps>
   readonly SettingList: ComponentType<SettingListProps>
@@ -949,6 +990,8 @@ export const TerminalScreen = hostComponent((c) => c.TerminalScreen)
 export const StatusTile = hostComponent((c) => c.StatusTile)
 export const Pill = hostComponent((c) => c.Pill)
 export const SessionCardTrigger = hostComponent((c) => c.SessionCardTrigger)
+export const ReferenceChip = hostComponent((c) => c.ReferenceChip)
+export const ReferenceSummary = hostComponent((c) => c.ReferenceSummary)
 export const Select = hostComponent((c) => c.Select)
 export const SettingRow = hostComponent((c) => c.SettingRow)
 export const SettingList = hostComponent((c) => c.SettingList)

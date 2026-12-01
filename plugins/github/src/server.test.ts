@@ -582,6 +582,56 @@ test("the accounts gh knows are listed, and a gh that cannot run is an error", a
   })
 })
 
+const referenceSession = (replies: Start["replies"]) =>
+  startPlugin({
+    sessions: [makeSession("s1"), makeSession("s2")],
+    storage: { "branch:s1": { branch: null }, "branch:s2": { branch: null } },
+    replies: [REPO, ...(replies ?? [])],
+  })
+
+test("a reference to a number runs gh once while its answer is cached, for every session of the repository", async () => {
+  const plugin = await referenceSession([
+    [
+      "gh api repos/pchmn-labs/ivin/issues/45",
+      JSON.stringify({
+        number: 45,
+        title: "Ideas",
+        html_url: "https://github.com/pchmn-labs/ivin/issues/45",
+        state: "open",
+      }),
+    ],
+  ])
+  const [first] = await Promise.all([
+    plugin.runCommand("github.reference", { sessionId: "s1", number: 45 }),
+    plugin.runCommand("github.reference", { sessionId: "s1", number: 45 }),
+  ])
+  await plugin.runCommand("github.reference", { sessionId: "s2", number: 45 })
+  expect(first).toMatchObject({ kind: "issue", state: "open", repo: "pchmn-labs/ivin" })
+  expect(plugin.calls.filter((c) => c.args[0] === "api")).toHaveLength(1)
+})
+
+test("a number the repository does not have is null, and cached too", async () => {
+  const plugin = await referenceSession([
+    ["gh api", { exitCode: 1, stderr: "gh: Not Found (HTTP 404)" }],
+  ])
+  expect(await plugin.runCommand("github.reference", { sessionId: "s1", number: 9 })).toBeNull()
+  expect(await plugin.runCommand("github.reference", { sessionId: "s1", number: 9 })).toBeNull()
+  expect(plugin.calls.filter((c) => c.args[0] === "api")).toHaveLength(1)
+})
+
+test("a failed lookup is not cached, so the next one runs gh again", async () => {
+  const plugin = await referenceSession([
+    ["gh api", { exitCode: 1, stderr: "error connecting to api.github.com" }],
+  ])
+  await expect(
+    plugin.runCommand("github.reference", { sessionId: "s1", number: 9 }),
+  ).rejects.toThrow()
+  await expect(
+    plugin.runCommand("github.reference", { sessionId: "s1", number: 9 }),
+  ).rejects.toThrow()
+  expect(plugin.calls.filter((c) => c.args[0] === "api")).toHaveLength(2)
+})
+
 test("the references list every state of the repository's issues and pull requests, newest first, once while cached", async () => {
   const open = JSON.stringify([
     { number: 7, title: "Crash on start", state: "OPEN", updatedAt: "2026-11-03T10:00:00Z" },

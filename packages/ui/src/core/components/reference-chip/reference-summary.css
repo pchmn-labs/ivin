@@ -1,0 +1,60 @@
+.iv-reference-summary {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--iv-space-2);
+  color: var(--iv-text);
+  font-size: var(--iv-text-sm);
+  font-weight: var(--iv-weight-regular);
+  line-height: var(--iv-text-sm-lh);
+  white-space: normal;
+}
+
+.iv-reference-summary[data-compact] {
+  gap: var(--iv-space-1);
+}
+
+.iv-reference-summary__head {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+}
+
+.iv-reference-summary__source {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--iv-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iv-reference-summary__title {
+  font-size: var(--iv-text-md);
+  line-height: var(--iv-text-md-lh);
+  font-weight: var(--iv-weight-semibold);
+}
+
+.iv-reference-summary__excerpt {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--iv-text-muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.iv-reference-summary__byline {
+  color: var(--iv-text-faint);
+}
+
+/* A pill has no leading, so the gap above it matches the gap between two lines of text. */
+.iv-reference-summary__pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--iv-space-1);
+  margin-top: var(--iv-space-1);
+}
+
+.iv-reference-summary[data-compact] .iv-reference-summary__pills {
+  margin-top: var(--iv-space-half);
+}

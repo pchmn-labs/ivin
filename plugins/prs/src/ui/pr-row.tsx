@@ -4,27 +4,15 @@ import {
   IconButton,
   ListRow,
   Pill,
-  RelativeTime,
-  Stack,
-  StatusTile,
-  Text,
+  ReferenceSummary,
   useRemoveAnnotation,
   type ActionFailure,
 } from "@ivin/plugin-api/ui"
-import { fallbackTitle, parsePrUrl, pillsOf, repoName, tileOf, type Pr } from "../rules/prs.ts"
+import { fallbackTitle, parsePrUrl, pillsOf, tileOf, type Pr } from "../rules/prs.ts"
 
-function Subtitle({ pr }: { pr: Pr }) {
+const sourceOf = (pr: Pr) => {
   const parsed = parsePrUrl(pr.url)
-  const at = pr.activityAt === undefined ? Number.NaN : Date.parse(pr.activityAt)
-  return (
-    <Text size="xs" tone="faint" truncate>
-      {parsed !== undefined && (
-        <Text size="xs" mono>{`${repoName(parsed.repo)} #${parsed.number}`}</Text>
-      )}
-      {parsed !== undefined && !Number.isNaN(at) && " · "}
-      {!Number.isNaN(at) && <RelativeTime at={{ epochMilliseconds: at }} />}
-    </Text>
-  )
+  return parsed === undefined ? pr.url : `${parsed.repo} · #${parsed.number}`
 }
 
 export function PrRow({ pr }: { pr: Pr }) {
@@ -44,12 +32,37 @@ export function PrRow({ pr }: { pr: Pr }) {
   }
 
   const tile = tileOf([pr])
+  const at = pr.activityAt === undefined ? Number.NaN : Date.parse(pr.activityAt)
   return (
     <ListRow
       href={pr.url}
-      leading={<StatusTile {...tile} />}
-      title={<Text weight="medium">{pr.title ?? fallbackTitle(pr.url)}</Text>}
-      subtitle={<Subtitle pr={pr} />}
+      framed
+      body={
+        <ReferenceSummary
+          icon={tile.icon}
+          tone={tile.tone}
+          compact
+          card={{
+            source: sourceOf(pr),
+            state: tile.label,
+            title: pr.title ?? fallbackTitle(pr.url),
+            ...(!Number.isNaN(at) && { updatedAt: { epochMilliseconds: at } }),
+          }}
+        >
+          {pills.length === 0
+            ? undefined
+            : pills.map((pill) => (
+                <Pill
+                  key={pill.text}
+                  tone={pill.tone}
+                  {...(pill.icon !== undefined && { icon: pill.icon })}
+                  {...(pill.status !== undefined && { status: pill.status })}
+                >
+                  {pill.text}
+                </Pill>
+              ))}
+        </ReferenceSummary>
+      }
       actions={
         <IconButton
           icon="x"
@@ -58,30 +71,12 @@ export function PrRow({ pr }: { pr: Pr }) {
           onClick={() => void remove()}
         />
       }
-      {...((pills.length > 0 || failure !== undefined) && {
+      {...(failure !== undefined && {
         below: (
-          <Stack gap={1}>
-            {pills.length > 0 && (
-              <Stack direction="row" gap={1} wrap>
-                {pills.map((pill) => (
-                  <Pill
-                    key={pill.text}
-                    tone={pill.tone}
-                    {...(pill.icon !== undefined && { icon: pill.icon })}
-                    {...(pill.status !== undefined && { status: pill.status })}
-                  >
-                    {pill.text}
-                  </Pill>
-                ))}
-              </Stack>
-            )}
-            {failure !== undefined && (
-              <ErrorMessage
-                message={failure.text}
-                {...(failure.retryable && { onRetry: () => void remove() })}
-              />
-            )}
-          </Stack>
+          <ErrorMessage
+            message={failure.text}
+            {...(failure.retryable && { onRetry: () => void remove() })}
+          />
         ),
       })}
     />

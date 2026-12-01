@@ -10,11 +10,13 @@ export function ListRow({
   href,
   leading,
   title,
+  body,
   subtitle,
   meta,
   subtitleMeta,
   selected = false,
   attention = false,
+  framed = false,
   onSelect,
   actions,
   contextMenu,
@@ -25,37 +27,40 @@ export function ListRow({
 }: ListRowProps) {
   const metaSpan = (node: ReactNode) =>
     node === undefined ? null : <span className="iv-list-row__meta">{node}</span>
-  const content = (
-    <>
-      {leading === undefined ? null : <span className="iv-list-row__leading">{leading}</span>}
-      {subtitle === undefined ? (
-        <>
-          <span className="iv-list-row__title">{title}</span>
-          {metaSpan(subtitleMeta)}
-          {metaSpan(meta)}
-        </>
-      ) : subtitleMeta === undefined ? (
-        <>
-          <span className="iv-list-row__text">
+  const content =
+    body !== undefined ? (
+      <span className="iv-list-row__body">{body}</span>
+    ) : (
+      <>
+        {leading === undefined ? null : <span className="iv-list-row__leading">{leading}</span>}
+        {subtitle === undefined ? (
+          <>
             <span className="iv-list-row__title">{title}</span>
-            <span className="iv-list-row__subtitle">{subtitle}</span>
-          </span>
-          {metaSpan(meta)}
-        </>
-      ) : (
-        <span className="iv-list-row__text">
-          <span className="iv-list-row__text-line">
-            <span className="iv-list-row__title">{title}</span>
-            {metaSpan(meta)}
-          </span>
-          <span className="iv-list-row__text-line">
-            <span className="iv-list-row__subtitle">{subtitle}</span>
             {metaSpan(subtitleMeta)}
+            {metaSpan(meta)}
+          </>
+        ) : subtitleMeta === undefined ? (
+          <>
+            <span className="iv-list-row__text">
+              <span className="iv-list-row__title">{title}</span>
+              <span className="iv-list-row__subtitle">{subtitle}</span>
+            </span>
+            {metaSpan(meta)}
+          </>
+        ) : (
+          <span className="iv-list-row__text">
+            <span className="iv-list-row__text-line">
+              <span className="iv-list-row__title">{title}</span>
+              {metaSpan(meta)}
+            </span>
+            <span className="iv-list-row__text-line">
+              <span className="iv-list-row__subtitle">{subtitle}</span>
+              {metaSpan(subtitleMeta)}
+            </span>
           </span>
-        </span>
-      )}
-    </>
-  )
+        )}
+      </>
+    )
   const line = (
     <div className="iv-list-row__line">
       {href === undefined ? (
@@ -85,6 +90,7 @@ export function ListRow({
       className="iv-list-row"
       data-selected={selected || undefined}
       data-attention={attention || undefined}
+      data-framed={framed || undefined}
       data-testid={testId}
     >
       {contextMenu === undefined ? line : <ContextMenu items={contextMenu}>{line}</ContextMenu>}

@@ -334,7 +334,7 @@ try {
     written.find((path) => path.endsWith("-trust-project.png"))!,
     "/tmp/ivin-shot/empty-orders.png",
   )
-  await sendMessage(window, "The order list crashes on an empty page, can you fix it?")
+  await sendMessage(window, "The order list crashes on an empty page (#49), can you fix it?")
   await window
     .getByTestId("transcript")
     .getByText("pnpm test src/orders", { exact: false })
@@ -344,6 +344,11 @@ try {
   await scrollUpTo(window.getByText(/^Worked for/).last())
   await window.waitForTimeout(300)
   await shoot("turn-folded")
+  await window.getByRole("link", { name: "Issue #49" }).first().hover()
+  await window.getByLabel("The order list crashes on an empty page").waitFor()
+  await window.waitForTimeout(300)
+  await shoot("issue-reference")
+  await window.mouse.move(0, 400)
   await window
     .getByTestId("transcript")
     .getByText("export function OrderList({", { exact: false })
@@ -410,6 +415,10 @@ try {
   await prTab.hover()
   await window.waitForTimeout(200)
   await shoot("tab-pr-badge-hover")
+  await window.getByTestId("session-card").waitFor()
+  await window.waitForTimeout(300)
+  await shoot("tab-pr-card")
+  await window.mouse.move(0, 400)
   await prTab.click()
   await window.getByTestId("question-sheet").waitFor()
   await window.waitForTimeout(300)

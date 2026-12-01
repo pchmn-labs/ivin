@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Lists issues and pull requests for the composer's `#`; any other call fails as on a folder with no GitHub remote.
+// Lists issues and pull requests for the composer's `#`, reads issue #49 and pull requests for the transcript's chips and the session card; any other call fails as on a folder with no GitHub remote.
 const args = process.argv.slice(2)
 const print = (value) => process.stdout.write(`${JSON.stringify(value)}\n`)
 const ago = (hours) => new Date(Date.now() - hours * 3_600_000).toISOString()
@@ -58,6 +58,30 @@ if (args[0] === "repo" && args[1] === "view") {
     owner: { login: "acme" },
     defaultBranchRef: { name: "main" },
     nameWithOwner: "acme/shop",
+  })
+} else if (args[0] === "api" && (args[1] ?? "").endsWith("/issues/49")) {
+  print({
+    number: 49,
+    title: "The order list crashes on an empty page",
+    html_url: "https://github.com/acme/shop/issues/49",
+    state: "open",
+    body: "Opening **Orders** on a fresh account shows a blank screen.\n\n- Sign up\n- Open Orders",
+    user: { login: "octo" },
+    updated_at: ago(3),
+    labels: [{ name: "bug" }, { name: "needs-triage" }],
+  })
+} else if (args[0] === "pr" && args[1] === "view") {
+  print({
+    state: "OPEN",
+    isDraft: false,
+    title: "Count the files",
+    statusCheckRollup: [
+      { __typename: "CheckRun", name: "test", status: "COMPLETED", conclusion: "SUCCESS" },
+    ],
+    reviewDecision: "APPROVED",
+    mergeable: "MERGEABLE",
+    mergeStateStatus: "CLEAN",
+    updatedAt: ago(1),
   })
 } else if (args[0] === "issue" && args[1] === "list") {
   print(issues[state] ?? [])

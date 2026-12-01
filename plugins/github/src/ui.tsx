@@ -1,9 +1,13 @@
 import { lazy } from "react"
 import { defineUi } from "@ivin/plugin-api/ui"
+import { ISSUE_REFERENCE } from "./rules/issue-reference.ts"
 import { useReferenceCompletion } from "./hooks/use-reference-completion.tsx"
 
 const SettingsSection = lazy(() =>
   import("./ui/settings-section.tsx").then((m) => ({ default: m.SettingsSection })),
+)
+const IssueReferenceChip = lazy(() =>
+  import("./ui/issue-reference-chip.tsx").then((m) => ({ default: m.IssueReferenceChip })),
 )
 const RefreshOnFocus = lazy(() =>
   import("./ui/refresh-prs.tsx").then((m) => ({ default: m.RefreshOnFocus })),
@@ -16,5 +20,6 @@ export const activate = defineUi((ctx) => {
   ctx.slots.add("settings.section", SettingsSection, { name: "settings" })
   ctx.slots.add("window.overlay", RefreshOnFocus, { name: "refreshOnFocus" })
   ctx.slots.add("session.card", RefreshOnCardOpen, { name: "refreshOnCardOpen" })
+  ctx.textReferences.add({ pattern: ISSUE_REFERENCE, component: IssueReferenceChip })
   ctx.completions.add(useReferenceCompletion)
 })

@@ -7,7 +7,13 @@ import { reportPluginFailureAtom } from "../modules/plugin/atoms/report-plugin-f
 import { visibleContributions } from "../modules/plugin/rules/visible-contributions.ts"
 
 export class ContributionBoundary extends Component<
-  { pluginId: string; children: ReactNode; quiet?: boolean; onError: (error: unknown) => void },
+  {
+    pluginId: string
+    children: ReactNode
+    quiet?: boolean
+    fallback?: ReactNode
+    onError: (error: unknown) => void
+  },
   { failed: boolean }
 > {
   override state = { failed: false }
@@ -23,6 +29,7 @@ export class ContributionBoundary extends Component<
 
   override render() {
     if (!this.state.failed) return this.props.children
+    if (this.props.fallback !== undefined) return this.props.fallback
     if (this.props.quiet) return null
     return <PluginFailureMessage pluginId={this.props.pluginId} />
   }

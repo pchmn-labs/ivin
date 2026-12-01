@@ -31,6 +31,21 @@ export const fileIconsAtom = Atom.readable((get): ReadonlyArray<FileIcon> =>
   get(fileIconContributionsAtom).map((contribution) => contribution.icon),
 )
 
+export interface TextReferenceContribution {
+  readonly pluginId: string
+  readonly pattern: RegExp
+  readonly component: unknown
+}
+
+export const textReferencesAtom = Atom.make<ReadonlyArray<TextReferenceContribution>>([]).pipe(
+  Atom.keepAlive,
+)
+
+// Kept alive so the array keeps its identity, which every block of every answer is memoized on.
+export const textReferencePatternsAtom = Atom.readable((get): ReadonlyArray<RegExp> =>
+  get(textReferencesAtom).map((reference) => reference.pattern),
+).pipe(Atom.keepAlive)
+
 export const completionContributionsAtom = Atom.make<
   ReadonlyArray<{ readonly id: string; readonly pluginId: string; readonly use: CompletionSource }>
 >([]).pipe(Atom.keepAlive)

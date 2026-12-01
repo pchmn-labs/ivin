@@ -13,6 +13,7 @@ import { leadingAgentCommand } from "../rules/leading-agent-command.ts"
 import { messageParts } from "../rules/message-parts.ts"
 import { AgentCommandPreview } from "./agent-command-preview.tsx"
 import { ImageMarker } from "./image-marker.tsx"
+import { ReferencedText } from "./text-reference.tsx"
 import { PastedMarker, PastedTile, useOpenPastedText } from "./pasted-text.tsx"
 import { useOpenSessionImage } from "./message-images.tsx"
 import "./message-images.css"
@@ -73,11 +74,11 @@ export function MessageText({ sessionId, text, images }: MessageTextProps) {
 
 function TextPart({ sessionId, text, first }: { sessionId: string; text: string; first: boolean }) {
   const command = first ? leadingAgentCommand(text) : null
-  if (command === null) return text
+  if (command === null) return <ReferencedText sessionId={sessionId} text={text} />
   return (
     <>
       <SentAgentCommand sessionId={sessionId} name={command} />
-      {text.slice(command.length)}
+      <ReferencedText sessionId={sessionId} text={text.slice(command.length)} />
     </>
   )
 }

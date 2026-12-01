@@ -181,8 +181,6 @@ export const parsePrUrl = (
     : { repo: match[1], number: match[2] }
 }
 
-export const repoName = (repo: string) => repo.slice(repo.lastIndexOf("/") + 1)
-
 export const fallbackTitle = (url: string) => {
   const parsed = parsePrUrl(url)
   return parsed === undefined ? url : `${parsed.repo}#${parsed.number}`

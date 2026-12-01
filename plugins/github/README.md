@@ -1,6 +1,6 @@
 # github
 
-The built-in plugin that knows GitHub. Its server half (`src/server.ts`) finds each session's pull requests and writes them as `pr` annotations in namespace `github`; the `prs` plugin shows them. Its UI half is the settings section where each project picks its `gh` account, and the composer's `#` completion.
+The built-in plugin that knows GitHub. Its server half (`src/server.ts`) finds each session's pull requests and writes them as `pr` annotations in namespace `github`; the `prs` plugin shows them. Its UI half is the settings section where each project picks its `gh` account, the composer's `#` completion, and the chip that `#45` becomes in the transcript.
 
 ## Where a session's PRs come from
 
@@ -14,6 +14,10 @@ The built-in plugin that knows GitHub. Its server half (`src/server.ts`) finds e
 The UI half adds a completion with `ctx.completions.add` (`src/hooks/use-reference-completion.tsx`): typing `#` at the start of the draft or after a space opens the completion sheet on the project's issues and pull requests. The `github.references` command (`{ sessionId }`) runs four `gh` lists on the repository of `gh repo view`: open issues, closed issues, open pull requests, and closed pull requests (which holds the merged ones), at most 100 each, newest first, kept 2 minutes per repository. A repository whose issues are turned off lists only its pull requests. A folder with no GitHub repository opens no sheet.
 
 The sheet's head holds the Open, Closed and Merged toggles, Open alone at first; the choice holds for every composer until the app quits. Each toggle counts what matches the letters typed, with a `+` when a list reached its limit (`rules/references.ts`). Digits match the start of the number, letters every word of the title. A row shows the state's icon and colour, `#<number>`, the title and Issue or PR; picking it puts `#<number> `.
+
+## References in the transcript
+
+`#<number>` in a user's message or an agent's answer (`ISSUE_REFERENCE`, `rules/issue-reference.ts`) goes through the `textReferences` contribution to `ui/issue-reference-chip.tsx`. It asks the `github.reference` command (`{ sessionId, number }`), which runs `gh api repos/<repo>/issues/<number>` on the session's repository and answers the issue or pull request (kind, state, title, start of the body, author, last update, labels), or null for a number the repository does not have or a folder with no GitHub repository. The server keeps each answer 5 minutes per repository and number, null ones too, and runs four lookups at a time; a failed `gh` is not kept. The UI keeps each answer 5 minutes per session and number, and asks again a minute after a failure. Until an answer arrives, and for null, the text stays as it is.
 
 ## Poll keys
 

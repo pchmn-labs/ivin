@@ -6,6 +6,10 @@
   transition: background-color var(--iv-duration-fast) var(--iv-ease-out);
 }
 
+.iv-list-row[data-framed] {
+  border: 1px solid var(--iv-border);
+}
+
 .iv-list-row:hover {
   background: var(--iv-bg-hover);
 }
@@ -34,6 +38,24 @@
   display: flex;
   gap: var(--iv-space-1);
   padding: 0 var(--iv-space-2) var(--iv-space-2) var(--iv-space-9);
+}
+
+.iv-list-row__body {
+  flex: 1;
+  min-width: 0;
+  padding: var(--iv-space-2) 0;
+}
+
+.iv-list-row[data-framed] .iv-list-row__main {
+  padding: 0 var(--iv-space-3);
+}
+
+.iv-list-row[data-framed] .iv-list-row__body {
+  padding: var(--iv-space-3) 0;
+}
+
+.iv-list-row:has(> .iv-list-row__line .iv-list-row__body) > .iv-list-row__below {
+  padding-left: var(--iv-space-2);
 }
 
 .iv-list-row__main {

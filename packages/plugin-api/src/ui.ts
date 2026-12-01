@@ -208,6 +208,18 @@ export interface FileIconRow {
   readonly open: boolean
 }
 
+export interface TextReferenceProps {
+  // What the pattern matched; the component shows it as it is until it knows better.
+  readonly text: string
+  readonly sessionId: string
+}
+
+export interface TextReference {
+  // Never matches inside code or a link. Its flags are kept, with `g` added.
+  readonly pattern: RegExp
+  readonly component: ComponentType<TextReferenceProps>
+}
+
 // Null leaves the row to the next `fileIcons` contribution, then to the `Tree`'s own icon.
 export type FileIcon = (row: FileIconRow) => ReactNode | null
 
@@ -284,6 +296,10 @@ export interface UiContext {
   // The icon of each row of the Files tab's tree; an `<img>` is drawn at `--iv-tree-icon-size`.
   readonly fileIcons: {
     add: (icon: FileIcon) => void
+  }
+  // Draws each match of `pattern` in the text of the user's messages and the agent's answers.
+  readonly textReferences: {
+    add: (reference: TextReference) => void
   }
   // A hook the composer's message field calls on each render; undefined opens nothing.
   readonly completions: {
