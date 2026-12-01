@@ -3,7 +3,7 @@
   flex: none;
   align-items: center;
   gap: var(--iv-space-half);
-  padding: var(--iv-space-1) var(--iv-space-2);
+  padding: var(--iv-space-1) var(--iv-space-2) var(--iv-space-1) var(--iv-space-1);
   border-top: 1px solid var(--iv-border);
 }
 
