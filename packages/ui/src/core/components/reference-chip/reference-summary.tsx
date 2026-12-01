@@ -9,7 +9,8 @@ export type { ReferenceSummaryProps }
 
 export function ReferenceSummary({ icon, tone, card, compact, children }: ReferenceSummaryProps) {
   const timeInHead = compact === true && card.updatedAt !== undefined
-  const byline = card.author !== undefined || (card.updatedAt !== undefined && !timeInHead)
+  const bylineTime = card.updatedAt !== undefined && !timeInHead
+  const byline = card.author !== undefined || bylineTime
   return (
     <span className="iv-reference-summary" data-compact={compact || undefined}>
       <span className="iv-reference-summary__head">
@@ -28,8 +29,8 @@ export function ReferenceSummary({ icon, tone, card, compact, children }: Refere
       {byline && (
         <span className="iv-reference-summary__byline">
           {card.author}
-          {card.author !== undefined && card.updatedAt !== undefined && !timeInHead && " · "}
-          {card.updatedAt !== undefined && !timeInHead && (
+          {card.author !== undefined && bylineTime && " · "}
+          {bylineTime && (
             <>
               Updated <RelativeTime at={card.updatedAt} />
             </>

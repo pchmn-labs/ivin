@@ -10,4 +10,5 @@ test("a path under a macOS or Linux home starts with ~", () => {
 test("any other path stays as it is", () => {
   expect(homeRelative("/opt/work/ivin")).toBe("/opt/work/ivin")
   expect(homeRelative("/Users")).toBe("/Users")
+  expect(homeRelative("/Users/Shared/ivin")).toBe("/Users/Shared/ivin")
 })

@@ -62,7 +62,7 @@
 }
 
 .iv-reference-summary[data-compact] .iv-reference-summary__title {
-  margin: var(--iv-space-half) 0;
+  margin-bottom: var(--iv-space-half);
 }
 
 .iv-reference-summary[data-compact] .iv-reference-summary__pills {

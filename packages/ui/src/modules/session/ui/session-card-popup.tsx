@@ -13,8 +13,8 @@ import { shownRunOptions } from "../rules/run-options.ts"
 import type { Place } from "./session-card.tsx"
 
 function Summary({ session }: { session: Session }) {
-  const server = AsyncResult.getOrElse(useAtomValue(getHarnessAtom), () => null)
-  const offered = server?.id === session.harness ? server.runOptions : null
+  const harness = AsyncResult.getOrElse(useAtomValue(getHarnessAtom), () => null)
+  const offered = harness?.id === session.harness ? harness.runOptions : null
   const folder = homeRelative(session.workingFolder)
   return (
     <div className="iv-session-card__summary">

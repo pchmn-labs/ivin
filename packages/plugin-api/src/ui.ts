@@ -163,7 +163,7 @@ export interface SlotProps {
   "session.corner": { readonly sessionId: string }
   // After the session's title, on its sidebar row and on its tab.
   "session.badge": { readonly session: Session }
-  // A section of the card that opens after a hover on the session's row or tab; the card stays closed while no section renders.
+  // A section of the card that opens after a hover on the session's row or tab, under the session's summary.
   "session.card": { readonly session: Session }
 }
 export type SlotName = keyof SlotProps

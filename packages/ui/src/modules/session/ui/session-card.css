@@ -37,7 +37,7 @@
   transform: scale(0.97);
 }
 
-/* Hidden, not removed: the popup keeps its size for the next session whose sections show. */
+/* Hidden, not removed: the popup keeps its size for the next session it shows. */
 .iv-session-card:not(:has(.iv-session-card__sections:not(:empty, [data-previous] *))) {
   visibility: hidden;
 }
@@ -102,7 +102,7 @@
   white-space: nowrap;
 }
 
-/* Cut at the start, so a long path keeps the folder it ends in. */
+/* rtl puts the ellipsis at the start; the inner span keeps the path reading left to right. */
 .iv-session-card__path--tail {
   direction: rtl;
   text-align: left;
@@ -113,7 +113,6 @@
   unicode-bidi: embed;
 }
 
-/* A section's rows run edge to edge, apart by a hairline, as the session's own rows do not. */
 .iv-session-card .iv-list-section__rows {
   gap: 0;
 }
@@ -131,7 +130,6 @@
   padding: var(--iv-space-2) 0 10px;
 }
 
-/* The remove button takes the place of the time at the row's top-right corner. */
 .iv-session-card .iv-list-row__actions {
   position: absolute;
   top: var(--iv-space-1);
