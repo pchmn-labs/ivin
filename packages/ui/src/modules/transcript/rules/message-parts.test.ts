@@ -1,6 +1,7 @@
 import type { ImageRef } from "@ivin/contracts/transcript"
 import { expect, test } from "vitest"
 import { imageMarker, messageParts } from "./message-parts.ts"
+import { pastedBlock } from "@ivin/contracts/pasted-text"
 
 const shot: ImageRef = { id: "a", number: 3, mediaType: "image/png" }
 
@@ -21,4 +22,15 @@ test("a marker with no image stays text", () => {
 
 test("a marker is written as the agent reads it", () => {
   expect(imageMarker(12)).toBe("[Image #12]")
+})
+
+test("a pasted text is one part, and an image marker inside it stays text", () => {
+  const text = `a [Image #3] ${pastedBlock("[Image #3]\nraw")} b`
+  expect(messageParts(text, [shot])).toEqual([
+    { type: "text", text: "a " },
+    { type: "image", image: shot },
+    { type: "text", text: " " },
+    { type: "paste", text: "[Image #3]\nraw" },
+    { type: "text", text: " b" },
+  ])
 })

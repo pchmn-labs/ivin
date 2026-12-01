@@ -22,3 +22,11 @@ test("image markers are left out of the title, and a message of images alone giv
   )
   expect(titleFromMessage("[Image #1] [Image #2]")).toBe("")
 })
+
+test("a pasted text never makes the title: the title comes from what the user typed", () => {
+  const pasted = 'fix this <pasted-text chars="9">\none\ntwo\nx\n</pasted-text>'
+  expect(titleFromMessage(pasted)).toBe("fix this")
+  expect(titleFromMessage('<pasted-text chars="3">\nabc\n</pasted-text>\nwhy does it fail?')).toBe(
+    "why does it fail?",
+  )
+})

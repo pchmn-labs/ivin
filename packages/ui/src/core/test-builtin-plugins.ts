@@ -46,7 +46,10 @@ export const builtinPlugins: ReadonlyArray<UiPluginEntry> = [
   { manifest: githubPackage.ivin, activate: github.activate },
   { manifest: prsPackage.ivin, activate: prs.activate },
   { manifest: inactiveSessionsPackage.ivin, activate: inactiveSessions.activate },
-  { manifest: messagesPackage.ivin, activate: messages.activate },
+  {
+    manifest: { ...messagesPackage.ivin, views: builtinViews(messagesPackage.ivin.views) },
+    activate: messages.activate,
+  },
   { manifest: questionsPackage.ivin, activate: questions.activate },
   { manifest: sessionsPackage.ivin, activate: sessions.activate },
   {

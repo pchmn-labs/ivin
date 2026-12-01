@@ -28,10 +28,12 @@ import { ImagePreview } from "../../transcript/ui/image-preview.tsx"
 import { readImageFile } from "../adapters/read-image-file.ts"
 import { openSessionsAtom } from "../atoms/open-sessions.ts"
 import { chosenWordEnd, completionWord, pickedText, wordKey } from "../rules/completion-word.ts"
-import { draftImages, nextImageNumber } from "../rules/draft.ts"
+import { draftImages, draftPastes, nextImageNumber } from "../rules/draft.ts"
 import { HARNESSES } from "../rules/harnesses.ts"
 import { type ImageRefusal, imageRefusal, refusalMessage } from "../rules/image-refusal.ts"
 import { DraftImages } from "./draft-images.tsx"
+import { DraftPastes } from "./draft-pastes.tsx"
+import { useOpenPastedText } from "../../transcript/ui/pasted-text.tsx"
 import { type MessageEditorHandle, MessageEditor, carriesFiles } from "./message-editor.tsx"
 import "./message-field.css"
 
@@ -60,6 +62,8 @@ export function MessageField({
   const [preview, setPreview] = useState<{ image: DraftImage; anchor: HTMLElement } | null>(null)
   const [agentCommandAnchor, setAgentCommandAnchor] = useState<CardAnchor | null>(null)
   const [hoveredImage, setHoveredImage] = useAtom(hoveredImageAtom)
+  const [hotPaste, setHotPaste] = useState<number | null>(null)
+  const openPastedText = useOpenPastedText(sessionId)
   const openViewer = useAtomSet(imageViewerAtom)
   const session = useAtomValue(openSessionsAtom).find((s) => s.id === sessionId)
   const harness = session && HARNESSES[session.harness]
@@ -236,6 +240,13 @@ export function MessageField({
           editor.current?.removeImage(number)
         }}
       />
+      <DraftPastes
+        texts={draftPastes(draft)}
+        hot={hotPaste}
+        onHot={setHotPaste}
+        onOpen={(text) => void openPastedText(text)}
+        onRemove={(index) => editor.current?.removePaste(index)}
+      />
       <MessageEditor
         ref={editor}
         label={label}
@@ -243,6 +254,9 @@ export function MessageField({
         value={draft.text}
         images={draft.images}
         hotImageId={hoveredImage}
+        hotPaste={hotPaste}
+        onHoverPaste={setHotPaste}
+        onOpenPaste={(text) => void openPastedText(text)}
         agentCommandEnd={agentCommandEnd}
         onHoverAgentCommand={setAgentCommandAnchor}
         onChange={(next) => onDraftChange((current) => ({ ...current, text: next }))}

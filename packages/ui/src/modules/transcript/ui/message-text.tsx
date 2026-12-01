@@ -13,29 +13,61 @@ import { leadingAgentCommand } from "../rules/leading-agent-command.ts"
 import { messageParts } from "../rules/message-parts.ts"
 import { AgentCommandPreview } from "./agent-command-preview.tsx"
 import { ImageMarker } from "./image-marker.tsx"
+import { PastedMarker, PastedTile, useOpenPastedText } from "./pasted-text.tsx"
 import { useOpenSessionImage } from "./message-images.tsx"
 import "./message-images.css"
 
 export function MessageText({ sessionId, text, images }: MessageTextProps) {
   const openImage = useOpenSessionImage(sessionId)
+  const openPastedText = useOpenPastedText(sessionId)
+  const [hotPaste, setHotPaste] = useState<number | null>(null)
   const deletedIds = useAtomValue(deletedImageIdsAtom)
+  const parts = messageParts(text, images)
+  const pastes = parts.flatMap((part) => (part.type === "paste" ? [part.text] : []))
   return (
-    <p className="iv-message-text">
-      {messageParts(text, images).map((part, index) =>
-        part.type === "text" ? (
-          <TextPart key={index} sessionId={sessionId} text={part.text} first={index === 0} />
-        ) : (
-          <ImageMarker
-            key={index}
-            imageId={part.image.id}
-            number={part.image.number}
-            src={imageSrc(sessionId, part.image)}
-            deleted={isImageDeleted(part.image, deletedIds)}
-            onOpen={() => openImage(part.image.id)}
-          />
-        ),
+    <>
+      <p className="iv-message-text">
+        {parts.map((part, index) => {
+          if (part.type === "paste") {
+            const at = parts.slice(0, index).filter((before) => before.type === "paste").length
+            return (
+              <PastedMarker
+                key={index}
+                text={part.text}
+                hot={hotPaste === at}
+                onHot={(hot) => setHotPaste(hot ? at : null)}
+                onOpen={() => void openPastedText(part.text)}
+              />
+            )
+          }
+          return part.type === "text" ? (
+            <TextPart key={index} sessionId={sessionId} text={part.text} first={index === 0} />
+          ) : (
+            <ImageMarker
+              key={index}
+              imageId={part.image.id}
+              number={part.image.number}
+              src={imageSrc(sessionId, part.image)}
+              deleted={isImageDeleted(part.image, deletedIds)}
+              onOpen={() => openImage(part.image.id)}
+            />
+          )
+        })}
+      </p>
+      {pastes.length > 0 && (
+        <div className="iv-message-pastes">
+          {pastes.map((pasted, at) => (
+            <PastedTile
+              key={at}
+              text={pasted}
+              hot={hotPaste === at}
+              onHot={(hot) => setHotPaste(hot ? at : null)}
+              onOpen={() => void openPastedText(pasted)}
+            />
+          ))}
+        </div>
       )}
-    </p>
+    </>
   )
 }
 

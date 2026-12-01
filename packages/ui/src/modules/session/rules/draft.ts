@@ -1,5 +1,6 @@
 import type { Draft, DraftImage } from "@ivin/plugin-api/ui"
 import { imageMarker, messageParts } from "../../transcript/rules/message-parts.ts"
+import { pastedBlock, splitPastes } from "@ivin/contracts/pasted-text"
 
 export const emptyDraft: Draft = { text: "", images: [] }
 
@@ -9,6 +10,9 @@ export const draftImages = (draft: Draft): ReadonlyArray<DraftImage> => {
   )
   return [...new Set(marked)]
 }
+
+export const draftPastes = (draft: Draft): ReadonlyArray<string> =>
+  splitPastes(draft.text).flatMap((part) => (part.type === "paste" ? [part.text] : []))
 
 export const nextImageNumber = (lastImageNumber: number, draft: Draft) =>
   Math.max(lastImageNumber, ...draft.images.map((image) => image.number)) + 1
@@ -37,10 +41,16 @@ export const withUnreadMessages = (
     const unmarked = message.images.flatMap(({ number: old }) =>
       renumbered.has(old) && !message.text.includes(imageMarker(old)) ? [old] : [],
     )
-    const text = message.text.replace(/\[Image #(\d+)\]/g, (marker, old: string) => {
-      const next = renumbered.get(Number(old))
-      return next === undefined ? "" : imageMarker(next)
-    })
+    const text = splitPastes(message.text)
+      .map((part) =>
+        part.type === "paste"
+          ? pastedBlock(part.text)
+          : part.text.replace(/\[Image #(\d+)\]/g, (marker, old: string) => {
+              const next = renumbered.get(Number(old))
+              return next === undefined ? "" : imageMarker(next)
+            }),
+      )
+      .join("")
     return [text, ...unmarked.map((old) => imageMarker(renumbered.get(old)!))]
       .filter((part) => part !== "")
       .join(" ")

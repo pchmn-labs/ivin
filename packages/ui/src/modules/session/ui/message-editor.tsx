@@ -7,16 +7,23 @@ import {
   useRef,
 } from "react"
 import type { CardAnchor } from "../../transcript/ui/agent-command-card.tsx"
+import { innerOf } from "../../../core/components/icon/icon.tsx"
+import file from "@phosphor-icons/core/assets/regular/file.svg?raw"
 import { imageDataUrl } from "../../transcript/rules/image-url.ts"
 import { imageMarker, messageParts } from "../../transcript/rules/message-parts.ts"
+import { isBigPaste, pastedBlock } from "@ivin/contracts/pasted-text"
+import { pastedLabel } from "../../transcript/rules/pasted-text.ts"
 import type { DraftImage } from "@ivin/plugin-api/ui"
 import "../../transcript/ui/image-marker.css"
+import "../../transcript/ui/pasted-text.css"
 import "./message-editor.css"
 
 export interface MessageEditorHandle {
   // At `at` when it is still in the field, else at the caret, else at the end.
   readonly insertImages: (images: ReadonlyArray<DraftImage>, at: Range | null) => void
   readonly removeImage: (number: number) => void
+  // The `index`th pasted text of the field, counted from its start.
+  readonly removePaste: (index: number) => void
   readonly focus: () => void
   // Replaces the characters from `before` behind the caret to `after` past it, on the undo stack.
   readonly replaceAroundCaret: (before: number, after: number, text: string) => void
@@ -35,11 +42,14 @@ export interface MessageEditorProps {
   readonly label: string
   readonly placeholder: string
   readonly hotImageId: string | null
+  readonly hotPaste: number | null
   readonly agentCommandEnd: number | null
   readonly onHoverAgentCommand?: (anchor: CardAnchor | null) => void
   readonly onChange: (text: string) => void
   readonly onImageFiles: (files: ReadonlyArray<File>, at: Range | null) => void
   readonly onOpenImage: (imageId: string) => void
+  readonly onOpenPaste: (text: string) => void
+  readonly onHoverPaste: (index: number | null) => void
   readonly onHoverImage: (imageId: string | null, anchor: HTMLElement | null) => void
   // Where the caret is in `value`, or null while the field has no focus.
   readonly onCaret?: (caret: number | null) => void
@@ -64,6 +74,23 @@ const markerElement = (image: DraftImage) => {
   picture.alt = ""
   frame.append(picture)
   marker.append(frame, `#${image.number}`)
+  return marker
+}
+
+const pasteMarkerElement = (text: string) => {
+  const marker = document.createElement("span")
+  marker.className = "iv-paste-marker"
+  marker.contentEditable = "false"
+  marker.dataset.paste = text
+  marker.setAttribute("role", "img")
+  marker.setAttribute("aria-label", pastedLabel(text))
+  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg")
+  icon.setAttribute("viewBox", "0 0 256 256")
+  icon.setAttribute("fill", "currentColor")
+  icon.setAttribute("width", "12")
+  icon.setAttribute("height", "12")
+  icon.innerHTML = innerOf(file)
+  marker.append(icon, pastedLabel(text))
   return marker
 }
 
@@ -92,11 +119,18 @@ export const carriesFiles = (data: DataTransfer) => data.types.includes("Files")
 const markerOf = (target: EventTarget | null) =>
   target instanceof Element ? target.closest<HTMLElement>(".iv-image-marker") : null
 
+const pasteMarkerOf = (target: EventTarget | null) =>
+  target instanceof Element ? target.closest<HTMLElement>(".iv-paste-marker") : null
+
 const fill = (field: HTMLElement, text: string, images: ReadonlyArray<DraftImage>) => {
   const content = document.createDocumentFragment()
   for (const part of messageParts(text, images)) {
     if (part.type === "image") {
       content.append(markerElement(part.image))
+      continue
+    }
+    if (part.type === "paste") {
+      content.append(pasteMarkerElement(part.text))
       continue
     }
     part.text.split("\n").forEach((line, i) => {
@@ -116,6 +150,8 @@ const serialize = (node: Node, root: Node): string => {
     if (child.nodeType === Node.TEXT_NODE) text += (child.nodeValue ?? "").replace(/ /g, " ")
     else if (child instanceof HTMLElement && child.dataset.number !== undefined)
       text += imageMarker(Number(child.dataset.number))
+    else if (child instanceof HTMLElement && child.dataset.paste !== undefined)
+      text += pastedBlock(child.dataset.paste)
     else if (child.nodeName === "BR")
       text += node === root && i === node.childNodes.length - 1 ? "" : "\n"
     else if (child.nodeName === "DIV" || child.nodeName === "P")
@@ -152,11 +188,14 @@ export function MessageEditor({
   label,
   placeholder,
   hotImageId,
+  hotPaste,
   agentCommandEnd,
   onHoverAgentCommand,
   onChange,
   onImageFiles,
   onOpenImage,
+  onOpenPaste,
+  onHoverPaste,
   onHoverImage,
   onCaret,
   onKeyDown,
@@ -178,6 +217,12 @@ export function MessageEditor({
       marker.toggleAttribute("data-hot", marker.dataset.imageId === hotImageId)
     })
   }, [hotImageId, value])
+
+  useEffect(() => {
+    field.current?.querySelectorAll<HTMLElement>(".iv-paste-marker").forEach((marker, index) => {
+      marker.toggleAttribute("data-hot", index === hotPaste)
+    })
+  }, [hotPaste, value])
 
   useLayoutEffect(() => {
     // The hovered range points at nodes the redraw may have removed.
@@ -221,43 +266,60 @@ export function MessageEditor({
     return () => document.removeEventListener("selectionchange", report)
   })
 
-  useImperativeHandle(ref, () => ({
-    insertImages: (added, at) => {
-      const element = field.current
-      if (!element || added.length === 0) return
-      element.focus()
-      const range =
-        (at && element.contains(at.startContainer) ? at : null) ??
-        caret() ??
-        (() => {
-          const end = document.createRange()
-          end.selectNodeContents(element)
-          end.collapse(false)
-          return end
-        })()
-      select(range)
-      const lead = /^$|\s/.test(charAround(range, "before")) ? "" : " "
-      const trail = /^[\s ]/.test(charAround(range, "after")) ? "" : "&nbsp;"
-      const markers = added.map((image) => {
-        const marker = markerElement(image)
+  const insertMarkers = (markers: ReadonlyArray<HTMLElement>, at: Range | null) => {
+    const element = field.current
+    if (!element || markers.length === 0) return
+    element.focus()
+    const range =
+      (at && element.contains(at.startContainer) ? at : null) ??
+      caret() ??
+      (() => {
+        const end = document.createRange()
+        end.selectNodeContents(element)
+        end.collapse(false)
+        return end
+      })()
+    select(range)
+    const lead = /^$|\s/.test(charAround(range, "before")) ? "" : " "
+    const trail = /^[\s ]/.test(charAround(range, "after")) ? "" : "&nbsp;"
+    const html = markers
+      .map((marker) => {
         marker.dataset.inserted = ""
         return marker.outerHTML
       })
-      // execCommand keeps the insertion on the field's undo stack.
-      document.execCommand("insertHTML", false, lead + markers.join(" ") + trail)
-      // Chrome leaves the caret inside the text after a non-editable element.
-      const inserted = [...element.querySelectorAll<HTMLElement>("[data-inserted]")]
-      inserted.forEach((marker) => delete marker.dataset.inserted)
-      const last = inserted.at(-1)
-      if (last) {
-        const after = document.createRange()
-        const next = last.nextSibling
-        if (next?.nodeType === Node.TEXT_NODE && /^[\s ]/.test(next.nodeValue ?? ""))
-          after.setStart(next, 1)
-        else after.setStartAfter(last)
-        after.collapse(true)
-        select(after)
-      }
+      .join(" ")
+    // execCommand keeps the insertion on the field's undo stack.
+    document.execCommand("insertHTML", false, lead + html + trail)
+    // Chrome leaves the caret inside the text after a non-editable element.
+    const inserted = [...element.querySelectorAll<HTMLElement>("[data-inserted]")]
+    inserted.forEach((marker) => delete marker.dataset.inserted)
+    const last = inserted.at(-1)
+    if (last) {
+      const after = document.createRange()
+      const next = last.nextSibling
+      if (next?.nodeType === Node.TEXT_NODE && /^[\s ]/.test(next.nodeValue ?? ""))
+        after.setStart(next, 1)
+      else after.setStartAfter(last)
+      after.collapse(true)
+      select(after)
+    }
+    emit()
+  }
+
+  useImperativeHandle(ref, () => ({
+    insertImages: (added, at) => insertMarkers(added.map(markerElement), at),
+    removePaste: (index) => {
+      const element = field.current
+      const marker = element?.querySelectorAll<HTMLElement>(".iv-paste-marker")[index]
+      if (!element || !marker) return
+      element.focus()
+      const range = document.createRange()
+      range.selectNode(marker)
+      const next = marker.nextSibling
+      if (next?.nodeType === Node.TEXT_NODE && /^[  ]/.test(next.nodeValue ?? ""))
+        range.setEnd(next, 1)
+      select(range)
+      document.execCommand("delete")
       emit()
     },
     removeImage: (number) => {
@@ -344,8 +406,10 @@ export function MessageEditor({
         onPaste={(event) => {
           event.preventDefault()
           const files = [...event.clipboardData.files]
-          if (files.length > 0) onImageFiles(files, caret())
-          else document.execCommand("insertText", false, event.clipboardData.getData("text/plain"))
+          if (files.length > 0) return onImageFiles(files, caret())
+          const text = event.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n")
+          if (isBigPaste(text)) insertMarkers([pasteMarkerElement(text)], caret())
+          else document.execCommand("insertText", false, text)
         }}
         onDragOver={(event) => {
           if (carriesFiles(event.dataTransfer)) event.preventDefault()
@@ -361,6 +425,8 @@ export function MessageEditor({
         onClick={(event) => {
           const marker = markerOf(event.target)
           if (marker?.dataset.imageId) onOpenImage(marker.dataset.imageId)
+          const paste = pasteMarkerOf(event.target)
+          if (paste?.dataset.paste !== undefined) onOpenPaste(paste.dataset.paste)
         }}
         onMouseMove={(event) => {
           if (!onHoverAgentCommand) return
@@ -382,9 +448,16 @@ export function MessageEditor({
         onMouseOver={(event) => {
           const marker = markerOf(event.target)
           onHoverImage(marker?.dataset.imageId ?? null, marker)
+          const paste = pasteMarkerOf(event.target)
+          onHoverPaste(
+            paste && field.current
+              ? [...field.current.querySelectorAll(".iv-paste-marker")].indexOf(paste)
+              : null,
+          )
         }}
         onMouseLeave={() => {
           onHoverImage(null, null)
+          onHoverPaste(null)
           if (hoveringAgentCommand.current) onHoverAgentCommand?.(null)
           hoveringAgentCommand.current = false
         }}
