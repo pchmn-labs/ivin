@@ -7,7 +7,6 @@ import {
   useState,
 } from "react"
 import type { IconName, Tone } from "@ivin/plugin-api/ui"
-import record from "@phosphor-icons/core/assets/regular/record.svg?raw"
 import { Icon } from "../core/components/icon/icon.tsx"
 import { KeyHints } from "../core/components/key-hints/key-hints.tsx"
 import "../core/components/completion-sheet/completion-sheet.css"
@@ -133,7 +132,7 @@ const STATUSES: ReadonlyArray<{ id: Status; label: string }> = [
   { id: "merged", label: "Merged" },
 ]
 
-const LOOK: Record<Status, { issue: IconName | "issue-open"; pr: IconName; tone: Tone }> = {
+const LOOK: Record<Status, { issue: IconName; pr: IconName; tone: Tone }> = {
   open: { issue: "issue-open", pr: "git-pull-request", tone: "hue-0" },
   merged: { issue: "git-merge", pr: "git-merge", tone: "hue-3" },
   closed: { issue: "circle-check", pr: "git-pull-request-closed", tone: "hue-4" },
@@ -143,13 +142,12 @@ function StateIcon({ reference }: { reference: Ref }) {
   const look = LOOK[reference.state]
   const name = reference.kind === "issue" ? look.issue : look.pr
   return (
-    <span className="pt-state" data-tone={look.tone} aria-hidden>
-      {name === "issue-open" ? (
-        // oxlint-disable-next-line react/no-danger
-        <span className="pt-svg" dangerouslySetInnerHTML={{ __html: record }} />
-      ) : (
-        <Icon name={name} size={14} />
-      )}
+    <span
+      className="pt-state"
+      data-tone={reference.kind === "issue" && reference.state === "closed" ? "hue-3" : look.tone}
+      aria-hidden
+    >
+      <Icon name={name} size={14} />
     </span>
   )
 }
@@ -518,8 +516,66 @@ function Scene({
   )
 }
 
+// 4. Head rows under the Strip's row of chips.
+function HeadStripSheet({
+  items,
+  all,
+  query,
+  active,
+  selected,
+  onToggle,
+  onHover,
+  onPick,
+}: SheetProps) {
+  return (
+    <>
+      <div className="iv-completion-sheet__head">
+        <span>Issues and pull requests</span>
+        <KeyHints hints={HINTS} />
+      </div>
+      <div className="s-strip" role="group" aria-label="Statuses">
+        {STATUSES.map((status) => (
+          <Toggle
+            key={status.id}
+            status={status}
+            on={selected.includes(status.id)}
+            count={all.filter((r) => r.state === status.id && matches(r, query)).length}
+            onToggle={onToggle}
+            className="s-chip"
+          />
+        ))}
+      </div>
+      {items.length === 0 ? (
+        <Empty query={query} selected={selected} />
+      ) : (
+        <div className="iv-completion-sheet__list pt-list-compact" role="listbox">
+          {items.map((reference, index) => (
+            <div
+              key={`${reference.kind}${reference.number}`}
+              role="option"
+              aria-selected={index === active}
+              data-compact
+              className="iv-completion-sheet__option"
+              onMouseMove={() => onHover(index)}
+              onClick={() => onPick(reference)}
+            >
+              <span className="iv-completion-sheet__line">
+                <StateIcon reference={reference} />
+                <RefNumber value={reference.number} query={query} />
+                <span className="h-title">{reference.title}</span>
+                <span className="h-kind">{kindLabel(reference)}</span>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  )
+}
+
 export const VARIANTS: ReadonlyArray<{ name: string; render: () => ReactNode }> = [
   { name: "Head", render: () => <Scene Sheet={HeadSheet} /> },
   { name: "Strip", render: () => <Scene Sheet={StripSheet} /> },
   { name: "Grouped", render: () => <Scene Sheet={GroupedSheet} grouped /> },
+  { name: "Head + Strip", render: () => <Scene Sheet={HeadStripSheet} /> },
 ]
