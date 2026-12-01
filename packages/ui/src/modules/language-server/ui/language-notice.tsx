@@ -8,6 +8,7 @@ const NOTICES = {
     detail: "· needs TypeScript 7, or its dependencies installed",
   },
   stopped: { state: "stopped", detail: "· exited 3 times in 5 minutes" },
+  "not-initialized": { state: "failed", detail: "· did not start, open the file again to retry" },
 } as const
 
 export function LanguageNoticeBar({

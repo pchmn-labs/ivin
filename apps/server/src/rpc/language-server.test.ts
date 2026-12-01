@@ -182,6 +182,29 @@ test("two subscribers of one server share a single process", async () => {
   expect(pids[0]).toBe(pids[1])
 })
 
+test("a client that connects to an initialized process gets a new one, which answers its own initialize", async () => {
+  const repository = newRepository()
+  const result = await withServer((client) =>
+    Effect.gen(function* () {
+      const serverId = yield* serverOf(client, repository)
+      const before = yield* listen(client, serverId)
+      const first = (yield* pidOf(client, serverId, before.events)).pid
+      // The window reloads: its client is gone, and a new one connects.
+      yield* Fiber.interrupt(before.fiber)
+      const after = yield* listen(client, serverId)
+      const second = (yield* pidOf(client, serverId, after.events)).pid
+      const firstAlive = yield* until(
+        Effect.sync(() => alive(first)),
+        (running) => !running,
+      )
+      return { first, second, firstAlive }
+    }),
+  )
+
+  expect(result.second).not.toBe(result.first)
+  expect(result.firstAlive).toBe(false)
+})
+
 test("the process stops 2 minutes after the last view goes off screen, and never while one is on", async () => {
   const repository = newRepository()
   const result = await withServer((client) =>

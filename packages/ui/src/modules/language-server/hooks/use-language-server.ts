@@ -136,7 +136,7 @@ export function useLanguageServer(file: {
     [handle, languageId, uri],
   )
 
-  const notice = resolution === null ? null : noticeOf(resolution, connection?.kind === "gave-up")
+  const notice = resolution === null ? null : noticeOf(resolution, connection?.kind ?? null)
   return {
     extensions,
     notice: dismissed ? null : notice,

@@ -21,6 +21,7 @@ import { ProjectTrust } from "../../project/usecases/project-trust.ts"
 import { fileUri } from "../rules/file-uri.ts"
 import { evictionCandidate } from "../rules/eviction.ts"
 import { frame, makeUnframer } from "../rules/lsp-framing.ts"
+import { isInitializeRequest } from "../rules/initialize.ts"
 import { hasGivenUp } from "../rules/restart-limit.ts"
 import { type ChangedPath, LanguageServerFiles } from "./language-server-files.ts"
 import { LanguageServerLauncher, type LanguageServerProcess } from "./language-server-process.ts"
@@ -30,13 +31,14 @@ const MAX_RUNNING = 3
 const IDLE_STOP = "2 minutes"
 const MEMORY_LOG = "1 minute"
 
-type StopReason = LanguageServerExit | "shutdown"
+type StopReason = LanguageServerExit | "shutdown" | "replaced"
 
 interface Run {
   readonly process: LanguageServerProcess
   readonly scope: Scope.Closeable
   readonly startedAt: number
   heard: boolean
+  initialized: boolean
 }
 
 interface Entry {
@@ -84,6 +86,13 @@ const changedFiles = (changes: readonly ChangedPath[]) =>
     },
   })
 
+const exitOf = (reason: StopReason): LanguageServerExit => {
+  if (reason === "shutdown") return "idle"
+  // The client it served gave way to a new one, which nothing should reconnect.
+  if (reason === "replaced") return "evicted"
+  return reason
+}
+
 export const layerLanguageServers = Layer.effect(LanguageServers)(
   Effect.gen(function* () {
     const trust = yield* ProjectTrust
@@ -129,7 +138,7 @@ export const layerLanguageServers = Layer.effect(LanguageServers)(
         entry.run = null
         yield* cancelIdle(entry)
         yield* Effect.logInfo(`language server stopped (${reason}): ${entry.id}`)
-        yield* broadcast(entry, { _tag: "exited", reason: reason === "shutdown" ? "idle" : reason })
+        yield* broadcast(entry, { _tag: "exited", reason: exitOf(reason) })
         yield* endSubscribers(entry)
         if (reason !== "crashed") yield* run.process.kill
         yield* Scope.close(run.scope, Exit.void)
@@ -227,6 +236,7 @@ export const layerLanguageServers = Layer.effect(LanguageServers)(
               scope: yield* Scope.make(),
               startedAt: now,
               heard: false,
+              initialized: false,
             }
             entry.run = run
             entry.lastUsedAt = now
@@ -313,9 +323,15 @@ export const layerLanguageServers = Layer.effect(LanguageServers)(
           Effect.gen(function* () {
             const entry = yield* entryOf(serverId)
             const queue = yield* Queue.unbounded<LanguageServerEvent, Cause.Done>()
-            entry.subscribers.add(queue)
             yield* Effect.addFinalizer(() => Effect.sync(() => entry.subscribers.delete(queue)))
-            const result = yield* startLock.withPermits(1)(start(entry))
+            const result = yield* startLock.withPermits(1)(
+              Effect.gen(function* () {
+                // A new client sends its own `initialize`, which tsgo refuses once it has one.
+                if (entry.run?.initialized) yield* stopRun(entry, "replaced")
+                entry.subscribers.add(queue)
+                return yield* start(entry)
+              }),
+            )
             if (result === "gave-up") {
               entry.subscribers.delete(queue)
               Queue.offerUnsafe(queue, { _tag: "gave-up" })
@@ -329,8 +345,10 @@ export const layerLanguageServers = Layer.effect(LanguageServers)(
           const entry = yield* entryOf(serverId)
           yield* touch(entry)
           const result = yield* startLock.withPermits(1)(start(entry))
-          if (result === "gave-up" || result === "failed" || entry.run === null) return
-          yield* entry.run.process.write(frame(data))
+          const run = entry.run
+          if (result === "gave-up" || result === "failed" || run === null) return
+          if (isInitializeRequest(data)) run.initialized = true
+          yield* run.process.write(frame(data))
         }),
       show: (serverId, viewId, shown) =>
         Effect.gen(function* () {

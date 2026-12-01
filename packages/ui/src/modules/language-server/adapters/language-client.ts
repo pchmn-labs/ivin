@@ -254,6 +254,11 @@ export const languageClientFor = (relay: Relay, rootUri: string): LanguageClient
   relay.onDiagnosticsStale = (delayMs) => workspace.staleDiagnostics.forEach((ask) => ask(delayMs))
   relay.onClose = () => client.disconnect()
   client.connect(relay.transport)
+  // Its notifications wait on this without a catch, so a rejection would go unhandled; this client is replaced on retry.
+  client.initializing = client.initializing.catch(() => {
+    relay.onInitializeFailed?.()
+    return new Promise<null>(() => {})
+  })
   const handle: LanguageClientHandle = {
     extensionsFor: ({ uri, languageId, host }) => [
       client.plugin(uri, languageId),
