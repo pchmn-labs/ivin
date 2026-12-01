@@ -188,7 +188,7 @@ function Outdated() {
 }
 
 function DraftCard({ d, r, compact }: { d: Draft; r: Review; compact?: boolean }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(!compact && !d.outdated)
   if (r.editing === d.id)
     return (
       <Editor
@@ -198,9 +198,9 @@ function DraftCard({ d, r, compact }: { d: Draft; r: Review; compact?: boolean }
         onCancel={r.close}
       />
     )
-  if (compact && !open)
+  if (!open)
     return (
-      <button className="pt-chip" onClick={() => setOpen(true)}>
+      <button className="pt-chip" data-outdated={d.outdated || undefined} onClick={() => setOpen(true)}>
         <svg className="pt-chip-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z" /></svg>
         <span className="pt-chip-text">{d.text}</span>
         <span className="pt-faint">{lineLabel(d)}</span>
@@ -208,21 +208,16 @@ function DraftCard({ d, r, compact }: { d: Draft; r: Review; compact?: boolean }
     )
   return (
     <div className="pt-draft" data-outdated={d.outdated || undefined}>
-      <div className="pt-draft-head">
-        <span className="pt-faint">Draft · {lineLabel(d)}</span>
+      <div className="pt-draft-head pt-draft-head--toggle" onClick={() => setOpen(false)}>
+        <span className="pt-faint">▾ Draft · {lineLabel(d)}</span>
         {d.outdated && <Outdated />}
         <span className="pt-spacer" />
-        <button className="pt-link" onClick={() => r.edit(d.id)}>
+        <button className="pt-link" onClick={(e) => { e.stopPropagation(); r.edit(d.id) }}>
           Edit
         </button>
-        <button className="pt-link" onClick={() => r.remove(d.id)}>
+        <button className="pt-link" onClick={(e) => { e.stopPropagation(); r.remove(d.id) }}>
           Delete
         </button>
-        {compact && (
-          <button className="pt-link" onClick={() => setOpen(false)}>
-            Collapse
-          </button>
-        )}
       </div>
       {d.outdated && (
         <pre className="pt-quote">
@@ -251,7 +246,8 @@ function Diff({
 }) {
   const [drag, setDrag] = useState<Range | null>(null)
   const editedDraft = r.drafts.find((d) => d.id === r.editing)
-  const live = drag ?? selection ?? r.composer ?? (editedDraft ? { file: editedDraft.file, from: editedDraft.from, to: editedDraft.to } : null)
+  const live = drag ?? selection
+  const writing = r.composer ?? (editedDraft ? { file: editedDraft.file, from: editedDraft.from, to: editedDraft.to } : null)
   const finish = () => {
     if (!drag) return
     if (mode === "markers") setSelection(drag)
@@ -289,7 +285,8 @@ function Diff({
                     className="pt-line"
                     data-kind={l.kind}
                     data-selected={selected || undefined}
-                    data-commented={marker.length > 0 || undefined}
+                    data-commented={marker.length > 0 || isIn(writing, f.path, i) || undefined}
+                    data-outdated={fileDrafts.some((d) => d.outdated && d.from <= i && d.to >= i) || undefined}
                     onMouseDown={(e) => {
                       if (e.button !== 0) return
                       const anchor =
