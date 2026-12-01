@@ -103,14 +103,15 @@ class BarClass extends GutterMarker {
 const commentedBar = new BarClass("iv-review-bar--commented")
 const writingBar = new BarClass("iv-review-bar--writing")
 
-const barsOf = (state: EditorState, layer: ReviewLayer) => {
+const barsOf = (state: EditorState, layer: ReviewLayer, drag: RowRange | null) => {
   const ranges: Range<GutterMarker>[] = []
   const mark = (range: RowRange, marker: GutterMarker) => {
     for (let row = range.from; row <= range.to && row < state.doc.lines; row++)
       ranges.push(marker.range(state.doc.line(row + 1).from))
   }
   for (const range of layer.commented) mark(range, commentedBar)
-  if (layer.writing !== null) mark(layer.writing, writingBar)
+  if (drag !== null) mark(drag, writingBar)
+  else if (layer.writing !== null) mark(layer.writing, writingBar)
   return RangeSet.of(ranges, true)
 }
 
@@ -156,8 +157,11 @@ export const reviewExtensions = (layer: ReviewLayer): Extension => {
     provide: (field) => EditorView.decorations.from(field),
   })
   const bars = StateField.define<RangeSet<GutterMarker>>({
-    create: (state) => barsOf(state, layer),
-    update: (value, transaction) => value.map(transaction.changes),
+    create: (state) => barsOf(state, layer, null),
+    update: (value, transaction) =>
+      transaction.effects.some((effect) => effect.is(dragged))
+        ? barsOf(transaction.state, layer, transaction.state.field(dragField))
+        : value.map(transaction.changes),
     provide: (field) => gutterLineClass.from(field),
   })
   return [
