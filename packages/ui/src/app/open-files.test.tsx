@@ -563,11 +563,12 @@ test("a selected file's tab scrolls into view in a row of tabs too long for the 
   const list = card().getByRole("tablist", { name: "Open files" })
   const selected = list.getByRole("tab", { selected: true })
   await expect.element(selected).toBeVisible()
-  expect(list.element().scrollWidth).toBeGreaterThan(list.element().clientWidth)
+  const scroller = () => selected.element().closest(".iv-sub-view-card__scroll")!
+  expect(scroller().scrollWidth).toBeGreaterThan(scroller().clientWidth)
   await expect
     .poll(() => {
       const box = selected.element().getBoundingClientRect()
-      const row = list.element().getBoundingClientRect()
+      const row = scroller().getBoundingClientRect()
       return box.left >= row.left - 1 && box.right <= row.right + 1
     })
     .toBe(true)
@@ -576,7 +577,7 @@ test("a selected file's tab scrolls into view in a row of tabs too long for the 
   await expect
     .poll(() => {
       const box = selected.element().getBoundingClientRect()
-      const row = list.element().getBoundingClientRect()
+      const row = scroller().getBoundingClientRect()
       return box.left >= row.left - 1 && box.right <= row.right + 1
     })
     .toBe(true)
