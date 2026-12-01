@@ -51,7 +51,7 @@ export function MessageField(props: MessageFieldProps) {
   const sources = useAtomValue(completionContributionsAtom)
   // Each source is a hook: a new key when plugins come or go keeps the hook order fixed per mount.
   return (
-    <MessageFieldOf
+    <MessageFieldWithSources
       key={sources.map((source) => source.id).join(" ")}
       {...props}
       sources={sources.map((source) => source.use)}
@@ -59,7 +59,7 @@ export function MessageField(props: MessageFieldProps) {
   )
 }
 
-function MessageFieldOf({
+function MessageFieldWithSources({
   ref,
   sessionId,
   draft,

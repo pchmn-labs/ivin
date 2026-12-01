@@ -647,9 +647,7 @@ test("a folder with no GitHub repository has no references, and a failed gh is a
     sessions: [makeSession("s1")],
     replies: [["gh repo view", { exitCode: 1, stderr: "none of the git remotes configured" }]],
   })
-  expect(
-    await plugin.runCommand("github.references", { sessionId: "s1", states: ["open"] }),
-  ).toEqual({
+  expect(await plugin.runCommand("github.references", { sessionId: "s1" })).toEqual({
     repository: false,
   })
   const other = await startPlugin({
@@ -659,9 +657,7 @@ test("a folder with no GitHub repository has no references, and a failed gh is a
       ["gh issue list", { exitCode: 1, stderr: "error connecting to api.github.com" }],
     ],
   })
-  expect(
-    await other.runCommand("github.references", { sessionId: "s1", states: ["open"] }),
-  ).toEqual({
+  expect(await other.runCommand("github.references", { sessionId: "s1" })).toEqual({
     repository: true,
     error: "GitHub could not be reached.",
   })

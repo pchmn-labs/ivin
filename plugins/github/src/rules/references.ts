@@ -108,3 +108,23 @@ export const stateCount = (
   const count = matched.filter((reference) => reference.state === state).length
   return cut.some((cutState) => cutState === state) ? `${count}+` : String(count)
 }
+
+export type Listing =
+  | { readonly kind: "loading" }
+  | { readonly kind: "none" }
+  | {
+      readonly kind: "listed"
+      readonly items: ReadonlyArray<Reference>
+      readonly cut: ReadonlyArray<ReferenceState>
+    }
+  | { readonly kind: "failed"; readonly message: string }
+
+export const readListing = (value: unknown): Listing => {
+  if (!isRecord(value) || value.repository !== true) return { kind: "none" }
+  if (typeof value.error === "string") return { kind: "failed", message: value.error }
+  return {
+    kind: "listed",
+    items: Array.isArray(value.items) ? (value.items as ReadonlyArray<Reference>) : [],
+    cut: readStates(value.cut),
+  }
+}

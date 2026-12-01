@@ -614,7 +614,7 @@ export interface MessageFieldCompletion {
   // Under the items, such as a note that the list is cut.
   readonly footer?: ReactNode
   readonly onOpen?: () => void
-  // A row of chips under the sheet's head; the user may turn on several.
+  // Toggles in the sheet's head, after its title; the user may turn on several.
   readonly filter?: CompletionFilter
 }
 

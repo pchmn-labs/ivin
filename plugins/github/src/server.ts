@@ -601,6 +601,7 @@ export const activate = defineServer(async (ctx: ServerContext) => {
       )
       return {
         repository: true,
+        // A plain object is a `Json`; the `Reference` interface is not.
         items: byRecentUpdate(lists.flatMap((list) => list.items)).map((item) => ({ ...item })),
         cut: [...cutStates(lists)],
       }
