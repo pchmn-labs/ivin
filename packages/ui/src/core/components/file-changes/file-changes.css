@@ -135,13 +135,6 @@
   transform: scale(0.97);
 }
 
-.iv-change-card__label {
-  padding: var(--iv-space-2) var(--iv-space-3);
-  border-bottom: 1px solid var(--iv-border);
-  color: var(--iv-text-faint);
-  font-size: var(--iv-text-xs);
-}
-
 .iv-change-card__head {
   display: flex;
   align-items: center;
