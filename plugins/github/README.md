@@ -1,6 +1,6 @@
 # github
 
-The built-in plugin that knows GitHub. Its server half (`src/server.ts`) finds each session's pull requests and writes them as `pr` annotations in namespace `github`; the `prs` plugin shows them. Its UI half is the settings section where each project picks its `gh` account.
+The built-in plugin that knows GitHub. Its server half (`src/server.ts`) finds each session's pull requests and writes them as `pr` annotations in namespace `github`; the `prs` plugin shows them. Its UI half is the settings section where each project picks its `gh` account, and the composer's `#` completion.
 
 ## Where a session's PRs come from
 
@@ -8,6 +8,12 @@ The built-in plugin that knows GitHub. Its server half (`src/server.ts`) finds e
 - **Created PRs**: `transcript.onEvent` remembers a `tool_call` that holds `gh pr create` or whose tool name ends with `create_pull_request`, and on its non-error `tool_result` attaches every PR URL in the output (`rules/created-prs.ts`). Relation `created`.
 - **Citations**: the `citation` annotations of namespace `ivin` become a `pr` or `issue` annotation with relation `referenced` (`gh api repos/<repo>/issues/<n>`; a `pull_request` field means a PR). Done ones are in `storage` as `citations:<sessionId>`.
 - **Links from elsewhere**: the sweep poll lists every `pr` annotation of every namespace (`ivin link` writes in `cli`) and polls their status.
+
+## The composer's `#`
+
+The UI half adds a completion with `ctx.completions.add` (`src/hooks/use-reference-completion.tsx`): typing `#` at the start of the draft or after a space opens the completion sheet on the project's issues and pull requests. The `github.references` command (`{ sessionId }`) runs four `gh` lists on the repository of `gh repo view`: open issues, closed issues, open pull requests, and closed pull requests (which holds the merged ones), at most 100 each, newest first, kept 2 minutes per repository. A repository whose issues are turned off lists only its pull requests. A folder with no GitHub repository opens no sheet.
+
+The sheet's head holds the Open, Closed and Merged toggles, Open alone at first; the choice holds for every composer until the app quits. Each toggle counts what matches the letters typed, with a `+` when a list reached its limit (`rules/references.ts`). Digits match the start of the number, letters every word of the title. A row shows the state's icon and colour, `#<number>`, the title and Issue or PR; picking it puts `#<number> `.
 
 ## Poll keys
 
@@ -18,7 +24,7 @@ A failed check stores a plain message in `error` next to the last known fields (
 
 ## Commands and accounts
 
-`github.accounts`, `github.projectAccount`, `github.setProjectAccount`, run from the UI half with `useRunServerCommand`. A project's account is kept in the plugin's storage under the project's path; one set earlier in the repo's local git config `ivin.githubUser` is still read. With one set, every `gh` call for the project's sessions runs with `GH_TOKEN` from `gh auth token --user <login>` (cached 5 minutes), and `harness.beforeSpawn` gives the agent the same `GH_TOKEN`.
+`github.accounts`, `github.projectAccount`, `github.setProjectAccount` and `github.references`, run from the UI half with `useRunServerCommand`. A project's account is kept in the plugin's storage under the project's path; one set earlier in the repo's local git config `ivin.githubUser` is still read. With one set, every `gh` call for the project's sessions runs with `GH_TOKEN` from `gh auth token --user <login>` (cached 5 minutes), and `harness.beforeSpawn` gives the agent the same `GH_TOKEN`.
 
 ## Tests
 
