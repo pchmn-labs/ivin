@@ -46,6 +46,17 @@
   scrollbar-width: none;
 }
 
+.iv-sub-view-card__scroll {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--iv-space-1);
+  min-width: 0;
+  height: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
 .iv-sub-view-card__separator {
   flex: none;
   width: 1px;
