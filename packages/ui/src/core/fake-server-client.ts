@@ -11,6 +11,11 @@ import {
   annotationKinds,
   type AnnotationTarget,
 } from "@ivin/contracts/annotation"
+import {
+  type ReviewComment,
+  type ReviewCommentChange,
+  ReviewCommentNotFound,
+} from "@ivin/contracts/review-comment"
 import type { ShellCommandNotOurs, ShellFoldersRefused, ShellInstall } from "@ivin/contracts/cli"
 import {
   FileChangedOnDisk,
@@ -356,6 +361,8 @@ export const makeFakeServer = (
   const sessionChanges = Effect.runSync(PubSub.unbounded<SessionChange>())
   const annotations = new Map<string, Annotation>()
   const annotationChanges = Effect.runSync(PubSub.unbounded<AnnotationChange>())
+  const reviewComments = new Map<string, ReviewComment>()
+  const reviewCommentChanges = Effect.runSync(PubSub.unbounded<ReviewCommentChange>())
   let userKeybindings: UserKeybindings = { keybindings: [], problem: null }
   const keybindingChanges = Effect.runSync(PubSub.unbounded<UserKeybindings>())
   let userSettings: UserSettings = { settings: defaultSettings, problem: null }
@@ -603,6 +610,18 @@ export const makeFakeServer = (
         _tag: "removed",
         id: annotation.id,
         target: annotation.target,
+      }),
+    )
+  }
+  const reviewCommentsOf = (sessionId: string) =>
+    [...reviewComments.values()].filter((comment) => comment.sessionId === sessionId)
+  const removeReviewComment = (comment: ReviewComment) => {
+    reviewComments.delete(comment.id)
+    Effect.runSync(
+      PubSub.publish(reviewCommentChanges, {
+        _tag: "removed",
+        id: comment.id,
+        sessionId: comment.sessionId,
       }),
     )
   }
@@ -1782,6 +1801,60 @@ export const makeFakeServer = (
                     change._tag === "changed" ? change.annotation.target : change.target,
                     target,
                   ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    "reviewComment.add": (fields: Omit<ReviewComment, "id" | "createdAt" | "updatedAt">) =>
+      Effect.flatMap(existing(fields.sessionId), () =>
+        Effect.sync(() => {
+          const at = tick()
+          const comment: ReviewComment = {
+            ...fields,
+            id: `review-comment-${nextId++}`,
+            createdAt: at,
+            updatedAt: at,
+          }
+          reviewComments.set(comment.id, comment)
+          Effect.runSync(PubSub.publish(reviewCommentChanges, { _tag: "changed", comment }))
+          return comment
+        }),
+      ),
+    "reviewComment.update": ({ id, text }: { id: string; text: string }) =>
+      Effect.suspend(() => {
+        const found = reviewComments.get(id)
+        if (!found) return Effect.fail(new ReviewCommentNotFound({ id }))
+        const comment = { ...found, text, updatedAt: tick() }
+        reviewComments.set(id, comment)
+        Effect.runSync(PubSub.publish(reviewCommentChanges, { _tag: "changed", comment }))
+        return Effect.succeed(comment)
+      }),
+    "reviewComment.remove": ({ id }: { id: string }) =>
+      Effect.sync(() => {
+        const comment = reviewComments.get(id)
+        if (comment) removeReviewComment(comment)
+      }),
+    "reviewComment.clear": ({ sessionId }: { sessionId: string }) =>
+      Effect.sync(() => reviewCommentsOf(sessionId).forEach(removeReviewComment)),
+    "reviewComment.list": ({ sessionId }: { sessionId: string }) =>
+      Effect.sync(() => reviewCommentsOf(sessionId)),
+    "reviewComment.watch": ({ sessionId }: { sessionId: string }) =>
+      Stream.unwrap(
+        Effect.map(PubSub.subscribe(reviewCommentChanges), (subscription) =>
+          Stream.fromIterable(
+            reviewCommentsOf(sessionId).map((comment): ReviewCommentChange => ({
+              _tag: "changed",
+              comment,
+            })),
+          ).pipe(
+            Stream.concat(
+              Stream.fromSubscription(subscription).pipe(
+                Stream.filter(
+                  (change) =>
+                    (change._tag === "changed" ? change.comment.sessionId : change.sessionId) ===
+                    sessionId,
                 ),
               ),
             ),

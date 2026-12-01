@@ -10,6 +10,8 @@ import {
   useDiffOnScreen,
   useDiscardChanges,
   useOpenDiff,
+  useOpenView,
+  Button,
   type ActionFailure,
   type ChangeGroup,
   type Change,
@@ -41,6 +43,7 @@ export function ChangesOf({ session, onScreen }: { session: Session; onScreen: O
   const { listing, retry } = useChanges(session.id, "working")
   const committed = useChanges(session.id, "committed")
   const openDiff = useOpenDiff()
+  const openView = useOpenView()
   const discard = useDiscardChanges()
   const diffOnScreen = useDiffOnScreen(session.id)
   const [openFailure, setOpenFailure] = useState<OpenFailure | null>(null)
@@ -174,6 +177,16 @@ export function ChangesOf({ session, onScreen }: { session: Session; onScreen: O
               value={picked}
               onChange={setPickedRepository}
             />
+          )}
+          {(changes.length > 0 || committedChanges.length > 0) && (
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="diff"
+              onClick={() => void openView(session.id, "changes/all", {})}
+            >
+              View all changes
+            </Button>
           )}
           {empty.uncommitted !== null && <EmptyMessage>{empty.uncommitted}</EmptyMessage>}
           {groups.length > 0 && (

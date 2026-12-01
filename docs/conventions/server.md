@@ -28,7 +28,7 @@ Reasons: [ADR-0012](../adr/0012-server-modules-import-each-other-in-one-order.md
 3. project
 4. worktree
 5. transcript
-6. annotation
+6. annotation, review-comment
 7. session
 8. tab, terminal
 9. file, server, language-server

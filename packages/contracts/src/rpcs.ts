@@ -7,6 +7,7 @@ import { LanguageServerRpcs } from "./language-server.ts"
 import { LogRpcs } from "./log.ts"
 import { PluginRpcs } from "./plugin.ts"
 import { ProjectRpcs } from "./project.ts"
+import { ReviewCommentRpcs } from "./review-comment.ts"
 import { ServerRpcs } from "./server.ts"
 import { SessionRpcs } from "./session.ts"
 import { SettingRpcs } from "./setting.ts"
@@ -24,6 +25,7 @@ export const Rpcs = ServerRpcs.merge(
   LogRpcs,
   PluginRpcs,
   ProjectRpcs,
+  ReviewCommentRpcs,
   SessionRpcs,
   SettingRpcs,
   TabRpcs,

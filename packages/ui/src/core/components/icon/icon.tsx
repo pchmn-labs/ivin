@@ -160,6 +160,7 @@ const lazyIcons = {
   "collapse-all": lazyGlyph(
     () => import("@phosphor-icons/core/assets/regular/arrows-in-line-vertical.svg?raw"),
   ),
+  message: lazyGlyph(() => import("@phosphor-icons/core/assets/regular/chat-text.svg?raw")),
   lock: lazyGlyph(() => import("@phosphor-icons/core/assets/regular/lock.svg?raw")),
   eye: lazyGlyph(() => import("@phosphor-icons/core/assets/regular/eye.svg?raw")),
   "eye-slash": lazyGlyph(() => import("@phosphor-icons/core/assets/regular/eye-slash.svg?raw")),

@@ -145,6 +145,7 @@ Each module this list describes has its own file, covering its server and UI sid
 - [Worktree](worktree.md): reading worktrees through the `Git` port, the branch picker, removing merged worktrees.
 - [Transcript](transcript.md): how plugins read transcript items, and why ivin owns the transcript.
 - [Annotation](annotation.md): the shape, storage and kinds of annotations.
+- [Review comment](review-comment.md): the shape and storage of the comments on diff lines.
 - [Project](project.md): the open projects and tabs restored at launch.
 - [Tab](tab.md): a tab's position, its sub-views and other views, and closing it.
 - [Terminal](terminal.md): the shell, its output stream, its title, and what closes it.

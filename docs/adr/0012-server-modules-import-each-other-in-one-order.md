@@ -9,7 +9,7 @@ Each module imports only the modules below it, in this order, lowest first:
 3. project
 4. worktree
 5. transcript
-6. annotation
+6. annotation, review-comment
 7. session
 8. tab, terminal
 9. file, server

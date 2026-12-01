@@ -6,6 +6,14 @@ import { layerAnnotationFeed } from "../modules/annotation/usecases/annotation-f
 import { listAnnotations } from "../modules/annotation/usecases/list-annotations.ts"
 import { removeAnnotation } from "../modules/annotation/usecases/remove-annotation.ts"
 import { watchAnnotations } from "../modules/annotation/usecases/watch-annotations.ts"
+import { layerSqliteReviewCommentStore } from "../modules/review-comment/adapters/sqlite-review-comment-store.ts"
+import { addReviewComment } from "../modules/review-comment/usecases/add-review-comment.ts"
+import { clearReviewComments } from "../modules/review-comment/usecases/clear-review-comments.ts"
+import { listReviewComments } from "../modules/review-comment/usecases/list-review-comments.ts"
+import { removeReviewComment } from "../modules/review-comment/usecases/remove-review-comment.ts"
+import { layerReviewCommentFeed } from "../modules/review-comment/usecases/review-comment-feed.ts"
+import { updateReviewComment } from "../modules/review-comment/usecases/update-review-comment.ts"
+import { watchReviewComments } from "../modules/review-comment/usecases/watch-review-comments.ts"
 import { getShellInstall } from "../modules/cli/usecases/get-shell-install.ts"
 import { installInShell } from "../modules/cli/usecases/install-in-shell.ts"
 import { layerFsFileReader } from "../modules/file/adapters/fs-file-reader.ts"
@@ -194,6 +202,8 @@ export const layerServicesWith = (sessionRuns: typeof layerSessionRuns) =>
         layerItemFeed,
         layerSqliteAnnotationStore,
         layerAnnotationFeed,
+        layerSqliteReviewCommentStore,
+        layerReviewCommentFeed,
         layerPluginBridge,
         layerSqlitePluginStorage,
         layerSqliteProjectPluginTrust,
@@ -233,6 +243,12 @@ export const handlers = Rpcs.toLayer(
       "annotation.remove": ({ id }) => removeAnnotation(id),
       "annotation.list": ({ target, kind }) => listAnnotations(target, kind),
       "annotation.watch": ({ target }) => watchAnnotations(target),
+      "reviewComment.add": addReviewComment,
+      "reviewComment.update": ({ id, text }) => updateReviewComment(id, text),
+      "reviewComment.remove": ({ id }) => removeReviewComment(id),
+      "reviewComment.clear": ({ sessionId }) => clearReviewComments(sessionId),
+      "reviewComment.list": ({ sessionId }) => listReviewComments(sessionId),
+      "reviewComment.watch": ({ sessionId }) => watchReviewComments(sessionId),
       "cli.getShellInstall": () => getShellInstall,
       "cli.installInShell": () => installInShell,
       "keybinding.watch": () => watchKeybindings,

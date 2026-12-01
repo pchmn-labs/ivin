@@ -19,6 +19,16 @@
           "dialog"
         ],
         "defaultPlacement": "subView"
+      },
+      "all": {
+        "title": "All changes",
+        "icon": "diff",
+        "placements": [
+          "subView",
+          "sheet",
+          "dialog"
+        ],
+        "defaultPlacement": "subView"
       }
     }
   }

@@ -1,5 +1,4 @@
 import { RegistryProvider } from "@effect/atom-react"
-import type { DiffLine } from "@ivin/contracts/file"
 import { Effect } from "effect"
 import { expect, test } from "vitest"
 import { page } from "vitest/browser"
@@ -7,60 +6,13 @@ import { render } from "vitest-browser-react"
 import { makeFakeServer } from "../../../core/fake-server-client.ts"
 import { ServerClient, serverClientLayerAtom } from "../../../core/server-client.ts"
 import { DiffView } from "./diff-view.tsx"
+import { LINES, bigHunks as hunks } from "./test-big-diff.ts"
 
 // Below 30 frames a second, scrolling visibly stutters.
 const MIN_FPS = 30
 const FRAMES = 120
 // Past this, one frame makes the window look frozen.
 const MAX_FRAME_MS = 250
-const LINES = 10_000
-
-const code = (n: number) =>
-  `export const value${n} = compute("${n}", { retries: ${n % 7} }) // ${n}`
-
-// Hunks of 3 context lines around a replaced line and an added one, as an agent's edits look.
-const hunks = (() => {
-  const result: { header: string; lines: DiffLine[] }[] = []
-  let oldLine = 1
-  let newLine = 1
-  for (let n = 0; n < LINES; n += 8) {
-    const lines: DiffLine[] = []
-    const context = (k: number) =>
-      lines.push({
-        kind: "context",
-        text: code(n + k),
-        oldLine: oldLine++,
-        newLine: newLine++,
-        changed: null,
-      })
-    result.push({ header: `@@ -${oldLine},7 +${newLine},8 @@`, lines })
-    for (let k = 0; k < 3; k++) context(k)
-    lines.push({
-      kind: "deleted",
-      text: code(n + 3),
-      oldLine: oldLine++,
-      newLine: null,
-      changed: [14, 20],
-    })
-    lines.push({
-      kind: "added",
-      text: `${code(n + 3)}!`,
-      oldLine: null,
-      newLine: newLine++,
-      changed: [14, 21],
-    })
-    lines.push({
-      kind: "added",
-      text: code(n + 4),
-      oldLine: null,
-      newLine: newLine++,
-      changed: null,
-    })
-    for (let k = 5; k < 8; k++) context(k)
-  }
-  return result
-})()
-
 const nextFrame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve))
 
 const longestFrameWhile = async (run: () => Promise<unknown>) => {

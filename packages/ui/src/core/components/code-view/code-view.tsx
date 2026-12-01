@@ -112,6 +112,8 @@ export interface CodeViewProps {
   readonly extensions?: Extension
   // Shows `text` as a diff: each side's line numbers, the added and deleted lines, the hunks.
   readonly diff?: DiffLayout
+  // Grows with its lines instead of scrolling by itself, for a view that sits in a longer page.
+  readonly autoHeight?: boolean
   readonly "data-testid"?: string
 }
 
@@ -127,6 +129,7 @@ export function CodeView({
   onChange,
   extensions = noExtensions,
   diff,
+  autoHeight,
   "data-testid": testId,
 }: CodeViewProps) {
   const host = useRef<HTMLDivElement>(null)
@@ -219,5 +222,11 @@ export function CodeView({
     }
   }, [fileName])
 
-  return <div ref={host} className="iv-code-view" data-testid={testId} />
+  return (
+    <div
+      ref={host}
+      className={autoHeight ? "iv-code-view iv-code-view--auto" : "iv-code-view"}
+      data-testid={testId}
+    />
+  )
 }

@@ -1,5 +1,5 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react"
-import type { DiffViewProps, FileViewProps } from "@ivin/plugin-api/ui"
+import type { AllChangesProps, DiffViewProps, FileViewProps } from "@ivin/plugin-api/ui"
 import { Suspense, lazy, useContext, useEffect } from "react"
 import { LoadingRows } from "../core/components/loading-rows/loading-rows.tsx"
 import { shownLinesOf } from "../modules/file/atoms/shown-lines.ts"
@@ -8,6 +8,9 @@ import { openSessionsAtom } from "../modules/session/atoms/open-sessions.ts"
 // CodeMirror comes with these two views, so the window does not load it before one opens.
 const DiffView = lazy(() =>
   import("../modules/file/ui/diff-view.tsx").then((m) => ({ default: m.DiffView })),
+)
+const AllChanges = lazy(() =>
+  import("../modules/review-comment/ui/all-changes.tsx").then((m) => ({ default: m.AllChanges })),
 )
 const FileView = lazy(() =>
   import("../modules/file/ui/file-view.tsx").then((m) => ({ default: m.FileView })),
@@ -56,6 +59,16 @@ export function HostDiffView({
         onOpenFile={onOpenFile}
         onOpenCommitted={onOpenCommitted}
       />
+    </Suspense>
+  )
+}
+
+export function HostAllChanges(props: AllChangesProps) {
+  const workingFolder = useWorkingFolder(props.sessionId)
+  if (workingFolder === undefined) return null
+  return (
+    <Suspense fallback={<LoadingRows label="Loading" />}>
+      <AllChanges {...props} workingFolder={workingFolder} />
     </Suspense>
   )
 }

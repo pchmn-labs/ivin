@@ -1,0 +1,110 @@
+.iv-review-editor,
+.iv-review-draft {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-2);
+  padding: var(--iv-space-2);
+  border: 1px solid var(--iv-border-strong);
+  border-radius: var(--iv-radius-lg);
+  background: var(--iv-bg-raised);
+  font-family: var(--iv-font-sans);
+  font-size: var(--iv-text-sm);
+  white-space: normal;
+}
+
+.iv-review-editor__label {
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+}
+
+.iv-review-editor__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--iv-space-2);
+}
+
+.iv-review-draft[data-open="false"] {
+  padding: 0;
+  border-color: var(--iv-border);
+}
+
+.iv-review-draft[data-outdated] {
+  opacity: 0.55;
+  transition: opacity var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-review-draft[data-outdated]:hover,
+.iv-review-draft[data-outdated]:focus-within {
+  opacity: 1;
+}
+
+.iv-review-draft__head {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-1);
+}
+
+.iv-review-draft__toggle {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: var(--iv-space-2);
+  height: var(--iv-control-sm);
+  padding: 0 var(--iv-space-2);
+  border: 0;
+  background: none;
+  color: var(--iv-text-prose);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.iv-review-draft__toggle svg {
+  flex: none;
+  color: var(--iv-attention);
+}
+
+.iv-review-draft[data-open="true"] .iv-review-draft__toggle svg,
+.iv-review-draft[data-open="true"] .iv-review-draft__summary {
+  color: var(--iv-text-faint);
+}
+
+.iv-review-draft__summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iv-review-draft__where {
+  flex: none;
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+}
+
+.iv-review-draft__badge {
+  flex: none;
+  padding: 0 var(--iv-space-2);
+  border-radius: var(--iv-radius-sm);
+  background: var(--iv-attention-subtle);
+  color: var(--iv-attention);
+  font-size: var(--iv-text-xs);
+}
+
+.iv-review-draft__quote {
+  margin: 0;
+  padding: var(--iv-space-1) var(--iv-space-2);
+  border-radius: var(--iv-radius-sm);
+  background: var(--iv-bg);
+  color: var(--iv-text-muted);
+  font: var(--iv-text-xs) / var(--iv-text-xs-lh) var(--iv-font-mono);
+  overflow-x: auto;
+}
+
+.iv-review-draft__text {
+  margin: 0;
+  padding: 0 var(--iv-space-2) var(--iv-space-1);
+  color: var(--iv-text-prose);
+}

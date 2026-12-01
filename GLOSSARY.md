@@ -78,6 +78,10 @@ _Avoid_: prompt, survey
 **Annotation**:
 Typed, namespaced metadata attached to a session or a project, written by plugins, the CLI or the agent.
 
+**Review comment**:
+A comment the user writes on lines of a file's diff in the All changes tab, kept per session until the user sends the review to the agent or clears it. It keeps the lines it was written on, to tell when they have changed since.
+_Avoid_: annotation (which is metadata written by plugins, the CLI or the agent)
+
 **Skill**:
 A folder of instructions an agent reads when its task calls for it, in the harness's user skills folder. ivin ships its own, `ivin-customize` and `ivin-plugin`, and installs them there; a skill of the same name that ivin did not write is left as it is.
 
