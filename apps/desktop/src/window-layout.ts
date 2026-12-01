@@ -9,8 +9,8 @@ export const isWindowLayout = (value: unknown): value is WindowLayout => LAYOUTS
 
 // Centred on the top row of the window's layout, 15pt in from the sidebar's left edge.
 export const TRAFFIC_LIGHTS = {
-  panels: { x: 21, y: 19 },
-  plane: { x: 15, y: 13 },
+  panels: { x: 21, y: 18 },
+  plane: { x: 15, y: 12 },
 } as const
 
 // The window opens with its traffic lights in place, before the page reports the layout.

@@ -161,27 +161,3 @@
 .iv-tab-bar__item[data-drop="after"]::before {
   right: calc((var(--iv-space-half) + var(--iv-line-bold)) / -2);
 }
-
-.iv-tab-bar[data-window-layout="plane"],
-.iv-tab-bar[data-window-layout="plane"] .iv-tab-bar__list {
-  align-items: stretch;
-  gap: 0;
-}
-
-.iv-tab-bar[data-window-layout="plane"] > .iv-button {
-  align-self: center;
-  margin-left: var(--iv-space-1);
-}
-
-.iv-tab-bar[data-window-layout="plane"] :is(.iv-tab-bar__item, .iv-tab-bar__tab) {
-  height: 100%;
-  border-radius: 0;
-}
-
-.iv-tab-bar[data-window-layout="plane"] .iv-tab-bar__item {
-  border-right: 1px solid var(--iv-border);
-}
-
-.iv-tab-bar[data-window-layout="plane"] .iv-tab-bar__item[data-selected] {
-  background: var(--iv-bg);
-}
