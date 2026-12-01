@@ -69,6 +69,7 @@ export function SubViewCard({
     setConfirming,
     isUnsaved,
     closeFile,
+    closeMany,
     closeNow,
     saveAndClose,
     switchMode,
@@ -124,6 +125,7 @@ export function SubViewCard({
           harnessMark={harnessMark}
           isUnsaved={isUnsaved}
           closeFile={closeFile}
+          closeMany={closeMany}
           showSession={showSession}
         />
         <ViewLauncherMenu />

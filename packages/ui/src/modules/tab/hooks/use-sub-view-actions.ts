@@ -71,6 +71,14 @@ export function useSubViewActions(
     setConfirming(true)
   }
 
+  const closeMany = async (subViews: ReadonlyArray<SubView>) => {
+    // A file with unsaved edits stays: its prompt handles one file at a time.
+    for (const subView of subViews) {
+      if (isUnsaved(subView)) continue
+      if (await confirmViewClosing(registry, sessionId, subView)) await closeNow(subView)
+    }
+  }
+
   const saveAndClose = async (subView: SubView) => {
     setConfirming(false)
     const path = editedFileOf(subView)
@@ -100,6 +108,7 @@ export function useSubViewActions(
     setConfirming,
     isUnsaved,
     closeFile,
+    closeMany,
     closeNow,
     saveAndClose,
     switchMode,

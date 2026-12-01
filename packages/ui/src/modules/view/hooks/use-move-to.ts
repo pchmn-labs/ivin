@@ -4,6 +4,7 @@ import type { ViewPlacement } from "@ivin/plugin-api/ui"
 import { Exit } from "effect"
 import type { CoreMenuItem } from "../../../core/components/menu/menu.tsx"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
+import type { CloseSide } from "../../tab/rules/close-side.ts"
 import { moveViewAtom } from "../atoms/move-view.ts"
 import { declaredViewsAtom } from "../atoms/registered-views.ts"
 import { moveTargets, placementIcons, placementNames } from "../rules/placement.ts"
@@ -37,11 +38,21 @@ export function useMoveTo(
   ]
 }
 
+export const closeManyItems = (
+  closeMany: (side: CloseSide) => void,
+  noun: "tabs" | "files",
+): ReadonlyArray<CoreMenuItem> => [
+  { label: `Close all ${noun}`, onSelect: () => closeMany("all") },
+  { label: `Close ${noun} to the left`, onSelect: () => closeMany("left") },
+  { label: `Close ${noun} to the right`, onSelect: () => closeMany("right") },
+]
+
 // A tab's right-click menu: Rename when the view has it, its "Move to" section, then Close.
 export const tabMenu = (
   moveTo: ReadonlyArray<CoreMenuItem>,
   close: () => void,
   rename?: () => void,
+  closeMany?: (side: CloseSide) => void,
 ): ReadonlyArray<CoreMenuItem> => [
   ...(rename
     ? [{ label: "Rename", icon: "pencil" as const, onSelect: rename }, "separator" as const]
@@ -49,4 +60,5 @@ export const tabMenu = (
   ...moveTo,
   ...(moveTo.length > 0 ? ["separator" as const] : []),
   { label: "Close", icon: "x", onSelect: close },
+  ...(closeMany ? closeManyItems(closeMany, "files") : []),
 ]
