@@ -6,8 +6,8 @@ import { sameUri } from "../rules/file-uri.ts"
 export interface WorkspaceHost {
   // The text of a file no editor has open, for the references panel.
   readonly readFile: (uri: string) => Promise<string | null>
-  // Shows the file in the app; its editor then calls `openFile`.
-  readonly open: (uri: string) => void
+  // Shows the file in the app, with `line` selected; its editor then calls `openFile`.
+  readonly open: (uri: string, line?: number) => void
 }
 
 interface OpenFile extends WorkspaceFile {

@@ -52,9 +52,10 @@ const suffix = `${process.platform}-${process.arch}`
 const newRepository = ({
   tsgo = true,
   packageJson = {},
-}: { tsgo?: boolean; packageJson?: object } = {}) => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "ivin-lsp-")))
-  mkdirSync(join(root, ".git"))
+  at,
+}: { tsgo?: boolean; packageJson?: object; at?: string } = {}) => {
+  const root = at ?? realpathSync(mkdtempSync(join(tmpdir(), "ivin-lsp-")))
+  mkdirSync(join(root, ".git"), { recursive: true })
   writeFileSync(join(root, "package.json"), JSON.stringify(packageJson))
   if (tsgo) {
     const folder = join(root, "node_modules", "@typescript", `native-preview-${suffix}`)
@@ -320,6 +321,25 @@ test("an untrusted project resolves to unavailable, with nothing started", async
   )
 
   expect(resolution).toEqual({ _tag: "unavailable", reason: "untrusted" })
+})
+
+test("a file of a workspace's trusted folder gets its repository's tsgo, though the folder above is not trusted", async () => {
+  const parent = realpathSync(mkdtempSync(join(tmpdir(), "ivin-lsp-workspace-")))
+  const api = newRepository({ at: join(parent, "api") })
+  newRepository({ at: join(parent, "web") })
+  const workspace = join(parent, "both.code-workspace")
+  writeFileSync(workspace, JSON.stringify({ folders: [{ path: "api" }, { path: "web" }] }))
+  const resolution = await withServer(
+    (client) =>
+      Effect.gen(function* () {
+        yield* client["project.open"]({ path: workspace, trust: true })
+        const { id } = yield* client["session.create"]({ projectPath: workspace })
+        return yield* client["languageServer.resolve"]({ sessionId: id, path: "api/src/a.ts" })
+      }),
+    { db: newDatabase({ trusted: false }) },
+  )
+
+  expect(resolution).toEqual({ _tag: "server", serverId: api, root: api })
 })
 
 test("a repository that declares TypeScript but has no tsgo needs TypeScript 7, even with one on PATH", async () => {

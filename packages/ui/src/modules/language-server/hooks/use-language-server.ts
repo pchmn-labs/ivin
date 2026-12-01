@@ -41,6 +41,9 @@ const useLanguageClientAdapter = (needed: boolean): Adapter | null => {
 }
 const noServer = Atom.make(null)
 
+const lineLink = (uri: string, line: number | undefined) =>
+  line === undefined ? uri : `${uri}#L${line}`
+
 export interface LanguageServerView {
   // The editor extensions of the server's features; none until the server answers.
   readonly extensions: Extension
@@ -103,12 +106,12 @@ export function useLanguageServer(file: {
   const readFile = useAtomSet(readLanguageFileAtom, { mode: "promise" })
   const host = useRef({
     readFile: (uri: string) => readFile({ sessionId, workingFolder, uri }),
-    open: (uri: string) => void openLink(uri),
+    open: (uri: string, line?: number) => void openLink(lineLink(uri, line)),
   })
   useEffect(() => {
     host.current = {
       readFile: (uri) => readFile({ sessionId, workingFolder, uri }),
-      open: (uri) => void openLink(uri),
+      open: (uri, line) => void openLink(lineLink(uri, line)),
     }
   })
 
@@ -127,7 +130,7 @@ export function useLanguageServer(file: {
             languageId,
             host: {
               readFile: (target) => host.current.readFile(target),
-              open: (target) => host.current.open(target),
+              open: (target, line) => host.current.open(target, line),
             },
           }),
     [handle, languageId, uri],

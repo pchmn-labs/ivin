@@ -9,12 +9,13 @@ export interface ChangedPath {
 export class LanguageServerFiles extends Context.Service<
   LanguageServerFiles,
   {
-    // The real path of a file as the file view names it, and the real path of the session's working folder.
+    // The real path of a file as the file view names it, and of the folder its path is relative to:
+    // a workspace's project folder, or the session's working folder.
     readonly locate: (
       sessionId: string,
       path: string,
     ) => Effect.Effect<
-      { readonly file: string; readonly workingFolder: string },
+      { readonly file: string; readonly root: string },
       SessionNotFound | WorkingFolderDeleted
     >
     // Batches of paths changed under `root`, while it is read; `deleted` when the path is gone.
