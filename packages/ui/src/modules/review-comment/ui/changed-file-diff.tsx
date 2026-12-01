@@ -7,7 +7,8 @@ import { EditorView } from "@codemirror/view"
 import type { ReviewComment } from "@ivin/contracts/review-comment"
 import { Button } from "../../../core/components/button/button.tsx"
 import { CodeView } from "../../../core/components/code-view/code-view.tsx"
-import { type ReviewRange, reviewExtensions } from "../../../core/components/code-view/review.ts"
+import { reviewExtensions } from "../adapters/review-extension.ts"
+import type { ActionFailure, ChangeKind } from "@ivin/plugin-api/ui"
 import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
 import { diffOf } from "../../file/atoms/read-diff.ts"
@@ -17,6 +18,7 @@ import { fileName } from "../../file/rules/file-name.ts"
 import {
   type LineStart,
   type QuotedLine,
+  type RowRange,
   anchorOf,
   quoteOf,
   startOf,
@@ -29,14 +31,14 @@ import "./all-changes.css"
 
 export interface Composing {
   readonly path: string
-  readonly range: ReviewRange
+  readonly range: RowRange
   readonly quote: readonly [QuotedLine, ...QuotedLine[]]
   readonly start: LineStart
 }
 
 export interface FileAnchors {
   readonly rows: ReadonlyArray<DiffLine>
-  readonly anchors: ReadonlyMap<string, ReviewRange | null>
+  readonly anchors: ReadonlyMap<string, RowRange | null>
 }
 
 export interface ReviewActions {
@@ -45,8 +47,8 @@ export interface ReviewActions {
   readonly compose: (composing: Composing) => void
   readonly edit: (id: string) => void
   readonly cancel: () => void
-  readonly add: (composing: Composing, text: string) => Promise<string | null>
-  readonly update: (id: string, text: string) => Promise<string | null>
+  readonly add: (composing: Composing, text: string) => Promise<ActionFailure | null>
+  readonly update: (id: string, text: string) => Promise<ActionFailure | null>
   readonly remove: (id: string) => void
   readonly report: (path: string, anchors: FileAnchors | null) => void
 }
@@ -64,22 +66,18 @@ export function ChangedFileDiff({
 }: {
   sessionId: string
   workingFolder: string
-  kind: "working" | "committed"
+  kind: ChangeKind
   path: string
   comments: ReadonlyArray<ReviewComment>
   actions: ReviewActions
   onOpenFile: () => void
 }) {
-  const atom = diffOf(
-    kind === "committed" ? "committed_diff" : "diff",
-    sessionId,
-    workingFolder,
-    path,
-  )
+  const diffKind = kind === "committed" ? "committed_diff" : "diff"
+  const atom = diffOf(diffKind, sessionId, workingFolder, path)
   const retry = useAtomRefresh(atom)
   const result = useDeferredValue(useAtomValue(atom))
   const reading = AsyncResult.isSuccess(result)
-    ? diffReading(result.value, path, kind === "committed" ? "committed_diff" : "diff")
+    ? diffReading(result.value, path, diffKind)
     : AsyncResult.isFailure(result)
       ? diffReadingFailure(Cause.squash(result.cause), path)
       : null

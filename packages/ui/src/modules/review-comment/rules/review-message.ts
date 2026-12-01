@@ -15,7 +15,7 @@ export interface ReviewDraft {
 
 const SIGNS = { context: " ", added: "+", deleted: "-" } as const
 
-const numberOf = (row: DiffLine) => (row.kind === "deleted" ? row.oldLine : row.newLine)
+const shownNumberOf = (row: DiffLine) => (row.kind === "deleted" ? row.oldLine : row.newLine)
 
 export const lineLabel = (draft: ReviewDraft) => {
   const { rows, anchor, start } = draft
@@ -25,8 +25,8 @@ export const lineLabel = (draft: ReviewDraft) => {
       ? `near line ${line}, outdated: its lines are no longer in the diff`
       : `from line ${line}`
   }
-  const first = numberOf(rows[anchor.from]!)
-  const last = numberOf(rows[anchor.to]!)
+  const first = shownNumberOf(rows[anchor.from]!)
+  const last = shownNumberOf(rows[anchor.to]!)
   return first === last ? `line ${first}` : `lines ${first}–${last}`
 }
 

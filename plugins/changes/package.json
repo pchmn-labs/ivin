@@ -24,9 +24,7 @@
         "title": "All changes",
         "icon": "diff",
         "placements": [
-          "subView",
-          "sheet",
-          "dialog"
+          "subView"
         ],
         "defaultPlacement": "subView"
       }

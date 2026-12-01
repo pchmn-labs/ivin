@@ -8,7 +8,7 @@ import {
   useOpenView,
   type ViewProps,
 } from "@ivin/plugin-api/ui"
-import { FOLDER_DELETED, committedMessage } from "../rules/messages.ts"
+import { FOLDER_DELETED, committedMessage, emptyMessages } from "../rules/messages.ts"
 import { ListingFailure } from "./listing-failure.tsx"
 
 type Kind = "working" | "committed"
@@ -63,8 +63,8 @@ export function AllChangesViewOf({ sessionId, params }: ViewProps) {
     changes.length > 0
       ? undefined
       : kind === "committed"
-        ? (committedMessage(committed.listing) ?? "No committed changes.")
-        : "No uncommitted changes. What the agent changes shows up here."
+        ? committedMessage(committed.listing)
+        : emptyMessages(0, committed.listing).uncommitted
   return (
     <AllChanges
       sessionId={sessionId}
@@ -72,7 +72,7 @@ export function AllChangesViewOf({ sessionId, params }: ViewProps) {
       paths={changes.map((change) => change.path)}
       kinds={kinds}
       onKindChange={setKind}
-      {...(empty !== undefined && { empty })}
+      {...(empty != null && { empty })}
       onOpenFile={(path) => void openView(sessionId, "files/file", { path })}
     />
   )

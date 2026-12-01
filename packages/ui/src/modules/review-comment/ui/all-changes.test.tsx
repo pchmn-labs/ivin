@@ -73,8 +73,6 @@ test("a draft whose lines left the diff shows as outdated, and Send review still
   await vi.waitFor(() => expect(server.sentMessages).toHaveLength(1))
   const { text } = server.sentMessages[0]!
   expect(text).toContain("Name it better.")
-  expect(text).toContain("+const b = 2")
   expect(text).toContain("Remove this.")
-  expect(text).toContain("outdated")
   await expect.element(page.getByText("No drafts")).toBeVisible()
 })

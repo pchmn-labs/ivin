@@ -10,7 +10,7 @@ import type {
   Session,
 } from "./types.ts"
 import { useHost } from "./host-context.ts"
-import type { Draft, SessionLocationLabel } from "./host-context.ts"
+import type { ChangeKind, Draft, SessionLocationLabel } from "./host-context.ts"
 
 export type IconName =
   | "archive"
@@ -701,14 +701,14 @@ export interface DiffViewProps {
 // and sends the comments to the agent as a review. The host holds the comments, per session.
 export interface AllChangesProps {
   readonly sessionId: string
-  readonly kind: "working" | "committed"
+  readonly kind: ChangeKind
   readonly paths: ReadonlyArray<string>
   readonly kinds: ReadonlyArray<{
-    readonly value: "working" | "committed"
+    readonly value: ChangeKind
     readonly label: string
     readonly count: number
   }>
-  readonly onKindChange: (kind: "working" | "committed") => void
+  readonly onKindChange: (kind: ChangeKind) => void
   // Shown when `paths` is empty.
   readonly empty?: string
   readonly onOpenFile: (path: string) => void

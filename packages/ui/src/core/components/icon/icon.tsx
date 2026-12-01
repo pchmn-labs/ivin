@@ -20,6 +20,7 @@ import warning from "@phosphor-icons/core/assets/regular/warning.svg?raw"
 import info from "@phosphor-icons/core/assets/regular/info.svg?raw"
 import checkCircle from "@phosphor-icons/core/assets/regular/check-circle.svg?raw"
 import circleNotch from "@phosphor-icons/core/assets/regular/circle-notch.svg?raw"
+import chatText from "@phosphor-icons/core/assets/regular/chat-text.svg?raw"
 import copy from "@phosphor-icons/core/assets/regular/copy.svg?raw"
 import gitBranch from "@phosphor-icons/core/assets/regular/git-branch.svg?raw"
 import folder from "@phosphor-icons/core/assets/regular/folder.svg?raw"
@@ -113,6 +114,7 @@ const eagerIcons = {
   "circle-check": checkCircle,
   loader: circleNotch,
   copy: copy,
+  message: chatText,
   "git-branch": gitBranch,
   "git-pull-request": gitPullRequest,
   "git-pull-request-draft": gitPullRequestDraft,
@@ -160,7 +162,6 @@ const lazyIcons = {
   "collapse-all": lazyGlyph(
     () => import("@phosphor-icons/core/assets/regular/arrows-in-line-vertical.svg?raw"),
   ),
-  message: lazyGlyph(() => import("@phosphor-icons/core/assets/regular/chat-text.svg?raw")),
   lock: lazyGlyph(() => import("@phosphor-icons/core/assets/regular/lock.svg?raw")),
   eye: lazyGlyph(() => import("@phosphor-icons/core/assets/regular/eye.svg?raw")),
   "eye-slash": lazyGlyph(() => import("@phosphor-icons/core/assets/regular/eye-slash.svg?raw")),

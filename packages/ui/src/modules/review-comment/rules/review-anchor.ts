@@ -31,35 +31,27 @@ export const startOf = (row: DiffLine): LineStart => ({
   newLine: row.newLine,
 })
 
-const numberOf = (row: DiffLine) => row.newLine ?? row.oldLine ?? 0
-
 const matchesAt = (rows: ReadonlyArray<DiffLine>, quote: ReadonlyArray<QuotedLine>, at: number) =>
   quote.every((line, offset) => {
     const row = rows[at + offset]
     return row !== undefined && row.kind === line.kind && row.text === line.text
   })
 
-// A comment stays on its lines when they keep their text, wherever they moved to; with
-// none left in the diff it is outdated (null). The match closest to the old place wins.
+// Where the quoted lines are now: a comment follows its lines when others are added above them.
+// Several matches away from the old place are ambiguous, so the comment is outdated.
 export const anchorOf = (
   comment: { readonly quote: ReadonlyArray<QuotedLine>; readonly start: LineStart },
   rows: ReadonlyArray<DiffLine>,
 ): RowRange | null => {
   const { quote, start } = comment
-  if (quote.length === 0) return null
-  const wanted = start.newLine ?? start.oldLine ?? 0
-  let best: number | null = null
+  const matches: number[] = []
   for (let at = 0; at + quote.length <= rows.length; at++) {
     if (!matchesAt(rows, quote, at)) continue
     const row = rows[at]!
     if (row.oldLine === start.oldLine && row.newLine === start.newLine) return range(at, quote)
-    if (
-      best === null ||
-      Math.abs(numberOf(row) - wanted) < Math.abs(numberOf(rows[best]!) - wanted)
-    )
-      best = at
+    matches.push(at)
   }
-  return best === null ? null : range(best, quote)
+  return matches.length === 1 ? range(matches[0]!, quote) : null
 }
 
 const range = (at: number, quote: ReadonlyArray<QuotedLine>): RowRange => ({

@@ -1,3 +1,5 @@
+import "../ui/review-gutter.css"
+import type { RowRange } from "../rules/review-anchor.ts"
 import {
   type EditorState,
   type Extension,
@@ -12,25 +14,16 @@ import {
   EditorView,
   gutter,
   GutterMarker,
-  keymap,
   WidgetType,
 } from "@codemirror/view"
 
-// Rows of the diff document, 0-based and inclusive.
-export interface ReviewRange {
-  readonly from: number
-  readonly to: number
-}
-
 export interface ReviewLayer {
-  // The lines drafts are attached to.
-  readonly commented: ReadonlyArray<ReviewRange>
-  // The lines a comment is being written on.
-  readonly writing: ReviewRange | null
+  readonly commented: ReadonlyArray<RowRange>
+  readonly writing: RowRange | null
   // Blocks shown under a row; the host fills each one with `onSlot`.
   readonly slots: ReadonlyArray<{ readonly key: string; readonly after: number }>
   readonly onSlot: (key: string, element: HTMLElement | null) => void
-  readonly onComment: (range: ReviewRange) => void
+  readonly onComment: (range: RowRange) => void
 }
 
 class Slot extends WidgetType {
@@ -70,9 +63,9 @@ class Plus extends GutterMarker {
 }
 const plus = new Plus()
 
-const dragged = StateEffect.define<ReviewRange | null>()
+const dragged = StateEffect.define<RowRange | null>()
 
-const dragField = StateField.define<ReviewRange | null>({
+const dragField = StateField.define<RowRange | null>({
   create: () => null,
   update: (value, transaction) => {
     for (const effect of transaction.effects) if (effect.is(dragged)) return effect.value
@@ -82,10 +75,10 @@ const dragField = StateField.define<ReviewRange | null>({
 
 const rowOf = (state: EditorState, pos: number) => state.doc.lineAt(pos).number - 1
 
-const decorationsOf = (state: EditorState, layer: ReviewLayer, drag: ReviewRange | null) => {
+const decorationsOf = (state: EditorState, layer: ReviewLayer, drag: RowRange | null) => {
   const ranges: Range<Decoration>[] = []
   const lines = state.doc.lines
-  const mark = (range: ReviewRange, className: string) => {
+  const mark = (range: RowRange, className: string) => {
     for (let row = range.from; row <= range.to && row < lines; row++)
       ranges.push(Decoration.line({ class: className }).range(state.doc.line(row + 1).from))
   }
@@ -155,15 +148,5 @@ export const reviewExtensions = (layer: ReviewLayer): Extension => {
         domEventHandlers: { mousedown: pickRows(layer) },
       }),
     ),
-    keymap.of([
-      {
-        key: "Mod-Alt-m",
-        run: (view) => {
-          const { from, to } = view.state.selection.main
-          layer.onComment({ from: rowOf(view.state, from), to: rowOf(view.state, to) })
-          return true
-        },
-      },
-    ]),
   ]
 }

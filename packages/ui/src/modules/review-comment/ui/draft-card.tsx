@@ -2,7 +2,7 @@ import { useState } from "react"
 import type { ReviewComment } from "@ivin/contracts/review-comment"
 import { Button } from "../../../core/components/button/button.tsx"
 import { Icon } from "../../../core/components/icon/icon.tsx"
-import { quoteText } from "./draft-editor.tsx"
+import { quoteText } from "../rules/quote-text.ts"
 import "./review-comment.css"
 
 export function DraftCard({

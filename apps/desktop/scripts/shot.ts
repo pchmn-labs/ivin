@@ -600,6 +600,7 @@ try {
   await shoot("all-changes-writing")
   await allChanges.getByRole("button", { name: "Add to review" }).click()
   await allChanges.getByText("1 draft").waitFor()
+  await allChanges.locator(".iv-review-draft svg").waitFor()
   await window.waitForTimeout(300)
   await shoot("all-changes-draft")
   await allChanges.getByRole("button", { name: "Discard all" }).click()

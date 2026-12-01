@@ -1,8 +1,8 @@
+import type { ActionFailure } from "@ivin/plugin-api/ui"
 import { useState } from "react"
 import { Button } from "../../../core/components/button/button.tsx"
 import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
 import { TextArea } from "../../../core/components/text-field/text-field.tsx"
-import type { QuotedLine } from "../rules/review-anchor.ts"
 import "./review-comment.css"
 
 export function DraftEditor({
@@ -13,13 +13,12 @@ export function DraftEditor({
 }: {
   label: string
   initial: string
-  // Resolves to why the comment was not saved, or null once it was.
-  onSave: (text: string) => Promise<string | null>
+  onSave: (text: string) => Promise<ActionFailure | null>
 
   onCancel: () => void
 }) {
   const [text, setText] = useState(initial)
-  const [failure, setFailure] = useState<string | null>(null)
+  const [failure, setFailure] = useState<ActionFailure | null>(null)
   const empty = text.trim() === ""
   const save = async () => setFailure(await onSave(text.trim()))
   return (
@@ -41,7 +40,12 @@ export function DraftEditor({
           }
         }}
       />
-      {failure !== null && <ErrorMessage message={failure} onRetry={() => void save()} />}
+      {failure !== null && (
+        <ErrorMessage
+          message={failure.text}
+          {...(failure.retryable && { onRetry: () => void save() })}
+        />
+      )}
       <div className="iv-review-editor__actions">
         <Button variant="ghost" size="sm" onClick={onCancel}>
           Cancel
@@ -53,8 +57,3 @@ export function DraftEditor({
     </div>
   )
 }
-
-export const quoteText = (quote: ReadonlyArray<QuotedLine>) =>
-  quote.map(
-    (line) => `${line.kind === "added" ? "+" : line.kind === "deleted" ? "−" : " "}${line.text}`,
-  )

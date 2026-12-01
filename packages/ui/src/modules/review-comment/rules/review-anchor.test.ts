@@ -54,7 +54,7 @@ describe("anchorOf", () => {
     expect(anchorOf(comment, rows)).toBeNull()
   })
 
-  it("picks the match closest to the old place among several", () => {
+  it("is outdated when several identical lines could be it", () => {
     const twice = [
       row("added", "x", null, 1),
       row("context", "m", 1, 2),
@@ -63,6 +63,19 @@ describe("anchorOf", () => {
     const comment = {
       quote: [{ kind: "added" as const, text: "x" }],
       start: { oldLine: null, newLine: 29 },
+    }
+    expect(anchorOf(comment, twice)).toBeNull()
+  })
+
+  it("keeps a comment on its line when an identical one is elsewhere", () => {
+    const twice = [
+      row("added", "x", null, 1),
+      row("context", "m", 1, 2),
+      row("added", "x", null, 30),
+    ]
+    const comment = {
+      quote: [{ kind: "added" as const, text: "x" }],
+      start: { oldLine: null, newLine: 30 },
     }
     expect(anchorOf(comment, twice)).toEqual({ from: 2, to: 2 })
   })

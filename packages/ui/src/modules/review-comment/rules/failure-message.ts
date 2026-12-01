@@ -1,10 +1,10 @@
 import type { ActionFailure } from "@ivin/plugin-api/ui"
 import { errorTag } from "../../../shared/rules/error-tag.ts"
 
-export const addReviewCommentFailure = (): ActionFailure => ({
-  text: "The comment was not saved. Try again.",
-  retryable: true,
-})
+export const addReviewCommentFailure = (error: unknown): ActionFailure =>
+  errorTag(error) === "SessionNotFound"
+    ? { text: "This session no longer exists, so the comment was not saved.", retryable: false }
+    : { text: "The comment was not saved. Try again.", retryable: true }
 
 export const updateReviewCommentFailure = (error: unknown): ActionFailure =>
   errorTag(error) === "ReviewCommentNotFound"

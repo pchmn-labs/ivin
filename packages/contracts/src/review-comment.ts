@@ -60,14 +60,12 @@ export const ReviewCommentRpcs = RpcGroup.make(
     success: ReviewComment,
     error: ReviewCommentNotFound,
   }),
-  // Removing a comment that is already gone succeeds.
   Rpc.make("reviewComment.remove", {
     payload: { id: Schema.String },
   }),
   Rpc.make("reviewComment.clear", {
     payload: { sessionId: Schema.String },
   }),
-  // Oldest first.
   Rpc.make("reviewComment.list", {
     payload: { sessionId: Schema.String },
     success: Schema.Array(ReviewComment),

@@ -1,12 +1,13 @@
-import { useAtomSet, useAtomValue } from "@effect/atom-react"
-import type { AllChangesProps } from "@ivin/plugin-api/ui"
+import { RegistryContext, useAtomSet, useAtomValue } from "@effect/atom-react"
+import type { ActionFailure, AllChangesProps } from "@ivin/plugin-api/ui"
 import { Cause, Exit } from "effect"
-import { useCallback, useMemo, useState } from "react"
+import { useCallback, useContext, useMemo, useState } from "react"
 import { Button } from "../../../core/components/button/button.tsx"
 import { Chips } from "../../../core/components/chips/chips.tsx"
 import { EmptyMessage } from "../../../core/components/empty-message/empty-message.tsx"
 import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
 import { emptyDraft } from "../../session/rules/draft.ts"
+import { sendFailureOf } from "../../session/atoms/send-failure.ts"
 import { sendMessageAtom } from "../../session/atoms/send-message.ts"
 import { openSessionsAtom } from "../../session/atoms/open-sessions.ts"
 import { addReviewCommentAtom } from "../atoms/add-review-comment.ts"
@@ -48,11 +49,15 @@ export function AllChanges({
   const update = useAtomSet(updateReviewCommentAtom, { mode: "promiseExit" })
   const remove = useAtomSet(removeReviewCommentAtom, { mode: "promiseExit" })
   const clear = useAtomSet(clearReviewCommentsAtom, { mode: "promiseExit" })
-  const sendMessage = useAtomSet(sendMessageAtom)
+  const sendMessage = useAtomSet(sendMessageAtom, { mode: "promiseExit" })
+  const registry = useContext(RegistryContext)
   const [composing, setComposing] = useState<Composing | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
   const [anchors, setAnchors] = useState<ReadonlyMap<string, FileAnchors>>(new Map())
-  const [failure, setFailure] = useState<string | null>(null)
+  const [problem, setProblem] = useState<{
+    readonly failure: ActionFailure
+    readonly retry: () => void
+  } | null>(null)
 
   const report = useCallback((path: string, entry: FileAnchors | null) => {
     setAnchors((current) => {
@@ -102,20 +107,21 @@ export function AllChanges({
         start: target.start,
         text,
       })
-      if (Exit.isFailure(exit)) return addReviewCommentFailure().text
+      if (Exit.isFailure(exit)) return addReviewCommentFailure(Cause.squash(exit.cause))
       setComposing(null)
       return null
     },
     update: async (id, text) => {
       const exit = await update({ sessionId, id, text })
-      if (Exit.isFailure(exit)) return updateReviewCommentFailure(Cause.squash(exit.cause)).text
+      if (Exit.isFailure(exit)) return updateReviewCommentFailure(Cause.squash(exit.cause))
       setEditing(null)
       return null
     },
     remove: (id) => {
-      setFailure(null)
+      setProblem(null)
       void remove({ sessionId, id }).then((exit) => {
-        if (Exit.isFailure(exit)) setFailure(removeReviewCommentFailure().text)
+        if (Exit.isFailure(exit))
+          setProblem({ failure: removeReviewCommentFailure(), retry: () => actions.remove(id) })
       })
     },
     report,
@@ -136,23 +142,22 @@ export function AllChanges({
       }
     })
 
-  const send = () => {
-    if (comments.length === 0) return
-    setFailure(null)
-    sendMessage({
-      projectPath: session?.projectPath ?? "",
+  const clearAll = async () => {
+    setProblem(null)
+    const exit = await clear({ sessionId })
+    if (Exit.isFailure(exit))
+      setProblem({ failure: clearReviewCommentsFailure(), retry: () => void clearAll() })
+  }
+  const send = async () => {
+    if (comments.length === 0 || session === undefined) return
+    setProblem(null)
+    await sendMessage({
+      projectPath: session.projectPath,
       sessionId,
       draft: { ...emptyDraft, text: reviewMessage(draftsOf()) },
     })
-    void clear({ sessionId }).then((exit) => {
-      if (Exit.isFailure(exit)) setFailure(clearReviewCommentsFailure().text)
-    })
-  }
-  const discardAll = () => {
-    setFailure(null)
-    void clear({ sessionId }).then((exit) => {
-      if (Exit.isFailure(exit)) setFailure(clearReviewCommentsFailure().text)
-    })
+    // A failed send puts its text back in the composer and says why there; the comments stay.
+    if (registry.get(sendFailureOf(sessionId)) === null) await clearAll()
   }
 
   const count = comments.length
@@ -173,15 +178,20 @@ export function AllChanges({
             <span className="iv-review-draft__badge">{outdatedCount} outdated</span>
           )}
           <span className="iv-all-changes__spacer" />
-          <Button variant="ghost" size="sm" disabled={count === 0} onClick={discardAll}>
+          <Button variant="ghost" size="sm" disabled={count === 0} onClick={() => void clearAll()}>
             Discard all
           </Button>
-          <Button variant="primary" size="sm" disabled={count === 0} onClick={send}>
+          <Button variant="primary" size="sm" disabled={count === 0} onClick={() => void send()}>
             Send review
           </Button>
         </div>
       </div>
-      {failure !== null && <ErrorMessage message={failure} />}
+      {problem !== null && (
+        <ErrorMessage
+          message={problem.failure.text}
+          {...(problem.failure.retryable && { onRetry: problem.retry })}
+        />
+      )}
       <div className="iv-all-changes__scroll">
         {paths.length === 0 && empty !== undefined && <EmptyMessage>{empty}</EmptyMessage>}
         {paths.map((path) => (
