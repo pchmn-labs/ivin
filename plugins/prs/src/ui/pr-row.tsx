@@ -40,6 +40,7 @@ export function PrRow({ pr }: { pr: Pr }) {
         <ReferenceSummary
           icon={tile.icon}
           tone={tile.tone}
+          compact
           card={{
             source: sourceOf(pr),
             state: tile.label,

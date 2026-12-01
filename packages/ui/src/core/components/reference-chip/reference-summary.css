@@ -10,6 +10,10 @@
   white-space: normal;
 }
 
+.iv-reference-summary[data-compact] {
+  gap: var(--iv-space-1);
+}
+
 .iv-reference-summary__head {
   display: flex;
   align-items: center;
@@ -49,4 +53,8 @@
   flex-wrap: wrap;
   gap: var(--iv-space-1);
   margin-top: var(--iv-space-1);
+}
+
+.iv-reference-summary[data-compact] .iv-reference-summary__pills {
+  margin-top: var(--iv-space-half);
 }

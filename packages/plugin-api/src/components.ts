@@ -812,6 +812,8 @@ export interface ReferenceSummaryProps {
   readonly icon: IconName
   readonly tone: Tone
   readonly card: ReferenceCard
+  // Rows closer together, for a list of them.
+  readonly compact?: boolean
   // Pills after the card's rows.
   readonly children?: ReactNode
 }

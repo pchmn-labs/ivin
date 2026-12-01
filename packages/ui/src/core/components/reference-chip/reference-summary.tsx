@@ -7,10 +7,10 @@ import "./reference-summary.css"
 
 export type { ReferenceSummaryProps }
 
-export function ReferenceSummary({ icon, tone, card, children }: ReferenceSummaryProps) {
+export function ReferenceSummary({ icon, tone, card, compact, children }: ReferenceSummaryProps) {
   const byline = card.author !== undefined || card.updatedAt !== undefined
   return (
-    <span className="iv-reference-summary">
+    <span className="iv-reference-summary" data-compact={compact || undefined}>
       <span className="iv-reference-summary__head">
         <StatusTile icon={icon} tone={tone} label={card.state} />
         <span className="iv-reference-summary__source">{card.source}</span>
