@@ -255,7 +255,7 @@ function Diff({
   const [drag, setDrag] = useState<Range | null>(null)
   const editedDraft = r.drafts.find((d) => d.id === r.editing)
   const live = drag ?? selection
-  const writing = r.composer ?? (editedDraft ? { file: editedDraft.file, from: editedDraft.from, to: editedDraft.to } : null)
+  const editing = (editedDraft ? { file: editedDraft.file, from: editedDraft.from, to: editedDraft.to } : null)
   const finish = () => {
     if (!drag) return
     if (mode === "markers") setSelection(drag)
@@ -293,7 +293,8 @@ function Diff({
                     className="pt-line"
                     data-kind={l.kind}
                     data-selected={selected || undefined}
-                    data-commented={marker.length > 0 || isIn(writing, f.path, i) || undefined}
+                    data-commented={marker.length > 0 || isIn(editing, f.path, i) || undefined}
+                    data-writing={(r.composer !== null && isIn(r.composer, f.path, i)) || undefined}
                     onMouseDown={(e) => {
                       if (e.button !== 0) return
                       const anchor =

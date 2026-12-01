@@ -64,3 +64,4 @@
 .pt-chip[data-outdated] { opacity: 0.55; transition: opacity 150ms ease-out; }
 .pt-chip[data-outdated]:hover { opacity: 1; }
 .pt-draft-head--toggle { cursor: pointer; }
+.pt-line[data-writing]:not([data-commented])::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: repeating-linear-gradient(to bottom, var(--iv-attention) 0 7px, transparent 7px 10px); }
