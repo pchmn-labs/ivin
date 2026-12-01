@@ -51,6 +51,10 @@ import { renameFailureOf, renameSessionAtom } from "../modules/session/atoms/ren
 import { sendMessageAtom } from "../modules/session/atoms/send-message.ts"
 import { sendFailureOf } from "../modules/session/atoms/send-failure.ts"
 import { sendNowAtom, sendNowFailureOf } from "../modules/session/atoms/send-now.ts"
+import {
+  withdrawMessageAtom,
+  withdrawMessageFailureOf,
+} from "../modules/session/atoms/withdraw-message.ts"
 import { takeUnreadMessagesAtom } from "../modules/session/atoms/take-unread-messages.ts"
 import { setRunOptionsAtom } from "../modules/session/atoms/set-run-options.ts"
 import { workingFolderChoiceOf } from "../modules/session/atoms/working-folder-choice.ts"
@@ -317,6 +321,19 @@ const host: UiHost = {
       failure: failure && {
         message: failure.text,
         ...(failure.retryable && { onRetry: sendNow }),
+      },
+    }
+  },
+  useWithdrawMessage: (sessionId) => {
+    const projectPath = useSessionProjectPath(sessionId)
+    const run = useAtomSet(withdrawMessageAtom)
+    const failure = useAtomValue(withdrawMessageFailureOf(sessionId))
+    const withdraw = (messageId: string) => run({ projectPath, sessionId, messageId })
+    return {
+      withdraw,
+      failure: failure && {
+        message: failure.text,
+        ...(failure.retryable && { onRetry: () => withdraw(failure.messageId) }),
       },
     }
   },

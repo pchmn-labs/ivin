@@ -248,6 +248,12 @@ export const layerScripted = (
               }),
             stopTask: (taskId) =>
               Effect.sync(() => void stoppedTasks.push(`${sessionId}/${taskId}`)),
+            withdraw: (messageId) =>
+              Effect.sync(() => {
+                const at = waiting.indexOf(messageId)
+                if (at !== -1) waiting.splice(at, 1)
+                return at !== -1
+              }),
             interrupt: Effect.suspend(() => {
               interrupted.push(sessionId)
               if (ignoreInterrupt) return Effect.void

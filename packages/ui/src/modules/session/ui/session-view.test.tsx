@@ -653,6 +653,22 @@ test("messages sent while the agent works wait in a sheet on the composer, and S
   await vi.waitFor(() => expect(server.sessions.get("s1")?.pendingMessages).toEqual([]))
 })
 
+test("Edit on a message sent while the agent works takes it out of the sheet and back into the composer", async () => {
+  const server = await mountSession("working")
+  await page.getByRole("textbox").fill("also check the logs")
+  await userEvent.keyboard("{Enter}")
+  await page.getByRole("textbox").fill("and the config")
+  await userEvent.keyboard("{Enter}")
+  const sheet = page.getByTestId("composer-pending")
+  await expect.element(sheet.getByText("2 messages sent to the agent")).toBeVisible()
+
+  await sheet.getByRole("button", { name: "Edit" }).first().click()
+
+  await vi.waitFor(() => expect(composerText()).toBe("also check the logs"))
+  await expect.element(sheet.getByText("Sent to the agent")).toBeVisible()
+  expect(server.sessions.get("s1")?.pendingMessages.map((m) => m.text)).toEqual(["and the config"])
+})
+
 test("unread messages come back after a draft the user typed in the meantime, and a message of images alone still shows in the sheet", async () => {
   const server = await mountSession("working")
   const pending = [

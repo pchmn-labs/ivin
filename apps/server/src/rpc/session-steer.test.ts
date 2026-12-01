@@ -138,6 +138,48 @@ test("stopping the turn puts its pending messages back as unread, and the agent 
   expect(outcome.kinds).toEqual(["message", "approval", "interruption"])
 })
 
+test("a withdrawn message leaves the agent's queue and comes back as unread", async () => {
+  const outcome = await withServer(
+    newDatabase(),
+    [[running, asked, scriptedRead, idle]],
+    (client) =>
+      Effect.gen(function* () {
+        const id = yield* startWithSteers(client, ["m2", "m3"])
+        const withdrawn = yield* client["session.withdrawMessage"]({
+          sessionId: id,
+          messageId: "m2",
+        })
+        yield* client["session.answerApproval"]({ sessionId: id, requestId: "r1", allow: true })
+        yield* untilSession(client, id, (s) => s.status === "idle")
+        return { withdrawn, messages: yield* messages(client, id) }
+      }),
+  )
+
+  expect(outcome.withdrawn.pendingMessages.map((m) => m.id)).toEqual(["m3"])
+  expect(outcome.withdrawn.unreadMessages).toEqual([{ id: "m2", text: "m2", images: [] }])
+  expect(outcome.messages).toEqual([
+    { id: "m1", steer: false },
+    { id: "m3", steer: true },
+  ])
+})
+
+test("withdrawing a message the agent already read changes nothing", async () => {
+  const outcome = await withServer(
+    newDatabase(),
+    [[running, asked, scriptedRead, idle]],
+    (client) =>
+      Effect.gen(function* () {
+        const id = yield* startWithSteers(client, ["m2"])
+        yield* client["session.answerApproval"]({ sessionId: id, requestId: "r1", allow: true })
+        yield* untilSession(client, id, (s) => s.status === "idle")
+        return yield* client["session.withdrawMessage"]({ sessionId: id, messageId: "m2" })
+      }),
+  )
+
+  expect(outcome.pendingMessages).toEqual([])
+  expect(outcome.unreadMessages).toEqual([])
+})
+
 test("the next message clears the unread messages", async () => {
   const unread = await withServer(
     newDatabase(),

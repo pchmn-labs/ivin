@@ -60,6 +60,8 @@ export interface HarnessRun {
   readonly interrupt: Effect.Effect<void>
   // Stops one background task and keeps the turn and the other tasks.
   readonly stopTask: (taskId: string) => Effect.Effect<void>
+  // Takes a sent message out of the agent's queue; false when the agent already read it.
+  readonly withdraw: (messageId: string) => Effect.Effect<boolean, HarnessError>
 }
 
 export class HarnessProvider extends Context.Service<

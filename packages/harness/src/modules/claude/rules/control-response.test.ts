@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { approvalResponseLine, questionResponseLine } from "./control-response.ts"
+import { approvalResponseLine, questionResponseLine, withdrawResponse } from "./control-response.ts"
 
 test("allowing replies with the original input", () => {
   expect(JSON.parse(approvalResponseLine("r1", true, { command: "ls" }))).toEqual({
@@ -57,4 +57,31 @@ test("declining questions denies the tool", () => {
     behavior: "deny",
     message: "The user declined to answer.",
   })
+})
+
+const answer = (response: object) => ({ type: "control_response", response })
+
+test("a withdraw answer tells whether claude cancelled the message", () => {
+  expect(
+    withdrawResponse(
+      answer({ subtype: "success", request_id: "w1", response: { cancelled: false } }),
+    ),
+  ).toEqual({ requestId: "w1", result: false })
+})
+
+test("a refused withdraw carries claude's error, or a default one", () => {
+  expect(withdrawResponse(answer({ subtype: "error", request_id: "w1", error: "nope" }))).toEqual({
+    requestId: "w1",
+    result: "nope",
+  })
+  expect(withdrawResponse(answer({ subtype: "error", request_id: "w1" }))).toEqual({
+    requestId: "w1",
+    result: "Claude Code refused to withdraw the message",
+  })
+})
+
+test("an answer to another control request is not a withdraw answer", () => {
+  expect(
+    withdrawResponse(answer({ subtype: "success", request_id: "i1", response: { models: [] } })),
+  ).toBeUndefined()
 })

@@ -29,6 +29,7 @@ export const testUiHost: UiHost = {
   useTakeUnreadMessages: () => {},
   useInterruptSession: () => () => {},
   useSendNow: () => ({ sendNow: () => {}, failure: null }),
+  useWithdrawMessage: () => ({ withdraw: () => {}, failure: null }),
   useOfferedRunOptions: () => null,
   useSetRunOptions: () => async () => undefined,
   useCommandHandler: () => {},
