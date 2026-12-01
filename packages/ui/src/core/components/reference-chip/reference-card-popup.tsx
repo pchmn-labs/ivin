@@ -4,7 +4,7 @@ import { RelativeTime } from "../../../modules/session/ui/relative-time.tsx"
 import { Icon } from "../icon/icon.tsx"
 import { Pill } from "../pill/pill.tsx"
 
-export function ReferenceCard({
+export function ReferenceCardPopup({
   card,
   icon,
   tone,

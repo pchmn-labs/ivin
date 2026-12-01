@@ -1,4 +1,4 @@
-import type { ReferenceChipProps } from "@ivin/plugin-api/ui"
+import type { IconName, ReferenceChipProps, Tone } from "@ivin/plugin-api/ui"
 import { isRecord } from "./is-record.ts"
 
 // `#45`, not inside a word, an HTML entity (`&#38;`), a URL's fragment or `##`.
@@ -81,24 +81,26 @@ export const readIssueReference = (output: string, repo: string): IssueReference
   }
 }
 
-const LOOK = {
-  open: { issue: "issue-open", pr: "git-pull-request", tone: "hue-0", label: "Open" },
-  draft: { issue: "issue-open", pr: "git-pull-request-draft", tone: "muted", label: "Draft" },
-  merged: { issue: "git-merge", pr: "git-merge", tone: "hue-3", label: "Merged" },
-  closed: { issue: "circle-check", pr: "git-pull-request-closed", tone: "hue-4", label: "Closed" },
-  completed: { issue: "circle-check", pr: "circle-check", tone: "hue-3", label: "Closed" },
-  not_planned: {
-    issue: "issue-not-planned",
-    pr: "issue-not-planned",
-    tone: "muted",
-    label: "Not planned",
-  },
-} as const
+type Look = { readonly icon: IconName; readonly tone: Tone; readonly label: string }
+
+const ISSUE_LOOK: Partial<Record<ReferenceState, Look>> = {
+  open: { icon: "issue-open", tone: "hue-0", label: "Open" },
+  completed: { icon: "circle-check", tone: "hue-3", label: "Closed" },
+  not_planned: { icon: "issue-not-planned", tone: "muted", label: "Not planned" },
+}
+
+// The pull request status tile's icons and colours.
+const PR_LOOK: Partial<Record<ReferenceState, Look>> = {
+  open: { icon: "git-pull-request", tone: "hue-0", label: "Open" },
+  draft: { icon: "git-pull-request-draft", tone: "muted", label: "Draft" },
+  merged: { icon: "git-merge", tone: "hue-3", label: "Merged" },
+  closed: { icon: "git-pull-request-closed", tone: "hue-4", label: "Closed" },
+}
 
 export const referenceChip = (reference: IssueReference): ReferenceChipProps => {
-  const look = LOOK[reference.state]
+  const look = (reference.kind === "pr" ? PR_LOOK : ISSUE_LOOK)[reference.state] ?? ISSUE_LOOK.open!
   return {
-    icon: look[reference.kind],
+    icon: look.icon,
     tone: look.tone,
     label: `${reference.kind === "pr" ? "PR" : "Issue"} #${reference.number}`,
     href: reference.url,

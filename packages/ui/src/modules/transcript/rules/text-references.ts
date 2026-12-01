@@ -32,6 +32,24 @@ export const splitTextReferences = (
   return pieces
 }
 
+// A user's message is plain text: its inline code and its image markers keep their `#`.
+const KEPT_IN_MESSAGE = /`[^`\n]+`|\[Image #\d+\]/g
+
+export const splitMessageReferences = (
+  text: string,
+  patterns: ReadonlyArray<RegExp>,
+): ReadonlyArray<TextPiece> => {
+  const pieces: TextPiece[] = []
+  let at = 0
+  for (const kept of text.matchAll(KEPT_IN_MESSAGE)) {
+    pieces.push(...splitTextReferences(text.slice(at, kept.index), patterns))
+    pieces.push({ kind: "text", text: kept[0] })
+    at = kept.index + kept[0].length
+  }
+  pieces.push(...splitTextReferences(text.slice(at), patterns))
+  return pieces
+}
+
 interface HastText {
   readonly type: "text"
   readonly value: string

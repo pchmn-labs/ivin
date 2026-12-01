@@ -34,7 +34,6 @@ export const fileIconsAtom = Atom.readable((get): ReadonlyArray<FileIcon> =>
 export interface TextReferenceContribution {
   readonly pluginId: string
   readonly pattern: RegExp
-  // A ComponentType<TextReferenceProps>.
   readonly component: unknown
 }
 

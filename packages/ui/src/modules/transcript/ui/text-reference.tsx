@@ -3,7 +3,7 @@ import { Suspense, createContext, useContext, type ComponentType } from "react"
 import type { TextReferenceProps } from "@ivin/plugin-api/ui"
 import { ContributionBoundary, useReportPluginError } from "../../../app/slot-renderer.tsx"
 import { textReferencePatternsAtom, textReferencesAtom } from "../../plugin/atoms/contributions.ts"
-import { splitTextReferences } from "../rules/text-references.ts"
+import { splitMessageReferences } from "../rules/text-references.ts"
 
 function TextReference({
   sessionId,
@@ -35,7 +35,7 @@ export function MarkdownTextReference({ index, text }: { index: number; text: st
 
 export function ReferencedText({ sessionId, text }: { sessionId: string; text: string }) {
   const patterns = useAtomValue(textReferencePatternsAtom)
-  return splitTextReferences(text, patterns).map((piece, at) =>
+  return splitMessageReferences(text, patterns).map((piece, at) =>
     piece.kind === "text" ? (
       piece.text
     ) : (

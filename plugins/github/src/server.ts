@@ -548,7 +548,7 @@ export const activate = defineServer(async (ctx: ServerContext) => {
   let lookups = 0
   const waitingLookups: Array<() => void> = []
 
-  const limited = async <T>(run: () => Promise<T>): Promise<T> => {
+  const withLookupSlot = async <T>(run: () => Promise<T>): Promise<T> => {
     if (lookups >= REFERENCE_LOOKUPS) await new Promise<void>((go) => waitingLookups.push(go))
     else lookups += 1
     try {
@@ -569,7 +569,7 @@ export const activate = defineServer(async (ctx: ServerContext) => {
     if (cached !== undefined) return cached
     const reading = readingReferences.get(key)
     if (reading !== undefined) return reading
-    const read = limited(async () => {
+    const read = withLookupSlot(async () => {
       try {
         const output = await gh(["api", `repos/${repo.nameWithOwner}/issues/${number}`], session)
         return readIssueReference(output, repo.nameWithOwner)

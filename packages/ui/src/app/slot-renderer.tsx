@@ -11,7 +11,6 @@ export class ContributionBoundary extends Component<
     pluginId: string
     children: ReactNode
     quiet?: boolean
-    // In place of the failure message.
     fallback?: ReactNode
     onError: (error: unknown) => void
   },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { searchPattern, splitTextReferences } from "./text-references.ts"
+import { searchPattern, splitMessageReferences, splitTextReferences } from "./text-references.ts"
 
 const issue = searchPattern(/(?<![\w&/#])#\d+\b/)!
 const mention = searchPattern(/@\w+/)!
@@ -44,5 +44,17 @@ describe("searchPattern", () => {
 
   it("keeps the flags and searches globally", () => {
     expect(searchPattern(/abc/iy)!.flags).toBe("gi")
+  })
+})
+
+describe("splitMessageReferences", () => {
+  it("leaves inline code and image markers as text", () => {
+    expect(splitMessageReferences("`#8` [Image #1] #9", [issue])).toEqual([
+      { kind: "text", text: "`#8`" },
+      { kind: "text", text: " " },
+      { kind: "text", text: "[Image #1]" },
+      { kind: "text", text: " " },
+      { kind: "reference", index: 0, text: "#9" },
+    ])
   })
 })
