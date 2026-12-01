@@ -41,3 +41,20 @@
 .iv-block--pad-4 {
   padding: var(--iv-space-4);
 }
+
+.iv-block--with-action {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+}
+
+.iv-block__body {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The 24px button takes the room of the 10px padding, so the bubble stays one line high. */
+.iv-block.iv-block--bubble.iv-block--with-action {
+  padding-block: 6px;
+  padding-right: var(--iv-space-1);
+}

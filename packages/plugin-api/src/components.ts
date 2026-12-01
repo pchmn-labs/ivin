@@ -198,6 +198,8 @@ export interface StackProps {
 export interface BlockProps {
   readonly tone?: "plain" | "subtle" | "accent" | "danger" | "bubble"
   readonly padding?: 2 | 3 | 4
+  // An icon button at the block's end, centred; a bubble keeps the height of one line of text.
+  readonly action?: ReactNode
   readonly role?: string
   readonly "data-testid"?: string
   readonly children?: ReactNode
