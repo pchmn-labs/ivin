@@ -690,7 +690,7 @@ export interface DiffViewProps {
   readonly path: string
   readonly kind: "working" | "committed"
   readonly onOpenFile: () => void
-  // Opens the committed diff; offered when an uncommitted diff is empty and the commits changed the file.
+  // Offered when an uncommitted diff is empty and the commits changed the file.
   readonly onOpenCommitted?: () => void
 }
 

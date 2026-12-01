@@ -6,4 +6,4 @@ Each change is a row of the `ChangeList` (`src/rules/change-items.ts`). A click 
 
 States: no session on screen, no `origin` remote, no default branch on record, or no commit shared with it (Committed only), a deleted working folder, a working folder outside a git repository, no changes, and a listing git fails (the host's message, git's output under it, and Retry). The command `changes.show` (⌘3) opens the tab.
 
-The view `changes/diff` (`{ path, kind }` with `kind` `working` or `committed`, placements `subView`, `sheet` and `dialog`, default `subView`): the file's diff in the host's `DiffView`, which opens the file itself with `useOpenView`. A row of the panel opens it through `useOpenDiff`.
+The view `changes/diff` (`{ path, kind }` with `kind` `working` or `committed`, placements `subView`, `sheet` and `dialog`, default `subView`): the file's diff in the host's `DiffView`, which opens the file itself, or the committed diff when an uncommitted one is empty, with `useOpenView`. A row of the panel opens it through `useOpenDiff`.
