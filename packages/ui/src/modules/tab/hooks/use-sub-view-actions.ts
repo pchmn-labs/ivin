@@ -72,7 +72,7 @@ export function useSubViewActions(
   }
 
   const closeMany = async (subViews: ReadonlyArray<SubView>) => {
-    // A tab with unsaved edits stays: its prompt handles one file at a time.
+    // A file with unsaved edits stays: its prompt handles one file at a time.
     for (const subView of subViews) {
       if (isUnsaved(subView)) continue
       if (await confirmViewClosing(registry, sessionId, subView)) await closeNow(subView)

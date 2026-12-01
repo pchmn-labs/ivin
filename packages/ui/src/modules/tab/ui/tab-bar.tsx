@@ -24,12 +24,13 @@ import { closeTabAtom } from "../atoms/close-tab.ts"
 import { tabsOf } from "../atoms/list-tabs.ts"
 import { openTabAtom } from "../atoms/open-tab.ts"
 import { reorderTabsAtom } from "../atoms/reorder-tabs.ts"
+import { closeManyItems } from "../../view/hooks/use-move-to.ts"
+import { closeSideOf, type CloseSide } from "../rules/close-side.ts"
 import { closePrompt, needsClosePrompt, type TabClosing } from "../rules/close-prompt.ts"
 import { moveBy, moveTab } from "../rules/reorder.ts"
 import "./tab-bar.css"
 
 type Placement = "before" | "after"
-type CloseSide = "all" | "left" | "right"
 
 const closingOfTab = async (
   registry: AtomRegistry.AtomRegistry,
@@ -108,9 +109,7 @@ function TabItem({
         <ContextMenu
           items={[
             { label: "Close", icon: "x", onSelect: () => void requestClose() },
-            { label: "Close all tabs", onSelect: () => onCloseMany("all") },
-            { label: "Close to the left", onSelect: () => onCloseMany("left") },
-            { label: "Close to the right", onSelect: () => onCloseMany("right") },
+            ...closeManyItems(onCloseMany, "tabs"),
             "separator",
             ...actions.items,
           ]}
@@ -263,15 +262,15 @@ export function TabBar({ projectPath }: { projectPath: string }) {
     if (next !== null) reorder({ projectPath, sessionIds: next })
   }
   const registry = useContext(RegistryContext)
-  const closeTab = useAtomSet(closeTabAtom)
+  const closeTabAndWait = useAtomSet(closeTabAtom, { mode: "promiseExit" })
   const closeMany = async (side: CloseSide, from: number) => {
     const ids = tabs.map((tab) => tab.sessionId)
-    const targets =
-      side === "all" ? ids : side === "left" ? ids.slice(0, from) : ids.slice(from + 1)
+    const targets = closeSideOf(ids, side, from)
     // A tab that needs the close prompt stays: the prompt handles one tab at a time.
     for (const sessionId of targets) {
       const closing = await closingOfTab(registry, projectPath, sessionId)
-      if (closing !== null && !needsClosePrompt(closing)) closeTab({ projectPath, sessionId })
+      if (closing !== null && !needsClosePrompt(closing))
+        await closeTabAndWait({ projectPath, sessionId })
     }
   }
   const startSession = useStartSession()

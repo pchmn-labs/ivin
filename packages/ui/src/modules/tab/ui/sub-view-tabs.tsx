@@ -7,6 +7,7 @@ import { ContextMenu } from "../../../core/components/menu/menu.tsx"
 import { tabMenu, useMoveTo } from "../../view/hooks/use-move-to.ts"
 import { useViewLook } from "../../view/hooks/use-view-look.tsx"
 import { openSubViewAtom } from "../atoms/open-sub-view.ts"
+import { closeSideOf, type CloseSide } from "../rules/close-side.ts"
 import { pathOf, sameSubView, subViewKey } from "../rules/sub-views.ts"
 
 const moveFocus = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -44,7 +45,7 @@ function SubViewTab({
   unsaved: boolean
   onOpen: () => void
   onClose: () => Promise<void>
-  onCloseMany: (side: "all" | "left" | "right") => void
+  onCloseMany: (side: CloseSide) => void
 }) {
   const unsavedId = `${useId()}-unsaved`
   const item = useRef<HTMLDivElement>(null)
@@ -205,15 +206,7 @@ export function SubViewTabs({
             unsaved={isUnsaved(subView)}
             onOpen={() => open({ sessionId, workingFolder, subView })}
             onClose={() => closeFile(subView)}
-            onCloseMany={(side) =>
-              void closeMany(
-                side === "all"
-                  ? subViews
-                  : side === "left"
-                    ? subViews.slice(0, index)
-                    : subViews.slice(index + 1),
-              )
-            }
+            onCloseMany={(side) => void closeMany(closeSideOf(subViews, side, index))}
           />
         ))}
       </div>
