@@ -431,12 +431,12 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (t
 })
 setInterval(() => {}, 1000)`
 
-const listedModels = (layer = layerClaude) =>
+const listedModels = () =>
   Effect.runPromise(
     Effect.gen(function* () {
       const { runOptions } = yield* HarnessProvider
       return [yield* runOptions, yield* runOptions]
-    }).pipe(Effect.provide(layer)),
+    }).pipe(Effect.provide(layerClaude)),
   )
 
 test("the models are the ones Claude Code lists, asked for once", async () => {
@@ -461,11 +461,11 @@ setInterval(() => {}, 1000)`,
       process.env["FAKE_LOG"] = log
       const starts = () => (existsSync(log) ? readFileSync(log, "utf8") : "")
       // The test clock holds the timeout until the fake has started, however slow it is to start.
-      const askTimedOut = (runOptions: Effect.Effect<HarnessRunOptions>, startsBefore: string) =>
+      const askTimedOut = (runOptions: Effect.Effect<HarnessRunOptions>, start: number) =>
         Effect.gen(function* () {
           const asked = yield* Effect.forkChild(runOptions)
           yield* Effect.promise(() =>
-            expect.poll(starts, { timeout: 5_000 }).toBe(`${startsBefore}start\n`),
+            expect.poll(starts, { timeout: 5_000 }).toBe("start\n".repeat(start)),
           )
           yield* TestClock.adjust("500 millis")
           return yield* Fiber.join(asked)
@@ -473,8 +473,8 @@ setInterval(() => {}, 1000)`,
       const [first, second] = await Effect.runPromise(
         Effect.gen(function* () {
           const { runOptions } = yield* HarnessProvider
-          const first = yield* askTimedOut(runOptions, "")
-          return [first, yield* askTimedOut(runOptions, "start\n")] as const
+          const first = yield* askTimedOut(runOptions, 1)
+          return [first, yield* askTimedOut(runOptions, 2)] as const
         }).pipe(
           Effect.provide(layerClaudeWith("100 millis", "500 millis")),
           Effect.provide(TestClock.layer()),

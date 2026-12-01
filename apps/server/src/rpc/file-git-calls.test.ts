@@ -192,7 +192,7 @@ const isFileListing = (call: string) => / ls-files -z --cached /.test(` ${call} 
 
 interface FilesReader extends Reader {
   paths: ReadonlyArray<string>
-  readonly changed: Set<string>
+  changed: Set<string>
 }
 
 const listedPaths = (reader: FilesReader) => reader.paths
@@ -236,7 +236,7 @@ test("a change to a file's content lists no files, and a created or deleted file
       yield* untilWatched(readers)
       yield* until(() => readers.every(isIdle))
 
-      // Waits for the batch of `path`: a late probe batch may come first.
+      // A late probe batch may come before the batch of `path`.
       const step = (path: string, change: () => void) =>
         Effect.gen(function* () {
           const before = readers[0]?.batches ?? 0
