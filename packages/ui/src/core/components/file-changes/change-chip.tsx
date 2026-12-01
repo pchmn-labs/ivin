@@ -16,6 +16,13 @@ export function ChangeChip({ sessionId, path, added, removed, hunks, created }: 
   const fileIcons = useAtomValue(fileIconsAtom)
   const { openLink, failure } = useOpenFileLink(sessionId)
   const name = fileName(path)
+  const icon = (
+    <span className="iv-change-chip__icon" aria-hidden>
+      {fileIconOf(fileIcons, { name, folder: false, open: false }) ?? (
+        <Icon name="file" size={14} />
+      )}
+    </span>
+  )
   const open = (event: MouseEvent) => {
     // Inside a row that folds, the click opens the file and leaves the row as it is.
     event.stopPropagation()
@@ -29,19 +36,15 @@ export function ChangeChip({ sessionId, path, added, removed, hunks, created }: 
           closeDelay={150}
           render={<button type="button" className="iv-change-chip__chip" onClick={open} />}
         >
-          <span className="iv-change-chip__icon" aria-hidden>
-            {fileIconOf(fileIcons, { name, folder: false, open: false }) ?? (
-              <Icon name="file" size={14} />
-            )}
-          </span>
+          {icon}
           <span className="iv-change-chip__name">{name}</span>
           <span className="iv-change-chip__folder">{folderOf(path)}</span>
         </PreviewCard.Trigger>
         <PreviewCard.Portal>
           <PreviewCard.Positioner side="top" align="start" sideOffset={6} collisionPadding={8}>
             <PreviewCard.Popup className="iv-change-card" aria-label="Change preview">
-              <div className="iv-change-card__label">Change preview</div>
               <div className="iv-change-card__head">
+                {icon}
                 <span className="iv-change-card__name">{name}</span>
                 {created === true && <span className="iv-change-card__new">New file</span>}
                 <LineCounts added={added} removed={removed} />
