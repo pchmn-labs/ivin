@@ -248,3 +248,17 @@
   font-size: var(--iv-text-sm);
   cursor: pointer;
 }
+
+.iv-changed-files__all {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--iv-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.iv-changed-files__all:hover {
+  color: var(--iv-text);
+}

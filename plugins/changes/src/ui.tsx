@@ -2,6 +2,7 @@ import { lazy } from "react"
 import { defineUi } from "@ivin/plugin-api/ui"
 import { AREA } from "./rules/groups.ts"
 import type { OnScreen } from "./rules/on-screen.ts"
+import { AllChangesViewOf } from "./ui/all-changes-view.tsx"
 import { DiffViewOf } from "./ui/diff-view.tsx"
 import { ChangesBadge } from "./ui/changes-badge.tsx"
 
@@ -17,6 +18,10 @@ export const activate = defineUi((ctx) => {
       typeof path === "string"
         ? `${path.slice(path.lastIndexOf("/") + 1)} ${kind === "committed" ? "committed" : "diff"}`
         : "Diff",
+  })
+  ctx.views.register("all", {
+    component: AllChangesViewOf,
+    title: () => "All changes",
   })
   ctx.slots.add("sidebar.panel", () => <ChangesPanel onScreen={onScreen} />, {
     name: "panel",

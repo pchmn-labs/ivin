@@ -43,7 +43,7 @@ import { PickWorkingFolder } from "../modules/session/ui/pick-working-folder.tsx
 import { RunOptionsMenu } from "../modules/session/ui/run-options-menu.tsx"
 import { SessionLocation } from "../modules/session/ui/session-location.tsx"
 import { SessionLocationPicker } from "../modules/session/ui/session-location-picker.tsx"
-import { HostDiffView, HostFileView } from "./host-file-views.tsx"
+import { HostAllChanges, HostDiffView, HostFileView } from "./host-file-views.tsx"
 import { HostTextField } from "./host-text-field.tsx"
 import { HostSlot } from "./slot-renderer.tsx"
 import { MessageImages } from "../modules/transcript/ui/message-images.tsx"
@@ -98,6 +98,7 @@ export const hostComponents = {
   ComposerFrame,
   FileView: HostFileView,
   DiffView: HostDiffView,
+  AllChanges: HostAllChanges,
   TaskRun: HostTaskRun,
   TerminalScreen,
   StatusTile,

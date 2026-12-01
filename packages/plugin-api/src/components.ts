@@ -10,7 +10,7 @@ import type {
   Session,
 } from "./types.ts"
 import { useHost } from "./host-context.ts"
-import type { Draft, SessionLocationLabel } from "./host-context.ts"
+import type { ChangeKind, Draft, SessionLocationLabel } from "./host-context.ts"
 
 export type IconName =
   | "archive"
@@ -67,6 +67,7 @@ export type IconName =
   | "brackets-curly"
   | "app-window"
   | "collapse-all"
+  | "message"
   | "eye"
   | "lock"
   | "eye-slash"
@@ -329,6 +330,8 @@ export interface ChangedFilesProps {
   // Each file also feeds the preview card that opens over its row.
   readonly files: ReadonlyArray<Omit<ChangeChipProps, "sessionId">>
   readonly onOpen: (path: string) => void
+  // Adds a "View all changes" button to the card's head.
+  readonly onOpenAll?: () => void
 }
 
 export interface KeyHintsProps {
@@ -694,6 +697,23 @@ export interface DiffViewProps {
   readonly onOpenCommitted?: () => void
 }
 
+// The diff of every file of a changes list one after the other, where the user comments on lines
+// and sends the comments to the agent as a review. The host holds the comments, per session.
+export interface AllChangesProps {
+  readonly sessionId: string
+  readonly kind: ChangeKind
+  readonly paths: ReadonlyArray<string>
+  readonly kinds: ReadonlyArray<{
+    readonly value: ChangeKind
+    readonly label: string
+    readonly count: number
+  }>
+  readonly onKindChange: (kind: ChangeKind) => void
+  // Shown when `paths` is empty.
+  readonly empty?: string
+  readonly onOpenFile: (path: string) => void
+}
+
 // A subagent task's whole run, drawn as the agent's turn and followed live; `preview` draws its last steps.
 export interface TaskRunProps {
   readonly sessionId: string
@@ -834,6 +854,7 @@ export interface HostComponents {
   readonly ComposerFrame: ComponentType<ComposerFrameProps>
   readonly FileView: ComponentType<FileViewProps>
   readonly DiffView: ComponentType<DiffViewProps>
+  readonly AllChanges: ComponentType<AllChangesProps>
   readonly TaskRun: ComponentType<TaskRunProps>
   readonly TerminalScreen: ComponentType<TerminalScreenProps>
   readonly StatusTile: ComponentType<StatusTileProps>
@@ -894,6 +915,7 @@ export const MessageField = hostComponent((c) => c.MessageField)
 export const ComposerFrame = hostComponent((c) => c.ComposerFrame)
 export const FileView = hostComponent((c) => c.FileView)
 export const DiffView = hostComponent((c) => c.DiffView)
+export const AllChanges = hostComponent((c) => c.AllChanges)
 export const TaskRun = hostComponent((c) => c.TaskRun)
 export const TerminalScreen = hostComponent((c) => c.TerminalScreen)
 export const StatusTile = hostComponent((c) => c.StatusTile)

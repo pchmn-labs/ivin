@@ -1,6 +1,7 @@
 import { SessionNotFound } from "@ivin/contracts/session"
 import { Effect } from "effect"
 import { removeTargetAnnotations } from "../../annotation/usecases/remove-target-annotations.ts"
+import { clearReviewComments } from "../../review-comment/usecases/clear-review-comments.ts"
 import { ImageStore } from "../../transcript/usecases/image-store.ts"
 import { SessionFeed } from "./session-feed.ts"
 import { SessionRuns } from "./session-runs.ts"
@@ -24,6 +25,7 @@ export const deleteSession = (sessionId: string) =>
     )
     yield* (yield* ImageStore).removeSession(sessionId)
     yield* removeTargetAnnotations({ _tag: "session", sessionId })
+    yield* clearReviewComments(sessionId)
     yield* (yield* SessionFeed).publishRemoved(projectPath, sessionId)
     yield* (yield* WorktreeCleanup).afterTabsClosed(projectPath, [sessionId], [session])
   })

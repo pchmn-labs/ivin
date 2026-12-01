@@ -327,6 +327,21 @@ export const migrations: readonly Migration[] = [
       image_version INTEGER
     )`,
   },
+  {
+    version: 31,
+    sql: `CREATE TABLE review_comments (
+      id TEXT PRIMARY KEY,
+      session_id TEXT NOT NULL,
+      path TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      quote TEXT NOT NULL,
+      start TEXT NOT NULL,
+      text TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX review_comments_by_session ON review_comments (session_id)`,
+  },
 ]
 
 const inTransaction = <A, E>(db: DatabaseSync, body: Effect.Effect<A, E>) =>

@@ -455,3 +455,15 @@
 .iv-code-view .cm-lsp-reference[aria-selected] {
   background: var(--iv-bg-active);
 }
+
+.iv-code-view--auto {
+  flex: none;
+}
+
+.iv-code-view--auto .cm-editor {
+  height: auto;
+}
+
+.iv-code-view--auto .cm-content {
+  padding-bottom: var(--iv-space-2);
+}

@@ -19,6 +19,14 @@
           "dialog"
         ],
         "defaultPlacement": "subView"
+      },
+      "all": {
+        "title": "All changes",
+        "icon": "diff",
+        "placements": [
+          "subView"
+        ],
+        "defaultPlacement": "subView"
       }
     }
   }

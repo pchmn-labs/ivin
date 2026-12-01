@@ -1,0 +1,55 @@
+.iv-review-gutter {
+  width: 20px;
+}
+
+.iv-review-gutter .cm-gutterElement {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.iv-review-plus {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--iv-radius-sm);
+  background: var(--iv-accent);
+  color: var(--iv-accent-contrast);
+  font-size: var(--iv-text-xs);
+  line-height: 14px;
+  text-align: center;
+  opacity: 0;
+  transition: opacity var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-review-gutter .cm-gutterElement:hover .iv-review-plus {
+  opacity: 1;
+}
+
+.iv-diff-signs .iv-review-bar--commented {
+  box-shadow: inset 2px 0 0 var(--iv-attention);
+}
+
+.iv-diff-signs .iv-review-bar--writing {
+  position: relative;
+}
+
+.iv-diff-signs .iv-review-bar--writing::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 2px;
+  background: repeating-linear-gradient(to bottom, var(--iv-attention) 0 7px, transparent 7px 10px);
+}
+
+.iv-review-line--picked {
+  background: color-mix(in srgb, var(--iv-accent) 16%, transparent);
+}
+
+.iv-review-slot {
+  /* Its content never widens the editor past a narrow panel. */
+  contain: inline-size;
+  padding: var(--iv-space-2) var(--iv-space-3) var(--iv-space-2) var(--iv-space-6);
+}

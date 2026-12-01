@@ -12,7 +12,7 @@ import "./file-changes.css"
 
 const SHOWN = 3
 
-export function ChangedFiles({ files, onOpen }: ChangedFilesProps) {
+export function ChangedFiles({ files, onOpen, onOpenAll }: ChangedFilesProps) {
   const fileIcons = useAtomValue(fileIconsAtom)
   const [all, setAll] = useState(false)
   const shown = all ? files : files.slice(0, SHOWN)
@@ -27,6 +27,11 @@ export function ChangedFiles({ files, onOpen }: ChangedFilesProps) {
           Changed {files.length} {files.length === 1 ? "file" : "files"}
         </span>
         <LineCounts {...total} />
+        {onOpenAll !== undefined && (
+          <button type="button" className="iv-changed-files__all" onClick={onOpenAll}>
+            View all changes
+          </button>
+        )}
       </header>
       {shown.map((file) => {
         const name = fileName(file.path)
