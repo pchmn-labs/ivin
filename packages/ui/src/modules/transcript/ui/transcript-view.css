@@ -29,6 +29,11 @@
   padding: 0 var(--iv-space-6);
 }
 
+/* Same top gap whether or not the line is there, so the list does not jump when it is replaced. */
+.iv-transcript__header {
+  padding-top: var(--iv-space-2);
+}
+
 .iv-transcript__footer {
   min-height: var(--iv-space-8);
 }
