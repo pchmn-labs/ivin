@@ -26,15 +26,15 @@
   opacity: 1;
 }
 
-.iv-review-gutter .iv-review-bar--commented {
+.iv-diff-signs .iv-review-bar--commented {
   box-shadow: inset 2px 0 0 var(--iv-attention);
 }
 
-.iv-review-gutter .iv-review-bar--writing {
+.iv-diff-signs .iv-review-bar--writing {
   position: relative;
 }
 
-.iv-review-gutter .iv-review-bar--writing::before {
+.iv-diff-signs .iv-review-bar--writing::before {
   content: "";
   position: absolute;
   top: 0;
