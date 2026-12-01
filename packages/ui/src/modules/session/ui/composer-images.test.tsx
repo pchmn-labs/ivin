@@ -119,6 +119,37 @@ test("a sent image opens full screen; the arrows move through the session's imag
   await expect.element(page.getByRole("button", { name: "View image #2" }).first()).toHaveFocus()
 })
 
+test("an image in an agent's answer opens alone full screen, and Escape returns to it", async () => {
+  const server = makeFakeServer()
+  server.openProject("/p")
+  addSession(server, "s1", 0)
+  server.seedItems("s1", [
+    {
+      id: "a1",
+      sessionId: "s1",
+      position: 0,
+      at: 0,
+      type: "message",
+      role: "assistant",
+      text: "Here is the screen:\n\n![The tab bar](/tmp/shots/tab%20bar.png)",
+      images: [],
+      steer: false,
+    },
+  ])
+  await render(view(server, "s1"))
+
+  const image = page.getByRole("button", { name: "Open image: The tab bar" })
+  await image.click()
+  const viewer = page.getByRole("dialog")
+  await expect.element(viewer.getByRole("heading")).toHaveTextContent("tab bar.png")
+  await expect.element(viewer.getByText("The tab bar")).toBeVisible()
+  await expect.element(viewer.getByRole("button", { name: "Next image" })).not.toBeInTheDocument()
+
+  await userEvent.keyboard("{Escape}")
+  await expect.element(viewer).not.toBeInTheDocument()
+  await expect.element(image).toHaveFocus()
+})
+
 test("the full-screen view draws the images of its strip only as they scroll into view", async () => {
   const server = makeFakeServer()
   server.openProject("/p")

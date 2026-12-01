@@ -68,7 +68,10 @@ const demoFixAnswer = [
   "}",
   "```",
   "",
-  "`pnpm test src/orders` passes.",
+  "`pnpm test src/orders` passes. A fresh account now opens on the empty list:",
+  "",
+  // The shot script writes this capture before it sends the message.
+  "![The order list on a fresh account](/tmp/ivin-shot/empty-orders.png)",
 ].join("\n")
 
 // Several steps of tool calls, one failing, then a Markdown answer.

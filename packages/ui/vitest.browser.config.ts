@@ -4,7 +4,8 @@ import { lazyDeps } from "./lazy-deps.ts"
 import { waitForTestFrame } from "./wait-for-test-frame.ts"
 
 export default defineConfig({
-  optimizeDeps: { include: lazyDeps },
+  // vitest-browser-react imports react-dom/client; found mid-run, it reloads the page and fails a file.
+  optimizeDeps: { include: [...lazyDeps, "react-dom/client"] },
   define: { "process.env.NODE_ENV": JSON.stringify("production") },
   oxc: { jsx: { runtime: "automatic", development: false } },
   test: {

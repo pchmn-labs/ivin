@@ -85,6 +85,13 @@
   text-underline-offset: 2px;
 }
 
+.iv-markdown img {
+  max-width: 100%;
+  height: auto;
+  vertical-align: top;
+  border-radius: var(--iv-radius-md);
+}
+
 .iv-markdown blockquote {
   padding: 0 var(--iv-space-3);
   border-left: 1px solid var(--iv-border-strong);

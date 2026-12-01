@@ -17,6 +17,7 @@ export interface MarkdownLinkRendering {
   readonly urlTransform: UrlTransform
   // Inside a code block, `useInCodeBlock` is true.
   readonly code?: ComponentType<ComponentProps<"code"> & ExtraProps>
+  readonly img?: ComponentType<ComponentProps<"img"> & ExtraProps>
 }
 
 interface BlockProps {
@@ -56,6 +57,7 @@ const Block = memo(function Block({ source, linkRendering }: BlockProps) {
         ...blockComponents,
         a: linkRendering.component,
         ...(linkRendering.code && { code: linkRendering.code }),
+        ...(linkRendering.img && { img: linkRendering.img }),
       }
     : blockComponents
   return (
