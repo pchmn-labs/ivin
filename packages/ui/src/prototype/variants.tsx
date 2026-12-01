@@ -230,7 +230,7 @@ function Toggle({
 }
 
 // 1. Head: the toggles sit in the existing head; one dense line per item.
-function HeadSheet({ items, query, active, selected, onToggle, onHover, onPick }: SheetProps) {
+function HeadSheet({ items, all, query, active, selected, onToggle, onHover, onPick }: SheetProps) {
   return (
     <>
       <div className="iv-completion-sheet__head">
@@ -242,6 +242,7 @@ function HeadSheet({ items, query, active, selected, onToggle, onHover, onPick }
                 key={status.id}
                 status={status}
                 on={selected.includes(status.id)}
+                count={all.filter((r) => r.state === status.id && matches(r, query)).length}
                 onToggle={onToggle}
                 className="h-toggle"
               />
