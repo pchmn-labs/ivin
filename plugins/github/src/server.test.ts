@@ -631,3 +631,84 @@ test("a failed lookup is not cached, so the next one runs gh again", async () =>
   ).rejects.toThrow()
   expect(plugin.calls.filter((c) => c.args[0] === "api")).toHaveLength(2)
 })
+
+test("the references list every state of the repository's issues and pull requests, newest first, once while cached", async () => {
+  const open = JSON.stringify([
+    { number: 7, title: "Crash on start", state: "OPEN", updatedAt: "2026-11-03T10:00:00Z" },
+  ])
+  const closed = JSON.stringify([
+    {
+      number: 6,
+      title: "Old idea",
+      state: "CLOSED",
+      stateReason: "NOT_PLANNED",
+      updatedAt: "2026-11-01T10:00:00Z",
+    },
+  ])
+  const prs = JSON.stringify([
+    { number: 9, title: "Fix the crash", state: "MERGED", updatedAt: "2026-11-04T10:00:00Z" },
+  ])
+  const plugin = await startPlugin({
+    sessions: [makeSession("s1")],
+    replies: [
+      REPO,
+      ["gh issue list --repo pchmn-labs/ivin --state open", open],
+      ["gh issue list --repo pchmn-labs/ivin --state closed", closed],
+      ["gh pr list --repo pchmn-labs/ivin --state open", "[]"],
+      ["gh pr list --repo pchmn-labs/ivin --state closed", prs],
+    ],
+  })
+  expect(await plugin.runCommand("github.references", { sessionId: "s1" })).toEqual({
+    repository: true,
+    items: [
+      {
+        number: 9,
+        title: "Fix the crash",
+        kind: "pr",
+        state: "merged",
+        notPlanned: false,
+        updatedAt: "2026-11-04T10:00:00Z",
+      },
+      {
+        number: 7,
+        title: "Crash on start",
+        kind: "issue",
+        state: "open",
+        notPlanned: false,
+        updatedAt: "2026-11-03T10:00:00Z",
+      },
+      {
+        number: 6,
+        title: "Old idea",
+        kind: "issue",
+        state: "closed",
+        notPlanned: true,
+        updatedAt: "2026-11-01T10:00:00Z",
+      },
+    ],
+    cut: [],
+  })
+  await plugin.runCommand("github.references", { sessionId: "s1" })
+  expect(plugin.calls.filter((c) => c.args.includes("list"))).toHaveLength(4)
+})
+
+test("a folder with no GitHub repository has no references, and a failed gh is an error", async () => {
+  const plugin = await startPlugin({
+    sessions: [makeSession("s1")],
+    replies: [["gh repo view", { exitCode: 1, stderr: "none of the git remotes configured" }]],
+  })
+  expect(await plugin.runCommand("github.references", { sessionId: "s1" })).toEqual({
+    repository: false,
+  })
+  const other = await startPlugin({
+    sessions: [makeSession("s1")],
+    replies: [
+      REPO,
+      ["gh issue list", { exitCode: 1, stderr: "error connecting to api.github.com" }],
+    ],
+  })
+  expect(await other.runCommand("github.references", { sessionId: "s1" })).toEqual({
+    repository: true,
+    error: "GitHub could not be reached.",
+  })
+})

@@ -26,6 +26,12 @@ export const quoteOf = (
     ...QuotedLine[],
   ]
 
+export const firstChangedRow = (rows: ReadonlyArray<DiffLine>): number =>
+  Math.max(
+    rows.findIndex((row) => row.kind !== "context"),
+    0,
+  )
+
 export const startOf = (row: DiffLine): LineStart => ({
   oldLine: row.oldLine,
   newLine: row.newLine,

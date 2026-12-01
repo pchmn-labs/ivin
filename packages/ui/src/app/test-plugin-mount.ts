@@ -14,6 +14,7 @@ export const activatePlugin = (activate: (ctx: UiContext) => void, pluginId: str
     editorExtensions: { add: () => undefined },
     fileIcons: { add: () => undefined },
     textReferences: { add: () => undefined },
+    completions: { add: () => undefined },
     fileUrl: (path) => path,
     views: { register: () => undefined, addLauncher: () => undefined, open: async () => undefined },
     notify: () => undefined,

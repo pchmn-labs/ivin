@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { DiffLine } from "@ivin/contracts/file"
-import { anchorOf, quoteOf } from "./review-anchor.ts"
+import { anchorOf, firstChangedRow, quoteOf } from "./review-anchor.ts"
 
 const row = (
   kind: DiffLine["kind"],
@@ -78,5 +78,15 @@ describe("anchorOf", () => {
       start: { oldLine: null, newLine: 30 },
     }
     expect(anchorOf(comment, twice)).toEqual({ from: 2, to: 2 })
+  })
+})
+
+describe("firstChangedRow", () => {
+  it("is the first added or deleted row", () => {
+    expect(firstChangedRow(rows)).toBe(1)
+  })
+
+  it("is the first row of a diff with only context", () => {
+    expect(firstChangedRow([row("context", "a", 1, 1)])).toBe(0)
   })
 })

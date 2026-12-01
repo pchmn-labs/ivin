@@ -52,7 +52,7 @@ const call = (id: string, name: string, input: unknown, output: string, isError 
   ] as const
 
 const demoFixAnswer = [
-  "Fixed. `OrderList` mapped over `orders` before the first page arrived, so an empty page crashed it, as #45 reported.",
+  "Fixed. `OrderList` mapped over `orders` before the first page arrived, so an empty page crashed it, as #49 reported.",
   "",
   "- The list now starts from an empty array.",
   "- A test covers the empty page.",
@@ -68,7 +68,10 @@ const demoFixAnswer = [
   "}",
   "```",
   "",
-  "`pnpm test src/orders` passes.",
+  "`pnpm test src/orders` passes. A fresh account now opens on the empty list:",
+  "",
+  // The shot script writes this capture before it sends the message.
+  "![The order list on a fresh account](/tmp/ivin-shot/empty-orders.png)",
 ].join("\n")
 
 // Several steps of tool calls, one failing, then a Markdown answer.

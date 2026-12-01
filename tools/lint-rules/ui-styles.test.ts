@@ -217,6 +217,7 @@ const tsxAllowed: Case[] = [
     `export const A = () => (\n  <button type="button" />\n)\n`,
   ],
   ...[
+    "file/ui/session-markdown.tsx",
     "project/ui/project-icon-picker.tsx",
     "project/ui/project-rail.tsx",
     "transcript/ui/turn-work.tsx",

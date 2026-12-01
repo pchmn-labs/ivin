@@ -2,6 +2,7 @@ import { _electron as electron, type Locator } from "@playwright/test"
 import { execFileSync } from "node:child_process"
 import {
   appendFileSync,
+  chmodSync,
   copyFileSync,
   mkdirSync,
   realpathSync,
@@ -10,7 +11,7 @@ import {
 } from "node:fs"
 import { basename, dirname, join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
-import { makeFakeGhBin, makeTempDir } from "../e2e/launch-app.ts"
+import { makeTempDir } from "../e2e/launch-app.ts"
 import { descendantsOf } from "../e2e/processes.ts"
 import { sendMessage } from "../e2e/session-helpers.ts"
 
@@ -20,13 +21,17 @@ const outDir = join(desktopDir, "shots")
 rmSync(outDir, { recursive: true, force: true })
 mkdirSync(outDir, { recursive: true })
 
+const fakeGh = makeTempDir("gh")
+copyFileSync(join(desktopDir, "scripts/fake-gh-references.cjs"), join(fakeGh, "gh"))
+chmodSync(join(fakeGh, "gh"), 0o755)
+
 const app = await electron.launch({
   args: [join(desktopDir, "dist/main.js"), `--user-data-dir=${makeTempDir("user-data")}`],
   env: {
     ...process.env,
-    PATH: `${makeFakeGhBin()}:${process.env.PATH}`,
     IVIN_BACKGROUND: "1",
     IVIN_HARNESS: "scripted-shot",
+    PATH: `${fakeGh}:${process.env.PATH ?? ""}`,
   },
 })
 
@@ -222,6 +227,17 @@ try {
   await window.keyboard.press("Escape")
   await window.keyboard.press("Meta+A")
   await window.keyboard.press("Backspace")
+  await window.keyboard.type("Same crash as #")
+  const sheet = window.getByTestId("completion-sheet")
+  await sheet.getByRole("option").first().waitFor()
+  await sheet.getByRole("button", { name: /^Closed/ }).click()
+  await sheet.getByRole("option", { name: /^#33/ }).waitFor()
+  await window.waitForTimeout(300)
+  await shoot("reference-menu")
+  await sheet.getByRole("button", { name: /^Closed/ }).click()
+  await window.keyboard.press("Escape")
+  await window.keyboard.press("Meta+A")
+  await window.keyboard.press("Backspace")
   // A pasted screenshot: a terminal with a failing test, drawn in the window.
   await window.keyboard.type("How many files are there? The tests fail here: ")
   const pasteScreenshot = () =>
@@ -313,7 +329,12 @@ try {
   await shoot("run-options-menu")
   await window.keyboard.press("Escape")
   await window.getByRole("listbox", { name: "Permissions" }).waitFor({ state: "detached" })
-  await sendMessage(window, "The order list crashes on an empty page (#45), can you fix it?")
+  mkdirSync("/tmp/ivin-shot", { recursive: true })
+  copyFileSync(
+    written.find((path) => path.endsWith("-trust-project.png"))!,
+    "/tmp/ivin-shot/empty-orders.png",
+  )
+  await sendMessage(window, "The order list crashes on an empty page (#49), can you fix it?")
   await window
     .getByTestId("transcript")
     .getByText("pnpm test src/orders", { exact: false })
@@ -323,7 +344,7 @@ try {
   await scrollUpTo(window.getByText(/^Worked for/).last())
   await window.waitForTimeout(300)
   await shoot("turn-folded")
-  await window.getByRole("link", { name: "Issue #45" }).first().hover()
+  await window.getByRole("link", { name: "Issue #49" }).first().hover()
   await window.getByLabel("The order list crashes on an empty page").waitFor()
   await window.waitForTimeout(300)
   await shoot("issue-reference")
@@ -336,6 +357,18 @@ try {
   await window.getByRole("button", { name: "Copy" }).last().waitFor()
   await window.waitForTimeout(300)
   await shoot("answer-code-copy")
+  const answerImage = window.getByRole("button", {
+    name: "Open image: The order list on a fresh account",
+  })
+  await answerImage.scrollIntoViewIfNeeded()
+  await window.waitForTimeout(300)
+  await shoot("answer-image")
+  await answerImage.click()
+  await window.getByRole("dialog").getByRole("heading", { name: "empty-orders.png" }).waitFor()
+  await window.waitForTimeout(300)
+  await shoot("answer-image-viewer")
+  await window.keyboard.press("Escape")
+  await window.getByRole("dialog").waitFor({ state: "detached" })
   await scrollUpTo(window.getByTestId("turn-line").last())
   await window.getByTestId("turn-line").last().click()
   await window.getByTestId("turn-step").first().waitFor()

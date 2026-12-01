@@ -11,7 +11,9 @@ import {
   useDiscardChanges,
   useOpenDiff,
   useOpenView,
+  useKeyHint,
   Button,
+  Tooltip,
   type ActionFailure,
   type ChangeGroup,
   type Change,
@@ -44,6 +46,7 @@ export function ChangesOf({ session, onScreen }: { session: Session; onScreen: O
   const committed = useChanges(session.id, "committed")
   const openDiff = useOpenDiff()
   const openView = useOpenView()
+  const viewAllHint = useKeyHint("View all changes", "allChanges.open")
   const discard = useDiscardChanges()
   const diffOnScreen = useDiffOnScreen(session.id)
   const [openFailure, setOpenFailure] = useState<OpenFailure | null>(null)
@@ -179,14 +182,16 @@ export function ChangesOf({ session, onScreen }: { session: Session; onScreen: O
             />
           )}
           {(changes.length > 0 || committedChanges.length > 0) && (
-            <Button
-              variant="secondary"
-              size="sm"
-              icon="diff"
-              onClick={() => void openView(session.id, "changes/all", {})}
-            >
-              View all changes
-            </Button>
+            <Tooltip content={viewAllHint}>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="diff"
+                onClick={() => void openView(session.id, "changes/all", {})}
+              >
+                View all changes
+              </Button>
+            </Tooltip>
           )}
           {empty.uncommitted !== null && <EmptyMessage>{empty.uncommitted}</EmptyMessage>}
           {groups.length > 0 && (

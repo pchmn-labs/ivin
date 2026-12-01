@@ -2,6 +2,7 @@ import type { PluginBridge } from "../../plugin/usecases/plugin-bridge.ts"
 import { ProjectNotTrusted } from "@ivin/contracts/project"
 import {
   ApprovalNotOpen,
+  MessageNotWithdrawn,
   QuestionNotOpen,
   SessionNotFound,
   type Session,
@@ -61,6 +62,11 @@ export class SessionRuns extends Context.Service<
     readonly stopTask: (sessionId: string, taskId: string) => Effect.Effect<void>
     // Stops the turn so the agent takes the pending messages as the next one; no-op without any.
     readonly sendNow: (sessionId: string) => Effect.Effect<void>
+    // No-op when the message is not pending; one the agent read first stays pending until its read arrives.
+    readonly withdraw: (
+      sessionId: string,
+      messageId: string,
+    ) => Effect.Effect<void, MessageNotWithdrawn>
     // No-op with no run.
     readonly stop: (sessionId: string) => Effect.Effect<void>
     // Stops the run, then runs `effect`, all before any other turn of the session starts.
@@ -299,6 +305,22 @@ export const layerSessionRunsWith = (
                 yield* interruptTurn(sessionId, run)
               }
             }),
+          ),
+        withdraw: (sessionId, messageId) =>
+          locked(
+            sessionId,
+            Effect.gen(function* () {
+              const run = runs.get(sessionId)
+              const pending = yield* sessions.pendingMessages(sessionId)
+              if (!run || !pending.some((message) => message.id === messageId)) return
+              const withdrawn = yield* run.withdraw(messageId).pipe(
+                Effect.tapError((error) => logFailure("withdraw message", Cause.fail(error))),
+                Effect.mapError(() => new MessageNotWithdrawn({ sessionId, messageId })),
+              )
+              if (!withdrawn) return
+              yield* sessions.markPendingMessageUnread(sessionId, messageId)
+              yield* sessionFeed.publish(sessionId)
+            }).pipe(Effect.provideContext(context)),
           ),
         stop: (sessionId) => locked(sessionId, stopRun(sessionId)),
         close: (sessionId, effect) =>

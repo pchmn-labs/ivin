@@ -1,3 +1,4 @@
+import { useAtomSet } from "@effect/atom-react"
 import type { MarkdownProps } from "@ivin/plugin-api/ui"
 import { useAtomValue } from "@effect/atom-react"
 import { createContext, useContext, useMemo, type ComponentProps, type MouseEvent } from "react"
@@ -11,6 +12,7 @@ import {
 } from "../../../core/components/markdown/markdown.tsx"
 import { textReferencePatternsAtom } from "../../plugin/atoms/contributions.ts"
 import { MarkdownTextReference, ReferenceSession } from "../../transcript/ui/text-reference.tsx"
+import { imageViewerAtom } from "../../transcript/atoms/image-viewer.ts"
 import { useCheckedFiles } from "../hooks/use-checked-files.ts"
 import { useListedFiles } from "../hooks/use-listed-files.ts"
 import { useOpenFileLink } from "../hooks/use-open-file-link.ts"
@@ -26,11 +28,13 @@ interface Links {
   readonly targetOf: (code: string) => InlineCodeTarget
   // Answers true when it handled the link, so the browser does not follow it.
   readonly openLink: (href: string) => boolean
+  readonly openImage: (src: string, alt: string) => void
 }
 
 const LinksContext = createContext<Links>({
   targetOf: () => ({ kind: "code" }),
   openLink: () => false,
+  openImage: () => {},
 })
 const InLink = createContext(false)
 
@@ -81,10 +85,28 @@ function SessionInlineCode({ node: _node, ...props }: ComponentProps<"code"> & E
   )
 }
 
+function SessionImage({ node: _node, src, alt = "", ...rest }: ComponentProps<"img"> & ExtraProps) {
+  const { openImage } = useContext(LinksContext)
+  const inLink = useContext(InLink)
+  const image = <img {...rest} src={src} alt={alt} />
+  if (inLink || typeof src !== "string" || src === "") return image
+  return (
+    <button
+      type="button"
+      className="iv-session-markdown__image"
+      aria-label={alt === "" ? "Open image" : `Open image: ${alt}`}
+      onClick={() => openImage(src, alt)}
+    >
+      {image}
+    </button>
+  )
+}
+
 const linkRendering: MarkdownLinkRendering = {
   component: SessionLink,
   urlTransform: (url) => (hasFileScheme(url) ? url : defaultUrlTransform(url)),
   code: SessionInlineCode,
+  img: SessionImage,
 }
 
 function LinkedMarkdown({ text, sessionId }: { text: string; sessionId: string }) {
@@ -97,12 +119,15 @@ function LinkedMarkdown({ text, sessionId }: { text: string; sessionId: string }
     () => ({ patterns, component: MarkdownTextReference }),
     [patterns],
   )
+  const openViewer = useAtomSet(imageViewerAtom)
+  const openImage = (src: string, alt: string) =>
+    openViewer({ sessionId, images: "markdown", src, alt })
   const targetOf = (code: string): InlineCodeTarget =>
     workingFolder === undefined
       ? { kind: "code" }
       : inlineCodeTarget(code, workingFolder, files, checked)
   return (
-    <LinksContext.Provider value={{ targetOf, openLink }}>
+    <LinksContext.Provider value={{ targetOf, openLink, openImage }}>
       <ReferenceSession.Provider value={sessionId}>
         <Markdown text={text} linkRendering={linkRendering} textReferences={textReferences} />
       </ReferenceSession.Provider>

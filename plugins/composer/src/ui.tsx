@@ -23,6 +23,7 @@ import {
   useOfferedRunOptions,
   useSendMessage,
   useSendNow,
+  useWithdrawMessage,
   useTakeUnreadMessages,
   useSession,
   useSetRunOptions,
@@ -41,6 +42,7 @@ import { changedRunOption, goBackLabel, relaunchFailureText } from "./rules/rela
 
 function PendingSheet({ session }: { session: Session }) {
   const { sendNow, failure } = useSendNow(session.id)
+  const { withdraw, failure: withdrawFailure } = useWithdrawMessage(session.id)
   const pending = session.pendingMessages
   useCommandHandler("session.sendNow", sendNow, pending.length > 0)
   const sendNowHint = useKeyHint("Stops this turn and sends your messages", "session.sendNow")
@@ -67,7 +69,17 @@ function PendingSheet({ session }: { session: Session }) {
         <Stack as="ul" gap={2}>
           {pending.map((message) => (
             <Stack as="li" key={message.id}>
-              <Block tone="bubble">
+              <Block
+                tone="bubble"
+                action={
+                  <IconButton
+                    icon="pencil"
+                    label="Edit"
+                    size="sm"
+                    onClick={() => withdraw(message.id)}
+                  />
+                }
+              >
                 <Text size="sm" truncate title={message.text}>
                   {pendingText(message)}
                 </Text>
@@ -77,6 +89,7 @@ function PendingSheet({ session }: { session: Session }) {
         </Stack>
       </ActionSheet>
       {failure && <ErrorMessage {...failure} />}
+      {withdrawFailure && <ErrorMessage {...withdrawFailure} />}
     </>
   )
 }
@@ -97,9 +110,6 @@ function Composer({ sessionId }: { sessionId: string }) {
   const preparing = session?.status === "preparing_worktree"
   const setRunOptions = useSetRunOptions(sessionId)
   const offered = useOfferedRunOptions(sessionId)
-  const commandCompletion = useCommandCompletion(sessionId)
-  const fileCompletion = useFileCompletion(sessionId, text)
-  const completion = commandCompletion ? [commandCompletion, fileCompletion] : fileCompletion
   const [optionsFailure, setOptionsFailure] = useState<
     (ActionFailure & { options: Partial<RunOptions> }) | null
   >(null)
@@ -230,7 +240,6 @@ function Composer({ sessionId }: { sessionId: string }) {
         draft={draft}
         onDraftChange={setDraft}
         onRefusal={setRefusal}
-        {...(completion && { completion })}
         footer={
           <Stack direction="row" align="end" justify="between" gap={2}>
             <Stack direction="row" align="center" gap={3}>
@@ -272,4 +281,6 @@ function Composer({ sessionId }: { sessionId: string }) {
 
 export const activate = defineUi((ctx) => {
   ctx.slots.add("session.composer", Composer, { name: "composer" })
+  ctx.completions.add(useCommandCompletion)
+  ctx.completions.add(useFileCompletion)
 })

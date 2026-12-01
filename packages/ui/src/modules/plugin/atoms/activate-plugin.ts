@@ -12,6 +12,7 @@ import { addCommandHandler } from "../../command/atoms/run-command.ts"
 import { defaultKeybindingsAtom } from "../../keybinding/atoms/keybindings.ts"
 import { pluginFileUrl } from "../rules/plugin-file-url.ts"
 import {
+  completionContributionsAtom,
   contributionsAtom,
   editorContributionsAtom,
   fileIconContributionsAtom,
@@ -57,6 +58,7 @@ export const activatePlugin = (
     removeFrom(editorContributionsAtom)
     removeFrom(fileIconContributionsAtom)
     removeFrom(textReferencesAtom)
+    removeFrom(completionContributionsAtom)
     removeFrom(declaredViewsAtom)
     removeFrom(registeredViewsAtom)
     removeFrom(viewLaunchersAtom)
@@ -161,6 +163,14 @@ export const activatePlugin = (
           ...registry.get(textReferencesAtom),
           { pluginId, pattern: search, component },
         ])
+      },
+    },
+    completions: {
+      add: (use) => {
+        if (!active) return
+        const current = registry.get(completionContributionsAtom)
+        const id = `${pluginId}/${current.filter((c) => c.pluginId === pluginId).length}`
+        registry.set(completionContributionsAtom, [...current, { id, pluginId, use }])
       },
     },
     views: {

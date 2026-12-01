@@ -1,4 +1,5 @@
 import type { QuestionAnswer } from "@ivin/contracts/transcript"
+import * as Schema from "effect/Schema"
 
 const responseLine = (requestId: string, response: unknown): string =>
   JSON.stringify({
@@ -33,3 +34,42 @@ export const questionResponseLine = (
           },
         },
   )
+
+export const withdrawRequestLine = (requestId: string, messageId: string): string =>
+  JSON.stringify({
+    type: "control_request",
+    request_id: requestId,
+    request: { subtype: "cancel_async_message", message_uuid: messageId },
+  })
+
+const WithdrawResponse = Schema.Struct({
+  type: Schema.Literal("control_response"),
+  response: Schema.Union([
+    Schema.Struct({
+      subtype: Schema.Literal("success"),
+      request_id: Schema.String,
+      response: Schema.Struct({ cancelled: Schema.Boolean }),
+    }),
+    Schema.Struct({
+      subtype: Schema.Literal("error"),
+      request_id: Schema.String,
+      error: Schema.optional(Schema.String),
+    }),
+  ]),
+})
+
+// Undefined: the line answers no withdraw request; a string is Claude Code's refusal.
+export const withdrawResponse = (
+  line: unknown,
+): { readonly requestId: string; readonly result: boolean | string } | undefined => {
+  const decoded = Schema.decodeUnknownOption(WithdrawResponse)(line)
+  if (decoded._tag === "None") return undefined
+  const { response } = decoded.value
+  return {
+    requestId: response.request_id,
+    result:
+      response.subtype === "success"
+        ? response.response.cancelled
+        : (response.error ?? "Claude Code refused to withdraw the message"),
+  }
+}

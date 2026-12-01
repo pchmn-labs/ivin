@@ -9,7 +9,12 @@ import type { HarnessOutput } from "@ivin/contracts/transcript"
 import type { Duration } from "effect"
 import { Effect, Layer, Stream } from "effect"
 import { HarnessError, HarnessProvider, type HarnessRun } from "../../../shared/harness-provider.ts"
-import { approvalResponseLine, questionResponseLine } from "../rules/control-response.ts"
+import {
+  approvalResponseLine,
+  questionResponseLine,
+  withdrawRequestLine,
+  withdrawResponse,
+} from "../rules/control-response.ts"
 import { claudeArgs } from "../rules/claude-args.ts"
 import { claudeRunOptions } from "../rules/run-options.ts"
 import { completeTextWithClaude } from "./complete-text.ts"
@@ -41,6 +46,7 @@ const DEFAULT_KILL_GRACE: Duration.Input = "2 seconds"
 const LIST_MODELS_TIMEOUT: Duration.Input = "10 seconds"
 const COMPLETE_TEXT_TIMEOUT: Duration.Input = "30 seconds"
 const LIST_COMMANDS_TIMEOUT: Duration.Input = "20 seconds"
+const WITHDRAW_TIMEOUT: Duration.Input = "10 seconds"
 
 // A negative pid signals the group the child leads, with the shells and servers it started.
 const signalGroup = (pid: number, signal: NodeJS.Signals) => {
@@ -208,6 +214,7 @@ export const layerClaudeWith = (
             ),
           )
           const openRequests = new Map<string, unknown>()
+          const withdrawals = new Map<string, (result: boolean | string) => void>()
           const events = Stream.unwrap(
             Effect.sync(() => {
               let lastStatus: string | undefined
@@ -216,7 +223,13 @@ export const layerClaudeWith = (
                 (cause) => new HarnessError({ message: "Could not read claude's output", cause }),
               ).pipe(
                 Stream.map(parseClaudeLine),
-                Stream.tap((line) => Effect.sync(() => commands.learnFromRun(cwd, line))),
+                Stream.tap((line) =>
+                  Effect.sync(() => {
+                    commands.learnFromRun(cwd, line)
+                    const answer = withdrawResponse(line)
+                    if (answer) withdrawals.get(answer.requestId)?.(answer.result)
+                  }),
+                ),
                 Stream.map(decodeParsedLine),
                 Stream.flattenIterable,
                 Stream.tap((output: HarnessOutput) =>
@@ -300,6 +313,28 @@ export const layerClaudeWith = (
                 }
                 child.stdin.write(`${JSON.stringify(request)}\n`)
               }),
+            withdraw: (messageId) =>
+              Effect.callback<boolean, HarnessError>((resume) => {
+                const requestId = randomUUID()
+                withdrawals.set(requestId, (result) => {
+                  withdrawals.delete(requestId)
+                  resume(
+                    typeof result === "boolean"
+                      ? Effect.succeed(result)
+                      : Effect.fail(new HarnessError({ message: result })),
+                  )
+                })
+                child.stdin.write(`${withdrawRequestLine(requestId, messageId)}\n`)
+                return Effect.sync(() => void withdrawals.delete(requestId))
+              }).pipe(
+                Effect.timeoutOrElse({
+                  duration: WITHDRAW_TIMEOUT,
+                  orElse: () =>
+                    Effect.fail(
+                      new HarnessError({ message: "Claude Code did not answer in time" }),
+                    ),
+                }),
+              ),
           }
           return run
         }),

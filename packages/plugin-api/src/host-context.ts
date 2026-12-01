@@ -192,6 +192,10 @@ export interface UiHost {
     readonly sendNow: () => void
     readonly failure: ActionError | null
   }
+  readonly useWithdrawMessage: (sessionId: string) => {
+    readonly withdraw: (messageId: string) => void
+    readonly failure: ActionError | null
+  }
   // The models, efforts and permission modes the session's harness offers; null until the server
   // answers, or when the session runs on another harness than the server's.
   readonly useOfferedRunOptions: (sessionId: string) => HarnessRunOptions | null

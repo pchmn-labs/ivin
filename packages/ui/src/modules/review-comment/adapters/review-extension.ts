@@ -16,6 +16,7 @@ import {
   gutter,
   gutterLineClass,
   GutterMarker,
+  ViewPlugin,
   WidgetType,
 } from "@codemirror/view"
 
@@ -76,6 +77,32 @@ const dragField = StateField.define<RowRange | null>({
 })
 
 const rowOf = (state: EditorState, pos: number) => state.doc.lineAt(pos).number - 1
+
+export const selectedRows = (state: EditorState): RowRange => {
+  const { from, to, empty } = state.selection.main
+  // A selection that ends at the start of a row, as Shift+Down leaves it, leaves that row out.
+  const last = !empty && state.doc.lineAt(to).from === to ? to - 1 : to
+  return { from: rowOf(state, from), to: rowOf(state, last) }
+}
+
+export const placeCaret = (view: EditorView, pos: number) => {
+  const at = Math.min(pos, view.state.doc.length)
+  view.dispatch({
+    selection: { anchor: at },
+    effects: EditorView.scrollIntoView(at, { y: "center" }),
+  })
+  view.focus()
+}
+
+export const placeCaretOnRow = (view: EditorView, row: number) =>
+  placeCaret(view, view.state.doc.line(Math.min(row + 1, view.state.doc.lines)).from)
+
+// Kept in a view's extensions across reconfigurations, it reports the view once, then its end.
+export const trackView = (onView: (view: EditorView | null) => void): Extension =>
+  ViewPlugin.define((view) => {
+    onView(view)
+    return { destroy: () => onView(null) }
+  })
 
 const decorationsOf = (state: EditorState, layer: ReviewLayer, drag: RowRange | null) => {
   const ranges: Range<Decoration>[] = []

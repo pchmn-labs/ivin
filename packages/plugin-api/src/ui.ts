@@ -51,7 +51,7 @@ import type {
   ViewProps,
   WorkingFolderItem,
 } from "./types.ts"
-import type { IconName } from "./components.ts"
+import type { CompletionSource, IconName } from "./components.ts"
 import { HostContext, useHost } from "./host-context.ts"
 import type {
   ActionError,
@@ -301,6 +301,10 @@ export interface UiContext {
   readonly textReferences: {
     add: (reference: TextReference) => void
   }
+  // A hook the composer's message field calls on each render; undefined opens nothing.
+  readonly completions: {
+    add: (useCompletion: CompletionSource) => void
+  }
   readonly views: {
     // The component of a view the manifest declares under `ivin.views`; refused for any other name.
     register: (name: string, view: ViewOptions) => void
@@ -382,6 +386,7 @@ export const useTakeUnreadMessages = (sessionId: string) =>
   useHost().useTakeUnreadMessages(sessionId)
 export const useInterruptSession = (sessionId: string) => useHost().useInterruptSession(sessionId)
 export const useSendNow = (sessionId: string) => useHost().useSendNow(sessionId)
+export const useWithdrawMessage = (sessionId: string) => useHost().useWithdrawMessage(sessionId)
 export const useOfferedRunOptions = (sessionId: string) => useHost().useOfferedRunOptions(sessionId)
 export const useSetRunOptions = (sessionId: string) => useHost().useSetRunOptions(sessionId)
 export const useCommandHandler = (commandId: string, run: () => void, enabled?: boolean) =>

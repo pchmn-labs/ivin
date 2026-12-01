@@ -28,6 +28,8 @@ export interface AgentRun {
   readonly start: (message: UserMessage) => Effect.Effect<void>
   // Hands the agent a message during its turn; a harness failure ends the run and fails the session.
   readonly steer: (message: UserMessage) => Effect.Effect<void>
+  // False when the agent already read the message.
+  readonly withdraw: (messageId: string) => Effect.Effect<boolean, HarnessError>
   // False when no request of the answer's kind is open under its id.
   readonly answer: (answer: RequestAnswer) => Effect.Effect<boolean>
   readonly interrupt: Effect.Effect<void>
@@ -173,6 +175,7 @@ const buildRun = (
           yield* send(message)
         }),
       steer: send,
+      withdraw: harness.withdraw,
       answer: (answer) =>
         writer
           .decide(answer)

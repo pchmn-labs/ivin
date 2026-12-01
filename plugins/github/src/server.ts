@@ -17,7 +17,13 @@ import {
   type RepoInfo,
 } from "./rules/branch-pr.ts"
 import { createdPrUrls, createsPullRequest, pushesBranch } from "./rules/created-prs.ts"
-import { classifyGhFailure, failureMessage, GhError } from "./rules/gh-failure.ts"
+import {
+  classifyGhFailure,
+  failureMessage,
+  GhError,
+  issuesDisabled,
+  referencesFailure,
+} from "./rules/gh-failure.ts"
 import { githubIssueUrl, githubPrUrl } from "./rules/github-url.ts"
 import {
   isFinished,
@@ -29,11 +35,22 @@ import {
 } from "./rules/pr-status.ts"
 import { isRecord } from "./rules/is-record.ts"
 import { readIssueReference, type IssueReference } from "./rules/issue-reference.ts"
+import {
+  byRecentUpdate,
+  cutStates,
+  readReferences,
+  REFERENCE_LISTS,
+  REFERENCES_LIMIT,
+  referenceFields,
+  type Reference,
+  type ReferenceKind,
+} from "./rules/references.ts"
 
 const SWEEP_EVERY = 60_000
 const AFTER_PUSH = 10_000
 const REFRESH_AFTER = 5_000
 const CACHE_FOR = 5 * 60_000
+const REFERENCES_FOR = 2 * 60_000
 const SPAWN_BUDGET = 1_500
 const REFERENCE_LOOKUPS = 4
 const ACCOUNT_SETTING = "ivin.githubUser"
@@ -543,7 +560,7 @@ export const activate = defineServer(async (ctx: ServerContext) => {
     return null
   })
 
-  const references = new Map<string, { value: IssueReference | null; at: number }>()
+  const issueReferences = new Map<string, { value: IssueReference | null; at: number }>()
   const readingReferences = new Map<string, Promise<IssueReference | null>>()
   let lookups = 0
   const waitingLookups: Array<() => void> = []
@@ -565,7 +582,7 @@ export const activate = defineServer(async (ctx: ServerContext) => {
     const repo = await repoOf(session)
     if (repo === null) return null
     const key = `${repo.nameWithOwner}#${number}`
-    const cached = fresh(references, key)
+    const cached = fresh(issueReferences, key)
     if (cached !== undefined) return cached
     const reading = readingReferences.get(key)
     if (reading !== undefined) return reading
@@ -579,7 +596,7 @@ export const activate = defineServer(async (ctx: ServerContext) => {
       }
     })
       .then((value) => {
-        references.set(key, { value, at: Date.now() })
+        issueReferences.set(key, { value, at: Date.now() })
         return value
       })
       .finally(() => readingReferences.delete(key))
@@ -597,6 +614,60 @@ export const activate = defineServer(async (ctx: ServerContext) => {
     if (session === undefined) return null
     const reference = await readReference(session, number)
     return reference === null ? null : { ...reference }
+  })
+
+  const references = new Map<string, { value: ReadonlyArray<Reference>; at: number }>()
+  const listReferences = async (
+    session: Session,
+    repo: string,
+    kind: ReferenceKind,
+    state: "open" | "closed",
+  ): Promise<ReadonlyArray<Reference>> => {
+    const key = `${repo}:${kind}:${state}`
+    const hit = references.get(key)
+    if (hit !== undefined && Date.now() - hit.at < REFERENCES_FOR) return hit.value
+    const args = [kind === "pr" ? "pr" : "issue", "list", "--repo", repo, "--state", state]
+    let value: ReadonlyArray<Reference>
+    try {
+      const output = await gh(
+        [...args, "--limit", String(REFERENCES_LIMIT), "--json", referenceFields(kind)],
+        session,
+      )
+      value = readReferences(output, kind)
+    } catch (error) {
+      if (!(error instanceof GhError && kind === "issue" && issuesDisabled(error.failure)))
+        throw error
+      value = []
+    }
+    references.set(key, { value, at: Date.now() })
+    return value
+  }
+
+  // The project's latest issues and pull requests in every state, for the composer's `#`.
+  ctx.commands.register("github.references", async (args) => {
+    const sessionId = isRecord(args) && typeof args.sessionId === "string" ? args.sessionId : null
+    const session = sessionId === null ? undefined : await ctx.sessions.get(sessionId)
+    if (session === undefined) throw new Error("A session id is required.")
+    try {
+      const repo = await repoOf(session)
+      if (repo === null) return { repository: false }
+      const lists = await Promise.all(
+        REFERENCE_LISTS.map(async ({ kind, state }) => {
+          const items = await listReferences(session, repo.nameWithOwner, kind, state)
+          return { kind, state, items, count: items.length }
+        }),
+      )
+      return {
+        repository: true,
+        // A plain object is a `Json`; the `Reference` interface is not.
+        items: byRecentUpdate(lists.flatMap((list) => list.items)).map((item) => ({ ...item })),
+        cut: [...cutStates(lists)],
+      }
+    } catch (error) {
+      if (!(error instanceof GhError)) throw error
+      if (error.failure.kind === "no-repo") return { repository: false }
+      return { repository: true, error: referencesFailure(error.failure) }
+    }
   })
 
   ctx.commands.register("github.projectAccount", async (args) => ({

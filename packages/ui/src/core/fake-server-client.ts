@@ -1065,6 +1065,23 @@ export const makeFakeServer = (
           lastActivityAt: tick(),
         })
       }),
+    "session.withdrawMessage": ({
+      sessionId,
+      messageId,
+    }: {
+      sessionId: string
+      messageId: string
+    }) =>
+      Effect.sync(() => {
+        const session = sessions.get(sessionId)!
+        const message = session.pendingMessages.find((pending) => pending.id === messageId)
+        if (message === undefined) return session
+        return saveSession({
+          ...session,
+          pendingMessages: session.pendingMessages.filter((pending) => pending !== message),
+          unreadMessages: [...session.unreadMessages, message],
+        })
+      }),
     "session.sendNow": ({ sessionId }: { sessionId: string }) =>
       Effect.sync(() => {
         const session = sessions.get(sessionId)!

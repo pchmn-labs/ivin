@@ -15,3 +15,18 @@
 .iv-session-markdown__path:focus-visible {
   border-radius: var(--iv-radius-sm);
 }
+
+.iv-session-markdown__image {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--iv-radius-md);
+  background: none;
+  vertical-align: top;
+  cursor: zoom-in;
+}
+
+.iv-session-markdown__image img {
+  display: block;
+}
