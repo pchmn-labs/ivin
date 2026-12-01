@@ -794,7 +794,8 @@ export interface ReferenceChipProps {
 export interface ReferenceCard {
   // Where the reference lives, such as "acme/widgets · #45".
   readonly source: string
-  readonly state: { readonly label: string; readonly tone: Tone }
+  // Said by the chip's icon in the card, such as "Open" or "Merged".
+  readonly state: string
   readonly title: string
   // Plain text, cut at three lines.
   readonly excerpt?: string

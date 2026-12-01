@@ -16,10 +16,9 @@ export function ReferenceCardPopup({
         <PreviewCard.Popup className="iv-reference-card" aria-label={card.title}>
           <div className="iv-reference-card__head">
             <span className="iv-reference-card__icon" data-tone={tone}>
-              <Icon name={icon} size={14} />
+              <Icon name={icon} size={14} label={card.state} />
             </span>
             <span className="iv-reference-card__source">{card.source}</span>
-            <Pill tone={card.state.tone}>{card.state.label}</Pill>
           </div>
           <p className="iv-reference-card__title">{card.title}</p>
           {card.excerpt !== undefined && card.excerpt !== "" && (

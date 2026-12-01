@@ -106,7 +106,7 @@ export const referenceChip = (reference: IssueReference): ReferenceChipProps => 
     href: reference.url,
     card: {
       source: `${reference.repo} · #${reference.number}`,
-      state: { label: look.label, tone: look.tone },
+      state: look.label,
       title: reference.title,
       excerpt: reference.excerpt,
       ...(reference.author !== null && { author: reference.author }),
