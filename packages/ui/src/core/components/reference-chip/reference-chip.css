@@ -59,15 +59,6 @@
   gap: var(--iv-space-2);
 }
 
-/* A pixel down centres the ring on the repository's lowercase letters rather than on its line box. */
-.iv-reference-card__icon {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  color: var(--iv-tone);
-  translate: 0 1px;
-}
-
 .iv-reference-card__source {
   min-width: 0;
   flex: 1;
@@ -96,8 +87,10 @@
   color: var(--iv-text-faint);
 }
 
+/* A pill has no leading, so the gap above it matches the gap between two lines of text. */
 .iv-reference-card__tags {
   display: flex;
   flex-wrap: wrap;
   gap: var(--iv-space-1);
+  margin-top: var(--iv-space-1);
 }

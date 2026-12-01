@@ -1,8 +1,8 @@
 import { PreviewCard } from "@base-ui/react/preview-card"
 import type { ReferenceChipProps } from "@ivin/plugin-api/ui"
 import { RelativeTime } from "../../../modules/session/ui/relative-time.tsx"
-import { Icon } from "../icon/icon.tsx"
 import { Pill } from "../pill/pill.tsx"
+import { StatusTile } from "../status-tile/status-tile.tsx"
 
 export function ReferenceCardPopup({
   card,
@@ -15,9 +15,7 @@ export function ReferenceCardPopup({
       <PreviewCard.Positioner side="bottom" align="start" sideOffset={6} collisionPadding={8}>
         <PreviewCard.Popup className="iv-reference-card" aria-label={card.title}>
           <div className="iv-reference-card__head">
-            <span className="iv-reference-card__icon" data-tone={tone}>
-              <Icon name={icon} size={14} label={card.state} />
-            </span>
+            <StatusTile icon={icon} tone={tone} label={card.state} />
             <span className="iv-reference-card__source">{card.source}</span>
           </div>
           <p className="iv-reference-card__title">{card.title}</p>
