@@ -41,7 +41,8 @@
 .pt-pad { padding: 6px 12px 6px 78px; user-select: text; }
 .pt-editor, .pt-draft { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--iv-border-strong); border-radius: 8px; background: var(--iv-bg-raised); font-family: var(--iv-font-sans); }
 .pt-draft p, .pt-sheet-row p { margin: 0; color: var(--iv-text-prose); }
-.pt-draft[data-outdated] { border-style: dashed; border-color: var(--iv-attention-outline, var(--iv-attention)); }
+.pt-draft[data-outdated] { opacity: 0.55; transition: opacity 150ms ease-out; }
+.pt-draft[data-outdated]:hover, .pt-draft[data-outdated]:focus-within { opacity: 1; }
 .pt-draft-head { display: flex; align-items: center; gap: 8px; }
 .pt-editor-label { color: var(--iv-text-faint); font-size: 12px; }
 .pt-editor textarea { resize: none; padding: 6px 8px; border: 1px solid var(--iv-border); border-radius: 6px; background: var(--iv-bg); color: var(--iv-text); font: inherit; }
