@@ -1,3 +1,4 @@
+import { lazy } from "react"
 import {
   Block,
   Disclosure,
@@ -10,6 +11,10 @@ import {
   defineUi,
 } from "@ivin/plugin-api/ui"
 import type { RunOptionItem, SlotProps, WorkingFolderItem } from "@ivin/plugin-api/ui"
+
+const PastedTextView = lazy(() =>
+  import("./ui/pasted-text-view.tsx").then((m) => ({ default: m.PastedTextView })),
+)
 
 const unignoredWorktrees =
   ".worktrees/ is not ignored by git, so the checkout lists it as untracked. Add .worktrees/ to .gitignore."
@@ -121,4 +126,5 @@ function Message({ item, sessionId }: SlotProps["transcript.message"]) {
 
 export const activate = defineUi((ctx) => {
   ctx.slots.add("transcript.message", Message, { name: "default" })
+  ctx.views.register("pasted-text", { component: PastedTextView })
 })

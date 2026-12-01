@@ -1,0 +1,98 @@
+/* Also drawn by the composer's editor, which builds the same markup outside React. */
+.iv-paste-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--iv-space-1);
+  height: 18px;
+  margin: 1px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--iv-radius-sm);
+  vertical-align: top;
+  background: color-mix(in srgb, var(--iv-text) 9%, transparent);
+  box-shadow: inset 0 0 0 1px var(--iv-border);
+  color: var(--iv-text);
+  font: inherit;
+  font-size: var(--iv-text-sm);
+  font-weight: var(--iv-weight-medium);
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color var(--iv-duration-fast) ease-out,
+    box-shadow var(--iv-duration-fast) ease-out;
+}
+
+.iv-paste-marker:hover,
+.iv-paste-marker[data-hot] {
+  background: color-mix(in srgb, var(--iv-accent) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--iv-accent) 40%, transparent);
+}
+
+.iv-paste-marker svg {
+  flex: none;
+  color: var(--iv-text-muted);
+}
+
+.iv-paste-tile {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 88px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--iv-radius-lg);
+  overflow: hidden;
+  background: var(--iv-bg-subtle);
+  cursor: pointer;
+}
+
+.iv-paste-tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--iv-border);
+  pointer-events: none;
+}
+
+.iv-paste-tile[data-hot] {
+  outline: var(--iv-line-bold) solid var(--iv-accent);
+  outline-offset: var(--iv-space-half);
+}
+
+.iv-paste-tile__text {
+  position: absolute;
+  inset: 5px 6px 0;
+  overflow: hidden;
+  color: var(--iv-text-muted);
+  font-family: var(--iv-font-mono);
+  font-size: 5px;
+  line-height: 7px;
+  text-align: left;
+  white-space: pre;
+  mask-image: linear-gradient(var(--iv-bg) 40%, transparent 85%);
+}
+
+.iv-paste-tile__label {
+  position: absolute;
+  left: var(--iv-space-1);
+  bottom: var(--iv-space-1);
+  padding: 0 var(--iv-space-1);
+  border-radius: var(--iv-radius-sm);
+  background: var(--iv-image-label-bg);
+  color: var(--iv-image-label-text);
+  font-size: var(--iv-text-xs);
+  line-height: var(--iv-text-xs-lh);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.iv-message-pastes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--iv-space-2);
+  margin-top: var(--iv-space-2);
+}

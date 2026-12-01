@@ -1,16 +1,29 @@
 import type { ImageRef } from "@ivin/contracts/transcript"
+import { splitPastes } from "@ivin/contracts/pasted-text"
 
 export type MessagePart<I extends ImageRef = ImageRef> =
   | { readonly type: "text"; readonly text: string }
   | { readonly type: "image"; readonly image: I }
+  | { readonly type: "paste"; readonly text: string }
 
 const MARKER = /\[Image #(\d+)\]/g
 
 export const imageMarker = (number: number) => `[Image #${number}]`
 
-export const withoutImageMarkers = (text: string) => text.replace(MARKER, "")
+export const withoutImageMarkers = (text: string) =>
+  splitPastes(text)
+    .map((part) => (part.type === "text" ? part.text.replace(MARKER, "") : ""))
+    .join("")
 
 export const messageParts = <I extends ImageRef>(
+  text: string,
+  images: ReadonlyArray<I>,
+): ReadonlyArray<MessagePart<I>> =>
+  splitPastes(text).flatMap((part) =>
+    part.type === "paste" ? [part] : imageParts(part.text, images),
+  )
+
+const imageParts = <I extends ImageRef>(
   text: string,
   images: ReadonlyArray<I>,
 ): ReadonlyArray<MessagePart<I>> => {

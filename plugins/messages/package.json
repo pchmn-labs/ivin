@@ -8,6 +8,19 @@
   "ivin": {
     "id": "messages",
     "name": "Messages",
-    "ui": "src/ui.tsx"
+    "ui": "src/ui.tsx",
+    "views": {
+      "pasted-text": {
+        "title": "Pasted text",
+        "icon": "file",
+        "placements": [
+          "dialog",
+          "sheet",
+          "subView"
+        ],
+        "defaultPlacement": "dialog",
+        "restore": false
+      }
+    }
   }
 }

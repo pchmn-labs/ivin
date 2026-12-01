@@ -46,6 +46,10 @@ _Avoid_: message (for anything but a user or assistant message), log entry
 `[Image #N]` in a user message's text: where image N of the session goes. The composer and the transcript draw it as the image's marker; the agent reads the image right after it.
 _Avoid_: attachment, placeholder
 
+**Pasted text**:
+A text the user pasted into the composer that is longer than 20 lines or 3000 characters. It travels inside the message's text, between `<pasted-text chars="N">` and `</pasted-text>`, so the agent reads it as pasted. The composer and the transcript draw it as a marker and a tile, and open it as the `messages/pasted-text` view.
+_Avoid_: attachment, snippet
+
 **Transcript items**:
 The read model derived from a transcript's events, and what the UI and plugin hooks expose: a tool call merged with its result and status, a subagent with its nested items, streamed text assembled.
 

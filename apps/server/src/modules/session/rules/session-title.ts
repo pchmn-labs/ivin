@@ -1,8 +1,13 @@
+import { splitPastes } from "@ivin/contracts/pasted-text"
+
 const MAX_LENGTH = 60
 const IMAGE_MARKER = /\[Image #\d+\]/g
 
 export const titleFromMessage = (text: string): string => {
-  const words = text.replace(IMAGE_MARKER, " ").replace(/[ \t]+/g, " ")
+  const typed = splitPastes(text)
+    .map((part) => (part.type === "text" ? part.text : " "))
+    .join("")
+  const words = typed.replace(IMAGE_MARKER, " ").replace(/[ \t]+/g, " ")
   const line =
     words
       .split("\n")

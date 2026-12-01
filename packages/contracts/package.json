@@ -10,6 +10,7 @@
     "./jsonc": "./src/jsonc.ts",
     "./keybinding": "./src/keybinding.ts",
     "./log": "./src/log.ts",
+    "./pasted-text": "./src/pasted-text.ts",
     "./plugin": "./src/plugin.ts",
     "./plugin-fetch": "./src/plugin-fetch.ts",
     "./language-server": "./src/language-server.ts",

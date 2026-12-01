@@ -68,7 +68,7 @@ test("a message of long unbroken lines keeps the Send button inside the window",
   await page.getByRole("button", { name: /Jo/ }).first().click()
   const field = page.getByRole("textbox", { name: "Message" })
   await field.click()
-  const text = Array.from({ length: 50 }, (_, n) => `line ${n} ${"x".repeat(300)}`).join("\n")
+  const text = Array.from({ length: 10 }, (_, n) => `line ${n} ${"x".repeat(250)}`).join("\n")
   const data = new DataTransfer()
   data.setData("text/plain", text)
   field
