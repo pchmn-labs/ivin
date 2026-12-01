@@ -10,7 +10,8 @@
   flex: none;
   align-items: center;
   gap: var(--iv-space-2);
-  height: var(--iv-list-head-height);
+  /* The project select keeps the same gap above and below as at its left. */
+  height: calc(var(--iv-control-md) + 2 * var(--iv-space-2));
   padding: 0 var(--iv-space-2) 0 var(--iv-space-4);
 }
 

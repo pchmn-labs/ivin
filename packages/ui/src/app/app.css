@@ -73,7 +73,8 @@
   flex: none;
   align-items: center;
   height: var(--iv-tab-row-height);
-  padding: 0 var(--iv-space-2) 0 0;
+  /* Lowers the icons by half a point onto the traffic lights, which macOS places in whole points. */
+  padding: 1px var(--iv-space-2) 0 0;
   border-bottom: 1px solid var(--iv-border);
   -webkit-app-region: drag;
 }
