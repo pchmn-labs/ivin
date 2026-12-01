@@ -315,6 +315,26 @@ test("a click on a committed change opens what the commits changed, apart from i
     .toBeVisible()
 })
 
+test("an empty uncommitted diff of a file the commits changed offers to show the committed diff", async () => {
+  const server = makeServer()
+  openDiff(server, "docs/plan.md")
+  await mount(server)
+  await expect.element(card().getByText("plan.md has no uncommitted changes.")).toBeVisible()
+  await card().getByRole("button", { name: "Show what the branch's commits changed" }).click()
+  await expect.element(cardTab("plan.md committed")).toHaveAttribute("aria-selected", "true")
+  await expect.element(page.getByTestId("diff-view").getByText("# The plan")).toBeVisible()
+})
+
+test("an empty uncommitted diff of a file the commits did not change offers nothing", async () => {
+  const server = makeServer()
+  openDiff(server, "src/cart.ts")
+  await mount(server)
+  await expect.element(card().getByText("cart.ts has no uncommitted changes.")).toBeVisible()
+  await expect
+    .element(card().getByRole("button", { name: "Show what the branch's commits changed" }))
+    .not.toBeInTheDocument()
+})
+
 test("the committed list says when the repository has no origin, or git does not know its default branch", async () => {
   const server = makeServer()
   server.committedChanges.set(project, { kind: "no_origin" })

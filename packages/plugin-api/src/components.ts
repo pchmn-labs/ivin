@@ -690,6 +690,8 @@ export interface DiffViewProps {
   readonly path: string
   readonly kind: "working" | "committed"
   readonly onOpenFile: () => void
+  // Opens the committed diff; offered when an uncommitted diff is empty and the commits changed the file.
+  readonly onOpenCommitted?: () => void
 }
 
 // A subagent task's whole run, drawn as the agent's turn and followed live; `preview` draws its last steps.

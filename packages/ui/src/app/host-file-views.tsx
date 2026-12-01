@@ -37,7 +37,13 @@ export function HostFileView({ sessionId, path, line }: FileViewProps) {
   )
 }
 
-export function HostDiffView({ sessionId, path, kind, onOpenFile }: DiffViewProps) {
+export function HostDiffView({
+  sessionId,
+  path,
+  kind,
+  onOpenFile,
+  onOpenCommitted,
+}: DiffViewProps) {
   const workingFolder = useWorkingFolder(sessionId)
   if (workingFolder === undefined) return null
   return (
@@ -48,6 +54,7 @@ export function HostDiffView({ sessionId, path, kind, onOpenFile }: DiffViewProp
         workingFolder={workingFolder}
         path={path}
         onOpenFile={onOpenFile}
+        onOpenCommitted={onOpenCommitted}
       />
     </Suspense>
   )
