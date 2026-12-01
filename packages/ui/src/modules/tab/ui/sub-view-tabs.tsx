@@ -1,6 +1,6 @@
 import { useAtomSet } from "@effect/atom-react"
 import type { SubView } from "@ivin/contracts/tab"
-import { useId, useState, type KeyboardEvent } from "react"
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react"
 import { HarnessMark, type MarkName } from "../../../core/components/harness-mark/harness-mark.tsx"
 import { Icon } from "../../../core/components/icon/icon.tsx"
 import { ContextMenu } from "../../../core/components/menu/menu.tsx"
@@ -45,6 +45,10 @@ function SubViewTab({
   onClose: () => Promise<void>
 }) {
   const unsavedId = `${useId()}-unsaved`
+  const item = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (selected) item.current?.scrollIntoView({ block: "nearest", inline: "nearest" })
+  }, [selected])
   const { title, icon, rename } = useViewLook(sessionId, subView)
   const moveTo = useMoveTo(sessionId, workingFolder, subView, "subView")
   const [draft, setDraft] = useState<string | null>(null)
@@ -58,6 +62,7 @@ function SubViewTab({
   return (
     <ContextMenu items={tabMenu(moveTo, () => void onClose(), startRename)}>
       <div
+        ref={item}
         className="iv-sub-view-card__item"
         role="presentation"
         data-selected={selected || undefined}
