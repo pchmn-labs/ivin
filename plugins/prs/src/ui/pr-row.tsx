@@ -36,6 +36,7 @@ export function PrRow({ pr }: { pr: Pr }) {
   return (
     <ListRow
       href={pr.url}
+      framed
       body={
         <ReferenceSummary
           icon={tile.icon}

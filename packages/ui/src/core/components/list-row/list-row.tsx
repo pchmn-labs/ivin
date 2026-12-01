@@ -16,6 +16,7 @@ export function ListRow({
   subtitleMeta,
   selected = false,
   attention = false,
+  framed = false,
   onSelect,
   actions,
   contextMenu,
@@ -89,6 +90,7 @@ export function ListRow({
       className="iv-list-row"
       data-selected={selected || undefined}
       data-attention={attention || undefined}
+      data-framed={framed || undefined}
       data-testid={testId}
     >
       {contextMenu === undefined ? line : <ContextMenu items={contextMenu}>{line}</ContextMenu>}

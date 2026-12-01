@@ -248,6 +248,8 @@ export interface ListRowProps {
   readonly subtitleMeta?: ReactNode
   readonly selected?: boolean
   readonly attention?: boolean
+  // In a hairline frame, so rows of several lines stay apart from each other.
+  readonly framed?: boolean
   readonly onSelect?: () => void
   readonly actions?: ReactNode
   // Opens at the pointer on a right click on the row.
