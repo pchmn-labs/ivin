@@ -1,7 +1,6 @@
 .iv-project-creature {
   display: block;
   flex: none;
-  shape-rendering: crispEdges;
 }
 
 .iv-project-creature[data-hue="0"] {
