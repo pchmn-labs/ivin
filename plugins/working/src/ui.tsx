@@ -57,7 +57,7 @@ function Detail({
   return (
     <Stack as="span" direction="row" gap={1} align="center">
       <Stack as="span" direction="row" gap={1.5} align="center">
-        <ProjectMark name={project} path={projectPath} size={10} />
+        <ProjectMark name={project} path={projectPath} size={12} />
         <Text size="xs" tone="faint" truncate>
           {project}
         </Text>

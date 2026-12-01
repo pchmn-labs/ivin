@@ -6,7 +6,7 @@ import { ProjectCreature } from "./project-creature.tsx"
 import "./project-mark.css"
 
 type MarkProject = Pick<Project, "name" | "path" | "icon">
-export type ProjectMarkSize = 10 | 12 | 16 | 20
+export type ProjectMarkSize = 10 | 12 | 16 | 20 | 24
 
 function ProjectImage({
   project,
