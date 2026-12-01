@@ -1,5 +1,5 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
-import { useMemo, useRef } from "react"
+import { useCallback, useMemo, useRef } from "react"
 import { Virtuoso } from "react-virtuoso"
 import { transcriptOf } from "../atoms/get-items.ts"
 import { loadItemsBeforeAtom } from "../atoms/load-items-before.ts"
@@ -13,6 +13,7 @@ import { shownRows, type TranscriptRow as RowData } from "../rules/turns.ts"
 import { useLoadBefore } from "../hooks/use-load-before.ts"
 import { useRestoredPlace, useSavePlace } from "../hooks/use-transcript-place.ts"
 import { useFollowTranscript } from "../hooks/use-follow-transcript.ts"
+import { usePublishScrollbarWidth } from "../hooks/use-publish-scrollbar-width.ts"
 import { TranscriptRow } from "./transcript-row.tsx"
 import { BackgroundFold } from "./background-fold.tsx"
 import { TurnEnd } from "./turn-end.tsx"
@@ -61,6 +62,14 @@ export function TranscriptView({
     following,
     list: save.list,
   })
+  const measureScrollbar = usePublishScrollbarWidth()
+  const setScroller = useCallback(
+    (element: HTMLElement | Window | null) => {
+      scrollerRef(element)
+      measureScrollbar(element)
+    },
+    [scrollerRef, measureScrollbar],
+  )
   const { rangeChanged, startReached } = useLoadBefore({
     oldestId,
     firstIndex,
@@ -77,7 +86,7 @@ export function TranscriptView({
     <div className="iv-transcript">
       <Virtuoso
         ref={save.listRef}
-        scrollerRef={scrollerRef}
+        scrollerRef={setScroller}
         data-testid="transcript"
         className="iv-transcript__list"
         data={shown}
