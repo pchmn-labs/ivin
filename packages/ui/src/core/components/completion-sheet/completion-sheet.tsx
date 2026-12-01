@@ -1,4 +1,4 @@
-import type { CompletionItem } from "@ivin/plugin-api/ui"
+import type { CompletionFilter, CompletionItem } from "@ivin/plugin-api/ui"
 import { lazy, type ReactNode } from "react"
 import { LazyOnOpen } from "../lazy-on-open/lazy-on-open.tsx"
 
@@ -12,6 +12,9 @@ export interface CompletionSheetProps {
   // In place of the items: a message of the caller's, or what shows when none matches.
   readonly message: ReactNode
   readonly footer?: ReactNode
+  readonly filter?: CompletionFilter
+  // The letters typed after the trigger.
+  readonly query: string
   readonly onHover: (index: number) => void
   readonly onPick: (item: CompletionItem) => void
 }

@@ -6,12 +6,15 @@ import {
   useAgentCommands,
   useProjects,
   useSession,
+  type CompletionSourceProps,
   type MessageFieldCompletion,
 } from "@ivin/plugin-api/ui"
 import { commandTag, rankCommands } from "../rules/agent-commands.ts"
 
 // The `/` menu of the session's skills and commands; undefined for a harness that has none.
-export function useCommandCompletion(sessionId: string): MessageFieldCompletion | undefined {
+export function useCommandCompletion({
+  sessionId,
+}: CompletionSourceProps): MessageFieldCompletion | undefined {
   const { listing, refresh } = useAgentCommands(sessionId)
   const session = useSession(sessionId)
   const { projects } = useProjects()

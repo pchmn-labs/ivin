@@ -164,3 +164,75 @@
 .iv-completion-sheet__option[data-compact] .iv-completion-sheet__detail {
   text-align: right;
 }
+
+.iv-completion-sheet__heading {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-3);
+  min-width: 0;
+}
+
+.iv-completion-sheet__filter {
+  display: flex;
+  gap: var(--iv-space-half);
+}
+
+.iv-completion-sheet__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--iv-radius-sm);
+  background: none;
+  color: var(--iv-text-faint);
+  font: inherit;
+  cursor: default;
+  transition:
+    background-color var(--iv-duration-fast) var(--iv-ease-out),
+    color var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .iv-completion-sheet__toggle:hover {
+    background: var(--iv-bg-hover);
+    color: var(--iv-text-muted);
+  }
+}
+
+.iv-completion-sheet__toggle[data-pressed] {
+  background: var(--iv-bg-active);
+  color: var(--iv-text);
+}
+
+.iv-completion-sheet__toggle:focus-visible {
+  outline: 2px solid var(--iv-focus-ring);
+  outline-offset: 1px;
+}
+
+.iv-completion-sheet__count {
+  color: var(--iv-text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.iv-completion-sheet__icon[data-tone] {
+  color: var(--iv-tone);
+}
+
+.iv-completion-sheet__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--iv-text-muted);
+  font-size: var(--iv-text-md);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iv-completion-sheet__note {
+  flex: none;
+  margin-left: auto;
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+}

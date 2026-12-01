@@ -1,6 +1,7 @@
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import type {
   CompletionItem,
+  CompletionSource,
   DraftImage,
   MessageFieldCompletion,
   MessageFieldProps,
@@ -26,6 +27,7 @@ import type { CardAnchor } from "../../transcript/ui/agent-command-card.tsx"
 import { AgentCommandPreview } from "../../transcript/ui/agent-command-preview.tsx"
 import { ImagePreview } from "../../transcript/ui/image-preview.tsx"
 import { readImageFile } from "../adapters/read-image-file.ts"
+import { completionContributionsAtom } from "../../plugin/atoms/contributions.ts"
 import { openSessionsAtom } from "../atoms/open-sessions.ts"
 import { chosenWordEnd, completionWord, pickedText, wordKey } from "../rules/completion-word.ts"
 import { draftImages, draftPastes, nextImageNumber } from "../rules/draft.ts"
@@ -45,7 +47,19 @@ const withMarkers = (text: string, images: ReadonlyArray<DraftImage>) => {
   return text === "" || /\s$/.test(text) ? text + markers : `${text} ${markers}`
 }
 
-export function MessageField({
+export function MessageField(props: MessageFieldProps) {
+  const sources = useAtomValue(completionContributionsAtom)
+  // Each source is a hook: a new key when plugins come or go keeps the hook order fixed per mount.
+  return (
+    <MessageFieldWithSources
+      key={sources.map((source) => source.id).join(" ")}
+      {...props}
+      sources={sources.map((source) => source.use)}
+    />
+  )
+}
+
+function MessageFieldWithSources({
   ref,
   sessionId,
   draft,
@@ -55,7 +69,8 @@ export function MessageField({
   placeholder,
   footer,
   completion: completionProp,
-}: MessageFieldProps) {
+  sources,
+}: MessageFieldProps & { readonly sources: ReadonlyArray<CompletionSource> }) {
   const surface = useRef<HTMLDivElement>(null)
   const editor = useRef<MessageEditorHandle>(null)
   const [dragging, setDragging] = useState(0)
@@ -74,8 +89,11 @@ export function MessageField({
   // The word Escape closed the sheet on, until the word changes.
   const [dismissed, setDismissed] = useState<string | null>(null)
   const [active, setActive] = useState(0)
-  const completions: ReadonlyArray<MessageFieldCompletion> =
-    completionProp === undefined ? [] : [completionProp].flat()
+  const contributed = sources.map((useSource) => useSource({ sessionId, draftText: draft.text }))
+  const completions: ReadonlyArray<MessageFieldCompletion> = [
+    ...(completionProp === undefined ? [] : [completionProp].flat()),
+    ...contributed.filter((candidate) => candidate !== undefined),
+  ]
   const completion = completions.find(
     (candidate) =>
       completionWord(draft.text, caret, candidate.trigger, candidate.atStart ?? false) !== null,
@@ -228,6 +246,8 @@ export function MessageField({
           active={highlighted}
           message={message}
           footer={completion.footer}
+          {...(completion.filter && { filter: completion.filter })}
+          query={word?.query ?? ""}
           onHover={setActive}
           onPick={pick}
         />

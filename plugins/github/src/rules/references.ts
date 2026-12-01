@@ -1,0 +1,130 @@
+import type { IconName, Tone } from "@ivin/plugin-api/ui"
+import { isRecord } from "./is-record.ts"
+
+export type ReferenceState = "open" | "closed" | "merged"
+export type ReferenceKind = "issue" | "pr"
+
+export interface Reference {
+  readonly number: number
+  readonly title: string
+  readonly kind: ReferenceKind
+  readonly state: ReferenceState
+  // A closed issue GitHub marks "not planned", rather than completed.
+  readonly notPlanned: boolean
+  readonly updatedAt: string
+}
+
+export const REFERENCE_STATES: ReadonlyArray<ReferenceState> = ["open", "closed", "merged"]
+export const referenceFields = (kind: ReferenceKind) =>
+  kind === "issue" ? "number,title,state,stateReason,updatedAt" : "number,title,state,updatedAt"
+
+export const readStates = (value: unknown): ReadonlyArray<ReferenceState> =>
+  Array.isArray(value) ? REFERENCE_STATES.filter((state) => value.includes(state)) : []
+
+export const REFERENCES_LIMIT = 100
+
+// `gh pr list --state closed` lists the merged pull requests too.
+export const REFERENCE_LISTS = [
+  { kind: "issue", state: "open" },
+  { kind: "issue", state: "closed" },
+  { kind: "pr", state: "open" },
+  { kind: "pr", state: "closed" },
+] as const
+
+// The states that may hold more than listed, because a list that feeds them reached the limit.
+export const cutStates = (
+  lists: ReadonlyArray<{
+    readonly kind: ReferenceKind
+    readonly state: "open" | "closed"
+    readonly count: number
+  }>,
+): ReadonlyArray<ReferenceState> =>
+  REFERENCE_STATES.filter((state) =>
+    lists.some(
+      (list) =>
+        list.count >= REFERENCES_LIMIT &&
+        (list.state === state ||
+          (list.state === "closed" && list.kind === "pr" && state === "merged")),
+    ),
+  )
+
+export const readReferences = (output: string, kind: ReferenceKind): ReadonlyArray<Reference> => {
+  const parsed: unknown = JSON.parse(output)
+  if (!Array.isArray(parsed)) return []
+  return parsed.flatMap((entry: unknown): ReadonlyArray<Reference> => {
+    if (!isRecord(entry) || typeof entry.number !== "number" || typeof entry.title !== "string") {
+      return []
+    }
+    const state = typeof entry.state === "string" ? entry.state.toLowerCase() : ""
+    if (state !== "open" && state !== "closed" && state !== "merged") return []
+    const updatedAt = typeof entry.updatedAt === "string" ? entry.updatedAt : ""
+    const notPlanned = state === "closed" && entry.stateReason === "NOT_PLANNED"
+    return [{ number: entry.number, title: entry.title, kind, state, notPlanned, updatedAt }]
+  })
+}
+
+export const byRecentUpdate = (references: ReadonlyArray<Reference>): ReadonlyArray<Reference> =>
+  [...references].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.number - a.number)
+
+// Digits match the start of the number; other letters match every word of the title.
+export const matchReferences = (
+  references: ReadonlyArray<Reference>,
+  query: string,
+): ReadonlyArray<Reference> => {
+  const trimmed = query.trim().toLowerCase()
+  if (trimmed === "") return references
+  if (/^\d+$/.test(trimmed)) {
+    return references.filter((reference) => String(reference.number).startsWith(trimmed))
+  }
+  const words = trimmed.split(/\s+/)
+  return references.filter((reference) => {
+    const title = reference.title.toLowerCase()
+    return words.every((word) => title.includes(word))
+  })
+}
+
+export const referenceLook = (
+  reference: Reference,
+): { readonly name: IconName; readonly tone: Tone } => {
+  if (reference.notPlanned) return { name: "issue-not-planned", tone: "muted" }
+  switch (reference.state) {
+    case "open":
+      return { name: reference.kind === "issue" ? "issue-open" : "git-pull-request", tone: "hue-0" }
+    case "merged":
+      return { name: "git-merge", tone: "hue-3" }
+    case "closed":
+      return reference.kind === "issue"
+        ? { name: "circle-check", tone: "hue-3" }
+        : { name: "git-pull-request-closed", tone: "hue-4" }
+  }
+}
+
+// "100+" when a list feeding the state reached the limit, so more may match than were listed.
+export const stateCount = (
+  matched: ReadonlyArray<Reference>,
+  state: string,
+  cut: ReadonlyArray<ReferenceState>,
+): string => {
+  const count = matched.filter((reference) => reference.state === state).length
+  return cut.some((cutState) => cutState === state) ? `${count}+` : String(count)
+}
+
+export type Listing =
+  | { readonly kind: "loading" }
+  | { readonly kind: "none" }
+  | {
+      readonly kind: "listed"
+      readonly items: ReadonlyArray<Reference>
+      readonly cut: ReadonlyArray<ReferenceState>
+    }
+  | { readonly kind: "failed"; readonly message: string }
+
+export const readListing = (value: unknown): Listing => {
+  if (!isRecord(value) || value.repository !== true) return { kind: "none" }
+  if (typeof value.error === "string") return { kind: "failed", message: value.error }
+  return {
+    kind: "listed",
+    items: Array.isArray(value.items) ? (value.items as ReadonlyArray<Reference>) : [],
+    cut: readStates(value.cut),
+  }
+}
