@@ -36,6 +36,14 @@ const mount = async (
       <textarea aria-label="Message" />
     </UiHostProvider>,
   )
+  // Keys sent before the sheet takes the focus are lost.
+  if (items.some((item) => item.type === "question" && item.status === "open")) {
+    await expect
+      .poll(() =>
+        document.querySelector("[data-testid=question-sheet]")?.contains(document.activeElement),
+      )
+      .toBe(true)
+  }
   return Object.assign(answer, { unmount: () => screen.unmount() })
 }
 
