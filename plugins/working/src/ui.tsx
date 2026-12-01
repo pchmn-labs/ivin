@@ -45,17 +45,19 @@ const backgroundLine = (tasks: Session["backgroundTasks"]) =>
 
 function Detail({
   project,
+  projectPath,
   question,
   background,
 }: {
   project: string
+  projectPath: string
   question?: string
   background?: string
 }) {
   return (
     <Stack as="span" direction="row" gap={1} align="center">
       <Stack as="span" direction="row" gap={1.5} align="center">
-        <ProjectMark name={project} size={10} />
+        <ProjectMark name={project} path={projectPath} size={10} />
         <Text size="xs" tone="faint" truncate>
           {project}
         </Text>
@@ -122,7 +124,15 @@ function WaitingRow({ session, project }: { session: Session; project: string })
         }
         title={session.title}
         {...(command === undefined
-          ? { subtitle: <Detail project={project} {...(question !== undefined && { question })} /> }
+          ? {
+              subtitle: (
+                <Detail
+                  project={project}
+                  projectPath={session.projectPath}
+                  {...(question !== undefined && { question })}
+                />
+              ),
+            }
           : { tooltip: { text: command, label: "Approval needed", mono: true } })}
         {...(command !== undefined && {
           below: (
@@ -132,7 +142,7 @@ function WaitingRow({ session, project }: { session: Session; project: string })
               </Text>
               <Stack direction="row" gap={1} align="center">
                 <Stack as="span" grow>
-                  <Detail project={project} />
+                  <Detail project={project} projectPath={session.projectPath} />
                 </Stack>
                 <Button
                   size="sm"
@@ -186,6 +196,7 @@ function RunningRow({ session, project, now }: { session: Session; project: stri
         subtitle={
           <Detail
             project={project}
+            projectPath={session.projectPath}
             {...(session.status === "in_background" && {
               background: backgroundLine(session.backgroundTasks) ?? "In background",
             })}

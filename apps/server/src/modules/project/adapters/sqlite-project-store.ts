@@ -1,3 +1,4 @@
+import type { ProjectIcon, ProjectIconMediaType } from "@ivin/contracts/project"
 import { DateTime, Effect, Layer } from "effect"
 import { readFileSync } from "node:fs"
 import { Database } from "../../../shared/adapters/database.ts"
@@ -8,6 +9,23 @@ interface OpenProjectRow {
   path: string
   name: string
   last_opened_at: number
+  seed: number | null
+  hue: number | null
+  image_media_type: ProjectIconMediaType | null
+  image_version: number | null
+}
+
+const iconOf = (
+  row: Omit<OpenProjectRow, "path" | "name" | "last_opened_at">,
+): ProjectIcon | null => {
+  if (row.seed === null && row.hue === null && row.image_media_type === null) return null
+  return {
+    ...(row.seed !== null && { seed: row.seed }),
+    ...(row.hue !== null && { hue: row.hue }),
+    ...(row.image_media_type !== null && {
+      image: { version: row.image_version ?? 0, mediaType: row.image_media_type },
+    }),
+  }
 }
 
 const foldersOf = (path: string): readonly string[] | null => {
@@ -38,21 +56,28 @@ export const layerSqliteProjectStore = Layer.effect(ProjectStore)(
       listOpen: Effect.sync(() => {
         const rows = db
           .prepare(
-            `SELECT p.path, p.name, p.last_opened_at FROM open_projects o
-             JOIN projects p ON p.path = o.path ORDER BY o.position`,
+            `SELECT p.path, p.name, p.last_opened_at, i.seed, i.hue, i.image_media_type, i.image_version
+             FROM open_projects o
+             JOIN projects p ON p.path = o.path
+             LEFT JOIN project_icons i ON i.path = p.path
+             ORDER BY o.position`,
           )
           .all() as unknown as OpenProjectRow[]
         const selected = db.prepare("SELECT selected_project_path FROM workspace").get() as
           | { selected_project_path: string | null }
           | undefined
         return {
-          projects: rows.map((row) => ({
-            path: row.path,
-            name: row.name,
-            lastOpenedAt: DateTime.makeUnsafe(row.last_opened_at),
-            folders: foldersOf(row.path) ?? [],
-            workspace: isWorkspaceFile(row.path),
-          })),
+          projects: rows.map((row) => {
+            const icon = iconOf(row)
+            return {
+              path: row.path,
+              name: row.name,
+              lastOpenedAt: DateTime.makeUnsafe(row.last_opened_at),
+              folders: foldersOf(row.path) ?? [],
+              workspace: isWorkspaceFile(row.path),
+              ...(icon !== null && { icon }),
+            }
+          }),
           selectedPath: selected?.selected_project_path ?? null,
         }
       }),
@@ -73,6 +98,34 @@ export const layerSqliteProjectStore = Layer.effect(ProjectStore)(
             `INSERT INTO workspace (id, selected_project_path) VALUES (1, ?)
              ON CONFLICT (id) DO UPDATE SET selected_project_path = excluded.selected_project_path`,
           ).run(path)
+        }),
+      icon: (path) =>
+        Effect.sync(() => {
+          const row = db
+            .prepare(
+              "SELECT seed, hue, image_media_type, image_version FROM project_icons WHERE path = ?",
+            )
+            .get(path) as Parameters<typeof iconOf>[0] | undefined
+          return row === undefined ? null : iconOf(row)
+        }),
+      saveIcon: (path, icon) =>
+        Effect.sync(() => {
+          if (icon === null) {
+            db.prepare("DELETE FROM project_icons WHERE path = ?").run(path)
+            return
+          }
+          db.prepare(
+            `INSERT INTO project_icons (path, seed, hue, image_media_type, image_version)
+             VALUES (?, ?, ?, ?, ?)
+             ON CONFLICT (path) DO UPDATE SET seed = excluded.seed, hue = excluded.hue,
+               image_media_type = excluded.image_media_type, image_version = excluded.image_version`,
+          ).run(
+            path,
+            icon.seed ?? null,
+            icon.hue ?? null,
+            icon.image?.mediaType ?? null,
+            icon.image?.version ?? null,
+          )
         }),
       trust: (path) =>
         Effect.sync(() => {

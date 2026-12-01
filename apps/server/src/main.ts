@@ -1,3 +1,4 @@
+import { ProjectIconFolder } from "./modules/project/usecases/project-icon-files.ts"
 import {
   demoApprovalScript,
   demoPrScript,
@@ -189,6 +190,7 @@ const startup = Effect.gen(function* () {
         Layer.mergeAll(
           layerDatabase(path),
           Layer.succeed(ImageFolder)({ path: imageFolder }),
+          Layer.succeed(ProjectIconFolder)({ path: join(ivinHome, "project-icons") }),
           Layer.succeed(WorkingFolderRoot)({ path: join(ivinHome, "worktrees") }),
           layerHarnessAfterLoginShellPath(layerHarness).pipe(Layer.provide(layerLoginShellPath)),
           layerLoginShellPath,

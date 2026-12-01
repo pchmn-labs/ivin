@@ -10,6 +10,8 @@ declare global {
     // Exposed by apps/desktop/src/preload.ts.
     readonly ivin: {
       readonly pickFolder: () => Promise<string | null>
+      // The path of the PNG, JPEG, WebP or SVG file the user picked, or null if they cancelled.
+      readonly pickImage: () => Promise<string | null>
       // Null once opened, else why the system could not open the file.
       readonly openSettingsFile: () => Promise<string | null>
       // Node's `process.platform`.

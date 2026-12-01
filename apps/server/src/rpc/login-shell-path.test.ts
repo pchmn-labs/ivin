@@ -1,3 +1,4 @@
+import { ProjectIconFolder } from "../modules/project/usecases/project-icon-files.ts"
 import { Rpcs } from "@ivin/contracts/rpcs"
 import { layerScripted } from "@ivin/harness"
 import { Deferred, Effect, Fiber, Layer } from "effect"
@@ -45,6 +46,11 @@ const withServer = <A, E>(
           Layer.provide(layerSettingsFileOf([])),
           Layer.provide(
             Layer.succeed(ImageFolder)({ path: mkdtempSync(join(tmpdir(), "ivin-images-")) }),
+          ),
+          Layer.provide(
+            Layer.succeed(ProjectIconFolder)({
+              path: mkdtempSync(join(tmpdir(), "ivin-project-icons-")),
+            }),
           ),
           Layer.provide(
             Layer.succeed(WorkingFolderRoot)({

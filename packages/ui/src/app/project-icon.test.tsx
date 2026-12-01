@@ -1,0 +1,95 @@
+import { defaultSettings } from "@ivin/contracts/setting"
+import { DateTime } from "effect"
+import { afterEach, expect, test } from "vitest"
+import { page, userEvent } from "vitest/browser"
+import { makeFakeServer } from "../core/fake-server-client.ts"
+import { mountApp } from "./test-app.tsx"
+
+afterEach(() => document.getElementById("root")?.remove())
+
+const mount = async (layout: "rail" | "strip" = "strip") => {
+  const server = makeFakeServer({
+    project: { path: "/dev/ivin", name: "ivin", lastOpenedAt: DateTime.makeUnsafe(0) },
+  })
+  server.setUserSettings({ settings: { ...defaultSettings, sidebar: { layout } }, problem: null })
+  Object.defineProperty(window, "ivin", {
+    configurable: true,
+    value: { pickImage: () => Promise.resolve("/Users/me/logo.png") },
+  })
+  await mountApp(server)
+  await expect.element(page.getByTestId("project-name")).toHaveTextContent("ivin")
+  return server
+}
+
+const openPickerFromMenu = async () => {
+  await page.getByRole("button", { name: "Project actions" }).click()
+  await page.getByRole("menuitem", { name: "Change icon…" }).click()
+  return page.getByRole("dialog", { name: "Icon of ivin" })
+}
+
+test("the list head's menu opens the picker, and a pick is saved on the project", async () => {
+  const server = await mount()
+  const picker = await openPickerFromMenu()
+
+  await picker.getByRole("radio", { name: "Ochre" }).click()
+  await expect.element(picker.getByRole("radio", { name: "Ochre" })).toBeChecked()
+  await picker.getByRole("radio", { name: "Creature 5" }).click()
+
+  expect(server.callsOf("project.setIcon")).toBe(2)
+  await expect.element(picker.getByRole("radio", { name: "Creature 1" })).toBeChecked()
+})
+
+test("Reset is off until the user changes the icon, then brings the name's icon back", async () => {
+  await mount()
+  const picker = await openPickerFromMenu()
+  const reset = picker.getByRole("button", { name: "Reset" })
+  await expect.element(reset).toBeDisabled()
+
+  await picker.getByRole("radio", { name: "Teal" }).click()
+  await expect.element(reset).toBeEnabled()
+  await reset.click()
+  await expect.element(reset).toBeDisabled()
+})
+
+test("a chosen image takes the first place of the grid, selected", async () => {
+  await mount()
+  const picker = await openPickerFromMenu()
+
+  await picker.getByRole("button", { name: "Choose image…" }).click()
+
+  await expect.element(picker.getByRole("radio", { name: "Your image" })).toBeChecked()
+  await expect.element(picker.getByRole("radio", { name: "Creature 1" })).not.toBeChecked()
+})
+
+test("a refused image shows why inside the picker and keeps the icon", async () => {
+  const server = await mount()
+  const picker = await openPickerFromMenu()
+  server.failNextCall("project.setIcon")
+
+  await picker.getByRole("button", { name: "Choose image…" }).click()
+
+  await expect.element(picker.getByRole("alert")).toBeVisible()
+  await expect.element(picker.getByRole("radio", { name: "Creature 1" })).toBeChecked()
+})
+
+test("Escape closes the picker and gives the focus back to the menu's button", async () => {
+  await mount()
+  await openPickerFromMenu()
+
+  await userEvent.keyboard("{Escape}")
+
+  await expect.element(page.getByRole("dialog", { name: "Icon of ivin" })).not.toBeInTheDocument()
+  await expect.element(page.getByRole("button", { name: "Project actions" })).toHaveFocus()
+})
+
+test.each(["rail", "strip"] as const)(
+  "a right click on the project in the %s opens the picker on it",
+  async (layout) => {
+    await mount(layout)
+
+    await page.getByRole("button", { name: "ivin", exact: true }).click({ button: "right" })
+    await page.getByRole("menuitem", { name: "Change icon…" }).click()
+
+    await expect.element(page.getByRole("dialog", { name: "Icon of ivin" })).toBeVisible()
+  },
+)

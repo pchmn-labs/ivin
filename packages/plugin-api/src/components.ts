@@ -282,9 +282,11 @@ export interface RelativeTimeProps {
   readonly at: Session["lastActivityAt"]
 }
 
-// The project's pixel creature, in its hue.
+// The project's icon: its pixel creature in its hue, or the image the user chose.
 export interface ProjectMarkProps {
   readonly name: string
+  // Tells projects of one name apart; without it the first open project with this name shows.
+  readonly path?: string
   readonly size?: 10 | 12 | 16 | 20
 }
 

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { HUE_COUNT, creature } from "./creature.ts"
+import { HUE_COUNT, creature, drawCreature, nameSeed, shownCreature } from "./creature.ts"
 
 test("the same name always gives the same creature", () => {
   expect(creature("ivin")).toEqual(creature("ivin"))
@@ -39,4 +39,22 @@ test("the hue is one of the project hues", () => {
     expect(hue).toBeGreaterThanOrEqual(0)
     expect(hue).toBeLessThan(HUE_COUNT)
   }
+})
+
+test("a project with no chosen icon keeps the creature its name gives", () => {
+  expect(shownCreature("ivin")).toEqual(creature("ivin"))
+  expect(shownCreature("ivin", {})).toEqual(creature("ivin"))
+  expect(creature("ivin")).toEqual(drawCreature(nameSeed("ivin")))
+})
+
+test("a chosen seed draws the same creature each time, and a chosen hue replaces its hue", () => {
+  const drawn = shownCreature("ivin", { seed: -123456, hue: 4 })
+
+  expect(drawn.cells).toEqual(drawCreature(-123456).cells)
+  expect(drawn.hue).toBe(4)
+  expect(shownCreature("other", { seed: -123456 })).toEqual(drawCreature(-123456))
+})
+
+test("a chosen hue alone keeps the name's creature", () => {
+  expect(shownCreature("ivin", { hue: 2 }).cells).toEqual(creature("ivin").cells)
 })

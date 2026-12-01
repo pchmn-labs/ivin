@@ -8,6 +8,7 @@ import {
   LAUNCH_SETTLED,
   OPEN_SETTINGS_FILE,
   PICK_FOLDER,
+  PICK_IMAGE,
   PLUGIN_ACTIVITY,
   RESTART_SERVER,
   RESTART_TO_UPDATE,
@@ -33,6 +34,7 @@ ipcRenderer.on(RPC_PORT_REPLY, (event, id: unknown) => {
 
 contextBridge.exposeInMainWorld("ivin", {
   pickFolder: (): Promise<string | null> => ipcRenderer.invoke(PICK_FOLDER),
+  pickImage: (): Promise<string | null> => ipcRenderer.invoke(PICK_IMAGE),
   openSettingsFile: (): Promise<string | null> => ipcRenderer.invoke(OPEN_SETTINGS_FILE),
   platform: process.platform,
   devBuild: process.argv.includes(DEV_BUILD_ARGUMENT),

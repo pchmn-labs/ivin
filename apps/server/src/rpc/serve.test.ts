@@ -1,3 +1,4 @@
+import { ProjectIconFolder } from "../modules/project/usecases/project-icon-files.ts"
 import { layerScripted } from "@ivin/harness"
 import { Effect, Layer, Stream } from "effect"
 import { mkdtempSync } from "node:fs"
@@ -39,6 +40,9 @@ test("closing a port ends the streams it opened", async () => {
             Layer.mergeAll(
               layerDatabase(":memory:"),
               Layer.succeed(ImageFolder)({ path: mkdtempSync(join(tmpdir(), "ivin-images-")) }),
+              Layer.succeed(ProjectIconFolder)({
+                path: mkdtempSync(join(tmpdir(), "ivin-project-icons-")),
+              }),
               Layer.succeed(WorkingFolderRoot)({
                 path: mkdtempSync(join(tmpdir(), "ivin-worktrees-")),
               }),
@@ -103,6 +107,9 @@ test("a handler that dies fails only its own request, and the connection's other
             Layer.mergeAll(
               layerDatabase(":memory:"),
               Layer.succeed(ImageFolder)({ path: mkdtempSync(join(tmpdir(), "ivin-images-")) }),
+              Layer.succeed(ProjectIconFolder)({
+                path: mkdtempSync(join(tmpdir(), "ivin-project-icons-")),
+              }),
               Layer.succeed(WorkingFolderRoot)({
                 path: mkdtempSync(join(tmpdir(), "ivin-worktrees-")),
               }),

@@ -15,3 +15,13 @@ export const isNotTrusted = (
   error !== null &&
   "_tag" in error &&
   error._tag === "ProjectNotTrusted"
+
+export const projectIconFailure = (error: unknown): string => {
+  const reason =
+    typeof error === "object" && error !== null && "reason" in error ? error.reason : undefined
+  if (reason === "too-large") return "This image is over 1 MB. Choose a smaller one."
+  if (reason === "type")
+    return "This file is not a PNG, JPEG, WebP or SVG image. Choose another file."
+  if (reason === "unreadable") return "This file could not be read. Choose another file."
+  return "The icon was not changed. Try again."
+}

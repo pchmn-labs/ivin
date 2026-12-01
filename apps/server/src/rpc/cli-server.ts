@@ -1,3 +1,4 @@
+import { ProjectIconFolder } from "../modules/project/usecases/project-icon-files.ts"
 import type { SkillInstall } from "@ivin/contracts/server"
 import { layerScripted } from "@ivin/harness"
 import { Effect, Layer } from "effect"
@@ -74,6 +75,9 @@ const layerCliServer = ({
       Layer.mergeAll(
         layerDatabase(":memory:"),
         Layer.succeed(ImageFolder)({ path: mkdtempSync(join(tmpdir(), "ivin-images-")) }),
+        Layer.succeed(ProjectIconFolder)({
+          path: mkdtempSync(join(tmpdir(), "ivin-project-icons-")),
+        }),
         Layer.succeed(WorkingFolderRoot)({ path: mkdtempSync(join(tmpdir(), "ivin-worktrees-")) }),
         layerScripted([]),
         ivinHome === undefined ? layerSettingsFileOf([settings]) : layerFsSettingsFile(ivinHome),

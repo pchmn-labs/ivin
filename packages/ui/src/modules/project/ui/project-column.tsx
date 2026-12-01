@@ -7,8 +7,10 @@ import { useCommandKey } from "../../keybinding/hooks/use-key-hint.ts"
 import { archivedViewOpenAtom } from "../../session/atoms/archived-view.ts"
 import { ArchivedSessionList } from "../../session/ui/archived-session-list.tsx"
 import { NewSessionButton } from "../../session/ui/new-session-button.tsx"
+import { useProjectIconPicker } from "../hooks/use-project-icon-picker.ts"
 import { useRequestCloseProject } from "../hooks/use-request-close-project.ts"
-import { ProjectCreature } from "./project-creature.tsx"
+import { LazyProjectIconPicker } from "./lazy-project-icon-picker.tsx"
+import { ProjectMark } from "./project-mark.tsx"
 import { ProjectSelect } from "./project-select.tsx"
 import "./project-column.css"
 
@@ -22,6 +24,7 @@ export function ProjectColumn({
   children: ReactNode
 }) {
   const requestClose = useRequestCloseProject()
+  const { anchor, close, rememberTrigger, changeIcon } = useProjectIconPicker()
   const [archivedOpen, setArchivedOpen] = useAtom(archivedViewOpenAtom)
   const archivedKey = useCommandKey("session.showArchived")
   if (archivedOpen) {
@@ -42,7 +45,7 @@ export function ProjectColumn({
           <ProjectSelect project={project} />
         ) : (
           <>
-            <ProjectCreature name={project.name} size={16} />
+            <ProjectMark project={project} size={16} />
             <h1 className="iv-project-column__name" data-testid="project-name" title={project.path}>
               {project.name}
             </h1>
@@ -51,6 +54,7 @@ export function ProjectColumn({
         <NewSessionButton projectPath={project.path} icon="new-session" size="md" />
         <Menu
           align="end"
+          onOpenChange={(open) => open && rememberTrigger(document.activeElement)}
           trigger={<IconButton icon="ellipsis" label="Project actions" size="sm" />}
           items={[
             {
@@ -59,6 +63,7 @@ export function ProjectColumn({
               ...(archivedKey !== null && { hint: archivedKey }),
               onSelect: () => setArchivedOpen(true),
             },
+            changeIcon,
             "separator",
             {
               label: "Close project",
@@ -68,6 +73,7 @@ export function ProjectColumn({
           ]}
         />
       </div>
+      <LazyProjectIconPicker project={project} anchor={anchor} onClose={close} />
       {children}
     </div>
   )

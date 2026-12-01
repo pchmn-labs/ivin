@@ -1,6 +1,27 @@
 import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
 
+export const ProjectIconMediaType = Schema.Literals([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/svg+xml",
+])
+export type ProjectIconMediaType = typeof ProjectIconMediaType.Type
+
+const HueIndex = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 5 }))
+
+// What the user chose to show for the project; a field left out keeps the name's creature or hue.
+// `image` replaces the creature, and `version` changes with each image so a client can cache by it.
+export const ProjectIcon = Schema.Struct({
+  seed: Schema.optionalKey(Schema.Int),
+  hue: Schema.optionalKey(HueIndex),
+  image: Schema.optionalKey(
+    Schema.Struct({ version: Schema.Int, mediaType: ProjectIconMediaType }),
+  ),
+})
+export type ProjectIcon = typeof ProjectIcon.Type
+
 // `path` is the folder, or the `.code-workspace` file; `folders` are its project folders, read from
 // that file each time, in its order.
 export const Project = Schema.Struct({
@@ -9,6 +30,7 @@ export const Project = Schema.Struct({
   lastOpenedAt: Schema.DateTimeUtcFromMillis,
   folders: Schema.Array(Schema.String),
   workspace: Schema.Boolean,
+  icon: Schema.optionalKey(ProjectIcon),
 })
 export type Project = typeof Project.Type
 
@@ -40,6 +62,26 @@ export class WorkspaceUnreadable extends Schema.TaggedError<WorkspaceUnreadable>
   { path: Schema.String },
 ) {}
 
+export class ProjectIconRejected extends Schema.TaggedError<ProjectIconRejected>()(
+  "ProjectIconRejected",
+  { reason: Schema.Literals(["type", "too-large", "unreadable"]) },
+) {}
+
+export const ProjectIconChange = Schema.Union([
+  // A creature drawn from `seed` in `hue`; a field left out keeps the project's current one.
+  // Replaces the image if there is one.
+  Schema.Struct({
+    kind: Schema.Literal("creature"),
+    seed: Schema.optionalKey(Schema.Int),
+    hue: Schema.optionalKey(HueIndex),
+  }),
+  // The image in the file at `file`, copied into ivin's data folder.
+  Schema.Struct({ kind: Schema.Literal("image"), file: Schema.String }),
+  // The creature and hue the name gives, and no image.
+  Schema.Struct({ kind: Schema.Literal("reset") }),
+])
+export type ProjectIconChange = typeof ProjectIconChange.Type
+
 export const ProjectRpcs = RpcGroup.make(
   // Opens the folder at the end of the list, or keeps its place if already open, and selects it.
   // `trust` records the user's trust in the folder first.
@@ -60,4 +102,14 @@ export const ProjectRpcs = RpcGroup.make(
     error: ProjectNotOpen,
   }),
   Rpc.make("project.list", { success: OpenProjects }),
+  Rpc.make("project.setIcon", {
+    payload: { path: Schema.String, change: ProjectIconChange },
+    success: OpenProjects,
+    error: Schema.Union([ProjectNotFound, ProjectIconRejected]),
+  }),
+  Rpc.make("project.getIconImage", {
+    payload: { path: Schema.String },
+    success: Schema.String,
+    error: Schema.Union([ProjectNotFound, ProjectIconRejected]),
+  }),
 )

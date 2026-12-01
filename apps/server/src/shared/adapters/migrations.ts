@@ -317,6 +317,16 @@ export const migrations: readonly Migration[] = [
       seen INTEGER NOT NULL DEFAULT 0
     )`,
   },
+  {
+    version: 30,
+    sql: `CREATE TABLE project_icons (
+      path TEXT PRIMARY KEY,
+      seed INTEGER,
+      hue INTEGER,
+      image_media_type TEXT,
+      image_version INTEGER
+    )`,
+  },
 ]
 
 const inTransaction = <A, E>(db: DatabaseSync, body: Effect.Effect<A, E>) =>

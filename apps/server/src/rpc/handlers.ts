@@ -59,11 +59,14 @@ import { reportPluginFailure } from "../modules/plugin/usecases/report-plugin-fa
 import { watchKeybindings } from "../modules/keybinding/usecases/watch-keybindings.ts"
 import { layerFsWorkingFolders } from "../modules/worktree/adapters/fs-working-folders.ts"
 import { layerFsProjectTrust } from "../modules/project/adapters/fs-project-trust.ts"
+import { layerFsProjectIconFiles } from "../modules/project/adapters/fs-project-icon-files.ts"
 import { layerSqliteProjectStore } from "../modules/project/adapters/sqlite-project-store.ts"
 import { closeProject } from "../modules/project/usecases/close-project.ts"
 import { listProjects } from "../modules/project/usecases/list-projects.ts"
 import { openProject } from "../modules/project/usecases/open-project.ts"
 import { selectProject } from "../modules/project/usecases/select-project.ts"
+import { getProjectIconImage } from "../modules/project/usecases/get-project-icon-image.ts"
+import { setProjectIcon } from "../modules/project/usecases/set-project-icon.ts"
 import { doctor } from "../modules/server/usecases/doctor.ts"
 import { getHarness } from "../modules/server/usecases/get-harness.ts"
 import { getVersion } from "../modules/server/usecases/get-version.ts"
@@ -198,6 +201,7 @@ export const layerServicesWith = (sessionRuns: typeof layerSessionRuns) =>
     ),
     Layer.provideMerge(layerFsProjectTrust),
     Layer.provideMerge(layerSqliteProjectStore),
+    Layer.provideMerge(layerFsProjectIconFiles),
   )
 
 export const layerServices = layerServicesWith(layerSessionRuns)
@@ -261,6 +265,8 @@ export const handlers = Rpcs.toLayer(
       "project.close": ({ path }) => closeProject(path),
       "project.select": ({ path }) => selectProject(path),
       "project.list": () => listProjects,
+      "project.setIcon": ({ path, change }) => setProjectIcon(path, change),
+      "project.getIconImage": ({ path }) => getProjectIconImage(path),
       "tab.open": ({ sessionId, after }) => openTab(sessionId, after),
       "tab.close": ({ sessionId }) => closeTab(sessionId),
       "tab.reorder": ({ projectPath, sessionIds }) => reorderTabs(projectPath, sessionIds),

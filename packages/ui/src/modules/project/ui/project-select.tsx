@@ -7,7 +7,7 @@ import { selectProjectAtom } from "../atoms/select-project.ts"
 import { waitingCountsAtom } from "../atoms/waiting-counts.ts"
 import { useOpenFolder } from "../hooks/use-open-folder.ts"
 import { projectLabel } from "../rules/project-label.ts"
-import { ProjectCreature } from "./project-creature.tsx"
+import { ProjectMark } from "./project-mark.tsx"
 import "./project-select.css"
 
 export function ProjectSelect({ project }: { project: Project }) {
@@ -24,7 +24,7 @@ export function ProjectSelect({ project }: { project: Project }) {
           className="iv-project-select"
           aria-label={`${project.name}, switch project`}
         >
-          <ProjectCreature name={project.name} size={16} />
+          <ProjectMark project={project} size={16} />
           <span className="iv-project-select__name" data-testid="project-name" title={project.path}>
             {project.name}
           </span>
@@ -37,7 +37,7 @@ export function ProjectSelect({ project }: { project: Project }) {
           return {
             label: each.name,
             "aria-label": projectLabel(each.name, count),
-            leading: <ProjectCreature name={each.name} size={16} />,
+            leading: <ProjectMark project={each} size={16} />,
             ...(count > 0 && {
               trailing: <span className="iv-project-select__waiting">{count}</span>,
             }),

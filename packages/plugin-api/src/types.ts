@@ -40,6 +40,18 @@ export interface Terminal {
   readonly state: TerminalState
 }
 
+// What the user chose to show for the project; a field left out keeps the name's creature or hue.
+export interface ProjectIcon {
+  readonly seed?: number
+  // An index into the six project hues.
+  readonly hue?: number
+  // Replaces the creature; `version` changes with each image.
+  readonly image?: {
+    readonly version: number
+    readonly mediaType: "image/png" | "image/jpeg" | "image/webp" | "image/svg+xml"
+  }
+}
+
 export interface Project {
   // The folder, or the `.code-workspace` file.
   readonly path: string
@@ -47,6 +59,7 @@ export interface Project {
   readonly lastOpenedAt: UtcDateTime
   readonly folders: readonly string[]
   readonly workspace: boolean
+  readonly icon?: ProjectIcon
 }
 
 export interface OpenProjects {

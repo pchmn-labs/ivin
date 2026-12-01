@@ -1,39 +1,49 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { Project } from "@ivin/contracts/project"
+import { ContextMenu } from "../../../core/components/menu/menu.tsx"
 import { IconButton } from "../../../core/components/button/button.tsx"
 import { Tooltip } from "../../../core/components/tooltip/tooltip.tsx"
 import { projectsAtom } from "../atoms/list-projects.ts"
 import { selectProjectAtom } from "../atoms/select-project.ts"
 import { waitingCountsAtom } from "../atoms/waiting-counts.ts"
+import { useProjectIconPicker } from "../hooks/use-project-icon-picker.ts"
 import { useOpenFolder } from "../hooks/use-open-folder.ts"
 import { projectLabel } from "../rules/project-label.ts"
-import { ProjectCreature } from "./project-creature.tsx"
+import { LazyProjectIconPicker } from "./lazy-project-icon-picker.tsx"
+import { ProjectMark } from "./project-mark.tsx"
 import "./project-rail.css"
 
 function ProjectButton({ project, selected }: { project: Project; selected: boolean }) {
   const selectProject = useAtomSet(selectProjectAtom)
   const waiting = useAtomValue(waitingCountsAtom)[project.path] ?? 0
   const label = projectLabel(project.name, waiting)
+  const { anchor, close, rememberTrigger, changeIcon } = useProjectIconPicker()
 
   return (
-    <div className="iv-project-rail__item">
-      <Tooltip side="right" content={label}>
-        <button
-          type="button"
-          className="iv-project-rail__project"
-          aria-label={label}
-          aria-current={selected}
-          onClick={() => selectProject(project.path)}
-        >
-          <ProjectCreature name={project.name} size={20} />
-        </button>
-      </Tooltip>
-      {waiting > 0 && (
-        <span className="iv-project-rail__badge" aria-hidden="true" data-testid="project-waiting">
-          {waiting}
-        </span>
-      )}
-    </div>
+    <ContextMenu items={[changeIcon]}>
+      <div
+        className="iv-project-rail__item"
+        onContextMenu={(event) => rememberTrigger(event.currentTarget)}
+      >
+        <Tooltip side="right" content={label}>
+          <button
+            type="button"
+            className="iv-project-rail__project"
+            aria-label={label}
+            aria-current={selected}
+            onClick={() => selectProject(project.path)}
+          >
+            <ProjectMark project={project} size={20} />
+          </button>
+        </Tooltip>
+        {waiting > 0 && (
+          <span className="iv-project-rail__badge" aria-hidden="true" data-testid="project-waiting">
+            {waiting}
+          </span>
+        )}
+        <LazyProjectIconPicker project={project} anchor={anchor} side="right" onClose={close} />
+      </div>
+    </ContextMenu>
   )
 }
 
