@@ -15,7 +15,9 @@ import {
   contributionsAtom,
   editorContributionsAtom,
   fileIconContributionsAtom,
+  textReferencesAtom,
 } from "./contributions.ts"
+import { searchPattern } from "../../transcript/rules/text-references.ts"
 import { pluginFetch } from "./fetch.ts"
 import { reportPluginFailureAtom } from "./report-plugin-failure.ts"
 
@@ -54,6 +56,7 @@ export const activatePlugin = (
     removeFrom(defaultKeybindingsAtom)
     removeFrom(editorContributionsAtom)
     removeFrom(fileIconContributionsAtom)
+    removeFrom(textReferencesAtom)
     removeFrom(declaredViewsAtom)
     removeFrom(registeredViewsAtom)
     removeFrom(viewLaunchersAtom)
@@ -143,6 +146,20 @@ export const activatePlugin = (
         registry.set(fileIconContributionsAtom, [
           ...registry.get(fileIconContributionsAtom),
           { pluginId, icon: guarded },
+        ])
+      },
+    },
+    textReferences: {
+      add: ({ pattern, component }) => {
+        if (!active) return
+        const search = searchPattern(pattern)
+        if (search === null) {
+          reportFailure("text reference pattern matches empty text", pattern)
+          return
+        }
+        registry.set(textReferencesAtom, [
+          ...registry.get(textReferencesAtom),
+          { pluginId, pattern: search, component },
         ])
       },
     },

@@ -11,6 +11,10 @@ import remarkGfm from "remark-gfm"
 import { CopyButton } from "../copy-button/copy-button.tsx"
 import "./markdown.css"
 import { extendBlocks, splitBlocks } from "../../../modules/transcript/rules/split-blocks.ts"
+import {
+  REFERENCE_PROPERTY,
+  rehypeTextReferences,
+} from "../../../modules/transcript/rules/text-references.ts"
 
 export interface MarkdownLinkRendering {
   readonly component: ComponentType<ComponentProps<"a">>
@@ -19,9 +23,16 @@ export interface MarkdownLinkRendering {
   readonly code?: ComponentType<ComponentProps<"code"> & ExtraProps>
 }
 
+export interface MarkdownTextReferences {
+  readonly patterns: ReadonlyArray<RegExp>
+  // Draws a match of `patterns[index]`.
+  readonly component: ComponentType<{ readonly index: number; readonly text: string }>
+}
+
 interface BlockProps {
   readonly source: string
   readonly linkRendering: MarkdownLinkRendering | undefined
+  readonly textReferences: MarkdownTextReferences | undefined
 }
 
 const InBlock = createContext(false)
@@ -50,17 +61,41 @@ function MarkdownTable({ node: _node, ...props }: ComponentProps<"table"> & Extr
 
 const blockComponents: Components = { pre: MarkdownCode, table: MarkdownTable }
 
-const Block = memo(function Block({ source, linkRendering }: BlockProps) {
-  const components: Components = linkRendering
-    ? {
-        ...blockComponents,
-        a: linkRendering.component,
-        ...(linkRendering.code && { code: linkRendering.code }),
-      }
-    : blockComponents
+type SpanComponent = ComponentType<ComponentProps<"span"> & ExtraProps>
+
+const referenceSpans = new WeakMap<MarkdownTextReferences, SpanComponent>()
+
+// One component per `textReferences`, so a block that renders again keeps its chips mounted.
+const referenceSpan = (references: MarkdownTextReferences): SpanComponent => {
+  const known = referenceSpans.get(references)
+  if (known !== undefined) return known
+  const Reference = references.component
+  const span = function ReferenceSpan({ node, ...props }: ComponentProps<"span"> & ExtraProps) {
+    const index = node?.properties[REFERENCE_PROPERTY]
+    return typeof index === "number" && typeof props.children === "string" ? (
+      <Reference index={index} text={props.children} />
+    ) : (
+      <span {...props} />
+    )
+  }
+  referenceSpans.set(references, span)
+  return span
+}
+
+const Block = memo(function Block({ source, linkRendering, textReferences }: BlockProps) {
+  const references = textReferences !== undefined && textReferences.patterns.length > 0
+  const components: Components = {
+    ...blockComponents,
+    ...(linkRendering && { a: linkRendering.component }),
+    ...(linkRendering?.code && { code: linkRendering.code }),
+    ...(references && { span: referenceSpan(textReferences) }),
+  }
   return (
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}
+      {...(references && {
+        rehypePlugins: [[rehypeTextReferences, textReferences.patterns]],
+      })}
       components={components}
       {...(linkRendering && { urlTransform: linkRendering.urlTransform })}
     >
@@ -69,13 +104,15 @@ const Block = memo(function Block({ source, linkRendering }: BlockProps) {
   )
 })
 
-// `linkRendering` keeps its identity across renders, or every block renders again.
+// `linkRendering` and `textReferences` keep their identity across renders, or every block renders again.
 export function Markdown({
   text,
   linkRendering,
+  textReferences,
 }: {
   text: string
   linkRendering?: MarkdownLinkRendering
+  textReferences?: MarkdownTextReferences
 }) {
   const previous = useRef<{ text: string; blocks: ReadonlyArray<string> }>({
     text: "",
@@ -91,7 +128,12 @@ export function Markdown({
   return (
     <div className="iv-markdown">
       {blocks.map((source, index) => (
-        <Block key={index} source={source} linkRendering={linkRendering} />
+        <Block
+          key={index}
+          source={source}
+          linkRendering={linkRendering}
+          textReferences={textReferences}
+        />
       ))}
     </div>
   )

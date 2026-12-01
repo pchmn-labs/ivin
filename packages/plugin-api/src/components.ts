@@ -8,6 +8,7 @@ import type {
   RunOption,
   RunOptions,
   Session,
+  UtcDateTime,
 } from "./types.ts"
 import { useHost } from "./host-context.ts"
 import type { ChangeKind, Draft, SessionLocationLabel } from "./host-context.ts"
@@ -42,6 +43,8 @@ export type IconName =
   | "git-pull-request-draft"
   | "git-merge"
   | "git-pull-request-closed"
+  | "issue-open"
+  | "issue-not-planned"
   | "folder"
   | "worktree"
   | "brain"
@@ -779,6 +782,29 @@ export interface PillProps {
   readonly children: ReactNode
 }
 
+// A reference written in a message, such as an issue's number, drawn as a chip that opens `href` and shows `card` after a hover.
+export interface ReferenceChipProps {
+  readonly icon: IconName
+  readonly tone: Tone
+  readonly label: string
+  readonly href: string
+  readonly card: ReferenceCard
+}
+
+export interface ReferenceCard {
+  // Where the reference lives, such as "acme/widgets · #45".
+  readonly source: string
+  readonly state: { readonly label: string; readonly tone: Tone }
+  readonly title: string
+  // Plain text, cut at three lines.
+  readonly excerpt?: string
+  readonly author?: string
+  readonly updatedAt?: UtcDateTime
+  readonly tags?: ReadonlyArray<string>
+  // The card's last line, such as "Click to open on GitHub".
+  readonly hint?: string
+}
+
 // Opens the session's card after a hover on its child, on the right of a row or under a tab; one card per place moves between triggers.
 export interface SessionCardTriggerProps {
   readonly session: Session
@@ -860,6 +886,7 @@ export interface HostComponents {
   readonly StatusTile: ComponentType<StatusTileProps>
   readonly Pill: ComponentType<PillProps>
   readonly SessionCardTrigger: ComponentType<SessionCardTriggerProps>
+  readonly ReferenceChip: ComponentType<ReferenceChipProps>
   readonly Select: ComponentType<SelectProps>
   readonly SettingRow: ComponentType<SettingRowProps>
   readonly SettingList: ComponentType<SettingListProps>
@@ -921,6 +948,7 @@ export const TerminalScreen = hostComponent((c) => c.TerminalScreen)
 export const StatusTile = hostComponent((c) => c.StatusTile)
 export const Pill = hostComponent((c) => c.Pill)
 export const SessionCardTrigger = hostComponent((c) => c.SessionCardTrigger)
+export const ReferenceChip = hostComponent((c) => c.ReferenceChip)
 export const Select = hostComponent((c) => c.Select)
 export const SettingRow = hostComponent((c) => c.SettingRow)
 export const SettingList = hostComponent((c) => c.SettingList)

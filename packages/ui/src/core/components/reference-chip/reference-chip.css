@@ -1,0 +1,108 @@
+.iv-reference-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 var(--iv-space-1);
+  border-radius: var(--iv-radius-sm);
+  background: color-mix(in srgb, var(--iv-tone) 13%, transparent);
+  color: var(--iv-tone);
+  font-weight: var(--iv-weight-medium);
+  text-decoration: none;
+  white-space: nowrap;
+  vertical-align: baseline;
+  cursor: pointer;
+}
+
+.iv-reference-chip:hover {
+  background: color-mix(in srgb, var(--iv-tone) 22%, transparent);
+}
+
+.iv-reference-chip:focus-visible {
+  outline: 2px solid var(--iv-accent);
+}
+
+.iv-reference-card {
+  display: flex;
+  width: 360px;
+  max-width: calc(100vw - 16px);
+  flex-direction: column;
+  gap: var(--iv-space-2);
+  padding: var(--iv-space-3);
+  border: 1px solid var(--iv-border-strong);
+  border-radius: var(--iv-radius-md);
+  background: var(--iv-bg-raised);
+  box-shadow: var(--iv-shadow-overlay);
+  font-size: var(--iv-text-sm);
+  line-height: var(--iv-text-sm-lh);
+  transition:
+    opacity var(--iv-duration-fast) var(--iv-ease-out),
+    transform var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-reference-card[data-starting-style],
+.iv-reference-card[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.97);
+}
+
+.iv-reference-card p {
+  margin: 0;
+}
+
+.iv-reference-card__head {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+}
+
+.iv-reference-card__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  color: var(--iv-tone);
+}
+
+.iv-reference-card__source {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--iv-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iv-reference-card__title {
+  color: var(--iv-text);
+  font-size: var(--iv-text-md);
+  line-height: var(--iv-text-md-lh);
+  font-weight: var(--iv-weight-semibold);
+}
+
+.iv-reference-card__excerpt {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--iv-text-muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.iv-reference-card__byline {
+  color: var(--iv-text-faint);
+}
+
+.iv-reference-card__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--iv-space-1);
+}
+
+.iv-reference-card__hint {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-1);
+  padding-top: var(--iv-space-2);
+  border-top: 1px solid var(--iv-border);
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+  line-height: var(--iv-text-xs-lh);
+}

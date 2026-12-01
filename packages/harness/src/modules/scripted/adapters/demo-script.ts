@@ -52,7 +52,7 @@ const call = (id: string, name: string, input: unknown, output: string, isError 
   ] as const
 
 const demoFixAnswer = [
-  "Fixed. `OrderList` mapped over `orders` before the first page arrived, so an empty page crashed it.",
+  "Fixed. `OrderList` mapped over `orders` before the first page arrived, so an empty page crashed it, as #45 reported.",
   "",
   "- The list now starts from an empty array.",
   "- A test covers the empty page.",

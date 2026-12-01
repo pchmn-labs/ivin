@@ -28,12 +28,14 @@ import {
   readPrView,
 } from "./rules/pr-status.ts"
 import { isRecord } from "./rules/is-record.ts"
+import { readIssueReference, type IssueReference } from "./rules/issue-reference.ts"
 
 const SWEEP_EVERY = 60_000
 const AFTER_PUSH = 10_000
 const REFRESH_AFTER = 5_000
 const CACHE_FOR = 5 * 60_000
 const SPAWN_BUDGET = 1_500
+const REFERENCE_LOOKUPS = 4
 const ACCOUNT_SETTING = "ivin.githubUser"
 const LOGIN = /^[A-Za-z0-9_][\w.-]*$/
 
@@ -539,6 +541,62 @@ export const activate = defineServer(async (ctx: ServerContext) => {
     const links = await ctx.annotations.listAll(sessionTarget(sessionId), "pr")
     await refresh(new Set(links.map(urlOf).filter((url) => url !== null)))
     return null
+  })
+
+  const references = new Map<string, { value: IssueReference | null; at: number }>()
+  const readingReferences = new Map<string, Promise<IssueReference | null>>()
+  let lookups = 0
+  const waitingLookups: Array<() => void> = []
+
+  const limited = async <T>(run: () => Promise<T>): Promise<T> => {
+    if (lookups >= REFERENCE_LOOKUPS) await new Promise<void>((go) => waitingLookups.push(go))
+    else lookups += 1
+    try {
+      return await run()
+    } finally {
+      const next = waitingLookups.shift()
+      if (next === undefined) lookups -= 1
+      else next()
+    }
+  }
+
+  // null: no repository, or no issue or pull request with that number in it.
+  const readReference = async (session: Session, number: number) => {
+    const repo = await repoOf(session)
+    if (repo === null) return null
+    const key = `${repo.nameWithOwner}#${number}`
+    const cached = fresh(references, key)
+    if (cached !== undefined) return cached
+    const reading = readingReferences.get(key)
+    if (reading !== undefined) return reading
+    const read = limited(async () => {
+      try {
+        const output = await gh(["api", `repos/${repo.nameWithOwner}/issues/${number}`], session)
+        return readIssueReference(output, repo.nameWithOwner)
+      } catch (error) {
+        if (error instanceof GhError && error.failure.kind === "not-found") return null
+        throw error
+      }
+    })
+      .then((value) => {
+        references.set(key, { value, at: Date.now() })
+        return value
+      })
+      .finally(() => readingReferences.delete(key))
+    readingReferences.set(key, read)
+    return read
+  }
+
+  ctx.commands.register("github.reference", async (args) => {
+    const sessionId = isRecord(args) && typeof args.sessionId === "string" ? args.sessionId : null
+    const number = isRecord(args) ? args.number : undefined
+    if (sessionId === null || typeof number !== "number" || !Number.isSafeInteger(number)) {
+      throw new Error("A session id and an issue number are required.")
+    }
+    const session = await ctx.sessions.get(sessionId)
+    if (session === undefined) return null
+    const reference = await readReference(session, number)
+    return reference === null ? null : { ...reference }
   })
 
   ctx.commands.register("github.projectAccount", async (args) => ({

@@ -13,6 +13,7 @@ export const activatePlugin = (activate: (ctx: UiContext) => void, pluginId: str
     keybindings: { add: () => undefined },
     editorExtensions: { add: () => undefined },
     fileIcons: { add: () => undefined },
+    textReferences: { add: () => undefined },
     fileUrl: (path) => path,
     views: { register: () => undefined, addLauncher: () => undefined, open: async () => undefined },
     notify: () => undefined,

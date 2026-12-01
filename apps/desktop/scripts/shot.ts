@@ -10,7 +10,7 @@ import {
 } from "node:fs"
 import { basename, dirname, join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
-import { makeTempDir } from "../e2e/launch-app.ts"
+import { makeFakeGhBin, makeTempDir } from "../e2e/launch-app.ts"
 import { descendantsOf } from "../e2e/processes.ts"
 import { sendMessage } from "../e2e/session-helpers.ts"
 
@@ -22,7 +22,12 @@ mkdirSync(outDir, { recursive: true })
 
 const app = await electron.launch({
   args: [join(desktopDir, "dist/main.js"), `--user-data-dir=${makeTempDir("user-data")}`],
-  env: { ...process.env, IVIN_BACKGROUND: "1", IVIN_HARNESS: "scripted-shot" },
+  env: {
+    ...process.env,
+    PATH: `${makeFakeGhBin()}:${process.env.PATH}`,
+    IVIN_BACKGROUND: "1",
+    IVIN_HARNESS: "scripted-shot",
+  },
 })
 
 // A repository with a linked worktree, a second branch and an origin, so the working folder menu
@@ -308,7 +313,7 @@ try {
   await shoot("run-options-menu")
   await window.keyboard.press("Escape")
   await window.getByRole("listbox", { name: "Permissions" }).waitFor({ state: "detached" })
-  await sendMessage(window, "The order list crashes on an empty page, can you fix it?")
+  await sendMessage(window, "The order list crashes on an empty page (#45), can you fix it?")
   await window
     .getByTestId("transcript")
     .getByText("pnpm test src/orders", { exact: false })
@@ -318,6 +323,11 @@ try {
   await scrollUpTo(window.getByText(/^Worked for/).last())
   await window.waitForTimeout(300)
   await shoot("turn-folded")
+  await window.getByRole("link", { name: "Issue #45" }).first().hover()
+  await window.getByLabel("The order list crashes on an empty page").waitFor()
+  await window.waitForTimeout(300)
+  await shoot("issue-reference")
+  await window.mouse.move(0, 400)
   await window
     .getByTestId("transcript")
     .getByText("export function OrderList({", { exact: false })
