@@ -6,4 +6,5 @@ test("a path's folder, name and the folders holding it", () => {
   expect([nameOf("src/lib/cart.ts"), nameOf("README.md")]).toEqual(["cart.ts", "README.md"])
   expect(ancestorsOf("src/lib/cart.ts")).toEqual(["src", "src/lib"])
   expect(ancestorsOf("README.md")).toEqual([])
+  expect(ancestorsOf("/tmp/types/index.d.ts")).toEqual([])
 })
