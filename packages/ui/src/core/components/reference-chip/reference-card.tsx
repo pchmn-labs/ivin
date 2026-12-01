@@ -14,43 +14,39 @@ export function ReferenceCard({
     <PreviewCard.Portal>
       <PreviewCard.Positioner side="bottom" align="start" sideOffset={6} collisionPadding={8}>
         <PreviewCard.Popup className="iv-reference-card" aria-label={card.title}>
-          <div className="iv-reference-card__head">
-            <span className="iv-reference-card__icon" data-tone={tone}>
-              <Icon name={icon} size={14} />
-            </span>
-            <span className="iv-reference-card__source">{card.source}</span>
-            <Pill tone={card.state.tone}>{card.state.label}</Pill>
-          </div>
-          <p className="iv-reference-card__title">{card.title}</p>
-          {card.excerpt !== undefined && card.excerpt !== "" && (
-            <p className="iv-reference-card__excerpt">{card.excerpt}</p>
-          )}
-          {byline && (
-            <p className="iv-reference-card__byline">
-              {card.author}
-              {card.author !== undefined && card.updatedAt !== undefined && " · "}
-              {card.updatedAt !== undefined && (
-                <>
-                  Updated <RelativeTime at={card.updatedAt} />
-                </>
-              )}
-            </p>
-          )}
-          {card.tags !== undefined && card.tags.length > 0 && (
-            <div className="iv-reference-card__tags">
-              {card.tags.map((tag) => (
-                <Pill key={tag} tone="muted">
-                  {tag}
-                </Pill>
-              ))}
+          <span className="iv-reference-card__icon" data-tone={tone}>
+            <Icon name={icon} size={14} />
+          </span>
+          <div className="iv-reference-card__body">
+            <div className="iv-reference-card__head">
+              <span className="iv-reference-card__source">{card.source}</span>
+              <Pill tone={card.state.tone}>{card.state.label}</Pill>
             </div>
-          )}
-          {card.hint !== undefined && (
-            <p className="iv-reference-card__hint">
-              <Icon name="external-link" size={12} />
-              {card.hint}
-            </p>
-          )}
+            <p className="iv-reference-card__title">{card.title}</p>
+            {card.excerpt !== undefined && card.excerpt !== "" && (
+              <p className="iv-reference-card__excerpt">{card.excerpt}</p>
+            )}
+            {byline && (
+              <p className="iv-reference-card__byline">
+                {card.author}
+                {card.author !== undefined && card.updatedAt !== undefined && " · "}
+                {card.updatedAt !== undefined && (
+                  <>
+                    Updated <RelativeTime at={card.updatedAt} />
+                  </>
+                )}
+              </p>
+            )}
+            {card.tags !== undefined && card.tags.length > 0 && (
+              <div className="iv-reference-card__tags">
+                {card.tags.map((tag) => (
+                  <Pill key={tag} tone="muted">
+                    {tag}
+                  </Pill>
+                ))}
+              </div>
+            )}
+          </div>
         </PreviewCard.Popup>
       </PreviewCard.Positioner>
     </PreviewCard.Portal>

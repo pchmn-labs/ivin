@@ -497,7 +497,7 @@ try {
     .getByRole("tab")
     .first()
     .click({ button: "right" })
-  await window.getByRole("menuitem", { name: "Close" }).click()
+  await window.getByRole("menuitem", { name: "Close", exact: true }).click()
   await window.getByTestId("task-stop").first().click()
   await window.getByTestId("task-stopping").waitFor()
   await window.getByText("Stopped", { exact: true }).waitFor()

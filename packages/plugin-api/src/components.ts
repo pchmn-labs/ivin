@@ -801,8 +801,6 @@ export interface ReferenceCard {
   readonly author?: string
   readonly updatedAt?: UtcDateTime
   readonly tags?: ReadonlyArray<string>
-  // The card's last line, such as "Click to open on GitHub".
-  readonly hint?: string
 }
 
 // Opens the session's card after a hover on its child, on the right of a row or under a tab; one card per place moves between triggers.

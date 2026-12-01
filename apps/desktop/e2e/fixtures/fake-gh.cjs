@@ -24,7 +24,7 @@ if (args[0] === "pr" && args[1] === "view") {
     defaultBranchRef: { name: "main" },
     nameWithOwner: "acme/widgets",
   })
-} else if (args[0] === "api" && /\/issues\/45$/.test(args[1] ?? "")) {
+} else if (args[0] === "api" && (args[1] ?? "").endsWith("/issues/45")) {
   print({
     number: 45,
     title: "The order list crashes on an empty page",

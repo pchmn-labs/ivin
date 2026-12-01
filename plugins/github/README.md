@@ -1,6 +1,6 @@
 # github
 
-The built-in plugin that knows GitHub. Its server half (`src/server.ts`) finds each session's pull requests and writes them as `pr` annotations in namespace `github`; the `prs` plugin shows them. Its UI half is the settings section where each project picks its `gh` account.
+The built-in plugin that knows GitHub. Its server half (`src/server.ts`) finds each session's pull requests and writes them as `pr` annotations in namespace `github`; the `prs` plugin shows them. Its UI half is the settings section where each project picks its `gh` account, and the chip that `#45` becomes in the transcript.
 
 ## Where a session's PRs come from
 
@@ -8,6 +8,10 @@ The built-in plugin that knows GitHub. Its server half (`src/server.ts`) finds e
 - **Created PRs**: `transcript.onEvent` remembers a `tool_call` that holds `gh pr create` or whose tool name ends with `create_pull_request`, and on its non-error `tool_result` attaches every PR URL in the output (`rules/created-prs.ts`). Relation `created`.
 - **Citations**: the `citation` annotations of namespace `ivin` become a `pr` or `issue` annotation with relation `referenced` (`gh api repos/<repo>/issues/<n>`; a `pull_request` field means a PR). Done ones are in `storage` as `citations:<sessionId>`.
 - **Links from elsewhere**: the sweep poll lists every `pr` annotation of every namespace (`ivin link` writes in `cli`) and polls their status.
+
+## References in the transcript
+
+`#<number>` in a user's message or an agent's answer (`ISSUE_REFERENCE`, `rules/issue-reference.ts`) goes through the `textReferences` contribution to `ui/issue-reference-chip.tsx`. It asks the `github.reference` command (`{ sessionId, number }`), which runs `gh api repos/<repo>/issues/<number>` on the session's repository and answers the issue or pull request (kind, state, title, start of the body, author, last update, labels), or null for a number the repository does not have or a folder with no GitHub repository. The server keeps each answer 5 minutes per repository and number, null ones too, and runs four lookups at a time; a failed `gh` is not kept. The UI keeps each answer 5 minutes per session and number, and asks again a minute after a failure. Until an answer arrives, and for null, the text stays as it is.
 
 ## Poll keys
 

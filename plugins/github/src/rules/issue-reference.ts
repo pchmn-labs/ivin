@@ -112,7 +112,6 @@ export const referenceChip = (reference: IssueReference): ReferenceChipProps => 
         updatedAt: { epochMilliseconds: reference.updatedAt },
       }),
       tags: reference.labels,
-      hint: "Click to open on GitHub",
     },
   }
 }
