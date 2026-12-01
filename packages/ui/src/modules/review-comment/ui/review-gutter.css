@@ -26,15 +26,15 @@
   opacity: 1;
 }
 
-.iv-review-line--commented {
+.iv-review-gutter .iv-review-bar--commented {
   box-shadow: inset 2px 0 0 var(--iv-attention);
 }
 
-.iv-review-line--writing {
+.iv-review-gutter .iv-review-bar--writing {
   position: relative;
 }
 
-.iv-review-line--writing::before {
+.iv-review-gutter .iv-review-bar--writing::before {
   content: "";
   position: absolute;
   top: 0;

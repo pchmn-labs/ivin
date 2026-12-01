@@ -4,6 +4,7 @@ import {
   type EditorState,
   type Extension,
   type Range,
+  RangeSet,
   Prec,
   StateEffect,
   StateField,
@@ -13,6 +14,7 @@ import {
   type DecorationSet,
   EditorView,
   gutter,
+  gutterLineClass,
   GutterMarker,
   WidgetType,
 } from "@codemirror/view"
@@ -82,8 +84,6 @@ const decorationsOf = (state: EditorState, layer: ReviewLayer, drag: RowRange | 
     for (let row = range.from; row <= range.to && row < lines; row++)
       ranges.push(Decoration.line({ class: className }).range(state.doc.line(row + 1).from))
   }
-  for (const range of layer.commented) mark(range, "iv-review-line--commented")
-  if (layer.writing !== null) mark(layer.writing, "iv-review-line--writing")
   if (drag !== null) mark(drag, "iv-review-line--picked")
   for (const { key, after } of layer.slots)
     if (after < lines)
@@ -93,6 +93,25 @@ const decorationsOf = (state: EditorState, layer: ReviewLayer, drag: RowRange | 
         ),
       )
   return Decoration.set(ranges, true)
+}
+
+class BarClass extends GutterMarker {
+  constructor(override readonly elementClass: string) {
+    super()
+  }
+}
+const commentedBar = new BarClass("iv-review-bar--commented")
+const writingBar = new BarClass("iv-review-bar--writing")
+
+const barsOf = (state: EditorState, layer: ReviewLayer) => {
+  const ranges: Range<GutterMarker>[] = []
+  const mark = (range: RowRange, marker: GutterMarker) => {
+    for (let row = range.from; row <= range.to && row < state.doc.lines; row++)
+      ranges.push(marker.range(state.doc.line(row + 1).from))
+  }
+  for (const range of layer.commented) mark(range, commentedBar)
+  if (layer.writing !== null) mark(layer.writing, writingBar)
+  return RangeSet.of(ranges, true)
 }
 
 const rowAtY = (view: EditorView, clientY: number) =>
@@ -136,9 +155,15 @@ export const reviewExtensions = (layer: ReviewLayer): Extension => {
     },
     provide: (field) => EditorView.decorations.from(field),
   })
+  const bars = StateField.define<RangeSet<GutterMarker>>({
+    create: (state) => barsOf(state, layer),
+    update: (value, transaction) => value.map(transaction.changes),
+    provide: (field) => gutterLineClass.from(field),
+  })
   return [
     dragField,
     decorations,
+    bars,
     Prec.high(
       gutter({
         class: "iv-review-gutter",
