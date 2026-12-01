@@ -190,18 +190,20 @@ export function SubViewTabs({
           <span className="iv-sub-view-card__separator" aria-hidden />
         </>
       )}
-      {subViews.map((subView) => (
-        <SubViewTab
-          key={subViewKey(subView)}
-          sessionId={sessionId}
-          workingFolder={workingFolder}
-          subView={subView}
-          selected={!onSession && sameSubView(subView, selected)}
-          unsaved={isUnsaved(subView)}
-          onOpen={() => open({ sessionId, workingFolder, subView })}
-          onClose={() => closeFile(subView)}
-        />
-      ))}
+      <div className="iv-sub-view-card__scroll" role="presentation">
+        {subViews.map((subView) => (
+          <SubViewTab
+            key={subViewKey(subView)}
+            sessionId={sessionId}
+            workingFolder={workingFolder}
+            subView={subView}
+            selected={!onSession && sameSubView(subView, selected)}
+            unsaved={isUnsaved(subView)}
+            onOpen={() => open({ sessionId, workingFolder, subView })}
+            onClose={() => closeFile(subView)}
+          />
+        ))}
+      </div>
     </div>
   )
 }
