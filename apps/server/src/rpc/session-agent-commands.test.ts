@@ -1,3 +1,4 @@
+import { ProjectIconFolder } from "../modules/project/usecases/project-icon-files.ts"
 import { mkdtempSync } from "node:fs"
 import { DatabaseSync } from "node:sqlite"
 import { tmpdir } from "node:os"
@@ -48,6 +49,11 @@ const withServer = <A, E>(
           Layer.provide(layerSettingsFileOf([])),
           Layer.provide(
             Layer.succeed(ImageFolder)({ path: mkdtempSync(join(tmpdir(), "ivin-images-")) }),
+          ),
+          Layer.provide(
+            Layer.succeed(ProjectIconFolder)({
+              path: mkdtempSync(join(tmpdir(), "ivin-project-icons-")),
+            }),
           ),
           Layer.provide(
             Layer.succeed(WorkingFolderRoot)({

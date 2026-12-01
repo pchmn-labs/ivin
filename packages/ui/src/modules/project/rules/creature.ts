@@ -15,8 +15,11 @@ const hashName = (name: string) => {
   return h
 }
 
-export const creature = (name: string): Creature => {
-  let h = hashName(name)
+// The seed a project without a chosen creature is drawn from.
+export const nameSeed = hashName
+
+export const drawCreature = (seed: number): Creature => {
+  let h = seed
   const random = () => {
     h = Math.imul(h ^ (h >>> 15), 2246822507)
     h = Math.imul(h ^ (h >>> 13), 3266489909)
@@ -38,4 +41,15 @@ export const creature = (name: string): Creature => {
     }),
   )
   return { hue, cells }
+}
+
+export const creature = (name: string): Creature => drawCreature(nameSeed(name))
+
+// The creature a project shows: the chosen seed (else the name's), in the chosen hue (else the seed's).
+export const shownCreature = (
+  name: string,
+  icon?: { readonly seed?: number; readonly hue?: number },
+): Creature => {
+  const drawn = drawCreature(icon?.seed ?? nameSeed(name))
+  return icon?.hue === undefined ? drawn : { ...drawn, hue: icon.hue }
 }

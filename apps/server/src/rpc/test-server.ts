@@ -1,3 +1,4 @@
+import { ProjectIconFolder } from "../modules/project/usecases/project-icon-files.ts"
 import { Rpcs } from "@ivin/contracts/rpcs"
 import { layerScripted, type ScriptedElement } from "@ivin/harness"
 import { Effect, Layer, type Scope } from "effect"
@@ -34,6 +35,7 @@ interface ServerOptions {
   readonly settings?: ReadonlyArray<string | null>
   readonly keybindings?: ReadonlyArray<string | null>
   readonly imageFolder?: string
+  readonly projectIconFolder?: string
   readonly workingFolderRoot?: string
   readonly services?: typeof layerServices
 }
@@ -46,6 +48,7 @@ export const serverLayer = ({
   settings = [],
   keybindings = [],
   imageFolder = mkdtempSync(join(tmpdir(), "ivin-images-")),
+  projectIconFolder = mkdtempSync(join(tmpdir(), "ivin-project-icons-")),
   workingFolderRoot = mkdtempSync(join(tmpdir(), "ivin-worktrees-")),
   services = layerServices,
 }: ServerOptions = {}) =>
@@ -54,6 +57,7 @@ export const serverLayer = ({
     Layer.provide(Layer.succeed(ServerInfo)({ version: "1.2.3" })),
     Layer.provideMerge(Layer.succeed(Database)(db)),
     Layer.provide(Layer.succeed(ImageFolder)({ path: imageFolder })),
+    Layer.provide(Layer.succeed(ProjectIconFolder)({ path: projectIconFolder })),
     Layer.provide(Layer.succeed(WorkingFolderRoot)({ path: workingFolderRoot })),
     Layer.provide(layerKeybindingsFileOf(keybindings)),
     Layer.provideMerge(layerSettingsFileOf(settings)),

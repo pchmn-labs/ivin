@@ -26,6 +26,7 @@ import {
   LAUNCH_SETTLED,
   OPEN_SETTINGS_FILE,
   PICK_FOLDER,
+  PICK_IMAGE,
   PLUGIN_ACTIVITY,
   RESTART_SERVER,
   RESTART_TO_UPDATE,
@@ -273,6 +274,18 @@ ipcMain.handle(PICK_FOLDER, async (event) => {
           filters: [{ name: "Workspace", extensions: ["code-workspace"] }],
         }
       : { properties: ["openDirectory" as const] }
+  const result = await (window
+    ? dialog.showOpenDialog(window, options)
+    : dialog.showOpenDialog(options))
+  return result.canceled ? null : (result.filePaths[0] ?? null)
+})
+
+ipcMain.handle(PICK_IMAGE, async (event) => {
+  const window = BrowserWindow.fromWebContents(event.sender)
+  const options = {
+    properties: ["openFile" as const],
+    filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp", "svg"] }],
+  }
   const result = await (window
     ? dialog.showOpenDialog(window, options)
     : dialog.showOpenDialog(options))

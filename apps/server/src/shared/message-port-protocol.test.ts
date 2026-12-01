@@ -1,3 +1,4 @@
+import { ProjectIconFolder } from "../modules/project/usecases/project-icon-files.ts"
 import { layerScripted } from "@ivin/harness"
 import { MessageChannel } from "node:worker_threads"
 import { Effect, Layer } from "effect"
@@ -33,6 +34,11 @@ test("serves the rpc group over a message port", async () => {
           Layer.provide(layerDatabase(":memory:")),
           Layer.provide(
             Layer.succeed(ImageFolder)({ path: mkdtempSync(join(tmpdir(), "ivin-images-")) }),
+          ),
+          Layer.provide(
+            Layer.succeed(ProjectIconFolder)({
+              path: mkdtempSync(join(tmpdir(), "ivin-project-icons-")),
+            }),
           ),
           Layer.provide(
             Layer.succeed(WorkingFolderRoot)({

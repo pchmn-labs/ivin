@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { isNotTrusted, openProjectFailure } from "./failure-message.ts"
+import { isNotTrusted, openProjectFailure, projectIconFailure } from "./failure-message.ts"
 
 test("a folder that was not opened can be retried", () => {
   expect(openProjectFailure(new Error("boom"))).toEqual({
@@ -18,4 +18,13 @@ test("an unreadable workspace file is told apart from a folder that was not open
   expect(
     openProjectFailure({ _tag: "WorkspaceUnreadable", path: "/a.code-workspace" }).text,
   ).toMatch(/workspace file/)
+})
+
+test("a refused image says what to do for each reason", () => {
+  expect(projectIconFailure({ _tag: "ProjectIconRejected", reason: "too-large" })).toMatch(/1 MB/)
+  expect(projectIconFailure({ _tag: "ProjectIconRejected", reason: "type" })).toMatch(/PNG, JPEG/)
+  expect(projectIconFailure({ _tag: "ProjectIconRejected", reason: "unreadable" })).toMatch(
+    /could not be read/,
+  )
+  expect(projectIconFailure(new Error("boom"))).toMatch(/not changed/)
 })

@@ -1,8 +1,17 @@
-import { creature } from "../rules/creature.ts"
+import type { ProjectIcon } from "@ivin/contracts/project"
+import { shownCreature } from "../rules/creature.ts"
 import "./project-creature.css"
 
-export function ProjectCreature({ name, size = 20 }: { name: string; size?: 10 | 12 | 16 | 20 }) {
-  const { hue, cells } = creature(name)
+export function ProjectCreature({
+  name,
+  icon,
+  size = 20,
+}: {
+  name: string
+  icon?: ProjectIcon | undefined
+  size?: 10 | 12 | 16 | 20
+}) {
+  const { hue, cells } = shownCreature(name, icon)
   return (
     <svg
       className="iv-project-creature"

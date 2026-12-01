@@ -1,4 +1,4 @@
-import type { OpenProjects, Project } from "@ivin/contracts/project"
+import type { OpenProjects, Project, ProjectIcon } from "@ivin/contracts/project"
 import { Context, type Effect } from "effect"
 
 export class ProjectStore extends Context.Service<
@@ -15,6 +15,10 @@ export class ProjectStore extends Context.Service<
     readonly addOpen: (path: string) => Effect.Effect<void>
     readonly removeOpen: (path: string) => Effect.Effect<void>
     readonly select: (path: string | null) => Effect.Effect<void>
+    // Kept for a project that is closed; null when the user never chose one.
+    readonly icon: (path: string) => Effect.Effect<ProjectIcon | null>
+    // No icon removes the choice.
+    readonly saveIcon: (path: string, icon: ProjectIcon | null) => Effect.Effect<void>
     readonly trust: (path: string) => Effect.Effect<void>
     readonly trustedProjects: Effect.Effect<ReadonlyArray<string>>
   }

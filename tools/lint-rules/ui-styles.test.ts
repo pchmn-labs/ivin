@@ -216,13 +216,16 @@ const tsxAllowed: Case[] = [
     "a native <button>, as a test file",
     `export const A = () => (\n  <button type="button" />\n)\n`,
   ],
-  ...["project/ui/project-rail.tsx", "transcript/ui/turn-work.tsx", "view/ui/view-sheet.tsx"].map(
-    (file): Case => [
-      `${ui}/modules/${file}`,
-      "a native control, as a control no core component draws",
-      `export const A = () => (\n  <button type="button"><input type="radio" /></button>\n)\n`,
-    ],
-  ),
+  ...[
+    "project/ui/project-icon-picker.tsx",
+    "project/ui/project-rail.tsx",
+    "transcript/ui/turn-work.tsx",
+    "view/ui/view-sheet.tsx",
+  ].map((file): Case => [
+    `${ui}/modules/${file}`,
+    "a native control, as a control no core component draws",
+    `export const A = () => (\n  <button type="button"><input type="radio" /></button>\n)\n`,
+  ]),
 ]
 
 beforeAll(async () => {

@@ -293,6 +293,7 @@
     },
     {
       "files": [
+        "packages/ui/src/modules/project/ui/project-icon-picker.tsx",
         "packages/ui/src/modules/project/ui/project-rail.tsx",
         "packages/ui/src/modules/project/ui/project-select.tsx",
         "packages/ui/src/modules/project/ui/project-strip.tsx",

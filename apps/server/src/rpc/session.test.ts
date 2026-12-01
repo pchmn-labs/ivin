@@ -1,3 +1,4 @@
+import { ProjectIconFolder } from "../modules/project/usecases/project-icon-files.ts"
 import type { HarnessOutput } from "@ivin/contracts/transcript"
 import {
   layerScripted,
@@ -708,6 +709,9 @@ test("a run started by one client is seen, interrupted and continued by another,
             Layer.mergeAll(
               Layer.succeed(Database)(db),
               Layer.succeed(ImageFolder)({ path: mkdtempSync(join(tmpdir(), "ivin-images-")) }),
+              Layer.succeed(ProjectIconFolder)({
+                path: mkdtempSync(join(tmpdir(), "ivin-project-icons-")),
+              }),
               Layer.succeed(WorkingFolderRoot)({
                 path: mkdtempSync(join(tmpdir(), "ivin-worktrees-")),
               }),

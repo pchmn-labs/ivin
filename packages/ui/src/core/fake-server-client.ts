@@ -38,7 +38,7 @@ import {
   type ProjectPlugins,
   type UserPlugin,
 } from "@ivin/contracts/plugin"
-import type { OpenProjects, Project } from "@ivin/contracts/project"
+import type { OpenProjects, Project, ProjectIcon, ProjectIconChange } from "@ivin/contracts/project"
 import type {
   AgentCommand,
   Harness,
@@ -77,7 +77,7 @@ import {
   type Worktree,
   WorktreeGitFailed,
 } from "@ivin/contracts/worktree"
-import { ProjectNotOpen, ProjectNotTrusted } from "@ivin/contracts/project"
+import { ProjectNotFound, ProjectNotOpen, ProjectNotTrusted } from "@ivin/contracts/project"
 import {
   CheckoutHasLocalChanges,
   CheckoutRefused,
@@ -828,6 +828,30 @@ export const makeFakeServer = (
         selectedPath = path
         return openProjects()
       }),
+    "project.setIcon": ({ path, change }: { path: string; change: ProjectIconChange }) =>
+      Effect.suspend(() => {
+        const index = projects.findIndex((p) => p.path === path)
+        if (index < 0) return Effect.fail(new ProjectNotFound({ path }))
+        const project = projects[index]!
+        const { icon: current, ...rest } = project
+        const icon: ProjectIcon | undefined =
+          change.kind === "reset"
+            ? undefined
+            : change.kind === "image"
+              ? { ...current, image: { version: 1, mediaType: "image/png" } }
+              : {
+                  ...(current?.seed !== undefined && { seed: current.seed }),
+                  ...(current?.hue !== undefined && { hue: current.hue }),
+                  ...(change.seed !== undefined && { seed: change.seed }),
+                  ...(change.hue !== undefined && { hue: change.hue }),
+                }
+        projects[index] = icon === undefined ? rest : { ...rest, icon }
+        return Effect.succeed(openProjects())
+      }),
+    "project.getIconImage": () =>
+      Effect.succeed(
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      ),
     "project.select": ({ path }: { path: string }) =>
       projectOr(path, () => {
         selectedPath = path

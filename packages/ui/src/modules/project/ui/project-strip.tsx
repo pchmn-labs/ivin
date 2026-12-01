@@ -1,35 +1,44 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { Project } from "@ivin/contracts/project"
 import { useLayoutEffect, useRef } from "react"
+import { ContextMenu } from "../../../core/components/menu/menu.tsx"
 import { IconButton } from "../../../core/components/button/button.tsx"
 import { Tooltip } from "../../../core/components/tooltip/tooltip.tsx"
 import { projectsAtom } from "../atoms/list-projects.ts"
 import { selectProjectAtom } from "../atoms/select-project.ts"
 import { waitingCountsAtom } from "../atoms/waiting-counts.ts"
+import { useProjectIconPicker } from "../hooks/use-project-icon-picker.tsx"
 import { useOpenFolder } from "../hooks/use-open-folder.ts"
 import { projectLabel } from "../rules/project-label.ts"
-import { ProjectCreature } from "./project-creature.tsx"
+import { ProjectMark } from "./project-mark.tsx"
 import "./project-strip.css"
 
 function StripButton({ project, selected }: { project: Project; selected: boolean }) {
   const selectProject = useAtomSet(selectProjectAtom)
   const waiting = useAtomValue(waitingCountsAtom)[project.path] ?? 0
   const label = projectLabel(project.name, waiting)
+  const { rememberTrigger, changeIcon, picker } = useProjectIconPicker(project)
   return (
-    <div className="iv-project-strip__item">
-      <Tooltip side="top" content={label}>
-        <button
-          type="button"
-          className="iv-project-strip__project"
-          aria-label={label}
-          aria-current={selected}
-          onClick={() => selectProject(project.path)}
-        >
-          <ProjectCreature name={project.name} size={16} />
-        </button>
-      </Tooltip>
-      {waiting > 0 && <span className="iv-project-strip__waiting" aria-hidden="true" />}
-    </div>
+    <ContextMenu items={[changeIcon]}>
+      <div
+        className="iv-project-strip__item"
+        onContextMenu={(event) => rememberTrigger(event.currentTarget)}
+      >
+        <Tooltip side="top" content={label}>
+          <button
+            type="button"
+            className="iv-project-strip__project"
+            aria-label={label}
+            aria-current={selected}
+            onClick={() => selectProject(project.path)}
+          >
+            <ProjectMark project={project} size={16} />
+          </button>
+        </Tooltip>
+        {waiting > 0 && <span className="iv-project-strip__waiting" aria-hidden="true" />}
+        {picker}
+      </div>
+    </ContextMenu>
   )
 }
 
