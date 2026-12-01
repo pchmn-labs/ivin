@@ -210,6 +210,7 @@ function DraftCard({ d, r, compact }: { d: Draft; r: Review; compact?: boolean }
         <Glyph svg={chatText} className="pt-chip-icon" />
         <span className="pt-chip-text">{d.text}</span>
         <span className="pt-faint">{lineLabel(d)}</span>
+        {d.outdated && <Outdated />}
       </button>
     )
   return (
@@ -293,7 +294,6 @@ function Diff({
                     data-kind={l.kind}
                     data-selected={selected || undefined}
                     data-commented={marker.length > 0 || isIn(writing, f.path, i) || undefined}
-                    data-outdated={fileDrafts.some((d) => d.outdated && d.from <= i && d.to >= i) || undefined}
                     onMouseDown={(e) => {
                       if (e.button !== 0) return
                       const anchor =

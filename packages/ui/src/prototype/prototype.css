@@ -58,8 +58,8 @@
 .pt-strip { display: flex; flex: none; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-bottom: 1px solid var(--iv-border); background: var(--iv-bg-raised); }
 .pt-strip-list { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--iv-border); }
 .pt-toast { position: absolute; top: 48px; left: 50%; transform: translateX(-50%); padding: 6px 12px; border-radius: 8px; background: var(--iv-bg-raised); border: 1px solid var(--iv-border-strong); z-index: 5; }
-.pt-line[data-outdated]:not([data-commented])::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: repeating-linear-gradient(to bottom, var(--iv-attention) 0 7px, transparent 7px 10px); }
 .pt-glyph { display: inline-flex; width: 14px; height: 14px; flex: none; }
 .pt-glyph svg { width: 100%; height: 100%; fill: currentColor; }
-.pt-chip[data-outdated] { border-style: dashed; border-color: var(--iv-attention); }
+.pt-chip[data-outdated] { opacity: 0.55; transition: opacity 150ms ease-out; }
+.pt-chip[data-outdated]:hover { opacity: 1; }
 .pt-draft-head--toggle { cursor: pointer; }
