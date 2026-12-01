@@ -332,7 +332,7 @@
 
 /* Doubled classes below outrank the light defaults CodeMirror scopes to `.cm-tooltip`. */
 .cm-tooltip.cm-tooltip {
-  max-width: min(560px, 90vw);
+  max-width: min(720px, 90vw);
   max-height: min(50vh, 420px);
   overflow: auto;
   border: 1px solid var(--iv-border-strong);
@@ -364,14 +364,46 @@
 }
 
 .cm-tooltip .cm-lsp-documentation {
-  padding: var(--iv-space-1) var(--iv-space-2);
+  padding: var(--iv-space-2) var(--iv-space-3);
+}
+
+.cm-tooltip .cm-lsp-documentation > * {
+  margin: 0;
+}
+
+.cm-tooltip .cm-lsp-documentation > * + * {
+  margin-top: var(--iv-space-3);
 }
 
 .cm-tooltip .cm-lsp-documentation pre,
 .cm-tooltip .cm-lsp-documentation code {
   font-family: var(--iv-font-mono);
   font-size: var(--iv-text-mono);
+  line-height: var(--iv-text-mono-lh);
+}
+
+.cm-tooltip .cm-lsp-documentation pre {
   white-space: pre-wrap;
+}
+
+.cm-tooltip .cm-lsp-documentation > p code {
+  padding: 0 var(--iv-space-1);
+  border-radius: var(--iv-radius-sm);
+  background: var(--iv-bg-subtle);
+}
+
+/* The first block is the signature; the rest are the JSDoc's examples. */
+.cm-tooltip .cm-lsp-documentation > pre:first-child:not(:last-child) {
+  padding-bottom: var(--iv-space-2);
+  border-bottom: 1px solid var(--iv-border);
+}
+
+.cm-tooltip .cm-lsp-documentation > * + pre {
+  padding: var(--iv-space-2) var(--iv-space-3);
+  border-radius: var(--iv-radius-md);
+  background: var(--iv-bg-subtle);
+  overflow-x: auto;
+  white-space: pre;
 }
 
 .cm-tooltip .cm-diagnostic {
