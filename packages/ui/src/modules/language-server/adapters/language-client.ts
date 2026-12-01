@@ -12,7 +12,6 @@ import {
   closeReferencePanel,
   findReferences,
   hoverTooltips,
-  jumpToDefinition,
   type LSPClientExtension,
 } from "@codemirror/lsp-client"
 import { Prec, type Extension } from "@codemirror/state"
@@ -30,6 +29,7 @@ import {
 import { isMac } from "../../keybinding/adapters/platform.ts"
 import { type LspDiagnostic, toViewDiagnostic } from "../rules/diagnostics.ts"
 import type { Relay } from "../rules/relay.ts"
+import { goToDefinition } from "./go-to-definition.ts"
 import { SharedWorkspace, type WorkspaceHost } from "./shared-workspace.ts"
 
 const SYNC_DELAY_MS = 300
@@ -202,7 +202,7 @@ const modClick = ViewPlugin.fromClass(
         const pos = view.posAtCoords({ x: event.clientX, y: event.clientY })
         if (pos === null) return false
         view.dispatch({ selection: { anchor: pos } })
-        jumpToDefinition(view)
+        goToDefinition(view)
         this.point(null, false)
         return true
       },
@@ -220,7 +220,7 @@ const closeOverlays = (view: EditorView) => {
 
 const keys = Prec.highest(
   keymap.of([
-    { key: "F12", run: jumpToDefinition, preventDefault: true },
+    { key: "F12", run: goToDefinition, preventDefault: true },
     { key: "Shift-F12", run: findReferences, preventDefault: true },
     { key: "Escape", run: closeOverlays },
   ]),

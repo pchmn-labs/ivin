@@ -26,12 +26,10 @@ export const layerLanguageServerFiles = Layer.effect(LanguageServerFiles)(
           if (workingFolder === null) return yield* new WorkingFolderDeleted({ sessionId })
           const names = relativeNames(path)
           const resolved = names === null ? null : yield* folderOfNames(session, names)
-          const joined = [
-            resolved?.root ?? workingFolder,
-            ...(resolved?.names ?? names ?? []),
-          ].join("/")
+          const root = resolved?.root ?? workingFolder
+          const joined = [root, ...(resolved?.names ?? names ?? [])].join("/")
           const real = yield* reader.realPath(joined)
-          return { file: real ?? joined, workingFolder }
+          return { file: real ?? joined, root }
         }).pipe(Effect.provideContext(context)),
       changes: (root) =>
         Stream.unwrap(
