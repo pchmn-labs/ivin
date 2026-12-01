@@ -1,4 +1,4 @@
-import { Effect } from "effect"
+import { Data, Effect } from "effect"
 import { ProjectStore } from "../../project/usecases/project-store.ts"
 import { WorkingFolderRoot } from "../../project/usecases/working-folder-root.ts"
 import { workspaceName } from "../../project/rules/workspace-file.ts"
@@ -11,8 +11,20 @@ import {
 import { GitError, Git } from "./git.ts"
 import { NoDefaultBranch } from "./create-worktree.ts"
 import { newWorktreeBase } from "./new-worktree-base.ts"
-import { OriginFetch } from "./origin-fetch.ts"
+import { type FetchTimedOut, OriginFetch } from "./origin-fetch.ts"
 import { WorkingFolders } from "./working-folders.ts"
+
+export type WorktreeCreationError = GitError | FetchTimedOut | NoDefaultBranch
+
+export class WorkspaceFolderFailed extends Data.TaggedError("WorkspaceFolderFailed")<{
+  readonly folder: string
+  readonly error: WorktreeCreationError
+}> {}
+
+const inFolder =
+  (folder: string) =>
+  <A, R>(effect: Effect.Effect<A, WorktreeCreationError, R>) =>
+    effect.pipe(Effect.mapError((error) => new WorkspaceFolderFailed({ folder, error })))
 
 // One worktree per project folder that is a git repository, all on one branch, in a new folder
 // of ivin's own. Nothing is left behind when one of them fails.
@@ -36,7 +48,8 @@ export const createWorkspaceWorkingFolder = (workspace: string, sessionId: strin
 
     const taken = new Set<string>()
     for (const repository of repositories) {
-      for (const branch of (yield* git.listBranches(repository)).local) taken.add(branch)
+      for (const branch of (yield* inFolder(repository)(git.listBranches(repository))).local)
+        taken.add(branch)
     }
     const occupied = new Set<string>(taken)
     let branch = freeWorkspaceBranch(sessionId, (candidate) => occupied.has(candidate))
@@ -48,11 +61,17 @@ export const createWorkspaceWorkingFolder = (workspace: string, sessionId: strin
 
     const bases: string[] = []
     for (const repository of repositories) {
-      if (yield* git.hasRemote(repository, "origin")) {
-        yield* origin.fetch(repository, { reuseMs: WORKTREE_FETCH_REUSE_MS, afterFailure: "retry" })
-      }
-      const base = yield* newWorktreeBase(repository)
-      if (base === null) return yield* new NoDefaultBranch()
+      const base = yield* inFolder(repository)(
+        Effect.gen(function* () {
+          if (yield* git.hasRemote(repository, "origin")) {
+            yield* origin.fetch(repository, {
+              reuseMs: WORKTREE_FETCH_REUSE_MS,
+              afterFailure: "retry",
+            })
+          }
+          return (yield* newWorktreeBase(repository)) ?? (yield* new NoDefaultBranch())
+        }),
+      )
       bases.push(base)
     }
 
@@ -66,7 +85,9 @@ export const createWorkspaceWorkingFolder = (workspace: string, sessionId: strin
     yield* Effect.gen(function* () {
       for (const [index, repository] of repositories.entries()) {
         const worktree = `${path}/${names[index]}`
-        yield* git.createWorktree(repository, { path: worktree, branch, base: bases[index]! })
+        yield* inFolder(repository)(
+          git.createWorktree(repository, { path: worktree, branch, base: bases[index]! }),
+        )
         created.push({ repository, path: worktree })
       }
     }).pipe(Effect.onError(() => undo))

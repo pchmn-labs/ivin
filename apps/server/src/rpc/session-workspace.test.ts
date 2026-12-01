@@ -155,6 +155,37 @@ test("when one worktree cannot be created, no folder is left and the message is 
   expect(git(apiApp, "worktree", "list", "--porcelain").match(/^worktree /gm)).toHaveLength(1)
 })
 
+test("a project folder whose origin cannot be fetched is named in the error and the transcript", async () => {
+  const broken = join(root, "broken")
+  repository(broken)
+  git(broken, "remote", "add", "origin", join(root, "missing.git"))
+  writeFileSync(workspace, JSON.stringify({ folders: [{ path: "api/app" }, { path: "broken" }] }))
+  const { error, items } = await withServer([], (client) =>
+    Effect.gen(function* () {
+      yield* openTrusted(client)
+      const created = yield* client["session.create"]({ projectPath: workspace })
+      const error = yield* client["session.sendMessage"]({
+        sessionId: created.id,
+        messageId: "m1",
+        text: "go",
+        workingFolder: { kind: "new_worktree" },
+      }).pipe(Effect.flip)
+      const { items } = yield* client["transcript.getItems"]({
+        sessionId: created.id,
+        position: null,
+        before: 100,
+        after: 0,
+      })
+      return { error, items }
+    }),
+  )
+
+  expect(error).toMatchObject({ _tag: "WorktreeNotCreated", reason: "git", folder: broken })
+  expect(items).toMatchObject([
+    { type: "error", message: expect.stringMatching(new RegExp(`^${broken}: .*fetch`)) },
+  ])
+})
+
 test("before the first message, Files shows only the project folders, though they share a parent holding another", async () => {
   const shared = join(root, "shared")
   repository(join(shared, "api"))
