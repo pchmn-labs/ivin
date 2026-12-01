@@ -112,6 +112,22 @@ test("a server that gave up is not connected to again until a file view opens", 
   await vi.waitFor(() => expect(server.callsOf("languageServer.messages")).toBe(2))
 })
 
+test("a client the server did not initialize connects again when a file view opens", async () => {
+  showLanguageServerView(registry, "s1", "view-a")
+  await vi.waitFor(() => expect(relayOf("s1")).not.toBeNull())
+  const first = relayOf("s1")!
+
+  first.onInitializeFailed?.()
+
+  expect(registry.get(connectionOf("s1")).kind).toBe("not-initialized")
+  showLanguageServerView(registry, "s1", "view-b")
+  await vi.waitFor(() => {
+    expect(server.callsOf("languageServer.messages")).toBe(2)
+    expect(relayOf("s1")).not.toBeNull()
+  })
+  expect(relayOf("s1")).not.toBe(first)
+})
+
 test.each(["evicted", "idle"] as const)(
   "a server stopped as %s while a view is on screen is not connected to again by itself",
   async (reason) => {

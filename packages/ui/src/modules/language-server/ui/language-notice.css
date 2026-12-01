@@ -17,7 +17,8 @@
   font-weight: var(--iv-weight-medium);
 }
 
-.iv-language-notice[data-notice="stopped"] .iv-language-notice__state {
+.iv-language-notice:is([data-notice="stopped"], [data-notice="not-started"])
+  .iv-language-notice__state {
   color: var(--iv-danger);
 }
 

@@ -6,6 +6,7 @@ import { makeRelay, type Relay } from "../rules/relay.ts"
 export type LanguageConnection =
   | { readonly kind: "starting" }
   | { readonly kind: "on"; readonly relay: Relay }
+  | { readonly kind: "not-initialized" }
   | { readonly kind: "ended"; readonly reason: EndReason }
   | { readonly kind: "gave-up" }
 
@@ -61,11 +62,15 @@ const runnerFamily = Atom.family((serverId: string) => {
               Effect.exit,
             ),
           )
+          relay.onInitializeFailed = () => {
+            const current = registry.get(connection)
+            if (current.kind === "on" && current.relay === relay)
+              registry.set(connection, { kind: "not-initialized" })
+          }
           // The client sends its first message once it sees `on`, after the call that starts the process.
           yield* Effect.yieldNow
           registry.set(connection, { kind: "on", relay })
-          yield* Fiber.join(streaming)
-          relay.close()
+          yield* Fiber.join(streaming).pipe(Effect.ensuring(Effect.sync(() => relay.close())))
           if (outcome.ended === "gave-up") {
             registry.set(connection, { kind: "gave-up" })
             return
@@ -110,7 +115,7 @@ export const showLanguageServerView = (
   }
 }
 
-// Connects again a server whose client ended; `gave-up` too when a file view opens, as the server clears its limit then.
+// Connects again a server whose client ended; when a file view opens, also one that gave up or was not initialized.
 export const restartLanguageServer = (
   registry: AtomRegistry.AtomRegistry,
   serverId: string,
@@ -120,7 +125,10 @@ export const restartLanguageServer = (
   registry.mount(runner)
   const connection = connectionOf(serverId)
   const { kind } = registry.get(connection)
-  if (kind === "ended" || (restart === "gave-up" && kind === "gave-up")) {
+  if (
+    kind === "ended" ||
+    (restart === "gave-up" && (kind === "gave-up" || kind === "not-initialized"))
+  ) {
     registry.set(connection, { kind: "starting" })
     registry.refresh(runner)
   }

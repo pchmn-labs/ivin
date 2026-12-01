@@ -159,7 +159,11 @@ export function FileView({
               {...(shownLines && { shownLines })}
             />
             {language.notice !== null && (
-              <LanguageNoticeBar notice={language.notice} onHide={language.dismiss} />
+              <LanguageNoticeBar
+                notice={language.notice}
+                onRetry={language.retry}
+                onHide={language.dismiss}
+              />
             )}
           </>
         )}

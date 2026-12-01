@@ -6,6 +6,7 @@ export interface Relay {
   }
   readonly deliver: (message: string) => void
   onDiagnosticsStale: ((delayMs: number) => void) | null
+  onInitializeFailed: (() => void) | null
   readonly close: () => void
   onClose: (() => void) | null
 }
@@ -44,6 +45,7 @@ export const makeRelay = (send: (message: string) => void): Relay => {
       relay.onDiagnosticsStale?.(0)
     },
     onDiagnosticsStale: null,
+    onInitializeFailed: null,
     close: () => relay.onClose?.(),
     onClose: null,
   }
