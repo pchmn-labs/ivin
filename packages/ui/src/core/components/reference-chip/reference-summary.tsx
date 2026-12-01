@@ -8,12 +8,18 @@ import "./reference-summary.css"
 export type { ReferenceSummaryProps }
 
 export function ReferenceSummary({ icon, tone, card, compact, children }: ReferenceSummaryProps) {
-  const byline = card.author !== undefined || card.updatedAt !== undefined
+  const timeInHead = compact === true && card.updatedAt !== undefined
+  const byline = card.author !== undefined || (card.updatedAt !== undefined && !timeInHead)
   return (
     <span className="iv-reference-summary" data-compact={compact || undefined}>
       <span className="iv-reference-summary__head">
         <StatusTile icon={icon} tone={tone} label={card.state} />
         <span className="iv-reference-summary__source">{card.source}</span>
+        {timeInHead && (
+          <span className="iv-reference-summary__updated">
+            <RelativeTime at={card.updatedAt} />
+          </span>
+        )}
       </span>
       <span className="iv-reference-summary__title">{card.title}</span>
       {card.excerpt !== undefined && card.excerpt !== "" && (
@@ -22,8 +28,8 @@ export function ReferenceSummary({ icon, tone, card, compact, children }: Refere
       {byline && (
         <span className="iv-reference-summary__byline">
           {card.author}
-          {card.author !== undefined && card.updatedAt !== undefined && " · "}
-          {card.updatedAt !== undefined && (
+          {card.author !== undefined && card.updatedAt !== undefined && !timeInHead && " · "}
+          {card.updatedAt !== undefined && !timeInHead && (
             <>
               Updated <RelativeTime at={card.updatedAt} />
             </>

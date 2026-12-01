@@ -17,8 +17,7 @@
 
 .iv-session-card {
   box-sizing: border-box;
-  width: 340px;
-  padding: var(--iv-space-1);
+  width: 320px;
   overflow: hidden;
   border: 1px solid var(--iv-border-strong);
   border-radius: var(--iv-radius-lg);
@@ -45,6 +44,103 @@
 
 .iv-session-card__viewport {
   position: relative;
+}
+
+.iv-session-card__summary {
+  display: flex;
+  flex-direction: column;
+  padding: var(--iv-space-3) var(--iv-space-3) 0;
+}
+
+.iv-session-card__run-options {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+  line-height: var(--iv-text-xs-lh);
+}
+
+.iv-session-card__run-options > .iv-harness-mark {
+  flex: none;
+}
+
+.iv-session-card__title {
+  font-size: var(--iv-text-md);
+  line-height: 18px;
+  font-weight: var(--iv-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.iv-session-card__facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-1);
+  margin-top: 10px;
+  padding-bottom: var(--iv-space-3);
+}
+
+.iv-session-card__fact {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+  min-width: 0;
+  color: var(--iv-text-muted);
+}
+
+.iv-session-card__fact > .iv-icon {
+  flex: none;
+  color: var(--iv-text-faint);
+}
+
+.iv-session-card__path {
+  overflow: hidden;
+  font-family: var(--iv-font-mono);
+  font-size: var(--iv-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Cut at the start, so a long path keeps the folder it ends in. */
+.iv-session-card__path--tail {
+  direction: rtl;
+  text-align: left;
+}
+
+.iv-session-card__path--tail > span {
+  direction: ltr;
+  unicode-bidi: embed;
+}
+
+/* A section's rows run edge to edge, apart by a hairline, as the session's own rows do not. */
+.iv-session-card .iv-list-section__rows {
+  gap: 0;
+}
+
+.iv-session-card .iv-list-row {
+  border-top: 1px solid var(--iv-border);
+  border-radius: 0;
+}
+
+.iv-session-card .iv-list-row__main {
+  padding: 0 var(--iv-space-3);
+}
+
+.iv-session-card .iv-list-row__body {
+  padding: var(--iv-space-2) 0 10px;
+}
+
+/* The remove button takes the place of the time at the row's top-right corner. */
+.iv-session-card .iv-list-row__actions {
+  position: absolute;
+  top: var(--iv-space-1);
+  right: var(--iv-space-2);
+  padding-right: 0;
+}
+
+.iv-session-card .iv-list-row:is(:hover, :focus-within) .iv-reference-summary__updated {
+  visibility: hidden;
 }
 
 /* The content swaps at once; the card's move carries the motion. */
