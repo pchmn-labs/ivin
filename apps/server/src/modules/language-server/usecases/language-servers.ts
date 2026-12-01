@@ -279,11 +279,13 @@ export const layerLanguageServers = Layer.effect(LanguageServers)(
       resolve: (sessionId, path) =>
         Effect.gen(function* () {
           const { file, root } = yield* files.locate(sessionId, path)
-          // A workspace session's working folder is none of its project folders, so the file's is checked.
           if (!(yield* trust.isTrusted(file)))
             return { _tag: "unavailable", reason: "untrusted" } as const
           const found = yield* finder.find(file, root)
           if (found._tag !== "found") return { _tag: "unavailable", reason: found._tag } as const
+          // Its `node_modules` can sit above the file's trusted folder.
+          if (!(yield* trust.isTrusted(found.root)))
+            return { _tag: "unavailable", reason: "untrusted" } as const
           let entry = entries.get(found.root)
           if (entry === undefined) {
             entry = {

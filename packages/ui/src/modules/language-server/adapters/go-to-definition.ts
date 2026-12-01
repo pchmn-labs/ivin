@@ -8,7 +8,6 @@ interface Location {
   readonly range: { readonly start: { readonly line: number; readonly character: number } }
 }
 
-// Another file opens through the app at the definition's line, which needs no server in its editor.
 export const goToDefinition: Command = (view) => {
   const plugin = LSPPlugin.get(view)
   if (!plugin || plugin.client.serverCapabilities?.definitionProvider === false) return false
@@ -26,6 +25,7 @@ export const goToDefinition: Command = (view) => {
           if (!location) return
           const { start } = location.range
           if (!sameUri(location.uri, plugin.uri)) {
+            // Not `displayFile`: it waits for the target's editor to reach the server, and gives up at the top.
             ;(client.workspace as SharedWorkspace).host?.open(location.uri, start.line + 1)
             return
           }
