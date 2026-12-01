@@ -51,6 +51,10 @@ export const coreCommands: ReadonlyArray<Command> = [
   { id: "tree.selectPrevious", title: "Extend the selection up", pluginId: null },
   { id: "tree.selectNext", title: "Extend the selection down", pluginId: null },
   { id: "tree.open", title: "Open the file, or open or close the folder", pluginId: null },
+  { id: "allChanges.comment", title: "Comment on the selected lines", pluginId: null },
+  { id: "allChanges.sendReview", title: "Send review", pluginId: null },
+  { id: "allChanges.nextFile", title: "Go to the next file's diff", pluginId: null },
+  { id: "allChanges.previousFile", title: "Go to the previous file's diff", pluginId: null },
 ]
 
 export const commandsAtom = Atom.make<ReadonlyArray<Command>>(coreCommands).pipe(Atom.keepAlive)
