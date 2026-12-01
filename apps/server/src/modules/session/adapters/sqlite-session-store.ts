@@ -281,6 +281,22 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
         Effect.sync(() => {
           db.prepare(`UPDATE sessions SET ${pendingToUnread} WHERE id = ?`).run(id)
         }),
+      markPendingMessageUnread: (id, messageId) =>
+        Effect.sync(() => {
+          db.prepare(
+            `UPDATE sessions SET
+               unread_messages = json_insert(unread_messages, '$[#]', json((
+                 SELECT value FROM json_each(pending_messages) WHERE json_extract(value, '$.id') = ?1
+               ))),
+               pending_messages = (
+                 SELECT json_group_array(json(value)) FROM json_each(pending_messages)
+                 WHERE json_extract(value, '$.id') <> ?1
+               )
+             WHERE id = ?2 AND EXISTS (
+               SELECT 1 FROM json_each(pending_messages) WHERE json_extract(value, '$.id') = ?1
+             )`,
+          ).run(messageId, id)
+        }),
       clearUnreadMessages: (id) =>
         Effect.sync(() => {
           db.prepare("UPDATE sessions SET unread_messages = '[]' WHERE id = ?").run(id)

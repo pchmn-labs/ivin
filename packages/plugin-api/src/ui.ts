@@ -366,6 +366,7 @@ export const useTakeUnreadMessages = (sessionId: string) =>
   useHost().useTakeUnreadMessages(sessionId)
 export const useInterruptSession = (sessionId: string) => useHost().useInterruptSession(sessionId)
 export const useSendNow = (sessionId: string) => useHost().useSendNow(sessionId)
+export const useWithdrawMessage = (sessionId: string) => useHost().useWithdrawMessage(sessionId)
 export const useOfferedRunOptions = (sessionId: string) => useHost().useOfferedRunOptions(sessionId)
 export const useSetRunOptions = (sessionId: string) => useHost().useSetRunOptions(sessionId)
 export const useCommandHandler = (commandId: string, run: () => void, enabled?: boolean) =>

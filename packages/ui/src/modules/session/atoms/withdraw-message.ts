@@ -1,0 +1,35 @@
+import { strongFamily } from "@ivin/state/strong-family"
+import { Cause, Effect } from "effect"
+import { Atom } from "effect/reactivity"
+import type { ActionFailure } from "@ivin/plugin-api/ui"
+import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { withdrawMessageFailure } from "../rules/failure-message.ts"
+import { sessionsOf } from "./list-sessions.ts"
+
+export const withdrawMessageFailureOf = strongFamily((_sessionId: string) =>
+  Atom.make<(ActionFailure & { readonly messageId: string }) | null>(null).pipe(Atom.keepAlive),
+)
+
+export const withdrawMessageAtom = serverRuntime
+  .fn<{
+    readonly projectPath: string
+    readonly sessionId: string
+    readonly messageId: string
+  }>()(
+    Effect.fnUntraced(function* ({ projectPath, sessionId, messageId }) {
+      const client = yield* ServerClient
+      yield* Atom.set(withdrawMessageFailureOf(sessionId), null)
+      yield* client["session.withdrawMessage"]({ sessionId, messageId }).pipe(
+        Effect.flatMap((session) => sessionsOf(projectPath).upsert([session])),
+        Effect.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.void
+            : Atom.set(withdrawMessageFailureOf(sessionId), {
+                messageId,
+                ...withdrawMessageFailure(Cause.squash(cause)),
+              }),
+        ),
+      )
+    }),
+  )
+  .pipe(Atom.keepAlive)

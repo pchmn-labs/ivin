@@ -269,6 +269,35 @@ setInterval(() => {}, 1000)`,
   )
 })
 
+test("withdraw asks claude to cancel the queued message and reports whether it did", async () => {
+  await withFakeClaude(
+    `require("node:readline").createInterface({ input: process.stdin }).on("line", (text) => {
+  const line = JSON.parse(text)
+  if (line.request?.subtype !== "cancel_async_message") return
+  const cancelled = line.request.message_uuid === "queued"
+  console.log(JSON.stringify({ type: "control_response", response: { subtype: "success", request_id: line.request_id, response: { cancelled } } }))
+})
+setInterval(() => {}, 1000)`,
+    async (dir) => {
+      const answers = await Effect.runPromise(
+        Effect.gen(function* () {
+          const harness = yield* (yield* HarnessProvider).start({
+            sessionId: "s1",
+            cwd: dir,
+            options: { model: "haiku", effort: "low", permissionMode: "manual" },
+            extraDirectories: [],
+            providerSessionId: null,
+          })
+          yield* Stream.runDrain(harness.events).pipe(Effect.ignore, Effect.forkScoped)
+          return [yield* harness.withdraw("queued"), yield* harness.withdraw("read")]
+        }).pipe(Effect.provide(layerClaude), Effect.scoped),
+      )
+
+      expect(answers).toEqual([true, false])
+    },
+  )
+})
+
 test("closing the scope kills a process that ignores SIGTERM", async () => {
   await withFakeClaude(
     `process.on("SIGTERM", () => {})

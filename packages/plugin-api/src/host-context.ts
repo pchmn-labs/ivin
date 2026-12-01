@@ -192,6 +192,11 @@ export interface UiHost {
     readonly sendNow: () => void
     readonly failure: ActionError | null
   }
+  // Takes a pending message back from the agent; it then comes back in the draft as an unread one.
+  readonly useWithdrawMessage: (sessionId: string) => {
+    readonly withdraw: (messageId: string) => void
+    readonly failure: ActionError | null
+  }
   // The models, efforts and permission modes the session's harness offers; null until the server
   // answers, or when the session runs on another harness than the server's.
   readonly useOfferedRunOptions: (sessionId: string) => HarnessRunOptions | null

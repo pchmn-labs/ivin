@@ -137,6 +137,11 @@ export class SessionNotFound extends Schema.TaggedError<SessionNotFound>()("Sess
   sessionId: Schema.String,
 }) {}
 
+export class MessageNotWithdrawn extends Schema.TaggedError<MessageNotWithdrawn>()(
+  "MessageNotWithdrawn",
+  { sessionId: Schema.String, messageId: Schema.String },
+) {}
+
 export const RenamedBy = Schema.Literals(["user", "agent"])
 export type RenamedBy = typeof RenamedBy.Type
 
@@ -363,6 +368,13 @@ export const SessionRpcs = RpcGroup.make(
     payload: { sessionId: Schema.String },
     success: Session,
     error: SessionNotFound,
+  }),
+  // Takes a pending message back from the agent into the session's unread messages.
+  // Succeeds without change when the agent read it first.
+  Rpc.make("session.withdrawMessage", {
+    payload: { sessionId: Schema.String, messageId: Schema.String },
+    success: Session,
+    error: Schema.Union([SessionNotFound, MessageNotWithdrawn]),
   }),
   // Checks out the default branch in the checkout, then fast-forwards it from origin.
   // Without `localChanges`, a checkout with local changes is refused.

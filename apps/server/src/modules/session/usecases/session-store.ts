@@ -49,6 +49,7 @@ export class SessionStore extends Context.Service<
     ) => Effect.Effect<PendingMessage | null>
     readonly pendingMessages: (id: string) => Effect.Effect<readonly PendingMessage[]>
     readonly markPendingUnread: (id: string) => Effect.Effect<void>
+    readonly markPendingMessageUnread: (id: string, messageId: string) => Effect.Effect<void>
     readonly clearUnreadMessages: (id: string) => Effect.Effect<void>
     readonly setWorkingFolder: (
       id: string,

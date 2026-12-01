@@ -126,6 +126,11 @@ export const sendNowFailure = (error: unknown): ActionFailure =>
     ? { text: "This session no longer exists.", retryable: false }
     : { text: "The messages were not sent now.", retryable: true }
 
+export const withdrawMessageFailure = (error: unknown): ActionFailure =>
+  isTag<SessionNotFound>(error, "SessionNotFound")
+    ? { text: "This session no longer exists.", retryable: false }
+    : { text: "The message was not taken back.", retryable: true }
+
 export const renameFailure = (error: unknown): ActionFailure =>
   isTag<SessionNotFound>(error, "SessionNotFound")
     ? { text: "This session no longer exists.", retryable: false }

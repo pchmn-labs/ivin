@@ -88,6 +88,7 @@ import { answerApproval } from "../modules/session/usecases/answer-approval.ts"
 import { answerQuestion } from "../modules/session/usecases/answer-question.ts"
 import { interruptSession } from "../modules/session/usecases/interrupt-session.ts"
 import { sendNow } from "../modules/session/usecases/send-now.ts"
+import { withdrawMessage } from "../modules/session/usecases/withdraw-message.ts"
 import { createSession } from "../modules/session/usecases/create-session.ts"
 import { listSessions } from "../modules/session/usecases/list-sessions.ts"
 import { pickBranch } from "../modules/session/usecases/pick-branch.ts"
@@ -315,6 +316,8 @@ export const handlers = Rpcs.toLayer(
       "session.taskOutput": ({ sessionId, taskId }) => taskOutput(sessionId, taskId),
       "session.listAgentCommands": ({ sessionId }) => listAgentCommands(sessionId),
       "session.sendNow": ({ sessionId }) => sendNow(sessionId),
+      "session.withdrawMessage": ({ sessionId, messageId }) =>
+        withdrawMessage(sessionId, messageId),
       "session.switchToDefaultBranch": ({ sessionId, localChanges }) =>
         switchToDefaultBranch(sessionId, localChanges),
       "session.fastForward": ({ sessionId, stash }) => fastForward(sessionId, stash),
