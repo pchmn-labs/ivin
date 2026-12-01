@@ -57,7 +57,15 @@ export function ProjectIconPicker({
   // The current creature leads, selected, unless an image replaces it.
   const [seeds, setSeeds] = useState(() => [currentSeed, ...newSeeds(CREATURES - 1)])
   const [failure, setFailure] = useState<string | null>(null)
-  const finalFocus = useRef<HTMLElement>(anchor.querySelector("button") ?? anchor)
+  const label = useRef(anchor.getAttribute("aria-label"))
+  // A lazy trigger is replaced by a new node once its menu loads, which leaves `anchor` detached.
+  const returnFocus = () =>
+    anchor.isConnected
+      ? (anchor.querySelector("button") ?? anchor)
+      : label.current === null
+        ? undefined
+        : (document.querySelector<HTMLElement>(`[aria-label="${CSS.escape(label.current)}"]`) ??
+          undefined)
 
   const apply = async (change: ProjectIconChange) => {
     const exit = await setIcon({ path: project.path, change })
@@ -87,7 +95,7 @@ export function ProjectIconPicker({
           <Popover.Popup
             className="iv-project-icon-picker"
             aria-label={`Icon of ${project.name}`}
-            finalFocus={finalFocus}
+            finalFocus={returnFocus}
           >
             <div className="iv-project-icon-picker__caption">
               <span>Creature</span>
