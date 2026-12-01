@@ -1,4 +1,10 @@
 import { type ReactNode, useState } from "react"
+import caretDown from "@phosphor-icons/core/assets/regular/caret-down.svg?raw"
+import chatText from "@phosphor-icons/core/assets/regular/chat-text.svg?raw"
+
+function Glyph({ svg, className }: { svg: string; className?: string }) {
+  return <span className={`pt-glyph ${className ?? ""}`} dangerouslySetInnerHTML={{ __html: svg }} />
+}
 
 type Kind = "ctx" | "add" | "del"
 type Line = { kind: Kind; text: string; old?: number; new?: number }
@@ -201,7 +207,7 @@ function DraftCard({ d, r, compact }: { d: Draft; r: Review; compact?: boolean }
   if (!open)
     return (
       <button className="pt-chip" data-outdated={d.outdated || undefined} onClick={() => setOpen(true)}>
-        <svg className="pt-chip-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z" /></svg>
+        <Glyph svg={chatText} className="pt-chip-icon" />
         <span className="pt-chip-text">{d.text}</span>
         <span className="pt-faint">{lineLabel(d)}</span>
       </button>
@@ -209,7 +215,8 @@ function DraftCard({ d, r, compact }: { d: Draft; r: Review; compact?: boolean }
   return (
     <div className="pt-draft" data-outdated={d.outdated || undefined}>
       <div className="pt-draft-head pt-draft-head--toggle" onClick={() => setOpen(false)}>
-        <span className="pt-faint">▾ Draft · {lineLabel(d)}</span>
+        <Glyph svg={caretDown} className="pt-faint" />
+        <span className="pt-faint">Draft · {lineLabel(d)}</span>
         {d.outdated && <Outdated />}
         <span className="pt-spacer" />
         <button className="pt-link" onClick={(e) => { e.stopPropagation(); r.edit(d.id) }}>
