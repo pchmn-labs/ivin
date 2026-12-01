@@ -65,10 +65,8 @@ import { closeProject } from "../modules/project/usecases/close-project.ts"
 import { listProjects } from "../modules/project/usecases/list-projects.ts"
 import { openProject } from "../modules/project/usecases/open-project.ts"
 import { selectProject } from "../modules/project/usecases/select-project.ts"
-import {
-  getProjectIconImage,
-  setProjectIcon,
-} from "../modules/project/usecases/set-project-icon.ts"
+import { getProjectIconImage } from "../modules/project/usecases/get-project-icon-image.ts"
+import { setProjectIcon } from "../modules/project/usecases/set-project-icon.ts"
 import { doctor } from "../modules/server/usecases/doctor.ts"
 import { getHarness } from "../modules/server/usecases/get-harness.ts"
 import { getVersion } from "../modules/server/usecases/get-version.ts"

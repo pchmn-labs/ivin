@@ -6,7 +6,7 @@ export interface Creature {
   readonly cells: ReadonlyArray<{ readonly x: number; readonly y: number }>
 }
 
-const hashName = (name: string) => {
+export const nameSeed = (name: string) => {
   let h = 2166136261
   for (const char of name) {
     h ^= char.codePointAt(0)!
@@ -14,9 +14,6 @@ const hashName = (name: string) => {
   }
   return h
 }
-
-// The seed a project without a chosen creature is drawn from.
-export const nameSeed = hashName
 
 export const drawCreature = (seed: number): Creature => {
   let h = seed

@@ -16,7 +16,6 @@ const existing = (folder: string) => {
 
 const unreadable = new ProjectIconRejected({ reason: "unreadable" })
 
-// `<folder>/<hash of the project's path>.<ext>`: the path names no file, and one image per project.
 export const layerFsProjectIconFiles = Layer.effect(ProjectIconFiles)(
   Effect.gen(function* () {
     const { path: folder } = yield* ProjectIconFolder

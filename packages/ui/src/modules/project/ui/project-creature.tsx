@@ -9,7 +9,7 @@ export function ProjectCreature({
 }: {
   name: string
   icon?: ProjectIcon | undefined
-  size?: 10 | 12 | 16 | 20
+  size?: 10 | 12 | 16 | 20 | 24
 }) {
   const { hue, cells } = shownCreature(name, icon)
   return (

@@ -5,11 +5,11 @@ import { Cause, Exit } from "effect"
 import { useRef, useState, type KeyboardEvent } from "react"
 import { Button } from "../../../core/components/button/button.tsx"
 import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
-import { Icon } from "../../../core/components/icon/icon.tsx"
 import { pickImage } from "../adapters/pick-image.ts"
 import { setProjectIconAtom } from "../atoms/set-project-icon.ts"
-import { HUE_COUNT, drawCreature, nameSeed, shownCreature } from "../rules/creature.ts"
+import { HUE_COUNT, nameSeed, shownCreature } from "../rules/creature.ts"
 import { projectIconFailure } from "../rules/failure-message.ts"
+import { ProjectCreature } from "./project-creature.tsx"
 import { ProjectMark } from "./project-mark.tsx"
 import "./project-icon-picker.css"
 
@@ -67,7 +67,8 @@ export function ProjectIconPicker({
   }
 
   const chooseImage = async () => {
-    const file = await pickImage()
+    const file = await pickImage().catch(() => undefined)
+    if (file === undefined) return setFailure(projectIconFailure(undefined))
     if (file !== null) await apply({ kind: "image", file })
   }
 
@@ -90,14 +91,14 @@ export function ProjectIconPicker({
           >
             <div className="iv-project-icon-picker__caption">
               <span>Creature</span>
-              <button
-                type="button"
-                className="iv-project-icon-picker__shuffle"
+              <Button
+                variant="ghost"
+                size="sm"
+                icon="restart"
                 onClick={() => setSeeds([currentSeed, ...newSeeds(CREATURES - 1)])}
               >
-                <Icon name="restart" size={12} />
                 Shuffle
-              </button>
+              </Button>
             </div>
             <div
               className="iv-project-icon-picker__grid"
@@ -132,25 +133,11 @@ export function ProjectIconPicker({
                     tabIndex={selected ? 0 : -1}
                     onClick={() => void apply({ kind: "creature", seed, hue: currentHue })}
                   >
-                    <svg
-                      className="iv-project-creature"
-                      data-hue={currentHue}
-                      width="24"
-                      height="24"
-                      viewBox="0 0 8 8"
-                      aria-hidden="true"
-                    >
-                      {drawCreature(seed).cells.map(({ x, y }) => (
-                        <rect
-                          key={`${x},${y}`}
-                          x={x}
-                          y={y}
-                          width="1"
-                          height="1"
-                          fill="currentColor"
-                        />
-                      ))}
-                    </svg>
+                    <ProjectCreature
+                      name={project.name}
+                      icon={{ seed, hue: currentHue }}
+                      size={24}
+                    />
                   </button>
                 )
               })}

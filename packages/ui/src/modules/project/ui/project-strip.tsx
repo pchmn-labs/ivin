@@ -7,9 +7,10 @@ import { Tooltip } from "../../../core/components/tooltip/tooltip.tsx"
 import { projectsAtom } from "../atoms/list-projects.ts"
 import { selectProjectAtom } from "../atoms/select-project.ts"
 import { waitingCountsAtom } from "../atoms/waiting-counts.ts"
-import { useProjectIconPicker } from "../hooks/use-project-icon-picker.tsx"
+import { useProjectIconPicker } from "../hooks/use-project-icon-picker.ts"
 import { useOpenFolder } from "../hooks/use-open-folder.ts"
 import { projectLabel } from "../rules/project-label.ts"
+import { LazyProjectIconPicker } from "./lazy-project-icon-picker.tsx"
 import { ProjectMark } from "./project-mark.tsx"
 import "./project-strip.css"
 
@@ -17,7 +18,7 @@ function StripButton({ project, selected }: { project: Project; selected: boolea
   const selectProject = useAtomSet(selectProjectAtom)
   const waiting = useAtomValue(waitingCountsAtom)[project.path] ?? 0
   const label = projectLabel(project.name, waiting)
-  const { rememberTrigger, changeIcon, picker } = useProjectIconPicker(project)
+  const { anchor, close, rememberTrigger, changeIcon } = useProjectIconPicker()
   return (
     <ContextMenu items={[changeIcon]}>
       <div
@@ -36,7 +37,7 @@ function StripButton({ project, selected }: { project: Project; selected: boolea
           </button>
         </Tooltip>
         {waiting > 0 && <span className="iv-project-strip__waiting" aria-hidden="true" />}
-        {picker}
+        <LazyProjectIconPicker project={project} anchor={anchor} onClose={close} />
       </div>
     </ContextMenu>
   )

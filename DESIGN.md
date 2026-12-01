@@ -523,7 +523,7 @@ On a project opened from a `.code-workspace`, the working folder on the composer
 
 ### Project icon picker
 
-A popover of 264px, 12px of padding, on the raised ground with a strong hairline, 10px corners and the overlay shadow, that scales in from its anchor in 120ms (no motion under reduced motion). It opens from "Change icon…", the first item above the separator in the list head's ellipsis menu (under Archived sessions) and the only item of the context menu on a project's button in the rail or the strip, on that project: below the ellipsis button with its right edge, below the strip button, or to the right of the rail button. A pick applies at once and is saved; Escape or a click outside closes it and the focus goes back to the button it opened from.
+A popover of 264px, 12px of padding, on the raised ground with a strong hairline, 10px corners and the overlay shadow, that scales in from its anchor in 120ms (no motion under reduced motion). It opens from "Change icon…", the first item above the separator in the list head's ellipsis menu (under Archived sessions) and the only item of the context menu on a project's button in the rail or the strip, on that project: below the ellipsis button with its right edge, below the strip button (above it where the strip leaves no room), or to the right of the rail button. A pick applies at once and is saved; Escape or a click outside closes it and the focus goes back to the button it opened from.
 
 It holds, top to bottom: a "Creature" caption in faint 11px uppercase with a ghost "Shuffle" (restart icon) at its end; a grid of 12 creatures, four a row, in square cells with 6px corners, each creature 24px in the chosen hue, the current one first; a "Hue" caption; the six hues as 20px discs 8px apart; an `ErrorMessage` when a file is refused; then, under a hairline across the popover, a ghost "Choose image…" (image icon) and a ghost "Reset" (undo icon), off while the project has no choice of its own. The selected creature has the active wash and a strong hairline ring; the selected hue has a ring in its own colour, 1.5px wide, set off from the disc by a 2px gap of the popover's colour. Shuffle draws 11 new creatures behind the current one. With an image chosen, the image takes the first cell of the grid (20px, selected) and 11 creatures follow; a click on a creature or a hue goes back to the creature. The arrow keys move through the grid and through the swatches, one tab stop each (the selected cell), Enter picks and focus is outlined in the accent.
 
@@ -652,6 +652,7 @@ The Installed section is a column of two groups under its description, 24px apar
 
 ### Pending designs
 Decided but not built, because the data they need does not exist yet. Build them this way when it arrives.
+- **Letter project icons:** lettered project icons in place of the pixel creatures, chosen on the settings page.
 - **"Allow <rule> for this session":** a third approval option, waiting for an approval answer richer than allow or deny.
 
 ## Do's and Don'ts

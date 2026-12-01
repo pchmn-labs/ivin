@@ -62,7 +62,6 @@ export class WorkspaceUnreadable extends Schema.TaggedError<WorkspaceUnreadable>
   { path: Schema.String },
 ) {}
 
-// The file is not a PNG, JPEG, WebP or SVG image, is over 1 MB, or cannot be read.
 export class ProjectIconRejected extends Schema.TaggedError<ProjectIconRejected>()(
   "ProjectIconRejected",
   { reason: Schema.Literals(["type", "too-large", "unreadable"]) },
@@ -103,13 +102,11 @@ export const ProjectRpcs = RpcGroup.make(
     error: ProjectNotOpen,
   }),
   Rpc.make("project.list", { success: OpenProjects }),
-  // Kept per path, so it stays when the project is closed and opened again.
   Rpc.make("project.setIcon", {
     payload: { path: Schema.String, change: ProjectIconChange },
     success: OpenProjects,
     error: Schema.Union([ProjectNotFound, ProjectIconRejected]),
   }),
-  // The project's image as a data URL.
   Rpc.make("project.getIconImage", {
     payload: { path: Schema.String },
     success: Schema.String,

@@ -7,8 +7,9 @@ import { useCommandKey } from "../../keybinding/hooks/use-key-hint.ts"
 import { archivedViewOpenAtom } from "../../session/atoms/archived-view.ts"
 import { ArchivedSessionList } from "../../session/ui/archived-session-list.tsx"
 import { NewSessionButton } from "../../session/ui/new-session-button.tsx"
-import { useProjectIconPicker } from "../hooks/use-project-icon-picker.tsx"
+import { useProjectIconPicker } from "../hooks/use-project-icon-picker.ts"
 import { useRequestCloseProject } from "../hooks/use-request-close-project.ts"
+import { LazyProjectIconPicker } from "./lazy-project-icon-picker.tsx"
 import { ProjectMark } from "./project-mark.tsx"
 import { ProjectSelect } from "./project-select.tsx"
 import "./project-column.css"
@@ -23,7 +24,7 @@ export function ProjectColumn({
   children: ReactNode
 }) {
   const requestClose = useRequestCloseProject()
-  const { rememberTrigger, changeIcon, picker } = useProjectIconPicker(project)
+  const { anchor, close, rememberTrigger, changeIcon } = useProjectIconPicker()
   const [archivedOpen, setArchivedOpen] = useAtom(archivedViewOpenAtom)
   const archivedKey = useCommandKey("session.showArchived")
   if (archivedOpen) {
@@ -72,7 +73,7 @@ export function ProjectColumn({
           ]}
         />
       </div>
-      {picker}
+      <LazyProjectIconPicker project={project} anchor={anchor} onClose={close} />
       {children}
     </div>
   )

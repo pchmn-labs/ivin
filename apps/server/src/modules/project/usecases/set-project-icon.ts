@@ -31,11 +31,3 @@ export const setProjectIcon = (path: string, change: ProjectIconChange) =>
     }
     return yield* store.listOpen
   })
-
-export const getProjectIconImage = (path: string) =>
-  Effect.gen(function* () {
-    const store = yield* ProjectStore
-    const icon = yield* store.icon(path)
-    if (icon?.image === undefined) return yield* new ProjectNotFound({ path })
-    return yield* (yield* ProjectIconFiles).dataUrl(path, icon.image.mediaType)
-  })

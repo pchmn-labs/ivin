@@ -6,9 +6,10 @@ import { Tooltip } from "../../../core/components/tooltip/tooltip.tsx"
 import { projectsAtom } from "../atoms/list-projects.ts"
 import { selectProjectAtom } from "../atoms/select-project.ts"
 import { waitingCountsAtom } from "../atoms/waiting-counts.ts"
-import { useProjectIconPicker } from "../hooks/use-project-icon-picker.tsx"
+import { useProjectIconPicker } from "../hooks/use-project-icon-picker.ts"
 import { useOpenFolder } from "../hooks/use-open-folder.ts"
 import { projectLabel } from "../rules/project-label.ts"
+import { LazyProjectIconPicker } from "./lazy-project-icon-picker.tsx"
 import { ProjectMark } from "./project-mark.tsx"
 import "./project-rail.css"
 
@@ -16,7 +17,7 @@ function ProjectButton({ project, selected }: { project: Project; selected: bool
   const selectProject = useAtomSet(selectProjectAtom)
   const waiting = useAtomValue(waitingCountsAtom)[project.path] ?? 0
   const label = projectLabel(project.name, waiting)
-  const { rememberTrigger, changeIcon, picker } = useProjectIconPicker(project, "right")
+  const { anchor, close, rememberTrigger, changeIcon } = useProjectIconPicker()
 
   return (
     <ContextMenu items={[changeIcon]}>
@@ -40,7 +41,7 @@ function ProjectButton({ project, selected }: { project: Project; selected: bool
             {waiting}
           </span>
         )}
-        {picker}
+        <LazyProjectIconPicker project={project} anchor={anchor} side="right" onClose={close} />
       </div>
     </ContextMenu>
   )

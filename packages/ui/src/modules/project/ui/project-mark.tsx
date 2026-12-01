@@ -34,7 +34,6 @@ function ProjectImage({
   )
 }
 
-// The project's chosen image, or its creature.
 export function ProjectMark({
   project,
   size = 20,
