@@ -78,7 +78,6 @@ const dragField = StateField.define<RowRange | null>({
 
 const rowOf = (state: EditorState, pos: number) => state.doc.lineAt(pos).number - 1
 
-// The rows the main selection covers, or the caret's row.
 export const selectedRows = (state: EditorState): RowRange => {
   const { from, to, empty } = state.selection.main
   // A selection that ends at the start of a row, as Shift+Down leaves it, leaves that row out.

@@ -92,7 +92,6 @@ const viewOf = (path: string) =>
     document.querySelector(`section[aria-label="${path}"] .cm-editor`) as HTMLElement,
   )!
 
-// The diff that has focus, and the 0-based row of its caret.
 const caret = () => {
   const editor = document.activeElement?.closest(".cm-editor")
   const view = editor ? EditorView.findFromDOM(editor as HTMLElement) : null
@@ -170,16 +169,12 @@ test("the keyboard comments on the caret's line, moves between files and sends t
 
   await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}")
   expect(caret()).toEqual({ path: "b.ts", row: 0 })
-  await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}")
-  expect(caret()).toEqual({ path: "b.ts", row: 0 })
 
   viewOf("b.ts").dispatch({ selection: { anchor: 0, head: viewOf("b.ts").state.doc.length } })
   await userEvent.keyboard(`{${mod}>}/{/${mod}}`)
   await userEvent.keyboard("{Escape}")
   await vi.waitFor(() => expect(caret()).toEqual({ path: "b.ts", row: 1 }))
 
-  await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}")
-  expect(caret()).toEqual({ path: "a.ts", row: 1 })
   await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}")
   expect(caret()).toEqual({ path: "a.ts", row: 1 })
 

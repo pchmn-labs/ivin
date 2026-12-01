@@ -1,4 +1,3 @@
-// The file after or before `current` in `files`; null past either end, or when `current` is not there.
 export const adjacentFile = (
   files: ReadonlyArray<string>,
   current: string,
