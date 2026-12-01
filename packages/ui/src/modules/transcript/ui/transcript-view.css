@@ -29,7 +29,7 @@
   padding: 0 var(--iv-space-6);
 }
 
-/* Same top gap whether or not the line is there, so the list does not jump when it is replaced. */
+/* Same top gap with or without the worktree placeholder, so the list does not jump when the folder line replaces it. */
 .iv-transcript__header {
   padding-top: var(--iv-space-2);
 }
