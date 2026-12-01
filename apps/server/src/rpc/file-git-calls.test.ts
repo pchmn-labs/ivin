@@ -9,6 +9,8 @@ import { type Client, withServer } from "./test-server.ts"
 
 vi.setConfig({ testTimeout: 30_000 })
 
+const PROBE = ".probe"
+
 const git = (...args: string[]) => gitIn(project, ...args)
 
 let root: string
@@ -32,6 +34,8 @@ beforeEach(() => {
   git("commit", "--quiet", "-m", "feature")
   writeFileSync(join(project, "a.ts"), "a\nchanged\n")
   writeFileSync(join(project, "b.ts"), "b\nchanged\n")
+  // Listed from the start, so a late batch of the readiness probe changes no file list.
+  writeFileSync(join(project, PROBE), "")
   gitLog = logGitCalls()
 })
 
@@ -63,13 +67,13 @@ const readOnChange = (client: Client, sessionId: string, read: Effect.Effect<unk
 const until = (holds: () => boolean) =>
   Effect.promise(() => expect.poll(holds, { timeout: 15_000 }).toBe(true))
 
-// The OS watcher has no ready signal: change files until every reader has seen a batch.
+// The OS watcher has no ready signal: change a file until every reader has seen a batch.
 const untilWatched = (readers: ReadonlyArray<Reader>) =>
   Effect.race(
     until(() => readers.every((reader) => reader.batches > 0)),
     Effect.gen(function* () {
       for (let index = 0; ; index++) {
-        writeFileSync(join(project, `.probe-${index}`), "")
+        writeFileSync(join(project, PROBE), String(index))
         yield* Effect.sleep("100 millis")
       }
     }),
@@ -186,13 +190,23 @@ test("once a folder is known ignored, a change under it queues nothing and runs 
 
 const isFileListing = (call: string) => / ls-files -z --cached /.test(` ${call} `)
 
-const listedPaths = (reader: Reader & { paths: ReadonlyArray<string> }) => reader.paths
+interface FilesReader extends Reader {
+  paths: ReadonlyArray<string>
+  readonly changed: Set<string>
+}
+
+const listedPaths = (reader: FilesReader) => reader.paths
 
 const readFilesOnChange = (client: Client, sessionId: string) =>
   Effect.gen(function* () {
-    const reader: Reader & { paths: ReadonlyArray<string> } = { batches: 0, reads: 0, paths: [] }
+    const reader: FilesReader = { batches: 0, reads: 0, paths: [], changed: new Set() }
     const batches = client["file.watch"]({ sessionId }).pipe(
-      Stream.tap(() => Effect.sync(() => reader.batches++)),
+      Stream.tap((batch) =>
+        Effect.sync(() => {
+          for (const path of batch.paths) reader.changed.add(path)
+          reader.batches++
+        }),
+      ),
     )
     yield* Stream.merge(Stream.make(undefined), batches).pipe(
       Stream.mapEffect(() =>
@@ -222,20 +236,24 @@ test("a change to a file's content lists no files, and a created or deleted file
       yield* untilWatched(readers)
       yield* until(() => readers.every(isIdle))
 
-      const step = (change: () => void) =>
+      // Waits for the batch of `path`: a late probe batch may come first.
+      const step = (path: string, change: () => void) =>
         Effect.gen(function* () {
           const before = readers[0]?.batches ?? 0
+          for (const reader of readers) reader.changed.clear()
           gitLog.clear()
           change()
-          yield* until(() => readers.every((reader) => reader.batches > before && isIdle(reader)))
+          yield* until(() => readers.every((reader) => reader.changed.has(path) && isIdle(reader)))
           const batches = (readers[0]?.batches ?? 0) - before
           return { batches, listings: gitLog.calls().filter(isFileListing).length }
         })
 
-      const edit = yield* step(() => writeFileSync(join(project, "a.ts"), "a\nchanged again\n"))
-      const created = yield* step(() => writeFileSync(join(project, "new.ts"), "n\n"))
+      const edit = yield* step("a.ts", () =>
+        writeFileSync(join(project, "a.ts"), "a\nchanged again\n"),
+      )
+      const created = yield* step("new.ts", () => writeFileSync(join(project, "new.ts"), "n\n"))
       const seenCreated = readers.map((reader) => listedPaths(reader).includes("new.ts"))
-      const deleted = yield* step(() => rmSync(join(project, "b.ts")))
+      const deleted = yield* step("b.ts", () => rmSync(join(project, "b.ts")))
       const seenDeleted = readers.map((reader) => !listedPaths(reader).includes("b.ts"))
       return {
         edit,

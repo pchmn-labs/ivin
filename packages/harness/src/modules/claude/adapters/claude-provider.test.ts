@@ -1,8 +1,10 @@
 import { existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import type { HarnessRunOptions } from "@ivin/contracts/session"
 import type { HarnessOutput } from "@ivin/contracts/transcript"
-import { Effect, Stream } from "effect"
+import { Effect, Fiber, Stream } from "effect"
+import { TestClock } from "effect/testing"
 import { expect, test, vi } from "vitest"
 import { HarnessProvider } from "../../../shared/harness-provider.ts"
 import { FALLBACK_MODELS } from "../rules/run-options.ts"
@@ -455,12 +457,32 @@ test("a Claude Code that does not answer in time gives the fixed models, asked f
     `require("node:fs").appendFileSync(process.env.FAKE_LOG, "start\\n")
 setInterval(() => {}, 1000)`,
     async (dir) => {
-      process.env["FAKE_LOG"] = join(dir, "starts.log")
-      const [first, second] = await listedModels(layerClaudeWith("100 millis", "500 millis"))
+      const log = join(dir, "starts.log")
+      process.env["FAKE_LOG"] = log
+      const starts = () => (existsSync(log) ? readFileSync(log, "utf8") : "")
+      // The test clock holds the timeout until the fake has started, however slow it is to start.
+      const askTimedOut = (runOptions: Effect.Effect<HarnessRunOptions>, startsBefore: string) =>
+        Effect.gen(function* () {
+          const asked = yield* Effect.forkChild(runOptions)
+          yield* Effect.promise(() =>
+            expect.poll(starts, { timeout: 5_000 }).toBe(`${startsBefore}start\n`),
+          )
+          yield* TestClock.adjust("500 millis")
+          return yield* Fiber.join(asked)
+        })
+      const [first, second] = await Effect.runPromise(
+        Effect.gen(function* () {
+          const { runOptions } = yield* HarnessProvider
+          const first = yield* askTimedOut(runOptions, "")
+          return [first, yield* askTimedOut(runOptions, "start\n")] as const
+        }).pipe(
+          Effect.provide(layerClaudeWith("100 millis", "500 millis")),
+          Effect.provide(TestClock.layer()),
+        ),
+      )
 
-      expect(first!.model.values).toEqual(FALLBACK_MODELS)
-      expect(second!.model.values).toEqual(FALLBACK_MODELS)
-      expect(readFileSync(join(dir, "starts.log"), "utf8")).toBe("start\nstart\n")
+      expect(first.model.values).toEqual(FALLBACK_MODELS)
+      expect(second.model.values).toEqual(FALLBACK_MODELS)
     },
   )
 }, 10_000)
