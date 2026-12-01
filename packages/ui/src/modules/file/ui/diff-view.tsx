@@ -19,12 +19,14 @@ export function DiffView({
   workingFolder,
   path,
   onOpenFile,
+  onOpenCommitted,
 }: {
   kind: DiffKind
   sessionId: string
   workingFolder: string
   path: string
   onOpenFile: () => void
+  onOpenCommitted?: (() => void) | undefined
 }) {
   const atom = diffOf(kind, sessionId, workingFolder, path)
   const retry = useAtomRefresh(atom)
@@ -38,6 +40,8 @@ export function DiffView({
   const diff = reading?.kind === "text" ? reading.diff : null
   const document = useMemo(() => (diff === null ? null : diffDocument(diff.hunks)), [diff])
   const deletedFile = diff?.status === "deleted"
+  const unchanged = AsyncResult.isSuccess(result) && result.value.kind === "unchanged"
+  const offerCommitted = kind === "diff" && unchanged && onOpenCommitted !== undefined
 
   return (
     <div className="iv-diff-view">
@@ -72,8 +76,36 @@ export function DiffView({
             <Text tone="muted">{reading.text}</Text>
           )}
           {reading.gitMessage !== null && <CodeBlock text={reading.gitMessage} />}
+          {offerCommitted && (
+            <CommittedOffer
+              sessionId={sessionId}
+              workingFolder={workingFolder}
+              path={path}
+              onOpen={onOpenCommitted}
+            />
+          )}
         </div>
       ) : null}
     </div>
+  )
+}
+
+function CommittedOffer({
+  sessionId,
+  workingFolder,
+  path,
+  onOpen,
+}: {
+  sessionId: string
+  workingFolder: string
+  path: string
+  onOpen: () => void
+}) {
+  const result = useAtomValue(diffOf("committed_diff", sessionId, workingFolder, path))
+  if (!AsyncResult.isSuccess(result) || result.value.kind !== "text") return null
+  return (
+    <Button variant="secondary" size="sm" onClick={onOpen}>
+      Show what the branch's commits changed
+    </Button>
   )
 }

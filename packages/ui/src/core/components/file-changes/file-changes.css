@@ -162,6 +162,7 @@
 }
 
 .iv-changed-files {
+  margin-bottom: var(--iv-space-3);
   overflow: hidden;
   border: 1px solid var(--iv-border);
   border-radius: var(--iv-radius-md);

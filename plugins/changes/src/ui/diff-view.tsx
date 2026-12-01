@@ -10,6 +10,7 @@ export function DiffViewOf({ sessionId, params }: ViewProps) {
       path={path}
       kind={kind}
       onOpenFile={() => void openView(sessionId, "files/file", { path })}
+      onOpenCommitted={() => void openView(sessionId, "changes/diff", { path, kind: "committed" })}
     />
   )
 }
