@@ -245,7 +245,9 @@ export const languageClientFor = (relay: Relay, rootUri: string): LanguageClient
     timeout: REQUEST_TIMEOUT_MS,
     workspace: (owner) => new SharedWorkspace(owner),
     sanitizeHTML,
-    highlightLanguage: (name) => HIGHLIGHTED_LANGUAGES[name.toLowerCase()] ?? null,
+    // tsgo fences examples as "ts import.meta.vitest": only the first word names the language.
+    highlightLanguage: (name) =>
+      HIGHLIGHTED_LANGUAGES[name.trim().split(/\s+/, 1)[0]!.toLowerCase()] ?? null,
     extensions: [hoverTooltips(), diagnostics()],
   })
   const workspace = client.workspace as SharedWorkspace
