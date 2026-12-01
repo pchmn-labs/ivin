@@ -29,6 +29,12 @@
   white-space: nowrap;
 }
 
+.iv-reference-summary__updated {
+  flex: none;
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+}
+
 .iv-reference-summary__title {
   font-size: var(--iv-text-md);
   line-height: var(--iv-text-md-lh);
@@ -53,6 +59,10 @@
   flex-wrap: wrap;
   gap: var(--iv-space-1);
   margin-top: var(--iv-space-1);
+}
+
+.iv-reference-summary[data-compact] .iv-reference-summary__title {
+  margin-bottom: var(--iv-space-half);
 }
 
 .iv-reference-summary[data-compact] .iv-reference-summary__pills {

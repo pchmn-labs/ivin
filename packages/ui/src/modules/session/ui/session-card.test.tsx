@@ -70,12 +70,21 @@ test("hovering a session's tab opens its card too", async () => {
   await expect.element(page.getByText("Section of Has two")).toBeVisible()
 })
 
-test("the card stays closed while no section renders anything", async () => {
+test("the card opens on a session no plugin adds a section to, with the session's summary", async () => {
   await setup()
   await page.getByTestId("session-item").nth(2).hover()
-  // Open, but with nothing to show, so it is not drawn.
-  await expect.poll(() => cards().length).toBe(1)
-  await expect.element(page.getByTestId("session-card")).not.toBeVisible()
+  await expect.element(page.getByTestId("session-card")).toBeVisible()
+  await expect.element(page.getByTestId("session-card").getByText("Plain")).toBeVisible()
+  await expect.element(page.getByText(/^Section of/)).not.toBeInTheDocument()
+})
+
+test("the summary names the session's branch and working folder", async () => {
+  await setup()
+  await page.getByTestId("tab").nth(0).hover()
+  const card = page.getByTestId("session-card")
+  await expect.element(card.getByText("Has one", { exact: true })).toBeVisible()
+  await expect.element(card.getByText("main")).toBeVisible()
+  await expect.element(card.getByText("/p", { exact: true })).toBeVisible()
 })
 
 test("one card moves to another row hovered while it is open", async () => {

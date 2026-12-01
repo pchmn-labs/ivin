@@ -250,8 +250,6 @@ export interface ListRowProps {
   readonly subtitleMeta?: ReactNode
   readonly selected?: boolean
   readonly attention?: boolean
-  // In a hairline frame, so rows of several lines stay apart from each other.
-  readonly framed?: boolean
   readonly onSelect?: () => void
   readonly actions?: ReactNode
   // Opens at the pointer on a right click on the row.
@@ -840,7 +838,7 @@ export interface ReferenceSummaryProps {
   readonly icon: IconName
   readonly tone: Tone
   readonly card: ReferenceCard
-  // Rows closer together, for a list of them.
+  // Rows closer together, for a list of them, with the time at the end of the first line.
   readonly compact?: boolean
   // Pills after the card's rows.
   readonly children?: ReactNode

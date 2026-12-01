@@ -7,7 +7,10 @@ export function PrCard({ session }: { session: Session }) {
   const prs = usePrs(session.id)
   if (prs.length === 0) return null
   return (
-    <ListSection label={prs.length === 1 ? "Pull request" : `Pull requests · ${prs.length}`}>
+    <ListSection
+      hideLabel
+      label={prs.length === 1 ? "Pull request" : `Pull requests · ${prs.length}`}
+    >
       {prs.map((pr) => (
         <Stack as="li" key={pr.url}>
           <PrRow pr={pr} />
