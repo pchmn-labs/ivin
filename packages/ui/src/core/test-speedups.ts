@@ -3,7 +3,7 @@ import { vi } from "vitest";
 
 type Loaded = { default: ComponentType<never> };
 
-// A lazy component preloaded here and read through a thenable that calls back at once does not suspend, so React shows no fallback.
+// React reads a thenable that calls back at once without suspending.
 vi.mock("react", async (importOriginal) => {
   const react = await importOriginal<typeof import("react")>();
   return {
@@ -27,7 +27,7 @@ vi.mock("react", async (importOriginal) => {
   };
 });
 
-// Base UI unmounts an exiting popup only once its animations end; no test asserts on motion.
+// Base UI unmounts an exiting popup only once its animations end.
 const style = document.createElement("style");
 style.textContent =
   "*, *::before, *::after { transition-duration: 0s !important; transition-delay: 0s !important; animation-duration: 0s !important; animation-delay: 0s !important; }";

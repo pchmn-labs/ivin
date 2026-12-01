@@ -16,7 +16,7 @@ const slow = () => {
   return { Late, release: () => release() }
 }
 
-test("nothing is drawn or loaded while closed", async () => {
+test("nothing is drawn while closed", async () => {
   const { Late } = slow()
   const { container } = await render(
     <LazyOnOpen open={false}>
