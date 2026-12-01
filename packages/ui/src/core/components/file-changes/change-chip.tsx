@@ -7,7 +7,7 @@ import { fileIconsAtom } from "../../../modules/plugin/atoms/contributions.ts"
 import { fileIconOf } from "../../../modules/plugin/rules/file-icon.ts"
 import { ErrorMessage } from "../error-message/error-message.tsx"
 import { Icon } from "../icon/icon.tsx"
-import { DiffText } from "./diff-text.tsx"
+import { ChangeCard } from "./change-card.tsx"
 import { fileName } from "../../../modules/file/rules/file-name.ts"
 import { LineCounts, folderOf } from "./line-counts.tsx"
 import "./file-changes.css"
@@ -40,19 +40,7 @@ export function ChangeChip({ sessionId, path, added, removed, hunks, created }: 
           <span className="iv-change-chip__name">{name}</span>
           <span className="iv-change-chip__folder">{folderOf(path)}</span>
         </PreviewCard.Trigger>
-        <PreviewCard.Portal>
-          <PreviewCard.Positioner side="top" align="start" sideOffset={6} collisionPadding={8}>
-            <PreviewCard.Popup className="iv-change-card" aria-label="Change preview">
-              <div className="iv-change-card__head">
-                {icon}
-                <span className="iv-change-card__name">{name}</span>
-                {created === true && <span className="iv-change-card__new">New file</span>}
-                <LineCounts added={added} removed={removed} />
-              </div>
-              <DiffText hunks={hunks} />
-            </PreviewCard.Popup>
-          </PreviewCard.Positioner>
-        </PreviewCard.Portal>
+        <ChangeCard path={path} added={added} removed={removed} hunks={hunks} created={created} />
       </PreviewCard.Root>
       <LineCounts added={added} removed={removed} />
       {failure && (

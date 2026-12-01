@@ -326,11 +326,8 @@ export interface ChangeChipProps {
 }
 
 export interface ChangedFilesProps {
-  readonly files: ReadonlyArray<{
-    readonly path: string
-    readonly added: number
-    readonly removed: number
-  }>
+  // Each file also feeds the preview card that opens over its row.
+  readonly files: ReadonlyArray<Omit<ChangeChipProps, "sessionId">>
   readonly onOpen: (path: string) => void
 }
 
