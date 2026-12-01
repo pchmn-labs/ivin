@@ -553,3 +553,31 @@ test("the files card in full width has no resize handle", async () => {
   await expect.element(card().getByRole("button", { name: "Beside chat" })).toBeVisible()
   await expect.element(resizeHandle()).not.toBeInTheDocument()
 })
+
+test("a selected file's tab scrolls into view in a row of tabs too long for the area", async () => {
+  const server = makeServer()
+  const paths = Array.from({ length: 30 }, (_, n) => `src/component-number-${n}.ts`)
+  seedSubViews(server, paths.map(fileView))
+  await mount(server)
+
+  const list = card().getByRole("tablist", { name: "Open files" })
+  const selected = list.getByRole("tab", { selected: true })
+  await expect.element(selected).toBeVisible()
+  expect(list.element().scrollWidth).toBeGreaterThan(list.element().clientWidth)
+  await expect
+    .poll(() => {
+      const box = selected.element().getBoundingClientRect()
+      const row = list.element().getBoundingClientRect()
+      return box.left >= row.left - 1 && box.right <= row.right + 1
+    })
+    .toBe(true)
+
+  await fileTab("component-number-0.ts").click()
+  await expect
+    .poll(() => {
+      const box = selected.element().getBoundingClientRect()
+      const row = list.element().getBoundingClientRect()
+      return box.left >= row.left - 1 && box.right <= row.right + 1
+    })
+    .toBe(true)
+})
