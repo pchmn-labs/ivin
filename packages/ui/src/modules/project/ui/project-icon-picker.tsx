@@ -116,7 +116,7 @@ export function ProjectIconPicker({
                   aria-label="Your image"
                   tabIndex={0}
                 >
-                  <ProjectMark project={project} size={20} />
+                  <ProjectMark project={project} size={24} />
                 </button>
               )}
               {creatureCells.map((seed, index) => {
