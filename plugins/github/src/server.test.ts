@@ -582,21 +582,33 @@ test("the accounts gh knows are listed, and a gh that cannot run is an error", a
   })
 })
 
-test("the references list the asked states of the repository's issues and pull requests, newest first", async () => {
-  const issues = JSON.stringify([
+test("the references list every state of the repository's issues and pull requests, newest first, once while cached", async () => {
+  const open = JSON.stringify([
     { number: 7, title: "Crash on start", state: "OPEN", updatedAt: "2026-11-03T10:00:00Z" },
+  ])
+  const closed = JSON.stringify([
+    {
+      number: 6,
+      title: "Old idea",
+      state: "CLOSED",
+      stateReason: "NOT_PLANNED",
+      updatedAt: "2026-11-01T10:00:00Z",
+    },
   ])
   const prs = JSON.stringify([
     { number: 9, title: "Fix the crash", state: "MERGED", updatedAt: "2026-11-04T10:00:00Z" },
-    { number: 8, title: "Try a fix", state: "CLOSED", updatedAt: "2026-11-05T10:00:00Z" },
   ])
   const plugin = await startPlugin({
     sessions: [makeSession("s1")],
-    replies: [REPO, ["gh issue list", issues], ["gh pr list", prs]],
+    replies: [
+      REPO,
+      ["gh issue list --repo pchmn-labs/ivin --state open", open],
+      ["gh issue list --repo pchmn-labs/ivin --state closed", closed],
+      ["gh pr list --repo pchmn-labs/ivin --state open", "[]"],
+      ["gh pr list --repo pchmn-labs/ivin --state closed", prs],
+    ],
   })
-  expect(
-    await plugin.runCommand("github.references", { sessionId: "s1", states: ["open", "merged"] }),
-  ).toEqual({
+  expect(await plugin.runCommand("github.references", { sessionId: "s1" })).toEqual({
     repository: true,
     items: [
       {
@@ -604,6 +616,7 @@ test("the references list the asked states of the repository's issues and pull r
         title: "Fix the crash",
         kind: "pr",
         state: "merged",
+        notPlanned: false,
         updatedAt: "2026-11-04T10:00:00Z",
       },
       {
@@ -611,17 +624,22 @@ test("the references list the asked states of the repository's issues and pull r
         title: "Crash on start",
         kind: "issue",
         state: "open",
+        notPlanned: false,
         updatedAt: "2026-11-03T10:00:00Z",
       },
+      {
+        number: 6,
+        title: "Old idea",
+        kind: "issue",
+        state: "closed",
+        notPlanned: true,
+        updatedAt: "2026-11-01T10:00:00Z",
+      },
     ],
+    cut: [],
   })
-  const lists = plugin.calls.filter((c) => c.args.includes("list"))
-  expect(lists.map((c) => c.args.slice(0, 6).join(" "))).toEqual([
-    "issue list --repo pchmn-labs/ivin --state open",
-    "pr list --repo pchmn-labs/ivin --state all",
-  ])
-  await plugin.runCommand("github.references", { sessionId: "s1", states: ["open", "merged"] })
-  expect(plugin.calls.filter((c) => c.args.includes("list"))).toHaveLength(2)
+  await plugin.runCommand("github.references", { sessionId: "s1" })
+  expect(plugin.calls.filter((c) => c.args.includes("list"))).toHaveLength(4)
 })
 
 test("a folder with no GitHub repository has no references, and a failed gh is an error", async () => {

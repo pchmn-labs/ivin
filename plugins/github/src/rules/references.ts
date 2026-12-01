@@ -1,3 +1,4 @@
+import type { IconName, Tone } from "@ivin/plugin-api/ui"
 import { isRecord } from "./is-record.ts"
 
 export type ReferenceState = "open" | "closed" | "merged"
@@ -8,27 +9,44 @@ export interface Reference {
   readonly title: string
   readonly kind: ReferenceKind
   readonly state: ReferenceState
+  // A closed issue GitHub marks "not planned", rather than completed.
+  readonly notPlanned: boolean
   readonly updatedAt: string
 }
 
 export const REFERENCE_STATES: ReadonlyArray<ReferenceState> = ["open", "closed", "merged"]
-export const REFERENCE_FIELDS = "number,title,state,updatedAt"
+export const referenceFields = (kind: ReferenceKind) =>
+  kind === "issue" ? "number,title,state,stateReason,updatedAt" : "number,title,state,updatedAt"
 
 export const readStates = (value: unknown): ReadonlyArray<ReferenceState> =>
   Array.isArray(value) ? REFERENCE_STATES.filter((state) => value.includes(state)) : []
 
-// The `--state` of `gh issue list` or `gh pr list` that holds every asked state; null asks nothing.
-export const ghState = (
-  kind: ReferenceKind,
-  states: ReadonlyArray<ReferenceState>,
-): "open" | "closed" | "all" | null => {
-  const open = states.includes("open")
-  // `gh pr list --state closed` lists the merged pull requests too.
-  const closed = states.includes("closed") || (kind === "pr" && states.includes("merged"))
-  if (open && closed) return "all"
-  if (open) return "open"
-  return closed ? "closed" : null
-}
+export const REFERENCES_LIMIT = 100
+
+// `gh pr list --state closed` lists the merged pull requests too.
+export const REFERENCE_LISTS = [
+  { kind: "issue", state: "open" },
+  { kind: "issue", state: "closed" },
+  { kind: "pr", state: "open" },
+  { kind: "pr", state: "closed" },
+] as const
+
+// The states that may hold more than listed, because a list that feeds them reached the limit.
+export const cutStates = (
+  lists: ReadonlyArray<{
+    readonly kind: ReferenceKind
+    readonly state: "open" | "closed"
+    readonly count: number
+  }>,
+): ReadonlyArray<ReferenceState> =>
+  REFERENCE_STATES.filter((state) =>
+    lists.some(
+      (list) =>
+        list.count >= REFERENCES_LIMIT &&
+        (list.state === state ||
+          (list.state === "closed" && list.kind === "pr" && state === "merged")),
+    ),
+  )
 
 export const readReferences = (output: string, kind: ReferenceKind): ReadonlyArray<Reference> => {
   const parsed: unknown = JSON.parse(output)
@@ -40,7 +58,8 @@ export const readReferences = (output: string, kind: ReferenceKind): ReadonlyArr
     const state = typeof entry.state === "string" ? entry.state.toLowerCase() : ""
     if (state !== "open" && state !== "closed" && state !== "merged") return []
     const updatedAt = typeof entry.updatedAt === "string" ? entry.updatedAt : ""
-    return [{ number: entry.number, title: entry.title, kind, state, updatedAt }]
+    const notPlanned = state === "closed" && entry.stateReason === "NOT_PLANNED"
+    return [{ number: entry.number, title: entry.title, kind, state, notPlanned, updatedAt }]
   })
 }
 
@@ -62,4 +81,30 @@ export const matchReferences = (
     const title = reference.title.toLowerCase()
     return words.every((word) => title.includes(word))
   })
+}
+
+export const referenceLook = (
+  reference: Reference,
+): { readonly name: IconName; readonly tone: Tone } => {
+  if (reference.notPlanned) return { name: "issue-not-planned", tone: "muted" }
+  switch (reference.state) {
+    case "open":
+      return { name: reference.kind === "issue" ? "issue-open" : "git-pull-request", tone: "hue-0" }
+    case "merged":
+      return { name: "git-merge", tone: "hue-3" }
+    case "closed":
+      return reference.kind === "issue"
+        ? { name: "circle-check", tone: "hue-3" }
+        : { name: "git-pull-request-closed", tone: "hue-4" }
+  }
+}
+
+// "100+" when a list feeding the state reached the limit, so more may match than were listed.
+export const stateCount = (
+  matched: ReadonlyArray<Reference>,
+  state: string,
+  cut: ReadonlyArray<ReferenceState>,
+): string => {
+  const count = matched.filter((reference) => reference.state === state).length
+  return cut.some((cutState) => cutState === state) ? `${count}+` : String(count)
 }

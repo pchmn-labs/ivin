@@ -42,6 +42,8 @@ export type IconName =
   | "git-pull-request-draft"
   | "git-merge"
   | "git-pull-request-closed"
+  | "issue-open"
+  | "issue-not-planned"
   | "folder"
   | "worktree"
   | "brain"
@@ -590,6 +592,12 @@ export interface CompletionItem {
   readonly detail?: string
   readonly tag?: string
   readonly description?: string
+  // Drawn before the trigger, such as the state of an issue.
+  readonly icon?: { readonly name: IconName; readonly tone: Tone }
+  // Muted text after the label on the same line, cut with an ellipsis.
+  readonly title?: string
+  // Faint text at the line's right end, with no border.
+  readonly note?: string
 }
 
 // Completes the word at the caret that starts with `trigger`, in a sheet the field's keys drive.
@@ -606,14 +614,17 @@ export interface MessageFieldCompletion {
   // Under the items, such as a note that the list is cut.
   readonly footer?: ReactNode
   readonly onOpen?: () => void
-  // Toggles in the sheet's head; the user may turn on several.
+  // A row of chips under the sheet's head; the user may turn on several.
   readonly filter?: CompletionFilter
 }
 
 export interface CompletionFilter {
+  readonly label: string
   readonly options: ReadonlyArray<{ readonly id: string; readonly label: string }>
   readonly selected: ReadonlyArray<string>
   readonly onChange: (selected: ReadonlyArray<string>) => void
+  // Shown after the option's label, for the letters typed after the trigger.
+  readonly count?: (option: string, query: string) => string
 }
 
 export interface CompletionSourceProps {

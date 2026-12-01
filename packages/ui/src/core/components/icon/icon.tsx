@@ -51,7 +51,9 @@ import arrowSquareOut from "@phosphor-icons/core/assets/regular/arrow-square-out
 import gitPullRequest from "@phosphor-icons/core/assets/regular/git-pull-request.svg?raw"
 import gitMerge from "@phosphor-icons/core/assets/regular/git-merge.svg?raw"
 import xCircle from "@phosphor-icons/core/assets/regular/x-circle.svg?raw"
+import prohibit from "@phosphor-icons/core/assets/regular/prohibit.svg?raw"
 import gitPullRequestDraft from "./assets/git-pull-request-draft.svg?raw"
+import issueOpen from "./assets/issue-open.svg?raw"
 import type { IconProps as PluginIconProps } from "@ivin/plugin-api/ui"
 import "./icon.css"
 
@@ -120,6 +122,8 @@ const eagerIcons = {
   "git-pull-request-draft": gitPullRequestDraft,
   "git-merge": gitMerge,
   "git-pull-request-closed": xCircle,
+  "issue-open": issueOpen,
+  "issue-not-planned": prohibit,
   folder: folder,
   worktree: gitFork,
   user: user,

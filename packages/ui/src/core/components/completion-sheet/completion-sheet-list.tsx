@@ -1,4 +1,6 @@
-import type { CompletionItem } from "@ivin/plugin-api/ui"
+import { Toggle } from "@base-ui/react/toggle"
+import { ToggleGroup } from "@base-ui/react/toggle-group"
+import type { CompletionFilter, CompletionItem } from "@ivin/plugin-api/ui"
 import { useAtomValue } from "@effect/atom-react"
 import { useEffect, useRef } from "react"
 import { fileIconsAtom } from "../../../modules/plugin/atoms/contributions.ts"
@@ -6,6 +8,7 @@ import { fileIconOf } from "../../../modules/plugin/rules/file-icon.ts"
 import { Icon } from "../icon/icon.tsx"
 import { KeyHints } from "../key-hints/key-hints.tsx"
 import { type CompletionSheetProps, completionOptionId } from "./completion-sheet.tsx"
+import "../../theme/tones.css"
 import "./completion-sheet.css"
 
 const HINTS = [
@@ -14,12 +17,39 @@ const HINTS = [
   { key: "Esc", label: "Close" },
 ]
 
+function Filter({ filter, query }: { filter: CompletionFilter; query: string }) {
+  return (
+    <ToggleGroup
+      multiple
+      className="iv-completion-sheet__filter"
+      aria-label={filter.label}
+      value={[...filter.selected]}
+      onValueChange={(next) => filter.onChange(next)}
+    >
+      {filter.options.map((option) => (
+        <Toggle key={option.id} value={option.id} className="iv-completion-sheet__toggle">
+          {filter.selected.includes(option.id) && <Icon name="check" size={12} />}
+          {option.label}
+          {filter.count && (
+            <span className="iv-completion-sheet__count">{filter.count(option.id, query)}</span>
+          )}
+        </Toggle>
+      ))}
+    </ToggleGroup>
+  )
+}
+
 function Label({ item, trigger }: { item: CompletionItem; trigger: string }) {
   const marked = new Set(item.match ?? [])
   const fileIcons = useAtomValue(fileIconsAtom)
   const { fileIcon } = item
   return (
     <span className="iv-completion-sheet__label">
+      {item.icon !== undefined && (
+        <span className="iv-completion-sheet__icon" data-tone={item.icon.tone} aria-hidden>
+          <Icon name={item.icon.name} size={14} />
+        </span>
+      )}
       {fileIcon === undefined ? (
         <span className="iv-completion-sheet__trigger">{trigger}</span>
       ) : (
@@ -53,6 +83,8 @@ export default function CompletionSheetList({
   active,
   message,
   footer,
+  filter,
+  query,
   onHover,
   onPick,
 }: CompletionSheetProps) {
@@ -70,7 +102,10 @@ export default function CompletionSheetList({
       onMouseDown={(event) => event.preventDefault()}
     >
       <div className="iv-completion-sheet__head">
-        <span>{title}</span>
+        <span className="iv-completion-sheet__heading">
+          <span>{title}</span>
+          {filter && <Filter filter={filter} query={query} />}
+        </span>
         <KeyHints hints={HINTS} />
       </div>
       {items.length === 0 ? (
@@ -96,8 +131,14 @@ export default function CompletionSheetList({
             >
               <span className="iv-completion-sheet__line">
                 <Label item={item} trigger={trigger} />
+                {item.title === undefined ? null : (
+                  <span className="iv-completion-sheet__title">{item.title}</span>
+                )}
                 {item.detail === undefined ? null : (
                   <span className="iv-completion-sheet__detail">{item.detail}</span>
+                )}
+                {item.note === undefined ? null : (
+                  <span className="iv-completion-sheet__note">{item.note}</span>
                 )}
                 {item.tag === undefined ? null : (
                   <span className="iv-completion-sheet__tag">{item.tag}</span>

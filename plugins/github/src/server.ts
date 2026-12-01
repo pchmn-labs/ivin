@@ -36,10 +36,11 @@ import {
 import { isRecord } from "./rules/is-record.ts"
 import {
   byRecentUpdate,
-  ghState,
+  cutStates,
   readReferences,
-  readStates,
-  REFERENCE_FIELDS,
+  REFERENCE_LISTS,
+  REFERENCES_LIMIT,
+  referenceFields,
   type Reference,
   type ReferenceKind,
 } from "./rules/references.ts"
@@ -49,7 +50,6 @@ const AFTER_PUSH = 10_000
 const REFRESH_AFTER = 5_000
 const CACHE_FOR = 5 * 60_000
 const REFERENCES_FOR = 2 * 60_000
-const REFERENCES_LIMIT = "100"
 const SPAWN_BUDGET = 1_500
 const ACCOUNT_SETTING = "ivin.githubUser"
 const LOGIN = /^[A-Za-z0-9_][\w.-]*$/
@@ -563,7 +563,7 @@ export const activate = defineServer(async (ctx: ServerContext) => {
     session: Session,
     repo: string,
     kind: ReferenceKind,
-    state: "open" | "closed" | "all",
+    state: "open" | "closed",
   ): Promise<ReadonlyArray<Reference>> => {
     const key = `${repo}:${kind}:${state}`
     const hit = references.get(key)
@@ -572,7 +572,7 @@ export const activate = defineServer(async (ctx: ServerContext) => {
     let value: ReadonlyArray<Reference>
     try {
       const output = await gh(
-        [...args, "--limit", REFERENCES_LIMIT, "--json", REFERENCE_FIELDS],
+        [...args, "--limit", String(REFERENCES_LIMIT), "--json", referenceFields(kind)],
         session,
       )
       value = readReferences(output, kind)
@@ -585,25 +585,25 @@ export const activate = defineServer(async (ctx: ServerContext) => {
     return value
   }
 
-  // The project's issues and pull requests in the asked states, for the composer's `#`.
+  // The project's latest issues and pull requests in every state, for the composer's `#`.
   ctx.commands.register("github.references", async (args) => {
     const sessionId = isRecord(args) && typeof args.sessionId === "string" ? args.sessionId : null
     const session = sessionId === null ? undefined : await ctx.sessions.get(sessionId)
     if (session === undefined) throw new Error("A session id is required.")
-    const states = readStates(isRecord(args) ? args.states : undefined)
     try {
       const repo = await repoOf(session)
       if (repo === null) return { repository: false }
       const lists = await Promise.all(
-        (["issue", "pr"] as const).map((kind) => {
-          const state = ghState(kind, states)
-          return state === null
-            ? Promise.resolve([])
-            : listReferences(session, repo.nameWithOwner, kind, state)
+        REFERENCE_LISTS.map(async ({ kind, state }) => {
+          const items = await listReferences(session, repo.nameWithOwner, kind, state)
+          return { kind, state, items, count: items.length }
         }),
       )
-      const items = byRecentUpdate(lists.flat().filter((item) => states.includes(item.state)))
-      return { repository: true, items: items.map((item) => ({ ...item })) }
+      return {
+        repository: true,
+        items: byRecentUpdate(lists.flatMap((list) => list.items)).map((item) => ({ ...item })),
+        cut: [...cutStates(lists)],
+      }
     } catch (error) {
       if (!(error instanceof GhError)) throw error
       if (error.failure.kind === "no-repo") return { repository: false }

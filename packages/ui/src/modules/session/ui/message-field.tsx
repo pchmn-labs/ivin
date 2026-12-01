@@ -246,6 +246,8 @@ function MessageFieldOf({
           active={highlighted}
           message={message}
           footer={completion.footer}
+          {...(completion.filter && { filter: completion.filter })}
+          query={word?.query ?? ""}
           onHover={setActive}
           onPick={pick}
         />
