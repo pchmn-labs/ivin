@@ -209,7 +209,7 @@
   opacity: 1;
 }
 
-.iv-disclosure__body {
+.iv-disclosure--row > .iv-disclosure__body {
   padding-left: 22px;
 }
 
