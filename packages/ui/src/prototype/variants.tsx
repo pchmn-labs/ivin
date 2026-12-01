@@ -201,7 +201,7 @@ function DraftCard({ d, r, compact }: { d: Draft; r: Review; compact?: boolean }
   if (compact && !open)
     return (
       <button className="pt-chip" onClick={() => setOpen(true)}>
-        <span className="pt-chip-icon">●</span>
+        <svg className="pt-chip-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z" /></svg>
         <span className="pt-chip-text">{d.text}</span>
         <span className="pt-faint">{lineLabel(d)}</span>
       </button>
@@ -250,7 +250,8 @@ function Diff({
   setSelection: (s: Range | null) => void
 }) {
   const [drag, setDrag] = useState<Range | null>(null)
-  const live = drag ?? selection
+  const editedDraft = r.drafts.find((d) => d.id === r.editing)
+  const live = drag ?? selection ?? r.composer ?? (editedDraft ? { file: editedDraft.file, from: editedDraft.from, to: editedDraft.to } : null)
   const finish = () => {
     if (!drag) return
     if (mode === "markers") setSelection(drag)
@@ -269,7 +270,7 @@ function Diff({
               <span className="pt-path">{f.path}</span>
               <span className="pt-add">+{add}</span> <span className="pt-del">−{del}</span>
             </header>
-            {mode === "inline" &&
+            {mode !== "markers" &&
               fileDrafts
                 .filter((d) => d.outdated)
                 .map((d) => (
@@ -279,7 +280,7 @@ function Diff({
                 ))}
             {f.lines.map((l, i) => {
               const here = fileDrafts.filter((d) => !d.outdated && d.to === i)
-              const marker = fileDrafts.filter((d) => d.from <= i && d.to >= i)
+              const marker = fileDrafts.filter((d) => !d.outdated && d.from <= i && d.to >= i)
               const selected = isIn(live, f.path, i)
               const composing = r.composer?.file === f.path && r.composer.to === i
               return (
@@ -490,7 +491,6 @@ function Markers() {
 
 function Compact() {
   const r = useReview()
-  const [open, setOpen] = useState(false)
   const outdated = r.drafts.filter((d) => d.outdated)
   return (
     <Panel>
@@ -499,9 +499,7 @@ function Compact() {
           {r.drafts.length} draft{r.drafts.length === 1 ? "" : "s"}
         </span>
         {outdated.length > 0 && (
-          <button className="pt-link" onClick={() => setOpen(!open)}>
-            {outdated.length} outdated {open ? "▴" : "▾"}
-          </button>
+          <span className="pt-badge">{outdated.length} outdated</span>
         )}
         <span className="pt-spacer" />
         <button className="pt-btn" disabled={r.drafts.length === 0} onClick={() => r.drafts.forEach((d) => r.remove(d.id))}>
@@ -511,13 +509,6 @@ function Compact() {
           Send review
         </button>
       </div>
-      {open && (
-        <div className="pt-strip-list">
-          {outdated.map((d) => (
-            <DraftCard key={d.id} d={d} r={r} />
-          ))}
-        </div>
-      )}
       <Diff r={r} mode="compact" selection={null} setSelection={() => {}} />
       <Toast r={r} />
     </Panel>
