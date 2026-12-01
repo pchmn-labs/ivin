@@ -8,7 +8,7 @@ import { Icon } from "../../../core/components/icon/icon.tsx"
 import { draftOf } from "../../session/atoms/draft.ts"
 import { draftImages } from "../../session/rules/draft.ts"
 import { deletedImageIdsAtom } from "../atoms/delete-images.ts"
-import { type ImageViewerState, imageViewerAtom } from "../atoms/image-viewer.ts"
+import { type ImageViewerState, imageViewerAtom, shownImageId } from "../atoms/image-viewer.ts"
 import { sessionImagesOf } from "../atoms/list-images.ts"
 import { imageSrc } from "../atoms/sent-images.ts"
 import { isImageDeleted } from "../rules/image-deleted.ts"
@@ -30,10 +30,28 @@ interface Entry {
 const quote = (text: string) =>
   `From your message: “${withoutImageMarkers(text).replace(/\s+/g, " ").trim()}”`
 
-function useEntries({ sessionId, images }: ImageViewerState): ReadonlyArray<Entry> {
+const fileName = (src: string) => {
+  const path = src.split(/[?#]/)[0] ?? src
+  return decodeURIComponent(path.slice(path.lastIndexOf("/") + 1)) || src
+}
+
+function useEntries(state: ImageViewerState): ReadonlyArray<Entry> {
+  const { sessionId, images } = state
   const draft = useAtomValue(draftOf(sessionId))
   const sent = useAtomValue(sessionImagesOf(sessionId))
   const deletedIds = useAtomValue(deletedImageIdsAtom)
+  if (images === "markdown") {
+    return [
+      {
+        id: state.src,
+        number: 0,
+        group: "markdown",
+        caption: state.alt,
+        src: state.src,
+        deleted: false,
+      },
+    ]
+  }
   if (images === "draft") {
     return draftImages(draft).map((image) => ({
       id: image.id,
@@ -56,14 +74,16 @@ function useEntries({ sessionId, images }: ImageViewerState): ReadonlyArray<Entr
 
 function Viewer({ state, onStep }: { state: ImageViewerState; onStep: (id: string) => void }) {
   const entries = useEntries(state)
-  const index = entries.findIndex((entry) => entry.id === state.imageId)
+  const shownId = shownImageId(state)
+  const index = entries.findIndex((entry) => entry.id === shownId)
   const current = entries[index]
+  const single = state.images === "markdown"
   const strip = useRef<HTMLDivElement>(null)
   useEffect(() => {
     strip.current
       ?.querySelector('[aria-current="true"]')
       ?.scrollIntoView({ block: "nearest", inline: "nearest" })
-  }, [state.imageId])
+  }, [shownId])
 
   const step = (by: number) => {
     const next = entries[index + by]
@@ -87,7 +107,11 @@ function Viewer({ state, onStep }: { state: ImageViewerState; onStep: (id: strin
     <>
       <div className="iv-image-viewer__head">
         <BaseDialog.Title className="iv-image-viewer__title">
-          {current ? `Image #${current.number} · ${index + 1} of ${entries.length}` : "Images"}
+          {single
+            ? fileName(shownId)
+            : current
+              ? `Image #${current.number} · ${index + 1} of ${entries.length}`
+              : "Images"}
         </BaseDialog.Title>
         <span className="iv-image-viewer__caption">{current?.caption}</span>
         <BaseDialog.Close render={<IconButton icon="x" label="Close" variant="ghost" />} />
@@ -108,44 +132,50 @@ function Viewer({ state, onStep }: { state: ImageViewerState; onStep: (id: strin
             <img key={current.id} className="iv-image-viewer__image" src={current.src} alt="" />
           )
         )}
-        <span className="iv-image-viewer__step" data-side="previous">
-          <IconButton
-            icon="arrow-left"
-            label="Previous image"
-            variant="ghost"
-            disabled={index <= 0}
-            onClick={() => step(-1)}
-          />
-        </span>
-        <span className="iv-image-viewer__step" data-side="next">
-          <IconButton
-            icon="arrow-right"
-            label="Next image"
-            variant="ghost"
-            disabled={index < 0 || index >= entries.length - 1}
-            onClick={() => step(1)}
-          />
-        </span>
+        {!single && (
+          <>
+            <span className="iv-image-viewer__step" data-side="previous">
+              <IconButton
+                icon="arrow-left"
+                label="Previous image"
+                variant="ghost"
+                disabled={index <= 0}
+                onClick={() => step(-1)}
+              />
+            </span>
+            <span className="iv-image-viewer__step" data-side="next">
+              <IconButton
+                icon="arrow-right"
+                label="Next image"
+                variant="ghost"
+                disabled={index < 0 || index >= entries.length - 1}
+                onClick={() => step(1)}
+              />
+            </span>
+          </>
+        )}
       </div>
-      <div className="iv-image-viewer__strip" ref={strip}>
-        {entries.map((entry, i) => (
-          <Fragment key={entry.id}>
-            {i > 0 && entries[i - 1]?.group !== entry.group && (
-              <span className="iv-image-viewer__separator" />
-            )}
-            <ImageThumbnail
-              imageId={entry.id}
-              number={entry.number}
-              size="sm"
-              current={entry.id === state.imageId}
-              deleted={entry.deleted}
-              lazy
-              src={entry.src}
-              onOpen={() => onStep(entry.id)}
-            />
-          </Fragment>
-        ))}
-      </div>
+      {!single && (
+        <div className="iv-image-viewer__strip" ref={strip}>
+          {entries.map((entry, i) => (
+            <Fragment key={entry.id}>
+              {i > 0 && entries[i - 1]?.group !== entry.group && (
+                <span className="iv-image-viewer__separator" />
+              )}
+              <ImageThumbnail
+                imageId={entry.id}
+                number={entry.number}
+                size="sm"
+                current={entry.id === shownId}
+                deleted={entry.deleted}
+                lazy
+                src={entry.src}
+                onOpen={() => onStep(entry.id)}
+              />
+            </Fragment>
+          ))}
+        </div>
+      )}
     </>
   )
 }
@@ -159,7 +189,7 @@ export default function ImageViewerDialog({ sessionId }: { sessionId: string }) 
   else if (opener.current === null) {
     const focused = document.activeElement
     opener.current = {
-      imageId: state.imageId,
+      imageId: shownImageId(state),
       element: focused instanceof HTMLElement ? focused : null,
     }
   }
@@ -168,10 +198,11 @@ export default function ImageViewerDialog({ sessionId }: { sessionId: string }) 
   useEffect(() => {
     if (!open || !opener.current) return
     const list = state.images === "draft" ? ".iv-draft-images" : ".iv-message-images"
+    const shownId = shownImageId(state)
     focusOnClose.current =
-      state.imageId === opener.current.imageId
+      shownId === opener.current.imageId
         ? opener.current.element
-        : (document.querySelector<HTMLElement>(`${list} [data-image-id="${state.imageId}"]`) ??
+        : (document.querySelector<HTMLElement>(`${list} [data-image-id="${shownId}"]`) ??
           opener.current.element)
   })
 
@@ -180,7 +211,10 @@ export default function ImageViewerDialog({ sessionId }: { sessionId: string }) 
       <BaseDialog.Portal>
         <BaseDialog.Popup className="iv-image-viewer" aria-label="Images" finalFocus={focusOnClose}>
           {open && state && (
-            <Viewer state={state} onStep={(imageId) => setState({ ...state, imageId })} />
+            <Viewer
+              state={state}
+              onStep={(imageId) => state.images !== "markdown" && setState({ ...state, imageId })}
+            />
           )}
         </BaseDialog.Popup>
       </BaseDialog.Portal>

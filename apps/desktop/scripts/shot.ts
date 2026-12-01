@@ -308,6 +308,8 @@ try {
   await shoot("run-options-menu")
   await window.keyboard.press("Escape")
   await window.getByRole("listbox", { name: "Permissions" }).waitFor({ state: "detached" })
+  mkdirSync("/tmp/ivin-shot", { recursive: true })
+  copyFileSync(written[0]!, "/tmp/ivin-shot/empty-orders.png")
   await sendMessage(window, "The order list crashes on an empty page, can you fix it?")
   await window
     .getByTestId("transcript")
@@ -326,6 +328,18 @@ try {
   await window.getByRole("button", { name: "Copy" }).last().waitFor()
   await window.waitForTimeout(300)
   await shoot("answer-code-copy")
+  const answerImage = window.getByRole("button", {
+    name: "Open image: The order list on a fresh account",
+  })
+  await answerImage.scrollIntoViewIfNeeded()
+  await window.waitForTimeout(300)
+  await shoot("answer-image")
+  await answerImage.click()
+  await window.getByRole("dialog").getByRole("heading", { name: "empty-orders.png" }).waitFor()
+  await window.waitForTimeout(300)
+  await shoot("answer-image-viewer")
+  await window.keyboard.press("Escape")
+  await window.getByRole("dialog").waitFor({ state: "detached" })
   await scrollUpTo(window.getByTestId("turn-line").last())
   await window.getByTestId("turn-line").last().click()
   await window.getByTestId("turn-step").first().waitFor()
