@@ -1,47 +1,17 @@
 import { PreviewCard } from "@base-ui/react/preview-card"
 import type { ReferenceChipProps } from "@ivin/plugin-api/ui"
-import { RelativeTime } from "../../../modules/session/ui/relative-time.tsx"
-import { Pill } from "../pill/pill.tsx"
-import { StatusTile } from "../status-tile/status-tile.tsx"
+import { ReferenceSummary } from "./reference-summary.tsx"
 
 export function ReferenceCardPopup({
   card,
   icon,
   tone,
 }: Pick<ReferenceChipProps, "card" | "icon" | "tone">) {
-  const byline = card.author !== undefined || card.updatedAt !== undefined
   return (
     <PreviewCard.Portal>
       <PreviewCard.Positioner side="bottom" align="start" sideOffset={6} collisionPadding={8}>
         <PreviewCard.Popup className="iv-reference-card" aria-label={card.title}>
-          <div className="iv-reference-card__head">
-            <StatusTile icon={icon} tone={tone} label={card.state} />
-            <span className="iv-reference-card__source">{card.source}</span>
-          </div>
-          <p className="iv-reference-card__title">{card.title}</p>
-          {card.excerpt !== undefined && card.excerpt !== "" && (
-            <p className="iv-reference-card__excerpt">{card.excerpt}</p>
-          )}
-          {byline && (
-            <p className="iv-reference-card__byline">
-              {card.author}
-              {card.author !== undefined && card.updatedAt !== undefined && " · "}
-              {card.updatedAt !== undefined && (
-                <>
-                  Updated <RelativeTime at={card.updatedAt} />
-                </>
-              )}
-            </p>
-          )}
-          {card.tags !== undefined && card.tags.length > 0 && (
-            <div className="iv-reference-card__tags">
-              {card.tags.map((tag) => (
-                <Pill key={tag} tone="muted">
-                  {tag}
-                </Pill>
-              ))}
-            </div>
-          )}
+          <ReferenceSummary icon={icon} tone={tone} card={card} />
         </PreviewCard.Popup>
       </PreviewCard.Positioner>
     </PreviewCard.Portal>

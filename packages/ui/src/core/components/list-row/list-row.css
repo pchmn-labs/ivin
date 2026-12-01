@@ -36,10 +36,14 @@
   padding: 0 var(--iv-space-2) var(--iv-space-2) var(--iv-space-9);
 }
 
-/* Under a status tile, what follows starts where the title does. */
-.iv-list-row:has(> .iv-list-row__line .iv-list-row__leading > .iv-status-tile)
-  > .iv-list-row__below {
-  padding-left: calc(var(--iv-space-2) + var(--iv-status-tile-size) + var(--iv-space-3));
+.iv-list-row__body {
+  flex: 1;
+  min-width: 0;
+  padding: var(--iv-space-2) 0;
+}
+
+.iv-list-row:has(> .iv-list-row__line .iv-list-row__body) > .iv-list-row__below {
+  padding-left: var(--iv-space-2);
 }
 
 .iv-list-row__main {
