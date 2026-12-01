@@ -309,7 +309,10 @@ try {
   await window.keyboard.press("Escape")
   await window.getByRole("listbox", { name: "Permissions" }).waitFor({ state: "detached" })
   mkdirSync("/tmp/ivin-shot", { recursive: true })
-  copyFileSync(written[0]!, "/tmp/ivin-shot/empty-orders.png")
+  copyFileSync(
+    written.find((path) => path.endsWith("-trust-project.png"))!,
+    "/tmp/ivin-shot/empty-orders.png",
+  )
   await sendMessage(window, "The order list crashes on an empty page, can you fix it?")
   await window
     .getByTestId("transcript")

@@ -85,7 +85,6 @@ function SessionImage({ node: _node, src, alt = "", ...rest }: ComponentProps<"i
   const { openImage } = useContext(LinksContext)
   const inLink = useContext(InLink)
   const image = <img {...rest} src={src} alt={alt} />
-  // An image inside a link follows the link.
   if (inLink || typeof src !== "string" || src === "") return image
   return (
     <button
