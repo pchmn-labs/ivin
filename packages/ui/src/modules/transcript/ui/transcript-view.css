@@ -29,6 +29,11 @@
   padding: 0 var(--iv-space-6);
 }
 
+/* Same top gap with or without the worktree placeholder, so the list does not jump when the folder line replaces it. */
+.iv-transcript__header {
+  padding-top: var(--iv-space-2);
+}
+
 .iv-transcript__footer {
   min-height: var(--iv-space-8);
 }

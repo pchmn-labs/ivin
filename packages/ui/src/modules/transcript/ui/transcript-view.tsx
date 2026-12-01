@@ -130,17 +130,20 @@ type ListContext = {
 }
 
 function TranscriptHeader({ context }: { context?: ListContext }) {
-  if (!context?.folderLineDue) return null
   return (
-    <div className="iv-transcript__column" data-testid="preparing-worktree">
-      <div className="iv-transcript__item">
-        <div className="iv-transcript__folder-due">
-          <Icon name="loader" size={14} />
-          <Text size="sm" tone="muted">
-            Creating a worktree…
-          </Text>
+    <div className="iv-transcript__header">
+      {context?.folderLineDue && (
+        <div className="iv-transcript__column" data-testid="preparing-worktree">
+          <div className="iv-transcript__item">
+            <div className="iv-transcript__folder-due">
+              <Icon name="loader" size={14} />
+              <Text size="sm" tone="muted">
+                Creating a worktree…
+              </Text>
+            </div>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   )
 }
