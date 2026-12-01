@@ -8,7 +8,6 @@ import type {
   SessionWorking,
   SessionNotFound,
   WorkingFolderDeleted,
-  WorktreeFailure,
   WorktreeNotCreated,
 } from "@ivin/contracts/session"
 import type { ProjectNotTrusted } from "@ivin/contracts/project"
@@ -18,31 +17,48 @@ import type { ActionFailure } from "@ivin/plugin-api/ui"
 import type { RunOptions } from "@ivin/contracts/session"
 import { RUN_OPTIONS } from "./run-options.ts"
 import { errorTag } from "../../../shared/rules/error-tag.ts"
+import { folderName } from "./session-location.ts"
 
 const isTag = <E extends { readonly _tag: string }>(error: unknown, tag: E["_tag"]) =>
   errorTag(error) === tag
 
-const WORKTREE_FAILURES: Record<WorktreeFailure, ActionFailure> = {
-  git: {
-    text: "The worktree was not created. Fix what git reports in the transcript, then retry.",
-    retryable: true,
-  },
-  fetch_timed_out: {
-    text: "The worktree was not created: fetching origin took too long. Check the connection, then retry.",
-    retryable: true,
-  },
-  no_default_branch: {
-    text: "The worktree was not created: origin has no main, master or default branch to start from. Pick Current checkout to send the message.",
-    retryable: false,
-  },
-  not_a_worktree: {
-    text: "This worktree no longer exists. Pick another working folder to send the message.",
-    retryable: false,
-  },
-  not_a_project_folder: {
-    text: "This folder is no longer in the workspace. Pick another working folder to send the message.",
-    retryable: false,
-  },
+const notCreated = (folder: string | undefined) =>
+  folder === undefined ? "The worktree was not created" : "The worktrees were not created"
+
+const originOf = (folder: string | undefined) =>
+  folder === undefined ? "origin" : `the origin of ${folderName(folder)}`
+
+const worktreeFailure = (
+  { reason, folder }: WorktreeNotCreated,
+  noDefaultBranchThen: string,
+): ActionFailure => {
+  switch (reason) {
+    case "git":
+      return {
+        text: `${notCreated(folder)}${folder === undefined ? "" : `: git failed in ${folderName(folder)}`}. Fix what git reports in the transcript, then retry.`,
+        retryable: true,
+      }
+    case "fetch_timed_out":
+      return {
+        text: `${notCreated(folder)}: fetching ${originOf(folder)} took too long. Check the connection, then retry.`,
+        retryable: true,
+      }
+    case "no_default_branch":
+      return {
+        text: `${notCreated(folder)}: ${originOf(folder)} has no main, master or default branch to start from. ${noDefaultBranchThen}`,
+        retryable: false,
+      }
+    case "not_a_worktree":
+      return {
+        text: "This worktree no longer exists. Pick another working folder to send the message.",
+        retryable: false,
+      }
+    case "not_a_project_folder":
+      return {
+        text: "This folder is no longer in the workspace. Pick another working folder to send the message.",
+        retryable: false,
+      }
+  }
 }
 
 export const sendMessageFailure = (error: unknown): ActionFailure => {
@@ -53,7 +69,10 @@ export const sendMessageFailure = (error: unknown): ActionFailure => {
     }
   }
   if (isTag<WorktreeNotCreated>(error, "WorktreeNotCreated")) {
-    return WORKTREE_FAILURES[(error as WorktreeNotCreated).reason]
+    return worktreeFailure(
+      error as WorktreeNotCreated,
+      "Pick Current checkout to send the message.",
+    )
   }
   if (isTag<WorkingFolderDeleted>(error, "WorkingFolderDeleted")) {
     return {
@@ -78,15 +97,10 @@ export const pickWorkingFolderFailure = (error: unknown): ActionFailure => {
     return { text: "The agent is working. Pick a folder once it stops.", retryable: true }
   }
   if (isTag<WorktreeNotCreated>(error, "WorktreeNotCreated")) {
-    const reason = (error as WorktreeNotCreated).reason
-    return reason === "no_default_branch"
-      ? {
-          text: "The worktree was not created: origin has no main, master or default branch to start from. Pick another folder.",
-          retryable: false,
-        }
-      : reason === "not_a_worktree"
-        ? { text: "This worktree no longer exists. Pick another folder.", retryable: false }
-        : WORKTREE_FAILURES[reason]
+    const notCreated = error as WorktreeNotCreated
+    return notCreated.reason === "not_a_worktree"
+      ? { text: "This worktree no longer exists. Pick another folder.", retryable: false }
+      : worktreeFailure(notCreated, "Pick another folder.")
   }
   return { text: "The working folder was not changed.", retryable: true }
 }

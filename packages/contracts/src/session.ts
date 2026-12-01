@@ -187,7 +187,7 @@ export type WorktreeFailure = typeof WorktreeFailure.Type
 // With `reason: "git"`, git's output is in the session's transcript.
 export class WorktreeNotCreated extends Schema.TaggedError<WorktreeNotCreated>()(
   "WorktreeNotCreated",
-  { sessionId: Schema.String, reason: WorktreeFailure },
+  { sessionId: Schema.String, reason: WorktreeFailure, folder: Schema.optional(Schema.String) },
 ) {}
 
 // Switching and fast-forwarding move the checkout under the agent, so only before the first message.

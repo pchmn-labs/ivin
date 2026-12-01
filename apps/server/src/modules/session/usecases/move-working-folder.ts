@@ -2,11 +2,15 @@ import { type Session, WorktreeNotCreated } from "@ivin/contracts/session"
 import type { HarnessEvent } from "@ivin/contracts/transcript"
 import { DateTime, Effect } from "effect"
 import { isWorkspaceFile } from "../../project/rules/workspace-file.ts"
-import { createWorkspaceWorkingFolder } from "../../worktree/usecases/create-workspace-working-folder.ts"
+import {
+  createWorkspaceWorkingFolder,
+  type WorkspaceFolderFailed,
+} from "../../worktree/usecases/create-workspace-working-folder.ts"
 import { ProjectStore } from "../../project/usecases/project-store.ts"
 import { checkoutStart } from "../../worktree/rules/workspace-folder.ts"
-import { createWorktree } from "../../worktree/usecases/create-worktree.ts"
-import { Git } from "../../worktree/usecases/git.ts"
+import { createWorktree, type NoDefaultBranch } from "../../worktree/usecases/create-worktree.ts"
+import { type GitError, Git } from "../../worktree/usecases/git.ts"
+import type { FetchTimedOut } from "../../worktree/usecases/origin-fetch.ts"
 import {
   listCheckoutWorktreesOrNone,
   listWorktreesOrNone,
@@ -23,6 +27,8 @@ const REASONS = {
   FetchTimedOut: "fetch_timed_out",
   NoDefaultBranch: "no_default_branch",
 } as const
+
+type CreateFailure = GitError | FetchTimedOut | NoDefaultBranch | WorkspaceFolderFailed
 
 const moveTo = (
   session: Session,
@@ -79,15 +85,23 @@ export const moveToNewWorktree = (session: Session, cause: Cause, folder?: strin
             )
           : createWorktree(session.projectPath, session.id)
     const created = yield* create.pipe(
-      Effect.tapError((error) =>
+      Effect.mapError((failure: CreateFailure) =>
+        failure._tag === "WorkspaceFolderFailed" ? failure : { error: failure, folder: undefined },
+      ),
+      Effect.tapError(({ error, folder }) =>
         // Git's own output goes to the transcript as written, like a harness error.
         (error._tag === "GitError"
-          ? runs.record(session, { type: "error", message: error.message, raw: null })
+          ? runs.record(session, {
+              type: "error",
+              message: folder === undefined ? error.message : `${folder}: ${error.message}`,
+              raw: null,
+            })
           : Effect.void
         ).pipe(Effect.andThen(setStatus("failed"))),
       ),
       Effect.mapError(
-        (error) => new WorktreeNotCreated({ sessionId: session.id, reason: REASONS[error._tag] }),
+        ({ error, folder }) =>
+          new WorktreeNotCreated({ sessionId: session.id, reason: REASONS[error._tag], folder }),
       ),
     )
     yield* moveTo(

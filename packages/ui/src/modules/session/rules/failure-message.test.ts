@@ -70,6 +70,26 @@ test("a worktree git refused points at git's output in the transcript, and can b
   })
 })
 
+test("in a workspace, the worktree failures name the project folder where git failed", () => {
+  const inFolder = (reason: string) => ({
+    ...worktreeNotCreated(reason),
+    folder: "/code/chuv-helm-charts",
+  })
+
+  expect(sendMessageFailure(inFolder("git")).text).toMatch(
+    /^The worktrees were not created: git failed in chuv-helm-charts\./,
+  )
+  expect(sendMessageFailure(inFolder("fetch_timed_out")).text).toMatch(
+    /the origin of chuv-helm-charts took too long/,
+  )
+  expect(pickWorkingFolderFailure(inFolder("no_default_branch"))).toEqual({
+    text: expect.stringMatching(
+      /the origin of chuv-helm-charts has no main.*Pick another folder\.$/,
+    ),
+    retryable: false,
+  })
+})
+
 test("a fetch of origin that timed out says to check the connection", () => {
   const failure = sendMessageFailure(worktreeNotCreated("fetch_timed_out"))
   expect(failure.text).toMatch(/connection/)
