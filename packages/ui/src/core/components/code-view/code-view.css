@@ -367,11 +367,11 @@
   padding: var(--iv-space-2) var(--iv-space-3);
 }
 
-.cm-tooltip .cm-lsp-documentation > * {
+.cm-tooltip .cm-lsp-documentation.cm-lsp-documentation > * {
   margin: 0;
 }
 
-.cm-tooltip .cm-lsp-documentation > * + * {
+.cm-tooltip .cm-lsp-documentation.cm-lsp-documentation > * + * {
   margin-top: var(--iv-space-3);
 }
 
