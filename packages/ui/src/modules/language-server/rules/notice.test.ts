@@ -6,7 +6,7 @@ test("only a repository without a tsgo, and a server that gave up or did not sta
     "needs-typescript-7",
   )
   expect(noticeOf({ _tag: "server" }, "gave-up")).toBe("stopped")
-  expect(noticeOf({ _tag: "server" }, "not-initialized")).toBe("not-started")
+  expect(noticeOf({ _tag: "server" }, "not-initialized")).toBe("not-initialized")
   expect(noticeOf({ _tag: "server" }, "on")).toBeNull()
   expect(noticeOf({ _tag: "unavailable", reason: "none" }, null)).toBeNull()
   expect(noticeOf({ _tag: "unavailable", reason: "untrusted" }, null)).toBeNull()

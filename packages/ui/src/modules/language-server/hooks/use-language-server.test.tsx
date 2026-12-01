@@ -147,8 +147,8 @@ test("a server that gave up says it stopped", async () => {
   await expect.element(page.getByRole("status").getByText("stopped")).toBeVisible()
 })
 
-test("a server that refuses initialize says it did not start, and Retry connects again", async () => {
-  const { server } = await mount("a.ts", tsServer, (fake) => {
+test("a server that refuses initialize says it did not start", async () => {
+  await mount("a.ts", tsServer, (fake) => {
     const { languageServer } = fake
     languageServer.onSend = (data) => {
       const message = JSON.parse(data)
@@ -164,12 +164,6 @@ test("a server that refuses initialize says it did not start, and Retry connects
     }
   })
   await expect.element(page.getByRole("status").getByText(/did not start/)).toBeVisible()
-  answerLikeTsgo(server)
-
-  await page.getByRole("button", { name: "Retry" }).click()
-
-  await expect.element(page.getByRole("status")).not.toBeInTheDocument()
-  expect(server.callsOf("languageServer.messages")).toBe(2)
 })
 
 test("a server the process forgot is resolved again, then connected to", async () => {

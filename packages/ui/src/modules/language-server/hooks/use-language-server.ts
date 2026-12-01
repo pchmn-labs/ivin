@@ -48,7 +48,6 @@ export interface LanguageServerView {
   // The editor extensions of the server's features; none until the server answers.
   readonly extensions: Extension
   readonly notice: LanguageNotice | null
-  readonly retry: (() => void) | null
   readonly dismiss: () => void
 }
 
@@ -141,10 +140,6 @@ export function useLanguageServer(file: {
   return {
     extensions,
     notice: dismissed ? null : notice,
-    retry:
-      notice === "not-started" && serverId !== undefined
-        ? () => restartLanguageServer(registry, serverId, "gave-up")
-        : null,
     dismiss: () => setDismissed(true),
   }
 }

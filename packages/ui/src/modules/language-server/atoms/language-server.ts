@@ -115,7 +115,8 @@ export const showLanguageServerView = (
   }
 }
 
-// Connects again a server whose client ended; when a file view opens, also one that gave up or was not initialized.
+// Connects again a server whose client ended; when a file view opens, also one that gave up, as the server clears its
+// limit then, or that refused `initialize`, which a new process may accept.
 export const restartLanguageServer = (
   registry: AtomRegistry.AtomRegistry,
   serverId: string,
