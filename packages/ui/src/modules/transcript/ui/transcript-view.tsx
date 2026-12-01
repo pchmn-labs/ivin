@@ -13,7 +13,7 @@ import { shownRows, type TranscriptRow as RowData } from "../rules/turns.ts"
 import { useLoadBefore } from "../hooks/use-load-before.ts"
 import { useRestoredPlace, useSavePlace } from "../hooks/use-transcript-place.ts"
 import { useFollowTranscript } from "../hooks/use-follow-transcript.ts"
-import { useScrollbarWidth } from "../hooks/use-scrollbar-width.ts"
+import { usePublishScrollbarWidth } from "../hooks/use-publish-scrollbar-width.ts"
 import { TranscriptRow } from "./transcript-row.tsx"
 import { BackgroundFold } from "./background-fold.tsx"
 import { TurnEnd } from "./turn-end.tsx"
@@ -62,7 +62,7 @@ export function TranscriptView({
     following,
     list: save.list,
   })
-  const measureScrollbar = useScrollbarWidth()
+  const measureScrollbar = usePublishScrollbarWidth()
   const setScroller = useCallback(
     (element: HTMLElement | Window | null) => {
       scrollerRef(element)
