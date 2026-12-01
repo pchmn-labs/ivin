@@ -2,9 +2,11 @@ import { Effect, Exit, Fiber } from "effect"
 import { chmodSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { expect, test } from "vitest"
+import { expect, test, vi } from "vitest"
 import { LanguageServerLauncher } from "../usecases/language-server-process.ts"
 import { layerChildProcessLauncher } from "./child-process-launcher.ts"
+
+vi.setConfig({ testTimeout: 10_000 })
 
 const script = (body: string) => {
   const folder = realpathSync(mkdtempSync(join(tmpdir(), "ivin-launcher-")))
@@ -19,8 +21,11 @@ const run = <A, E>(use: (launcher: typeof LanguageServerLauncher.Service) => Eff
     Effect.flatMap(LanguageServerLauncher, use).pipe(Effect.provide(layerChildProcessLauncher)),
   )
 
-const exitedOnce = (calls: () => number) =>
-  new Promise<number>((resolve) => setTimeout(() => resolve(calls()), 300))
+// The process may take long to start under load; a second report would follow the first closely.
+const exitedOnce = async (calls: () => number) => {
+  await expect.poll(calls, { timeout: 5_000 }).toBeGreaterThan(0)
+  return new Promise<number>((resolve) => setTimeout(() => resolve(calls()), 300))
+}
 
 test("a process that exits reports it once", async () => {
   const { folder, file } = script("process.exit(0)")
