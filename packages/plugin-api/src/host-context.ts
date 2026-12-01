@@ -192,7 +192,6 @@ export interface UiHost {
     readonly sendNow: () => void
     readonly failure: ActionError | null
   }
-  // Takes a pending message back from the agent; it then comes back in the draft as an unread one.
   readonly useWithdrawMessage: (sessionId: string) => {
     readonly withdraw: (messageId: string) => void
     readonly failure: ActionError | null

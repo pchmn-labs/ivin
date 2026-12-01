@@ -369,8 +369,6 @@ export const SessionRpcs = RpcGroup.make(
     success: Session,
     error: SessionNotFound,
   }),
-  // Takes a pending message back from the agent into the session's unread messages.
-  // Succeeds without change when the agent read it first.
   Rpc.make("session.withdrawMessage", {
     payload: { sessionId: Schema.String, messageId: Schema.String },
     success: Session,
