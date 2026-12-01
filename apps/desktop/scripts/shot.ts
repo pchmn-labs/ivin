@@ -2,6 +2,7 @@ import { _electron as electron, type Locator } from "@playwright/test"
 import { execFileSync } from "node:child_process"
 import {
   appendFileSync,
+  chmodSync,
   copyFileSync,
   mkdirSync,
   realpathSync,
@@ -20,9 +21,18 @@ const outDir = join(desktopDir, "shots")
 rmSync(outDir, { recursive: true, force: true })
 mkdirSync(outDir, { recursive: true })
 
+const fakeGh = makeTempDir("gh")
+copyFileSync(join(desktopDir, "scripts/fake-gh-references.cjs"), join(fakeGh, "gh"))
+chmodSync(join(fakeGh, "gh"), 0o755)
+
 const app = await electron.launch({
   args: [join(desktopDir, "dist/main.js"), `--user-data-dir=${makeTempDir("user-data")}`],
-  env: { ...process.env, IVIN_BACKGROUND: "1", IVIN_HARNESS: "scripted-shot" },
+  env: {
+    ...process.env,
+    IVIN_BACKGROUND: "1",
+    IVIN_HARNESS: "scripted-shot",
+    PATH: `${fakeGh}:${process.env.PATH ?? ""}`,
+  },
 })
 
 // A repository with a linked worktree, a second branch and an origin, so the working folder menu
@@ -214,6 +224,17 @@ try {
   await window.getByTestId("completion-sheet").getByRole("option").first().waitFor()
   await window.waitForTimeout(300)
   await shoot("command-menu")
+  await window.keyboard.press("Escape")
+  await window.keyboard.press("Meta+A")
+  await window.keyboard.press("Backspace")
+  await window.keyboard.type("Same crash as #")
+  const sheet = window.getByTestId("completion-sheet")
+  await sheet.getByRole("option").first().waitFor()
+  await sheet.getByRole("button", { name: /^Closed/ }).click()
+  await sheet.getByRole("option", { name: /^#33/ }).waitFor()
+  await window.waitForTimeout(300)
+  await shoot("reference-menu")
+  await sheet.getByRole("button", { name: /^Closed/ }).click()
   await window.keyboard.press("Escape")
   await window.keyboard.press("Meta+A")
   await window.keyboard.press("Backspace")
