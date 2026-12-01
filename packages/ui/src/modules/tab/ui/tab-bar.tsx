@@ -1,4 +1,5 @@
 import { RegistryContext, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
+import type { AtomRegistry } from "effect/reactivity"
 import { useContext, useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react"
 import { Button } from "../../../core/components/button/button.tsx"
 import { Dialog } from "../../../core/components/dialog/dialog.tsx"
@@ -28,6 +29,22 @@ import { moveBy, moveTab } from "../rules/reorder.ts"
 import "./tab-bar.css"
 
 type Placement = "before" | "after"
+type CloseSide = "all" | "left" | "right"
+
+const closingOfTab = async (
+  registry: AtomRegistry.AtomRegistry,
+  projectPath: string,
+  sessionId: string,
+): Promise<TabClosing | null> => {
+  const session = registry.get(sessionsOf(projectPath).item(sessionId))
+  if (!session) return null
+  return {
+    sessionTitle: session.title,
+    stopsAgent: registry.get(settingsAtom).tabs.stopAgentOnClose && isAgentBusy(session.status),
+    unsaved: registry.get(unsavedPathsOf(sessionId, session.workingFolder)),
+    busyTerminals: await busyTerminalTitles(registry, sessionId),
+  }
+}
 
 function TabItem({
   projectPath,
@@ -39,6 +56,7 @@ function TabItem({
   onDragOver,
   onDrop,
   onDragEnd,
+  onCloseMany,
 }: {
   projectPath: string
   sessionId: string
@@ -49,11 +67,11 @@ function TabItem({
   onDragOver: (placement: Placement) => void
   onDrop: () => void
   onDragEnd: () => void
+  onCloseMany: (side: CloseSide) => void
 }) {
   const session = useAtomValue(sessionsOf(projectPath).item(sessionId))
   const openTab = useAtomSet(openTabAtom)
   const closeTab = useAtomSet(closeTabAtom)
-  const { tabs: settings } = useAtomValue(settingsAtom)
   // Both mounted, or the feed's writes to the unmounted one are dropped and a close never asks.
   useAtomMount(terminalsOf(sessionId).items)
   useAtomMount(terminalsOf(sessionId).loaded)
@@ -67,16 +85,9 @@ function TabItem({
   useEffect(() => {
     if (selected && present) item.current?.scrollIntoView({ block: "nearest", inline: "nearest" })
   }, [selected, present])
-  const stopsAgent = settings.stopAgentOnClose && isAgentBusy(session?.status)
   const requestClose = async () => {
-    if (!session) return
-    const unsaved = registry.get(unsavedPathsOf(sessionId, session.workingFolder))
-    const next: TabClosing = {
-      sessionTitle: session.title,
-      stopsAgent,
-      unsaved,
-      busyTerminals: await busyTerminalTitles(registry, sessionId),
-    }
+    const next = await closingOfTab(registry, projectPath, sessionId)
+    if (next === null) return
     setClosing(next)
     if (needsClosePrompt(next)) setConfirming(true)
     else closeTab({ projectPath, sessionId })
@@ -94,7 +105,16 @@ function TabItem({
   return (
     <>
       <SessionCardTrigger session={session} place="tab">
-        <ContextMenu items={actions.items}>
+        <ContextMenu
+          items={[
+            { label: "Close", icon: "x", onSelect: () => void requestClose() },
+            { label: "Close all tabs", onSelect: () => onCloseMany("all") },
+            { label: "Close to the left", onSelect: () => onCloseMany("left") },
+            { label: "Close to the right", onSelect: () => onCloseMany("right") },
+            "separator",
+            ...actions.items,
+          ]}
+        >
           <div
             ref={item}
             className="iv-tab-bar__item"
@@ -242,6 +262,18 @@ export function TabBar({ projectPath }: { projectPath: string }) {
     )
     if (next !== null) reorder({ projectPath, sessionIds: next })
   }
+  const registry = useContext(RegistryContext)
+  const closeTab = useAtomSet(closeTabAtom)
+  const closeMany = async (side: CloseSide, from: number) => {
+    const ids = tabs.map((tab) => tab.sessionId)
+    const targets =
+      side === "all" ? ids : side === "left" ? ids.slice(0, from) : ids.slice(from + 1)
+    // A tab that needs the close prompt stays: the prompt handles one tab at a time.
+    for (const sessionId of targets) {
+      const closing = await closingOfTab(registry, projectPath, sessionId)
+      if (closing !== null && !needsClosePrompt(closing)) closeTab({ projectPath, sessionId })
+    }
+  }
   const startSession = useStartSession()
   const { tabs: tabSettings } = useAtomValue(settingsAtom)
   const newTabAfter =
@@ -263,7 +295,7 @@ export function TabBar({ projectPath }: { projectPath: string }) {
         aria-label="Open sessions"
         onKeyDown={moveFocus}
       >
-        {tabs.map((tab) => (
+        {tabs.map((tab, index) => (
           <TabItem
             key={tab.sessionId}
             projectPath={projectPath}
@@ -279,6 +311,7 @@ export function TabBar({ projectPath }: { projectPath: string }) {
             }}
             onDrop={drop}
             onDragEnd={end}
+            onCloseMany={(side) => void closeMany(side, index)}
           />
         ))}
       </div>

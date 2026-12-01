@@ -37,11 +37,12 @@ export function useMoveTo(
   ]
 }
 
-// A tab's right-click menu: Rename when the view has it, its "Move to" section, then Close.
+// A tab's right-click menu: Rename when the view has it, its "Move to" section, then Close and, for file tabs, the batch closes.
 export const tabMenu = (
   moveTo: ReadonlyArray<CoreMenuItem>,
   close: () => void,
   rename?: () => void,
+  closeMany?: (side: "all" | "left" | "right") => void,
 ): ReadonlyArray<CoreMenuItem> => [
   ...(rename
     ? [{ label: "Rename", icon: "pencil" as const, onSelect: rename }, "separator" as const]
@@ -49,4 +50,12 @@ export const tabMenu = (
   ...moveTo,
   ...(moveTo.length > 0 ? ["separator" as const] : []),
   { label: "Close", icon: "x", onSelect: close },
+  ...(closeMany
+    ? [
+        "separator" as const,
+        { label: "Close all tabs", onSelect: () => closeMany("all") },
+        { label: "Close to the left", onSelect: () => closeMany("left") },
+        { label: "Close to the right", onSelect: () => closeMany("right") },
+      ]
+    : []),
 ]

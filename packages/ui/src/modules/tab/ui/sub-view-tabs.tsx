@@ -35,6 +35,7 @@ function SubViewTab({
   unsaved,
   onOpen,
   onClose,
+  onCloseMany,
 }: {
   sessionId: string
   workingFolder: string
@@ -43,6 +44,7 @@ function SubViewTab({
   unsaved: boolean
   onOpen: () => void
   onClose: () => Promise<void>
+  onCloseMany: (side: "all" | "left" | "right") => void
 }) {
   const unsavedId = `${useId()}-unsaved`
   const item = useRef<HTMLDivElement>(null)
@@ -60,7 +62,7 @@ function SubViewTab({
     rename?.(name === "" ? null : name)
   }
   return (
-    <ContextMenu items={tabMenu(moveTo, () => void onClose(), startRename)}>
+    <ContextMenu items={tabMenu(moveTo, () => void onClose(), startRename, onCloseMany)}>
       <div
         ref={item}
         className="iv-sub-view-card__item"
@@ -145,6 +147,7 @@ export function SubViewTabs({
   harnessMark,
   isUnsaved,
   closeFile,
+  closeMany,
   showSession,
 }: {
   sessionId: string
@@ -156,6 +159,7 @@ export function SubViewTabs({
   harnessMark: MarkName
   isUnsaved: (subView: SubView) => boolean
   closeFile: (subView: SubView) => Promise<void>
+  closeMany: (subViews: ReadonlyArray<SubView>) => Promise<void>
   showSession: () => Promise<void>
 }) {
   const open = useAtomSet(openSubViewAtom)
@@ -191,7 +195,7 @@ export function SubViewTabs({
         </>
       )}
       <div className="iv-sub-view-card__scroll" role="presentation">
-        {subViews.map((subView) => (
+        {subViews.map((subView, index) => (
           <SubViewTab
             key={subViewKey(subView)}
             sessionId={sessionId}
@@ -201,6 +205,15 @@ export function SubViewTabs({
             unsaved={isUnsaved(subView)}
             onOpen={() => open({ sessionId, workingFolder, subView })}
             onClose={() => closeFile(subView)}
+            onCloseMany={(side) =>
+              void closeMany(
+                side === "all"
+                  ? subViews
+                  : side === "left"
+                    ? subViews.slice(0, index)
+                    : subViews.slice(index + 1),
+              )
+            }
           />
         ))}
       </div>
