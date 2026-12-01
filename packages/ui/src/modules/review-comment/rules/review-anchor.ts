@@ -26,6 +26,13 @@ export const quoteOf = (
     ...QuotedLine[],
   ]
 
+// The first added or deleted row, or the first row of a diff with neither.
+export const firstChangedRow = (rows: ReadonlyArray<DiffLine>): number =>
+  Math.max(
+    rows.findIndex((row) => row.kind !== "context"),
+    0,
+  )
+
 export const startOf = (row: DiffLine): LineStart => ({
   oldLine: row.oldLine,
   newLine: row.newLine,

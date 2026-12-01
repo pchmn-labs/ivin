@@ -39,6 +39,10 @@ export const coreKeybindings: ReadonlyArray<DefaultKeybinding> = [
   },
   { key: "mod+,", command: "settings.open", when: null, pluginId: null },
   { key: "escape", command: "settings.close", when: "settings", pluginId: null },
+  { key: "mod+/", command: "allChanges.comment", when: "allChanges", pluginId: null },
+  { key: "mod+alt+enter", command: "allChanges.sendReview", when: "allChanges", pluginId: null },
+  { key: "alt+arrowdown", command: "allChanges.nextFile", when: "allChanges", pluginId: null },
+  { key: "alt+arrowup", command: "allChanges.previousFile", when: "allChanges", pluginId: null },
   ...(
     [
       ["arrowup", "tree.focusPrevious"],

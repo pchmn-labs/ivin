@@ -1,11 +1,15 @@
 import { RegistryContext, useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { ActionFailure, AllChangesProps } from "@ivin/plugin-api/ui"
 import { Cause, Exit } from "effect"
-import { useCallback, useContext, useMemo, useState } from "react"
+import type { EditorView } from "@codemirror/view"
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 import { Button } from "../../../core/components/button/button.tsx"
 import { Chips } from "../../../core/components/chips/chips.tsx"
 import { EmptyMessage } from "../../../core/components/empty-message/empty-message.tsx"
 import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
+import { Tooltip } from "../../../core/components/tooltip/tooltip.tsx"
+import { useCommandHandlers } from "../../command/hooks/use-command-handler.ts"
+import { useKeyHint } from "../../keybinding/hooks/use-key-hint.ts"
 import { emptyDraft } from "../../session/rules/draft.ts"
 import { sendFailureOf } from "../../session/atoms/send-failure.ts"
 import { sendMessageAtom } from "../../session/atoms/send-message.ts"
@@ -22,8 +26,12 @@ import {
   updateReviewCommentFailure,
 } from "../rules/failure-message.ts"
 import { reviewMessage, type ReviewDraft } from "../rules/review-message.ts"
+import { adjacentFile } from "../rules/adjacent-file.ts"
+import { firstChangedRow } from "../rules/review-anchor.ts"
+import { placeCaret, placeCaretOnRow, selectedRows } from "../adapters/review-extension.ts"
 import {
   ChangedFileDiff,
+  composingOf,
   type Composing,
   type FileAnchors,
   type ReviewActions,
@@ -59,6 +67,26 @@ export function AllChanges({
     readonly retry: () => void
   } | null>(null)
 
+  const views = useRef(new Map<string, EditorView>())
+  const reportView = useCallback((path: string, view: EditorView | null) => {
+    if (view !== null) views.current.set(path, view)
+    else if (views.current.get(path)?.dom.isConnected !== true) views.current.delete(path)
+  }, [])
+  const [focus, setFocus] = useState<"outside" | "inside" | "diff">("outside")
+  const root = useRef<HTMLDivElement>(null)
+  const syncFocus = () => {
+    const active = document.activeElement
+    setFocus(
+      active === null || !root.current?.contains(active)
+        ? "outside"
+        : active.classList.contains("cm-content")
+          ? "diff"
+          : "inside",
+    )
+  }
+  // The caret's place before a comment the keyboard started, where it goes back once it closes.
+  const returnTo = useRef<{ readonly path: string; readonly pos: number } | null>(null)
+
   const report = useCallback((path: string, entry: FileAnchors | null) => {
     setAnchors((current) => {
       if (entry === null ? !current.has(path) : current.get(path) === entry) return current
@@ -87,10 +115,12 @@ export function AllChanges({
     composing,
     editing,
     compose: (next) => {
+      returnTo.current = null
       setEditing(null)
       setComposing(next)
     },
     edit: (id) => {
+      returnTo.current = null
       setComposing(null)
       setEditing(id)
     },
@@ -125,6 +155,7 @@ export function AllChanges({
       })
     },
     report,
+    reportView,
   }
 
   const draftsOf = (): ReviewDraft[] =>
@@ -160,9 +191,66 @@ export function AllChanges({
     if (registry.get(sendFailureOf(sessionId)) === null) await clearAll()
   }
 
+  const focusedDiff = () => {
+    for (const path of paths) {
+      const view = views.current.get(path)
+      if (view?.hasFocus === true) return { path, view }
+    }
+    return null
+  }
+  const moveToFile = (step: 1 | -1) => {
+    const at = focusedDiff()
+    if (at === null) return
+    const shownFiles = paths.filter((path) => views.current.has(path) && anchors.has(path))
+    const next = adjacentFile(shownFiles, at.path, step)
+    if (next !== null)
+      placeCaretOnRow(views.current.get(next)!, firstChangedRow(anchors.get(next)!.rows))
+  }
+  useCommandHandlers(
+    {
+      "allChanges.comment": () => {
+        const at = focusedDiff()
+        const rows = at === null ? undefined : anchors.get(at.path)?.rows
+        if (at === null || rows === undefined) return
+        setEditing(null)
+        setComposing(composingOf(at.path, rows, selectedRows(at.view.state)))
+        returnTo.current = { path: at.path, pos: at.view.state.selection.main.head }
+      },
+      "allChanges.nextFile": () => moveToFile(1),
+      "allChanges.previousFile": () => moveToFile(-1),
+    },
+    focus === "diff",
+  )
+  useCommandHandlers({ "allChanges.sendReview": () => void send() }, focus !== "outside")
+
+  useEffect(() => {
+    const back = returnTo.current
+    if (composing !== null || back === null) return
+    returnTo.current = null
+    const view = views.current.get(back.path)
+    if (view !== undefined) placeCaret(view, back.pos)
+  }, [composing])
+
+  const opened = useRef(false)
+  const first = paths[0]
+  const firstRows = first === undefined ? undefined : anchors.get(first)?.rows
+  useEffect(() => {
+    const view = first === undefined ? undefined : views.current.get(first)
+    if (opened.current || view === undefined || firstRows === undefined) return
+    opened.current = true
+    placeCaretOnRow(view, firstChangedRow(firstRows))
+  }, [first, firstRows])
+
+  const sendHint = useKeyHint("Send review", "allChanges.sendReview")
   const count = comments.length
   return (
-    <div className="iv-all-changes">
+    <div
+      ref={root}
+      className="iv-all-changes"
+      data-keybinding-area="allChanges"
+      onFocus={syncFocus}
+      onBlur={syncFocus}
+    >
       <div className="iv-all-changes__strip">
         <Chips
           label="Changes"
@@ -181,9 +269,11 @@ export function AllChanges({
           <Button variant="ghost" size="sm" disabled={count === 0} onClick={() => void clearAll()}>
             Discard all
           </Button>
-          <Button variant="primary" size="sm" disabled={count === 0} onClick={() => void send()}>
-            Send review
-          </Button>
+          <Tooltip content={sendHint}>
+            <Button variant="primary" size="sm" disabled={count === 0} onClick={() => void send()}>
+              Send review
+            </Button>
+          </Tooltip>
         </div>
       </div>
       {problem !== null && (

@@ -1,10 +1,13 @@
 import { RegistryProvider } from "@effect/atom-react"
+import { EditorView } from "@codemirror/view"
 import { Effect } from "effect"
 import { expect, test, vi } from "vitest"
 import { page } from "vitest/browser"
 import { render } from "vitest-browser-react"
+import { userEvent } from "vitest/browser"
 import { makeFakeServer } from "../../../core/fake-server-client.ts"
 import { ServerClient, serverClientLayerAtom } from "../../../core/server-client.ts"
+import { useKeyboardHandler } from "../../keybinding/hooks/use-keyboard-handler.ts"
 import { AllChanges } from "./all-changes.tsx"
 
 const mount = async () => {
@@ -75,4 +78,113 @@ test("a draft whose lines left the diff shows as outdated, and Send review still
   expect(text).toContain("Name it better.")
   expect(text).toContain("Remove this.")
   await expect.element(page.getByText("No drafts")).toBeVisible()
+})
+
+function KeyboardHandler() {
+  useKeyboardHandler()
+  return null
+}
+
+const mod = navigator.platform.includes("Mac") ? "Meta" : "Control"
+
+const viewOf = (path: string) =>
+  EditorView.findFromDOM(
+    document.querySelector(`section[aria-label="${path}"] .cm-editor`) as HTMLElement,
+  )!
+
+// The diff that has focus, and the 0-based row of its caret.
+const caret = () => {
+  const editor = document.activeElement?.closest(".cm-editor")
+  const view = editor ? EditorView.findFromDOM(editor as HTMLElement) : null
+  if (!view?.hasFocus) return null
+  const { state } = view
+  return {
+    path: editor!.closest("section")!.getAttribute("aria-label"),
+    row: state.doc.lineAt(state.selection.main.head).number - 1,
+  }
+}
+
+test("the keyboard comments on the caret's line, moves between files and sends the review", async () => {
+  const server = makeFakeServer()
+  server.openProject("/p")
+  const session = await Effect.runPromise(
+    Effect.gen(function* () {
+      const client = yield* ServerClient
+      return yield* client["session.create"]({ projectPath: "/p" })
+    }).pipe(Effect.provide(server.layer)),
+  )
+  const line = (
+    kind: "context" | "added" | "deleted",
+    text: string,
+    oldLine: number | null,
+    newLine: number | null,
+  ) => ({ kind, text, oldLine, newLine, changed: null }) as const
+  server.diffs.set(`${session.workingFolder}/a.ts`, {
+    kind: "text",
+    status: "modified",
+    added: 1,
+    deleted: 0,
+    hunks: [
+      {
+        header: "@@ -1,1 +1,2 @@",
+        lines: [line("context", "const a = 1", 1, 1), line("added", "const b = 2", null, 2)],
+      },
+    ],
+  })
+  server.diffs.set(`${session.workingFolder}/b.ts`, {
+    kind: "text",
+    status: "modified",
+    added: 1,
+    deleted: 1,
+    hunks: [
+      {
+        header: "@@ -1,1 +1,1 @@",
+        lines: [line("deleted", "let x", 1, null), line("added", "let y", null, 1)],
+      },
+    ],
+  })
+  await render(
+    <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
+      <KeyboardHandler />
+      <div style={{ display: "flex", height: 400 }}>
+        <AllChanges
+          sessionId={session.id}
+          workingFolder={session.workingFolder}
+          kind="working"
+          paths={["a.ts", "b.ts"]}
+          kinds={[{ value: "working", label: "Uncommitted", count: 2 }]}
+          onKindChange={() => {}}
+          onOpenFile={() => {}}
+        />
+      </div>
+    </RegistryProvider>,
+  )
+
+  await vi.waitFor(() => expect(caret()).toEqual({ path: "a.ts", row: 1 }))
+
+  await userEvent.keyboard(`{${mod}>}/{/${mod}}`)
+  await expect.element(page.getByRole("textbox", { name: "Comment" })).toHaveFocus()
+  await userEvent.keyboard(`Rename it.{${mod}>}{Enter}{/${mod}}`)
+  await expect.element(page.getByText("1 draft")).toBeVisible()
+  await vi.waitFor(() => expect(caret()).toEqual({ path: "a.ts", row: 1 }))
+
+  await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}")
+  expect(caret()).toEqual({ path: "b.ts", row: 0 })
+  await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}")
+  expect(caret()).toEqual({ path: "b.ts", row: 0 })
+
+  viewOf("b.ts").dispatch({ selection: { anchor: 0, head: viewOf("b.ts").state.doc.length } })
+  await userEvent.keyboard(`{${mod}>}/{/${mod}}`)
+  await userEvent.keyboard("{Escape}")
+  await vi.waitFor(() => expect(caret()).toEqual({ path: "b.ts", row: 1 }))
+
+  await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}")
+  expect(caret()).toEqual({ path: "a.ts", row: 1 })
+  await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}")
+  expect(caret()).toEqual({ path: "a.ts", row: 1 })
+
+  await userEvent.keyboard(`{${mod}>}{Alt>}{Enter}{/Alt}{/${mod}}`)
+  await vi.waitFor(() => expect(server.sentMessages).toHaveLength(1))
+  expect(server.sentMessages[0]!.text).toContain("const b = 2")
+  expect(server.sentMessages[0]!.text).toContain("Rename it.")
 })

@@ -7,7 +7,7 @@ import { EditorView } from "@codemirror/view"
 import type { ReviewComment } from "@ivin/contracts/review-comment"
 import { Button } from "../../../core/components/button/button.tsx"
 import { CodeView } from "../../../core/components/code-view/code-view.tsx"
-import { reviewExtensions } from "../adapters/review-extension.ts"
+import { reviewExtensions, trackView } from "../adapters/review-extension.ts"
 import type { ActionFailure, ChangeKind } from "@ivin/plugin-api/ui"
 import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
@@ -51,7 +51,14 @@ export interface ReviewActions {
   readonly update: (id: string, text: string) => Promise<ActionFailure | null>
   readonly remove: (id: string) => void
   readonly report: (path: string, anchors: FileAnchors | null) => void
+  readonly reportView: (path: string, view: EditorView | null) => void
 }
+
+export const composingOf = (
+  path: string,
+  rows: ReadonlyArray<DiffLine>,
+  range: RowRange,
+): Composing => ({ path, range, quote: quoteOf(rows, range), start: startOf(rows[range.from]!) })
 
 const NO_DRAFTS: ReadonlyArray<ReviewComment> = []
 
@@ -93,7 +100,8 @@ export function ChangedFileDiff({
       ),
     [mine, rows],
   )
-  const { report } = actions
+  const { report, reportView } = actions
+  const tracker = useMemo(() => trackView((view) => reportView(path, view)), [reportView, path])
   useEffect(() => {
     report(path, rows === null ? null : { rows, anchors: anchored })
     return () => report(path, null)
@@ -121,6 +129,7 @@ export function ChangedFileDiff({
       rows === null
         ? []
         : [
+            tracker,
             EditorView.lineWrapping,
             reviewExtensions({
               commented: placed.map(({ range }) => range),
@@ -130,13 +139,7 @@ export function ChangedFileDiff({
                 ...(composing === null ? [] : [{ key: "new", after: composing.range.to }]),
               ],
               onSlot,
-              onComment: (range) =>
-                actions.compose({
-                  path,
-                  range,
-                  quote: quoteOf(rows, range),
-                  start: startOf(rows[range.from]!),
-                }),
+              onComment: (range) => actions.compose(composingOf(path, rows, range)),
             }),
           ],
     // `actions.compose` is stable per view; the rest is what the layer shows.
@@ -146,6 +149,7 @@ export function ChangedFileDiff({
       placed.map(({ comment, range }) => `${comment.id}:${range.from}:${range.to}`).join(),
       composing,
       onSlot,
+      tracker,
     ],
   )
 

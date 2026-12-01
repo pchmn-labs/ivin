@@ -4,6 +4,7 @@ import { AREA } from "./rules/groups.ts"
 import type { OnScreen } from "./rules/on-screen.ts"
 import { AllChangesViewOf } from "./ui/all-changes-view.tsx"
 import { DiffViewOf } from "./ui/diff-view.tsx"
+import { OpenAllChangesCommand } from "./ui/open-all-changes.tsx"
 import { ChangesBadge } from "./ui/changes-badge.tsx"
 
 const ChangesPanel = lazy(() =>
@@ -22,6 +23,11 @@ export const activate = defineUi((ctx) => {
   ctx.views.register("all", {
     component: AllChangesViewOf,
     title: () => "All changes",
+  })
+  ctx.commands.register("allChanges.open", { title: "Open all changes", run: () => undefined })
+  ctx.keybindings.add({ key: "mod+shift+g", command: "allChanges.open" })
+  ctx.slots.add("window.overlay", () => <OpenAllChangesCommand notify={ctx.notify} />, {
+    name: "commands",
   })
   ctx.slots.add("sidebar.panel", () => <ChangesPanel onScreen={onScreen} />, {
     name: "panel",
