@@ -11,6 +11,7 @@ export default defineConfig({
     name: "ui-browser",
     testTimeout: 5000,
     setupFiles: [
+      "./src/core/test-speedups.ts",
       "./src/core/test-frame-setup.ts",
       "./src/core/theme/tokens.css",
       "./src/core/theme/base.css",

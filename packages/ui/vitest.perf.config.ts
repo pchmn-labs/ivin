@@ -14,7 +14,7 @@ export default defineConfig({
   oxc: { jsx: { runtime: "automatic", development: false } },
   test: {
     name: "ui-perf",
-    setupFiles,
+    setupFiles: setupFiles!.filter((file) => file !== "./src/core/test-speedups.ts"),
     browser,
     include: ["src/**/*.perf.test.tsx"],
     // A test running beside a frame-rate test slows its frames, and is slowed by it.
