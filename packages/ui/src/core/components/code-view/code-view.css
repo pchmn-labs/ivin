@@ -330,7 +330,7 @@
   text-decoration-color: var(--iv-accent);
 }
 
-/* Doubled classes below outrank the light defaults CodeMirror scopes to `.cm-tooltip`. */
+/* Doubled classes below outrank the base themes of CodeMirror's tooltips and of lsp-client. */
 .cm-tooltip.cm-tooltip {
   max-width: min(720px, 90vw);
   max-height: min(50vh, 420px);
@@ -363,7 +363,7 @@
   border-bottom: 1px solid var(--iv-border);
 }
 
-.cm-tooltip .cm-lsp-documentation {
+.cm-tooltip .cm-lsp-documentation.cm-lsp-documentation {
   padding: var(--iv-space-2) var(--iv-space-3);
 }
 
