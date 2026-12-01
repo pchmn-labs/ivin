@@ -14,14 +14,16 @@ import { newWorktreeBase } from "./new-worktree-base.ts"
 import { type FetchTimedOut, OriginFetch } from "./origin-fetch.ts"
 import { WorkingFolders } from "./working-folders.ts"
 
+export type WorktreeCreationError = GitError | FetchTimedOut | NoDefaultBranch
+
 export class WorkspaceFolderFailed extends Data.TaggedError("WorkspaceFolderFailed")<{
   readonly folder: string
-  readonly error: GitError | FetchTimedOut | NoDefaultBranch
+  readonly error: WorktreeCreationError
 }> {}
 
 const inFolder =
   (folder: string) =>
-  <A, R>(effect: Effect.Effect<A, GitError | FetchTimedOut | NoDefaultBranch, R>) =>
+  <A, R>(effect: Effect.Effect<A, WorktreeCreationError, R>) =>
     effect.pipe(Effect.mapError((error) => new WorkspaceFolderFailed({ folder, error })))
 
 // One worktree per project folder that is a git repository, all on one branch, in a new folder

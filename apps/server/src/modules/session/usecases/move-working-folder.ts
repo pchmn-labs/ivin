@@ -5,12 +5,12 @@ import { isWorkspaceFile } from "../../project/rules/workspace-file.ts"
 import {
   createWorkspaceWorkingFolder,
   type WorkspaceFolderFailed,
+  type WorktreeCreationError,
 } from "../../worktree/usecases/create-workspace-working-folder.ts"
 import { ProjectStore } from "../../project/usecases/project-store.ts"
 import { checkoutStart } from "../../worktree/rules/workspace-folder.ts"
-import { createWorktree, type NoDefaultBranch } from "../../worktree/usecases/create-worktree.ts"
-import { type GitError, Git } from "../../worktree/usecases/git.ts"
-import type { FetchTimedOut } from "../../worktree/usecases/origin-fetch.ts"
+import { createWorktree } from "../../worktree/usecases/create-worktree.ts"
+import { Git } from "../../worktree/usecases/git.ts"
 import {
   listCheckoutWorktreesOrNone,
   listWorktreesOrNone,
@@ -28,7 +28,7 @@ const REASONS = {
   NoDefaultBranch: "no_default_branch",
 } as const
 
-type CreateFailure = GitError | FetchTimedOut | NoDefaultBranch | WorkspaceFolderFailed
+type CreateFailure = WorktreeCreationError | WorkspaceFolderFailed
 
 const moveTo = (
   session: Session,
@@ -89,7 +89,7 @@ export const moveToNewWorktree = (session: Session, cause: Cause, folder?: strin
         failure._tag === "WorkspaceFolderFailed" ? failure : { error: failure, folder: undefined },
       ),
       Effect.tapError(({ error, folder }) =>
-        // Git's own output goes to the transcript as written, like a harness error.
+        // Git's own output goes to the transcript, like a harness error.
         (error._tag === "GitError"
           ? runs.record(session, {
               type: "error",

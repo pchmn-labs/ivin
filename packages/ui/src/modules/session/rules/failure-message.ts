@@ -22,30 +22,28 @@ import { folderName } from "./session-location.ts"
 const isTag = <E extends { readonly _tag: string }>(error: unknown, tag: E["_tag"]) =>
   errorTag(error) === tag
 
-const notCreated = (folder: string | undefined) =>
-  folder === undefined ? "The worktree was not created" : "The worktrees were not created"
-
-const originOf = (folder: string | undefined) =>
-  folder === undefined ? "origin" : `the origin of ${folderName(folder)}`
-
 const worktreeFailure = (
   { reason, folder }: WorktreeNotCreated,
   noDefaultBranchThen: string,
 ): ActionFailure => {
+  const name = folder === undefined ? null : folderName(folder)
+  const notCreated =
+    name === null ? "The worktree was not created" : "The worktrees were not created"
+  const origin = name === null ? "origin" : `the origin of ${name}`
   switch (reason) {
     case "git":
       return {
-        text: `${notCreated(folder)}${folder === undefined ? "" : `: git failed in ${folderName(folder)}`}. Fix what git reports in the transcript, then retry.`,
+        text: `${notCreated}${name === null ? "" : `: git failed in ${name}`}. Fix what git reports in the transcript, then retry.`,
         retryable: true,
       }
     case "fetch_timed_out":
       return {
-        text: `${notCreated(folder)}: fetching ${originOf(folder)} took too long. Check the connection, then retry.`,
+        text: `${notCreated}: fetching ${origin} took too long. Check the connection, then retry.`,
         retryable: true,
       }
     case "no_default_branch":
       return {
-        text: `${notCreated(folder)}: ${originOf(folder)} has no main, master or default branch to start from. ${noDefaultBranchThen}`,
+        text: `${notCreated}: ${origin} has no main, master or default branch to start from. ${noDefaultBranchThen}`,
         retryable: false,
       }
     case "not_a_worktree":
@@ -97,10 +95,10 @@ export const pickWorkingFolderFailure = (error: unknown): ActionFailure => {
     return { text: "The agent is working. Pick a folder once it stops.", retryable: true }
   }
   if (isTag<WorktreeNotCreated>(error, "WorktreeNotCreated")) {
-    const notCreated = error as WorktreeNotCreated
-    return notCreated.reason === "not_a_worktree"
+    const failure = error as WorktreeNotCreated
+    return failure.reason === "not_a_worktree"
       ? { text: "This worktree no longer exists. Pick another folder.", retryable: false }
-      : worktreeFailure(notCreated, "Pick another folder.")
+      : worktreeFailure(failure, "Pick another folder.")
   }
   return { text: "The working folder was not changed.", retryable: true }
 }

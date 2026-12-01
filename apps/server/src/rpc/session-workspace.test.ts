@@ -155,7 +155,7 @@ test("when one worktree cannot be created, no folder is left and the message is 
   expect(git(apiApp, "worktree", "list", "--porcelain").match(/^worktree /gm)).toHaveLength(1)
 })
 
-test("a repository whose origin cannot be fetched is named in the error and the transcript", async () => {
+test("a project folder whose origin cannot be fetched is named in the error and the transcript", async () => {
   const broken = join(root, "broken")
   repository(broken)
   git(broken, "remote", "add", "origin", join(root, "missing.git"))
