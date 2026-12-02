@@ -449,12 +449,12 @@ const continueHere = () =>
 test("a session whose worktree was deleted shows the working folder picker instead of the text field", async () => {
   const server = await mountDeletedFolderSession()
 
-  await expect.element(page.getByText("Where should the agent continue?")).toBeVisible()
+  await expect.element(page.getByText(/Where should the agent continue\?/)).toBeVisible()
   await expect.element(page.getByRole("textbox", { name: "Message" })).not.toBeInTheDocument()
   await expect
     .element(page.getByTestId("session-location"))
     .toHaveTextContent("Worktree deletedivin/3f2a9c1e")
-  await expect.element(page.getByRole("radio", { name: /Current checkout/ })).toBeChecked()
+  await expect.element(page.getByRole("radio", { name: /New worktree/ })).toBeChecked()
   await expect.element(page.getByRole("radio", { name: /docs\/adr/ })).toBeVisible()
 
   await page.getByTestId("pick-working-folder").getByText("docs/adr").click()
@@ -471,31 +471,33 @@ test("a working session whose worktree was deleted keeps its composer, and offer
   const server = await mountDeletedFolderSession({ status: "working" })
 
   await expect.element(page.getByRole("textbox", { name: "Message" })).toBeVisible()
-  await expect.element(page.getByText("Where should the agent continue?")).not.toBeInTheDocument()
+  await expect.element(page.getByText(/Where should the agent continue\?/)).not.toBeInTheDocument()
   await expect
     .element(page.getByTestId("session-location"))
     .toHaveTextContent("Worktree deletedivin/3f2a9c1e")
 
   server.setStatus("s1", "idle")
 
-  await expect.element(page.getByText("Where should the agent continue?")).toBeVisible()
+  await expect.element(page.getByText(/Where should the agent continue\?/)).toBeVisible()
 })
 
 test("the working folder picker is answered from the keyboard", async () => {
   const server = await mountDeletedFolderSession()
 
-  await expect.element(page.getByRole("radio", { name: /Current checkout/ })).toHaveFocus()
+  await expect.element(page.getByRole("radio", { name: /New worktree/ })).toHaveFocus()
   await userEvent.keyboard("{ArrowDown}")
-  await expect.element(continueHere()).toHaveTextContent("Create and continue")
+  await expect.element(continueHere()).toHaveTextContent("Continue here")
   await userEvent.keyboard("{Enter}")
 
   await expect.element(page.getByRole("textbox", { name: "Message" })).toBeVisible()
-  expect(server.pickedFolders).toEqual([{ kind: "new_worktree" }])
+  expect(server.pickedFolders).toEqual([{ kind: "checkout" }])
 })
 
-test("a working folder picker with many worktrees scrolls its list in a short window and leaves the window still", async () => {
+test("a working folder picker with many worktrees scrolls its choices and leaves the window still", async () => {
   await mountDeletedFolderSession({ extraWorktrees: 30 })
 
+  await expect.element(page.getByRole("radio", { name: /feat\/29/ })).not.toBeInTheDocument()
+  await page.getByRole("button", { name: "+29 more" }).click()
   await expect.element(page.getByRole("radio", { name: /feat\/29/ })).toBeInTheDocument()
   expect(continueHere().element().getBoundingClientRect().bottom).toBeLessThanOrEqual(600)
   const root = document.scrollingElement!
@@ -504,7 +506,7 @@ test("a working folder picker with many worktrees scrolls its list in a short wi
   expect(list.scrollHeight).toBeGreaterThan(list.clientHeight)
 
   page
-    .getByRole("radio", { name: /Current checkout/ })
+    .getByRole("radio", { name: /New worktree/ })
     .element()
     .focus()
   for (let n = 0; n < 6; n++) await userEvent.keyboard("{ArrowDown}")

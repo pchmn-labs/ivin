@@ -852,6 +852,7 @@ try {
   await window.getByText("Where should the agent continue?").waitFor()
   await window.waitForTimeout(300)
   await shoot("worktree-deleted-picker")
+  await window.getByText("Current checkout", { exact: true }).click()
   await window.getByRole("button", { name: "Continue here" }).click()
   await window.getByRole("textbox", { name: "Message" }).waitFor()
   // A repository git cannot read: the lists and the status fail instead of showing nothing.
