@@ -176,7 +176,9 @@ export const inlineCodeTarget = (
   workingFolder: string,
   files: ListedFiles,
   checked: CheckedFiles = NOTHING_CHECKED,
+  commandNames: ReadonlySet<string> = new Set(),
 ): InlineCodeTarget => {
+  if (commandNames.has(code)) return CODE
   const target = pathPart(code)
   const link = target === null ? NONE : fileLink(code, workingFolder)
   if (target !== null && link.kind !== "none") {

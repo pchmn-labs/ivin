@@ -1,6 +1,7 @@
 import { useAtomSet } from "@effect/atom-react"
 import type { MarkdownProps } from "@ivin/plugin-api/ui"
 import { useAtomValue } from "@effect/atom-react"
+import { AsyncResult } from "effect/reactivity"
 import { createContext, useContext, useMemo, type ComponentProps, type MouseEvent } from "react"
 import { defaultUrlTransform, type ExtraProps } from "react-markdown"
 import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
@@ -10,6 +11,7 @@ import {
   type MarkdownLinkRendering,
   type MarkdownTextReferences,
 } from "../../../core/components/markdown/markdown.tsx"
+import { agentCommandsOf } from "../../session/atoms/list-agent-commands.ts"
 import { textReferencePatternsAtom } from "../../plugin/atoms/contributions.ts"
 import { MarkdownTextReference, ReferenceSession } from "../../transcript/ui/text-reference.tsx"
 import { imageViewerAtom } from "../../transcript/atoms/image-viewer.ts"
@@ -122,10 +124,18 @@ function LinkedMarkdown({ text, sessionId }: { text: string; sessionId: string }
   const openViewer = useAtomSet(imageViewerAtom)
   const openImage = (src: string, alt: string) =>
     openViewer({ sessionId, images: "markdown", src, alt })
+  const commands = useAtomValue(agentCommandsOf(sessionId))
+  const commandNames = useMemo(
+    () =>
+      new Set(
+        AsyncResult.isSuccess(commands) ? commands.value?.map((command) => `/${command.name}`) : [],
+      ),
+    [commands],
+  )
   const targetOf = (code: string): InlineCodeTarget =>
     workingFolder === undefined
       ? { kind: "code" }
-      : inlineCodeTarget(code, workingFolder, files, checked)
+      : inlineCodeTarget(code, workingFolder, files, checked, commandNames)
   return (
     <LinksContext.Provider value={{ targetOf, openLink, openImage }}>
       <ReferenceSession.Provider value={sessionId}>
