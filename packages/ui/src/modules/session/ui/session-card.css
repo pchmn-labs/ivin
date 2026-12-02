@@ -130,6 +130,10 @@
   padding: var(--iv-space-2) 0 10px;
 }
 
+.iv-session-card .iv-list-row__below {
+  padding: 0 var(--iv-space-3) var(--iv-space-2);
+}
+
 .iv-session-card .iv-list-row__actions {
   position: absolute;
   top: var(--iv-space-1);
