@@ -1,7 +1,7 @@
 import { PathOutsideWorkingFolder } from "@ivin/contracts/file"
 import { Effect } from "effect"
 import { Git } from "../../worktree/usecases/git.ts"
-import { relativeNames } from "../rules/folder-path.ts"
+import { relativeNames } from "../../../shared/rules/folder-path.ts"
 import { repositoryOfPath, sessionRoot } from "./repositories.ts"
 import { gitFailed } from "./git-failed.ts"
 import { changesOf } from "./list-changes.ts"

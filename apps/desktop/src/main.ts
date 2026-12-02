@@ -12,7 +12,7 @@ import {
   type UtilityProcess,
 } from "electron"
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
-import { mkdir, stat, writeFile } from "node:fs/promises"
+import { lstat, mkdir, stat, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { delimiter, dirname, isAbsolute, join } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -35,6 +35,7 @@ import {
   SERVER_STATE,
   OPEN_PATH,
   SHOW_IN_FOLDER,
+  TRASH_PATH,
   UPDATE_STATE,
   WINDOW_LAYOUT,
 } from "./channels.ts"
@@ -406,19 +407,19 @@ ipcMain.handle(OPEN_SETTINGS_FILE, async () => {
   return failure === "" ? null : `could not open ${file}: ${failure}`
 })
 
-// Null when `path` is an absolute path to an existing file.
-const fileProblem = async (path: unknown): Promise<string | null> => {
+// Null when `path` is an absolute path to an existing file, or to a folder when `folders` is set.
+const fileProblem = async (path: unknown, folders = false): Promise<string | null> => {
   if (typeof path !== "string" || !isAbsolute(path))
     return "Could not open the file: its path is not absolute."
-  const isFile = await stat(path).then(
-    (entry) => entry.isFile(),
+  const found = await stat(path).then(
+    (entry) => entry.isFile() || (folders && entry.isDirectory()),
     () => false,
   )
-  return isFile ? null : `Could not open ${path}: it is not a file that exists.`
+  return found ? null : `Could not open ${path}: it is not a file that exists.`
 }
 
 ipcMain.handle(SHOW_IN_FOLDER, async (_event, path: string) => {
-  const problem = await fileProblem(path)
+  const problem = await fileProblem(path, true)
   if (problem === null) shell.showItemInFolder(path)
   return problem
 })
@@ -428,6 +429,21 @@ ipcMain.handle(OPEN_PATH, async (_event, path: string) => {
   if (problem !== null) return problem
   const failure = await shell.openPath(path)
   return failure === "" ? null : `could not open ${path}: ${failure}`
+})
+
+ipcMain.handle(TRASH_PATH, async (_event, path: unknown) => {
+  if (typeof path !== "string" || !isAbsolute(path))
+    return "Could not move to the trash: the path is not absolute."
+  // lstat, so a symlink is trashed itself and a dangling one still counts.
+  const found = await lstat(path).then(
+    () => true,
+    () => false,
+  )
+  if (!found) return `Could not move ${path} to the trash: it does not exist.`
+  return shell.trashItem(path).then(
+    () => null,
+    (error: unknown) => String(error),
+  )
 })
 
 void app.whenReady().then(() => {

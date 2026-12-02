@@ -17,6 +17,7 @@ import {
   SERVER_STATE,
   OPEN_PATH,
   SHOW_IN_FOLDER,
+  TRASH_PATH,
   UPDATE_STATE,
   WINDOW_LAYOUT,
 } from "./channels.ts"
@@ -41,6 +42,7 @@ contextBridge.exposeInMainWorld("ivin", {
   devBuild: process.argv.includes(DEV_BUILD_ARGUMENT),
   showInFolder: (path: string): Promise<string | null> => ipcRenderer.invoke(SHOW_IN_FOLDER, path),
   openPath: (path: string): Promise<string | null> => ipcRenderer.invoke(OPEN_PATH, path),
+  trashPath: (path: string): Promise<string | null> => ipcRenderer.invoke(TRASH_PATH, path),
   getServerState: (): Promise<unknown> => ipcRenderer.invoke(GET_SERVER_STATE),
   restartServer: (): Promise<void> => ipcRenderer.invoke(RESTART_SERVER),
   onServerState: (listener: (state: unknown) => void): (() => void) => {

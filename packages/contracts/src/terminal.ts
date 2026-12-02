@@ -1,5 +1,6 @@
 import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
+import { PathOutsideWorkingFolder } from "./file.ts"
 import { ProjectNotTrusted } from "./project.ts"
 import { SessionNotFound, WorkingFolderDeleted } from "./session.ts"
 
@@ -38,15 +39,32 @@ export class TerminalNotFound extends Schema.TaggedError<TerminalNotFound>()("Te
   terminalId: Schema.String,
 }) {}
 
+// `path` as the client sent it, relative to the session's working folder; it is no folder, or gone.
+export class TerminalFolderNotFound extends Schema.TaggedError<TerminalFolderNotFound>()(
+  "TerminalFolderNotFound",
+  { sessionId: Schema.String, path: Schema.String },
+) {}
+
 const TerminalSize = { cols: Schema.Int, rows: Schema.Int }
 
 export const TerminalRpcs = RpcGroup.make(
-  // Starts the user's login shell in the session's working folder. A shell that cannot start
+  // Starts the user's login shell in the session's working folder, or in `folder` inside it
+  // (relative; `..` and a symlink out of the working folder are refused). A shell that cannot start
   // turns the terminal `failed` a moment later, through `terminal.watch`.
   Rpc.make("terminal.open", {
-    payload: { sessionId: Schema.String, ...TerminalSize },
+    payload: {
+      sessionId: Schema.String,
+      folder: Schema.optionalKey(Schema.String),
+      ...TerminalSize,
+    },
     success: Terminal,
-    error: Schema.Union([SessionNotFound, WorkingFolderDeleted, ProjectNotTrusted]),
+    error: Schema.Union([
+      SessionNotFound,
+      WorkingFolderDeleted,
+      ProjectNotTrusted,
+      PathOutsideWorkingFolder,
+      TerminalFolderNotFound,
+    ]),
   }),
   // Starts a new shell in an exited or failed terminal's folder; a running one is left as it is.
   Rpc.make("terminal.restart", {

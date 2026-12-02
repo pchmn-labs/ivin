@@ -4,7 +4,7 @@ import { Effect } from "effect"
 import { SessionStore } from "../../session/usecases/session-store.ts"
 import { Git } from "../../worktree/usecases/git.ts"
 import { sortEntries } from "../rules/folder-entries.ts"
-import { isWithin, relativeNames } from "../rules/folder-path.ts"
+import { isWithin, relativeNames } from "../../../shared/rules/folder-path.ts"
 import { FolderReader } from "./folder-reader.ts"
 import { folderOfNames, projectFoldersOf } from "./repositories.ts"
 

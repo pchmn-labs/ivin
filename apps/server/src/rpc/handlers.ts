@@ -17,6 +17,7 @@ import { watchReviewComments } from "../modules/review-comment/usecases/watch-re
 import { getShellInstall } from "../modules/cli/usecases/get-shell-install.ts"
 import { installInShell } from "../modules/cli/usecases/install-in-shell.ts"
 import { layerFsFileReader } from "../modules/file/adapters/fs-file-reader.ts"
+import { layerFsFileEntries } from "../modules/file/adapters/fs-file-entries.ts"
 import { layerFsFileWriter } from "../modules/file/adapters/fs-file-writer.ts"
 import { layerFsFolderReader } from "../modules/file/adapters/fs-folder-reader.ts"
 import { layerFsFolderWatcher } from "../modules/file/adapters/fs-folder-watcher.ts"
@@ -37,6 +38,12 @@ import {
 } from "../modules/file/usecases/list-committed-changes.ts"
 import { readCommittedDiff } from "../modules/file/usecases/read-committed-diff.ts"
 import { discardChanges } from "../modules/file/usecases/discard-changes.ts"
+import {
+  copyEntry,
+  createFile,
+  createFolder,
+  moveEntry,
+} from "../modules/file/usecases/change-entries.ts"
 import { writeFile } from "../modules/file/usecases/write-file.ts"
 import { logFailure } from "../modules/log/usecases/log-error.ts"
 import { writeError } from "../modules/log/usecases/write-error.ts"
@@ -196,6 +203,7 @@ export const layerServicesWith = (sessionRuns: typeof layerSessionRuns) =>
         layerFsFolderWatcher,
         layerFsFileReader,
         layerFsFileWriter,
+        layerFsFileEntries,
         layerSqliteSessionStore,
         layerSqliteTabStore,
         layerSqliteTranscriptStore,
@@ -337,7 +345,8 @@ export const handlers = Rpcs.toLayer(
           Effect.orElseSucceed(() => null),
         ),
       "worktree.listBranches": ({ projectPath }) => listBranches(projectPath),
-      "terminal.open": ({ sessionId, cols, rows }) => openTerminal(sessionId, cols, rows),
+      "terminal.open": ({ sessionId, folder, cols, rows }) =>
+        openTerminal(sessionId, cols, rows, folder),
       "terminal.restart": ({ terminalId, cols, rows }) => restartTerminal(terminalId, cols, rows),
       "terminal.write": ({ terminalId, data }) => writeTerminal(terminalId, data),
       "terminal.resize": ({ terminalId, cols, rows }) => resizeTerminal(terminalId, cols, rows),
@@ -367,6 +376,10 @@ export const handlers = Rpcs.toLayer(
       "file.watch": ({ sessionId }) => watchFolder(sessionId),
       "file.writeFile": ({ sessionId, path, text, expectedVersion }) =>
         writeFile(sessionId, path, text, expectedVersion),
+      "file.createFile": ({ sessionId, path }) => createFile(sessionId, path),
+      "file.createFolder": ({ sessionId, path }) => createFolder(sessionId, path),
+      "file.move": ({ sessionId, from, to }) => moveEntry(sessionId, from, to),
+      "file.copy": ({ sessionId, from, to }) => copyEntry(sessionId, from, to),
       "transcript.getItems": ({ sessionId, position, before, after }) =>
         getItems(sessionId, position, before, after),
       "transcript.watchItems": ({ sessionId, before }) => watchItems(sessionId, before),

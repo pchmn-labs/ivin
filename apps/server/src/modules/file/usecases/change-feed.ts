@@ -1,7 +1,7 @@
 import type { FolderChange } from "@ivin/contracts/file"
 import { Context, Effect, Fiber, Layer, type Scope, Stream } from "effect"
 import { type ChangeListing, Git, type GitError } from "../../worktree/usecases/git.ts"
-import { isWithin } from "../rules/folder-path.ts"
+import { isWithin } from "../../../shared/rules/folder-path.ts"
 import { ancestorsOf, isGitStateChange, isIgnoreFile, isUnderGit } from "../rules/watched-paths.ts"
 import { FolderReader } from "./folder-reader.ts"
 import { SharedFolderWatch } from "./shared-folder-watch.ts"

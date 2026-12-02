@@ -1,9 +1,9 @@
 import type { WorkingFolderChoice } from "@ivin/contracts/session"
 import type { HarnessOutput } from "@ivin/contracts/transcript"
 import { Effect, Layer, Stream } from "effect"
-import { existsSync, mkdtempSync, realpathSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, symlinkSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { beforeEach, expect, test, vi } from "vitest"
 import { WorktreeCleanup } from "../modules/session/usecases/worktree-cleanup.ts"
 import { TerminalLaunchOf } from "../modules/terminal/usecases/terminal-launch.ts"
@@ -51,8 +51,8 @@ const newSession = (client: Client, path = folder) =>
     return id
   })
 
-const openTerminal = (client: Client, sessionId: string, cols = 80, rows = 24) =>
-  client["terminal.open"]({ sessionId, cols, rows })
+const openTerminal = (client: Client, sessionId: string, cols = 80, rows = 24, folder?: string) =>
+  client["terminal.open"]({ sessionId, cols, rows, ...(folder === undefined ? {} : { folder }) })
 
 const screenWith = (client: Client, terminalId: string, expected: RegExp) =>
   client["terminal.output"]({ terminalId }).pipe(
@@ -260,6 +260,30 @@ test("a terminal is refused in a folder outside a trusted project", async () => 
   )
 
   expect(error._tag).toBe("ProjectNotTrusted")
+})
+
+test("a terminal opens in a folder inside the working folder, and refuses one outside it", async () => {
+  mkdirSync(join(folder, "inside"), { recursive: true })
+  mkdirSync(join(dirname(folder), "outside-of-folder"), { recursive: true })
+  symlinkSync(join(dirname(folder), "outside-of-folder"), join(folder, "escape"))
+
+  const results = await withServer((client) =>
+    Effect.gen(function* () {
+      const sessionId = yield* newSession(client)
+      const opened = yield* openTerminal(client, sessionId, 80, 24, "inside")
+      const refused = yield* Effect.forEach(["../outside-of-folder", "escape", "/tmp"], (path) =>
+        openTerminal(client, sessionId, 80, 24, path).pipe(Effect.flip),
+      )
+      const missing = yield* openTerminal(client, sessionId, 80, 24, "nope").pipe(Effect.flip)
+      return { opened: opened.folder, refused: refused.map((e) => e._tag), missing: missing._tag }
+    }),
+  )
+
+  expect(results).toEqual({
+    opened: realpathSync(join(folder, "inside")),
+    refused: Array(3).fill("PathOutsideWorkingFolder"),
+    missing: "TerminalFolderNotFound",
+  })
 })
 
 test("closing a project closes its terminals", async () => {
