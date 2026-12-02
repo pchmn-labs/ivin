@@ -130,8 +130,8 @@
   padding: var(--iv-space-2) 0 10px;
 }
 
-.iv-session-card .iv-list-row__below {
-  padding: 0 var(--iv-space-3) var(--iv-space-2);
+.iv-session-card .iv-list-row:has(> .iv-list-row__line .iv-list-row__body) > .iv-list-row__below {
+  padding: 0 var(--iv-space-3) var(--iv-space-1);
 }
 
 .iv-session-card .iv-list-row__actions {
