@@ -22,6 +22,7 @@ import { gitMarks } from "../rules/git-marks.ts"
 import { ancestorsOf } from "../rules/paths.ts"
 import { NOTHING_OPEN, treeKey, type PluginState } from "../rules/plugin-state.ts"
 import { treeRows } from "../rules/tree-rows.ts"
+import { useEntryActions } from "../hooks/use-entry-actions.ts"
 import { FilteredContent } from "./filtered-content.tsx"
 import { FolderContent } from "./folder-content.tsx"
 import { FolderRow } from "./folder-row.tsx"
@@ -106,6 +107,25 @@ export function FolderTreeView({ session, state }: { session: Session; state: Pl
     }
   }, [state])
 
+  const openFolder = (path: string) => {
+    if (latest.current.open.has(path)) return
+    setTree((current) => ({ ...current, open: new Set([...current.open, path]) }))
+    if (latest.current.folders.get(path)?.kind !== "listed") void load(path)
+  }
+  const rows = useMemo(() => treeRows(listedFolders(tree), tree.open, marks), [tree, marks])
+  const actions = useEntryActions({
+    session,
+    rows,
+    siblingsOf: (folder) => {
+      const listing = tree.folders.get(folder)
+      return listing?.kind === "listed" ? listing.entries : []
+    },
+    openFolder,
+    openFile: open,
+    fileOnScreen,
+    state,
+  })
+
   const toggle = (path: string) => {
     const opened = new Set(tree.open)
     if (opened.delete(path)) return setTree((current) => ({ ...current, open: opened }))
@@ -158,12 +178,12 @@ export function FolderTreeView({ session, state }: { session: Session; state: Pl
       {filter.trim() === "" ? (
         <FolderContent
           tree={tree}
-          rows={treeRows(listedFolders(tree), tree.open, marks)}
           load={(path) => void load(path)}
           toggle={toggle}
           openFailure={openFailure}
           open={open}
-          revealId={fileOnScreen}
+          revealId={actions.revealId ?? fileOnScreen}
+          actions={actions}
         />
       ) : (
         <FilteredContent

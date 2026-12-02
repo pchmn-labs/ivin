@@ -23,3 +23,6 @@ export const fileOpeningItems = (
         { label: "Open with default app", icon: "external-link", onSelect: open },
         { label: showInFolderLabel(platform), icon: "folder-open", onSelect: show },
       ]
+
+export const trashName = (platform: string): string =>
+  platform === "win32" ? "the Recycle Bin" : "the Trash"

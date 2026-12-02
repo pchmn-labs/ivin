@@ -2,7 +2,7 @@ import { FileChangedOnDisk, FileNotWritten, PathOutsideWorkingFolder } from "@iv
 import { SessionNotFound } from "@ivin/contracts/session"
 import { Effect } from "effect"
 import { SessionStore } from "../../session/usecases/session-store.ts"
-import { isWithin, relativeNames } from "../rules/folder-path.ts"
+import { isWithin, relativeNames } from "../../../shared/rules/folder-path.ts"
 import { contentVersion } from "./content-version.ts"
 import { FileReader } from "./file-reader.ts"
 import { FileWriter } from "./file-writer.ts"

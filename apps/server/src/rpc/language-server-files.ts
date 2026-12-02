@@ -1,5 +1,5 @@
 import { Effect, Layer, Stream } from "effect"
-import { relativeNames } from "../modules/file/rules/folder-path.ts"
+import { relativeNames } from "../shared/rules/folder-path.ts"
 import { ChangeFeed } from "../modules/file/usecases/change-feed.ts"
 import { FolderReader } from "../modules/file/usecases/folder-reader.ts"
 import { folderOfNames } from "../modules/file/usecases/repositories.ts"

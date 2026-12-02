@@ -1,6 +1,6 @@
 import { PathOutsideWorkingFolder, type FileDiff } from "@ivin/contracts/file"
 import { Effect } from "effect"
-import { relativeNames } from "../rules/folder-path.ts"
+import { relativeNames } from "../../../shared/rules/folder-path.ts"
 import { committedChangesIn } from "./list-committed-changes.ts"
 import { diffAmong } from "./read-diff.ts"
 import { repositoryOfPath, sessionRoot } from "./repositories.ts"

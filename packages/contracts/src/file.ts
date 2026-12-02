@@ -89,6 +89,13 @@ export class FileNotWritten extends Schema.TaggedError<FileNotWritten>()("FileNo
   reason: Schema.Literals(["missing", "unwritable"]),
 }) {}
 
+// `missing`: the entry, or the folder it goes in, is gone. `path` as the client sent it.
+export class EntryNotChanged extends Schema.TaggedError<EntryNotChanged>()("EntryNotChanged", {
+  sessionId: Schema.String,
+  path: Schema.String,
+  reason: Schema.Literals(["exists", "missing", "unwritable", "invalid_name", "into_itself"]),
+}) {}
+
 // `renamed`: a rename git sees in the index; an unstaged one is a `deleted` and an `untracked` file.
 // A conflicted file is `modified`.
 export const ChangeStatus = Schema.Literals([
@@ -177,6 +184,13 @@ export class GitFailed extends Schema.TaggedError<GitFailed>()("GitFailed", {
   sessionId: Schema.String,
   gitMessage: Schema.String,
 }) {}
+
+const EntryErrors = Schema.Union([
+  SessionNotFound,
+  WorkingFolderDeleted,
+  PathOutsideWorkingFolder,
+  EntryNotChanged,
+])
 
 export const FileRpcs = RpcGroup.make(
   // One level of a folder of the session's working folder, folders first; `path` is relative to
@@ -300,5 +314,25 @@ export const FileRpcs = RpcGroup.make(
       FileChangedOnDisk,
       FileNotWritten,
     ]),
+  }),
+  // The four calls below take paths as in `file.listFolder`, refuse the working folder itself, and
+  // change nothing when the target exists.
+  Rpc.make("file.createFile", {
+    payload: { sessionId: Schema.String, path: Schema.String },
+    error: EntryErrors,
+  }),
+  Rpc.make("file.createFolder", {
+    payload: { sessionId: Schema.String, path: Schema.String },
+    error: EntryErrors,
+  }),
+  // Renames and moves a file or folder; a symlink moves as itself.
+  Rpc.make("file.moveEntry", {
+    payload: { sessionId: Schema.String, from: Schema.String, to: Schema.String },
+    error: EntryErrors,
+  }),
+  // Copies a file or folder with what is in it; a symlink is copied as itself.
+  Rpc.make("file.copyEntry", {
+    payload: { sessionId: Schema.String, from: Schema.String, to: Schema.String },
+    error: EntryErrors,
   }),
 )

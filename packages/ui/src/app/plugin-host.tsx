@@ -86,7 +86,25 @@ import {
   folderListingFailure,
   gitStatusFailure,
 } from "../modules/file/rules/folder-listing.ts"
+import { copyEntryAtom } from "../modules/file/atoms/copy-entry.ts"
+import { createFileAtom } from "../modules/file/atoms/create-file.ts"
+import { createFolderAtom } from "../modules/file/atoms/create-folder.ts"
+import { moveEntryAtom } from "../modules/file/atoms/move-entry.ts"
+import { entryFailure } from "../modules/file/rules/entry-failure.ts"
+import { fileName } from "../modules/file/rules/file-name.ts"
+import {
+  desktopPlatform,
+  moveToTrash,
+  showInFolder,
+} from "../modules/file/adapters/show-in-folder.ts"
+import {
+  absoluteFilePath,
+  showInFolderLabel,
+  trashName,
+} from "../modules/file/rules/show-in-folder.ts"
 import { subViewsOf } from "../modules/tab/atoms/list-sub-views.ts"
+import { writeErrorAtom } from "../modules/log/atoms/write-error.ts"
+import { errorReport } from "../modules/log/rules/error-report.ts"
 import { runOpenView } from "../modules/view/atoms/open-view.ts"
 import {
   openDiffFailure,
@@ -192,6 +210,27 @@ const useWorkingFolderOf = (sessionId: string) => useOpenSession(sessionId)?.wor
 // The session may belong to another project than the one on screen, from the Working panel.
 const useSessionProjectPath = (sessionId: string) =>
   useOpenSession(sessionId)?.projectPath ?? NO_PROJECT
+
+// Runs a desktop action on an entry of the session's working folder; its own message goes to the log.
+const useDesktopEntry = () => {
+  const sessions = useAtomValue(openSessionsAtom)
+  const writeError = useAtomSet(writeErrorAtom)
+  if (desktopPlatform() === undefined) return null
+  return async (
+    sessionId: string,
+    path: string,
+    action: string,
+    run: (absolutePath: string) => Promise<string | null>,
+    failure: ActionFailure,
+  ): Promise<ActionFailure | undefined> => {
+    const folder = sessions.find((s) => s.id === sessionId)?.workingFolder
+    if (folder === undefined) return failure
+    const problem = await run(absoluteFilePath(folder, path))
+    if (problem === null) return undefined
+    writeError(errorReport(action, new Error(problem)))
+    return failure
+  }
+}
 
 const failureOf = <A,>(
   exit: Exit.Exit<A, unknown>,
@@ -379,6 +418,52 @@ const host: UiHost = {
       [registry],
     )
   },
+  useCreateEntry: () => {
+    const createFile = useAtomSet(createFileAtom, { mode: "promiseExit" })
+    const createFolder = useAtomSet(createFolderAtom, { mode: "promiseExit" })
+    return async (sessionId, path, kind) =>
+      failureOf(await (kind === "file" ? createFile : createFolder)({ sessionId, path }), (error) =>
+        entryFailure(error, { kind: "create", path, entry: kind }),
+      )
+  },
+  useMoveEntry: () => {
+    const move = useAtomSet(moveEntryAtom, { mode: "promiseExit" })
+    return async (sessionId, from, to) =>
+      failureOf(await move({ sessionId, from, to }), (error) =>
+        entryFailure(error, { kind: "move", from, to }),
+      )
+  },
+  useCopyEntry: () => {
+    const copy = useAtomSet(copyEntryAtom, { mode: "promiseExit" })
+    return async (sessionId, from, to) =>
+      failureOf(await copy({ sessionId, from, to }), (error) =>
+        entryFailure(error, { kind: "copy", from, to }),
+      )
+  },
+  useTrashEntry: () => {
+    const onDesktop = useDesktopEntry()
+    const platform = desktopPlatform()
+    if (onDesktop === null || platform === undefined) return null
+    return (sessionId, path) =>
+      onDesktop(sessionId, path, "Move to trash", moveToTrash, {
+        text: `Couldn't move “${fileName(path)}” to ${trashName(platform)}. Check that it still exists and that you may delete it, then retry.`,
+        retryable: true,
+      })
+  },
+  useRevealEntry: () => {
+    const onDesktop = useDesktopEntry()
+    const platform = desktopPlatform()
+    if (onDesktop === null || platform === undefined) return null
+    const label = showInFolderLabel(platform)
+    return {
+      label,
+      reveal: (sessionId, path) =>
+        onDesktop(sessionId, path, label, showInFolder, {
+          text: `“${fileName(path)}” could not be shown: it no longer exists.`,
+          retryable: false,
+        }),
+    }
+  },
   useListFiles: () => {
     const registry = useContext(RegistryContext)
     return useCallback(
@@ -480,8 +565,12 @@ const host: UiHost = {
   useTerminal: (sessionId, terminalId) => useAtomValue(terminalsOf(sessionId).item(terminalId)),
   useOpenTerminal: () => {
     const open = useAtomSet(openTerminalAtom, { mode: "promiseExit" })
-    return async (sessionId) => {
-      const exit = await open({ sessionId, ...DEFAULT_TERMINAL_SIZE })
+    return async (sessionId, folder) => {
+      const exit = await open({
+        sessionId,
+        ...(folder !== undefined && folder !== "" && { folder }),
+        ...DEFAULT_TERMINAL_SIZE,
+      })
       return Exit.isSuccess(exit)
         ? { terminal: exit.value }
         : { failure: openTerminalFailure(Cause.squash(exit.cause)) }

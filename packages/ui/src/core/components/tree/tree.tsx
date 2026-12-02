@@ -7,7 +7,7 @@ import {
 import { useTree } from "@headless-tree/react/react-compiler"
 import { useAtomValue } from "@effect/atom-react"
 import { useVirtualizer } from "@tanstack/react-virtual"
-import type { TreeProps, TreeRow, TreeRowStatus } from "@ivin/plugin-api/ui"
+import type { MenuItem, TreeEdit, TreeProps, TreeRow, TreeRowStatus } from "@ivin/plugin-api/ui"
 import {
   useEffect,
   useId,
@@ -17,6 +17,7 @@ import {
   useState,
   type KeyboardEvent,
   type MouseEvent,
+  type ReactElement,
 } from "react"
 import { useCommandHandlers } from "../../../modules/command/hooks/use-command-handler.ts"
 import { isMac } from "../../../modules/keybinding/adapters/platform.ts"
@@ -24,9 +25,10 @@ import { fileIconsAtom } from "../../../modules/plugin/atoms/contributions.ts"
 import { fileIconOf } from "../../../modules/plugin/rules/file-icon.ts"
 import { settingsAtom } from "../../../modules/setting/atoms/settings.ts"
 import { Icon } from "../icon/icon.tsx"
+import { ContextMenu } from "../menu/menu.tsx"
 import "./tree.css"
 
-export type { TreeProps, TreeRow }
+export type { TreeEdit, TreeProps, TreeRow }
 
 // One row and its padding; keep in step with `--iv-tree-row-height`.
 const ROW_HEIGHT = 24
@@ -72,6 +74,42 @@ function Name({ row }: { row: TreeRow }) {
   )
 }
 
+function NameField({ edit }: { edit: TreeEdit }) {
+  const field = useRef<HTMLInputElement>(null)
+  useLayoutEffect(() => {
+    const input = field.current
+    if (input === null) return
+    input.focus()
+    const [start, end] = edit.selection ?? [0, edit.initial.length]
+    input.setSelectionRange(start, end)
+  }, [edit.id])
+  return (
+    <input
+      ref={field}
+      className="iv-tree__field"
+      defaultValue={edit.initial}
+      aria-label={edit.label}
+      aria-invalid={edit.invalid}
+      spellCheck={false}
+      autoComplete="off"
+      onChange={(event) => edit.onChange(event.target.value)}
+      onKeyDown={(event) => {
+        // The tree's keys and the window's keybindings stay out of the field.
+        event.stopPropagation()
+        if (event.key === "Enter") {
+          event.preventDefault()
+          edit.onSubmit(event.currentTarget.value, "enter")
+        } else if (event.key === "Escape") {
+          event.preventDefault()
+          edit.onCancel()
+        }
+      }}
+      onBlur={(event) => edit.onSubmit(event.currentTarget.value, "blur")}
+      onClick={(event) => event.stopPropagation()}
+    />
+  )
+}
+
 interface Structure {
   readonly byId: ReadonlyMap<string, TreeRow>
   readonly children: ReadonlyMap<string, ReadonlyArray<string>>
@@ -107,6 +145,11 @@ export function Tree({
   onToggle,
   onOpen,
   revealId = null,
+  contextMenu,
+  onSelectionChange,
+  onFocusChange,
+  edit = null,
+  footer,
   "data-testid": testId,
 }: TreeProps) {
   const domId = useId()
@@ -121,6 +164,7 @@ export function Tree({
   const [hasFocus, setHasFocus] = useState(false)
   // No row looks active until the tree takes the focus or a row is clicked.
   const [engaged, setEngaged] = useState(false)
+  const [menuItems, setMenuItems] = useState<ReadonlyArray<MenuItem>>([])
 
   const structure = useMemo(() => structureOf(rows), [rows])
   const latest = useRef(structure)
@@ -185,6 +229,42 @@ export function Tree({
     list.current?.style.setProperty("--iv-tree-before", `${before}px`)
     list.current?.style.setProperty("--iv-tree-after", `${after}px`)
   }, [before, after])
+
+  const selectedIds = tree.getState().selectedItems ?? []
+  const reportedSelection = useRef<ReadonlyArray<string>>([])
+  useEffect(() => {
+    const last = reportedSelection.current
+    if (last.length === selectedIds.length && last.every((id, i) => id === selectedIds[i])) return
+    reportedSelection.current = selectedIds
+    onSelectionChange?.(selectedIds)
+  })
+
+  const editId = edit?.id ?? null
+  useEffect(() => {
+    if (editId === null) return
+    const index = items.findIndex((item) => item.getId() === editId)
+    if (index !== -1) virtualizer.scrollToIndex(index)
+  }, [editId])
+  const wasEditing = useRef(false)
+  useEffect(() => {
+    // The field took the focus from the tree; Enter or Escape gives it back.
+    if (wasEditing.current && editId === null && document.activeElement === document.body)
+      list.current?.focus()
+    wasEditing.current = editId !== null
+  }, [editId])
+
+  const openMenuAt = (target: EventTarget) => {
+    if (contextMenu === undefined) return
+    const rowId = (target as Element).closest<HTMLElement>("[data-row-id]")?.dataset.rowId
+    if (rowId === undefined) return setMenuItems(contextMenu([]))
+    const selected = tree.getState().selectedItems ?? []
+    if (selected.includes(rowId)) return setMenuItems(contextMenu(selected))
+    setEngaged(true)
+    tree.getItemInstance(rowId).setFocused()
+    tree.setSelectedItems([rowId])
+    anchorAt(rowId)
+    setMenuItems(contextMenu([rowId]))
+  }
 
   const rowDomId = (index: number) => `${domId}-${index}`
   // Internal to the library.
@@ -304,63 +384,94 @@ export function Tree({
       data-folder-icons={folderIcons || undefined}
       data-testid={testId}
     >
-      <div className="iv-tree__list" ref={scroller}>
+      <TreeMenu items={contextMenu === undefined ? null : menuItems}>
         <div
-          {...tree.getContainerProps(label)}
-          ref={list}
-          className="iv-tree__rows"
-          tabIndex={0}
-          aria-multiselectable
-          {...(engaged &&
-            focused !== undefined && { "aria-activedescendant": rowDomId(focusedIndex) })}
-          onKeyDown={typeAhead}
-          onFocus={() => {
-            setHasFocus(true)
-            setEngaged(true)
+          className="iv-tree__list"
+          ref={scroller}
+          onContextMenu={(event) => {
+            // The menu's first opening sends the list a click of its own, not on a row.
+            if (event.nativeEvent.isTrusted) openMenuAt(event.target)
           }}
-          onBlur={() => setHasFocus(false)}
         >
-          {visible.map(({ index }) => {
-            const item = items[index]
-            const row = item?.getItemData()
-            if (item === undefined || row == null) return null
-            const { tabIndex: _, onClick: __, ...props } = item.getProps()
-            const folder = row.expanded !== null
-            return (
-              <div
-                key={item.getKey()}
-                {...props}
-                id={rowDomId(index)}
-                className="iv-tree__row"
-                data-active={(engaged && index === focusedIndex) || undefined}
-                data-status={row.status}
-                aria-description={statusLabel(row)}
-                onClick={(event) => onRowClick(event, item)}
-              >
-                {Array.from({ length: row.depth }, (_, level) => (
-                  <span key={level} className="iv-tree__indent" />
-                ))}
-                {row.expanded === null ? null : (
-                  <span className="iv-tree__chevron" aria-hidden>
-                    <Icon name="chevron-right" size={12} />
-                  </span>
-                )}
-                {folder && !folderIcons ? null : (
-                  <span className="iv-tree__icon" aria-hidden>
-                    {fileIconOf(fileIcons, {
-                      name: row.name,
-                      folder,
-                      open: row.expanded === true,
-                    }) ?? <Icon name={folder ? "folder" : "file"} size={14} />}
-                  </span>
-                )}
-                <Name row={row} />
-                <StatusMark row={row} />
-              </div>
-            )
-          })}
+          <div
+            {...tree.getContainerProps(label)}
+            ref={list}
+            className="iv-tree__rows"
+            tabIndex={0}
+            aria-multiselectable
+            {...(engaged &&
+              focused !== undefined && { "aria-activedescendant": rowDomId(focusedIndex) })}
+            onKeyDown={typeAhead}
+            onFocus={() => {
+              setHasFocus(true)
+              setEngaged(true)
+              onFocusChange?.(true)
+            }}
+            onBlur={() => {
+              setHasFocus(false)
+              onFocusChange?.(false)
+            }}
+          >
+            {visible.map(({ index }) => {
+              const item = items[index]
+              const row = item?.getItemData()
+              if (item === undefined || row == null) return null
+              const { tabIndex: _, onClick: __, ...props } = item.getProps()
+              const folder = row.expanded !== null
+              return (
+                <div
+                  key={item.getKey()}
+                  {...props}
+                  id={rowDomId(index)}
+                  data-row-id={row.id}
+                  className="iv-tree__row"
+                  data-active={(engaged && index === focusedIndex) || undefined}
+                  data-status={row.status}
+                  aria-description={statusLabel(row)}
+                  onClick={(event) => onRowClick(event, item)}
+                >
+                  {Array.from({ length: row.depth }, (_, level) => (
+                    <span key={level} className="iv-tree__indent" />
+                  ))}
+                  {row.expanded === null ? null : (
+                    <span className="iv-tree__chevron" aria-hidden>
+                      <Icon name="chevron-right" size={12} />
+                    </span>
+                  )}
+                  {folder && !folderIcons ? null : (
+                    <span className="iv-tree__icon" aria-hidden>
+                      {fileIconOf(fileIcons, {
+                        name: row.name,
+                        folder,
+                        open: row.expanded === true,
+                      }) ?? <Icon name={folder ? "folder" : "file"} size={14} />}
+                    </span>
+                  )}
+                  {edit !== null && edit.id === row.id ? (
+                    <NameField edit={edit} />
+                  ) : (
+                    <>
+                      <Name row={row} />
+                      <StatusMark row={row} />
+                    </>
+                  )}
+                </div>
+              )
+            })}
+          </div>
         </div>
-      </div>
+      </TreeMenu>
+      {footer != null && <div className="iv-tree__footer">{footer}</div>}
     </div>
   )
+}
+
+function TreeMenu({
+  items,
+  children,
+}: {
+  items: ReadonlyArray<MenuItem> | null
+  children: ReactElement
+}) {
+  return items === null ? children : <ContextMenu items={items}>{children}</ContextMenu>
 }

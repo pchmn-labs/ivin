@@ -7,7 +7,7 @@ import {
 import { Effect } from "effect"
 import { type CommitRange, Git } from "../../worktree/usecases/git.ts"
 import { parseDiff } from "../rules/diff.ts"
-import { relativeNames } from "../rules/folder-path.ts"
+import { relativeNames } from "../../../shared/rules/folder-path.ts"
 import { ChangeFeed } from "./change-feed.ts"
 import { repositoryOfPath, sessionRoot } from "./repositories.ts"
 import { gitFailed } from "./git-failed.ts"

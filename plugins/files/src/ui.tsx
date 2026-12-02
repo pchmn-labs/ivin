@@ -14,6 +14,7 @@ export const activate = defineUi((ctx) => {
     remembered: new Map(),
     collapseAll: new Set(),
     openGoToFile: new Set(),
+    clipboard: null,
   }
   ctx.views.register("file", {
     component: FileViewOf,
@@ -40,4 +41,20 @@ export const activate = defineUi((ctx) => {
     run: () => state.openGoToFile.forEach((run) => run()),
   })
   ctx.keybindings.add({ key: "mod+p", command: "files.goToFile" })
+  // Each runs on the Files tree's selection, handled while the tree has the focus.
+  const treeCommands: ReadonlyArray<readonly [string, string, string | null]> = [
+    ["files.newFile", "New file", null],
+    ["files.newFolder", "New folder", null],
+    ["files.rename", "Rename the selected file or folder", "f2"],
+    ["files.delete", "Move the selected files to the trash", "mod+backspace"],
+    ["files.cut", "Cut the selected files", "mod+x"],
+    ["files.copy", "Copy the selected files", "mod+c"],
+    ["files.paste", "Paste the copied files", "mod+v"],
+    ["files.copyPath", "Copy the path of the selected files", "mod+alt+c"],
+    ["files.copyRelativePath", "Copy the relative path of the selected files", "mod+alt+shift+c"],
+  ]
+  for (const [command, title, key] of treeCommands) {
+    ctx.commands.register(command, { title, run: () => undefined })
+    if (key !== null) ctx.keybindings.add({ key, command, when: "tree" })
+  }
 })

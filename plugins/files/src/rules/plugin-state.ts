@@ -1,4 +1,5 @@
 import type { Session } from "@ivin/plugin-api/ui"
+import type { EntryClipboard } from "./entry-actions.ts"
 import type { FolderTree } from "./folder-tree.ts"
 
 export interface SessionView {
@@ -17,6 +18,8 @@ export interface PluginState {
   readonly remembered: Map<string, SessionView>
   readonly collapseAll: Set<() => void>
   readonly openGoToFile: Set<() => void>
+  // What Cut or Copy took, for Paste in the same session.
+  clipboard: EntryClipboard | null
 }
 
 // A session moved to another working folder starts a new tree.
