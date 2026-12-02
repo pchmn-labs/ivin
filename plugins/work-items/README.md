@@ -1,0 +1,8 @@
+# work-items
+
+Shows a session's issues and pull requests from its `issue` and `pr` annotations, whichever namespace wrote them, so it knows no forge. It contributes two slots:
+
+- `session.badge` (`work-items/badge`): a `StatusTile` after the session's title on its sidebar row and its tab, for the lead subject pull request (open, draft, merged, closed, then the latest activity) or, with none, the lead subject issue (its icon and the tone of its state); `+N` counts the other subjects. A related item never shows there; with no subject, nothing shows.
+- `session.card` (`work-items/card`): sections of the hover card, under the session's summary. The subjects come first, pull requests then issues, one row each with no frame, drawn by the host's compact `ReferenceSummary` (time at the end of the first line), with a pull request's checks, review and merge pills, a "Reviewed" pill when the session reviewed it, a link to the forge and a button that removes it from the session. A "Related · n" section follows, with the same rows but no pills and only `#N` as the source.
+
+Annotations with the same `url` are one item: the status fields come from the one that has `state` (the forge plugin's), the rest from any (`ivin link`'s). An item is a subject when any of its annotations is one; a missing `role` is read by `roleOf` from the relation. `src/rules/work-items.ts` holds every decision: grouping, roles, which item leads, the tile's icon, tone, corner mark and pulse, and the pills. Both slots render nothing for a session with no `pr` or `issue` annotation. Removing an item removes every annotation of its URL, in any namespace, through `useRemoveAnnotation`.

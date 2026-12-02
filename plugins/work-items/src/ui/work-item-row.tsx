@@ -8,21 +8,39 @@ import {
   useRemoveAnnotation,
   type ActionFailure,
 } from "@ivin/plugin-api/ui"
-import { fallbackTitle, parsePrUrl, pillsOf, tileOf, type Pr } from "../rules/prs.ts"
+import { fallbackTitle, parseWorkItemUrl, type PillSpec, type Tile } from "../rules/work-items.ts"
 
-const sourceOf = (pr: Pr) => {
-  const parsed = parsePrUrl(pr.url)
-  return parsed === undefined ? pr.url : `${parsed.repo} · #${parsed.number}`
+interface WorkItemRowProps {
+  readonly url: string
+  readonly title?: string | undefined
+  readonly tile: Tile
+  readonly annotationIds: ReadonlyArray<string>
+  readonly activityAt?: string | undefined
+  readonly pills?: ReadonlyArray<PillSpec>
+  readonly related?: boolean | undefined
 }
 
-export function PrRow({ pr }: { pr: Pr }) {
+const sourceOf = (url: string, related: boolean) => {
+  const parsed = parseWorkItemUrl(url)
+  if (parsed === undefined) return url
+  return related ? `#${parsed.number}` : `${parsed.repo} · #${parsed.number}`
+}
+
+export function WorkItemRow({
+  url,
+  title,
+  tile,
+  annotationIds,
+  activityAt,
+  pills = [],
+  related = false,
+}: WorkItemRowProps) {
   const removeAnnotation = useRemoveAnnotation()
   const [failure, setFailure] = useState<ActionFailure | undefined>()
-  const pills = pillsOf(pr)
 
   const remove = async () => {
     setFailure(undefined)
-    for (const id of pr.annotationIds) {
+    for (const id of annotationIds) {
       const failed = await removeAnnotation(id)
       if (failed !== undefined) {
         setFailure(failed)
@@ -31,21 +49,20 @@ export function PrRow({ pr }: { pr: Pr }) {
     }
   }
 
-  const tile = tileOf([pr])
-  const at = pr.activityAt === undefined ? Number.NaN : Date.parse(pr.activityAt)
+  const at = activityAt === undefined ? Number.NaN : Date.parse(activityAt)
   return (
     <ListRow
-      href={pr.url}
+      href={url}
       body={
         <ReferenceSummary
           icon={tile.icon}
           tone={tile.tone}
           compact
           card={{
-            source: sourceOf(pr),
+            source: sourceOf(url, related),
             state: tile.label,
-            title: pr.title ?? fallbackTitle(pr.url),
-            ...(!Number.isNaN(at) && { updatedAt: { epochMilliseconds: at } }),
+            title: title ?? fallbackTitle(url),
+            ...(!related && !Number.isNaN(at) && { updatedAt: { epochMilliseconds: at } }),
           }}
         >
           {pills.length === 0

@@ -1,6 +1,16 @@
 import { expect, test } from "vitest"
-import type { PrAnnotationData } from "@ivin/plugin-api/ui"
-import { errorsOf, fallbackTitle, groupPrs, pillsOf, tileOf, type Pr } from "./prs.ts"
+import type { IssueAnnotationData, PrAnnotationData } from "@ivin/plugin-api/ui"
+import {
+  badgeOf,
+  errorsOf,
+  fallbackTitle,
+  groupIssues,
+  groupPrs,
+  pillsOf,
+  tileOf,
+  workItemsOf,
+  type Pr,
+} from "./work-items.ts"
 
 const url = (n: number) => `https://github.com/acme/shop/pull/${n}`
 
@@ -9,7 +19,19 @@ const source = (id: string, data: Partial<PrAnnotationData> & { url: string }) =
   data: { relation: "created", ...data } as PrAnnotationData,
 })
 
-const pr = (fields: Partial<Pr> = {}): Pr => ({ url: url(1), annotationIds: ["a"], ...fields })
+const pr = (fields: Partial<Pr> = {}): Pr => ({
+  url: url(1),
+  role: "subject",
+  reviewed: false,
+  annotationIds: ["a"],
+  ...fields,
+})
+
+const issueUrl = (n: number) => `https://github.com/acme/shop/issues/${n}`
+const issueSource = (id: string, data: Partial<IssueAnnotationData> & { url: string }) => ({
+  id,
+  data: { relation: "created", ...data } as IssueAnnotationData,
+})
 
 test("annotations of one url are one pull request, with the status of the one that has a state", () => {
   const [only, ...rest] = groupPrs([
@@ -92,4 +114,86 @@ test("an error shown by several pull requests is listed once", () => {
 test("a pull request with no title is named by its repository and number", () => {
   expect(fallbackTitle(url(7))).toBe("acme/shop#7")
   expect(fallbackTitle("https://example.com/x")).toBe("https://example.com/x")
+})
+
+test("an annotation with no role is related when referenced and a subject otherwise", () => {
+  const [referenced, created] = groupPrs([
+    source("a", { url: url(1), relation: "referenced" }),
+    source("b", { url: url(2), relation: "branch" }),
+  ])
+  expect(referenced?.role).toBe("related")
+  expect(created?.role).toBe("subject")
+})
+
+test("when annotations of one url disagree, subject wins", () => {
+  const [only] = groupPrs([
+    source("a", { url: url(1), relation: "referenced" }),
+    source("b", { url: url(1), relation: "referenced", role: "subject" }),
+  ])
+  expect(only?.role).toBe("subject")
+  const [issue] = groupIssues([
+    issueSource("c", { url: issueUrl(1), relation: "referenced", role: "subject" }),
+    issueSource("d", { url: issueUrl(1), relation: "referenced" }),
+  ])
+  expect(issue?.role).toBe("subject")
+})
+
+test("an explicit role beats the relation", () => {
+  const [only] = groupPrs([source("a", { url: url(1), relation: "created", role: "related" })])
+  expect(only?.role).toBe("related")
+})
+
+test("issues are grouped by url, open first, and take their fields from any annotation", () => {
+  const issues = groupIssues([
+    issueSource("a", { url: issueUrl(1), state: "completed" }),
+    issueSource("b", { url: issueUrl(2), title: "Open one", state: "open" }),
+    issueSource("c", { url: issueUrl(2), relation: "resolved" }),
+  ])
+  expect(issues.map((issue) => issue.url)).toEqual([issueUrl(2), issueUrl(1)])
+  expect(issues[0]).toMatchObject({ title: "Open one", annotationIds: ["b", "c"] })
+})
+
+const items = (prs: Parameters<typeof workItemsOf>[0], issues: Parameters<typeof workItemsOf>[1]) =>
+  badgeOf(workItemsOf(prs, issues))
+
+const issue = (fields: Partial<ReturnType<typeof groupIssues>[number]> = {}) => ({
+  url: issueUrl(1),
+  role: "subject" as const,
+  annotationIds: ["i"],
+  ...fields,
+})
+
+test("the tab shows the lead subject pull request, then the subject issue, else nothing", () => {
+  expect(items([pr({ state: "merged" })], [issue({ state: "open" })])?.tile.icon).toBe("git-merge")
+  expect(items([], [issue({ state: "open" })])?.tile).toMatchObject({
+    icon: "issue-open",
+    tone: "hue-0",
+    label: "Issue, open",
+  })
+  expect(items([], [issue({ state: "completed" })])?.tile).toMatchObject({
+    icon: "circle-check",
+    tone: "hue-3",
+  })
+  expect(items([], [issue({ state: "not_planned" })])?.tile.tone).toBe("muted")
+  expect(items([], [issue()])?.tile.icon).toBe("issue-open")
+})
+
+test("a related item never shows on the tab, and +n counts the other subjects", () => {
+  expect(items([pr({ role: "related", state: "open" })], [issue({ role: "related" })])).toBeNull()
+  expect(items([pr({ state: "open" }), pr({ role: "related" })], [issue(), issue()])?.others).toBe(
+    2,
+  )
+  expect(items([], [issue(), issue()])?.others).toBe(1)
+})
+
+test("a reviewed pull request carries a Reviewed pill, merged or not", () => {
+  expect(pillsOf(pr({ state: "merged", reviewed: true })).map((p) => p.text)).toEqual(["Reviewed"])
+  expect(
+    pillsOf(pr({ state: "open", checks: "passing", reviewed: true })).map((p) => p.text),
+  ).toEqual(["Checks passed", "Reviewed"])
+  expect(groupPrs([source("a", { url: url(1), relation: "reviewed" })])[0]?.reviewed).toBe(true)
+})
+
+test("an issue with no title is named by its repository and number", () => {
+  expect(fallbackTitle(issueUrl(7))).toBe("acme/shop#7")
 })

@@ -138,3 +138,18 @@ test("an issue takes resolved but not reviewed", async () => {
   expect(run.last.stderr).toContain("--as must be created, referenced or resolved for an issue")
   expect(run.session).toEqual([])
 }, 10_000)
+
+test("--role is stored, deduced from --as when left out, and rejects other values with exit 2", async () => {
+  const env = { IVIN_SESSION_ID: "$SESSION" }
+  const related = await link([[issue, "--as", "referenced"]], env)
+  const subject = await link([[issue, "--as", "referenced", "--role", "subject"]], env)
+  const created = await link([[url, "--as", "created"]], env)
+  const wrong = await link([[issue, "--as", "referenced", "--role", "main"]], env)
+
+  expect(related.session).toMatchObject([{ data: { role: "related" } }])
+  expect(subject.session).toMatchObject([{ data: { relation: "referenced", role: "subject" } }])
+  expect(created.session).toMatchObject([{ data: { role: "subject" } }])
+  expect(wrong.last.code).toBe(2)
+  expect(wrong.last.stderr).toContain("--role must be subject or related")
+  expect(wrong.session).toEqual([])
+}, 20_000)

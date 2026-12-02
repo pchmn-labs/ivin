@@ -22,21 +22,23 @@ Write a few words, under 60 characters, that name the work as the user would loo
 ## Link a pull request or an issue to this session
 
 ```sh
-ivin link <url> --as <relation>
+ivin link <url> --as <relation> [--role subject|related]
 ```
 
 - `<url>` is a GitHub pull request or issue (`https://<host>/<owner>/<repo>/pull/<n>`, `…/issues/<n>`) or a GitLab merge request or issue (`https://<host>/<group>/<project>/-/merge_requests/<n>`, `…/-/issues/<n>`).
 - `--as` says what this session's work did with it: `created`, `referenced` or `reviewed` for a pull request; `created`, `referenced` or `resolved` for an issue.
+- `--role` says whether it is the work of this session (`subject`) or only related to it (`related`). It defaults to `related` for `referenced` and `subject` for the other relations, so pass `--role subject` when you link in `referenced` an issue or pull request this session works on.
 
 Run it, without being asked, when:
 
 - the user asks to link a pull request, merge request or issue to this session ("link PR <url> to this session");
 - you review a pull request: `--as reviewed`;
-- the session's work is about a pull request or an issue you were pointed to, or one you mention as related: `--as referenced`;
+- the session's work is about a pull request or an issue you were pointed to: `--as referenced --role subject`;
+- you mention a pull request or an issue as related, without working on it: `--as referenced`;
 - you create a pull request or an issue, whatever the means (`gh`, `glab`, an API call): `--as created`;
 - the session's work fixes an issue: `--as resolved`.
 
-Linking the same URL again updates its relation. ivin shows the linked pull requests and issues with the session.
+Linking the same URL again updates its relation. ivin shows the subjects on the session's tab and card, and the related items under "Related" in the card.
 
 ## Attach another fact to this session
 

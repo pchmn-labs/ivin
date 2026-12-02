@@ -1,13 +1,13 @@
 {
-  "name": "@ivin/plugin-prs",
+  "name": "@ivin/plugin-work-items",
   "version": "0.0.0",
   "private": true,
   "peerDependencies": {
     "@ivin/plugin-api": "^0"
   },
   "ivin": {
-    "id": "prs",
-    "name": "Session PRs",
+    "id": "work-items",
+    "name": "Issues and pull requests",
     "ui": "src/ui.tsx"
   }
 }

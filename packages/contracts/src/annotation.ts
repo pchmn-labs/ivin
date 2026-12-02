@@ -50,11 +50,16 @@ export const forgeRelations = {
   issue: ["created", "referenced", "resolved"],
 } as const
 
+export { roleOf, type AnnotationRole } from "@ivin/plugin-api/server"
+export const annotationRoles = ["subject", "related"] as const
+const Role = Schema.Literals(annotationRoles)
+
 const count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 
 export const PrAnnotationData = Schema.Struct({
   url: forgeUrl("pr"),
   relation: Schema.Literals(forgeRelations.pr),
+  role: Schema.optionalKey(Role),
   title: Schema.optionalKey(Schema.String),
   state: Schema.optionalKey(Schema.Literals(["open", "draft", "merged", "closed"])),
   checks: Schema.optionalKey(Schema.Literals(["pending", "passing", "failing"])),
@@ -72,6 +77,11 @@ export type PrAnnotationData = typeof PrAnnotationData.Type
 export const IssueAnnotationData = Schema.Struct({
   url: forgeUrl("issue"),
   relation: Schema.Literals(forgeRelations.issue),
+  role: Schema.optionalKey(Role),
+  title: Schema.optionalKey(Schema.String),
+  state: Schema.optionalKey(Schema.Literals(["open", "completed", "not_planned"])),
+  // When the issue last changed on the forge, as an ISO date.
+  activityAt: Schema.optionalKey(Schema.String),
 })
 export type IssueAnnotationData = typeof IssueAnnotationData.Type
 
