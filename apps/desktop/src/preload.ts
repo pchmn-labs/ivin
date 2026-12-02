@@ -15,6 +15,7 @@ import {
   RPC_PORT_REPLY,
   RPC_PORT_REQUEST,
   SERVER_STATE,
+  OPEN_PATH,
   SHOW_IN_FOLDER,
   UPDATE_STATE,
   WINDOW_LAYOUT,
@@ -38,7 +39,8 @@ contextBridge.exposeInMainWorld("ivin", {
   openSettingsFile: (): Promise<string | null> => ipcRenderer.invoke(OPEN_SETTINGS_FILE),
   platform: process.platform,
   devBuild: process.argv.includes(DEV_BUILD_ARGUMENT),
-  showInFolder: (path: string): Promise<void> => ipcRenderer.invoke(SHOW_IN_FOLDER, path),
+  showInFolder: (path: string): Promise<string | null> => ipcRenderer.invoke(SHOW_IN_FOLDER, path),
+  openPath: (path: string): Promise<string | null> => ipcRenderer.invoke(OPEN_PATH, path),
   getServerState: (): Promise<unknown> => ipcRenderer.invoke(GET_SERVER_STATE),
   restartServer: (): Promise<void> => ipcRenderer.invoke(RESTART_SERVER),
   onServerState: (listener: (state: unknown) => void): (() => void) => {

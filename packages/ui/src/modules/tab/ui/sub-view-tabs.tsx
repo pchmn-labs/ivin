@@ -4,11 +4,18 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react"
 import { HarnessMark, type MarkName } from "../../../core/components/harness-mark/harness-mark.tsx"
 import { Icon } from "../../../core/components/icon/icon.tsx"
 import { ContextMenu } from "../../../core/components/menu/menu.tsx"
+import {
+  openWithDefaultApp,
+  desktopPlatform,
+  showInFolder,
+} from "../../file/adapters/show-in-folder.ts"
+import { absoluteFilePath, fileOpeningItems } from "../../file/rules/show-in-folder.ts"
+import { notify } from "../../../core/components/notification/notification-manager.ts"
 import { tabMenu, useMoveTo } from "../../view/hooks/use-move-to.ts"
 import { useViewLook } from "../../view/hooks/use-view-look.tsx"
 import { openSubViewAtom } from "../atoms/open-sub-view.ts"
 import { closeScopeOf, type CloseScope } from "../rules/close-scope.ts"
-import { pathOf, sameSubView, subViewKey } from "../rules/sub-views.ts"
+import { editedFileOf, pathOf, sameSubView, subViewKey } from "../rules/sub-views.ts"
 
 const moveFocus = (event: KeyboardEvent<HTMLDivElement>) => {
   if (event.altKey || event.metaKey || event.ctrlKey) return
@@ -62,8 +69,23 @@ function SubViewTab({
     setDraft(null)
     rename?.(name === "" ? null : name)
   }
+  const file = editedFileOf(subView)
+  const runOnFile = (action: (path: string) => Promise<string | null>) => {
+    if (file === null) return
+    void action(absoluteFilePath(workingFolder, file)).then((problem) => {
+      if (problem !== null) notify({ message: problem })
+    })
+  }
+  const fileItems =
+    file === null
+      ? []
+      : fileOpeningItems(
+          desktopPlatform(),
+          () => runOnFile(openWithDefaultApp),
+          () => runOnFile(showInFolder),
+        )
   return (
-    <ContextMenu items={tabMenu(moveTo, () => void onClose(), startRename, onCloseMany)}>
+    <ContextMenu items={tabMenu(moveTo, () => void onClose(), startRename, onCloseMany, fileItems)}>
       <div
         ref={item}
         className="iv-sub-view-card__item"

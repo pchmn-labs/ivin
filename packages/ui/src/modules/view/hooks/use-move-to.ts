@@ -48,16 +48,19 @@ export const closeManyItems = (
   { label: `Close all ${noun}`, onSelect: () => closeMany("all") },
 ]
 
-// A tab's right-click menu: Rename when the view has it, its "Move to" section, then Close.
+// A tab's right-click menu: Rename when the view has it, the file's open actions, its "Move to" section, then Close.
 export const tabMenu = (
   moveTo: ReadonlyArray<CoreMenuItem>,
   close: () => void,
   rename?: () => void,
   closeMany?: (scope: CloseScope) => void,
+  fileItems: ReadonlyArray<CoreMenuItem> = [],
 ): ReadonlyArray<CoreMenuItem> => [
   ...(rename
     ? [{ label: "Rename", icon: "pencil" as const, onSelect: rename }, "separator" as const]
     : []),
+  ...fileItems,
+  ...(fileItems.length > 0 ? ["separator" as const] : []),
   ...moveTo,
   ...(moveTo.length > 0 ? ["separator" as const] : []),
   { label: "Close", onSelect: close },

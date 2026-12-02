@@ -2,4 +2,8 @@
 export const desktopPlatform = (): string | undefined =>
   (window as { ivin?: Window["ivin"] }).ivin?.platform
 
-export const showInFolder = (path: string): Promise<void> => window.ivin.showInFolder(path)
+export const showInFolder = (path: string): Promise<string | null> =>
+  window.ivin.showInFolder(path).catch((error: unknown) => String(error))
+
+export const openWithDefaultApp = (path: string): Promise<string | null> =>
+  window.ivin.openPath(path).catch((error: unknown) => String(error))
