@@ -1,6 +1,6 @@
 import { useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { AsyncResult } from "effect/reactivity"
-import { TranscriptView } from "../../transcript/ui/transcript-view.tsx"
+import { type FirstWorktree, TranscriptView } from "../../transcript/ui/transcript-view.tsx"
 import { transcriptOf } from "../../transcript/atoms/get-items.ts"
 import { projectsAtom } from "../../project/atoms/list-projects.ts"
 import { NotificationViewport } from "../../../core/components/notification/notification.tsx"
@@ -55,11 +55,8 @@ function OpenSession({
   )
 
   const firstWorktreePending = status === "preparing_worktree" && session?.started === false
-  const firstWorktree = firstWorktreePending
-    ? "pending"
-    : status === "failed" && session?.started === false
-      ? "failed"
-      : undefined
+  const firstWorktree: FirstWorktree | undefined =
+    session?.started === false ? (firstWorktreePending ? "pending" : "none") : undefined
   // Not waiting for the transcript to load, so a new session does not open docked then jump.
   const blank =
     session !== undefined &&

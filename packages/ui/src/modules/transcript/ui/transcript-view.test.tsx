@@ -13,7 +13,7 @@ import { makeTestSession } from "../../../core/test-session.ts"
 import { PAGE_SIZE, transcriptOf } from "../atoms/get-items.ts"
 import { loadItemsBeforeAtom } from "../atoms/load-items-before.ts"
 import { fromEnd, message, scrollEvent, scroller, toolCall, userMessage } from "../test-items.ts"
-import { TranscriptView } from "./transcript-view.tsx"
+import { type FirstWorktree, TranscriptView } from "./transcript-view.tsx"
 
 // The image files the transcript asks the window to load: one per <img> it has drawn.
 const loadedImages = () =>
@@ -421,14 +421,11 @@ test.each([
   else await expect.element(card).not.toBeInTheDocument()
 })
 
-const nextFrames = () =>
-  new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-
 const worktreeSession = () => {
   const server = makeFakeServer()
   server.seedItems("s1", [userMessage(1)])
   server.sessions.set("s1", makeTestSession({ id: "s1", started: false, title: "New session" }))
-  const view = (firstWorktree: "pending" | "failed" | undefined) => (
+  const view = (firstWorktree: FirstWorktree | undefined) => (
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
       <div style={{ height: 300 }}>
         <PluginsProvider plugins={builtinPlugins}>
@@ -450,7 +447,7 @@ const worktreeSession = () => {
       cause: "creation",
       worktreesIgnored: true,
     })
-  return { view, pushFolderLine }
+  return { server, view, pushFolderLine }
 }
 
 test.each([
@@ -459,7 +456,7 @@ test.each([
 ] as const)(
   "the first message keeps its place when the session's status changes %s the worktree line arrives",
   async (_, first) => {
-    const { view, pushFolderLine } = worktreeSession()
+    const { server, view, pushFolderLine } = worktreeSession()
     const screen = await render(view("pending"))
     const question = page.getByText("question 1", { exact: true })
     await expect.element(question).toBeVisible()
@@ -468,7 +465,10 @@ test.each([
 
     if (first === "status") {
       await screen.rerender(view(undefined))
-      await nextFrames()
+      // An item below redraws the list, so the header has taken the new status when it shows.
+      server.pushItem(userMessage(2))
+      await expect.element(page.getByText("question 2", { exact: true })).toBeVisible()
+      await expect.element(page.getByTestId("preparing-worktree")).toBeVisible()
       expect(question.element().getBoundingClientRect().top).toBe(top)
     }
     pushFolderLine()
@@ -481,12 +481,12 @@ test.each([
   },
 )
 
-test("the worktree placeholder goes when the worktree could not be made", async () => {
+test("the worktree placeholder goes when the first message makes no worktree after all", async () => {
   const { view } = worktreeSession()
   const screen = await render(view("pending"))
   await expect.element(page.getByTestId("preparing-worktree")).toBeVisible()
 
-  await screen.rerender(view("failed"))
+  await screen.rerender(view("none"))
   await expect.element(page.getByTestId("preparing-worktree")).not.toBeInTheDocument()
   await screen.rerender(view(undefined))
   await expect.element(page.getByTestId("preparing-worktree")).not.toBeInTheDocument()

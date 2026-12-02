@@ -25,6 +25,9 @@ import "./transcript-view.css"
 const FIRST_ITEM_INDEX = 1_000_000
 // One 24px transcript line and the item's 8px padding above and below; keep in step with transcript-view.css.
 const ROW_HEIGHT = 40
+// The worktree made for the session's first message; "none" once no worktree is being made.
+export type FirstWorktree = "pending" | "none"
+
 // `live`: the session's agent is working, so its last turn is under way.
 export function TranscriptView({
   sessionId,
@@ -38,8 +41,7 @@ export function TranscriptView({
   sessionGone?: boolean
   // The tasks the agent rests on; the fold under the last turn lists them.
   background?: ReadonlyArray<BackgroundTask>
-  // The worktree made for the session's first message.
-  firstWorktree?: "pending" | "failed" | undefined
+  firstWorktree?: FirstWorktree | undefined
 }) {
   const { loaded, failed, hasBefore, prepended, rows, oldestId } = useAtomValue(
     transcriptOf(sessionId).view,
@@ -64,17 +66,10 @@ export function TranscriptView({
   const folderLineCame = firstItem?.type === "working_folder"
   // The session's status leaves preparing_worktree before the folder line reaches the transcript.
   const [folderLineAwaited, setFolderLineAwaited] = useState(false)
-  if (firstWorktree === "pending" && !folderLineAwaited) setFolderLineAwaited(true)
-  if (
-    folderLineAwaited &&
-    firstWorktree !== "pending" &&
-    (folderLineCame || firstWorktree === "failed")
-  )
-    setFolderLineAwaited(false)
-  const folderLineDue =
-    (firstWorktree === "pending" || folderLineAwaited) &&
-    firstWorktree !== "failed" &&
-    !folderLineCame
+  if (firstWorktree === "pending" && allShown.length === 1 && !folderLineCame && !folderLineAwaited)
+    setFolderLineAwaited(true)
+  if (folderLineAwaited && (folderLineCame || firstWorktree === "none")) setFolderLineAwaited(false)
+  const folderLineDue = (firstWorktree === "pending" || folderLineAwaited) && !folderLineCame
   const liveId = live ? liveWorkRow(shown)?.id : undefined
   const firstIndex = FIRST_ITEM_INDEX - prepended + (lifted ? 1 : 0)
   const restored = useRestoredPlace({ sessionId, loaded, firstIndex })
