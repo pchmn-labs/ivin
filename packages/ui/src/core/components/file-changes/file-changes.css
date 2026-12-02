@@ -36,8 +36,6 @@
 
 .iv-diff-text__line {
   display: flex;
-  width: max-content;
-  min-width: 100%;
   padding-right: var(--iv-space-3);
   white-space: pre;
 }
