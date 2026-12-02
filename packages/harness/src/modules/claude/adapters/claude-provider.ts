@@ -241,6 +241,8 @@ export const layerClaudeWith = (
                   }),
                 ),
                 Stream.filter((output: HarnessOutput) => {
+                  // A turn like /compact ends in an idle with no running before it.
+                  if (output.type === "message_read") lastStatus = undefined
                   if (output.type !== "status") return true
                   const repeated = output.status === lastStatus
                   lastStatus = output.status
