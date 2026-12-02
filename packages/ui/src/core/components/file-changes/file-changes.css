@@ -24,6 +24,12 @@
   line-height: var(--iv-text-xs-lh);
 }
 
+/* Lines stretch to the hunk, so the hunk must take the longest line's width. */
+.iv-diff-text__hunk {
+  width: max-content;
+  min-width: 100%;
+}
+
 .iv-diff-text__hunk + .iv-diff-text__hunk {
   border-top: 1px solid var(--iv-border);
 }
