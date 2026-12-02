@@ -65,7 +65,7 @@ test("a turn's work up to its last tool call is one row, and its answer rides in
   ])
 
   expect(rows).toEqual([
-    { type: "item", id: "u1" },
+    { type: "item", id: "u1", opensTurn: true },
     {
       type: "work",
       id: "work:u1",
@@ -73,7 +73,7 @@ test("a turn's work up to its last tool call is one row, and its answer rides in
       turnIds: ["u1", "t1", "c1", "t2", "c2", "answer", "usage"],
       answerIds: ["answer"],
     },
-    { type: "item", id: "u2" },
+    { type: "item", id: "u2", opensTurn: true },
     { type: "work", id: "work:u2", itemIds: [], turnIds: ["u2"], answerIds: [] },
   ])
 })
@@ -93,7 +93,7 @@ test("while the last turn runs, its text after the last tool call heads a step, 
   )
 
   expect(rows).toEqual([
-    { type: "item", id: "u1" },
+    { type: "item", id: "u1", opensTurn: true },
     {
       type: "work",
       id: "work:u1",
@@ -101,7 +101,7 @@ test("while the last turn runs, its text after the last tool call heads a step, 
       turnIds: ["u1", "c0", "a1"],
       answerIds: ["a1"],
     },
-    { type: "item", id: "u2" },
+    { type: "item", id: "u2", opensTurn: true },
     {
       type: "work",
       id: "work:u2",
@@ -114,8 +114,49 @@ test("while the last turn runs, its text after the last tool call heads a step, 
 
 test("a running turn with no tool call yet has its text in its work row", () => {
   expect(shownRows(transcriptRows([user("u1"), text("t1")]), true)).toEqual([
-    { type: "item", id: "u1" },
+    { type: "item", id: "u1", opensTurn: true },
     { type: "work", id: "work:u1", itemIds: ["t1"], turnIds: ["u1", "t1"], answerIds: [] },
+  ])
+})
+
+const compaction = (id: string): TranscriptItem => ({
+  ...base(id),
+  type: "compaction",
+  status: "running",
+  auto: false,
+  beforeTokens: null,
+  afterTokens: null,
+  reason: null,
+})
+const compact = (id: string): TranscriptItem =>
+  ({ ...user(id), text: "/compact " }) as TranscriptItem
+
+test("a `/compact` turn shows its compaction line and no work row, even before the compaction starts", () => {
+  const before = transcriptRows([user("u0"), text("a0"), compact("u1")])
+  const rows = transcriptRows([user("u0"), text("a0"), compact("u1"), compaction("k1")])
+
+  expect(shownRows(before, true)).toEqual([
+    { type: "item", id: "u0", opensTurn: true },
+    { type: "work", id: "work:u0", itemIds: [], turnIds: ["u0", "a0"], answerIds: ["a0"] },
+    { type: "item", id: "u1", opensTurn: true },
+  ])
+  expect(shownRows(rows, true).slice(2)).toEqual([
+    { type: "item", id: "u1", opensTurn: true },
+    { type: "item", id: "k1" },
+  ])
+  expect(lastTurnMessageId(rows)).toBe("u1")
+})
+
+test("a turn the agent compacts on its own keeps its work row", () => {
+  expect(shownRows(transcriptRows([user("u1"), compaction("k1"), text("a1")]), true)).toEqual([
+    { type: "item", id: "u1", opensTurn: true },
+    {
+      type: "work",
+      id: "work:u1",
+      itemIds: ["k1", "a1"],
+      turnIds: ["u1", "k1", "a1"],
+      answerIds: [],
+    },
   ])
 })
 
@@ -260,7 +301,7 @@ test("a steer stays in the running turn's work, and only a message that starts a
   ])
 
   expect(rows).toEqual([
-    { type: "item", id: "u1" },
+    { type: "item", id: "u1", opensTurn: true },
     {
       type: "work",
       id: "work:u1",
@@ -268,7 +309,7 @@ test("a steer stays in the running turn's work, and only a message that starts a
       turnIds: ["u1", "c1", "s1", "s2", "answer"],
       answerIds: ["answer"],
     },
-    { type: "item", id: "u2" },
+    { type: "item", id: "u2", opensTurn: true },
     { type: "work", id: "work:u2", itemIds: [], turnIds: ["u2"], answerIds: [] },
   ])
   expect(lastTurnMessageId(rows.slice(0, 2))).toBe("u1")

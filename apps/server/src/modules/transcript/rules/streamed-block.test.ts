@@ -27,6 +27,7 @@ const openMessage: ItemState = {
   openRequests: new Map(),
   openTasks: new Map(),
   openCompaction: null,
+  failedCompactionReason: null,
   openMessage: {
     id: "m",
     sessionId: "s",

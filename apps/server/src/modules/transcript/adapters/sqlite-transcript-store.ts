@@ -344,6 +344,7 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
             ),
             openCompaction:
               open.findLast((item): item is OpenCompaction => item.type === "compaction") ?? null,
+            failedCompactionReason: null,
           }
         }),
     }

@@ -63,6 +63,7 @@ const AssistantBlock = Schema.Union([TextBlock, ThinkingBlock, ToolUseBlock])
 const AssistantLine = Schema.Struct({
   error: Schema.optional(Schema.Unknown),
   message: Schema.Struct({
+    model: Schema.optional(Schema.String),
     content: Schema.Array(Schema.Unknown),
     usage: Schema.optional(
       Schema.Struct({
@@ -156,8 +157,9 @@ const fromAssistant = (line: unknown, parent: string | null): HarnessOutput[] =>
   // A synthetic API error message; the closing result line reports it.
   if (decoded.error !== undefined) return []
   const requestUsage = decoded.message.usage
+  // A synthetic message's usage is zeros, not the context.
   const context: HarnessEvent[] =
-    parent || !requestUsage
+    parent || !requestUsage || decoded.message.model === "<synthetic>"
       ? []
       : [
           {
@@ -313,6 +315,9 @@ const fromCompactBoundary = (line: unknown): HarnessOutput[] => {
       reason: null,
       raw: line,
     },
+    ...(meta.post_tokens === undefined
+      ? []
+      : [{ type: "context", tokens: meta.post_tokens, raw: null } as const]),
   ]
 }
 
