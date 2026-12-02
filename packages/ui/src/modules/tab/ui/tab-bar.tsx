@@ -24,7 +24,7 @@ import { tabsOf } from "../atoms/list-tabs.ts"
 import { openTabAtom } from "../atoms/open-tab.ts"
 import { reorderTabsAtom } from "../atoms/reorder-tabs.ts"
 import { closeManyItems } from "../../view/hooks/use-move-to.ts"
-import { closeSideOf, type CloseSide } from "../rules/close-side.ts"
+import { closeScopeOf, type CloseScope } from "../rules/close-scope.ts"
 import { closePrompt, needsClosePrompt, type TabClosing } from "../rules/close-prompt.ts"
 import { moveBy, moveTab } from "../rules/reorder.ts"
 import "./tab-bar.css"
@@ -67,7 +67,7 @@ function TabItem({
   onDragOver: (placement: Placement) => void
   onDrop: () => void
   onDragEnd: () => void
-  onCloseMany: (side: CloseSide) => void
+  onCloseMany: (scope: CloseScope) => void
 }) {
   const session = useAtomValue(sessionsOf(projectPath).item(sessionId))
   const openTab = useAtomSet(openTabAtom)
@@ -107,7 +107,7 @@ function TabItem({
       <SessionCardTrigger session={session} place="tab">
         <ContextMenu
           items={[
-            { label: "Close", icon: "x", onSelect: () => void requestClose() },
+            { label: "Close", onSelect: () => void requestClose() },
             ...closeManyItems(onCloseMany, "tabs"),
             "separator",
             ...actions.items,
@@ -262,9 +262,9 @@ export function TabBar({ projectPath }: { projectPath: string }) {
   }
   const registry = useContext(RegistryContext)
   const closeTabAndWait = useAtomSet(closeTabAtom, { mode: "promiseExit" })
-  const closeMany = async (side: CloseSide, from: number) => {
+  const closeMany = async (scope: CloseScope, from: number) => {
     const ids = tabs.map((tab) => tab.sessionId)
-    const targets = closeSideOf(ids, side, from)
+    const targets = closeScopeOf(ids, scope, from)
     // A tab that needs the close prompt stays: the prompt handles one tab at a time.
     for (const sessionId of targets) {
       const closing = await closingOfTab(registry, projectPath, sessionId)
@@ -308,7 +308,7 @@ export function TabBar({ projectPath }: { projectPath: string }) {
             }}
             onDrop={drop}
             onDragEnd={end}
-            onCloseMany={(side) => void closeMany(side, index)}
+            onCloseMany={(scope) => void closeMany(scope, index)}
           />
         ))}
       </div>
