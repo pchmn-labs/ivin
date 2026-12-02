@@ -9,7 +9,7 @@ import {
 } from "../../../core/components/failure-state/failure-state.tsx"
 import { Icon } from "../../../core/components/icon/icon.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
-import { shownRows, type TranscriptRow as RowData } from "../rules/turns.ts"
+import { liveWorkRow, shownRows, type TranscriptRow as RowData } from "../rules/turns.ts"
 import { useLoadBefore } from "../hooks/use-load-before.ts"
 import { useRestoredPlace, useSavePlace } from "../hooks/use-transcript-place.ts"
 import { useFollowTranscript } from "../hooks/use-follow-transcript.ts"
@@ -61,8 +61,7 @@ export function TranscriptView({
   const lifted = folderLineId !== undefined
   const shown = lifted ? allShown.slice(1) : allShown
   const folderLineDue = firstWorktreePending && firstItem?.type !== "working_folder"
-  const lastRow = shown.at(-1)
-  const liveId = live && lastRow?.type === "work" ? lastRow.id : undefined
+  const liveId = live ? liveWorkRow(shown)?.id : undefined
   const firstIndex = FIRST_ITEM_INDEX - prepended + (lifted ? 1 : 0)
   const restored = useRestoredPlace({ sessionId, loaded, firstIndex })
   const following = useRef(restored === undefined)

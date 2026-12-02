@@ -157,7 +157,7 @@ const fromAssistant = (line: unknown, parent: string | null): HarnessOutput[] =>
   // A synthetic API error message; the closing result line reports it.
   if (decoded.error !== undefined) return []
   const requestUsage = decoded.message.usage
-  // A synthetic message, such as a slash command's answer, reports a zero usage that is not the context.
+  // A synthetic message's usage is zeros, not the context.
   const context: HarnessEvent[] =
     parent || !requestUsage || decoded.message.model === "<synthetic>"
       ? []

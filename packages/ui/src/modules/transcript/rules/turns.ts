@@ -4,7 +4,7 @@ type MessageItem = Extract<TranscriptItem, { type: "message" }>
 type ToolCallItem = Extract<TranscriptItem, { type: "tool_call" }>
 
 export type TranscriptRow =
-  | { readonly type: "item"; readonly id: string }
+  | { readonly type: "item"; readonly id: string; readonly opensTurn?: true }
   | {
       readonly type: "work"
       readonly id: string
@@ -25,6 +25,8 @@ const isWork = (item: TranscriptItem) =>
   item.type === "tool_call" || item.type === "approval" || isSteer(item)
 const isUserMessage = (item: TranscriptItem) =>
   item.type === "message" && item.role === "user" && !item.steer
+const isCompactCommand = (item: TranscriptItem) =>
+  item.type === "message" && /^\/compact(\s|$)/.test(item.text)
 
 // Items before the first user message are a turn cut by paging.
 // The last turn gets a work row before its first tool call, for the line that says the agent works.
@@ -47,12 +49,10 @@ export const transcriptRows = (all: ReadonlyArray<TranscriptItem>): TranscriptRo
   turns.forEach((turn) => {
     const user = isUserMessage(turn[0]!) ? turn[0]! : null
     const rest = user ? turn.slice(1) : turn
-    if (user) rows.push({ type: "item", id: user.id })
+    if (user) rows.push({ type: "item", id: user.id, opensTurn: true })
     const lastWork = rest.findLastIndex(isWork)
     const answer = rest.slice(lastWork + 1).filter((item) => item.type !== "usage")
-    // A `/compact` turn shows its progress on the compaction line alone.
-    const compactionOnly = lastWork < 0 && rest.some((item) => item.type === "compaction")
-    if (lastWork >= 0 || (user && !compactionOnly)) {
+    if (lastWork >= 0 || (user && !isCompactCommand(user))) {
       rows.push({
         type: "work",
         id: `work:${turn[0]!.id}`,
@@ -67,11 +67,16 @@ export const transcriptRows = (all: ReadonlyArray<TranscriptItem>): TranscriptRo
   return rows
 }
 
-// A running turn's work row is the last row; a turn that only compacts has none.
+// The running turn's work row; a `/compact` turn has none, so an earlier turn's row is not it.
+export const liveWorkRow = (rows: ReadonlyArray<TranscriptRow>) => {
+  const last = rows.at(-1)
+  return last?.type === "work" ? last : undefined
+}
+
 const runningTurnRows = (rows: ReadonlyArray<TranscriptRow>): ReadonlyArray<TranscriptRow> => {
+  const work = liveWorkRow(rows)
+  if (!work) return rows
   const index = rows.length - 1
-  const work = rows[index]
-  if (work?.type !== "work") return rows
   return [
     ...rows.slice(0, index),
     { ...work, itemIds: [...work.itemIds, ...work.answerIds], answerIds: [] },
@@ -84,14 +89,9 @@ export const shownRows = (rows: ReadonlyArray<TranscriptRow>, live: boolean) =>
     ? runningTurnRows(rows)
     : rows.filter((row) => row.type === "item" || row.itemIds.length + row.answerIds.length > 0)
 
-// A turn cut by paging starts with an item folded into its work row, so it has no message row.
-export const lastTurnMessageId = (rows: ReadonlyArray<TranscriptRow>): string | undefined => {
-  const work = rows.findLast((row) => row.type === "work")
-  const first = work?.type === "work" ? work.turnIds[0] : undefined
-  return first !== undefined && rows.some((row) => row.type === "item" && row.id === first)
-    ? first
-    : undefined
-}
+// Only the first turn can be cut by paging and lack a message row.
+export const lastTurnMessageId = (rows: ReadonlyArray<TranscriptRow>): string | undefined =>
+  rows.findLast((row) => row.type === "item" && row.opensTurn === true)?.id
 
 export interface Step {
   readonly id: string

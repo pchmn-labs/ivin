@@ -486,7 +486,7 @@ test("a compaction that fails keeps the reason, and the answer repeating it adds
   ])
 })
 
-test("a second `compacting` line adds no second compaction", () => {
+test("a second compaction start adds no second compaction", () => {
   const items = derive(
     events({ type: "compaction_started" }, { type: "compaction_started" }, compactionEnded()),
   )

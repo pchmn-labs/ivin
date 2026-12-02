@@ -21,7 +21,6 @@ export interface ItemState {
   readonly openRequests: ReadonlyMap<string, ApprovalItem | QuestionItem>
   readonly openTasks: ReadonlyMap<string, TaskItem>
   readonly openCompaction: CompactionItem | null
-  // Claude also writes a failed compaction's reason as the agent's answer.
   readonly failedCompactionReason: string | null
 }
 
@@ -201,7 +200,6 @@ export const applyEvent = (
       return { state: { ...state, openMessage: null }, item }
     }
     case "compaction_started": {
-      // Claude sends `compacting` more than once for one compaction.
       if (state.openCompaction) return { state, item: null }
       const item: CompactionItem = {
         ...base,
