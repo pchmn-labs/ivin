@@ -45,14 +45,24 @@ export function TranscriptView({
   )
   const retry = useAtomRefresh(transcriptOf(sessionId).list.status)
   const loadItemsBefore = useAtomSet(loadItemsBeforeAtom)
-  const shown = useMemo(() => shownRows(rows, live), [rows, live])
-  const first = shown[0]
+  const allShown = useMemo(() => shownRows(rows, live), [rows, live])
+  const first = allShown[0]
   const firstItem = useAtomValue(
     transcriptOf(sessionId).list.item(first?.type === "item" ? first.id : ""),
   )
+  // The folder line lives in the header, where its placeholder was, so it replaces it without a row being prepended.
+  const folderLineId =
+    !hasBefore &&
+    first?.type === "item" &&
+    firstItem?.type === "working_folder" &&
+    allShown.length > 1
+      ? first.id
+      : undefined
+  const lifted = folderLineId !== undefined
+  const shown = lifted ? allShown.slice(1) : allShown
   const folderLineDue = firstWorktreePending && firstItem?.type !== "working_folder"
   const liveId = live ? shown.findLast((row) => row.type === "work")?.id : undefined
-  const firstIndex = FIRST_ITEM_INDEX - prepended
+  const firstIndex = FIRST_ITEM_INDEX - prepended + (lifted ? 1 : 0)
   const restored = useRestoredPlace({ sessionId, loaded, firstIndex })
   const following = useRef(restored === undefined)
   const save = useSavePlace({ sessionId, firstIndex, following })
@@ -98,7 +108,7 @@ export function TranscriptView({
         computeItemKey={(_, row) => row.id}
         totalListHeightChanged={totalListHeightChanged}
         components={{ Header: TranscriptHeader, Footer: TranscriptFooter }}
-        context={{ sessionId, background, folderLineDue }}
+        context={{ sessionId, background, folderLineDue, folderLineId }}
         rangeChanged={rangeChanged}
         startReached={startReached}
         itemContent={(_, row) => (
@@ -136,6 +146,7 @@ type ListContext = {
   sessionId: string
   background: ReadonlyArray<BackgroundTask>
   folderLineDue: boolean
+  folderLineId: string | undefined
 }
 
 function TranscriptHeader({ context }: { context?: ListContext }) {
@@ -152,6 +163,9 @@ function TranscriptHeader({ context }: { context?: ListContext }) {
             </div>
           </div>
         </div>
+      )}
+      {context?.folderLineId !== undefined && (
+        <TranscriptRow sessionId={context.sessionId} id={context.folderLineId} />
       )}
     </div>
   )
