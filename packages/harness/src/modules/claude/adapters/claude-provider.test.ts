@@ -271,6 +271,53 @@ setInterval(() => {}, 1000)`,
   )
 })
 
+test("a turn that never shows running, such as /compact, still ends with idle", async () => {
+  await withFakeClaude(
+    `const result = { type: "result", subtype: "success", is_error: false, result: "" }
+let turns = 0
+require("node:readline").createInterface({ input: process.stdin }).on("line", (text) => {
+  const line = JSON.parse(text)
+  if (line.type !== "user") return
+  turns += 1
+  const lifecycle = (state) => ({ type: "command_lifecycle", command_uuid: line.uuid, state })
+  if (turns === 1) console.log(JSON.stringify({ type: "system", subtype: "status", status: "requesting" }))
+  console.log(JSON.stringify(lifecycle("started")))
+  console.log(JSON.stringify(result))
+})`,
+    async (dir) => {
+      const statuses = await Effect.runPromise(
+        Effect.gen(function* () {
+          const harness = yield* (yield* HarnessProvider).start({
+            sessionId: "s1",
+            cwd: dir,
+            options: { model: "haiku", effort: "low", permissionMode: "manual" },
+            extraDirectories: [],
+            providerSessionId: null,
+          })
+          const idles = yield* Stream.runCollect(
+            Stream.take(
+              Stream.filter(harness.events, (o) => o.type === "status" && o.status === "idle"),
+              2,
+            ),
+          ).pipe(
+            Effect.forkScoped,
+            Effect.tap(() =>
+              harness
+                .send({ id: "a", text: "hi", images: [] })
+                .pipe(Effect.andThen(harness.send({ id: "b", text: "/compact", images: [] }))),
+            ),
+            Effect.flatMap(Fiber.join),
+            Effect.timeout("3 seconds"),
+          )
+          return idles
+        }).pipe(Effect.provide(layerClaude), Effect.scoped),
+      )
+
+      expect(statuses).toHaveLength(2)
+    },
+  )
+}, 10_000)
+
 test("withdraw asks claude to cancel the queued message and reports whether it did", async () => {
   await withFakeClaude(
     `require("node:readline").createInterface({ input: process.stdin }).on("line", (text) => {
