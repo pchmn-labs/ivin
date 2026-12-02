@@ -15,6 +15,7 @@ import {
   useTask,
 } from "@ivin/plugin-api/ui"
 import type { SlotProps, ToolCallItem } from "@ivin/plugin-api/ui"
+import { outsideDiffTitle } from "./rules/outside-diff-params.ts"
 import { taskIcon, taskTitle } from "./rules/task-params.ts"
 import { filePathArgument, mainArgument, prettyInput } from "./rules/tool-output.ts"
 import { toolIcon } from "./rules/tool-icon.ts"
@@ -127,6 +128,10 @@ function PlainToolCall({ item, sessionId }: SlotProps["transcript.toolCall"]) {
 
 const TaskView = lazy(() => import("./ui/task-view.tsx").then((m) => ({ default: m.TaskView })))
 
+const OutsideDiffView = lazy(() =>
+  import("./ui/outside-diff-view.tsx").then((m) => ({ default: m.OutsideDiffView })),
+)
+
 export const activate = defineUi((ctx) => {
   ctx.slots.add("transcript.toolCall", ToolCall, { name: "default" })
   ctx.slots.add("transcript.turnEnd", TurnEnd, { name: "changed-files" })
@@ -134,5 +139,10 @@ export const activate = defineUi((ctx) => {
     component: TaskView,
     title: taskTitle,
     icon: (params) => <Icon name={taskIcon(params)} size={14} />,
+  })
+  ctx.views.register("outside-diff", {
+    component: OutsideDiffView,
+    title: outsideDiffTitle,
+    icon: () => <Icon name="file" size={14} />,
   })
 })
