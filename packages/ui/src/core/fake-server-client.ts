@@ -18,6 +18,7 @@ import {
 } from "@ivin/contracts/review-comment"
 import type { ShellCommandNotOurs, ShellFoldersRefused, ShellInstall } from "@ivin/contracts/cli"
 import {
+  EntryNotChanged,
   FileChangedOnDisk,
   FileNotRead,
   GitFailed,
@@ -222,6 +223,14 @@ export interface FakeServer {
   readonly files: Map<string, FakeFile>
   // Makes the writes of `file.writeFile` fail as a file that cannot be written.
   unwritable: boolean
+  // Each `file.createFile`, `file.createFolder`, `file.move` and `file.copy` call, in order. They
+  // change `folders` and stream the paths to `file.watch`.
+  readonly entryCalls: ReadonlyArray<{
+    readonly rpc: string
+    readonly paths: ReadonlyArray<string>
+  }>
+  // Makes those calls fail with this reason.
+  entryFailure: EntryNotChanged["reason"] | null
   // Makes `file.listFiles` say the working folder holds more files than it lists.
   truncatedListing: boolean
   // Makes the next file.readFile wait until `release` is called.
@@ -413,6 +422,69 @@ export const makeFakeServer = (
           : filesUnder(`${folder}/${entry.name}`, `${prefix}${entry.name}/`),
       )
   const listedFolders: Array<string> = []
+  const entryCalls: Array<{ rpc: string; paths: ReadonlyArray<string> }> = []
+  const byFolderThenName = (a: FolderEntry, b: FolderEntry) =>
+    a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === "folder" ? -1 : 1
+  const splitPath = (path: string) => {
+    const at = path.lastIndexOf("/")
+    return { parent: at < 0 ? "" : path.slice(0, at), name: path.slice(at + 1) }
+  }
+  const absoluteIn = (workingFolder: string, path: string) =>
+    path === "" ? workingFolder : `${workingFolder}/${path}`
+  // Applies one entry call to `folders`, refusing what the server would.
+  const changeEntry = (
+    rpc: string,
+    sessionId: string,
+    paths: ReadonlyArray<string>,
+    apply: (workingFolder: string) => void,
+  ): Effect.Effect<void, SessionNotFound | EntryNotChanged> =>
+    Effect.suspend((): Effect.Effect<void, SessionNotFound | EntryNotChanged> => {
+      entryCalls.push({ rpc, paths })
+      const session = sessions.get(sessionId)
+      if (session === undefined) return Effect.fail(new SessionNotFound({ sessionId }))
+      const target = paths.at(-1) as string
+      const fail = (reason: EntryNotChanged["reason"]) =>
+        Effect.fail(new EntryNotChanged({ sessionId, path: target, reason }))
+      if (fake.entryFailure !== null) return fail(fake.entryFailure)
+      const { parent, name } = splitPath(target)
+      const siblings = folders.get(absoluteIn(session.workingFolder, parent))
+      if (siblings === undefined) return fail("missing")
+      if (siblings.some((entry) => entry.name === name)) return fail("exists")
+      apply(session.workingFolder)
+      Effect.runSync(
+        PubSub.publish(diskChanges, {
+          workingFolder: session.workingFolder,
+          change: { paths },
+        }),
+      )
+      return Effect.void
+    })
+  const addEntry = (workingFolder: string, path: string, entry: FolderEntry) => {
+    const at = absoluteIn(workingFolder, splitPath(path).parent)
+    folders.set(at, [...(folders.get(at) ?? []), entry].sort(byFolderThenName))
+  }
+  const removeEntry = (workingFolder: string, path: string) => {
+    const { parent, name } = splitPath(path)
+    const at = absoluteIn(workingFolder, parent)
+    folders.set(
+      at,
+      (folders.get(at) ?? []).filter((entry) => entry.name !== name),
+    )
+  }
+  const entryAt = (workingFolder: string, path: string) => {
+    const { parent, name } = splitPath(path)
+    return folders.get(absoluteIn(workingFolder, parent))?.find((entry) => entry.name === name)
+  }
+  // Copies the folder listings under `from` to `to`; `move` drops the old ones.
+  const carryFolders = (workingFolder: string, from: string, to: string, move: boolean) => {
+    const source = absoluteIn(workingFolder, from)
+    // A copy, as the loop changes the map.
+    for (const [key, entries] of Array.from(folders)) {
+      if (key !== source && !key.startsWith(`${source}/`)) continue
+      folders.set(`${absoluteIn(workingFolder, to)}${key.slice(source.length)}`, entries)
+      if (move) folders.delete(key)
+    }
+  }
   const files = new Map<string, FakeFile>()
   let holdRead: Promise<void> | null = null
   // Mirrors the server's SCROLLBACK_LIMIT in terminals.ts.
@@ -1399,6 +1471,35 @@ export const makeFakeServer = (
           return Effect.fail(new FileNotRead({ sessionId, path, reason: "unreadable" }))
         return Effect.succeed(file.kind === "text" ? { ...file, version: file.text } : file)
       }),
+    "file.createFile": ({ sessionId, path }: { sessionId: string; path: string }) =>
+      changeEntry("file.createFile", sessionId, [path], (workingFolder) => {
+        addEntry(workingFolder, path, { name: splitPath(path).name, kind: "file", ignored: false })
+        files.set(absoluteIn(workingFolder, path), { kind: "text", text: "" })
+      }),
+    "file.createFolder": ({ sessionId, path }: { sessionId: string; path: string }) =>
+      changeEntry("file.createFolder", sessionId, [path], (workingFolder) => {
+        addEntry(workingFolder, path, {
+          name: splitPath(path).name,
+          kind: "folder",
+          ignored: false,
+        })
+        folders.set(absoluteIn(workingFolder, path), [])
+      }),
+    "file.move": ({ sessionId, from, to }: { sessionId: string; from: string; to: string }) =>
+      changeEntry("file.move", sessionId, [from, to], (workingFolder) => {
+        const entry = entryAt(workingFolder, from)
+        if (entry === undefined) return
+        removeEntry(workingFolder, from)
+        addEntry(workingFolder, to, { ...entry, name: splitPath(to).name })
+        if (entry.kind === "folder") carryFolders(workingFolder, from, to, true)
+      }),
+    "file.copy": ({ sessionId, from, to }: { sessionId: string; from: string; to: string }) =>
+      changeEntry("file.copy", sessionId, [from, to], (workingFolder) => {
+        const entry = entryAt(workingFolder, from)
+        if (entry === undefined) return
+        addEntry(workingFolder, to, { ...entry, name: splitPath(to).name })
+        if (entry.kind === "folder") carryFolders(workingFolder, from, to, false)
+      }),
     "file.writeFile": ({
       sessionId,
       path,
@@ -2066,6 +2167,8 @@ export const makeFakeServer = (
       Effect.runSync(PubSub.publish(diskChanges, { workingFolder, change: { paths } })),
     files,
     unwritable: false,
+    entryCalls,
+    entryFailure: null,
     truncatedListing: false,
     agentCommands: null,
     annotationRemovalFails: false,

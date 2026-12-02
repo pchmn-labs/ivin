@@ -18,11 +18,13 @@ declare global {
       readonly platform: string
       // True in a build that is not packaged.
       readonly devBuild: boolean
-      // Opens the system's file manager on the folder of the file at `path`, with it selected.
+      // Opens the system's file manager on the folder of the file or folder at `path`, with it selected.
       // Null once opened, else why the system could not.
       readonly showInFolder: (path: string) => Promise<string | null>
       // Opens the file at `path` with its type's default app. Null once opened, else why not.
       readonly openPath: (path: string) => Promise<string | null>
+      // Moves the file or folder at `path` to the system trash. Null once moved, else why not.
+      readonly trashPath: (path: string) => Promise<string | null>
       readonly getServerState: () => Promise<ServerState>
       readonly restartServer: () => Promise<void>
       // Returns the function that stops listening.

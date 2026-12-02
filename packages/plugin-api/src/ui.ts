@@ -66,6 +66,7 @@ import type {
   DiscardFailure,
   Draft,
   DraftImage,
+  EntryKind,
   FileListing,
   FolderListing,
   SessionLocationLabel,
@@ -345,6 +346,7 @@ export type {
   DiscardFailure,
   Draft,
   DraftImage,
+  EntryKind,
   FileListing,
   FolderListing,
   SessionLocationLabel,
@@ -352,6 +354,7 @@ export type {
   UiHost,
 }
 export * from "./components.ts"
+export { entryNameProblem, freeCopyName, pasteName, type EntryNameProblem } from "./file-name.ts"
 export { roleOf, type AnnotationRole } from "./annotation-role.ts"
 
 export const Slot = <S extends SlotName>(props: {
@@ -400,6 +403,11 @@ export const useKeyHint = (title: string, commandId: string) =>
 export const useListFolder = () => useHost().useListFolder()
 export const useOpenView = () => useHost().useOpenView()
 export const useOpenFile = () => useHost().useOpenFile()
+export const useCreateEntry = () => useHost().useCreateEntry()
+export const useMoveEntry = () => useHost().useMoveEntry()
+export const useCopyEntry = () => useHost().useCopyEntry()
+export const useTrashEntry = () => useHost().useTrashEntry()
+export const useRevealEntry = () => useHost().useRevealEntry()
 export const useAgentCommands = (sessionId: string) => useHost().useAgentCommands(sessionId)
 export const useListFiles = () => useHost().useListFiles()
 export const useFolderChanges = (

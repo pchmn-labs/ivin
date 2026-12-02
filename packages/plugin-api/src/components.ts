@@ -472,6 +472,22 @@ export interface TreeRow {
   readonly match?: readonly [number, number]
 }
 
+// A row whose name shows as a text field, to type a new name.
+export interface TreeEdit {
+  readonly id: string
+  // The field's accessible name.
+  readonly label: string
+  readonly initial: string
+  // The part of `initial` selected when the field opens; all of it when absent.
+  readonly selection?: readonly [number, number]
+  readonly invalid: boolean
+  readonly onChange: (name: string) => void
+  // Enter, or the field losing the focus.
+  readonly onSubmit: (name: string, by: "enter" | "blur") => void
+  // Escape.
+  readonly onCancel: () => void
+}
+
 // A virtualised tree with VS Code's explorer keys and selection; it shows the rows given, so opening a row is the
 // caller's: `onToggle` asks for it, and the rows given next include its children.
 export interface TreeProps {
@@ -482,6 +498,14 @@ export interface TreeProps {
   readonly onOpen?: (id: string) => void
   // Selects this row and scrolls it into view each time it changes, once it is among the rows.
   readonly revealId?: string | null
+  // The menu of a right click: on a selected row, `ids` are the selected rows; on another row, that
+  // row alone, which gets selected; under the rows, none.
+  readonly contextMenu?: (ids: ReadonlyArray<string>) => ReadonlyArray<MenuItem>
+  readonly onSelectionChange?: (ids: ReadonlyArray<string>) => void
+  readonly onFocusChange?: (focused: boolean) => void
+  readonly edit?: TreeEdit | null
+  // Under the rows, past a hairline, such as why an action on them failed.
+  readonly footer?: ReactNode
   readonly "data-testid"?: string
 }
 

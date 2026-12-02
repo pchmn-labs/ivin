@@ -24,6 +24,8 @@ import type {
 } from "./types.ts"
 import type { ErrorMessageProps, HostComponents, MenuItem } from "./components.ts"
 
+export type EntryKind = "file" | "folder"
+
 export interface ActionFailure {
   readonly text: string
   readonly retryable: boolean
@@ -225,6 +227,34 @@ export interface UiHost {
     params: ViewParams,
     options?: { readonly placement?: ViewPlacement },
   ) => Promise<ActionFailure | undefined>
+  // Creates an empty file or folder of the session's working folder; `path` as above.
+  readonly useCreateEntry: () => (
+    sessionId: string,
+    path: string,
+    kind: EntryKind,
+  ) => Promise<ActionFailure | undefined>
+  // Renames or moves a file or folder; refused when `to` exists.
+  readonly useMoveEntry: () => (
+    sessionId: string,
+    from: string,
+    to: string,
+  ) => Promise<ActionFailure | undefined>
+  // Copies a file or folder with what it holds; refused when `to` exists.
+  readonly useCopyEntry: () => (
+    sessionId: string,
+    from: string,
+    to: string,
+  ) => Promise<ActionFailure | undefined>
+  // Moves a file or folder to the system trash; null outside the desktop app.
+  readonly useTrashEntry: () =>
+    | ((sessionId: string, path: string) => Promise<ActionFailure | undefined>)
+    | null
+  // Shows a file or folder in the system's file manager, which `label` names ("Reveal in Finder");
+  // null outside the desktop app.
+  readonly useRevealEntry: () => {
+    readonly label: string
+    readonly reveal: (sessionId: string, path: string) => Promise<ActionFailure | undefined>
+  } | null
   // Opens a file of the session's working folder as the `files/file` view, or selects it if open; `path` as above.
   readonly useOpenFile: () => (
     sessionId: string,
@@ -284,9 +314,11 @@ export interface UiHost {
   readonly useTerminals: (sessionId: string) => ReadonlyArray<Terminal>
   // One terminal of the session, so a component re-renders only when this one changes.
   readonly useTerminal: (sessionId: string, terminalId: string) => Terminal | undefined
-  // Starts a shell in the session's working folder; `terminal` is where it is, to open its view.
+  // Starts a shell in the session's working folder, or in `folder` inside it; `terminal` is where it
+  // is, to open its view.
   readonly useOpenTerminal: () => (
     sessionId: string,
+    folder?: string,
   ) => Promise<{ readonly terminal: Terminal } | { readonly failure: ActionFailure }>
   // Starts a new shell in an exited or failed terminal; `size` is the screen's, 80 by 24 when absent.
   readonly useRestartTerminal: () => (

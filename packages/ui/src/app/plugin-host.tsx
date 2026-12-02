@@ -86,6 +86,24 @@ import {
   folderListingFailure,
   gitStatusFailure,
 } from "../modules/file/rules/folder-listing.ts"
+import {
+  copyEntryAtom,
+  createFileAtom,
+  createFolderAtom,
+  moveEntryAtom,
+} from "../modules/file/atoms/change-entries.ts"
+import { entryFailure } from "../modules/file/rules/entry-failure.ts"
+import { fileName } from "../modules/file/rules/file-name.ts"
+import {
+  desktopPlatform,
+  moveToTrash,
+  showInFolder,
+} from "../modules/file/adapters/show-in-folder.ts"
+import {
+  absoluteFilePath,
+  showInFolderLabel,
+  trashName,
+} from "../modules/file/rules/show-in-folder.ts"
 import { subViewsOf } from "../modules/tab/atoms/list-sub-views.ts"
 import { runOpenView } from "../modules/view/atoms/open-view.ts"
 import {
@@ -379,6 +397,62 @@ const host: UiHost = {
       [registry],
     )
   },
+  useCreateEntry: () => {
+    const createFile = useAtomSet(createFileAtom, { mode: "promiseExit" })
+    const createFolder = useAtomSet(createFolderAtom, { mode: "promiseExit" })
+    return async (sessionId, path, kind) =>
+      failureOf(await (kind === "file" ? createFile : createFolder)({ sessionId, path }), (error) =>
+        entryFailure(error, { kind: "create", path, entry: kind }),
+      )
+  },
+  useMoveEntry: () => {
+    const move = useAtomSet(moveEntryAtom, { mode: "promiseExit" })
+    return async (sessionId, from, to) =>
+      failureOf(await move({ sessionId, from, to }), (error) =>
+        entryFailure(error, { kind: "move", from, to }),
+      )
+  },
+  useCopyEntry: () => {
+    const copy = useAtomSet(copyEntryAtom, { mode: "promiseExit" })
+    return async (sessionId, from, to) =>
+      failureOf(await copy({ sessionId, from, to }), (error) =>
+        entryFailure(error, { kind: "copy", from, to }),
+      )
+  },
+  useTrashEntry: () => {
+    const sessions = useAtomValue(openSessionsAtom)
+    const platform = desktopPlatform()
+    if (platform === undefined) return null
+    return async (sessionId, path) => {
+      const folder = sessions.find((s) => s.id === sessionId)?.workingFolder
+      const problem =
+        folder === undefined ? "no session" : await moveToTrash(absoluteFilePath(folder, path))
+      if (problem === null) return undefined
+      return {
+        text: `Couldn't move “${fileName(path)}” to ${trashName(platform)}. Check that it still exists and that you may delete it, then retry.`,
+        retryable: true,
+      }
+    }
+  },
+  useRevealEntry: () => {
+    const sessions = useAtomValue(openSessionsAtom)
+    const platform = desktopPlatform()
+    if (platform === undefined) return null
+    const label = showInFolderLabel(platform)
+    return {
+      label,
+      reveal: async (sessionId, path) => {
+        const folder = sessions.find((s) => s.id === sessionId)?.workingFolder
+        const problem =
+          folder === undefined ? "no session" : await showInFolder(absoluteFilePath(folder, path))
+        if (problem === null) return undefined
+        return {
+          text: `“${fileName(path)}” could not be shown: it no longer exists.`,
+          retryable: false,
+        }
+      },
+    }
+  },
   useListFiles: () => {
     const registry = useContext(RegistryContext)
     return useCallback(
@@ -480,8 +554,12 @@ const host: UiHost = {
   useTerminal: (sessionId, terminalId) => useAtomValue(terminalsOf(sessionId).item(terminalId)),
   useOpenTerminal: () => {
     const open = useAtomSet(openTerminalAtom, { mode: "promiseExit" })
-    return async (sessionId) => {
-      const exit = await open({ sessionId, ...DEFAULT_TERMINAL_SIZE })
+    return async (sessionId, folder) => {
+      const exit = await open({
+        sessionId,
+        ...(folder !== undefined && folder !== "" && { folder }),
+        ...DEFAULT_TERMINAL_SIZE,
+      })
       return Exit.isSuccess(exit)
         ? { terminal: exit.value }
         : { failure: openTerminalFailure(Cause.squash(exit.cause)) }

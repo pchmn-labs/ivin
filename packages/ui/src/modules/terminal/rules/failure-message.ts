@@ -15,6 +15,11 @@ export const openTerminalFailure = (error: unknown): ActionFailure => {
       text: "This session's folder is in no trusted project, so ivin does not run a shell there. Open the folder as a project and trust it.",
       retryable: false,
     }
+  if (tag === "TerminalFolderNotFound" || tag === "PathOutsideWorkingFolder")
+    return {
+      text: "This folder no longer exists in the session's working folder, so no terminal can open there.",
+      retryable: false,
+    }
   return { text: "The terminal could not be opened. Retry.", retryable: true }
 }
 

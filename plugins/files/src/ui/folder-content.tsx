@@ -1,25 +1,27 @@
 import { EmptyMessage, ErrorMessage, Tree, type ActionFailure } from "@ivin/plugin-api/ui"
 import { FOLDER_DELETED } from "../rules/messages.ts"
 import type { FolderState, FolderTree } from "../rules/folder-tree.ts"
-import type { treeRows } from "../rules/tree-rows.ts"
+import type { useEntryActions } from "../hooks/use-entry-actions.ts"
+import { EntryFooter } from "./entry-footer.tsx"
 import { OpenFailure } from "./open-failure.tsx"
+import { TrashDialog } from "./trash-dialog.tsx"
 
 export function FolderContent({
   tree,
-  rows,
   load,
   toggle,
   openFailure,
   open,
   revealId,
+  actions,
 }: {
   tree: FolderTree
-  rows: ReturnType<typeof treeRows>
   load: (path: string) => void
   toggle: (path: string) => void
   openFailure: ({ path: string } & ActionFailure) | null
   open: (path: string) => Promise<void>
   revealId: string | null
+  actions: ReturnType<typeof useEntryActions>
 }) {
   const root: FolderState | undefined = tree.folders.get("")
   if (root?.kind === "deleted") {
@@ -33,7 +35,7 @@ export function FolderContent({
       />
     )
   }
-  if (root?.kind === "listed" && root.entries.length === 0) {
+  if (root?.kind === "listed" && actions.rows.length === 0) {
     return <EmptyMessage>This folder is empty.</EmptyMessage>
   }
 
@@ -49,10 +51,28 @@ export function FolderContent({
       <OpenFailure failure={openFailure} open={open} />
       <Tree
         label="Files"
-        rows={rows}
+        rows={actions.rows}
         onToggle={toggle}
         onOpen={(path) => void open(path)}
         revealId={revealId}
+        contextMenu={actions.menu}
+        onSelectionChange={actions.onSelectionChange}
+        onFocusChange={actions.onFocusChange}
+        edit={actions.edit}
+        footer={
+          actions.problem === null && actions.failure === null ? null : (
+            <EntryFooter
+              problem={actions.problem}
+              failure={actions.failure}
+              onDismiss={actions.dismissFailure}
+            />
+          )
+        }
+      />
+      <TrashDialog
+        paths={actions.trashing}
+        onCancel={actions.cancelTrash}
+        onConfirm={actions.confirmTrash}
       />
     </>
   )
