@@ -12,7 +12,7 @@ import {
   type UtilityProcess,
 } from "electron"
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
-import { mkdir, writeFile } from "node:fs/promises"
+import { mkdir, stat, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { delimiter, dirname, isAbsolute, join } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -33,6 +33,7 @@ import {
   RPC_PORT_REPLY,
   RPC_PORT_REQUEST,
   SERVER_STATE,
+  OPEN_PATH,
   SHOW_IN_FOLDER,
   UPDATE_STATE,
   WINDOW_LAYOUT,
@@ -405,8 +406,27 @@ ipcMain.handle(OPEN_SETTINGS_FILE, async () => {
   return failure === "" ? null : `could not open ${file}: ${failure}`
 })
 
-ipcMain.handle(SHOW_IN_FOLDER, (_event, path: unknown) => {
-  if (typeof path === "string" && isAbsolute(path)) shell.showItemInFolder(path)
+const fileProblem = async (path: unknown): Promise<string | null> => {
+  if (typeof path !== "string" || !isAbsolute(path)) return "not an absolute path"
+  return (await stat(path).then(
+    (entry) => entry.isFile(),
+    () => false,
+  ))
+    ? null
+    : `${path} no longer exists`
+}
+
+ipcMain.handle(SHOW_IN_FOLDER, async (_event, path: unknown) => {
+  const problem = await fileProblem(path)
+  if (problem === null) shell.showItemInFolder(path as string)
+  return problem
+})
+
+ipcMain.handle(OPEN_PATH, async (_event, path: unknown) => {
+  const problem = await fileProblem(path)
+  if (problem !== null) return problem
+  const failure = await shell.openPath(path as string)
+  return failure === "" ? null : `could not open ${path as string}: ${failure}`
 })
 
 void app.whenReady().then(() => {
