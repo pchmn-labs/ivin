@@ -35,5 +35,6 @@ export const parseUsageReport = (text: string): UsageReport | null => {
       groups.at(-1)?.lines.push(line)
     }
   }
-  return meters.length === 0 ? null : { meters, groups }
+  // One quoted line in an ordinary answer is not a report: Claude's has a session and a week.
+  return meters.length < 2 ? null : { meters, groups }
 }

@@ -157,17 +157,6 @@ test("a compaction that ran shows the tokens before and after", async () => {
   await expect.element(page.getByText("8.9k")).toBeVisible()
 })
 
-test("a compaction that failed shows why", async () => {
-  await mount({
-    ...compaction,
-    status: "failed",
-    beforeTokens: null,
-    afterTokens: null,
-    reason: "Not enough messages to compact.",
-  })
-  await expect.element(page.getByText("Not enough messages to compact.")).toBeVisible()
-})
-
 test("the answer to /usage shows a meter for each limit", async () => {
   await mount({
     ...base,

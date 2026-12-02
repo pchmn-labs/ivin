@@ -41,49 +41,46 @@ const RUN_OPTION_LABELS: Record<RunOptionItem["option"], string> = {
   permissionMode: "Permissions",
 }
 
-const tokens = (count: number) => (count < 1000 ? String(count) : `${(count / 1000).toFixed(1)}k`)
+const tokens = (count: number) =>
+  count < 1000
+    ? String(count)
+    : count < 999_950
+      ? `${(count / 1000).toFixed(1)}k`
+      : `${(count / 1_000_000).toFixed(1)}M`
 
 function Compaction({ item }: { item: CompactionItem }) {
-  if (item.status === "running") {
-    return (
-      <Stack direction="row" gap={1} align="center">
-        <Icon name="loader" size={12} />
-        <Text size="md" tone="faint" shimmer>
-          Compacting conversation…
-        </Text>
-      </Stack>
-    )
-  }
-  if (item.status === "failed") {
-    return (
-      <Stack direction="row" gap={1} align="center">
-        <Icon name="circle-alert" size={12} />
-        <Text size="md" tone="danger">
-          {item.reason ?? "Compaction stopped"}
-        </Text>
-      </Stack>
-    )
-  }
+  const failed = item.status === "failed"
+  const icon = item.status === "running" ? "loader" : failed ? "circle-alert" : "check"
   return (
-    <Stack direction="row" gap={1} align="center">
-      <Icon name="check" size={12} />
-      <Text size="md" tone="faint">
-        {item.auto ? "Compacted automatically" : "Conversation compacted"}
-        {item.beforeTokens !== null && item.afterTokens !== null && (
-          <>
-            {" · "}
-            <Text as="span" size="md">
-              {tokens(item.beforeTokens)}
-            </Text>
-            {" → "}
-            <Text as="span" size="md">
-              {tokens(item.afterTokens)}
-            </Text>
-            {" tokens"}
-          </>
+    <Text as="div" size="md" tone={failed ? "danger" : "faint"}>
+      <Stack direction="row" gap={1} align="center">
+        <Icon name={icon} size={12} />
+        {item.status === "running" ? (
+          <Text as="span" size="md" tone="faint" shimmer>
+            Compacting conversation…
+          </Text>
+        ) : failed ? (
+          <span>{item.reason ?? "Compaction stopped"}</span>
+        ) : (
+          <span>
+            {item.auto ? "Compacted automatically" : "Conversation compacted"}
+            {item.beforeTokens !== null && item.afterTokens !== null && (
+              <>
+                {" · "}
+                <Text as="span" size="md">
+                  {tokens(item.beforeTokens)}
+                </Text>
+                {" → "}
+                <Text as="span" size="md">
+                  {tokens(item.afterTokens)}
+                </Text>
+                {" tokens"}
+              </>
+            )}
+          </span>
         )}
-      </Text>
-    </Stack>
+      </Stack>
+    </Text>
   )
 }
 
@@ -113,8 +110,8 @@ function UsageReportView({ report }: { report: UsageReport }) {
                 <Text size="sm" tone="muted">
                   {group.title}
                 </Text>
-                {group.lines.map((line) => (
-                  <Text size="sm" tone="faint" key={line}>
+                {group.lines.map((line, index) => (
+                  <Text size="sm" tone="faint" key={`${index}:${line}`}>
                     {line}
                   </Text>
                 ))}

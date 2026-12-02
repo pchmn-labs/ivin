@@ -1,6 +1,6 @@
 .iv-meter {
   display: grid;
-  grid-template-columns: 190px minmax(80px, 1fr) 40px 190px;
+  grid-template-columns: minmax(0, 190px) minmax(40px, 1fr) 40px minmax(0, 190px);
   gap: var(--iv-space-3);
   align-items: center;
   color: var(--iv-text-muted);

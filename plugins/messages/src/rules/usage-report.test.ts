@@ -46,8 +46,10 @@ test("a text with no meter is not a usage report", () => {
   expect(parseUsageReport("Hello")).toBeNull()
 })
 
-test("a meter with no reset time still parses", () => {
-  expect(parseUsageReport("Current session: 40% used")?.meters).toEqual([
+test("a meter with no reset time still parses, and one meter alone is not a report", () => {
+  expect(parseUsageReport("Current session: 40% used\nCurrent week: 5% used")?.meters).toEqual([
     { label: "Current session", percent: 40, reset: undefined },
+    { label: "Current week", percent: 5, reset: undefined },
   ])
+  expect(parseUsageReport("Current session: 40% used")).toBeNull()
 })
