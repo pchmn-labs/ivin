@@ -15,6 +15,7 @@ files:
         "!pnpm/**",
         "!plugin-host.js",
         "!plugin-tools/**",
+        "!tsgo/**",
         "!ts-check-worker.js",
         "!builtin-plugins/**",
       ]
@@ -32,6 +33,8 @@ extraResources:
     to: plugin-tools
   - from: ../server/dist/ts-check-worker.js
     to: plugin-tools/ts-check-worker.js
+  - from: ../server/dist/tsgo
+    to: tsgo
   - from: ../server/dist/pnpm
     to: pnpm
   - from: ../server/dist/builtin-plugins

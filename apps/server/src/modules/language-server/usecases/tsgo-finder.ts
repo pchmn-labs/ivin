@@ -7,8 +7,9 @@ export type TsgoSearch =
       // The folder that holds the `node_modules` it was found in, or the repository's root for one on `PATH`.
       readonly root: string
       readonly version: string | null
+      // ivin's own tsgo, used because the project has none installed.
+      readonly bundled: boolean
     }
-  | { readonly _tag: "needs-typescript-7" }
   | { readonly _tag: "none" }
 
 export class TsgoFinder extends Context.Service<

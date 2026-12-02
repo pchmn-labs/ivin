@@ -14,7 +14,7 @@ import {
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { expect, test, vi } from "vitest"
-import { TsgoSearchPath } from "../modules/language-server/adapters/fs-tsgo-finder.ts"
+import { BundledTsgoFolder } from "../modules/language-server/adapters/fs-tsgo-finder.ts"
 import { layerServices } from "./handlers.ts"
 import { makeClient, newDatabase, serverLayer, type Client } from "./test-server.ts"
 import { until } from "./test-waits.ts"
@@ -69,7 +69,10 @@ const newRepository = ({
 
 const withServer = <A, E>(
   use: (client: Client) => Effect.Effect<A, E, Scope.Scope | TestClock.TestClock>,
-  { db = newDatabase(), searchPath = "" } = {},
+  {
+    db = newDatabase(),
+    bundled = null,
+  }: { db?: ReturnType<typeof newDatabase>; bundled?: string | null } = {},
 ) =>
   Effect.runPromise(
     makeClient().pipe(
@@ -78,7 +81,7 @@ const withServer = <A, E>(
         serverLayer({
           db,
           services: layerServices.pipe(
-            Layer.provideMerge(Layer.succeed(TsgoSearchPath)(searchPath)),
+            Layer.provideMerge(Layer.succeed(BundledTsgoFolder)(bundled)),
           ),
         }),
       ),
@@ -159,7 +162,12 @@ test("messages starts the hoisted tsgo in its root and relays its answers", asyn
     }),
   )
 
-  expect(result.resolution).toEqual({ _tag: "server", serverId: repository, root: repository })
+  expect(result.resolution).toEqual({
+    _tag: "server",
+    serverId: repository,
+    root: repository,
+    bundledVersion: null,
+  })
   expect(result.run.cwd).toBe(repository)
 })
 
@@ -362,43 +370,47 @@ test("a file of a workspace's trusted folder gets its repository's tsgo, though 
     { db: newDatabase({ trusted: false }) },
   )
 
-  expect(resolution).toEqual({ _tag: "server", serverId: api, root: api })
+  expect(resolution).toEqual({ _tag: "server", serverId: api, root: api, bundledVersion: null })
 })
 
-test("a repository that declares TypeScript but has no tsgo needs TypeScript 7, even with one on PATH", async () => {
-  const onPath = join(
-    newRepository(),
-    "node_modules",
-    "@typescript",
-    `native-preview-${suffix}`,
-    "lib",
-  )
-  const repository = newRepository({
-    tsgo: false,
-    packageJson: { devDependencies: { typescript: "5" } },
-  })
-  const resolution = await withServer((client) => resolveIn(client, repository), {
-    searchPath: onPath,
-  })
+const newBundled = () => {
+  const folder = mkdtempSync(join(tmpdir(), "ivin-lsp-bundled-"))
+  mkdirSync(join(folder, "lib"), { recursive: true })
+  writeFileSync(join(folder, "package.json"), JSON.stringify({ version: "7.0.2-bundled" }))
+  writeFileSync(join(folder, "lib", "tsc"), FAKE_TSGO)
+  chmodSync(join(folder, "lib", "tsc"), 0o755)
+  return folder
+}
 
-  expect(resolution).toEqual({ _tag: "unavailable", reason: "needs-typescript-7" })
-})
-
-test("a repository that declares neither uses the tsgo on PATH, and has none without it", async () => {
-  const onPath = join(
-    newRepository(),
-    "node_modules",
-    "@typescript",
-    `native-preview-${suffix}`,
-    "lib",
-  )
-  const repository = newRepository({ tsgo: false })
-  const [withPath, without] = await Promise.all([
-    withServer((client) => resolveIn(client, repository), { searchPath: onPath }),
-    withServer((client) => resolveIn(client, repository)),
+test("a repository with no tsgo installed runs ivin's own, whatever TypeScript it declares", async () => {
+  const bundled = newBundled()
+  const [declared, undeclared] = [
+    newRepository({ tsgo: false, packageJson: { devDependencies: { typescript: "5" } } }),
+    newRepository({ tsgo: false }),
+  ]
+  const [five, none] = await Promise.all([
+    withServer((client) => resolveIn(client, declared), { bundled }),
+    withServer((client) => resolveIn(client, undeclared), { bundled }),
   ])
 
-  expect(withPath).toEqual({ _tag: "server", serverId: repository, root: repository })
+  expect(five).toEqual({
+    _tag: "server",
+    serverId: declared,
+    root: declared,
+    bundledVersion: "7.0.2-bundled",
+  })
+  expect(none).toMatchObject({ _tag: "server", bundledVersion: "7.0.2-bundled" })
+})
+
+test("a repository's own tsgo wins over ivin's, and an app without one has none to give", async () => {
+  const own = newRepository()
+  const bare = newRepository({ tsgo: false })
+  const [withOwn, without] = await Promise.all([
+    withServer((client) => resolveIn(client, own), { bundled: newBundled() }),
+    withServer((client) => resolveIn(client, bare)),
+  ])
+
+  expect(withOwn).toEqual({ _tag: "server", serverId: own, root: own, bundledVersion: null })
   expect(without).toEqual({ _tag: "unavailable", reason: "none" })
 })
 

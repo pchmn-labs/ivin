@@ -66,3 +66,27 @@ test("a TypeScript file of the project underlines the error its tsgo reports in 
     await app.close()
   }
 })
+
+test("a project with no TypeScript installed gets the tsgo that ships with the app, and the file view says so", async () => {
+  const app = await launchPackagedApp(makeTempDir("user-data"))
+  try {
+    const window = await startSession(app, (projectDir) => {
+      execFileSync("git", ["init", "-q"], { cwd: projectDir })
+      writeFileSync(
+        join(projectDir, "package.json"),
+        JSON.stringify({ devDependencies: { typescript: "^5.0.0" } }),
+      )
+      writeFileSync(join(projectDir, "a.ts"), "const n: number = 'x'\n")
+    })
+    await window.keyboard.press("ControlOrMeta+p")
+    await window.keyboard.type("a.ts")
+    await window.getByRole("option", { name: "a.ts", exact: true }).click()
+
+    await expect(window.locator(".cm-lintRange-error")).toBeVisible({ timeout: 60_000 })
+    await expect(window.locator(".iv-language-notice")).toContainText(
+      "no TypeScript found in the project",
+    )
+  } finally {
+    await app.close()
+  }
+})
