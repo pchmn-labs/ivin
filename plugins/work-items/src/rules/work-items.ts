@@ -217,7 +217,9 @@ const ISSUE_LOOK = {
   not_planned: { icon: "issue-not-planned", tone: "muted", label: "Issue, not planned" },
 } as const
 
-export const issueTileOf = (issue: Issue): Tile => ISSUE_LOOK[issue.state ?? "open"]
+export const issueTileOfState = (state: IssueState = "open"): Tile => ISSUE_LOOK[state]
+
+export const issueTileOf = (issue: Issue): Tile => issueTileOfState(issue.state)
 
 export const badgeOf = (items: WorkItems): { tile: Tile; others: number } | null => {
   const [lead] = items.subjectPrs

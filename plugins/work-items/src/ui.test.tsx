@@ -161,7 +161,7 @@ test("removing an issue removes every annotation of its url", async () => {
   await vi.waitFor(() => expect(remove).toHaveBeenCalledTimes(2))
 })
 
-test("an issue the pull request closes shows under it with its title, once, and not in the badge", async () => {
+test("the issues a pull request closes are named folded, and listed with their titles once unfolded", async () => {
   await mount([
     annotation("a1", "github", {
       url: url(1),
@@ -173,6 +173,9 @@ test("an issue the pull request closes shows under it with its title, once, and 
   ])
   const card = page.getByTestId("card")
   await expect.element(page.getByText("Closes #4")).toBeVisible()
+  expect(card.getByText("It is broken").elements()).toHaveLength(0)
+  await page.getByText("Closes #4").click()
+  await expect.element(page.getByRole("link", { name: /It is broken/ })).toBeVisible()
   expect(card.getByText("It is broken").elements()).toHaveLength(1)
   await expect.element(page.getByTestId("badge")).not.toHaveTextContent("+")
 })
@@ -192,7 +195,6 @@ test("a mention shows only for an issue the session links", async () => {
       role: "related",
     }),
   ])
-  const card = page.getByTestId("card")
   await expect.element(page.getByText("Mentions #4")).toBeVisible()
-  expect(card.getByText("#5").elements()).toHaveLength(0)
+  expect(page.getByTestId("card").getByText("#5").elements()).toHaveLength(0)
 })

@@ -1,9 +1,8 @@
-import { Fragment } from "react"
 import { ErrorMessage, ListSection, Stack, type Session } from "@ivin/plugin-api/ui"
 import { useWorkItems } from "../hooks/use-work-items.ts"
 import { errorsOf, nestedIssuesOf, type Pr } from "../rules/work-items.ts"
 import { IssueRow } from "./issue-row.tsx"
-import { NestedIssueRow } from "./nested-issue-row.tsx"
+import { LinkedIssues } from "./linked-issues.tsx"
 import { PrRow } from "./pr-row.tsx"
 
 export function WorkItemCard({ session }: { session: Session }) {
@@ -11,21 +10,20 @@ export function WorkItemCard({ session }: { session: Session }) {
     session.id,
   )
   const linked = new Set(linkedIssues.map((issue) => issue.url))
-  const prItems = (pr: Pr, related: boolean) => (
-    <Fragment key={pr.url}>
-      <Stack as="li">
-        <PrRow pr={pr} related={related} />
-      </Stack>
-      {nestedIssuesOf(pr, linked).map((nested) => (
-        <Stack as="li" key={`${pr.url} ${nested.url}`}>
-          <NestedIssueRow
+  const prRow = (pr: Pr, related: boolean) => (
+    <Stack as="li" key={pr.url}>
+      <PrRow
+        pr={pr}
+        related={related}
+        below={
+          <LinkedIssues
             sessionId={session.id}
-            nested={nested}
-            linked={linkedIssues.find((issue) => issue.url === nested.url)}
+            issues={nestedIssuesOf(pr, linked)}
+            linkedIssues={linkedIssues}
           />
-        </Stack>
-      ))}
-    </Fragment>
+        }
+      />
+    </Stack>
   )
   const subjects = subjectPrs.length + subjectIssues.length
   const related = relatedPrs.length + relatedIssues.length
@@ -44,7 +42,7 @@ export function WorkItemCard({ session }: { session: Session }) {
             subjects === 1 ? "Pull request or issue" : `Issues and pull requests · ${subjects}`
           }
         >
-          {subjectPrs.map((pr) => prItems(pr, false))}
+          {subjectPrs.map((pr) => prRow(pr, false))}
           {subjectIssues.map((issue) => (
             <Stack as="li" key={issue.url}>
               <IssueRow issue={issue} />
@@ -55,7 +53,7 @@ export function WorkItemCard({ session }: { session: Session }) {
       )}
       {related > 0 && (
         <ListSection label={`Related · ${related}`}>
-          {relatedPrs.map((pr) => prItems(pr, true))}
+          {relatedPrs.map((pr) => prRow(pr, true))}
           {relatedIssues.map((issue) => (
             <Stack as="li" key={issue.url}>
               <IssueRow issue={issue} related />

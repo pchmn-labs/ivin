@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import {
   ErrorMessage,
   IconButton,
@@ -18,15 +18,13 @@ interface WorkItemRowProps {
   readonly activityAt?: string | undefined
   readonly pills?: ReadonlyArray<PillSpec>
   readonly related?: boolean | undefined
-  readonly verb?: string
-  readonly indented?: boolean
+  readonly below?: ReactNode
 }
 
-const sourceOf = (url: string, related: boolean, verb: string | undefined) => {
+const sourceOf = (url: string, related: boolean) => {
   const parsed = parseWorkItemUrl(url)
   if (parsed === undefined) return url
-  const short = related ? `#${parsed.number}` : `${parsed.repo} · #${parsed.number}`
-  return verb === undefined ? short : `${verb} ${short}`
+  return related ? `#${parsed.number}` : `${parsed.repo} · #${parsed.number}`
 }
 
 export function WorkItemRow({
@@ -37,8 +35,7 @@ export function WorkItemRow({
   activityAt,
   pills = [],
   related = false,
-  verb,
-  indented = false,
+  below,
 }: WorkItemRowProps) {
   const removeAnnotation = useRemoveAnnotation()
   const [failure, setFailure] = useState<ActionFailure | undefined>()
@@ -58,14 +55,13 @@ export function WorkItemRow({
   return (
     <ListRow
       href={url}
-      indented={indented}
       body={
         <ReferenceSummary
           icon={tile.icon}
           tone={tile.tone}
           compact
           card={{
-            source: sourceOf(url, related, verb),
+            source: sourceOf(url, related),
             state: tile.label,
             title: title ?? fallbackTitle(url),
             ...(!related && !Number.isNaN(at) && { updatedAt: { epochMilliseconds: at } }),
@@ -86,23 +82,28 @@ export function WorkItemRow({
         </ReferenceSummary>
       }
       actions={
-        annotationIds.length === 0 ? undefined : (
-          <IconButton
-            icon="x"
-            label="Remove from this session"
-            size="sm"
-            onClick={() => void remove()}
-          />
-        )
+        <IconButton
+          icon="x"
+          label="Remove from this session"
+          size="sm"
+          onClick={() => void remove()}
+        />
       }
-      {...(failure !== undefined && {
-        below: (
-          <ErrorMessage
-            message={failure.text}
-            {...(failure.retryable && { onRetry: () => void remove() })}
-          />
-        ),
-      })}
+      {...(failure !== undefined || below !== undefined
+        ? {
+            below: (
+              <>
+                {below}
+                {failure !== undefined && (
+                  <ErrorMessage
+                    message={failure.text}
+                    {...(failure.retryable && { onRetry: () => void remove() })}
+                  />
+                )}
+              </>
+            ),
+          }
+        : {})}
     />
   )
 }
