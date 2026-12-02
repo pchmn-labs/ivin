@@ -25,20 +25,36 @@ test("the usage report gives its meters, with the time zone and the parentheses 
   ])
 })
 
-test("the usage report gives the lines of each period", () => {
+test("the usage report gives the tips and the tables of each period", () => {
   expect(parseUsageReport(REPORT)?.groups).toEqual([
     {
       title: "Last 24h · 2614 requests · 36 sessions",
-      lines: [
-        "95%  Check which models your subagents use",
-        "Top skills: /implement 9%, /code-review 6%",
+      tips: [{ share: 95, text: "Check which models your subagents use" }],
+      tables: [
+        {
+          title: "Skills",
+          rows: [
+            { name: "/implement", share: 9 },
+            { name: "/code-review", share: 6 },
+          ],
+        },
       ],
+      other: [],
     },
     {
       title: "Last 7d · 13471 requests · 188 sessions",
-      lines: ["93%  Check which models your subagents use"],
+      tips: [{ share: 93, text: "Check which models your subagents use" }],
+      tables: [],
+      other: [],
     },
   ])
+})
+
+test("a line of a period that is neither a tip nor a table is kept as it is", () => {
+  const report = parseUsageReport(
+    "Current session: 1% used\nCurrent week: 2% used\nLast 24h · 1 requests\nTop skills: nothing here\nSomething else",
+  )
+  expect(report?.groups[0]?.other).toEqual(["Top skills: nothing here", "Something else"])
 })
 
 test("a text with no meter is not a usage report", () => {

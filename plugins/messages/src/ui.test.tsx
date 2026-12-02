@@ -167,5 +167,34 @@ test("the answer to /usage shows a meter for each limit", async () => {
   })
   await expect.element(page.getByRole("meter", { name: "Current session" })).toBeVisible()
   await expect.element(page.getByRole("meter", { name: "Current week · Fable" })).toBeVisible()
-  await expect.element(page.getByText("resets Dec 2 at 2:29pm")).toBeVisible()
+  await expect.element(page.getByText("Resets Dec 2 at 2:29pm")).toBeVisible()
+})
+
+test("the detail of /usage opens on a table for each list of the agent", async () => {
+  await mount({
+    ...base,
+    type: "message",
+    role: "assistant",
+    text: "Current session: 9% used\nCurrent week: 27% used\nLast 24h · 3 requests\n  95%  Check which models your subagents use\nTop skills: /implement 9%, /code-review 6%",
+    images: [],
+  })
+  await page.getByText("What's contributing to your usage?").click()
+  await expect.element(page.getByRole("table")).toBeVisible()
+  await expect.element(page.getByRole("cell", { name: "/implement" })).toBeVisible()
+  await expect
+    .element(page.getByRole("listitem"))
+    .toHaveTextContent("95% Check which models your subagents use")
+})
+
+test("a line of the /usage detail shows as text, whatever Markdown it holds", async () => {
+  await mount({
+    ...base,
+    type: "message",
+    role: "assistant",
+    text: "Current session: 9% used\nCurrent week: 27% used\nLast 24h · 3 requests\n  5%  # Not a heading",
+    images: [],
+  })
+  await page.getByText("What's contributing to your usage?").click()
+  await expect.element(page.getByRole("listitem")).toHaveTextContent("5% # Not a heading")
+  expect(page.getByRole("heading").elements()).toHaveLength(0)
 })

@@ -166,7 +166,7 @@
   overflow: hidden;
   border: 1px solid var(--iv-border);
   border-radius: var(--iv-radius-md);
-  background: var(--iv-bg-raised);
+  background: color-mix(in srgb, var(--iv-bg-raised) 50%, transparent);
 }
 
 .iv-changed-files__head {

@@ -6,7 +6,7 @@ import {
   Markdown,
   MessageImages,
   MessageText,
-  Meter,
+  MeterCard,
   Stack,
   Text,
   defineUi,
@@ -17,8 +17,8 @@ import type {
   SlotProps,
   WorkingFolderItem,
 } from "@ivin/plugin-api/ui"
-import { parseUsageReport } from "./rules/usage-report.ts"
-import type { UsageReport } from "./rules/usage-report.ts"
+import { capitalize, parseUsageReport } from "./rules/usage-report.ts"
+import type { UsageGroup, UsageReport, UsageTable } from "./rules/usage-report.ts"
 
 const PastedTextView = lazy(() =>
   import("./ui/pasted-text-view.tsx").then((m) => ({ default: m.PastedTextView })),
@@ -84,43 +84,43 @@ function Compaction({ item }: { item: CompactionItem }) {
   )
 }
 
-function UsageReportView({ report }: { report: UsageReport }) {
+// Agent text goes into Markdown as plain text, never as syntax.
+const plain = (text: string) => text.replace(/[\\`*_{}[\]()#+\-.!|<>~]/g, "\\$&")
+
+const tableMarkdown = (table: UsageTable) =>
+  [
+    `| ${plain(table.title)} | % of usage |`,
+    "| --- | ---: |",
+    ...table.rows.map((row) => `| ${plain(row.name)} | ${row.share}% |`),
+  ].join("\n")
+
+const groupMarkdown = (group: UsageGroup) =>
+  [
+    plain(group.title),
+    group.tips.map((tip) => `- **${tip.share}%** ${plain(tip.text)}`).join("\n"),
+    ...group.tables.map(tableMarkdown),
+    group.other.map(plain).join("\n\n"),
+  ]
+    .filter((part) => part !== "")
+    .join("\n\n")
+
+function UsageReportView({ report, sessionId }: { report: UsageReport; sessionId: string }) {
   return (
-    <Stack gap={2} data-testid="usage-report">
-      {report.meters.map((meter) => (
-        <Meter
-          key={meter.label}
-          label={meter.label}
-          value={meter.percent}
-          valueLabel={`${meter.percent}%`}
-          {...(meter.reset !== undefined && { detail: meter.reset })}
-        />
-      ))}
+    <MeterCard
+      data-testid="usage-report"
+      meters={report.meters.map((meter) => ({
+        label: meter.label,
+        value: meter.percent,
+        valueLabel: `${meter.percent}%`,
+        ...(meter.reset !== undefined && { detail: capitalize(meter.reset) }),
+      }))}
+    >
       {report.groups.length > 0 && (
-        <Disclosure
-          summary={
-            <Text size="sm" tone="faint">
-              What's contributing
-            </Text>
-          }
-        >
-          <Stack gap={3}>
-            {report.groups.map((group) => (
-              <Stack gap={1} key={group.title}>
-                <Text size="sm" tone="muted">
-                  {group.title}
-                </Text>
-                {group.lines.map((line, index) => (
-                  <Text size="sm" tone="faint" key={`${index}:${line}`}>
-                    {line}
-                  </Text>
-                ))}
-              </Stack>
-            ))}
-          </Stack>
+        <Disclosure summary="What's contributing to your usage?">
+          <Markdown text={report.groups.map(groupMarkdown).join("\n\n")} sessionId={sessionId} />
         </Disclosure>
       )}
-    </Stack>
+    </MeterCard>
   )
 }
 
@@ -214,7 +214,7 @@ function Message({ item, sessionId }: SlotProps["transcript.message"]) {
     )
   }
   const usage = item.parentToolCallId === undefined ? parseUsageReport(item.text) : null
-  if (usage !== null) return <UsageReportView report={usage} />
+  if (usage !== null) return <UsageReportView report={usage} sessionId={sessionId} />
   return <Markdown text={item.text} sessionId={sessionId} />
 }
 
