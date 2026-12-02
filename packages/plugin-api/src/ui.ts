@@ -9,6 +9,7 @@ import type {
   ApprovalItem,
   Change,
   ChangeStatus,
+  CompactionItem,
   CitationAnnotationData,
   ErrorItem,
   FolderEntry,
@@ -80,6 +81,7 @@ export type {
   ApprovalItem,
   Change,
   ChangeStatus,
+  CompactionItem,
   CitationAnnotationData,
   ErrorItem,
   FolderEntry,
@@ -131,6 +133,7 @@ export type MessageSlotItem =
   | ThinkingItem
   | ErrorItem
   | InterruptionItem
+  | CompactionItem
   | WorkingFolderItem
   | RunOptionItem
   | TaskStopItem

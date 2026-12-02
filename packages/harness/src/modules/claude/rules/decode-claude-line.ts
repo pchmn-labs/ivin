@@ -9,7 +9,18 @@ const Envelope = Schema.Struct({
 
 const SystemInitLine = Schema.Struct({ session_id: Schema.String })
 
-const SystemStatusLine = Schema.Struct({ status: Schema.NullOr(Schema.String) })
+const SystemStatusLine = Schema.Struct({
+  status: Schema.NullOr(Schema.String),
+  compact_result: Schema.optional(Schema.String),
+  compact_error: Schema.optional(Schema.String),
+})
+const CompactBoundaryLine = Schema.Struct({
+  compact_metadata: Schema.Struct({
+    trigger: Schema.optional(Schema.String),
+    pre_tokens: Schema.optional(Schema.Int),
+    post_tokens: Schema.optional(Schema.Int),
+  }),
+})
 
 const TaskStartedLine = Schema.Struct({
   task_id: Schema.String,
@@ -269,9 +280,40 @@ const fromSystem = (line: unknown, subtype: string | undefined): HarnessOutput[]
   }
   if (subtype === "task_started") return fromTaskStarted(line)
   if (subtype === "task_notification") return fromTaskNotification(line)
+  if (subtype === "compact_boundary") return fromCompactBoundary(line)
   if (subtype !== "status") return []
-  const { status } = Schema.decodeUnknownSync(SystemStatusLine)(line)
+  const { status, compact_result, compact_error } = Schema.decodeUnknownSync(SystemStatusLine)(line)
+  if (status === "compacting") return [{ type: "compaction_started", raw: line }]
+  // A successful compaction ends on its `compact_boundary` line, which has the token counts.
+  if (compact_result === "failed") {
+    return [
+      {
+        type: "compaction_ended",
+        outcome: "failed",
+        auto: false,
+        beforeTokens: null,
+        afterTokens: null,
+        reason: compact_error ?? null,
+        raw: line,
+      },
+    ]
+  }
   return status === "requesting" ? [{ type: "status", status: "running", raw: line }] : []
+}
+
+const fromCompactBoundary = (line: unknown): HarnessOutput[] => {
+  const { compact_metadata: meta } = Schema.decodeUnknownSync(CompactBoundaryLine)(line)
+  return [
+    {
+      type: "compaction_ended",
+      outcome: "completed",
+      auto: meta.trigger === "auto",
+      beforeTokens: meta.pre_tokens ?? null,
+      afterTokens: meta.post_tokens ?? null,
+      reason: null,
+      raw: line,
+    },
+  ]
 }
 
 // A task that was not started in the background, such as a subagent the turn waits for, is no task here.

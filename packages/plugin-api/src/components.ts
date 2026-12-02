@@ -236,6 +236,14 @@ export interface StatusMarkProps {
   readonly showLabel?: boolean
 }
 
+export interface MeterProps {
+  readonly label: string
+  // 0 to 100.
+  readonly value: number
+  readonly valueLabel: string
+  readonly detail?: string
+}
+
 export interface ListRowProps {
   // Opens in the browser on a click, under a pointer cursor; `onSelect` is not called.
   readonly href?: string
@@ -885,6 +893,7 @@ export interface HostComponents {
   readonly Disclosure: ComponentType<DisclosureProps>
   readonly CodeBlock: ComponentType<CodeBlockProps>
   readonly StatusMark: ComponentType<StatusMarkProps>
+  readonly Meter: ComponentType<MeterProps>
   readonly Markdown: ComponentType<MarkdownProps>
   readonly FilePath: ComponentType<FilePathProps>
   readonly ChangeChip: ComponentType<ChangeChipProps>
@@ -949,6 +958,7 @@ export const Block = hostComponent((c) => c.Block)
 export const Disclosure = hostComponent((c) => c.Disclosure)
 export const CodeBlock = hostComponent((c) => c.CodeBlock)
 export const StatusMark = hostComponent((c) => c.StatusMark)
+export const Meter = hostComponent((c) => c.Meter)
 export const Markdown = hostComponent((c) => c.Markdown)
 export const FilePath = hostComponent((c) => c.FilePath)
 export const ChangeChip = hostComponent((c) => c.ChangeChip)
