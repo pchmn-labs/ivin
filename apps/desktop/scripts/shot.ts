@@ -397,6 +397,12 @@ try {
   await window.getByLabel("Change preview").waitFor()
   await window.waitForTimeout(300)
   await shoot("edit-change-preview")
+  await window
+    .getByLabel("Change preview")
+    .locator(".iv-diff-text")
+    .evaluate((diff) => diff.scrollTo({ left: diff.scrollWidth }))
+  await window.waitForTimeout(100)
+  await shoot("edit-change-preview-scrolled")
   await window.mouse.move(0, 400)
   await window.getByRole("region", { name: "Changed files" }).last().scrollIntoViewIfNeeded()
   await window.waitForTimeout(300)

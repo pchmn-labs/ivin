@@ -103,9 +103,9 @@ export const demoWorkTurn: readonly HarnessOutput[] = [
     {
       file_path: "src/orders/list.tsx",
       old_string:
-        "export function OrderList({ orders }: { orders?: Order[] }) {\n  return orders.map((order) => <OrderRow key={order.id} order={order} />)\n}",
+        "export function OrderList({ orders }: { orders?: Order[] }) {\n  return orders.map((order) => <OrderRow key={order.id} order={order} currency={order.currency} onOpen={() => openOrder(order.id)} />)\n}",
       new_string:
-        "export function OrderList({ orders = [] }: { orders?: Order[] }) {\n  return orders.map((order) => <OrderRow key={order.id} order={order} />)\n}",
+        "export function OrderList({ orders = [] }: { orders?: Order[] }) {\n  return orders.map((order) => <OrderRow key={order.id} order={order} currency={order.currency} onOpen={() => openOrder(order.id)} />)\n}",
     },
     "Updated src/orders/list.tsx",
   ),
