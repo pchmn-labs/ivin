@@ -13,7 +13,7 @@ import { makeTestSession } from "../../../core/test-session.ts"
 import { PAGE_SIZE, transcriptOf } from "../atoms/get-items.ts"
 import { loadItemsBeforeAtom } from "../atoms/load-items-before.ts"
 import { fromEnd, message, scrollEvent, scroller, toolCall, userMessage } from "../test-items.ts"
-import { TranscriptView } from "./transcript-view.tsx"
+import { type FirstWorktree, TranscriptView } from "./transcript-view.tsx"
 
 // The image files the transcript asks the window to load: one per <img> it has drawn.
 const loadedImages = () =>
@@ -421,41 +421,73 @@ test.each([
   else await expect.element(card).not.toBeInTheDocument()
 })
 
-test("the first message keeps its place when the line of the worktree made for it arrives above it", async () => {
+const worktreeSession = () => {
   const server = makeFakeServer()
   server.seedItems("s1", [userMessage(1)])
   server.sessions.set("s1", makeTestSession({ id: "s1", started: false, title: "New session" }))
-  const view = (firstWorktreePending: boolean) => (
+  const view = (firstWorktree: FirstWorktree | undefined) => (
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
       <div style={{ height: 300 }}>
         <PluginsProvider plugins={builtinPlugins}>
-          <TranscriptView sessionId="s1" firstWorktreePending={firstWorktreePending} />
+          <TranscriptView sessionId="s1" firstWorktree={firstWorktree} />
         </PluginsProvider>
       </div>
     </RegistryProvider>
   )
-  const screen = await render(view(true))
-  const question = page.getByText("question 1", { exact: true })
-  await expect.element(question).toBeVisible()
+  const pushFolderLine = () =>
+    server.pushItem({
+      id: "folder",
+      sessionId: "s1",
+      position: 0,
+      at: 0,
+      type: "working_folder",
+      path: "/project/.worktrees/project-s1",
+      inWorktree: true,
+      branch: "ivin/s1",
+      cause: "creation",
+      worktreesIgnored: true,
+    })
+  return { server, view, pushFolderLine }
+}
+
+test.each([
+  ["before", "status"],
+  ["after", "line"],
+] as const)(
+  "the first message keeps its place when the session's status changes %s the worktree line arrives",
+  async (_, first) => {
+    const { server, view, pushFolderLine } = worktreeSession()
+    const screen = await render(view("pending"))
+    const question = page.getByText("question 1", { exact: true })
+    await expect.element(question).toBeVisible()
+    await expect.element(page.getByTestId("preparing-worktree")).toBeVisible()
+    const top = question.element().getBoundingClientRect().top
+
+    if (first === "status") {
+      await screen.rerender(view(undefined))
+      // An item below redraws the list, so the header has taken the new status when it shows.
+      server.pushItem(userMessage(2))
+      await expect.element(page.getByText("question 2", { exact: true })).toBeVisible()
+      await expect.element(page.getByTestId("preparing-worktree")).toBeVisible()
+      expect(question.element().getBoundingClientRect().top).toBe(top)
+    }
+    pushFolderLine()
+    await expect.element(page.getByText("ivin/s1", { exact: true })).toBeVisible()
+    await expect.element(page.getByTestId("preparing-worktree")).not.toBeInTheDocument()
+    expect(question.element().getBoundingClientRect().top).toBe(top)
+
+    await screen.rerender(view(undefined))
+    expect(question.element().getBoundingClientRect().top).toBe(top)
+  },
+)
+
+test("the worktree placeholder goes when the first message makes no worktree after all", async () => {
+  const { view } = worktreeSession()
+  const screen = await render(view("pending"))
   await expect.element(page.getByTestId("preparing-worktree")).toBeVisible()
-  const top = question.element().getBoundingClientRect().top
 
-  server.pushItem({
-    id: "folder",
-    sessionId: "s1",
-    position: 0,
-    at: 0,
-    type: "working_folder",
-    path: "/project/.worktrees/project-s1",
-    inWorktree: true,
-    branch: "ivin/s1",
-    cause: "creation",
-    worktreesIgnored: true,
-  })
-  await expect.element(page.getByText("ivin/s1", { exact: true })).toBeVisible()
+  await screen.rerender(view("none"))
   await expect.element(page.getByTestId("preparing-worktree")).not.toBeInTheDocument()
-  expect(question.element().getBoundingClientRect().top).toBe(top)
-
-  await screen.rerender(view(false))
-  expect(question.element().getBoundingClientRect().top).toBe(top)
+  await screen.rerender(view(undefined))
+  await expect.element(page.getByTestId("preparing-worktree")).not.toBeInTheDocument()
 })
