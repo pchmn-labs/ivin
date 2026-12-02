@@ -53,7 +53,6 @@ export function LinkedIssues({
   issues: ReadonlyArray<NestedIssue>
   linkedIssues: ReadonlyArray<Issue>
 }) {
-  if (issues.length === 0) return null
   return (
     <Disclosure
       summary={(open) => (
