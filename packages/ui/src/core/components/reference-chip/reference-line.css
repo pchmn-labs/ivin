@@ -1,8 +1,8 @@
 .iv-reference-line {
   display: flex;
   min-width: 0;
-  min-height: 20px;
-  align-items: center;
+  padding-block: var(--iv-space-half);
+  align-items: flex-start;
   gap: var(--iv-space-2);
   border-radius: var(--iv-radius-sm);
   color: var(--iv-text-muted);
@@ -15,9 +15,15 @@
   color: var(--iv-text);
 }
 
+.iv-reference-line:hover .iv-reference-line__label {
+  color: var(--iv-text-muted);
+}
+
 .iv-reference-line__icon {
   display: inline-flex;
+  height: var(--iv-text-xs-lh);
   flex: none;
+  align-items: center;
   color: var(--iv-tone);
   line-height: 0;
 }
@@ -25,11 +31,14 @@
 .iv-reference-line__label {
   flex: none;
   color: var(--iv-text-faint);
+  transition: color var(--iv-duration-fast) ease-out;
 }
 
 .iv-reference-line__title {
   min-width: 0;
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
 }

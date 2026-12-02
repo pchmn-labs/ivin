@@ -10,21 +10,22 @@ export function WorkItemCard({ session }: { session: Session }) {
     session.id,
   )
   const linked = new Set(linkedIssues.map((issue) => issue.url))
-  const prRow = (pr: Pr, related: boolean) => (
-    <Stack as="li" key={pr.url}>
-      <PrRow
-        pr={pr}
-        related={related}
-        below={
-          <LinkedIssues
-            sessionId={session.id}
-            issues={nestedIssuesOf(pr, linked)}
-            linkedIssues={linkedIssues}
-          />
-        }
-      />
-    </Stack>
-  )
+  const prRow = (pr: Pr, related: boolean) => {
+    const issues = nestedIssuesOf(pr, linked)
+    return (
+      <Stack as="li" key={pr.url}>
+        <PrRow
+          pr={pr}
+          related={related}
+          {...(issues.length > 0 && {
+            below: (
+              <LinkedIssues sessionId={session.id} issues={issues} linkedIssues={linkedIssues} />
+            ),
+          })}
+        />
+      </Stack>
+    )
+  }
   const subjects = subjectPrs.length + subjectIssues.length
   const related = relatedPrs.length + relatedIssues.length
   if (subjects + related === 0) return null
