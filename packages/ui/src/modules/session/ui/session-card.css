@@ -131,7 +131,16 @@
 }
 
 .iv-session-card .iv-list-row:has(> .iv-list-row__line .iv-list-row__body) > .iv-list-row__below {
-  padding: 0 var(--iv-space-3) var(--iv-space-1);
+  padding: 0 var(--iv-space-3) var(--iv-space-3);
+}
+
+.iv-session-card .iv-list-row:has(> .iv-list-row__below) .iv-list-row__body {
+  padding-top: var(--iv-space-3);
+}
+
+.iv-session-card .iv-reference-summary__title {
+  font-size: var(--iv-text-sm);
+  line-height: var(--iv-text-sm-lh);
 }
 
 .iv-session-card .iv-list-row__actions {
