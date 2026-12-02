@@ -146,7 +146,7 @@
 .iv-session-card .iv-list-row__actions {
   position: absolute;
   top: var(--iv-space-1);
-  right: var(--iv-space-2);
+  right: var(--iv-space-1);
   padding-right: 0;
 }
 
