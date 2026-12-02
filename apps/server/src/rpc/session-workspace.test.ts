@@ -6,6 +6,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -121,7 +122,10 @@ test("the first message creates one worktree per repository on one branch, the c
   const branch = `ivin/${sent.id.slice(0, 8)}`
   const folder = join(worktrees, "ivin", `ivin-${sent.id.slice(0, 8)}`)
   expect(sent).toMatchObject({ workingFolder: folder, inWorktree: true, branch, started: true })
-  expect(readdirSync(folder).sort()).toEqual(["app", "app-2"])
+  expect(readdirSync(folder).sort()).toEqual(["AGENTS.md", "app", "app-2"])
+  expect(readFileSync(join(folder, "AGENTS.md"), "utf8")).toContain(
+    `- \`app-2\`: worktree of \`${webApp}\``,
+  )
   expect(git(join(folder, "app"), "branch", "--show-current")).toBe(branch)
   expect(git(join(folder, "app-2"), "branch", "--show-current")).toBe(branch)
   expect(git(join(folder, "app"), "rev-parse", "--git-common-dir")).toBe(join(apiApp, ".git"))
@@ -217,7 +221,7 @@ test("before the first message, Files shows only the project folders, though the
   expect(files).toMatchObject({ paths: ["api/first.txt", "web/first.txt"] })
   const folder = join(worktrees, "ivin", `ivin-${sent.id.slice(0, 8)}`)
   expect(sent).toMatchObject({ workingFolder: folder, inWorktree: true })
-  expect(readdirSync(folder).sort()).toEqual(["api", "web"])
+  expect(readdirSync(folder).sort()).toEqual(["AGENTS.md", "api", "web"])
   expect(starts.map((s) => s.cwd)).toEqual([folder])
 })
 

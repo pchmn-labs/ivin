@@ -32,6 +32,21 @@ export const freeWorkspaceBranch = (
   }
 }
 
+export const WORKING_FOLDER_NOTES = "AGENTS.md"
+
+export const workingFolderNotes = (
+  branch: string,
+  subfolders: ReadonlyArray<{ readonly name: string; readonly repository: string }>,
+) =>
+  [
+    "# Working folder",
+    "",
+    `This folder is not a git repository. Each subfolder is a git worktree of one project, on the branch \`${branch}\`, created from the project's default branch:`,
+    "",
+    ...subfolders.map(({ name, repository }) => `- \`${name}\`: worktree of \`${repository}\``),
+    "",
+  ].join("\n")
+
 // Holds every working folder of the workspace.
 export const workspaceFolderPath = (root: string, workspaceName: string) =>
   `${root.replace(/\/+$/, "")}/${workspaceName}`

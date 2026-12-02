@@ -3,6 +3,7 @@ import {
   checkoutStart,
   freeWorkspaceBranch,
   subfolderNames,
+  workingFolderNotes,
   workingFolderPath,
   workingFoldersOf,
 } from "./workspace-folder.ts"
@@ -50,4 +51,23 @@ test("a workspace's worktrees group into the working folders that hold them, wit
     ["/w/ivin/ivin-a", "ivin/a", 2],
     ["/w/ivin/ivin-b", null, 2],
   ])
+})
+
+test("the notes name the branch and each subfolder with the project folder it is a worktree of", () => {
+  expect(
+    workingFolderNotes("ivin/12345678", [
+      { name: "app", repository: "/a/app" },
+      { name: "app-2", repository: "/b/app" },
+    ]),
+  ).toBe(
+    [
+      "# Working folder",
+      "",
+      "This folder is not a git repository. Each subfolder is a git worktree of one project, on the branch `ivin/12345678`, created from the project's default branch:",
+      "",
+      "- `app`: worktree of `/a/app`",
+      "- `app-2`: worktree of `/b/app`",
+      "",
+    ].join("\n"),
+  )
 })

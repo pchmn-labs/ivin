@@ -6,6 +6,8 @@ import { WORKTREE_FETCH_REUSE_MS } from "../rules/fetch-reuse.ts"
 import {
   freeWorkspaceBranch,
   subfolderNames,
+  WORKING_FOLDER_NOTES,
+  workingFolderNotes,
   workingFolderPath,
 } from "../rules/workspace-folder.ts"
 import { GitError, Git } from "./git.ts"
@@ -90,6 +92,13 @@ export const createWorkspaceWorkingFolder = (workspace: string, sessionId: strin
         )
         created.push({ repository, path: worktree })
       }
+      yield* files.write(
+        `${path}/${WORKING_FOLDER_NOTES}`,
+        workingFolderNotes(
+          branch,
+          repositories.map((repository, index) => ({ name: names[index]!, repository })),
+        ),
+      )
     }).pipe(Effect.onError(() => undo))
     return { path, branch }
   })
