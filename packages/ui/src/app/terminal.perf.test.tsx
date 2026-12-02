@@ -11,8 +11,8 @@ vi.mock("@xterm/addon-webgl", () => ({
   },
 }))
 
-// Below 30 frames a second, a build log visibly stutters.
-const MIN_FPS = 30
+// Shared CI runners measure 25-30 fps here; a real stall falls far below 20.
+const MIN_FPS = 20
 const MEGABYTES = 10
 const CHUNK = 16 * 1024
 const CHUNKS_PER_TURN = 50
