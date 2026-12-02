@@ -52,13 +52,17 @@ export function TranscriptView({
   )
   // The folder line lives in the header, where its placeholder was, so it replaces it without a row being prepended.
   const folderLineId =
-    first?.type === "item" && firstItem?.type === "working_folder" && allShown.length > 1
+    !hasBefore &&
+    first?.type === "item" &&
+    firstItem?.type === "working_folder" &&
+    allShown.length > 1
       ? first.id
       : undefined
-  const shown = folderLineId === undefined ? allShown : allShown.slice(1)
+  const lifted = folderLineId !== undefined
+  const shown = lifted ? allShown.slice(1) : allShown
   const folderLineDue = firstWorktreePending && firstItem?.type !== "working_folder"
   const liveId = live ? shown.findLast((row) => row.type === "work")?.id : undefined
-  const firstIndex = FIRST_ITEM_INDEX - prepended + (folderLineId === undefined ? 0 : 1)
+  const firstIndex = FIRST_ITEM_INDEX - prepended + (lifted ? 1 : 0)
   const restored = useRestoredPlace({ sessionId, loaded, firstIndex })
   const following = useRef(restored === undefined)
   const save = useSavePlace({ sessionId, firstIndex, following })
