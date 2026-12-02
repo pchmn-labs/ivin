@@ -8,9 +8,10 @@ export const showInFolderLabel = (platform: string): string =>
       : "Show in Folder"
 
 export const absoluteFilePath = (workingFolder: string, path: string): string =>
-  path.startsWith("/") ? path : `${workingFolder.replace(/[\\/]$/, "")}/${path}`
+  path.startsWith("/") || /^[a-zA-Z]:[\\/]/.test(path)
+    ? path
+    : `${workingFolder.replace(/[\\/]$/, "")}/${path}`
 
-// Empty without a desktop bridge, which has no app to open a file with.
 export const fileOpeningItems = (
   platform: string | undefined,
   open: () => void,

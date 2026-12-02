@@ -70,7 +70,7 @@ function SubViewTab({
     rename?.(name === "" ? null : name)
   }
   const file = editedFileOf(subView)
-  const reveal = (action: (path: string) => Promise<string | null>) => {
+  const runOnFile = (action: (path: string) => Promise<string | null>) => {
     if (file === null) return
     void action(absoluteFilePath(workingFolder, file)).then((problem) => {
       if (problem !== null) notify({ message: problem })
@@ -81,8 +81,8 @@ function SubViewTab({
       ? []
       : fileOpeningItems(
           desktopPlatform(),
-          () => reveal(openWithDefaultApp),
-          () => reveal(showInFolder),
+          () => runOnFile(openWithDefaultApp),
+          () => runOnFile(showInFolder),
         )
   return (
     <ContextMenu items={tabMenu(moveTo, () => void onClose(), startRename, onCloseMany, fileItems)}>

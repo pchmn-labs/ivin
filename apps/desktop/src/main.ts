@@ -406,27 +406,28 @@ ipcMain.handle(OPEN_SETTINGS_FILE, async () => {
   return failure === "" ? null : `could not open ${file}: ${failure}`
 })
 
+// Null when `path` is an absolute path to an existing file.
 const fileProblem = async (path: unknown): Promise<string | null> => {
-  if (typeof path !== "string" || !isAbsolute(path)) return "not an absolute path"
-  return (await stat(path).then(
+  if (typeof path !== "string" || !isAbsolute(path))
+    return "Could not open the file: its path is not absolute."
+  const isFile = await stat(path).then(
     (entry) => entry.isFile(),
     () => false,
-  ))
-    ? null
-    : `${path} no longer exists`
+  )
+  return isFile ? null : `Could not open ${path}: it is not a file that exists.`
 }
 
-ipcMain.handle(SHOW_IN_FOLDER, async (_event, path: unknown) => {
+ipcMain.handle(SHOW_IN_FOLDER, async (_event, path: string) => {
   const problem = await fileProblem(path)
-  if (problem === null) shell.showItemInFolder(path as string)
+  if (problem === null) shell.showItemInFolder(path)
   return problem
 })
 
-ipcMain.handle(OPEN_PATH, async (_event, path: unknown) => {
+ipcMain.handle(OPEN_PATH, async (_event, path: string) => {
   const problem = await fileProblem(path)
   if (problem !== null) return problem
-  const failure = await shell.openPath(path as string)
-  return failure === "" ? null : `could not open ${path as string}: ${failure}`
+  const failure = await shell.openPath(path)
+  return failure === "" ? null : `could not open ${path}: ${failure}`
 })
 
 void app.whenReady().then(() => {
