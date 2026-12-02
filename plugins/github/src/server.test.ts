@@ -546,7 +546,7 @@ test("a citation resolved before roles existed becomes a subject", async () => {
   expect(issueData(plugin)[0]).toMatchObject({ role: "subject", title: "Show issues" })
 })
 
-test("an issue linked from elsewhere keeps its relation and role when its status is read", async () => {
+test("an issue linked from elsewhere keeps its relation and a related role when its status is read", async () => {
   const plugin = await startPlugin({
     sessions: [makeSession("s1")],
     storage: { "branch:s1": { branch: null } },
@@ -558,7 +558,7 @@ test("an issue linked from elsewhere keeps its relation and role when its status
   await plugin.tick("github:sweep")
   const github = plugin.annotations.find((a) => a.ns === "github" && a.kind === "issue")
   expect(github?.data).toMatchObject({ relation: "referenced", title: "Show issues" })
-  expect(github?.data).not.toHaveProperty("role")
+  expect(github?.data).toMatchObject({ role: "related" })
 })
 
 test("a cited number that is a pull request becomes a referenced PR and is polled", async () => {
@@ -812,4 +812,23 @@ test("a folder with no GitHub repository has no references, and a failed gh is a
     repository: true,
     error: "GitHub could not be reached.",
   })
+})
+
+test("an explicit related role survives the status copy of a created issue", async () => {
+  const plugin = await startPlugin({
+    sessions: [makeSession("s1")],
+    storage: { "branch:s1": { branch: null } },
+    annotations: [
+      {
+        ns: "cli",
+        sessionId: "s1",
+        kind: "issue",
+        data: { url: ISSUE, relation: "created", role: "related" },
+      },
+    ],
+    replies: [REPO, ["gh api repos/pchmn-labs/ivin/issues/12", issueReply()]],
+  })
+  await plugin.tick("github:sweep")
+  const github = plugin.annotations.find((a) => a.ns === "github" && a.kind === "issue")
+  expect(github?.data).toMatchObject({ relation: "created", role: "related" })
 })

@@ -8,24 +8,15 @@ import {
   useRemoveAnnotation,
   type ActionFailure,
 } from "@ivin/plugin-api/ui"
-import {
-  fallbackTitle,
-  issueTileOf,
-  parseWorkItemUrl,
-  pillsOf,
-  tileOf,
-  type Issue,
-  type Pr,
-  type Tile,
-} from "../rules/work-items.ts"
+import { fallbackTitle, parseWorkItemUrl, type PillSpec, type Tile } from "../rules/work-items.ts"
 
-interface RowProps {
+interface WorkItemRowProps {
   readonly url: string
   readonly title?: string | undefined
   readonly tile: Tile
   readonly annotationIds: ReadonlyArray<string>
   readonly activityAt?: string | undefined
-  readonly pills?: ReturnType<typeof pillsOf>
+  readonly pills?: ReadonlyArray<PillSpec>
   readonly related?: boolean | undefined
 }
 
@@ -35,7 +26,7 @@ const sourceOf = (url: string, related: boolean) => {
   return related ? `#${parsed.number}` : `${parsed.repo} · #${parsed.number}`
 }
 
-function Row({
+export function WorkItemRow({
   url,
   title,
   tile,
@@ -43,7 +34,7 @@ function Row({
   activityAt,
   pills = [],
   related = false,
-}: RowProps) {
+}: WorkItemRowProps) {
   const removeAnnotation = useRemoveAnnotation()
   const [failure, setFailure] = useState<ActionFailure | undefined>()
 
@@ -104,33 +95,6 @@ function Row({
           />
         ),
       })}
-    />
-  )
-}
-
-export function PrRow({ pr, related = false }: { pr: Pr; related?: boolean }) {
-  return (
-    <Row
-      url={pr.url}
-      title={pr.title}
-      tile={tileOf([pr])}
-      annotationIds={pr.annotationIds}
-      activityAt={pr.activityAt}
-      pills={related ? [] : pillsOf(pr)}
-      related={related}
-    />
-  )
-}
-
-export function IssueRow({ issue, related = false }: { issue: Issue; related?: boolean }) {
-  return (
-    <Row
-      url={issue.url}
-      title={issue.title}
-      tile={issueTileOf(issue)}
-      annotationIds={issue.annotationIds}
-      activityAt={issue.activityAt}
-      related={related}
     />
   )
 }

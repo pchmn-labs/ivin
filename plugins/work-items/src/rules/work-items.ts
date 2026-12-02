@@ -38,7 +38,6 @@ interface Source<Data = PrAnnotationData> {
   readonly data: Data
 }
 
-// An annotation says "subject" for itself or through its relation; one is enough.
 const roleOfGroup = (group: ReadonlyArray<Source<PrAnnotationData | IssueAnnotationData>>) =>
   group.some((source) => roleOf(source.data) === "subject") ? "subject" : "related"
 
@@ -195,7 +194,6 @@ const ISSUE_LOOK = {
 
 export const issueTileOf = (issue: Issue): Tile => ISSUE_LOOK[issue.state ?? "open"]
 
-// The tab shows the lead subject pull request, else the lead subject issue, else nothing.
 export const badgeOf = (items: WorkItems): { tile: Tile; others: number } | null => {
   const [lead] = items.subjectPrs
   const count = items.subjectPrs.length + items.subjectIssues.length

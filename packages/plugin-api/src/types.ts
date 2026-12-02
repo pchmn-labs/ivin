@@ -234,10 +234,12 @@ export type AnnotationTarget =
   | { readonly _tag: "session"; readonly sessionId: string }
   | { readonly _tag: "project"; readonly projectPath: string }
 
+export type AnnotationRole = "subject" | "related"
+
 export interface PrAnnotationData {
   readonly url: string
   readonly relation: "created" | "referenced" | "reviewed" | "branch"
-  readonly role?: "subject" | "related"
+  readonly role?: AnnotationRole
   readonly title?: string
   readonly state?: "open" | "draft" | "merged" | "closed"
   readonly checks?: "pending" | "passing" | "failing"
@@ -255,7 +257,7 @@ export interface PrAnnotationData {
 export interface IssueAnnotationData {
   readonly url: string
   readonly relation: "created" | "referenced" | "resolved"
-  readonly role?: "subject" | "related"
+  readonly role?: AnnotationRole
   readonly title?: string
   readonly state?: "open" | "completed" | "not_planned"
   readonly activityAt?: string

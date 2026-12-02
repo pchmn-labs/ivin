@@ -1,5 +1,6 @@
 import {
   defineServer,
+  roleOf,
   type Annotation,
   type AnnotationTarget,
   type Json,
@@ -215,6 +216,14 @@ export const activate = defineServer(async (ctx: ServerContext) => {
       return held === undefined ? relation : strongerRelation(relation, held)
     }, "referenced")
 
+  const roleHeld = (holder: Holder) =>
+    holder.annotations.some((annotation) => {
+      const data = readPrData(annotation.data) ?? readIssueData(annotation.data)
+      return data !== null && roleOf(data) === "subject"
+    })
+      ? ("subject" as const)
+      : ("related" as const)
+
   interface Watch {
     readonly stop: () => void
     dueAt: number
@@ -286,7 +295,7 @@ export const activate = defineServer(async (ctx: ServerContext) => {
       await writePr(holder.session.id, url, (existing) => ({
         url,
         relation: existing?.relation ?? relationHeld(holder),
-        ...(existing?.role !== undefined && { role: existing.role }),
+        role: existing?.role ?? roleHeld(holder),
         ...fields,
       }))
     }
@@ -412,6 +421,9 @@ export const activate = defineServer(async (ctx: ServerContext) => {
 
   // Citations resolved before roles existed were stored as `referenced`, which reads as related.
   const backfillRole = async (session: Session, number: number) => {
+    const repo = await repoOf(session)
+    if (repo === null) return
+    const tail = `/${repo.nameWithOwner.toLowerCase()}/`
     for (const kind of ["pr", "issue"] as const) {
       for (const annotation of await ctx.annotations.list(sessionTarget(session.id), kind)) {
         const data = kind === "pr" ? readPrData(annotation.data) : readIssueData(annotation.data)
@@ -419,6 +431,7 @@ export const activate = defineServer(async (ctx: ServerContext) => {
           data !== null &&
           data.relation === "referenced" &&
           data.role === undefined &&
+          data.url.toLowerCase().includes(tail) &&
           data.url.endsWith(`/${number}`)
         ) {
           await ctx.annotations.add(sessionTarget(session.id), {
@@ -530,7 +543,7 @@ export const activate = defineServer(async (ctx: ServerContext) => {
           "referenced",
         )
         const data: IssueAnnotationData = {
-          ...(before ?? { url, relation }),
+          ...(before ?? { url, relation, role: roleHeld(holder) }),
           ...status,
         }
         if (own === undefined || !sameData(own.data, data)) {

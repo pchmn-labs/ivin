@@ -1,7 +1,8 @@
 import { ErrorMessage, ListSection, Stack, type Session } from "@ivin/plugin-api/ui"
 import { useWorkItems } from "../hooks/use-work-items.ts"
 import { errorsOf } from "../rules/work-items.ts"
-import { IssueRow, PrRow } from "./work-item-row.tsx"
+import { IssueRow } from "./issue-row.tsx"
+import { PrRow } from "./pr-row.tsx"
 
 export function WorkItemCard({ session }: { session: Session }) {
   const { subjectPrs, subjectIssues, relatedPrs, relatedIssues } = useWorkItems(session.id)

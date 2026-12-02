@@ -1,6 +1,7 @@
-export type AnnotationRole = "subject" | "related"
+import type { AnnotationRole } from "./types.ts"
 
-// A missing role follows the relation: only `referenced` is merely related.
+export type { AnnotationRole }
+
 export const roleOf = (data: {
   readonly relation: string
   readonly role?: AnnotationRole | undefined
