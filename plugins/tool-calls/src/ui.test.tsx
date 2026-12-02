@@ -159,12 +159,17 @@ test("a failed Edit keeps the plain path, with no counts and no diff", async () 
   await expect.element(page.getByText(/diff of/)).not.toBeInTheDocument()
 })
 
-const mountTurnEnd = async (calls: ToolCallItem[], openDiff: UiHost["useOpenDiff"]) => {
+const mountTurnEnd = async (
+  calls: ToolCallItem[],
+  openDiff: UiHost["useOpenDiff"],
+  openView: UiHost["useOpenView"] = testUiHost.useOpenView,
+) => {
   const TurnEnd = activatePlugin(activate, "tool-calls")("transcript.turnEnd")
   const host: UiHost = {
     ...testUiHost,
     useSession: () => ({ workingFolder: "/w" }) as never,
     useOpenDiff: openDiff,
+    useOpenView: openView,
     components: {
       ...testUiHost.components,
       ChangedFiles: ({ files, onOpen }) => (
@@ -189,6 +194,36 @@ test("the turn's changed files open their diff by path from the working folder",
   })
   await page.getByText("changed 1").click()
   expect(opened).toEqual(["a.ts"])
+})
+
+test("a changed file outside the working folder opens the call's own diff, not git's", async () => {
+  const diffs: string[] = []
+  const views: { view: string; params: unknown }[] = []
+  const outside: ToolCallItem = {
+    ...edit("done"),
+    input: { file_path: "/other/b.ts", old_string: "a", new_string: "b" },
+  }
+  await mountTurnEnd(
+    [outside],
+    () => async (_, path) => void diffs.push(path),
+    () => async (_, view, params) => void views.push({ view, params }),
+  )
+  await page.getByText("changed 1").click()
+  expect(diffs).toEqual([])
+  expect(views).toEqual([
+    {
+      view: "tool-calls/outside-diff",
+      params: {
+        path: "/other/b.ts",
+        hunks: [
+          [
+            { kind: "removed", text: "a" },
+            { kind: "added", text: "b" },
+          ],
+        ],
+      },
+    },
+  ])
 })
 
 test("a turn that changed no file shows no card", async () => {

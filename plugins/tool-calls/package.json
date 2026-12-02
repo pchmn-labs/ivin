@@ -19,6 +19,15 @@
         ],
         "defaultPlacement": "sheet",
         "restore": false
+      },
+      "outside-diff": {
+        "title": "Diff",
+        "icon": "file",
+        "placements": [
+          "subView"
+        ],
+        "defaultPlacement": "subView",
+        "restore": false
       }
     }
   }

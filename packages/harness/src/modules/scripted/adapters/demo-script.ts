@@ -119,6 +119,16 @@ export const demoWorkTurn: readonly HarnessOutput[] = [
     },
     "File created successfully at: src/orders/list.test.ts",
   ),
+  ...call(
+    "demo-work-6",
+    "Edit",
+    {
+      file_path: "/Users/dev/api/src/orders/page.ts",
+      old_string: "  return { orders: rows }",
+      new_string: "  return { orders: rows ?? [] }",
+    },
+    "Updated /Users/dev/api/src/orders/page.ts",
+  ),
   ...call("demo-work-5", "Bash", { command: "pnpm test src/orders" }, "7 passed"),
   { type: "assistant_text", text: demoFixAnswer, raw: null },
   { type: "context", tokens: demoContextTokens, raw: null },

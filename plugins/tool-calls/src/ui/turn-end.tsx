@@ -7,7 +7,7 @@ import {
   useOpenView,
   useSession,
 } from "@ivin/plugin-api/ui"
-import type { SlotProps } from "@ivin/plugin-api/ui"
+import type { Json, SlotProps } from "@ivin/plugin-api/ui"
 import { turnChanges } from "../rules/file-changes.ts"
 import { pathInFolder } from "../rules/path-in-folder.ts"
 
@@ -21,7 +21,17 @@ export function TurnEnd({ sessionId, calls }: SlotProps["transcript.turnEnd"]) {
   const open = async (path: string) => {
     const relative = session === undefined ? null : pathInFolder(path, session.workingFolder)
     setFailure(null)
-    const failed = await openDiff(sessionId, relative ?? path, "working")
+    const outside =
+      session !== undefined && relative === null
+        ? files.find((file) => file.path === path)
+        : undefined
+    const failed =
+      outside === undefined
+        ? await openDiff(sessionId, relative ?? path, "working")
+        : await openView(sessionId, "tool-calls/outside-diff", {
+            path,
+            hunks: outside.hunks as unknown as Json,
+          })
     if (failed !== undefined) setFailure({ text: failed.text, path })
   }
   return (
