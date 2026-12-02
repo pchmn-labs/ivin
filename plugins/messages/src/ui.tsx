@@ -18,7 +18,8 @@ import type {
   WorkingFolderItem,
 } from "@ivin/plugin-api/ui"
 import { useNow } from "./hooks/use-now.ts"
-import { capitalize, parseUsageReport, timeUntilReset } from "./rules/usage-report.ts"
+import { timeUntilReset } from "./rules/reset-time.ts"
+import { capitalize, parseUsageReport } from "./rules/usage-report.ts"
 import type { UsageGroup, UsageMeter, UsageReport, UsageTable } from "./rules/usage-report.ts"
 
 const PastedTextView = lazy(() =>
@@ -105,22 +106,26 @@ const groupMarkdown = (group: UsageGroup) =>
     .filter((part) => part !== "")
     .join("\n\n")
 
-const resetDetail = (meter: UsageMeter, reset: string, now: number) => {
+const resetDetail = (meter: UsageMeter, now: number) => {
+  if (meter.reset === undefined) return undefined
   const left = timeUntilReset(meter, now)
-  return left === undefined ? capitalize(reset) : `${capitalize(reset)} (${left})`
+  return left === undefined ? capitalize(meter.reset) : `${capitalize(meter.reset)} (${left})`
 }
 
 function UsageReportView({ report, sessionId }: { report: UsageReport; sessionId: string }) {
-  const now = useNow(30_000)
+  const now = useNow()
   return (
     <MeterCard
       data-testid="usage-report"
-      meters={report.meters.map((meter) => ({
-        label: meter.label,
-        value: meter.percent,
-        valueLabel: `${meter.percent}%`,
-        ...(meter.reset !== undefined && { detail: resetDetail(meter, meter.reset, now) }),
-      }))}
+      meters={report.meters.map((meter) => {
+        const detail = resetDetail(meter, now)
+        return {
+          label: meter.label,
+          value: meter.percent,
+          valueLabel: `${meter.percent}%`,
+          ...(detail !== undefined && { detail }),
+        }
+      })}
     >
       {report.groups.length > 0 && (
         <Disclosure summary="What's contributing to your usage?">
