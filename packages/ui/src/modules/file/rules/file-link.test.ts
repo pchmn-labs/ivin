@@ -172,6 +172,13 @@ test("a relative path the list does not hold, a branch or a name stays code", ()
     expect(target(code), code).toBe("code")
 })
 
+test("inline code naming one of the session's commands or skills stays code", () => {
+  const commands = new Set(["/compact", "/usage"])
+  expect(inlineCodeTarget("/compact", folder, files, undefined, commands).kind).toBe("code")
+  expect(inlineCodeTarget("/compact", folder, files).kind).toBe("file")
+  expect(inlineCodeTarget("/etc/hosts", folder, files, undefined, commands).kind).toBe("file")
+})
+
 const asked = checked([
   "github.com",
   "github.com/pchmn-labs/ivin",
