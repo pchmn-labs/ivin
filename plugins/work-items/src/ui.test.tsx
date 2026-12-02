@@ -160,3 +160,41 @@ test("removing an issue removes every annotation of its url", async () => {
   await page.getByRole("button", { name: "Remove from this session" }).click()
   await vi.waitFor(() => expect(remove).toHaveBeenCalledTimes(2))
 })
+
+test("the issues a pull request closes are named folded, and listed with their titles once unfolded", async () => {
+  await mount([
+    annotation("a1", "github", {
+      url: url(1),
+      state: "open",
+      title: "Fix it",
+      closes: [issueUrl(4)],
+    }),
+    issueAnnotation("i1", "cli", { url: issueUrl(4), title: "It is broken", state: "open" }),
+  ])
+  const card = page.getByTestId("card")
+  await expect.element(page.getByText("Closes #4")).toBeVisible()
+  expect(card.getByText("It is broken").elements()).toHaveLength(0)
+  await page.getByText("Closes #4").click()
+  await expect.element(page.getByRole("link", { name: /It is broken/ })).toBeVisible()
+  expect(card.getByText("It is broken").elements()).toHaveLength(1)
+  await expect.element(page.getByTestId("badge")).not.toHaveTextContent("+")
+})
+
+test("a mention shows only for an issue the session links", async () => {
+  await mount([
+    annotation("a1", "github", {
+      url: url(1),
+      state: "open",
+      title: "Fix it",
+      mentions: [issueUrl(4), issueUrl(5)],
+    }),
+    issueAnnotation("i1", "cli", {
+      url: issueUrl(4),
+      title: "Linked",
+      state: "open",
+      role: "related",
+    }),
+  ])
+  await expect.element(page.getByText("Mentions #4")).toBeVisible()
+  expect(page.getByTestId("card").getByText("#5").elements()).toHaveLength(0)
+})

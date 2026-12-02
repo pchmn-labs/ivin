@@ -36,6 +36,7 @@ import { SessionMarkdown } from "../modules/file/ui/session-markdown.tsx"
 import { SettingList, SettingRow } from "../modules/setting/ui/setting-row.tsx"
 import { SessionCardTrigger } from "../modules/session/ui/session-card.tsx"
 import { ReferenceChip } from "../core/components/reference-chip/reference-chip.tsx"
+import { ReferenceLine } from "../core/components/reference-chip/reference-line.tsx"
 import { ReferenceSummary } from "../core/components/reference-chip/reference-summary.tsx"
 import { PluginProjectMark } from "../modules/project/ui/plugin-project-mark.tsx"
 import { RelativeTime } from "../modules/session/ui/relative-time.tsx"
@@ -110,6 +111,7 @@ export const hostComponents = {
   SessionCardTrigger,
   ReferenceChip,
   ReferenceSummary,
+  ReferenceLine,
   Select,
   SettingRow,
   SettingList,

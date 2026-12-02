@@ -828,6 +828,17 @@ export interface ReferenceChipProps {
   readonly card: ReferenceCard
 }
 
+// A one-line link to an issue or pull request, for a list of them inside a row: the state's icon, a label such as "Closes #7", and the title.
+export interface ReferenceLineProps {
+  readonly icon: IconName
+  readonly tone: Tone
+  readonly href: string
+  readonly label: string
+  readonly title: string
+  // Said by the icon, such as "Open".
+  readonly state: string
+}
+
 export interface ReferenceCard {
   // Where the reference lives, such as "acme/widgets · #45".
   readonly source: string
@@ -936,6 +947,7 @@ export interface HostComponents {
   readonly SessionCardTrigger: ComponentType<SessionCardTriggerProps>
   readonly ReferenceChip: ComponentType<ReferenceChipProps>
   readonly ReferenceSummary: ComponentType<ReferenceSummaryProps>
+  readonly ReferenceLine: ComponentType<ReferenceLineProps>
   readonly Select: ComponentType<SelectProps>
   readonly SettingRow: ComponentType<SettingRowProps>
   readonly SettingList: ComponentType<SettingListProps>
@@ -1000,6 +1012,7 @@ export const Pill = hostComponent((c) => c.Pill)
 export const SessionCardTrigger = hostComponent((c) => c.SessionCardTrigger)
 export const ReferenceChip = hostComponent((c) => c.ReferenceChip)
 export const ReferenceSummary = hostComponent((c) => c.ReferenceSummary)
+export const ReferenceLine = hostComponent((c) => c.ReferenceLine)
 export const Select = hostComponent((c) => c.Select)
 export const SettingRow = hostComponent((c) => c.SettingRow)
 export const SettingList = hostComponent((c) => c.SettingList)

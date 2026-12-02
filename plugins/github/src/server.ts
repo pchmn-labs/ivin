@@ -23,6 +23,7 @@ import {
   readRepoView,
   type RepoInfo,
 } from "./rules/branch-pr.ts"
+import { issuesNamedIn } from "./rules/body-issues.ts"
 import { createdPrUrls, createsPullRequest, pushesBranch } from "./rules/created-prs.ts"
 import {
   classifyGhFailure,
@@ -38,6 +39,7 @@ import {
   POLL_TICK,
   pollEveryFor,
   PR_VIEW_FIELDS,
+  prBodyOf,
   readPrView,
 } from "./rules/pr-status.ts"
 import { isRecord } from "./rules/is-record.ts"
@@ -265,6 +267,33 @@ export const activate = defineServer(async (ctx: ServerContext) => {
     }
   }
 
+  // A failed lookup keeps the mentions found before.
+  const mentionsOf = async (
+    session: Session,
+    url: string,
+    body: string,
+    closes: ReadonlyArray<string>,
+    before: ReadonlyArray<string>,
+  ): Promise<ReadonlyArray<string>> => {
+    const repo = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\//.exec(url)?.[1]
+    if (repo === undefined) return []
+    const named = issuesNamedIn(body, repo)
+    const found = new Set(named.urls)
+    try {
+      const references = await Promise.all(
+        named.numbers.map((number) => readReferenceIn(session, repo, number)),
+      )
+      for (const reference of references) {
+        const issue = reference?.kind === "issue" ? githubIssueUrl(reference.url) : null
+        if (issue !== null) found.add(issue)
+      }
+    } catch (error) {
+      report("mentions", error)
+      return before.filter((issue) => !closes.includes(issue))
+    }
+    return [...found].filter((issue) => !closes.includes(issue))
+  }
+
   const readPrStatus = async (url: string, pr: Watch) => {
     const now = Date.now()
     pr.fetchedAt = now
@@ -286,11 +315,22 @@ export const activate = defineServer(async (ctx: ServerContext) => {
       .filter((annotation) => annotation.ns === "github")
       .map((annotation) => readPrData(annotation.data)?.merge)
       .find((merge) => merge !== undefined)
-    const fields = readPrView(output, lastMerge)
-    if (fields === null) {
+    const view = readPrView(output, lastMerge)
+    if (view === null) {
       await markError(holders, url, new GhError({ kind: "other", detail: "" }))
       return
     }
+    const lastMentions = holders
+      .flatMap((holder) => holder.annotations)
+      .findLast((annotation) => readPrData(annotation.data)?.mentions !== undefined)
+    const mentions = await mentionsOf(
+      holders[0]!.session,
+      url,
+      prBodyOf(output),
+      view.closes ?? [],
+      lastMentions === undefined ? [] : (readPrData(lastMentions.data)?.mentions ?? []),
+    )
+    const fields = { ...view, ...(mentions.length === 0 ? {} : { mentions }) }
     for (const holder of holders) {
       await writePr(holder.session.id, url, (existing) => ({
         url,
@@ -720,19 +760,17 @@ export const activate = defineServer(async (ctx: ServerContext) => {
     }
   }
 
-  // null: no repository, or no issue or pull request with that number in it.
-  const readReference = async (session: Session, number: number) => {
-    const repo = await repoOf(session)
-    if (repo === null) return null
-    const key = `${repo.nameWithOwner}#${number}`
+  // null: no issue or pull request with that number in the repository.
+  const readReferenceIn = async (session: Session, repo: string, number: number) => {
+    const key = `${repo}#${number}`
     const cached = fresh(issueReferences, key)
     if (cached !== undefined) return cached
     const reading = readingReferences.get(key)
     if (reading !== undefined) return reading
     const read = withLookupSlot(async () => {
       try {
-        const output = await gh(["api", `repos/${repo.nameWithOwner}/issues/${number}`], session)
-        return readIssueReference(output, repo.nameWithOwner)
+        const output = await gh(["api", `repos/${repo}/issues/${number}`], session)
+        return readIssueReference(output, repo)
       } catch (error) {
         if (error instanceof GhError && error.failure.kind === "not-found") return null
         throw error
@@ -747,15 +785,31 @@ export const activate = defineServer(async (ctx: ServerContext) => {
     return read
   }
 
+  // null: no repository, or no issue or pull request with that number in it.
+  const readReference = async (session: Session, number: number) => {
+    const repo = await repoOf(session)
+    return repo === null ? null : readReferenceIn(session, repo.nameWithOwner, number)
+  }
+
   ctx.commands.register("github.reference", async (args) => {
     const sessionId = isRecord(args) && typeof args.sessionId === "string" ? args.sessionId : null
     const number = isRecord(args) ? args.number : undefined
-    if (sessionId === null || typeof number !== "number" || !Number.isSafeInteger(number)) {
-      throw new Error("A session id and an issue number are required.")
+    const issue =
+      isRecord(args) && typeof args.url === "string"
+        ? /^https:\/\/github\.com\/([^/]+\/[^/]+)\/issues\/(\d+)$/.exec(
+            githubIssueUrl(args.url) ?? "",
+          )
+        : null
+    const byNumber = typeof number === "number" && Number.isSafeInteger(number)
+    if (sessionId === null || (!byNumber && issue === null)) {
+      throw new Error("A session id and an issue number or URL are required.")
     }
     const session = await ctx.sessions.get(sessionId)
     if (session === undefined) return null
-    const reference = await readReference(session, number)
+    const reference =
+      issue === null
+        ? await readReference(session, number as number)
+        : await readReferenceIn(session, issue[1]!, Number(issue[2]))
     return reference === null ? null : { ...reference }
   })
 

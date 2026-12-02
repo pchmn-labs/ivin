@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import {
   ErrorMessage,
   IconButton,
@@ -18,6 +18,7 @@ interface WorkItemRowProps {
   readonly activityAt?: string | undefined
   readonly pills?: ReadonlyArray<PillSpec>
   readonly related?: boolean | undefined
+  readonly below?: ReactNode
 }
 
 const sourceOf = (url: string, related: boolean) => {
@@ -34,6 +35,7 @@ export function WorkItemRow({
   activityAt,
   pills = [],
   related = false,
+  below,
 }: WorkItemRowProps) {
   const removeAnnotation = useRemoveAnnotation()
   const [failure, setFailure] = useState<ActionFailure | undefined>()
@@ -87,14 +89,21 @@ export function WorkItemRow({
           onClick={() => void remove()}
         />
       }
-      {...(failure !== undefined && {
-        below: (
-          <ErrorMessage
-            message={failure.text}
-            {...(failure.retryable && { onRetry: () => void remove() })}
-          />
-        ),
-      })}
+      {...(failure !== undefined || below !== undefined
+        ? {
+            below: (
+              <>
+                {below}
+                {failure !== undefined && (
+                  <ErrorMessage
+                    message={failure.text}
+                    {...(failure.retryable && { onRetry: () => void remove() })}
+                  />
+                )}
+              </>
+            ),
+          }
+        : {})}
     />
   )
 }

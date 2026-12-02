@@ -107,8 +107,23 @@ export const activate = defineServer((ctx) => {
     if ((await ctx.annotations.list(target, "pr")).length > 0) return
     await ctx.annotations.add(target, {
       kind: "pr",
-      data: { url, relation: "created", title: "Count the files", state: "open", checks: "passing", merge: "ready" },
+      data: {
+        url,
+        relation: "created",
+        title: "Count the files",
+        state: "open",
+        checks: "passing",
+        merge: "ready",
+        closes: ["https://github.com/o/r/issues/7", "https://github.com/o/r/issues/8"],
+        mentions: ["https://github.com/o/r/issues/9"],
+      },
     })
+    for (const [number, title, role] of [[7, "Files are not counted", "subject"], [9, "Count hidden files too", "related"]] as const) {
+      await ctx.annotations.add(target, {
+        kind: "issue",
+        data: { url: \`https://github.com/o/r/issues/\${number}\`, relation: "referenced", role, title, state: "open" },
+      })
+    }
   })
 })
 `,
@@ -418,6 +433,9 @@ try {
   await window.getByTestId("session-card").waitFor()
   await window.waitForTimeout(300)
   await shoot("tab-pr-card")
+  await window.getByTestId("session-card").getByText("Closes #7, #8 · Mentions #9").click()
+  await window.waitForTimeout(300)
+  await shoot("tab-pr-card-issues")
   await window.mouse.move(0, 400)
   await prTab.click()
   await window.getByTestId("question-sheet").waitFor()

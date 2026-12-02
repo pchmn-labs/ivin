@@ -832,3 +832,41 @@ test("an explicit related role survives the status copy of a created issue", asy
   const github = plugin.annotations.find((a) => a.ns === "github" && a.kind === "issue")
   expect(github?.data).toMatchObject({ relation: "created", role: "related" })
 })
+
+test("the status poll writes the issues the PR closes, and those its description only names", async () => {
+  const plugin = await withCreatedPr({
+    replies: [
+      REPO,
+      [
+        `gh pr view ${PR}`,
+        view({
+          closingIssuesReferences: [{ number: 12, url: ISSUE }],
+          body: "Closes #12. Part of #8, see #7, https://github.com/pchmn-labs/ivin/issues/9",
+        }),
+      ],
+      [
+        "gh api repos/pchmn-labs/ivin/issues/8",
+        issueReply({ number: 8, html_url: ISSUE.replace("12", "8") }),
+      ],
+      [
+        "gh api repos/pchmn-labs/ivin/issues/7",
+        JSON.stringify({
+          number: 7,
+          title: "A PR",
+          html_url: "https://github.com/pchmn-labs/ivin/pull/7",
+          pull_request: {},
+          state: "open",
+        }),
+      ],
+      ["gh api repos/pchmn-labs/ivin/issues/12", issueReply()],
+    ],
+  })
+  await plugin.tick(POLL)
+  expect(plugin.prAnnotations("s1")[0]).toMatchObject({
+    closes: [ISSUE],
+    mentions: [
+      "https://github.com/pchmn-labs/ivin/issues/9",
+      "https://github.com/pchmn-labs/ivin/issues/8",
+    ],
+  })
+})

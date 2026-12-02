@@ -1,7 +1,16 @@
+import type { ReactNode } from "react"
 import { pillsOf, tileOf, type Pr } from "../rules/work-items.ts"
 import { WorkItemRow } from "./work-item-row.tsx"
 
-export function PrRow({ pr, related = false }: { pr: Pr; related?: boolean }) {
+export function PrRow({
+  pr,
+  related = false,
+  below,
+}: {
+  pr: Pr
+  related?: boolean
+  below?: ReactNode
+}) {
   return (
     <WorkItemRow
       url={pr.url}
@@ -11,6 +20,7 @@ export function PrRow({ pr, related = false }: { pr: Pr; related?: boolean }) {
       activityAt={pr.activityAt}
       pills={related ? [] : pillsOf(pr)}
       related={related}
+      below={below}
     />
   )
 }

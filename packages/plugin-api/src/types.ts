@@ -252,6 +252,8 @@ export interface PrAnnotationData {
   readonly merge?: "ready" | "blocked" | "conflict"
   readonly activityAt?: string
   readonly error?: string
+  readonly closes?: ReadonlyArray<string>
+  readonly mentions?: ReadonlyArray<string>
 }
 
 export interface IssueAnnotationData {

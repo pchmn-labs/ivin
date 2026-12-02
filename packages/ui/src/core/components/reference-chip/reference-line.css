@@ -1,0 +1,35 @@
+.iv-reference-line {
+  display: flex;
+  min-width: 0;
+  min-height: 20px;
+  align-items: center;
+  gap: var(--iv-space-2);
+  border-radius: var(--iv-radius-sm);
+  color: var(--iv-text-muted);
+  font-size: var(--iv-text-xs);
+  line-height: var(--iv-text-xs-lh);
+  text-decoration: none;
+}
+
+.iv-reference-line:hover {
+  color: var(--iv-text);
+}
+
+.iv-reference-line__icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--iv-tone);
+  line-height: 0;
+}
+
+.iv-reference-line__label {
+  flex: none;
+  color: var(--iv-text-faint);
+}
+
+.iv-reference-line__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
