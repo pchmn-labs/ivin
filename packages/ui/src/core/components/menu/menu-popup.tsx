@@ -6,10 +6,20 @@ import { useOpenFromKeyboard, type OpenedBy } from "../lazy-popup/lazy-popup.tsx
 import type { CoreMenuAction, CoreMenuItem, CoreMenuProps } from "./menu.tsx"
 import "./menu.css"
 
-function ItemContent({ item }: { item: CoreMenuAction }) {
+const leadingOf = (item: CoreMenuAction) =>
+  item.leading ?? (item.icon === undefined ? null : <Icon name={item.icon} size={14} />)
+
+function ItemContent({
+  item,
+  reserveIconSlot,
+}: {
+  item: CoreMenuAction
+  reserveIconSlot: boolean
+}) {
   return (
     <>
-      {item.leading ?? (item.icon === undefined ? null : <Icon name={item.icon} size={14} />)}
+      {leadingOf(item) ??
+        (reserveIconSlot ? <span className="iv-menu__icon-slot" aria-hidden /> : null)}
       <span className="iv-menu__label">{item.label}</span>
       {item.trailing}
       {item.hint === undefined ? null : <span className="iv-menu__hint">{item.hint}</span>}
@@ -25,6 +35,9 @@ function ItemContent({ item }: { item: CoreMenuAction }) {
 function Items({ items }: { items: ReadonlyArray<CoreMenuItem> }) {
   const chosen = items.findIndex(
     (item) => typeof item === "object" && "checked" in item && item.checked,
+  )
+  const reserveIconSlot = items.some(
+    (item) => typeof item === "object" && !("heading" in item) && leadingOf(item) !== null,
   )
   return (
     <BaseMenu.RadioGroup value={chosen}>
@@ -49,7 +62,7 @@ function Items({ items }: { items: ReadonlyArray<CoreMenuItem> }) {
             aria-label={item["aria-label"]}
             onClick={item.onSelect}
           >
-            <ItemContent item={item} />
+            <ItemContent item={item} reserveIconSlot={reserveIconSlot} />
           </BaseMenu.Item>
         ) : (
           <BaseMenu.RadioItem
@@ -61,7 +74,7 @@ function Items({ items }: { items: ReadonlyArray<CoreMenuItem> }) {
             closeOnClick
             onClick={item.onSelect}
           >
-            <ItemContent item={item} />
+            <ItemContent item={item} reserveIconSlot={reserveIconSlot} />
           </BaseMenu.RadioItem>
         )
       })}

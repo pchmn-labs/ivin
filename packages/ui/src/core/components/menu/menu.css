@@ -68,6 +68,11 @@
   white-space: nowrap;
 }
 
+.iv-menu__icon-slot {
+  width: 14px;
+  flex: none;
+}
+
 .iv-menu__check {
   display: flex;
   width: 14px;
