@@ -359,6 +359,15 @@ export interface InterruptionItem extends ItemFields {
   readonly type: "interruption"
 }
 
+export interface CompactionItem extends ItemFields {
+  readonly type: "compaction"
+  readonly status: "running" | "completed" | "failed"
+  readonly auto: boolean
+  readonly beforeTokens: number | null
+  readonly afterTokens: number | null
+  readonly reason: string | null
+}
+
 export interface WorkingFolderItem extends ItemFields {
   readonly type: "working_folder"
   readonly path: string
@@ -404,6 +413,7 @@ export type TranscriptItem =
   | QuestionItem
   | ErrorItem
   | InterruptionItem
+  | CompactionItem
   | WorkingFolderItem
   | RunOptionItem
   | TaskStopItem

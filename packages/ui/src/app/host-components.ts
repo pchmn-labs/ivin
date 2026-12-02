@@ -15,6 +15,7 @@ import { OptionList } from "../core/components/option-list/option-list.tsx"
 import { ChoiceList } from "../core/components/choice-list/choice-list.tsx"
 import { Steps } from "../core/components/steps/steps.tsx"
 import { Stack } from "../core/components/stack/stack.tsx"
+import { Meter } from "../core/components/meter/meter.tsx"
 import { StatusMark } from "../core/components/status-mark/status-mark.tsx"
 import { Text } from "../core/components/text/text.tsx"
 import { Tooltip } from "../core/components/tooltip/tooltip.tsx"
@@ -66,6 +67,7 @@ export const hostComponents = {
   Disclosure,
   CodeBlock,
   StatusMark,
+  Meter,
   Markdown: SessionMarkdown,
   FilePath,
   ChangeChip,

@@ -58,6 +58,7 @@ type UserMessageEvent = Extract<TranscriptEvent, { type: "user_message" }>
 type OpenToolCall = Extract<TranscriptItem, { type: "tool_call" }>
 type OpenRequest = Extract<TranscriptItem, { type: "approval" | "question" }>
 type OpenTask = Extract<TranscriptItem, { type: "task" }>
+type OpenCompaction = Extract<TranscriptItem, { type: "compaction" }>
 
 // Images are stored with the type they were sent in; compression and deletion change them afterwards.
 const storedImages = (db: DatabaseSync, sessionId: string) => {
@@ -311,6 +312,7 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
                OR (type = 'approval' AND payload ->> '$.decision' IS NULL)
                OR (type = 'question' AND payload ->> '$.status' = 'open')
                OR (type = 'task' AND payload ->> '$.status' = 'running')
+               OR (type = 'compaction' AND payload ->> '$.status' = 'running')
              ) ORDER BY position`,
             sessionId,
           )
@@ -340,6 +342,8 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
                 .filter((item): item is OpenTask => item.type === "task")
                 .map((item) => [item.taskId, item]),
             ),
+            openCompaction:
+              open.findLast((item): item is OpenCompaction => item.type === "compaction") ?? null,
           }
         }),
     }

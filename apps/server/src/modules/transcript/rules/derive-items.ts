@@ -10,6 +10,7 @@ type ToolCallItem = Extract<TranscriptItem, { type: "tool_call" }>
 type ApprovalItem = Extract<TranscriptItem, { type: "approval" }>
 type QuestionItem = Extract<TranscriptItem, { type: "question" }>
 type TaskItem = Extract<TranscriptItem, { type: "task" }>
+type CompactionItem = Extract<TranscriptItem, { type: "compaction" }>
 
 // Bump when a change to these rules alters items already stored, so they are derived again.
 export const ITEMS_VERSION = 1
@@ -19,6 +20,7 @@ export interface ItemState {
   readonly openToolCalls: ReadonlyMap<string, ToolCallItem>
   readonly openRequests: ReadonlyMap<string, ApprovalItem | QuestionItem>
   readonly openTasks: ReadonlyMap<string, TaskItem>
+  readonly openCompaction: CompactionItem | null
 }
 
 export const emptyItemState: ItemState = {
@@ -26,6 +28,7 @@ export const emptyItemState: ItemState = {
   openToolCalls: new Map(),
   openRequests: new Map(),
   openTasks: new Map(),
+  openCompaction: null,
 }
 
 const openRequest = (state: ItemState, item: ApprovalItem | QuestionItem): ItemState => ({
@@ -192,6 +195,31 @@ export const applyEvent = (
       const item: TranscriptItem = { ...base, type: "interruption" }
       return { state: { ...state, openMessage: null }, item }
     }
+    case "compaction_started": {
+      const item: CompactionItem = {
+        ...base,
+        type: "compaction",
+        status: "running",
+        auto: false,
+        beforeTokens: null,
+        afterTokens: null,
+        reason: null,
+      }
+      return { state: { ...state, openMessage: null, openCompaction: item }, item }
+    }
+    case "compaction_ended": {
+      // An auto compaction can end with no start line before it.
+      const open = state.openCompaction
+      const item: CompactionItem = {
+        ...(open ?? { ...base, type: "compaction" as const }),
+        status: event.outcome,
+        auto: event.auto,
+        beforeTokens: event.beforeTokens,
+        afterTokens: event.afterTokens,
+        reason: event.reason,
+      }
+      return { state: { ...state, openMessage: null, openCompaction: null }, item }
+    }
     case "task_started": {
       const item: TaskItem = {
         ...base,
@@ -230,11 +258,13 @@ export const applyEvent = (
     }
     case "context":
       return { state, item: null }
-    case "status":
-      return {
-        state: event.status === "idle" ? { ...state, openMessage: null } : state,
-        item: null,
-      }
+    case "status": {
+      if (event.status !== "idle") return { state, item: null }
+      // A turn that ends in the middle of a compaction, such as a stopped run, leaves it failed.
+      const open = state.openCompaction
+      const item: CompactionItem | null = open ? { ...open, status: "failed" } : null
+      return { state: { ...state, openMessage: null, openCompaction: null }, item }
+    }
   }
 }
 

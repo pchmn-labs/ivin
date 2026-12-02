@@ -430,3 +430,67 @@ test("a task keeps the prompt it started with", () => {
 
   expect(items[0]).toMatchObject({ type: "task", prompt: "Review it" })
 })
+
+const compactionEnded = (over: Record<string, unknown> = {}): Body => ({
+  type: "compaction_ended",
+  outcome: "completed",
+  auto: false,
+  beforeTokens: 29583,
+  afterTokens: 8895,
+  reason: null,
+  ...over,
+})
+
+test("a compaction is one item, running at its start and updated in place when it ends", () => {
+  const items = derive(
+    events(
+      user("/compact"),
+      { type: "compaction_started" },
+      { type: "status", status: "running" },
+      compactionEnded(),
+    ),
+  )
+
+  expect(items.filter((item) => item.type === "compaction")).toEqual([
+    {
+      id: "e2",
+      sessionId: "s1",
+      position: 2,
+      at: 2000,
+      type: "compaction",
+      status: "completed",
+      auto: false,
+      beforeTokens: 29583,
+      afterTokens: 8895,
+      reason: null,
+    },
+  ])
+})
+
+test("a compaction that fails keeps the reason", () => {
+  const items = derive(
+    events(
+      { type: "compaction_started" },
+      compactionEnded({
+        outcome: "failed",
+        beforeTokens: null,
+        afterTokens: null,
+        reason: "Not enough messages to compact.",
+      }),
+    ),
+  )
+
+  expect(items[0]).toMatchObject({ status: "failed", reason: "Not enough messages to compact." })
+})
+
+test("a compaction the agent starts alone ends as its own item", () => {
+  const items = derive(events(compactionEnded({ auto: true })))
+
+  expect(items).toMatchObject([{ type: "compaction", status: "completed", auto: true }])
+})
+
+test("a turn that ends in the middle of a compaction leaves it failed", () => {
+  const items = derive(events({ type: "compaction_started" }, { type: "status", status: "idle" }))
+
+  expect(items).toMatchObject([{ type: "compaction", status: "failed", reason: null }])
+})

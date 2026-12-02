@@ -6,11 +6,19 @@ import {
   Markdown,
   MessageImages,
   MessageText,
+  Meter,
   Stack,
   Text,
   defineUi,
 } from "@ivin/plugin-api/ui"
-import type { RunOptionItem, SlotProps, WorkingFolderItem } from "@ivin/plugin-api/ui"
+import type {
+  CompactionItem,
+  RunOptionItem,
+  SlotProps,
+  WorkingFolderItem,
+} from "@ivin/plugin-api/ui"
+import { parseUsageReport } from "./rules/usage-report.ts"
+import type { UsageReport } from "./rules/usage-report.ts"
 
 const PastedTextView = lazy(() =>
   import("./ui/pasted-text-view.tsx").then((m) => ({ default: m.PastedTextView })),
@@ -33,6 +41,92 @@ const RUN_OPTION_LABELS: Record<RunOptionItem["option"], string> = {
   permissionMode: "Permissions",
 }
 
+const tokens = (count: number) => (count < 1000 ? String(count) : `${(count / 1000).toFixed(1)}k`)
+
+function Compaction({ item }: { item: CompactionItem }) {
+  if (item.status === "running") {
+    return (
+      <Stack direction="row" gap={1} align="center">
+        <Icon name="loader" size={12} />
+        <Text size="md" tone="faint" shimmer>
+          Compacting conversation…
+        </Text>
+      </Stack>
+    )
+  }
+  if (item.status === "failed") {
+    return (
+      <Stack direction="row" gap={1} align="center">
+        <Icon name="circle-alert" size={12} />
+        <Text size="md" tone="danger">
+          {item.reason ?? "Compaction stopped"}
+        </Text>
+      </Stack>
+    )
+  }
+  return (
+    <Stack direction="row" gap={1} align="center">
+      <Icon name="check" size={12} />
+      <Text size="md" tone="faint">
+        {item.auto ? "Compacted automatically" : "Conversation compacted"}
+        {item.beforeTokens !== null && item.afterTokens !== null && (
+          <>
+            {" · "}
+            <Text as="span" size="md">
+              {tokens(item.beforeTokens)}
+            </Text>
+            {" → "}
+            <Text as="span" size="md">
+              {tokens(item.afterTokens)}
+            </Text>
+            {" tokens"}
+          </>
+        )}
+      </Text>
+    </Stack>
+  )
+}
+
+function UsageReportView({ report }: { report: UsageReport }) {
+  return (
+    <Stack gap={2} data-testid="usage-report">
+      {report.meters.map((meter) => (
+        <Meter
+          key={meter.label}
+          label={meter.label}
+          value={meter.percent}
+          valueLabel={`${meter.percent}%`}
+          {...(meter.reset !== undefined && { detail: meter.reset })}
+        />
+      ))}
+      {report.groups.length > 0 && (
+        <Disclosure
+          summary={
+            <Text size="sm" tone="faint">
+              What's contributing
+            </Text>
+          }
+        >
+          <Stack gap={3}>
+            {report.groups.map((group) => (
+              <Stack gap={1} key={group.title}>
+                <Text size="sm" tone="muted">
+                  {group.title}
+                </Text>
+                {group.lines.map((line) => (
+                  <Text size="sm" tone="faint" key={line}>
+                    {line}
+                  </Text>
+                ))}
+              </Stack>
+            ))}
+          </Stack>
+        </Disclosure>
+      )}
+    </Stack>
+  )
+}
+
 function Message({ item, sessionId }: SlotProps["transcript.message"]) {
   // Thinking stays in the transcript data but is not shown, as in the agent CLIs.
   if (item.type === "thinking") return null
@@ -43,6 +137,7 @@ function Message({ item, sessionId }: SlotProps["transcript.message"]) {
       </Text>
     )
   }
+  if (item.type === "compaction") return <Compaction item={item} />
   if (item.type === "working_folder") {
     return (
       <Stack gap={1}>
@@ -121,6 +216,8 @@ function Message({ item, sessionId }: SlotProps["transcript.message"]) {
       </Block>
     )
   }
+  const usage = item.parentToolCallId === undefined ? parseUsageReport(item.text) : null
+  if (usage !== null) return <UsageReportView report={usage} />
   return <Markdown text={item.text} sessionId={sessionId} />
 }
 

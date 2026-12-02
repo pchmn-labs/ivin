@@ -192,6 +192,18 @@ const TaskStopBody = Schema.Struct({ type: Schema.Literal("task_stop"), ...taskS
 
 const InterruptionBody = Schema.Struct({ type: Schema.Literal("interruption") })
 
+const CompactionStartedBody = Schema.Struct({ type: Schema.Literal("compaction_started") })
+const CompactionEndedBody = Schema.Struct({
+  type: Schema.Literal("compaction_ended"),
+  outcome: Schema.Literals(["completed", "failed"]),
+  // True when the agent compacted on its own because its context was full.
+  auto: Schema.Boolean,
+  beforeTokens: Schema.NullOr(Schema.Int),
+  afterTokens: Schema.NullOr(Schema.Int),
+  // Why a failed compaction failed, as the harness words it.
+  reason: Schema.NullOr(Schema.String),
+})
+
 const workingFolderFields = {
   path: Schema.String,
   inWorktree: Schema.Boolean,
@@ -246,6 +258,8 @@ export const HarnessEvent = Schema.Union([
   StatusBody.mapFields((f) => ({ ...f, ...raw })),
   ErrorBody.mapFields((f) => ({ ...f, ...raw })),
   InterruptionBody.mapFields((f) => ({ ...f, ...raw })),
+  CompactionStartedBody.mapFields((f) => ({ ...f, ...raw })),
+  CompactionEndedBody.mapFields((f) => ({ ...f, ...raw })),
   TaskStartedBody.mapFields((f) => ({ ...f, ...raw })),
   TaskEndedBody.mapFields((f) => ({ ...f, ...raw })),
   WorkingFolderBody.mapFields((f) => ({ ...f, ...raw })),
@@ -309,6 +323,8 @@ export const TranscriptEvent = Schema.Union([
   StatusBody.mapFields((f) => ({ ...f, ...stored })),
   ErrorBody.mapFields((f) => ({ ...f, ...stored })),
   InterruptionBody.mapFields((f) => ({ ...f, ...stored })),
+  CompactionStartedBody.mapFields((f) => ({ ...f, ...stored })),
+  CompactionEndedBody.mapFields((f) => ({ ...f, ...stored })),
   TaskStartedBody.mapFields((f) => ({ ...f, ...stored })),
   TaskEndedBody.mapFields((f) => ({ ...f, ...stored })),
   WorkingFolderBody.mapFields((f) => ({ ...f, ...stored })),
@@ -403,6 +419,16 @@ export const InterruptionItem = Schema.Struct({
   type: Schema.Literal("interruption"),
 })
 
+export const CompactionItem = Schema.Struct({
+  ...itemFields,
+  type: Schema.Literal("compaction"),
+  status: Schema.Literals(["running", "completed", "failed"]),
+  auto: Schema.Boolean,
+  beforeTokens: Schema.NullOr(Schema.Int),
+  afterTokens: Schema.NullOr(Schema.Int),
+  reason: Schema.NullOr(Schema.String),
+})
+
 export const TaskItem = Schema.Struct({
   ...itemFields,
   type: Schema.Literal("task"),
@@ -443,6 +469,7 @@ export const TranscriptItem = Schema.Union([
   UsageItem,
   ErrorItem,
   InterruptionItem,
+  CompactionItem,
   TaskItem,
   WorkingFolderItem,
   RunOptionItem,

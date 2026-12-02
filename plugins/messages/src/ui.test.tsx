@@ -142,3 +142,41 @@ test("a branch picked in the branch picker names the branch and the folder it is
   await page.getByText("Switched to").click()
   await expect.element(page.getByText("/repo", { exact: true })).toBeVisible()
 })
+
+const compaction = { ...base, type: "compaction" as const, auto: false, reason: null }
+
+test("a compaction that ran shows the tokens before and after", async () => {
+  await mount({
+    ...compaction,
+    status: "completed",
+    beforeTokens: 29583,
+    afterTokens: 8895,
+  })
+  await expect.element(page.getByText(/Conversation compacted/)).toBeVisible()
+  await expect.element(page.getByText("29.6k")).toBeVisible()
+  await expect.element(page.getByText("8.9k")).toBeVisible()
+})
+
+test("a compaction that failed shows why", async () => {
+  await mount({
+    ...compaction,
+    status: "failed",
+    beforeTokens: null,
+    afterTokens: null,
+    reason: "Not enough messages to compact.",
+  })
+  await expect.element(page.getByText("Not enough messages to compact.")).toBeVisible()
+})
+
+test("the answer to /usage shows a meter for each limit", async () => {
+  await mount({
+    ...base,
+    type: "message",
+    role: "assistant",
+    text: "Current session: 9% used · resets Dec 2 at 2:29pm (Europe/Paris)\nCurrent week (Fable): 0% used · resets Dec 6 at 10pm (Europe/Paris)",
+    images: [],
+  })
+  await expect.element(page.getByRole("meter", { name: "Current session" })).toBeVisible()
+  await expect.element(page.getByRole("meter", { name: "Current week · Fable" })).toBeVisible()
+  await expect.element(page.getByText("resets Dec 2 at 2:29pm")).toBeVisible()
+})

@@ -544,3 +544,54 @@ test("the result line reports the context size and the model of the turn", () =>
     model: "claude-sonnet-5-5",
   })
 })
+
+test("a compaction starts on `compacting` and ends on the boundary with its token counts", () => {
+  const started = { type: "system", subtype: "status", status: "compacting" }
+  const resultOnly = { type: "system", subtype: "status", status: null, compact_result: "success" }
+  const boundary = {
+    type: "system",
+    subtype: "compact_boundary",
+    compact_metadata: { trigger: "manual", pre_tokens: 27873, post_tokens: 9036 },
+  }
+
+  expect(decodeParsedLine(started)).toMatchObject([{ type: "compaction_started" }])
+  expect(decodeParsedLine(resultOnly)).toEqual([])
+  expect(decodeParsedLine(boundary)).toMatchObject([
+    {
+      type: "compaction_ended",
+      outcome: "completed",
+      auto: false,
+      beforeTokens: 27873,
+      afterTokens: 9036,
+    },
+  ])
+})
+
+test("a compaction the agent starts on its own is marked auto", () => {
+  const boundary = {
+    type: "system",
+    subtype: "compact_boundary",
+    compact_metadata: { trigger: "auto", pre_tokens: 912400, post_tokens: 61200 },
+  }
+
+  expect(decodeParsedLine(boundary)).toMatchObject([{ type: "compaction_ended", auto: true }])
+})
+
+test("a compaction that fails ends with Claude's reason", () => {
+  const failed = {
+    type: "system",
+    subtype: "status",
+    status: null,
+    compact_result: "failed",
+    compact_error: "Not enough messages to compact.",
+  }
+
+  expect(decodeParsedLine(failed)).toMatchObject([
+    {
+      type: "compaction_ended",
+      outcome: "failed",
+      beforeTokens: null,
+      reason: "Not enough messages to compact.",
+    },
+  ])
+})
