@@ -113,4 +113,12 @@ export type ServerPlugin = (ctx: ServerContext) => void | Promise<void>
 
 export const defineServer = (activate: ServerPlugin): ServerPlugin => activate
 
-export type { Annotation, AnnotationTarget, Json, PrAnnotationData, Session } from "./types.ts"
+export { roleOf, type AnnotationRole } from "./annotation-role.ts"
+export type {
+  Annotation,
+  AnnotationTarget,
+  IssueAnnotationData,
+  Json,
+  PrAnnotationData,
+  Session,
+} from "./types.ts"

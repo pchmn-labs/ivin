@@ -349,6 +349,7 @@ export type {
   UiHost,
 }
 export * from "./components.ts"
+export { roleOf, type AnnotationRole } from "./annotation-role.ts"
 
 export const Slot = <S extends SlotName>(props: {
   readonly slot: S

@@ -16,8 +16,8 @@ import messagesPackage from "../../../../plugins/messages/package.json"
 import * as messages from "../../../../plugins/messages/src/ui.tsx"
 import sessionsPackage from "../../../../plugins/sessions/package.json"
 import * as sessions from "../../../../plugins/sessions/src/ui.tsx"
-import prsPackage from "../../../../plugins/prs/package.json"
-import * as prs from "../../../../plugins/prs/src/ui.tsx"
+import workItemsPackage from "../../../../plugins/work-items/package.json"
+import * as workItems from "../../../../plugins/work-items/src/ui.tsx"
 import questionsPackage from "../../../../plugins/questions/package.json"
 import * as questions from "../../../../plugins/questions/src/ui.tsx"
 import terminalPackage from "../../../../plugins/terminal/package.json"
@@ -44,7 +44,7 @@ export const builtinPlugins: ReadonlyArray<UiPluginEntry> = [
   },
   { manifest: composerPackage.ivin, activate: composer.activate },
   { manifest: githubPackage.ivin, activate: github.activate },
-  { manifest: prsPackage.ivin, activate: prs.activate },
+  { manifest: workItemsPackage.ivin, activate: workItems.activate },
   { manifest: inactiveSessionsPackage.ivin, activate: inactiveSessions.activate },
   {
     manifest: { ...messagesPackage.ivin, views: builtinViews(messagesPackage.ivin.views) },

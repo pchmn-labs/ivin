@@ -458,10 +458,107 @@ test("a cited number that is an issue becomes a referenced issue annotation, onc
   await plugin.tick("github:sweep")
   const issues = () => plugin.annotations.filter((a) => a.kind === "issue")
   expect(issues().map((a) => a.data)).toEqual([
-    { url: "https://github.com/pchmn-labs/ivin/issues/12", relation: "referenced" },
+    {
+      url: "https://github.com/pchmn-labs/ivin/issues/12",
+      relation: "referenced",
+      role: "subject",
+    },
+  ])
+  const citationLookups = () =>
+    plugin.calls.filter((c) => c.args[0] === "api" && c.args[1]?.endsWith("/issues/12"))
+  const before = citationLookups().length
+  await plugin.tick("github:sweep")
+  expect(citationLookups()).toHaveLength(before)
+})
+
+const ISSUE = "https://github.com/pchmn-labs/ivin/issues/12"
+const issueReply = (fields: Record<string, unknown> = {}) =>
+  JSON.stringify({
+    number: 12,
+    title: "Show issues",
+    html_url: ISSUE,
+    state: "open",
+    updated_at: "2026-11-01T10:00:00Z",
+    ...fields,
+  })
+const issueData = (plugin: Awaited<ReturnType<typeof startPlugin>>) =>
+  plugin.annotations.filter((a) => a.kind === "issue").map((a) => a.data)
+
+test("a cited issue gets its title and state, and is read again after ten minutes", async () => {
+  const plugin = await citationSession({ kind: "issue", number: 12 }, [
+    ["gh api repos/pchmn-labs/ivin/issues/12", issueReply()],
   ])
   await plugin.tick("github:sweep")
-  expect(plugin.calls.filter((c) => c.args[0] === "api")).toHaveLength(1)
+  expect(issueData(plugin)).toEqual([
+    {
+      url: ISSUE,
+      relation: "referenced",
+      role: "subject",
+      title: "Show issues",
+      state: "open",
+      activityAt: "2026-11-01T10:00:00.000Z",
+    },
+  ])
+  plugin.reply("gh api repos/pchmn-labs/ivin/issues/12", issueReply({ title: "Renamed" }))
+  await plugin.tick("github:sweep")
+  expect(issueData(plugin)[0]).toMatchObject({ title: "Show issues" })
+  later(10 * 60_000)
+  await plugin.tick("github:sweep")
+  expect(issueData(plugin)[0]).toMatchObject({ title: "Renamed", role: "subject" })
+})
+
+test("a closed issue is never read again, and the window focus reads an open one at once", async () => {
+  const plugin = await citationSession({ kind: "issue", number: 12 }, [
+    ["gh api repos/pchmn-labs/ivin/issues/12", issueReply()],
+  ])
+  await plugin.tick("github:sweep")
+  later(10_000)
+  plugin.reply(
+    "gh api repos/pchmn-labs/ivin/issues/12",
+    issueReply({ state: "closed", state_reason: "completed" }),
+  )
+  await plugin.runCommand("github.refresh")
+  expect(issueData(plugin)[0]).toMatchObject({ state: "completed" })
+  const reads = () => plugin.calls.filter((c) => c.args[1]?.endsWith("/issues/12")).length
+  const before = reads()
+  later(60 * 60_000)
+  await plugin.tick("github:sweep")
+  await plugin.runCommand("github.refresh")
+  expect(reads()).toBe(before)
+})
+
+test("a citation resolved before roles existed becomes a subject", async () => {
+  const plugin = await startPlugin({
+    sessions: [makeSession("s1")],
+    storage: { "branch:s1": { branch: null }, "citations:s1": [12] },
+    annotations: [
+      { ns: "ivin", sessionId: "s1", kind: "citation", data: { kind: "issue", number: 12 } },
+      {
+        ns: "github",
+        sessionId: "s1",
+        kind: "issue",
+        data: { url: ISSUE, relation: "referenced" },
+      },
+    ],
+    replies: [REPO, ["gh api repos/pchmn-labs/ivin/issues/12", issueReply()]],
+  })
+  await plugin.tick("github:sweep")
+  expect(issueData(plugin)[0]).toMatchObject({ role: "subject", title: "Show issues" })
+})
+
+test("an issue linked from elsewhere keeps its relation and role when its status is read", async () => {
+  const plugin = await startPlugin({
+    sessions: [makeSession("s1")],
+    storage: { "branch:s1": { branch: null } },
+    annotations: [
+      { ns: "cli", sessionId: "s1", kind: "issue", data: { url: ISSUE, relation: "referenced" } },
+    ],
+    replies: [REPO, ["gh api repos/pchmn-labs/ivin/issues/12", issueReply()]],
+  })
+  await plugin.tick("github:sweep")
+  const github = plugin.annotations.find((a) => a.ns === "github" && a.kind === "issue")
+  expect(github?.data).toMatchObject({ relation: "referenced", title: "Show issues" })
+  expect(github?.data).not.toHaveProperty("role")
 })
 
 test("a cited number that is a pull request becomes a referenced PR and is polled", async () => {
@@ -477,7 +574,11 @@ test("a cited number that is a pull request becomes a referenced PR and is polle
     JSON.stringify({ html_url: PR, pull_request: { url: "x" } }),
   )
   await plugin.tick("github:sweep")
-  expect(plugin.prAnnotations("s1")[0]).toMatchObject({ url: PR, relation: "referenced" })
+  expect(plugin.prAnnotations("s1")[0]).toMatchObject({
+    url: PR,
+    relation: "referenced",
+    role: "subject",
+  })
   expect(plugin.pollKeys()).toContain(POLL)
 })
 

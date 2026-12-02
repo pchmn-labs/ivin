@@ -6,9 +6,15 @@ import {
   type ServerContext,
   type Session,
 } from "@ivin/plugin-api/server"
-import type { PrAnnotationData } from "@ivin/plugin-api/server"
+import type { IssueAnnotationData, PrAnnotationData } from "@ivin/plugin-api/server"
 import { isNotLoggedIn, parseAuthStatus } from "./rules/auth-status.ts"
-import { readPrData, sameData, strongerRelation } from "./rules/annotation-data.ts"
+import {
+  isClosedIssue,
+  readIssueData,
+  readPrData,
+  sameData,
+  strongerRelation,
+} from "./rules/annotation-data.ts"
 import {
   bareBranch,
   hasBranchPr,
@@ -47,6 +53,7 @@ import {
 } from "./rules/references.ts"
 
 const SWEEP_EVERY = 60_000
+const ISSUE_EVERY = 10 * 60_000
 const AFTER_PUSH = 10_000
 const REFRESH_AFTER = 5_000
 const CACHE_FOR = 5 * 60_000
@@ -279,6 +286,7 @@ export const activate = defineServer(async (ctx: ServerContext) => {
       await writePr(holder.session.id, url, (existing) => ({
         url,
         relation: existing?.relation ?? relationHeld(holder),
+        ...(existing?.role !== undefined && { role: existing.role }),
         ...fields,
       }))
     }
@@ -337,7 +345,11 @@ export const activate = defineServer(async (ctx: ServerContext) => {
     const data = await writePr(session.id, url, (existing) =>
       existing === null
         ? { ...initial, url, relation }
-        : { ...existing, relation: strongerRelation(existing.relation, relation) },
+        : {
+            ...existing,
+            relation: strongerRelation(existing.relation, relation),
+            ...(initial.role !== undefined && { role: initial.role }),
+          },
     )
     if (isFinished(data.state)) finished.add(url)
     // `gh pr create` may push the branch itself, and a push just before it found no PR to speed up.
@@ -398,6 +410,26 @@ export const activate = defineServer(async (ctx: ServerContext) => {
       ? annotation.data.number
       : null
 
+  // Citations resolved before roles existed were stored as `referenced`, which reads as related.
+  const backfillRole = async (session: Session, number: number) => {
+    for (const kind of ["pr", "issue"] as const) {
+      for (const annotation of await ctx.annotations.list(sessionTarget(session.id), kind)) {
+        const data = kind === "pr" ? readPrData(annotation.data) : readIssueData(annotation.data)
+        if (
+          data !== null &&
+          data.relation === "referenced" &&
+          data.role === undefined &&
+          data.url.endsWith(`/${number}`)
+        ) {
+          await ctx.annotations.add(sessionTarget(session.id), {
+            kind,
+            data: { ...data, role: "subject" },
+          })
+        }
+      }
+    }
+  }
+
   const resolveCitations = async (session: Session) => {
     const citations = await ctx.annotations.listAll(sessionTarget(session.id), "citation")
     const numbers = citations.map(readCitation).filter((number) => number !== null)
@@ -406,7 +438,10 @@ export const activate = defineServer(async (ctx: ServerContext) => {
     const stored = await ctx.storage.get(key)
     const done = new Set(Array.isArray(stored) ? stored : [])
     for (const number of numbers) {
-      if (done.has(number)) continue
+      if (done.has(number)) {
+        await backfillRole(session, number)
+        continue
+      }
       try {
         const repo = await repoOf(session)
         if (repo !== null) {
@@ -416,7 +451,7 @@ export const activate = defineServer(async (ctx: ServerContext) => {
           const link = isRecord(issue) && typeof issue.html_url === "string" ? issue.html_url : ""
           if (isRecord(issue) && issue.pull_request !== undefined && issue.pull_request !== null) {
             const url = githubPrUrl(link)
-            if (url !== null) await adopt(session, url, "referenced")
+            if (url !== null) await adopt(session, url, "referenced", { role: "subject" })
           } else {
             const url = githubIssueUrl(link)
             const held = await ctx.annotations.list(sessionTarget(session.id), "issue")
@@ -426,7 +461,7 @@ export const activate = defineServer(async (ctx: ServerContext) => {
             if (url !== null && !exists) {
               await ctx.annotations.add(sessionTarget(session.id), {
                 kind: "issue",
-                data: { url, relation: "referenced" },
+                data: { url, relation: "referenced", role: "subject" },
               })
             }
           }
@@ -441,6 +476,93 @@ export const activate = defineServer(async (ctx: ServerContext) => {
       done.add(number)
       await ctx.storage.set(key, [...done] as Json)
     }
+  }
+
+  const issueFetchedAt = new Map<string, number>()
+  const closedIssues = new Set<string>()
+  const readingIssues = new Set<string>()
+
+  const issueUrlOf = (annotation: Annotation): string | null => {
+    const data = readIssueData(annotation.data)
+    return data === null ? null : githubIssueUrl(data.url)
+  }
+
+  const issueHolders = async (url: string) => {
+    const holders: Holder[] = []
+    for (const session of await ctx.sessions.list()) {
+      const annotations = (
+        await ctx.annotations.listAll(sessionTarget(session.id), "issue")
+      ).filter((annotation) => issueUrlOf(annotation) === url)
+      if (annotations.length > 0) holders.push({ session, annotations })
+    }
+    return holders
+  }
+
+  // Each answer replaces the title and state; nothing else of the annotation changes.
+  const fetchIssue = async (url: string) => {
+    if (readingIssues.has(url)) return
+    readingIssues.add(url)
+    issueFetchedAt.set(url, Date.now())
+    try {
+      const holders = await issueHolders(url)
+      const first = holders[0]
+      const path = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/issues\/(\d+)$/.exec(url)
+      if (first === undefined || path === null) return
+      const output = await withLookupSlot(() =>
+        gh(["api", `repos/${path[1]}/issues/${path[2]}`], first.session),
+      )
+      const issue = readIssueReference(output, path[1]!)
+      if (issue === null || issue.kind !== "issue") return
+      const state = issue.state
+      if (state !== "open" && state !== "completed" && state !== "not_planned") return
+      const status = {
+        title: issue.title,
+        state,
+        ...(issue.updatedAt !== null && { activityAt: new Date(issue.updatedAt).toISOString() }),
+      } satisfies Partial<IssueAnnotationData>
+      for (const holder of holders) {
+        const own = (await ctx.annotations.list(sessionTarget(holder.session.id), "issue")).find(
+          (annotation) => issueUrlOf(annotation) === url,
+        )
+        const before = own === undefined ? null : readIssueData(own.data)
+        const relation = holder.annotations.reduce<IssueAnnotationData["relation"]>(
+          (held, annotation) => readIssueData(annotation.data)?.relation ?? held,
+          "referenced",
+        )
+        const data: IssueAnnotationData = {
+          ...(before ?? { url, relation }),
+          ...status,
+        }
+        if (own === undefined || !sameData(own.data, data)) {
+          await ctx.annotations.add(sessionTarget(holder.session.id), { kind: "issue", data })
+        }
+      }
+      if (isClosedIssue(state)) closedIssues.add(url)
+    } finally {
+      readingIssues.delete(url)
+    }
+  }
+
+  const refreshIssues = async (urls: Iterable<string>, after: number) => {
+    const now = Date.now()
+    const due = [...new Set(urls)].filter(
+      (url) => !closedIssues.has(url) && now - (issueFetchedAt.get(url) ?? -Infinity) >= after,
+    )
+    await Promise.all(due.map((url) => fetchIssue(url).catch((error) => report("issue", error))))
+  }
+
+  const issueUrlsOf = async (sessions: ReadonlyArray<Session>) => {
+    const urls: string[] = []
+    for (const session of sessions) {
+      for (const annotation of await ctx.annotations.listAll(sessionTarget(session.id), "issue")) {
+        const url = issueUrlOf(annotation)
+        const state = readIssueData(annotation.data)?.state
+        if (url === null) continue
+        if (isClosedIssue(state)) closedIssues.add(url)
+        else urls.push(url)
+      }
+    }
+    return urls
   }
 
   const sweep = async () => {
@@ -458,6 +580,7 @@ export const activate = defineServer(async (ctx: ServerContext) => {
       }
       await resolveCitations(session).catch((error) => report("citations", error))
     }
+    await refreshIssues(await issueUrlsOf(await ctx.sessions.list()), ISSUE_EVERY)
   }
 
   let sweeping: Promise<void> | null = null
@@ -552,11 +675,18 @@ export const activate = defineServer(async (ctx: ServerContext) => {
   ctx.commands.register("github.refresh", async (args) => {
     const sessionId = isRecord(args) && typeof args.sessionId === "string" ? args.sessionId : null
     if (sessionId === null) {
-      await refresh(watched.keys())
+      await Promise.all([
+        refresh(watched.keys()),
+        refreshIssues(await issueUrlsOf(await ctx.sessions.list()), REFRESH_AFTER),
+      ])
       return null
     }
     const links = await ctx.annotations.listAll(sessionTarget(sessionId), "pr")
-    await refresh(new Set(links.map(urlOf).filter((url) => url !== null)))
+    const session = await ctx.sessions.get(sessionId)
+    await Promise.all([
+      refresh(new Set(links.map(urlOf).filter((url) => url !== null))),
+      refreshIssues(await issueUrlsOf(session === undefined ? [] : [session]), REFRESH_AFTER),
+    ])
     return null
   })
 

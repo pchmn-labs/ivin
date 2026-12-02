@@ -1,4 +1,4 @@
-import type { PrAnnotationData } from "@ivin/plugin-api/server"
+import type { IssueAnnotationData, PrAnnotationData } from "@ivin/plugin-api/server"
 import { isRecord } from "./is-record.ts"
 
 const RANK: Record<PrAnnotationData["relation"], number> = {
@@ -32,3 +32,11 @@ export const readPrData = (data: unknown): PrAnnotationData | null =>
   isRecord(data) && typeof data.url === "string" && typeof data.relation === "string"
     ? (data as unknown as PrAnnotationData)
     : null
+
+export const readIssueData = (data: unknown): IssueAnnotationData | null =>
+  isRecord(data) && typeof data.url === "string" && typeof data.relation === "string"
+    ? (data as unknown as IssueAnnotationData)
+    : null
+
+export const isClosedIssue = (state: IssueAnnotationData["state"]) =>
+  state === "completed" || state === "not_planned"

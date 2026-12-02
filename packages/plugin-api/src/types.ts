@@ -237,6 +237,7 @@ export type AnnotationTarget =
 export interface PrAnnotationData {
   readonly url: string
   readonly relation: "created" | "referenced" | "reviewed" | "branch"
+  readonly role?: "subject" | "related"
   readonly title?: string
   readonly state?: "open" | "draft" | "merged" | "closed"
   readonly checks?: "pending" | "passing" | "failing"
@@ -254,6 +255,10 @@ export interface PrAnnotationData {
 export interface IssueAnnotationData {
   readonly url: string
   readonly relation: "created" | "referenced" | "resolved"
+  readonly role?: "subject" | "related"
+  readonly title?: string
+  readonly state?: "open" | "completed" | "not_planned"
+  readonly activityAt?: string
 }
 
 export interface CitationAnnotationData {

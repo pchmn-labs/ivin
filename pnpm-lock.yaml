@@ -315,6 +315,9 @@ importers:
 
   packages/contracts:
     dependencies:
+      '@ivin/plugin-api':
+        specifier: workspace:*
+        version: link:../plugin-api
       effect:
         specifier: 4.1.4
         version: 4.1.4
