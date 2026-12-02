@@ -55,6 +55,11 @@ function OpenSession({
   )
 
   const firstWorktreePending = status === "preparing_worktree" && session?.started === false
+  const firstWorktree = firstWorktreePending
+    ? "pending"
+    : status === "failed" && session?.started === false
+      ? "failed"
+      : undefined
   // Not waiting for the transcript to load, so a new session does not open docked then jump.
   const blank =
     session !== undefined &&
@@ -76,7 +81,7 @@ function OpenSession({
             live={isRunning(status)}
             sessionGone={session === undefined && sessionsLoaded}
             background={session?.backgroundTasks ?? []}
-            firstWorktreePending={firstWorktreePending}
+            firstWorktree={firstWorktree}
           />
         </div>
       )}

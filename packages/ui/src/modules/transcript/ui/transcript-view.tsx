@@ -1,5 +1,5 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
-import { useCallback, useMemo, useRef } from "react"
+import { useCallback, useMemo, useRef, useState } from "react"
 import { Virtuoso } from "react-virtuoso"
 import { transcriptOf } from "../atoms/get-items.ts"
 import { loadItemsBeforeAtom } from "../atoms/load-items-before.ts"
@@ -31,14 +31,15 @@ export function TranscriptView({
   live = false,
   sessionGone = false,
   background = [],
-  firstWorktreePending = false,
+  firstWorktree,
 }: {
   sessionId: string
   live?: boolean
   sessionGone?: boolean
   // The tasks the agent rests on; the fold under the last turn lists them.
   background?: ReadonlyArray<BackgroundTask>
-  firstWorktreePending?: boolean
+  // The worktree made for the session's first message.
+  firstWorktree?: "pending" | "failed" | undefined
 }) {
   const { loaded, failed, hasBefore, prepended, rows, oldestId } = useAtomValue(
     transcriptOf(sessionId).view,
@@ -60,7 +61,20 @@ export function TranscriptView({
       : undefined
   const lifted = folderLineId !== undefined
   const shown = lifted ? allShown.slice(1) : allShown
-  const folderLineDue = firstWorktreePending && firstItem?.type !== "working_folder"
+  const folderLineCame = firstItem?.type === "working_folder"
+  // The session's status leaves preparing_worktree before the folder line reaches the transcript.
+  const [folderLineAwaited, setFolderLineAwaited] = useState(false)
+  if (firstWorktree === "pending" && !folderLineAwaited) setFolderLineAwaited(true)
+  if (
+    folderLineAwaited &&
+    firstWorktree !== "pending" &&
+    (folderLineCame || firstWorktree === "failed")
+  )
+    setFolderLineAwaited(false)
+  const folderLineDue =
+    (firstWorktree === "pending" || folderLineAwaited) &&
+    firstWorktree !== "failed" &&
+    !folderLineCame
   const liveId = live ? liveWorkRow(shown)?.id : undefined
   const firstIndex = FIRST_ITEM_INDEX - prepended + (lifted ? 1 : 0)
   const restored = useRestoredPlace({ sessionId, loaded, firstIndex })
