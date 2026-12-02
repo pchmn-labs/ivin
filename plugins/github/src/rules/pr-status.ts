@@ -1,8 +1,9 @@
 import type { PrAnnotationData } from "@ivin/plugin-api/server"
+import { githubIssueUrl } from "./github-url.ts"
 import { isRecord } from "./is-record.ts"
 
 export const PR_VIEW_FIELDS =
-  "state,isDraft,title,statusCheckRollup,reviewDecision,mergeable,mergeStateStatus,updatedAt"
+  "state,isDraft,title,statusCheckRollup,reviewDecision,mergeable,mergeStateStatus,updatedAt,closingIssuesReferences,body"
 
 export const POLL_EVERY = 180_000
 export const POLL_EVERY_WHILE_PENDING = 30_000
@@ -10,7 +11,7 @@ export const POLL_TICK = 15_000
 
 type Fields = Pick<
   PrAnnotationData,
-  "title" | "state" | "checks" | "checkCounts" | "review" | "merge" | "activityAt"
+  "title" | "state" | "checks" | "checkCounts" | "review" | "merge" | "activityAt" | "closes"
 >
 
 const FAILED = new Set([
@@ -101,6 +102,28 @@ export const stateOf = (state: unknown, isDraft: unknown): PrAnnotationData["sta
   return undefined
 }
 
+export const closedIssuesOf = (references: unknown): ReadonlyArray<string> => {
+  if (!Array.isArray(references)) return []
+  const urls = references.flatMap((reference) => {
+    const url =
+      isRecord(reference) && typeof reference.url === "string"
+        ? githubIssueUrl(reference.url)
+        : null
+    return url === null ? [] : [url]
+  })
+  return [...new Set(urls)]
+}
+
+// The description of `gh pr view --json <PR_VIEW_FIELDS>`, empty when there is none.
+export const prBodyOf = (json: string): string => {
+  try {
+    const view: unknown = JSON.parse(json)
+    return isRecord(view) && typeof view.body === "string" ? view.body : ""
+  } catch {
+    return ""
+  }
+}
+
 // The fields of `gh pr view --json <PR_VIEW_FIELDS>`; null when the output is not that.
 export const readPrView = (json: string, lastMerge: PrAnnotationData["merge"]): Fields | null => {
   let view: unknown
@@ -114,6 +137,7 @@ export const readPrView = (json: string, lastMerge: PrAnnotationData["merge"]): 
   if (state === undefined) return null
   const finished = state === "merged" || state === "closed"
   const review = reviewOf(view.reviewDecision)
+  const closes = closedIssuesOf(view.closingIssuesReferences)
   const merge = finished ? undefined : mergeOf(view.mergeable, view.mergeStateStatus, lastMerge)
   return {
     state,
@@ -122,6 +146,7 @@ export const readPrView = (json: string, lastMerge: PrAnnotationData["merge"]): 
     ...(review === undefined ? {} : { review }),
     ...(merge === undefined ? {} : { merge }),
     ...(typeof view.updatedAt === "string" ? { activityAt: view.updatedAt } : {}),
+    ...(closes.length === 0 ? {} : { closes }),
   }
 }
 

@@ -144,3 +144,19 @@ test("a fetch is due every 3 minutes, and every 30 seconds while checks run or f
   expect(pollEveryFor({ checks: "passing" }, 60_000)).toBe(30_000)
   expect(pollEveryFor({ checks: "passing" }, 6 * 60_000)).toBe(180_000)
 })
+
+test("the issues a pull request closes are read as issue links, the others left out", () => {
+  const closing = [
+    { number: 3, url: "https://github.com/o/r/issues/3" },
+    { number: 3, url: "https://github.com/o/r/issues/3" },
+    { number: 4, url: "https://github.com/o/r/pull/4" },
+    { number: 5 },
+  ]
+  expect(
+    readPrView(JSON.stringify({ state: "OPEN", closingIssuesReferences: closing }), undefined)
+      ?.closes,
+  ).toEqual(["https://github.com/o/r/issues/3"])
+  expect(
+    readPrView(JSON.stringify({ state: "OPEN", closingIssuesReferences: [] }), undefined),
+  ).not.toHaveProperty("closes")
+})

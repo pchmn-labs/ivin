@@ -18,12 +18,15 @@ interface WorkItemRowProps {
   readonly activityAt?: string | undefined
   readonly pills?: ReadonlyArray<PillSpec>
   readonly related?: boolean | undefined
+  readonly verb?: string
+  readonly indented?: boolean
 }
 
-const sourceOf = (url: string, related: boolean) => {
+const sourceOf = (url: string, related: boolean, verb: string | undefined) => {
   const parsed = parseWorkItemUrl(url)
   if (parsed === undefined) return url
-  return related ? `#${parsed.number}` : `${parsed.repo} · #${parsed.number}`
+  const short = related ? `#${parsed.number}` : `${parsed.repo} · #${parsed.number}`
+  return verb === undefined ? short : `${verb} ${short}`
 }
 
 export function WorkItemRow({
@@ -34,6 +37,8 @@ export function WorkItemRow({
   activityAt,
   pills = [],
   related = false,
+  verb,
+  indented = false,
 }: WorkItemRowProps) {
   const removeAnnotation = useRemoveAnnotation()
   const [failure, setFailure] = useState<ActionFailure | undefined>()
@@ -53,13 +58,14 @@ export function WorkItemRow({
   return (
     <ListRow
       href={url}
+      indented={indented}
       body={
         <ReferenceSummary
           icon={tile.icon}
           tone={tile.tone}
           compact
           card={{
-            source: sourceOf(url, related),
+            source: sourceOf(url, related, verb),
             state: tile.label,
             title: title ?? fallbackTitle(url),
             ...(!related && !Number.isNaN(at) && { updatedAt: { epochMilliseconds: at } }),
@@ -80,12 +86,14 @@ export function WorkItemRow({
         </ReferenceSummary>
       }
       actions={
-        <IconButton
-          icon="x"
-          label="Remove from this session"
-          size="sm"
-          onClick={() => void remove()}
-        />
+        annotationIds.length === 0 ? undefined : (
+          <IconButton
+            icon="x"
+            label="Remove from this session"
+            size="sm"
+            onClick={() => void remove()}
+          />
+        )
       }
       {...(failure !== undefined && {
         below: (

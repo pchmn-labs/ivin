@@ -17,6 +17,8 @@ export interface Pr {
   readonly merge?: PrAnnotationData["merge"]
   readonly activityAt?: string
   readonly error?: string
+  readonly closes: ReadonlyArray<string>
+  readonly mentions: ReadonlyArray<string>
   readonly role: AnnotationRole
   readonly reviewed: boolean
   readonly annotationIds: ReadonlyArray<string>
@@ -78,6 +80,8 @@ export const groupPrs = (sources: ReadonlyArray<Source>): ReadonlyArray<Pr> => {
     }
     return {
       url,
+      closes: pick(from, "closes") ?? [],
+      mentions: pick(from, "mentions") ?? [],
       role: roleOfGroup(group),
       reviewed: group.some((source) => source.data.relation === "reviewed"),
       annotationIds: group.map((source) => source.id),
@@ -124,14 +128,35 @@ export interface WorkItems {
   readonly subjectIssues: ReadonlyArray<Issue>
   readonly relatedPrs: ReadonlyArray<Pr>
   readonly relatedIssues: ReadonlyArray<Issue>
+  // Every issue the session links, including those shown under a pull request.
+  readonly linkedIssues: ReadonlyArray<Issue>
 }
 
-export const workItemsOf = (prs: ReadonlyArray<Pr>, issues: ReadonlyArray<Issue>): WorkItems => ({
-  subjectPrs: prs.filter((pr) => pr.role === "subject"),
-  subjectIssues: issues.filter((issue) => issue.role === "subject"),
-  relatedPrs: prs.filter((pr) => pr.role === "related"),
-  relatedIssues: issues.filter((issue) => issue.role === "related"),
-})
+export interface NestedIssue {
+  readonly url: string
+  readonly verb: "Closes" | "Mentions"
+}
+
+// A mention shows only when the session links that issue; a closed issue always shows.
+export const nestedIssuesOf = (pr: Pr, linked: ReadonlySet<string>): ReadonlyArray<NestedIssue> => [
+  ...pr.closes.map((url): NestedIssue => ({ url, verb: "Closes" })),
+  ...pr.mentions
+    .filter((url) => linked.has(url) && !pr.closes.includes(url))
+    .map((url): NestedIssue => ({ url, verb: "Mentions" })),
+]
+
+export const workItemsOf = (prs: ReadonlyArray<Pr>, issues: ReadonlyArray<Issue>): WorkItems => {
+  const linked = new Set(issues.map((issue) => issue.url))
+  const nested = new Set(prs.flatMap((pr) => nestedIssuesOf(pr, linked).map((item) => item.url)))
+  const shown = issues.filter((issue) => !nested.has(issue.url))
+  return {
+    subjectPrs: prs.filter((pr) => pr.role === "subject"),
+    subjectIssues: shown.filter((issue) => issue.role === "subject"),
+    relatedPrs: prs.filter((pr) => pr.role === "related"),
+    relatedIssues: shown.filter((issue) => issue.role === "related"),
+    linkedIssues: issues,
+  }
+}
 
 export type TileDot = "accent" | "attention" | "danger"
 export type TileTone = "muted" | "hue-0" | "hue-3" | "hue-4"

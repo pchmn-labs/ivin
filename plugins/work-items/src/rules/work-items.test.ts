@@ -6,6 +6,7 @@ import {
   fallbackTitle,
   groupIssues,
   groupPrs,
+  nestedIssuesOf,
   pillsOf,
   tileOf,
   workItemsOf,
@@ -22,6 +23,8 @@ const source = (id: string, data: Partial<PrAnnotationData> & { url: string }) =
 const pr = (fields: Partial<Pr> = {}): Pr => ({
   url: url(1),
   role: "subject",
+  closes: [],
+  mentions: [],
   reviewed: false,
   annotationIds: ["a"],
   ...fields,
@@ -196,4 +199,25 @@ test("a reviewed pull request carries a Reviewed pill, merged or not", () => {
 
 test("an issue with no title is named by its repository and number", () => {
   expect(fallbackTitle(issueUrl(7))).toBe("acme/shop#7")
+})
+
+test("an issue a pull request closes shows under it, and not among the issues or in +n", () => {
+  const closing = pr({ closes: [issueUrl(1)] })
+  const shown = workItemsOf([closing], [issue({ url: issueUrl(1) }), issue({ url: issueUrl(2) })])
+  expect(shown.subjectIssues.map((i) => i.url)).toEqual([issueUrl(2)])
+  expect(badgeOf(shown)?.others).toBe(1)
+})
+
+test("a mention shows only for an issue the session links, and a closed issue is never a mention", () => {
+  const named = pr({ closes: [issueUrl(1)], mentions: [issueUrl(1), issueUrl(2), issueUrl(3)] })
+  expect(nestedIssuesOf(named, new Set([issueUrl(2)]))).toEqual([
+    { url: issueUrl(1), verb: "Closes" },
+    { url: issueUrl(2), verb: "Mentions" },
+  ])
+})
+
+test("an issue closed by two pull requests shows under each", () => {
+  const linked = new Set<string>()
+  const both = [pr({ closes: [issueUrl(1)] }), pr({ url: url(2), closes: [issueUrl(1)] })]
+  expect(both.map((p) => nestedIssuesOf(p, linked).length)).toEqual([1, 1])
 })

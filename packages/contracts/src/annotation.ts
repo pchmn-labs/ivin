@@ -71,6 +71,10 @@ export const PrAnnotationData = Schema.Struct({
   activityAt: Schema.optionalKey(Schema.String),
   // Why the last status check failed; gone once one succeeds.
   error: Schema.optionalKey(Schema.String),
+  // The issues the pull request closes, as the forge reports them.
+  closes: Schema.optionalKey(Schema.Array(forgeUrl("issue"))),
+  // The issues its description names without closing them.
+  mentions: Schema.optionalKey(Schema.Array(forgeUrl("issue"))),
 })
 export type PrAnnotationData = typeof PrAnnotationData.Type
 
