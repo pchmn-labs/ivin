@@ -119,6 +119,27 @@ test("a running turn with no tool call yet has its text in its work row", () => 
   ])
 })
 
+test("a turn that only compacts shows its compaction line and no work row", () => {
+  const compaction: TranscriptItem = {
+    ...base("k1"),
+    type: "compaction",
+    status: "running",
+    auto: false,
+    beforeTokens: null,
+    afterTokens: null,
+    reason: null,
+  }
+
+  expect(shownRows(transcriptRows([user("u0"), text("a0"), user("u1"), compaction]), true)).toEqual(
+    [
+      { type: "item", id: "u0" },
+      { type: "work", id: "work:u0", itemIds: [], turnIds: ["u0", "a0"], answerIds: ["a0"] },
+      { type: "item", id: "u1" },
+      { type: "item", id: "k1" },
+    ],
+  )
+})
+
 test("a transcript with no work row is left as it is while running", () => {
   const rows = transcriptRows([text("a1")])
   expect(shownRows(rows, true)).toBe(rows)

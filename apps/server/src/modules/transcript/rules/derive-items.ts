@@ -13,7 +13,7 @@ type TaskItem = Extract<TranscriptItem, { type: "task" }>
 type CompactionItem = Extract<TranscriptItem, { type: "compaction" }>
 
 // Bump when a change to these rules alters items already stored, so they are derived again.
-export const ITEMS_VERSION = 1
+export const ITEMS_VERSION = 2
 
 export interface ItemState {
   readonly openMessage: MessageItem | null
@@ -21,6 +21,8 @@ export interface ItemState {
   readonly openRequests: ReadonlyMap<string, ApprovalItem | QuestionItem>
   readonly openTasks: ReadonlyMap<string, TaskItem>
   readonly openCompaction: CompactionItem | null
+  // Claude also writes a failed compaction's reason as the agent's answer.
+  readonly failedCompactionReason: string | null
 }
 
 export const emptyItemState: ItemState = {
@@ -29,6 +31,7 @@ export const emptyItemState: ItemState = {
   openRequests: new Map(),
   openTasks: new Map(),
   openCompaction: null,
+  failedCompactionReason: null,
 }
 
 const openRequest = (state: ItemState, item: ApprovalItem | QuestionItem): ItemState => ({
@@ -64,7 +67,7 @@ export const applyEvent = (
         images: event.images ?? [],
         steer: event.steer ?? false,
       }
-      return { state: { ...state, openMessage: null }, item }
+      return { state: { ...state, openMessage: null, failedCompactionReason: null }, item }
     }
     // A subagent's steps never join the agent's own open message, nor close it.
     case "assistant_text": {
@@ -80,6 +83,8 @@ export const applyEvent = (
         }
         return { state, item }
       }
+      if (state.failedCompactionReason === event.text)
+        return { state: { ...state, failedCompactionReason: null }, item: null }
       const item: MessageItem = state.openMessage
         ? { ...state.openMessage, text: `${state.openMessage.text}\n\n${event.text}` }
         : {
@@ -196,6 +201,8 @@ export const applyEvent = (
       return { state: { ...state, openMessage: null }, item }
     }
     case "compaction_started": {
+      // Claude sends `compacting` more than once for one compaction.
+      if (state.openCompaction) return { state, item: null }
       const item: CompactionItem = {
         ...base,
         type: "compaction",
@@ -218,7 +225,11 @@ export const applyEvent = (
         afterTokens: event.afterTokens,
         reason: event.reason,
       }
-      return { state: { ...state, openMessage: null, openCompaction: null }, item }
+      const failedCompactionReason = event.outcome === "failed" ? event.reason : null
+      return {
+        state: { ...state, openMessage: null, openCompaction: null, failedCompactionReason },
+        item,
+      }
     }
     case "task_started": {
       const item: TaskItem = {

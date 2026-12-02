@@ -50,7 +50,9 @@ export const transcriptRows = (all: ReadonlyArray<TranscriptItem>): TranscriptRo
     if (user) rows.push({ type: "item", id: user.id })
     const lastWork = rest.findLastIndex(isWork)
     const answer = rest.slice(lastWork + 1).filter((item) => item.type !== "usage")
-    if (lastWork >= 0 || user) {
+    // A `/compact` turn shows its progress on the compaction line alone.
+    const compactionOnly = lastWork < 0 && rest.some((item) => item.type === "compaction")
+    if (lastWork >= 0 || (user && !compactionOnly)) {
       rows.push({
         type: "work",
         id: `work:${turn[0]!.id}`,
@@ -65,8 +67,9 @@ export const transcriptRows = (all: ReadonlyArray<TranscriptItem>): TranscriptRo
   return rows
 }
 
+// A running turn's work row is the last row; a turn that only compacts has none.
 const runningTurnRows = (rows: ReadonlyArray<TranscriptRow>): ReadonlyArray<TranscriptRow> => {
-  const index = rows.findLastIndex((row) => row.type === "work")
+  const index = rows.length - 1
   const work = rows[index]
   if (work?.type !== "work") return rows
   return [

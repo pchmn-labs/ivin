@@ -61,7 +61,8 @@ export function TranscriptView({
   const lifted = folderLineId !== undefined
   const shown = lifted ? allShown.slice(1) : allShown
   const folderLineDue = firstWorktreePending && firstItem?.type !== "working_folder"
-  const liveId = live ? shown.findLast((row) => row.type === "work")?.id : undefined
+  const lastRow = shown.at(-1)
+  const liveId = live && lastRow?.type === "work" ? lastRow.id : undefined
   const firstIndex = FIRST_ITEM_INDEX - prepended + (lifted ? 1 : 0)
   const restored = useRestoredPlace({ sessionId, loaded, firstIndex })
   const following = useRef(restored === undefined)

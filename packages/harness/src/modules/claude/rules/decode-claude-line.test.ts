@@ -564,6 +564,22 @@ test("a compaction starts on `compacting` and ends on the boundary with its toke
       beforeTokens: 27873,
       afterTokens: 9036,
     },
+    { type: "context", tokens: 9036 },
+  ])
+})
+
+test("a synthetic message, such as a slash command's answer, reports no context", () => {
+  const line = {
+    type: "assistant",
+    message: {
+      model: "<synthetic>",
+      content: [{ type: "text", text: "Not enough messages to compact." }],
+      usage: { input_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+    },
+  }
+
+  expect(decodeParsedLine(line)).toMatchObject([
+    { type: "assistant_text", text: "Not enough messages to compact." },
   ])
 })
 
@@ -574,7 +590,7 @@ test("a compaction the agent starts on its own is marked auto", () => {
     compact_metadata: { trigger: "auto", pre_tokens: 912400, post_tokens: 61200 },
   }
 
-  expect(decodeParsedLine(boundary)).toMatchObject([{ type: "compaction_ended", auto: true }])
+  expect(decodeParsedLine(boundary)[0]).toMatchObject({ type: "compaction_ended", auto: true })
 })
 
 test("a compaction that fails ends with Claude's reason", () => {

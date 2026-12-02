@@ -50,9 +50,9 @@ const tokens = (count: number) =>
 
 function Compaction({ item }: { item: CompactionItem }) {
   const failed = item.status === "failed"
-  const icon = item.status === "running" ? "loader" : failed ? "circle-alert" : "check"
+  const icon = item.status === "running" ? "loader" : failed ? "circle-info" : "check"
   return (
-    <Text as="div" size="md" tone={failed ? "danger" : "faint"}>
+    <Text as="div" size="md" tone="faint">
       <Stack direction="row" gap={1} align="center">
         <Icon name={icon} size={12} />
         {item.status === "running" ? (

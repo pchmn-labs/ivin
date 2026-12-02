@@ -467,7 +467,7 @@ test("a compaction is one item, running at its start and updated in place when i
   ])
 })
 
-test("a compaction that fails keeps the reason", () => {
+test("a compaction that fails keeps the reason, and the answer repeating it adds no message", () => {
   const items = derive(
     events(
       { type: "compaction_started" },
@@ -477,10 +477,21 @@ test("a compaction that fails keeps the reason", () => {
         afterTokens: null,
         reason: "Not enough messages to compact.",
       }),
+      assistant("Not enough messages to compact."),
     ),
   )
 
-  expect(items[0]).toMatchObject({ status: "failed", reason: "Not enough messages to compact." })
+  expect(items).toMatchObject([
+    { type: "compaction", status: "failed", reason: "Not enough messages to compact." },
+  ])
+})
+
+test("a second `compacting` line adds no second compaction", () => {
+  const items = derive(
+    events({ type: "compaction_started" }, { type: "compaction_started" }, compactionEnded()),
+  )
+
+  expect(items).toMatchObject([{ type: "compaction", status: "completed" }])
 })
 
 test("a compaction the agent starts alone ends as its own item", () => {
