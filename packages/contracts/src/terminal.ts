@@ -39,7 +39,7 @@ export class TerminalNotFound extends Schema.TaggedError<TerminalNotFound>()("Te
   terminalId: Schema.String,
 }) {}
 
-// `path` as the client sent it, relative to the session's working folder; it is no folder, or gone.
+// `path` names no folder, or a gone one.
 export class TerminalFolderNotFound extends Schema.TaggedError<TerminalFolderNotFound>()(
   "TerminalFolderNotFound",
   { sessionId: Schema.String, path: Schema.String },
@@ -48,9 +48,8 @@ export class TerminalFolderNotFound extends Schema.TaggedError<TerminalFolderNot
 const TerminalSize = { cols: Schema.Int, rows: Schema.Int }
 
 export const TerminalRpcs = RpcGroup.make(
-  // Starts the user's login shell in the session's working folder, or in `folder` inside it
-  // (relative; `..` and a symlink out of the working folder are refused). A shell that cannot start
-  // turns the terminal `failed` a moment later, through `terminal.watch`.
+  // Starts the user's login shell in the session's working folder, or in `folder` inside it. A shell
+  // that cannot start turns the terminal `failed` a moment later, through `terminal.watch`.
   Rpc.make("terminal.open", {
     payload: {
       sessionId: Schema.String,

@@ -16,7 +16,7 @@ export function EntryFooter({
   return (
     <ErrorMessage
       message={failure.text}
-      {...(failure.retryable
+      {...(failure.retryable && failure.retry !== undefined
         ? { onRetry: failure.retry }
         : { action: { label: "Dismiss", onSelect: onDismiss } })}
     />

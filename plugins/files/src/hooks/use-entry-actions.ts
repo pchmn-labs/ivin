@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import {
+  entryNameProblem,
   freeCopyName,
   useCommandHandler,
   useCopyEntry,
@@ -21,6 +22,8 @@ import {
   DRAFT_ROW_ID,
   folderFor,
   nameProblem,
+  movedPath,
+  nextRowAfter,
   outermost,
   pasteTargets,
   pastesIntoItself,
@@ -34,7 +37,7 @@ import type { PluginState } from "../rules/plugin-state.ts"
 import { childPath } from "../rules/tree-rows.ts"
 
 export interface Failure extends ActionFailure {
-  readonly retry: () => void
+  readonly retry?: () => void
 }
 
 // The Files tree's right-click menu, its commands and the name field, for one session's tree.
@@ -125,7 +128,13 @@ export function useEntryActions({
     if (!done) return
     setRevealId(path)
     if (edit.kind === "create" && edit.entry === "file") void openFile(path)
-    if (edit.kind === "rename" && fileOnScreen === edit.path) void openFile(path)
+    if (edit.kind === "rename") followMove(edit.path, path)
+  }
+
+  // The file on screen keeps showing once it, or a folder holding it, moves.
+  const followMove = (from: string, to: string) => {
+    const moved = fileOnScreen === null ? null : movedPath(fileOnScreen, from, to)
+    if (moved !== null) void openFile(moved)
   }
 
   const edit: TreeEdit | null =
@@ -147,7 +156,7 @@ export function useEntryActions({
           onChange: (name) => {
             const found = problemOf(editing, name)
             // An empty name is only refused once submitted: every new name starts empty.
-            setProblem(found === "A name is required." ? null : found)
+            setProblem(entryNameProblem(name) === "empty" ? null : found)
           },
           onSubmit: (name, by) => void submit(editing, name, by),
           onCancel: () => {
@@ -179,7 +188,6 @@ export function useEntryActions({
       setFailure({
         text: "A folder cannot be pasted into itself or a folder it holds.",
         retryable: false,
-        retry: () => {},
       })
       return
     }
@@ -190,6 +198,7 @@ export function useEntryActions({
         clipboard.cut ? moveEntry(session.id, from, to) : copyEntry(session.id, from, to),
       )
       if (!done) return
+      if (clipboard.cut) followMove(from, to)
       last = to
     }
     // A cut entry moves once; pasting it again would find it gone.
@@ -212,8 +221,10 @@ export function useEntryActions({
   const trash = async (paths: ReadonlyArray<string>) => {
     setTrashing(null)
     if (trashEntry === null) return
+    const next = nextRowAfter(rows, paths)
     for (const path of outermost(paths))
       if (!(await run(() => trashEntry(session.id, path)))) return
+    if (next !== null) setRevealId(next)
   }
 
   const terminalIn = (folder: string) =>

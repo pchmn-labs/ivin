@@ -99,3 +99,21 @@ export const pasteTargets = (
 // A folder pasted into itself or a folder it holds.
 export const pastesIntoItself = (paths: ReadonlyArray<string>, folder: string): boolean =>
   paths.some((path) => folder === path || folder.startsWith(`${path}/`))
+
+// Where `path` is once `from` moves to `to`, when it is `from` or inside it; else null.
+export const movedPath = (path: string, from: string, to: string): string | null => {
+  if (path === from) return to
+  return path.startsWith(`${from}/`) ? `${to}${path.slice(from.length)}` : null
+}
+
+// The row the focus goes to once `gone` leave: the first one after them, else the last before.
+export const nextRowAfter = (
+  rows: ReadonlyArray<TreeRow>,
+  gone: ReadonlyArray<string>,
+): string | null => {
+  const isGone = (id: string) => gone.some((path) => movedPath(id, path, path) !== null)
+  const last = rows.findLastIndex((row) => isGone(row.id))
+  if (last === -1) return null
+  const after = rows.slice(last + 1).find((row) => !isGone(row.id))
+  return (after ?? rows.slice(0, last).findLast((row) => !isGone(row.id)))?.id ?? null
+}

@@ -38,12 +38,10 @@ import {
 } from "../modules/file/usecases/list-committed-changes.ts"
 import { readCommittedDiff } from "../modules/file/usecases/read-committed-diff.ts"
 import { discardChanges } from "../modules/file/usecases/discard-changes.ts"
-import {
-  copyEntry,
-  createFile,
-  createFolder,
-  moveEntry,
-} from "../modules/file/usecases/change-entries.ts"
+import { copyEntry } from "../modules/file/usecases/copy-entry.ts"
+import { createFile } from "../modules/file/usecases/create-file.ts"
+import { createFolder } from "../modules/file/usecases/create-folder.ts"
+import { moveEntry } from "../modules/file/usecases/move-entry.ts"
 import { writeFile } from "../modules/file/usecases/write-file.ts"
 import { logFailure } from "../modules/log/usecases/log-error.ts"
 import { writeError } from "../modules/log/usecases/write-error.ts"
@@ -378,8 +376,8 @@ export const handlers = Rpcs.toLayer(
         writeFile(sessionId, path, text, expectedVersion),
       "file.createFile": ({ sessionId, path }) => createFile(sessionId, path),
       "file.createFolder": ({ sessionId, path }) => createFolder(sessionId, path),
-      "file.move": ({ sessionId, from, to }) => moveEntry(sessionId, from, to),
-      "file.copy": ({ sessionId, from, to }) => copyEntry(sessionId, from, to),
+      "file.moveEntry": ({ sessionId, from, to }) => moveEntry(sessionId, from, to),
+      "file.copyEntry": ({ sessionId, from, to }) => copyEntry(sessionId, from, to),
       "transcript.getItems": ({ sessionId, position, before, after }) =>
         getItems(sessionId, position, before, after),
       "transcript.watchItems": ({ sessionId, before }) => watchItems(sessionId, before),

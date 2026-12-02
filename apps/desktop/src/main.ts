@@ -415,7 +415,9 @@ const fileProblem = async (path: unknown, folders = false): Promise<string | nul
     (entry) => entry.isFile() || (folders && entry.isDirectory()),
     () => false,
   )
-  return found ? null : `Could not open ${path}: it is not a file that exists.`
+  return found
+    ? null
+    : `Could not open ${path}: it is not a ${folders ? "file or folder" : "file"} that exists.`
 }
 
 ipcMain.handle(SHOW_IN_FOLDER, async (_event, path: string) => {

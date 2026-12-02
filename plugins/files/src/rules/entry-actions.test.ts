@@ -3,7 +3,9 @@ import type { TreeRow } from "@ivin/plugin-api/ui"
 import {
   DRAFT_ROW_ID,
   folderFor,
+  movedPath,
   nameProblem,
+  nextRowAfter,
   outermost,
   pasteTargets,
   pastesIntoItself,
@@ -84,4 +86,16 @@ test("a folder cannot be pasted into itself or a folder it holds", () => {
   expect(pastesIntoItself(["src"], "src")).toBe(true)
   expect(pastesIntoItself(["src"], "src/lib")).toBe(true)
   expect(pastesIntoItself(["src"], "srcs")).toBe(false)
+})
+
+test("a path follows a move of itself or of a folder holding it", () => {
+  expect(movedPath("src/main.ts", "src/main.ts", "src/app.ts")).toBe("src/app.ts")
+  expect(movedPath("src/lib/a.ts", "src", "source")).toBe("source/lib/a.ts")
+  expect(movedPath("srcs/a.ts", "src", "source")).toBeNull()
+})
+
+test("after a delete the focus goes to the next row left, else to the one before", () => {
+  expect(nextRowAfter(rows, ["src"])).toBe("README.md")
+  expect(nextRowAfter(rows, ["README.md"])).toBe("src/main.ts")
+  expect(nextRowAfter(rows, ["src", "README.md"])).toBeNull()
 })

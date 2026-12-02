@@ -89,9 +89,7 @@ export class FileNotWritten extends Schema.TaggedError<FileNotWritten>()("FileNo
   reason: Schema.Literals(["missing", "unwritable"]),
 }) {}
 
-// `exists`: the name is taken. `missing`: the entry, or the folder it goes in, is gone.
-// `invalid_name`: the last name is empty or holds a separator. `into_itself`: a folder moved or
-// copied inside itself. `path` as the client sent it.
+// `missing`: the entry, or the folder it goes in, is gone. `path` as the client sent it.
 export class EntryNotChanged extends Schema.TaggedError<EntryNotChanged>()("EntryNotChanged", {
   sessionId: Schema.String,
   path: Schema.String,
@@ -328,12 +326,12 @@ export const FileRpcs = RpcGroup.make(
     error: EntryErrors,
   }),
   // Renames and moves a file or folder; a symlink moves as itself.
-  Rpc.make("file.move", {
+  Rpc.make("file.moveEntry", {
     payload: { sessionId: Schema.String, from: Schema.String, to: Schema.String },
     error: EntryErrors,
   }),
   // Copies a file or folder with what is in it; a symlink is copied as itself.
-  Rpc.make("file.copy", {
+  Rpc.make("file.copyEntry", {
     payload: { sessionId: Schema.String, from: Schema.String, to: Schema.String },
     error: EntryErrors,
   }),

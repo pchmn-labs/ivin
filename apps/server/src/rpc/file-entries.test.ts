@@ -75,12 +75,12 @@ test("moves a file and a folder, and leaves a target that exists as it is", asyn
   const results = await callIn(project, (client, sessionId) =>
     Effect.gen(function* () {
       return [
-        yield* outcome(client["file.move"]({ sessionId, from: "a.md", to: "dest/a.md" })),
-        yield* outcome(client["file.move"]({ sessionId, from: "dir", to: "dest/dir" })),
-        yield* outcome(client["file.move"]({ sessionId, from: "b.md", to: "dest" })),
-        yield* outcome(client["file.move"]({ sessionId, from: "gone.md", to: "x.md" })),
-        yield* outcome(client["file.move"]({ sessionId, from: "dest", to: "dest/dir/in" })),
-        yield* outcome(client["file.move"]({ sessionId, from: "b.md", to: "missing/b.md" })),
+        yield* outcome(client["file.moveEntry"]({ sessionId, from: "a.md", to: "dest/a.md" })),
+        yield* outcome(client["file.moveEntry"]({ sessionId, from: "dir", to: "dest/dir" })),
+        yield* outcome(client["file.moveEntry"]({ sessionId, from: "b.md", to: "dest" })),
+        yield* outcome(client["file.moveEntry"]({ sessionId, from: "gone.md", to: "x.md" })),
+        yield* outcome(client["file.moveEntry"]({ sessionId, from: "dest", to: "dest/dir/in" })),
+        yield* outcome(client["file.moveEntry"]({ sessionId, from: "b.md", to: "missing/b.md" })),
       ]
     }),
   )
@@ -102,7 +102,7 @@ test("a rename that changes only the case of the name goes through, on any disk"
   write(join(project, "readme.md"), "r")
 
   const result = await callIn(project, (client, sessionId) =>
-    outcome(client["file.move"]({ sessionId, from: "readme.md", to: "README.md" })),
+    outcome(client["file.moveEntry"]({ sessionId, from: "readme.md", to: "README.md" })),
   )
 
   expect(result).toBe("ok")
@@ -116,10 +116,10 @@ test("copies a file and a folder with what is in it, and refuses a target that e
   const results = await callIn(project, (client, sessionId) =>
     Effect.gen(function* () {
       return [
-        yield* outcome(client["file.copy"]({ sessionId, from: "a.md", to: "a copy.md" })),
-        yield* outcome(client["file.copy"]({ sessionId, from: "dir", to: "dir copy" })),
-        yield* outcome(client["file.copy"]({ sessionId, from: "a.md", to: "a copy.md" })),
-        yield* outcome(client["file.copy"]({ sessionId, from: "dir", to: "dir/sub/dir" })),
+        yield* outcome(client["file.copyEntry"]({ sessionId, from: "a.md", to: "a copy.md" })),
+        yield* outcome(client["file.copyEntry"]({ sessionId, from: "dir", to: "dir copy" })),
+        yield* outcome(client["file.copyEntry"]({ sessionId, from: "a.md", to: "a copy.md" })),
+        yield* outcome(client["file.copyEntry"]({ sessionId, from: "dir", to: "dir/sub/dir" })),
       ]
     }),
   )
@@ -135,8 +135,8 @@ test("a symlink is moved and copied as itself, never as its target", async () =>
 
   await callIn(project, (client, sessionId) =>
     Effect.gen(function* () {
-      yield* client["file.copy"]({ sessionId, from: "link.pem", to: "copy.pem" })
-      yield* client["file.move"]({ sessionId, from: "link.pem", to: "moved.pem" })
+      yield* client["file.copyEntry"]({ sessionId, from: "link.pem", to: "copy.pem" })
+      yield* client["file.moveEntry"]({ sessionId, from: "link.pem", to: "moved.pem" })
     }),
   )
 
@@ -157,13 +157,13 @@ test("refuses a path that leaves the working folder, through .., an absolute pat
         found.push(
           yield* outcome(client["file.createFile"]({ sessionId, path })),
           yield* outcome(client["file.createFolder"]({ sessionId, path: `${path}-dir` })),
-          yield* outcome(client["file.move"]({ sessionId, from: "a.md", to: path })),
-          yield* outcome(client["file.copy"]({ sessionId, from: "a.md", to: path })),
-          yield* outcome(client["file.move"]({ sessionId, from: path, to: "b.md" })),
-          yield* outcome(client["file.copy"]({ sessionId, from: path, to: "b.md" })),
+          yield* outcome(client["file.moveEntry"]({ sessionId, from: "a.md", to: path })),
+          yield* outcome(client["file.copyEntry"]({ sessionId, from: "a.md", to: path })),
+          yield* outcome(client["file.moveEntry"]({ sessionId, from: path, to: "b.md" })),
+          yield* outcome(client["file.copyEntry"]({ sessionId, from: path, to: "b.md" })),
         )
       }
-      found.push(yield* outcome(client["file.move"]({ sessionId, from: "", to: "b.md" })))
+      found.push(yield* outcome(client["file.moveEntry"]({ sessionId, from: "", to: "b.md" })))
       return found
     }),
   )

@@ -56,7 +56,7 @@ test("F2 renames the selected row in place, its name selected without its extens
   expect(input.value.slice(input.selectionStart ?? 0, input.selectionEnd ?? 0)).toBe("README")
   await userEvent.keyboard("NOTES{Enter}")
   await expect.element(item("NOTES.md")).toBeVisible()
-  expect(server.entryCalls).toEqual([{ rpc: "file.move", paths: ["README.md", "NOTES.md"] }])
+  expect(server.entryCalls).toEqual([{ rpc: "file.moveEntry", paths: ["README.md", "NOTES.md"] }])
 })
 
 test("New File in a folder's menu refuses a name it holds, under the tree, then creates the file", async () => {
@@ -99,8 +99,8 @@ test("Copy then Paste copies a file into a folder, and a second Paste beside it 
   await menuItem("Paste").click()
   await expect.element(item("README copy.md")).toBeVisible()
   expect(server.entryCalls).toEqual([
-    { rpc: "file.copy", paths: ["README.md", "docs/README.md"] },
-    { rpc: "file.copy", paths: ["README.md", "README copy.md"] },
+    { rpc: "file.copyEntry", paths: ["README.md", "docs/README.md"] },
+    { rpc: "file.copyEntry", paths: ["README.md", "README copy.md"] },
   ])
 })
 

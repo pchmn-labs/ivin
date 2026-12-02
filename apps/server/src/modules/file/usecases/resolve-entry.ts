@@ -4,6 +4,7 @@ import { SessionNotFound } from "@ivin/contracts/session"
 import { Effect } from "effect"
 import { isWithin, relativeNames } from "../../../shared/rules/folder-path.ts"
 import { SessionStore } from "../../session/usecases/session-store.ts"
+import type { EntryUnchanged } from "./file-entries.ts"
 import { FolderReader } from "./folder-reader.ts"
 import { folderOfNames } from "./repositories.ts"
 
@@ -27,4 +28,17 @@ export const resolveEntry = (sessionId: string, path: string) =>
     if (parent === null) return yield* new EntryNotChanged({ sessionId, path, reason: "missing" })
     if (!isWithin(root, parent)) return yield* new PathOutsideWorkingFolder({ sessionId, path })
     return { entry: `${parent}/${name}` }
+  })
+
+export const entryRefused = (sessionId: string, path: string) => (error: EntryUnchanged) =>
+  new EntryNotChanged({ sessionId, path, reason: error.reason })
+
+// Both ends of a move or a copy; a folder never goes inside itself.
+export const resolveTransfer = (sessionId: string, from: string, to: string) =>
+  Effect.gen(function* () {
+    const source = (yield* resolveEntry(sessionId, from)).entry
+    const target = (yield* resolveEntry(sessionId, to)).entry
+    if (isWithin(source, target) && target !== source)
+      return yield* new EntryNotChanged({ sessionId, path: to, reason: "into_itself" })
+    return { source, target }
   })

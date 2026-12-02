@@ -86,12 +86,10 @@ import {
   folderListingFailure,
   gitStatusFailure,
 } from "../modules/file/rules/folder-listing.ts"
-import {
-  copyEntryAtom,
-  createFileAtom,
-  createFolderAtom,
-  moveEntryAtom,
-} from "../modules/file/atoms/change-entries.ts"
+import { copyEntryAtom } from "../modules/file/atoms/copy-entry.ts"
+import { createFileAtom } from "../modules/file/atoms/create-file.ts"
+import { createFolderAtom } from "../modules/file/atoms/create-folder.ts"
+import { moveEntryAtom } from "../modules/file/atoms/move-entry.ts"
 import { entryFailure } from "../modules/file/rules/entry-failure.ts"
 import { fileName } from "../modules/file/rules/file-name.ts"
 import {
@@ -105,6 +103,8 @@ import {
   trashName,
 } from "../modules/file/rules/show-in-folder.ts"
 import { subViewsOf } from "../modules/tab/atoms/list-sub-views.ts"
+import { writeErrorAtom } from "../modules/log/atoms/write-error.ts"
+import { errorReport } from "../modules/log/rules/error-report.ts"
 import { runOpenView } from "../modules/view/atoms/open-view.ts"
 import {
   openDiffFailure,
@@ -210,6 +210,27 @@ const useWorkingFolderOf = (sessionId: string) => useOpenSession(sessionId)?.wor
 // The session may belong to another project than the one on screen, from the Working panel.
 const useSessionProjectPath = (sessionId: string) =>
   useOpenSession(sessionId)?.projectPath ?? NO_PROJECT
+
+// Runs a desktop action on an entry of the session's working folder; its own message goes to the log.
+const useDesktopEntry = () => {
+  const sessions = useAtomValue(openSessionsAtom)
+  const writeError = useAtomSet(writeErrorAtom)
+  if (desktopPlatform() === undefined) return null
+  return async (
+    sessionId: string,
+    path: string,
+    action: string,
+    run: (absolutePath: string) => Promise<string | null>,
+    failure: ActionFailure,
+  ): Promise<ActionFailure | undefined> => {
+    const folder = sessions.find((s) => s.id === sessionId)?.workingFolder
+    if (folder === undefined) return failure
+    const problem = await run(absoluteFilePath(folder, path))
+    if (problem === null) return undefined
+    writeError(errorReport(action, new Error(problem)))
+    return failure
+  }
+}
 
 const failureOf = <A,>(
   exit: Exit.Exit<A, unknown>,
@@ -420,37 +441,27 @@ const host: UiHost = {
       )
   },
   useTrashEntry: () => {
-    const sessions = useAtomValue(openSessionsAtom)
+    const onDesktop = useDesktopEntry()
     const platform = desktopPlatform()
-    if (platform === undefined) return null
-    return async (sessionId, path) => {
-      const folder = sessions.find((s) => s.id === sessionId)?.workingFolder
-      const problem =
-        folder === undefined ? "no session" : await moveToTrash(absoluteFilePath(folder, path))
-      if (problem === null) return undefined
-      return {
+    if (onDesktop === null || platform === undefined) return null
+    return (sessionId, path) =>
+      onDesktop(sessionId, path, "Move to trash", moveToTrash, {
         text: `Couldn't move “${fileName(path)}” to ${trashName(platform)}. Check that it still exists and that you may delete it, then retry.`,
         retryable: true,
-      }
-    }
+      })
   },
   useRevealEntry: () => {
-    const sessions = useAtomValue(openSessionsAtom)
+    const onDesktop = useDesktopEntry()
     const platform = desktopPlatform()
-    if (platform === undefined) return null
+    if (onDesktop === null || platform === undefined) return null
     const label = showInFolderLabel(platform)
     return {
       label,
-      reveal: async (sessionId, path) => {
-        const folder = sessions.find((s) => s.id === sessionId)?.workingFolder
-        const problem =
-          folder === undefined ? "no session" : await showInFolder(absoluteFilePath(folder, path))
-        if (problem === null) return undefined
-        return {
+      reveal: (sessionId, path) =>
+        onDesktop(sessionId, path, label, showInFolder, {
           text: `“${fileName(path)}” could not be shown: it no longer exists.`,
           retryable: false,
-        }
-      },
+        }),
     }
   },
   useListFiles: () => {

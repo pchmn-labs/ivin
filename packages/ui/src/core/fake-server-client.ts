@@ -223,7 +223,7 @@ export interface FakeServer {
   readonly files: Map<string, FakeFile>
   // Makes the writes of `file.writeFile` fail as a file that cannot be written.
   unwritable: boolean
-  // Each `file.createFile`, `file.createFolder`, `file.move` and `file.copy` call, in order. They
+  // Each `file.createFile`, `file.createFolder`, `file.moveEntry` and `file.copyEntry` call, in order. They
   // change `folders` and stream the paths to `file.watch`.
   readonly entryCalls: ReadonlyArray<{
     readonly rpc: string
@@ -1485,16 +1485,16 @@ export const makeFakeServer = (
         })
         folders.set(absoluteIn(workingFolder, path), [])
       }),
-    "file.move": ({ sessionId, from, to }: { sessionId: string; from: string; to: string }) =>
-      changeEntry("file.move", sessionId, [from, to], (workingFolder) => {
+    "file.moveEntry": ({ sessionId, from, to }: { sessionId: string; from: string; to: string }) =>
+      changeEntry("file.moveEntry", sessionId, [from, to], (workingFolder) => {
         const entry = entryAt(workingFolder, from)
         if (entry === undefined) return
         removeEntry(workingFolder, from)
         addEntry(workingFolder, to, { ...entry, name: splitPath(to).name })
         if (entry.kind === "folder") carryFolders(workingFolder, from, to, true)
       }),
-    "file.copy": ({ sessionId, from, to }: { sessionId: string; from: string; to: string }) =>
-      changeEntry("file.copy", sessionId, [from, to], (workingFolder) => {
+    "file.copyEntry": ({ sessionId, from, to }: { sessionId: string; from: string; to: string }) =>
+      changeEntry("file.copyEntry", sessionId, [from, to], (workingFolder) => {
         const entry = entryAt(workingFolder, from)
         if (entry === undefined) return
         addEntry(workingFolder, to, { ...entry, name: splitPath(to).name })
