@@ -137,7 +137,7 @@ export interface NestedIssue {
   readonly verb: "Closes" | "Mentions"
 }
 
-// A mention shows only when the session links that issue; a closed issue always shows.
+// Only a mention needs the session to link the issue.
 export const nestedIssuesOf = (pr: Pr, linked: ReadonlySet<string>): ReadonlyArray<NestedIssue> => [
   ...pr.closes.map((url): NestedIssue => ({ url, verb: "Closes" })),
   ...pr.mentions

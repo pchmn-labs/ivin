@@ -289,7 +289,7 @@ export const activate = defineServer(async (ctx: ServerContext) => {
       }
     } catch (error) {
       report("mentions", error)
-      return before
+      return before.filter((issue) => !closes.includes(issue))
     }
     return [...found].filter((issue) => !closes.includes(issue))
   }

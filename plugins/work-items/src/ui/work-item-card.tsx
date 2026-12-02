@@ -1,3 +1,4 @@
+import { Fragment } from "react"
 import { ErrorMessage, ListSection, Stack, type Session } from "@ivin/plugin-api/ui"
 import { useWorkItems } from "../hooks/use-work-items.ts"
 import { errorsOf, nestedIssuesOf, type Pr } from "../rules/work-items.ts"
@@ -11,8 +12,8 @@ export function WorkItemCard({ session }: { session: Session }) {
   )
   const linked = new Set(linkedIssues.map((issue) => issue.url))
   const prItems = (pr: Pr, related: boolean) => (
-    <>
-      <Stack as="li" key={pr.url}>
+    <Fragment key={pr.url}>
+      <Stack as="li">
         <PrRow pr={pr} related={related} />
       </Stack>
       {nestedIssuesOf(pr, linked).map((nested) => (
@@ -24,7 +25,7 @@ export function WorkItemCard({ session }: { session: Session }) {
           />
         </Stack>
       ))}
-    </>
+    </Fragment>
   )
   const subjects = subjectPrs.length + subjectIssues.length
   const related = relatedPrs.length + relatedIssues.length
