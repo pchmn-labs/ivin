@@ -89,6 +89,9 @@ const pnpmFolder = app.isPackaged
 const pluginToolsFolder = app.isPackaged
   ? join(process.resourcesPath, "plugin-tools")
   : join(import.meta.dirname, "../../server/dist/plugin-tools")
+const tsgoFolder = app.isPackaged
+  ? join(process.resourcesPath, "tsgo")
+  : join(import.meta.dirname, "../../server/dist/tsgo")
 const skillsFolder = app.isPackaged
   ? join(process.resourcesPath, "skills")
   : join(import.meta.dirname, "../../server/skills")
@@ -463,6 +466,8 @@ void app.whenReady().then(() => {
     pnpmFolder,
     "--plugin-tools",
     pluginToolsFolder,
+    "--tsgo",
+    tsgoFolder,
     "--cli-command",
     cliCommand,
     "--builtin-plugins",

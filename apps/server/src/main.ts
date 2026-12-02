@@ -22,6 +22,7 @@ import {
 } from "./modules/cli/adapters/fs-shell-command.ts"
 import { agentPath } from "./modules/cli/rules/agent-path.ts"
 import { layerErrorLogFile } from "./modules/log/adapters/error-log-file.ts"
+import { BundledTsgoFolder } from "./modules/language-server/adapters/fs-tsgo-finder.ts"
 import { layerFsKeybindingsFile } from "./modules/keybinding/adapters/fs-keybindings-file.ts"
 import { layerChildPluginHost } from "./modules/plugin/adapters/child-plugin-host.ts"
 import { watchPluginFolders } from "./modules/plugin/usecases/watch-plugin-folders.ts"
@@ -66,6 +67,7 @@ const {
     skills: skillsPath,
     pnpm: pnpmPath,
     "plugin-tools": pluginToolsPath,
+    tsgo: tsgoPath,
     "cli-command": cliCommandPath,
     "plugin-host": pluginHostPath,
     "plugin-host-runtime": pluginHostRuntime,
@@ -81,6 +83,7 @@ const {
     skills: { type: "string" },
     pnpm: { type: "string" },
     "plugin-tools": { type: "string" },
+    tsgo: { type: "string" },
     "cli-command": { type: "string" },
     "plugin-host": { type: "string" },
     "plugin-host-runtime": { type: "string" },
@@ -207,6 +210,7 @@ const startup = Effect.gen(function* () {
           typeof builtinPluginsPath === "string"
             ? layerFsBuiltinPlugins(builtinPluginsPath)
             : Layer.empty,
+          Layer.succeed(BundledTsgoFolder)(typeof tsgoPath === "string" ? tsgoPath : null),
           layerShellCommand,
           layerPluginHost,
         ),

@@ -1,12 +1,12 @@
 import { accessSync, constants, existsSync, readdirSync, readFileSync } from "node:fs"
-import { delimiter, dirname, join } from "node:path"
+import { dirname, join } from "node:path"
 import { Context, Effect, Layer } from "effect"
-import { declaresTypeScript, platformSuffix, tsgoPackages } from "../rules/tsgo-packages.ts"
+import { platformSuffix, tsgoPackages } from "../rules/tsgo-packages.ts"
 import { TsgoFinder, type TsgoSearch } from "../usecases/tsgo-finder.ts"
 
-// Read per search, so a test provides its own without touching `process.env`.
-export const TsgoSearchPath = Context.Reference<string>("ivin/server/TsgoSearchPath", {
-  defaultValue: () => process.env["PATH"] ?? "",
+// The folder of the TypeScript 7 package ivin ships (its `package.json` and `lib/`); null when the app has none.
+export const BundledTsgoFolder = Context.Reference<string | null>("ivin/server/BundledTsgoFolder", {
+  defaultValue: () => null,
 })
 
 const isExecutable = (path: string) => {
@@ -71,30 +71,25 @@ const tsgoIn = (nodeModules: string): string | null => {
   return isExecutable(bin) ? bin : null
 }
 
-const onPath = (searchPath: string): string | null => {
-  for (const folder of searchPath.split(delimiter)) {
-    if (folder === "") continue
-    const candidate = join(folder, "tsgo")
-    if (isExecutable(candidate)) return candidate
-  }
-  return null
-}
-
 export const layerFsTsgoFinder = Layer.effect(TsgoFinder)(
   Effect.gen(function* () {
-    const searchPath = yield* TsgoSearchPath
+    const bundledFolder = yield* BundledTsgoFolder
     return {
       find: (file, boundary) =>
         Effect.sync((): TsgoSearch => {
-          let declared = false
           let root = boundary
           for (let dir = dirname(file); ; dir = dirname(dir)) {
             const nodeModules = join(dir, "node_modules")
             const binary = existsSync(nodeModules) ? tsgoIn(nodeModules) : null
             if (binary !== null) {
-              return { _tag: "found", command: binary, root: dir, version: versionBeside(binary) }
+              return {
+                _tag: "found",
+                command: binary,
+                root: dir,
+                version: versionBeside(binary),
+                bundled: false,
+              }
             }
-            declared ||= declaresTypeScript(readJson(join(dir, "package.json")))
             // A worktree's own `.git` file ends the search before the checkout above it.
             if (existsSync(join(dir, ".git"))) {
               root = dir
@@ -105,11 +100,10 @@ export const layerFsTsgoFinder = Layer.effect(TsgoFinder)(
               break
             }
           }
-          if (declared) return { _tag: "needs-typescript-7" }
-          const command = onPath(searchPath)
-          return command === null
+          const command = bundledFolder === null ? null : join(bundledFolder, "lib", "tsc")
+          return command === null || !isExecutable(command)
             ? { _tag: "none" }
-            : { _tag: "found", command, root, version: null }
+            : { _tag: "found", command, root, version: versionBeside(command), bundled: true }
         }),
     }
   }),

@@ -4,11 +4,11 @@ export type TsgoSearch =
   | {
       readonly _tag: "found"
       readonly command: string
-      // The folder that holds the `node_modules` it was found in, or the repository's root for one on `PATH`.
+      // The folder that holds the `node_modules` it was found in, or the repository's root for ivin's own.
       readonly root: string
       readonly version: string | null
+      readonly bundled: boolean
     }
-  | { readonly _tag: "needs-typescript-7" }
   | { readonly _tag: "none" }
 
 export class TsgoFinder extends Context.Service<

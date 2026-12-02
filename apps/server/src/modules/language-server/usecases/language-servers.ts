@@ -45,6 +45,8 @@ interface Entry {
   readonly id: string
   command: string
   version: string | null
+  // Set while the command is ivin's own tsgo.
+  bundledVersion: string | null
   run: Run | null
   readonly views: Set<string>
   readonly subscribers: Set<Queue.Queue<LanguageServerEvent, Cause.Done>>
@@ -85,6 +87,9 @@ const changedFiles = (changes: readonly ChangedPath[]) =>
       changes: changes.map(({ path, deleted }) => ({ uri: fileUri(path), type: deleted ? 3 : 2 })),
     },
   })
+
+const bundledVersionOf = (found: { readonly bundled: boolean; readonly version: string | null }) =>
+  found.bundled ? (found.version ?? "unknown") : null
 
 const exitOf = (reason: StopReason): LanguageServerExit => {
   if (reason === "shutdown") return "idle"
@@ -292,7 +297,7 @@ export const layerLanguageServers = Layer.effect(LanguageServers)(
           if (!(yield* trust.isTrusted(file)))
             return { _tag: "unavailable", reason: "untrusted" } as const
           const found = yield* finder.find(file, root)
-          if (found._tag !== "found") return { _tag: "unavailable", reason: found._tag } as const
+          if (found._tag === "none") return { _tag: "unavailable", reason: "none" } as const
           // Its `node_modules` can sit above the file's trusted folder.
           if (!(yield* trust.isTrusted(found.root)))
             return { _tag: "unavailable", reason: "untrusted" } as const
@@ -302,6 +307,7 @@ export const layerLanguageServers = Layer.effect(LanguageServers)(
               id: found.root,
               command: found.command,
               version: found.version,
+              bundledVersion: bundledVersionOf(found),
               run: null,
               views: new Set(),
               subscribers: new Set(),
@@ -314,9 +320,15 @@ export const layerLanguageServers = Layer.effect(LanguageServers)(
           if (entry.run === null) {
             entry.command = found.command
             entry.version = found.version
+            entry.bundledVersion = bundledVersionOf(found)
           }
           entry.exits = []
-          return { _tag: "server", serverId: found.root, root: found.root } as const
+          return {
+            _tag: "server",
+            serverId: found.root,
+            root: found.root,
+            bundledVersion: entry.bundledVersion,
+          } as const
         }),
       messages: (serverId) =>
         Stream.unwrap(

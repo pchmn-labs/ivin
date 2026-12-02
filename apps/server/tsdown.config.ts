@@ -14,6 +14,13 @@ const rolldownBinding = join(
   `rolldown-binding.${platformTag}.node`,
 )
 
+// TypeScript 7's native package for this machine.
+const tsgoFolder = dirname(
+  createRequire(createRequire(import.meta.url).resolve("typescript/package.json")).resolve(
+    `@typescript/typescript-${process.platform}-${process.arch}/package.json`,
+  ),
+)
+
 // The TypeScript compiler `ivin plugin check` runs, and the default libraries it reads beside it.
 const typescriptFolder = dirname(createRequire(import.meta.url).resolve("typescript-compiler-api"))
 const typescriptLibraries = readdirSync(typescriptFolder)
@@ -83,10 +90,12 @@ const server = {
     neverBundle: [/^@rolldown\/binding-/, /^node-pty/],
     onlyBundle: false,
   },
-  // `webp-codec.ts` reads these from `dist/wasm`, `fs-user-plugins.ts` the binding from `dist/native`, `node-pty.ts` the shell library from `dist/node-pty`, the desktop app pnpm from `dist/pnpm`, the desktop app the compiler and the plugin types from `dist/plugin-tools`.
+  // `webp-codec.ts` reads these from `dist/wasm`, `fs-user-plugins.ts` the binding from `dist/native`, `node-pty.ts` the shell library from `dist/node-pty`, the desktop app pnpm from `dist/pnpm`, the desktop app the compiler and the plugin types from `dist/plugin-tools`, and the desktop app TypeScript 7's native package from `dist/tsgo`.
   copy: [
     { from: rolldownBinding, to: "dist/native", rename: "rolldown-binding.node" },
     { from: pnpmFolder, to: "dist" },
+    { from: join(tsgoFolder, "package.json"), to: "dist/tsgo" },
+    { from: join(tsgoFolder, "lib"), to: "dist/tsgo" },
     { from: join(nodePtyFolder, "package.json"), to: "dist/node-pty" },
     { from: join(nodePtyFolder, "lib"), to: "dist/node-pty" },
     {

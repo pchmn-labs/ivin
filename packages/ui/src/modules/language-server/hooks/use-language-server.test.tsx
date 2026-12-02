@@ -31,7 +31,7 @@ const mount = async (path: string, resolution?: Resolution, before?: (s: FakeSer
   return { server, screen }
 }
 
-const tsServer = { _tag: "server", serverId: "s1", root: "/p" } as const
+const tsServer = { _tag: "server", serverId: "s1", root: "/p", bundledVersion: null } as const
 
 // Answers the way tsgo does: it pulls diagnostics and publishes none.
 const answerLikeTsgo = (server: FakeServer) => {
@@ -121,10 +121,11 @@ test("a file outside the working folder, which is read only, is not resolved", a
   expect(server.callsOf("languageServer.resolve")).toBe(0)
 })
 
-test("a repository without TypeScript 7 says so once, and Hide dismisses it", async () => {
-  await mount("a.ts", { _tag: "unavailable", reason: "needs-typescript-7" })
+test("a repository served by ivin's TypeScript says which version, and Hide dismisses it", async () => {
+  await mount("a.ts", { ...tsServer, bundledVersion: "7.0.2" }, answerLikeTsgo)
   const notice = page.getByRole("status")
-  await expect.element(notice.getByText(/needs TypeScript 7/)).toBeVisible()
+  await expect.element(notice.getByText("7.0.2")).toBeVisible()
+  await expect.element(notice.getByText(/no TypeScript found in the project/)).toBeVisible()
 
   await page.getByRole("button", { name: "Hide" }).click()
 

@@ -2,14 +2,19 @@ import { Button } from "../../../core/components/button/button.tsx"
 import type { LanguageNotice } from "../rules/notice.ts"
 import "./language-notice.css"
 
-const NOTICES = {
-  "needs-typescript-7": {
-    state: "off",
-    detail: "· needs TypeScript 7, or its dependencies installed",
-  },
-  stopped: { state: "stopped", detail: "· exited 3 times in 5 minutes" },
-  "not-initialized": { state: "failed", detail: "· did not start, open the file again to retry" },
-} as const
+const textOf = (notice: LanguageNotice) => {
+  switch (notice.kind) {
+    case "bundled":
+      return {
+        state: notice.version,
+        detail: "· ivin's own, no TypeScript found in the project",
+      }
+    case "stopped":
+      return { state: "stopped", detail: "· exited 3 times in 5 minutes" }
+    case "not-initialized":
+      return { state: "failed", detail: "· did not start, open the file again to retry" }
+  }
+}
 
 export function LanguageNoticeBar({
   notice,
@@ -18,9 +23,9 @@ export function LanguageNoticeBar({
   notice: LanguageNotice
   onHide: () => void
 }) {
-  const { state, detail } = NOTICES[notice]
+  const { state, detail } = textOf(notice)
   return (
-    <div className="iv-language-notice" data-notice={notice} role="status">
+    <div className="iv-language-notice" data-notice={notice.kind} role="status">
       <span>TypeScript</span>
       <strong className="iv-language-notice__state">{state}</strong>
       <span className="iv-language-notice__detail">{detail}</span>

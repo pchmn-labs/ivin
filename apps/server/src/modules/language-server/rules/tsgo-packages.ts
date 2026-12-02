@@ -11,23 +11,3 @@ export const tsgoPackages: readonly TsgoPackage[] = [
 ]
 
 export const platformSuffix = (platform: string, arch: string) => `${platform}-${arch}`
-
-const DEPENDENCY_SECTIONS = [
-  "dependencies",
-  "devDependencies",
-  "peerDependencies",
-  "optionalDependencies",
-]
-
-export const declaresTypeScript = (packageJson: unknown): boolean => {
-  if (typeof packageJson !== "object" || packageJson === null) return false
-  const json = packageJson as Record<string, unknown>
-  return DEPENDENCY_SECTIONS.some((section) => {
-    const dependencies = json[section]
-    return (
-      typeof dependencies === "object" &&
-      dependencies !== null &&
-      ("typescript" in dependencies || "@typescript/native-preview" in dependencies)
-    )
-  })
-}
