@@ -17,8 +17,9 @@ import type {
   SlotProps,
   WorkingFolderItem,
 } from "@ivin/plugin-api/ui"
-import { capitalize, parseUsageReport } from "./rules/usage-report.ts"
-import type { UsageGroup, UsageReport, UsageTable } from "./rules/usage-report.ts"
+import { useNow } from "./hooks/use-now.ts"
+import { capitalize, parseUsageReport, timeUntilReset } from "./rules/usage-report.ts"
+import type { UsageGroup, UsageMeter, UsageReport, UsageTable } from "./rules/usage-report.ts"
 
 const PastedTextView = lazy(() =>
   import("./ui/pasted-text-view.tsx").then((m) => ({ default: m.PastedTextView })),
@@ -104,7 +105,13 @@ const groupMarkdown = (group: UsageGroup) =>
     .filter((part) => part !== "")
     .join("\n\n")
 
+const resetDetail = (meter: UsageMeter, reset: string, now: number) => {
+  const left = timeUntilReset(meter, now)
+  return left === undefined ? capitalize(reset) : `${capitalize(reset)} (${left})`
+}
+
 function UsageReportView({ report, sessionId }: { report: UsageReport; sessionId: string }) {
+  const now = useNow(30_000)
   return (
     <MeterCard
       data-testid="usage-report"
@@ -112,7 +119,7 @@ function UsageReportView({ report, sessionId }: { report: UsageReport; sessionId
         label: meter.label,
         value: meter.percent,
         valueLabel: `${meter.percent}%`,
-        ...(meter.reset !== undefined && { detail: capitalize(meter.reset) }),
+        ...(meter.reset !== undefined && { detail: resetDetail(meter, meter.reset, now) }),
       }))}
     >
       {report.groups.length > 0 && (

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest"
-import { parseUsageReport } from "./usage-report.ts"
+import { parseUsageReport, timeUntilReset } from "./usage-report.ts"
+import type { UsageMeter } from "./usage-report.ts"
 
 const REPORT = `You are currently using your subscription to power your Claude Code usage
 
@@ -17,11 +18,26 @@ Last 24h · 2614 requests · 36 sessions
 Last 7d · 13471 requests · 188 sessions
   93%  Check which models your subagents use`
 
-test("the usage report gives its meters, with the time zone and the parentheses dropped", () => {
+test("the usage report gives its meters, with the time zone apart from the reset", () => {
   expect(parseUsageReport(REPORT)?.meters).toEqual([
-    { label: "Current session", percent: 9, reset: "resets Dec 2 at 2:29pm" },
-    { label: "Current week · all models", percent: 27, reset: "resets Dec 6 at 9:59pm" },
-    { label: "Current week · Fable", percent: 0, reset: "resets Dec 6 at 10pm" },
+    {
+      label: "Current session",
+      percent: 9,
+      reset: "resets Dec 2 at 2:29pm",
+      timeZone: "Europe/Paris",
+    },
+    {
+      label: "Current week · all models",
+      percent: 27,
+      reset: "resets Dec 6 at 9:59pm",
+      timeZone: "Europe/Paris",
+    },
+    {
+      label: "Current week · Fable",
+      percent: 0,
+      reset: "resets Dec 6 at 10pm",
+      timeZone: "Europe/Paris",
+    },
   ])
 })
 
@@ -64,8 +80,34 @@ test("a text with no meter is not a usage report", () => {
 
 test("a meter with no reset time still parses, and one meter alone is not a report", () => {
   expect(parseUsageReport("Current session: 40% used\nCurrent week: 5% used")?.meters).toEqual([
-    { label: "Current session", percent: 40, reset: undefined },
-    { label: "Current week", percent: 5, reset: undefined },
+    { label: "Current session", percent: 40, reset: undefined, timeZone: undefined },
+    { label: "Current week", percent: 5, reset: undefined, timeZone: undefined },
   ])
   expect(parseUsageReport("Current session: 40% used")).toBeNull()
+})
+
+const meter = (reset: string, timeZone?: string): UsageMeter => ({
+  label: "Current session",
+  percent: 0,
+  reset,
+  timeZone,
+})
+
+test("the time left until a reset counts in days, hours and minutes, in the report's time zone", () => {
+  const now = Date.parse("2026-12-02T15:36:00Z")
+  expect(timeUntilReset(meter("resets Dec 2 at 7:49pm", "Europe/Paris"), now)).toBe("in 3h 13m")
+  expect(timeUntilReset(meter("resets Dec 6 at 10pm", "Europe/Paris"), now)).toBe("in 4d 5h 24m")
+  expect(timeUntilReset(meter("resets Dec 2 at 7pm", "Europe/Paris"), now)).toBe("in 2h 24m")
+  expect(timeUntilReset(meter("resets 7:49pm", "America/New_York"), now)).toBe("in 9h 13m")
+})
+
+test("a reset in January read in December falls in the next year", () => {
+  const now = Date.parse("2026-12-31T22:00:00Z")
+  expect(timeUntilReset(meter("resets Jan 1 at 1am", "UTC"), now)).toBe("in 3h")
+})
+
+test("a reset that has passed or does not parse gives no time left", () => {
+  const now = Date.parse("2026-12-03T00:00:00Z")
+  expect(timeUntilReset(meter("resets Dec 2 at 7:49pm", "Europe/Paris"), now)).toBeUndefined()
+  expect(timeUntilReset(meter("resets soon", "Europe/Paris"), now)).toBeUndefined()
 })
