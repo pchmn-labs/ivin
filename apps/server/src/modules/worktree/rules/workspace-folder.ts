@@ -32,9 +32,9 @@ export const freeWorkspaceBranch = (
   }
 }
 
-export const WORKING_FOLDER_NOTES = "AGENTS.md"
+export const WORKING_FOLDER_AGENTS_FILE = "AGENTS.md"
 
-export const workingFolderNotes = (
+export const workingFolderAgentsFile = (
   branch: string,
   subfolders: ReadonlyArray<{ readonly name: string; readonly repository: string }>,
 ) =>

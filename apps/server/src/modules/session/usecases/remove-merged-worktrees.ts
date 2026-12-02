@@ -3,7 +3,10 @@ import { Effect } from "effect"
 import { CurrentSettings } from "../../setting/usecases/current-settings.ts"
 import { isWorkspaceFile, workspaceName } from "../../project/rules/workspace-file.ts"
 import { WorkingFolderRoot } from "../../project/usecases/working-folder-root.ts"
-import { WORKING_FOLDER_NOTES, workspaceFolderPath } from "../../worktree/rules/workspace-folder.ts"
+import {
+  WORKING_FOLDER_AGENTS_FILE,
+  workspaceFolderPath,
+} from "../../worktree/rules/workspace-folder.ts"
 import {
   isInUse,
   isRemovable,
@@ -185,7 +188,7 @@ const removeMergedWorkingFolders = (workspace: string, uses: SessionUses) =>
         const names = new Set(folder.worktrees.map((w) => w.path.slice(path.length + 1)))
         if (
           (yield* files.entries(path)).some(
-            (name) => !names.has(name) && name !== WORKING_FOLDER_NOTES,
+            (name) => !names.has(name) && name !== WORKING_FOLDER_AGENTS_FILE,
           )
         )
           return

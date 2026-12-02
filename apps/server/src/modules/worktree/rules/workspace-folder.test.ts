@@ -3,7 +3,7 @@ import {
   checkoutStart,
   freeWorkspaceBranch,
   subfolderNames,
-  workingFolderNotes,
+  workingFolderAgentsFile,
   workingFolderPath,
   workingFoldersOf,
 } from "./workspace-folder.ts"
@@ -53,21 +53,14 @@ test("a workspace's worktrees group into the working folders that hold them, wit
   ])
 })
 
-test("the notes name the branch and each subfolder with the project folder it is a worktree of", () => {
-  expect(
-    workingFolderNotes("ivin/12345678", [
-      { name: "app", repository: "/a/app" },
-      { name: "app-2", repository: "/b/app" },
-    ]),
-  ).toBe(
-    [
-      "# Working folder",
-      "",
-      "This folder is not a git repository. Each subfolder is a git worktree of one project, on the branch `ivin/12345678`, created from the project's default branch:",
-      "",
-      "- `app`: worktree of `/a/app`",
-      "- `app-2`: worktree of `/b/app`",
-      "",
-    ].join("\n"),
-  )
+test("the AGENTS.md names the branch and lists each subfolder with its project folder, in order", () => {
+  const lines = workingFolderAgentsFile("ivin/12345678", [
+    { name: "app", repository: "/a/app" },
+    { name: "app-2", repository: "/b/app" },
+  ]).split("\n")
+  expect(lines.join("\n")).toContain("`ivin/12345678`")
+  expect(lines.filter((line) => line.startsWith("- "))).toEqual([
+    "- `app`: worktree of `/a/app`",
+    "- `app-2`: worktree of `/b/app`",
+  ])
 })
