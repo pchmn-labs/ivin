@@ -16,6 +16,7 @@
   padding-top: var(--iv-tree-before);
   padding-bottom: var(--iv-tree-after);
   outline: none;
+  user-select: none;
 }
 
 .iv-tree__row {
