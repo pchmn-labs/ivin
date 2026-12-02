@@ -17,11 +17,26 @@ Last 24h · 2614 requests · 36 sessions
 Last 7d · 13471 requests · 188 sessions
   93%  Check which models your subagents use`
 
-test("the usage report gives its meters, with the time zone and the parentheses dropped", () => {
+test("the usage report gives its meters, with the time zone apart from the reset", () => {
   expect(parseUsageReport(REPORT)?.meters).toEqual([
-    { label: "Current session", percent: 9, reset: "resets Dec 2 at 2:29pm" },
-    { label: "Current week · all models", percent: 27, reset: "resets Dec 6 at 9:59pm" },
-    { label: "Current week · Fable", percent: 0, reset: "resets Dec 6 at 10pm" },
+    {
+      label: "Current session",
+      percent: 9,
+      reset: "resets Dec 2 at 2:29pm",
+      timeZone: "Europe/Paris",
+    },
+    {
+      label: "Current week · all models",
+      percent: 27,
+      reset: "resets Dec 6 at 9:59pm",
+      timeZone: "Europe/Paris",
+    },
+    {
+      label: "Current week · Fable",
+      percent: 0,
+      reset: "resets Dec 6 at 10pm",
+      timeZone: "Europe/Paris",
+    },
   ])
 })
 
@@ -64,8 +79,8 @@ test("a text with no meter is not a usage report", () => {
 
 test("a meter with no reset time still parses, and one meter alone is not a report", () => {
   expect(parseUsageReport("Current session: 40% used\nCurrent week: 5% used")?.meters).toEqual([
-    { label: "Current session", percent: 40, reset: undefined },
-    { label: "Current week", percent: 5, reset: undefined },
+    { label: "Current session", percent: 40, reset: undefined, timeZone: undefined },
+    { label: "Current week", percent: 5, reset: undefined, timeZone: undefined },
   ])
   expect(parseUsageReport("Current session: 40% used")).toBeNull()
 })

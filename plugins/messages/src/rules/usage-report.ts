@@ -2,6 +2,7 @@ export interface UsageMeter {
   readonly label: string
   readonly percent: number
   readonly reset: string | undefined
+  readonly timeZone: string | undefined
 }
 
 export interface UsageTip {
@@ -26,7 +27,7 @@ export interface UsageReport {
   readonly groups: ReadonlyArray<UsageGroup>
 }
 
-const METER = /^Current (.+?): (\d+)% used(?: · (resets .+?))?(?: \([^)]*\))?$/
+const METER = /^Current (.+?): (\d+)% used(?: · (resets .+?))?(?: \(([^)]*)\))?$/
 const GROUP_TITLE = /^Last \S+ · /
 const TIP = /^(\d+)%\s+(.+)$/
 const TABLE = /^Top (.+?): (.+)$/
@@ -55,7 +56,12 @@ export const parseUsageReport = (text: string): UsageReport | null => {
     const line = raw.trim()
     const meter = METER.exec(line)
     if (meter) {
-      meters.push({ label: labelOf(meter[1]!), percent: Number(meter[2]), reset: meter[3] })
+      meters.push({
+        label: labelOf(meter[1]!),
+        percent: Number(meter[2]),
+        reset: meter[3],
+        timeZone: meter[4],
+      })
     } else if (GROUP_TITLE.test(line)) {
       groups.push({ title: line, tips: [], tables: [], other: [] })
     } else if (line !== "") {
