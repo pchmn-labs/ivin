@@ -1,74 +1,109 @@
 .iv-pick-working-folder {
   display: flex;
   flex-direction: column;
-  gap: var(--iv-space-4);
-  min-height: 0;
-  padding: var(--iv-space-4);
+  justify-content: space-between;
+  gap: var(--iv-space-1);
+  box-sizing: border-box;
+  /* The empty composer's height: borders, padding, two editor lines, gap and button row. */
+  min-height: calc(
+    2px + 3 * var(--iv-space-2) + 2 * var(--iv-text-md-lh) + 2 * var(--iv-space-1) +
+      var(--iv-control-md)
+  );
+  padding: var(--iv-space-2);
   border: 1px solid var(--iv-border-strong);
   border-radius: var(--iv-radius-lg);
   background: var(--iv-bg-raised);
 }
 
+.iv-pick-working-folder > .iv-text {
+  padding: var(--iv-space-1) var(--iv-space-2) 0;
+}
+
 .iv-pick-working-folder__options {
   display: flex;
-  flex-direction: column;
-  gap: var(--iv-space-half);
+  flex-wrap: wrap;
+  gap: var(--iv-space-1);
   min-width: 0;
   min-height: 0;
-  max-height: 360px;
+  max-height: 120px;
   /* Room for the focus ring, which the scroller would otherwise clip. */
   margin: calc(-1 * var(--iv-space-1));
-  padding: var(--iv-space-1);
+  padding: var(--iv-space-1) calc(var(--iv-space-2) + var(--iv-space-1));
   overflow-y: auto;
   border: 0;
 }
 
-.iv-pick-working-folder__options > .iv-text {
-  padding: var(--iv-space-2) var(--iv-space-2) var(--iv-space-1);
-}
-
-.iv-pick-working-folder__option {
-  /* Keeps the hidden radio inside the list's scroller; outside it, it makes the whole window scrollable. */
+.iv-pick-working-folder__chip,
+.iv-pick-working-folder__more {
+  /* Keeps the hidden radio inside the scroller; outside it, it makes the whole window scrollable. */
   position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: var(--iv-space-3);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--iv-space-1);
   min-width: 0;
-  padding: var(--iv-space-2);
-  border: 1px solid transparent;
-  border-radius: var(--iv-radius-md);
+  max-width: 100%;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--iv-border-strong);
+  border-radius: var(--iv-radius-pill);
+  background: transparent;
   color: var(--iv-text-muted);
+  font: inherit;
+  font-size: var(--iv-text-xs);
   cursor: pointer;
   transition: background-color var(--iv-duration-fast) ease-out;
 }
 
-.iv-pick-working-folder__option > .iv-icon {
-  flex: none;
-  margin-top: var(--iv-space-half);
+.iv-pick-working-folder__more {
+  border-style: dashed;
 }
 
-.iv-pick-working-folder__option > .iv-stack {
-  min-width: 0;
+.iv-pick-working-folder__chip > .iv-icon {
+  flex: none;
+}
+
+.iv-pick-working-folder__chip-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iv-pick-working-folder__chip[data-mono] .iv-pick-working-folder__chip-label {
+  font-family: var(--iv-font-mono);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .iv-pick-working-folder__option:hover {
+  .iv-pick-working-folder__chip:hover,
+  .iv-pick-working-folder__more:hover {
     background: var(--iv-bg-hover);
   }
 }
 
-.iv-pick-working-folder__option[data-checked] {
-  border-color: var(--iv-border-strong);
+.iv-pick-working-folder__chip[data-checked] {
   background: var(--iv-bg-active);
   color: var(--iv-text);
 }
 
-.iv-pick-working-folder__option:has(:focus-visible) {
+.iv-pick-working-folder__chip:has(:focus-visible),
+.iv-pick-working-folder__more:focus-visible {
   outline: var(--iv-line-bold) solid var(--iv-focus-ring);
   outline-offset: var(--iv-line-bold);
 }
 
-.iv-pick-working-folder__option:has(:disabled) {
+.iv-pick-working-folder__chip:has(:disabled) {
   cursor: default;
   opacity: var(--iv-opacity-disabled);
+}
+
+.iv-pick-working-folder__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--iv-space-2);
+  min-height: var(--iv-control-md);
+  padding-left: var(--iv-space-2);
+}
+
+.iv-pick-working-folder__note {
+  min-width: 0;
 }

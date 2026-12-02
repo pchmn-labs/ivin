@@ -3,11 +3,10 @@ import type { WorkingFolderChoice } from "@ivin/contracts/session"
 import type { ActionFailure, PickWorkingFolderProps } from "@ivin/plugin-api/ui"
 import { Cause, Exit } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import { Button } from "../../../core/components/button/button.tsx"
 import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
 import { Icon, type IconName } from "../../../core/components/icon/icon.tsx"
-import { Stack } from "../../../core/components/stack/stack.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
 import { newWorktreeBaseOf, worktreesOf } from "../../worktree/atoms/list-worktrees.ts"
 import { sessionsOf } from "../atoms/list-sessions.ts"
@@ -17,6 +16,8 @@ import { listWorktreesFailure, pickWorkingFolderFailure } from "../rules/failure
 import { contractSession } from "../rules/plugin-session.ts"
 import { folderName, newBranchLabel } from "../rules/session-location.ts"
 import "./pick-working-folder.css"
+
+const COLLAPSED_WORKTREES = 2
 
 interface Option {
   readonly id: string
@@ -38,34 +39,40 @@ export function PickWorkingFolder(props: PickWorkingFolderProps) {
   const sessions = useAtomValue(sessionsOf(projectPath).items)
   const pick = useAtomSet(pickWorkingFolderAtom, { mode: "promiseExit" })
   const confirmClosingViews = useConfirmClosingViews(session.id)
-  const [chosen, setChosen] = useState("checkout")
+  const [chosen, setChosen] = useState("new_worktree")
+  const [showAll, setShowAll] = useState(false)
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState<ActionFailure | null>(null)
   const fieldset = useRef<HTMLFieldSetElement>(null)
+  const noteId = useId()
 
   // The list was read when the project opened; worktrees may have come and gone since.
   useEffect(refreshWorktrees, [refreshWorktrees])
   useEffect(() => {
     fieldset.current?.querySelector<HTMLInputElement>("input:checked")?.focus()
   }, [])
+  useEffect(() => {
+    // The "+N more" button unmounts with focus on it.
+    if (showAll) fieldset.current?.querySelector<HTMLInputElement>("input:checked")?.focus()
+  }, [showAll])
 
   const usedBy = (path: string) =>
     sessions.find((other) => other.id !== session.id && other.workingFolder === path)?.title
   const fixed: Option[] = [
-    {
-      id: "checkout",
-      choice: { kind: "checkout" },
-      icon: "folder",
-      label: "Current checkout",
-      description: `In ${projectPath}, beside your own changes.`,
-      mono: false,
-    },
     {
       id: "new_worktree",
       choice: { kind: "new_worktree" },
       icon: "plus",
       label: "New worktree",
       description: `${newBranchLabel(base, null)}, under .worktrees/.`,
+      mono: false,
+    },
+    {
+      id: "checkout",
+      choice: { kind: "checkout" },
+      icon: "folder",
+      label: "Current checkout",
+      description: `In ${projectPath}, beside your own changes.`,
       mono: false,
     },
   ]
@@ -83,6 +90,9 @@ export function PickWorkingFolder(props: PickWorkingFolderProps) {
       }
     })
   const selected = [...fixed, ...existing].find((option) => option.id === chosen) ?? fixed[0]!
+  const collapsible = existing.length > COLLAPSED_WORKTREES + 1
+  const shownExisting = collapsible && !showAll ? existing.slice(0, COLLAPSED_WORKTREES) : existing
+  const hiddenCount = existing.length - shownExisting.length
 
   const submit = async () => {
     if (pending) return
@@ -98,11 +108,12 @@ export function PickWorkingFolder(props: PickWorkingFolderProps) {
     )
   }
 
-  const radio = (option: Option) => (
+  const chip = (option: Option) => (
     <label
       key={option.id}
-      className="iv-pick-working-folder__option"
+      className="iv-pick-working-folder__chip"
       data-checked={option.id === selected.id || undefined}
+      data-mono={option.mono || undefined}
     >
       <input
         type="radio"
@@ -110,21 +121,17 @@ export function PickWorkingFolder(props: PickWorkingFolderProps) {
         className="iv-visually-hidden"
         checked={option.id === selected.id}
         disabled={pending}
+        aria-describedby={option.id === selected.id ? noteId : undefined}
         onChange={(event) => {
           setChosen(option.id)
-          // Focus only reveals the 1px hidden radio, not the whole row.
+          // Focus only reveals the 1px hidden radio, not the whole chip.
           event.currentTarget.closest("label")?.scrollIntoView({ block: "nearest" })
         }}
       />
-      <Icon name={option.icon} size={16} />
-      <Stack gap={0}>
-        <Text weight="medium" mono={option.mono} truncate title={option.label}>
-          {option.label}
-        </Text>
-        <Text size="sm" tone="muted">
-          {option.description}
-        </Text>
-      </Stack>
+      <Icon name={option.icon} size={12} />
+      <span className="iv-pick-working-folder__chip-label" title={option.label}>
+        {option.label}
+      </span>
     </label>
   )
 
@@ -137,42 +144,37 @@ export function PickWorkingFolder(props: PickWorkingFolderProps) {
         void submit()
       }}
     >
-      <Stack gap={1}>
-        <Text size="lg" weight="semibold">
-          Where should the agent continue?
-        </Text>
-        <Text size="sm" tone="muted">
-          This session's worktree was deleted. Its conversation is kept, and the agent resumes it in
-          the folder you pick.
-        </Text>
-        <Text size="xs" tone="faint" mono truncate title={session.workingFolder}>
-          {session.workingFolder}
-        </Text>
-      </Stack>
+      <Text weight="semibold" title={session.workingFolder}>
+        This session's worktree was deleted. Where should the agent continue?
+      </Text>
       <fieldset
         ref={fieldset}
         className="iv-pick-working-folder__options"
         onKeyDown={(event) => {
-          if (event.key !== "Enter") return
+          if (event.key !== "Enter" || !(event.target instanceof HTMLInputElement)) return
           // A radio does not submit its form on Enter.
           event.preventDefault()
           void submit()
         }}
       >
         <legend className="iv-visually-hidden">Working folder</legend>
-        {fixed.map(radio)}
-        {AsyncResult.isFailure(listedWorktrees) && (
-          <div data-testid="pick-working-folder-worktrees-alert">
-            <ErrorMessage message={listWorktreesFailure} onRetry={refreshWorktrees} />
-          </div>
+        {fixed.map(chip)}
+        {shownExisting.map(chip)}
+        {hiddenCount > 0 && (
+          <button
+            type="button"
+            className="iv-pick-working-folder__more"
+            onClick={() => setShowAll(true)}
+          >
+            +{hiddenCount} more
+          </button>
         )}
-        {existing.length > 0 && (
-          <Text size="xs" tone="faint" weight="medium">
-            Existing worktrees
-          </Text>
-        )}
-        {existing.map(radio)}
       </fieldset>
+      {AsyncResult.isFailure(listedWorktrees) && (
+        <div data-testid="pick-working-folder-worktrees-alert">
+          <ErrorMessage message={listWorktreesFailure} onRetry={refreshWorktrees} />
+        </div>
+      )}
       {failure && (
         <div data-testid="pick-working-folder-alert">
           <ErrorMessage
@@ -181,11 +183,16 @@ export function PickWorkingFolder(props: PickWorkingFolderProps) {
           />
         </div>
       )}
-      <Stack direction="row" justify="end">
+      <div className="iv-pick-working-folder__foot">
+        <div id={noteId} className="iv-pick-working-folder__note">
+          <Text size="xs" tone="muted" truncate title={selected.description}>
+            {selected.description}
+          </Text>
+        </div>
         <Button type="submit" variant="primary" disabled={pending}>
           {selected.choice.kind === "new_worktree" ? "Create and continue" : "Continue here"}
         </Button>
-      </Stack>
+      </div>
     </form>
   )
 }
