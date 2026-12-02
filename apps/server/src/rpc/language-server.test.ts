@@ -3,6 +3,7 @@ import { Effect, Fiber, Layer, type Scope, Stream } from "effect"
 import { TestClock } from "effect/testing"
 import {
   chmodSync,
+  cpSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -400,6 +401,26 @@ test("a repository with no tsgo installed runs ivin's own, whatever TypeScript i
     bundledVersion: "7.0.2-bundled",
   })
   expect(none).toMatchObject({ _tag: "server", bundledVersion: "7.0.2-bundled" })
+})
+
+test("a tsgo installed while ivin's runs changes nothing until the process stops", async () => {
+  const repository = newRepository({ tsgo: false })
+  const installed = newRepository()
+  const resolution = await withServer(
+    (client) =>
+      Effect.gen(function* () {
+        const serverId = yield* serverOf(client, repository)
+        const { events } = yield* listen(client, serverId)
+        yield* pidOf(client, serverId, events)
+        cpSync(join(installed, "node_modules"), join(repository, "node_modules"), {
+          recursive: true,
+        })
+        return yield* resolveIn(client, repository)
+      }),
+    { bundled: newBundled() },
+  )
+
+  expect(resolution).toMatchObject({ _tag: "server", bundledVersion: "7.0.2-bundled" })
 })
 
 test("a repository's own tsgo wins over ivin's, and an app without one has none to give", async () => {

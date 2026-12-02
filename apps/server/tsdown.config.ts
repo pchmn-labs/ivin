@@ -14,7 +14,7 @@ const rolldownBinding = join(
   `rolldown-binding.${platformTag}.node`,
 )
 
-// TypeScript 7's native package for this machine, which runs as the language server of a project with none installed.
+// TypeScript 7's native package for this machine.
 const tsgoFolder = dirname(
   createRequire(createRequire(import.meta.url).resolve("typescript/package.json")).resolve(
     `@typescript/typescript-${process.platform}-${process.arch}/package.json`,

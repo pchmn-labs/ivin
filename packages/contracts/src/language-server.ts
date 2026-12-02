@@ -2,8 +2,8 @@ import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
 import { SessionNotFound, WorkingFolderDeleted } from "./session.ts"
 
-// `root` is the folder that holds the server's `node_modules`; `bundledVersion` is set when ivin's own
-// TypeScript runs because the project has none; `none` and `untrusted` are not shown to the user.
+// `root` is the folder that holds the server's `node_modules`; `bundledVersion` is set while ivin's own tsgo runs.
+// `none` and `untrusted` are not shown to the user.
 export const LanguageServerResolution = Schema.Union([
   Schema.TaggedStruct("server", {
     serverId: Schema.String,
