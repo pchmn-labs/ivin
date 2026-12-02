@@ -3,6 +3,7 @@ import {
   checkoutStart,
   freeWorkspaceBranch,
   subfolderNames,
+  workingFolderAgentsFile,
   workingFolderPath,
   workingFoldersOf,
 } from "./workspace-folder.ts"
@@ -49,5 +50,17 @@ test("a workspace's worktrees group into the working folders that hold them, wit
   expect(folders.map((f) => [f.path, f.branch, f.worktrees.length])).toEqual([
     ["/w/ivin/ivin-a", "ivin/a", 2],
     ["/w/ivin/ivin-b", null, 2],
+  ])
+})
+
+test("the AGENTS.md names the branch and lists each subfolder with its project folder, in order", () => {
+  const lines = workingFolderAgentsFile("ivin/12345678", [
+    { name: "app", repository: "/a/app" },
+    { name: "app-2", repository: "/b/app" },
+  ]).split("\n")
+  expect(lines.join("\n")).toContain("`ivin/12345678`")
+  expect(lines.filter((line) => line.startsWith("- "))).toEqual([
+    "- `app`: worktree of `/a/app`",
+    "- `app-2`: worktree of `/b/app`",
   ])
 })

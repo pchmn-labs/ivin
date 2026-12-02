@@ -6,6 +6,8 @@ import { WORKTREE_FETCH_REUSE_MS } from "../rules/fetch-reuse.ts"
 import {
   freeWorkspaceBranch,
   subfolderNames,
+  WORKING_FOLDER_AGENTS_FILE,
+  workingFolderAgentsFile,
   workingFolderPath,
 } from "../rules/workspace-folder.ts"
 import { GitError, Git } from "./git.ts"
@@ -43,6 +45,10 @@ export const createWorkspaceWorkingFolder = (workspace: string, sessionId: strin
       })
     }
     const names = subfolderNames(repositories)
+    const subfolders = repositories.map((repository, index) => ({
+      name: names[index]!,
+      repository,
+    }))
     const root = (yield* WorkingFolderRoot).path
     const name = workspaceName(workspace)
 
@@ -83,13 +89,17 @@ export const createWorkspaceWorkingFolder = (workspace: string, sessionId: strin
     })
     // Also on interruption and on a defect, not only on a git error.
     yield* Effect.gen(function* () {
-      for (const [index, repository] of repositories.entries()) {
-        const worktree = `${path}/${names[index]}`
+      for (const [index, { name, repository }] of subfolders.entries()) {
+        const worktree = `${path}/${name}`
         yield* inFolder(repository)(
           git.createWorktree(repository, { path: worktree, branch, base: bases[index]! }),
         )
         created.push({ repository, path: worktree })
       }
+      yield* files.write(
+        `${path}/${WORKING_FOLDER_AGENTS_FILE}`,
+        workingFolderAgentsFile(branch, subfolders),
+      )
     }).pipe(Effect.onError(() => undo))
     return { path, branch }
   })
