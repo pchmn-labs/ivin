@@ -141,6 +141,25 @@ test("Mod+/ comments the line out in the file's language", async () => {
   await expect.poll(changed).toBe("// const a = 1")
 })
 
+test("Mod+Shift+: comments the line out, as a Mac AZERTY keyboard reports it", async () => {
+  const { changed } = await editor("const a = 1", "main.ts")
+  await expect.element(page.getByText("const")).toHaveClass("iv-syntax-keyword")
+  await page.getByText("const").click()
+  const mac = mod === "Meta"
+  document.activeElement!.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key: ":",
+      code: "Period",
+      shiftKey: true,
+      metaKey: mac,
+      ctrlKey: !mac,
+      bubbles: true,
+      cancelable: true,
+    }),
+  )
+  await expect.poll(changed).toBe("// const a = 1")
+})
+
 test("Ctrl+G goes to a line", async () => {
   await editor(numbered(500))
   await page.getByText("line 1", { exact: true }).click()

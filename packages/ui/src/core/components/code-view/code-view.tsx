@@ -1,4 +1,10 @@
-import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands"
+import {
+  defaultKeymap,
+  history,
+  historyKeymap,
+  indentWithTab,
+  toggleComment,
+} from "@codemirror/commands"
 import { bracketMatching, indentOnInput, syntaxHighlighting } from "@codemirror/language"
 import { gotoLine, highlightSelectionMatches, search, searchKeymap } from "@codemirror/search"
 import {
@@ -64,6 +70,8 @@ const editing = (onChange: () => void): Extension => [
   EditorView.clickAddsSelectionRange.of((event) => event.altKey),
   keymap.of([
     { key: "Ctrl-g", run: gotoLine, preventDefault: true },
+    // On a Mac AZERTY keyboard, ⌘⇧: types "/" but the browser reports ":".
+    { key: "Mod-:", run: toggleComment },
     ...defaultKeymap,
     ...searchKeymap,
     ...historyKeymap,
