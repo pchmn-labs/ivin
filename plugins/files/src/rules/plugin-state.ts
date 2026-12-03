@@ -20,7 +20,6 @@ export interface PluginState {
   readonly openGoToFile: Set<() => void>
   // What Cut or Copy took, for Paste in the same session.
   clipboard: EntryClipboard | null
-  // The last `useFolderToReveal` request a tree followed.
   handledReveal: number
 }
 

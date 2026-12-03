@@ -235,9 +235,8 @@ export const FileRpcs = RpcGroup.make(
     success: FileList,
     error: Schema.Union([SessionNotFound, WorkingFolderDeleted, GitFailed]),
   }),
-  // The `paths` that name a file or a folder of the working folder on disk, git-ignored or not, each
-  // with its kind; a missing path and one that leads out of the working folder, through `..` or a
-  // symlink, are left out.
+  // The `paths` that name a file or folder of the working folder on disk, git-ignored or not, with
+  // its kind; a missing path and one that leads out of the folder, through `..` or a symlink, are left out.
   Rpc.make("file.exists", {
     payload: { sessionId: Schema.String, paths: Schema.Array(Schema.String) },
     success: Schema.Array(ExistingPath),

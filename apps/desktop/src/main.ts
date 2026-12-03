@@ -440,7 +440,8 @@ ipcMain.handle(OPEN_FOLDER, async (_event, path: unknown): Promise<boolean | str
     (entry) => entry.isDirectory(),
     () => false,
   )
-  if (!isFolder) return false
+  // A macOS bundle is a folder that `shell.openPath` would run (ADR-0015).
+  if (!isFolder || path.toLowerCase().replace(/\/+$/, "").endsWith(".app")) return false
   const failure = await shell.openPath(path)
   return failure === "" ? true : `Could not open ${path}: ${failure}`
 })
