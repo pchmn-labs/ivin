@@ -2,6 +2,7 @@ import { expect, test, vi } from "vitest"
 import { page } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { searchPattern } from "../../../modules/transcript/rules/text-references.ts"
+import { ReferenceChip } from "../reference-chip/reference-chip.tsx"
 import { Markdown, type MarkdownTextReferences } from "./markdown.tsx"
 
 test("a code block's Copy button puts its code on the clipboard", async () => {
@@ -46,4 +47,37 @@ test("a text reference is drawn by its component in text, never in code or a lin
     "#45",
     "#7",
   ])
+})
+
+test("a reference chip in a message keeps its state's colour, not the link colour", async () => {
+  await render(
+    <Markdown
+      text="Merged in #535."
+      textReferences={{
+        ...issueReferences,
+        component: ({ text }) => (
+          <ReferenceChip
+            icon="git-merge"
+            tone="hue-3"
+            label={`PR ${text}`}
+            href="https://x.dev/535"
+            card={{
+              source: "acme/widgets · #535",
+              state: "Merged",
+              title: "t",
+              excerpt: "",
+              tags: [],
+            }}
+          />
+        ),
+      }}
+    />,
+  )
+  const link = page.getByRole("link", { name: "PR #535" })
+  await expect.element(link).toBeVisible()
+  const chip = link.element()
+  const probe = document.body.appendChild(document.createElement("span"))
+  probe.style.color = "var(--iv-project-hue-3)"
+  expect(getComputedStyle(chip).color).toBe(getComputedStyle(probe).color)
+  probe.remove()
 })
