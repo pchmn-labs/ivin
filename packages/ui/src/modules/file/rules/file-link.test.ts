@@ -85,6 +85,21 @@ test("a path that leaves the working folder is outside", () => {
   })
 })
 
+test("a path under ~ starts at the home folder, and names no file while the home folder is unknown", () => {
+  const home = "/Users/me"
+  expect(fileLink("~/Downloads/tests/", folder, home)).toEqual({
+    kind: "outside",
+    path: "/Users/me/Downloads/tests",
+  })
+  expect(fileLink("~/repo/src/main.ts:3", folder, home)).toEqual({
+    kind: "file",
+    path: "src/main.ts",
+    lines: { start: 3, end: 3 },
+  })
+  expect(fileLink("~/.zshrc", folder)).toEqual({ kind: "none" })
+  expect(fileLink("~other/.zshrc", folder, home)).toEqual({ kind: "none" })
+})
+
 test("a web link, an anchor or the working folder itself is not a file link", () => {
   for (const href of [
     "https://github.com",
@@ -147,6 +162,17 @@ test("an absolute path or a file URL opens on its shape, inside the working fold
     "../other/a.ts",
   ])
     expect(target(code), code).toBe("file")
+})
+
+test("a path under ~ opens on its shape once the home folder is known", () => {
+  const withHome = (code: string) =>
+    inlineCodeTarget(code, folder, files, undefined, undefined, "/Users/me").kind
+  expect(withHome("~/Downloads/tests/")).toBe("file")
+  expect(withHome("~/.zshrc:11")).toBe("file")
+  expect(withHome("~other/notes.md")).toBe("code")
+  expect(withHome("~")).toBe("code")
+  expect(target("~/.zshrc")).toBe("code")
+  expect(pathsToCheck("`~/notes/a.md`", folder, files)).toEqual([])
 })
 
 test("a relative path the list does not hold, a branch or a name stays code", () => {

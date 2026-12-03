@@ -33,7 +33,7 @@ test("closing a port ends the streams it opened", async () => {
   }
 
   const serving = Effect.runPromise(
-    serveOverClosingPort(port, { version: "1.2.3" }).pipe(
+    serveOverClosingPort(port, { version: "1.2.3", homeFolder: "/Users/me" }).pipe(
       Effect.provide(
         layerServices.pipe(
           Layer.provideMerge(
@@ -100,7 +100,7 @@ test("a handler that dies fails only its own request, and the connection's other
     receive(JSON.stringify({ _tag: "Request", id, tag, payload, headers: [] }))
 
   const serving = Effect.runPromise(
-    serveOverClosingPort(port, { version: "1.2.3" }).pipe(
+    serveOverClosingPort(port, { version: "1.2.3", homeFolder: "/Users/me" }).pipe(
       Effect.provide(
         layerServices.pipe(
           Layer.provideMerge(

@@ -54,7 +54,7 @@ export const serverLayer = ({
 }: ServerOptions = {}) =>
   handlers.pipe(
     Layer.provideMerge(services),
-    Layer.provide(Layer.succeed(ServerInfo)({ version: "1.2.3" })),
+    Layer.provide(Layer.succeed(ServerInfo)({ version: "1.2.3", homeFolder: "/Users/me" })),
     Layer.provideMerge(Layer.succeed(Database)(db)),
     Layer.provide(Layer.succeed(ImageFolder)({ path: imageFolder })),
     Layer.provide(Layer.succeed(ProjectIconFolder)({ path: projectIconFolder })),

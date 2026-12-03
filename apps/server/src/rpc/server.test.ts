@@ -20,6 +20,12 @@ test("server.getVersion answers with the version the server was built with", asy
   expect(await withServer((client) => client["server.getVersion"]())).toEqual({ version: "1.2.3" })
 })
 
+test("server.getHomeFolder answers with the home folder the server was started with", async () => {
+  expect(await withServer((client) => client["server.getHomeFolder"]())).toEqual({
+    path: "/Users/me",
+  })
+})
+
 test("server.getHarness answers with the harness of the server's provider and its run options", async () => {
   expect(await withServer((client) => client["server.getHarness"]())).toEqual({
     id: "scripted",

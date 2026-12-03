@@ -724,7 +724,7 @@ test("a run started by one client is seen, interrupted and continued by another,
       )
       const connection = handlers.pipe(
         Layer.provide(Layer.succeedContext(services)),
-        Layer.provide(Layer.succeed(ServerInfo)({ version: "1.2.3" })),
+        Layer.provide(Layer.succeed(ServerInfo)({ version: "1.2.3", homeFolder: "/Users/me" })),
       )
       const as = <A, E>(use: (client: Client) => Effect.Effect<A, E>) =>
         makeClient().pipe(Effect.flatMap(use), Effect.provide(connection))

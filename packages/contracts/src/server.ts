@@ -7,6 +7,9 @@ import { SettingsFileProblem } from "./setting.ts"
 export const ServerVersion = Schema.Struct({ version: Schema.String })
 export type ServerVersion = typeof ServerVersion.Type
 
+export const HomeFolder = Schema.Struct({ path: Schema.String })
+export type HomeFolder = typeof HomeFolder.Type
+
 export const HarnessInfo = Schema.Struct({ id: Harness, runOptions: HarnessRunOptions })
 export type HarnessInfo = typeof HarnessInfo.Type
 
@@ -43,4 +46,6 @@ export const ServerRpcs = RpcGroup.make(
   // The harness the server runs, which every session it creates runs on.
   Rpc.make("server.getHarness", { success: HarnessInfo }),
   Rpc.make("server.doctor", { success: Diagnosis }),
+  // The folder `~` stands for in a path the agent writes.
+  Rpc.make("server.getHomeFolder", { success: HomeFolder }),
 )

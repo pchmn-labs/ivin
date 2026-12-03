@@ -237,7 +237,7 @@ const startup = Effect.gen(function* () {
           onClose: (handler) => port.on("close", handler),
           postMessage: (data) => port.postMessage(data),
         },
-        { version: pkg.version },
+        { version: pkg.version, homeFolder: homedir() },
       ).pipe(Effect.provide(Layer.succeedContext(context))),
     )
     launched.add(fiber)
@@ -248,7 +248,10 @@ const startup = Effect.gen(function* () {
   // Main restarts a server that stops, and waits for this before it says the window may connect.
   parentPort.postMessage({ type: "ready" })
   // Without the socket the window still works; only `ivin` commands fail.
-  yield* serveOverSocket(socketPath as string, { version: pkg.version }).pipe(
+  yield* serveOverSocket(socketPath as string, {
+    version: pkg.version,
+    homeFolder: homedir(),
+  }).pipe(
     Effect.provide(context),
     Effect.catch((error) =>
       Effect.logError("could not serve the CLI socket", error).pipe(

@@ -43,7 +43,7 @@ const withServer = <A, E>(
       Effect.provide(
         handlers.pipe(
           Layer.provide(layerServices),
-          Layer.provide(Layer.succeed(ServerInfo)({ version: "1.2.3" })),
+          Layer.provide(Layer.succeed(ServerInfo)({ version: "1.2.3", homeFolder: "/Users/me" })),
           Layer.provide(Layer.succeed(Database)(db)),
           Layer.provide(layerKeybindingsFileOf([])),
           Layer.provide(layerSettingsFileOf([])),

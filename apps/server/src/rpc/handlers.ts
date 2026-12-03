@@ -84,6 +84,7 @@ import { setProjectIcon } from "../modules/project/usecases/set-project-icon.ts"
 import { doctor } from "../modules/server/usecases/doctor.ts"
 import { getHarness } from "../modules/server/usecases/get-harness.ts"
 import { getVersion } from "../modules/server/usecases/get-version.ts"
+import { getHomeFolder } from "../modules/server/usecases/get-home-folder.ts"
 import { layerSqliteSessionStore } from "../modules/session/adapters/sqlite-session-store.ts"
 import { archiveSession } from "../modules/session/usecases/archive-session.ts"
 import { deleteSession } from "../modules/session/usecases/delete-session.ts"
@@ -246,6 +247,7 @@ export const handlers = Rpcs.toLayer(
     Rpcs.of({
       "server.getVersion": () => getVersion,
       "server.getHarness": () => getHarness,
+      "server.getHomeFolder": () => getHomeFolder,
       "server.doctor": () => doctor,
       "annotation.add": ({ target, ns, kind, data }) => addAnnotation(target, ns, kind, data),
       "annotation.remove": ({ id }) => removeAnnotation(id),

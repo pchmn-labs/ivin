@@ -103,7 +103,7 @@ export const withCliServer = <A>(
   const socketPath = tempSocketPath()
   return Effect.gen(function* () {
     if (options.pluginHostEntry !== undefined) yield* Effect.forkScoped(runPluginHost())
-    yield* serveOverSocket(socketPath, { version })
+    yield* serveOverSocket(socketPath, { version, homeFolder: "/Users/me" })
     const services = yield* Effect.context<CliServerServices>()
     const run: RunOnServer = (effect) => Effect.runPromise(Effect.provide(effect, services))
     return yield* Effect.promise(() => use(socketPath, run))

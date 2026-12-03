@@ -49,7 +49,13 @@ const decoded = (text: string) => {
   }
 }
 
-export const fileLink = (href: string, workingFolder: string): FileLink => {
+const inHome = (path: string, homeFolder: string | undefined) => {
+  if (!path.startsWith("~")) return path
+  return path.startsWith("~/") && homeFolder !== undefined ? `${homeFolder}${path.slice(1)}` : null
+}
+
+// `homeFolder` left out: a path under `~` names no file.
+export const fileLink = (href: string, workingFolder: string, homeFolder?: string): FileLink => {
   let { target, fragment } = splitHref(href)
   const fileUrl = FILE_URL.exec(target)
   if (fileUrl) target = target.slice(fileUrl[0].length)
@@ -64,7 +70,8 @@ export const fileLink = (href: string, workingFolder: string): FileLink => {
       : undefined
   if (suffix) target = target.slice(0, suffix.index)
 
-  const path = decoded(target)
+  const text = decoded(target)
+  const path = text === null ? null : inHome(text, homeFolder)
   if (path === null || path === "") return NONE
   const folder = normalized(workingFolder)
   const absolute = normalized(path.startsWith("/") ? path : `${folder}/${path}`)
@@ -143,7 +150,8 @@ const CODE: InlineCodeTarget = { kind: "code" }
 
 const pathPart = (code: string): string | null => {
   const target = (code.startsWith("file://") ? code.slice(7) : code).replace(LINE_TAIL, "")
-  if (URL_SCHEME.test(target) || NOT_IN_PATH.test(target) || /^[@~]/.test(target)) return null
+  if (URL_SCHEME.test(target) || NOT_IN_PATH.test(target) || /^(?:@|~(?!\/))/.test(target))
+    return null
   return /[a-zA-Z]/.test(target) ? target : null
 }
 
@@ -183,12 +191,13 @@ export const inlineCodeTarget = (
   files: ListedFiles,
   checked: CheckedFiles = NOTHING_CHECKED,
   commandNames: ReadonlySet<string> = new Set(),
+  homeFolder?: string,
 ): InlineCodeTarget => {
   if (commandNames.has(code)) return CODE
   const target = pathPart(code)
-  const link = target === null ? NONE : fileLink(code, workingFolder)
+  const link = target === null ? NONE : fileLink(code, workingFolder, homeFolder)
   if (target !== null && link.kind !== "none") {
-    if (target.startsWith("/") || link.kind === "outside") return isPathShaped(target) ? FILE : CODE
+    if (/^[/~]/.test(target) || link.kind === "outside") return isPathShaped(target) ? FILE : CODE
     if (files === "unreadable" || (files !== "loading" && files.truncated))
       return isPathShaped(target) ? FILE : CODE
     if (files !== "loading" && files.paths.has(link.path)) return FILE

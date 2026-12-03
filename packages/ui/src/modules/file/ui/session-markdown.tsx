@@ -116,7 +116,7 @@ const linkRendering: MarkdownLinkRendering = {
 }
 
 function LinkedMarkdown({ text, sessionId }: { text: string; sessionId: string }) {
-  const { openLink, revealFolder, failure, workingFolder } = useOpenFileLink(sessionId)
+  const { openLink, revealFolder, failure, workingFolder, homeFolder } = useOpenFileLink(sessionId)
   const files = useListedFiles(sessionId, workingFolder ?? "")
   const toCheck = workingFolder === undefined ? [] : pathsToCheck(text, workingFolder, files)
   const checked = useCheckedFiles(sessionId, workingFolder ?? "", toCheck)
@@ -139,7 +139,7 @@ function LinkedMarkdown({ text, sessionId }: { text: string; sessionId: string }
   const targetOf = (code: string): InlineCodeTarget =>
     workingFolder === undefined
       ? { kind: "code" }
-      : inlineCodeTarget(code, workingFolder, files, checked, commandNames)
+      : inlineCodeTarget(code, workingFolder, files, checked, commandNames, homeFolder)
   return (
     <LinksContext.Provider value={{ targetOf, openLink, revealFolder, openImage }}>
       <ReferenceSession.Provider value={sessionId}>

@@ -23,7 +23,7 @@ test("serves the rpc group over a message port", async () => {
       onMessage: (handler) => port1.on("message", handler),
       postMessage: (data) => port1.postMessage(data),
     },
-    { version: "9.9.9" },
+    { version: "9.9.9", homeFolder: "/Users/me" },
   )
 
   await Effect.runPromise(
