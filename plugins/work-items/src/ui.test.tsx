@@ -1,8 +1,7 @@
 import { expect, test, vi } from "vitest"
 import { page } from "vitest/browser"
 import { render } from "vitest-browser-react"
-import { testUiHost } from "../../../packages/ui/src/app/test-ui-host.ts"
-import { activatePlugin } from "../../../packages/ui/src/app/test-plugin-mount.ts"
+import { activatePlugin, testUiHost } from "@ivin/ui/plugin-testing"
 import { UiHostProvider } from "@ivin/plugin-api/ui"
 import type {
   Annotation,

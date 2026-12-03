@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest"
 import { page } from "vitest/browser"
 import { render } from "vitest-browser-react"
-import { testUiHost } from "../../../../packages/ui/src/app/test-ui-host.ts"
+import { testUiHost } from "@ivin/ui/plugin-testing"
 import { UiHostProvider } from "@ivin/plugin-api/ui"
 import type { UiHost } from "@ivin/plugin-api/ui"
 import type { IssueReference } from "../rules/issue-reference.ts"

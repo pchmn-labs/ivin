@@ -1,9 +1,7 @@
 import { expect, test } from "vitest"
 import { page } from "vitest/browser"
 import { render } from "vitest-browser-react"
-import { testUiHost } from "../../../packages/ui/src/app/test-ui-host.ts"
-import { activatePlugin } from "../../../packages/ui/src/app/test-plugin-mount.ts"
-import { makeTestSession, testDateTime } from "../../../packages/ui/src/core/test-session.ts"
+import { activatePlugin, makeTestSession, testDateTime, testUiHost } from "@ivin/ui/plugin-testing"
 import { UiHostProvider } from "@ivin/plugin-api/ui"
 import type {
   ApprovalItem,

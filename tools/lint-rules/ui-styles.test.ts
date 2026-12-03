@@ -1,73 +1,73 @@
-import { spawnSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
-import { dirname, join, resolve } from "node:path"
-import stylelint from "stylelint"
-import { afterAll, beforeAll, describe, expect, test } from "vitest"
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import stylelint from "stylelint";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
-const root = resolve(import.meta.dirname, "../..")
-const sandbox = mkdtempSync(join(tmpdir(), "ivin-ui-lint-"))
-const ui = "packages/ui/src"
+const root = resolve(import.meta.dirname, "../..");
+const sandbox = mkdtempSync(join(tmpdir(), "ivin-ui-lint-"));
+const ui = "packages/ui/src";
 
 // Overrides globs resolve from the config's folder; each fixture sits in its own numbered folder, so it keeps its file name.
-const inFixtureFolder = (config: string) => config.replaceAll(`"${ui}/`, `"*/${ui}/`)
+const inFixtureFolder = (config: string) => config.replaceAll(`"${ui}/`, `"*/${ui}/`);
 const { ignorePatterns: _ignored, ...oxlintConfig } = JSON.parse(
   readFileSync(join(root, ".oxlintrc.json"), "utf8"),
-)
-writeFileSync(join(sandbox, ".oxlintrc.json"), inFixtureFolder(JSON.stringify(oxlintConfig)))
+);
+writeFileSync(join(sandbox, ".oxlintrc.json"), inFixtureFolder(JSON.stringify(oxlintConfig)));
 writeFileSync(
   join(sandbox, ".stylelintrc.json"),
   inFixtureFolder(readFileSync(join(root, ".stylelintrc.json"), "utf8")),
-)
+);
 
-afterAll(() => rmSync(sandbox, { recursive: true, force: true }))
+afterAll(() => rmSync(sandbox, { recursive: true, force: true }));
 
-type Case = [file: string, what: string, source: string]
-type Problem = { rule: string; line: number; message: string }
+type Case = [file: string, what: string, source: string];
+type Problem = { rule: string; line: number; message: string };
 
 const writeFixtures = (cases: Case[]) =>
   cases.map(([file, , source], i) => {
-    const path = join(sandbox, String(i), file)
-    mkdirSync(dirname(path), { recursive: true })
-    writeFileSync(path, source)
-    return path
-  })
+    const path = join(sandbox, String(i), file);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, source);
+    return path;
+  });
 
-const problems = new Map<string, Problem[]>()
-const key = (file: string, what: string) => `${file}|${what}`
+const problems = new Map<string, Problem[]>();
+const key = (file: string, what: string) => `${file}|${what}`;
 
 // One run per linter for every fixture: a run per case costs about a second under load.
 const lintCss = async (cases: Case[]) => {
-  const paths = writeFixtures(cases)
+  const paths = writeFixtures(cases);
   const { results } = await stylelint.lint({
     files: paths,
     configFile: join(sandbox, ".stylelintrc.json"),
-  })
+  });
   paths.forEach((path, i) => {
-    const result = results.find((r) => r.source === path)
+    const result = results.find((r) => r.source === path);
     problems.set(
       key(cases[i]![0], cases[i]![1]),
       (result?.warnings ?? []).map((w) => ({ rule: w.rule, line: w.line, message: w.text })),
-    )
-  })
-}
+    );
+  });
+};
 
 type Diagnostic = {
-  code: string
-  message: string
-  help?: string
-  filename: string
-  labels: { span: { line: number } }[]
-}
+  code: string;
+  message: string;
+  help?: string;
+  filename: string;
+  labels: { span: { line: number } }[];
+};
 
 const lintTsx = (cases: Case[]) => {
-  const paths = writeFixtures(cases)
+  const paths = writeFixtures(cases);
   const run = spawnSync(
     join(root, "node_modules/.bin/vp"),
     ["lint", "-c", join(sandbox, ".oxlintrc.json"), "-f", "json", ...paths],
     { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
-  )
-  const { diagnostics } = JSON.parse(run.stdout) as { diagnostics: Diagnostic[] }
+  );
+  const { diagnostics } = JSON.parse(run.stdout) as { diagnostics: Diagnostic[] };
   paths.forEach((path, i) => {
     problems.set(
       key(cases[i]![0], cases[i]![1]),
@@ -78,17 +78,17 @@ const lintTsx = (cases: Case[]) => {
           line: d.labels[0]!.span.line,
           message: `${d.message} ${d.help ?? ""}`,
         })),
-    )
-  })
-}
+    );
+  });
+};
 
-const problemsOf = (file: string, what: string) => problems.get(key(file, what))!
+const problemsOf = (file: string, what: string) => problems.get(key(file, what))!;
 
 const hexColour: Case = [
   `${ui}/modules/session/ui/a.css`,
   "a hex colour",
   `.a {\n  color: #d97757;\n}\n`,
-]
+];
 
 const cssForbidden: Case[] = [
   hexColour,
@@ -124,7 +124,7 @@ const cssForbidden: Case[] = [
     "a variable of its own",
     `:root {\n  --iv-text: var(--text);\n}\n`,
   ],
-]
+];
 
 const cssAllowed: Case[] = [
   [`${ui}/modules/session/ui/a.css`, "a token", `.a {\n  color: var(--iv-text);\n}\n`],
@@ -157,13 +157,13 @@ const cssAllowed: Case[] = [
     "anything, as a test file",
     `.a {\n  width: var(--test-width, 200px);\n  color: red;\n}\n`,
   ],
-]
+];
 
 const nativeButton: Case = [
   `${ui}/modules/session/ui/a.tsx`,
   "a native <button>",
   `export const A = () => (\n  <button type="button" />\n)\n`,
-]
+];
 
 const tsxForbidden: Case[] = [
   [
@@ -188,7 +188,7 @@ const tsxForbidden: Case[] = [
     `export const A = () => (\n  <select />\n)\n`,
   ],
   [`${ui}/app/a.tsx`, "a native <textarea>", `export const A = () => (\n  <textarea />\n)\n`],
-]
+];
 
 const tsxAllowed: Case[] = [
   [
@@ -227,54 +227,54 @@ const tsxAllowed: Case[] = [
     "a native control, as a control no core component draws",
     `export const A = () => (\n  <button type="button"><input type="radio" /></button>\n)\n`,
   ]),
-]
+];
 
 beforeAll(async () => {
-  await lintCss([...cssForbidden, ...cssAllowed])
-  lintTsx([...tsxForbidden, ...tsxAllowed])
-}, 30_000)
+  await lintCss([...cssForbidden, ...cssAllowed]);
+  lintTsx([...tsxForbidden, ...tsxAllowed]);
+}, 30_000);
 
 describe("UI styles in CSS", () => {
   test.each(cssForbidden)("%s may not hold %s", (file, what) => {
-    const found = problemsOf(file, what)
-    expect(found).toHaveLength(1)
-    expect(found[0]!.message).toMatch(/docs\/conventions\/ui\.md#(colour|styles)/)
-    expect(found[0]!.message).toContain("--iv-")
-  })
+    const found = problemsOf(file, what);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toMatch(/docs\/conventions\/ui\.md#(colour|styles)/);
+    expect(found[0]!.message).toContain("--iv-");
+  });
 
   test.each(cssAllowed)("%s may hold %s", (file, what) => {
-    expect(problemsOf(file, what)).toEqual([])
-  })
+    expect(problemsOf(file, what)).toEqual([]);
+  });
 
   test("a failure names the rule, the line and the token to use", () => {
-    const [found] = problemsOf(hexColour[0], hexColour[1])
+    const [found] = problemsOf(hexColour[0], hexColour[1]);
     expect(found).toEqual({
       rule: "color-no-hex",
       line: 2,
       message: expect.stringContaining(
         "use a --iv- colour token from core/theme/tokens.css, or color-mix() on one (docs/conventions/ui.md#colour)",
       ),
-    })
-  })
-})
+    });
+  });
+});
 
 describe("UI styles in TSX", () => {
   test.each(tsxForbidden)("%s may not hold %s", (file, what) => {
-    const found = problemsOf(file, what)
-    expect(found).toHaveLength(1)
-    expect(found[0]!.message).toContain("docs/conventions/ui.md#styles")
-  })
+    const found = problemsOf(file, what);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toContain("docs/conventions/ui.md#styles");
+  });
 
   test.each(tsxAllowed)("%s may hold %s", (file, what) => {
-    expect(problemsOf(file, what)).toEqual([])
-  })
+    expect(problemsOf(file, what)).toEqual([]);
+  });
 
   test("a native control names the rule, the line and the component to use", () => {
-    const [found] = problemsOf(nativeButton[0], nativeButton[1])
+    const [found] = problemsOf(nativeButton[0], nativeButton[1]);
     expect(found).toEqual({
       rule: "react(forbid-elements)",
       line: 2,
       message: expect.stringContaining("use Button or IconButton from core/components/button"),
-    })
-  })
-})
+    });
+  });
+});

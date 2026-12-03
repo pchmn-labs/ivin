@@ -27,7 +27,7 @@ plugins/<id>/
 
 ## Tests
 
-The halves are tested with a fake `ctx`.
+The halves are tested with a fake `ctx`. A UI half is activated against a test host with `testUiHost`, `activatePlugin`, `makeTestSession` and `testDateTime` from `@ivin/ui/plugin-testing`. A plugin test imports only that, `@ivin/plugin-api`, `react`, `node:` modules and its test runner, like plugin code, and never `packages/*/src`.
 
 ## Failures the host contains
 
