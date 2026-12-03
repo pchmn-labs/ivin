@@ -155,3 +155,91 @@ test("a working folder with more files than the limit says the list is cut", asy
   await userEvent.keyboard("@")
   await expect.element(sheet().getByText(/Only the first 4 files are listed/)).toBeVisible()
 })
+
+const withParent = (server: ReturnType<typeof makeFakeServer>) => {
+  server.folders.set("/work", [
+    entry("ivin", "folder"),
+    entry("my app", "folder"),
+    entry("notes.md", "file"),
+  ])
+  server.folders.set("/work/my app", [entry("read me.md", "file")])
+}
+
+test("@../ lists the folder above the project, and picking a file writes its absolute path", async () => {
+  await mount(withParent)
+  await userEvent.keyboard("@../")
+  await expect.poll(optionNames).toEqual(["ivin/", "my app/", "notes.md"])
+
+  await userEvent.keyboard("not")
+  await expect.poll(optionNames).toEqual(["notes.md"])
+  await userEvent.keyboard("{Enter}")
+  await expect.poll(fieldText).toBe("@/work/notes.md ")
+  await expect.element(field()).toHaveFocus()
+})
+
+test("going into a folder above keeps the menu open, and a path with a space is quoted", async () => {
+  await mount(withParent)
+  await userEvent.keyboard("@../my")
+  await expect.poll(optionNames).toEqual(["my app/"])
+  await userEvent.keyboard("{Enter}")
+  await expect.poll(fieldText).toBe('@"../my app/')
+  await expect.poll(optionNames).toEqual(["read me.md"])
+
+  await userEvent.keyboard("{Enter}")
+  await expect.poll(fieldText).toBe('@"/work/my app/read me.md" ')
+})
+
+test("the menu above says it is loading, has no match, and cannot list a missing folder", async () => {
+  let call: { release: () => void } | undefined
+  const server = await mount((fake) => {
+    withParent(fake)
+    call = fake.holdNextCall("file.listOutsideFolder")
+  })
+  await userEvent.keyboard("@../")
+  await expect.element(sheet().getByText("Listing files…")).toBeVisible()
+  call?.release()
+  await expect.poll(optionNames).toHaveLength(3)
+
+  await userEvent.keyboard("zzz")
+  await expect.element(sheet().getByText(/No file or folder matches “@..\/zzz”/)).toBeVisible()
+
+  await userEvent.keyboard("{Backspace}{Backspace}{Backspace}nowhere/")
+  await expect
+    .element(
+      sheet()
+        .getByRole("alert")
+        .getByText(/does not exist/),
+    )
+    .toBeVisible()
+  await userEvent.keyboard("{Enter}")
+  await vi.waitFor(() =>
+    expect(server.sentMessages.map((message) => message.text)).toEqual(["@../nowhere/"]),
+  )
+})
+
+test("a file inside the working folder whose path has a space is quoted too", async () => {
+  await mount((server) => server.folders.set(project, [entry("my notes.md", "file")]))
+  await userEvent.keyboard("@my")
+  await expect.poll(optionNames).toEqual(["my notes.md"])
+  await userEvent.keyboard("{Enter}")
+  await expect.poll(fieldText).toBe('@"my notes.md" ')
+})
+
+test("@../ by keyboard only: move, go into a folder, pick a file, close with Escape, focus stays in the field", async () => {
+  await mount(withParent)
+  await userEvent.keyboard("@../")
+  await expect.poll(optionNames).toEqual(["ivin/", "my app/", "notes.md"])
+  await userEvent.keyboard("{ArrowDown}{Enter}")
+  await expect.poll(fieldText).toBe('@"../my app/')
+  await userEvent.keyboard("{Escape}")
+  await expect.element(sheet()).not.toBeInTheDocument()
+  await expect.element(field()).toHaveFocus()
+})
+
+test("a query that starts with an absolute path or ~/ opens nothing", async () => {
+  await mount(withParent)
+  await userEvent.keyboard("@/work/")
+  await expect.element(sheet()).not.toBeInTheDocument()
+  await userEvent.keyboard(" @~/")
+  await expect.element(sheet()).not.toBeInTheDocument()
+})

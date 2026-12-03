@@ -2,7 +2,12 @@ import { FolderNotListed, PathOutsideWorkingFolder } from "@ivin/contracts/file"
 import { SessionNotFound, WorkingFolderDeleted } from "@ivin/contracts/session"
 import { expect, test } from "vitest"
 import { GitFailed } from "@ivin/contracts/file"
-import { fileListingFailure, folderListingFailure, gitStatusFailure } from "./folder-listing.ts"
+import {
+  fileListingFailure,
+  folderListingFailure,
+  gitStatusFailure,
+  outsideListingFailure,
+} from "./folder-listing.ts"
 
 test("a deleted working folder is its own state, not a failure", () => {
   expect(folderListingFailure(new WorkingFolderDeleted({ sessionId: "s" }), "")).toEqual({
@@ -32,6 +37,24 @@ test("each failure names the folder, and offers a retry only when one can work",
     text: "The folder src could not be listed. Retry.",
     retryable: true,
   })
+})
+
+test("an outside folder that cannot be listed says so, and retries only when that can help", () => {
+  expect(
+    outsideListingFailure(
+      new FolderNotListed({ sessionId: "s", path: "../x/", reason: "missing" }),
+      "../x/",
+    ),
+  ).toEqual({
+    kind: "failed",
+    failure: { text: "The folder ../x/ does not exist.", retryable: false },
+  })
+  expect(
+    outsideListingFailure(
+      new FolderNotListed({ sessionId: "s", path: "../x/", reason: "unreadable" }),
+      "../x/",
+    ),
+  ).toMatchObject({ failure: { retryable: true } })
 })
 
 test("a file listing that fails says why, and offers a retry when one can work", () => {

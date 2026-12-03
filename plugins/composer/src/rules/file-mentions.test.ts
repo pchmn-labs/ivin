@@ -1,5 +1,12 @@
 import { expect, test } from "vitest"
-import { indexMentions, mentionsFor } from "./file-mentions.ts"
+import {
+  indexMentions,
+  mentionsFor,
+  outsideDraftFolder,
+  outsideFolderOf,
+  outsideMentionsFor,
+  quoted,
+} from "./file-mentions.ts"
 
 const index = indexMentions([
   "README.md",
@@ -42,4 +49,34 @@ test("a letter that only appears in the folder's own path does not match inside 
 
 test("a folder that does not exist lists nothing", () => {
   expect(paths("nope/")).toEqual([])
+})
+
+const parent = [
+  { name: "ivin", folder: true },
+  { name: "other app", folder: true },
+  { name: "notes.md", folder: false },
+]
+
+test("a ../ query lists the folder above, and its letters narrow by name", () => {
+  expect(outsideMentionsFor(parent, "../").map((mention) => mention.name)).toEqual([
+    "ivin",
+    "other app",
+    "notes.md",
+  ])
+  expect(outsideMentionsFor(parent, "../no")).toEqual([
+    { name: "notes.md", folder: false, match: [0, 1] },
+  ])
+  expect(outsideMentionsFor(parent, "../ivin/zz")).toEqual([])
+})
+
+test("the folder of a ../ query is what precedes its last slash; the draft's last ../ word wins", () => {
+  expect(outsideFolderOf("../sib/no")).toBe("../sib/")
+  expect(outsideFolderOf("../")).toBe("../")
+  expect(outsideDraftFolder("read @../a/ and @../../b/c")).toBe("../../b/")
+  expect(outsideDraftFolder("see @src/ and me@../x")).toBeNull()
+})
+
+test("a path with a space is quoted", () => {
+  expect(quoted("/Users/me/My Stuff/file")).toBe('"/Users/me/My Stuff/file"')
+  expect(quoted("/Users/me/file")).toBe("/Users/me/file")
 })

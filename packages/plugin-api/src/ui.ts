@@ -68,6 +68,7 @@ import type {
   DraftImage,
   EntryKind,
   FileListing,
+  OutsideListing,
   FolderListing,
   SessionLocationLabel,
   TerminalSize,
@@ -348,6 +349,7 @@ export type {
   DraftImage,
   EntryKind,
   FileListing,
+  OutsideListing,
   FolderListing,
   SessionLocationLabel,
   TerminalSize,
@@ -410,6 +412,7 @@ export const useTrashEntry = () => useHost().useTrashEntry()
 export const useRevealEntry = () => useHost().useRevealEntry()
 export const useAgentCommands = (sessionId: string) => useHost().useAgentCommands(sessionId)
 export const useListFiles = () => useHost().useListFiles()
+export const useListOutsideFolder = () => useHost().useListOutsideFolder()
 export const useFolderChanges = (
   sessionId: string,
   onChange: (paths: ReadonlyArray<string>) => void,
@@ -436,4 +439,5 @@ export const useCloseTerminal = () => useHost().useCloseTerminal()
 export { formatToolInput } from "./format-tool-input.ts"
 export { statusLabel } from "./status-label.ts"
 export { useFileList } from "./use-file-list.ts"
+export { useOutsideFolder } from "./use-outside-folder.ts"
 export { indexFiles, rankFiles, type FileIndex, type RankedFile } from "./rank-files.ts"

@@ -12,7 +12,9 @@ const kindOf = async (folder: string, entry: Dirent): Promise<FolderName["kind"]
 
 const unreadable = (error: unknown) =>
   new FolderUnreadable({
-    reason: (error as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : "unreadable",
+    reason: ["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "")
+      ? "missing"
+      : "unreadable",
   })
 
 const walk = async (root: string, limit: number): Promise<string[]> => {

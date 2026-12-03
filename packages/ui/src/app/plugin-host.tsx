@@ -80,10 +80,12 @@ import { discardChangesAtom } from "../modules/file/atoms/discard-changes.ts"
 import { discardFailure } from "../modules/file/rules/discard-failure.ts"
 import { changeListingFailure } from "../modules/file/rules/change-listing.ts"
 import { listFilesOf } from "../modules/file/atoms/list-files.ts"
+import { listOutsideFolderOf } from "../modules/file/atoms/list-outside-folder.ts"
 import { folderChangesOf } from "../modules/file/atoms/watch-folder.ts"
 import {
   fileListingFailure,
   folderListingFailure,
+  outsideListingFailure,
   gitStatusFailure,
 } from "../modules/file/rules/folder-listing.ts"
 import { copyEntryAtom } from "../modules/file/atoms/copy-entry.ts"
@@ -477,6 +479,22 @@ const host: UiHost = {
         return Exit.isSuccess(exit)
           ? { kind: "listed", ...exit.value }
           : fileListingFailure(Cause.squash(exit.cause))
+      },
+      [registry],
+    )
+  },
+  useListOutsideFolder: () => {
+    const registry = useContext(RegistryContext)
+    return useCallback(
+      async (sessionId, path) => {
+        const atom = listOutsideFolderOf(folderKey(sessionId, path))
+        registry.set(atom, { sessionId, path })
+        const exit = await Effect.runPromiseExit(
+          AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true }),
+        )
+        return Exit.isSuccess(exit)
+          ? { kind: "listed", ...exit.value }
+          : outsideListingFailure(Cause.squash(exit.cause), path)
       },
       [registry],
     )

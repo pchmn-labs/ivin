@@ -86,3 +86,45 @@ export const mentionsFor = (index: MentionIndex, query: string): ReadonlyArray<M
     asMention({ path: folder === "" ? path : `${folder}/${path}`, nameMatch }),
   )
 }
+
+// Only the quoted form (`@"/a b/c"`) reads as one path for the agent when it has a space.
+export const quoted = (path: string) => (/\s/.test(path) ? `"${path}"` : path)
+
+export const startsAtRoot = (query: string) => query.startsWith("/") || query.startsWith("~/")
+
+export const isOutsideQuery = (query: string) => query.startsWith("../")
+
+// What picking a folder puts after `@`: open-quoted when its path holds a space, so the word goes on.
+export const folderInsert = (path: string) => (/\s/.test(path) ? `"${path}` : path)
+
+export const outsideFolderOf = (query: string) => query.slice(0, query.lastIndexOf("/") + 1)
+
+// The folder of the last `@../…` word of the draft, or null when it holds none.
+export const outsideDraftFolder = (text: string): string | null => {
+  const last = [...text.matchAll(/(?:^|\s)@(?:"(\.\.\/[^"\n]*)"?|(\.\.\/\S*))/g)].at(-1)
+  const query = last?.[1] ?? last?.[2]
+  return query === undefined ? null : outsideFolderOf(query)
+}
+
+export interface OutsideEntry {
+  readonly name: string
+  readonly folder: boolean
+}
+
+export interface OutsideMention extends OutsideEntry {
+  readonly match: ReadonlyArray<number>
+}
+
+// `entries` come folders first; the letters after the last slash narrow and rank them by name.
+export const outsideMentionsFor = (
+  entries: ReadonlyArray<OutsideEntry>,
+  query: string,
+): ReadonlyArray<OutsideMention> => {
+  const letters = query.slice(query.lastIndexOf("/") + 1)
+  if (letters === "")
+    return entries.slice(0, MENTION_LIMIT).map((entry) => ({ ...entry, match: [] }))
+  const byName = new Map(entries.map((entry) => [entry.name, entry]))
+  return rankFiles(indexFiles(entries.map((entry) => entry.name)), letters, MENTION_LIMIT).map(
+    ({ path, nameMatch }) => ({ ...byName.get(path)!, match: nameMatch ?? [] }),
+  )
+}

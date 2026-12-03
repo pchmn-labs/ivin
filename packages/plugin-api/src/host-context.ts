@@ -56,6 +56,14 @@ export type FileListing =
   | { readonly kind: "deleted" }
   | { readonly kind: "failed"; readonly failure: ActionFailure }
 
+export type OutsideListing =
+  | {
+      readonly kind: "listed"
+      readonly folder: string
+      readonly entries: ReadonlyArray<FolderEntry>
+    }
+  | { readonly kind: "failed"; readonly failure: ActionFailure }
+
 // `deleted`: the session's working folder no longer exists. `repositories`: in a working folder of
 // several repositories, their names, which each change's path starts with.
 export type ChangeListing =
@@ -267,6 +275,8 @@ export interface UiHost {
   }
   // Every file of the session's working folder that git does not ignore; `paths` as above.
   readonly useListFiles: () => (sessionId: string) => Promise<FileListing>
+  // One level of any folder, `path` relative to the session's project folder (`../`, `../sibling`).
+  readonly useListOutsideFolder: () => (sessionId: string, path: string) => Promise<OutsideListing>
   // Runs `onChange` with the paths changed on disk while mounted; none when only git's state changed.
   readonly useFolderChanges: (
     sessionId: string,

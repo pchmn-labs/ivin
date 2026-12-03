@@ -61,3 +61,21 @@ test("a picked folder keeps its trailing slash and gets no space after", () => {
     "@packages/",
   )
 })
+
+test("a quoted word runs over spaces to its closing quote, and the query leaves the quote out", () => {
+  expect(completionWord('read @"my dir/re', 16, "@", false)).toEqual({
+    start: 5,
+    end: 16,
+    query: "my dir/re",
+  })
+  expect(completionWord('@"my dir/a" and more', 6, "@", false)).toEqual({
+    start: 0,
+    end: 11,
+    query: "my dir/a",
+  })
+  expect(completionWord('@"done" then @x', 15, "@", false)).toEqual({
+    start: 13,
+    end: 15,
+    query: "x",
+  })
+})

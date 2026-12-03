@@ -1,5 +1,5 @@
 import type { FolderNotListed } from "@ivin/contracts/file"
-import type { ActionFailure, FileListing, FolderListing } from "@ivin/plugin-api/ui"
+import type { ActionFailure, FileListing, FolderListing, OutsideListing } from "@ivin/plugin-api/ui"
 import { errorTag } from "../../../shared/rules/error-tag.ts"
 
 const failed = (text: string, retryable: boolean): Extract<FileListing, { kind: "failed" }> => ({
@@ -25,6 +25,24 @@ export const folderListingFailure = (error: unknown, path: string): FolderListin
         : failed(`${folder} could not be read. Check its permissions, then retry.`, true)
     default:
       return failed(`${folder} could not be listed. Retry.`, true)
+  }
+}
+
+export const outsideListingFailure = (error: unknown, path: string): OutsideListing => {
+  const folder = `The folder ${path}`
+  const failure = (text: string, retryable: boolean): OutsideListing => ({
+    kind: "failed",
+    failure: { text, retryable },
+  })
+  switch (errorTag(error)) {
+    case "SessionNotFound":
+      return failure("This session no longer exists, so its files cannot be listed.", false)
+    case "FolderNotListed":
+      return (error as FolderNotListed).reason === "missing"
+        ? failure(`${folder} does not exist.`, false)
+        : failure(`${folder} could not be read. Check its permissions, then retry.`, true)
+    default:
+      return failure(`${folder} could not be listed. Retry.`, true)
   }
 }
 

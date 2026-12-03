@@ -28,6 +28,7 @@ import { layerSharedFolderWatch } from "../modules/file/usecases/shared-folder-w
 import { layerChangeFeed } from "../modules/file/usecases/change-feed.ts"
 import { watchFolder } from "../modules/file/usecases/watch-folder.ts"
 import { listFolder } from "../modules/file/usecases/list-folder.ts"
+import { listOutsideFolder } from "../modules/file/usecases/list-outside-folder.ts"
 import { readFile } from "../modules/file/usecases/read-file.ts"
 import { readOutsideFile } from "../modules/file/usecases/read-outside-file.ts"
 import { listChanges } from "../modules/file/usecases/list-changes.ts"
@@ -361,6 +362,7 @@ export const handlers = Rpcs.toLayer(
       "languageServer.show": ({ serverId, viewId, shown }) =>
         Effect.flatMap(LanguageServers, (servers) => servers.show(serverId, viewId, shown)),
       "file.listFolder": ({ sessionId, path }) => listFolder(sessionId, path),
+      "file.listOutsideFolder": ({ sessionId, path }) => listOutsideFolder(sessionId, path),
       "file.readFile": ({ sessionId, path }) => readFile(sessionId, path),
       "file.readOutsideFile": ({ sessionId, path }) => readOutsideFile(sessionId, path),
       "file.listFiles": ({ sessionId }) => listFiles(sessionId),

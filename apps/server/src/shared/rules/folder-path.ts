@@ -7,3 +7,12 @@ export const relativeNames = (path: string): ReadonlyArray<string> | null => {
 
 export const isWithin = (folder: string, path: string): boolean =>
   path === folder || path.startsWith(folder.endsWith("/") ? folder : `${folder}/`)
+
+export const resolveFrom = (base: string, path: string): string => {
+  const names: string[] = []
+  for (const name of `${base}/${path}`.split("/")) {
+    if (name === "..") names.pop()
+    else if (name !== "" && name !== ".") names.push(name)
+  }
+  return `/${names.join("/")}`
+}

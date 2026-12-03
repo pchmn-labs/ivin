@@ -196,7 +196,7 @@ export interface FakeServer {
     readonly release: () => void
     readonly fail: () => void
   }
-  // What `file.listFolder` lists, by absolute folder path; a session whose working folder is
+  // What `file.listFolder` and `file.listOutsideFolder` list, by absolute folder path; a session whose working folder is
   // missing here has had it deleted.
   readonly folders: Map<string, ReadonlyArray<FolderEntry>>
   readonly listedFolders: ReadonlyArray<string>
@@ -1335,6 +1335,26 @@ export const makeFakeServer = (
           return entries === undefined
             ? Effect.fail(new FolderNotListed({ sessionId, path, reason: "missing" }))
             : Effect.succeed(entries)
+        },
+      ),
+    "file.listOutsideFolder": ({ sessionId, path }: { sessionId: string; path: string }) =>
+      Effect.suspend(
+        (): Effect.Effect<
+          { folder: string; entries: ReadonlyArray<FolderEntry> },
+          SessionNotFound | FolderNotListed
+        > => {
+          const session = sessions.get(sessionId)
+          if (session === undefined) return Effect.fail(new SessionNotFound({ sessionId }))
+          const names: Array<string> = []
+          for (const name of `${session.projectPath}/${path}`.split("/")) {
+            if (name === "..") names.pop()
+            else if (name !== "" && name !== ".") names.push(name)
+          }
+          const folder = `/${names.join("/")}`
+          const entries = folders.get(folder)
+          return entries === undefined
+            ? Effect.fail(new FolderNotListed({ sessionId, path, reason: "missing" }))
+            : Effect.succeed({ folder, entries })
         },
       ),
     // Answers a path of `files` that its folder in `folders` names, or a path of `folders`.
