@@ -33,9 +33,9 @@ test("the user messages that open a turn list with the start of their text and o
     },
   )
 
-  expect(listed.map(({ id, answer }) => ({ id, answer }))).toEqual([
-    { id: "m1", answer: "Done" },
-    { id: "m3", answer: null },
+  expect(listed.map(({ id, lastAgentMessage }) => ({ id, lastAgentMessage }))).toEqual([
+    { id: "m1", lastAgentMessage: "Done" },
+    { id: "m3", lastAgentMessage: null },
   ])
   expect(listed[0]!.position).toBeLessThan(listed[1]!.position)
   expect(listed[1]!.text).toBe(`see [Pasted text] and ${"x".repeat(400)}`.slice(0, 300))

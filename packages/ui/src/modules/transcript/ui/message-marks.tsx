@@ -9,19 +9,20 @@ import "./message-marks.css"
 const COLUMN_SHARE = 0.7
 const MAX_PITCH = 12
 
+// Several messages share a mark once their marks no longer fit the column.
 export function MessageMarks({
-  marks,
+  messages,
   litId,
   loadingId,
   failed,
   onJump,
   onRetry,
 }: {
-  marks: ReadonlyArray<UserMessageEntry>
+  messages: ReadonlyArray<UserMessageEntry>
   litId: string | undefined
   loadingId: string | undefined
   failed: boolean
-  onJump: (mark: UserMessageEntry) => void
+  onJump: (message: UserMessageEntry) => void
   onRetry: () => void
 }) {
   const id = useId()
@@ -37,13 +38,13 @@ export function MessageMarks({
     resizes.current.observe(slot)
   }, [])
 
-  const labels = useMemo(() => marks.map((mark) => plainText(mark.text)), [marks])
-  const count = marks.length
-  const drawn = markCount(count, Math.min(count * MAX_PITCH, room))
-  const lit = marks.findIndex((mark) => mark.id === litId)
-  const loading = marks.findIndex((mark) => mark.id === loadingId)
+  const labels = useMemo(() => messages.map((message) => plainText(message.text)), [messages])
+  const count = messages.length
+  const marks = markCount(count, Math.min(count * MAX_PITCH, room))
+  const lit = messages.findIndex((message) => message.id === litId)
+  const loading = messages.findIndex((message) => message.id === loadingId)
   const active = hovered ?? keyed
-  const activeMark = active === null ? null : markOf(active, count, drawn)
+  const activeMark = active === null ? null : markOf(active, count, marks)
 
   const messageUnder = (clientY: number) => {
     const box = column.current!.getBoundingClientRect()
@@ -58,10 +59,10 @@ export function MessageMarks({
         role="listbox"
         tabIndex={0}
         aria-label="Jump to a message"
-        aria-activedescendant={keyed === null ? undefined : `${id}-${markOf(keyed, count, drawn)}`}
+        aria-activedescendant={keyed === null ? undefined : `${id}-${markOf(keyed, count, marks)}`}
         onPointerMove={(event) => setHovered(messageUnder(event.clientY))}
         onPointerLeave={() => setHovered(null)}
-        onClick={(event) => onJump(marks[messageUnder(event.clientY)]!)}
+        onClick={(event) => onJump(messages[messageUnder(event.clientY)]!)}
         onBlur={() => setKeyed(null)}
         onKeyDown={(event) => {
           if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -70,7 +71,7 @@ export function MessageMarks({
             setKeyed(Math.max(0, Math.min(count - 1, from + (event.key === "ArrowDown" ? 1 : -1))))
           } else if (event.key === "Enter" && keyed !== null) {
             event.preventDefault()
-            onJump(marks[keyed]!)
+            onJump(messages[keyed]!)
           } else if (event.key === "Escape" && keyed !== null) {
             // Closing the card must not also stop the agent.
             event.preventDefault()
@@ -78,22 +79,22 @@ export function MessageMarks({
           }
         }}
       >
-        {Array.from({ length: drawn }, (_, at) => {
-          const first = Math.ceil((at * count) / drawn)
+        {Array.from({ length: marks }, (_, at) => {
+          const first = Math.ceil((at * count) / marks)
           const distance = activeMark === null ? null : Math.abs(at - activeMark)
           return (
             <Mark
               key={at}
               id={`${id}-${at}`}
               label={labels[first]!}
-              lit={lit !== -1 && markOf(lit, count, drawn) === at}
+              lit={lit !== -1 && markOf(lit, count, marks) === at}
               near={distance !== null && distance <= 2 ? distance : undefined}
-              loading={loading !== -1 && markOf(loading, count, drawn) === at}
+              loading={loading !== -1 && markOf(loading, count, marks) === at}
               card={
                 at === activeMark && !failed ? (
                   <MarkCard
-                    mark={marks[active!]!}
-                    below={at < drawn / 2}
+                    message={messages[active!]!}
+                    below={at < marks / 2}
                     byKeyboard={hovered === null}
                   />
                 ) : null
@@ -144,11 +145,11 @@ const Mark = memo(function Mark({
 })
 
 function MarkCard({
-  mark,
+  message,
   below,
   byKeyboard,
 }: {
-  mark: UserMessageEntry
+  message: UserMessageEntry
   below: boolean
   byKeyboard: boolean
 }) {
@@ -159,11 +160,11 @@ function MarkCard({
       data-testid="message-card"
       aria-hidden="true"
     >
-      <p className="iv-message-marks__bubble">{plainText(mark.text)}</p>
-      {mark.answer === null ? (
+      <p className="iv-message-marks__bubble">{plainText(message.text)}</p>
+      {message.lastAgentMessage === null ? (
         <p className="iv-message-marks__none">No answer yet</p>
       ) : (
-        <p className="iv-message-marks__answer">{plainText(mark.answer)}</p>
+        <p className="iv-message-marks__answer">{plainText(message.lastAgentMessage)}</p>
       )}
       {byKeyboard && (
         <KeyHints

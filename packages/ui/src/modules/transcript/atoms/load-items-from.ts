@@ -3,7 +3,7 @@ import { Atom } from "effect/reactivity"
 import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
 import { transcriptOf } from "./get-items.ts"
 
-// Loads every item from `position` up to the oldest one loaded, so the list stays one run of items.
+// Loads every item from `position` up to the oldest one loaded.
 export const loadItemsFromAtom = serverRuntime.fn<{
   readonly sessionId: string
   readonly position: number

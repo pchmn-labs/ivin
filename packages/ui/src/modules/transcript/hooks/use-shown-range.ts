@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from "react"
 
 interface ShownRange {
+  // Virtuoso's index, which stays the row's when rows are prepended.
   readonly top: number
   readonly atBottom: boolean
 }

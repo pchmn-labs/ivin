@@ -115,7 +115,7 @@ export function TranscriptView({
         context={{ sessionId, background, folderLineDue, folderLineId }}
         rangeChanged={(range) => {
           loadBefore.rangeChanged(range)
-          shownRange.setTop(range.startIndex - firstIndex)
+          shownRange.setTop(range.startIndex)
         }}
         atBottomStateChange={shownRange.setAtBottom}
         startReached={loadBefore.startReached}
@@ -129,6 +129,7 @@ export function TranscriptView({
         range={shownRange}
         list={save.list}
         following={following}
+        firstIndex={firstIndex}
       />
     </div>
   )

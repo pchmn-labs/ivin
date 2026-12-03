@@ -14,9 +14,14 @@ export const userMessageEntries = (
   for (const item of items) {
     if (item.type !== "message") continue
     if (item.role === "user" && !item.steer)
-      entries.push({ id: item.id, position: item.position, text: preview(item.text), answer: null })
+      entries.push({
+        id: item.id,
+        position: item.position,
+        text: preview(item.text),
+        lastAgentMessage: null,
+      })
     else if (item.role === "assistant" && entries.length > 0)
-      entries[entries.length - 1] = { ...entries.at(-1)!, answer: preview(item.text) }
+      entries[entries.length - 1] = { ...entries.at(-1)!, lastAgentMessage: preview(item.text) }
   }
   return entries
 }

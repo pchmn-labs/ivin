@@ -1,5 +1,6 @@
 import { withPastedLabels } from "@ivin/contracts/pasted-text"
 import type { TranscriptItem, UserMessageEntry } from "@ivin/contracts/transcript"
+import { withoutImageMarkers } from "./message-parts.ts"
 
 // The server's list, as of when the transcript opened, then the loaded items, which hold every later change.
 export const messageMarks = (
@@ -15,16 +16,19 @@ export const messageMarks = (
         id: item.id,
         position: item.position,
         text: withPastedLabels(item.text),
-        answer: null,
+        lastAgentMessage: null,
       })
     else if (item.role === "assistant" && marks.length > 0)
-      marks[marks.length - 1] = { ...marks.at(-1)!, answer: item.text }
+      marks[marks.length - 1] = { ...marks.at(-1)!, lastAgentMessage: item.text }
   }
   return marks
 }
 
 const sameMark = (a: UserMessageEntry, b: UserMessageEntry) =>
-  a.id === b.id && a.position === b.position && a.text === b.text && a.answer === b.answer
+  a.id === b.id &&
+  a.position === b.position &&
+  a.text === b.text &&
+  a.lastAgentMessage === b.lastAgentMessage
 
 // Keeps the previous marks, and the previous list, where nothing changed, so the column redraws only what did.
 export const stableMarks = (
@@ -57,7 +61,6 @@ export const messageAtRow = (
 // Below this gap between marks, neighbouring messages share one; keep in step with message-marks.css.
 const MIN_PITCH = 6
 
-// How many marks a column `height` px tall draws for `count` messages.
 export const markCount = (count: number, height: number) =>
   count * MIN_PITCH <= height ? count : Math.max(1, Math.floor(height / MIN_PITCH))
 
@@ -69,7 +72,7 @@ export const messageAt = (fraction: number, count: number) =>
   Math.max(0, Math.min(count - 1, Math.floor(fraction * count)))
 
 export const plainText = (text: string) =>
-  text
+  withoutImageMarkers(text)
     .replace(/^#+\s+/gm, "")
     .replace(/\*\*|__|`/g, "")
     .replace(/\s+/g, " ")

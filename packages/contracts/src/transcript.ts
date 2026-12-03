@@ -477,13 +477,12 @@ export const TranscriptItem = Schema.Union([
 ])
 export type TranscriptItem = typeof TranscriptItem.Type
 
-// A user message that opens a turn, with the start of its text.
 export const UserMessageEntry = Schema.Struct({
   id: Schema.String,
   position: Schema.Int,
   text: Schema.String,
-  // The start of the turn's last message from the agent; null while it has none.
-  answer: Schema.NullOr(Schema.String),
+  // The start of the agent's last message in the turn; null while it has none.
+  lastAgentMessage: Schema.NullOr(Schema.String),
 })
 export type UserMessageEntry = typeof UserMessageEntry.Type
 

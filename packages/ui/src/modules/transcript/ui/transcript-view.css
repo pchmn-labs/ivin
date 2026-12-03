@@ -6,6 +6,7 @@
   --iv-text-mono: 13px;
   position: absolute;
   inset: 0;
+  container: iv-transcript / inline-size;
   color: var(--iv-text-prose);
   font-size: var(--iv-text-md);
   line-height: var(--iv-text-md-lh);

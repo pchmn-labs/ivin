@@ -22,10 +22,10 @@ function KeptTranscript() {
   return null
 }
 
-const view = (server: ReturnType<typeof makeFakeServer>, shown = true) => (
+const view = (server: ReturnType<typeof makeFakeServer>, shown = true, width = 1000) => (
   <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
     <KeptTranscript />
-    <div style={{ position: "relative", height: 800 }}>
+    <div style={{ position: "relative", height: 800, width }}>
       <PluginsProvider plugins={builtinPlugins}>
         {shown && <TranscriptView sessionId="s1" />}
       </PluginsProvider>
@@ -80,6 +80,29 @@ test("clicking the mark of a loaded message scrolls to it, and the lit mark foll
   await expect.poll(litMark).toBe("question 2")
   await page.getByTestId("transcript").wheel({ delta: { y: 10_000 } })
   await expect.poll(litMark).toBe("question 18")
+})
+
+test("the lit mark stays on the message at the top when an older page loads above it", async () => {
+  const server = makeFakeServer()
+  server.seedItems("s1", turns())
+  await openedAfterTabSwitch(server)
+  const pages = server.callsOf("transcript.getItems")
+
+  scroller().dispatchEvent(new WheelEvent("wheel", { deltaY: -100 }))
+  scroller().scrollTop = 0
+  await vi.waitFor(() => expect(server.callsOf("transcript.getItems")).toBeGreaterThan(pages))
+  await expect.element(inTranscript("answer 38")).toBeInTheDocument()
+
+  // The question of the first row still in view: "answer 2t" belongs to "question 2t".
+  const atTop = () => {
+    const top = scroller().getBoundingClientRect().top
+    const row = [...scroller().querySelectorAll("[data-index]")].find(
+      (element) => element.getBoundingClientRect().bottom > top,
+    )
+    return row?.textContent?.match(/(?:question|answer) \d+/)?.[0].replace("answer", "question")
+  }
+  await expect.poll(atTop).toBeDefined()
+  await expect.poll(() => litMark() === atTop()).toBe(true)
 })
 
 test("a jump whose page fails to load says so beside the column and leaves the transcript where it was, and Retry jumps", async () => {
@@ -144,4 +167,30 @@ test("the column shows from the session's second user message", async () => {
   server.pushItem(userMessage(2))
 
   await expect.poll(() => marks().all().length).toBe(2)
+})
+
+test("in a transcript narrower than 960px the column hides until the pointer or the focus is on it", async () => {
+  const server = makeFakeServer()
+  server.seedItems("s1", turns(10))
+  await render(view(server, true, 700))
+  await expect.poll(() => marks().all().length).toBe(10)
+  const opacity = () => getComputedStyle(page.getByTestId("message-marks").element()).opacity
+
+  await page.getByTestId("transcript").hover()
+  await expect.poll(opacity).toBe("0")
+  await page.getByRole("listbox", { name: "Jump to a message" }).hover()
+  await expect.poll(opacity).toBe("1")
+  await page.getByTestId("transcript").hover()
+  await expect.poll(opacity).toBe("0")
+  page.getByRole("listbox", { name: "Jump to a message" }).element().focus()
+  await expect.poll(opacity).toBe("1")
+})
+
+test("in a transcript of 960px or more the column stays in view", async () => {
+  const server = makeFakeServer()
+  server.seedItems("s1", turns(10))
+  await render(view(server, true, 960))
+  await expect.poll(() => marks().all().length).toBe(10)
+
+  expect(getComputedStyle(page.getByTestId("message-marks").element()).opacity).toBe("1")
 })

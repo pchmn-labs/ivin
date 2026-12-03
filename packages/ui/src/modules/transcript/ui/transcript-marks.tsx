@@ -12,12 +12,14 @@ export function TranscriptMarks({
   range,
   list,
   following,
+  firstIndex,
 }: {
   sessionId: string
   rowIds: ReadonlyArray<string>
   range: ShownRangeStore
   list: React.RefObject<VirtuosoHandle | null>
   following: React.RefObject<boolean>
+  firstIndex: number
 }) {
   const marks = useAtomValue(messageMarksOf(sessionId))
   const { top, atBottom } = useShownRange(range)
@@ -30,8 +32,8 @@ export function TranscriptMarks({
   if (marks.length < 2) return null
   return (
     <MessageMarks
-      marks={marks}
-      litId={atBottom ? marks.at(-1)!.id : messageAtRow(marks, rowIds, top)}
+      messages={marks}
+      litId={atBottom ? marks.at(-1)!.id : messageAtRow(marks, rowIds, top - firstIndex)}
       loadingId={loadingId}
       failed={failed}
       onJump={jump}

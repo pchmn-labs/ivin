@@ -77,7 +77,6 @@ import type {
   TranscriptItem,
   TranscriptItemChange,
   RunOption,
-  UserMessageEntry,
 } from "@ivin/contracts/transcript"
 import {
   type Branch,
@@ -103,6 +102,7 @@ import {
   withSubViewOpen,
 } from "../modules/tab/rules/sub-views.ts"
 import { isSubagentStep } from "../modules/transcript/rules/turns.ts"
+import { messageMarks } from "../modules/transcript/rules/message-marks.ts"
 import { ServerClient } from "./server-client.ts"
 
 export interface FakeServer {
@@ -1895,17 +1895,7 @@ export const makeFakeServer = (
         ),
       ),
     "transcript.listUserMessages": ({ sessionId }: { sessionId: string }) =>
-      Effect.sync(() => {
-        const entries: Array<UserMessageEntry> = []
-        for (const item of itemsOf(sessionId)) {
-          if (item.type !== "message" || item.parentToolCallId !== undefined) continue
-          if (item.role === "user" && !item.steer)
-            entries.push({ id: item.id, position: item.position, text: item.text, answer: null })
-          else if (item.role === "assistant" && entries.length > 0)
-            entries[entries.length - 1] = { ...entries.at(-1)!, answer: item.text }
-        }
-        return entries
-      }),
+      Effect.sync(() => messageMarks([], itemsOf(sessionId))),
     "transcript.getImageSpace": (selection: ImageSelection) =>
       Effect.sync(() => spaceOf(selectedImages(selection))),
     "transcript.deleteImages": (selection: ImageSelection) =>
