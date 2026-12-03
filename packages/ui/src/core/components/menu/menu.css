@@ -6,7 +6,7 @@
   background: var(--iv-bg-raised);
   box-shadow: var(--iv-shadow-overlay);
   outline: none;
-  max-height: min(360px, var(--available-height));
+  max-height: var(--available-height);
   overflow-y: auto;
   transform-origin: var(--transform-origin);
   transition:
