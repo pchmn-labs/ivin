@@ -173,6 +173,7 @@ const lazyIcons = {
   "arrows-left-right": lazyGlyph(
     () => import("@phosphor-icons/core/assets/regular/arrows-left-right.svg?raw"),
   ),
+  funnel: lazyGlyph(() => import("@phosphor-icons/core/assets/regular/funnel-simple.svg?raw")),
   "panel-bottom": lazyGlyph(
     () => import("@phosphor-icons/core/assets/regular/square-half-bottom.svg?raw"),
   ),

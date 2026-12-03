@@ -84,12 +84,16 @@ export interface ShownLines {
   readonly end: number
   // A new value shows the lines again, even the same ones.
   readonly request: number
+  // Selects this part of the `start` line, in characters from its start, instead of the lines.
+  readonly match?: { readonly start: number; readonly end: number }
 }
 
-const showLines = (editor: EditorView, { start, end }: ShownLines) => {
+const showLines = (editor: EditorView, { start, end, match }: ShownLines) => {
   const { doc } = editor.state
-  const from = doc.line(Math.min(Math.max(start, 1), doc.lines)).from
-  const to = doc.line(Math.min(Math.max(end, 1), doc.lines)).to
+  const first = doc.line(Math.min(Math.max(start, 1), doc.lines))
+  const last = doc.line(Math.min(Math.max(end, 1), doc.lines))
+  const from = match === undefined ? first.from : Math.min(first.from + match.start, first.to)
+  const to = match === undefined ? last.to : Math.min(first.from + match.end, first.to)
   editor.dispatch({
     selection: EditorSelection.range(from, to),
     effects: EditorView.scrollIntoView(from, { y: "center" }),

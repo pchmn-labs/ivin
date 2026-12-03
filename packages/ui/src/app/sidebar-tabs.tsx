@@ -25,6 +25,8 @@ export function SidebarTabs() {
   useEffect(() => {
     if (focusRequest === handledRequest.current) return
     handledRequest.current = focusRequest
+    // The panel may have focused one of its own fields as it showed, such as a search it opened.
+    if (content.current?.contains(document.activeElement)) return
     const focusFirstTarget = () => {
       for (const selector of FOCUS_TARGETS) {
         const target = content.current?.querySelector<HTMLElement>(selector)

@@ -14,6 +14,8 @@ export const activate = defineUi((ctx) => {
     remembered: new Map(),
     collapseAll: new Set(),
     openGoToFile: new Set(),
+    openSearch: new Set(),
+    searchRequested: false,
     clipboard: null,
     handledReveal: 0,
   }
@@ -42,6 +44,15 @@ export const activate = defineUi((ctx) => {
     run: () => state.openGoToFile.forEach((run) => run()),
   })
   ctx.keybindings.add({ key: "mod+p", command: "files.goToFile" })
+  ctx.commands.register("files.searchText", {
+    title: "Search in files",
+    run: () => {
+      state.searchRequested = true
+      ctx.sidebar.showPanel("panel")
+      state.openSearch.forEach((run) => run())
+    },
+  })
+  ctx.keybindings.add({ key: "mod+shift+f", command: "files.searchText" })
   // Each runs on the Files tree's selection, handled while the tree has the focus.
   const treeCommands: ReadonlyArray<readonly [string, string, string | null]> = [
     ["files.newFile", "New file", null],

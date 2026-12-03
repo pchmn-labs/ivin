@@ -27,6 +27,7 @@ import { readGitStatus } from "../modules/file/usecases/read-git-status.ts"
 import { layerSharedFolderWatch } from "../modules/file/usecases/shared-folder-watch.ts"
 import { layerChangeFeed } from "../modules/file/usecases/change-feed.ts"
 import { watchFolder } from "../modules/file/usecases/watch-folder.ts"
+import { searchText } from "../modules/file/usecases/search-text.ts"
 import { listFolder } from "../modules/file/usecases/list-folder.ts"
 import { listOutsideFolder } from "../modules/file/usecases/list-outside-folder.ts"
 import { readFile } from "../modules/file/usecases/read-file.ts"
@@ -377,6 +378,7 @@ export const handlers = Rpcs.toLayer(
       "file.readCommittedDiff": ({ sessionId, path }) => readCommittedDiff(sessionId, path),
       "file.discardChanges": ({ sessionId, paths }) => discardChanges(sessionId, paths),
       "file.watch": ({ sessionId }) => watchFolder(sessionId),
+      "file.searchText": ({ sessionId, query }) => searchText(sessionId, query),
       "file.writeFile": ({ sessionId, path, text, expectedVersion }) =>
         writeFile(sessionId, path, text, expectedVersion),
       "file.createFile": ({ sessionId, path }) => createFile(sessionId, path),

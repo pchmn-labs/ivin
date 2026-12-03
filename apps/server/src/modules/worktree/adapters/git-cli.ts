@@ -1,8 +1,8 @@
 import type { Change } from "@ivin/contracts/file"
 import { parseChanges } from "../rules/changes.ts"
 import { parseGitStatus } from "../rules/git-status.ts"
-import { Context, Effect, Layer } from "effect"
-import { execFile } from "node:child_process"
+import { Cause, Context, Effect, Layer, Queue, Stream } from "effect"
+import { execFile, spawn } from "node:child_process"
 import { realpathSync } from "node:fs"
 import {
   parseBranches,
@@ -11,6 +11,7 @@ import {
   parseWorktreeList,
   underOpenedPath,
 } from "../rules/git-output.ts"
+import { type GrepMatch, lacksPerlRegex, MATCH_COLOR, parseGrepLine } from "../rules/grep-output.ts"
 import { ProjectTrust } from "../../project/usecases/project-trust.ts"
 import {
   LoginShellPath,
@@ -19,7 +20,7 @@ import {
 import { commandOf, withOverrides } from "../rules/git-overrides.ts"
 import { type GitTimeLimit, timeLimitOf } from "../rules/git-time-limit.ts"
 import { hasOwnCommits, isSquashMerged, mergeAddsNothing } from "../rules/merge-state.ts"
-import { type CommitRange, Git, GitError } from "../usecases/git.ts"
+import { type CommitRange, Git, GitError, type GrepRequest } from "../usecases/git.ts"
 
 interface ExecFailure {
   readonly stderr?: string
@@ -53,12 +54,7 @@ const runGit = (
   } = {},
 ) =>
   Effect.gen(function* () {
-    if (!(yield* (yield* ProjectTrust).isTrusted(cwd)))
-      return yield* new GitError({
-        message: `${cwd}${NO_TRUSTED_PROJECT}`,
-      })
-    // git hooks and filters run programs found on the login shell's PATH.
-    yield* (yield* LoginShellPath).ready
+    yield* readyToRun(cwd)
     const limit = (yield* TimeLimits)[timeLimitOf(args)]
     // Interrupting spawnGit kills the child.
     return yield* spawnGit(cwd, args, input, maxBuffer, succeedsOn).pipe(
@@ -72,6 +68,16 @@ const runGit = (
           ),
       }),
     )
+  })
+
+const readyToRun = (cwd: string) =>
+  Effect.gen(function* () {
+    if (!(yield* (yield* ProjectTrust).isTrusted(cwd)))
+      return yield* new GitError({
+        message: `${cwd}${NO_TRUSTED_PROJECT}`,
+      })
+    // git hooks and filters run programs found on the login shell's PATH.
+    yield* (yield* LoginShellPath).ready
   })
 
 const NO_TRUSTED_PROJECT = " is in no trusted project, so ivin runs no git command in it."
@@ -105,6 +111,91 @@ const spawnGit = (
     if (input !== undefined) child.stdin?.end(input)
     // Not execFile's `signal`: aborting a spawn that failed, such as on a missing cwd, kills our process group.
     signal.addEventListener("abort", () => child.pid !== undefined && child.kill(), { once: true })
+  })
+
+// A repository's own grep settings must not change the output parsed.
+const GREP_SETTINGS = [
+  ...["filename", "linenumber", "separator", "column", "function", "selected", "context"].map(
+    (slot) => `color.grep.${slot}=`,
+  ),
+  `color.grep.match=${MATCH_COLOR}`,
+  "grep.column=false",
+  "grep.fullName=false",
+  "grep.lineNumber=true",
+].flatMap((setting) => ["-c", setting])
+
+const grepArgs = (request: GrepRequest, inRepository: boolean, regex: "-P" | "-E") => [
+  ...GREP_SETTINGS,
+  "grep",
+  ...(inRepository ? ["--untracked"] : ["--no-index"]),
+  ...(request.ignored ? (inRepository ? ["--no-exclude-standard"] : []) : ["--exclude-standard"]),
+  "-n",
+  "-I",
+  "--null",
+  "--color=always",
+  ...(request.matchCase ? [] : ["-i"]),
+  ...(request.wholeWord ? ["-w"] : []),
+  request.regex ? regex : "-F",
+  "-e",
+  request.pattern,
+  "--",
+  ...request.pathspecs,
+]
+
+const STDERR_LIMIT = 64 << 10
+
+const grepStream = (cwd: string, args: readonly string[]) =>
+  Stream.callback<ReadonlyArray<GrepMatch>, GitError>((queue) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        const child = spawn("git", withOverrides(args), {
+          cwd,
+          env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+          stdio: ["ignore", "pipe", "pipe"],
+        })
+        let rest = ""
+        let stderr = ""
+        const offer = (records: ReadonlyArray<string>) => {
+          const matches = records.flatMap((record) => parseGrepLine(record) ?? [])
+          if (matches.length > 0) Queue.offerUnsafe(queue, matches)
+        }
+        child.stdout.setEncoding("utf8")
+        child.stdout.on("data", (chunk: string) => {
+          const records = (rest + chunk).split("\n")
+          rest = records.pop() ?? ""
+          offer(records)
+        })
+        child.stderr.setEncoding("utf8")
+        child.stderr.on("data", (chunk: string) => {
+          if (stderr.length < STDERR_LIMIT) stderr += chunk
+        })
+        child.on("error", (error) =>
+          Queue.failCauseUnsafe(queue, Cause.fail(new GitError({ message: error.message }))),
+        )
+        // grep exits 1 when no line matches.
+        child.on("close", (code) => {
+          offer([rest])
+          if (code === 0 || code === 1) return Queue.endUnsafe(queue)
+          const message = stderr.trim() || `git grep exited with ${code ?? "a signal"}`
+          Queue.failCauseUnsafe(queue, Cause.fail(new GitError({ message })))
+        })
+        return child
+      }),
+      (child) => Effect.sync(() => child.exitCode === null && child.kill()),
+    ),
+  )
+
+const grep = (folder: string, request: GrepRequest) =>
+  Effect.gen(function* () {
+    yield* readyToRun(folder)
+    const inRepository = (yield* prefixInRepository(folder)) !== null
+    return grepStream(folder, grepArgs(request, inRepository, "-P")).pipe(
+      // A git built without PCRE takes POSIX extended expressions instead.
+      Stream.catchIf(
+        (error) => request.regex && lacksPerlRegex(error.message),
+        () => grepStream(folder, grepArgs(request, inRepository, "-E")),
+      ),
+    )
   })
 
 const git = (cwd: string, args: readonly string[], input?: string) =>
@@ -361,6 +452,7 @@ const methods: Untrusted = {
       const deleted = new Set((yield* git(folder, ["ls-files", "-z", "--deleted"])).split("\0"))
       return listed.split("\0").filter((path) => path !== "" && !deleted.has(path))
     }).pipe(Effect.catch(nullOutsideRepository)),
+  grep,
   listChanges,
   diffOf,
   tips: (folder) =>

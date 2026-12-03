@@ -198,6 +198,51 @@ export class GitFailed extends Schema.TaggedError<GitFailed>()("GitFailed", {
   gitMessage: Schema.String,
 }) {}
 
+export const TEXT_SEARCH_LIMIT = 500
+
+// `include` and `exclude`: globs; one with no `/` matches a name at any depth, and its folder's files.
+// `ignored`: searches what git ignores too.
+export const TextSearchQuery = Schema.Struct({
+  text: Schema.String,
+  matchCase: Schema.Boolean,
+  wholeWord: Schema.Boolean,
+  regex: Schema.Boolean,
+  include: Schema.Array(Schema.String),
+  exclude: Schema.Array(Schema.String),
+  ignored: Schema.Boolean,
+})
+export type TextSearchQuery = typeof TextSearchQuery.Type
+
+// `text`: the line, or a part of it around its first match when it is long, starting at the
+// `offset`-th character. `matches`: each match's start and end in `text`.
+export const TextSearchLine = Schema.Struct({
+  line: Schema.Number,
+  text: Schema.String,
+  offset: Schema.Number,
+  matches: Schema.Array(Schema.Tuple([Schema.Number, Schema.Number])),
+})
+export type TextSearchLine = typeof TextSearchLine.Type
+
+export const TextSearchFile = Schema.Struct({
+  path: Schema.String,
+  lines: Schema.Array(TextSearchLine),
+})
+export type TextSearchFile = typeof TextSearchFile.Type
+
+// `files`: the next files found, each whole. `done` ends the stream; `limited` when it stopped at
+// `TEXT_SEARCH_LIMIT` matches.
+export const TextSearchProgress = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("files"), files: Schema.Array(TextSearchFile) }),
+  Schema.Struct({ kind: Schema.Literal("done"), limited: Schema.Boolean }),
+])
+export type TextSearchProgress = typeof TextSearchProgress.Type
+
+// `gitMessage`: why git refused the regular expression.
+export class InvalidSearchPattern extends Schema.TaggedError<InvalidSearchPattern>()(
+  "InvalidSearchPattern",
+  { sessionId: Schema.String, gitMessage: Schema.String },
+) {}
+
 const EntryErrors = Schema.Union([
   SessionNotFound,
   WorkingFolderDeleted,
@@ -308,6 +353,14 @@ export const FileRpcs = RpcGroup.make(
       PathOutsideWorkingFolder,
       GitFailed,
     ]),
+  }),
+  // The lines of the working folder's files that match `query`, files in path order, with paths
+  // as in `file.listFolder`; binary files are skipped. Cancelling the stream stops the search.
+  Rpc.make("file.searchText", {
+    payload: { sessionId: Schema.String, query: TextSearchQuery },
+    success: TextSearchProgress,
+    error: Schema.Union([SessionNotFound, WorkingFolderDeleted, InvalidSearchPattern, GitFailed]),
+    stream: true,
   }),
   // The paths created, changed or deleted on disk, a batch at a time; what git ignores is left out.
   Rpc.make("file.watch", {

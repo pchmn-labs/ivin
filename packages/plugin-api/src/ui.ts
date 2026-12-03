@@ -51,6 +51,9 @@ import type {
   ViewPlacement,
   ViewProps,
   WorkingFolderItem,
+  TextSearchFile,
+  TextSearchLine,
+  TextSearchQuery,
 } from "./types.ts"
 import type { CompletionSource, IconName } from "./components.ts"
 import { HostContext, useHost } from "./host-context.ts"
@@ -70,8 +73,11 @@ import type {
   FileListing,
   OutsideListing,
   FolderListing,
+  LineMatch,
   SessionLocationLabel,
   TerminalSize,
+  TextSearchFound,
+  TextSearchResult,
   UiHost,
 } from "./host-context.ts"
 
@@ -126,6 +132,9 @@ export type {
   ViewProps,
   WorkingFolderItem,
   EditorExtension,
+  TextSearchFile,
+  TextSearchLine,
+  TextSearchQuery,
 }
 export type AnnotationOf<K extends string> = Omit<Annotation, "data"> & {
   readonly data: AnnotationDataOf<K>
@@ -351,8 +360,11 @@ export type {
   FileListing,
   OutsideListing,
   FolderListing,
+  LineMatch,
   SessionLocationLabel,
   TerminalSize,
+  TextSearchFound,
+  TextSearchResult,
   UiHost,
 }
 export * from "./components.ts"
@@ -420,6 +432,8 @@ export const useFolderChanges = (
 export const useGitStatus = (sessionId: string) => useHost().useGitStatus(sessionId)
 export const useFileOnScreen = (sessionId: string) => useHost().useFileOnScreen(sessionId)
 export const useFolderToReveal = (sessionId: string) => useHost().useFolderToReveal(sessionId)
+export const useTextSearch = (sessionId: string, query: TextSearchQuery | null) =>
+  useHost().useTextSearch(sessionId, query)
 export const useChanges = <K extends ChangeKind>(sessionId: string, kind: K) =>
   useHost().useChanges(sessionId, kind)
 export const useOpenDiff = () => useHost().useOpenDiff()

@@ -224,6 +224,28 @@ export interface GitStatusEntry {
   readonly status: GitFileStatus
 }
 
+export interface TextSearchQuery {
+  readonly text: string
+  readonly matchCase: boolean
+  readonly wholeWord: boolean
+  readonly regex: boolean
+  readonly include: ReadonlyArray<string>
+  readonly exclude: ReadonlyArray<string>
+  readonly ignored: boolean
+}
+
+export interface TextSearchLine {
+  readonly line: number
+  readonly text: string
+  readonly offset: number
+  readonly matches: ReadonlyArray<readonly [number, number]>
+}
+
+export interface TextSearchFile {
+  readonly path: string
+  readonly lines: ReadonlyArray<TextSearchLine>
+}
+
 export interface FolderEntry {
   readonly name: string
   readonly kind: "folder" | "file"

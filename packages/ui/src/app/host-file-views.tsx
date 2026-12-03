@@ -1,5 +1,10 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react"
-import type { AllChangesProps, DiffViewProps, FileViewProps } from "@ivin/plugin-api/ui"
+import type {
+  AllChangesProps,
+  DiffViewProps,
+  FileViewProps,
+  TextSearchResultsProps,
+} from "@ivin/plugin-api/ui"
 import { Suspense, lazy, useContext, useEffect } from "react"
 import { LoadingRows } from "../core/components/loading-rows/loading-rows.tsx"
 import { shownLinesOf } from "../modules/file/atoms/shown-lines.ts"
@@ -14,6 +19,19 @@ const AllChanges = lazy(() =>
 )
 const FileView = lazy(() =>
   import("../modules/file/ui/file-view.tsx").then((m) => ({ default: m.FileView })),
+)
+
+// Its syntax colours come from CodeMirror's parsers.
+const TextSearchResults = lazy(() =>
+  import("../core/components/text-search-results/text-search-results.tsx").then((m) => ({
+    default: m.TextSearchResults,
+  })),
+)
+
+export const HostTextSearchResults = (props: TextSearchResultsProps) => (
+  <Suspense fallback={<LoadingRows label="Loading" />}>
+    <TextSearchResults {...props} />
+  </Suspense>
 )
 
 const useWorkingFolder = (sessionId: string) =>

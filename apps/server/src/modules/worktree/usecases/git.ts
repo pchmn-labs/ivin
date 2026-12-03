@@ -1,7 +1,8 @@
 import type { Change, GitStatusEntry } from "@ivin/contracts/file"
-import { Context, Data, type Effect } from "effect"
+import { Context, Data, type Effect, type Stream } from "effect"
 import type { Divergence } from "../rules/checkout-sync.ts"
 import type { Branches, WorktreeEntry } from "../rules/git-output.ts"
+import type { GrepMatch } from "../rules/grep-output.ts"
 import type { WorktreeState } from "../rules/worktree-removal.ts"
 
 // `message` is git's own output.
@@ -26,6 +27,16 @@ export interface Tips {
   // `origin/<name>` and its commit, from `refs/remotes/origin/HEAD`.
   readonly base: string
   readonly baseCommit: string
+}
+
+export interface GrepRequest {
+  readonly pattern: string
+  readonly matchCase: boolean
+  readonly wholeWord: boolean
+  readonly regex: boolean
+  // Magic pathspecs, such as `:(glob)**/*.ts`; none searches the whole folder.
+  readonly pathspecs: ReadonlyArray<string>
+  readonly ignored: boolean
 }
 
 export class Git extends Context.Service<
@@ -87,6 +98,12 @@ export class Git extends Context.Service<
     readonly gitDir: (folder: string) => Effect.Effect<string | null>
     // Not ignored, untracked included and tracked-but-deleted left out, relative to `folder`; null outside a repository.
     readonly listFiles: (folder: string) => Effect.Effect<ReadonlyArray<string> | null, GitError>
+    // The matching lines of the files of `folder`, untracked ones included, in batches as git finds
+    // them; outside a repository, of every file. Paths relative to `folder`, binary files skipped.
+    readonly grep: (
+      folder: string,
+      request: GrepRequest,
+    ) => Effect.Effect<Stream.Stream<ReadonlyArray<GrepMatch>, GitError>, GitError>
     // Against HEAD's commit, untracked files included, or between the commits of `range`; relative
     // to `folder`, null outside a repository.
     readonly listChanges: (

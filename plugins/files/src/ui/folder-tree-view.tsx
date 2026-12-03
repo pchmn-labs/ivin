@@ -8,6 +8,7 @@ import {
   useFolderChanges,
   useFolderToReveal,
   useGitStatus,
+  useKeyHint,
   useListFolder,
   useOpenFile,
   type ActionFailure,
@@ -27,6 +28,7 @@ import { useEntryActions } from "../hooks/use-entry-actions.ts"
 import { FilteredContent } from "./filtered-content.tsx"
 import { FolderContent } from "./folder-content.tsx"
 import { FolderRow } from "./folder-row.tsx"
+import { SearchView } from "./search-view.tsx"
 
 export function FolderTreeView({ session, state }: { session: Session; state: PluginState }) {
   const listFolder = useListFolder()
@@ -52,6 +54,20 @@ export function FolderTreeView({ session, state }: { session: Session; state: Pl
   const setTree = (update: (current: FolderTree) => FolderTree) =>
     setView((current) => ({ ...current, tree: update(current.tree) }))
   const setFilter = (next: string) => setView((current) => ({ ...current, filter: next }))
+  const searchHint = useKeyHint("Search in files", "files.searchText")
+  const [searchFocus, setSearchFocus] = useState(0)
+  const showSearch = () => {
+    state.searchRequested = false
+    setView((current) => ({ ...current, mode: "search" }))
+    setSearchFocus((request) => request + 1)
+  }
+  useEffect(() => {
+    if (state.searchRequested) showSearch()
+    state.openSearch.add(showSearch)
+    return () => {
+      state.openSearch.delete(showSearch)
+    }
+  }, [state])
   const [searching, setSearching] = useState(filter.trim() !== "")
   // Only a click on Filter files moves the focus; a filter restored with the panel leaves it.
   const [openedByClick, setOpenedByClick] = useState(false)
@@ -159,6 +175,16 @@ export function FolderTreeView({ session, state }: { session: Session; state: Pl
     void load(path)
   }
 
+  if (view.mode === "search")
+    return (
+      <SearchView
+        session={session}
+        form={view.search}
+        setForm={(update) => setView((current) => ({ ...current, search: update(current.search) }))}
+        focusRequest={searchFocus}
+        onBack={() => setView((current) => ({ ...current, mode: "tree" }))}
+      />
+    )
   return (
     <Stack direction="column" gap={2} grow>
       <Stack direction="row" gap={1} align="center">
@@ -177,6 +203,13 @@ export function FolderTreeView({ session, state }: { session: Session; state: Pl
             <FolderRow session={session} />
             <IconButton
               icon="search"
+              label="Search in files"
+              tooltip={searchHint}
+              size="sm"
+              onClick={showSearch}
+            />
+            <IconButton
+              icon="funnel"
               label="Filter files"
               size="sm"
               onClick={() => {

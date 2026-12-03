@@ -69,65 +69,77 @@
 }
 
 .iv-code-view .iv-syntax-keyword,
-.cm-tooltip .iv-syntax-keyword {
+.cm-tooltip .iv-syntax-keyword,
+.iv-text-search-results .iv-syntax-keyword {
   color: var(--iv-syntax-keyword);
 }
 
 .iv-code-view .iv-syntax-string,
-.cm-tooltip .iv-syntax-string {
+.cm-tooltip .iv-syntax-string,
+.iv-text-search-results .iv-syntax-string {
   color: var(--iv-syntax-string);
 }
 
 .iv-code-view .iv-syntax-comment,
-.cm-tooltip .iv-syntax-comment {
+.cm-tooltip .iv-syntax-comment,
+.iv-text-search-results .iv-syntax-comment {
   color: var(--iv-syntax-comment);
   font-style: italic;
 }
 
 .iv-code-view .iv-syntax-number,
-.cm-tooltip .iv-syntax-number {
+.cm-tooltip .iv-syntax-number,
+.iv-text-search-results .iv-syntax-number {
   color: var(--iv-syntax-number);
 }
 
 .iv-code-view .iv-syntax-type,
-.cm-tooltip .iv-syntax-type {
+.cm-tooltip .iv-syntax-type,
+.iv-text-search-results .iv-syntax-type {
   color: var(--iv-syntax-type);
 }
 
 .iv-code-view .iv-syntax-function,
-.cm-tooltip .iv-syntax-function {
+.cm-tooltip .iv-syntax-function,
+.iv-text-search-results .iv-syntax-function {
   color: var(--iv-syntax-function);
 }
 
 .iv-code-view .iv-syntax-tag,
-.cm-tooltip .iv-syntax-tag {
+.cm-tooltip .iv-syntax-tag,
+.iv-text-search-results .iv-syntax-tag {
   color: var(--iv-syntax-tag);
 }
 
 .iv-code-view .iv-syntax-property,
-.cm-tooltip .iv-syntax-property {
+.cm-tooltip .iv-syntax-property,
+.iv-text-search-results .iv-syntax-property {
   color: var(--iv-syntax-property);
 }
 
 .iv-code-view .iv-syntax-strong,
-.cm-tooltip .iv-syntax-strong {
+.cm-tooltip .iv-syntax-strong,
+.iv-text-search-results .iv-syntax-strong {
   color: var(--iv-text);
   font-weight: var(--iv-weight-semibold);
 }
 
 .iv-code-view .iv-syntax-emphasis,
-.cm-tooltip .iv-syntax-emphasis {
+.cm-tooltip .iv-syntax-emphasis,
+.iv-text-search-results .iv-syntax-emphasis {
   font-style: italic;
 }
 
 .iv-code-view .iv-syntax-link,
-.cm-tooltip .iv-syntax-link {
+.cm-tooltip .iv-syntax-link,
+.iv-text-search-results .iv-syntax-link {
   color: var(--iv-accent);
   text-decoration: underline;
 }
 
 .iv-code-view .iv-syntax-invalid,
-.cm-tooltip .iv-syntax-invalid {
+.cm-tooltip .iv-syntax-invalid,
+.iv-text-search-results .iv-syntax-invalid {
   color: var(--iv-danger);
 }
 

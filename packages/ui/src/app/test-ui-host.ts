@@ -43,6 +43,7 @@ export const testUiHost: UiHost = {
   useTrashEntry: () => null,
   useRevealEntry: () => null,
   useListFiles: () => async () => ({ kind: "listed", paths: [], truncated: false }),
+  useTextSearch: () => ({ result: { kind: "idle" }, retry: () => undefined }),
   useListOutsideFolder: () => async () => ({ kind: "listed", folder: "/", entries: [] }),
   useFolderChanges: () => {},
   useAgentCommands: () => ({ listing: { kind: "none" }, refresh: () => {} }),
