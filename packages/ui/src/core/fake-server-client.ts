@@ -77,6 +77,7 @@ import type {
   TranscriptItem,
   TranscriptItemChange,
   RunOption,
+  UserMessageEntry,
 } from "@ivin/contracts/transcript"
 import {
   type Branch,
@@ -1893,6 +1894,18 @@ export const makeFakeServer = (
             : [],
         ),
       ),
+    "transcript.listUserMessages": ({ sessionId }: { sessionId: string }) =>
+      Effect.sync(() => {
+        const entries: Array<UserMessageEntry> = []
+        for (const item of itemsOf(sessionId)) {
+          if (item.type !== "message" || item.parentToolCallId !== undefined) continue
+          if (item.role === "user" && !item.steer)
+            entries.push({ id: item.id, position: item.position, text: item.text, answer: null })
+          else if (item.role === "assistant" && entries.length > 0)
+            entries[entries.length - 1] = { ...entries.at(-1)!, answer: item.text }
+        }
+        return entries
+      }),
     "transcript.getImageSpace": (selection: ImageSelection) =>
       Effect.sync(() => spaceOf(selectedImages(selection))),
     "transcript.deleteImages": (selection: ImageSelection) =>
