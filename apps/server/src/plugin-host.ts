@@ -9,7 +9,7 @@ import { makeRunningBuffer, readRunning } from "./plugin-running.ts"
 const send = process.send?.bind(process)
 if (send === undefined) throw new Error("The plugin host runs as a child of ivin's server.")
 
-// This thread runs no plugin code: it relays between the server and the worker that does, so it can always say who holds the worker.
+// Runs no plugin code, so it can still read who holds the worker when the worker is stuck.
 const running = makeRunningBuffer()
 const extension = import.meta.url.endsWith(".ts") ? "ts" : "js"
 const worker = new Worker(new URL(`./plugin-worker.${extension}`, import.meta.url), {
@@ -52,12 +52,11 @@ worker.on("message", (message: Record<string, unknown>) => {
 
 // The worker ending by itself (a plugin called `process.exit`, or a crash): the server learns who held it, then the host goes.
 worker.on("exit", (code) => {
-  send({ type: "stopped", id: readRunning(running), reason: `exit code ${code}` })
-  process.exit(code === 0 ? 1 : code)
+  send({ type: "stopped", id: readRunning(running) }, () => process.exit(code === 0 ? 1 : code))
 })
 worker.on("error", (error) => {
-  send({ type: "stopped", id: readRunning(running), reason: error.message })
-  process.exit(1)
+  process.stderr.write(`plugin host: the worker failed: ${error.message}\n`)
+  send({ type: "stopped", id: readRunning(running) }, () => process.exit(1))
 })
 
 const reply = (answer: HostReply) => worker.postMessage({ type: "reply", reply: answer })

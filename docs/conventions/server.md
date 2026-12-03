@@ -14,6 +14,7 @@ apps/server/src/
   shared/               ids, errors, what every subject reads
   plugin-host.ts        the plugin host process's entry, built alone: relays between the server and the worker
   plugin-worker.ts      the host's worker thread, built alone: loads server halves
+  plugin-running.ts     the buffer where the worker writes which plugin's code runs, read by the host
   main.ts               adds the configured Layers (paths, the harness, the database) and starts the server
 ```
 

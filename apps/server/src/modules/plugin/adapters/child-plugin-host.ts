@@ -30,7 +30,8 @@ export const layerChildPluginHost = (runtime: string, entry: string) =>
       child.on("error", (error) =>
         Effect.runSync(Deferred.succeed(exited, { reason: error.message, culprit: stoppedBy })),
       )
-      child.on("exit", (code, signal) =>
+      // `close`, not `exit`: a message the host sent just before exiting is read by then.
+      child.on("close", (code, signal) =>
         Effect.runSync(
           Deferred.succeed(exited, {
             reason: signal === null ? `exit code ${code}` : `signal ${signal}`,
