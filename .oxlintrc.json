@@ -232,7 +232,34 @@
     {
       "files": ["plugins/**/*.test.ts", "plugins/**/*.test.tsx"],
       "rules": {
-        "no-restricted-imports": "off"
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [],
+            "patterns": [
+              {
+                "group": [
+                  "**",
+                  "!@ivin/plugin-api",
+                  "!@ivin/plugin-api/**",
+                  "!@ivin/ui/plugin-testing",
+                  "!node:*",
+                  "!react",
+                  "!react/**",
+                  "!vitest",
+                  "!vitest/**",
+                  "!vitest-browser-react",
+                  "!@vitest/**",
+                  "!./**",
+                  "!../**",
+                  "../**/packages/**",
+                  "../**/apps/**"
+                ],
+                "message": "A plugin test imports only @ivin/plugin-api, @ivin/ui/plugin-testing, react, node: modules and its test runner, see docs/adr/0001-code-grouped-by-subject-and-layered-by-test.md"
+              }
+            ]
+          }
+        ]
       }
     },
     {

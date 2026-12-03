@@ -114,7 +114,7 @@ packages/             what is imported
       ui/
     core/             design system (`components/<component>/`, `theme/`), the RPC client service
   state/              atom families, optimistic writes, stream bridging (`@ivin/state`)
-  plugin-api/         entry points `server.ts`, `ui.ts` and `editor.ts` (the host's CodeMirror): types + runtime shims (the only package plugins import)
+  plugin-api/         entry points `server.ts`, `ui.ts` and `editor.ts` (the host's CodeMirror): types + runtime shims (the only package plugins import, besides `@ivin/ui/plugin-testing` in their tests)
 tools/                repo tooling: `lint-rules/` tests the ADR-0001 import rules of `.oxlintrc.json` and the UI style rules of `.oxlintrc.json` and `.stylelintrc.json`, `test-setup/` runs before every `node` test
 plugins/<id>/         built-in plugins, same format as user plugins; `src/rules/`, `src/ui/` and `src/hooks/` beside the two halves when one has logic or a UI too big for `ui.tsx`
 docs/

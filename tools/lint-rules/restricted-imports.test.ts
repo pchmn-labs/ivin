@@ -23,7 +23,7 @@ const lintOutput = new Map<string, string[]>()
 const fixturePath = new Map<string, string>()
 const lintAll = (cases: [string, string, string][]) => {
   const paths = cases.map(([file, , source], i) => {
-    const path = join(sandbox, file.replace(/(\.\w+)$/, `-${i}$1`))
+    const path = join(sandbox, file.replace(/(\.test)?(\.\w+)$/, `-${i}$1$2`))
     mkdirSync(dirname(path), { recursive: true })
     writeFileSync(path, source)
     return path
@@ -133,6 +133,11 @@ const forbidden: [string, string, string][] = [
     `import { Button } from "@ivin/ui/button"\nexport const a = Button\n`,
   ],
   [
+    "plugins/demo/src/ui.test.tsx",
+    "ui internals from a test",
+    `import { testUiHost } from "../../../packages/ui/src/app/test-ui-host.ts"\nexport const a = testUiHost\n`,
+  ],
+  [
     "plugins/demo/src/ui.tsx",
     "an effect package",
     `import { useAtomValue } from "@effect/atom-react"\nexport const a = useAtomValue\n`,
@@ -179,6 +184,11 @@ const allowed: [string, string, string][] = [
     "plugins/demo/src/ui.tsx",
     "a react subpath",
     `import { jsx } from "react/jsx-runtime"\nexport const a = jsx\n`,
+  ],
+  [
+    "plugins/demo/src/ui.test.tsx",
+    "the plugin test helpers",
+    `import { testUiHost } from "@ivin/ui/plugin-testing"\nexport const a = testUiHost\n`,
   ],
   ["plugins/demo/src/index.ts", "its own files", `import { a } from "./util.ts"\nexport { a }\n`],
 ]

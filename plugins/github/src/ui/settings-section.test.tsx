@@ -2,9 +2,7 @@ import { expect, test } from "vitest"
 import { page } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { UiHostProvider, type Json, type UiHost } from "@ivin/plugin-api/ui"
-import { testUiHost } from "../../../../packages/ui/src/app/test-ui-host.ts"
-import { activatePlugin } from "../../../../packages/ui/src/app/test-plugin-mount.ts"
-import { testDateTime } from "../../../../packages/ui/src/core/test-session.ts"
+import { activatePlugin, testDateTime, testUiHost } from "@ivin/ui/plugin-testing"
 import { activate } from "../ui.tsx"
 
 const projects = [
