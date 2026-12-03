@@ -224,7 +224,6 @@ export interface GitStatusEntry {
   readonly status: GitFileStatus
 }
 
-// `include` and `exclude` are globs; one with no `/` matches a name at any depth.
 export interface TextSearchQuery {
   readonly text: string
   readonly matchCase: boolean
@@ -235,8 +234,6 @@ export interface TextSearchQuery {
   readonly ignored: boolean
 }
 
-// `text` is the line, or its part from the `offset`-th character when the line is long;
-// `matches` are each match's start and end in `text`.
 export interface TextSearchLine {
   readonly line: number
   readonly text: string

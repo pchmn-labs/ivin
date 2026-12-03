@@ -198,7 +198,6 @@ export class GitFailed extends Schema.TaggedError<GitFailed>()("GitFailed", {
   gitMessage: Schema.String,
 }) {}
 
-// The most matches one `file.searchText` returns; the search stops there.
 export const TEXT_SEARCH_LIMIT = 500
 
 // `include` and `exclude`: globs; one with no `/` matches a name at any depth, and its folder's files.

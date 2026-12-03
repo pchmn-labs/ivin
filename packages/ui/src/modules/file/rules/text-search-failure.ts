@@ -1,4 +1,4 @@
-import type { GitFailed, InvalidSearchPattern } from "@ivin/contracts/file"
+import type { InvalidSearchPattern } from "@ivin/contracts/file"
 import type { TextSearchResult } from "@ivin/plugin-api/ui"
 import { errorTag } from "../../../shared/rules/error-tag.ts"
 
@@ -23,7 +23,7 @@ export const textSearchFailure = (error: unknown): TextSearchResult => {
       return {
         kind: "failed",
         failure: {
-          text: `Git could not search the files: ${(error as GitFailed).gitMessage.trim()}. Retry.`,
+          text: "Git could not search the files. Retry.",
           retryable: true,
         },
       }

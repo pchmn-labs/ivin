@@ -4,25 +4,24 @@ import { Cause } from "effect"
 import { Atom, AsyncResult } from "effect/reactivity"
 import { useContext, useEffect, useRef, useState } from "react"
 import { openSessionsAtom } from "../../session/atoms/open-sessions.ts"
-import { searchTextOf, type TextSearchProgress } from "../atoms/search-text.ts"
+import { searchTextOf, type TextSearchState } from "../atoms/search-text.ts"
 import { folderChangesOf } from "../atoms/watch-folder.ts"
 import { textSearchFailure } from "../rules/text-search-failure.ts"
 
-const NO_SEARCH: Atom.Atom<AsyncResult.AsyncResult<TextSearchProgress, unknown>> = Atom.make(
-  AsyncResult.initial<TextSearchProgress, unknown>(),
+const NO_SEARCH: Atom.Atom<AsyncResult.AsyncResult<TextSearchState, unknown>> = Atom.make(
+  AsyncResult.initial<TextSearchState, unknown>(),
 )
 
-// What a search answers, with what the one before found while it runs.
 const resultOf = (
-  result: AsyncResult.AsyncResult<TextSearchProgress, unknown>,
+  result: AsyncResult.AsyncResult<TextSearchState, unknown>,
   previous: TextSearchFound | null,
 ): TextSearchResult => {
   if (AsyncResult.isFailure(result)) return textSearchFailure(Cause.squash(result.cause))
-  if (AsyncResult.isSuccess(result) && result.value.done) {
-    const { files, count, limited } = result.value
-    return { kind: "found", found: { files, count, limited } }
-  }
-  return { kind: "searching", previous }
+  if (!AsyncResult.isSuccess(result)) return { kind: "searching", previous }
+  const { files, count, limited, done } = result.value
+  if (done) return { kind: "found", found: { files, count, limited } }
+  // The last results stay until the new search ends, so a rerun after a change does not flicker.
+  return { kind: "searching", previous: previous ?? (count > 0 ? { files, count, limited } : null) }
 }
 
 export function useTextSearch(sessionId: string, query: TextSearchQuery | null) {
@@ -31,7 +30,7 @@ export function useTextSearch(sessionId: string, query: TextSearchQuery | null) 
     useAtomValue(openSessionsAtom).find((session) => session.id === sessionId)?.workingFolder ?? ""
   const [run, setRun] = useState(0)
   const searching = query !== null && query.text !== ""
-  const atom: Atom.Atom<AsyncResult.AsyncResult<TextSearchProgress, unknown>> = searching
+  const atom: Atom.Atom<AsyncResult.AsyncResult<TextSearchState, unknown>> = searching
     ? searchTextOf(sessionId, workingFolder, run, query)
     : NO_SEARCH
   const found = useRef<TextSearchFound | null>(null)

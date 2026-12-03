@@ -34,3 +34,7 @@ export const lineParts = (
   }
   return parts
 }
+
+// A zero-width match, such as `^`, leaves no range but counts its line, as the server does.
+export const matchesOn = (line: { readonly matches: ReadonlyArray<unknown> }) =>
+  Math.max(line.matches.length, 1)

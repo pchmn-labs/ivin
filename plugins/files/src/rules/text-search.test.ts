@@ -14,6 +14,9 @@ test("the globs are split at commas, and an empty text searches nothing", () => 
     ignored: false,
   })
   expect(queryOf({ ...EMPTY_SEARCH, include: "src" })).toBeNull()
+  expect(
+    queryOf({ ...EMPTY_SEARCH, text: "cart", include: "*.{ts,tsx}, src/{a,b}/*.md" })?.include,
+  ).toEqual(["*.ts", "*.tsx", "src/a/*.md", "src/b/*.md"])
 })
 
 test("the summary counts matches and files, and says when the search stopped at its limit", () => {

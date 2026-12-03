@@ -5,9 +5,7 @@ import type { GrepMatch } from "../../worktree/rules/grep-output.ts"
 const PREVIEW_LENGTH = 300
 const BEFORE_MATCH = 40
 
-// A glob with no `/` matches a name at any depth; one with a `/` starts at the working folder.
-// Either also matches what is inside a folder it names. In a repository of a working folder of
-// several, `repository` is its name, which a glob with a `/` starts with; null otherwise.
+// `repository`: the repository's folder name in a working folder of several, which a glob with a `/` starts with.
 const globsOf = (glob: string, repository: string | null): ReadonlyArray<string> => {
   let pattern = glob
     .trim()
@@ -80,7 +78,8 @@ export const collectMatches = (
     }
     const line = previewLine(match)
     open = { path: match.path, lines: [...(open?.lines ?? []), line] }
-    count += Math.max(match.matches.length, 1)
+    // A zero-width match, such as `^`, still counts its line, as the UI does.
+    count += Math.max(line.matches.length, 1)
     if (count >= limit) {
       files.push(open)
       return [

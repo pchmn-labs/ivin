@@ -611,7 +611,6 @@ export interface SearchFieldProps {
 }
 
 export interface SwitchProps {
-  // Shown beside the switch.
   readonly label: string
   readonly checked: boolean
   readonly onChange: (checked: boolean) => void

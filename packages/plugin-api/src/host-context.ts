@@ -304,9 +304,7 @@ export interface UiHost {
   }
   // Every file of the session's working folder that git does not ignore; `paths` as above.
   readonly useListFiles: () => (sessionId: string) => Promise<FileListing>
-  // The lines of the session's files that match `query`, searched again when it changes, after
-  // each change on disk and on `retry`; a search still running when it changes is stopped.
-  // Null searches nothing.
+  // Searched again after each change on disk; a new query stops the search still running.
   readonly useTextSearch: (
     sessionId: string,
     query: TextSearchQuery | null,

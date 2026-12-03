@@ -9,7 +9,7 @@ import { highlightStyle } from "../code-view/highlight-style.ts"
 import { languageNameOf, type LanguageName } from "../code-view/language-name.ts"
 import { loadLanguage } from "../code-view/languages.ts"
 import { Icon } from "../icon/icon.tsx"
-import { lineParts, type Token } from "./line-parts.ts"
+import { lineParts, matchesOn, type Token } from "./line-parts.ts"
 import "../code-view/code-view.css"
 import "./text-search-results.css"
 
@@ -96,7 +96,7 @@ function FileBlock({
 }) {
   const fileIcons = useAtomValue(fileIconsAtom)
   const language = useLanguage(path)
-  const count = lines.reduce((sum, line) => sum + line.matches.length, 0)
+  const count = lines.reduce((sum, line) => sum + matchesOn(line), 0)
   const name = nameOf(path)
   return (
     <section className="iv-text-search-results__file" aria-label={path}>

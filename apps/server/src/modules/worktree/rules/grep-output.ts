@@ -1,4 +1,3 @@
-// `matches`: each match's start and end in `text`.
 export interface GrepMatch {
   readonly path: string
   readonly line: number
