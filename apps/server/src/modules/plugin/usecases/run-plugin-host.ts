@@ -1,4 +1,4 @@
-import { Duration, Effect, Queue, Ref, Stream } from "effect"
+import { Duration, Effect, Queue, Stream } from "effect"
 import { readManifest } from "../rules/manifest.ts"
 import { NO_PERMISSIONS, type Permissions } from "../rules/permissions.ts"
 import { BuiltinPlugins, type BuiltinPlugin } from "./builtin-plugins.ts"
@@ -32,8 +32,8 @@ interface ServerHalf {
 }
 
 type Ending =
-  | { readonly kind: "blocked" }
-  | { readonly kind: "exited"; readonly reason: string }
+  | { readonly kind: "blocked"; readonly culprit: string | null }
+  | { readonly kind: "exited"; readonly reason: string; readonly culprit: string | null }
   | { readonly kind: "recycled" }
 
 const seconds = (input: Duration.Input) => Duration.toSeconds(Duration.fromInputUnsafe(input))
@@ -79,7 +79,14 @@ const heartbeat = (host: RunningPluginHost, timings: PluginHostTimings) =>
     while (true) {
       yield* Effect.sleep(timings.heartbeatEvery)
       const answered = yield* host.ping.pipe(Effect.timeoutOption(timings.heartbeatTimeout))
-      if (answered._tag === "None") return { kind: "blocked" } as const satisfies Ending
+      if (answered._tag === "None") {
+        // A host too stuck to answer this one has no plugin to blame.
+        const culprit = yield* host.culprit.pipe(
+          Effect.timeoutOption(timings.heartbeatEvery),
+          Effect.map((found) => (found._tag === "Some" ? found.value : null)),
+        )
+        return { kind: "blocked", culprit } as const satisfies Ending
+      }
     }
   })
 
@@ -166,7 +173,6 @@ const runOnce = (
   registry: Registry,
   pending: Queue.Queue<ReloadRequest>,
   timings: PluginHostTimings,
-  activating: Ref.Ref<string | null>,
 ) =>
   Effect.gen(function* () {
     const states = yield* ServerHalves
@@ -184,12 +190,10 @@ const runOnce = (
     let activations = 0
     const activate = (half: ServerHalf) =>
       Effect.gen(function* () {
-        yield* Ref.set(activating, half.id)
         const failure = yield* host.activate(half).pipe(
           Effect.as(null),
           Effect.catchTag("PluginActivateFailed", ({ reason }) => Effect.succeed(reason)),
         )
-        yield* Ref.set(activating, null)
         if (failure === null) yield* states.set(half.id, "active")
         else {
           yield* states.set(half.id, "failed")
@@ -225,7 +229,9 @@ const runOnce = (
     return yield* Effect.raceFirst(
       Effect.raceFirst(
         activation,
-        host.exited.pipe(Effect.map((reason): Ending => ({ kind: "exited", reason }))),
+        host.exited.pipe(
+          Effect.map(({ reason, culprit }): Ending => ({ kind: "exited", reason, culprit })),
+        ),
       ),
       heartbeat(host, timings),
     )
@@ -287,7 +293,6 @@ export const runPluginHost = (timings: PluginHostTimings = defaultPluginHostTimi
         yield* reportPluginFailure(compiled.id, compiled.reason)
       }
     }
-    const activating = yield* Ref.make<string | null>(null)
     while (true) {
       const runnable = [...registry.files.keys()].filter((id) => !registry.disabled.has(id))
       if (runnable.length === 0) {
@@ -297,15 +302,15 @@ export const runPluginHost = (timings: PluginHostTimings = defaultPluginHostTimi
         yield* reloads.complete(request.folder)
         continue
       }
-      const ending = yield* Effect.scoped(runOnce(registry, pending, timings, activating)).pipe(
+      const ending = yield* Effect.scoped(runOnce(registry, pending, timings)).pipe(
         Effect.catchTag("PluginHostNotStarted", ({ reason }) =>
           Effect.logError(`the plugin host did not start: ${reason}`).pipe(
-            Effect.as({ kind: "exited", reason } satisfies Ending),
+            Effect.as({ kind: "exited", reason, culprit: null } satisfies Ending),
           ),
         ),
       )
       if (ending.kind === "recycled") continue
-      const culprit = yield* Ref.getAndSet(activating, null)
+      const { culprit } = ending
       const cause =
         ending.kind === "blocked"
           ? `its server half blocked the plugin host: no answer to the heartbeat for ${seconds(timings.heartbeatTimeout)} s`

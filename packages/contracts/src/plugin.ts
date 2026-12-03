@@ -290,7 +290,10 @@ export const PluginHostRpcs = RpcGroup.make(
     error: PluginActivateFailed,
   }),
   Rpc.make("pluginHost.deactivate", { payload: { id: Schema.String } }),
+  // Answered by the plugin worker: it goes unanswered while a plugin blocks it.
   Rpc.make("pluginHost.ping"),
+  // The plugin whose code holds the blocked worker, null when no `ctx` call or callback of a plugin does.
+  Rpc.make("pluginHost.culprit", { success: Schema.NullOr(Schema.String) }),
   // What the plugins' halves wrote to their console and what they threw, as it happens.
   Rpc.make("pluginHost.logs", { success: HostLog, stream: true }),
   Rpc.make("pluginHost.calls", { success: HostCall, stream: true }),

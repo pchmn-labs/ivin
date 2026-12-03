@@ -14,6 +14,7 @@ files:
         "**/*",
         "!pnpm/**",
         "!plugin-host.js",
+        "!plugin-worker.js",
         "!plugin-tools/**",
         "!tsgo/**",
         "!ts-check-worker.js",
@@ -27,6 +28,8 @@ extraResources:
     to: cli
   - from: ../server/dist/plugin-host.js
     to: plugin-host/plugin-host.js
+  - from: ../server/dist/plugin-worker.js
+    to: plugin-host/plugin-worker.js
   - from: ../server/skills
     to: skills
   - from: ../server/dist/plugin-tools

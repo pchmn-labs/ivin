@@ -1,0 +1,170 @@
+import { HOST_MODULES_GLOBAL } from "@ivin/contracts/plugin"
+import type { HostReply } from "@ivin/contracts/plugin"
+import * as pluginApiServer from "@ivin/plugin-api/server"
+import { AsyncLocalStorage, createHook } from "node:async_hooks"
+import { format } from "node:util"
+import { pathToFileURL } from "node:url"
+import { parentPort, workerData } from "node:worker_threads"
+import { makePluginContext } from "./modules/plugin/adapters/plugin-context.ts"
+import { writeRunning } from "./plugin-running.ts"
+
+if (parentPort === null) throw new Error("The plugin worker runs inside the plugin host.")
+const port = parentPort
+const runningBuffer = workerData as SharedArrayBuffer
+
+// Which plugin's code is running, through every await, timer and callback it starts.
+const running = new AsyncLocalStorage<string>()
+
+// The plugin whose callback runs right now is written where the host's main thread can read it while this thread is stuck.
+const owners = new Map<number, string>()
+const stack: (string | undefined)[] = []
+createHook({
+  init: (asyncId) => {
+    const id = running.getStore()
+    if (id !== undefined) owners.set(asyncId, id)
+  },
+  before: (asyncId) => {
+    stack.push(owners.get(asyncId))
+    writeRunning(runningBuffer, stack.at(-1))
+  },
+  after: () => {
+    stack.pop()
+    writeRunning(runningBuffer, stack.at(-1))
+  },
+  destroy: (asyncId) => void owners.delete(asyncId),
+}).enable()
+
+// The first synchronous run of a call has no hook yet.
+const inPlugin = <A>(id: string, run: () => A): A => {
+  stack.push(id)
+  writeRunning(runningBuffer, id)
+  try {
+    return running.run(id, run)
+  } finally {
+    stack.pop()
+    writeRunning(runningBuffer, stack.at(-1))
+  }
+}
+
+const write = (id: string, line: string) => port.postMessage({ type: "log", id, line })
+
+for (const level of ["log", "info", "warn", "error", "debug"] as const) {
+  const original = console[level].bind(console)
+  console[level] = (...args: unknown[]) => {
+    const id = running.getStore()
+    if (id === undefined) return original(...args)
+    write(id, level === "log" ? format(...args) : `${level}: ${format(...args)}`)
+  }
+}
+
+// A throw or a rejection after `activate` returned is the plugin's own: logged, the host goes on.
+const reportUncaught = (error: unknown) => {
+  const id = running.getStore()
+  const text = error instanceof Error ? (error.stack ?? error.message) : String(error)
+  if (id === undefined) process.stderr.write(`plugin host: uncaught ${text}\n`)
+  else write(id, `error: ${text}`)
+}
+process.on("uncaughtException", reportUncaught)
+process.on("unhandledRejection", reportUncaught)
+
+Object.assign(globalThis, {
+  [HOST_MODULES_GLOBAL]: { "@ivin/plugin-api/server": pluginApiServer },
+})
+
+const active = new Map<string, ReturnType<typeof makePluginContext>>()
+
+const pending = new Map<
+  number,
+  { readonly resolve: (value: unknown) => void; readonly reject: (error: Error) => void }
+>()
+let lastCallId = 0
+
+const callServer = (id: string, method: string, args: unknown) =>
+  new Promise<unknown>((resolve, reject) => {
+    lastCallId += 1
+    pending.set(lastCallId, { resolve, reject })
+    port.postMessage({ type: "call", callId: lastCallId, id, method, args })
+  })
+
+const reply = ({ callId, failure, value }: HostReply) => {
+  const waiting = pending.get(callId)
+  pending.delete(callId)
+  if (failure === null) waiting?.resolve(value)
+  else waiting?.reject(new Error(failure))
+}
+
+const activate = (id: string, file: string) =>
+  inPlugin(id, async () => {
+    // The file name holds a hash of its content, so a changed plugin is a new module.
+    const module = (await import(pathToFileURL(file).href)) as { activate?: unknown }
+    if (typeof module.activate !== "function") {
+      throw new Error("The server half exports no activate function.")
+    }
+    const context = makePluginContext((method, args) => callServer(id, method, args) as never)
+    active.set(id, context)
+    await module.activate(context.ctx)
+    await context.registered()
+  })
+
+const dispatch = (id: string, kind: string, payload: unknown) =>
+  inPlugin(id, async () => {
+    const context = active.get(id)
+    if (context === undefined) throw new Error("The plugin is not active.")
+    return context.dispatch(kind, payload as never)
+  })
+
+const deactivate = (id: string) =>
+  inPlugin(id, () => {
+    const context = active.get(id)
+    active.delete(id)
+    for (const failure of context?.dispose() ?? []) reportUncaught(failure)
+  })
+
+type Request =
+  | {
+      readonly type: "activate"
+      readonly requestId: number
+      readonly id: string
+      readonly file: string
+    }
+  | { readonly type: "deactivate"; readonly requestId: number; readonly id: string }
+  | {
+      readonly type: "dispatch"
+      readonly requestId: number
+      readonly id: string
+      readonly kind: string
+      readonly payload: unknown
+    }
+  | { readonly type: "ping"; readonly requestId: number }
+  | { readonly type: "reply"; readonly reply: HostReply }
+
+const answer = (requestId: number, run: () => unknown) => {
+  Promise.resolve()
+    .then(run)
+    .then(
+      (value) => port.postMessage({ type: "result", requestId, ok: true, value }),
+      (error: unknown) =>
+        port.postMessage({
+          type: "result",
+          requestId,
+          ok: false,
+          reason: error instanceof Error ? error.message : String(error),
+        }),
+    )
+}
+
+port.on("message", (message: Request) => {
+  switch (message.type) {
+    case "activate":
+      return answer(message.requestId, () => activate(message.id, message.file))
+    case "deactivate":
+      return answer(message.requestId, () => deactivate(message.id))
+    case "dispatch":
+      return answer(message.requestId, () => dispatch(message.id, message.kind, message.payload))
+    case "ping":
+      return port.postMessage({ type: "result", requestId: message.requestId, ok: true })
+    case "reply":
+      return reply(message.reply)
+  }
+})
+port.postMessage({ type: "ready" })

@@ -285,3 +285,71 @@ test("a reload swaps the running server half: the old one's ctx.signal aborts, t
   const order = lines.map((line) => /v\d (started|stopped)/.exec(line)?.[0])
   expect(order).toEqual(["v1 started", "v1 stopped", "v2 started"])
 })
+
+// With the worker stuck, a ping goes unanswered and the host says who holds it.
+const blockingCulprit = (
+  server: string,
+  dispatchBlocker: { kind: "command" | "poll"; payload: object } | null,
+) =>
+  withActivated("blocker", server, (host) =>
+    Effect.gen(function* () {
+      if (dispatchBlocker !== null) {
+        yield* Effect.forkChild(
+          host.dispatch({ id: "blocker", ...dispatchBlocker } as never).pipe(Effect.ignore),
+        )
+      }
+      yield* Effect.sleep(Duration.millis(300))
+      const answered = yield* host.ping.pipe(Effect.timeoutOption(Duration.millis(300)))
+      return { answered: answered._tag === "Some", culprit: yield* host.culprit }
+    }),
+  )
+
+test("a command that loops forever holds the worker, and the host names its plugin", async () => {
+  const held = await blockingCulprit(
+    `export const activate = (ctx) => { ctx.commands.register("spin", () => { while (true) {} }) }`,
+    { kind: "command", payload: { command: "spin", args: null } },
+  )
+  expect(held).toEqual({ answered: false, culprit: "blocker" })
+})
+
+test("a poll that loops forever holds the worker, and the host names its plugin", async () => {
+  const held = await blockingCulprit(
+    `export const activate = (ctx) => { ctx.poll("spin", () => { while (true) {} }, { every: 1000 }) }`,
+    { kind: "poll", payload: { key: "spin" } },
+  )
+  expect(held).toEqual({ answered: false, culprit: "blocker" })
+})
+
+test("a loop that starts after an await holds the worker, and the host names its plugin", async () => {
+  const held = await blockingCulprit(
+    `export const activate = () => { void (async () => { await new Promise((resolve) => setTimeout(resolve, 20)); while (true) {} })() }`,
+    null,
+  )
+  expect(held).toEqual({ answered: false, culprit: "blocker" })
+})
+
+test("a plugin awaiting a slow ctx.exec leaves the worker answering and is not blamed", async () => {
+  const held = await blockingCulprit(
+    `export const activate = (ctx) => { void ctx.exec("sleep", ["2"]) }`,
+    null,
+  )
+  expect(held).toEqual({ answered: true, culprit: null })
+})
+
+test("a server half that starts looping after its activate is disabled for blocking, and the others stay active", async () => {
+  const ivinHome = home()
+  writePlugin(ivinHome, "a-fine", `export const activate = () => {}`)
+  writePlugin(
+    ivinHome,
+    "b-later",
+    `export const activate = (ctx) => { ctx.setInterval(() => { while (true) {} }, 300) }`,
+  )
+  const lines = await withHost(ivinHome, ({ halves, logOf }) =>
+    Effect.gen(function* () {
+      yield* until(Effect.map(halves.get("b-later"), (state) => state === "disabled"))
+      yield* until(Effect.map(halves.get("a-fine"), (state) => state === "active"))
+      return yield* logOf("b-later")
+    }),
+  )
+  expect(lines.join("\n")).toContain("Disabled for blocking")
+})
