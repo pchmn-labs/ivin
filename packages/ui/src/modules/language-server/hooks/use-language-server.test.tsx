@@ -1,7 +1,7 @@
 import { RegistryProvider } from "@effect/atom-react"
 import { Effect } from "effect"
 import { expect, test, vi } from "vitest"
-import { page } from "vitest/browser"
+import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { makeFakeServer, type FakeServer } from "../../../core/fake-server-client.ts"
 import { ServerClient, serverClientLayerAtom } from "../../../core/server-client.ts"
@@ -9,7 +9,12 @@ import { FileView } from "../../file/ui/file-view.tsx"
 
 type Resolution = Parameters<FakeServer["languageServer"]["resolutions"]["set"]>[1]
 
-const mount = async (path: string, resolution?: Resolution, before?: (s: FakeServer) => void) => {
+const mount = async (
+  path: string,
+  resolution?: Resolution,
+  before?: (s: FakeServer) => void,
+  text = "const a: number = 'x'\n",
+) => {
   const server = makeFakeServer()
   server.openProject("/p")
   const session = await Effect.runPromise(
@@ -18,7 +23,7 @@ const mount = async (path: string, resolution?: Resolution, before?: (s: FakeSer
     }).pipe(Effect.provide(server.layer)),
   )
   const absolute = path.startsWith("/") ? path : `${session.workingFolder}/${path}`
-  server.files.set(absolute, { kind: "text", text: "const a: number = 'x'\n" })
+  server.files.set(absolute, { kind: "text", text })
   if (resolution) server.languageServer.resolutions.set(path, resolution)
   before?.(server)
   const screen = await render(
@@ -200,4 +205,120 @@ test("files changed on disk make the client ask for the errors again", async () 
   server.changeOnDisk(session!.workingFolder, ["b.ts"])
 
   await vi.waitFor(() => expect(pulls()).toBeGreaterThan(before))
+})
+
+const lspAnswers = (
+  server: FakeServer,
+  answers: Readonly<Record<string, (params: any) => unknown>>,
+) => {
+  const { languageServer } = server
+  languageServer.onSend = (data) => {
+    const message = JSON.parse(data)
+    if (message.id === undefined) return
+    const result =
+      message.method === "initialize"
+        ? {
+            capabilities: {
+              textDocumentSync: 1,
+              completionProvider: { resolveProvider: true, triggerCharacters: [".", " "] },
+              signatureHelpProvider: { triggerCharacters: ["(", ","] },
+            },
+          }
+        : answers[message.method]?.(message.params)
+    languageServer.emit({
+      _tag: "message",
+      data: JSON.stringify({ jsonrpc: "2.0", id: message.id, result: result ?? null }),
+    })
+  }
+}
+
+const documentText = () => document.querySelector(".cm-content")?.textContent ?? ""
+
+test("accepting a symbol another file exports adds its import, and a space asks nothing", async () => {
+  const { server } = await mount(
+    "a.ts",
+    tsServer,
+    (fake) =>
+      lspAnswers(fake, {
+        "textDocument/completion": () => ({
+          isIncomplete: false,
+          items: [
+            {
+              label: "useThing",
+              kind: 3,
+              sortText: "16",
+              labelDetails: { description: "./thing" },
+            },
+          ],
+        }),
+        "completionItem/resolve": (item) => ({
+          ...item,
+          detail: "function useThing(): void",
+          additionalTextEdits: [
+            {
+              range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
+              newText: 'import { useThing } from "./thing"\n',
+            },
+          ],
+        }),
+      }),
+    "\n",
+  )
+  await page.getByRole("textbox", { name: "a.ts" }).click()
+  await userEvent.keyboard("useT")
+
+  await vi.waitFor(() => expect(document.querySelector(".cm-tooltip-autocomplete")).not.toBeNull())
+  await vi.waitFor(() =>
+    expect(document.querySelector(".iv-lsp-completion-signature")?.textContent).toBe(
+      "function useThing(): void",
+    ),
+  )
+  await new Promise((resolve) => setTimeout(resolve, 150))
+  await userEvent.keyboard("{Enter}")
+
+  await vi.waitFor(() => expect(documentText()).toContain('import { useThing } from "./thing"'))
+  expect(documentText()).toContain("useThing")
+  const completions = () =>
+    server.languageServer.sent.filter(
+      (data) => JSON.parse(data).method === "textDocument/completion",
+    ).length
+  const before = completions()
+  await userEvent.keyboard(" ")
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  expect(completions()).toBe(before)
+})
+
+test("typing ( shows the call's signature, and the arrow keys go through the overloads", async () => {
+  await mount(
+    "a.ts",
+    tsServer,
+    (fake) =>
+      lspAnswers(fake, {
+        "textDocument/signatureHelp": () => ({
+          signatures: [
+            {
+              label: "f(a: string, b: number): void",
+              parameters: [{ label: [2, 11] }, { label: [13, 22] }],
+            },
+            { label: "f(a: string): void", parameters: [{ label: [2, 11] }] },
+          ],
+          activeSignature: 0,
+          activeParameter: 0,
+        }),
+      }),
+    "\n",
+  )
+  await page.getByRole("textbox", { name: "a.ts" }).click()
+  await userEvent.keyboard("f(")
+
+  await vi.waitFor(() =>
+    expect(document.querySelector(".cm-lsp-signature-num")?.textContent).toBe("1/2"),
+  )
+  expect(document.querySelector(".cm-lsp-active-parameter")?.textContent).toBe("a: string")
+
+  await userEvent.keyboard("{ArrowDown}")
+
+  await vi.waitFor(() =>
+    expect(document.querySelector(".cm-lsp-signature-num")?.textContent).toBe("2/2"),
+  )
 })

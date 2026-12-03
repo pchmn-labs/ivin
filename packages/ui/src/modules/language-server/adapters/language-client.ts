@@ -12,6 +12,7 @@ import {
   closeReferencePanel,
   findReferences,
   hoverTooltips,
+  signatureHelp,
   type LSPClientExtension,
 } from "@codemirror/lsp-client"
 import { Prec, type Extension } from "@codemirror/state"
@@ -29,7 +30,9 @@ import {
 import { isMac } from "../../keybinding/adapters/platform.ts"
 import { type LspDiagnostic, toViewDiagnostic } from "../rules/diagnostics.ts"
 import type { Relay } from "../rules/relay.ts"
+import { completion } from "./completion.ts"
 import { goToDefinition } from "./go-to-definition.ts"
+import { type EditorCommands, signatureKeys } from "./signature-keys.ts"
 import { SharedWorkspace, type WorkspaceHost } from "./shared-workspace.ts"
 
 const SYNC_DELAY_MS = 300
@@ -232,6 +235,7 @@ export interface LanguageClientHandle {
     readonly uri: string
     readonly languageId: string
     readonly host: WorkspaceHost
+    readonly commands: EditorCommands
   }) => Extension
 }
 
@@ -248,7 +252,7 @@ export const languageClientFor = (relay: Relay, rootUri: string): LanguageClient
     // tsgo fences examples as "ts import.meta.vitest": only the first word names the language.
     highlightLanguage: (name) =>
       HIGHLIGHTED_LANGUAGES[name.trim().split(/\s+/, 1)[0]!.toLowerCase()] ?? null,
-    extensions: [hoverTooltips(), diagnostics()],
+    extensions: [hoverTooltips(), diagnostics(), completion()],
   })
   const workspace = client.workspace as SharedWorkspace
   relay.onDiagnosticsStale = (delayMs) => workspace.staleDiagnostics.forEach((ask) => ask(delayMs))
@@ -260,7 +264,7 @@ export const languageClientFor = (relay: Relay, rootUri: string): LanguageClient
     return new Promise<null>(() => {})
   })
   const handle: LanguageClientHandle = {
-    extensionsFor: ({ uri, languageId, host }) => [
+    extensionsFor: ({ uri, languageId, host, commands }) => [
       client.plugin(uri, languageId),
       ViewPlugin.define(() => {
         workspace.host = host
@@ -270,6 +274,8 @@ export const languageClientFor = (relay: Relay, rootUri: string): LanguageClient
           },
         }
       }),
+      signatureHelp({ keymap: false }),
+      signatureKeys(commands),
       tooltips({ parent: document.body }),
       modClick,
       keys,
