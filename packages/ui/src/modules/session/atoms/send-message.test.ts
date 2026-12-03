@@ -63,7 +63,7 @@ test("a message the server rejects disappears again", async () => {
   await vi.waitFor(() => expect(registry.get(transcript.list.ids)).toEqual([]))
 })
 
-test("a first message that makes a worktree shows the worktree being made at once, below the place of its folder line", async () => {
+test("a first message that makes a worktree shows the worktree being made at once, after its folder line, which the server numbers 1", async () => {
   const { registry, server, sessions, transcript } = await setup()
   const send = server.holdNextSend()
 
@@ -77,7 +77,7 @@ test("a first message that makes a worktree shows the worktree being made at onc
     expect(registry.get(sessions.item("s1"))?.status).toBe("preparing_worktree"),
   )
   const [id] = registry.get(transcript.list.ids)
-  expect(registry.get(transcript.list.item(id!))?.position).toBe(1)
+  expect(registry.get(transcript.list.item(id!))?.position).toBe(2)
 
   send.fail()
   await vi.waitFor(() => expect(registry.get(sessions.item("s1"))?.status).toBe("idle"))
