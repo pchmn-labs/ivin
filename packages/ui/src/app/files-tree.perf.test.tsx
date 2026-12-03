@@ -3,12 +3,13 @@ import { builtinPlugins } from "../core/test-builtin-plugins.ts"
 import type { FolderEntry } from "@ivin/contracts/file"
 import { DateTime } from "effect"
 import { expect, test } from "vitest"
-import { page, userEvent } from "vitest/browser"
+import { page } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { makeFakeServer } from "../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../core/server-client.ts"
 import { makeTestSession } from "../core/test-session.ts"
 import { App } from "./app.tsx"
+import { showFilesByKeybinding } from "./test-app.tsx"
 
 // Below 30 frames a second, scrolling the tree visibly stutters.
 const MIN_FPS = 30
@@ -16,7 +17,6 @@ const FRAMES = 120
 // A batch from the watcher every this many frames, faster than the server's debounce allows.
 const CHANGE_EVERY = 6
 
-const mod = navigator.platform.includes("Mac") ? "Meta" : "Control"
 const project = "/dev/shop"
 
 const nextFrame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve))
@@ -51,7 +51,7 @@ test("scrolling a 5,000-file tree keeps the frame rate while the disk and git st
       </div>
     </RegistryProvider>,
   )
-  await userEvent.keyboard(`{${mod}>}2{/${mod}}`)
+  await showFilesByKeybinding()
   await page.getByRole("button", { name: "Filter files", exact: true }).click()
   // The filter opens every folder that holds a match: 50 folders and their 5,000 files.
   await page.getByRole("textbox", { name: "Filter files by name" }).fill("component")

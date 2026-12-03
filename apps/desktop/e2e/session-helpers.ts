@@ -1,3 +1,4 @@
+import { demoAnswer } from "@ivin/harness"
 import { expect, type ElectronApplication, type Page } from "@playwright/test"
 import { mkdirSync } from "node:fs"
 import { join } from "node:path"
@@ -26,4 +27,10 @@ export const sendMessage = async (window: Page, text: string): Promise<void> => 
   const box = window.getByRole("textbox", { name: "Message" })
   await box.fill(text)
   await box.press("Enter")
+}
+
+// A new session is already Idle before its first turn starts, so Idle alone proves nothing.
+export const untilScriptedTurnEnds = async (window: Page): Promise<void> => {
+  await expect(window.getByTestId("transcript-item").filter({ hasText: demoAnswer })).toHaveCount(1)
+  await expect(window.getByTestId("tab").getByText("Idle")).toBeAttached()
 }

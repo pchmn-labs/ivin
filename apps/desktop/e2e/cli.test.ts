@@ -65,6 +65,10 @@ test("the socket is its owner's only, replaces a stale one, and is gone once the
   expect(closed.output).toContain("ivin is not running")
 })
 
+// The server installs the skills and listens on its socket independently: wait for both.
+const untilSocket = (userDataDir: string) =>
+  expect.poll(() => existsSync(join(userDataDir, ".ivin/run/ivin.sock"))).toBe(true)
+
 const skillFolderOf = (userDataDir: string) =>
   join(claudeConfigDir(userDataDir), "skills/ivin-customize")
 
@@ -78,6 +82,7 @@ test("the first launch installs the ivin-customize skill into Claude, and the ne
     await app.firstWindow()
     await expect.poll(() => existsSync(join(skillFolder, "SKILL.md"))).toBe(true)
     expect(readFileSync(join(skillFolder, "SKILL.md"), "utf8")).toContain("name: ivin-customize")
+    await untilSocket(userDataDir)
     const doctor = await runIvin(userDataDir, ["doctor"])
     expect(doctor.output).toContain(`✓ Installed the ivin-customize skill at ${skillFolder}`)
     const pluginSkillFolder = join(claudeConfigDir(userDataDir), "skills/ivin-plugin")
@@ -95,6 +100,7 @@ test("the first launch installs the ivin-customize skill into Claude, and the ne
     await expect
       .poll(() => readFileSync(join(skillFolder, "SKILL.md"), "utf8"))
       .toContain("name: ivin-customize")
+    await untilSocket(userDataDir)
     expect((await runIvin(userDataDir, ["doctor"])).output).toContain(
       `✓ Updated the ivin-customize skill at ${skillFolder}`,
     )
@@ -112,7 +118,7 @@ test("a launch leaves an ivin-customize skill the user made as it is, and ivin d
   const app = await launchPackagedApp(userDataDir, { fakeClaudeBin: makeFakeClaudeBin() })
   try {
     await app.firstWindow()
-    await expect.poll(() => existsSync(join(userDataDir, ".ivin/run/ivin.sock"))).toBe(true)
+    await untilSocket(userDataDir)
     const doctor = await runIvin(userDataDir, ["doctor"])
 
     expect(doctor.output).toContain(`✓ ${skillFolder} is not ivin's: ivin left it as it is.`)
