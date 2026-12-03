@@ -13,10 +13,12 @@ const READS = new Set([
   "remote",
   "check-ignore",
   "worktree list",
+  "grep",
 ])
 
 export const commandOf = (args: ReadonlyArray<string>) => {
-  const at = args.findIndex((arg) => !arg.startsWith("-"))
+  // The value after `-c` is a setting, not the command.
+  const at = args.findIndex((arg, index) => !arg.startsWith("-") && args[index - 1] !== "-c")
   if (at === -1) return ""
   return args[at] === "worktree" ? `worktree ${args[at + 1] ?? ""}` : (args[at] ?? "")
 }

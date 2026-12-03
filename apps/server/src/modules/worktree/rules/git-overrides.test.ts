@@ -41,3 +41,9 @@ test("a fetch never runs a transport command named by the ext protocol", () => {
     "origin",
   ])
 })
+
+test("a setting given before the command is not taken for the command", () => {
+  expect(withOverrides(["-c", "grep.column=false", "grep", "-e", "x"])).toContain(
+    "core.hooksPath=/dev/null",
+  )
+})
