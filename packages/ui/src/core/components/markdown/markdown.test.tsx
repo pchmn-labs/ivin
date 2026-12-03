@@ -54,7 +54,7 @@ test("a reference chip in a message keeps its state's colour, not the link colou
     <Markdown
       text="Merged in #535."
       textReferences={{
-        patterns: [searchPattern(/#\d+/)!],
+        ...issueReferences,
         component: ({ text }) => (
           <ReferenceChip
             icon="git-merge"
@@ -79,4 +79,5 @@ test("a reference chip in a message keeps its state's colour, not the link colou
   const probe = document.body.appendChild(document.createElement("span"))
   probe.style.color = "var(--iv-project-hue-3)"
   expect(getComputedStyle(chip).color).toBe(getComputedStyle(probe).color)
+  probe.remove()
 })
