@@ -109,6 +109,7 @@ if (typeof skillsPath !== "string") fail("Missing --skills <path>, the folder of
 const skillsSource = skillsPath as string
 if (typeof pnpmPath !== "string") fail("Missing --pnpm <path>, the folder of the pnpm ivin ships")
 const pnpmFolder = pnpmPath as string
+const serverInfo = { version: pkg.version, homeFolder: homedir() }
 const loginShell = process.env["SHELL"] || "/bin/zsh"
 const loginShellFolders = Effect.runSync(Deferred.make<ReadonlyArray<string> | null>())
 const loginShellPath = { ready: Deferred.await(loginShellFolders) }
@@ -237,7 +238,7 @@ const startup = Effect.gen(function* () {
           onClose: (handler) => port.on("close", handler),
           postMessage: (data) => port.postMessage(data),
         },
-        { version: pkg.version, homeFolder: homedir() },
+        serverInfo,
       ).pipe(Effect.provide(Layer.succeedContext(context))),
     )
     launched.add(fiber)
@@ -248,10 +249,7 @@ const startup = Effect.gen(function* () {
   // Main restarts a server that stops, and waits for this before it says the window may connect.
   parentPort.postMessage({ type: "ready" })
   // Without the socket the window still works; only `ivin` commands fail.
-  yield* serveOverSocket(socketPath as string, {
-    version: pkg.version,
-    homeFolder: homedir(),
-  }).pipe(
+  yield* serveOverSocket(socketPath as string, serverInfo).pipe(
     Effect.provide(context),
     Effect.catch((error) =>
       Effect.logError("could not serve the CLI socket", error).pipe(

@@ -16,6 +16,7 @@ import { Database } from "../shared/adapters/database.ts"
 import { runMigrations } from "../shared/adapters/migrations.ts"
 import { handlers, layerServices } from "./handlers.ts"
 import { trustEveryFolder } from "./trust-every-folder.ts"
+import { testServerInfo } from "./test-server-info.ts"
 
 export const makeClient = () => RpcTest.makeClient(Rpcs)
 export type Client = Effect.Success<ReturnType<typeof makeClient>>
@@ -54,7 +55,7 @@ export const serverLayer = ({
 }: ServerOptions = {}) =>
   handlers.pipe(
     Layer.provideMerge(services),
-    Layer.provide(Layer.succeed(ServerInfo)({ version: "1.2.3", homeFolder: "/Users/me" })),
+    Layer.provide(Layer.succeed(ServerInfo)(testServerInfo)),
     Layer.provideMerge(Layer.succeed(Database)(db)),
     Layer.provide(Layer.succeed(ImageFolder)({ path: imageFolder })),
     Layer.provide(Layer.succeed(ProjectIconFolder)({ path: projectIconFolder })),

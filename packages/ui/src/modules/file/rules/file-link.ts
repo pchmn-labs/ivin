@@ -54,7 +54,6 @@ const inHome = (path: string, homeFolder: string | undefined) => {
   return path.startsWith("~/") && homeFolder !== undefined ? `${homeFolder}${path.slice(1)}` : null
 }
 
-// `homeFolder` left out: a path under `~` names no file.
 export const fileLink = (href: string, workingFolder: string, homeFolder?: string): FileLink => {
   let { target, fragment } = splitHref(href)
   const fileUrl = FILE_URL.exec(target)

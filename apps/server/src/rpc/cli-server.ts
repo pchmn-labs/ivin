@@ -18,6 +18,7 @@ import { ImageFolder } from "../modules/transcript/usecases/image-folder.ts"
 import { layerDatabase } from "../shared/adapters/database.ts"
 import { layerServices } from "./handlers.ts"
 import { serveOverSocket } from "./serve.ts"
+import { testServerInfo } from "./test-server-info.ts"
 
 const cliFolder = join(import.meta.dirname, "../../../cli")
 
@@ -103,7 +104,7 @@ export const withCliServer = <A>(
   const socketPath = tempSocketPath()
   return Effect.gen(function* () {
     if (options.pluginHostEntry !== undefined) yield* Effect.forkScoped(runPluginHost())
-    yield* serveOverSocket(socketPath, { version, homeFolder: "/Users/me" })
+    yield* serveOverSocket(socketPath, { ...testServerInfo, version })
     const services = yield* Effect.context<CliServerServices>()
     const run: RunOnServer = (effect) => Effect.runPromise(Effect.provide(effect, services))
     return yield* Effect.promise(() => use(socketPath, run))
