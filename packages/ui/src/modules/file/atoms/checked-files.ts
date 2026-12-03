@@ -36,7 +36,8 @@ const family = Atom.family((key: string) => {
           Stream.mapEffect(() => client["file.exists"]({ sessionId, paths })),
           Stream.map((existing): CheckedFiles => ({
             asked: new Set(paths),
-            existing: new Set(existing),
+            existing: new Set(existing.filter((e) => e.kind === "file").map((e) => e.path)),
+            folders: new Set(existing.filter((e) => e.kind === "folder").map((e) => e.path)),
           })),
         )
       }),

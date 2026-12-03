@@ -110,9 +110,14 @@ test("a file URL or a name followed by a line has a file scheme; a web or script
 
 const listed = (...paths: Array<string>) => ({ paths: new Set(paths), truncated: false })
 const files = listed("src/main.ts", "bin/ivin", "LICENSE", ".env.example", "example.com")
-const checked = (asked: Array<string>, existing: Array<string> = []): CheckedFiles => ({
+const checked = (
+  asked: Array<string>,
+  existing: Array<string> = [],
+  folders: Array<string> = [],
+): CheckedFiles => ({
   asked: new Set(asked),
   existing: new Set(existing),
+  folders: new Set(folders),
 })
 const target = (code: string, listing: ListedFiles = files, answers?: CheckedFiles) =>
   inlineCodeTarget(code, folder, listing, answers).kind
@@ -225,6 +230,20 @@ test("a path the list does not hold opens when the disk has the file, and stays 
   expect(target("notes.io", files, answers)).toBe("file")
   for (const code of ["origin/main", "@types/node", "image/png", "user.name", "src/*.ts"])
     expect(target(code, files, answers), code).toBe("code")
+})
+
+test("a path the disk reports as a folder of the working folder targets that folder", () => {
+  const answers = checked(["src/modules", "docs/gone"], [], ["src/modules"])
+  expect(inlineCodeTarget("src/modules", folder, files, answers)).toEqual({
+    kind: "folder",
+    path: "src/modules",
+  })
+  expect(inlineCodeTarget("./src/modules", folder, files, answers)).toEqual({
+    kind: "folder",
+    path: "src/modules",
+  })
+  expect(target("docs/gone", files, answers)).toBe("code")
+  expect(target("src/modules", files)).toBe("code")
 })
 
 test("a path the disk has not been asked about yet stays code, even one shaped like a domain", () => {

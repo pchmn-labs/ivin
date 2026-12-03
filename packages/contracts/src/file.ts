@@ -27,6 +27,12 @@ export const FILE_LIST_LIMIT = 50_000
 // The most paths one `file.exists` call answers for; the paths after them are dropped.
 export const FILE_EXISTS_LIMIT = 500
 
+export const ExistingPath = Schema.Struct({
+  path: Schema.String,
+  kind: Schema.Literals(["file", "folder"]),
+})
+export type ExistingPath = typeof ExistingPath.Type
+
 // `truncated`: the working folder holds more than `FILE_LIST_LIMIT` files, and only that many are listed.
 export const FileList = Schema.Struct({
   paths: Schema.Array(Schema.String),
@@ -229,11 +235,11 @@ export const FileRpcs = RpcGroup.make(
     success: FileList,
     error: Schema.Union([SessionNotFound, WorkingFolderDeleted, GitFailed]),
   }),
-  // The `paths` that name a file of the working folder on disk, git-ignored or not; a folder, a
-  // missing path and one that leads out of the working folder, through `..` or a symlink, are left out.
+  // The `paths` that name a file or folder of the working folder on disk, git-ignored or not, with
+  // its kind; a missing path and one that leads out of the folder, through `..` or a symlink, are left out.
   Rpc.make("file.exists", {
     payload: { sessionId: Schema.String, paths: Schema.Array(Schema.String) },
-    success: Schema.Array(Schema.String),
+    success: Schema.Array(ExistingPath),
     error: Schema.Union([SessionNotFound, WorkingFolderDeleted]),
   }),
   // The changed files inside the working folder, with paths in the form of `file.listFolder`;

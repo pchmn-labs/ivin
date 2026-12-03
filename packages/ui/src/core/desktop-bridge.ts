@@ -23,6 +23,9 @@ declare global {
       readonly showInFolder: (path: string) => Promise<string | null>
       // Opens the file at `path` with its type's default app. Null once opened, else why not.
       readonly openPath: (path: string) => Promise<string | null>
+      // Opens the folder at `path` in the system's file manager. True once opened, false when `path`
+      // is not an existing folder, else why the system could not.
+      readonly openFolder: (path: string) => Promise<boolean | string>
       // Moves the file or folder at `path` to the system trash. Null once moved, else why not.
       readonly trashPath: (path: string) => Promise<string | null>
       readonly getServerState: () => Promise<ServerState>

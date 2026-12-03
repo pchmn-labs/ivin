@@ -3,6 +3,9 @@ import { useContext, useState } from "react"
 import { openSessionsAtom } from "../../session/atoms/open-sessions.ts"
 import { runOpenView } from "../../view/atoms/open-view.ts"
 import { openFileFailure } from "../../tab/rules/sub-view-failure.ts"
+import { runCommand } from "../../command/atoms/run-command.ts"
+import { desktopPlatform, openFolder } from "../adapters/show-in-folder.ts"
+import { folderToRevealAtom } from "../atoms/folder-to-reveal.ts"
 import { shownLinesOf } from "../atoms/shown-lines.ts"
 import { fileLink, type FileLink } from "../rules/file-link.ts"
 
@@ -29,6 +32,11 @@ export function useOpenFileLink(sessionId: string) {
     const { workingFolder } = session
     const openFile = async () => {
       setFailure(null)
+      if (link.kind === "outside" && desktopPlatform() !== undefined) {
+        const opened = await openFolder(link.path)
+        if (opened === true) return
+        if (typeof opened === "string") return setFailure({ text: opened })
+      }
       const shownLines = shownLinesOf(sessionId, workingFolder, link.path)
       registry.set(shownLines, link.lines && { ...link.lines, request: ++lastRequest })
       const failed = await runOpenView(
@@ -45,5 +53,11 @@ export function useOpenFileLink(sessionId: string) {
     return true
   }
 
-  return { linkOf, openLink, failure, workingFolder: session?.workingFolder }
+  const revealFolder = (path: string) => {
+    setFailure(null)
+    registry.set(folderToRevealAtom, { sessionId, path, request: ++lastRequest })
+    runCommand(registry, "files.show")
+  }
+
+  return { linkOf, openLink, revealFolder, failure, workingFolder: session?.workingFolder }
 }

@@ -15,6 +15,7 @@ export const activate = defineUi((ctx) => {
     collapseAll: new Set(),
     openGoToFile: new Set(),
     clipboard: null,
+    handledReveal: 0,
   }
   ctx.views.register("file", {
     component: FileViewOf,

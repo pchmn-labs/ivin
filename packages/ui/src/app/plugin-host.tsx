@@ -119,6 +119,7 @@ import { usageOf } from "../modules/transcript/atoms/get-usage.ts"
 import { settingsWithPluginsAtom } from "../modules/setting/atoms/settings.ts"
 import { contractSession } from "../modules/session/rules/plugin-session.ts"
 import { hostComponents } from "./host-components.ts"
+import { folderToRevealAtom } from "../modules/file/atoms/folder-to-reveal.ts"
 import { showSidebarTab } from "./sidebar.ts"
 import { activatePlugin, type UiPluginEntry } from "../modules/plugin/atoms/activate-plugin.ts"
 import { reportPluginActivity, reportSettled } from "../modules/plugin/adapters/desktop-plugin.ts"
@@ -513,6 +514,10 @@ const host: UiHost = {
     const selected = useSubViewOnScreen(sessionId)
     const path = selected?.params["path"]
     return selected?.view === "files/file" && typeof path === "string" ? path : null
+  },
+  useFolderToReveal: (sessionId) => {
+    const folder = useAtomValue(folderToRevealAtom)
+    return folder?.sessionId === sessionId ? folder : null
   },
   useChanges: (sessionId, kind) => {
     const workingFolder = useWorkingFolderOf(sessionId)

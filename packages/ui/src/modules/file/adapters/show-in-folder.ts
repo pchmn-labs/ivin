@@ -8,5 +8,8 @@ export const showInFolder = (path: string): Promise<string | null> =>
 export const openWithDefaultApp = (path: string): Promise<string | null> =>
   window.ivin.openPath(path).catch((error: unknown) => String(error))
 
+export const openFolder = (path: string): Promise<boolean | string> =>
+  window.ivin.openFolder(path).catch((error: unknown) => String(error))
+
 export const moveToTrash = (path: string): Promise<string | null> =>
   window.ivin.trashPath(path).catch((error: unknown) => String(error))

@@ -416,6 +416,7 @@ export const useFolderChanges = (
 ) => useHost().useFolderChanges(sessionId, onChange)
 export const useGitStatus = (sessionId: string) => useHost().useGitStatus(sessionId)
 export const useFileOnScreen = (sessionId: string) => useHost().useFileOnScreen(sessionId)
+export const useFolderToReveal = (sessionId: string) => useHost().useFolderToReveal(sessionId)
 export const useChanges = <K extends ChangeKind>(sessionId: string, kind: K) =>
   useHost().useChanges(sessionId, kind)
 export const useOpenDiff = () => useHost().useOpenDiff()
