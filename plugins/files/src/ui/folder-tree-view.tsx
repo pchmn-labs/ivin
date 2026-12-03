@@ -6,6 +6,7 @@ import {
   Stack,
   useFileOnScreen,
   useFolderChanges,
+  useFolderToReveal,
   useGitStatus,
   useListFolder,
   useOpenFile,
@@ -99,6 +100,23 @@ export function FolderTreeView({ session, state }: { session: Session; state: Pl
       if (latest.current.folders.get(folder) === undefined) void load(folder)
   }, [fileOnScreen])
 
+  const [folderRevealId, setFolderRevealId] = useState<string | null>(null)
+  // The file opened next takes over what the tree reveals.
+  useEffect(() => setFolderRevealId(null), [fileOnScreen])
+  const folderToReveal = useFolderToReveal(session.id)
+  useEffect(() => {
+    // A request already followed is not followed again when the panel is mounted anew.
+    if (folderToReveal === null || folderToReveal.request <= state.handledReveal) return
+    state.handledReveal = folderToReveal.request
+    const folders = [...ancestorsOf(folderToReveal.path), folderToReveal.path]
+    setTree((current) => ({ ...current, open: new Set([...current.open, ...folders]) }))
+    for (const folder of folders)
+      if (latest.current.folders.get(folder) === undefined) void load(folder)
+    setFilter("")
+    setSearching(false)
+    setFolderRevealId(folderToReveal.path)
+  }, [folderToReveal])
+
   const closeAll = () => setTree((current) => ({ ...current, open: new Set() }))
   useEffect(() => {
     state.collapseAll.add(closeAll)
@@ -182,7 +200,7 @@ export function FolderTreeView({ session, state }: { session: Session; state: Pl
           toggle={toggle}
           openFailure={openFailure}
           open={open}
-          revealId={actions.revealId ?? fileOnScreen}
+          revealId={actions.revealId ?? folderRevealId ?? fileOnScreen}
           actions={actions}
         />
       ) : (

@@ -785,7 +785,7 @@ test("writing in a folder that does not exist is reported as not written", async
   expect(result).toBe("FileNotWritten:missing")
 })
 
-// The `paths` that name a file in a new session of `project`, and the error's tag when it fails.
+// The `paths` that name a file or a folder in a new session of `project`, and the error's tag when it fails.
 const existing = (paths: string[]) =>
   withServer((client) =>
     Effect.gen(function* () {
@@ -794,7 +794,7 @@ const existing = (paths: string[]) =>
     }),
   )
 
-test("answers the paths that name a file on disk, git-ignored ones included", async () => {
+test("answers the paths that name a file or a folder on disk, git-ignored ones included", async () => {
   initRepo()
   write(join(project, ".gitignore"), "shots/\n")
   write(join(project, "shots/22.png"), "png")
@@ -807,11 +807,18 @@ test("answers the paths that name a file on disk, git-ignored ones included", as
       "src/main.ts",
       "./src/main.ts",
       "docs",
+      "src/",
       "origin/main",
       "",
       "x.ts",
     ]),
-  ).toEqual(["shots/22.png", "src/main.ts", "./src/main.ts"])
+  ).toEqual([
+    { path: "shots/22.png", kind: "file" },
+    { path: "src/main.ts", kind: "file" },
+    { path: "./src/main.ts", kind: "file" },
+    { path: "docs", kind: "folder" },
+    { path: "src/", kind: "folder" },
+  ])
 })
 
 test("does not answer a path that leads out of the working folder", async () => {
@@ -825,6 +832,8 @@ test("does not answer a path that leads out of the working folder", async () => 
       join(root, "secret/key.pem"),
       "escape/key.pem",
       "link.pem",
+      "escape",
+      "..",
     ]),
   ).toEqual([])
 })

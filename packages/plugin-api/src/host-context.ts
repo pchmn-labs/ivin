@@ -281,6 +281,11 @@ export interface UiHost {
   }
   // The file the session's tab has selected beside its chat as a sub-view, or null.
   readonly useFileOnScreen: (sessionId: string) => string | null
+  // The folder of the working folder that the user last asked to see in the file tree, as a
+  // relative path; `request` changes with each ask, even for the same folder. Null before the first.
+  readonly useFolderToReveal: (
+    sessionId: string,
+  ) => { readonly path: string; readonly request: number } | null
   // `working`: the uncommitted changes; `committed`: what the branch's commits changed since it
   // left origin's default branch. Kept up to date with the disk.
   readonly useChanges: <K extends ChangeKind>(

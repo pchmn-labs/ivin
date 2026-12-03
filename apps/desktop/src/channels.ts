@@ -15,6 +15,7 @@ export const PLUGIN_ACTIVITY = "ivin:plugin:activity"
 export const LAUNCH_SETTLED = "ivin:launch:settled"
 export const SHOW_IN_FOLDER = "ivin:show-in-folder"
 export const OPEN_PATH = "ivin:open-path"
+export const OPEN_FOLDER = "ivin:open-folder"
 export const TRASH_PATH = "ivin:trash-path"
 export const WINDOW_LAYOUT = "ivin:window:layout"
 

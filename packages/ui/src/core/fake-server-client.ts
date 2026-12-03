@@ -29,6 +29,7 @@ import {
   FolderNotListed,
   type FileContent,
   type FileList,
+  type ExistingPath,
   type FolderChange,
   type FolderEntry,
   type GitStatusEntry,
@@ -1336,12 +1337,12 @@ export const makeFakeServer = (
             : Effect.succeed(entries)
         },
       ),
-    // Lists a path of `files` that its folder in `folders` names, ignored or not.
+    // Answers a path of `files` that its folder in `folders` names, or a path of `folders`.
     "file.exists": ({ sessionId, paths }: { sessionId: string; paths: ReadonlyArray<string> }) =>
-      Effect.suspend((): Effect.Effect<ReadonlyArray<string>, SessionNotFound> => {
+      Effect.suspend((): Effect.Effect<ReadonlyArray<ExistingPath>, SessionNotFound> => {
         const session = sessions.get(sessionId)
         if (session === undefined) return Effect.fail(new SessionNotFound({ sessionId }))
-        const onDisk = (path: string) => {
+        const isFile = (path: string) => {
           const at = path.lastIndexOf("/")
           const parent =
             at < 0 ? session.workingFolder : `${session.workingFolder}/${path.slice(0, at)}`
@@ -1351,7 +1352,18 @@ export const makeFakeServer = (
             (folders.get(parent) ?? []).some((entry) => entry.name === name)
           )
         }
-        return Effect.succeed(paths.filter(onDisk))
+        const kindOf = (path: string): ExistingPath["kind"] | null =>
+          isFile(path)
+            ? "file"
+            : folders.has(`${session.workingFolder}/${path.replace(/\/$/, "")}`)
+              ? "folder"
+              : null
+        return Effect.succeed(
+          paths.flatMap((path) => {
+            const kind = kindOf(path)
+            return kind === null ? [] : [{ path, kind }]
+          }),
+        )
       }),
     "file.listFiles": ({ sessionId }: { sessionId: string }) =>
       Effect.suspend((): Effect.Effect<FileList, SessionNotFound | WorkingFolderDeleted> => {

@@ -33,6 +33,7 @@ import {
   RPC_PORT_REPLY,
   RPC_PORT_REQUEST,
   SERVER_STATE,
+  OPEN_FOLDER,
   OPEN_PATH,
   SHOW_IN_FOLDER,
   TRASH_PATH,
@@ -431,6 +432,17 @@ ipcMain.handle(OPEN_PATH, async (_event, path: string) => {
   if (problem !== null) return problem
   const failure = await shell.openPath(path)
   return failure === "" ? null : `could not open ${path}: ${failure}`
+})
+
+ipcMain.handle(OPEN_FOLDER, async (_event, path: unknown): Promise<boolean | string> => {
+  if (typeof path !== "string" || !isAbsolute(path)) return false
+  const isFolder = await stat(path).then(
+    (entry) => entry.isDirectory(),
+    () => false,
+  )
+  if (!isFolder) return false
+  const failure = await shell.openPath(path)
+  return failure === "" ? true : `Could not open ${path}: ${failure}`
 })
 
 ipcMain.handle(TRASH_PATH, async (_event, path: unknown) => {

@@ -47,6 +47,7 @@ export const testUiHost: UiHost = {
   useAgentCommands: () => ({ listing: { kind: "none" }, refresh: () => {} }),
   useGitStatus: () => ({ entries: [], failure: null, retry: () => {} }),
   useFileOnScreen: () => null,
+  useFolderToReveal: () => null,
   useTask: () => undefined,
   useTaskOutput: () => "",
   useChanges: () => ({ listing: { kind: "loading" }, retry: () => {} }),

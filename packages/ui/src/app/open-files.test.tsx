@@ -292,7 +292,11 @@ test("a link outside the working folder opens the file read-only, under a bar th
 
 test("the bar of a file outside the working folder shows it in the platform's file manager", async () => {
   const showInFolder = vi.fn(() => Promise.resolve())
-  vi.stubGlobal("ivin", { platform: "darwin", showInFolder })
+  vi.stubGlobal("ivin", {
+    platform: "darwin",
+    showInFolder,
+    openFolder: () => Promise.resolve(false),
+  })
   try {
     const server = makeServer()
     server.files.set("/Users/me/.zshrc", { kind: "text", text: "alias gs=git\n" })
@@ -301,6 +305,35 @@ test("the bar of a file outside the working folder shows it in the platform's fi
     await transcriptLink("/Users/me/.zshrc:1").click()
     await page.getByRole("button", { name: "Show in Finder" }).click()
     expect(showInFolder).toHaveBeenCalledWith("/Users/me/.zshrc")
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+test("inline code naming a folder of the working folder shows it selected in the Files tab", async () => {
+  const server = makeServer()
+  server.folders.set(`${project}/src`, folder("main.ts", "modules/"))
+  server.folders.set(`${project}/src/modules`, folder("file.ts"))
+  server.seedItems("s1", [answer("Look in `src/modules`.")])
+  await mount(server)
+  await transcriptLink("src/modules").click()
+  await expect.element(item("modules")).toHaveAttribute("aria-selected", "true")
+  await expect.element(item("file.ts")).toBeVisible()
+})
+
+test("inline code naming a folder outside the working folder opens it in the file manager, and a file opens in the file view", async () => {
+  const openFolder = vi.fn((path: string) => Promise.resolve(path === "/etc"))
+  vi.stubGlobal("ivin", { platform: "darwin", openFolder })
+  try {
+    const server = makeServer()
+    server.files.set("/Users/me/.zshrc", { kind: "text", text: "alias gs=git\n" })
+    server.seedItems("s1", [answer("See `/etc` and `/Users/me/.zshrc`.")])
+    await mount(server)
+    await transcriptLink("/etc").click()
+    expect(openFolder).toHaveBeenCalledWith("/etc")
+    await expect.element(outsideBar()).not.toBeInTheDocument()
+    await transcriptLink("/Users/me/.zshrc").click()
+    await expect.element(outsideBar()).toBeVisible()
   } finally {
     vi.unstubAllGlobals()
   }

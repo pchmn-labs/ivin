@@ -30,12 +30,14 @@ interface Links {
   readonly targetOf: (code: string) => InlineCodeTarget
   // Answers true when it handled the link, so the browser does not follow it.
   readonly openLink: (href: string) => boolean
+  readonly revealFolder: (path: string) => void
   readonly openImage: (src: string, alt: string) => void
 }
 
 const LinksContext = createContext<Links>({
   targetOf: () => ({ kind: "code" }),
   openLink: () => false,
+  revealFolder: () => {},
   openImage: () => {},
 })
 const InLink = createContext(false)
@@ -58,7 +60,7 @@ function SessionLink({ href = "", node: _node, ...rest }: ComponentProps<"a"> & 
 }
 
 function SessionInlineCode({ node: _node, ...props }: ComponentProps<"code"> & ExtraProps) {
-  const { targetOf, openLink } = useContext(LinksContext)
+  const { targetOf, openLink, revealFolder } = useContext(LinksContext)
   const inLink = useContext(InLink)
   const inBlock = useInCodeBlock()
   const text = typeof props.children === "string" ? props.children : null
@@ -70,10 +72,12 @@ function SessionInlineCode({ node: _node, ...props }: ComponentProps<"code"> & E
       </a>
     )
   }
-  if (text === null || target?.kind !== "file") return <code {...props} />
+  if (text === null || (target?.kind !== "file" && target?.kind !== "folder"))
+    return <code {...props} />
   const follow = (event: MouseEvent) => {
     event.preventDefault()
-    openLink(text)
+    if (target.kind === "folder") revealFolder(target.path)
+    else openLink(text)
   }
   return (
     <a
@@ -112,7 +116,7 @@ const linkRendering: MarkdownLinkRendering = {
 }
 
 function LinkedMarkdown({ text, sessionId }: { text: string; sessionId: string }) {
-  const { openLink, failure, workingFolder } = useOpenFileLink(sessionId)
+  const { openLink, revealFolder, failure, workingFolder } = useOpenFileLink(sessionId)
   const files = useListedFiles(sessionId, workingFolder ?? "")
   const toCheck = workingFolder === undefined ? [] : pathsToCheck(text, workingFolder, files)
   const checked = useCheckedFiles(sessionId, workingFolder ?? "", toCheck)
@@ -137,7 +141,7 @@ function LinkedMarkdown({ text, sessionId }: { text: string; sessionId: string }
       ? { kind: "code" }
       : inlineCodeTarget(code, workingFolder, files, checked, commandNames)
   return (
-    <LinksContext.Provider value={{ targetOf, openLink, openImage }}>
+    <LinksContext.Provider value={{ targetOf, openLink, revealFolder, openImage }}>
       <ReferenceSession.Provider value={sessionId}>
         <Markdown text={text} linkRendering={linkRendering} textReferences={textReferences} />
       </ReferenceSession.Provider>

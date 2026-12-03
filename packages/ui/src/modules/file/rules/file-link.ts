@@ -123,12 +123,18 @@ export type ListedFiles =
 export interface CheckedFiles {
   readonly asked: ReadonlySet<string>
   readonly existing: ReadonlySet<string>
+  readonly folders: ReadonlySet<string>
 }
 
-export const NOTHING_CHECKED: CheckedFiles = { asked: new Set(), existing: new Set() }
+export const NOTHING_CHECKED: CheckedFiles = {
+  asked: new Set(),
+  existing: new Set(),
+  folders: new Set(),
+}
 
 export type InlineCodeTarget =
   | { readonly kind: "file" }
+  | { readonly kind: "folder"; readonly path: string }
   | { readonly kind: "web"; readonly url: string }
   | { readonly kind: "code" }
 
@@ -190,6 +196,7 @@ export const inlineCodeTarget = (
     if (path !== null) {
       if (!checked.asked.has(path)) return CODE
       if (checked.existing.has(path)) return FILE
+      if (checked.folders.has(path)) return { kind: "folder", path }
     }
   }
   return files !== "loading" && isDomain(code) ? { kind: "web", url: `https://${code}` } : CODE
