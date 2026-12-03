@@ -19,6 +19,7 @@ import {
   outsideMentionsFor,
   parentOf,
   quoted,
+  startsAtRoot,
 } from "../rules/file-mentions.ts"
 
 export function useFileCompletion({
@@ -38,15 +39,14 @@ export function useFileCompletion({
   const outsideItems = (query: string): ReadonlyArray<CompletionItem> => {
     const folder = outsideFolderOf(query)
     if (outsideListed === null || folder !== outsideFolder) return []
+    const absolute = (name: string) => `${outsideListed.folder.replace(/\/$/, "")}/${name}`
     return outsideMentionsFor(
       outsideListed.entries.map(({ name, kind }) => ({ name, folder: kind === "folder" })),
       query,
     ).map(({ name, folder: isFolder, match }) => ({
-      id: `${outsideListed.folder}/${name}`,
+      id: absolute(name),
       label: `${name}${isFolder ? "/" : ""}`,
-      insert: isFolder
-        ? folderInsert(`${folder}${name}/`)
-        : quoted(`${outsideListed.folder.replace(/\/$/, "")}/${name}`),
+      insert: isFolder ? folderInsert(`${folder}${name}/`) : quoted(absolute(name)),
       match,
       fileIcon: { folder: isFolder },
       keepOpen: isFolder,
@@ -92,6 +92,7 @@ export function useFileCompletion({
   return {
     trigger: "@",
     title: "Files and folders",
+    closedFor: startsAtRoot,
     items: (query) => (isOutsideQuery(query) ? outsideItems(query) : insideItems(query)),
     ...(message !== null && { message }),
     empty: (query) =>

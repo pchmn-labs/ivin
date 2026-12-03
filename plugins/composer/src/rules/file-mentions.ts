@@ -87,15 +87,16 @@ export const mentionsFor = (index: MentionIndex, query: string): ReadonlyArray<M
   )
 }
 
-// Absolute paths go quoted when they hold a space, the one form the agent reads (`@"/a b/c"`).
+// Only the quoted form (`@"/a b/c"`) reads as one path for the agent when it has a space.
 export const quoted = (path: string) => (/\s/.test(path) ? `"${path}"` : path)
+
+export const startsAtRoot = (query: string) => query.startsWith("/") || query.startsWith("~/")
 
 export const isOutsideQuery = (query: string) => query.startsWith("../")
 
 // What picking a folder puts after `@`: open-quoted when its path holds a space, so the word goes on.
 export const folderInsert = (path: string) => (/\s/.test(path) ? `"${path}` : path)
 
-// The folder a `../…` query lists: everything up to its last slash.
 export const outsideFolderOf = (query: string) => query.slice(0, query.lastIndexOf("/") + 1)
 
 // The folder of the last `@../…` word of the draft, or null when it holds none.

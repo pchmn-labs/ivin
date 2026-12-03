@@ -102,7 +102,11 @@ function MessageFieldWithSources({
     ? completionWord(draft.text, caret, completion.trigger, completion.atStart ?? false)
     : null
   const shownWord = word && wordKey(word.start, draft.text.slice(word.start, word.end))
-  const open = completion !== undefined && word !== null && shownWord !== dismissed
+  const open =
+    completion !== undefined &&
+    word !== null &&
+    shownWord !== dismissed &&
+    !completion.closedFor?.(word.query)
   const items = open ? completion.items(word.query) : []
   const message =
     items.length > 0 ? null : (completion?.message ?? completion?.empty(word?.query ?? ""))

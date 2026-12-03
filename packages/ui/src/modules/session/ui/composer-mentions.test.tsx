@@ -224,3 +224,22 @@ test("a file inside the working folder whose path has a space is quoted too", as
   await userEvent.keyboard("{Enter}")
   await expect.poll(fieldText).toBe('@"my notes.md" ')
 })
+
+test("@../ by keyboard only: move, go into a folder, pick a file, close with Escape, focus stays in the field", async () => {
+  await mount(withParent)
+  await userEvent.keyboard("@../")
+  await expect.poll(optionNames).toEqual(["ivin/", "my app/", "notes.md"])
+  await userEvent.keyboard("{ArrowDown}{Enter}")
+  await expect.poll(fieldText).toBe('@"../my app/')
+  await userEvent.keyboard("{Escape}")
+  await expect.element(sheet()).not.toBeInTheDocument()
+  await expect.element(field()).toHaveFocus()
+})
+
+test("a query that starts with an absolute path or ~/ opens nothing", async () => {
+  await mount(withParent)
+  await userEvent.keyboard("@/work/")
+  await expect.element(sheet()).not.toBeInTheDocument()
+  await userEvent.keyboard(" @~/")
+  await expect.element(sheet()).not.toBeInTheDocument()
+})

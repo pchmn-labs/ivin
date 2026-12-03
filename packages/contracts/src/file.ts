@@ -218,9 +218,7 @@ export const FileRpcs = RpcGroup.make(
       FolderNotListed,
     ]),
   }),
-  // One level of any folder on the disk, folders first, `.git` left out and nothing else filtered.
-  // `path` is relative to the session's project folder (the first one of several), such as `../` or
-  // `../sibling`; names only, never watched.
+  // `path` is relative to the session's project folder (the first of several), such as `../sibling`.
   Rpc.make("file.listOutsideFolder", {
     payload: { sessionId: Schema.String, path: Schema.String },
     success: OutsideFolder,

@@ -848,7 +848,6 @@ test("answers a missing session with its error", async () => {
   ).toBe("SessionNotFound")
 })
 
-// Lists `path` above the project folder of a new session, as `name`s with `/` after a folder.
 const listOutside = (projectPath: string, ...paths: string[]) =>
   withServer((client) =>
     Effect.gen(function* () {

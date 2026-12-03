@@ -56,7 +56,6 @@ export type FileListing =
   | { readonly kind: "deleted" }
   | { readonly kind: "failed"; readonly failure: ActionFailure }
 
-// `folder`: the absolute path of the folder listed.
 export type OutsideListing =
   | {
       readonly kind: "listed"

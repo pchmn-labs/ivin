@@ -648,6 +648,8 @@ export interface MessageFieldCompletion {
   // Only a word at the start of the draft opens it.
   readonly atStart?: boolean
   readonly title: string
+  // The sheet stays closed for a word whose letters after the trigger this accepts.
+  readonly closedFor?: (query: string) => boolean
   // The letters typed after the trigger give the items, in the order they show.
   readonly items: (query: string) => ReadonlyArray<CompletionItem>
   // Shown in place of the items, such as while they load or after they failed.
