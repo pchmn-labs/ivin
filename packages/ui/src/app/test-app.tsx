@@ -2,12 +2,24 @@ import { RegistryProvider } from "@effect/atom-react"
 import type { FolderEntry } from "@ivin/contracts/file"
 import type { SubView } from "@ivin/contracts/tab"
 import { DateTime } from "effect"
+import { expect } from "vitest"
+import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { makeFakeServer, type FakeServer } from "../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../core/server-client.ts"
 import { makeTestSession } from "../core/test-session.ts"
 import { builtinPlugins } from "../core/test-builtin-plugins.ts"
 import { App } from "./app.tsx"
+
+const mod = navigator.platform.includes("Mac") ? "Meta" : "Control"
+
+export const showFilesByKeybinding = async () => {
+  // The files plugin adds this tab and mod+2 when it activates, after the app's first render.
+  await expect
+    .element(page.getByRole("tablist", { name: "Sidebar" }).getByRole("tab", { name: "Files" }))
+    .toBeVisible()
+  await userEvent.keyboard(`{${mod}>}2{/${mod}}`)
+}
 
 // A trailing `/` makes a folder, a leading `!` an entry git ignores.
 export const folder = (...names: string[]): ReadonlyArray<FolderEntry> =>

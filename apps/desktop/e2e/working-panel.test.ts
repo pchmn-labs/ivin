@@ -2,7 +2,7 @@ import { expect, test, type ElectronApplication } from "@playwright/test"
 import { mkdirSync } from "node:fs"
 import { join } from "node:path"
 import { launchPackagedApp, makeTempDir } from "./launch-app.ts"
-import { sendMessage } from "./session-helpers.ts"
+import { sendMessage, untilScriptedTurnEnds } from "./session-helpers.ts"
 
 const openProject = async (app: ElectronApplication, name: string) => {
   const path = join(makeTempDir("projects"), name)
@@ -25,7 +25,7 @@ test("a session waiting for an approval in another project shows in the Working 
     await sidebar.getByRole("button", { name: "New session" }).click()
     await sendMessage(window, "Run the tests")
     const tab = window.getByTestId("tab")
-    await expect(tab.getByText("Idle")).toBeAttached()
+    await untilScriptedTurnEnds(window)
     await sendMessage(window, "Again")
     await expect(tab.getByText("Waiting for you")).toBeAttached()
 
@@ -60,7 +60,7 @@ test("Allow on a Working panel row answers the approval of another project's ses
     await sidebar.getByRole("button", { name: "New session" }).click()
     await sendMessage(window, "Run the tests")
     const tab = window.getByTestId("tab")
-    await expect(tab.getByText("Idle")).toBeAttached()
+    await untilScriptedTurnEnds(window)
     await sendMessage(window, "Again")
     await expect(tab.getByText("Waiting for you")).toBeAttached()
 

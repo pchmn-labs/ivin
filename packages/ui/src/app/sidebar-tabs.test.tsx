@@ -2,7 +2,14 @@ import { afterEach, beforeEach, expect, test } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import type { FakeServer } from "../core/fake-server-client.ts"
 import { storeSidebarTab } from "./stored-sidebar-tab.ts"
-import { folder, makeShopServer, mountApp, shopProject, shopWorktree } from "./test-app.tsx"
+import {
+  folder,
+  makeShopServer,
+  mountApp,
+  shopProject,
+  shopWorktree,
+  showFilesByKeybinding,
+} from "./test-app.tsx"
 
 const mod = navigator.platform.includes("Mac") ? "Meta" : "Control"
 const project = shopProject
@@ -50,8 +57,7 @@ test("the list column opens on Sessions; Files shows the working folder of the s
 
 test("each tab has a keybinding, which also opens a hidden sidebar", async () => {
   await mount(makeServer())
-  await expect.element(sidebarTab("Sessions")).toBeVisible()
-  await userEvent.keyboard(`{${mod}>}2{/${mod}}`)
+  await showFilesByKeybinding()
   await expect.element(tree()).toBeVisible()
 
   await userEvent.keyboard(`{${mod}>}1{/${mod}}`)
@@ -152,8 +158,7 @@ test("a listing that fails shows why where the tree is, and Retry lists it again
 
 test("a tab's keybinding puts the focus in its panel", async () => {
   await mount(makeServer())
-  await expect.element(sidebarTab("Sessions")).toBeVisible()
-  await userEvent.keyboard(`{${mod}>}2{/${mod}}`)
+  await showFilesByKeybinding()
   await expect.element(tree()).toHaveFocus()
   await userEvent.keyboard("{ArrowDown}{ArrowUp}{ArrowRight}")
   await expect.element(item("cart")).toHaveAttribute("aria-expanded", "true")

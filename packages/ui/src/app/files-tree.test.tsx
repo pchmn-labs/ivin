@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { makeFakeServer, type FakeServer } from "../core/fake-server-client.ts"
 import { makeTestSession } from "../core/test-session.ts"
-import { folder, mountApp } from "./test-app.tsx"
+import { folder, mountApp, showFilesByKeybinding } from "./test-app.tsx"
 
 const mod = navigator.platform.includes("Mac") ? "Meta" : "Control"
 const project = "/dev/shop"
@@ -47,7 +47,7 @@ const selected = () =>
 // Puts the focus in the tree, on its first row.
 const focusTree = async (server = makeServer()) => {
   await mount(server)
-  await userEvent.keyboard(`{${mod}>}2{/${mod}}`)
+  await showFilesByKeybinding()
   await expect.element(tree()).toHaveFocus()
   await expect.element(item("src")).toBeVisible()
   return server
