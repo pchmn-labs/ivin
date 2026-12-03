@@ -19,6 +19,8 @@ import type {
   Tab,
   TaskItem,
   Terminal,
+  TextSearchFile,
+  TextSearchQuery,
   ViewParams,
   ViewPlacement,
 } from "./types.ts"
@@ -55,6 +57,31 @@ export type FileListing =
     }
   | { readonly kind: "deleted" }
   | { readonly kind: "failed"; readonly failure: ActionFailure }
+
+export interface TextSearchFound {
+  readonly files: ReadonlyArray<TextSearchFile>
+  // Matches, which a line can hold several of.
+  readonly count: number
+  // The search stopped at its limit of matches.
+  readonly limited: boolean
+}
+
+// `searching` keeps what the search before found, shown until this one answers.
+// `invalid`: the regular expression does not compile, with git's reason.
+export type TextSearchResult =
+  | { readonly kind: "idle" }
+  | { readonly kind: "searching"; readonly previous: TextSearchFound | null }
+  | { readonly kind: "found"; readonly found: TextSearchFound }
+  | { readonly kind: "invalid"; readonly reason: string }
+  | { readonly kind: "deleted" }
+  | { readonly kind: "failed"; readonly failure: ActionFailure }
+
+// Where in a line a file opens selected: `start` and `end` count characters from its start.
+export interface LineMatch {
+  readonly line: number
+  readonly start: number
+  readonly end: number
+}
 
 export type OutsideListing =
   | {
@@ -264,9 +291,11 @@ export interface UiHost {
     readonly reveal: (sessionId: string, path: string) => Promise<ActionFailure | undefined>
   } | null
   // Opens a file of the session's working folder as the `files/file` view, or selects it if open; `path` as above.
+  // With `match`, the view scrolls to that part of the line and selects it.
   readonly useOpenFile: () => (
     sessionId: string,
     path: string,
+    match?: LineMatch,
   ) => Promise<ActionFailure | undefined>
   // `refresh` keeps the list shown while the server is asked again.
   readonly useAgentCommands: (sessionId: string) => {
@@ -275,6 +304,13 @@ export interface UiHost {
   }
   // Every file of the session's working folder that git does not ignore; `paths` as above.
   readonly useListFiles: () => (sessionId: string) => Promise<FileListing>
+  // The lines of the session's files that match `query`, searched again when it changes, after
+  // each change on disk and on `retry`; a search still running when it changes is stopped.
+  // Null searches nothing.
+  readonly useTextSearch: (
+    sessionId: string,
+    query: TextSearchQuery | null,
+  ) => { readonly result: TextSearchResult; readonly retry: () => void }
   // One level of any folder, `path` relative to the session's project folder (`../`, `../sibling`).
   readonly useListOutsideFolder: () => (sessionId: string, path: string) => Promise<OutsideListing>
   // Runs `onChange` with the paths changed on disk while mounted; none when only git's state changed.

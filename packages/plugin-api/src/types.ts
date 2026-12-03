@@ -224,6 +224,31 @@ export interface GitStatusEntry {
   readonly status: GitFileStatus
 }
 
+// `include` and `exclude` are globs; one with no `/` matches a name at any depth.
+export interface TextSearchQuery {
+  readonly text: string
+  readonly matchCase: boolean
+  readonly wholeWord: boolean
+  readonly regex: boolean
+  readonly include: ReadonlyArray<string>
+  readonly exclude: ReadonlyArray<string>
+  readonly ignored: boolean
+}
+
+// `text` is the line, or its part from the `offset`-th character when the line is long;
+// `matches` are each match's start and end in `text`.
+export interface TextSearchLine {
+  readonly line: number
+  readonly text: string
+  readonly offset: number
+  readonly matches: ReadonlyArray<readonly [number, number]>
+}
+
+export interface TextSearchFile {
+  readonly path: string
+  readonly lines: ReadonlyArray<TextSearchLine>
+}
+
 export interface FolderEntry {
   readonly name: string
   readonly kind: "folder" | "file"

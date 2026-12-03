@@ -8,6 +8,8 @@ import type {
   RunOption,
   RunOptions,
   Session,
+  TextSearchFile,
+  TextSearchLine,
   UtcDateTime,
 } from "./types.ts"
 import { useHost } from "./host-context.ts"
@@ -58,6 +60,7 @@ export type IconName =
   | "arrows-left-right"
   | "arrows-down-up"
   | "enter"
+  | "funnel"
   | "panel-left"
   | "new-session"
   | "search"
@@ -582,6 +585,12 @@ export interface ChipsProps {
   readonly onChange: (value: string) => void
 }
 
+export interface SearchFieldToggle {
+  readonly kind: "matchCase" | "wholeWord" | "regex"
+  readonly pressed: boolean
+  readonly onChange: (pressed: boolean) => void
+}
+
 export interface SearchFieldProps {
   readonly label: string
   readonly value: string
@@ -591,6 +600,31 @@ export interface SearchFieldProps {
   readonly onBlur?: () => void
   // Escape empties a field that holds text; this runs on Escape in an empty one.
   readonly onEscape?: () => void
+  // `lg` heads a view, such as a search in files; the default sits above the list it filters.
+  readonly size?: "sm" | "lg"
+  // False for a field that narrows a search rather than holding it.
+  readonly magnifier?: boolean
+  // Buttons at the field's end that stay pressed.
+  readonly toggles?: ReadonlyArray<SearchFieldToggle>
+  // Why the text cannot be used, said under the field.
+  readonly invalid?: string
+}
+
+export interface SwitchProps {
+  // Shown beside the switch.
+  readonly label: string
+  readonly checked: boolean
+  readonly onChange: (checked: boolean) => void
+}
+
+// The files a search in files found, each a block of its matching lines that folds.
+export interface TextSearchResultsProps {
+  readonly files: ReadonlyArray<TextSearchFile>
+  readonly folded: ReadonlySet<string>
+  readonly onToggle: (path: string) => void
+  readonly onOpen: (path: string, line: TextSearchLine) => void
+  // The line opened last, which keeps the selected wash.
+  readonly selected?: { readonly path: string; readonly line: number } | null
 }
 
 export interface QuickPickItem {
@@ -959,6 +993,8 @@ export interface HostComponents {
   readonly Tree: ComponentType<TreeProps>
   readonly ChangeList: ComponentType<ChangeListProps>
   readonly SearchField: ComponentType<SearchFieldProps>
+  readonly Switch: ComponentType<SwitchProps>
+  readonly TextSearchResults: ComponentType<TextSearchResultsProps>
   readonly Chips: ComponentType<ChipsProps>
   readonly QuickPick: ComponentType<QuickPickProps>
   readonly TextField: ComponentType<TextFieldProps>
@@ -1025,6 +1061,8 @@ export const MessageText = hostComponent((c) => c.MessageText)
 export const ProjectMark = hostComponent((c) => c.ProjectMark)
 export const Tree = hostComponent((c) => c.Tree)
 export const SearchField = hostComponent((c) => c.SearchField)
+export const Switch = hostComponent((c) => c.Switch)
+export const TextSearchResults = hostComponent((c) => c.TextSearchResults)
 export const Chips = hostComponent((c) => c.Chips)
 export const QuickPick = hostComponent((c) => c.QuickPick)
 export const TextField = hostComponent((c) => c.TextField)

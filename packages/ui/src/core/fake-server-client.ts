@@ -33,6 +33,10 @@ import {
   type FolderChange,
   type FolderEntry,
   type GitStatusEntry,
+  InvalidSearchPattern,
+  type TextSearchFile,
+  type TextSearchProgress,
+  type TextSearchQuery,
 } from "@ivin/contracts/file"
 import type { UserKeybindings } from "@ivin/contracts/keybinding"
 import type { ErrorReport } from "@ivin/contracts/log"
@@ -185,6 +189,8 @@ export interface FakeServer {
   readonly tabOrder: (projectPath: string) => ReadonlyArray<string>
   // Streams the user's keybindings to `keybinding.watch`, as after a change to the file.
   readonly setUserKeybindings: (state: UserKeybindings) => void
+  // Each query `file.searchText` was asked, in order.
+  readonly textSearches: ReadonlyArray<TextSearchQuery>
   // Makes the next call of this RPC die, as a lost connection would; a `watch` RPC streams the death.
   readonly failNextCall: (rpc: string) => void
   // Makes every call of this RPC die, until `recoverCalls`: a feed that rebuilds fails again.
@@ -423,6 +429,7 @@ export const makeFakeServer = (
           : filesUnder(`${folder}/${entry.name}`, `${prefix}${entry.name}/`),
       )
   const listedFolders: Array<string> = []
+  const textSearches: Array<TextSearchQuery> = []
   const entryCalls: Array<{ rpc: string; paths: ReadonlyArray<string> }> = []
   const byFolderThenName = (a: FolderEntry, b: FolderEntry) =>
     a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === "folder" ? -1 : 1
@@ -1465,6 +1472,64 @@ export const makeFakeServer = (
           })
         return PubSub.publish(diskChanges, { workingFolder, change: { paths } }).pipe(Effect.asVoid)
       }),
+    // The lines of the `files` under the working folder that match, as git grep finds them.
+    "file.searchText": ({ sessionId, query }: { sessionId: string; query: TextSearchQuery }) =>
+      Stream.unwrap(
+        Effect.suspend(
+          (): Effect.Effect<
+            Stream.Stream<TextSearchProgress>,
+            SessionNotFound | WorkingFolderDeleted | InvalidSearchPattern
+          > => {
+            textSearches.push(query)
+            const session = sessions.get(sessionId)
+            if (session === undefined) return Effect.fail(new SessionNotFound({ sessionId }))
+            const root = session.workingFolder
+            if (!folders.has(root)) return Effect.fail(new WorkingFolderDeleted({ sessionId }))
+            let pattern: RegExp
+            try {
+              const source = query.regex
+                ? query.text
+                : query.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+              pattern = new RegExp(
+                query.wholeWord ? `\\b(?:${source})\\b` : source,
+                query.matchCase ? "g" : "gi",
+              )
+            } catch {
+              return Effect.fail(
+                new InvalidSearchPattern({
+                  sessionId,
+                  gitMessage: `fatal: -e option, '${query.text}': parentheses not balanced`,
+                }),
+              )
+            }
+            const searched = new Set(filesUnder(root, ""))
+            const found: Array<TextSearchFile> = []
+            for (const [absolute, file] of [...files].sort(([a], [b]) => (a < b ? -1 : 1))) {
+              const path = absolute.slice(root.length + 1)
+              if (
+                !absolute.startsWith(`${root}/`) ||
+                typeof file === "string" ||
+                file.kind !== "text"
+              )
+                continue
+              if (!query.ignored && !searched.has(path)) continue
+              const lines = file.text.split("\n").flatMap((text, index) => {
+                const matches = [...text.matchAll(pattern)].map(
+                  (match) => [match.index, match.index + match[0].length] as const,
+                )
+                return matches.length === 0 ? [] : [{ line: index + 1, text, offset: 0, matches }]
+              })
+              if (lines.length > 0) found.push({ path, lines })
+            }
+            return Effect.succeed(
+              Stream.fromIterable<TextSearchProgress>([
+                { kind: "files", files: found },
+                { kind: "done", limited: false },
+              ]),
+            )
+          },
+        ),
+      ),
     "file.watch": ({ sessionId }: { sessionId: string }) =>
       Stream.unwrap(
         Effect.suspend(() => {
@@ -2043,7 +2108,7 @@ export const makeFakeServer = (
         calls.set(rpc, (calls.get(rpc) ?? 0) + 1)
         const run = () =>
           failing.delete(rpc) || failingUntilRecovered.has(rpc)
-            ? /\.watch/.test(rpc)
+            ? /\.watch|searchText/.test(rpc)
               ? Stream.die(new Error(`${rpc} failed`))
               : Effect.die(new Error(`${rpc} failed`))
             : (call as (...a: Array<unknown>) => unknown)(...args)
@@ -2175,6 +2240,7 @@ export const makeFakeServer = (
       userKeybindings = state
       Effect.runSync(PubSub.publish(keybindingChanges, state))
     },
+    textSearches,
     failNextCall: (rpc) => void failing.add(rpc),
     failCalls: (rpc) => void failingUntilRecovered.add(rpc),
     recoverCalls: (rpc) => void failingUntilRecovered.delete(rpc),

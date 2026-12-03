@@ -82,6 +82,8 @@ import { changeListingFailure } from "../modules/file/rules/change-listing.ts"
 import { listFilesOf } from "../modules/file/atoms/list-files.ts"
 import { listOutsideFolderOf } from "../modules/file/atoms/list-outside-folder.ts"
 import { folderChangesOf } from "../modules/file/atoms/watch-folder.ts"
+import { shownLinesOf } from "../modules/file/atoms/shown-lines.ts"
+import { useTextSearch } from "../modules/file/hooks/use-text-search.ts"
 import {
   fileListingFailure,
   folderListingFailure,
@@ -204,6 +206,8 @@ const agentCommandListing = (
     }
   return { kind: "loading" }
 }
+
+let lastShownLines = 0
 
 const useOpenSession = (sessionId: string) =>
   useAtomValue(openSessionsAtom).find((s) => s.id === sessionId)
@@ -414,10 +418,21 @@ const host: UiHost = {
   useOpenFile: () => {
     const registry = useContext(RegistryContext)
     return useCallback(
-      (sessionId, path) =>
-        runOpenView(registry, { sessionId, view: "files/file", params: { path } }, (error) =>
+      (sessionId, path, match) => {
+        const workingFolder = registry
+          .get(openSessionsAtom)
+          .find((session) => session.id === sessionId)?.workingFolder
+        if (match !== undefined && workingFolder !== undefined)
+          registry.set(shownLinesOf(sessionId, workingFolder, path), {
+            start: match.line,
+            end: match.line,
+            match: { start: match.start, end: match.end },
+            request: ++lastShownLines,
+          })
+        return runOpenView(registry, { sessionId, view: "files/file", params: { path } }, (error) =>
           openFileFailure(error, path),
-        ),
+        )
+      },
       [registry],
     )
   },
@@ -499,6 +514,7 @@ const host: UiHost = {
       [registry],
     )
   },
+  useTextSearch,
   useFolderChanges: (sessionId, onChange) => {
     const registry = useContext(RegistryContext)
     const workingFolder = useWorkingFolderOf(sessionId)

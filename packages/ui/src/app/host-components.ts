@@ -23,6 +23,7 @@ import { Tree } from "../core/components/tree/tree.tsx"
 import { QuickPick } from "../core/components/quick-pick/quick-pick.tsx"
 import { Chips } from "../core/components/chips/chips.tsx"
 import { SearchField } from "../core/components/search-field/search-field.tsx"
+import { LabeledSwitch } from "../core/components/switch/labeled-switch.tsx"
 import { ListRow } from "../core/components/list-row/list-row.tsx"
 import { Pill } from "../core/components/pill/pill.tsx"
 import { Select } from "../core/components/select/select.tsx"
@@ -47,7 +48,12 @@ import { PickWorkingFolder } from "../modules/session/ui/pick-working-folder.tsx
 import { RunOptionsMenu } from "../modules/session/ui/run-options-menu.tsx"
 import { SessionLocation } from "../modules/session/ui/session-location.tsx"
 import { SessionLocationPicker } from "../modules/session/ui/session-location-picker.tsx"
-import { HostAllChanges, HostDiffView, HostFileView } from "./host-file-views.tsx"
+import {
+  HostAllChanges,
+  HostDiffView,
+  HostFileView,
+  HostTextSearchResults,
+} from "./host-file-views.tsx"
 import { HostTextField } from "./host-text-field.tsx"
 import { HostSlot } from "./slot-renderer.tsx"
 import { MessageImages } from "../modules/transcript/ui/message-images.tsx"
@@ -91,6 +97,8 @@ export const hostComponents = {
   Tree,
   ChangeList,
   SearchField,
+  Switch: LabeledSwitch,
+  TextSearchResults: HostTextSearchResults,
   Chips,
   QuickPick,
   TextField: HostTextField,
