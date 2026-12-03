@@ -133,11 +133,31 @@ test("Alt+click adds a cursor", async () => {
   await expect.poll(changed).toBe("abx\nxab")
 })
 
-test("Mod+/ comments the line out in the file's language", async () => {
+const pressSlash = () => userEvent.keyboard(`{${mod}>}/{/${mod}}`)
+
+// userEvent types the key the US layout gives, so a French Mac's report is built by hand.
+const pressFrenchMacSlash = async () => {
+  document.activeElement!.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key: ":",
+      code: "Period",
+      shiftKey: true,
+      metaKey: mod === "Meta",
+      ctrlKey: mod === "Control",
+      bubbles: true,
+      cancelable: true,
+    }),
+  )
+}
+
+test.each([
+  ["Mod+/", pressSlash],
+  ["Mod+Shift+: on a French Mac keyboard", pressFrenchMacSlash],
+])("%s comments the line out in the file's language", async (_, press) => {
   const { changed } = await editor("const a = 1", "main.ts")
   await expect.element(page.getByText("const")).toHaveClass("iv-syntax-keyword")
   await page.getByText("const").click()
-  await userEvent.keyboard(`{${mod}>}/{/${mod}}`)
+  await press()
   await expect.poll(changed).toBe("// const a = 1")
 })
 
