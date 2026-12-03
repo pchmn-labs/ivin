@@ -38,6 +38,8 @@ export class TranscriptStore extends Context.Service<
       before: number,
       after: number,
     ) => Effect.Effect<TranscriptPage>
+    // The main agent's messages, in order.
+    readonly messageItems: (sessionId: string) => Effect.Effect<readonly TranscriptItem[]>
     readonly itemsOfTask: (
       sessionId: string,
       toolCallId: string,

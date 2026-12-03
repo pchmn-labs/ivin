@@ -477,6 +477,15 @@ export const TranscriptItem = Schema.Union([
 ])
 export type TranscriptItem = typeof TranscriptItem.Type
 
+export const UserMessageEntry = Schema.Struct({
+  id: Schema.String,
+  position: Schema.Int,
+  text: Schema.String,
+  // The start of the agent's last message in the turn; null while it has none.
+  lastAgentMessage: Schema.NullOr(Schema.String),
+})
+export type UserMessageEntry = typeof UserMessageEntry.Type
+
 export const TranscriptPage = Schema.Struct({
   items: Schema.Array(TranscriptItem),
   hasBefore: Schema.Boolean,
@@ -547,6 +556,11 @@ export const TranscriptRpcs = RpcGroup.make(
   Rpc.make("transcript.listImages", {
     payload: { sessionId: Schema.String },
     success: Schema.Array(SessionImage),
+  }),
+  // Every user message that opens a turn, in transcript order, whether its page is loaded or not.
+  Rpc.make("transcript.listUserMessages", {
+    payload: { sessionId: Schema.String },
+    success: Schema.Array(UserMessageEntry),
   }),
   // The images not deleted that the selection takes, and the size of their files.
   Rpc.make("transcript.getImageSpace", {

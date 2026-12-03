@@ -102,6 +102,7 @@ import {
   withSubViewOpen,
 } from "../modules/tab/rules/sub-views.ts"
 import { isSubagentStep } from "../modules/transcript/rules/turns.ts"
+import { messageMarks } from "../modules/transcript/rules/message-marks.ts"
 import { ServerClient } from "./server-client.ts"
 
 export interface FakeServer {
@@ -1894,6 +1895,8 @@ export const makeFakeServer = (
             : [],
         ),
       ),
+    "transcript.listUserMessages": ({ sessionId }: { sessionId: string }) =>
+      Effect.sync(() => messageMarks([], itemsOf(sessionId))),
     "transcript.getImageSpace": (selection: ImageSelection) =>
       Effect.sync(() => spaceOf(selectedImages(selection))),
     "transcript.deleteImages": (selection: ImageSelection) =>

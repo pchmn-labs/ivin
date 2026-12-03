@@ -213,6 +213,44 @@ test(
   },
 )
 
+test(
+  "scrolling a transcript of 300 user messages with their column of marks keeps the frame rate",
+  { timeout: 120_000 },
+  async ({ annotate }) => {
+    const items = Array.from({ length: 300 }, (_, turn): TranscriptItem[] => [
+      {
+        ...itemFields(`u${turn}`, 2 * turn),
+        type: "message",
+        role: "user",
+        text: `Question ${turn}: why does the list jump when a row grows?`,
+        images: [],
+        steer: false,
+      },
+      {
+        ...itemFields(`a${turn}`, 2 * turn + 1),
+        type: "message",
+        role: "assistant",
+        text: answer(turn),
+        images: [],
+        steer: false,
+      },
+    ]).flat()
+    await mount(items)
+    const marks = page.getByTestId("message-marks").getByRole("option")
+    await expect.poll(() => marks.all().length).toBeGreaterThan(0)
+    // Loads every page down to the first message, so the scroll goes through all of them.
+    await marks.first().click()
+    await expect.element(page.getByText("Question 0:", { exact: false })).toBeVisible()
+
+    const fps = await measureFps(SCROLL_FRAMES, (frame) => {
+      const list = scroller()
+      list.scrollTop = ((list.scrollHeight - list.clientHeight) * frame) / SCROLL_FRAMES
+    })
+
+    await expectFps(annotate, "scrolling with the column of marks", fps)
+  },
+)
+
 // Whole answers, so the stream never ends inside a code block; a word and its space is one token.
 const streamedTokens = () => {
   const tokens: string[] = []

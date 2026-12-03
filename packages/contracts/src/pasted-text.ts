@@ -36,3 +36,8 @@ export const splitPastes = (text: string): ReadonlyArray<PastedPart> => {
   if (at < text.length) parts.push({ type: "text", text: text.slice(at) })
   return parts
 }
+
+export const withPastedLabels = (text: string): string =>
+  splitPastes(text)
+    .map((part) => (part.type === "paste" ? "[Pasted text]" : part.text))
+    .join("")

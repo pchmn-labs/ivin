@@ -293,6 +293,8 @@ const focusLongTree = async (onOpen?: (id: string) => void) => {
 
 afterEach(() => vi.useRealTimers())
 
+// A stopped clock, so keys typed together count as one name however slow the machine.
+const stopClock = () => vi.useFakeTimers({ toFake: ["Date"], now: Date.now() })
 // Typed letters stop counting as one name once a second has passed.
 const pauseTyping = () => vi.setSystemTime(Date.now() + 1_000)
 
@@ -359,6 +361,7 @@ test("Shift-click extends the selection and ⌘-click adds or removes a row, wit
 
 test("typing a name jumps to the next row that starts with it", async () => {
   await focusLongTree()
+  stopClock()
   await userEvent.keyboard("re")
   await expect.poll(active).toBe("README.md")
   pauseTyping()
@@ -382,6 +385,7 @@ test("a space continues a name being typed, and opens the row otherwise", async 
     />,
   )
   await userEvent.tab()
+  stopClock()
   await userEvent.keyboard("a c")
   await expect.poll(active).toBe("a c.md")
   expect(opened).toEqual([])

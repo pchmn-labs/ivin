@@ -6,6 +6,7 @@
   --iv-text-mono: 13px;
   position: absolute;
   inset: 0;
+  container: iv-transcript / inline-size;
   color: var(--iv-text-prose);
   font-size: var(--iv-text-md);
   line-height: var(--iv-text-md-lh);
@@ -78,4 +79,13 @@
   display: flex;
   flex-direction: column;
   background: var(--iv-bg);
+}
+
+/* The column of message marks shows the place in the transcript instead. */
+.iv-transcript__list {
+  scrollbar-width: none;
+}
+
+.iv-transcript__list::-webkit-scrollbar {
+  display: none;
 }

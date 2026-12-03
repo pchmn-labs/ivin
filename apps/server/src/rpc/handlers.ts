@@ -138,6 +138,7 @@ import { getTaskItems } from "../modules/transcript/usecases/get-task-items.ts"
 import { deleteImages } from "../modules/transcript/usecases/delete-images.ts"
 import { getImageSpace } from "../modules/transcript/usecases/get-image-space.ts"
 import { listImages } from "../modules/transcript/usecases/list-images.ts"
+import { listUserMessages } from "../modules/transcript/usecases/list-user-messages.ts"
 import { layerItemFeed } from "../modules/transcript/usecases/item-feed.ts"
 import { watchItems } from "../modules/transcript/usecases/watch-items.ts"
 import { watchUsage } from "../modules/transcript/usecases/watch-usage.ts"
@@ -388,6 +389,7 @@ export const handlers = Rpcs.toLayer(
       "transcript.watchUsage": ({ sessionId }) => watchUsage(sessionId),
       "transcript.getTaskItems": ({ sessionId, toolCallId }) => getTaskItems(sessionId, toolCallId),
       "transcript.listImages": ({ sessionId }) => listImages(sessionId),
+      "transcript.listUserMessages": ({ sessionId }) => listUserMessages(sessionId),
       "transcript.getImageSpace": (selection) => getImageSpace(selection),
       "transcript.deleteImages": (selection) => deleteImages(selection),
     }),

@@ -230,6 +230,15 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
             hasAfter: later.length > after,
           }
         }),
+      messageItems: (sessionId) =>
+        decoding((report) =>
+          readItems(
+            report,
+            `SELECT id, payload FROM transcript_items
+             WHERE session_id = ? AND type = 'message' AND ${TOP_LEVEL} ORDER BY position`,
+            sessionId,
+          ),
+        ),
       itemsOfTask: (sessionId, toolCallId) =>
         decoding((report) =>
           readItems(
