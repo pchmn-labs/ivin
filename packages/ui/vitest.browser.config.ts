@@ -11,6 +11,8 @@ export default defineConfig({
   test: {
     name: "ui-browser",
     testTimeout: 5000,
+    // On the 4-core CI runner, 3 pages at once starve each other past the timeout while the app mounts.
+    maxWorkers: process.env.CI ? 2 : undefined,
     setupFiles: [
       "./src/core/test-speedups.ts",
       "./src/core/test-frame-setup.ts",

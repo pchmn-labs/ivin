@@ -40,7 +40,10 @@ const setup = async (
   settings: UserSettings | null = null,
   views = [declared("note", ["subView", "sheet", "dialog"]), declared("tight", ["subView"])],
   register: (ctx: UiContext) => void = (ctx) => {
-    ctx.views.register("note", { component: Note, title: ({ id }) => `Note ${JSON.stringify(id)}` })
+    ctx.views.register("note", {
+      component: Note,
+      title: ({ id }) => `Note ${JSON.stringify(id)}`,
+    })
     ctx.views.register("tight", { component: Note })
   },
 ) => {
@@ -173,7 +176,10 @@ test("a plugin that replaces files provides its own files/file view", async () =
     </RegistryProvider>,
   )
   await vi.waitFor(() => expect(open).not.toBeNull())
-  await open!("s1", "files/file", { path: "a.ts" })
+  // The probe may activate before the open sessions have loaded.
+  await vi.waitFor(async () =>
+    expect(await open!("s1", "files/file", { path: "a.ts" })).toBeUndefined(),
+  )
   await expect.element(page.getByText("my own file view")).toBeVisible()
 })
 

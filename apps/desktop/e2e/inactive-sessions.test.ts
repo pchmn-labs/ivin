@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { launchPackagedApp, makeTempDir } from "./launch-app.ts"
-import { sendMessage, startSession } from "./session-helpers.ts"
+import { sendMessage, startSession, untilScriptedTurnEnds } from "./session-helpers.ts"
 
 test("a session whose tab is closed is listed under Inactive sessions, and clicking it opens its tab again", async () => {
   const app = await launchPackagedApp(makeTempDir("user-data"))
@@ -9,7 +9,7 @@ test("a session whose tab is closed is listed under Inactive sessions, and click
     await sendMessage(window, "Fix the login")
     const tab = window.getByTestId("tab")
     await expect(tab.getByTestId("tab-title")).toHaveText("Fix the login")
-    await expect(tab.getByText("Idle")).toBeAttached()
+    await untilScriptedTurnEnds(window)
 
     await tab.hover()
     await window.getByRole("button", { name: "Close Fix the login", includeHidden: true }).click()

@@ -3,7 +3,7 @@ import { beforeEach, expect, test } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { makeFakeServer } from "../core/fake-server-client.ts"
 import { makeTestSession } from "../core/test-session.ts"
-import { folder, mountApp } from "./test-app.tsx"
+import { folder, mountApp, showFilesByKeybinding } from "./test-app.tsx"
 
 const mod = navigator.platform.includes("Mac") ? "Meta" : "Control"
 const project = "/dev/shop"
@@ -36,7 +36,7 @@ const field = (name: string) => page.getByRole("textbox", { name, exact: true })
 const mountTree = async () => {
   const server = makeServer()
   await mountApp(server, { height: 800 })
-  await userEvent.keyboard(`{${mod}>}2{/${mod}}`)
+  await showFilesByKeybinding()
   await expect.element(item("src")).toBeVisible()
   return server
 }
