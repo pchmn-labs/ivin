@@ -1,4 +1,3 @@
-// tsgo lists " " among its trigger characters, which would ask on every space.
 const IGNORED_TRIGGERS = new Set([" "])
 
 export const isTriggerCharacter = (
@@ -6,24 +5,32 @@ export const isTriggerCharacter = (
   triggers: ReadonlyArray<string> | undefined,
 ): boolean => !IGNORED_TRIGGERS.has(character) && (triggers?.includes(character) ?? false)
 
-// TypeScript's `sortText` groups: 11 locals and members, 15 globals, 16 auto-imports.
-export const AUTO_IMPORT_GROUP = "16"
+const IDENTIFIER_CHARACTER = "[\\w$]"
+export const isIdentifierCharacter = (character: string): boolean =>
+  new RegExp(`^${IDENTIFIER_CHARACTER}$`).test(character)
+export const identifierBefore = (text: string): string =>
+  new RegExp(`${IDENTIFIER_CHARACTER}*$`).exec(text)?.[0] ?? ""
+export const IDENTIFIER = new RegExp(`^${IDENTIFIER_CHARACTER}*$`)
+
+// TypeScript's `sortText` starts with its group: 11 locals and members, 15 globals, 16 auto-imports.
+const GROUP_BOOSTS: Readonly<Record<string, number>> = { "11": 2, "15": 1 }
+const AUTO_IMPORT_GROUP = "16"
+
+const groupOf = (sortText: string | undefined) => sortText?.slice(0, 2) ?? ""
 
 export const isAutoImport = (sortText: string | undefined): boolean =>
-  sortText?.startsWith(AUTO_IMPORT_GROUP) ?? false
+  groupOf(sortText) === AUTO_IMPORT_GROUP
 
-export const completionBoost = (sortText: string | undefined): number => {
-  const group = sortText?.slice(0, 2)
-  if (group === "11") return 2
-  if (group === "15") return 1
-  return 0
+export const completionBoost = (sortText: string | undefined): number =>
+  GROUP_BOOSTS[groupOf(sortText)] ?? 0
+
+export interface LspPosition {
+  readonly line: number
+  readonly character: number
 }
 
 export interface LspTextEdit {
-  readonly range: {
-    readonly start: { readonly line: number; readonly character: number }
-    readonly end: { readonly line: number; readonly character: number }
-  }
+  readonly range: { readonly start: LspPosition; readonly end: LspPosition }
   readonly newText: string
 }
 
@@ -33,10 +40,9 @@ export interface EditSpan {
   readonly insert: string
 }
 
-// An edit that reaches the word being completed would move under it, so it is left out.
 export const importEdits = (
   edits: ReadonlyArray<LspTextEdit> | undefined,
-  offsetOf: (position: LspTextEdit["range"]["start"]) => number | null,
+  offsetOf: (position: LspPosition) => number | null,
   completionFrom: number,
 ): ReadonlyArray<EditSpan> =>
   (edits ?? []).flatMap((edit) => {

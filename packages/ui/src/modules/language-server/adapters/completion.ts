@@ -8,11 +8,15 @@ import { LSPPlugin, type LSPClientExtension } from "@codemirror/lsp-client"
 import type { Text } from "@codemirror/state"
 import {
   completionBoost,
+  IDENTIFIER,
+  identifierBefore,
   importEdits,
   isAutoImport,
+  isIdentifierCharacter,
   isTriggerCharacter,
+  type LspPosition,
+  type LspTextEdit,
 } from "../rules/completion.ts"
-import type { LspTextEdit } from "../rules/completion.ts"
 
 interface LspCompletionItem {
   readonly label: string
@@ -54,12 +58,6 @@ const KIND_TYPES: Readonly<Record<number, string>> = {
   25: "type",
 }
 
-// Keeps the foot the same height whether the item has a doc or not.
-const MIN_FOOT_HEIGHT_PX = 56
-
-const WORD = /[\w$]*$/
-
-// The server fills in an auto-import's edits and the doc only when the item is resolved.
 const resolvedItems = new WeakMap<LspCompletionItem, Promise<LspCompletionItem>>()
 const settledItems = new WeakMap<LspCompletionItem, LspCompletionItem>()
 
@@ -70,7 +68,11 @@ const resolveItem = (plugin: LSPPlugin, item: LspCompletionItem): Promise<LspCom
   const pending = canResolve
     ? plugin.client
         .request<LspCompletionItem, LspCompletionItem>("completionItem/resolve", item)
-        .catch(() => item)
+        .catch(() => {
+          // A failed resolve is asked again the next time the item is selected or accepted.
+          resolvedItems.delete(item)
+          return item
+        })
     : Promise.resolve(item)
   void pending.then((resolved) => settledItems.set(item, resolved))
   resolvedItems.set(item, pending)
@@ -101,19 +103,18 @@ const card = (plugin: LSPPlugin, item: LspCompletionItem, resolved: LspCompletio
   return dom
 }
 
-const offsetFinder =
-  (plugin: LSPPlugin, doc: Text) => (position: LspTextEdit["range"]["start"]) => {
-    const offset = plugin.fromPosition(position, doc)
-    return offset >= 0 && offset <= doc.length ? offset : null
-  }
+const offsetFinder = (plugin: LSPPlugin, doc: Text) => (position: LspPosition) => {
+  const offset = plugin.fromPosition(position, doc)
+  return offset >= 0 && offset <= doc.length ? offset : null
+}
 
 const completionSource: CompletionSource = async (context) => {
   const plugin = context.view && LSPPlugin.get(context.view)
-  if (!plugin || !plugin.client.serverCapabilities?.completionProvider) return null
+  const provider = plugin?.client.serverCapabilities?.completionProvider
+  if (!plugin || !provider) return null
   const character = context.state.sliceDoc(context.pos - 1, context.pos)
-  const triggers = plugin.client.serverCapabilities?.completionProvider?.triggerCharacters
-  const triggered = isTriggerCharacter(character, triggers)
-  if (!context.explicit && !triggered && !/[\w$]/.test(character)) return null
+  const triggered = isTriggerCharacter(character, provider.triggerCharacters)
+  if (!context.explicit && !triggered && !isIdentifierCharacter(character)) return null
 
   plugin.client.sync()
   const params = {
@@ -134,13 +135,13 @@ const completionSource: CompletionSource = async (context) => {
     ? { items: answer }
     : (answer as LspCompletionList)
   const range = list.itemDefaults?.editRange ?? list.items[0]?.textEdit?.range
-  const word = WORD.exec(context.state.sliceDoc(0, context.pos))?.[0].length ?? 0
+  const word = identifierBefore(context.state.sliceDoc(0, context.pos)).length
   const from = range ? plugin.fromPosition(range.start, requestDoc) : context.pos - word
   const offsetOf = offsetFinder(plugin, requestDoc)
 
   return {
     from,
-    ...(!list.isIncomplete && { validFor: /^[\w$]*$/ }),
+    ...(!list.isIncomplete && { validFor: IDENTIFIER }),
     options: list.items.map((item): Completion => {
       const text = item.textEdit?.newText ?? item.insertText ?? item.label
       return {
@@ -168,6 +169,7 @@ const completionSource: CompletionSource = async (context) => {
           }
           view.dispatch(insert)
           void resolveItem(plugin, item).then((resolved) => {
+            if (!view.dom.isConnected) return
             const changes = place(resolved)
             if (changes.length > 0) view.dispatch({ changes, userEvent: "input.complete" })
           })
@@ -191,10 +193,7 @@ export const completion = (): LSPClientExtension => ({
   editorExtension: [
     autocompletion({
       override: [completionSource],
-      positionInfo: () => ({
-        style: `top: 100%; left: -1px; width: calc(100% + 2px); min-height: ${MIN_FOOT_HEIGHT_PX}px`,
-        class: "iv-lsp-completion-info",
-      }),
+      positionInfo: () => ({ class: "iv-lsp-completion-info" }),
     }),
   ],
 })

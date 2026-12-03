@@ -273,8 +273,7 @@ test("accepting a symbol another file exports adds its import, and a space asks 
       "function useThing(): void",
     ),
   )
-  await new Promise((resolve) => setTimeout(resolve, 150))
-  await userEvent.keyboard("{Enter}")
+  await page.getByRole("option", { name: /useThing/ }).click()
 
   await vi.waitFor(() => expect(documentText()).toContain('import { useThing } from "./thing"'))
   expect(documentText()).toContain("useThing")
@@ -283,18 +282,18 @@ test("accepting a symbol another file exports adds its import, and a space asks 
       (data) => JSON.parse(data).method === "textDocument/completion",
     ).length
   const before = completions()
-  await userEvent.keyboard(" ")
-  await new Promise((resolve) => setTimeout(resolve, 200))
-  expect(completions()).toBe(before)
+  // The next letter asks again, so a request for the space would show up first.
+  await userEvent.keyboard(" x")
+  await vi.waitFor(() => expect(completions()).toBe(before + 1))
 })
 
-test("typing ( shows the call's signature, and the arrow keys go through the overloads", async () => {
+test("typing ( shows the call's signature, a comma moves to the next parameter, and the arrows go through the overloads", async () => {
   await mount(
     "a.ts",
     tsServer,
     (fake) =>
       lspAnswers(fake, {
-        "textDocument/signatureHelp": () => ({
+        "textDocument/signatureHelp": (params) => ({
           signatures: [
             {
               label: "f(a: string, b: number): void",
@@ -303,7 +302,7 @@ test("typing ( shows the call's signature, and the arrow keys go through the ove
             { label: "f(a: string): void", parameters: [{ label: [2, 11] }] },
           ],
           activeSignature: 0,
-          activeParameter: 0,
+          activeParameter: params.context?.triggerCharacter === "," ? 1 : 0,
         }),
       }),
     "\n",
@@ -315,6 +314,11 @@ test("typing ( shows the call's signature, and the arrow keys go through the ove
     expect(document.querySelector(".cm-lsp-signature-num")?.textContent).toBe("1/2"),
   )
   expect(document.querySelector(".cm-lsp-active-parameter")?.textContent).toBe("a: string")
+
+  await userEvent.keyboard("'x',")
+  await vi.waitFor(() =>
+    expect(document.querySelector(".cm-lsp-active-parameter")?.textContent).toBe("b: number"),
+  )
 
   await userEvent.keyboard("{ArrowDown}")
 

@@ -491,7 +491,7 @@
 
 .cm-tooltip.cm-tooltip-autocomplete > ul[role="listbox"] {
   min-width: 260px;
-  max-height: 168px;
+  max-height: 176px;
   overflow-x: hidden;
   padding: var(--iv-space-1);
   font-family: var(--iv-font-mono);
@@ -594,7 +594,10 @@
 }
 
 .cm-tooltip.cm-completionInfo.iv-lsp-completion-info {
-  box-sizing: border-box;
+  top: 100%;
+  left: -1px;
+  width: calc(100% + 2px);
+  min-height: 56px;
   margin: 0;
   padding: calc(var(--iv-space-1) * 1.5) calc(var(--iv-space-1) * 2.5);
   overflow-y: auto;
@@ -645,7 +648,7 @@
   flex-direction: row-reverse;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--iv-space-4);
+  gap: var(--iv-space-3);
   max-width: none;
   max-height: none;
   padding: var(--iv-space-2) var(--iv-space-3);
