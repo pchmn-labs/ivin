@@ -41,15 +41,36 @@ export const stableMarks = (
   return changed ? marks : previous
 }
 
-// The mark of the turn that holds row `index`; above the first loaded message, the last mark before the loaded items.
-export const markAtRow = (
+// The message whose turn holds row `index`; above the first loaded message, the one before it.
+export const messageAtRow = (
   marks: ReadonlyArray<UserMessageEntry>,
   rowIds: ReadonlyArray<string>,
   index: number,
-  firstLoadedPosition: number,
 ): string | undefined => {
-  const ids = new Set(marks.map((mark) => mark.id))
-  for (let at = Math.min(index, rowIds.length - 1); at >= 0; at--)
-    if (ids.has(rowIds[at]!)) return rowIds[at]
-  return marks.findLast((mark) => mark.position < firstLoadedPosition)?.id
+  const at = new Map(marks.map((mark, order) => [mark.id, order]))
+  for (let row = Math.min(index, rowIds.length - 1); row >= 0; row--)
+    if (at.has(rowIds[row]!)) return rowIds[row]
+  const firstLoaded = rowIds.find((id) => at.has(id))
+  return marks[firstLoaded === undefined ? marks.length - 1 : at.get(firstLoaded)! - 1]?.id
 }
+
+// Below this gap between marks, neighbouring messages share one; keep in step with message-marks.css.
+const MIN_PITCH = 6
+
+// How many marks a column `height` px tall draws for `count` messages.
+export const markCount = (count: number, height: number) =>
+  count * MIN_PITCH <= height ? count : Math.max(1, Math.floor(height / MIN_PITCH))
+
+export const markOf = (index: number, count: number, marks: number) =>
+  Math.floor((index * marks) / count)
+
+// The message under a point `fraction` of the way down the column.
+export const messageAt = (fraction: number, count: number) =>
+  Math.max(0, Math.min(count - 1, Math.floor(fraction * count)))
+
+export const plainText = (text: string) =>
+  text
+    .replace(/^#+\s+/gm, "")
+    .replace(/\*\*|__|`/g, "")
+    .replace(/\s+/g, " ")
+    .trim()

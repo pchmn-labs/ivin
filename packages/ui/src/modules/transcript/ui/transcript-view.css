@@ -79,3 +79,12 @@
   flex-direction: column;
   background: var(--iv-bg);
 }
+
+/* The column of message marks shows the place in the transcript instead. */
+.iv-transcript__list {
+  scrollbar-width: none;
+}
+
+.iv-transcript__list::-webkit-scrollbar {
+  display: none;
+}

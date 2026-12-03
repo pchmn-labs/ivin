@@ -1,5 +1,5 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
-import { useCallback, useMemo, useRef, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { Virtuoso } from "react-virtuoso"
 import { transcriptOf } from "../atoms/get-items.ts"
 import { loadItemsBeforeAtom } from "../atoms/load-items-before.ts"
@@ -13,8 +13,9 @@ import { liveWorkRow, shownRows, type TranscriptRow as RowData } from "../rules/
 import { useLoadBefore } from "../hooks/use-load-before.ts"
 import { useRestoredPlace, useSavePlace } from "../hooks/use-transcript-place.ts"
 import { useFollowTranscript } from "../hooks/use-follow-transcript.ts"
-import { usePublishScrollbarWidth } from "../hooks/use-publish-scrollbar-width.ts"
+import { useShownRangeStore } from "../hooks/use-shown-range.ts"
 import { TranscriptRow } from "./transcript-row.tsx"
+import { TranscriptMarks } from "./transcript-marks.tsx"
 import { BackgroundFold } from "./background-fold.tsx"
 import { TurnEnd } from "./turn-end.tsx"
 import { TurnWork } from "./turn-work.tsx"
@@ -81,15 +82,9 @@ export function TranscriptView({
     following,
     list: save.list,
   })
-  const measureScrollbar = usePublishScrollbarWidth()
-  const setScroller = useCallback(
-    (element: HTMLElement | Window | null) => {
-      scrollerRef(element)
-      measureScrollbar(element)
-    },
-    [scrollerRef, measureScrollbar],
-  )
-  const { rangeChanged, startReached } = useLoadBefore({
+  const shownRange = useShownRangeStore()
+  const rowIds = useMemo(() => shown.map((row) => row.id), [shown])
+  const loadBefore = useLoadBefore({
     oldestId,
     firstIndex,
     hasBefore,
@@ -105,7 +100,7 @@ export function TranscriptView({
     <div className="iv-transcript">
       <Virtuoso
         ref={save.listRef}
-        scrollerRef={setScroller}
+        scrollerRef={scrollerRef}
         data-testid="transcript"
         className="iv-transcript__list"
         data={shown}
@@ -118,11 +113,22 @@ export function TranscriptView({
         totalListHeightChanged={totalListHeightChanged}
         components={{ Header: TranscriptHeader, Footer: TranscriptFooter }}
         context={{ sessionId, background, folderLineDue, folderLineId }}
-        rangeChanged={rangeChanged}
-        startReached={startReached}
+        rangeChanged={(range) => {
+          loadBefore.rangeChanged(range)
+          shownRange.setTop(range.startIndex - firstIndex)
+        }}
+        atBottomStateChange={shownRange.setAtBottom}
+        startReached={loadBefore.startReached}
         itemContent={(_, row) => (
           <RowContent sessionId={sessionId} row={row} live={row.id === liveId} />
         )}
+      />
+      <TranscriptMarks
+        sessionId={sessionId}
+        rowIds={rowIds}
+        range={shownRange}
+        list={save.list}
+        following={following}
       />
     </div>
   )

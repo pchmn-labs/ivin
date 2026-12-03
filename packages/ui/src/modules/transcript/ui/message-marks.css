@@ -1,0 +1,162 @@
+/* Centred in the transcript's right side padding, so it never covers the messages. */
+.iv-message-marks {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: var(--iv-space-8);
+  width: var(--iv-space-6);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+.iv-message-marks__column {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  /* Keep in step with COLUMN_SHARE in message-marks.tsx. */
+  max-height: 70%;
+  width: 100%;
+  border-radius: var(--iv-radius-sm);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.iv-message-marks__column:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Keep in step with MAX_PITCH in message-marks.tsx. */
+.iv-message-marks__cell {
+  position: relative;
+  display: flex;
+  flex: 0 1 12px;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 0;
+  padding-right: var(--iv-space-2);
+}
+
+.iv-message-marks__mark {
+  width: 12px;
+  height: 3px;
+  border-radius: var(--iv-radius-pill);
+  background: var(--iv-bubble);
+  transform-origin: right center;
+  transition:
+    transform var(--iv-duration-fast) var(--iv-ease-out),
+    background-color var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-message-marks__cell[data-lit] .iv-message-marks__mark {
+  background: var(--iv-accent);
+}
+
+.iv-message-marks__cell[data-near="0"] .iv-message-marks__mark {
+  transform: scaleX(1.8);
+  background: color-mix(in srgb, var(--iv-accent) 70%, var(--iv-bubble));
+}
+
+.iv-message-marks__cell[data-near="1"] .iv-message-marks__mark {
+  transform: scaleX(1.35);
+}
+
+.iv-message-marks__cell[data-near="2"] .iv-message-marks__mark {
+  transform: scaleX(1.12);
+}
+
+.iv-message-marks__cell[data-loading] .iv-message-marks__mark {
+  animation: iv-message-mark-loading var(--iv-duration-pulse) var(--iv-ease-in-out) infinite
+    alternate;
+}
+
+@keyframes iv-message-mark-loading {
+  to {
+    opacity: 0.3;
+  }
+}
+
+.iv-message-marks__card {
+  position: absolute;
+  right: calc(100% + var(--iv-space-1));
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-2);
+  width: 320px;
+  padding: var(--iv-space-3);
+  border: 1px solid var(--iv-border-strong);
+  border-radius: var(--iv-radius-card);
+  background: var(--iv-bg-raised);
+  box-shadow: var(--iv-shadow-overlay);
+  color: var(--iv-text-prose);
+  font-size: var(--iv-text-sm);
+  line-height: 19px;
+  pointer-events: none;
+  transform-origin: right center;
+  animation: iv-message-card-in var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+/* Toward the column's middle, so the card never leaves the transcript. */
+.iv-message-marks__card[data-side="below"] {
+  top: calc(-1 * var(--iv-space-5));
+}
+
+.iv-message-marks__card[data-side="above"] {
+  bottom: calc(-1 * var(--iv-space-5));
+}
+
+@keyframes iv-message-card-in {
+  from {
+    opacity: 0;
+    transform: translateX(4px) scale(0.98);
+  }
+}
+
+.iv-message-marks__card p {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+
+.iv-message-marks__bubble {
+  align-self: flex-end;
+  max-width: 88%;
+  padding: var(--iv-space-1) 10px;
+  border-radius: var(--iv-radius-card) var(--iv-radius-card) var(--iv-radius-sm)
+    var(--iv-radius-card);
+  background: var(--iv-bubble);
+  color: var(--iv-text);
+  -webkit-line-clamp: 3;
+}
+
+.iv-message-marks__answer {
+  -webkit-line-clamp: 4;
+}
+
+.iv-message-marks__none {
+  color: var(--iv-text-faint);
+}
+
+.iv-message-marks__failure {
+  position: absolute;
+  right: calc(100% + var(--iv-space-1));
+  padding: var(--iv-space-1) var(--iv-space-1) var(--iv-space-1) var(--iv-space-3);
+  border: 1px solid var(--iv-border-strong);
+  border-radius: var(--iv-radius-md);
+  background: var(--iv-bg-raised);
+  box-shadow: var(--iv-shadow-overlay);
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iv-message-marks__mark,
+  .iv-message-marks__card {
+    transition: none;
+    animation: none;
+  }
+}
