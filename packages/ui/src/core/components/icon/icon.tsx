@@ -50,9 +50,9 @@ import arrowClockwise from "@phosphor-icons/core/assets/regular/arrow-clockwise.
 import arrowSquareOut from "@phosphor-icons/core/assets/regular/arrow-square-out.svg?raw"
 import gitPullRequest from "@phosphor-icons/core/assets/regular/git-pull-request.svg?raw"
 import gitMerge from "@phosphor-icons/core/assets/regular/git-merge.svg?raw"
-import xCircle from "@phosphor-icons/core/assets/regular/x-circle.svg?raw"
 import prohibit from "@phosphor-icons/core/assets/regular/prohibit.svg?raw"
 import gitPullRequestDraft from "./assets/git-pull-request-draft.svg?raw"
+import gitPullRequestClosed from "./assets/git-pull-request-closed.svg?raw"
 import issueOpen from "./assets/issue-open.svg?raw"
 import type { IconProps as PluginIconProps } from "@ivin/plugin-api/ui"
 import "./icon.css"
@@ -121,7 +121,7 @@ const eagerIcons = {
   "git-pull-request": gitPullRequest,
   "git-pull-request-draft": gitPullRequestDraft,
   "git-merge": gitMerge,
-  "git-pull-request-closed": xCircle,
+  "git-pull-request-closed": gitPullRequestClosed,
   "issue-open": issueOpen,
   "issue-not-planned": prohibit,
   folder: folder,
