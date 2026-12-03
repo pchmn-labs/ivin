@@ -561,3 +561,16 @@ test("closing the tab removes the merged worktree of one project folder, and lea
 }, 20_000)
 
 const folderName = (path: string) => path.slice(path.lastIndexOf("/") + 1)
+
+test("listing above a workspace starts from the parent of its first project folder", async () => {
+  const listed = await withServer([], (client) =>
+    Effect.gen(function* () {
+      yield* openTrusted(client)
+      const session = yield* client["session.create"]({ projectPath: workspace })
+      return yield* client["file.listOutsideFolder"]({ sessionId: session.id, path: "../" })
+    }),
+  )
+
+  expect(listed.folder).toBe(join(root, "api"))
+  expect(listed.entries.map((entry) => entry.name)).toEqual(["app"])
+})

@@ -847,3 +847,64 @@ test("answers a missing session with its error", async () => {
     ),
   ).toBe("SessionNotFound")
 })
+
+// Lists `path` above the project folder of a new session, as `name`s with `/` after a folder.
+const listOutside = (projectPath: string, ...paths: string[]) =>
+  withServer((client) =>
+    Effect.gen(function* () {
+      const { id } = yield* client["session.create"]({ projectPath })
+      return yield* Effect.forEach(paths, (path) =>
+        client["file.listOutsideFolder"]({ sessionId: id, path }).pipe(
+          Effect.map(({ folder, entries }) => ({
+            folder,
+            names: entries.map((e) => `${e.name}${e.kind === "folder" ? "/" : ""}`),
+          })),
+          Effect.catch((error) => Effect.succeed(error._tag)),
+        ),
+      )
+    }),
+  )
+
+test("lists the folder above the project folder, a sibling and a higher level, with no filtering but .git", async () => {
+  initRepo()
+  write(join(root, "notes.md"))
+  write(join(root, ".gitignore"), "ignored.log\n")
+  write(join(root, "ignored.log"))
+  write(join(root, "sibling/a.ts"))
+  mkdirSync(join(root, ".git"))
+
+  expect(await listOutside(project, "../", "../sibling", "../../")).toEqual([
+    {
+      folder: root,
+      names: ["project/", "sibling/", ".gitignore", "ignored.log", "notes.md"],
+    },
+    { folder: join(root, "sibling"), names: ["a.ts"] },
+    { folder: join(root, ".."), names: expect.arrayContaining([`${root.split("/").pop()}/`]) },
+  ])
+})
+
+test("lists a folder that cannot be listed as FolderNotListed", async () => {
+  write(join(root, "file.txt"))
+  const locked = join(root, "locked")
+  mkdirSync(locked)
+  chmodSync(locked, 0o000)
+  try {
+    expect(await listOutside(project, "../nowhere", "../file.txt", "../locked")).toEqual([
+      "FolderNotListed",
+      "FolderNotListed",
+      "FolderNotListed",
+    ])
+  } finally {
+    chmodSync(locked, 0o755)
+  }
+})
+
+test("listing outside an unknown session fails", async () => {
+  expect(
+    await withServer((client) =>
+      client["file.listOutsideFolder"]({ sessionId: "nope", path: "../" }).pipe(
+        Effect.catch((error) => Effect.succeed(error._tag)),
+      ),
+    ),
+  ).toBe("SessionNotFound")
+})

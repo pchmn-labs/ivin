@@ -57,6 +57,13 @@ export class FolderNotListed extends Schema.TaggedError<FolderNotListed>()("Fold
   reason: Schema.Literals(["missing", "unreadable"]),
 }) {}
 
+// `folder`: the absolute path of the folder listed, `..` resolved.
+export const OutsideFolder = Schema.Struct({
+  folder: Schema.String,
+  entries: Schema.Array(FolderEntry),
+})
+export type OutsideFolder = typeof OutsideFolder.Type
+
 export const FILE_SIZE_LIMIT = 2 * 1024 * 1024
 export const IMAGE_SIZE_LIMIT = 10 * 1024 * 1024
 
@@ -210,6 +217,14 @@ export const FileRpcs = RpcGroup.make(
       PathOutsideWorkingFolder,
       FolderNotListed,
     ]),
+  }),
+  // One level of any folder on the disk, folders first, `.git` left out and nothing else filtered.
+  // `path` is relative to the session's project folder (the first one of several), such as `../` or
+  // `../sibling`; names only, never watched.
+  Rpc.make("file.listOutsideFolder", {
+    payload: { sessionId: Schema.String, path: Schema.String },
+    success: OutsideFolder,
+    error: Schema.Union([SessionNotFound, FolderNotListed]),
   }),
   // `path` as in `file.listFolder`.
   Rpc.make("file.readFile", {
