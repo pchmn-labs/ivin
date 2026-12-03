@@ -13,6 +13,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { WorkingFolderRoot } from "../modules/project/usecases/working-folder-root.ts"
 import { ImageFolder } from "../modules/transcript/usecases/image-folder.ts"
+import { testServerInfo } from "../rpc/test-server-info.ts"
 
 test("serves the rpc group over a message port", async () => {
   const { port1, port2 } = new MessageChannel()
@@ -23,7 +24,7 @@ test("serves the rpc group over a message port", async () => {
       onMessage: (handler) => port1.on("message", handler),
       postMessage: (data) => port1.postMessage(data),
     },
-    { version: "9.9.9" },
+    testServerInfo,
   )
 
   await Effect.runPromise(
@@ -63,7 +64,7 @@ test("serves the rpc group over a message port", async () => {
       expect(response).toEqual({
         _tag: "Exit",
         requestId: "1",
-        exit: { _tag: "Success", value: { version: "9.9.9" } },
+        exit: { _tag: "Success", value: { version: "1.2.3" } },
       })
     }).pipe(Effect.scoped),
   )

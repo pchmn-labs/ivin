@@ -18,6 +18,7 @@ import { Database } from "../shared/adapters/database.ts"
 import { runMigrations } from "../shared/adapters/migrations.ts"
 import { handlers, layerServices } from "./handlers.ts"
 import { trustEveryFolder } from "./trust-every-folder.ts"
+import { testServerInfo } from "./test-server-info.ts"
 
 const makeClient = () => RpcTest.makeClient(Rpcs)
 type Client = Effect.Success<ReturnType<typeof makeClient>>
@@ -43,7 +44,7 @@ const withServer = <A, E>(
       Effect.provide(
         handlers.pipe(
           Layer.provide(layerServices),
-          Layer.provide(Layer.succeed(ServerInfo)({ version: "1.2.3" })),
+          Layer.provide(Layer.succeed(ServerInfo)(testServerInfo)),
           Layer.provide(Layer.succeed(Database)(db)),
           Layer.provide(layerKeybindingsFileOf([])),
           Layer.provide(layerSettingsFileOf([])),

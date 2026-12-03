@@ -731,6 +731,7 @@ export const makeFakeServer = (
   const client = Rpcs.of({
     "server.getVersion": () => Effect.succeed({ version: "0.0.0" }),
     "server.getHarness": () => Effect.succeed({ id: harness, runOptions }),
+    "server.getHomeFolder": () => Effect.succeed({ path: "/Users/me" }),
     "server.doctor": () =>
       Effect.sync(() => ({
         version: "0.0.0",

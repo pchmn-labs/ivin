@@ -1,4 +1,5 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react"
+import { AsyncResult } from "effect/reactivity"
 import { useContext, useState } from "react"
 import { openSessionsAtom } from "../../session/atoms/open-sessions.ts"
 import { runOpenView } from "../../view/atoms/open-view.ts"
@@ -6,6 +7,7 @@ import { openFileFailure } from "../../tab/rules/sub-view-failure.ts"
 import { runCommand } from "../../command/atoms/run-command.ts"
 import { desktopPlatform, openFolder } from "../adapters/show-in-folder.ts"
 import { folderToRevealAtom } from "../atoms/folder-to-reveal.ts"
+import { getHomeFolderAtom } from "../../server/atoms/get-home-folder.ts"
 import { shownLinesOf } from "../atoms/shown-lines.ts"
 import { fileLink, type FileLink } from "../rules/file-link.ts"
 
@@ -20,10 +22,11 @@ let lastRequest = 0
 export function useOpenFileLink(sessionId: string) {
   const session = useAtomValue(openSessionsAtom).find((s) => s.id === sessionId)
   const registry = useContext(RegistryContext)
+  const homeFolder = AsyncResult.getOrElse(useAtomValue(getHomeFolderAtom), () => undefined)
   const [failure, setFailure] = useState<OpenFileLinkFailure | null>(null)
 
   const linkOf = (href: string): FileLink =>
-    session === undefined ? { kind: "none" } : fileLink(href, session.workingFolder)
+    session === undefined ? { kind: "none" } : fileLink(href, session.workingFolder, homeFolder)
 
   // Answers true when `href` names a file, so the caller keeps the browser from following it.
   const openLink = (href: string): boolean => {
@@ -59,5 +62,12 @@ export function useOpenFileLink(sessionId: string) {
     runCommand(registry, "files.show")
   }
 
-  return { linkOf, openLink, revealFolder, failure, workingFolder: session?.workingFolder }
+  return {
+    linkOf,
+    openLink,
+    revealFolder,
+    failure,
+    workingFolder: session?.workingFolder,
+    homeFolder,
+  }
 }

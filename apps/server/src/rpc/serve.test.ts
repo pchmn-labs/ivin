@@ -13,6 +13,7 @@ import { ImageFolder } from "../modules/transcript/usecases/image-folder.ts"
 import { layerDatabase } from "../shared/adapters/database.ts"
 import { layerServices } from "./handlers.ts"
 import { serveOverClosingPort } from "./serve.ts"
+import { testServerInfo } from "./test-server-info.ts"
 
 test("closing a port ends the streams it opened", async () => {
   let watchEnded = false
@@ -33,7 +34,7 @@ test("closing a port ends the streams it opened", async () => {
   }
 
   const serving = Effect.runPromise(
-    serveOverClosingPort(port, { version: "1.2.3" }).pipe(
+    serveOverClosingPort(port, testServerInfo).pipe(
       Effect.provide(
         layerServices.pipe(
           Layer.provideMerge(
@@ -100,7 +101,7 @@ test("a handler that dies fails only its own request, and the connection's other
     receive(JSON.stringify({ _tag: "Request", id, tag, payload, headers: [] }))
 
   const serving = Effect.runPromise(
-    serveOverClosingPort(port, { version: "1.2.3" }).pipe(
+    serveOverClosingPort(port, testServerInfo).pipe(
       Effect.provide(
         layerServices.pipe(
           Layer.provideMerge(
