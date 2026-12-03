@@ -55,7 +55,7 @@ export const sendMessageAtom = serverRuntime
       const shown: TranscriptItem = {
         ...unsent,
         sessionId,
-        // The server numbers a session's items from 1, and stores the worktree's folder line before the message.
+        // The server numbers a session's items from 1; a new worktree's folder line comes before the message.
         position: (last?.position ?? 0) + (makesWorktree ? 2 : 1),
         at: Date.now(),
         type: "message",

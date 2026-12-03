@@ -63,7 +63,7 @@ test("a message the server rejects disappears again", async () => {
   await vi.waitFor(() => expect(registry.get(transcript.list.ids)).toEqual([]))
 })
 
-test("a first message that makes a worktree shows the worktree being made at once, below the place of its folder line, the server's first item", async () => {
+test("a first message that makes a worktree shows the worktree being made at once, after its folder line, which the server numbers 1", async () => {
   const { registry, server, sessions, transcript } = await setup()
   const send = server.holdNextSend()
 
