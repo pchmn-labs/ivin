@@ -105,7 +105,7 @@ test("a server half that loops forever in activate is disabled for blocking, and
   writePlugin(ivinHome, "c-fine", `export const activate = () => {}`)
   const lines = await withHost(ivinHome, ({ halves, logOf }) =>
     Effect.gen(function* () {
-      yield* until(Effect.map(halves.get("b-loops"), (state) => state === "disabled"))
+      yield* until(Effect.map(logOf("b-loops"), (log) => log.length > 0))
       yield* until(Effect.map(halves.get("c-fine"), (state) => state === "active"))
       expect(yield* halves.get("a-fine")).toBe("active")
       return yield* logOf("b-loops")
@@ -346,8 +346,10 @@ test("a server half that starts looping after its activate is disabled for block
   )
   const lines = await withHost(ivinHome, ({ halves, logOf }) =>
     Effect.gen(function* () {
-      yield* until(Effect.map(halves.get("b-later"), (state) => state === "disabled"))
+      // The state is set just before the log line is written.
+      yield* until(Effect.map(logOf("b-later"), (log) => log.length > 0))
       yield* until(Effect.map(halves.get("a-fine"), (state) => state === "active"))
+      expect(yield* halves.get("b-later")).toBe("disabled")
       return yield* logOf("b-later")
     }),
   )
