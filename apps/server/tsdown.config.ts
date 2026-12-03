@@ -140,4 +140,10 @@ const pluginHost = {
   deps: { alwaysBundle: [/^effect/, /^@ivin\//], onlyBundle: false },
 } satisfies PackUserConfig
 
-export default [server, pluginHost] satisfies PackUserConfig[]
+// The plugin host starts it by name, from its own folder.
+const pluginWorker = {
+  ...pluginHost,
+  entry: { "plugin-worker": "src/plugin-worker.ts" },
+} satisfies PackUserConfig
+
+export default [server, pluginHost, pluginWorker] satisfies PackUserConfig[]

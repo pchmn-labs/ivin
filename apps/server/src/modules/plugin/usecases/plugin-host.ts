@@ -27,8 +27,10 @@ export interface RunningPluginHost {
   readonly calls: Stream.Stream<HostCall>
   readonly reply: (reply: HostReply) => Effect.Effect<void>
   readonly dispatch: (dispatch: HostDispatch) => Effect.Effect<Schema.Json, PluginHandlerFailed>
-  // Ends with a reason when the process is gone.
-  readonly exited: Effect.Effect<string>
+  // The plugin whose code holds the plugin worker, null when none does.
+  readonly culprit: Effect.Effect<string | null>
+  // Ends when the process is gone, with the plugin that held the worker if the host could tell.
+  readonly exited: Effect.Effect<{ readonly reason: string; readonly culprit: string | null }>
 }
 
 export interface PluginHostLauncher {

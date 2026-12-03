@@ -15,7 +15,7 @@ const timings = {
   maxActivations: 50,
 }
 
-type Behaviour = "ok" | "blocks" | "exits" | "throws"
+type Behaviour = "ok" | "blocks" | "blocks-later" | "blocks-unknown" | "exits" | "throws"
 
 // Each plugin's server half behaves as its id says; a launch is one host process.
 const setup = (behaviours: Record<string, Behaviour>) => {
@@ -52,9 +52,10 @@ const setup = (behaviours: Record<string, Behaviour>) => {
     launch: Effect.gen(function* () {
       const active: string[] = []
       launches.push(active)
-      const exited = yield* Deferred.make<string>()
+      const exited = yield* Deferred.make<{ reason: string; culprit: string | null }>()
       const out = yield* Queue.unbounded<HostLog>()
       let blocked = false
+      let culprit: string | null = null
       const host: RunningPluginHost = {
         activate: ({ id, file }) =>
           Effect.gen(function* () {
@@ -62,14 +63,19 @@ const setup = (behaviours: Record<string, Behaviour>) => {
             const behaviour = behaviours[id]
             if (behaviour === "blocks") {
               blocked = true
+              culprit = id
               return yield* Effect.never
             }
             if (behaviour === "exits") {
-              yield* Deferred.succeed(exited, "exited with code 1")
+              yield* Deferred.succeed(exited, { reason: "exited with code 1", culprit: id })
               return yield* Effect.never
             }
             if (behaviour === "throws") return yield* new PluginActivateFailed({ reason: "boom" })
             active.push(id)
+            // Blocks once activated: the host's worker is stuck in a later call of this plugin, or in code no plugin owns.
+            if (behaviour === "blocks-later")
+              setTimeout(() => ((blocked = true), (culprit = id)), 5)
+            if (behaviour === "blocks-unknown") setTimeout(() => (blocked = true), 5)
             yield* Queue.offer(out, { id, line: "activated" })
           }),
         deactivate: (id) => Effect.sync(() => void events.push(`deactivate ${id}`)),
@@ -78,6 +84,7 @@ const setup = (behaviours: Record<string, Behaviour>) => {
         calls: Stream.empty,
         reply: () => Effect.void,
         dispatch: () => Effect.succeed(null),
+        culprit: Effect.sync(() => culprit),
         exited: Deferred.await(exited),
       }
       return host
@@ -159,6 +166,31 @@ test("a half that blocks the host is disabled, and the host restarts with the ot
   )
   expect(fixture.launches[1]).toEqual(["first", "last"])
   expect(fixture.logs.some((line) => /^loops: .*Disabled for blocking/.test(line))).toBe(true)
+})
+
+test("a half that blocks the host after its activate returned is disabled, and the host restarts with the others active", async () => {
+  const fixture = setup({ first: "ok", later: "blocks-later", last: "ok" })
+  await run(fixture, (halves) =>
+    Effect.gen(function* () {
+      yield* until(() => (fixture.launches[1]?.length ?? 0) === 2)
+      expect(yield* halves.get("later")).toBe("disabled")
+      expect(yield* halves.get("first")).toBe("active")
+    }),
+  )
+  expect(fixture.launches[1]).toEqual(["first", "last"])
+  expect(fixture.logs.some((line) => /^later: .*Disabled for blocking/.test(line))).toBe(true)
+})
+
+test("a block with no plugin to blame disables nobody, and the host restarts", async () => {
+  const fixture = setup({ first: "ok", unknown: "blocks-unknown" })
+  await run(fixture, (halves) =>
+    Effect.gen(function* () {
+      yield* until(() => fixture.launches.length >= 2)
+      expect(yield* halves.get("first")).toBe("active")
+      expect(yield* halves.get("unknown")).toBe("active")
+    }),
+  )
+  expect(fixture.logs.some((line) => line.includes("Disabled"))).toBe(false)
 })
 
 test("a half that makes the host exit is disabled, and the others come back active", async () => {

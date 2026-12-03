@@ -12,7 +12,9 @@ apps/server/src/
                         and the stateful Layers that need no outside: feeds, locks, runs
     adapters/           the Layers that reach the outside: SQLite, child processes, file watchers, sockets
   shared/               ids, errors, what every subject reads
-  plugin-host.ts        the plugin host process's entry, built alone: loads server halves
+  plugin-host.ts        the plugin host process's entry, built alone: relays between the server and the worker
+  plugin-worker.ts      the host's worker thread, built alone: loads server halves
+  plugin-running.ts     the buffer where the worker writes which plugin's code runs, read by the host
   main.ts               adds the configured Layers (paths, the harness, the database) and starts the server
 ```
 

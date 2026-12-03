@@ -24,23 +24,31 @@ export const layerChildPluginHost = (runtime: string, entry: string) =>
         ),
         (child) => Effect.sync(() => void child.kill("SIGKILL")),
       )
-      const exited = yield* Deferred.make<string>()
+      const exited = yield* Deferred.make<{ reason: string; culprit: string | null }>()
+      let stoppedBy: string | null = null
       const ready = yield* Deferred.make<void>()
-      child.on("error", (error) => Effect.runSync(Deferred.succeed(exited, error.message)))
-      child.on("exit", (code, signal) =>
+      child.on("error", (error) =>
+        Effect.runSync(Deferred.succeed(exited, { reason: error.message, culprit: stoppedBy })),
+      )
+      // `close`, not `exit`: a message the host sent just before exiting is read by then.
+      child.on("close", (code, signal) =>
         Effect.runSync(
-          Deferred.succeed(exited, signal === null ? `exit code ${code}` : `signal ${signal}`),
+          Deferred.succeed(exited, {
+            reason: signal === null ? `exit code ${code}` : `signal ${signal}`,
+            culprit: stoppedBy,
+          }),
         ),
       )
       child.on("message", (message) => {
-        if ((message as { type?: unknown } | null)?.type === "ready") {
-          Effect.runSync(Deferred.succeed(ready, undefined))
-        }
+        const { type, id } = (message ?? {}) as { type?: unknown; id?: unknown }
+        if (type === "ready") Effect.runSync(Deferred.succeed(ready, undefined))
+        // Sent by the host just before it exits because its worker did.
+        if (type === "stopped") stoppedBy = typeof id === "string" ? id : null
       })
       yield* Deferred.await(ready).pipe(
         Effect.raceFirst(
           Deferred.await(exited).pipe(
-            Effect.flatMap((reason) => Effect.fail(new PluginHostNotStarted({ reason }))),
+            Effect.flatMap(({ reason }) => Effect.fail(new PluginHostNotStarted({ reason }))),
           ),
         ),
         Effect.timeoutOrElse({
@@ -86,6 +94,9 @@ export const layerChildPluginHost = (runtime: string, entry: string) =>
           client["pluginHost.dispatch"](dispatch).pipe(
             Effect.catchTag("RpcClientError", () => Effect.never),
           ),
+        culprit: client["pluginHost.culprit"]().pipe(
+          Effect.catchTag("RpcClientError", () => Effect.succeed(null)),
+        ),
         exited: Deferred.await(exited),
       }
       return host
