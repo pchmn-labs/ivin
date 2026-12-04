@@ -838,12 +838,10 @@ export interface AllChangesProps {
   readonly onOpenFile: (path: string) => void
 }
 
-// A `window` view's columns, drawn as the window's sidebar card and main area; it stores the
-// sidebar's width per view.
+// A `window` view's columns, drawn as the window's sidebar card and main area; the sidebar's width is kept per view.
 export interface WindowViewLayoutProps {
   readonly sidebar: ReactNode
   readonly children: ReactNode
-  // The sidebar's accessible name.
   readonly sidebarLabel?: string
 }
 

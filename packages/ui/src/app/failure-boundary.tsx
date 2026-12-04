@@ -1,4 +1,4 @@
-import { selectedTabKey } from "../modules/tab/rules/close-tabs.ts"
+import { selectedTabKey } from "../modules/tab/rules/selected-tab.ts"
 import { RegistryContext, useAtomValue } from "@effect/atom-react"
 import { Component, useContext, type ReactNode } from "react"
 import { FailureHeader, FailureSkeleton } from "../core/components/failure-state/failure-state.tsx"

@@ -2,7 +2,7 @@ import { pageTabKey, sameSubView, tabKey, type SubView } from "@ivin/contracts/t
 import { Effect } from "effect"
 import { selectionAfterRemoval } from "../../../shared/rules/selection-after-removal.ts"
 import { listTabs } from "./list-tabs.ts"
-import { refOfKey } from "./tab-refs.ts"
+import { refOfKey } from "../rules/tab-refs.ts"
 import { TabStore } from "./tab-store.ts"
 
 export const closePage = (projectPath: string, page: SubView) =>

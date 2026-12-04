@@ -375,7 +375,6 @@ export const migrations: readonly Migration[] = [
   },
   {
     version: 33,
-    // A tab holds a session, or a `page` view by its name and its params.
     sql: `CREATE TABLE tabs_next (
       project_path TEXT NOT NULL,
       position INTEGER NOT NULL,

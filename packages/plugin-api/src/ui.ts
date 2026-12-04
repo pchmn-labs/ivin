@@ -328,7 +328,6 @@ export interface OpenViewOptions {
 }
 
 export interface OpenOutsideSessionOptions {
-  // As in `OpenViewOptions`.
   readonly placement?: "page" | "window"
 }
 

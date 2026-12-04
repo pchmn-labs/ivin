@@ -237,3 +237,25 @@ test("the window view layout draws a resizable sidebar beside the view's main ar
   await expect.element(page.getByText("board body")).toBeVisible()
   await expect.element(page.getByRole("separator", { name: "Resize the boards" })).toBeVisible()
 })
+
+test("another window view replaces the shown one once its close confirmation is accepted", async () => {
+  const { openOutside } = await setup()
+  await openOutside("note", 9, "window")
+
+  const replacing = openOutside("note", 2, "window")
+  await page.getByRole("button", { name: "Discard" }).click()
+  await replacing
+
+  await expect.element(page.getByText("Note 2 in window")).toBeVisible()
+  await expect.element(page.getByText("Note 9 in window")).not.toBeInTheDocument()
+})
+
+test("a page opened while a window view shows closes that view, so the page is in sight", async () => {
+  const { openOutside } = await setup()
+  await openOutside("note", 1, "window")
+
+  await openOutside("note", 2, "page")
+
+  await expect.element(page.getByText("Note 2 in page")).toBeVisible()
+  await expect.element(page.getByText("Note 1 in window")).not.toBeInTheDocument()
+})

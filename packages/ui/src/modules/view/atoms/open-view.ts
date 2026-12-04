@@ -18,7 +18,7 @@ import { withSheetViewOpen } from "../rules/overlay-views.ts"
 import type { DeclaredView } from "../rules/view-types.ts"
 import { declaredViewsAtom } from "./registered-views.ts"
 import { dialogViewOf, sheetViewsOf } from "./overlay-views.ts"
-import { windowViewAtom } from "./window-view.ts"
+import { closeWindowView, windowViewAtom } from "./window-view.ts"
 
 export class ViewNotDeclared extends Data.TaggedError("ViewNotDeclared")<{
   readonly view: string
@@ -93,19 +93,14 @@ export const openOutsideSessionAtom = serverRuntime.fn<OpenOutsideSession>()(
     if (shown !== null && sameSubView(shown, opened)) return undefined
     const projectPath = registry.get(selectedProjectAtom)?.path ?? null
     const pages = projectPath === null ? [] : registry.get(tabsOf(projectPath).value).tabs
-    if (pages.some((tab) => tab.kind === "page" && sameSubView(tab.page, opened))) {
-      yield* openPage(projectPath!, opened)
-      return undefined
-    }
-
-    const where = yield* placementOf(registry, declaration, placement)
-    if (where === "window") {
-      registry.set(settingsPageOpenAtom, false)
-      registry.set(windowViewAtom, opened)
-      return undefined
-    }
-    if (projectPath === null) return yield* new NoProjectOpen()
-    yield* openPage(projectPath, opened)
+    const isPage = pages.some((tab) => tab.kind === "page" && sameSubView(tab.page, opened))
+    const where = isPage ? "page" : yield* placementOf(registry, declaration, placement)
+    if (where === "page" && projectPath === null) return yield* new NoProjectOpen()
+    // Whatever covers the window goes, or the view would open out of sight.
+    if (!(yield* Effect.promise(() => closeWindowView(registry)))) return undefined
+    registry.set(settingsPageOpenAtom, false)
+    if (where === "window") registry.set(windowViewAtom, opened)
+    else yield* openPage(projectPath!, opened)
     return undefined
   }),
 )

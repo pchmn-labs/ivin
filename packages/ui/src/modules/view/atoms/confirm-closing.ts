@@ -38,3 +38,17 @@ export const confirmClosingAllViews = async (
   }
   return true
 }
+
+// False when the user refused the view's close confirmation, and nothing closed.
+export const closeAfterConfirming = async (
+  registry: AtomRegistry.AtomRegistry,
+  owner: string,
+  view: SubView,
+  close: () => unknown,
+): Promise<boolean> => {
+  if (!(await confirmViewClosing(registry, owner, view))) return false
+  const closing = closingOf(registry, owner, view)
+  await close()
+  closing?.onClose?.()
+  return true
+}

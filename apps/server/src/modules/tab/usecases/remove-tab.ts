@@ -1,7 +1,7 @@
 import { tabKey } from "@ivin/contracts/tab"
 import { Effect } from "effect"
 import { selectionAfterRemoval } from "../../../shared/rules/selection-after-removal.ts"
-import { refOfKey } from "./tab-refs.ts"
+import { refOfKey } from "../rules/tab-refs.ts"
 import { TabStore } from "./tab-store.ts"
 
 // Returns the removed tab, or null when the session had none.

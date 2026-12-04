@@ -40,7 +40,7 @@ import { useViewLook } from "../../view/hooks/use-view-look.tsx"
 import { OwnedViewLives } from "../../view/ui/view-lives.tsx"
 import { closePageAtom } from "../atoms/close-page.ts"
 import { openPageAtom } from "../atoms/open-page.ts"
-import { selectedTabKey } from "../rules/close-tabs.ts"
+import { selectedTabKey } from "../rules/selected-tab.ts"
 import { closeScopeOf, type CloseScope } from "../rules/close-scope.ts"
 import { closePrompt, needsClosePrompt, type TabClosing } from "../rules/close-prompt.ts"
 import { moveBy, moveTab } from "../rules/reorder.ts"
@@ -144,16 +144,11 @@ function PageTabItem({ page, ...props }: TabItemProps & { page: SubView }) {
   useEffect(() => {
     if (selected) item.current?.scrollIntoView({ block: "nearest", inline: "nearest" })
   }, [selected])
-  const requestClose = () => closePage(page)
-  useCommandHandler("tab.close", () => void requestClose(), selected)
+  const requestClose = () => void closePage(page)
+  useCommandHandler("tab.close", requestClose, selected)
   return (
-    <ContextMenu
-      items={[
-        ...tabMenu(moveTo, () => void requestClose()),
-        ...closeManyItems(onCloseMany, "tabs"),
-      ]}
-    >
-      <div ref={item} {...tabFrameProps(pageTabKey(page), props, () => void requestClose())}>
+    <ContextMenu items={[...tabMenu(moveTo, requestClose), ...closeManyItems(onCloseMany, "tabs")]}>
+      <div ref={item} {...tabFrameProps(pageTabKey(page), props, requestClose)}>
         <button
           type="button"
           role="tab"
@@ -171,7 +166,7 @@ function PageTabItem({ page, ...props }: TabItemProps & { page: SubView }) {
             {title}
           </span>
         </button>
-        <TabCloseButton label={title} onClose={() => void requestClose()} />
+        <TabCloseButton label={title} onClose={requestClose} />
       </div>
     </ContextMenu>
   )
@@ -327,9 +322,8 @@ export function TabBar({ projectPath }: { projectPath: string }) {
     // A tab that needs the close prompt stays: the prompt handles one tab at a time.
     for (const tab of closeScopeOf(tabs, scope, from)) {
       if (tab.kind === "page") {
-        const owner = pageOwner(projectPath)
-        if (closingOf(registry, owner, tab.page)?.confirmation != null) continue
-        const closing = closingOf(registry, owner, tab.page)
+        const closing = closingOf(registry, pageOwner(projectPath), tab.page)
+        if (closing?.confirmation != null) continue
         await closePageAndWait({ projectPath, page: tab.page })
         closing?.onClose?.()
         continue

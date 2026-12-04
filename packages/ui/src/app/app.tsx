@@ -2,9 +2,7 @@ import type { UiPluginEntry } from "../modules/plugin/atoms/activate-plugin.ts"
 import { useReportWindowVisible } from "../modules/plugin/hooks/use-report-window-visible.ts"
 import { CloseConfirmation } from "../modules/view/ui/close-confirmation.tsx"
 import { WindowViewFrame } from "../modules/view/ui/window-view.tsx"
-import { windowViewAtom } from "../modules/view/atoms/window-view.ts"
-import { closingOf, confirmViewClosing } from "../modules/view/atoms/confirm-closing.ts"
-import { WINDOW_OWNER } from "../modules/view/atoms/view-lives.ts"
+import { closeWindowView, windowViewAtom } from "../modules/view/atoms/window-view.ts"
 import {
   RegistryContext,
   useAtom,
@@ -101,17 +99,19 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
   const [settingsOpen, setSettingsOpen] = useAtom(settingsPageOpenAtom)
   const windowView = useAtomValue(windowViewAtom)
   const focusBeforeSettings = useRef<HTMLElement | null>(null)
+  // The `window` view opens from anywhere, so the window remembers its last focus instead.
+  const lastFocus = useRef<HTMLElement | null>(null)
   const openSettings = async () => {
     if (registry.get(settingsPageOpenAtom)) return
-    const shown = registry.get(windowViewAtom)
-    if (shown !== null) {
-      if (!(await confirmViewClosing(registry, WINDOW_OWNER, shown))) return
-      const closing = closingOf(registry, WINDOW_OWNER, shown)
-      registry.set(windowViewAtom, null)
-      closing?.onClose?.()
-    }
+    const covering = registry.get(windowViewAtom) !== null
+    if (!(await closeWindowView(registry))) return
     const focused = document.activeElement
-    focusBeforeSettings.current = focused instanceof HTMLElement ? focused : null
+    // The window view's own focus goes with it.
+    focusBeforeSettings.current = covering
+      ? lastFocus.current
+      : focused instanceof HTMLElement
+        ? focused
+        : null
     setSettingsOpen(true)
   }
   useUpdateCommands()
@@ -127,8 +127,6 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
     focusBeforeSettings.current?.focus()
     focusBeforeSettings.current = null
   }, [settingsOpen])
-  // The `window` view opens from anywhere, so the window remembers its last focus instead.
-  const lastFocus = useRef<HTMLElement | null>(null)
   const rememberFocus = (event: { target: EventTarget }) => {
     if (event.target instanceof HTMLElement) lastFocus.current = event.target
   }

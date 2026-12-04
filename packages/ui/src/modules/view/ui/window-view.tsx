@@ -1,13 +1,11 @@
-import { RegistryContext, useAtom } from "@effect/atom-react"
 import { subViewKey, type SubView } from "@ivin/contracts/tab"
-import { createContext, useCallback, useContext, useEffect, useRef } from "react"
+import { createContext, useEffect, useRef } from "react"
 import { Button } from "../../../core/components/button/button.tsx"
 import { Icon } from "../../../core/components/icon/icon.tsx"
 import { Menu } from "../../../core/components/menu/menu.tsx"
 import { useCommandHandler } from "../../command/hooks/use-command-handler.ts"
-import { closingOf, confirmViewClosing } from "../atoms/confirm-closing.ts"
 import { WINDOW_OWNER } from "../atoms/view-lives.ts"
-import { windowViewAtom } from "../atoms/window-view.ts"
+import { useCloseWindowView } from "../hooks/use-close-window-view.ts"
 import { useMoveOutsideSessionTo } from "../hooks/use-move-to.ts"
 import { useViewLook } from "../hooks/use-view-look.tsx"
 import { ViewBody } from "./view-body.tsx"
@@ -17,17 +15,6 @@ import "./window-view.css"
 
 // The `window` view's name, which its layout stores its sidebar's width under.
 export const WindowViewContext = createContext<string | null>(null)
-
-export function useCloseWindowView() {
-  const registry = useContext(RegistryContext)
-  const [view, setView] = useAtom(windowViewAtom)
-  return useCallback(async () => {
-    if (view === null || !(await confirmViewClosing(registry, WINDOW_OWNER, view))) return
-    const closing = closingOf(registry, WINDOW_OWNER, view)
-    setView(null)
-    closing?.onClose?.()
-  }, [registry, view, setView])
-}
 
 // Its own component: reading the view's live title must not re-render the hook that publishes it.
 function WindowViewTitle({ view }: { view: SubView }) {

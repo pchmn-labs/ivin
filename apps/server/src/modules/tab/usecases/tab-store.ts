@@ -1,15 +1,12 @@
 import type { SessionTab, SubView, Tab } from "@ivin/contracts/tab"
 import { Context, type Effect } from "effect"
+import type { TabRef } from "../rules/tab-refs.ts"
 
 export interface StoredSubView {
   readonly subView: SubView
   readonly workingFolder: string
   readonly selected: boolean
 }
-
-export type TabRef =
-  | { readonly kind: "session"; readonly sessionId: string }
-  | { readonly kind: "page"; readonly page: SubView }
 
 export interface TabLayout {
   readonly fullWidth: boolean

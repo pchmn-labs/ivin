@@ -1,7 +1,8 @@
 import { canonicalJson, tabKey, type SessionTab, type Tab } from "@ivin/contracts/tab"
 import { Effect, Layer } from "effect"
 import { Database } from "../../../shared/adapters/database.ts"
-import { type StoredSubView, TabStore, type TabRef } from "../usecases/tab-store.ts"
+import type { TabRef } from "../rules/tab-refs.ts"
+import { type StoredSubView, TabStore } from "../usecases/tab-store.ts"
 
 interface TabRow {
   rowid: number
