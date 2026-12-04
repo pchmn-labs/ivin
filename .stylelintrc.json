@@ -38,6 +38,12 @@
   },
   "overrides": [
     {
+      "files": ["packages/ui/src/core/components/completion-sheet/forge-label.css"],
+      "rules": {
+        "function-disallowed-list": null
+      }
+    },
+    {
       "files": [
         "packages/ui/src/core/theme/tokens.css",
         "packages/ui/src/core/components/harness-mark/harness-mark.css"

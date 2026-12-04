@@ -51,6 +51,7 @@ import {
   REFERENCE_LISTS,
   REFERENCES_LIMIT,
   referenceFields,
+  referenceJson,
   type Reference,
   type ReferenceKind,
 } from "./rules/references.ts"
@@ -827,7 +828,7 @@ export const activate = defineServer(async (ctx: ServerContext) => {
     let value: ReadonlyArray<Reference>
     try {
       const output = await gh(
-        [...args, "--limit", String(REFERENCES_LIMIT), "--json", referenceFields(kind)],
+        [...args, "--limit", String(REFERENCES_LIMIT), "--json", referenceFields(kind, state)],
         session,
       )
       value = readReferences(output, kind)
@@ -856,8 +857,7 @@ export const activate = defineServer(async (ctx: ServerContext) => {
       )
       return {
         repository: true,
-        // A plain object is a `Json`; the `Reference` interface is not.
-        items: byRecentUpdate(lists.flatMap((list) => list.items)).map((item) => ({ ...item })),
+        items: byRecentUpdate(lists.flatMap((list) => list.items)).map(referenceJson),
         cut: [...cutStates(lists)],
       }
     } catch (error) {

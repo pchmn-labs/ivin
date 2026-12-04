@@ -216,10 +216,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.iv-completion-sheet__icon[data-tone] {
-  color: var(--iv-tone);
-}
-
 .iv-completion-sheet__title {
   flex: 1;
   min-width: 0;
@@ -235,4 +231,49 @@
   margin-left: auto;
   color: var(--iv-text-faint);
   font-size: var(--iv-text-xs);
+}
+
+/* Rows with a second line, and the one-line rows beside them, share one padding. */
+.iv-completion-sheet__list[data-two-lines] .iv-completion-sheet__option {
+  justify-content: flex-start;
+  gap: var(--iv-space-1);
+  height: auto;
+  padding-block: 7px;
+}
+
+.iv-completion-sheet__list[data-two-lines] .iv-completion-sheet__line {
+  min-height: 20px;
+}
+
+.iv-completion-sheet__pills {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-1);
+  min-width: 0;
+  overflow: hidden;
+  padding-left: calc(var(--iv-status-tile-size) + var(--iv-space-2));
+}
+
+.iv-completion-sheet__pills .iv-pill {
+  flex: none;
+  height: 16px;
+  padding: 0 6px;
+}
+
+.iv-completion-sheet__pills .iv-pill > svg {
+  width: 11px;
+  height: 11px;
+}
+
+.iv-completion-sheet__pills .iv-pill__disc,
+.iv-completion-sheet__pills .iv-pill__spinner {
+  width: 9px;
+  height: 9px;
+}
+
+.iv-completion-sheet__more {
+  flex: none;
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+  font-variant-numeric: tabular-nums;
 }

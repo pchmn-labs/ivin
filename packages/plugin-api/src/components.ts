@@ -14,6 +14,7 @@ import type {
 } from "./types.ts"
 import { useHost } from "./host-context.ts"
 import type { ChangeKind, Draft, SessionLocationLabel } from "./host-context.ts"
+import type { StatusPill } from "./pr-status-pills.ts"
 
 export type IconName =
   | "archive"
@@ -669,12 +670,25 @@ export interface CompletionItem {
   readonly detail?: string
   readonly tag?: string
   readonly description?: string
-  // Drawn before the trigger, such as the state of an issue.
+  // Drawn in a status tile before the trigger, such as the state of an issue.
   readonly icon?: { readonly name: IconName; readonly tone: Tone }
   // Muted text after the label on the same line, cut with an ellipsis.
   readonly title?: string
   // Faint text at the line's right end, with no border.
   readonly note?: string
+  // Faint at the line's right end, as how long ago, such as "8 min".
+  readonly updatedAt?: UtcDateTime
+  // A second line: these pills, then the labels, which give way to "+N" when the line runs out of room.
+  readonly pills?: ReadonlyArray<StatusPill>
+  readonly labels?: ReadonlyArray<CompletionLabel>
+}
+
+export interface CompletionLabel {
+  readonly name: string
+  // A CSS colour, such as the forge's "#d73a4a"; a grey pill without it.
+  readonly color?: string
+  // Positions of the name's characters to highlight.
+  readonly match?: ReadonlyArray<number>
 }
 
 // Completes the word at the caret that starts with `trigger`, in a sheet the field's keys drive.
