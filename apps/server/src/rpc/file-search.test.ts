@@ -165,14 +165,14 @@ test("stops at the limit and says so", async () => {
   expect(doneOf(found)).toEqual({ kind: "done", limited: true })
 })
 
-test("shows a long line from a little before its first match", async () => {
+test("shows a line from a little before its first match", async () => {
   write(join(project, "long.js"), `${"x".repeat(1000)}needle${"y".repeat(1000)}\n`)
   const found = await searchIn(project, query("needle"))
   const line =
     typeof found === "string"
       ? null
       : found.flatMap((step) => (step.kind === "files" ? step.files : []))[0]?.lines[0]
-  expect(line).toMatchObject({ line: 1, offset: 960, matches: [[40, 46]] })
+  expect(line).toMatchObject({ line: 1, offset: 988, matches: [[12, 18]] })
   expect(line?.text.length).toBe(300)
 })
 

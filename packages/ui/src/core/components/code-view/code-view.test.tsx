@@ -51,6 +51,21 @@ test("shown lines are scrolled into view and selected", async () => {
   await expect.poll(selected).toBeGreaterThan(0)
 })
 
+test("the shown lines and match stay highlighted while the editor is unfocused", async () => {
+  await render(
+    <div style={{ height: 200, display: "flex" }}>
+      <CodeView
+        text={numbered(500)}
+        fileName="notes"
+        shownLines={{ start: 300, end: 301, request: 1, match: { start: 0, end: 4 } }}
+      />
+    </div>,
+  )
+  const count = (selector: string) => document.querySelectorAll(selector).length
+  await expect.poll(() => count(".iv-shown-line")).toBe(2)
+  expect(count(".iv-shown-match")).toBe(1)
+})
+
 test("a new request for other lines moves to them", async () => {
   const view = (start: number, request: number) => (
     <div style={{ height: 200, display: "flex" }}>

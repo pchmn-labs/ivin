@@ -64,6 +64,16 @@
   background: color-mix(in srgb, var(--iv-accent) 22%, transparent);
 }
 
+.iv-code-view .iv-shown-line {
+  background: var(--iv-bg-hover);
+}
+
+.iv-code-view .iv-shown-match {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--iv-accent) 32%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--iv-accent) 55%, transparent);
+}
+
 .iv-code-view .cm-cursor {
   border-left-color: var(--iv-accent);
 }

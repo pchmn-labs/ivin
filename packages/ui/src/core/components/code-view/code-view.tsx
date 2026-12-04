@@ -29,10 +29,13 @@ import {
   EditorSelection,
   EditorState,
   type Extension,
-  type StateEffect,
+  StateEffect,
+  StateField,
   Transaction,
 } from "@codemirror/state"
 import {
+  Decoration,
+  type DecorationSet,
   drawSelection,
   EditorView,
   highlightActiveLine,
@@ -132,6 +135,35 @@ export interface ShownLines {
   readonly match?: { readonly start: number; readonly end: number }
 }
 
+const showRange = StateEffect.define<{
+  firstLine: number
+  lastLine: number
+  match: { from: number; to: number } | null
+}>()
+
+// Stays visible while the editor is unfocused, which a selection does not; the next selection change clears it.
+const shownRange = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(decorations, transaction) {
+    for (const effect of transaction.effects) {
+      if (!effect.is(showRange)) continue
+      const { doc } = transaction.state
+      const { firstLine, lastLine, match } = effect.value
+      const lines = Array.from({ length: lastLine - firstLine + 1 }, (_, index) =>
+        Decoration.line({ class: "iv-shown-line" }).range(doc.line(firstLine + index).from),
+      )
+      const marks =
+        match === null
+          ? []
+          : [Decoration.mark({ class: "iv-shown-match" }).range(match.from, match.to)]
+      return Decoration.set([...lines, ...marks], true)
+    }
+    if (transaction.selection) return Decoration.none
+    return transaction.docChanged ? decorations.map(transaction.changes) : decorations
+  },
+  provide: (field) => EditorView.decorations.from(field),
+})
+
 const showLines = (editor: EditorView, { start, end, match }: ShownLines) => {
   const { doc } = editor.state
   const first = doc.line(Math.min(Math.max(start, 1), doc.lines))
@@ -140,7 +172,14 @@ const showLines = (editor: EditorView, { start, end, match }: ShownLines) => {
   const to = match === undefined ? last.to : Math.min(first.from + match.end, first.to)
   editor.dispatch({
     selection: EditorSelection.range(from, to),
-    effects: EditorView.scrollIntoView(from, { y: "center" }),
+    effects: [
+      EditorView.scrollIntoView(from, { y: "center" }),
+      showRange.of({
+        firstLine: first.number,
+        lastLine: last.number,
+        match: match === undefined || to <= from ? null : { from, to },
+      }),
+    ],
   })
 }
 
@@ -206,6 +245,7 @@ export function CodeView({
           highlightSpecialChars(),
           drawSelection(),
           highlightActiveLine(),
+          shownRange,
           syntaxHighlighting(highlightStyle),
           editable
             ? editing(() => latestOnChange.current?.(textOf(editor.state, lineBreak.current)))
