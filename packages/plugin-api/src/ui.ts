@@ -297,19 +297,22 @@ export interface ViewLive {
   readonly closing?: ViewClosing
 }
 
-// A view declared with `page` and `window` gets `OutsideSessionViewProps`, and its `useLive` no `sessionId`.
 export interface ViewOptions {
-  readonly component: ComponentType<ViewProps> | ComponentType<OutsideSessionViewProps>
-  // A hook the host calls in a component mounted for every open view, selected or not.
-  readonly useLive?:
-    | ((props: Pick<ViewProps, "sessionId" | "params">) => ViewLive)
-    | ((props: Pick<OutsideSessionViewProps, "params">) => ViewLive)
+  readonly component: ComponentType<ViewProps>
+  // A hook the host calls in a component mounted for every open view of the session, selected or not.
+  readonly useLive?: (props: Pick<ViewProps, "sessionId" | "params">) => ViewLive
   // The view's tab; the manifest's title when absent.
   readonly title?: (params: ViewParams) => string
   // A word drawn fainter after the title, such as `diff`.
   readonly detail?: (params: ViewParams) => string | null
   // The view's tab icon; the manifest's icon when absent.
   readonly icon?: (params: ViewParams) => ReactNode
+}
+
+// For a view declared with `page` and `window`, which belongs to no session.
+export interface OutsideSessionViewOptions extends Omit<ViewOptions, "component" | "useLive"> {
+  readonly component: ComponentType<OutsideSessionViewProps>
+  readonly useLive?: (props: Pick<OutsideSessionViewProps, "params">) => ViewLive
 }
 
 // An entry of the "+" menu in the sub-view row: it runs `command`, such as one that opens the plugin's view.
@@ -371,7 +374,10 @@ export interface UiContext {
   }
   readonly views: {
     // The component of a view the manifest declares under `ivin.views`; refused for any other name.
-    register: (name: string, view: ViewOptions) => void
+    register: {
+      (name: string, view: ViewOptions): void
+      (name: string, view: OutsideSessionViewOptions): void
+    }
     // Adds an entry to the "+" menu of the sub-view row; the menu shows the command's key as the entry's hint.
     addLauncher: (launcher: ViewLauncher) => void
     // Opens a view of any plugin for the session, `view` as `"<plugin>/<view>"`.

@@ -1,5 +1,5 @@
 import type { ViewDeclaration } from "@ivin/contracts/plugin"
-import type { ViewOptions } from "@ivin/plugin-api/ui"
+import type { OutsideSessionViewOptions, ViewOptions } from "@ivin/plugin-api/ui"
 
 export interface DeclaredView extends ViewDeclaration {
   // "<plugin id>/<view name>"
@@ -7,10 +7,9 @@ export interface DeclaredView extends ViewDeclaration {
   readonly pluginId: string
 }
 
-export interface RegisteredView extends Partial<
-  Pick<ViewOptions, "title" | "detail" | "icon" | "useLive">
-> {
+export interface RegisteredView extends Partial<Pick<ViewOptions, "title" | "detail" | "icon">> {
   readonly id: string
   readonly pluginId: string
-  readonly component: ViewOptions["component"]
+  readonly component: ViewOptions["component"] | OutsideSessionViewOptions["component"]
+  readonly useLive?: ViewOptions["useLive"] | OutsideSessionViewOptions["useLive"]
 }

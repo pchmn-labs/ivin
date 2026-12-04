@@ -93,14 +93,14 @@ A skill or a command of the harness itself that the user runs by starting a mess
 _Avoid_: slash command, command (which is ivin's own)
 
 **Tab**:
-Belongs to one project and shows exactly one session, with its transcript and composer. A session has at most one tab. A tab has a position in its project's tab bar, and the project remembers its selected tab. Beside its session, a tab shows its sub-views; in **full width** they cover the main area, and a Session tab in their row shows the session's chat. A session with no tab is **inactive**, listed under "Inactive sessions" in the sidebar.
+Belongs to one project and shows a session, with its transcript and composer, or a `page` view. A session has at most one tab, and so has a `page` view in a project. A tab has a position in its project's tab bar, and the project remembers its selected tab. Beside its session, a session's tab shows its sub-views; in **full width** they cover the main area, and a Session tab in their row shows the session's chat. A session with no tab is **inactive**, listed under "Inactive sessions" in the sidebar.
 
 **View**:
-Something a plugin shows for a session, opened with parameters: a file, a diff of a file. A view is identified by its plugin, its name and its parameters; opening an equal view selects the one that is open. The app's own views belong to the `files` and `changes` plugins. A session's views close when it moves to another working folder.
+Something a plugin shows, opened with parameters: a file, a diff of a file, notes. Most views are for a session; a view placed as a `page` or over the `window` belongs to none. A view is identified by its plugin, its name and its parameters; opening an equal view selects the one that is open. The app's own views belong to the `files` and `changes` plugins. A session's views close when it moves to another working folder.
 _Avoid_: panel, widget
 
 **Placement**:
-Where a view opens: as a sub-view of the session's tab, as a tab of the sheet docked on the composer, or in a dialog. The plugin declares the placements a view can open in and its default; the user's setting for the view, then the caller, then the default pick one of them.
+Where a view opens. A session's view opens as a sub-view of the session's tab, as a tab of the sheet docked on the composer, or in a dialog. A view outside any session opens as a `page`, a tab of the project's tab bar that fills the main area, or over the whole `window`, as the settings page does. The plugin declares the placements a view can open in, all of one side, and its default; the user's setting for the view, then the caller, then the default pick one of them.
 
 **Sub-view**:
 A view opened in a tab's own row, beside its chat or across the main area in full width. A tab keeps its sub-views in the order they were opened, with one selected, and shows them again after a relaunch unless the view declares it does not restore.

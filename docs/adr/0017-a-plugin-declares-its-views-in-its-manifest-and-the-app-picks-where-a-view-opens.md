@@ -27,6 +27,16 @@ ctx.views.open(sessionId, "terminal/shell", { terminalId }, { placement: "dialog
 - When a session moves to another working folder, all its views close, whatever their placement.
 - The app's own views are plugins' views: the file and the diff belong to the `files` and `changes` plugins, so a user plugin replaces them as it replaces any contribution ([ADR-0009](0009-the-window-frame-stays-in-the-app-and-its-features-are-plugins.md)). Opening a view that no active plugin registers shows the plugin's failure where the view would be.
 
+## Amendment: views outside any session
+
+A view is no longer always for a session. Two more placements, `page` (a tab of the project's tab bar, beside the session tabs, that fills the main area) and `window` (over the whole window, as the settings page does), are for views that belong to no session, such as notes. A view declares placements of one side only: the manifest check refuses a view that mixes `page` or `window` with `subView`, `sheet` or `dialog`, since a move between the two sides would have to invent or drop a session.
+
+- `ctx.views.openOutsideSession("<plugin>/<view>", params, { placement? })` opens such a view and picks the placement as `ctx.views.open` does. Each method refuses the other's views with a message that names the right one. The app adds no launcher: the plugin opens the view from its own command or UI.
+- A `page` view is stored as a tab of its project, in its position, and restored after a relaunch unless the view declares `restore: false`. The same view opened in two projects makes one tab in each.
+- There is one `window` view for the whole window. It is never stored, and it and the settings page replace each other.
+- A view that declares both moves between them from its "Move to" menu, with its params: to `window` from the current project's tab, back as a tab of the current project.
+- Its component gets no session id, and the plugin API gives it a layout component, `WindowViewLayout`, for a resizable left column beside a main area.
+
 ## Why the manifest
 
 All UI halves are activated when the window starts, so `register` alone would give the app the same information a moment later. The manifest keeps it available before a plugin activates, which loading UI halves on demand will need, and moving it there after the plugin API is frozen as 1.0.0 would break every plugin that has views.

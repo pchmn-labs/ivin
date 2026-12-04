@@ -295,7 +295,7 @@ const moveFocus = (event: KeyboardEvent<HTMLDivElement>) => {
 export function TabBar({ projectPath }: { projectPath: string }) {
   useAtomMount(sessionsOf(projectPath).ids)
   const bar = useAtomValue(tabsOf(projectPath).value)
-  const { tabs, selectedSessionId } = bar
+  const { tabs } = bar
   const selectedKey = selectedTabKey(bar)
   const keys = tabs.map(tabKey)
   const reorder = useAtomSet(reorderTabsAtom)
@@ -342,7 +342,7 @@ export function TabBar({ projectPath }: { projectPath: string }) {
   const startSession = useStartSession()
   const { tabs: tabSettings } = useAtomValue(settingsAtom)
   const newTabAfter =
-    tabSettings.newTabPosition === "afterCurrent" ? (selectedSessionId ?? undefined) : undefined
+    tabSettings.newTabPosition === "afterCurrent" ? (selectedKey ?? undefined) : undefined
   useCommandHandlers({
     "tab.moveLeft": () => step(-1),
     "tab.moveRight": () => step(1),

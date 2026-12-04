@@ -29,11 +29,37 @@ export function useCloseWindowView() {
   }, [registry, view, setView])
 }
 
+// Its own component: reading the view's live title must not re-render the hook that publishes it.
+function WindowViewTitle({ view }: { view: SubView }) {
+  const { label } = useViewLook(WINDOW_OWNER, view)
+  const moveTo = useMoveOutsideSessionTo(view, "window")
+  return moveTo.length === 0 ? (
+    <h1 className="iv-window-view__title" data-view-tab={subViewKey(view)}>
+      {label}
+    </h1>
+  ) : (
+    <h1 className="iv-window-view__title">
+      <Menu
+        items={moveTo}
+        trigger={
+          <button
+            type="button"
+            className="iv-view-dialog__title-button"
+            data-view-tab={subViewKey(view)}
+            data-movable=""
+          >
+            {label}
+            <Icon name="chevron-down" size={14} />
+          </button>
+        }
+      />
+    </h1>
+  )
+}
+
 // Covers the whole window, as the settings page does: the app draws only its top bar.
 export function WindowViewFrame({ view, windowLayout }: { view: SubView; windowLayout: string }) {
   const close = useCloseWindowView()
-  const { label } = useViewLook(WINDOW_OWNER, view)
-  const moveTo = useMoveOutsideSessionTo(view, "window")
   const frame = useRef<HTMLDivElement>(null)
   useCommandHandler("view.closeWindow", () => void close())
   useEffect(() => {
@@ -47,31 +73,10 @@ export function WindowViewFrame({ view, windowLayout }: { view: SubView; windowL
       data-keybinding-area="windowView"
       tabIndex={-1}
     >
-      <main className="iv-app__main iv-window-view" data-view-frame="window" aria-label={label}>
+      <main className="iv-app__main iv-window-view" data-view-frame="window">
         <header className="iv-main-top-bar iv-window-view__bar">
           <span className="iv-window-view__lights" aria-hidden="true" />
-          {moveTo.length === 0 ? (
-            <h1 className="iv-window-view__title" data-view-tab={subViewKey(view)}>
-              {label}
-            </h1>
-          ) : (
-            <h1 className="iv-window-view__title">
-              <Menu
-                items={moveTo}
-                trigger={
-                  <button
-                    type="button"
-                    className="iv-view-dialog__title-button"
-                    data-view-tab={subViewKey(view)}
-                    data-movable=""
-                  >
-                    {label}
-                    <Icon name="chevron-down" size={14} />
-                  </button>
-                }
-              />
-            </h1>
-          )}
+          <WindowViewTitle view={view} />
           <Button variant="secondary" size="sm" onClick={() => void close()}>
             Close
           </Button>
