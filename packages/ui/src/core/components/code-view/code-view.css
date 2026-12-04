@@ -479,3 +479,213 @@
 .iv-code-view--auto .cm-content {
   padding-bottom: var(--iv-space-2);
 }
+
+.cm-tooltip.cm-tooltip-autocomplete {
+  border: 1px solid var(--iv-border-strong);
+  overflow: visible;
+  border-radius: var(--iv-radius-lg) var(--iv-radius-lg) 0 0;
+  background: var(--iv-bg-raised);
+  box-shadow: var(--iv-shadow-overlay);
+  font-family: var(--iv-font-sans);
+}
+
+.cm-tooltip.cm-tooltip-autocomplete > ul[role="listbox"] {
+  min-width: 260px;
+  max-height: 176px;
+  overflow-x: hidden;
+  padding: var(--iv-space-1);
+  font-family: var(--iv-font-mono);
+  font-size: var(--iv-text-mono);
+  scrollbar-width: thin;
+}
+
+.cm-tooltip.cm-tooltip-autocomplete > ul[role="listbox"] > li {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+  height: 28px;
+  padding: 0 calc(var(--iv-space-1) * 1.5);
+  overflow: hidden;
+  border-radius: var(--iv-radius-md);
+  color: var(--iv-text-muted);
+  line-height: 28px;
+}
+
+.cm-tooltip.cm-tooltip-autocomplete > ul[role="listbox"] > li[aria-selected] {
+  background: var(--iv-bg-active);
+  color: var(--iv-text);
+}
+
+.cm-tooltip.cm-tooltip-autocomplete .cm-completionIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border-radius: var(--iv-radius-sm);
+  line-height: 16px;
+  background: var(--iv-bg-subtle);
+  font-family: var(--iv-font-sans);
+  font-size: 11px;
+  font-weight: var(--iv-weight-semibold);
+  opacity: 1;
+}
+
+.cm-tooltip.cm-tooltip-autocomplete .cm-completionIcon::after {
+  content: "v";
+}
+
+.cm-tooltip.cm-tooltip-autocomplete .cm-completionIcon-function,
+.cm-tooltip.cm-tooltip-autocomplete .cm-completionIcon-method {
+  color: var(--iv-syntax-function);
+}
+
+.cm-tooltip.cm-tooltip-autocomplete .cm-completionIcon-function::after,
+.cm-tooltip.cm-tooltip-autocomplete .cm-completionIcon-method::after {
+  content: "ƒ";
+}
+
+.cm-tooltip.cm-tooltip-autocomplete .cm-completionIcon-variable,
+.cm-tooltip.cm-tooltip-autocomplete .cm-completionIcon-property,
+.cm-tooltip.cm-tooltip-autocomplete .cm-completionIcon-constant {
+  color: var(--iv-syntax-property);
+}
+
+.cm-tooltip.cm-tooltip-autocomplete .cm-completionIcon-class,
+.cm-tooltip.cm-tooltip-autocomplete .cm-completionIcon-interface,
+.cm-tooltip.cm-tooltip-autocomplete .cm-completionIcon-type,
+.cm-tooltip.cm-tooltip-autocomplete .cm-completionIcon-enum {
+  color: var(--iv-syntax-type);
+}
+
+.cm-tooltip.cm-tooltip-autocomplete .cm-completionIcon-class::after {
+  content: "C";
+}
+
+.cm-tooltip.cm-tooltip-autocomplete .cm-completionIcon-interface::after,
+.cm-tooltip.cm-tooltip-autocomplete .cm-completionIcon-type::after {
+  content: "T";
+}
+
+.cm-tooltip.cm-tooltip-autocomplete .cm-completionIcon-enum::after {
+  content: "E";
+}
+
+.cm-tooltip.cm-tooltip-autocomplete .cm-completionIcon-keyword::after {
+  content: "k";
+}
+
+.cm-tooltip.cm-tooltip-autocomplete .cm-completionMatchedText {
+  color: var(--iv-accent);
+  font-weight: var(--iv-weight-semibold);
+  text-decoration: none;
+}
+
+.cm-tooltip.cm-tooltip-autocomplete .cm-completionDetail {
+  margin: 0 0 0 auto;
+  padding-left: var(--iv-space-4);
+  color: var(--iv-text-faint);
+  font-family: var(--iv-font-sans);
+  font-size: var(--iv-text-xs);
+  font-style: normal;
+}
+
+.cm-tooltip.cm-completionInfo.iv-lsp-completion-info {
+  top: 100%;
+  left: -1px;
+  width: calc(100% + 2px);
+  min-height: 56px;
+  margin: 0;
+  padding: calc(var(--iv-space-1) * 1.5) calc(var(--iv-space-1) * 2.5);
+  overflow-y: auto;
+  border: 1px solid var(--iv-border-strong);
+  border-top-color: var(--iv-border);
+  border-radius: 0 0 var(--iv-radius-lg) var(--iv-radius-lg);
+  background: var(--iv-bg-raised);
+  box-shadow: var(--iv-shadow-overlay);
+  color: var(--iv-text-muted);
+  font-family: var(--iv-font-sans);
+  font-size: var(--iv-text-sm);
+  line-height: var(--iv-text-sm-lh);
+}
+
+.iv-lsp-completion-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-1);
+}
+
+.cm-tooltip .iv-lsp-completion-card .cm-lsp-documentation.cm-lsp-documentation {
+  padding: 0;
+}
+
+.iv-lsp-completion-signature {
+  color: var(--iv-text-prose);
+  font-family: var(--iv-font-mono);
+  font-size: var(--iv-text-mono);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.iv-lsp-completion-from {
+  margin: 0;
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+}
+
+.iv-lsp-completion-from code {
+  padding: 1px 4px;
+  border-radius: var(--iv-radius-sm);
+  background: var(--iv-bg-subtle);
+  font-family: var(--iv-font-mono);
+}
+
+.cm-tooltip.cm-tooltip.cm-lsp-signature-tooltip {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--iv-space-3);
+  max-width: none;
+  max-height: none;
+  padding: var(--iv-space-2) var(--iv-space-3);
+  overflow: visible;
+  font-family: var(--iv-font-mono);
+  font-size: var(--iv-text-mono);
+}
+
+.cm-tooltip.cm-tooltip.cm-lsp-signature-multiple {
+  padding-left: var(--iv-space-3);
+}
+
+.cm-tooltip.cm-tooltip .cm-lsp-signature {
+  color: var(--iv-text-muted);
+  text-indent: 0;
+  white-space: nowrap;
+}
+
+.cm-tooltip.cm-tooltip .cm-lsp-active-parameter {
+  color: var(--iv-text);
+  font-weight: var(--iv-weight-semibold);
+}
+
+.cm-tooltip.cm-tooltip .cm-lsp-signature-num {
+  position: static;
+  display: flex;
+  gap: var(--iv-space-2);
+  color: var(--iv-text-faint);
+  font-family: var(--iv-font-sans);
+  font-size: var(--iv-text-xs);
+  white-space: nowrap;
+}
+
+.cm-tooltip.cm-tooltip .cm-lsp-signature-num::after {
+  content: "↑↓";
+}
+
+.cm-tooltip.cm-tooltip .cm-lsp-signature-documentation {
+  display: none;
+}

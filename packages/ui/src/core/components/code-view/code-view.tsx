@@ -239,6 +239,7 @@ export function CodeView({
       ref={host}
       className={autoHeight ? "iv-code-view iv-code-view--auto" : "iv-code-view"}
       data-testid={testId}
+      data-keybinding-area={editable ? "editor" : undefined}
     />
   )
 }

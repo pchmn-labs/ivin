@@ -43,6 +43,9 @@ export const coreKeybindings: ReadonlyArray<DefaultKeybinding> = [
   { key: "mod+alt+enter", command: "allChanges.sendReview", when: "allChanges", pluginId: null },
   { key: "alt+arrowdown", command: "allChanges.nextFile", when: "allChanges", pluginId: null },
   { key: "alt+arrowup", command: "allChanges.previousFile", when: "allChanges", pluginId: null },
+  { key: "ctrl+shift+space", command: "editor.showSignature", when: "editor", pluginId: null },
+  { key: "arrowdown", command: "editor.nextSignature", when: "editor", pluginId: null },
+  { key: "arrowup", command: "editor.previousSignature", when: "editor", pluginId: null },
   ...(
     [
       ["arrowup", "tree.focusPrevious"],

@@ -50,7 +50,7 @@ const makeRepo = (dir: string) => {
   const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, env: gitEnv })
   git("init", "--quiet", "-b", "main")
   writeFileSync(join(dir, "README.md"), "hello")
-  writeFileSync(join(dir, ".gitignore"), "dist/\n")
+  writeFileSync(join(dir, ".gitignore"), "dist/\nnode_modules/\n")
   for (const file of [
     "src/orders/list.tsx",
     "src/orders/total.ts",
@@ -138,6 +138,78 @@ export const activate = defineServer((ctx) => {
   git("push", "--quiet", "origin", "main", "feat/remote")
   git("remote", "set-head", "origin", "main")
   git("branch", "-D", "--quiet", "feat/remote")
+  installFakeTsgo(dir)
+}
+
+// Answers `initialize`, completion with its resolve, and signature help, so the editor's popups can be captured.
+const FAKE_TSGO = `#!/usr/bin/env node
+let pending = Buffer.alloc(0)
+const send = (message) => {
+  const body = Buffer.from(JSON.stringify(message))
+  process.stdout.write(Buffer.concat([Buffer.from("Content-Length: " + body.length + "\\r\\n\\r\\n"), body]))
+}
+const item = (label, kind, sortText, module) => ({ label, kind, sortText, ...(module && { labelDetails: { description: module } }) })
+const items = [
+  item("useLines", 6, "11"),
+  item("useLanguageServer", 3, "16", "../hooks/use-language-server.ts"),
+  item("useLayoutEffect", 3, "16", "react"),
+  item("useLanguageNotice", 3, "16", "../rules/notice.ts"),
+  item("UseLocationOptions", 8, "16", "@tanstack/react-router"),
+]
+const details = {
+  useLines: "const useLines: number",
+  useLanguageServer: "function useLanguageServer(file: FileRef, options?: ServerOptions): LanguageServerState",
+  useLayoutEffect: "function useLayoutEffect(effect: EffectCallback, deps?: DependencyList): void",
+  useLanguageNotice: "function useLanguageNotice(state: LanguageServerState): Notice | undefined",
+  UseLocationOptions: "interface UseLocationOptions",
+}
+const docs = {
+  useLines: "Number of lines the editor shows.",
+  useLanguageServer: "Starts or joins the tsgo process of the file's repository.",
+  useLayoutEffect: "Same as useEffect, but fires synchronously after every DOM change.",
+  useLanguageNotice: "The line the status bar shows when the help is not the project's own.",
+  UseLocationOptions: "Options of the router's location hook.",
+}
+const results = {
+  initialize: { capabilities: { textDocumentSync: 2, completionProvider: { resolveProvider: true, triggerCharacters: [".", " "] }, signatureHelpProvider: { triggerCharacters: ["(", ","] } } },
+  "textDocument/completion": { isIncomplete: false, items },
+  "textDocument/signatureHelp": {
+    signatures: [
+      { label: "useLanguageServer(file: FileRef, options?: ServerOptions): LanguageServerState", parameters: [{ label: [18, 31] }, { label: [33, 56] }] },
+      { label: "useLanguageServer(path: string, root: string): LanguageServerState", parameters: [{ label: [18, 31] }, { label: [33, 45] }] },
+    ],
+    activeSignature: 0,
+    activeParameter: 1,
+  },
+}
+const resolve = (params) => ({ ...params, detail: details[params.label], documentation: docs[params.label] })
+process.stdin.on("data", (chunk) => {
+  pending = Buffer.concat([pending, chunk])
+  for (;;) {
+    const end = pending.indexOf("\\r\\n\\r\\n")
+    if (end === -1) return
+    const length = Number(/Content-Length: (\\d+)/.exec(pending.subarray(0, end).toString())[1])
+    if (pending.length < end + 4 + length) return
+    const message = JSON.parse(pending.subarray(end + 4, end + 4 + length).toString())
+    pending = pending.subarray(end + 4 + length)
+    if (message.id === undefined) continue
+    const result = message.method === "completionItem/resolve" ? resolve(message.params) : results[message.method]
+    send({ jsonrpc: "2.0", id: message.id, result: result ?? null })
+  }
+})
+`
+
+const installFakeTsgo = (dir: string) => {
+  const folder = join(
+    dir,
+    "node_modules",
+    "@typescript",
+    `native-preview-${process.platform}-${process.arch}`,
+  )
+  mkdirSync(join(folder, "lib"), { recursive: true })
+  writeFileSync(join(folder, "package.json"), JSON.stringify({ version: "7.0.0-fake" }))
+  writeFileSync(join(folder, "lib", "tsgo"), FAKE_TSGO)
+  chmodSync(join(folder, "lib", "tsgo"), 0o755)
 }
 
 const written: string[] = []
@@ -1023,6 +1095,26 @@ try {
   await window.getByText("The shell exited with code 1.").waitFor()
   await window.waitForTimeout(300)
   await shoot("terminal-exited")
+  await window.keyboard.press(`${mod}+P`)
+  await window.keyboard.type("total.ts")
+  await window
+    .getByRole("option", { name: /^total\.ts/ })
+    .first()
+    .click()
+  const editor = window.getByRole("textbox", { name: "total.ts" })
+  await editor.click()
+  await window.keyboard.press(`${mod}+ArrowDown`)
+  await window.keyboard.type("\nconst server = useL")
+  await window.locator(".iv-lsp-completion-signature").waitFor({ timeout: 30_000 })
+  await window.waitForTimeout(300)
+  await shoot("completion")
+  await window.keyboard.press("Escape")
+  await window.keyboard.press("Backspace")
+  await window.keyboard.type("LanguageServer(file, ", { delay: 80 })
+  await window.locator(".cm-lsp-signature-tooltip").waitFor({ timeout: 30_000 })
+  await window.waitForTimeout(300)
+  await shoot("signature")
+  await window.keyboard.press("Escape")
   const [server] = descendantsOf(app.process().pid!).filter((proc) =>
     proc.command.includes("node.mojom.NodeService"),
   )
