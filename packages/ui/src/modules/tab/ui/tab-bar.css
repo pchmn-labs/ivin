@@ -161,3 +161,9 @@
 .iv-tab-bar__item[data-drop="after"]::before {
   right: calc((var(--iv-space-half) + var(--iv-line-bold)) / -2);
 }
+
+.iv-tab-bar__icon {
+  display: flex;
+  flex: none;
+  color: var(--iv-text-muted);
+}

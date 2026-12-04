@@ -1,5 +1,6 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react"
 import type { SubView } from "@ivin/contracts/tab"
+import type { ViewLive, ViewParams } from "@ivin/plugin-api/ui"
 import { useContext, useEffect } from "react"
 import { subViewsOf } from "../../tab/atoms/list-sub-views.ts"
 import { subViewKey } from "../../tab/rules/sub-views.ts"
@@ -9,23 +10,26 @@ import { liveKey, viewLivesAtom } from "../atoms/view-lives.ts"
 import { registeredViewOf } from "../rules/view-title.ts"
 import type { RegisteredView } from "../rules/view-types.ts"
 
-type UseLive = NonNullable<RegisteredView["useLive"]>
-
 function PublishLive({
+  owner,
   sessionId,
   view,
   useLive,
 }: {
-  sessionId: string
+  owner: string
+  sessionId: string | null
   view: SubView
-  useLive: UseLive
+  useLive: NonNullable<RegisteredView["useLive"]>
 }) {
   const registry = useContext(RegistryContext)
-  const live = useLive({ sessionId, params: view.params })
-  const key = liveKey(sessionId, subViewKey(view))
+  // A view outside any session gets no `sessionId`.
+  const live = (useLive as (props: { sessionId?: string; params: ViewParams }) => ViewLive)(
+    sessionId === null ? { params: view.params } : { sessionId, params: view.params },
+  )
+  const key = liveKey(owner, subViewKey(view))
   useEffect(() => {
-    registry.set(viewLivesAtom, new Map(registry.get(viewLivesAtom)).set(key, { sessionId, live }))
-  }, [registry, key, sessionId, live])
+    registry.set(viewLivesAtom, new Map(registry.get(viewLivesAtom)).set(key, { owner, live }))
+  }, [registry, key, owner, live])
   useEffect(
     () => () => {
       const next = new Map(registry.get(viewLivesAtom))
@@ -38,6 +42,31 @@ function PublishLive({
 }
 
 // Calls each open view's `useLive` hook, since a view that is not on screen is not mounted.
+// `sessionId` is null for the views that open outside any session.
+export function OwnedViewLives({
+  owner,
+  sessionId,
+  views,
+}: {
+  owner: string
+  sessionId: string | null
+  views: ReadonlyArray<SubView>
+}) {
+  const registered = useAtomValue(registeredViewsAtom)
+  return views.map((view) => {
+    const useLive = registeredViewOf(registered, view)?.useLive
+    return useLive === undefined ? null : (
+      <PublishLive
+        key={subViewKey(view)}
+        owner={owner}
+        sessionId={sessionId}
+        view={view}
+        useLive={useLive}
+      />
+    )
+  })
+}
+
 export function ViewLives({
   sessionId,
   workingFolder,
@@ -45,15 +74,14 @@ export function ViewLives({
   sessionId: string
   workingFolder: string
 }) {
-  const registered = useAtomValue(registeredViewsAtom)
   const { subViews } = useAtomValue(subViewsOf(sessionId, workingFolder).value)
   const { views: sheet } = useAtomValue(sheetViewsOf(sessionId, workingFolder))
   const dialog = useAtomValue(dialogViewOf(sessionId, workingFolder))
-  const open = [...subViews, ...sheet, ...(dialog === null ? [] : [dialog])]
-  return open.map((view) => {
-    const useLive = registeredViewOf(registered, view)?.useLive
-    return useLive === undefined ? null : (
-      <PublishLive key={subViewKey(view)} sessionId={sessionId} view={view} useLive={useLive} />
-    )
-  })
+  return (
+    <OwnedViewLives
+      owner={sessionId}
+      sessionId={sessionId}
+      views={[...subViews, ...sheet, ...(dialog === null ? [] : [dialog])]}
+    />
+  )
 }

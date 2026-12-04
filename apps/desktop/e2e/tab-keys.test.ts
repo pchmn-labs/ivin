@@ -7,7 +7,7 @@ test("mod+W closes the selected session tab and leaves the window open", async (
   try {
     const window = await startSession(app)
     await sendMessage(window, "Fix the login")
-    const tabs = window.getByRole("tablist", { name: "Open sessions" }).getByRole("tab")
+    const tabs = window.getByRole("tablist", { name: "Open tabs" }).getByRole("tab")
     await expect(tabs).toHaveCount(1)
     await untilScriptedTurnEnds(window)
 

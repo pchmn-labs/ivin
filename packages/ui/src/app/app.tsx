@@ -1,5 +1,10 @@
 import type { UiPluginEntry } from "../modules/plugin/atoms/activate-plugin.ts"
 import { useReportWindowVisible } from "../modules/plugin/hooks/use-report-window-visible.ts"
+import { CloseConfirmation } from "../modules/view/ui/close-confirmation.tsx"
+import { WindowViewFrame } from "../modules/view/ui/window-view.tsx"
+import { windowViewAtom } from "../modules/view/atoms/window-view.ts"
+import { closingOf, confirmViewClosing } from "../modules/view/atoms/confirm-closing.ts"
+import { WINDOW_OWNER } from "../modules/view/atoms/view-lives.ts"
 import {
   RegistryContext,
   useAtom,
@@ -94,19 +99,26 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
     projectPath !== null,
   )
   const [settingsOpen, setSettingsOpen] = useAtom(settingsPageOpenAtom)
+  const windowView = useAtomValue(windowViewAtom)
   const focusBeforeSettings = useRef<HTMLElement | null>(null)
-  const openSettings = () => {
+  const openSettings = async () => {
     if (registry.get(settingsPageOpenAtom)) return
+    const shown = registry.get(windowViewAtom)
+    if (shown !== null) {
+      if (!(await confirmViewClosing(registry, WINDOW_OWNER, shown))) return
+      const closing = closingOf(registry, WINDOW_OWNER, shown)
+      registry.set(windowViewAtom, null)
+      closing?.onClose?.()
+    }
     const focused = document.activeElement
     focusBeforeSettings.current = focused instanceof HTMLElement ? focused : null
     setSettingsOpen(true)
   }
   useUpdateCommands()
-  useCommandHandler("settings.open", openSettings)
+  useCommandHandler("settings.open", () => void openSettings())
   useCommandHandler("cli.installInShell", () => {
     registry.set(settingsSectionAtom, "commandLine")
-    openSettings()
-    registry.set(installInShellAtom, undefined)
+    void openSettings().then(() => registry.set(installInShellAtom, undefined))
   })
   const closeSettings = useCallback(() => setSettingsOpen(false), [setSettingsOpen])
   useCommandHandler("settings.close", closeSettings, settingsOpen)
@@ -115,6 +127,16 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
     focusBeforeSettings.current?.focus()
     focusBeforeSettings.current = null
   }, [settingsOpen])
+  // The `window` view opens from anywhere, so the window remembers its last focus instead.
+  const lastFocus = useRef<HTMLElement | null>(null)
+  const rememberFocus = (event: { target: EventTarget }) => {
+    if (event.target instanceof HTMLElement) lastFocus.current = event.target
+  }
+  const windowViewShown = windowView !== null
+  useEffect(() => {
+    if (!windowViewShown && !registry.get(settingsPageOpenAtom)) lastFocus.current?.focus()
+  }, [windowViewShown, registry])
+  const covered = settingsOpen || windowViewShown
   useCommandHandler(
     "sidebar.showSessions",
     () => showSidebarTab(registry, SESSIONS_TAB, { focus: true }),
@@ -151,7 +173,8 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
             <div
               className="iv-app iv-app--empty"
               data-window-layout={windowLayout}
-              hidden={settingsOpen}
+              hidden={covered}
+              onFocus={rememberFocus}
             >
               <main className="iv-app__main">
                 <MainTopBar projectPath={null} controls={null} />
@@ -168,7 +191,8 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
               className="iv-app"
               data-window-layout={windowLayout}
               data-sidebar={sidebarOpen ? "open" : "closed"}
-              hidden={settingsOpen}
+              hidden={covered}
+              onFocus={rememberFocus}
             >
               {sidebarOpen && (
                 <aside className="iv-app__card" aria-label="Projects and sessions">
@@ -243,6 +267,12 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
               <Slot slot="window.overlay" props={{}} />
             </div>
           )}
+          {windowView !== null && !settingsOpen && (
+            <AreaFailureBoundary>
+              <WindowViewFrame view={windowView} windowLayout={windowLayout} />
+            </AreaFailureBoundary>
+          )}
+          <CloseConfirmation />
           {settingsOpen && (
             // Focusable, so a click on the page keeps the keyboard in its area.
             <div

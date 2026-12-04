@@ -1,17 +1,25 @@
-import type { ProjectTabs } from "@ivin/contracts/tab"
+import { tabKey, type ProjectTabs, type Tab } from "@ivin/contracts/tab"
 
-// Selects the next tab, else the previous, as the server does.
-export const closeTabs = (bar: ProjectTabs, sessionIds: ReadonlySet<string>): ProjectTabs =>
+export const selectedTabKey = (bar: ProjectTabs): string | null =>
+  bar.selectedSessionId ??
+  (bar.selectedPage === null
+    ? null
+    : tabKey({ kind: "page", page: bar.selectedPage, projectPath: bar.projectPath }))
+
+export const withSelectedTab = (bar: ProjectTabs, tab: Tab | null): ProjectTabs => ({
+  ...bar,
+  selectedSessionId: tab?.kind === "session" ? tab.sessionId : null,
+  selectedPage: tab?.kind === "page" ? tab.page : null,
+})
+
+// `keys` are `tabKey`s. Selects the next tab, else the previous, as the server does.
+export const closeTabs = (bar: ProjectTabs, keys: ReadonlySet<string>): ProjectTabs =>
   bar.tabs.reduce((current, tab) => {
-    if (!sessionIds.has(tab.sessionId)) return current
-    const order = current.tabs.map((each) => each.sessionId)
-    const index = order.indexOf(tab.sessionId)
-    return {
-      ...current,
-      tabs: current.tabs.filter((each) => each.sessionId !== tab.sessionId),
-      selectedSessionId:
-        current.selectedSessionId === tab.sessionId
-          ? (order[index + 1] ?? order[index - 1] ?? null)
-          : current.selectedSessionId,
-    }
+    const key = tabKey(tab)
+    if (!keys.has(key)) return current
+    const index = current.tabs.findIndex((each) => tabKey(each) === key)
+    const rest = { ...current, tabs: current.tabs.filter((_, i) => i !== index) }
+    return selectedTabKey(current) === key
+      ? withSelectedTab(rest, current.tabs[index + 1] ?? current.tabs[index - 1] ?? null)
+      : rest
   }, bar)

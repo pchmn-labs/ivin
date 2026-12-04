@@ -14,7 +14,6 @@ import { Text } from "../../../core/components/text/text.tsx"
 import { statusLabel } from "@ivin/plugin-api/ui"
 import { ImageViewer } from "../../transcript/ui/image-viewer.tsx"
 import { useCloseViewsOnMove } from "../../view/hooks/use-close-views-on-move.ts"
-import { CloseConfirmation } from "../../view/ui/close-confirmation.tsx"
 import { ViewLives } from "../../view/ui/view-lives.tsx"
 import { ViewDialog } from "../../view/ui/view-dialog.tsx"
 import { ViewSheet } from "../../view/ui/view-sheet.tsx"
@@ -108,7 +107,6 @@ function OpenSession({
           <ViewDialog sessionId={sessionId} workingFolder={workingFolder} />
         </>
       )}
-      <CloseConfirmation />
     </div>
   )
 }

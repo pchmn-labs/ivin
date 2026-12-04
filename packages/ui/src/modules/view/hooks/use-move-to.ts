@@ -5,7 +5,7 @@ import { Exit } from "effect"
 import type { CoreMenuItem } from "../../../core/components/menu/menu.tsx"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
 import type { CloseScope } from "../../tab/rules/close-scope.ts"
-import { moveViewAtom } from "../atoms/move-view.ts"
+import { moveOutsideSessionAtom, moveViewAtom } from "../atoms/move-view.ts"
 import { declaredViewsAtom } from "../atoms/registered-views.ts"
 import { moveTargets, placementIcons, placementNames } from "../rules/placement.ts"
 import { declaredViewOf } from "../rules/view-title.ts"
@@ -34,6 +34,30 @@ export function useMoveTo(
       label: placementNames[to],
       icon: placementIcons[to],
       onSelect: () => void moveTo(to),
+    })),
+  ]
+}
+
+// The "Move to" section of a `page` or `window` view's menu; empty unless it declares both.
+export function useMoveOutsideSessionTo(
+  view: SubView,
+  from: "page" | "window",
+): ReadonlyArray<CoreMenuItem> {
+  const declaration = declaredViewOf(useAtomValue(declaredViewsAtom), view)
+  const move = useAtomSet(moveOutsideSessionAtom, { mode: "promiseExit" })
+  const targets = moveTargets(declaration, from)
+  if (targets.length === 0) return []
+  const moveTo = async () => {
+    const exit = await move({ view, from })
+    if (Exit.isFailure(exit)) return notify({ message: "Could not move the view." })
+    focusViewTab(subViewKey(view))
+  }
+  return [
+    { heading: "Move to" },
+    ...targets.map((to) => ({
+      label: placementNames[to],
+      icon: placementIcons[to],
+      onSelect: () => void moveTo(),
     })),
   ]
 }

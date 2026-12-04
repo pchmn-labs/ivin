@@ -6,19 +6,20 @@ import { askToClose } from "./close-confirmation.ts"
 import { liveKey, viewLivesAtom } from "./view-lives.ts"
 
 // Read before the view closes: it is gone from the published closings once it has.
+// `owner` as in `PublishedLive`.
 export const closingOf = (
   registry: AtomRegistry.AtomRegistry,
-  sessionId: string,
+  owner: string,
   view: SubView,
 ): ViewClosing | undefined =>
-  registry.get(viewLivesAtom).get(liveKey(sessionId, subViewKey(view)))?.live.closing
+  registry.get(viewLivesAtom).get(liveKey(owner, subViewKey(view)))?.live.closing
 
 export const confirmViewClosing = async (
   registry: AtomRegistry.AtomRegistry,
-  sessionId: string,
+  owner: string,
   view: SubView,
 ): Promise<boolean> => {
-  const confirmation = closingOf(registry, sessionId, view)?.confirmation
+  const confirmation = closingOf(registry, owner, view)?.confirmation
   return confirmation == null || (await askToClose(registry, confirmation))
 }
 
@@ -28,7 +29,7 @@ export const confirmClosingAllViews = async (
   sessionId: string,
 ): Promise<boolean> => {
   const own = [...registry.get(viewLivesAtom).values()].filter(
-    (published) => published.sessionId === sessionId,
+    (published) => published.owner === sessionId,
   )
   for (const { live } of own) {
     const closing = live.closing

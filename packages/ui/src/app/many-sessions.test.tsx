@@ -51,7 +51,7 @@ test(
     await row.click()
 
     const selected = page
-      .getByRole("tablist", { name: "Open sessions" })
+      .getByRole("tablist", { name: "Open tabs" })
       .getByRole("tab", { selected: true })
     await expect.element(selected).toBeVisible()
     await expect

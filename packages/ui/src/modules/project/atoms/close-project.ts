@@ -12,7 +12,12 @@ export const closeProjectAtom = serverRuntime.fn<string>()(
     const sessionIds = yield* Atom.get(sessionsOf(path).ids)
     const open = yield* client["project.close"]({ path })
     yield* projectsAtom.set(open)
-    yield* tabsOf(path).set({ projectPath: path, tabs: [], selectedSessionId: null })
+    yield* tabsOf(path).set({
+      projectPath: path,
+      tabs: [],
+      selectedSessionId: null,
+      selectedPage: null,
+    })
     for (const sessionId of sessionIds) yield* Atom.set(discardSessionEditsAtom, sessionId)
     return open
   }),

@@ -1,3 +1,4 @@
+import { tabKey } from "@ivin/contracts/tab"
 import type { ScriptedElement } from "@ivin/harness"
 import type { HarnessOutput } from "@ivin/contracts/transcript"
 import { Effect, Stream } from "effect"
@@ -34,7 +35,7 @@ test("opening a tab for a session twice yields one tab", async () => {
 
   expect(second).toEqual(first)
   expect(second.tabs).toHaveLength(1)
-  expect(second.selectedSessionId).toBe(second.tabs[0]!.sessionId)
+  expect(second.selectedSessionId).toBe(tabKey(second.tabs[0]!))
 })
 
 test("a new tab goes at the end of its project's bar and is selected; reopening an earlier one only selects it", async () => {
@@ -50,9 +51,9 @@ test("a new tab goes at the end of its project's bar and is selected; reopening 
     }),
   )
 
-  expect(bar.tabs.map((t) => t.sessionId)).toEqual(ids)
+  expect(bar.tabs.map(tabKey)).toEqual(ids)
   expect(bar.selectedSessionId).toBe(ids[2])
-  expect(again.tabs.map((t) => t.sessionId)).toEqual(ids)
+  expect(again.tabs.map(tabKey)).toEqual(ids)
   expect(again.selectedSessionId).toBe(ids[0])
 })
 
@@ -71,9 +72,9 @@ test("a new tab opened with `after` goes right after that tab; a session that ha
   )
 
   const order = [ids[0], added.id, ids[1], ids[2]]
-  expect(bar.tabs.map((t) => t.sessionId)).toEqual(order)
+  expect(bar.tabs.map(tabKey)).toEqual(order)
   expect(bar.selectedSessionId).toBe(added.id)
-  expect(again.tabs.map((t) => t.sessionId)).toEqual(order)
+  expect(again.tabs.map(tabKey)).toEqual(order)
 })
 
 test("a tab of another project goes to that project's bar", async () => {
@@ -133,7 +134,7 @@ test.each([
     }),
   )
 
-  expect(closed.tabs.map((t) => t.sessionId)).not.toContain(ids[closing])
+  expect(closed.tabs.map(tabKey)).not.toContain(ids[closing])
   expect(closed.selectedSessionId).toBe(ids[expected])
 })
 
@@ -165,7 +166,7 @@ test("tabs, their order and each project's selected tab are back after a restart
   const ids = await withServer(db, (client) =>
     Effect.gen(function* () {
       const ids = yield* barOf(client, 3)
-      yield* client["tab.reorder"]({ projectPath: "/a/first", sessionIds: [ids[2]!, ids[1]!] })
+      yield* client["tab.reorder"]({ projectPath: "/a/first", keys: [ids[2]!, ids[1]!] })
       yield* client["tab.open"]({ sessionId: ids[1]! })
       yield* client["project.open"]({ path: "/a/second" })
       const other = yield* newSession(client, "/a/second")
@@ -184,9 +185,9 @@ test("tabs, their order and each project's selected tab are back after a restart
     }),
   )
 
-  expect(first.tabs.map((t) => t.sessionId)).toEqual([ids.ids[2], ids.ids[1], ids.ids[0]])
+  expect(first.tabs.map(tabKey)).toEqual([ids.ids[2], ids.ids[1], ids.ids[0]])
   expect(first.selectedSessionId).toBe(ids.ids[1])
-  expect(second.tabs.map((t) => t.sessionId)).toEqual([ids.other])
+  expect(second.tabs.map(tabKey)).toEqual([ids.other])
   expect(second.selectedSessionId).toBe(ids.other)
   expect(open.selectedPath).toBe("/a/second")
 })

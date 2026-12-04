@@ -189,7 +189,7 @@ test("mod+W closes the selected tab, and asks first when its agent works", async
 
 test("the tab list holds only tabs: its close buttons are out of the Tab order and hidden from screen readers", async () => {
   await setup("idle", { others: ["a"] })
-  const list = page.getByRole("tablist", { name: "Open sessions" }).element()
+  const list = page.getByRole("tablist", { name: "Open tabs" }).element()
   for (const close of list.querySelectorAll("[data-testid=tab-close]")) {
     expect(close.getAttribute("tabindex")).toBe("-1")
     expect(close.closest("[aria-hidden=true]")).not.toBeNull()

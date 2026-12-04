@@ -5,15 +5,15 @@ import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
 import { discardSessionEditsAtom } from "../../file/atoms/file-edit.ts"
 import { tabsOf } from "./list-tabs.ts"
 
-// Hides the session's tab until `run` answers with the bar the server keeps.
+// Hides the tab named by `key` (a `tabKey`) until `run` answers with the bar the server keeps.
 export const closingTab =
-  (projectPath: string, sessionId: string) =>
+  (projectPath: string, key: string) =>
   <E, R>(run: Effect.Effect<ProjectTabs, E, R>) =>
     Effect.gen(function* () {
       const client = yield* ServerClient
       const tabs = tabsOf(projectPath)
-      const settle = Atom.update(tabs.closing, (ids) => ids.filter((id) => id !== sessionId))
-      yield* Atom.update(tabs.closing, (ids) => [...ids, sessionId])
+      const settle = Atom.update(tabs.closing, (keys) => keys.filter((each) => each !== key))
+      yield* Atom.update(tabs.closing, (keys) => [...keys, key])
       return yield* run.pipe(
         Effect.tap(tabs.set),
         // The server may have closed the tab before it failed.

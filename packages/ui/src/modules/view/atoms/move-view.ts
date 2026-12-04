@@ -6,6 +6,12 @@ import { closeSubView } from "../../tab/atoms/close-sub-view.ts"
 import { openSubView } from "../../tab/atoms/open-sub-view.ts"
 import { withSheetViewClosed, withSheetViewOpen } from "../rules/overlay-views.ts"
 import { dialogViewOf, sheetViewsOf } from "./overlay-views.ts"
+import { NoProjectOpen } from "./open-view.ts"
+import { windowViewAtom } from "./window-view.ts"
+import { closePage } from "../../tab/atoms/close-page.ts"
+import { openPage } from "../../tab/atoms/open-page.ts"
+import { selectedProjectAtom } from "../../project/atoms/selected-project.ts"
+import { settingsPageOpenAtom } from "../../setting/atoms/settings-page.ts"
 
 export interface MoveView {
   readonly sessionId: string
@@ -38,6 +44,29 @@ export const moveViewAtom = serverRuntime.fn<MoveView>()(
           }),
         ),
       )
+    return undefined
+  }),
+)
+
+export interface MoveOutsideSession {
+  readonly view: SubView
+  readonly from: "page" | "window"
+}
+
+// Between the current project's tab and the whole window, the only two placements outside a session.
+export const moveOutsideSessionAtom = serverRuntime.fn<MoveOutsideSession>()(
+  Effect.fnUntraced(function* ({ view, from }, get) {
+    const registry = get.registry
+    const projectPath = registry.get(selectedProjectAtom)?.path ?? null
+    if (projectPath === null) return yield* new NoProjectOpen()
+    if (from === "page") {
+      yield* closePage(projectPath, view)
+      registry.set(settingsPageOpenAtom, false)
+      registry.set(windowViewAtom, view)
+    } else {
+      yield* openPage(projectPath, view)
+      registry.set(windowViewAtom, null)
+    }
     return undefined
   }),
 )

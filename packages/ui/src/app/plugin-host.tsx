@@ -256,7 +256,7 @@ const host: UiHost = {
   useProjects: () => useAtomValue(projectsAtom.value),
   useSelectedSessionId: () => useAtomValue(selectedSessionIdAtom),
   useSession: useOpenSession,
-  useTabs: () => useAtomValue(tabsOf(useProjectPath()).value).tabs,
+  useTabs: () => useAtomValue(tabsOf(useProjectPath()).sessionTabs),
   useSessionListStatus,
   useOpenTab: () => {
     const openTab = useAtomSet(openTabAtom)

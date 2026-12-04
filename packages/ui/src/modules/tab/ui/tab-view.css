@@ -1,4 +1,5 @@
 .iv-tab-view {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -77,4 +78,18 @@
 
 .iv-tab-view__corner:empty {
   display: none;
+}
+
+.iv-tab-view__page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Out of the flow but kept laid out, so a page keeps its scroll while another tab is shown. */
+.iv-tab-view__page:not([data-selected]) {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
 }

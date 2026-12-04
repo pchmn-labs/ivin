@@ -9,9 +9,13 @@ import { closeTabs } from "../rules/close-tabs.ts"
 export const tabsOf = strongFamily(
   (
     projectPath: string,
-  ): FedState<ProjectTabs> & { readonly closing: Atom.Writable<ReadonlyArray<string>> } => {
+  ): FedState<ProjectTabs> & {
+    // `tabKey`s
+    readonly closing: Atom.Writable<ReadonlyArray<string>>
+    readonly sessionTabs: Atom.Atom<ReadonlyArray<{ sessionId: string; projectPath: string }>>
+  } => {
     const fed = makeFedState({
-      initial: { projectPath, tabs: [], selectedSessionId: null },
+      initial: { projectPath, tabs: [], selectedSessionId: null, selectedPage: null },
       runtime: serverRuntime,
       load: Effect.gen(function* () {
         const client = yield* ServerClient
@@ -21,6 +25,11 @@ export const tabsOf = strongFamily(
     // Hidden on read, so a server answer that still lists them does not show them again.
     const closing = Atom.make<ReadonlyArray<string>>([]).pipe(Atom.keepAlive)
     const value = Atom.readable((get) => closeTabs(get(fed.value), new Set(get(closing))))
-    return { ...fed, value, closing }
+    const sessionTabs = Atom.readable((get) =>
+      get(value).tabs.flatMap((tab) =>
+        tab.kind === "session" ? [{ sessionId: tab.sessionId, projectPath: tab.projectPath }] : [],
+      ),
+    )
+    return { ...fed, value, closing, sessionTabs }
   },
 )

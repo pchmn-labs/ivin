@@ -1,14 +1,44 @@
-import { canonicalJson, type Tab } from "@ivin/contracts/tab"
+import { canonicalJson, tabKey, type SessionTab, type Tab } from "@ivin/contracts/tab"
 import { Effect, Layer } from "effect"
 import { Database } from "../../../shared/adapters/database.ts"
-import { type StoredSubView, TabStore } from "../usecases/tab-store.ts"
+import { type StoredSubView, TabStore, type TabRef } from "../usecases/tab-store.ts"
 
 interface TabRow {
-  session_id: string
+  rowid: number
+  session_id: string | null
+  view: string | null
+  params: string | null
   project_path: string
 }
 
-const toTab = (row: TabRow): Tab => ({ sessionId: row.session_id, projectPath: row.project_path })
+const TAB_COLUMNS = "rowid, session_id, view, params, project_path"
+
+const toTab = (row: TabRow): Tab =>
+  row.session_id === null
+    ? {
+        kind: "page",
+        page: { view: row.view ?? "", params: JSON.parse(row.params ?? "{}") },
+        projectPath: row.project_path,
+      }
+    : { kind: "session", sessionId: row.session_id, projectPath: row.project_path }
+
+interface SelectedRow {
+  selected_session_id: string | null
+  selected_page_view: string | null
+  selected_page_params: string | null
+}
+
+const toSelected = (row: SelectedRow | undefined): TabRef | null => {
+  if (row?.selected_session_id != null)
+    return { kind: "session", sessionId: row.selected_session_id }
+  if (row?.selected_page_view != null) {
+    return {
+      kind: "page",
+      page: { view: row.selected_page_view, params: JSON.parse(row.selected_page_params ?? "{}") },
+    }
+  }
+  return null
+}
 
 interface SubViewRow {
   view: string
@@ -26,47 +56,61 @@ const toStoredSubView = (row: SubViewRow): StoredSubView => ({
 export const layerSqliteTabStore = Layer.effect(TabStore)(
   Effect.gen(function* () {
     const db = yield* Database
+    const rowsOf = (projectPath: string) =>
+      db
+        .prepare(`SELECT ${TAB_COLUMNS} FROM tabs WHERE project_path = ? ORDER BY position`)
+        .all(projectPath) as unknown as TabRow[]
     return {
       find: (sessionId) =>
         Effect.sync(() => {
           const row = db
-            .prepare("SELECT session_id, project_path FROM tabs WHERE session_id = ?")
+            .prepare(`SELECT ${TAB_COLUMNS} FROM tabs WHERE session_id = ?`)
             .get(sessionId) as TabRow | undefined
-          return row ? toTab(row) : null
+          return row ? (toTab(row) as SessionTab) : null
         }),
-      listByProject: (projectPath) =>
+      listByProject: (projectPath) => Effect.sync(() => rowsOf(projectPath).map(toTab)),
+      selectedOf: (projectPath) =>
         Effect.sync(() =>
-          (
+          toSelected(
             db
               .prepare(
-                "SELECT session_id, project_path FROM tabs WHERE project_path = ? ORDER BY position",
+                "SELECT selected_session_id, selected_page_view, selected_page_params FROM open_projects WHERE path = ?",
               )
-              .all(projectPath) as unknown as TabRow[]
-          ).map(toTab),
+              .get(projectPath) as SelectedRow | undefined,
+          ),
         ),
-      selectedOf: (projectPath) =>
-        Effect.sync(() => {
-          const row = db
-            .prepare("SELECT selected_session_id FROM open_projects WHERE path = ?")
-            .get(projectPath) as { selected_session_id: string | null } | undefined
-          return row?.selected_session_id ?? null
-        }),
       append: (tab) =>
         Effect.sync(() => {
           db.prepare(
-            `INSERT INTO tabs (session_id, project_path, position)
-             VALUES (?, ?, (SELECT COALESCE(MAX(position) + 1, 0) FROM tabs WHERE project_path = ?))`,
-          ).run(tab.sessionId, tab.projectPath, tab.projectPath)
+            `INSERT INTO tabs (session_id, view, params, project_path, position)
+             VALUES (?, ?, ?, ?, (SELECT COALESCE(MAX(position) + 1, 0) FROM tabs WHERE project_path = ?))`,
+          ).run(
+            tab.kind === "session" ? tab.sessionId : null,
+            tab.kind === "page" ? tab.page.view : null,
+            tab.kind === "page" ? canonicalJson(tab.page.params) : null,
+            tab.projectPath,
+            tab.projectPath,
+          )
         }),
       remove: (sessionId) =>
         Effect.sync(() => {
           db.prepare("DELETE FROM sub_views WHERE session_id = ?").run(sessionId)
           db.prepare("DELETE FROM tabs WHERE session_id = ?").run(sessionId)
         }),
+      removePage: (projectPath, page) =>
+        Effect.sync(() => {
+          db.prepare("DELETE FROM tabs WHERE project_path = ? AND view = ? AND params = ?").run(
+            projectPath,
+            page.view,
+            canonicalJson(page.params),
+          )
+        }),
       sessionIds: Effect.sync(() =>
-        (db.prepare("SELECT session_id FROM tabs").all() as { session_id: string }[]).map(
-          (row) => row.session_id,
-        ),
+        (
+          db.prepare("SELECT session_id FROM tabs WHERE session_id IS NOT NULL").all() as {
+            session_id: string
+          }[]
+        ).map((row) => row.session_id),
       ),
       removeByProject: (projectPath) =>
         Effect.sync(() => {
@@ -75,18 +119,41 @@ export const layerSqliteTabStore = Layer.effect(TabStore)(
           ).run(projectPath)
           db.prepare("DELETE FROM tabs WHERE project_path = ?").run(projectPath)
         }),
-      setOrder: (projectPath, sessionIds) =>
+      setOrder: (projectPath, keys) =>
         Effect.sync(() => {
-          const update = db.prepare(
-            "UPDATE tabs SET position = ? WHERE session_id = ? AND project_path = ?",
-          )
-          sessionIds.forEach((id, position) => update.run(position, id, projectPath))
+          const rowids = new Map(rowsOf(projectPath).map((row) => [tabKey(toTab(row)), row.rowid]))
+          const update = db.prepare("UPDATE tabs SET position = ? WHERE rowid = ?")
+          keys.forEach((key, position) => {
+            const rowid = rowids.get(key)
+            if (rowid !== undefined) update.run(position, rowid)
+          })
         }),
-      select: (projectPath, sessionId) =>
+      select: (projectPath, tab) =>
         Effect.sync(() => {
-          db.prepare("UPDATE open_projects SET selected_session_id = ? WHERE path = ?").run(
-            sessionId,
+          db.prepare(
+            `UPDATE open_projects
+             SET selected_session_id = ?, selected_page_view = ?, selected_page_params = ?
+             WHERE path = ?`,
+          ).run(
+            tab?.kind === "session" ? tab.sessionId : null,
+            tab?.kind === "page" ? tab.page.view : null,
+            tab?.kind === "page" ? canonicalJson(tab.page.params) : null,
             projectPath,
+          )
+        }),
+      removePagesOfViews: (views) =>
+        Effect.sync(() => {
+          const remove = db.prepare("DELETE FROM tabs WHERE view = ?")
+          views.forEach((view) => remove.run(view))
+          // A project whose selected page went selects its last remaining tab.
+          db.exec(
+            `UPDATE open_projects SET
+               selected_session_id = (SELECT session_id FROM tabs WHERE project_path = path ORDER BY position DESC LIMIT 1),
+               selected_page_view = (SELECT view FROM tabs WHERE project_path = path ORDER BY position DESC LIMIT 1),
+               selected_page_params = (SELECT params FROM tabs WHERE project_path = path ORDER BY position DESC LIMIT 1)
+             WHERE selected_page_view IS NOT NULL AND NOT EXISTS (
+               SELECT 1 FROM tabs WHERE project_path = path AND view = selected_page_view AND params = selected_page_params
+             )`,
           )
         }),
       subViewsOf: (sessionId) =>

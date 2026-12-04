@@ -1,3 +1,4 @@
+import { isOutsideSession } from "@ivin/contracts/plugin"
 import { SessionNotFound } from "@ivin/contracts/session"
 import { sameSubView, type SubView } from "@ivin/contracts/tab"
 import type { ActionFailure, ViewParams, ViewPlacement } from "@ivin/plugin-api/ui"
@@ -8,14 +9,28 @@ import { openSessionsAtom } from "../../session/atoms/open-sessions.ts"
 import { settingsWithPluginsAtom, watchedSettingsAtom } from "../../setting/atoms/settings.ts"
 import { openSubView } from "../../tab/atoms/open-sub-view.ts"
 import { subViewsOf } from "../../tab/atoms/list-sub-views.ts"
+import { tabsOf } from "../../tab/atoms/list-tabs.ts"
+import { openPage } from "../../tab/atoms/open-page.ts"
+import { selectedProjectAtom } from "../../project/atoms/selected-project.ts"
+import { settingsPageOpenAtom } from "../../setting/atoms/settings-page.ts"
 import { placementSettingKey, resolvePlacement } from "../rules/placement.ts"
 import { withSheetViewOpen } from "../rules/overlay-views.ts"
+import type { DeclaredView } from "../rules/view-types.ts"
 import { declaredViewsAtom } from "./registered-views.ts"
 import { dialogViewOf, sheetViewsOf } from "./overlay-views.ts"
+import { windowViewAtom } from "./window-view.ts"
 
 export class ViewNotDeclared extends Data.TaggedError("ViewNotDeclared")<{
   readonly view: string
 }> {}
+
+// `ctx.views.open` for a view outside any session, or `openOutsideSession` for a session's view.
+export class WrongOpenMethod extends Data.TaggedError("WrongOpenMethod")<{
+  readonly view: string
+  readonly outsideSession: boolean
+}> {}
+
+export class NoProjectOpen extends Data.TaggedError("NoProjectOpen") {}
 
 export interface OpenView {
   readonly sessionId: string
@@ -31,6 +46,9 @@ export const openViewAtom = serverRuntime.fn<OpenView>()(
     if (session === undefined) return yield* new SessionNotFound({ sessionId })
     const declaration = registry.get(declaredViewsAtom).find((d) => d.id === view)
     if (declaration === undefined) return yield* new ViewNotDeclared({ view })
+    if (declaration.placements.some(isOutsideSession)) {
+      return yield* new WrongOpenMethod({ view, outsideSession: true })
+    }
     const opened: SubView = { view, params }
     const { workingFolder } = session
     const sheet = sheetViewsOf(sessionId, workingFolder)
@@ -48,19 +66,71 @@ export const openViewAtom = serverRuntime.fn<OpenView>()(
     const shown = registry.get(dialog)
     if (shown !== null && sameSubView(shown, opened)) return undefined
 
-    // The placement setting may not have arrived yet when a plugin opens a view as the window starts.
-    yield* AtomRegistry.getResult(registry, watchedSettingsAtom).pipe(Effect.ignore)
-    const setting =
-      registry.get(settingsWithPluginsAtom).plugins[declaration.pluginId]?.[
-        placementSettingKey(declaration.name)
-      ]
-    const where = resolvePlacement(declaration, setting, placement)
+    const where = yield* placementOf(registry, declaration, placement)
     if (where === "sheet") registry.set(sheet, withSheetViewOpen(registry.get(sheet), opened))
     else if (where === "dialog") registry.set(dialog, opened)
     else yield* openSubView(sessionId, workingFolder, opened)
     return undefined
   }),
 )
+
+export interface OpenOutsideSession {
+  readonly view: string
+  readonly params: ViewParams
+  readonly placement?: ViewPlacement | undefined
+}
+
+export const openOutsideSessionAtom = serverRuntime.fn<OpenOutsideSession>()(
+  Effect.fnUntraced(function* ({ view, params, placement }, get) {
+    const registry = get.registry
+    const declaration = registry.get(declaredViewsAtom).find((d) => d.id === view)
+    if (declaration === undefined) return yield* new ViewNotDeclared({ view })
+    if (!declaration.placements.some(isOutsideSession)) {
+      return yield* new WrongOpenMethod({ view, outsideSession: false })
+    }
+    const opened: SubView = { view, params }
+    const shown = registry.get(windowViewAtom)
+    if (shown !== null && sameSubView(shown, opened)) return undefined
+    const projectPath = registry.get(selectedProjectAtom)?.path ?? null
+    const pages = projectPath === null ? [] : registry.get(tabsOf(projectPath).value).tabs
+    if (pages.some((tab) => tab.kind === "page" && sameSubView(tab.page, opened))) {
+      yield* openPage(projectPath!, opened)
+      return undefined
+    }
+
+    const where = yield* placementOf(registry, declaration, placement)
+    if (where === "window") {
+      registry.set(settingsPageOpenAtom, false)
+      registry.set(windowViewAtom, opened)
+      return undefined
+    }
+    if (projectPath === null) return yield* new NoProjectOpen()
+    yield* openPage(projectPath, opened)
+    return undefined
+  }),
+)
+
+const placementOf = Effect.fnUntraced(function* (
+  registry: AtomRegistry.AtomRegistry,
+  declaration: DeclaredView,
+  caller: ViewPlacement | undefined,
+) {
+  // The placement setting may not have arrived yet when a plugin opens a view as the window starts.
+  yield* AtomRegistry.getResult(registry, watchedSettingsAtom).pipe(Effect.ignore)
+  const setting =
+    registry.get(settingsWithPluginsAtom).plugins[declaration.pluginId]?.[
+      placementSettingKey(declaration.name)
+    ]
+  return resolvePlacement(declaration, setting, caller)
+})
+
+const failureOf = (
+  exit: Exit.Exit<unknown, unknown>,
+  describe: (error: unknown) => ActionFailure,
+): ActionFailure | undefined =>
+  Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)
+    ? describe(Cause.squash(exit.cause))
+    : undefined
 
 // Runs the open and answers what the caller shows when it fails; undefined once it worked.
 export const runOpenView = async (
@@ -72,7 +142,17 @@ export const runOpenView = async (
   const exit = await Effect.runPromiseExit(
     AtomRegistry.getResult(registry, openViewAtom, { suspendOnWaiting: true }),
   )
-  return Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)
-    ? describe(Cause.squash(exit.cause))
-    : undefined
+  return failureOf(exit, describe)
+}
+
+export const runOpenOutsideSession = async (
+  registry: AtomRegistry.AtomRegistry,
+  request: OpenOutsideSession,
+  describe: (error: unknown) => ActionFailure,
+): Promise<ActionFailure | undefined> => {
+  registry.set(openOutsideSessionAtom, request)
+  const exit = await Effect.runPromiseExit(
+    AtomRegistry.getResult(registry, openOutsideSessionAtom, { suspendOnWaiting: true }),
+  )
+  return failureOf(exit, describe)
 }

@@ -4,7 +4,9 @@ import { TabStore } from "./tab-store.ts"
 
 export const dropUnrestoredSubViews = Effect.gen(function* () {
   const unrestored = (yield* listViews).filter((view) => !view.restore).map((view) => view.view)
-  yield* (yield* TabStore).removeSubViewsOfViews(unrestored)
+  const store = yield* TabStore
+  yield* store.removeSubViewsOfViews(unrestored)
+  yield* store.removePagesOfViews(unrestored)
 })
 
 // Built once when the server starts, which is what a relaunch is.

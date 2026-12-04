@@ -51,6 +51,7 @@ import type {
   ViewParams,
   ViewPlacement,
   ViewProps,
+  OutsideSessionViewProps,
   WorkingFolderItem,
   TextSearchFile,
   TextSearchLine,
@@ -132,6 +133,7 @@ export type {
   ViewParams,
   ViewPlacement,
   ViewProps,
+  OutsideSessionViewProps,
   WorkingFolderItem,
   EditorExtension,
   TextSearchFile,
@@ -280,7 +282,7 @@ export interface CloseConfirmation {
 }
 
 export interface ViewClosing {
-  // Asks before the user closes the view, or before the session moves to another working folder; null closes at once.
+  // Asks before the user closes the view, or before its session moves to another working folder; null closes at once.
   readonly confirmation: CloseConfirmation | null
   // Runs once the user has closed the view, not when it moves to another placement.
   readonly onClose?: () => void
@@ -295,10 +297,13 @@ export interface ViewLive {
   readonly closing?: ViewClosing
 }
 
+// A view declared with `page` and `window` gets `OutsideSessionViewProps`, and its `useLive` no `sessionId`.
 export interface ViewOptions {
-  readonly component: ComponentType<ViewProps>
-  // A hook the host calls in a component mounted for every open view of the session, selected or not.
-  readonly useLive?: (props: Pick<ViewProps, "sessionId" | "params">) => ViewLive
+  readonly component: ComponentType<ViewProps> | ComponentType<OutsideSessionViewProps>
+  // A hook the host calls in a component mounted for every open view, selected or not.
+  readonly useLive?:
+    | ((props: Pick<ViewProps, "sessionId" | "params">) => ViewLive)
+    | ((props: Pick<OutsideSessionViewProps, "params">) => ViewLive)
   // The view's tab; the manifest's title when absent.
   readonly title?: (params: ViewParams) => string
   // A word drawn fainter after the title, such as `diff`.
@@ -317,6 +322,11 @@ export interface ViewLauncher {
 export interface OpenViewOptions {
   // Where to open when the user's setting for the view does not decide; one of the view's placements.
   readonly placement?: ViewPlacement
+}
+
+export interface OpenOutsideSessionOptions {
+  // As in `OpenViewOptions`.
+  readonly placement?: "page" | "window"
 }
 
 export interface UiContext {
@@ -370,6 +380,13 @@ export interface UiContext {
       view: string,
       params: ViewParams,
       options?: OpenViewOptions,
+    ) => Promise<ActionFailure | undefined>
+    // Opens a view declared with `page` or `window`, which belongs to no session: as a tab of the
+    // selected project, or over the whole window. An equal view that is open is selected instead.
+    openOutsideSession: (
+      view: string,
+      params: ViewParams,
+      options?: OpenOutsideSessionOptions,
     ) => Promise<ActionFailure | undefined>
   }
   // The URL of a file of the plugin's folder, for an `<img>`; `path` is relative to that folder.

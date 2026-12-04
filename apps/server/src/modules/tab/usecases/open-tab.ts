@@ -1,5 +1,6 @@
 import { ProjectNotOpen } from "@ivin/contracts/project"
 import { SessionNotFound } from "@ivin/contracts/session"
+import { tabKey } from "@ivin/contracts/tab"
 import { Effect } from "effect"
 import { ProjectStore } from "../../project/usecases/project-store.ts"
 import { checkWorkingFolder } from "../../session/usecases/check-working-folder.ts"
@@ -22,12 +23,12 @@ export const openTab = (sessionId: string, after?: string) =>
     }
     yield* checkWorkingFolder(session)
     if (!(yield* store.find(sessionId))) {
-      yield* store.append({ sessionId, projectPath })
+      yield* store.append({ kind: "session", sessionId, projectPath })
       if (after !== undefined) {
-        const order = (yield* store.listByProject(projectPath)).map((tab) => tab.sessionId)
+        const order = (yield* store.listByProject(projectPath)).map(tabKey)
         yield* store.setOrder(projectPath, insertAfter(order, sessionId, after))
       }
     }
-    yield* store.select(projectPath, sessionId)
+    yield* store.select(projectPath, { kind: "session", sessionId })
     return yield* listTabs(projectPath)
   })

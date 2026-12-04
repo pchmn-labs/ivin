@@ -373,6 +373,28 @@ export const migrations: readonly Migration[] = [
     CREATE INDEX transcript_items_by_status ON transcript_items (session_id, type, status);
     CREATE INDEX transcript_items_by_decision ON transcript_items (session_id, type, decision)`,
   },
+  {
+    version: 33,
+    // A tab holds a session, or a `page` view by its name and its params.
+    sql: `CREATE TABLE tabs_next (
+      project_path TEXT NOT NULL,
+      position INTEGER NOT NULL,
+      session_id TEXT UNIQUE,
+      view TEXT,
+      params TEXT,
+      full_width INTEGER NOT NULL DEFAULT 0,
+      session_tab_selected INTEGER NOT NULL DEFAULT 0,
+      UNIQUE (project_path, view, params),
+      CHECK ((session_id IS NULL) <> (view IS NULL))
+    );
+    INSERT INTO tabs_next (project_path, position, session_id, full_width, session_tab_selected)
+      SELECT project_path, position, session_id, full_width, session_tab_selected FROM tabs;
+    DROP TABLE tabs;
+    ALTER TABLE tabs_next RENAME TO tabs;
+    CREATE INDEX tabs_by_project ON tabs (project_path, position);
+    ALTER TABLE open_projects ADD COLUMN selected_page_view TEXT;
+    ALTER TABLE open_projects ADD COLUMN selected_page_params TEXT`,
+  },
 ]
 
 const inTransaction = <A, E>(db: DatabaseSync, body: Effect.Effect<A, E>) =>

@@ -1,3 +1,4 @@
+import { tabKey } from "@ivin/contracts/tab"
 import { AsyncResult } from "effect/reactivity"
 import { expect, test, vi } from "vitest"
 import { makeTestRegistry } from "../../../core/test-registry.ts"
@@ -28,7 +29,7 @@ const setup = async () => {
     registry.set(openTabAtom, { sessionId: `session-${n}` })
     await vi.waitFor(() => expect(registry.get(tabs).tabs).toHaveLength(n))
   }
-  const ids = () => registry.get(tabs).tabs.map((tab) => tab.sessionId)
+  const ids = () => registry.get(tabs).tabs.map(tabKey)
   return { registry, server, tabs, ids }
 }
 
@@ -103,7 +104,7 @@ test("a reorder shows at once and is kept once the server answers", async () => 
 
   registry.set(reorderTabsAtom, {
     projectPath: project,
-    sessionIds: ["session-3", "session-1", "session-2"],
+    keys: ["session-3", "session-1", "session-2"],
   })
   await vi.waitFor(() => expect(ids()).toEqual(["session-3", "session-1", "session-2"]))
   expect(server.tabOrder(project)).toEqual(["session-1", "session-2", "session-3"])
@@ -122,7 +123,7 @@ test("a reorder the server refuses is rolled back", async () => {
 
   registry.set(reorderTabsAtom, {
     projectPath: project,
-    sessionIds: ["session-3", "session-1", "session-2"],
+    keys: ["session-3", "session-1", "session-2"],
   })
   await vi.waitFor(() => expect(ids()).toEqual(["session-3", "session-1", "session-2"]))
   reorder.fail()
@@ -157,13 +158,11 @@ test("a reorder before the tab list loads changes nothing and keeps the load", a
   registry.mount(tabs)
   registry.mount(reorderTabsAtom)
 
-  registry.set(reorderTabsAtom, { projectPath: project, sessionIds: ["s2", "s1"] })
+  registry.set(reorderTabsAtom, { projectPath: project, keys: ["s2", "s1"] })
   await vi.waitFor(() => expect(AsyncResult.isSuccess(registry.get(reorderTabsAtom))).toBe(true))
   expect(server.callsOf("tab.reorder")).toBe(0)
   list.release()
-  await vi.waitFor(() =>
-    expect(registry.get(tabs).tabs.map((t) => t.sessionId)).toEqual(["s1", "s2"]),
-  )
+  await vi.waitFor(() => expect(registry.get(tabs).tabs.map(tabKey)).toEqual(["s1", "s2"]))
 })
 
 test("opening the tab of another project's session selects that project", async () => {
