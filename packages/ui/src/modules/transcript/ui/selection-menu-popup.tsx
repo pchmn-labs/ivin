@@ -2,14 +2,14 @@ import { Popover } from "@base-ui/react/popover"
 import { useRef, useState, type KeyboardEvent, type RefObject } from "react"
 import type { TranscriptActionContribution } from "../../plugin/atoms/contributions.ts"
 import { Icon } from "../../../core/components/icon/icon.tsx"
-import "./selection-bar.css"
+import "./selection-menu.css"
 
-export interface SelectionBarProps {
+export interface SelectionMenuProps {
   readonly range: Range
   readonly text: string
   readonly actions: ReadonlyArray<TranscriptActionContribution>
   readonly container: RefObject<HTMLElement | null>
-  readonly bar: RefObject<HTMLDivElement | null>
+  readonly menu: RefObject<HTMLDivElement | null>
   readonly onRun: (action: TranscriptActionContribution) => void
   readonly onClose: () => void
 }
@@ -25,15 +25,15 @@ const endOf = (range: Range): DOMRect | null => {
 
 const wordsIn = (text: string) => text.trim().split(/\s+/).length
 
-export default function SelectionBarPopup({
+export default function SelectionMenuPopup({
   range,
   text,
   actions,
   container,
-  bar,
+  menu,
   onRun,
   onClose,
-}: SelectionBarProps) {
+}: SelectionMenuProps) {
   const [focused, setFocused] = useState(0)
   // A row that redraws under the selection empties the range for a moment; the menu stays where it was.
   const lastRect = useRef<DOMRect | null>(null)
@@ -57,7 +57,7 @@ export default function SelectionBarPopup({
     if (to === null) return
     event.preventDefault()
     setFocused(to)
-    bar.current?.querySelectorAll("button")[to]?.focus()
+    menu.current?.querySelectorAll("button")[to]?.focus()
   }
   const words = wordsIn(text)
   return (
@@ -71,14 +71,14 @@ export default function SelectionBarPopup({
           alignOffset={-12}
           collisionPadding={8}
           collisionBoundary={container.current ?? "clipping-ancestors"}
-          className="iv-selection-bar__positioner"
+          className="iv-selection-menu__positioner"
         >
-          <Popover.Popup initialFocus={false} finalFocus={false} className="iv-selection-bar">
-            <div className="iv-selection-bar__head" aria-hidden="true">
+          <Popover.Popup initialFocus={false} finalFocus={false} className="iv-selection-menu">
+            <div className="iv-selection-menu__head" aria-hidden="true">
               {words} {words === 1 ? "word" : "words"} selected
             </div>
             <div
-              ref={bar}
+              ref={menu}
               role="toolbar"
               aria-orientation="vertical"
               aria-label="Actions on the selected text"
@@ -90,12 +90,12 @@ export default function SelectionBarPopup({
                 <button
                   key={`${contribution.pluginId}/${index}`}
                   type="button"
-                  className="iv-selection-bar__action"
+                  className="iv-selection-menu__action"
                   tabIndex={index === focused ? 0 : -1}
                   onClick={() => onRun(contribution)}
                 >
                   <Icon name={contribution.action.icon} size={14} />
-                  <span className="iv-selection-bar__title">{contribution.action.title}</span>
+                  <span className="iv-selection-menu__title">{contribution.action.title}</span>
                 </button>
               ))}
             </div>

@@ -3,7 +3,7 @@ import { useContext, useRef, type RefObject } from "react"
 import { transcriptActionsAtom } from "../../plugin/atoms/contributions.ts"
 import { runTranscriptAction } from "../../plugin/atoms/run-transcript-action.ts"
 import { useTranscriptSelection } from "../hooks/use-transcript-selection.ts"
-import { SelectionBar } from "./selection-bar.tsx"
+import { SelectionMenu } from "./selection-menu.tsx"
 
 export function SelectionActions({
   sessionId,
@@ -16,23 +16,23 @@ export function SelectionActions({
   const actions = useAtomValue(transcriptActionsAtom).filter(
     (contribution) => contribution.action.on === "selection",
   )
-  const bar = useRef<HTMLDivElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
   const { shown, close } = useTranscriptSelection({
     sessionId,
     container,
-    bar,
+    menu,
     off: actions.length === 0,
   })
   if (shown === null || actions.length === 0) return null
   return (
-    <SelectionBar
-      // A new selection draws a new bar, with the focus back on its first action.
+    <SelectionMenu
+      // A new selection draws a new menu, with the focus back on its first action.
       key={shown.selection.itemIds.join() + shown.selection.text}
       range={shown.range}
       text={shown.selection.text}
       actions={actions}
       container={container}
-      bar={bar}
+      menu={menu}
       onRun={(contribution) => {
         close()
         runTranscriptAction(registry, contribution, shown.selection)

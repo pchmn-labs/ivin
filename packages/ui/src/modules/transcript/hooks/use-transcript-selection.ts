@@ -12,7 +12,7 @@ import {
 
 export interface ShownSelection {
   readonly selection: TranscriptSelection
-  // Follows the page as it redraws, to place the bar.
+  // Follows the page as it redraws, to place the menu.
   readonly range: Range
 }
 
@@ -20,12 +20,12 @@ export interface ShownSelection {
 export function useTranscriptSelection({
   sessionId,
   container,
-  bar,
+  menu,
   off,
 }: {
   sessionId: string
   container: RefObject<HTMLElement | null>
-  bar: RefObject<HTMLElement | null>
+  menu: RefObject<HTMLElement | null>
   off: boolean
 }) {
   const registry = useContext(RegistryContext)
@@ -61,11 +61,11 @@ export function useTranscriptSelection({
         range: drawn.range.cloneRange(),
       })
     }
-    const inBar = (target: EventTarget | null) =>
-      target instanceof Node && bar.current?.contains(target) === true
+    const inMenu = (target: EventTarget | null) =>
+      target instanceof Node && menu.current?.contains(target) === true
 
     const onPointerDown = (event: PointerEvent) => {
-      if (event.button !== 0 || inBar(event.target)) return
+      if (event.button !== 0 || inMenu(event.target)) return
       pressed = true
       kept = []
       setShown(null)
@@ -78,16 +78,16 @@ export function useTranscriptSelection({
       pressed = false
       settle()
     }
-    // Only the user's own keys and clicks settle it, so a row that redraws under the selection keeps the bar.
+    // Only the user's own keys and clicks settle it, so a row that redraws under the selection keeps the menu.
     const onKeyUp = (event: KeyboardEvent) => {
-      if (pressed || !selects(event) || inBar(event.target)) return
+      if (pressed || !selects(event) || inMenu(event.target)) return
       kept = []
       settle()
     }
     const onFocusIn = (event: FocusEvent) => {
       if (typesText(event.target)) setShown(null)
     }
-    // Before the window's keybindings, so closing the bar does not also stop the agent.
+    // Before the window's keybindings, so closing the menu does not also stop the agent.
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || !open.current) return
       event.preventDefault()
@@ -110,7 +110,7 @@ export function useTranscriptSelection({
       document.removeEventListener("keydown", onKeyDown, true)
       document.removeEventListener("focusin", onFocusIn)
     }
-  }, [off, sessionId, container, bar, registry])
+  }, [off, sessionId, container, menu, registry])
 
   return { shown, close: () => setShown(null) }
 }

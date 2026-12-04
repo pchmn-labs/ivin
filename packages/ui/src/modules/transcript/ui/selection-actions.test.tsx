@@ -61,7 +61,7 @@ const select = (from: string, fromOffset: number, to: string, toOffset: number) 
   window.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0 }))
 }
 
-const bar = () => page.getByRole("toolbar", { name: "Actions on the selected text" })
+const menu = () => page.getByRole("toolbar", { name: "Actions on the selected text" })
 
 const recorder = () => {
   const got: Array<TranscriptSelection> = []
@@ -76,7 +76,7 @@ test("an action receives the text and the item of a selection inside one user me
   await page.getByRole("button", { name: "Pin" }).click()
 
   expect(got).toEqual([{ sessionId: "s1", text: "question", itemIds: ["m0"] }])
-  await expect.element(bar()).not.toBeInTheDocument()
+  await expect.element(menu()).not.toBeInTheDocument()
 })
 
 test("an action receives the item of a selection inside one agent answer", async () => {
@@ -102,40 +102,40 @@ test("a selection across a user message and the answer under it covers both item
   expect(got[0]!.text).toContain("the")
 })
 
-test("no bar shows for a selection outside the transcript, an empty one, or with no action added", async () => {
+test("no menu shows for a selection outside the transcript, an empty one, or with no action added", async () => {
   await show([userMessage(0), message(1, "the answer")], [recorder().plugin])
 
   select("Outside the transcript", 0, "Outside the transcript", 7)
   select("question 0", 2, "question 0", 2)
   select("the answer", 0, "Outside the transcript", 7)
   await expect.element(page.getByText("question 0", { exact: true })).toBeVisible()
-  expect(bar().query()).toBeNull()
+  expect(menu().query()).toBeNull()
 })
 
-test("no bar shows with no action added", async () => {
+test("no menu shows with no action added", async () => {
   await show([userMessage(0), message(1, "the answer")], [])
 
   select("question 0", 0, "question 0", 8)
   await expect.element(page.getByText("question 0", { exact: true })).toBeVisible()
-  expect(bar().query()).toBeNull()
+  expect(menu().query()).toBeNull()
 })
 
-test("two plugins' actions show in one bar, in the order they were added", async () => {
+test("two plugins' actions show in one menu, in the order they were added", async () => {
   await show(
     [userMessage(0), message(1, "the answer")],
     [recorder().plugin, pinPlugin("quotes", "Quote", () => undefined)],
   )
 
   select("question 0", 0, "question 0", 8)
-  await expect.element(bar()).toBeVisible()
-  const titles = bar()
+  await expect.element(menu()).toBeVisible()
+  const titles = menu()
     .getByRole("button")
     .elements()
     .map((button) => button.textContent)
   expect(titles).toEqual(["Pin", "Quote"])
 })
 
-test("an action that throws is written to its plugin's log and the bar closes", async () => {
+test("an action that throws is written to its plugin's log and the menu closes", async () => {
   const server = await show(
     [userMessage(0), message(1, "the answer")],
     [
@@ -148,25 +148,25 @@ test("an action that throws is written to its plugin's log and the bar closes", 
   select("question 0", 0, "question 0", 8)
   await page.getByRole("button", { name: "Pin" }).click()
 
-  await expect.element(bar()).not.toBeInTheDocument()
+  await expect.element(menu()).not.toBeInTheDocument()
   await expect
     .poll(() => server.pluginFailures.map((failure) => [failure.id, failure.reason]))
     .toEqual([["broken", 'Its transcript action "Pin" threw: no pins today']])
 })
 
-test("Escape closes the bar, and a new selection opens it again", async () => {
+test("Escape closes the menu, and a new selection opens it again", async () => {
   await show([userMessage(0), message(1, "the answer")], [recorder().plugin])
 
   select("question 0", 0, "question 0", 8)
-  await expect.element(bar()).toBeVisible()
+  await expect.element(menu()).toBeVisible()
   await userEvent.keyboard("{Escape}")
-  await expect.element(bar()).not.toBeInTheDocument()
+  await expect.element(menu()).not.toBeInTheDocument()
 
   select("the answer", 0, "the answer", 3)
-  await expect.element(bar()).toBeVisible()
+  await expect.element(menu()).toBeVisible()
 })
 
-test("the bar is reached with Tab and its actions with the arrow keys", async () => {
+test("the menu is reached with Tab and its actions with the arrow keys", async () => {
   const { got, plugin } = recorder()
   await show(
     [userMessage(0), message(1, "the answer")],
@@ -174,8 +174,8 @@ test("the bar is reached with Tab and its actions with the arrow keys", async ()
   )
 
   select("question 0", 0, "question 0", 8)
-  await expect.element(bar()).toBeVisible()
-  for (let tabs = 0; tabs < 20 && !bar().element().contains(document.activeElement); tabs++)
+  await expect.element(menu()).toBeVisible()
+  for (let tabs = 0; tabs < 20 && !menu().element().contains(document.activeElement); tabs++)
     await userEvent.tab()
   await expect.element(page.getByRole("button", { name: "Quote" })).toHaveFocus()
   await userEvent.keyboard("{ArrowDown}{Enter}")
@@ -226,7 +226,7 @@ test("a selection dragged past the rows the list unmounts keeps their items and 
   expect(got[0]!.text.startsWith("question 0\n\nmessage 1")).toBe(true)
 })
 
-test("in a running turn, a selection names the agent's sentence and the tool call it covers, and the bar stays while the turn redraws", async () => {
+test("in a running turn, a selection names the agent's sentence and the tool call it covers, and the menu stays while the turn redraws", async () => {
   const { got, plugin } = recorder()
   const server = await show(
     [userMessage(0), message(1, "Looking at the code"), toolCall(2)],
@@ -235,7 +235,7 @@ test("in a running turn, a selection names the agent's sentence and the tool cal
   )
 
   select("Looking at the code", 8, "command 2", 7)
-  await expect.element(bar()).toBeVisible()
+  await expect.element(menu()).toBeVisible()
   server.pushItem(toolCall(3))
   server.pushItem(message(1, "Looking at the code again"))
   await expect.element(page.getByText("command 3")).toBeVisible()

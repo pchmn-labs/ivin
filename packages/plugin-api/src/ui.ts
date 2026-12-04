@@ -336,7 +336,7 @@ export interface UiContext {
   readonly textReferences: {
     add: (reference: TextReference) => void
   }
-  // A button of the bar the app draws over text the user selected in the transcript, after those added before it.
+  // A row of the menu the app opens under text the user selected in the transcript, after those added before it.
   readonly transcriptActions: {
     add: (action: TranscriptAction) => void
   }
