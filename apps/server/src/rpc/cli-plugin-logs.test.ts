@@ -68,7 +68,14 @@ test("ivin plugin list shows each plugin's halves, and a plugin whose manifest i
     plugins: [
       { id: "broken", name: "broken", source: "user", ui: "failed", server: "failed" },
       // No plugin host runs in this server.
-      { id: "serverside", name: "serverside", source: "user", ui: "none", server: "disabled" },
+      {
+        id: "serverside",
+        name: "serverside",
+        source: "user",
+        ui: "none",
+        server: "disabled",
+        group: "shared",
+      },
     ],
   })
 }, 10_000)

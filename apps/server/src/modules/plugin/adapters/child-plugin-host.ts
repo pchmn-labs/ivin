@@ -24,26 +24,22 @@ export const layerChildPluginHost = (runtime: string, entry: string) =>
         ),
         (child) => Effect.sync(() => void child.kill("SIGKILL")),
       )
-      const exited = yield* Deferred.make<{ reason: string; culprit: string | null }>()
-      let stoppedBy: string | null = null
+      const exited = yield* Deferred.make<{ reason: string }>()
       const ready = yield* Deferred.make<void>()
       child.on("error", (error) =>
-        Effect.runSync(Deferred.succeed(exited, { reason: error.message, culprit: stoppedBy })),
+        Effect.runSync(Deferred.succeed(exited, { reason: error.message })),
       )
-      // `close`, not `exit`: a message the host sent just before exiting is read by then.
-      child.on("close", (code, signal) =>
+      child.on("exit", (code, signal) =>
         Effect.runSync(
           Deferred.succeed(exited, {
             reason: signal === null ? `exit code ${code}` : `signal ${signal}`,
-            culprit: stoppedBy,
           }),
         ),
       )
       child.on("message", (message) => {
-        const { type, id } = (message ?? {}) as { type?: unknown; id?: unknown }
-        if (type === "ready") Effect.runSync(Deferred.succeed(ready, undefined))
-        // Sent by the host just before it exits because its worker did.
-        if (type === "stopped") stoppedBy = typeof id === "string" ? id : null
+        if ((message as { type?: unknown } | null)?.type === "ready") {
+          Effect.runSync(Deferred.succeed(ready, undefined))
+        }
       })
       yield* Deferred.await(ready).pipe(
         Effect.raceFirst(
@@ -77,9 +73,10 @@ export const layerChildPluginHost = (runtime: string, entry: string) =>
           client["pluginHost.deactivate"]({ id }).pipe(
             Effect.catchTag("RpcClientError", () => Effect.void),
           ),
-        ping: client["pluginHost.ping"]().pipe(
-          Effect.catchTag("RpcClientError", () => Effect.never),
-        ),
+        ping: (group) =>
+          client["pluginHost.ping"]({ group }).pipe(
+            Effect.catchTag("RpcClientError", () => Effect.never),
+          ),
         logs: client["pluginHost.logs"]().pipe(
           Stream.catchTag("RpcClientError", () => Stream.empty),
         ),
@@ -94,8 +91,16 @@ export const layerChildPluginHost = (runtime: string, entry: string) =>
           client["pluginHost.dispatch"](dispatch).pipe(
             Effect.catchTag("RpcClientError", () => Effect.never),
           ),
-        culprit: client["pluginHost.culprit"]().pipe(
-          Effect.catchTag("RpcClientError", () => Effect.succeed(null)),
+        culprit: (group) =>
+          client["pluginHost.culprit"]({ group }).pipe(
+            Effect.catchTag("RpcClientError", () => Effect.succeed(null)),
+          ),
+        restartGroup: (group) =>
+          client["pluginHost.restartGroup"]({ group }).pipe(
+            Effect.catchTag("RpcClientError", () => Effect.never),
+          ),
+        stopped: client["pluginHost.stopped"]().pipe(
+          Stream.catchTag("RpcClientError", () => Stream.empty),
         ),
         exited: Deferred.await(exited),
       }

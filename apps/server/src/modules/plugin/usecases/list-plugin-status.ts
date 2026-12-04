@@ -1,6 +1,7 @@
 import type { PluginHalfState, PluginStatus } from "@ivin/contracts/plugin"
 import { Effect } from "effect"
 import { readManifest } from "../rules/manifest.ts"
+import { groupOfSource } from "../rules/plugin-group.ts"
 import { BuiltinPlugins } from "./builtin-plugins.ts"
 import { PluginHost } from "./plugin-host.ts"
 import { disabledPlugins } from "./plugin-switches.ts"
@@ -24,8 +25,9 @@ export const listPluginStatus = Effect.gen(function* () {
       continue
     }
     const { id, name, ui, server } = reading.manifest
+    const group = server === null ? {} : { group: groupOfSource(source) }
     if (disabled.has(id)) {
-      statuses.push({ id, name, source, ui: "disabled", server: "disabled" })
+      statuses.push({ id, name, source, ui: "disabled", server: "disabled", ...group })
       continue
     }
     const uiState: PluginHalfState =
@@ -40,15 +42,23 @@ export const listPluginStatus = Effect.gen(function* () {
       server === null
         ? "none"
         : ((yield* halves.get(id)) ?? (host === null ? "disabled" : "failed"))
-    statuses.push({ id, name, source, ui: uiState, server: serverState })
+    statuses.push({
+      id,
+      name,
+      source,
+      ui: uiState,
+      server: serverState,
+      ...group,
+    })
   }
   const listed = new Set(statuses.map(({ id }) => id))
   for (const builtin of (yield* BuiltinPlugins)?.plugins ?? []) {
     const reading = readManifest(builtin.manifest)
     if (reading.kind !== "valid" || listed.has(reading.manifest.id)) continue
     const { id, name } = reading.manifest
+    const group = builtin.server === null ? {} : { group: groupOfSource("builtin") }
     if (disabled.has(id)) {
-      statuses.push({ id, name, source: "builtin", ui: "disabled", server: "disabled" })
+      statuses.push({ id, name, source: "builtin", ui: "disabled", server: "disabled", ...group })
       continue
     }
     const serverState: PluginHalfState =
@@ -61,6 +71,7 @@ export const listPluginStatus = Effect.gen(function* () {
       source: "builtin",
       ui: builtin.ui === null ? "none" : "active",
       server: serverState,
+      ...group,
     })
   }
   for (const { refused } of yield* resolveProjectPlugins) {

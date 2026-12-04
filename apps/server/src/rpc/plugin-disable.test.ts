@@ -56,7 +56,14 @@ test("a disabled plugin leaves the window and the plugin host, shows disabled, a
   expect(first.window).toEqual([{ _tag: "removed", id: "greeter" }])
   expect(first.afterDisable).toBeNull()
   expect(first.status).toEqual([
-    { id: "greeter", name: "greeter", source: "user", ui: "disabled", server: "disabled" },
+    {
+      id: "greeter",
+      name: "greeter",
+      source: "user",
+      ui: "disabled",
+      server: "disabled",
+      group: "shared",
+    },
   ])
   expect(first.unknown).toMatchObject({ _tag: "PluginNotFound", id: "nope" })
   expect(JSON.parse(readFileSync(join(home, "disabled-plugins.json"), "utf8"))).toEqual(["greeter"])
@@ -138,7 +145,16 @@ test("safe mode loads only the built-in plugins, and ignores the list of disable
 
   expect(result).toEqual({
     builtin: "built-in",
-    status: [{ id: "core", name: "core", source: "builtin", ui: "none", server: "active" }],
+    status: [
+      {
+        id: "core",
+        name: "core",
+        source: "builtin",
+        ui: "none",
+        server: "active",
+        group: "builtin",
+      },
+    ],
     projects: [],
   })
 })

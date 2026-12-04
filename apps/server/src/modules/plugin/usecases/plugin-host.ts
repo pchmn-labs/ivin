@@ -1,9 +1,11 @@
 import type {
   HostCall,
   HostDispatch,
+  HostGroupStopped,
   HostLog,
   HostReply,
   PluginActivateFailed,
+  PluginGroup,
   PluginHandlerFailed,
 } from "@ivin/contracts/plugin"
 import type { Schema, Scope, Stream } from "effect"
@@ -15,22 +17,28 @@ export class PluginHostNotStarted extends Data.TaggedError("PluginHostNotStarted
 }> {}
 
 export interface RunningPluginHost {
+  // Starts the group's worker when it has none.
   readonly activate: (plugin: {
     readonly id: string
     readonly file: string
+    readonly group: PluginGroup
   }) => Effect.Effect<void, PluginActivateFailed>
   readonly deactivate: (id: string) => Effect.Effect<void>
-  // Never answers while a plugin blocks the host.
-  readonly ping: Effect.Effect<void>
+  // Never answers while a plugin blocks the group's worker.
+  readonly ping: (group: PluginGroup) => Effect.Effect<void>
   readonly logs: Stream.Stream<HostLog>
   // The `ctx` calls the plugins' halves make, until the process is gone.
   readonly calls: Stream.Stream<HostCall>
   readonly reply: (reply: HostReply) => Effect.Effect<void>
   readonly dispatch: (dispatch: HostDispatch) => Effect.Effect<Schema.Json, PluginHandlerFailed>
-  // The plugin whose code holds the plugin worker, null when none does.
-  readonly culprit: Effect.Effect<string | null>
-  // Ends when the process is gone, with the plugin that held the worker if the host could tell.
-  readonly exited: Effect.Effect<{ readonly reason: string; readonly culprit: string | null }>
+  // The plugin whose code holds the group's worker, null when none does.
+  readonly culprit: (group: PluginGroup) => Effect.Effect<string | null>
+  // Ends the group's worker and what it ran; never answers while the worker is inside a synchronous native call.
+  readonly restartGroup: (group: PluginGroup) => Effect.Effect<void>
+  // The workers that ended without being asked to.
+  readonly stopped: Stream.Stream<HostGroupStopped>
+  // Ends when the process is gone.
+  readonly exited: Effect.Effect<{ readonly reason: string }>
 }
 
 export interface PluginHostLauncher {
