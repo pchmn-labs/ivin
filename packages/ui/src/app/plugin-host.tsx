@@ -70,6 +70,7 @@ import { HARNESSES } from "../modules/session/rules/harnesses.ts"
 import { useCommandHandler } from "../modules/command/hooks/use-command-handler.ts"
 import { useKeyHint } from "../modules/keybinding/hooks/use-key-hint.ts"
 import { tabsOf } from "../modules/tab/atoms/list-tabs.ts"
+import { useJumpToItem } from "../modules/transcript/hooks/use-jump-to-item.ts"
 import { openTabAtom } from "../modules/tab/atoms/open-tab.ts"
 import { selectedSessionIdAtom } from "../modules/tab/atoms/selected-session-id.ts"
 import { folderKey, listFolderOf } from "../modules/file/atoms/list-folder.ts"
@@ -445,6 +446,7 @@ const host: UiHost = {
       [registry],
     )
   },
+  useJumpToItem,
   useCreateEntry: () => {
     const createFile = useAtomSet(createFileAtom, { mode: "promiseExit" })
     const createFolder = useAtomSet(createFolderAtom, { mode: "promiseExit" })

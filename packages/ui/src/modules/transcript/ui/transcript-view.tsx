@@ -14,6 +14,7 @@ import { useLoadBefore } from "../hooks/use-load-before.ts"
 import { useRestoredPlace, useSavePlace } from "../hooks/use-transcript-place.ts"
 import { useFollowTranscript } from "../hooks/use-follow-transcript.ts"
 import { useShownRangeStore } from "../hooks/use-shown-range.ts"
+import { useScrollToJumpTarget } from "../hooks/use-jump-to-item.ts"
 import { TranscriptRow } from "./transcript-row.tsx"
 import { TranscriptMarks } from "./transcript-marks.tsx"
 import { BackgroundFold } from "./background-fold.tsx"
@@ -84,6 +85,13 @@ export function TranscriptView({
   })
   const shownRange = useShownRangeStore()
   const rowIds = useMemo(() => shown.map((row) => row.id), [shown])
+  useScrollToJumpTarget({
+    sessionId,
+    rows: shown,
+    headerId: folderLineId,
+    list: save.list,
+    following,
+  })
   const loadBefore = useLoadBefore({
     oldestId,
     firstIndex,
@@ -127,8 +135,6 @@ export function TranscriptView({
         sessionId={sessionId}
         rowIds={rowIds}
         range={shownRange}
-        list={save.list}
-        following={following}
         firstIndex={firstIndex}
       />
     </div>

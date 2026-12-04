@@ -524,6 +524,12 @@ export const TranscriptItemChange = Schema.Union([
 export type TranscriptItemChange = typeof TranscriptItemChange.Type
 export type TranscriptDelta = Extract<TranscriptItemChange, { type: "delta" }>
 
+// Also for a subagent's step, which no page of the transcript holds.
+export class TranscriptItemNotFound extends Schema.TaggedError<TranscriptItemNotFound>()(
+  "TranscriptItemNotFound",
+  { sessionId: Schema.String, itemId: Schema.String },
+) {}
+
 export const TranscriptRpcs = RpcGroup.make(
   // `position: null` anchors the page at the end of the transcript.
   Rpc.make("transcript.getItems", {
@@ -534,6 +540,11 @@ export const TranscriptRpcs = RpcGroup.make(
       after: Schema.Int,
     },
     success: TranscriptPage,
+  }),
+  Rpc.make("transcript.getItemPosition", {
+    payload: { sessionId: Schema.String, itemId: Schema.String },
+    success: Schema.Int,
+    error: TranscriptItemNotFound,
   }),
   // First element: the last `before` items, read after the server subscribed; then upserts.
   Rpc.make("transcript.watchItems", {

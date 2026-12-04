@@ -375,6 +375,12 @@ export interface UiHost {
   ) => Promise<ActionFailure | undefined>
   // The diff the session's tab has selected beside its chat as a sub-view, or null.
   readonly useDiffOnScreen: (sessionId: string) => DiffOnScreen | null
+  // Scrolls the session's transcript to the row that holds the item, loading the pages before it
+  // first; the failure when the transcript does not show that item or could not load it.
+  readonly useJumpToItem: () => (
+    sessionId: string,
+    itemId: string,
+  ) => Promise<ActionFailure | undefined>
   // A background task of the session, running or ended, or a subagent the turn waits for, whose
   // taskId is its call's toolCallId; undefined once the session no longer knows it.
   readonly useTask: (sessionId: string, taskId: string) => TaskItem | undefined

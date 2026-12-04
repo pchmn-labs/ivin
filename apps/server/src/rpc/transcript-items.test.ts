@@ -170,6 +170,28 @@ test("every page read from stored items equals the page derived from all of the 
   expect(byType("interruption")).toHaveLength(1)
 }, 5000)
 
+test("an item's position is found from its id, and an id the transcript does not hold fails", async () => {
+  const db = newDatabase()
+  const sessionId = await scriptedSession(db)
+
+  const { items, positions, missing } = await withServer(db, turns, (client) =>
+    Effect.gen(function* () {
+      const items = (yield* everything(client, sessionId)).items
+      const positions = yield* Effect.forEach(items, (item) =>
+        client["transcript.getItemPosition"]({ sessionId, itemId: item.id }),
+      )
+      const missing = yield* client["transcript.getItemPosition"]({
+        sessionId,
+        itemId: "nowhere",
+      }).pipe(Effect.flip)
+      return { items, positions, missing }
+    }),
+  )
+
+  expect(positions).toEqual(items.map((item) => item.position))
+  expect(missing._tag).toBe("TranscriptItemNotFound")
+}, 5000)
+
 test("a page of a session whose items are current is read without its events", async () => {
   const db = newDatabase()
   const { before, after } = await withServer(db, turns, (client) =>
