@@ -376,7 +376,8 @@ export interface UiHost {
   // The diff the session's tab has selected beside its chat as a sub-view, or null.
   readonly useDiffOnScreen: (sessionId: string) => DiffOnScreen | null
   // Scrolls the session's transcript to the row that holds the item, loading the pages before it
-  // first; the failure when the transcript does not show that item or could not load it.
+  // first; the failure when the transcript does not show that item or could not load it. A later
+  // jump in the same session replaces it, which is no failure.
   readonly useJumpToItem: () => (
     sessionId: string,
     itemId: string,

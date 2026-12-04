@@ -446,7 +446,10 @@ const host: UiHost = {
       [registry],
     )
   },
-  useJumpToItem,
+  useJumpToItem: () => {
+    const jump = useJumpToItem()
+    return useCallback((sessionId, itemId) => jump(sessionId, itemId), [jump])
+  },
   useCreateEntry: () => {
     const createFile = useAtomSet(createFileAtom, { mode: "promiseExit" })
     const createFolder = useAtomSet(createFolderAtom, { mode: "promiseExit" })

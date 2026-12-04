@@ -14,7 +14,7 @@ import { useLoadBefore } from "../hooks/use-load-before.ts"
 import { useRestoredPlace, useSavePlace } from "../hooks/use-transcript-place.ts"
 import { useFollowTranscript } from "../hooks/use-follow-transcript.ts"
 import { useShownRangeStore } from "../hooks/use-shown-range.ts"
-import { useScrollToJumpTarget } from "../hooks/use-jump-to-item.ts"
+import { useScrollToJumpTarget } from "../hooks/use-scroll-to-jump-target.ts"
 import { TranscriptRow } from "./transcript-row.tsx"
 import { TranscriptMarks } from "./transcript-marks.tsx"
 import { BackgroundFold } from "./background-fold.tsx"
@@ -85,10 +85,10 @@ export function TranscriptView({
   })
   const shownRange = useShownRangeStore()
   const rowIds = useMemo(() => shown.map((row) => row.id), [shown])
-  useScrollToJumpTarget({
+  const targetIndex = useScrollToJumpTarget({
     sessionId,
     rows: shown,
-    headerId: folderLineId,
+    headerItemId: folderLineId,
     list: save.list,
     following,
   })
@@ -114,9 +114,11 @@ export function TranscriptView({
         data={shown}
         defaultItemHeight={ROW_HEIGHT}
         firstItemIndex={firstIndex}
-        {...(restored
-          ? { restoreStateFrom: restored.list }
-          : { initialTopMostItemIndex: { index: "LAST", align: "end" } as const })}
+        {...(targetIndex !== undefined
+          ? { initialTopMostItemIndex: { index: targetIndex, align: "start" } as const }
+          : restored
+            ? { restoreStateFrom: restored.list }
+            : { initialTopMostItemIndex: { index: "LAST", align: "end" } as const })}
         computeItemKey={(_, row) => row.id}
         totalListHeightChanged={totalListHeightChanged}
         components={{ Header: TranscriptHeader, Footer: TranscriptFooter }}
