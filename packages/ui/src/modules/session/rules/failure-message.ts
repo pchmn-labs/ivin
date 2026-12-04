@@ -4,6 +4,7 @@ import type {
   CheckoutInUse,
   CheckoutRefused,
   GitRefused,
+  RunOptionNotOffered,
   SessionAlreadyStarted,
   SessionWorking,
   SessionNotFound,
@@ -115,6 +116,10 @@ export const setRunOptionsFailure = (
 ): ActionFailure => {
   if (isTag<SessionNotFound>(error, "SessionNotFound")) {
     return { text: "This session no longer exists.", retryable: false }
+  }
+  if (isTag<RunOptionNotOffered>(error, "RunOptionNotOffered")) {
+    const { option, value } = error as RunOptionNotOffered
+    return { text: `The ${NOT_CHANGED[option]} "${value}" is not offered.`, retryable: false }
   }
   const changed = RUN_OPTIONS.filter((option) => options[option] !== undefined)
   const what = changed.length === 1 ? `The ${NOT_CHANGED[changed[0]!]} was` : "The run options were"

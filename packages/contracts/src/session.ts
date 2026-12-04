@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
-import { ImageData, ImageRef, QuestionAnswer, TaskKind } from "./transcript.ts"
+import { ImageData, ImageRef, QuestionAnswer, RunOption, TaskKind } from "./transcript.ts"
 import { ProjectNotTrusted } from "./project.ts"
 
 // `waiting`: the agent waits on the user, such as an approval or an answer to its questions.
@@ -136,6 +136,11 @@ export type SessionChange = typeof SessionChange.Type
 export class SessionNotFound extends Schema.TaggedError<SessionNotFound>()("SessionNotFound", {
   sessionId: Schema.String,
 }) {}
+
+export class RunOptionNotOffered extends Schema.TaggedError<RunOptionNotOffered>()(
+  "RunOptionNotOffered",
+  { option: RunOption, value: Schema.String },
+) {}
 
 export class MessageNotWithdrawn extends Schema.TaggedError<MessageNotWithdrawn>()(
   "MessageNotWithdrawn",
@@ -310,7 +315,7 @@ export const SessionRpcs = RpcGroup.make(
       }),
     },
     success: Session,
-    error: SessionNotFound,
+    error: Schema.Union([SessionNotFound, RunOptionNotOffered]),
   }),
   Rpc.make("session.pickWorkingFolder", {
     payload: { sessionId: Schema.String, workingFolder: WorkingFolderChoice },

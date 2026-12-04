@@ -219,7 +219,7 @@ test.each([
         yield* untilIdle(client, session.id)
         yield* client["session.setRunOptions"]({
           sessionId: session.id,
-          options: { model: "not-a-model" },
+          options: { model: "scripted-large" },
         })
         yield* client["session.sendMessage"]({
           sessionId: session.id,
@@ -251,4 +251,24 @@ test("changing the run options of a missing session fails with SessionNotFound",
   )
 
   expect(error._tag).toBe("SessionNotFound")
+})
+
+test("a run option the harness does not offer is refused and nothing is stored", async () => {
+  const { error, session } = await withServer(newDatabase(), [], (client) =>
+    Effect.gen(function* () {
+      const created = yield* client["session.create"]({ projectPath: "/p" })
+      const error = yield* client["session.setRunOptions"]({
+        sessionId: created.id,
+        options: { effort: "high", permissionMode: "not-a-mode" },
+      }).pipe(Effect.flip)
+      return { error, session: yield* sessionOf(client, created.id) }
+    }),
+  )
+
+  expect(error).toMatchObject({
+    _tag: "RunOptionNotOffered",
+    option: "permissionMode",
+    value: "not-a-mode",
+  })
+  expect(session).toMatchObject(defaults)
 })

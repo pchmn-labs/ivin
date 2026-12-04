@@ -42,6 +42,11 @@ export const runOptionChanges = (
     return [{ option, from, to, fromName, toName: nameOf(offered, option, to) }]
   })
 
+export const unofferedChange = (
+  changes: readonly RunOptionChange[],
+  offered: HarnessRunOptions,
+): RunOptionChange | undefined => changes.find(({ option, to }) => !offers(offered, option, to))
+
 export const sameRunOptions = (a: RunOptions, b: RunOptions) =>
   OPTIONS.every((option) => a[option] === b[option])
 
