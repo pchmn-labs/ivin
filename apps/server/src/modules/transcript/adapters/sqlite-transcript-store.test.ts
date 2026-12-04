@@ -113,3 +113,62 @@ test("an event and the session's activity time are written in one transaction", 
   expect(() => run("e1", 2, DateTime.makeUnsafe(12_000))).toThrow()
   expect(lastActivity(db)).toBe(9_000)
 })
+
+const toolCall = (i: number, status: "running" | "done", parentToolCallId?: string) =>
+  ({
+    id: `c${i}`,
+    sessionId: "s1",
+    position: i,
+    at: 0,
+    type: "tool_call",
+    toolCallId: `t${i}`,
+    name: "Read",
+    kind: "read",
+    input: {},
+    status,
+    output: null,
+    ...(parentToolCallId === undefined ? {} : { parentToolCallId }),
+  }) as TranscriptItem
+
+test("a session with 30k tool calls finds its running items and a task's steps through indexes", () => {
+  const items = Array.from({ length: 30_000 }, (_, i) =>
+    toolCall(i, i % 10_000 === 0 ? "running" : "done", i % 1000 === 1 ? "agent" : undefined),
+  )
+  const db = new DatabaseSync(":memory:")
+  Effect.runSync(runMigrations(db))
+  const plans: string[] = []
+  const recording = new Proxy(db, {
+    get: (target, key) =>
+      key === "prepare"
+        ? (sql: string) => {
+            if (/parent_tool_call_id = \?|status = 'running'/.test(sql))
+              for (const row of db
+                .prepare(`EXPLAIN QUERY PLAN ${sql}`)
+                .all(...(sql.includes("parent_tool_call_id = ?") ? ["s1", "agent"] : ["s1"])))
+                plans.push(String((row as { detail: string }).detail))
+            return target.prepare(sql)
+          }
+        : Reflect.get(target, key).bind(target),
+  })
+  const { state, steps } = Effect.runSync(
+    Effect.gen(function* () {
+      const store = yield* TranscriptStore
+      yield* store.ensureItems("s1", 1, () => ({ items, openMessageId: null }))
+      return {
+        state: yield* store.itemState("s1"),
+        steps: yield* store.itemsOfTask("s1", "agent"),
+      }
+    }).pipe(
+      Effect.provide(
+        layerSqliteTranscriptStore.pipe(Layer.provide(Layer.succeed(Database)(recording))),
+      ),
+    ),
+  )
+
+  expect([...state.openToolCalls.keys()]).toEqual(["t0", "t10000", "t20000"])
+  expect(steps.map((item) => item.id)).toEqual(
+    items.filter((item) => item.id !== undefined && "parentToolCallId" in item).map((i) => i.id),
+  )
+  expect(plans.length).toBeGreaterThan(0)
+  expect(plans.filter((plan) => plan.startsWith("SCAN"))).toEqual([])
+})

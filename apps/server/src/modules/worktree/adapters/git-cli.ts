@@ -1,4 +1,4 @@
-import type { Change } from "@ivin/contracts/file"
+import { type Change, FILE_LIST_LIMIT } from "@ivin/contracts/file"
 import { parseChanges } from "../rules/changes.ts"
 import { parseGitStatus } from "../rules/git-status.ts"
 import { Cause, Context, Effect, Layer, Queue, Stream } from "effect"
@@ -185,6 +185,69 @@ const grepStream = (cwd: string, args: readonly string[]) =>
     ),
   )
 
+// Reads NUL-separated paths and kills git once `limit` kept ones are read, so a huge output never fills a buffer.
+const streamPaths = (
+  cwd: string,
+  args: readonly string[],
+  limit: number,
+  keep: (path: string) => boolean = () => true,
+) =>
+  Effect.gen(function* () {
+    yield* readyToRun(cwd)
+    const timeLimit = (yield* TimeLimits)[timeLimitOf(args)]
+    return yield* Effect.callback<string[], GitError>((resume, signal) => {
+      const child = spawn("git", withOverrides(args), {
+        cwd,
+        env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+        stdio: ["ignore", "pipe", "pipe"],
+      })
+      const paths: string[] = []
+      let rest = ""
+      let stderr = ""
+      let stopped = false
+      const take = (records: ReadonlyArray<string>) => {
+        for (const path of records) {
+          if (path === "" || !keep(path)) continue
+          paths.push(path)
+          if (paths.length >= limit) {
+            stopped = true
+            child.kill()
+            return
+          }
+        }
+      }
+      child.stdout.setEncoding("utf8")
+      child.stdout.on("data", (chunk: string) => {
+        if (stopped) return
+        const records = (rest + chunk).split("\0")
+        rest = records.pop() ?? ""
+        take(records)
+      })
+      child.stderr.setEncoding("utf8")
+      child.stderr.on("data", (chunk: string) => {
+        if (stderr.length < STDERR_LIMIT) stderr += chunk
+      })
+      child.on("error", (error) => resume(Effect.fail(new GitError({ message: error.message }))))
+      child.on("close", (code) => {
+        if (!stopped) take([rest])
+        if (stopped || code === 0) return resume(Effect.succeed(paths))
+        const message = stderr.trim() || `git ${commandOf(args)} exited with ${code ?? "a signal"}`
+        resume(Effect.fail(new GitError({ message })))
+      })
+      signal.addEventListener("abort", () => child.exitCode === null && child.kill(), {
+        once: true,
+      })
+    }).pipe(
+      Effect.timeoutOrElse({
+        duration: timeLimit,
+        orElse: () =>
+          Effect.fail(
+            new GitError({ message: `git ${commandOf(args)} did not finish within ${timeLimit}` }),
+          ),
+      }),
+    )
+  })
+
 const grep = (folder: string, request: GrepRequest) =>
   Effect.gen(function* () {
     yield* readyToRun(folder)
@@ -246,7 +309,11 @@ const listChanges = (folder: string, given?: CommitRange) =>
     const numstat = yield* git(folder, [...DIFF, "--numstat", "-z", ...sides, "--"])
     const untracked =
       range.to === undefined
-        ? yield* git(folder, ["ls-files", "-z", "--others", "--exclude-standard"])
+        ? (yield* streamPaths(
+            folder,
+            ["ls-files", "-z", "--others", "--exclude-standard"],
+            FILE_LIST_LIMIT,
+          )).join("\0")
         : ""
     return { range, changes: parseChanges(nameStatus, numstat, untracked) }
   })
@@ -442,15 +509,16 @@ const methods: Untrusted = {
     ),
   listFiles: (folder) =>
     Effect.gen(function* () {
-      const listed = yield* git(folder, [
-        "ls-files",
-        "-z",
-        "--cached",
-        "--others",
-        "--exclude-standard",
-      ])
-      const deleted = new Set((yield* git(folder, ["ls-files", "-z", "--deleted"])).split("\0"))
-      return listed.split("\0").filter((path) => path !== "" && !deleted.has(path))
+      const deleted = new Set(
+        yield* streamPaths(folder, ["ls-files", "-z", "--deleted"], FILE_LIST_LIMIT),
+      )
+      // One path past the limit, so the caller can tell the list is truncated.
+      return yield* streamPaths(
+        folder,
+        ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        FILE_LIST_LIMIT + 1,
+        (path) => !deleted.has(path),
+      )
     }).pipe(Effect.catch(nullOutsideRepository)),
   grep,
   listChanges,

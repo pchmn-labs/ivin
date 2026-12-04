@@ -27,7 +27,7 @@ interface EventRow {
 
 const EVENT_COLUMNS = "id, session_id, sequence, type, at, payload"
 // A subagent's steps load with its task, so a page of them alone would show an empty transcript.
-const TOP_LEVEL = "payload ->> '$.parentToolCallId' IS NULL"
+const TOP_LEVEL = "parent_tool_call_id IS NULL"
 
 const decodeEvent = rowDecoder(TranscriptEvent, "transcript event")
 const decodeItem = rowDecoder(TranscriptItem, "transcript item")
@@ -254,7 +254,7 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
           readItems(
             report,
             `SELECT id, payload FROM transcript_items
-             WHERE session_id = ? AND payload ->> '$.parentToolCallId' = ? ORDER BY position`,
+             WHERE session_id = ? AND parent_tool_call_id = ? ORDER BY position`,
             sessionId,
             toolCallId,
           ),
@@ -327,11 +327,11 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
           const open = readItems(
             report,
             `SELECT id, payload FROM transcript_items WHERE session_id = ? AND (
-               (type = 'tool_call' AND payload ->> '$.status' = 'running')
-               OR (type = 'approval' AND payload ->> '$.decision' IS NULL)
-               OR (type = 'question' AND payload ->> '$.status' = 'open')
-               OR (type = 'task' AND payload ->> '$.status' = 'running')
-               OR (type = 'compaction' AND payload ->> '$.status' = 'running')
+               (type = 'tool_call' AND status = 'running')
+               OR (type = 'approval' AND decision IS NULL)
+               OR (type = 'question' AND status = 'open')
+               OR (type = 'task' AND status = 'running')
+               OR (type = 'compaction' AND status = 'running')
              ) ORDER BY position`,
             sessionId,
           )

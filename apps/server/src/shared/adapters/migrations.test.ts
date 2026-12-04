@@ -325,3 +325,27 @@ test("a stored image takes the time of the message that sent it, else its sessio
     { id: "lost", sent_at: 3, deleted_at: null },
   ])
 })
+
+test("stored transcript items get the columns the open-items and task queries filter on", () => {
+  const db = new DatabaseSync(":memory:")
+  Effect.runSync(runMigrations(db, migrations.slice(0, 31)))
+  db.exec(
+    `INSERT INTO transcript_items (id, session_id, position, type, payload) VALUES
+       ('a', 's', 1, 'tool_call', '{"status":"running"}'),
+       ('b', 's', 2, 'tool_call', '{"status":"done","parentToolCallId":"t"}'),
+       ('c', 's', 3, 'approval', '{"decision":null}')`,
+  )
+
+  Effect.runSync(runMigrations(db))
+
+  expect(
+    db
+      .prepare("SELECT id, parent_tool_call_id, status, decision FROM transcript_items ORDER BY id")
+      .all()
+      .map((row) => ({ ...row })),
+  ).toEqual([
+    { id: "a", parent_tool_call_id: null, status: "running", decision: null },
+    { id: "b", parent_tool_call_id: "t", status: "done", decision: null },
+    { id: "c", parent_tool_call_id: null, status: null, decision: null },
+  ])
+})
