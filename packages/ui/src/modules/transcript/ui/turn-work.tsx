@@ -80,12 +80,12 @@ export function StepView({
       data-failed={step.failed > 0 || undefined}
     >
       {step.steer && (
-        <div className="iv-turn__steer" data-testid="turn-steer">
+        <div className="iv-turn__steer" data-testid="turn-steer" data-item-id={step.steer.id}>
           <Slot slot="transcript.message" props={{ item: step.steer, sessionId }} />
         </div>
       )}
       {step.sentence && (
-        <div className="iv-turn__sentence">
+        <div className="iv-turn__sentence" data-item-id={step.sentence.id}>
           <Slot slot="transcript.message" props={{ item: step.sentence, sessionId }} />
         </div>
       )}
@@ -125,6 +125,7 @@ export function StepView({
             <div
               key={item.id}
               className="iv-turn__call"
+              data-item-id={item.id}
               data-running={(item.type === "tool_call" && item.status === "running") || undefined}
             >
               <ItemSlot item={item} sessionId={sessionId} />

@@ -1,0 +1,25 @@
+.iv-selection-bar__positioner {
+  z-index: 2;
+}
+
+.iv-selection-bar {
+  padding: var(--iv-space-1);
+  border: 1px solid var(--iv-border-strong);
+  border-radius: var(--iv-radius-card);
+  background: var(--iv-bg-raised);
+  box-shadow: var(--iv-shadow-overlay);
+  transform-origin: var(--transform-origin);
+  animation: iv-selection-bar-in var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-selection-bar__actions {
+  display: flex;
+  gap: var(--iv-space-1);
+}
+
+@keyframes iv-selection-bar-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}

@@ -17,6 +17,7 @@ import { useShownRangeStore } from "../hooks/use-shown-range.ts"
 import { useScrollToJumpTarget } from "../hooks/use-scroll-to-jump-target.ts"
 import { TranscriptRow } from "./transcript-row.tsx"
 import { TranscriptMarks } from "./transcript-marks.tsx"
+import { SelectionActions } from "./selection-actions.tsx"
 import { BackgroundFold } from "./background-fold.tsx"
 import { TurnEnd } from "./turn-end.tsx"
 import { TurnWork } from "./turn-work.tsx"
@@ -84,6 +85,7 @@ export function TranscriptView({
     list: save.list,
   })
   const shownRange = useShownRangeStore()
+  const container = useRef<HTMLDivElement>(null)
   const rowIds = useMemo(() => shown.map((row) => row.id), [shown])
   const targetIndex = useScrollToJumpTarget({
     sessionId,
@@ -105,7 +107,7 @@ export function TranscriptView({
     return <TranscriptEmpty>No messages yet. Write to the agent below.</TranscriptEmpty>
 
   return (
-    <div className="iv-transcript">
+    <div ref={container} className="iv-transcript">
       <Virtuoso
         ref={save.listRef}
         scrollerRef={scrollerRef}
@@ -139,6 +141,7 @@ export function TranscriptView({
         range={shownRange}
         firstIndex={firstIndex}
       />
+      <SelectionActions sessionId={sessionId} container={container} />
     </div>
   )
 }

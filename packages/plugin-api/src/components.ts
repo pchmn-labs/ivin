@@ -85,6 +85,8 @@ export type IconName =
   | "download"
   | "restart"
   | "external-link"
+  | "pin"
+  | "quote"
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger"
 export type ButtonSize = "sm" | "md"
@@ -101,6 +103,8 @@ export interface ButtonProps {
   readonly "aria-pressed"?: boolean
   readonly "aria-expanded"?: boolean
   readonly "data-testid"?: string
+  // -1 leaves it out of the Tab order, for a control whose keys reach it another way.
+  readonly tabIndex?: number
 }
 
 export interface IconButtonProps {

@@ -10,7 +10,12 @@ export function TranscriptRow({ sessionId, id }: { sessionId: string; id: string
 
   return (
     <div className="iv-transcript__column" data-row-id={id}>
-      <div className="iv-transcript__item" data-testid="transcript-item" data-type={item.type}>
+      <div
+        className="iv-transcript__item"
+        data-testid="transcript-item"
+        data-type={item.type}
+        data-item-id={id}
+      >
         <ItemSlot item={item} sessionId={sessionId} />
       </div>
     </div>
