@@ -19,7 +19,7 @@
     to bottom,
     color-mix(in srgb, var(--iv-bg) 50%, transparent),
     var(--iv-bg) var(--iv-space-2),
-    var(--iv-bg) calc(100% - var(--iv-space-6)),
+    var(--iv-bg) calc(100% - var(--iv-space-2)),
     transparent
   );
 }
@@ -36,11 +36,20 @@
 }
 
 .iv-transcript__footer {
-  min-height: var(--iv-space-8);
+  min-height: var(--iv-space-3);
 }
 
 .iv-transcript__item {
   padding: var(--iv-space-2) 0;
+}
+
+/* The row of actions below already spaces it from the next row. */
+.iv-transcript__item:has(> .iv-message-actions) {
+  padding-bottom: 0;
+}
+
+.iv-transcript__item:has(> .iv-message-actions[data-role="assistant"]) {
+  padding-bottom: var(--iv-space-1);
 }
 
 /* As tall as the folded working folder line it stands for. */
@@ -60,7 +69,7 @@
 
 /* Holds the room the answer's row of actions takes once the turn ends, so the answer does not move up then. */
 .iv-transcript__item--turn[data-live] {
-  padding-bottom: calc(var(--iv-control-md) + var(--iv-space-half));
+  padding-bottom: calc(var(--iv-control-xs) + var(--iv-space-half) - var(--iv-space-1));
 }
 
 /* A plugin may render nothing for an item; Virtuoso breaks on zero-height rows. */

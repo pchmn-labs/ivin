@@ -11,10 +11,10 @@ import { fromEnd, message, scroller, userMessage } from "../test-items.ts"
 import { TranscriptView } from "./transcript-view.tsx"
 
 // Turn t is question 2t and its answer 2t + 1; 45 turns fill more than one page.
-const turns = (count = 45) =>
+const turns = (count = 45, extra = "") =>
   Array.from({ length: count }, (_, t) => [
     userMessage(2 * t),
-    message(2 * t + 1, `answer ${2 * t}`),
+    message(2 * t + 1, `answer ${2 * t}${extra}`),
   ]).flat()
 
 function KeptTranscript() {
@@ -99,7 +99,9 @@ test("the lit mark stays on the message at the top when an older page loads abov
     const row = [...scroller().querySelectorAll("[data-index]")].find(
       (element) => element.getBoundingClientRect().bottom > top,
     )
-    return row?.textContent?.match(/(?:question|answer) \d+/)?.[0].replace("answer", "question")
+    return (row as HTMLElement | undefined)?.innerText
+      .match(/(?:question|answer) \d+/)?.[0]
+      .replace("answer", "question")
   }
   await expect.poll(atTop).toBeDefined()
   await expect.poll(() => litMark() === atTop()).toBe(true)
@@ -123,7 +125,7 @@ test("a jump whose page fails to load says so beside the column and leaves the t
 
 test("a jump while the agent streams an answer keeps the transcript on the message", async () => {
   const server = makeFakeServer()
-  server.seedItems("s1", turns(7))
+  server.seedItems("s1", turns(7, "\n\nmore"))
   await render(view(server))
   await expect.poll(() => marks().all().length).toBe(7)
 

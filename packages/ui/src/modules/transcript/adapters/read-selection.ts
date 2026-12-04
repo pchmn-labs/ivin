@@ -44,5 +44,7 @@ const coveredText = (range: Range, element: Element) => {
     part.setStart(range.startContainer, range.startOffset)
   if (range.compareBoundaryPoints(Range.END_TO_END, part) < 0)
     part.setEnd(range.endContainer, range.endOffset)
-  return part.toString()
+  const contents = part.cloneContents()
+  for (const time of contents.querySelectorAll(".iv-message-actions__time")) time.remove()
+  return contents.textContent ?? ""
 }

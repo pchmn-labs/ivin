@@ -1,10 +1,20 @@
 .iv-message-actions {
   display: flex;
   gap: var(--iv-space-half);
-  height: var(--iv-control-md);
+  height: var(--iv-control-xs);
   margin-top: var(--iv-space-half);
   opacity: 0;
   transition: opacity var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-message-actions__time {
+  align-self: center;
+  padding: 0 var(--iv-space-2);
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+  font-variant-numeric: tabular-nums;
+  /* A selection across messages would otherwise copy the times into its text. */
+  user-select: none;
 }
 
 .iv-message-actions[data-role="user"] {
@@ -14,12 +24,13 @@
 .iv-transcript__item:hover > .iv-message-actions,
 .iv-transcript__item:focus-within > .iv-message-actions,
 .iv-message-actions:focus-within,
-.iv-message-actions:has([aria-expanded="true"]),
-.iv-message-actions[data-at-rest] {
+.iv-message-actions:has([aria-expanded="true"]) {
   opacity: 1;
 }
 
 .iv-message-actions .iv-button {
+  width: var(--iv-control-xs);
+  height: var(--iv-control-xs);
   color: var(--iv-text-faint);
 }
 
