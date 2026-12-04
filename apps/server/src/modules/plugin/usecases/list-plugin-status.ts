@@ -4,7 +4,7 @@ import { readManifest } from "../rules/manifest.ts"
 import { BuiltinPlugins } from "./builtin-plugins.ts"
 import { PluginHost } from "./plugin-host.ts"
 import { disabledPlugins } from "./plugin-switches.ts"
-import { sourcedPluginFolders } from "./project-plugins.ts"
+import { resolveProjectPlugins, sourcedPluginFolders } from "./project-plugins.ts"
 import { ServerHalves } from "./server-halves.ts"
 import { UserPlugins } from "./user-plugins.ts"
 
@@ -62,6 +62,18 @@ export const listPluginStatus = Effect.gen(function* () {
       ui: builtin.ui === null ? "none" : "active",
       server: serverState,
     })
+  }
+  for (const { refused } of yield* resolveProjectPlugins) {
+    for (const { id, name, reason } of refused) {
+      statuses.push({
+        id,
+        name,
+        source: "project",
+        ui: "disabled",
+        server: "disabled",
+        refusal: reason,
+      })
+    }
   }
   return statuses
 })

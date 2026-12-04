@@ -26,6 +26,7 @@ const HEALTH_TEXT: Record<PluginHealth, string> = {
   active: "Active",
   failed: "Failed",
   disabled: "Disabled",
+  refused: "Refused",
 }
 
 function PluginLog({ id }: { id: string }) {
@@ -56,22 +57,29 @@ function NeedsYouCard({ status }: { status: PluginStatus }) {
       <Text size="sm" tone="muted">
         {SOURCE_TEXT[status.source]} · {halvesText(status)}
       </Text>
+      {status.refusal !== undefined && (
+        <Text size="sm" tone="muted">
+          {status.refusal}. Change the id in its package.json to run it.
+        </Text>
+      )}
       {health === "disabled" && (
         <Text size="sm" tone="muted">
           Turn it back on with ivin plugin enable {status.id}.
         </Text>
       )}
-      <div>
-        <Button
-          size="sm"
-          variant="ghost"
-          aria-label={`${logOpen ? "Hide" : "Show"} the log of ${status.name}`}
-          aria-expanded={logOpen}
-          onClick={() => setLogOpen(!logOpen)}
-        >
-          {logOpen ? "Hide log" : "Show log"}
-        </Button>
-      </div>
+      {status.refusal === undefined && (
+        <div>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label={`${logOpen ? "Hide" : "Show"} the log of ${status.name}`}
+            aria-expanded={logOpen}
+            onClick={() => setLogOpen(!logOpen)}
+          >
+            {logOpen ? "Hide log" : "Show log"}
+          </Button>
+        </div>
+      )}
       {logOpen && <PluginLog id={status.id} />}
     </li>
   )

@@ -9,6 +9,7 @@ import {
   projectPluginKey,
   projectPluginsRoot,
 } from "../rules/project-plugin-trust.ts"
+import { BuiltinPlugins } from "./builtin-plugins.ts"
 import { ProjectPluginLock } from "./project-plugin-lock.ts"
 import { PluginProjects } from "./plugin-projects.ts"
 import { PluginSwitches } from "./plugin-switches.ts"
@@ -23,12 +24,20 @@ export interface ResolvedProjectPlugin {
   readonly run: PluginFolder | null
 }
 
+export interface RefusedProjectPlugin {
+  readonly id: string
+  readonly name: string
+  readonly reason: string
+}
+
 export interface ResolvedProject {
   readonly project: string
   readonly fullTrust: boolean
   readonly plugins: ReadonlyArray<ResolvedProjectPlugin>
   // Folders whose manifest cannot be read: nothing runs, the load reports why.
   readonly unreadable: ReadonlyArray<PluginFolder>
+  // Plugins that declare the id of a built-in or user plugin: nothing runs, whatever the trust.
+  readonly refused: ReadonlyArray<RefusedProjectPlugin>
   readonly changes: ReadonlyArray<ProjectPluginChange>
 }
 
@@ -41,6 +50,24 @@ const trustedVersionOf = (plugins: UserPluginsService, hash: string) =>
 
 const manifestOf = (files: PluginTree) => files.get("package.json")?.text ?? null
 
+// The ids a project plugin cannot take, with why.
+const takenIds = Effect.gen(function* () {
+  const taken = new Map<string, string>()
+  const idOf = (manifest: string | null) => {
+    const reading = readManifest(manifest)
+    return reading.kind === "valid" ? reading.manifest.id : null
+  }
+  for (const builtin of (yield* BuiltinPlugins)?.plugins ?? []) {
+    const id = idOf(builtin.manifest)
+    if (id !== null) taken.set(id, `Uses the id of the built-in plugin "${id}"`)
+  }
+  for (const folder of yield* (yield* UserPlugins)!.folders) {
+    const id = idOf(folder.manifest)
+    if (id !== null) taken.set(id, `Uses the id of the user plugin "${id}"`)
+  }
+  return taken
+})
+
 const resolveProject = (project: string, seenOnAdopt: boolean) =>
   Effect.gen(function* () {
     const plugins = (yield* UserPlugins)!
@@ -49,6 +76,8 @@ const resolveProject = (project: string, seenOnAdopt: boolean) =>
     const fullTrust = yield* store.fullTrust(project)
     const resolved: ResolvedProjectPlugin[] = []
     const unreadable: PluginFolder[] = []
+    const refused: RefusedProjectPlugin[] = []
+    const taken = yield* takenIds
     let adopted = false
     for (const folder of yield* plugins.foldersIn(projectPluginsRoot(project))) {
       const key = projectPluginKey(project, folder.name)
@@ -58,6 +87,12 @@ const resolveProject = (project: string, seenOnAdopt: boolean) =>
         continue
       }
       const { id, name, server, permissions } = reading.manifest
+      // Before trust is decided: full trust adopts a plugin with no permissions without a question.
+      const refusal = taken.get(id)
+      if (refusal !== undefined) {
+        refused.push({ id, name, reason: refusal })
+        continue
+      }
       const tree = yield* plugins.readTree(folder.path)
       if (tree === null) continue
       const declared = permissionList(permissions)
@@ -124,6 +159,7 @@ const resolveProject = (project: string, seenOnAdopt: boolean) =>
       fullTrust,
       plugins: resolved,
       unreadable,
+      refused,
       changes: yield* store.changes(project),
     } satisfies ResolvedProject
   })

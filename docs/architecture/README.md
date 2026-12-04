@@ -287,7 +287,7 @@ A project plugin lives inside the agent's working directory, so an agent allowed
 
 - **State.** SQLite holds, per project and plugin id, the trusted hash (`project_plugin_trust`), the project's full trust (`project_plugin_full_trust`) and the changes that ran under full trust (`project_plugin_changes`). A copy of each trusted version's files is kept in `~/.ivin/cache/plugin-trust/<hash>/`.
 - **What runs.** Never trusted: it does not run. The files on disk match the trusted hash: they run. They differ: the copy of the trusted version runs and `plugin.projectPlugins` reports the plugin as changed, with its files (A, M, D) and a unified diff. Under full trust the files on disk run and the change is recorded. The hash is the compile cache's, without the compile version.
-- **Where.** `plugin/usecases/project-plugins.ts` reconciles each trusted project's `.ivin/plugins/` and gives every consumer (the window's list, the plugin host, status, reload) the folders to run; a project plugin replaces a user or built-in plugin with the same id. The window loads them for every trusted project, not only the open one.
+- **Where.** `plugin/usecases/project-plugins.ts` reconciles each trusted project's `.ivin/plugins/` and gives every consumer (the window's list, the plugin host, status, reload) the folders to run; a project plugin whose id is a built-in or user plugin's is refused, under any trust level, before trust is decided: it does not run, and `plugin.status` lists it with a `refusal` (`Uses the id of the built-in plugin "github"`). Two trusted projects declaring one id is allowed (two worktrees of a repository); the later one wins. The window loads them for every trusted project, not only the open one.
 - **Asking.** The window shows an action sheet above the composer for the open project's plugin that waits ("Trust this version", "Trust all changes", "Review"), a neutral sheet for a change that ran under full trust, and a Plugins page in the settings with each project's full trust switch, its waiting plugins and its recent changes. `plugin.trust` takes the hash the user saw and fails with `PluginContentChanged` when the files changed since.
 
 ### Loading
@@ -311,7 +311,9 @@ What is contained, and by what:
 |---|---|
 | Server half throws, or rejects a promise | caught in the plugin host, logged against the plugin, handler skipped |
 | Server half loops or blocks | the host misses the server's heartbeat; the server kills it, restarts it, and disables the plugin whose handler was running |
-| Server half crashes the host | same restart; sessions and agents are untouched, they live in the server |
+| Server half crashes the host | same restart; sessions and agents are untouched, they live in the server. A stop with no plugin to blame restarts after 1 s, then 2 s, doubling up to 60 s (back to 1 s once the host has stayed up 60 s), and never gives up |
+| Server half's `activate` never settles | after 15 s it is deactivated, marked failed (`Did not finish activating within 15 s`) and disabled; the plugins after it activate and queued reloads run |
+| A command or `ctx.fetch` never answers | the call fails after 60 s; the plugin stays active |
 | Plugin fails to activate | marked failed and logged once; a user plugin that replaces a built-in leaves the built-in active, and stays off until its bundle changes or the window reloads |
 | UI contribution throws while rendering | its own error boundary shows "plugin `prs` failed — see `ivin plugin logs prs`" in place of the slot, and the error is written to the plugin's log |
 | UI editor extension is invalid, or a file icon function throws | the extension is checked once with `EditorState.create` when the plugin adds it, and each icon function is wrapped; the faulty one is turned off and reported to the plugin's log, and files open and icons draw without it |
@@ -323,7 +325,7 @@ What is contained, and by what:
 
 When the window stops answering, main works out which plugins to blame from the activations the window reports (`activating`, `activated`): those that never finished activating, else those activated or reloaded in the 10 s before, else none. It adds them to `~/.ivin/disabled-plugins.json`, reloads the window (at most three times a minute) and the window says which plugins it came back without.
 
-`ivin plugin disable <id>` and `ivin plugin enable <id>` (`plugin.setEnabled`) write the same file, a JSON array of ids read fresh at each listing. A disabled plugin loads neither half, is removed from the running window and plugin host, and shows as disabled in `ivin plugin list`; the CLI talks to the server, so it works with the window unusable.
+`ivin plugin disable <id>` and `ivin plugin enable <id>` (`plugin.setEnabled`) write the same file, a JSON array of ids read fresh at each listing. The plugin host writes to it too when it disables a plugin (blocking, crashing, an `activate` past its time limit), so the plugin stays off after a server restart or a change to its files, until the user enables it. A disabled plugin loads neither half, is removed from the running window and plugin host, and shows as disabled in `ivin plugin list`; the CLI talks to the server, so it works with the window unusable.
 
 `console` output and errors are captured per plugin and readable through `ivin plugin logs <id>`, so the agent that wrote the plugin can debug it.
 

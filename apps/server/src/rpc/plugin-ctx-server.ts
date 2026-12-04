@@ -5,7 +5,10 @@ import { DatabaseSync } from "node:sqlite"
 import { layerChildPluginHost } from "../modules/plugin/adapters/child-plugin-host.ts"
 import { layerFsBuiltinPlugins } from "../modules/plugin/adapters/fs-builtin-plugins.ts"
 import { layerFsUserPlugins } from "../modules/plugin/adapters/fs-user-plugins.ts"
-import { runPluginHost } from "../modules/plugin/usecases/run-plugin-host.ts"
+import {
+  defaultPluginHostTimings,
+  runPluginHost,
+} from "../modules/plugin/usecases/run-plugin-host.ts"
 import { runMigrations } from "../shared/adapters/migrations.ts"
 import { makeClient, serverLayer } from "./test-server.ts"
 import { type Client } from "./plugin-test-server.ts"
@@ -47,10 +50,10 @@ export const withPluginServer = <A, E>(
     Effect.gen(function* () {
       yield* Effect.forkScoped(
         runPluginHost({
+          ...defaultPluginHostTimings,
           heartbeatEvery: Duration.millis(100),
           heartbeatTimeout: Duration.seconds(5),
           restartDelay: Duration.millis(10),
-          maxActivations: 50,
         }),
       )
       const client = yield* makeClient()

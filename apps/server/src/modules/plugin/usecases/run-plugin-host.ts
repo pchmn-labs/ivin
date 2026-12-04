@@ -1,10 +1,10 @@
-import { Duration, Effect, Queue, Stream } from "effect"
+import { Clock, Duration, Effect, Queue, Stream } from "effect"
 import { readManifest } from "../rules/manifest.ts"
 import { NO_PERMISSIONS, type Permissions } from "../rules/permissions.ts"
 import { BuiltinPlugins, type BuiltinPlugin } from "./builtin-plugins.ts"
 import { PluginHost, type RunningPluginHost } from "./plugin-host.ts"
 import { PluginReloads, builtinKey, builtinKeyId, type ReloadRequest } from "./plugin-reloads.ts"
-import { disabledPlugins } from "./plugin-switches.ts"
+import { PluginSwitches, disabledPlugins } from "./plugin-switches.ts"
 import { pluginFolders } from "./project-plugins.ts"
 import { reportPluginFailure } from "./report-plugin-failure.ts"
 import { serveHost } from "./serve-host.ts"
@@ -15,6 +15,12 @@ export interface PluginHostTimings {
   readonly heartbeatEvery: Duration.Input
   readonly heartbeatTimeout: Duration.Input
   readonly restartDelay: Duration.Input
+  readonly maxRestartDelay: Duration.Input
+  // A host that stayed up this long starts the next restart delay over.
+  readonly stableAfter: Duration.Input
+  readonly activateLimit: Duration.Input
+  // For a command a plugin runs and for a `ctx.fetch`.
+  readonly callLimit: Duration.Input
   // Activations after which an idle host is replaced: each one leaves an old module in its memory.
   readonly maxActivations: number
 }
@@ -23,6 +29,10 @@ export const defaultPluginHostTimings: PluginHostTimings = {
   heartbeatEvery: Duration.seconds(1),
   heartbeatTimeout: Duration.seconds(5),
   restartDelay: Duration.seconds(1),
+  maxRestartDelay: Duration.seconds(60),
+  stableAfter: Duration.seconds(60),
+  activateLimit: Duration.seconds(15),
+  callLimit: Duration.seconds(60),
   maxActivations: 50,
 }
 
@@ -72,6 +82,12 @@ const compileHalf = (
         Effect.succeed<Compiled>({ kind: "failed", id, reason }),
       ),
     )
+  })
+
+const keepDisabled = (id: string) =>
+  Effect.gen(function* () {
+    const switches = yield* PluginSwitches
+    if (switches !== null && !switches.safe) yield* switches.setEnabled(id, false)
   })
 
 const heartbeat = (host: RunningPluginHost, timings: PluginHostTimings) =>
@@ -186,19 +202,37 @@ const runOnce = (
     const served = yield* serveHost(host, {
       order: () => [...registry.files.keys()],
       permissions: (id) => registry.permissions.get(id) ?? NO_PERMISSIONS,
+      callLimit: timings.callLimit,
     })
     let activations = 0
     const activate = (half: ServerHalf) =>
       Effect.gen(function* () {
-        const failure = yield* host.activate(half).pipe(
+        const outcome = yield* host.activate(half).pipe(
           Effect.as(null),
           Effect.catchTag("PluginActivateFailed", ({ reason }) => Effect.succeed(reason)),
+          Effect.timeoutOption(timings.activateLimit),
         )
-        if (failure === null) yield* states.set(half.id, "active")
-        else {
-          yield* states.set(half.id, "failed")
-          yield* reportPluginFailure(half.id, `Its server half failed to activate: ${failure}`)
+        if (outcome._tag === "Some" && outcome.value === null) {
+          yield* states.set(half.id, "active")
+          return
         }
+        yield* states.set(half.id, "failed")
+        if (outcome._tag === "Some") {
+          yield* reportPluginFailure(
+            half.id,
+            `Its server half failed to activate: ${outcome.value}`,
+          )
+          return
+        }
+        // Still pending in the host: stop it, and keep it off until the user enables it.
+        yield* host.deactivate(half.id).pipe(Effect.timeoutOption(timings.activateLimit))
+        yield* served.forget(half.id)
+        registry.disabled.add(half.id)
+        yield* keepDisabled(half.id)
+        yield* reportPluginFailure(
+          half.id,
+          `Disabled: Did not finish activating within ${seconds(timings.activateLimit)} s`,
+        )
       })
     const activation = Effect.gen(function* () {
       // A half that failed to activate stays failed until its files change or the server restarts.
@@ -293,6 +327,7 @@ export const runPluginHost = (timings: PluginHostTimings = defaultPluginHostTimi
         yield* reportPluginFailure(compiled.id, compiled.reason)
       }
     }
+    let delay = Duration.toMillis(Duration.fromInputUnsafe(timings.restartDelay))
     while (true) {
       const runnable = [...registry.files.keys()].filter((id) => !registry.disabled.has(id))
       if (runnable.length === 0) {
@@ -302,6 +337,7 @@ export const runPluginHost = (timings: PluginHostTimings = defaultPluginHostTimi
         yield* reloads.complete(request.folder)
         continue
       }
+      const startedAt = yield* Clock.currentTimeMillis
       const ending = yield* Effect.scoped(runOnce(registry, pending, timings)).pipe(
         Effect.catchTag("PluginHostNotStarted", ({ reason }) =>
           Effect.logError(`the plugin host did not start: ${reason}`).pipe(
@@ -319,12 +355,24 @@ export const runPluginHost = (timings: PluginHostTimings = defaultPluginHostTimi
         yield* Effect.logWarning(`the plugin host stopped with no plugin to blame: ${cause}`)
       } else {
         registry.disabled.add(culprit)
+        yield* keepDisabled(culprit)
         yield* states.set(culprit, "disabled")
         yield* reportPluginFailure(
           culprit,
           `Disabled for ${ending.kind === "blocked" ? "blocking" : "stopping"} the plugin host: ${cause}.`,
         )
       }
-      yield* Effect.sleep(timings.restartDelay)
+      const base = Duration.toMillis(Duration.fromInputUnsafe(timings.restartDelay))
+      const stable = Duration.toMillis(Duration.fromInputUnsafe(timings.stableAfter))
+      if ((yield* Clock.currentTimeMillis) - startedAt >= stable) delay = base
+      yield* Effect.sleep(delay)
+      // A restart that blames a plugin is unchanged; one with no culprit waits twice as long next time.
+      delay =
+        culprit === null
+          ? Math.min(
+              delay * 2,
+              Duration.toMillis(Duration.fromInputUnsafe(timings.maxRestartDelay)),
+            )
+          : base
     }
   })
