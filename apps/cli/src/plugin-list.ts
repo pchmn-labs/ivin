@@ -8,7 +8,7 @@ export const pluginList: Command = {
     "List the plugins, where each comes from, and whether each half is active, failed or disabled",
   usage: "ivin plugin list",
   description:
-    "Prints one line per plugin: the ones ivin ships (builtin), those in ~/.ivin/plugins/ (user) and those a trusted project ships (project), with the state of its UI half and of its server half: active, failed, disabled (turned off with `ivin plugin disable`, the plugin host stopped running it, or there is none), or none when the plugin has no such half. `ivin plugin logs <id>` says why a half failed or was disabled.",
+    "Prints one line per plugin: the ones ivin ships (builtin), those in ~/.ivin/plugins/ (user) and those a trusted project ships (project), with the state of its UI half and of its server half: active, failed, disabled (turned off with `ivin plugin disable`, the plugin host stopped running it, or there is none), or none when the plugin has no such half. A server half is followed by the worker of the plugin host it runs in: builtin, or shared for the user and project plugins. `ivin plugin logs <id>` says why a half failed or was disabled.",
   options: {},
   maxArguments: 0,
   run: () =>
@@ -23,8 +23,8 @@ export const pluginList: Command = {
             ? "No plugin."
             : plugins
                 .map(
-                  ({ id, source, ui, server }) =>
-                    `${id.padEnd(width)}  ${source.padEnd(7)}  ui: ${ui}  server: ${server}`,
+                  ({ id, source, ui, server, group }) =>
+                    `${id.padEnd(width)}  ${source.padEnd(7)}  ui: ${ui}  server: ${server}${group === undefined ? "" : ` (${group})`}`,
                 )
                 .join("\n"),
         json: { plugins },

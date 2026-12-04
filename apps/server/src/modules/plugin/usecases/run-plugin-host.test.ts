@@ -1,6 +1,12 @@
-import { PluginActivateFailed, type HostLog } from "@ivin/contracts/plugin"
+import {
+  PluginActivateFailed,
+  type HostGroupStopped,
+  type HostLog,
+  type PluginGroup,
+} from "@ivin/contracts/plugin"
 import { Deferred, Duration, Effect, Fiber, Layer, Queue, Stream } from "effect"
 import { expect, test } from "vitest"
+import { BuiltinPlugins } from "./builtin-plugins.ts"
 import { PluginSwitches, type PluginSwitchesService } from "./plugin-switches.ts"
 import { PluginHost, type RunningPluginHost } from "./plugin-host.ts"
 import { layerPluginStubs } from "./plugin-stubs.ts"
@@ -16,18 +22,30 @@ const timings = {
   maxRestartDelay: Duration.millis(40),
   stableAfter: Duration.seconds(60),
   activateLimit: Duration.millis(60),
+  stopLimit: Duration.millis(40),
   callLimit: Duration.seconds(60),
   maxActivations: 50,
 }
 
-type Behaviour = "hangs" | "ok" | "blocks" | "blocks-later" | "blocks-unknown" | "exits" | "throws"
+type Behaviour =
+  | "hangs"
+  | "ok"
+  | "blocks"
+  | "blocks-later"
+  | "blocks-unknown"
+  | "blocks-unstoppable"
+  | "exits"
+  | "throws"
 
-// Each plugin's server half behaves as its id says; a launch is one host process.
-const setup = (behaviours: Record<string, Behaviour>) => {
+// Each plugin's server half behaves as its id says. `launches` holds one list of active plugins per worker started.
+const setup = (behaviours: Record<string, Behaviour>, builtins: Record<string, Behaviour> = {}) => {
+  const all = { ...builtins, ...behaviours }
   const events: string[] = []
   const logs: string[] = []
   const launches: string[][] = []
   const launchTimes: number[] = []
+  const workerGroups: PluginGroup[] = []
+  const hosts = { launched: 0 }
   const versions: Record<string, number> = {}
   const failing = new Set<string>()
   const folders = Object.keys(behaviours).map((name) => ({
@@ -35,6 +53,15 @@ const setup = (behaviours: Record<string, Behaviour>) => {
     path: `/plugins/${name}`,
     manifest: JSON.stringify({ ivin: { id: name, server: "src/server.ts" } }),
   }))
+  const builtinPlugins = {
+    plugins: Object.keys(builtins).map((id) => ({
+      id,
+      manifest: JSON.stringify({ ivin: { id, server: "src/server.ts" } }),
+      ui: null,
+      server: `${id}.mjs`,
+    })),
+    bundlePath: (name: string) => `/builtin/${name}`,
+  }
   const userPlugins: UserPluginsService = {
     folders: Effect.sync(() => [...folders]),
     compile: ({ id }) =>
@@ -56,43 +83,66 @@ const setup = (behaviours: Record<string, Behaviour>) => {
   }
   const launcher = {
     launch: Effect.gen(function* () {
-      const active: string[] = []
-      launches.push(active)
-      launchTimes.push(Date.now())
-      const exited = yield* Deferred.make<{ reason: string; culprit: string | null }>()
+      hosts.launched++
+      const exited = yield* Deferred.make<{ reason: string }>()
       const out = yield* Queue.unbounded<HostLog>()
-      let blocked = false
-      let culprit: string | null = null
+      const stops = yield* Queue.unbounded<HostGroupStopped>()
+      const workers = new Map<
+        PluginGroup,
+        { active: string[]; blocked: boolean; culprit: string | null; stoppable: boolean }
+      >()
+      const workerOf = (group: PluginGroup) => {
+        const running = workers.get(group)
+        if (running !== undefined) return running
+        const started = { active: [], blocked: false, culprit: null, stoppable: true }
+        workers.set(group, started)
+        launches.push(started.active)
+        launchTimes.push(Date.now())
+        workerGroups.push(group)
+        return started
+      }
       const host: RunningPluginHost = {
-        activate: ({ id, file }) =>
+        activate: ({ id, file, group }) =>
           Effect.gen(function* () {
             events.push(`activate ${file}`)
-            const behaviour = behaviours[id]
-            if (behaviour === "blocks") {
-              blocked = true
-              culprit = id
+            const worker = workerOf(group)
+            const behaviour = all[id]
+            if (behaviour === "blocks" || behaviour === "blocks-unstoppable") {
+              worker.blocked = true
+              worker.culprit = id
+              worker.stoppable = behaviour === "blocks"
               return yield* Effect.never
             }
             if (behaviour === "hangs") return yield* Effect.never
             if (behaviour === "exits") {
-              yield* Deferred.succeed(exited, { reason: "exited with code 1", culprit: id })
+              workers.delete(group)
+              yield* Queue.offer(stops, { group, culprit: id, reason: "exited with code 1" })
               return yield* Effect.never
             }
             if (behaviour === "throws") return yield* new PluginActivateFailed({ reason: "boom" })
-            active.push(id)
-            // Blocks once activated: the host's worker is stuck in a later call of this plugin, or in code no plugin owns.
+            worker.active.push(id)
+            // Blocks once activated: the worker is stuck in a later call of this plugin, or in code no plugin owns.
             if (behaviour === "blocks-later")
-              setTimeout(() => ((blocked = true), (culprit = id)), 5)
-            if (behaviour === "blocks-unknown") setTimeout(() => (blocked = true), 5)
+              setTimeout(() => ((worker.blocked = true), (worker.culprit = id)), 5)
+            if (behaviour === "blocks-unknown") setTimeout(() => (worker.blocked = true), 5)
             yield* Queue.offer(out, { id, line: "activated" })
           }),
         deactivate: (id) => Effect.sync(() => void events.push(`deactivate ${id}`)),
-        ping: Effect.suspend(() => (blocked ? Effect.never : Effect.void)),
+        ping: (group) =>
+          Effect.suspend(() => (workers.get(group)?.blocked ? Effect.never : Effect.void)),
         logs: Stream.fromQueue(out),
         calls: Stream.empty,
         reply: () => Effect.void,
         dispatch: () => Effect.succeed(null),
-        culprit: Effect.sync(() => culprit),
+        culprit: (group) => Effect.sync(() => workers.get(group)?.culprit ?? null),
+        restartGroup: (group) =>
+          Effect.suspend(() => {
+            events.push(`restart ${group}`)
+            if (workers.get(group)?.stoppable === false) return Effect.never
+            workers.delete(group)
+            return Effect.void
+          }),
+        stopped: Stream.fromQueue(stops),
         exited: Deferred.await(exited),
       }
       return host
@@ -115,6 +165,9 @@ const setup = (behaviours: Record<string, Behaviour>) => {
     logs,
     launches,
     launchTimes,
+    workerGroups,
+    hosts,
+    builtinPlugins,
     userPlugins,
     launcher,
   }
@@ -142,6 +195,7 @@ const run = <A>(
           layerPluginStubs,
           layerPluginReloads,
           Layer.succeed(UserPlugins)(fixture.userPlugins),
+          Layer.succeed(BuiltinPlugins)(fixture.builtinPlugins),
           Layer.succeed(PluginHost)(fixture.launcher),
           Layer.succeed(PluginSwitches)(fixture.switches),
         ),
@@ -182,7 +236,7 @@ test("a half whose activate fails is marked failed and logged once, and the othe
   expect(fixture.launches).toHaveLength(1)
 })
 
-test("a half that blocks the host is disabled, and the host restarts with the others active", async () => {
+test("a half that blocks its worker is disabled, and the worker is replaced with the others active", async () => {
   const fixture = setup({ first: "ok", loops: "blocks", last: "ok" })
   await run(fixture, (halves) =>
     Effect.gen(function* () {
@@ -194,9 +248,57 @@ test("a half that blocks the host is disabled, and the host restarts with the ot
   )
   expect(fixture.launches[1]).toEqual(["first", "last"])
   expect(fixture.logs.some((line) => /^loops: .*Disabled for blocking/.test(line))).toBe(true)
+  expect(fixture.hosts.launched).toBe(1)
 })
 
-test("a half that blocks the host after its activate returned is disabled, and the host restarts with the others active", async () => {
+test("a user plugin that blocks leaves the built-in plugins' worker running", async () => {
+  const fixture = setup({ loops: "blocks", fine: "ok" }, { core: "ok" })
+  await run(fixture, (halves) =>
+    Effect.gen(function* () {
+      yield* until(() => fixture.launches[2]?.includes("fine") === true)
+      expect(yield* halves.get("loops")).toBe("disabled")
+      expect(yield* halves.get("core")).toBe("active")
+    }),
+  )
+  expect(fixture.events.filter((event) => event === "activate /builtin/core.mjs")).toHaveLength(1)
+  expect(fixture.events).not.toContain("restart builtin")
+  expect(fixture.workerGroups).toEqual(["builtin", "shared", "shared"])
+  expect(fixture.hosts.launched).toBe(1)
+})
+
+test("a user plugin that makes its worker stop leaves the built-in plugins' worker running", async () => {
+  const fixture = setup({ quits: "exits", fine: "ok" }, { core: "ok" })
+  await run(fixture, (halves) =>
+    Effect.gen(function* () {
+      yield* until(() => fixture.launches.at(-1)?.includes("fine") === true)
+      expect(yield* halves.get("quits")).toBe("disabled")
+    }),
+  )
+  expect(fixture.logs.some((line) => /^quits: .*Disabled for stopping/.test(line))).toBe(true)
+  expect(fixture.events.filter((event) => event === "activate /builtin/core.mjs")).toHaveLength(1)
+  expect(fixture.hosts.launched).toBe(1)
+})
+
+test("a worker that does not stop when asked gets the whole host restarted, and its culprit disabled", async () => {
+  const fixture = setup({ stuck: "blocks-unstoppable", fine: "ok" }, { core: "ok" })
+  await run(fixture, (halves) =>
+    Effect.gen(function* () {
+      yield* until(() => fixture.hosts.launched === 2 && fixture.launches.at(-1)?.[0] === "fine")
+      expect(yield* halves.get("stuck")).toBe("disabled")
+      expect(yield* halves.get("core")).toBe("active")
+    }),
+  )
+  expect(fixture.events.filter((event) => event === "activate /builtin/core.mjs")).toHaveLength(2)
+  expect([...fixture.persisted]).toEqual(["stuck"])
+})
+
+test("with no user plugin that has a server half, one worker runs", async () => {
+  const fixture = setup({}, { core: "ok", other: "ok" })
+  await run(fixture, () => until(() => fixture.launches[0]?.length === 2))
+  expect(fixture.workerGroups).toEqual(["builtin"])
+})
+
+test("a half that blocks its worker after its activate returned is disabled, and the worker is replaced with the others active", async () => {
   const fixture = setup({ first: "ok", later: "blocks-later", last: "ok" })
   await run(fixture, (halves) =>
     Effect.gen(function* () {
@@ -209,7 +311,7 @@ test("a half that blocks the host after its activate returned is disabled, and t
   expect(fixture.logs.some((line) => /^later: .*Disabled for blocking/.test(line))).toBe(true)
 })
 
-test("a block with no plugin to blame disables nobody, and the host restarts", async () => {
+test("a block with no plugin to blame disables nobody, and the worker is replaced", async () => {
   const fixture = setup({ first: "ok", unknown: "blocks-unknown" })
   await run(fixture, (halves) =>
     Effect.gen(function* () {
@@ -221,7 +323,7 @@ test("a block with no plugin to blame disables nobody, and the host restarts", a
   expect(fixture.logs.some((line) => line.includes("Disabled"))).toBe(false)
 })
 
-test("a half that makes the host exit is disabled, and the others come back active", async () => {
+test("a half that makes its worker stop is disabled, and the others come back active", async () => {
   const fixture = setup({ first: "ok", quits: "exits", last: "ok" })
   await run(fixture, (halves) =>
     Effect.gen(function* () {
@@ -234,16 +336,16 @@ test("a half that makes the host exit is disabled, and the others come back acti
   )
 })
 
-test("a half that failed to activate is not activated again when the host restarts", async () => {
-  const fixture = setup({ bad: "throws", loops: "blocks" })
-  await run(fixture, () => until(() => fixture.launches.length >= 2))
+test("a half that failed to activate is not activated again when its worker is replaced", async () => {
+  const fixture = setup({ bad: "throws", loops: "blocks", fine: "ok" })
+  await run(fixture, () => until(() => fixture.launches[1]?.includes("fine") === true))
   expect(fixture.logs.filter((line) => line.startsWith("bad:"))).toHaveLength(1)
 })
 
 test("no host starts when no plugin has a server half", async () => {
   const fixture = setup({})
   await run(fixture, () => Effect.sleep(Duration.millis(50)))
-  expect(fixture.launches).toHaveLength(0)
+  expect(fixture.hosts.launched).toBe(0)
 })
 
 test("a reload request deactivates the running half and activates the new version", async () => {
@@ -299,7 +401,7 @@ test("the host starts when a reload brings the first server half", async () => {
   await run(fixture, (halves, reloads) =>
     Effect.gen(function* () {
       yield* Effect.sleep(Duration.millis(30))
-      expect(fixture.launches).toHaveLength(0)
+      expect(fixture.hosts.launched).toBe(0)
       fixture.folders.push(folder)
       yield* reloads.request("late")
       yield* until(() => fixture.events.length === 1)
@@ -308,7 +410,7 @@ test("the host starts when a reload brings the first server half", async () => {
   )
 })
 
-test("an idle host is replaced once enough versions have piled up, and the new one runs the current halves", async () => {
+test("an idle worker is replaced once enough versions have piled up, and the new one runs the current halves", async () => {
   const fixture = setup({ a: "ok" })
   await run(
     fixture,
@@ -327,6 +429,7 @@ test("an idle host is replaced once enough versions have piled up, and the new o
     { ...timings, maxActivations: 1 },
   )
   expect(fixture.logs.some((line) => /Disabled/.test(line))).toBe(false)
+  expect(fixture.hosts.launched).toBe(1)
 })
 
 test("a request after a save that left the compiled file as it was swaps nothing, and a forced one does", async () => {
@@ -374,7 +477,7 @@ test("a reload still runs after a half whose activate never settles", async () =
   )
 })
 
-test("a host that stops with no culprit restarts after delays that double up to the cap", async () => {
+test("a worker that stops with no culprit is replaced after delays that double up to the cap", async () => {
   const fixture = setup({ first: "ok", unknown: "blocks-unknown" })
   await run(fixture, () => until(() => fixture.launches.length >= 6))
   const gaps = fixture.launchTimes.slice(1).map((time, i) => time - fixture.launchTimes[i]!)

@@ -142,12 +142,18 @@ export type PluginHalfState = typeof PluginHalfState.Type
 export const PluginSource = Schema.Literals(["builtin", "user", "project"])
 export type PluginSource = typeof PluginSource.Type
 
+// The worker of the plugin host a server half runs in: one for the built-in plugins, one for the user and project plugins.
+export const PluginGroup = Schema.Literals(["builtin", "shared"])
+export type PluginGroup = typeof PluginGroup.Type
+
 export const PluginStatus = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
   source: PluginSource,
   ui: PluginHalfState,
   server: PluginHalfState,
+  // Absent when the plugin has no server half.
+  group: Schema.optional(PluginGroup),
   // Why a project plugin does not run at all: it uses the id of a built-in or user plugin.
   refusal: Schema.optional(Schema.String),
 })
@@ -284,18 +290,33 @@ export const HostDispatch = Schema.Struct({
 })
 export type HostDispatch = typeof HostDispatch.Type
 
+export const HostGroupStopped = Schema.Struct({
+  group: PluginGroup,
+  // The plugin whose code held the worker when it ended, null when none did.
+  culprit: Schema.NullOr(Schema.String),
+  reason: Schema.String,
+})
+export type HostGroupStopped = typeof HostGroupStopped.Type
+
 // Spoken by the server to the plugin host over the host's own port; the host is the RPC server.
 export const PluginHostRpcs = RpcGroup.make(
-  // `file` is the compiled server half in ivin's plugin cache.
+  // `file` is the compiled server half in ivin's plugin cache. The group's worker starts with its first plugin.
   Rpc.make("pluginHost.activate", {
-    payload: { id: Schema.String, file: Schema.String },
+    payload: { id: Schema.String, file: Schema.String, group: PluginGroup },
     error: PluginActivateFailed,
   }),
   Rpc.make("pluginHost.deactivate", { payload: { id: Schema.String } }),
-  // Answered by the plugin worker: it goes unanswered while a plugin blocks it.
-  Rpc.make("pluginHost.ping"),
-  // The plugin whose code holds the blocked worker, null when no `ctx` call or callback of a plugin does.
-  Rpc.make("pluginHost.culprit", { success: Schema.NullOr(Schema.String) }),
+  // Answered by the group's worker: it goes unanswered while a plugin blocks it.
+  Rpc.make("pluginHost.ping", { payload: { group: PluginGroup } }),
+  // The plugin whose code holds the group's worker, null when no `ctx` call or callback of a plugin does.
+  Rpc.make("pluginHost.culprit", {
+    payload: { group: PluginGroup },
+    success: Schema.NullOr(Schema.String),
+  }),
+  // Ends the group's worker; unanswered while the worker is inside a synchronous native call.
+  Rpc.make("pluginHost.restartGroup", { payload: { group: PluginGroup } }),
+  // A worker that ended by itself: a plugin called `process.exit`, or it crashed.
+  Rpc.make("pluginHost.stopped", { success: HostGroupStopped, stream: true }),
   // What the plugins' halves wrote to their console and what they threw, as it happens.
   Rpc.make("pluginHost.logs", { success: HostLog, stream: true }),
   Rpc.make("pluginHost.calls", { success: HostCall, stream: true }),
