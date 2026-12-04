@@ -1,7 +1,6 @@
 .iv-message-actions {
   display: flex;
   gap: var(--iv-space-half);
-  /* Always this tall, shown or not, so the row showing never moves the list. */
   height: var(--iv-control-md);
   margin-top: var(--iv-space-half);
   opacity: 0;
@@ -13,6 +12,7 @@
 }
 
 .iv-transcript__item:hover > .iv-message-actions,
+.iv-transcript__item:focus-within > .iv-message-actions,
 .iv-message-actions:focus-within,
 .iv-message-actions:has([aria-expanded="true"]),
 .iv-message-actions[data-at-rest] {

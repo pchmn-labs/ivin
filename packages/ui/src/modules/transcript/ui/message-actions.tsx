@@ -3,6 +3,7 @@ import type { TranscriptItem } from "@ivin/contracts/transcript"
 import { useContext, useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { IconButton } from "../../../core/components/button/button.tsx"
 import type { IconName } from "../../../core/components/icon/icon.tsx"
+import { notify } from "../../../core/components/notification/notification-manager.ts"
 import { Menu } from "../../../core/components/menu/menu.tsx"
 import { copyText } from "../../../shared/adapters/clipboard.ts"
 import { transcriptActionsAtom } from "../../plugin/atoms/contributions.ts"
@@ -21,7 +22,6 @@ interface Button {
   readonly run: () => void
 }
 
-// `atRest`: the row stays shown, under the last answer of the transcript.
 export function MessageActions({
   sessionId,
   item,
@@ -49,7 +49,7 @@ export function MessageActions({
       run: () =>
         void copyText(copiedText(item.text, item.images)).then(
           () => setCopied(true),
-          () => setCopied(false),
+          () => notify({ message: "Copy failed." }),
         ),
     },
     ...contributions.flatMap((contribution) => {
@@ -69,8 +69,8 @@ export function MessageActions({
       ]
     }),
   ]
-  const shown = buttons.length > MAX_BUTTONS ? buttons.slice(0, MAX_BUTTONS) : buttons
-  const rest = buttons.length > MAX_BUTTONS ? buttons.slice(MAX_BUTTONS) : []
+  const shown = buttons.slice(0, MAX_BUTTONS)
+  const rest = buttons.slice(MAX_BUTTONS)
   const stops = shown.length + (rest.length > 0 ? 1 : 0)
   const tabIndex = (index: number) => (index === Math.min(active, stops - 1) ? 0 : -1)
 

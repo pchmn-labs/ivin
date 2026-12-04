@@ -79,13 +79,10 @@ test("a turn that still runs has no row under its answer", async () => {
 test("only the last answer of the transcript keeps its row shown", async () => {
   await show([...turn, userMessage(4), toolCall(5), message(6, "the last answer")])
 
-  const opacity = (testId: string) =>
-    Number(getComputedStyle(page.getByTestId(testId).nth(0).element()).opacity)
-  const shown = rows()
+  const atRest = rows()
     .elements()
-    .map((row) => Number(getComputedStyle(row).opacity))
-  expect(opacity("message-actions")).toBe(0)
-  expect(shown).toEqual([0, 0, 0, 1])
+    .map((row) => row.hasAttribute("data-at-rest"))
+  expect(atRest).toEqual([false, false, false, true])
 })
 
 test("Copy puts the text the user reads on the clipboard, without image markers", async () => {
