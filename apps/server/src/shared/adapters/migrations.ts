@@ -342,6 +342,19 @@ export const migrations: readonly Migration[] = [
     );
     CREATE INDEX review_comments_by_session ON review_comments (session_id)`,
   },
+  {
+    version: 32,
+    sql: `
+    ALTER TABLE transcript_items ADD COLUMN parent_tool_call_id TEXT
+      GENERATED ALWAYS AS (payload ->> '$.parentToolCallId') VIRTUAL;
+    ALTER TABLE transcript_items ADD COLUMN status TEXT
+      GENERATED ALWAYS AS (payload ->> '$.status') VIRTUAL;
+    ALTER TABLE transcript_items ADD COLUMN decision TEXT
+      GENERATED ALWAYS AS (payload ->> '$.decision') VIRTUAL;
+    CREATE INDEX transcript_items_by_parent ON transcript_items (session_id, parent_tool_call_id, position);
+    CREATE INDEX transcript_items_by_status ON transcript_items (session_id, type, status);
+    CREATE INDEX transcript_items_by_decision ON transcript_items (session_id, type, decision)`,
+  },
 ]
 
 const inTransaction = <A, E>(db: DatabaseSync, body: Effect.Effect<A, E>) =>

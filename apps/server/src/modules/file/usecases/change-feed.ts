@@ -1,4 +1,4 @@
-import type { FolderChange } from "@ivin/contracts/file"
+import { FILE_LIST_LIMIT, type FolderChange } from "@ivin/contracts/file"
 import { Context, Effect, Fiber, Layer, type Scope, Stream } from "effect"
 import { type ChangeListing, Git, type GitError } from "../../worktree/usecases/git.ts"
 import { isWithin } from "../../../shared/rules/folder-path.ts"
@@ -131,7 +131,11 @@ export const layerChangeFeed = Layer.effect(ChangeFeed)(
               (path) =>
                 reader.realPath(`${root}/${path}`).pipe(
                   Effect.map((found) => {
-                    const listedBefore = known.files.has(path) || known.folders.has(path)
+                    const listedBefore =
+                      known.files.has(path) ||
+                      known.folders.has(path) ||
+                      // Past the limit a path is unknown, not absent: only a known one can have moved.
+                      known.files.size > FILE_LIST_LIMIT
                     return listedBefore !== (found !== null)
                   }),
                 ),
