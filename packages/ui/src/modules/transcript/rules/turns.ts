@@ -67,6 +67,14 @@ export const transcriptRows = (all: ReadonlyArray<TranscriptItem>): TranscriptRo
   return rows
 }
 
+// A turn's work and answer are drawn in its work row.
+export const rowHolding = (rows: ReadonlyArray<TranscriptRow>, itemId: string) =>
+  rows.findIndex(
+    (row) =>
+      row.id === itemId ||
+      (row.type === "work" && (row.itemIds.includes(itemId) || row.answerIds.includes(itemId))),
+  )
+
 // The running turn's work row; a `/compact` turn has none, so an earlier turn's row is not it.
 export const liveWorkRow = (rows: ReadonlyArray<TranscriptRow>) => {
   const last = rows.at(-1)

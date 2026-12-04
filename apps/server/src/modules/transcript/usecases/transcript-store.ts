@@ -38,6 +38,8 @@ export class TranscriptStore extends Context.Service<
       before: number,
       after: number,
     ) => Effect.Effect<TranscriptPage>
+    // Undefined for an item no page holds.
+    readonly itemPosition: (sessionId: string, itemId: string) => Effect.Effect<number | undefined>
     // The main agent's messages, in order.
     readonly messageItems: (sessionId: string) => Effect.Effect<readonly TranscriptItem[]>
     readonly itemsOfTask: (

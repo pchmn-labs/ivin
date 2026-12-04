@@ -1,0 +1,131 @@
+import { RegistryProvider, useAtomMount } from "@effect/atom-react"
+import { useJumpToItem } from "@ivin/plugin-api/ui"
+import { useState } from "react"
+import { expect, test } from "vitest"
+import { page } from "vitest/browser"
+import { render } from "vitest-browser-react"
+import { makeFakeServer } from "../core/fake-server-client.ts"
+import { serverClientLayerAtom } from "../core/server-client.ts"
+import { builtinPlugins } from "../core/test-builtin-plugins.ts"
+import { transcriptOf } from "../modules/transcript/atoms/get-items.ts"
+import { message, scroller, toolCall, userMessage } from "../modules/transcript/test-items.ts"
+import { TranscriptView } from "../modules/transcript/ui/transcript-view.tsx"
+import { PluginsProvider } from "./plugin-host.tsx"
+
+// Turn t is question 3t, a tool call 3t + 1 drawn in the turn's work row, and answer 3t + 2.
+const turns = Array.from({ length: 40 }, (_, t) => [
+  userMessage(3 * t),
+  toolCall(3 * t + 1),
+  message(3 * t + 2, `answer ${3 * t + 2}`),
+]).flat()
+
+function KeptTranscript() {
+  useAtomMount(transcriptOf("s1").list.ids)
+  return null
+}
+
+function JumpPlugin() {
+  const jump = useJumpToItem()
+  const [failure, setFailure] = useState<string>()
+  const button = (itemId: string) => (
+    <button onClick={() => void jump("s1", itemId).then((failure) => setFailure(failure?.text))}>
+      {itemId}
+    </button>
+  )
+  return (
+    <>
+      {button("m73")}
+      {button("m4")}
+      {button("nowhere")}
+      {failure && <p>{failure}</p>}
+    </>
+  )
+}
+
+const inTranscript = (text: string) =>
+  page.getByTestId("transcript").getByText(text, { exact: true })
+// The text of the row whose top edge is at the transcript's.
+const rowAtTop = () => {
+  const top = scroller().getBoundingClientRect().top
+  return [...scroller().querySelectorAll("[data-index]")].find(
+    (row) => Math.abs(row.getBoundingClientRect().top - top) < 2,
+  )?.textContent
+}
+
+const app = (server: ReturnType<typeof makeFakeServer>, shown = true) => (
+  <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
+    <KeptTranscript />
+    <PluginsProvider plugins={builtinPlugins}>
+      <JumpPlugin />
+      <div style={{ position: "relative", height: 800, width: 1000 }}>
+        {shown && <TranscriptView sessionId="s1" />}
+      </div>
+    </PluginsProvider>
+  </RegistryProvider>
+)
+
+const opened = async () => {
+  const server = makeFakeServer()
+  server.seedItems("s1", turns)
+  await render(app(server))
+  await expect.element(inTranscript("answer 119")).toBeVisible()
+  return server
+}
+
+test("a plugin brings the transcript to a loaded tool call, at the top of its turn's work row", async () => {
+  const server = await opened()
+  const pages = server.callsOf("transcript.getItems")
+
+  await page.getByRole("button", { name: "m73" }).click()
+
+  await expect.element(inTranscript("answer 74")).toBeVisible()
+  await expect.poll(rowAtTop).toContain("answer 74")
+  expect(server.callsOf("transcript.getItems")).toBe(pages)
+})
+
+test("a plugin brings the transcript to an item whose page is not loaded, loading it first", async () => {
+  await opened()
+  expect(inTranscript("answer 5").query()).toBeNull()
+
+  await page.getByRole("button", { name: "m4" }).click()
+
+  await expect.element(inTranscript("answer 5")).toBeVisible()
+  await expect.poll(rowAtTop).toContain("answer 5")
+})
+
+test("a jump asked while the transcript is not on screen shows the item once it is", async () => {
+  const server = makeFakeServer()
+  server.seedItems("s1", turns)
+  const screen = await render(app(server, false))
+
+  await page.getByRole("button", { name: "m4" }).click()
+  await expect.poll(() => server.callsOf("transcript.getItems")).toBeGreaterThan(0)
+  await screen.rerender(app(server))
+
+  await expect.poll(rowAtTop).toContain("answer 5")
+})
+
+test("a plugin gets a failure for an id the transcript does not hold, and the transcript stays where it was", async () => {
+  await opened()
+  const before = scroller().scrollTop
+
+  await page.getByRole("button", { name: "nowhere" }).click()
+
+  await expect
+    .element(page.getByText("This part of the transcript no longer exists."))
+    .toBeVisible()
+  expect(scroller().scrollTop).toBe(before)
+})
+
+test("a jump into a transcript whose first page failed to load gives the failure instead of waiting", async () => {
+  const server = makeFakeServer()
+  server.seedItems("s1", turns)
+  server.failNextCall("transcript.watchItems")
+  await render(app(server, false))
+
+  await page.getByRole("button", { name: "m4" }).click()
+
+  await expect
+    .element(page.getByText("The transcript could not be loaded. Try again."))
+    .toBeVisible()
+})

@@ -76,12 +76,13 @@ import {
   type LanguageServerResolution,
 } from "@ivin/contracts/language-server"
 import { TerminalNotFound, type Terminal, type TerminalOutput } from "@ivin/contracts/terminal"
-import type {
-  ImageData,
-  QuestionAnswer,
-  TranscriptItem,
-  TranscriptItemChange,
-  RunOption,
+import {
+  TranscriptItemNotFound,
+  type ImageData,
+  type QuestionAnswer,
+  type TranscriptItem,
+  type TranscriptItemChange,
+  type RunOption,
 } from "@ivin/contracts/transcript"
 import {
   type Branch,
@@ -1986,6 +1987,18 @@ export const makeFakeServer = (
         return updated
       }),
     "transcript.getItems": getItems,
+    "transcript.getItemPosition": ({
+      sessionId,
+      itemId,
+    }: {
+      sessionId: string
+      itemId: string
+    }) => {
+      const item = itemsOf(sessionId).find((i) => i.id === itemId && !isSubagentStep(i))
+      return item
+        ? Effect.succeed(item.position)
+        : Effect.fail(new TranscriptItemNotFound({ sessionId, itemId }))
+    },
     "transcript.getTaskItems": ({
       sessionId,
       toolCallId,

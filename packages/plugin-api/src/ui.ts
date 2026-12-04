@@ -421,6 +421,7 @@ export const useKeyHint = (title: string, commandId: string) =>
 export const useListFolder = () => useHost().useListFolder()
 export const useOpenView = () => useHost().useOpenView()
 export const useOpenFile = () => useHost().useOpenFile()
+export const useJumpToItem = () => useHost().useJumpToItem()
 export const useCreateEntry = () => useHost().useCreateEntry()
 export const useMoveEntry = () => useHost().useMoveEntry()
 export const useCopyEntry = () => useHost().useCopyEntry()

@@ -37,6 +37,7 @@ export const testUiHost: UiHost = {
   useListFolder: () => async () => ({ kind: "listed", entries: [] }),
   useOpenView: () => async () => undefined,
   useOpenFile: () => async () => undefined,
+  useJumpToItem: () => async () => undefined,
   useCreateEntry: () => async () => undefined,
   useMoveEntry: () => async () => undefined,
   useCopyEntry: () => async () => undefined,

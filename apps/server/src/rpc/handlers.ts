@@ -136,6 +136,7 @@ import { setFullWidth } from "../modules/tab/usecases/set-full-width.ts"
 import { layerSqliteTranscriptStore } from "../modules/transcript/adapters/sqlite-transcript-store.ts"
 import { layerFsImageStore } from "../modules/transcript/adapters/fs-image-store.ts"
 import { getItems } from "../modules/transcript/usecases/get-items.ts"
+import { getItemPosition } from "../modules/transcript/usecases/get-item-position.ts"
 import { getTaskItems } from "../modules/transcript/usecases/get-task-items.ts"
 import { deleteImages } from "../modules/transcript/usecases/delete-images.ts"
 import { getImageSpace } from "../modules/transcript/usecases/get-image-space.ts"
@@ -389,6 +390,7 @@ export const handlers = Rpcs.toLayer(
       "file.copyEntry": ({ sessionId, from, to, folder }) => copyEntry(sessionId, from, to, folder),
       "transcript.getItems": ({ sessionId, position, before, after }) =>
         getItems(sessionId, position, before, after),
+      "transcript.getItemPosition": ({ sessionId, itemId }) => getItemPosition(sessionId, itemId),
       "transcript.watchItems": ({ sessionId, before }) => watchItems(sessionId, before),
       "transcript.watchUsage": ({ sessionId }) => watchUsage(sessionId),
       "transcript.getTaskItems": ({ sessionId, toolCallId }) => getTaskItems(sessionId, toolCallId),

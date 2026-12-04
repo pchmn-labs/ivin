@@ -230,6 +230,16 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
             hasAfter: later.length > after,
           }
         }),
+      itemPosition: (sessionId, itemId) =>
+        Effect.sync(() => {
+          const row = db
+            .prepare(
+              `SELECT position FROM transcript_items
+               WHERE session_id = ? AND id = ? AND ${TOP_LEVEL}`,
+            )
+            .get(sessionId, itemId) as { position: number } | undefined
+          return row?.position
+        }),
       messageItems: (sessionId) =>
         decoding((report) =>
           readItems(
