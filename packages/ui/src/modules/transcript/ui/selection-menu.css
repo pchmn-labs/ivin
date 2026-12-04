@@ -11,8 +11,8 @@
   background: var(--iv-bg-raised);
   box-shadow: var(--iv-shadow-overlay);
   color: var(--iv-text);
-  font-size: var(--iv-text-md);
-  line-height: var(--iv-text-md-lh);
+  font-size: var(--iv-text-sm);
+  line-height: var(--iv-text-sm-lh);
   transform-origin: var(--transform-origin);
   transition:
     opacity var(--iv-duration-fast) var(--iv-ease-out),
@@ -50,6 +50,7 @@
   text-align: left;
   outline: none;
   cursor: default;
+  transition: background-color var(--iv-duration-fast) var(--iv-ease-out);
 }
 
 .iv-selection-menu__action:hover,

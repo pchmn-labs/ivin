@@ -103,8 +103,6 @@ export interface ButtonProps {
   readonly "aria-pressed"?: boolean
   readonly "aria-expanded"?: boolean
   readonly "data-testid"?: string
-  // -1 leaves it out of the Tab order, for a control whose keys reach it another way.
-  readonly tabIndex?: number
 }
 
 export interface IconButtonProps {

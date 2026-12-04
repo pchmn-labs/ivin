@@ -1,4 +1,3 @@
-// The text of one transcript item that a selection covers.
 export interface ItemPart {
   readonly id: string
   readonly text: string

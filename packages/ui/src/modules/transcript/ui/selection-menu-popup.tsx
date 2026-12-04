@@ -44,17 +44,14 @@ export default function SelectionMenuPopup({
     },
   }
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
-    const to =
-      event.key === "ArrowDown"
-        ? (focused + 1) % actions.length
-        : event.key === "ArrowUp"
-          ? (focused - 1 + actions.length) % actions.length
-          : event.key === "Home"
-            ? 0
-            : event.key === "End"
-              ? actions.length - 1
-              : null
-    if (to === null) return
+    const last = actions.length - 1
+    const to = {
+      ArrowDown: focused === last ? 0 : focused + 1,
+      ArrowUp: focused === 0 ? last : focused - 1,
+      Home: 0,
+      End: last,
+    }[event.key]
+    if (to === undefined) return
     event.preventDefault()
     setFocused(to)
     menu.current?.querySelectorAll("button")[to]?.focus()

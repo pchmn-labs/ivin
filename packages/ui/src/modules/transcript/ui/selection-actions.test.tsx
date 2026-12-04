@@ -102,7 +102,7 @@ test("a selection across a user message and the answer under it covers both item
   expect(got[0]!.text).toContain("the")
 })
 
-test("no menu shows for a selection outside the transcript, an empty one, or with no action added", async () => {
+test("no menu shows for a selection outside the transcript or an empty one", async () => {
   await show([userMessage(0), message(1, "the answer")], [recorder().plugin])
 
   select("Outside the transcript", 0, "Outside the transcript", 7)
