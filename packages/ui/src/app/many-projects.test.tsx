@@ -67,6 +67,7 @@ test("in the rail, the button to open a folder can be reached after the last pro
   await mountMany("rail")
   const rail = page.getByRole("navigation", { name: "Projects" })
   const open = rail.getByRole("button", { name: "Open folder…" })
+  await expect.element(open).toBeInTheDocument()
   rail.element().scrollTop = rail.element().scrollHeight
   await expect
     .poll(() =>

@@ -31,7 +31,7 @@ import { completionContributionsAtom } from "../../plugin/atoms/contributions.ts
 import { openSessionsAtom } from "../atoms/open-sessions.ts"
 import { chosenWordEnd, completionWord, pickedText, wordKey } from "../rules/completion-word.ts"
 import { draftImages, draftPastes, nextImageNumber } from "../rules/draft.ts"
-import { HARNESSES } from "../rules/harnesses.ts"
+import { DEFAULT_MAX_IMAGE_BYTES, HARNESSES } from "../rules/harnesses.ts"
 import { type ImageRefusal, imageRefusal, refusalMessage } from "../rules/image-refusal.ts"
 import { DraftImages } from "./draft-images.tsx"
 import { DraftPastes } from "./draft-pastes.tsx"
@@ -82,7 +82,8 @@ function MessageFieldWithSources({
   const openViewer = useAtomSet(imageViewerAtom)
   const session = useAtomValue(openSessionsAtom).find((s) => s.id === sessionId)
   const harness = session && HARNESSES[session.harness]
-  const maxImageBytes = harness?.maxImageBytes ?? 0
+  // The session list may not have loaded yet: a 0 limit would refuse every image.
+  const maxImageBytes = harness?.maxImageBytes ?? DEFAULT_MAX_IMAGE_BYTES
 
   const listId = useId()
   const [caret, setCaret] = useState<number | null>(null)

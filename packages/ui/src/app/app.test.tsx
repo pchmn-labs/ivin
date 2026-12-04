@@ -132,6 +132,8 @@ test("back and forward walk the sessions opened in this window", async () => {
 
 test("the rail's project button badge counts the sessions waiting on the user", async () => {
   const server = await mountWithSessions(undefined, { layout: "rail" })
+  // The window draws the strip until the settings arrive.
+  await expect.element(page.getByRole("navigation", { name: "Projects" })).toBeVisible()
   await vi.waitFor(() => expect(page.getByTestId("project-waiting").query()).toBeNull())
   server.setStatus("s1", "waiting")
   server.setStatus("s2", "waiting")
@@ -426,6 +428,9 @@ test("archiving a working session from its tab asks first, then stops it and clo
   const server = await mountWithSessions()
   server.setStatus("s1", "working")
   await expect.element(openSessions().getByRole("tab")).toHaveLength(2)
+  await expect
+    .element(openSessions().getByRole("tab", { name: /First/ }).getByText("Working"))
+    .toBeInTheDocument()
 
   await openSessions().getByRole("tab", { name: /First/ }).click({ button: "right" })
   await page.getByRole("menuitem", { name: "Archive" }).click()
@@ -523,7 +528,9 @@ test("Rename from a session row's right-click menu edits its title in place", as
 
 test("mod+shift+m in the composer opens the run options menu", async () => {
   await mountWithSessions()
+  await expect.element(page.getByTestId("run-options")).toBeVisible()
   await page.getByRole("textbox", { name: "Message" }).click()
+  await expect.element(page.getByRole("textbox", { name: "Message" })).toHaveFocus()
   await userEvent.keyboard(`{${mod}>}{Shift>}m{/Shift}{/${mod}}`)
   await expect.element(page.getByTestId("run-option-model-opus")).toBeVisible()
 })

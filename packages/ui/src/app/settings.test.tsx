@@ -15,6 +15,7 @@ import {
 } from "../modules/setting/atoms/settings-page.ts"
 import { makeFakeServer } from "../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../core/server-client.ts"
+import { AppState, untilKeybindings } from "../core/test-app-state.tsx"
 import { App } from "./app.tsx"
 
 const mod = navigator.platform.includes("Mac") ? "Meta" : "Control"
@@ -41,6 +42,7 @@ const mountApp = async () => {
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
       <CaptureRegistry />
+      <AppState />
       <App plugins={builtinPlugins} />
     </RegistryProvider>,
   )
@@ -361,6 +363,7 @@ test("the cli.installInShell command opens the Command line section and installs
     keybindings: [{ key: "mod+shift+i", command: "cli.installInShell", when: null }],
     problem: null,
   })
+  await untilKeybindings((commands) => expect(commands).toContain("cli.installInShell"))
 
   await userEvent.keyboard(`{${mod}>}{Shift>}I{/Shift}{/${mod}}`)
 

@@ -93,7 +93,8 @@ test("Copy then Paste copies a file into a folder, and a second Paste beside it 
   await item("docs").click({ button: "right" })
   await menuItem("Paste").click()
   await expect.element(item("guide.md")).toBeVisible()
-  await expect.element(item("README.md").first()).toBeVisible()
+  // The pasted copy takes its row under docs, which moves the root's README.md down.
+  await expect.element(item("README.md").nth(1)).toBeVisible()
   // The root's copy is the last row, after the opened docs folder's.
   await item("README.md").last().click({ button: "right" })
   await menuItem("Paste").click()

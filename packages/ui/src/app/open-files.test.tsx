@@ -168,6 +168,7 @@ test("the open files are back at launch, from the server", async () => {
 test("a file opened with Enter in the tree keeps the focus in the tree", async () => {
   await mount(makeServer())
   await showFiles()
+  await expect.element(item("README.md")).toBeVisible()
   ;(page.getByRole("tree", { name: "Files" }).element() as HTMLElement).focus()
   await userEvent.keyboard("{End}{Enter}")
   await expect.element(code("README.md")).toHaveTextContent("# Shop")

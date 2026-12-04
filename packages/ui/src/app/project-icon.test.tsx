@@ -18,6 +18,9 @@ const mount = async (layout: "rail" | "strip" = "strip") => {
   })
   await mountApp(server)
   await expect.element(page.getByTestId("project-name")).toHaveTextContent("ivin")
+  // The window draws the strip until the settings arrive.
+  if (layout === "rail")
+    await expect.element(page.getByRole("navigation", { name: "Projects" })).toBeVisible()
   return server
 }
 

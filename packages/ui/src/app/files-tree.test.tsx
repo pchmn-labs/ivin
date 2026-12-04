@@ -66,13 +66,15 @@ test("closing the folder that holds the active row makes the folder active", asy
     problem: null,
   })
   await focusTree(server)
-  await userEvent.keyboard("{ArrowDown}{ArrowRight}{ArrowRight}")
-  expect(active()).toBe("guide.md")
+  await userEvent.keyboard("{ArrowDown}{ArrowRight}")
+  await expect.element(item("guide.md")).toBeVisible()
+  await userEvent.keyboard("{ArrowRight}")
+  await expect.poll(active).toBe("guide.md")
   await userEvent.keyboard(`{${mod}>}{Shift>}k{/Shift}{/${mod}}`)
   await expect.element(item("guide.md")).not.toBeInTheDocument()
-  expect(active()).toBe("docs")
+  await expect.poll(active).toBe("docs")
   await userEvent.keyboard("{Shift>}{ArrowDown}{/Shift}")
-  expect(selected()).toEqual(["docs", "file-00.ts"])
+  await expect.poll(selected).toEqual(["docs", "file-00.ts"])
 })
 
 test("a key of the tree can be bound to another key in keybindings.json", async () => {
@@ -86,9 +88,9 @@ test("a key of the tree can be bound to another key in keybindings.json", async 
   })
   await focusTree(server)
   await userEvent.keyboard("{Control>}n{/Control}")
-  expect(active()).toBe("docs")
+  await expect.poll(active).toBe("docs")
   await userEvent.keyboard("{ArrowDown}")
-  expect(active()).toBe("docs")
+  await expect.poll(active).toBe("docs")
 })
 
 test("Collapse all folders closes every open folder", async () => {
@@ -98,7 +100,10 @@ test("Collapse all folders closes every open folder", async () => {
     problem: null,
   })
   await focusTree(server)
-  await userEvent.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}")
+  await userEvent.keyboard("{ArrowRight}")
+  await expect.element(item("lib")).toBeVisible()
+  await userEvent.keyboard("{ArrowRight}")
+  await userEvent.keyboard("{ArrowRight}")
   await expect.element(item("cart.ts")).toBeVisible()
   await item("docs").click()
   await expect.element(item("guide.md")).toBeVisible()

@@ -30,10 +30,14 @@ jobs:
         run: pnpm vp test run --changed origin/${{ github.base_ref }} --project node
       - if: github.event_name == 'pull_request'
         run: pnpm vp test run --changed origin/${{ github.base_ref }} --project ui-browser
+      - if: github.event_name == 'pull_request'
+        run: pnpm test:slow-react --changed origin/${{ github.base_ref }}
       - if: github.event_name != 'pull_request'
         run: pnpm vp test run --project node
       - if: github.event_name != 'pull_request'
         run: pnpm vp test run --project ui-browser
+      - if: github.event_name != 'pull_request'
+        run: pnpm test:slow-react
 
   frame-rates:
     name: UI frame rates

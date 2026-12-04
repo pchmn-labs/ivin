@@ -10,6 +10,7 @@ import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
 import { updateStateAtom } from "../atoms/update-state.ts"
 import { UpdateButton } from "./update-button.tsx"
+import { AppState, untilOpenSessions } from "../../../core/test-app-state.tsx"
 
 const ready: UpdateState = {
   kind: "ready",
@@ -47,9 +48,12 @@ const show = async (state: UpdateState | null, agents: ReadonlyArray<SessionStat
         [updateStateAtom, state],
       ]}
     >
+      <AppState />
       <UpdateButton />
     </RegistryProvider>,
   )
+  // The click reads the running agents, which nothing on screen shows.
+  await untilOpenSessions(agents.length)
 }
 
 test("nothing shows before an update is known, or when the app is up to date", async () => {

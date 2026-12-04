@@ -9,6 +9,7 @@ import { NotificationProvider } from "../core/components/notification/notificati
 import { makeFakeServer } from "../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../core/server-client.ts"
 import { makeTestSession } from "../core/test-session.ts"
+import { AppState, untilOpenSessions } from "../core/test-app-state.tsx"
 import { TabView } from "../modules/tab/ui/tab-view.tsx"
 import type { UiPluginEntry } from "../modules/plugin/atoms/activate-plugin.ts"
 import { builtinPlugins } from "../core/test-builtin-plugins.ts"
@@ -64,6 +65,7 @@ const setup = async (
   await page.viewport(1200, 900)
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
+      <AppState />
       <PluginsProvider plugins={[plugin]}>
         <NotificationProvider>
           {/* Isolated like the app's #root, so menus portalled to <body> paint over the sheet. */}
@@ -77,6 +79,8 @@ const setup = async (
     </RegistryProvider>,
   )
   await vi.waitFor(() => expect(context).not.toBeNull())
+  // `views.open` refuses a session the window does not list yet.
+  await untilOpenSessions(1)
   const open = (view: string, params: Record<string, number>, placement?: ViewPlacement) =>
     context!.views.open("s1", view, params, placement && { placement })
   return { server, open }

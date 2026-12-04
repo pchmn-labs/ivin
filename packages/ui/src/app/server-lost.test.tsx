@@ -101,7 +101,7 @@ test("a Restart button the keyboard reaches calls the desktop's restart", async 
   }
   await expect.element(button).toHaveFocus()
   await userEvent.keyboard("{Enter}")
-  expect(restart).toHaveBeenCalledOnce()
+  await vi.waitFor(() => expect(restart).toHaveBeenCalledOnce())
 })
 
 test("a draft's text and images survive the server being lost and coming back", async () => {

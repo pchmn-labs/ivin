@@ -1,6 +1,7 @@
 import { playwright } from "@vitest/browser-playwright"
 import { configDefaults, defineConfig } from "vitest/config"
 import { lazyDeps } from "./lazy-deps.ts"
+import { parkPointer } from "./park-pointer.ts"
 import { waitForTestFrame } from "./wait-for-test-frame.ts"
 
 export default defineConfig({
@@ -14,7 +15,10 @@ export default defineConfig({
     // On the 4-core CI runner, 3 pages at once starve each other past the timeout while the app mounts.
     maxWorkers: process.env.CI ? 2 : undefined,
     setupFiles: [
+      // First: it replaces what React reads as it loads.
+      ...(process.env.IVIN_SLOW_REACT ? ["./src/core/test-slow-react.ts"] : []),
       "./src/core/test-speedups.ts",
+      "./src/core/test-render.tsx",
       "./src/core/test-frame-setup.ts",
       "./src/core/theme/tokens.css",
       "./src/core/theme/base.css",
@@ -26,7 +30,7 @@ export default defineConfig({
       headless: true,
       provider: playwright(),
       instances: [{ browser: "chromium" }],
-      commands: { waitForTestFrame },
+      commands: { waitForTestFrame, parkPointer },
     },
   },
 })
