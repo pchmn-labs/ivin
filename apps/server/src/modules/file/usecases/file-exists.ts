@@ -1,6 +1,6 @@
 import { FILE_EXISTS_LIMIT, type ExistingPath } from "@ivin/contracts/file"
 import { Effect } from "effect"
-import { sessionIn } from "./browsable-folders.ts"
+import { sessionIn } from "./session-in.ts"
 import { isWithin, relativeNames } from "../../../shared/rules/folder-path.ts"
 import { FileReader } from "./file-reader.ts"
 import { FolderReader } from "./folder-reader.ts"

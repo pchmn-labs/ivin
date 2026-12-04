@@ -304,7 +304,7 @@ export interface UiHost {
       folder?: string,
     ) => Promise<ActionFailure | undefined>
   } | null
-  // Opens a file of the session's working folder as the `files/file` view, or selects it if open; `path` as above.
+  // Opens a file of the session's working folder, or of `folder`, as the `files/file` view, or selects it if open; `path` as above.
   // With `match`, the view scrolls to that part of the line and selects it.
   readonly useOpenFile: () => (
     sessionId: string,

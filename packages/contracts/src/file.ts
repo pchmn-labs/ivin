@@ -266,9 +266,7 @@ const EntryErrors = Schema.Union([
 ])
 
 export const FileRpcs = RpcGroup.make(
-  // The folders the calls below may take as `folder`, to act there in place of the session's
-  // working folder: the project's checkout and its worktrees, or a workspace's working folders.
-  // The working folder is always among them. Without `folder`, a call acts in the working folder.
+  // The folders the calls below may take as `folder`, to act there in place of the working folder.
   Rpc.make("file.listBrowsableFolders", {
     payload: { sessionId: Schema.String },
     success: Schema.Array(BrowsableFolder),

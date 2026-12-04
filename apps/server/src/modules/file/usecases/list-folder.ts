@@ -1,6 +1,6 @@
 import { FolderNotListed, PathOutsideWorkingFolder } from "@ivin/contracts/file"
 import { Effect } from "effect"
-import { sessionIn } from "./browsable-folders.ts"
+import { sessionIn } from "./session-in.ts"
 import { Git } from "../../worktree/usecases/git.ts"
 import { sortEntries } from "../rules/folder-entries.ts"
 import { isWithin, relativeNames } from "../../../shared/rules/folder-path.ts"

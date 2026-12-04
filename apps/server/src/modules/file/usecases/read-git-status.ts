@@ -1,7 +1,7 @@
 import type { GitStatusEntry } from "@ivin/contracts/file"
 import { WorkingFolderDeleted } from "@ivin/contracts/session"
 import { Effect } from "effect"
-import { sessionIn } from "./browsable-folders.ts"
+import { sessionIn } from "./session-in.ts"
 import { Git } from "../../worktree/usecases/git.ts"
 import { FolderReader } from "./folder-reader.ts"
 import { gitFailed } from "./git-failed.ts"

@@ -3,6 +3,7 @@ import type { SubView } from "@ivin/contracts/tab"
 import { Exit } from "effect"
 import { useContext, useState, type RefObject } from "react"
 import { fileEditOf, unsavedPathsOf } from "../../file/atoms/file-edit.ts"
+import { isUnsaved as isUnsavedEdit } from "../../file/rules/file-edit.ts"
 import { writeFileAtom } from "../../file/atoms/write-file.ts"
 import { noEdit } from "../../file/rules/file-edit.ts"
 import { closingOf, confirmViewClosing } from "../../view/atoms/confirm-closing.ts"
@@ -60,7 +61,12 @@ export function useSubViewActions(
 
   const isUnsaved = (subView: SubView) => {
     const edited = editedFileOf(subView)
-    return edited !== null && unsaved.includes(edited)
+    // The same path may be unsaved in another folder the session browses.
+    return (
+      edited !== null &&
+      unsaved.includes(edited) &&
+      isUnsavedEdit(registry.get(fileEditOf(sessionId, folderOf(subView) ?? workingFolder, edited)))
+    )
   }
 
   const closeFile = async (subView: SubView) => {

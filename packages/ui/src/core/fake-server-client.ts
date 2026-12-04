@@ -441,7 +441,9 @@ export const makeFakeServer = (
     const at = path.lastIndexOf("/")
     return { parent: at < 0 ? "" : path.slice(0, at), name: path.slice(at + 1) }
   }
-  const rootOf = (session: Session, folder: string | undefined) => folder ?? session.workingFolder
+  // As the server: "" is the working folder.
+  const rootOf = (session: Session, folder: string | undefined) =>
+    folder === undefined || folder === "" ? session.workingFolder : folder
   const absoluteIn = (workingFolder: string, path: string) =>
     path === "" ? workingFolder : `${workingFolder}/${path}`
   // Applies one entry call to `folders`, refusing what the server would.

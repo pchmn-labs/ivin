@@ -1,6 +1,6 @@
 import { FileChangedOnDisk, FileNotWritten, PathOutsideWorkingFolder } from "@ivin/contracts/file"
 import { Effect } from "effect"
-import { sessionIn } from "./browsable-folders.ts"
+import { sessionIn } from "./session-in.ts"
 import { isWithin, relativeNames } from "../../../shared/rules/folder-path.ts"
 import { contentVersion } from "./content-version.ts"
 import { FileReader } from "./file-reader.ts"

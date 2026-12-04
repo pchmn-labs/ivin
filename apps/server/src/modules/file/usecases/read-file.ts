@@ -1,6 +1,6 @@
 import { FileNotRead, PathOutsideWorkingFolder } from "@ivin/contracts/file"
 import { Effect } from "effect"
-import { sessionIn } from "./browsable-folders.ts"
+import { sessionIn } from "./session-in.ts"
 import { isWithin, relativeNames } from "../../../shared/rules/folder-path.ts"
 import { FolderReader } from "./folder-reader.ts"
 import { readContent } from "./read-content.ts"

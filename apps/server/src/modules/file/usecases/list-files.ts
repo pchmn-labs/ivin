@@ -1,7 +1,7 @@
 import { FILE_LIST_LIMIT } from "@ivin/contracts/file"
 import { WorkingFolderDeleted } from "@ivin/contracts/session"
 import { Effect } from "effect"
-import { sessionIn } from "./browsable-folders.ts"
+import { sessionIn } from "./session-in.ts"
 import { ChangeFeed } from "./change-feed.ts"
 import { limitFiles } from "../rules/file-list.ts"
 import { FolderReader } from "./folder-reader.ts"

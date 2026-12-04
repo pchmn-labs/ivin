@@ -6,7 +6,7 @@ import {
 } from "@ivin/contracts/file"
 import { WorkingFolderDeleted } from "@ivin/contracts/session"
 import { Effect, Stream } from "effect"
-import { sessionIn } from "./browsable-folders.ts"
+import { sessionIn } from "./session-in.ts"
 import { isInvalidPattern } from "../../worktree/rules/grep-output.ts"
 import { Git, type GitError } from "../../worktree/usecases/git.ts"
 import {
