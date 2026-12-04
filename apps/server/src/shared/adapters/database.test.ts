@@ -1,9 +1,10 @@
 import { Effect } from "effect"
-import { mkdtempSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, expect, test } from "vitest"
 import { Database, layerDatabase } from "./database.ts"
+import type { Migration } from "./migrations.ts"
 
 const dirs: string[] = []
 afterEach(() => {
@@ -48,4 +49,56 @@ test("the statement cache stays bounded and still answers after eviction", async
 
   expect(answers[0]).toBe(0)
   expect(answers[999]).toBe(999)
+})
+
+const folderOfTest = () => {
+  const dir = mkdtempSync(join(tmpdir(), "ivin-db-"))
+  dirs.push(dir)
+  return dir
+}
+const open = (path: string, known: readonly Migration[]) =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      yield* Database
+    }).pipe(Effect.provide(layerDatabase(path, known)), Effect.scoped),
+  )
+const table = (version: number): Migration => ({
+  version,
+  sql: `CREATE TABLE t${version} (id INTEGER)`,
+})
+
+test("a migration leaves a copy named for the version it started from, and drops the older one", async () => {
+  const dir = folderOfTest()
+  const path = join(dir, "ivin.db")
+  await open(path, [table(1)])
+  expect(readdirSync(dir).some((name) => name.includes(".before-v"))).toBe(false)
+
+  await open(path, [table(1), table(2)])
+  expect(readdirSync(dir).filter((name) => name.includes(".before-v"))).toEqual([
+    "ivin.db.before-v1",
+  ])
+
+  await open(path, [table(1), table(2), table(3)])
+  expect(readdirSync(dir).filter((name) => name.includes(".before-v"))).toEqual([
+    "ivin.db.before-v2",
+  ])
+
+  await open(path, [table(1), table(2), table(3)])
+  expect(existsSync(join(dir, "ivin.db.before-v2"))).toBe(true)
+})
+
+test("a file that is not a database fails as unreadable, and a failed migration as such", async () => {
+  const dir = folderOfTest()
+  const garbage = join(dir, "garbage.db")
+  writeFileSync(garbage, "this is not a database\n".repeat(400))
+  await expect(open(garbage, [table(1)])).rejects.toMatchObject({
+    message: expect.stringContaining("cannot be opened"),
+    damaged: true,
+  })
+
+  const path = join(dir, "ivin.db")
+  await open(path, [table(1)])
+  await expect(
+    open(path, [table(1), { version: 2, sql: "THIS IS NOT SQL" }]),
+  ).rejects.toMatchObject({ message: expect.stringContaining("Migration 2") })
 })

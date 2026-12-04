@@ -262,12 +262,40 @@ const startup = Effect.gen(function* () {
 }).pipe(Effect.scoped)
 
 // The log is where the window's message tells the user to look.
-const failAfterLogging = (message: string) =>
-  Effect.logError(message).pipe(Effect.andThen(Effect.sync(() => fail(message))))
+type DatabaseFailureKind = "unreadable" | "cannot-open" | "migration-failed" | "too-new"
+
+const failAfterLogging = (
+  message: string,
+  database?: { kind: DatabaseFailureKind; detail: string },
+) =>
+  Effect.logError(message).pipe(
+    Effect.andThen(
+      Effect.sync(() => {
+        if (database === undefined) return fail(message)
+        parentPort.postMessage({ type: "database-failed", ...database })
+        process.stderr.write(`${message}\n`)
+        // Gives the message time to reach main before the process ends.
+        setTimeout(() => process.exit(1), 300)
+      }),
+    ),
+  )
 
 const startupFiber = Effect.runFork(
   startup.pipe(
-    Effect.catchTag("DatabaseSchemaTooNew", (error) => failAfterLogging(error.message)),
+    Effect.catchTags({
+      DatabaseSchemaTooNew: (error) =>
+        failAfterLogging(error.message, {
+          kind: "too-new",
+          detail: `schema version ${error.databaseVersion}, this ivin knows up to ${error.knownVersion}`,
+        }),
+      DatabaseMigrationFailed: (error) =>
+        failAfterLogging(error.message, { kind: "migration-failed", detail: error.message }),
+      DatabaseUnreadable: (error) =>
+        failAfterLogging(error.message, {
+          kind: error.damaged ? "unreadable" : "cannot-open",
+          detail: error.detail,
+        }),
+    }),
     Effect.catchCause((cause) => failAfterLogging(Cause.pretty(cause))),
     Effect.provide(layerLogger),
   ),

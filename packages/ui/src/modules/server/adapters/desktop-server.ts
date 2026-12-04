@@ -7,3 +7,6 @@ export const onServerState = (listener: (state: ServerState) => void): (() => vo
   window.ivin.onServerState(listener)
 
 export const restartServer = (): Promise<void> => window.ivin.restartServer()
+
+export const moveDatabaseAside = (): Promise<string | null> =>
+  window.ivin.moveDatabaseAside().catch((error: unknown) => String(error))

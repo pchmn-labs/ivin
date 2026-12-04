@@ -1,9 +1,14 @@
+import type { DatabaseFailure } from "@ivin/contracts/server"
 import type { UpdateState } from "@ivin/contracts/update"
 
 export type ServerState =
   | { readonly kind: "running" }
   | { readonly kind: "restarting" }
-  | { readonly kind: "gave-up"; readonly logPath: string }
+  | {
+      readonly kind: "gave-up"
+      readonly logPath: string
+      readonly database?: DatabaseFailure
+    }
 
 declare global {
   interface Window {
@@ -30,6 +35,8 @@ declare global {
       readonly trashPath: (path: string) => Promise<string | null>
       readonly getServerState: () => Promise<ServerState>
       readonly restartServer: () => Promise<void>
+      // Null once done, else why not.
+      readonly moveDatabaseAside: () => Promise<string | null>
       // Returns the function that stops listening.
       readonly onServerState: (listener: (state: ServerState) => void) => () => void
       readonly getUpdateState: () => Promise<UpdateState>

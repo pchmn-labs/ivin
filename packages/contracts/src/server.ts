@@ -49,3 +49,9 @@ export const ServerRpcs = RpcGroup.make(
   // The folder `~` stands for in a path the agent writes.
   Rpc.make("server.getHomeFolder", { success: HomeFolder }),
 )
+
+// What stopped the server at startup, as main reports it to the window.
+export interface DatabaseFailure {
+  readonly kind: "unreadable" | "cannot-open" | "migration-failed" | "too-new"
+  readonly detail: string
+}

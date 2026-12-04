@@ -1,3 +1,4 @@
+import { isSafeToOpenWithSystem } from "@ivin/contracts/safe-file"
 import type { CoreMenuItem } from "../../../core/components/menu/menu.tsx"
 
 export const showInFolderLabel = (platform: string): string =>
@@ -14,13 +15,16 @@ export const absoluteFilePath = (workingFolder: string, path: string): string =>
 
 export const fileOpeningItems = (
   platform: string | undefined,
+  path: string,
   open: () => void,
   show: () => void,
 ): ReadonlyArray<CoreMenuItem> =>
   platform === undefined
     ? []
     : [
-        { label: "Open with default app", icon: "external-link", onSelect: open },
+        ...(isSafeToOpenWithSystem(path)
+          ? [{ label: "Open with default app", icon: "external-link" as const, onSelect: open }]
+          : []),
         { label: showInFolderLabel(platform), icon: "folder-open", onSelect: show },
       ]
 

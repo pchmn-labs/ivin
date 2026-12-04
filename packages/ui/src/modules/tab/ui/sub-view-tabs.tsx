@@ -82,6 +82,7 @@ function SubViewTab({
       ? []
       : fileOpeningItems(
           desktopPlatform(),
+          file,
           () => runOnFile(openWithDefaultApp),
           () => runOnFile(showInFolder),
         )
