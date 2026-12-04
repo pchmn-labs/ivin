@@ -410,6 +410,7 @@ export type {
 export * from "./components.ts"
 export { entryNameProblem, freeCopyName, pasteName, type EntryNameProblem } from "./file-name.ts"
 export { roleOf, type AnnotationRole } from "./annotation-role.ts"
+export { prStatusPills, type PrStatus, type StatusPill } from "./pr-status-pills.ts"
 
 export const Slot = <S extends SlotName>(props: {
   readonly slot: S

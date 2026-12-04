@@ -1,5 +1,6 @@
-import type { IconName, Tone } from "@ivin/plugin-api/ui"
+import type { CompletionLabel, IconName, Json, PrAnnotationData, Tone } from "@ivin/plugin-api/ui"
 import { isRecord } from "./is-record.ts"
+import { checksOf, mergeOf, reviewOf } from "./pr-status.ts"
 
 export type ReferenceState = "open" | "closed" | "merged"
 export type ReferenceKind = "issue" | "pr"
@@ -11,12 +12,23 @@ export interface Reference {
   readonly state: ReferenceState
   // A closed issue GitHub marks "not planned", rather than completed.
   readonly notPlanned: boolean
+  readonly draft: boolean
   readonly updatedAt: string
+  readonly labels: ReadonlyArray<{ readonly name: string; readonly color: string }>
+  // An open pull request's, as the session card shows it.
+  readonly status?: ReferenceStatus
 }
 
+export type ReferenceStatus = Pick<PrAnnotationData, "checks" | "checkCounts" | "review" | "merge">
+
 export const REFERENCE_STATES: ReadonlyArray<ReferenceState> = ["open", "closed", "merged"]
-export const referenceFields = (kind: ReferenceKind) =>
-  kind === "issue" ? "number,title,state,stateReason,updatedAt" : "number,title,state,updatedAt"
+export const referenceFields = (kind: ReferenceKind, state: "open" | "closed") => {
+  if (kind === "issue") return "number,title,state,stateReason,updatedAt,labels"
+  const fields = "number,title,state,isDraft,updatedAt,labels"
+  return state === "open"
+    ? `${fields},statusCheckRollup,reviewDecision,mergeable,mergeStateStatus`
+    : fields
+}
 
 export const readStates = (value: unknown): ReadonlyArray<ReferenceState> =>
   Array.isArray(value) ? REFERENCE_STATES.filter((state) => value.includes(state)) : []
@@ -59,14 +71,49 @@ export const readReferences = (output: string, kind: ReferenceKind): ReadonlyArr
     if (state !== "open" && state !== "closed" && state !== "merged") return []
     const updatedAt = typeof entry.updatedAt === "string" ? entry.updatedAt : ""
     const notPlanned = state === "closed" && entry.stateReason === "NOT_PLANNED"
-    return [{ number: entry.number, title: entry.title, kind, state, notPlanned, updatedAt }]
+    const review = reviewOf(entry.reviewDecision)
+    const merge = mergeOf(entry.mergeable, entry.mergeStateStatus, undefined)
+    const status: ReferenceStatus = {
+      ...checksOf(entry.statusCheckRollup),
+      ...(review !== undefined && { review }),
+      ...(merge !== undefined && { merge }),
+    }
+    return [
+      {
+        number: entry.number,
+        title: entry.title,
+        kind,
+        state,
+        notPlanned,
+        draft: entry.isDraft === true,
+        updatedAt,
+        labels: labelsOf(entry.labels),
+        ...(kind === "pr" && state === "open" && { status }),
+      },
+    ]
   })
 }
+
+// Written out, since the optional fields keep a `Reference` from matching `Json`.
+export const referenceJson = ({ labels, status, ...reference }: Reference): Json => ({
+  ...reference,
+  labels: labels.map((label) => ({ ...label })),
+  ...(status !== undefined && { status: JSON.parse(JSON.stringify(status)) as Json }),
+})
+
+const labelsOf = (value: unknown): Reference["labels"] =>
+  Array.isArray(value)
+    ? value.flatMap((label: unknown) =>
+        isRecord(label) && typeof label.name === "string"
+          ? [{ name: label.name, color: typeof label.color === "string" ? label.color : "" }]
+          : [],
+      )
+    : []
 
 export const byRecentUpdate = (references: ReadonlyArray<Reference>): ReadonlyArray<Reference> =>
   [...references].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.number - a.number)
 
-// Digits match the start of the number; other letters match every word of the title.
+// Digits match the start of the number; each other word matches the title or a label.
 export const matchReferences = (
   references: ReadonlyArray<Reference>,
   query: string,
@@ -79,8 +126,34 @@ export const matchReferences = (
   const words = trimmed.split(/\s+/)
   return references.filter((reference) => {
     const title = reference.title.toLowerCase()
-    return words.every((word) => title.includes(word))
+    return words.every(
+      (word) =>
+        title.includes(word) ||
+        reference.labels.some((label) => label.name.toLowerCase().includes(word)),
+    )
   })
+}
+
+// A label the letters match comes first, with them highlighted, so a cut line still shows why it is listed.
+export const referenceLabels = (
+  reference: Reference,
+  query: string,
+): ReadonlyArray<CompletionLabel> => {
+  const words = /^\d*$/.test(query.trim()) ? [] : query.trim().toLowerCase().split(/\s+/)
+  const labels = reference.labels.map((label): CompletionLabel => {
+    const name = label.name.toLowerCase()
+    const word = words.find((candidate) => name.includes(candidate))
+    const at = word === undefined ? -1 : name.indexOf(word)
+    return {
+      name: label.name,
+      ...(/^[0-9a-f]{6}$/i.test(label.color) && { color: `#${label.color}` }),
+      ...(word !== undefined && { match: Array.from(word, (_, i) => at + i) }),
+    }
+  })
+  return [
+    ...labels.filter((label) => label.match !== undefined),
+    ...labels.filter((label) => label.match === undefined),
+  ]
 }
 
 export const referenceLook = (
@@ -89,7 +162,10 @@ export const referenceLook = (
   if (reference.notPlanned) return { name: "issue-not-planned", tone: "muted" }
   switch (reference.state) {
     case "open":
-      return { name: reference.kind === "issue" ? "issue-open" : "git-pull-request", tone: "hue-0" }
+      if (reference.kind === "issue") return { name: "issue-open", tone: "hue-0" }
+      return reference.draft
+        ? { name: "git-pull-request-draft", tone: "muted" }
+        : { name: "git-pull-request", tone: "hue-0" }
     case "merged":
       return { name: "git-merge", tone: "hue-3" }
     case "closed":

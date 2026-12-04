@@ -5,10 +5,11 @@ import {
   ListRow,
   Pill,
   ReferenceSummary,
+  type StatusPill,
   useRemoveAnnotation,
   type ActionFailure,
 } from "@ivin/plugin-api/ui"
-import { fallbackTitle, parseWorkItemUrl, type PillSpec, type Tile } from "../rules/work-items.ts"
+import { fallbackTitle, parseWorkItemUrl, type Tile } from "../rules/work-items.ts"
 
 interface WorkItemRowProps {
   readonly url: string
@@ -16,7 +17,7 @@ interface WorkItemRowProps {
   readonly tile: Tile
   readonly annotationIds: ReadonlyArray<string>
   readonly activityAt?: string | undefined
-  readonly pills?: ReadonlyArray<PillSpec>
+  readonly pills?: ReadonlyArray<StatusPill>
   readonly related?: boolean | undefined
   readonly below?: ReactNode
 }

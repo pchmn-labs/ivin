@@ -9,11 +9,14 @@ import {
   matchReferences,
   readListing,
   readStates,
+  referenceLabels,
   referenceLook,
   stateCount,
   type Listing,
+  type Reference,
   type ReferenceState,
 } from "../rules/references.ts"
+import { referencePills } from "../rules/reference-pills.ts"
 
 const STATE_OPTIONS: ReadonlyArray<{ id: ReferenceState; label: string }> = [
   { id: "open", label: "Open" },
@@ -31,6 +34,11 @@ const chooseStates = (states: ReadonlyArray<ReferenceState>) => {
 const subscribe = (listener: () => void) => {
   listeners.add(listener)
   return () => listeners.delete(listener)
+}
+
+const updatedAt = (reference: Reference) => {
+  const at = Date.parse(reference.updatedAt)
+  return Number.isNaN(at) ? undefined : { epochMilliseconds: at }
 }
 
 export function useReferenceCompletion({
@@ -83,12 +91,15 @@ export function useReferenceCompletion({
         .filter((reference) => states.includes(reference.state))
         .map((reference) => {
           const label = String(reference.number)
+          const at = updatedAt(reference)
           return {
             id: `${reference.kind}-${label}`,
             label,
             icon: referenceLook(reference),
             title: reference.title,
-            note: reference.kind === "issue" ? "Issue" : "PR",
+            pills: referencePills(reference),
+            labels: referenceLabels(reference, typed),
+            ...(at !== undefined && { updatedAt: at }),
             ...(/^\d+$/.test(typed) && {
               match: Array.from({ length: typed.length }, (_, i) => i),
             }),

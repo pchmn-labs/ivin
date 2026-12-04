@@ -1,8 +1,10 @@
 import {
+  prStatusPills,
   roleOf,
   type AnnotationRole,
   type IssueAnnotationData,
   type PrAnnotationData,
+  type StatusPill,
 } from "@ivin/plugin-api/ui"
 
 type State = NonNullable<PrAnnotationData["state"]>
@@ -229,66 +231,12 @@ export const badgeOf = (items: WorkItems): { tile: Tile; others: number } | null
   return issue === undefined ? null : { tile: issueTileOf(issue), others: count - 1 }
 }
 
-export interface PillSpec {
-  readonly tone: "accent" | "danger" | "muted"
-  readonly icon?: "circle-alert" | "git-merge"
-  readonly status?: "passed" | "failed" | "running"
-  readonly text: string
-}
+const REVIEWED: StatusPill = { tone: "muted", text: "Reviewed" }
 
-const checksPill = (pr: Pr): PillSpec | undefined => {
-  const counts = pr.checkCounts
-  const passed = counts === undefined ? "" : ` · ${counts.passed} passed`
-  if (pr.checks === "failing") {
-    return {
-      tone: "danger",
-      status: "failed",
-      text: counts === undefined ? "Checks failing" : `${counts.failed} failing${passed}`,
-    }
-  }
-  if (pr.checks === "pending") {
-    return {
-      tone: "muted",
-      status: "running",
-      text: counts === undefined ? "Checks running" : `${counts.pending} running${passed}`,
-    }
-  }
-  if (pr.checks === "passing") {
-    return {
-      tone: "accent",
-      status: "passed",
-      text: counts === undefined ? "Checks passed" : `${counts.passed} passed`,
-    }
-  }
-  return undefined
-}
-
-const mergePill = (pr: Pr): PillSpec | undefined => {
-  if (pr.merge === "conflict")
-    return { tone: "danger", icon: "circle-alert", text: "Has conflicts" }
-  if (pr.review === "changes_requested") {
-    return { tone: "danger", icon: "circle-alert", text: "Changes requested" }
-  }
-  if (pr.review === "review_required") return { tone: "muted", text: "Review required" }
-  if (pr.merge === "ready") return { tone: "accent", icon: "git-merge", text: "Ready to merge" }
-  return undefined
-}
-
-const REVIEWED: PillSpec = { tone: "muted", text: "Reviewed" }
-
-export const pillsOf = (pr: Pr): ReadonlyArray<PillSpec> => [
-  ...statusPillsOf(pr),
+export const pillsOf = (pr: Pr): ReadonlyArray<StatusPill> => [
+  ...prStatusPills(pr),
   ...(pr.reviewed ? [REVIEWED] : []),
 ]
-
-const statusPillsOf = (pr: Pr): ReadonlyArray<PillSpec> => {
-  if (!isLive(pr)) return []
-  const checks = checksPill(pr)
-  // A draft cannot merge yet, but a conflict is still work to do.
-  const merge =
-    pr.state === "open" ? mergePill(pr) : pr.merge === "conflict" ? mergePill(pr) : undefined
-  return [checks, merge].filter((pill) => pill !== undefined)
-}
 
 export const errorsOf = (prs: ReadonlyArray<Pr>): ReadonlyArray<string> => [
   ...new Set(prs.flatMap((pr) => (pr.error === undefined ? [] : [pr.error]))),

@@ -68,7 +68,7 @@ export const checksOf = (rollup: unknown): Pick<Fields, "checks" | "checkCounts"
   return { checks, checkCounts: counts }
 }
 
-const reviewOf = (decision: unknown): Fields["review"] => {
+export const reviewOf = (decision: unknown): Fields["review"] => {
   switch (decision) {
     case "APPROVED":
       return "approved"
