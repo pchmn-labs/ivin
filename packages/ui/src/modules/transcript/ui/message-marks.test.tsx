@@ -123,9 +123,9 @@ test("a jump whose page fails to load says so beside the column and leaves the t
 
 test("a jump while the agent streams an answer keeps the transcript on the message", async () => {
   const server = makeFakeServer()
-  server.seedItems("s1", turns(10))
+  server.seedItems("s1", turns(7))
   await render(view(server))
-  await expect.poll(() => marks().all().length).toBe(10)
+  await expect.poll(() => marks().all().length).toBe(7)
 
   await marks().nth(2).click()
   await vi.waitFor(() => expect(Math.abs(fromTop("question 4"))).toBeLessThan(24))

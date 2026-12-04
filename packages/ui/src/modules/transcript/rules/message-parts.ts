@@ -38,3 +38,10 @@ const imageParts = <I extends ImageRef>(
   if (at < text.length) parts.push({ type: "text", text: text.slice(at) })
   return parts
 }
+
+// What the user reads in a message: its text and its pasted texts, with no image marker.
+export const copiedText = (text: string, images: ReadonlyArray<ImageRef>): string =>
+  messageParts(text, images)
+    .flatMap((part) => (part.type === "image" ? [] : [part.text]))
+    .join("")
+    .trim()

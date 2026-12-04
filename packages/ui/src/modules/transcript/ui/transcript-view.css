@@ -58,6 +58,11 @@
   display: flow-root;
 }
 
+/* Holds the room the answer's row of actions takes once the turn ends, so the answer does not move up then. */
+.iv-transcript__item--turn[data-live] {
+  padding-bottom: calc(var(--iv-control-md) + var(--iv-space-half));
+}
+
 /* A plugin may render nothing for an item; Virtuoso breaks on zero-height rows. */
 .iv-transcript__item:empty {
   height: 1px;

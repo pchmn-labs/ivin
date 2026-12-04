@@ -251,7 +251,22 @@ export interface TranscriptSelectionAction {
   readonly run: (selection: TranscriptSelection) => unknown
 }
 
-export type TranscriptAction = TranscriptSelectionAction
+export interface TranscriptMessage {
+  readonly sessionId: string
+  readonly item: MessageItem
+}
+
+export interface TranscriptMessageAction {
+  readonly on: "message"
+  // Both roles when absent.
+  readonly role?: "user" | "assistant"
+  readonly title: string
+  readonly icon: IconName
+  // A throw or a rejection is written to the plugin's log.
+  readonly run: (message: TranscriptMessage) => unknown
+}
+
+export type TranscriptAction = TranscriptSelectionAction | TranscriptMessageAction
 
 // Null leaves the row to the next `fileIcons` contribution, then to the `Tree`'s own icon.
 export type FileIcon = (row: FileIconRow) => ReactNode | null
@@ -336,7 +351,7 @@ export interface UiContext {
   readonly textReferences: {
     add: (reference: TextReference) => void
   }
-  // A row of the menu the app opens under text the user selected in the transcript, after those added before it.
+  // A row of the menu the app opens under text the user selected in the transcript (`on: "selection"`), or a button of the row under a message (`on: "message"`), after those added before it.
   readonly transcriptActions: {
     add: (action: TranscriptAction) => void
   }
