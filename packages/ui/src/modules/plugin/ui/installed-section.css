@@ -85,3 +85,14 @@
   padding: var(--iv-space-1) var(--iv-space-2) var(--iv-space-2);
   background: transparent;
 }
+
+.iv-installed__tag {
+  margin-left: var(--iv-space-2);
+  padding: 0 var(--iv-space-2);
+  border: 1px solid var(--iv-attention-outline);
+  border-radius: var(--iv-radius-pill);
+  background: var(--iv-attention-subtle);
+  color: var(--iv-attention);
+  font-size: var(--iv-text-xs);
+  line-height: 18px;
+}

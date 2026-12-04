@@ -15,6 +15,7 @@ import { projectPluginsAtom } from "../atoms/project-plugins.ts"
 import {
   halvesText,
   healthOf,
+  inQuarantine,
   installedPlugins,
   SOURCE_TEXT,
   type PluginHealth,
@@ -27,6 +28,17 @@ const HEALTH_TEXT: Record<PluginHealth, string> = {
   failed: "Failed",
   disabled: "Disabled",
   refused: "Refused",
+}
+
+const QUARANTINE_EXPLAINED =
+  "It runs alone in its own worker because its files changed or it blocked the shared one. It goes back to the shared worker after 10 minutes without a change."
+
+function QuarantineTag({ status }: { status: PluginStatus }) {
+  return inQuarantine(status) ? (
+    <span className="iv-installed__tag" title={QUARANTINE_EXPLAINED}>
+      In quarantine
+    </span>
+  ) : null
 }
 
 function PluginLog({ id }: { id: string }) {
@@ -50,6 +62,7 @@ function NeedsYouCard({ status }: { status: PluginStatus }) {
       <div className="iv-installed__line">
         <span className="iv-installed__mark" data-health={health} aria-hidden="true" />
         <Text weight="medium">{status.name}</Text>
+        <QuarantineTag status={status} />
         <Text size="sm" tone={health === "failed" ? "danger" : "attention"}>
           {HEALTH_TEXT[health]}
         </Text>
@@ -112,6 +125,7 @@ function Row({ status }: { status: PluginStatus }) {
           <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
             <span className="iv-installed__mark" data-health="active" aria-hidden="true" />
             {status.name}
+            <QuarantineTag status={status} />
           </Button>
         </td>
         <td>
@@ -128,6 +142,11 @@ function Row({ status }: { status: PluginStatus }) {
         <tr className="iv-installed__detail">
           <td colSpan={4}>
             <SettingsLink id={status.id} />
+            {inQuarantine(status) && (
+              <Text as="p" size="sm" tone="muted">
+                {QUARANTINE_EXPLAINED}
+              </Text>
+            )}
           </td>
         </tr>
       )}

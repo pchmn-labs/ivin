@@ -14,6 +14,9 @@ export const healthOf = ({ ui, server, refusal }: PluginStatus): PluginHealth =>
 export const halvesText = ({ ui, server }: PluginStatus): string =>
   ui !== "none" && server !== "none" ? "UI + server" : ui !== "none" ? "UI" : "Server"
 
+export const inQuarantine = ({ group }: PluginStatus): boolean =>
+  group !== undefined && group.startsWith("quarantine:")
+
 export const SOURCE_TEXT: Record<PluginSource, string> = {
   builtin: "Built-in",
   user: "User",

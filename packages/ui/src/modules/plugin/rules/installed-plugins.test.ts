@@ -1,6 +1,6 @@
 import type { PluginStatus } from "@ivin/contracts/plugin"
 import { expect, test } from "vitest"
-import { halvesText, healthOf, installedPlugins } from "./installed-plugins.ts"
+import { halvesText, healthOf, inQuarantine, installedPlugins } from "./installed-plugins.ts"
 
 const status = (id: string, extra: Partial<PluginStatus> = {}): PluginStatus => ({
   id,
@@ -17,6 +17,12 @@ test("a plugin with a failed half is failed, then one with a disabled half is di
   expect(healthOf(status("a", { ui: "disabled", server: "disabled" }))).toBe("disabled")
   expect(healthOf(status("a", { ui: "disabled", server: "failed" }))).toBe("failed")
   expect(healthOf(status("a", { refusal: "Uses an id" }))).toBe("refused")
+})
+
+test("only a plugin in a quarantine group is in quarantine", () => {
+  expect(inQuarantine(status("a", { server: "active", group: "quarantine:a" }))).toBe(true)
+  expect(inQuarantine(status("a", { server: "active", group: "shared" }))).toBe(false)
+  expect(inQuarantine(status("a"))).toBe(false)
 })
 
 test("the halves a plugin has", () => {

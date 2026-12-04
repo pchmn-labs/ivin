@@ -11,7 +11,7 @@ import { PluginSwitches, type PluginSwitchesService } from "./plugin-switches.ts
 import { PluginHost, type RunningPluginHost } from "./plugin-host.ts"
 import { layerPluginStubs } from "./plugin-stubs.ts"
 import { runPluginHost } from "./run-plugin-host.ts"
-import { layerPluginReloads, PluginReloads } from "./plugin-reloads.ts"
+import { builtinKey, layerPluginReloads, PluginReloads } from "./plugin-reloads.ts"
 import { layerServerHalves, ServerHalves } from "./server-halves.ts"
 import { PluginNotCompiled, UserPlugins, type UserPluginsService } from "./user-plugins.ts"
 
@@ -25,12 +25,14 @@ const timings = {
   stopLimit: Duration.millis(40),
   callLimit: Duration.seconds(60),
   maxReloads: 50,
+  quarantineFor: Duration.seconds(60),
 }
 
 type Behaviour =
   | "hangs"
   | "ok"
   | "blocks"
+  | "blocks-in-shared"
   | "blocks-later"
   | "blocks-unknown"
   | "blocks-unstoppable"
@@ -107,7 +109,11 @@ const setup = (behaviours: Record<string, Behaviour>, builtins: Record<string, B
             events.push(`activate ${file}`)
             const worker = workerOf(group)
             const behaviour = all[id]
-            if (behaviour === "blocks" || behaviour === "blocks-unstoppable") {
+            if (
+              behaviour === "blocks" ||
+              behaviour === "blocks-unstoppable" ||
+              (behaviour === "blocks-in-shared" && group === "shared")
+            ) {
               worker.blocked = true
               worker.culprit = id
               worker.stoppable = behaviour === "blocks"
@@ -204,6 +210,11 @@ const run = <A>(
     ),
   )
 
+const untilState = (halves: ServerHalves["Service"], id: string, state: string) =>
+  Effect.gen(function* () {
+    while ((yield* halves.get(id)) !== state) yield* Effect.sleep(Duration.millis(2))
+  })
+
 const until = (condition: () => boolean) =>
   Effect.gen(function* () {
     while (!condition()) yield* Effect.sleep(Duration.millis(2))
@@ -240,14 +251,15 @@ test("a half that blocks its worker is disabled, and the worker is replaced with
   const fixture = setup({ first: "ok", loops: "blocks", last: "ok" })
   await run(fixture, (halves) =>
     Effect.gen(function* () {
-      yield* until(() => (fixture.launches[1]?.length ?? 0) === 2)
-      expect(yield* halves.get("loops")).toBe("disabled")
+      yield* untilState(halves, "loops", "disabled")
       expect(yield* halves.get("first")).toBe("active")
       expect(yield* halves.get("last")).toBe("active")
     }),
   )
-  expect(fixture.launches[1]).toEqual(["first", "last"])
+  expect(fixture.launches).toContainEqual(["first", "last"])
+  expect(fixture.logs.some((line) => /^loops: .*Moved to quarantine/.test(line))).toBe(true)
   expect(fixture.logs.some((line) => /^loops: .*Disabled for blocking/.test(line))).toBe(true)
+  expect(fixture.workerGroups).toContain("quarantine:loops")
   expect(fixture.hosts.launched).toBe(1)
 })
 
@@ -255,14 +267,14 @@ test("a user plugin that blocks leaves the built-in plugins' worker running", as
   const fixture = setup({ loops: "blocks", fine: "ok" }, { core: "ok" })
   await run(fixture, (halves) =>
     Effect.gen(function* () {
-      yield* until(() => fixture.launches[2]?.includes("fine") === true)
-      expect(yield* halves.get("loops")).toBe("disabled")
+      yield* until(() => fixture.launches.some((active) => active.includes("fine")))
+      yield* untilState(halves, "loops", "disabled")
       expect(yield* halves.get("core")).toBe("active")
     }),
   )
   expect(fixture.events.filter((event) => event === "activate /builtin/core.mjs")).toHaveLength(1)
   expect(fixture.events).not.toContain("restart builtin")
-  expect(fixture.workerGroups).toEqual(["builtin", "shared", "shared"])
+  expect(fixture.workerGroups.sort()).toEqual(["builtin", "quarantine:loops", "shared", "shared"])
   expect(fixture.hosts.launched).toBe(1)
 })
 
@@ -283,12 +295,12 @@ test("a worker that does not stop when asked gets the whole host restarted, and 
   const fixture = setup({ stuck: "blocks-unstoppable", fine: "ok" }, { core: "ok" })
   await run(fixture, (halves) =>
     Effect.gen(function* () {
-      yield* until(() => fixture.hosts.launched === 2 && fixture.launches.at(-1)?.[0] === "fine")
-      expect(yield* halves.get("stuck")).toBe("disabled")
+      yield* untilState(halves, "stuck", "disabled")
+      yield* until(() => fixture.hosts.launched === 3 && fixture.launches.at(-1)?.[0] === "fine")
       expect(yield* halves.get("core")).toBe("active")
     }),
   )
-  expect(fixture.events.filter((event) => event === "activate /builtin/core.mjs")).toHaveLength(2)
+  expect(fixture.events.filter((event) => event === "activate /builtin/core.mjs")).toHaveLength(3)
   expect([...fixture.persisted]).toEqual(["stuck"])
 })
 
@@ -302,13 +314,13 @@ test("a half that blocks its worker after its activate returned is disabled, and
   const fixture = setup({ first: "ok", later: "blocks-later", last: "ok" })
   await run(fixture, (halves) =>
     Effect.gen(function* () {
-      yield* until(() => (fixture.launches[1]?.length ?? 0) === 2)
-      expect(yield* halves.get("later")).toBe("disabled")
+      yield* untilState(halves, "later", "active")
+      yield* until(() => fixture.launches.some((active) => active.join() === "first,last"))
       expect(yield* halves.get("first")).toBe("active")
+      expect(fixture.workerGroups).toContain("quarantine:later")
     }),
   )
-  expect(fixture.launches[1]).toEqual(["first", "last"])
-  expect(fixture.logs.some((line) => /^later: .*Disabled for blocking/.test(line))).toBe(true)
+  expect(fixture.logs.some((line) => /^later: .*Moved to quarantine/.test(line))).toBe(true)
 })
 
 test("a block with no plugin to blame disables nobody, and the worker is replaced", async () => {
@@ -327,8 +339,8 @@ test("a half that makes its worker stop is disabled, and the others come back ac
   const fixture = setup({ first: "ok", quits: "exits", last: "ok" })
   await run(fixture, (halves) =>
     Effect.gen(function* () {
-      yield* until(() => (fixture.launches[1]?.length ?? 0) === 2)
-      expect(yield* halves.get("quits")).toBe("disabled")
+      yield* untilState(halves, "quits", "disabled")
+      yield* until(() => fixture.launches.some((active) => active.join() === "first,last"))
     }),
   )
   expect(fixture.logs.some((line) => /^quits: .*Disabled.*exited with code 1/.test(line))).toBe(
@@ -338,7 +350,7 @@ test("a half that makes its worker stop is disabled, and the others come back ac
 
 test("a half that failed to activate is not activated again when its worker is replaced", async () => {
   const fixture = setup({ bad: "throws", loops: "blocks", fine: "ok" })
-  await run(fixture, () => until(() => fixture.launches[1]?.includes("fine") === true))
+  await run(fixture, () => until(() => fixture.launches.some((active) => active.includes("fine"))))
   expect(fixture.logs.filter((line) => line.startsWith("bad:"))).toHaveLength(1)
 })
 
@@ -363,7 +375,7 @@ test("a reload request deactivates the running half and activates the new versio
     "deactivate a",
     "activate /cache/a-2.mjs",
   ])
-  expect(fixture.launches).toHaveLength(1)
+  expect(fixture.workerGroups).toEqual(["shared", "quarantine:a"])
 })
 
 test("a half that failed to activate is activated again by a reload", async () => {
@@ -419,11 +431,11 @@ test("an idle worker is replaced once enough versions have piled up, and the new
         yield* until(() => fixture.events.length === 1)
         fixture.versions["a"] = 2
         yield* reloads.request("a")
-        yield* until(() => fixture.launches.length === 2)
+        yield* until(() => fixture.launches.length === 3)
         yield* until(
           () =>
             fixture.events.at(-1) === "activate /cache/a-2.mjs" &&
-            fixture.launches[1]?.length === 1,
+            fixture.launches[2]?.length === 1,
         )
       }),
     { ...timings, maxReloads: 1 },
@@ -432,19 +444,21 @@ test("an idle worker is replaced once enough versions have piled up, and the new
   expect(fixture.hosts.launched).toBe(1)
 })
 
-test("a request after a save that left the compiled file as it was swaps nothing, and a forced one does", async () => {
+test("a save that left the compiled file as it was only puts the plugin in quarantine, and a forced request swaps it", async () => {
   const fixture = setup({ a: "ok" })
   await run(fixture, (_, reloads) =>
     Effect.gen(function* () {
       yield* until(() => fixture.events.length === 1)
       yield* reloads.request("a")
-      yield* Effect.sleep(Duration.millis(30))
-      expect(fixture.events).toEqual(["activate /cache/a-1.mjs"])
-      yield* reloads.request("a", true)
       yield* until(() => fixture.events.length === 3)
+      yield* reloads.request("a")
+      yield* Effect.sleep(Duration.millis(30))
+      expect(fixture.events).toHaveLength(3)
+      yield* reloads.request("a", true)
+      yield* until(() => fixture.events.length === 5)
     }),
   )
-  expect(fixture.events).toEqual([
+  expect(fixture.events.slice(0, 3)).toEqual([
     "activate /cache/a-1.mjs",
     "deactivate a",
     "activate /cache/a-1.mjs",
@@ -486,7 +500,7 @@ test("a worker that stops with no culprit is replaced after delays that double u
 
 test("a plugin the host disabled is written to the disabled list", async () => {
   const fixture = setup({ first: "ok", loops: "blocks" })
-  await run(fixture, () => until(() => fixture.launches.length >= 2))
+  await run(fixture, () => until(() => fixture.persisted.size > 0))
   expect([...fixture.persisted]).toEqual(["loops"])
 })
 
@@ -494,7 +508,7 @@ test("a plugin on the disabled list stays off when its files change", async () =
   const fixture = setup({ first: "ok", loops: "blocks" })
   await run(fixture, (halves, reloads) =>
     Effect.gen(function* () {
-      yield* until(() => fixture.launches.length >= 2)
+      yield* untilState(halves, "loops", "disabled")
       fixture.versions["loops"] = 2
       const completed = yield* reloads.subscribeCompleted
       yield* reloads.request("loops")
@@ -503,4 +517,87 @@ test("a plugin on the disabled list stays off when its files change", async () =
       expect(yield* halves.get("loops")).toBe("none")
     }).pipe(Effect.scoped),
   )
+})
+
+test("a plugin that blocks the shared worker once is moved to quarantine and runs again there", async () => {
+  const fixture = setup({ first: "ok", once: "blocks-in-shared", last: "ok" })
+  await run(fixture, (halves) =>
+    Effect.gen(function* () {
+      yield* untilState(halves, "once", "active")
+      yield* until(() => fixture.launches.some((active) => active.join() === "first,last"))
+      expect(yield* halves.isQuarantined("once")).toBe(true)
+    }),
+  )
+  expect(fixture.workerGroups).toContain("quarantine:once")
+  expect(fixture.logs.some((line) => line.includes("Disabled"))).toBe(false)
+  expect(fixture.persisted.size).toBe(0)
+})
+
+test("a saved plugin runs in a quarantine worker of its own and the shared worker is left alone", async () => {
+  const fixture = setup({ a: "ok", loops: "ok" })
+  await run(fixture, (halves, reloads) =>
+    Effect.gen(function* () {
+      yield* until(() => fixture.launches[0]?.length === 2)
+      fixture.versions["loops"] = 2
+      yield* reloads.request("loops")
+      yield* until(() => fixture.workerGroups.includes("quarantine:loops"))
+      expect(yield* halves.isQuarantined("loops")).toBe(true)
+      expect(fixture.events).not.toContain("restart shared")
+    }),
+  )
+})
+
+test("a plugin leaves quarantine after the time with no change, and is activated again in the shared worker", async () => {
+  const fixture = setup({ a: "ok" })
+  await run(
+    fixture,
+    (halves, reloads) =>
+      Effect.gen(function* () {
+        yield* until(() => fixture.events.length === 1)
+        fixture.versions["a"] = 2
+        yield* reloads.request("a")
+        yield* until(() => fixture.events.includes("restart quarantine:a"))
+        yield* until(() => fixture.events.at(-1) === "activate /cache/a-2.mjs")
+        expect(yield* halves.isQuarantined("a")).toBe(false)
+        expect(yield* halves.get("a")).toBe("active")
+      }),
+    { ...timings, quarantineFor: Duration.millis(60) },
+  )
+  expect(fixture.events.filter((event) => event === "activate /cache/a-2.mjs")).toHaveLength(2)
+  expect(fixture.workerGroups).toEqual(["shared", "quarantine:a"])
+})
+
+test("a plugin saved again in quarantine stays there and its time starts over", async () => {
+  const fixture = setup({ a: "ok" })
+  await run(
+    fixture,
+    (halves, reloads) =>
+      Effect.gen(function* () {
+        yield* until(() => fixture.events.length === 1)
+        fixture.versions["a"] = 2
+        yield* reloads.request("a")
+        yield* Effect.sleep(Duration.millis(60))
+        fixture.versions["a"] = 3
+        yield* reloads.request("a")
+        yield* Effect.sleep(Duration.millis(70))
+        expect(yield* halves.isQuarantined("a")).toBe(true)
+        expect(fixture.events).not.toContain("restart quarantine:a")
+        yield* until(() => fixture.events.includes("restart quarantine:a"))
+        expect(yield* halves.isQuarantined("a")).toBe(false)
+      }),
+    { ...timings, quarantineFor: Duration.millis(100) },
+  )
+})
+
+test("a built-in plugin is never put in quarantine", async () => {
+  const fixture = setup({}, { core: "ok" })
+  await run(fixture, (halves, reloads) =>
+    Effect.gen(function* () {
+      yield* until(() => fixture.events.length === 1)
+      yield* reloads.request(builtinKey("core"), true)
+      yield* until(() => fixture.events.length === 3)
+      expect(yield* halves.isQuarantined("core")).toBe(false)
+    }),
+  )
+  expect(fixture.workerGroups).toEqual(["builtin"])
 })

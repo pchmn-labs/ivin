@@ -1,7 +1,7 @@
 import type { PluginHalfState, PluginStatus } from "@ivin/contracts/plugin"
 import { Effect } from "effect"
 import { readManifest } from "../rules/manifest.ts"
-import { groupOfSource } from "../rules/plugin-group.ts"
+import { groupOfSource, quarantineGroup } from "../rules/plugin-group.ts"
 import { BuiltinPlugins } from "./builtin-plugins.ts"
 import { PluginHost } from "./plugin-host.ts"
 import { disabledPlugins } from "./plugin-switches.ts"
@@ -25,7 +25,12 @@ export const listPluginStatus = Effect.gen(function* () {
       continue
     }
     const { id, name, ui, server } = reading.manifest
-    const group = server === null ? {} : { group: groupOfSource(source) }
+    const group =
+      server === null
+        ? {}
+        : {
+            group: (yield* halves.isQuarantined(id)) ? quarantineGroup(id) : groupOfSource(source),
+          }
     if (disabled.has(id)) {
       statuses.push({ id, name, source, ui: "disabled", server: "disabled", ...group })
       continue

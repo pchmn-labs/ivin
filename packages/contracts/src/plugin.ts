@@ -142,8 +142,12 @@ export type PluginHalfState = typeof PluginHalfState.Type
 export const PluginSource = Schema.Literals(["builtin", "user", "project"])
 export type PluginSource = typeof PluginSource.Type
 
-// The worker of the plugin host a server half runs in: one for the built-in plugins, one for the user and project plugins.
-export const PluginGroup = Schema.Literals(["builtin", "shared"])
+// The worker of the plugin host a server half runs in: one for the built-in plugins, one for the user and project plugins,
+// and one alone for each user or project plugin in quarantine.
+export const PluginGroup = Schema.Union([
+  Schema.Literals(["builtin", "shared"]),
+  Schema.TemplateLiteral(["quarantine:", Schema.String]),
+])
 export type PluginGroup = typeof PluginGroup.Type
 
 export const PluginStatus = Schema.Struct({
