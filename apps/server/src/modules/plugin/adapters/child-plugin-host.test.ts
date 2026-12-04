@@ -130,7 +130,7 @@ test("a server half that loops forever in activate is disabled for blocking, and
   writePlugin(ivinHome, "c-fine", `export const activate = () => {}`)
   const lines = await withHost(ivinHome, ({ halves, logOf }) =>
     Effect.gen(function* () {
-      yield* until(Effect.map(logOf("b-loops"), (log) => log.length > 0))
+      yield* until(Effect.map(halves.get("b-loops"), (state) => state === "disabled"))
       yield* until(Effect.map(halves.get("c-fine"), (state) => state === "active"))
       expect(yield* halves.get("a-fine")).toBe("active")
       return yield* logOf("b-loops")
@@ -145,8 +145,8 @@ test("a server half that calls process.exit() is disabled, and the others come b
   writePlugin(ivinHome, "b-fine", `export const activate = () => {}`)
   const lines = await withHost(ivinHome, ({ halves, logOf }) =>
     Effect.gen(function* () {
+      yield* until(Effect.map(halves.get("a-quits"), (state) => state === "disabled"))
       yield* until(Effect.map(halves.get("b-fine"), (state) => state === "active"))
-      expect(yield* halves.get("a-quits")).toBe("disabled")
       return yield* logOf("a-quits")
     }),
   )
@@ -332,6 +332,42 @@ test("a reload swaps the running server half: the old one's ctx.signal aborts, t
   expect(order).toEqual(["v1 started", "v1 stopped", "v2 started"])
 })
 
+test("a saved plugin that loops forever in its quarantine worker is disabled while the shared worker keeps answering", async () => {
+  const ivinHome = home()
+  writePlugin(
+    ivinHome,
+    "a-fine",
+    `export const activate = (ctx) => { ctx.commands.register("fine.ping", () => "pong") }`,
+  )
+  writePlugin(ivinHome, "b-edited", `export const activate = () => {}`)
+  const answers = await withHost(ivinHome, ({ halves, bridge, reload }) =>
+    Effect.gen(function* () {
+      yield* until(Effect.map(halves.get("b-edited"), (state) => state === "active"))
+      yield* until(
+        bridge.runCommand("fine.ping", null).pipe(
+          Effect.map((value) => value === "pong"),
+          Effect.catch(() => Effect.succeed(false)),
+        ),
+      )
+      writePlugin(ivinHome, "b-edited", `export const activate = () => { while (true) {} }`)
+      yield* reload("b-edited")
+      yield* until(Effect.map(halves.isQuarantined("b-edited"), Boolean))
+      const seen: unknown[] = []
+      while ((yield* halves.get("b-edited")) !== "disabled") {
+        seen.push(
+          yield* bridge
+            .runCommand("fine.ping", null)
+            .pipe(Effect.timeout(Duration.millis(400)), Effect.orDie),
+        )
+        yield* Effect.sleep(Duration.millis(50))
+      }
+      return seen
+    }),
+  )
+  expect(answers.length).toBeGreaterThan(0)
+  expect(new Set(answers)).toEqual(new Set(["pong"]))
+})
+
 // With the worker stuck, a ping goes unanswered and the host says who holds it.
 const blockingCulprit = (
   server: string,
@@ -392,10 +428,9 @@ test("a server half that starts looping after its activate is disabled for block
   )
   const lines = await withHost(ivinHome, ({ halves, logOf }) =>
     Effect.gen(function* () {
-      // The state is set just before the log line is written.
-      yield* until(Effect.map(logOf("b-later"), (log) => log.length > 0))
+      // It blocks the shared worker, then its quarantine worker.
+      yield* until(Effect.map(halves.get("b-later"), (state) => state === "disabled"))
       yield* until(Effect.map(halves.get("a-fine"), (state) => state === "active"))
-      expect(yield* halves.get("b-later")).toBe("disabled")
       return yield* logOf("b-later")
     }),
   )
@@ -462,7 +497,14 @@ test("a user plugin that calls process.exit in a command is disabled for stoppin
         yield* until(Effect.map(halves.get("core"), (state) => state === "active"))
         yield* bridge.runCommand("quits.now", null).pipe(Effect.ignore)
         yield* until(Effect.map(logOf("quits"), (log) => log.length > 0))
-        expect(yield* halves.get("quits")).toBe("disabled")
+        // The first stop only moves it to quarantine; it runs again there.
+        yield* until(Effect.map(halves.isQuarantined("quits"), Boolean))
+        yield* until(Effect.map(halves.get("quits"), (state) => state === "active"))
+        // Its command is registered a moment after its activate returned.
+        while ((yield* halves.get("quits")) !== "disabled") {
+          yield* bridge.runCommand("quits.now", null).pipe(Effect.ignore)
+          yield* Effect.sleep(Duration.millis(50))
+        }
         expect(yield* bridge.runCommand("core.ping", null).pipe(Effect.orDie)).toBe("pong")
         return { quits: yield* logOf("quits"), core: yield* logOf("core") }
       }),
@@ -522,8 +564,7 @@ export const activate = (ctx) => { ctx.setInterval(() => { execFileSync("sleep",
     ivinHome,
     ({ halves, logOf }) =>
       Effect.gen(function* () {
-        yield* until(Effect.map(logOf("core"), (log) => coreStarts(log) === 2))
-        expect(yield* halves.get("stuck")).toBe("disabled")
+        yield* until(Effect.map(halves.get("stuck"), (state) => state === "disabled"))
         return yield* logOf("stuck")
       }),
     builtinCore,

@@ -114,6 +114,9 @@ _Avoid_: console, shell (for the view)
 A folder with a manifest and up to two halves, a server half and a UI half, that adds a feature to ivin through the plugin API. ivin's own features are plugins too.
 _Avoid_: extension, add-on
 
+**Quarantine**:
+The state of a user or project plugin whose server half runs alone in a worker of its own, so that a plugin that blocks stalls no other. A plugin enters it when its files change or when it blocks or stops the shared worker, and leaves it after 10 minutes with no change and no block. One that blocks its quarantine worker is disabled.
+
 **Slot**:
 A named place in the UI where plugins render their components, such as a session's badges.
 
