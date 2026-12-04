@@ -32,7 +32,8 @@ import { type LspDiagnostic, toViewDiagnostic } from "../rules/diagnostics.ts"
 import type { Relay } from "../rules/relay.ts"
 import { completion } from "./completion.ts"
 import { goToDefinition } from "./go-to-definition.ts"
-import { type EditorCommands, signatureKeys } from "./signature-keys.ts"
+import type { EditorCommands } from "../../keybinding/adapters/editor-command-keys.ts"
+import { signatureKeys } from "./signature-keys.ts"
 import { SharedWorkspace, type WorkspaceHost } from "./shared-workspace.ts"
 
 const SYNC_DELAY_MS = 300

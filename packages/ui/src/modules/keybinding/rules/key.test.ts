@@ -63,6 +63,13 @@ test("a symbol matches whatever Shift or Option the layout needs to type it", ()
   expect(eventKeys(press("Enter", { shift: true }))).not.toEqual(pressing("enter"))
 })
 
+test("a symbol pressed with Shift also matches the written form that names Shift", () => {
+  expect(eventKeys(press(";", { meta: true, shift: true }, "Comma"))).toEqual(
+    pressing("mod+shift+;"),
+  )
+  expect(eventKeys(press(":", { meta: true, shift: true }, "Period"))).toEqual(pressing("mod+:"))
+})
+
 test("a key shows as the platform writes it", () => {
   expect(formatKey("mod+\\", mac)).toBe("⌘\\")
   expect(formatKey("mod+b", mac)).toBe("⌘B")

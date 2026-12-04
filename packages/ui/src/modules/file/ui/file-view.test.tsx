@@ -7,20 +7,19 @@ import { makeFakeServer } from "../../../core/fake-server-client.ts"
 import { ServerClient, serverClientLayerAtom } from "../../../core/server-client.ts"
 import { FileView } from "./file-view.tsx"
 
-const mount = async (text: string) => {
-  const server = makeFakeServer()
+const mount = async (text: string, path = "a.txt", server = makeFakeServer()) => {
   server.openProject("/p")
   const session = await Effect.runPromise(
     Effect.gen(function* () {
       return yield* (yield* ServerClient)["session.create"]({ projectPath: "/p" })
     }).pipe(Effect.provide(server.layer)),
   )
-  const file = `${session.workingFolder}/a.txt`
+  const file = `${session.workingFolder}/${path}`
   server.files.set(file, { kind: "text", text })
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
       <div style={{ display: "flex", height: 300 }}>
-        <FileView sessionId={session.id} workingFolder={session.workingFolder} path="a.txt" />
+        <FileView sessionId={session.id} workingFolder={session.workingFolder} path={path} />
       </div>
     </RegistryProvider>,
   )
@@ -66,4 +65,81 @@ test("a change to another file does not read the open one again", async () => {
 
   await expect.element(page.getByText("again")).toBeVisible()
   expect(server.callsOf("file.readFile")).toBe(2)
+})
+
+const mod = navigator.platform.includes("Mac") ? "Meta" : "Control"
+const shown = () => [...document.querySelectorAll(".cm-line")].map((line) => line.textContent)
+
+// userEvent types the key the US layout gives, so another layout's report is built by hand.
+const dispatchKey = (key: string, code: string, shiftKey: boolean) =>
+  document.activeElement!.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key,
+      code,
+      shiftKey,
+      metaKey: mod === "Meta",
+      ctrlKey: mod === "Control",
+      bubbles: true,
+      cancelable: true,
+    }),
+  )
+
+test.each([
+  ["Mod+/", () => userEvent.keyboard(`{${mod}>}/{/${mod}}`)],
+  ["Mod+Shift+: on a French Mac keyboard", () => dispatchKey(":", "Period", true)],
+])("%s comments the line out in the file's language", async (_, press) => {
+  await mount("const a = 1", "a.ts")
+  await expect.element(page.getByText("const")).toHaveClass("iv-syntax-keyword")
+  await page.getByText("const").click()
+  await press()
+  await expect.poll(shown).toEqual(["// const a = 1"])
+})
+
+test("Alt+Down moves the line down", async () => {
+  await mount("alpha\nbeta\ngamma")
+  await page.getByText("beta").click()
+  await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}")
+  await expect.poll(shown).toEqual(["alpha", "gamma", "beta"])
+})
+
+test("Ctrl+G goes to a line", async () => {
+  await mount(Array.from({ length: 500 }, (_, i) => `line ${i + 1}`).join("\n"))
+  await page.getByText("line 1", { exact: true }).click()
+  await userEvent.keyboard("{Control>}g{/Control}")
+  await page.getByRole("textbox", { name: /Go to line/ }).fill("400")
+  await userEvent.keyboard("{Enter}")
+  await expect.element(page.getByText("line 400", { exact: true })).toBeInViewport()
+})
+
+test("a key bound to an editing command in keybindings.json works without a reload", async () => {
+  const { server } = await mount("alpha\nbeta")
+  await page.getByText("alpha").click()
+  server.setUserKeybindings({
+    keybindings: [{ key: "mod+shift+;", command: "editor.moveLineDown", when: "editor" }],
+    problem: null,
+  })
+  // Pressed until the new keybinding arrives; the line stops at the end.
+  await vi.waitFor(() => {
+    dispatchKey(";", "Semicolon", true)
+    expect(shown()).toEqual(["beta", "alpha"])
+  })
+})
+
+test("an editing key removed in keybindings.json does nothing in the code view", async () => {
+  const server = makeFakeServer()
+  server.setUserKeybindings({
+    keybindings: [{ key: "mod+d", command: "-editor.selectNextOccurrence", when: "editor" }],
+    problem: null,
+  })
+  await mount("foo foo", "a.txt", server)
+  await page.getByText("foo foo").click()
+  await userEvent.keyboard(`{Home}{${mod}>}d{/${mod}}x`)
+  await expect.poll(shown).toEqual(["xfoo foo"])
+})
+
+test("with its default keys, Mod+D selects the word under the cursor", async () => {
+  await mount("foo foo")
+  await page.getByText("foo foo").click()
+  await userEvent.keyboard(`{Home}{${mod}>}d{/${mod}}x`)
+  await expect.poll(shown).toEqual(["x foo"])
 })

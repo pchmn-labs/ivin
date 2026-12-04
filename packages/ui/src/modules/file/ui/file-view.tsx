@@ -1,16 +1,19 @@
+import { Prec } from "@codemirror/state"
 import { RegistryContext, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { FileNotRead } from "@ivin/contracts/file"
 import { Cause } from "effect"
 import { useContext, useEffect, useMemo, useState, type ReactNode } from "react"
 import { AsyncResult } from "effect/reactivity"
 import { Button } from "../../../core/components/button/button.tsx"
-import { CodeView } from "../../../core/components/code-view/code-view.tsx"
+import { CodeView, editingCommands } from "../../../core/components/code-view/code-view.tsx"
 import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
 import { Icon } from "../../../core/components/icon/icon.tsx"
 import { Segmented } from "../../../core/components/segmented/segmented.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
 import { errorTag } from "../../../shared/rules/error-tag.ts"
 import { useCommandHandler } from "../../command/hooks/use-command-handler.ts"
+import { editorCommandKeys } from "../../keybinding/adapters/editor-command-keys.ts"
+import { useEditorCommands } from "../../keybinding/hooks/use-editor-commands.ts"
 import { editorExtensionsAtom } from "../../plugin/atoms/contributions.ts"
 import { useLanguageServer } from "../../language-server/hooks/use-language-server.ts"
 import { LanguageNoticeBar } from "../../language-server/ui/language-notice.tsx"
@@ -67,9 +70,15 @@ export function FileView({
     path,
     enabled: !outside && languageServer,
   })
+  const commands = useEditorCommands()
+  const editingKeys = useMemo(
+    () =>
+      outside ? [] : editorCommandKeys({ commands, table: editingCommands, precedence: Prec.high }),
+    [commands, outside],
+  )
   const extensions = useMemo(
-    () => [pluginExtensions, language.extensions],
-    [pluginExtensions, language.extensions],
+    () => [pluginExtensions, editingKeys, language.extensions],
+    [pluginExtensions, editingKeys, language.extensions],
   )
   const [svgShown, setSvgShown] = useState<SvgShown>("image")
 
