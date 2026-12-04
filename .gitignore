@@ -1,5 +1,6 @@
 # Agent tooling: .agents/ is shared and .claude is a symlink to it; per-machine settings stay local.
 .agents/settings.local.json
+.agents/scheduled_tasks.lock
 
 node_modules/
 dist/
