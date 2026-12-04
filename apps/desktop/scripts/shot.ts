@@ -761,6 +761,17 @@ try {
   await shoot("discard-dialog")
   await window.keyboard.press("Escape")
   await window.getByRole("dialog").waitFor({ state: "detached" })
+  await sidebar.getByRole("list", { name: "Uncommitted changes" }).getByText("README.md").click()
+  const diffView = window.locator(".iv-diff-view")
+  const addedLines = diffView.locator(".cm-line.iv-diff-line--added")
+  const from = (await addedLines.first().boundingBox())!
+  const to = (await addedLines.last().boundingBox())!
+  await window.mouse.move(from.x + 4, from.y + from.height / 2)
+  await window.mouse.down()
+  await window.mouse.move(to.x + 120, to.y + to.height / 2, { steps: 5 })
+  await window.mouse.up()
+  await window.waitForTimeout(300)
+  await shoot("diff-tab")
   await sidebar.getByRole("button", { name: "View all changes" }).click()
   const allChanges = window.locator(".iv-all-changes")
   await allChanges.locator(".iv-all-changes__file").nth(1).waitFor()

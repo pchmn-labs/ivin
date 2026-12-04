@@ -136,7 +136,9 @@
   text-overflow: ellipsis;
 }
 
-.iv-sub-view-card__kind {
+.iv-sub-view-card__detail {
+  /* Takes back half of the tab's gap: the word belongs to the name. */
+  margin-left: calc(var(--iv-space-1) - var(--iv-space-2));
   color: var(--iv-text-faint);
   font-size: var(--iv-text-xs);
   font-weight: var(--iv-weight-regular);

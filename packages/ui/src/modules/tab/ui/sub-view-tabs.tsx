@@ -12,6 +12,7 @@ import {
 import { absoluteFilePath, fileOpeningItems } from "../../file/rules/show-in-folder.ts"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
 import { tabMenu, useMoveTo } from "../../view/hooks/use-move-to.ts"
+import { ViewTabName } from "../../view/ui/view-tab-name.tsx"
 import { useViewLook } from "../../view/hooks/use-view-look.tsx"
 import { openSubViewAtom } from "../atoms/open-sub-view.ts"
 import { closeScopeOf, type CloseScope } from "../rules/close-scope.ts"
@@ -59,7 +60,7 @@ function SubViewTab({
   useEffect(() => {
     if (selected) item.current?.scrollIntoView({ block: "nearest", inline: "nearest" })
   }, [selected])
-  const { title, icon, rename } = useViewLook(sessionId, subView)
+  const { title, detail, label, icon, rename } = useViewLook(sessionId, subView)
   const moveTo = useMoveTo(sessionId, workingFolder, subView, "subView")
   const [draft, setDraft] = useState<string | null>(null)
   const startRename = rename && (() => setDraft(title))
@@ -136,7 +137,7 @@ function SubViewTab({
             <span className="iv-sub-view-card__icon" aria-hidden>
               {icon}
             </span>
-            <span className="iv-sub-view-card__name">{title}</span>
+            <ViewTabName title={title} detail={detail} />
           </button>
         )}
         {unsaved && (
@@ -149,7 +150,7 @@ function SubViewTab({
           className="iv-sub-view-card__close"
           tabIndex={-1}
           aria-hidden
-          aria-label={`Close ${title}`}
+          aria-label={`Close ${label}`}
           onClick={() => void onClose()}
         >
           <span className="iv-sub-view-card__unsaved" aria-hidden />
