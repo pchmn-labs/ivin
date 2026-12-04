@@ -41,7 +41,7 @@ test("a repository with 300k tracked files lists the first 50k, marked truncated
   expect((list as FileList).paths).toHaveLength(FILE_LIST_LIMIT)
 })
 
-// Long paths: 80k of them are over the 16 MB git's output was once read up to, with far fewer files on disk.
+// 80k paths of about 215 bytes make over 16 MB.
 test("a repository whose untracked paths exceed 16 MB lists its files and its changes without an error", async () => {
   const folder = "d".repeat(200)
   mkdirSync(join(project, folder))
