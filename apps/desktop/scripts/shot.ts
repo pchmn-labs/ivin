@@ -726,6 +726,13 @@ try {
   )
   await window.waitForTimeout(300)
   await shoot("files-tab")
+  await sidebar.getByRole("button", { name: "Search in files" }).click()
+  await window.keyboard.type("order")
+  await sidebar.getByText(/results? in \d+ files?/).waitFor()
+  await window.waitForTimeout(300)
+  await shoot("files-search")
+  await sidebar.getByRole("button", { name: "Back to the files" }).click()
+  await sidebar.getByRole("treeitem", { name: "src", exact: true }).waitFor()
   // A commit ahead of origin and uncommitted edits, for the Changes tab's two lists.
   const git = (...args: string[]) => execFileSync("git", args, { cwd: repo, env: gitEnv })
   git("remote", "set-head", "origin", "main")

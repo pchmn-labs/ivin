@@ -14,7 +14,7 @@
 }
 
 .iv-search-field:focus-within {
-  border-color: var(--iv-focus-ring);
+  border-color: color-mix(in srgb, var(--iv-focus-ring) 45%, var(--iv-border-strong));
 }
 
 .iv-search-field__input {
@@ -32,7 +32,7 @@
 }
 
 .iv-search-field[data-size="lg"] {
-  height: 32px;
+  height: 36px;
 }
 
 .iv-search-field[data-size="lg"] .iv-search-field__input {
