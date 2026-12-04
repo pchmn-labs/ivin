@@ -6,7 +6,7 @@ import { expect, test, vi } from "vitest"
 import { NO_PERMISSIONS } from "../rules/permissions.ts"
 import { PluginHost, type RunningPluginHost } from "../usecases/plugin-host.ts"
 import { layerPluginStubs } from "../usecases/plugin-stubs.ts"
-import { runPluginHost } from "../usecases/run-plugin-host.ts"
+import { defaultPluginHostTimings, runPluginHost } from "../usecases/run-plugin-host.ts"
 import { serveHost } from "../usecases/serve-host.ts"
 import { layerPluginReloads, PluginReloads } from "../usecases/plugin-reloads.ts"
 import { layerServerHalves, ServerHalves } from "../usecases/server-halves.ts"
@@ -48,10 +48,10 @@ const withHost = <A>(
       const reloads = yield* PluginReloads
       const fiber = yield* Effect.forkChild(
         runPluginHost({
+          ...defaultPluginHostTimings,
           heartbeatEvery: Duration.millis(50),
           heartbeatTimeout: Duration.millis(500),
           restartDelay: Duration.millis(10),
-          maxActivations: 50,
         }),
       )
       const result = yield* use({
@@ -189,6 +189,7 @@ const withActivated = <A>(
   id: string,
   server: string,
   use: (host: RunningPluginHost, lines: string[]) => Effect.Effect<A>,
+  callLimit: Duration.Input = Duration.seconds(60),
 ) => {
   const ivinHome = home()
   writePlugin(ivinHome, id, server)
@@ -207,6 +208,7 @@ const withActivated = <A>(
       yield* serveHost(host, {
         order: () => [id],
         permissions: () => ({ ...NO_PERMISSIONS, exec: ["*"] }),
+        callLimit,
       })
       const lines: string[] = []
       yield* Effect.forkScoped(
@@ -226,6 +228,25 @@ const withActivated = <A>(
     ),
   )
 }
+
+test("a command that never settles fails after the call limit, and the plugin stays active", async () => {
+  const lines = await withActivated(
+    "hangs",
+    `export const activate = (ctx) => {
+  ctx.commands.register("hang", () => new Promise(() => {}))
+  ctx.commands.run("hang").catch((error) => console.log("failed: " + error.message))
+  ctx.commands.register("ping", () => "pong")
+}`,
+    (host, lines) =>
+      Effect.gen(function* () {
+        yield* until(Effect.sync(() => lines.length > 0))
+        yield* host.ping
+        return lines
+      }),
+    Duration.millis(200),
+  )
+  expect(lines).toEqual([expect.stringContaining("failed: ")])
+})
 
 test("a process a server half started with ctx.exec is killed when the plugin is deactivated", async () => {
   const lines = await withActivated(

@@ -44,6 +44,7 @@ export const serveHost = (
     // The ids of the running plugins, in load order.
     readonly order: () => ReadonlyArray<string>
     readonly permissions: (id: string) => Permissions
+    readonly callLimit: Duration.Input
   },
 ) =>
   Effect.gen(function* () {
@@ -52,6 +53,8 @@ export const serveHost = (
     const storage = yield* PluginStorage
     const subscribers = new Map<WatchedKind | "settingChanged" | "beforeSpawn", Set<string>>()
     const commands = new Map<string, string>()
+
+    const timeLimitReason = `It took more than ${Duration.toSeconds(Duration.fromInputUnsafe(plugins.callLimit))} s.`
 
     const dispatch = (
       id: string,
@@ -85,6 +88,10 @@ export const serveHost = (
         const owner = commands.get(command)
         if (owner === undefined) return yield* new CommandNotFound({ command })
         return yield* dispatch(owner, "command", { command, args }).pipe(
+          Effect.timeoutOrElse({
+            duration: plugins.callLimit,
+            orElse: () => Effect.fail(new CommandFailed({ command, reason: timeLimitReason })),
+          }),
           Effect.catchTag("PluginHandlerFailed", ({ reason }) =>
             Effect.fail(new CommandFailed({ command, reason })),
           ),

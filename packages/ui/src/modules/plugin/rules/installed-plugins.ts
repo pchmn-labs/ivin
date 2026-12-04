@@ -1,13 +1,15 @@
 import type { PluginSource, PluginStatus } from "@ivin/contracts/plugin"
 
-export type PluginHealth = "active" | "failed" | "disabled"
+export type PluginHealth = "active" | "failed" | "disabled" | "refused"
 
-export const healthOf = ({ ui, server }: PluginStatus): PluginHealth =>
-  ui === "failed" || server === "failed"
-    ? "failed"
-    : ui === "disabled" || server === "disabled"
-      ? "disabled"
-      : "active"
+export const healthOf = ({ ui, server, refusal }: PluginStatus): PluginHealth =>
+  refusal !== undefined
+    ? "refused"
+    : ui === "failed" || server === "failed"
+      ? "failed"
+      : ui === "disabled" || server === "disabled"
+        ? "disabled"
+        : "active"
 
 export const halvesText = ({ ui, server }: PluginStatus): string =>
   ui !== "none" && server !== "none" ? "UI + server" : ui !== "none" ? "UI" : "Server"

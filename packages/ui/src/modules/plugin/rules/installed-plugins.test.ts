@@ -16,6 +16,7 @@ test("a plugin with a failed half is failed, then one with a disabled half is di
   expect(healthOf(status("a", { server: "failed" }))).toBe("failed")
   expect(healthOf(status("a", { ui: "disabled", server: "disabled" }))).toBe("disabled")
   expect(healthOf(status("a", { ui: "disabled", server: "failed" }))).toBe("failed")
+  expect(healthOf(status("a", { refusal: "Uses an id" }))).toBe("refused")
 })
 
 test("the halves a plugin has", () => {

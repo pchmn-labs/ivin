@@ -1,6 +1,7 @@
 import { PluginActivateFailed, type HostLog } from "@ivin/contracts/plugin"
 import { Deferred, Duration, Effect, Fiber, Layer, Queue, Stream } from "effect"
 import { expect, test } from "vitest"
+import { PluginSwitches, type PluginSwitchesService } from "./plugin-switches.ts"
 import { PluginHost, type RunningPluginHost } from "./plugin-host.ts"
 import { layerPluginStubs } from "./plugin-stubs.ts"
 import { runPluginHost } from "./run-plugin-host.ts"
@@ -12,16 +13,21 @@ const timings = {
   heartbeatEvery: Duration.millis(5),
   heartbeatTimeout: Duration.millis(40),
   restartDelay: Duration.millis(5),
+  maxRestartDelay: Duration.millis(40),
+  stableAfter: Duration.seconds(60),
+  activateLimit: Duration.millis(60),
+  callLimit: Duration.seconds(60),
   maxActivations: 50,
 }
 
-type Behaviour = "ok" | "blocks" | "blocks-later" | "blocks-unknown" | "exits" | "throws"
+type Behaviour = "hangs" | "ok" | "blocks" | "blocks-later" | "blocks-unknown" | "exits" | "throws"
 
 // Each plugin's server half behaves as its id says; a launch is one host process.
 const setup = (behaviours: Record<string, Behaviour>) => {
   const events: string[] = []
   const logs: string[] = []
   const launches: string[][] = []
+  const launchTimes: number[] = []
   const versions: Record<string, number> = {}
   const failing = new Set<string>()
   const folders = Object.keys(behaviours).map((name) => ({
@@ -52,6 +58,7 @@ const setup = (behaviours: Record<string, Behaviour>) => {
     launch: Effect.gen(function* () {
       const active: string[] = []
       launches.push(active)
+      launchTimes.push(Date.now())
       const exited = yield* Deferred.make<{ reason: string; culprit: string | null }>()
       const out = yield* Queue.unbounded<HostLog>()
       let blocked = false
@@ -66,6 +73,7 @@ const setup = (behaviours: Record<string, Behaviour>) => {
               culprit = id
               return yield* Effect.never
             }
+            if (behaviour === "hangs") return yield* Effect.never
             if (behaviour === "exits") {
               yield* Deferred.succeed(exited, { reason: "exited with code 1", culprit: id })
               return yield* Effect.never
@@ -90,7 +98,26 @@ const setup = (behaviours: Record<string, Behaviour>) => {
       return host
     }),
   }
-  return { events, versions, failing, folders, logs, launches, userPlugins, launcher }
+  const persisted = new Set<string>()
+  const switches: PluginSwitchesService = {
+    safe: false,
+    disabled: Effect.sync(() => new Set(persisted)),
+    setEnabled: (id, enabled) =>
+      Effect.sync(() => void (enabled ? persisted.delete(id) : persisted.add(id))),
+  }
+  return {
+    persisted,
+    switches,
+    events,
+    versions,
+    failing,
+    folders,
+    logs,
+    launches,
+    launchTimes,
+    userPlugins,
+    launcher,
+  }
 }
 
 const run = <A>(
@@ -116,6 +143,7 @@ const run = <A>(
           layerPluginReloads,
           Layer.succeed(UserPlugins)(fixture.userPlugins),
           Layer.succeed(PluginHost)(fixture.launcher),
+          Layer.succeed(PluginSwitches)(fixture.switches),
         ),
       ),
       Effect.scoped,
@@ -318,4 +346,58 @@ test("a request after a save that left the compiled file as it was swaps nothing
     "deactivate a",
     "activate /cache/a-1.mjs",
   ])
+})
+
+test("a half whose activate never settles is stopped and failed, and the others still activate", async () => {
+  const fixture = setup({ first: "ok", stuck: "hangs", last: "ok" })
+  await run(fixture, (halves) =>
+    Effect.gen(function* () {
+      yield* until(() => fixture.events.includes("activate /cache/last-1.mjs"))
+      yield* until(() => fixture.logs.some((line) => /^stuck: .*within 0.06 s/.test(line)))
+      expect(yield* halves.get("stuck")).toBe("failed")
+      expect(yield* halves.get("last")).toBe("active")
+    }),
+  )
+  expect(fixture.events).toContain("deactivate stuck")
+  expect([...fixture.persisted]).toEqual(["stuck"])
+})
+
+test("a reload still runs after a half whose activate never settles", async () => {
+  const fixture = setup({ stuck: "hangs", other: "ok" })
+  await run(fixture, (halves, reloads) =>
+    Effect.gen(function* () {
+      fixture.versions["other"] = 2
+      yield* reloads.request("other")
+      yield* until(() => fixture.events.includes("activate /cache/other-2.mjs"))
+      expect(yield* halves.get("other")).toBe("active")
+    }),
+  )
+})
+
+test("a host that stops with no culprit restarts after delays that double up to the cap", async () => {
+  const fixture = setup({ first: "ok", unknown: "blocks-unknown" })
+  await run(fixture, () => until(() => fixture.launches.length >= 6))
+  const gaps = fixture.launchTimes.slice(1).map((time, i) => time - fixture.launchTimes[i]!)
+  expect(gaps[3]!).toBeGreaterThan(gaps[0]!)
+})
+
+test("a plugin the host disabled is written to the disabled list", async () => {
+  const fixture = setup({ first: "ok", loops: "blocks" })
+  await run(fixture, () => until(() => fixture.launches.length >= 2))
+  expect([...fixture.persisted]).toEqual(["loops"])
+})
+
+test("a plugin on the disabled list stays off when its files change", async () => {
+  const fixture = setup({ first: "ok", loops: "blocks" })
+  await run(fixture, (halves, reloads) =>
+    Effect.gen(function* () {
+      yield* until(() => fixture.launches.length >= 2)
+      fixture.versions["loops"] = 2
+      const completed = yield* reloads.subscribeCompleted
+      yield* reloads.request("loops")
+      yield* completed.pipe(Stream.take(1), Stream.runDrain)
+      expect(fixture.events).not.toContain("activate /cache/loops-2.mjs")
+      expect(yield* halves.get("loops")).toBe("none")
+    }).pipe(Effect.scoped),
+  )
 })

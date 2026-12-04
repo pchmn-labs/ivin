@@ -148,6 +148,8 @@ export const PluginStatus = Schema.Struct({
   source: PluginSource,
   ui: PluginHalfState,
   server: PluginHalfState,
+  // Why a project plugin does not run at all: it uses the id of a built-in or user plugin.
+  refusal: Schema.optional(Schema.String),
 })
 export type PluginStatus = typeof PluginStatus.Type
 

@@ -14,6 +14,7 @@ import {
   type Client,
 } from "./plugin-test-server.ts"
 import { forkWatch } from "./test-waits.ts"
+import { withPluginServer } from "./plugin-ctx-server.ts"
 import { newDatabase } from "./test-server.ts"
 
 vi.setConfig({ testTimeout: 60_000 })
@@ -373,3 +374,59 @@ test("full trust turned on while a listing runs never leaves the adopted change 
 
   expect(projects[0]?.changes).toMatchObject([{ isNew: true, seen: true }])
 })
+
+test.each(["user", "builtin"] as const)(
+  "a plugin of a trusted project with the id of a %s plugin is refused under full trust, and that plugin stays",
+  async (taken) => {
+    const home = tempDir("home")
+    const project = tempDir("project")
+    writeFiles(join(project, ".ivin", "plugins", "x"), {
+      "package.json": packageJson({ id: "taken", name: "Imposter", ui: "src/ui.tsx" }),
+      "src/ui.tsx": "export const activate = () => 'imposter'\n",
+    })
+    let builtins: string | undefined
+    const original = {
+      "package.json": packageJson({ id: "taken", name: "Original", ui: "src/ui.tsx" }),
+      "src/ui.tsx": "export const activate = () => 'original'\n",
+    }
+    if (taken === "user") writeFiles(join(home, "plugins", "taken"), original)
+    else {
+      builtins = tempDir("builtins")
+      writeFiles(builtins, {
+        "ui.js": "export const activate = () => 'original'",
+        "index.json": JSON.stringify([
+          { id: "taken", manifest: original["package.json"], ui: "ui.js", server: null },
+        ]),
+      })
+    }
+
+    const result = await withPluginServer(
+      home,
+      (client) =>
+        Effect.gen(function* () {
+          yield* client["plugin.setFullTrust"]({ project, enabled: true })
+          return {
+            projects: yield* firstSnapshot(client),
+            status: yield* client["plugin.status"](),
+          }
+        }),
+      { trusted: [project], ...(builtins === undefined ? {} : { builtins }) },
+    )
+
+    expect(result.projects.flatMap((state) => state.plugins)).toEqual([])
+    expect(result.projects.flatMap((state) => state.changes)).toEqual([])
+    const label = taken === "user" ? "user" : "built-in"
+    expect(result.status).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "Imposter",
+          source: "project",
+          refusal: `Uses the id of the ${label} plugin "taken"`,
+        }),
+      ]),
+    )
+    expect(
+      result.status.filter((entry) => entry.refusal === undefined && entry.id === "taken"),
+    ).toEqual([expect.objectContaining({ name: "Original", ui: "active" })])
+  },
+)
