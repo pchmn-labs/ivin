@@ -1,9 +1,9 @@
 import type { TextSearchFile, TextSearchLine, TextSearchProgress } from "@ivin/contracts/file"
 import type { GrepMatch } from "../../worktree/rules/grep-output.ts"
 
-// The part of a long line shown: from a little before its first match.
+// The part of a line shown: from a little before its first match, so a narrow panel still shows it.
 const PREVIEW_LENGTH = 300
-const BEFORE_MATCH = 40
+const BEFORE_MATCH = 12
 
 // `repository`: the repository's folder name in a working folder of several, which a glob with a `/` starts with.
 const globsOf = (glob: string, repository: string | null): ReadonlyArray<string> => {
@@ -38,8 +38,7 @@ export const searchPathspecs = (
 
 export const previewLine = (match: GrepMatch): TextSearchLine => {
   const first = match.matches[0]?.[0] ?? 0
-  const offset =
-    match.text.length <= PREVIEW_LENGTH || first < BEFORE_MATCH ? 0 : first - BEFORE_MATCH
+  const offset = Math.max(first - BEFORE_MATCH, 0)
   const text = match.text.slice(offset, offset + PREVIEW_LENGTH)
   return {
     line: match.line,
