@@ -77,7 +77,6 @@ const noExtensions: Extension = []
 
 const replacedText = Annotation.define<true>()
 
-// Their keys are keybindings, run by an extension the editable view's owner passes in `extensions`.
 export const editingCommands: Readonly<Record<string, Command>> = {
   "editor.toggleComment": toggleComment,
   "editor.toggleBlockComment": toggleBlockComment,
@@ -96,6 +95,7 @@ export const editingCommands: Readonly<Record<string, Command>> = {
 
 const commandRuns = new Set(Object.values(editingCommands))
 
+// These keys are keybindings, run by an extension the editable view's owner passes in `extensions`.
 const fixedKeys = [...defaultKeymap, ...searchKeymap].filter(
   ({ run }) => run === undefined || !commandRuns.has(run),
 )

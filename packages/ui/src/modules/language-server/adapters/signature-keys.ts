@@ -6,7 +6,6 @@ import {
   editorCommandKeys,
 } from "../../keybinding/adapters/editor-command-keys.ts"
 
-// CodeMirror handles the arrow keys before the window's keyboard handler would see them.
 export const signatureKeys = (commands: EditorCommands): Extension =>
   editorCommandKeys({
     commands,
@@ -15,6 +14,7 @@ export const signatureKeys = (commands: EditorCommands): Extension =>
       "editor.nextSignature": nextSignature,
       "editor.previousSignature": prevSignature,
     },
+    // CodeMirror's own arrow keys would run first otherwise.
     precedence: Prec.highest,
     // An open completion list owns the arrow keys.
     applies: (view) => completionStatus(view.state) !== "active",

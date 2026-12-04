@@ -84,19 +84,15 @@ const dispatchKey = (key: string, code: string, shiftKey: boolean) =>
     }),
   )
 
-const commentedTs = async (press: () => unknown) => {
-  await page.getByText("const").click()
-  await press()
-  await expect.poll(shown).toEqual(["// const a = 1"])
-}
-
 test.each([
   ["Mod+/", () => userEvent.keyboard(`{${mod}>}/{/${mod}}`)],
   ["Mod+Shift+: on a French Mac keyboard", () => dispatchKey(":", "Period", true)],
 ])("%s comments the line out in the file's language", async (_, press) => {
   await mount("const a = 1", "a.ts")
   await expect.element(page.getByText("const")).toHaveClass("iv-syntax-keyword")
-  await commentedTs(press)
+  await page.getByText("const").click()
+  await press()
+  await expect.poll(shown).toEqual(["// const a = 1"])
 })
 
 test("Alt+Down moves the line down", async () => {

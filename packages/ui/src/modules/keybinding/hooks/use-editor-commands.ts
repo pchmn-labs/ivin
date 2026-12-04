@@ -8,7 +8,6 @@ import { keybindingsOf } from "../atoms/keybindings.ts"
 import { eventKeys } from "../rules/key.ts"
 import { findCommands } from "../rules/resolve-keybindings.ts"
 
-// Stable while keybindings.json changes, so the editor extensions built on it are kept.
 export function useEditorCommands(): EditorCommands {
   const registry = useContext(RegistryContext)
   const keybindings = useAtomValue(keybindingsOf(isMac()))
@@ -16,6 +15,7 @@ export function useEditorCommands(): EditorCommands {
   useEffect(() => {
     latestKeybindings.current = keybindings
   })
+  // Kept while keybindings.json changes, so the editor extensions built on it are not rebuilt.
   return useMemo(
     () => ({
       commandsFor: (event: KeyboardEvent) =>

@@ -50,7 +50,6 @@ const lastFocusedHandlers = (
     }
   })
 
-// Runs `table`'s commands on the keys bound to them, ahead of the editor's own keymaps of lower precedence.
 export const editorCommandKeys = ({
   commands,
   table,
