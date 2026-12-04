@@ -9,10 +9,8 @@ interface Edited extends FileEdit {
 
 const editsAtom = Atom.make<ReadonlyMap<string, Edited>>(new Map()).pipe(Atom.keepAlive)
 
-const folderKeyOf = (sessionId: string, workingFolder: string) => `${sessionId}\n${workingFolder}`
-
 const keyOf = (sessionId: string, workingFolder: string, path: string) =>
-  `${folderKeyOf(sessionId, workingFolder)}\n${path}`
+  `${sessionId}\n${workingFolder}\n${path}`
 
 const family = Atom.family((key: string) => {
   const [sessionId = "", workingFolder = "", path = ""] = key.split("\n")
@@ -30,25 +28,25 @@ const family = Atom.family((key: string) => {
 export const fileEditOf = (sessionId: string, workingFolder: string, path: string) =>
   family(keyOf(sessionId, workingFolder, path))
 
-const unsavedFamily = Atom.family((folderKey: string) =>
+const unsavedFamily = Atom.family((sessionId: string) =>
   Atom.readable((get) =>
     [...get(editsAtom).values()]
-      .filter((edit) => `${edit.sessionId}\n${edit.workingFolder}` === folderKey && isUnsaved(edit))
+      .filter((edit) => edit.sessionId === sessionId && isUnsaved(edit))
       .map((edit) => edit.path)
       .join("\n"),
   ),
 )
 
 // Through a string, so a keystroke in a file that was already unsaved notifies no one.
-const unsavedPathsFamily = Atom.family((folderKey: string) =>
+const unsavedPathsFamily = Atom.family((sessionId: string) =>
   Atom.readable((get): ReadonlyArray<string> => {
-    const paths = get(unsavedFamily(folderKey))
+    const paths = get(unsavedFamily(sessionId))
     return paths === "" ? [] : paths.split("\n")
   }),
 )
 
-export const unsavedPathsOf = (sessionId: string, workingFolder: string) =>
-  unsavedPathsFamily(folderKeyOf(sessionId, workingFolder))
+// The paths with unsaved edits in any folder the session browses.
+export const unsavedPathsOf = (sessionId: string) => unsavedPathsFamily(sessionId)
 
 export const discardSessionEditsAtom = Atom.fnSync((sessionId: string, get) => {
   const edits = new Map(get(editsAtom))

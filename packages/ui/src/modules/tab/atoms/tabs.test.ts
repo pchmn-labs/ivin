@@ -202,9 +202,9 @@ test("closing two tabs at once drops the edits of the one that closed, not of th
     sessionId: "session-2",
     discardEdits: true,
   })
-  await vi.waitFor(() => expect(registry.get(unsavedPathsOf("session-2", folder))).toEqual([]))
+  await vi.waitFor(() => expect(registry.get(unsavedPathsOf("session-2"))).toEqual([]))
   first.fail()
 
   await vi.waitFor(() => expect(ids()).toContain("session-1"))
-  expect(registry.get(unsavedPathsOf("session-1", folder))).toEqual(["a.md"])
+  expect(registry.get(unsavedPathsOf("session-1"))).toEqual(["a.md"])
 })

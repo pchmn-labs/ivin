@@ -50,6 +50,20 @@ export class PathOutsideWorkingFolder extends Schema.TaggedError<PathOutsideWork
   { sessionId: Schema.String, path: Schema.String },
 ) {}
 
+// `folder` is no checkout or worktree that `file.listBrowsableFolders` lists for the session.
+export class FolderNotBrowsable extends Schema.TaggedError<FolderNotBrowsable>()(
+  "FolderNotBrowsable",
+  { sessionId: Schema.String, folder: Schema.String },
+) {}
+
+// The project's checkout, one of its worktrees, or a workspace's working folder.
+export const BrowsableFolder = Schema.Struct({
+  path: Schema.String,
+  // Null on a detached HEAD, or in a workspace's working folder whose worktrees differ.
+  branch: Schema.NullOr(Schema.String),
+})
+export type BrowsableFolder = typeof BrowsableFolder.Type
+
 // `missing`: the folder no longer exists, while the working folder does.
 export class FolderNotListed extends Schema.TaggedError<FolderNotListed>()("FolderNotListed", {
   sessionId: Schema.String,
@@ -245,18 +259,30 @@ export class InvalidSearchPattern extends Schema.TaggedError<InvalidSearchPatter
 
 const EntryErrors = Schema.Union([
   SessionNotFound,
+  FolderNotBrowsable,
   WorkingFolderDeleted,
   PathOutsideWorkingFolder,
   EntryNotChanged,
 ])
 
 export const FileRpcs = RpcGroup.make(
+  // The folders the calls below may take as `folder`, to act there in place of the working folder.
+  Rpc.make("file.listBrowsableFolders", {
+    payload: { sessionId: Schema.String },
+    success: Schema.Array(BrowsableFolder),
+    error: Schema.Union([SessionNotFound, GitFailed]),
+  }),
   // One level of a folder of the session's working folder, folders first; `path` is relative to
   // it, with `/` between names, and "" for the working folder itself. The `.git` folder is left out.
   Rpc.make("file.listFolder", {
-    payload: { sessionId: Schema.String, path: Schema.String },
+    payload: {
+      folder: Schema.optionalKey(Schema.String),
+      sessionId: Schema.String,
+      path: Schema.String,
+    },
     success: Schema.Array(FolderEntry),
     error: Schema.Union([
+      FolderNotBrowsable,
       SessionNotFound,
       WorkingFolderDeleted,
       PathOutsideWorkingFolder,
@@ -271,9 +297,14 @@ export const FileRpcs = RpcGroup.make(
   }),
   // `path` as in `file.listFolder`.
   Rpc.make("file.readFile", {
-    payload: { sessionId: Schema.String, path: Schema.String },
+    payload: {
+      folder: Schema.optionalKey(Schema.String),
+      sessionId: Schema.String,
+      path: Schema.String,
+    },
     success: FileContent,
     error: Schema.Union([
+      FolderNotBrowsable,
       SessionNotFound,
       WorkingFolderDeleted,
       PathOutsideWorkingFolder,
@@ -289,23 +320,27 @@ export const FileRpcs = RpcGroup.make(
   }),
   // The working folder's files that git does not ignore, as paths in the form of `file.listFolder`.
   Rpc.make("file.listFiles", {
-    payload: { sessionId: Schema.String },
+    payload: { folder: Schema.optionalKey(Schema.String), sessionId: Schema.String },
     success: FileList,
-    error: Schema.Union([SessionNotFound, WorkingFolderDeleted, GitFailed]),
+    error: Schema.Union([FolderNotBrowsable, SessionNotFound, WorkingFolderDeleted, GitFailed]),
   }),
   // The `paths` that name a file or folder of the working folder on disk, git-ignored or not, with
   // its kind; a missing path and one that leads out of the folder, through `..` or a symlink, are left out.
   Rpc.make("file.exists", {
-    payload: { sessionId: Schema.String, paths: Schema.Array(Schema.String) },
+    payload: {
+      folder: Schema.optionalKey(Schema.String),
+      sessionId: Schema.String,
+      paths: Schema.Array(Schema.String),
+    },
     success: Schema.Array(ExistingPath),
-    error: Schema.Union([SessionNotFound, WorkingFolderDeleted]),
+    error: Schema.Union([FolderNotBrowsable, SessionNotFound, WorkingFolderDeleted]),
   }),
   // The changed files inside the working folder, with paths in the form of `file.listFolder`;
   // none outside a git repository.
   Rpc.make("file.gitStatus", {
-    payload: { sessionId: Schema.String },
+    payload: { folder: Schema.optionalKey(Schema.String), sessionId: Schema.String },
     success: Schema.Array(GitStatusEntry),
-    error: Schema.Union([SessionNotFound, WorkingFolderDeleted, GitFailed]),
+    error: Schema.Union([FolderNotBrowsable, SessionNotFound, WorkingFolderDeleted, GitFailed]),
   }),
   // The working folder's uncommitted changes against HEAD, untracked files included, sorted by path,
   // with paths in the form of `file.listFolder`.
@@ -357,22 +392,33 @@ export const FileRpcs = RpcGroup.make(
   // The lines of the working folder's files that match `query`, files in path order, with paths
   // as in `file.listFolder`; binary files are skipped. Cancelling the stream stops the search.
   Rpc.make("file.searchText", {
-    payload: { sessionId: Schema.String, query: TextSearchQuery },
+    payload: {
+      folder: Schema.optionalKey(Schema.String),
+      sessionId: Schema.String,
+      query: TextSearchQuery,
+    },
     success: TextSearchProgress,
-    error: Schema.Union([SessionNotFound, WorkingFolderDeleted, InvalidSearchPattern, GitFailed]),
+    error: Schema.Union([
+      FolderNotBrowsable,
+      SessionNotFound,
+      WorkingFolderDeleted,
+      InvalidSearchPattern,
+      GitFailed,
+    ]),
     stream: true,
   }),
   // The paths created, changed or deleted on disk, a batch at a time; what git ignores is left out.
   Rpc.make("file.watch", {
-    payload: { sessionId: Schema.String },
+    payload: { folder: Schema.optionalKey(Schema.String), sessionId: Schema.String },
     success: FolderChange,
-    error: Schema.Union([SessionNotFound, WorkingFolderDeleted]),
+    error: Schema.Union([FolderNotBrowsable, SessionNotFound, WorkingFolderDeleted]),
     stream: true,
   }),
   // `path` as in `file.listFolder`. `expectedVersion` is the version `file.readFile` returned;
   // null writes whatever is on disk now.
   Rpc.make("file.writeFile", {
     payload: {
+      folder: Schema.optionalKey(Schema.String),
       sessionId: Schema.String,
       path: Schema.String,
       text: Schema.String,
@@ -380,6 +426,7 @@ export const FileRpcs = RpcGroup.make(
     },
     success: Schema.Struct({ version: Schema.String }),
     error: Schema.Union([
+      FolderNotBrowsable,
       SessionNotFound,
       WorkingFolderDeleted,
       PathOutsideWorkingFolder,
@@ -390,21 +437,39 @@ export const FileRpcs = RpcGroup.make(
   // The four calls below take paths as in `file.listFolder`, refuse the working folder itself, and
   // change nothing when the target exists.
   Rpc.make("file.createFile", {
-    payload: { sessionId: Schema.String, path: Schema.String },
+    payload: {
+      folder: Schema.optionalKey(Schema.String),
+      sessionId: Schema.String,
+      path: Schema.String,
+    },
     error: EntryErrors,
   }),
   Rpc.make("file.createFolder", {
-    payload: { sessionId: Schema.String, path: Schema.String },
+    payload: {
+      folder: Schema.optionalKey(Schema.String),
+      sessionId: Schema.String,
+      path: Schema.String,
+    },
     error: EntryErrors,
   }),
   // Renames and moves a file or folder; a symlink moves as itself.
   Rpc.make("file.moveEntry", {
-    payload: { sessionId: Schema.String, from: Schema.String, to: Schema.String },
+    payload: {
+      folder: Schema.optionalKey(Schema.String),
+      sessionId: Schema.String,
+      from: Schema.String,
+      to: Schema.String,
+    },
     error: EntryErrors,
   }),
   // Copies a file or folder with what is in it; a symlink is copied as itself.
   Rpc.make("file.copyEntry", {
-    payload: { sessionId: Schema.String, from: Schema.String, to: Schema.String },
+    payload: {
+      folder: Schema.optionalKey(Schema.String),
+      sessionId: Schema.String,
+      from: Schema.String,
+      to: Schema.String,
+    },
     error: EntryErrors,
   }),
 )

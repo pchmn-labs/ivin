@@ -10,14 +10,17 @@ const sameList = (a: FileList, b: FileList) =>
 
 // The working folder's listed files, read again after each batch of changes on disk.
 const family = Atom.family((key: string) => {
-  const [sessionId = ""] = key.split("\n")
+  const [sessionId = "", folder = ""] = key.split("\n")
   return serverRuntime.atom(
     Stream.unwrap(
       Effect.gen(function* () {
         const client = yield* ServerClient
-        return Stream.merge(Stream.make(undefined), client["file.watch"]({ sessionId })).pipe(
+        return Stream.merge(
+          Stream.make(undefined),
+          client["file.watch"]({ sessionId, folder }),
+        ).pipe(
           Stream.buffer({ capacity: 1, strategy: "sliding" }),
-          Stream.mapEffect(() => client["file.listFiles"]({ sessionId })),
+          Stream.mapEffect(() => client["file.listFiles"]({ sessionId, folder })),
           // Most changes edit a file without adding one; a new list would re-render every answer.
           Stream.changesWith(sameList),
           Stream.map(({ paths, truncated }) => ({ paths: new Set(paths), truncated })),

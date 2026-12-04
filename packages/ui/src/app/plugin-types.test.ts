@@ -5,7 +5,7 @@ import type {
   IssueAnnotationData,
   PrAnnotationData,
 } from "@ivin/contracts/annotation"
-import type { Change, FolderEntry, GitStatusEntry } from "@ivin/contracts/file"
+import type { BrowsableFolder, Change, FolderEntry, GitStatusEntry } from "@ivin/contracts/file"
 import type {
   OpenProjects as ContractOpenProjects,
   Project as ContractProject,
@@ -32,6 +32,7 @@ type Dateless<T, K extends PropertyKey> = Omit<T, K & keyof T>
 test("the plugin API's types match the contracts' they are converted from", () => {
   expectTypeOf<Change>().toEqualTypeOf<Api.Change>()
   expectTypeOf<GitStatusEntry>().toEqualTypeOf<Api.GitStatusEntry>()
+  expectTypeOf<BrowsableFolder>().toEqualTypeOf<Api.BrowsableFolder>()
   expectTypeOf<FolderEntry>().toEqualTypeOf<Api.FolderEntry>()
   expectTypeOf<RunOptions>().toEqualTypeOf<Api.RunOptions>()
   expectTypeOf<AgentCommand>().toEqualTypeOf<Api.AgentCommand>()

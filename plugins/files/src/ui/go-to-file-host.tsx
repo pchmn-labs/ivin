@@ -32,7 +32,7 @@ export function GoToFileHost({ state }: { state: PluginState }) {
         />
       }
     >
-      <GoToFile open={open} onOpenChange={setOpen} />
+      <GoToFile open={open} onOpenChange={setOpen} state={state} />
     </Suspense>
   )
 }

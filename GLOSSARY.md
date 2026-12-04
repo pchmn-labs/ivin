@@ -23,6 +23,9 @@ _Avoid_: workspace, clone
 Where a session's agent runs: the checkout, one worktree, or, for a project with several project folders, a folder ivin creates, under `~/.ivin/worktrees/<workspace name>/<branch>/`, that holds one worktree per project folder that is a git repository, all on the same branch name; a session on such a project gets it by default, from its first message, unless the user picks one project folder, whose checkout or worktree is then the working folder as on a project of its own. It is not a git repository itself; an `AGENTS.md` at its root says what its subfolders are. Several sessions may share a checkout or a worktree.
 _Avoid_: cwd, workspace
 
+**Shown folder**:
+The checkout or worktree of a session's project that its Files tab shows, a workspace's working folder on a workspace: its working folder until the user picks another, which moves neither the agent nor the Changes tab. A picked folder lasts until the session moves to another working folder or ivin relaunches.
+
 **Session**:
 One agent conversation, bound to a project folder, a working folder, a branch, a harness and its run options. Its status is preparing worktree, working, waiting (on the user, for an approval or a question, and the session says which), in background (no turn runs, but a task does), idle or failed. Owns a transcript. Its title comes from its first message, first its first line, then a short title a small model writes from it, until the agent or the user renames it; the agent never replaces the user's. An **archived** session is hidden from the sidebar, with no tab and no running agent, until the user restores it; deleting a session erases it with its transcript.
 _Avoid_: conversation, chat, thread

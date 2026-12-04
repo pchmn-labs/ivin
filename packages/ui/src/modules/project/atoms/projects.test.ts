@@ -73,5 +73,5 @@ test("closing a project drops the unsaved edits of its sessions", async () => {
   registry.set(closeProjectAtom, "/a")
 
   await vi.waitFor(() => expect(paths()).toEqual([]))
-  expect(registry.get(unsavedPathsOf("session-1", folder))).toEqual([])
+  expect(registry.get(unsavedPathsOf("session-1"))).toEqual([])
 })

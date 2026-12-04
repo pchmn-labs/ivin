@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react"
 import { type FileListing, useHost } from "./host-context.ts"
 import { keepListing } from "./keep-listing.ts"
 
-// The session's files, listed again after each change on disk while `active`.
-export function useFileList(sessionId: string, active: boolean) {
+// The files of `folder` (the working folder when absent), listed again after each change on disk while `active`.
+export function useFileList(sessionId: string, active: boolean, folder?: string) {
   const host = useHost()
   const listFiles = host.useListFiles()
   const [listing, setListing] = useState<FileListing | null>(null)
@@ -11,7 +11,7 @@ export function useFileList(sessionId: string, active: boolean) {
   const shown = useRef(0)
   const load = () => {
     const call = ++asked.current
-    void listFiles(sessionId).then((next) => {
+    void listFiles(sessionId, folder).then((next) => {
       // A listing asked before the one shown is older, however late it arrives.
       if (call < shown.current) return
       shown.current = call
@@ -24,9 +24,13 @@ export function useFileList(sessionId: string, active: boolean) {
       shown.current = ++asked.current
       setListing(null)
     }
-  }, [active])
-  host.useFolderChanges(sessionId, (paths) => {
-    if (active && paths.length > 0) load()
-  })
+  }, [active, folder])
+  host.useFolderChanges(
+    sessionId,
+    (paths) => {
+      if (active && paths.length > 0) load()
+    },
+    folder,
+  )
   return { listing, retry: load }
 }

@@ -27,6 +27,7 @@ import {
   type FileDiff,
   FileNotWritten,
   FolderNotListed,
+  type BrowsableFolder,
   type FileContent,
   type FileList,
   type ExistingPath,
@@ -231,6 +232,8 @@ export interface FakeServer {
   readonly files: Map<string, FakeFile>
   // Makes the writes of `file.writeFile` fail as a file that cannot be written.
   unwritable: boolean
+  // What `file.listBrowsableFolders` lists; null lists the session's working folder alone.
+  browsableFolders: ReadonlyArray<BrowsableFolder> | null
   // Each `file.createFile`, `file.createFolder`, `file.moveEntry` and `file.copyEntry` call, in order. They
   // change `folders` and stream the paths to `file.watch`.
   readonly entryCalls: ReadonlyArray<{
@@ -438,12 +441,16 @@ export const makeFakeServer = (
     const at = path.lastIndexOf("/")
     return { parent: at < 0 ? "" : path.slice(0, at), name: path.slice(at + 1) }
   }
+  // As the server: "" is the working folder.
+  const rootOf = (session: Session, folder: string | undefined) =>
+    folder === undefined || folder === "" ? session.workingFolder : folder
   const absoluteIn = (workingFolder: string, path: string) =>
     path === "" ? workingFolder : `${workingFolder}/${path}`
   // Applies one entry call to `folders`, refusing what the server would.
   const changeEntry = (
     rpc: string,
     sessionId: string,
+    folder: string | undefined,
     paths: ReadonlyArray<string>,
     apply: (workingFolder: string) => void,
   ): Effect.Effect<void, SessionNotFound | EntryNotChanged> =>
@@ -456,13 +463,13 @@ export const makeFakeServer = (
         Effect.fail(new EntryNotChanged({ sessionId, path: target, reason }))
       if (fake.entryFailure !== null) return fail(fake.entryFailure)
       const { parent, name } = splitPath(target)
-      const siblings = folders.get(absoluteIn(session.workingFolder, parent))
+      const siblings = folders.get(absoluteIn(rootOf(session, folder), parent))
       if (siblings === undefined) return fail("missing")
       if (siblings.some((entry) => entry.name === name)) return fail("exists")
-      apply(session.workingFolder)
+      apply(rootOf(session, folder))
       Effect.runSync(
         PubSub.publish(diskChanges, {
-          workingFolder: session.workingFolder,
+          workingFolder: rootOf(session, folder),
           change: { paths },
         }),
       )
@@ -1328,7 +1335,25 @@ export const makeFakeServer = (
           }),
         )
       }),
-    "file.listFolder": ({ sessionId, path }: { sessionId: string; path: string }) =>
+    "file.listBrowsableFolders": ({ sessionId }: { sessionId: string }) =>
+      Effect.suspend((): Effect.Effect<ReadonlyArray<BrowsableFolder>, SessionNotFound> => {
+        const session = sessions.get(sessionId)
+        if (session === undefined) return Effect.fail(new SessionNotFound({ sessionId }))
+        return Effect.succeed(
+          fake.browsableFolders ?? [
+            { path: session.workingFolder, branch: session.branch ?? null },
+          ],
+        )
+      }),
+    "file.listFolder": ({
+      sessionId,
+      folder,
+      path,
+    }: {
+      sessionId: string
+      folder?: string
+      path: string
+    }) =>
       Effect.suspend(
         (): Effect.Effect<
           ReadonlyArray<FolderEntry>,
@@ -1336,11 +1361,12 @@ export const makeFakeServer = (
         > => {
           const session = sessions.get(sessionId)
           if (session === undefined) return Effect.fail(new SessionNotFound({ sessionId }))
-          if (!folders.has(session.workingFolder))
+          if (!folders.has(rootOf(session, folder)))
             return Effect.fail(new WorkingFolderDeleted({ sessionId }))
-          const folder = path === "" ? session.workingFolder : `${session.workingFolder}/${path}`
-          listedFolders.push(folder)
-          const entries = folders.get(folder)
+          const listed =
+            path === "" ? rootOf(session, folder) : `${rootOf(session, folder)}/${path}`
+          listedFolders.push(listed)
+          const entries = folders.get(listed)
           return entries === undefined
             ? Effect.fail(new FolderNotListed({ sessionId, path, reason: "missing" }))
             : Effect.succeed(entries)
@@ -1367,24 +1393,32 @@ export const makeFakeServer = (
         },
       ),
     // Answers a path of `files` that its folder in `folders` names, or a path of `folders`.
-    "file.exists": ({ sessionId, paths }: { sessionId: string; paths: ReadonlyArray<string> }) =>
+    "file.exists": ({
+      sessionId,
+      folder,
+      paths,
+    }: {
+      sessionId: string
+      folder?: string
+      paths: ReadonlyArray<string>
+    }) =>
       Effect.suspend((): Effect.Effect<ReadonlyArray<ExistingPath>, SessionNotFound> => {
         const session = sessions.get(sessionId)
         if (session === undefined) return Effect.fail(new SessionNotFound({ sessionId }))
         const isFile = (path: string) => {
           const at = path.lastIndexOf("/")
           const parent =
-            at < 0 ? session.workingFolder : `${session.workingFolder}/${path.slice(0, at)}`
+            at < 0 ? rootOf(session, folder) : `${rootOf(session, folder)}/${path.slice(0, at)}`
           const name = path.slice(at + 1)
           return (
-            files.has(`${session.workingFolder}/${path}`) &&
+            files.has(`${rootOf(session, folder)}/${path}`) &&
             (folders.get(parent) ?? []).some((entry) => entry.name === name)
           )
         }
         const kindOf = (path: string): ExistingPath["kind"] | null =>
           isFile(path)
             ? "file"
-            : folders.has(`${session.workingFolder}/${path.replace(/\/$/, "")}`)
+            : folders.has(`${rootOf(session, folder)}/${path.replace(/\/$/, "")}`)
               ? "folder"
               : null
         return Effect.succeed(
@@ -1394,23 +1428,23 @@ export const makeFakeServer = (
           }),
         )
       }),
-    "file.listFiles": ({ sessionId }: { sessionId: string }) =>
+    "file.listFiles": ({ sessionId, folder }: { sessionId: string; folder?: string }) =>
       Effect.suspend((): Effect.Effect<FileList, SessionNotFound | WorkingFolderDeleted> => {
         const session = sessions.get(sessionId)
         if (session === undefined) return Effect.fail(new SessionNotFound({ sessionId }))
-        if (!folders.has(session.workingFolder))
+        if (!folders.has(rootOf(session, folder)))
           return Effect.fail(new WorkingFolderDeleted({ sessionId }))
         fileListings++
         return Effect.succeed({
-          paths: filesUnder(session.workingFolder, ""),
+          paths: filesUnder(rootOf(session, folder), ""),
           truncated: fake.truncatedListing,
         })
       }),
-    "file.gitStatus": ({ sessionId }: { sessionId: string }) =>
+    "file.gitStatus": ({ sessionId, folder }: { sessionId: string; folder?: string }) =>
       Effect.suspend(() => {
         const session = sessions.get(sessionId)
         if (session === undefined) return Effect.fail(new SessionNotFound({ sessionId }))
-        return Effect.succeed(gitStatus.get(session.workingFolder) ?? [])
+        return Effect.succeed(gitStatus.get(rootOf(session, folder)) ?? [])
       }),
     "file.listChanges": ({ sessionId }: { sessionId: string }) =>
       Effect.suspend((): Effect.Effect<ChangeList, SessionNotFound | GitFailed> => {
@@ -1474,7 +1508,15 @@ export const makeFakeServer = (
         return PubSub.publish(diskChanges, { workingFolder, change: { paths } }).pipe(Effect.asVoid)
       }),
     // The lines of the `files` under the working folder that match, as git grep finds them.
-    "file.searchText": ({ sessionId, query }: { sessionId: string; query: TextSearchQuery }) =>
+    "file.searchText": ({
+      sessionId,
+      folder,
+      query,
+    }: {
+      sessionId: string
+      folder?: string
+      query: TextSearchQuery
+    }) =>
       Stream.unwrap(
         Effect.suspend(
           (): Effect.Effect<
@@ -1484,7 +1526,7 @@ export const makeFakeServer = (
             textSearches.push(query)
             const session = sessions.get(sessionId)
             if (session === undefined) return Effect.fail(new SessionNotFound({ sessionId }))
-            const root = session.workingFolder
+            const root = rootOf(session, folder)
             if (!folders.has(root)) return Effect.fail(new WorkingFolderDeleted({ sessionId }))
             let pattern: RegExp
             try {
@@ -1531,27 +1573,35 @@ export const makeFakeServer = (
           },
         ),
       ),
-    "file.watch": ({ sessionId }: { sessionId: string }) =>
+    "file.watch": ({ sessionId, folder }: { sessionId: string; folder?: string }) =>
       Stream.unwrap(
         Effect.suspend(() => {
           const session = sessions.get(sessionId)
           if (session === undefined) return Effect.fail(new SessionNotFound({ sessionId }))
           return Effect.map(PubSub.subscribe(diskChanges), (subscription) =>
             Stream.fromSubscription(subscription).pipe(
-              Stream.filter(({ workingFolder }) => workingFolder === session.workingFolder),
+              Stream.filter(({ workingFolder }) => workingFolder === rootOf(session, folder)),
               Stream.map(({ change }) => change),
             ),
           )
         }),
       ),
-    "file.readFile": ({ sessionId, path }: { sessionId: string; path: string }) =>
+    "file.readFile": ({
+      sessionId,
+      folder,
+      path,
+    }: {
+      sessionId: string
+      folder?: string
+      path: string
+    }) =>
       Effect.promise(() => holdRead ?? Promise.resolve()).pipe(
         Effect.andThen(
           (): Effect.Effect<FileContent, SessionNotFound | WorkingFolderDeleted | FileNotRead> => {
             holdRead = null
             const session = sessions.get(sessionId)
             if (session === undefined) return Effect.fail(new SessionNotFound({ sessionId }))
-            const file = files.get(`${session.workingFolder}/${path}`)
+            const file = files.get(`${rootOf(session, folder)}/${path}`)
             if (file === undefined)
               return Effect.fail(new FileNotRead({ sessionId, path, reason: "missing" }))
             if (file === "unreadable")
@@ -1570,13 +1620,29 @@ export const makeFakeServer = (
           return Effect.fail(new FileNotRead({ sessionId, path, reason: "unreadable" }))
         return Effect.succeed(file.kind === "text" ? { ...file, version: file.text } : file)
       }),
-    "file.createFile": ({ sessionId, path }: { sessionId: string; path: string }) =>
-      changeEntry("file.createFile", sessionId, [path], (workingFolder) => {
+    "file.createFile": ({
+      sessionId,
+      folder,
+      path,
+    }: {
+      sessionId: string
+      folder?: string
+      path: string
+    }) =>
+      changeEntry("file.createFile", sessionId, folder, [path], (workingFolder) => {
         addEntry(workingFolder, path, { name: splitPath(path).name, kind: "file", ignored: false })
         files.set(absoluteIn(workingFolder, path), { kind: "text", text: "" })
       }),
-    "file.createFolder": ({ sessionId, path }: { sessionId: string; path: string }) =>
-      changeEntry("file.createFolder", sessionId, [path], (workingFolder) => {
+    "file.createFolder": ({
+      sessionId,
+      folder,
+      path,
+    }: {
+      sessionId: string
+      folder?: string
+      path: string
+    }) =>
+      changeEntry("file.createFolder", sessionId, folder, [path], (workingFolder) => {
         addEntry(workingFolder, path, {
           name: splitPath(path).name,
           kind: "folder",
@@ -1584,16 +1650,36 @@ export const makeFakeServer = (
         })
         folders.set(absoluteIn(workingFolder, path), [])
       }),
-    "file.moveEntry": ({ sessionId, from, to }: { sessionId: string; from: string; to: string }) =>
-      changeEntry("file.moveEntry", sessionId, [from, to], (workingFolder) => {
+    "file.moveEntry": ({
+      sessionId,
+      folder,
+      from,
+      to,
+    }: {
+      sessionId: string
+      folder?: string
+      from: string
+      to: string
+    }) =>
+      changeEntry("file.moveEntry", sessionId, folder, [from, to], (workingFolder) => {
         const entry = entryAt(workingFolder, from)
         if (entry === undefined) return
         removeEntry(workingFolder, from)
         addEntry(workingFolder, to, { ...entry, name: splitPath(to).name })
         if (entry.kind === "folder") carryFolders(workingFolder, from, to, true)
       }),
-    "file.copyEntry": ({ sessionId, from, to }: { sessionId: string; from: string; to: string }) =>
-      changeEntry("file.copyEntry", sessionId, [from, to], (workingFolder) => {
+    "file.copyEntry": ({
+      sessionId,
+      folder,
+      from,
+      to,
+    }: {
+      sessionId: string
+      folder?: string
+      from: string
+      to: string
+    }) =>
+      changeEntry("file.copyEntry", sessionId, folder, [from, to], (workingFolder) => {
         const entry = entryAt(workingFolder, from)
         if (entry === undefined) return
         addEntry(workingFolder, to, { ...entry, name: splitPath(to).name })
@@ -1601,11 +1687,13 @@ export const makeFakeServer = (
       }),
     "file.writeFile": ({
       sessionId,
+      folder,
       path,
       text,
       expectedVersion,
     }: {
       sessionId: string
+      folder?: string
       path: string
       text: string
       expectedVersion: string | null
@@ -1617,7 +1705,7 @@ export const makeFakeServer = (
         > => {
           const session = sessions.get(sessionId)
           if (session === undefined) return Effect.fail(new SessionNotFound({ sessionId }))
-          const at = `${session.workingFolder}/${path}`
+          const at = `${rootOf(session, folder)}/${path}`
           const file = files.get(at)
           const onDisk = file !== undefined && file !== "unreadable" && file.kind === "text"
           if (expectedVersion !== null && (!onDisk || file.text !== expectedVersion))
@@ -2269,6 +2357,7 @@ export const makeFakeServer = (
       Effect.runSync(PubSub.publish(diskChanges, { workingFolder, change: { paths } })),
     files,
     unwritable: false,
+    browsableFolders: null,
     entryCalls,
     entryFailure: null,
     truncatedListing: false,

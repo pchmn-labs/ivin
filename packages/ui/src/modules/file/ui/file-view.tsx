@@ -38,10 +38,12 @@ export function FileView({
   sessionId,
   workingFolder,
   path,
+  languageServer = true,
 }: {
   sessionId: string
   workingFolder: string
   path: string
+  languageServer?: boolean
 }) {
   const atom = fileContentOf(sessionId, workingFolder, path)
   const result = useAtomValue(atom)
@@ -59,7 +61,12 @@ export function FileView({
   const write = useAtomSet(writeFileAtom)
   const save = (force = false) => write({ sessionId, workingFolder, path, force })
   const outside = isOutsidePath(path)
-  const language = useLanguageServer({ sessionId, workingFolder, path, enabled: !outside })
+  const language = useLanguageServer({
+    sessionId,
+    workingFolder,
+    path,
+    enabled: !outside && languageServer,
+  })
   const extensions = useMemo(
     () => [pluginExtensions, language.extensions],
     [pluginExtensions, language.extensions],

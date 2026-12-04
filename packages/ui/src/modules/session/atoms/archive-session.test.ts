@@ -153,8 +153,8 @@ test("an archived session loses its unsaved edits, and a restore does not bring 
   registry.set(restoreSessionAtom, { projectPath: project, sessionId: "s1" })
   await vi.waitFor(() => expect(archivedIds()).toEqual([]))
 
-  expect(registry.get(unsavedPathsOf("s1", folderOf("s1")))).toEqual([])
-  expect(registry.get(unsavedPathsOf("s2", folderOf("s2")))).toEqual(["other.md"])
+  expect(registry.get(unsavedPathsOf("s1"))).toEqual([])
+  expect(registry.get(unsavedPathsOf("s2"))).toEqual(["other.md"])
 })
 
 test("a failed archive or delete keeps the session's unsaved edits", async () => {
@@ -172,7 +172,7 @@ test("a failed archive or delete keeps the session's unsaved edits", async () =>
     expect(registry.get(sessionActionFailureOf("s1"))).toEqual(expect.any(String)),
   )
 
-  expect(registry.get(unsavedPathsOf("s1", folderOf("s1")))).toEqual(["README.md"])
+  expect(registry.get(unsavedPathsOf("s1"))).toEqual(["README.md"])
 })
 
 test("a deleted session loses its unsaved edits", async () => {
@@ -182,5 +182,5 @@ test("a deleted session loses its unsaved edits", async () => {
   registry.set(deleteSessionAtom, { projectPath: project, sessionId: "s1" })
   await vi.waitFor(() => expect(registry.get(sessions.ids)).toEqual(["s2"]))
 
-  expect(registry.get(unsavedPathsOf("s1", folderOf("s1")))).toEqual([])
+  expect(registry.get(unsavedPathsOf("s1"))).toEqual([])
 })

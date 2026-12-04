@@ -4,7 +4,7 @@ import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
 import { isOutsidePath } from "../rules/file-link.ts"
 
 const family = Atom.family((key: string) => {
-  const [sessionId = "", , path = ""] = key.split("\n")
+  const [sessionId = "", folder = "", path = ""] = key.split("\n")
   if (isOutsidePath(path)) {
     return serverRuntime.atom(
       Effect.gen(function* () {
@@ -17,12 +17,12 @@ const family = Atom.family((key: string) => {
     Stream.unwrap(
       Effect.gen(function* () {
         const client = yield* ServerClient
-        const changes = client["file.watch"]({ sessionId }).pipe(
+        const changes = client["file.watch"]({ sessionId, folder }).pipe(
           Stream.filter((change) => change.paths.includes(path)),
         )
         return Stream.merge(Stream.make(undefined), changes).pipe(
           Stream.buffer({ capacity: 1, strategy: "sliding" }),
-          Stream.mapEffect(() => client["file.readFile"]({ sessionId, path })),
+          Stream.mapEffect(() => client["file.readFile"]({ sessionId, folder, path })),
         )
       }),
     ),

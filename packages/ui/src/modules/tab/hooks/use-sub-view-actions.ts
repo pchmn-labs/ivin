@@ -3,10 +3,11 @@ import type { SubView } from "@ivin/contracts/tab"
 import { Exit } from "effect"
 import { useContext, useState, type RefObject } from "react"
 import { fileEditOf, unsavedPathsOf } from "../../file/atoms/file-edit.ts"
+import { isUnsaved as isUnsavedEdit } from "../../file/rules/file-edit.ts"
 import { writeFileAtom } from "../../file/atoms/write-file.ts"
 import { noEdit } from "../../file/rules/file-edit.ts"
 import { closingOf, confirmViewClosing } from "../../view/atoms/confirm-closing.ts"
-import { editedFileOf } from "../rules/sub-views.ts"
+import { editedFileOf, folderOf } from "../rules/sub-views.ts"
 import { closeSubViewAtom } from "../atoms/close-sub-view.ts"
 import { openSubViewAtom } from "../atoms/open-sub-view.ts"
 import { selectSessionTabAtom } from "../atoms/select-session-tab.ts"
@@ -32,7 +33,7 @@ export function useSubViewActions(
   const setFullWidth = useAtomSet(setFullWidthAtom, { mode: "promiseExit" })
   const selectSessionTab = useAtomSet(selectSessionTabAtom, { mode: "promiseExit" })
   const [failure, setFailure] = useState<Failure | null>(null)
-  const unsaved = useAtomValue(unsavedPathsOf(sessionId, workingFolder))
+  const unsaved = useAtomValue(unsavedPathsOf(sessionId))
   // Kept once the prompt closes, so its text stays while it fades out.
   const [closing, setClosing] = useState<SubView | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -50,7 +51,8 @@ export function useSubViewActions(
         retry: () => void closeNow(subView),
       })
     const edited = editedFileOf(subView)
-    if (edited !== null) registry.set(fileEditOf(sessionId, workingFolder, edited), noEdit)
+    if (edited !== null)
+      registry.set(fileEditOf(sessionId, folderOf(subView) ?? workingFolder, edited), noEdit)
     viewClosing?.onClose?.()
     // The focused close button is gone with its tab.
     if (hadFocus)
@@ -59,7 +61,12 @@ export function useSubViewActions(
 
   const isUnsaved = (subView: SubView) => {
     const edited = editedFileOf(subView)
-    return edited !== null && unsaved.includes(edited)
+    // The same path may be unsaved in another folder the session browses.
+    return (
+      edited !== null &&
+      unsaved.includes(edited) &&
+      isUnsavedEdit(registry.get(fileEditOf(sessionId, folderOf(subView) ?? workingFolder, edited)))
+    )
   }
 
   const closeFile = async (subView: SubView) => {
@@ -82,7 +89,11 @@ export function useSubViewActions(
   const saveAndClose = async (subView: SubView) => {
     setConfirming(false)
     const path = editedFileOf(subView)
-    if (path !== null && (await write({ sessionId, workingFolder, path }))) await closeNow(subView)
+    if (
+      path !== null &&
+      (await write({ sessionId, workingFolder: folderOf(subView) ?? workingFolder, path }))
+    )
+      await closeNow(subView)
     // Its failure shows in its own view.
     else open({ sessionId, workingFolder, subView })
   }

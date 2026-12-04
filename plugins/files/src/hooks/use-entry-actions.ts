@@ -33,7 +33,7 @@ import {
   type NameEdit,
 } from "../rules/entry-actions.ts"
 import { nameOf, parentOf } from "../rules/paths.ts"
-import type { PluginState } from "../rules/plugin-state.ts"
+import { treeKey, type PluginState } from "../rules/plugin-state.ts"
 import { childPath } from "../rules/tree-rows.ts"
 
 export interface Failure extends ActionFailure {
@@ -43,6 +43,7 @@ export interface Failure extends ActionFailure {
 // The Files tree's right-click menu, its commands and the name field, for one session's tree.
 export function useEntryActions({
   session,
+  folder: shown,
   rows,
   siblingsOf,
   openFolder,
@@ -51,6 +52,8 @@ export function useEntryActions({
   state,
 }: {
   session: Session
+  // Undefined for the session's working folder.
+  folder: string | undefined
   rows: ReadonlyArray<TreeRow>
   siblingsOf: (folder: string) => ReadonlyArray<FolderEntry>
   openFolder: (path: string) => void
@@ -122,8 +125,8 @@ export function useEntryActions({
     const path = childPath(folderOfEdit(edit), name)
     const done = await run(() =>
       edit.kind === "create"
-        ? createEntry(session.id, path, edit.entry)
-        : moveEntry(session.id, edit.path, path),
+        ? createEntry(session.id, path, edit.entry, shown)
+        : moveEntry(session.id, edit.path, path, shown),
     )
     if (!done) return
     setRevealId(path)
@@ -170,20 +173,25 @@ export function useEntryActions({
 
   const copyPaths = (paths: ReadonlyArray<string>, absolute: boolean) =>
     void run(() =>
-      navigator.clipboard.writeText(pathsText(paths, absolute ? session.workingFolder : null)).then(
-        () => undefined,
-        () => ({ text: "The path could not be copied to the clipboard. Retry.", retryable: true }),
-      ),
+      navigator.clipboard
+        .writeText(pathsText(paths, absolute ? (shown ?? session.workingFolder) : null))
+        .then(
+          () => undefined,
+          () => ({
+            text: "The path could not be copied to the clipboard. Retry.",
+            retryable: true,
+          }),
+        ),
     )
 
   const toClipboard = (paths: ReadonlyArray<string>, cut: boolean) => {
     if (paths.length === 0) return
-    state.clipboard = { sessionId: session.id, paths: outermost(paths), cut }
+    state.clipboard = { from: treeKey(session, shown), paths: outermost(paths), cut }
   }
 
   const paste = async (folder: string) => {
     const clipboard = state.clipboard
-    if (clipboard === null || clipboard.sessionId !== session.id) return
+    if (clipboard === null || clipboard.from !== treeKey(session, shown)) return
     if (pastesIntoItself(clipboard.paths, folder)) {
       setFailure({
         text: "A folder cannot be pasted into itself or a folder it holds.",
@@ -195,7 +203,9 @@ export function useEntryActions({
     let last: string | null = null
     for (const { from, to } of pasteTargets(clipboard, folder, siblingsOf(folder), kindOf)) {
       const done = await run(() =>
-        clipboard.cut ? moveEntry(session.id, from, to) : copyEntry(session.id, from, to),
+        clipboard.cut
+          ? moveEntry(session.id, from, to, shown)
+          : copyEntry(session.id, from, to, shown),
       )
       if (!done) return
       if (clipboard.cut) followMove(from, to)
@@ -212,7 +222,7 @@ export function useEntryActions({
       const folder = parentOf(from)
       const taken = new Set(siblingsOf(folder).map((entry) => entry.name))
       const to = childPath(folder, freeCopyName(nameOf(from), kindOf(from), taken))
-      if (!(await run(() => copyEntry(session.id, from, to)))) return
+      if (!(await run(() => copyEntry(session.id, from, to, shown)))) return
       last = to
     }
     if (last !== null) setRevealId(last)
@@ -223,7 +233,7 @@ export function useEntryActions({
     if (trashEntry === null) return
     const next = nextRowAfter(rows, paths)
     for (const path of outermost(paths))
-      if (!(await run(() => trashEntry(session.id, path)))) return
+      if (!(await run(() => trashEntry(session.id, path, shown)))) return
     if (next !== null) setRevealId(next)
   }
 
@@ -237,7 +247,7 @@ export function useEntryActions({
   const menu = (ids: ReadonlyArray<string>): ReadonlyArray<MenuItem> => {
     const folder = folderFor(rows, ids[0])
     const one = ids.length === 1 ? (ids[0] as string) : null
-    const canPaste = state.clipboard !== null && state.clipboard.sessionId === session.id
+    const canPaste = state.clipboard !== null && state.clipboard.from === treeKey(session, shown)
     const items: Array<MenuItem> = [
       { label: "New File…", onSelect: () => startCreate(folder, "file") },
       { label: "New Folder…", onSelect: () => startCreate(folder, "folder") },
@@ -253,18 +263,23 @@ export function useEntryActions({
         disabled: ids.length === 0,
         onSelect: () => copyPaths(ids, false),
       },
-      "separator",
-      {
-        label: "Open in Terminal",
-        disabled: ids.length > 1,
-        onSelect: () => terminalIn(folder),
-      },
+      // A terminal opens only in the session's working folder.
+      ...(shown === undefined
+        ? [
+            "separator" as const,
+            {
+              label: "Open in Terminal",
+              disabled: ids.length > 1,
+              onSelect: () => terminalIn(folder),
+            },
+          ]
+        : []),
     ]
     if (revealEntry !== null)
       items.push({
         label: revealEntry.label,
         disabled: ids.length > 1,
-        onSelect: () => void run(() => revealEntry.reveal(session.id, one ?? "")),
+        onSelect: () => void run(() => revealEntry.reveal(session.id, one ?? "", shown)),
       })
     items.push("separator", {
       label: "Rename…",

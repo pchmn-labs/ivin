@@ -3,6 +3,7 @@ import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
 
 export const copyEntryAtom = serverRuntime.fn<{
   readonly sessionId: string
+  readonly folder?: string
   readonly from: string
   readonly to: string
 }>()(

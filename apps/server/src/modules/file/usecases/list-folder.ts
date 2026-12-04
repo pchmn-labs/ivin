@@ -1,17 +1,15 @@
 import { FolderNotListed, PathOutsideWorkingFolder } from "@ivin/contracts/file"
-import { SessionNotFound } from "@ivin/contracts/session"
 import { Effect } from "effect"
-import { SessionStore } from "../../session/usecases/session-store.ts"
+import { sessionIn } from "./session-in.ts"
 import { Git } from "../../worktree/usecases/git.ts"
 import { sortEntries } from "../rules/folder-entries.ts"
 import { isWithin, relativeNames } from "../../../shared/rules/folder-path.ts"
 import { FolderReader } from "./folder-reader.ts"
 import { folderOfNames, projectFoldersOf } from "./repositories.ts"
 
-export const listFolder = (sessionId: string, path: string) =>
+export const listFolder = (sessionId: string, path: string, browsed?: string) =>
   Effect.gen(function* () {
-    const session = yield* (yield* SessionStore).findById(sessionId)
-    if (session === null) return yield* new SessionNotFound({ sessionId })
+    const session = yield* sessionIn(sessionId, browsed)
     const names = relativeNames(path)
     if (names === null) return yield* new PathOutsideWorkingFolder({ sessionId, path })
     const reader = yield* FolderReader

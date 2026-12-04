@@ -41,7 +41,7 @@ const closingOfTab = async (
   return {
     sessionTitle: session.title,
     stopsAgent: registry.get(settingsAtom).tabs.stopAgentOnClose && isAgentBusy(session.status),
-    unsaved: registry.get(unsavedPathsOf(sessionId, session.workingFolder)),
+    unsaved: registry.get(unsavedPathsOf(sessionId)),
     busyTerminals: await busyTerminalTitles(registry, sessionId),
   }
 }

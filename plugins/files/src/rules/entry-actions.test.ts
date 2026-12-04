@@ -63,7 +63,7 @@ test("a paste keeps each name, takes copy names for taken ones, and leaves a cut
   const kindOf = () => "file" as const
   expect(
     pasteTargets(
-      { sessionId: "s1", paths: ["src/main.ts", "README.md"], cut: false },
+      { from: "s1", paths: ["src/main.ts", "README.md"], cut: false },
       "",
       [file("README.md")],
       kindOf,
@@ -73,12 +73,7 @@ test("a paste keeps each name, takes copy names for taken ones, and leaves a cut
     { from: "README.md", to: "README copy.md" },
   ])
   expect(
-    pasteTargets(
-      { sessionId: "s1", paths: ["README.md"], cut: true },
-      "",
-      [file("README.md")],
-      kindOf,
-    ),
+    pasteTargets({ from: "s1", paths: ["README.md"], cut: true }, "", [file("README.md")], kindOf),
   ).toEqual([])
 })
 

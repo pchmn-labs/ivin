@@ -7,6 +7,7 @@ import type {
   AnnotationDataOf,
   AnnotationTarget,
   ApprovalItem,
+  BrowsableFolder,
   Change,
   ChangeStatus,
   CompactionItem,
@@ -87,6 +88,7 @@ export type {
   AnnotationDataOf,
   AnnotationTarget,
   ApprovalItem,
+  BrowsableFolder,
   Change,
   ChangeStatus,
   CompactionItem,
@@ -427,15 +429,19 @@ export const useRevealEntry = () => useHost().useRevealEntry()
 export const useAgentCommands = (sessionId: string) => useHost().useAgentCommands(sessionId)
 export const useListFiles = () => useHost().useListFiles()
 export const useListOutsideFolder = () => useHost().useListOutsideFolder()
+export const useBrowsableFolders = (sessionId: string) => useHost().useBrowsableFolders(sessionId)
 export const useFolderChanges = (
   sessionId: string,
   onChange: (paths: ReadonlyArray<string>) => void,
-) => useHost().useFolderChanges(sessionId, onChange)
-export const useGitStatus = (sessionId: string) => useHost().useGitStatus(sessionId)
-export const useFileOnScreen = (sessionId: string) => useHost().useFileOnScreen(sessionId)
+  folder?: string,
+) => useHost().useFolderChanges(sessionId, onChange, folder)
+export const useGitStatus = (sessionId: string, folder?: string) =>
+  useHost().useGitStatus(sessionId, folder)
+export const useFileOnScreen = (sessionId: string, folder?: string) =>
+  useHost().useFileOnScreen(sessionId, folder)
 export const useFolderToReveal = (sessionId: string) => useHost().useFolderToReveal(sessionId)
-export const useTextSearch = (sessionId: string, query: TextSearchQuery | null) =>
-  useHost().useTextSearch(sessionId, query)
+export const useTextSearch = (sessionId: string, query: TextSearchQuery | null, folder?: string) =>
+  useHost().useTextSearch(sessionId, query, folder)
 export const useChanges = <K extends ChangeKind>(sessionId: string, kind: K) =>
   useHost().useChanges(sessionId, kind)
 export const useOpenDiff = () => useHost().useOpenDiff()

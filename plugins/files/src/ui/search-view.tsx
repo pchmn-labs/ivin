@@ -24,12 +24,14 @@ const TYPING_PAUSE = 250
 
 export function SearchView({
   session,
+  folder,
   form,
   setForm,
   focusRequest,
   onBack,
 }: {
   session: Session
+  folder: string | undefined
   form: SearchForm
   setForm: (update: (current: SearchForm) => SearchForm) => void
   // Changes each time the query field should take the focus.
@@ -38,7 +40,7 @@ export function SearchView({
 }) {
   const query = queryOf(form)
   const searched = useSettled(query, JSON.stringify(query), TYPING_PAUSE)
-  const { result, retry } = useTextSearch(session.id, searched)
+  const { result, retry } = useTextSearch(session.id, searched, folder)
   const openFile = useOpenFile()
   const [opened, setOpened] = useState<{ path: string; line: number } | null>(null)
   const [openFailure, setOpenFailure] = useState<({ path: string } & ActionFailure) | null>(null)
@@ -52,11 +54,16 @@ export function SearchView({
     const [start = 0, end = start] = line.matches[0] ?? []
     setOpened({ path, line: line.line })
     setOpenFailure(null)
-    const failure = await openFile(session.id, path, {
-      line: line.line,
-      start: line.offset + start,
-      end: line.offset + end,
-    })
+    const failure = await openFile(
+      session.id,
+      path,
+      {
+        line: line.line,
+        start: line.offset + start,
+        end: line.offset + end,
+      },
+      folder,
+    )
     if (failure !== undefined) setOpenFailure({ path, ...failure })
   }
   const toggle = (path: string) =>
