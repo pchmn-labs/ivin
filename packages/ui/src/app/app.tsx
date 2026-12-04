@@ -9,6 +9,7 @@ import {
 } from "@effect/atom-react"
 import { Suspense, lazy, useCallback, useContext, useEffect, useRef } from "react"
 import { LoadingRows } from "../core/components/loading-rows/loading-rows.tsx"
+import { notify } from "../core/components/notification/notification-manager.ts"
 import { NotificationProvider } from "../core/components/notification/notification.tsx"
 import { ErrorMessage } from "../core/components/error-message/error-message.tsx"
 import { selectedProjectAtom } from "../modules/project/atoms/selected-project.ts"
@@ -36,7 +37,7 @@ import { SESSIONS_TAB, showSidebarTab, sidebarOpenAtom } from "./sidebar.ts"
 import { SessionCards } from "../modules/session/ui/session-card.tsx"
 import { Slot } from "./slot-renderer.tsx"
 import { ResizeHandle } from "../core/components/resize-handle/resize-handle.tsx"
-import { restartServer } from "../modules/server/adapters/desktop-server.ts"
+import { moveDatabaseAside, restartServer } from "../modules/server/adapters/desktop-server.ts"
 import { connectionAtom } from "../modules/server/atoms/connection.ts"
 import { useCommandHandler } from "../modules/command/hooks/use-command-handler.ts"
 import { KeybindingsFileProblem } from "../modules/keybinding/ui/keybindings-file-problem.tsx"
@@ -124,9 +125,20 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
     <div className="iv-app__alert">
       <ErrorMessage
         message={connection.text}
-        {...(connection.canRestart && {
-          action: { label: "Restart", onSelect: () => void restartServer() },
-        })}
+        {...(connection.canMoveDatabaseAside
+          ? {
+              action: {
+                label: "Move it aside and start fresh",
+                onSelect: () =>
+                  void moveDatabaseAside().then((problem) => {
+                    if (problem !== null) notify({ message: problem })
+                  }),
+              },
+              onRetry: () => void restartServer(),
+            }
+          : connection.canRestart && {
+              action: { label: "Restart", onSelect: () => void restartServer() },
+            })}
       />
     </div>
   )

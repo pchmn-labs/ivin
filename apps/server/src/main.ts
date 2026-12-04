@@ -262,12 +262,30 @@ const startup = Effect.gen(function* () {
 }).pipe(Effect.scoped)
 
 // The log is where the window's message tells the user to look.
-const failAfterLogging = (message: string) =>
-  Effect.logError(message).pipe(Effect.andThen(Effect.sync(() => fail(message))))
+const failAfterLogging = (message: string, databaseFailure?: { canMoveAside: boolean }) =>
+  Effect.logError(message).pipe(
+    Effect.andThen(
+      Effect.sync(() => {
+        if (databaseFailure === undefined) return fail(message)
+        parentPort.postMessage({ type: "database-failed", message, ...databaseFailure })
+        process.stderr.write(`${message}\n`)
+        // The message must reach main before the process ends.
+        setTimeout(() => process.exit(1), 300)
+      }),
+    ),
+  )
 
 const startupFiber = Effect.runFork(
   startup.pipe(
-    Effect.catchTag("DatabaseSchemaTooNew", (error) => failAfterLogging(error.message)),
+    Effect.catchTag("DatabaseSchemaTooNew", (error) =>
+      failAfterLogging(error.message, { canMoveAside: false }),
+    ),
+    Effect.catchTag("DatabaseMigrationFailed", (error) =>
+      failAfterLogging(error.message, { canMoveAside: false }),
+    ),
+    Effect.catchTag("DatabaseUnreadable", (error) =>
+      failAfterLogging(error.message, { canMoveAside: true }),
+    ),
     Effect.catchCause((cause) => failAfterLogging(Cause.pretty(cause))),
     Effect.provide(layerLogger),
   ),

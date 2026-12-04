@@ -13,19 +13,15 @@ test("a path in the working folder is joined to it, and one outside it is kept",
   expect(absoluteFilePath("/work/app", "/etc/hosts")).toBe("/etc/hosts")
 })
 
-test("a file's menu offers to open it only where a desktop bridge exists", () => {
-  expect(
+test("a file's menu offers to open it only where a desktop bridge exists, and only a safe type", () => {
+  const items = (platform: string | undefined, path: string) =>
     fileOpeningItems(
-      undefined,
+      platform,
+      path,
       () => {},
       () => {},
-    ),
-  ).toEqual([])
-  expect(
-    fileOpeningItems(
-      "darwin",
-      () => {},
-      () => {},
-    ),
-  ).toHaveLength(2)
+    ).map((item) => (typeof item === "object" && "label" in item ? item.label : ""))
+  expect(items(undefined, "/a/b.png")).toEqual([])
+  expect(items("darwin", "/a/b.png")).toEqual(["Open with default app", "Show in Finder"])
+  expect(items("darwin", "/a/b.command")).toEqual(["Show in Finder"])
 })

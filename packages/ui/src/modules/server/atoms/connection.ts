@@ -6,6 +6,7 @@ export interface Connection {
   readonly state: "connecting" | "connected" | "restarting" | "failed"
   readonly text: string
   readonly canRestart?: boolean
+  readonly canMoveDatabaseAside?: boolean
 }
 
 export const connectionAtom = Atom.readable((get): Connection => {
@@ -16,8 +17,11 @@ export const connectionAtom = Atom.readable((get): Connection => {
   if (server.kind === "gave-up") {
     return {
       state: "failed",
-      text: `ivin's server keeps stopping. Its log is at ${server.logPath}.`,
+      text: server.database
+        ? `${server.database.message} Its log is at ${server.logPath}.`
+        : `ivin's server keeps stopping. Its log is at ${server.logPath}.`,
       canRestart: true,
+      ...(server.database?.canMoveAside && { canMoveDatabaseAside: true }),
     }
   }
   return AsyncResult.match(get(getVersionAtom), {

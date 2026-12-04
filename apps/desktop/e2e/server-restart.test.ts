@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
-import { readFileSync, rmSync, writeFileSync } from "node:fs"
+import { readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { DatabaseSync } from "node:sqlite"
 import { join } from "node:path"
 import { launchPackagedApp, makeTempDir } from "./launch-app.ts"
 import { descendantsOf } from "./processes.ts"
@@ -48,7 +49,7 @@ test("a server that is killed restarts, and the window keeps the composer's draf
   }
 })
 
-test("a server that cannot start shows that it keeps stopping, and Restart tries again", async () => {
+test("a database that cannot be opened is shown, and can be moved aside to start fresh", async () => {
   const userDataDir = makeTempDir("user-data")
   const database = join(userDataDir, "ivin.db")
   writeFileSync(database, "this is not a database\n".repeat(400))
@@ -57,14 +58,37 @@ test("a server that cannot start shows that it keeps stopping, and Restart tries
     const window = await app.firstWindow()
     const logPath = join(userDataDir, ".ivin", "logs", "ivin.log")
     const alert = window.getByRole("alert")
-    await expect(alert).toContainText(`ivin's server keeps stopping. Its log is at ${logPath}.`)
+    await expect(alert).toContainText("ivin's database cannot be opened")
+    await expect(alert).toContainText(`Its log is at ${logPath}.`)
     expect(readFileSync(logPath, "utf8")).not.toBe("")
 
-    rmSync(database)
-    await alert.getByRole("button", { name: "Restart" }).click()
+    await alert.getByRole("button", { name: "Move it aside and start fresh" }).click()
 
     await expect(window.getByRole("button", { name: "Open folder…" })).toBeVisible()
     await expect(window.getByRole("alert")).toHaveCount(0)
+    expect(readdirSync(userDataDir).some((name) => name.startsWith("ivin.db.corrupt-"))).toBe(true)
+  } finally {
+    await app.close()
+  }
+})
+
+test("a database from a newer ivin is shown with no button to move it aside", async () => {
+  const userDataDir = makeTempDir("user-data")
+  const db = new DatabaseSync(join(userDataDir, "ivin.db"))
+  db.exec(
+    "CREATE TABLE migrations (version INTEGER PRIMARY KEY); INSERT INTO migrations VALUES (9999)",
+  )
+  db.close()
+  const app = await launchPackagedApp(userDataDir)
+  try {
+    const window = await app.firstWindow()
+    const alert = window.getByRole("alert")
+    await expect(alert).toContainText("written by a newer version of ivin")
+    await expect(alert.getByRole("button", { name: "Move it aside and start fresh" })).toHaveCount(
+      0,
+    )
+    await expect(alert.getByRole("button", { name: "Retry" })).toHaveCount(0)
+    await expect(alert.getByRole("button", { name: "Restart" })).toBeVisible()
   } finally {
     await app.close()
   }

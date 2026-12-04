@@ -10,6 +10,7 @@ import {
   PICK_FOLDER,
   PICK_IMAGE,
   PLUGIN_ACTIVITY,
+  MOVE_DATABASE_ASIDE,
   RESTART_SERVER,
   RESTART_TO_UPDATE,
   RPC_PORT_REPLY,
@@ -47,6 +48,7 @@ contextBridge.exposeInMainWorld("ivin", {
   trashPath: (path: string): Promise<string | null> => ipcRenderer.invoke(TRASH_PATH, path),
   getServerState: (): Promise<unknown> => ipcRenderer.invoke(GET_SERVER_STATE),
   restartServer: (): Promise<void> => ipcRenderer.invoke(RESTART_SERVER),
+  moveDatabaseAside: (): Promise<string | null> => ipcRenderer.invoke(MOVE_DATABASE_ASIDE),
   onServerState: (listener: (state: unknown) => void): (() => void) => {
     const relay = (_event: unknown, state: unknown) => listener(state)
     ipcRenderer.on(SERVER_STATE, relay)

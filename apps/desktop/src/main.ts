@@ -23,6 +23,7 @@ import {
   GET_SERVER_STATE,
   GET_STARTUP_NOTICE,
   GET_UPDATE_STATE,
+  MOVE_DATABASE_ASIDE,
   LAUNCH_SETTLED,
   OPEN_SETTINGS_FILE,
   PICK_FOLDER,
@@ -48,6 +49,8 @@ import {
   type LaunchMode,
   type LaunchRecord,
 } from "./launch-mode.ts"
+import { moveDatabaseAside } from "./move-database-aside.ts"
+import { openRefusal } from "./open-refusal.ts"
 import { linkTarget } from "./link-target.ts"
 import { IMAGE_SCHEME, imageFile } from "./image-protocol.ts"
 import { PLUGIN_SCHEME, pluginFile } from "./plugin-protocol.ts"
@@ -114,10 +117,15 @@ process.on("uncaughtException", (error) => {
 type ServerState =
   | { readonly kind: "running" }
   | { readonly kind: "restarting" }
-  | { readonly kind: "gave-up"; readonly logPath: string }
+  | {
+      readonly kind: "gave-up"
+      readonly logPath: string
+      readonly database?: { readonly message: string; readonly canMoveAside: boolean }
+    }
 
 let server: UtilityProcess | null = null
 let serverState: ServerState = { kind: "running" }
+let databaseFailure: { message: string; canMoveAside: boolean } | null = null
 let startServer: (options?: { readonly manual: boolean }) => void = () => {}
 
 // Registered before ready: the window loads sent images and plugins' files straight from disk.
@@ -333,6 +341,7 @@ app.on("second-instance", () => {
 })
 
 const ivinHome = process.env["IVIN_HOME"] ?? join(homedir(), app.isPackaged ? ".ivin" : ".ivin-dev")
+const databaseFile = join(app.getPath("userData"), "ivin.db")
 const logPath = join(ivinHome, "logs", "ivin.log")
 
 const setServerState = (state: ServerState) => {
@@ -344,6 +353,19 @@ ipcMain.handle(RESTART_SERVER, () => {
   if (serverState.kind !== "gave-up") return
   setServerState({ kind: "restarting" })
   startServer({ manual: true })
+})
+
+ipcMain.handle(MOVE_DATABASE_ASIDE, () => {
+  if (serverState.kind !== "gave-up" || !serverState.database?.canMoveAside) return null
+  try {
+    moveDatabaseAside(databaseFile, new Date())
+  } catch (error) {
+    return `Could not move the database aside: ${String(error)}`
+  }
+  databaseFailure = null
+  setServerState({ kind: "restarting" })
+  startServer({ manual: true })
+  return null
 })
 
 // Only a packaged macOS arm64 build ships a zip an update can replace itself with.
@@ -430,6 +452,8 @@ ipcMain.handle(SHOW_IN_FOLDER, async (_event, path: string) => {
 ipcMain.handle(OPEN_PATH, async (_event, path: string) => {
   const problem = await fileProblem(path)
   if (problem !== null) return problem
+  const refusal = await openRefusal(path)
+  if (refusal !== null) return refusal
   const failure = await shell.openPath(path)
   return failure === "" ? null : `could not open ${path}: ${failure}`
 })
@@ -505,7 +529,7 @@ void app.whenReady().then(() => {
   const serverArgs = [
     ...(launchMode.kind === "safe" ? [SAFE_ARGUMENT] : []),
     "--database",
-    join(app.getPath("userData"), "ivin.db"),
+    databaseFile,
     "--log",
     logPath,
     "--home",
@@ -532,6 +556,7 @@ void app.whenReady().then(() => {
   let nextRestart = createRestartPolicy()
   startServer = (options) => {
     if (options?.manual) nextRestart = createRestartPolicy()
+    databaseFailure = null
     const started = utilityProcess.fork(serverEntry, serverArgs, {
       serviceName: "ivin-server",
       stdio: "inherit",
@@ -543,16 +568,30 @@ void app.whenReady().then(() => {
     })
     server = started
     let answered = false
-    started.on("message", (message: { type?: string }) => {
-      if (message.type !== "ready") return
-      answered = true
-      if (serverState.kind !== "running") setServerState({ kind: "running" })
-    })
+    started.on(
+      "message",
+      (message: { type?: string; message?: string; canMoveAside?: boolean }) => {
+        if (message.type === "database-failed") {
+          databaseFailure = {
+            message: String(message.message),
+            canMoveAside: message.canMoveAside === true,
+          }
+          return
+        }
+        if (message.type !== "ready") return
+        answered = true
+        if (serverState.kind !== "running") setServerState({ kind: "running" })
+      },
+    )
     started.once("exit", () => {
       if (server === started) server = null
       if (quitting || serverStopped) return
       if (nextRestart(Date.now(), answered) === "give-up") {
-        setServerState({ kind: "gave-up", logPath })
+        setServerState({
+          kind: "gave-up",
+          logPath,
+          ...(databaseFailure && { database: databaseFailure }),
+        })
         return
       }
       setServerState({ kind: "restarting" })

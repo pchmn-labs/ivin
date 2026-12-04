@@ -15,6 +15,23 @@ export class DatabaseSchemaTooNew extends Data.TaggedError("DatabaseSchemaTooNew
   }
 }
 
+export class DatabaseUnreadable extends Data.TaggedError("DatabaseUnreadable")<{
+  readonly detail: string
+}> {
+  override get message() {
+    return `ivin's database cannot be opened: ${this.detail}`
+  }
+}
+
+export class DatabaseMigrationFailed extends Data.TaggedError("DatabaseMigrationFailed")<{
+  readonly version: number
+  readonly detail: string
+}> {
+  override get message() {
+    return `Migration ${this.version} of ivin's database failed: ${this.detail}. The file is unchanged.`
+  }
+}
+
 export const migrations: readonly Migration[] = [
   {
     version: 1,
@@ -372,8 +389,25 @@ export const runMigrations = (db: DatabaseSync, known: readonly Migration[] = mi
         .filter((migration) => migration.version > databaseVersion)
         .toSorted((a, b) => a.version - b.version)
       for (const migration of pending) {
-        db.exec(migration.sql)
-        db.prepare("INSERT INTO migrations (version) VALUES (?)").run(migration.version)
+        yield* Effect.try({
+          try: () => {
+            db.exec(migration.sql)
+            db.prepare("INSERT INTO migrations (version) VALUES (?)").run(migration.version)
+          },
+          catch: (error) =>
+            new DatabaseMigrationFailed({ version: migration.version, detail: String(error) }),
+        })
       }
     }),
   )
+
+export const schemaVersion = (db: DatabaseSync): number => {
+  const table = db
+    .prepare("SELECT 1 AS found FROM sqlite_master WHERE type = 'table' AND name = 'migrations'")
+    .get()
+  if (table === undefined) return 0
+  const row = db.prepare("SELECT MAX(version) AS version FROM migrations").get() as {
+    version: number | null
+  }
+  return row.version ?? 0
+}

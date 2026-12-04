@@ -25,3 +25,30 @@ test("the connection fails with the log's path once the desktop app gives up, an
     canRestart: true,
   })
 })
+
+test("a database error is shown with the log's path, and offers to move the file aside only when it cannot be opened", () => {
+  const { registry } = makeTestRegistry()
+  registry.mount(connectionAtom)
+  const logPath = "/home/.ivin/logs/ivin.log"
+  registry.set(serverStateAtom, {
+    kind: "gave-up",
+    logPath,
+    database: {
+      message: "ivin's database cannot be opened: file is not a database",
+      canMoveAside: true,
+    },
+  })
+  expect(registry.get(connectionAtom)).toEqual({
+    state: "failed",
+    text: `ivin's database cannot be opened: file is not a database Its log is at ${logPath}.`,
+    canRestart: true,
+    canMoveDatabaseAside: true,
+  })
+
+  registry.set(serverStateAtom, {
+    kind: "gave-up",
+    logPath,
+    database: { message: "The database is from a newer ivin.", canMoveAside: false },
+  })
+  expect(registry.get(connectionAtom)).not.toHaveProperty("canMoveDatabaseAside")
+})
