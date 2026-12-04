@@ -1,3 +1,4 @@
+import { selectedTabKey } from "../modules/tab/rules/selected-tab.ts"
 import { RegistryContext, useAtomValue } from "@effect/atom-react"
 import { Component, useContext, type ReactNode } from "react"
 import { FailureHeader, FailureSkeleton } from "../core/components/failure-state/failure-state.tsx"
@@ -110,8 +111,6 @@ export function MainAreaBoundary({
   projectPath: string
   children: ReactNode
 }) {
-  const { selectedSessionId } = useAtomValue(tabsOf(projectPath).value)
-  return (
-    <AreaFailureBoundary resetKey={selectedSessionId ?? undefined}>{children}</AreaFailureBoundary>
-  )
+  const selected = selectedTabKey(useAtomValue(tabsOf(projectPath).value))
+  return <AreaFailureBoundary resetKey={selected ?? undefined}>{children}</AreaFailureBoundary>
 }

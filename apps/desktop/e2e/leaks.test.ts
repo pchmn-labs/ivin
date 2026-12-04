@@ -59,7 +59,7 @@ test("opening and closing sessions, switching tabs and reloading the window leav
   const appPid = app.process().pid!
   try {
     const window = await startSession(app)
-    const tabs = window.getByRole("tablist", { name: "Open sessions" }).getByRole("tab")
+    const tabs = window.getByRole("tablist", { name: "Open tabs" }).getByRole("tab")
     const agents = () =>
       descendantsOf(appPid).filter((proc) => proc.command.includes(fakeClaudeCommand)).length
 

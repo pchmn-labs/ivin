@@ -10,7 +10,7 @@ export type Json =
   | ReadonlyArray<Json>
   | { readonly [key: string]: Json }
 
-export type ViewPlacement = "subView" | "sheet" | "dialog"
+export type ViewPlacement = "subView" | "sheet" | "dialog" | "page" | "window"
 
 // A view's parameters: a JSON object, which with the view's name says which view it is.
 export type ViewParams = { readonly [key: string]: Json }
@@ -20,6 +20,13 @@ export interface ViewProps<P extends ViewParams = ViewParams> {
   readonly params: P
   // Where the app opened this view, not always where the plugin asked.
   readonly placement: ViewPlacement
+  readonly close: () => void
+}
+
+// What a view whose placements are `page` and `window` receives: it belongs to no session.
+export interface OutsideSessionViewProps<P extends ViewParams = ViewParams> {
+  readonly params: P
+  readonly placement: "page" | "window"
   readonly close: () => void
 }
 

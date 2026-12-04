@@ -1,3 +1,4 @@
+import { tabKey } from "@ivin/contracts/tab"
 import type { WorkingFolderChoice } from "@ivin/contracts/session"
 import type { HarnessOutput } from "@ivin/contracts/transcript"
 import { Effect, Fiber, Stream } from "effect"
@@ -67,7 +68,7 @@ const listed = (client: Client) =>
     return {
       active: ids(yield* client["session.list"]({ projectPath: project })),
       archived: ids(yield* client["session.listArchived"]({ projectPath: project })),
-      tabs: (yield* client["tab.list"]({ projectPath: project })).tabs.map((tab) => tab.sessionId),
+      tabs: (yield* client["tab.list"]({ projectPath: project })).tabs.map(tabKey),
     }
   })
 

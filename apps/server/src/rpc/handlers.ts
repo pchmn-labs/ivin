@@ -130,6 +130,8 @@ import { listSubViews } from "../modules/tab/usecases/list-sub-views.ts"
 import { listTabs } from "../modules/tab/usecases/list-tabs.ts"
 import { openSubView } from "../modules/tab/usecases/open-sub-view.ts"
 import { openTab } from "../modules/tab/usecases/open-tab.ts"
+import { openPage } from "../modules/tab/usecases/open-page.ts"
+import { closePage } from "../modules/tab/usecases/close-page.ts"
 import { reorderTabs } from "../modules/tab/usecases/reorder-tabs.ts"
 import { selectSessionTab } from "../modules/tab/usecases/select-session-tab.ts"
 import { setFullWidth } from "../modules/tab/usecases/set-full-width.ts"
@@ -299,7 +301,9 @@ export const handlers = Rpcs.toLayer(
       "project.getIconImage": ({ path }) => getProjectIconImage(path),
       "tab.open": ({ sessionId, after }) => openTab(sessionId, after),
       "tab.close": ({ sessionId }) => closeTab(sessionId),
-      "tab.reorder": ({ projectPath, sessionIds }) => reorderTabs(projectPath, sessionIds),
+      "tab.reorder": ({ projectPath, keys }) => reorderTabs(projectPath, keys),
+      "tab.openPage": ({ projectPath, page }) => openPage(projectPath, page),
+      "tab.closePage": ({ projectPath, page }) => closePage(projectPath, page),
       "tab.list": ({ projectPath }) => listTabs(projectPath),
       "tab.listSubViews": ({ sessionId }) => listSubViews(sessionId),
       "tab.openSubView": ({ sessionId, subView }) => openSubView(sessionId, subView),

@@ -16,8 +16,12 @@ export const HOST_MODULES_GLOBAL = "__ivinHostModules"
 // The plugin host's own instances, which a server half's bundle reads from `HOST_MODULES_GLOBAL`.
 export const SERVER_HOST_MODULES = ["@ivin/plugin-api/server"] as const
 
-export const ViewPlacement = Schema.Literals(["subView", "sheet", "dialog"])
+export const ViewPlacement = Schema.Literals(["subView", "sheet", "dialog", "page", "window"])
 export type ViewPlacement = typeof ViewPlacement.Type
+
+// A view opens either for a session or outside any; its placements are all of one side.
+export const isOutsideSession = (placement: ViewPlacement) =>
+  placement === "page" || placement === "window"
 
 // A view a plugin's manifest declares under `ivin.views`.
 export const ViewDeclaration = Schema.Struct({
@@ -26,7 +30,7 @@ export const ViewDeclaration = Schema.Struct({
   icon: Schema.String,
   placements: Schema.Array(ViewPlacement),
   defaultPlacement: ViewPlacement,
-  // A sub-view that is not restored is dropped when the server starts.
+  // A sub-view or a `page` tab that is not restored is dropped when the server starts.
   restore: Schema.Boolean,
 })
 export type ViewDeclaration = typeof ViewDeclaration.Type

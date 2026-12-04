@@ -1,11 +1,13 @@
 import { expect, test } from "vitest"
-import type { ProjectTabs } from "@ivin/contracts/tab"
+import type { ProjectTabs, SubView } from "@ivin/contracts/tab"
 import { closeTabs } from "./close-tabs.ts"
+import { pageTabKey } from "@ivin/contracts/tab"
 
 const bar = (ids: ReadonlyArray<string>, selected: string | null): ProjectTabs => ({
   projectPath: "/p",
-  tabs: ids.map((sessionId) => ({ sessionId, projectPath: "/p" })),
+  tabs: ids.map((sessionId) => ({ kind: "session", sessionId, projectPath: "/p" })),
   selectedSessionId: selected,
+  selectedPage: null,
 })
 
 test.each([
@@ -21,3 +23,21 @@ test.each([
     expect(closeTabs(bar(ids, selected), new Set(closed))).toEqual(bar(left, next))
   },
 )
+
+test("closing a selected page selects the session tab next to it, and the other way round", () => {
+  const page: SubView = { view: "notes/note", params: { id: "1" } }
+  const mixed: ProjectTabs = {
+    projectPath: "/p",
+    tabs: [
+      { kind: "session", sessionId: "a", projectPath: "/p" },
+      { kind: "page", page, projectPath: "/p" },
+    ],
+    selectedSessionId: null,
+    selectedPage: page,
+  }
+
+  expect(closeTabs(mixed, new Set([pageTabKey(page)]))).toEqual(bar(["a"], "a"))
+  expect(
+    closeTabs({ ...mixed, selectedSessionId: "a", selectedPage: null }, new Set(["a"])),
+  ).toEqual({ ...mixed, tabs: [mixed.tabs[1]] })
+})

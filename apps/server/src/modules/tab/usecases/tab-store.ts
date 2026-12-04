@@ -1,5 +1,6 @@
-import type { SubView, Tab } from "@ivin/contracts/tab"
+import type { SessionTab, SubView, Tab } from "@ivin/contracts/tab"
 import { Context, type Effect } from "effect"
+import type { TabRef } from "../rules/tab-refs.ts"
 
 export interface StoredSubView {
   readonly subView: SubView
@@ -15,15 +16,19 @@ export interface TabLayout {
 export class TabStore extends Context.Service<
   TabStore,
   {
-    readonly find: (sessionId: string) => Effect.Effect<Tab | null>
+    readonly find: (sessionId: string) => Effect.Effect<SessionTab | null>
     readonly listByProject: (projectPath: string) => Effect.Effect<readonly Tab[]>
     readonly sessionIds: Effect.Effect<readonly string[]>
-    readonly selectedOf: (projectPath: string) => Effect.Effect<string | null>
+    readonly selectedOf: (projectPath: string) => Effect.Effect<TabRef | null>
     readonly append: (tab: Tab) => Effect.Effect<void>
     readonly remove: (sessionId: string) => Effect.Effect<void>
+    readonly removePage: (projectPath: string, page: SubView) => Effect.Effect<void>
     readonly removeByProject: (projectPath: string) => Effect.Effect<void>
-    readonly setOrder: (projectPath: string, sessionIds: readonly string[]) => Effect.Effect<void>
-    readonly select: (projectPath: string, sessionId: string | null) => Effect.Effect<void>
+    // `keys` are `tabKey`s, the project's tabs in their new order.
+    readonly setOrder: (projectPath: string, keys: readonly string[]) => Effect.Effect<void>
+    readonly select: (projectPath: string, tab: TabRef | null) => Effect.Effect<void>
+    // Drops the `page` tabs of these views from every project, and the selection of a dropped one.
+    readonly removePagesOfViews: (views: readonly string[]) => Effect.Effect<void>
     readonly subViewsOf: (sessionId: string) => Effect.Effect<readonly StoredSubView[]>
     readonly appendSubView: (
       sessionId: string,

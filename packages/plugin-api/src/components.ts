@@ -68,6 +68,7 @@ export type IconName =
   | "stack"
   | "robot"
   | "arrows-out"
+  | "tabs"
   | "split"
   | "panel-bottom"
   | "gear"
@@ -837,6 +838,13 @@ export interface AllChangesProps {
   readonly onOpenFile: (path: string) => void
 }
 
+// A `window` view's columns, drawn as the window's sidebar card and main area; the sidebar's width is kept per view.
+export interface WindowViewLayoutProps {
+  readonly sidebar: ReactNode
+  readonly children: ReactNode
+  readonly sidebarLabel?: string
+}
+
 // A subagent task's whole run, drawn as the agent's turn and followed live; `preview` draws its last steps.
 export interface TaskRunProps {
   readonly sessionId: string
@@ -1026,6 +1034,7 @@ export interface HostComponents {
   readonly DiffView: ComponentType<DiffViewProps>
   readonly AllChanges: ComponentType<AllChangesProps>
   readonly TaskRun: ComponentType<TaskRunProps>
+  readonly WindowViewLayout: ComponentType<WindowViewLayoutProps>
   readonly TerminalScreen: ComponentType<TerminalScreenProps>
   readonly StatusTile: ComponentType<StatusTileProps>
   readonly Pill: ComponentType<PillProps>
@@ -1093,6 +1102,7 @@ export const FileView = hostComponent((c) => c.FileView)
 export const DiffView = hostComponent((c) => c.DiffView)
 export const AllChanges = hostComponent((c) => c.AllChanges)
 export const TaskRun = hostComponent((c) => c.TaskRun)
+export const WindowViewLayout = hostComponent((c) => c.WindowViewLayout)
 export const TerminalScreen = hostComponent((c) => c.TerminalScreen)
 export const StatusTile = hostComponent((c) => c.StatusTile)
 export const Pill = hostComponent((c) => c.Pill)

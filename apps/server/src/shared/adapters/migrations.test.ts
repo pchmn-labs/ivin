@@ -305,6 +305,29 @@ test("stored file, diff and committed diff sub-views become views with parameter
   ])
 })
 
+test("a stored tab keeps its session, project, position and layout, and holds no page view", () => {
+  const db = new DatabaseSync(":memory:")
+  Effect.runSync(runMigrations(db, migrations.slice(0, 32)))
+  db.exec(
+    `INSERT INTO tabs (session_id, project_path, position, full_width, session_tab_selected)
+       VALUES ('s', '/p', 3, 1, 1)`,
+  )
+
+  Effect.runSync(runMigrations(db))
+
+  expect(db.prepare("SELECT * FROM tabs").all()).toEqual([
+    {
+      project_path: "/p",
+      position: 3,
+      session_id: "s",
+      view: null,
+      params: null,
+      full_width: 1,
+      session_tab_selected: 1,
+    },
+  ])
+})
+
 test("a stored image takes the time of the message that sent it, else its session's creation", () => {
   const db = new DatabaseSync(":memory:")
   Effect.runSync(runMigrations(db, migrations.slice(0, 25)))

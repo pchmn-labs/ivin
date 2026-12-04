@@ -70,6 +70,38 @@ A view is a screen the plugin declares in `package.json` and registers in `activ
 
 `ctx.views.register("board", { component })` provides its component; `ctx.views.open(sessionId, "<id>/board", params)` opens it. The user picks the placement with the setting `<id>.board.placement`.
 
+A view that belongs to no session, such as notes, declares `page` (a tab of the project's tab bar that fills the main area), `window` (over the whole window, like the settings page), or both, and nothing else: mixing them with `subView`, `sheet` or `dialog` makes the manifest invalid. Its component gets `OutsideSessionViewProps` (`params`, `placement`, `close`, no `sessionId`), and the plugin opens it from its own command or UI, since the app adds no button for it:
+
+```json
+"views": { "notes": { "title": "Notes", "icon": "file", "placements": ["page", "window"], "defaultPlacement": "page" } }
+```
+
+```tsx
+import { defineUi, WindowViewLayout, type OutsideSessionViewProps } from "@ivin/plugin-api/ui"
+
+function Notes({ params, placement }: OutsideSessionViewProps) {
+  const body = <p>Note {String(params["id"])}</p>
+  // In the whole window, a resizable left column beside the main area; its width is kept per view.
+  return placement === "window" ? (
+    <WindowViewLayout sidebar={<NoteList />} sidebarLabel="Notes">
+      {body}
+    </WindowViewLayout>
+  ) : (
+    body
+  )
+}
+
+export const activate = defineUi((ctx) => {
+  ctx.views.register("notes", { component: Notes, title: ({ id }) => `Note ${String(id)}` })
+  ctx.commands.register("open", {
+    title: "Open notes",
+    run: () => void ctx.views.openOutsideSession("<id>/notes", { id: 1 }, { placement: "page" }),
+  })
+})
+```
+
+`ctx.views.open` refuses such a view, and `ctx.views.openOutsideSession` a session's view, with a message that names the other. A `page` tab is stored with the project's tabs and comes back after a relaunch unless the view declares `restore: false`; a `window` view never does. The user moves a view between the two from its "Move to" menu.
+
 ## The server half
 
 ```ts

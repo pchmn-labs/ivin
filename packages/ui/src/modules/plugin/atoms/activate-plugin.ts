@@ -4,7 +4,7 @@ import { decodeFetchResponse, encodeFetchRequest } from "@ivin/state/plugin-fetc
 import type { UiContext, UiPlugin } from "@ivin/plugin-api/ui"
 import { viewLaunchersAtom } from "../../view/atoms/view-launchers.ts"
 import { declaredViewsAtom, registeredViewsAtom } from "../../view/atoms/registered-views.ts"
-import { runOpenView } from "../../view/atoms/open-view.ts"
+import { runOpenOutsideSession, runOpenView } from "../../view/atoms/open-view.ts"
 import { openViewFailure } from "../../tab/rules/sub-view-failure.ts"
 import { commandHandlersAtom, commandsAtom } from "../../command/atoms/commands.ts"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
@@ -217,6 +217,10 @@ export const activatePlugin = (
         ]),
       open: (sessionId, view, params, options) =>
         runOpenView(registry, { sessionId, view, params, placement: options?.placement }, (error) =>
+          openViewFailure(error, view),
+        ),
+      openOutsideSession: (view, params, options) =>
+        runOpenOutsideSession(registry, { view, params, placement: options?.placement }, (error) =>
           openViewFailure(error, view),
         ),
     },

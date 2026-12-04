@@ -51,6 +51,7 @@ import type {
   ViewParams,
   ViewPlacement,
   ViewProps,
+  OutsideSessionViewProps,
   WorkingFolderItem,
   TextSearchFile,
   TextSearchLine,
@@ -132,6 +133,7 @@ export type {
   ViewParams,
   ViewPlacement,
   ViewProps,
+  OutsideSessionViewProps,
   WorkingFolderItem,
   EditorExtension,
   TextSearchFile,
@@ -280,7 +282,7 @@ export interface CloseConfirmation {
 }
 
 export interface ViewClosing {
-  // Asks before the user closes the view, or before the session moves to another working folder; null closes at once.
+  // Asks before the user closes the view, or before its session moves to another working folder; null closes at once.
   readonly confirmation: CloseConfirmation | null
   // Runs once the user has closed the view, not when it moves to another placement.
   readonly onClose?: () => void
@@ -307,6 +309,12 @@ export interface ViewOptions {
   readonly icon?: (params: ViewParams) => ReactNode
 }
 
+// For a view declared with `page` and `window`, which belongs to no session.
+export interface OutsideSessionViewOptions extends Omit<ViewOptions, "component" | "useLive"> {
+  readonly component: ComponentType<OutsideSessionViewProps>
+  readonly useLive?: (props: Pick<OutsideSessionViewProps, "params">) => ViewLive
+}
+
 // An entry of the "+" menu in the sub-view row: it runs `command`, such as one that opens the plugin's view.
 export interface ViewLauncher {
   readonly title: string
@@ -317,6 +325,10 @@ export interface ViewLauncher {
 export interface OpenViewOptions {
   // Where to open when the user's setting for the view does not decide; one of the view's placements.
   readonly placement?: ViewPlacement
+}
+
+export interface OpenOutsideSessionOptions {
+  readonly placement?: "page" | "window"
 }
 
 export interface UiContext {
@@ -361,7 +373,10 @@ export interface UiContext {
   }
   readonly views: {
     // The component of a view the manifest declares under `ivin.views`; refused for any other name.
-    register: (name: string, view: ViewOptions) => void
+    register: {
+      (name: string, view: ViewOptions): void
+      (name: string, view: OutsideSessionViewOptions): void
+    }
     // Adds an entry to the "+" menu of the sub-view row; the menu shows the command's key as the entry's hint.
     addLauncher: (launcher: ViewLauncher) => void
     // Opens a view of any plugin for the session, `view` as `"<plugin>/<view>"`.
@@ -370,6 +385,13 @@ export interface UiContext {
       view: string,
       params: ViewParams,
       options?: OpenViewOptions,
+    ) => Promise<ActionFailure | undefined>
+    // Opens a view declared with `page` or `window`, which belongs to no session: as a tab of the
+    // selected project, or over the whole window. An equal view that is open is selected instead.
+    openOutsideSession: (
+      view: string,
+      params: ViewParams,
+      options?: OpenOutsideSessionOptions,
     ) => Promise<ActionFailure | undefined>
   }
   // The URL of a file of the plugin's folder, for an `<img>`; `path` is relative to that folder.

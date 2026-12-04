@@ -26,6 +26,18 @@ export const openViewFailure = (error: unknown, view: string): ActionFailure => 
     }
   if (tag === "ViewNotDeclared")
     return { text: `No active plugin provides the view ${view}.`, retryable: false }
+  if (tag === "WrongOpenMethod")
+    return {
+      text: (error as { outsideSession: boolean }).outsideSession
+        ? `The view ${view} opens outside any session: open it with ctx.views.openOutsideSession.`
+        : `The view ${view} opens in a session: open it with ctx.views.open.`,
+      retryable: false,
+    }
+  if (tag === "NoProjectOpen")
+    return {
+      text: `The view ${view} opens as a project's tab, and no project is open.`,
+      retryable: false,
+    }
   return { text: `The view ${view} could not be opened. Retry.`, retryable: true }
 }
 

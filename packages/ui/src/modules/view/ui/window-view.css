@@ -1,0 +1,61 @@
+.iv-window-view__bar {
+  gap: var(--iv-space-2);
+}
+
+.iv-window-view__lights {
+  flex: none;
+  width: var(--iv-traffic-lights-width);
+}
+
+.iv-window-view__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--iv-text-sm);
+  font-weight: var(--iv-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iv-window-view__bar > :not(.iv-window-view__lights, .iv-window-view__title),
+.iv-window-view__title > * {
+  -webkit-app-region: no-drag;
+}
+
+.iv-window-view-layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.iv-window-view-layout__sidebar {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: var(--iv-window-view-sidebar-width, var(--iv-card-width));
+  min-height: 0;
+  overflow: clip;
+  border-right: 1px solid var(--iv-border);
+  background: var(--iv-bg-card);
+}
+
+.iv-window-view-layout__sidebar > .iv-resize-handle[data-edge="right"]::after {
+  right: -1px;
+  width: 1px;
+}
+
+.iv-window-view-layout__sidebar-body,
+.iv-window-view-layout__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.iv-window-view-layout__main {
+  background: var(--iv-bg);
+}

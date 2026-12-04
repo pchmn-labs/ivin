@@ -17,7 +17,12 @@ export const activatePlugin = (activate: (ctx: UiContext) => void, pluginId: str
     transcriptActions: { add: () => undefined },
     completions: { add: () => undefined },
     fileUrl: (path) => path,
-    views: { register: () => undefined, addLauncher: () => undefined, open: async () => undefined },
+    views: {
+      register: () => undefined,
+      addLauncher: () => undefined,
+      open: async () => undefined,
+      openOutsideSession: async () => undefined,
+    },
     notify: () => undefined,
     fetch: () => Promise.reject(new Error("No network in tests.")),
     sidebar: { showPanel: () => undefined },

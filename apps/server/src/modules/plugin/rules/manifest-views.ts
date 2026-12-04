@@ -1,4 +1,4 @@
-import type { ViewDeclaration, ViewPlacement } from "@ivin/contracts/plugin"
+import { isOutsideSession, type ViewDeclaration, type ViewPlacement } from "@ivin/contracts/plugin"
 import type { PluginSettingDeclaration } from "@ivin/contracts/setting"
 
 export type ManifestViewsReading =
@@ -6,7 +6,7 @@ export type ManifestViewsReading =
   | { readonly kind: "invalid"; readonly reason: string }
 
 const NAME = /^[A-Za-z][A-Za-z0-9_-]*$/
-const PLACEMENTS: ReadonlyArray<ViewPlacement> = ["subView", "sheet", "dialog"]
+const PLACEMENTS: ReadonlyArray<ViewPlacement> = ["subView", "sheet", "dialog", "page", "window"]
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
@@ -37,7 +37,12 @@ export const readManifestViews = (declared: unknown): ManifestViewsReading => {
       new Set(placements).size !== placements.length
     ) {
       return invalid(
-        `${at}.placements must be a non-empty list without duplicates of "subView", "sheet" or "dialog".`,
+        `${at}.placements must be a non-empty list without duplicates of "subView", "sheet", "dialog", "page" or "window".`,
+      )
+    }
+    if (new Set(placements.map((item) => isOutsideSession(item as ViewPlacement))).size > 1) {
+      return invalid(
+        `${at}.placements cannot mix "page" or "window", which open outside any session, with "subView", "sheet" or "dialog", which open in a session.`,
       )
     }
     if (!placements.includes(defaultPlacement)) {
@@ -62,6 +67,8 @@ const WHERE: Record<ViewPlacement, string> = {
   subView: "a tab beside the chat",
   sheet: "the sheet above the composer",
   dialog: "a dialog",
+  page: "a tab of the project",
+  window: "over the whole window",
 }
 
 export const placementSettings = (

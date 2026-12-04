@@ -1,5 +1,7 @@
 import { useAtomValue } from "@effect/atom-react"
+import { sameSubView, subViewKey, type SubView } from "@ivin/contracts/tab"
 import { Atom } from "effect/reactivity"
+import { useState } from "react"
 import { Button } from "../../../core/components/button/button.tsx"
 import { NotificationViewport } from "../../../core/components/notification/notification.tsx"
 import { Stack } from "../../../core/components/stack/stack.tsx"
@@ -13,6 +15,8 @@ import { tabsOf } from "../atoms/list-tabs.ts"
 import { useMoveToCommand } from "../../view/hooks/use-move-to-command.ts"
 import { Slot } from "../../../app/slot-renderer.tsx"
 import { SubViewCard } from "./sub-view-card.tsx"
+import { ViewBody } from "../../view/ui/view-body.tsx"
+import { useClosePage } from "../hooks/use-close-page.ts"
 import "./tab-view.css"
 
 const noSubViews = Atom.make(null)
@@ -70,17 +74,73 @@ function SessionTab({ projectPath, sessionId }: { projectPath: string; sessionId
   )
 }
 
+// A page stays mounted once shown, hidden while another tab is selected, so it comes back as it was.
+function PageViews({
+  projectPath,
+  pages,
+  selected,
+}: {
+  projectPath: string
+  pages: ReadonlyArray<SubView>
+  selected: SubView | null
+}) {
+  const [shown, setShown] = useState<ReadonlyArray<string>>([])
+  const closePage = useClosePage(projectPath)
+  const selectedKey = selected === null ? null : subViewKey(selected)
+  if (selectedKey !== null && !shown.includes(selectedKey)) setShown([...shown, selectedKey])
+  return pages
+    .filter((page) => shown.includes(subViewKey(page)) || subViewKey(page) === selectedKey)
+    .map((page) => {
+      const on = selected !== null && sameSubView(page, selected)
+      return (
+        <div
+          key={subViewKey(page)}
+          className="iv-tab-view__page"
+          role={on ? "tabpanel" : undefined}
+          data-view-frame={on ? "page" : undefined}
+          data-view-key={subViewKey(page)}
+          data-selected={on || undefined}
+          inert={!on || undefined}
+        >
+          <ViewBody
+            sessionId={null}
+            view={page}
+            placement="page"
+            close={() => void closePage(page)}
+          />
+        </div>
+      )
+    })
+}
+
 export function TabView({ projectPath }: { projectPath: string }) {
   const tabs = tabsOf(projectPath)
-  const { selectedSessionId } = useAtomValue(tabs.value)
+  const { tabs: bar, selectedSessionId, selectedPage } = useAtomValue(tabs.value)
   const loaded = useAtomValue(tabs.loaded)
   const startSession = useStartSession()
+  const pages = bar.flatMap((tab) => (tab.kind === "page" ? [tab.page] : []))
 
   if (!loaded) return <div className="iv-tab-view" />
+
+  const pageViews = pages.length > 0 && (
+    <PageViews projectPath={projectPath} pages={pages} selected={selectedPage} />
+  )
+
+  if (selectedPage !== null) {
+    return (
+      <div className="iv-tab-view">
+        {pageViews}
+        <div className="iv-tab-view__notifications">
+          <NotificationViewport />
+        </div>
+      </div>
+    )
+  }
 
   if (selectedSessionId === null) {
     return (
       <div className="iv-tab-view iv-tab-view--empty">
+        {pageViews}
         <Stack align="center" gap={4}>
           <Text tone="muted">No session open</Text>
           <Button
@@ -100,6 +160,7 @@ export function TabView({ projectPath }: { projectPath: string }) {
 
   return (
     <div className="iv-tab-view" role="tabpanel">
+      {pageViews}
       <SessionTab key={selectedSessionId} projectPath={projectPath} sessionId={selectedSessionId} />
     </div>
   )

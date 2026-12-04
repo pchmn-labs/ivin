@@ -103,7 +103,12 @@ test("closing a project closes its tabs and keeps its sessions", async () => {
   )
 
   expect(sessions).toHaveLength(1)
-  expect(tabs).toEqual({ projectPath: "/a/first", tabs: [], selectedSessionId: null })
+  expect(tabs).toEqual({
+    projectPath: "/a/first",
+    tabs: [],
+    selectedSessionId: null,
+    selectedPage: null,
+  })
 })
 
 test("open projects, their order and the selection are back after a restart on the same database", async () => {

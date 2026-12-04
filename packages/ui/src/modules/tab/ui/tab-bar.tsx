@@ -1,6 +1,15 @@
 import { RegistryContext, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { AtomRegistry } from "effect/reactivity"
-import { useContext, useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react"
+import { pageTabKey, subViewKey, tabKey, type SubView } from "@ivin/contracts/tab"
+import {
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react"
 import { Button } from "../../../core/components/button/button.tsx"
 import { Dialog } from "../../../core/components/dialog/dialog.tsx"
 import { Icon } from "../../../core/components/icon/icon.tsx"
@@ -23,7 +32,15 @@ import { closeTabAtom } from "../atoms/close-tab.ts"
 import { tabsOf } from "../atoms/list-tabs.ts"
 import { openTabAtom } from "../atoms/open-tab.ts"
 import { reorderTabsAtom } from "../atoms/reorder-tabs.ts"
-import { closeManyItems } from "../../view/hooks/use-move-to.ts"
+import { closeManyItems, tabMenu, useMoveOutsideSessionTo } from "../../view/hooks/use-move-to.ts"
+import { closingOf } from "../../view/atoms/confirm-closing.ts"
+import { useClosePage } from "../hooks/use-close-page.ts"
+import { pageOwner } from "../../view/atoms/view-lives.ts"
+import { useViewLook } from "../../view/hooks/use-view-look.tsx"
+import { OwnedViewLives } from "../../view/ui/view-lives.tsx"
+import { closePageAtom } from "../atoms/close-page.ts"
+import { openPageAtom } from "../atoms/open-page.ts"
+import { selectedTabKey } from "../rules/selected-tab.ts"
 import { closeScopeOf, type CloseScope } from "../rules/close-scope.ts"
 import { closePrompt, needsClosePrompt, type TabClosing } from "../rules/close-prompt.ts"
 import { moveBy, moveTab } from "../rules/reorder.ts"
@@ -46,20 +63,8 @@ const closingOfTab = async (
   }
 }
 
-function TabItem({
-  projectPath,
-  sessionId,
-  selected,
-  focusable,
-  drop,
-  onDragStart,
-  onDragOver,
-  onDrop,
-  onDragEnd,
-  onCloseMany,
-}: {
+interface TabItemProps {
   projectPath: string
-  sessionId: string
   selected: boolean
   focusable: boolean
   drop: Placement | undefined
@@ -68,7 +73,107 @@ function TabItem({
   onDrop: () => void
   onDragEnd: () => void
   onCloseMany: (scope: CloseScope) => void
-}) {
+}
+
+const placementAt = (event: DragEvent<HTMLDivElement>): Placement => {
+  const box = event.currentTarget.getBoundingClientRect()
+  return event.clientX < box.left + box.width / 2 ? "before" : "after"
+}
+
+// The draggable frame of a tab, which a middle click closes.
+const tabFrameProps = (
+  key: string,
+  { selected, drop, onDragStart, onDragOver, onDrop, onDragEnd }: TabItemProps,
+  requestClose: () => void,
+) => ({
+  className: "iv-tab-bar__item",
+  role: "presentation",
+  draggable: true,
+  "data-selected": selected || undefined,
+  "data-drop": drop,
+  "data-testid": "tab",
+  onDragStart: (event: DragEvent<HTMLDivElement>) => {
+    event.dataTransfer.effectAllowed = "move"
+    event.dataTransfer.setData("text/plain", key)
+    onDragStart()
+  },
+  onDragOver: (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    onDragOver(placementAt(event))
+  },
+  onDrop: (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    onDrop()
+  },
+  onDragEnd,
+  onMouseDown: (event: { button: number; preventDefault: () => void }) => {
+    // Stops the browser's middle-click autoscroll.
+    if (event.button === 1) event.preventDefault()
+  },
+  onAuxClick: (event: { button: number; preventDefault: () => void }) => {
+    if (event.button !== 1) return
+    event.preventDefault()
+    requestClose()
+  },
+})
+
+function TabCloseButton({ label, onClose }: { label: string; onClose: () => void }) {
+  return (
+    <button
+      type="button"
+      className="iv-tab-bar__close"
+      tabIndex={-1}
+      aria-hidden
+      aria-label={`Close ${label}`}
+      data-testid="tab-close"
+      onClick={onClose}
+    >
+      <Icon name="x" size={14} />
+    </button>
+  )
+}
+
+function PageTabItem({ page, ...props }: TabItemProps & { page: SubView }) {
+  const { projectPath, selected, focusable, onCloseMany } = props
+  const owner = pageOwner(projectPath)
+  const { title, label, icon } = useViewLook(owner, page)
+  const moveTo = useMoveOutsideSessionTo(page, "page")
+  const openPage = useAtomSet(openPageAtom)
+  const closePage = useClosePage(projectPath)
+  const item = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (selected) item.current?.scrollIntoView({ block: "nearest", inline: "nearest" })
+  }, [selected])
+  const requestClose = () => void closePage(page)
+  useCommandHandler("tab.close", requestClose, selected)
+  return (
+    <ContextMenu items={[...tabMenu(moveTo, requestClose), ...closeManyItems(onCloseMany, "tabs")]}>
+      <div ref={item} {...tabFrameProps(pageTabKey(page), props, requestClose)}>
+        <button
+          type="button"
+          role="tab"
+          className="iv-tab-bar__tab"
+          aria-selected={selected}
+          tabIndex={focusable ? 0 : -1}
+          data-view-tab={subViewKey(page)}
+          data-movable={moveTo.length > 0 ? "" : undefined}
+          onClick={() => openPage({ projectPath, page })}
+        >
+          <span className="iv-tab-bar__icon" aria-hidden>
+            {icon}
+          </span>
+          <span className="iv-tab-bar__title" data-testid="tab-title" title={label}>
+            {title}
+          </span>
+        </button>
+        <TabCloseButton label={title} onClose={requestClose} />
+      </div>
+    </ContextMenu>
+  )
+}
+
+function TabItem({ sessionId, ...props }: TabItemProps & { sessionId: string }) {
+  const { projectPath, selected, focusable, onCloseMany } = props
   const session = useAtomValue(sessionsOf(projectPath).item(sessionId))
   const openTab = useAtomSet(openTabAtom)
   const closeTab = useAtomSet(closeTabAtom)
@@ -97,11 +202,6 @@ function TabItem({
 
   const prompt = closing === null ? null : closePrompt(closing)
 
-  const placementAt = (event: DragEvent<HTMLDivElement>): Placement => {
-    const box = event.currentTarget.getBoundingClientRect()
-    return event.clientX < box.left + box.width / 2 ? "before" : "after"
-  }
-
   return (
     <>
       <SessionCardTrigger session={session} place="tab">
@@ -113,38 +213,7 @@ function TabItem({
             ...actions.items,
           ]}
         >
-          <div
-            ref={item}
-            className="iv-tab-bar__item"
-            role="presentation"
-            draggable
-            data-selected={selected || undefined}
-            data-drop={drop}
-            data-testid="tab"
-            onDragStart={(event) => {
-              event.dataTransfer.effectAllowed = "move"
-              event.dataTransfer.setData("text/plain", sessionId)
-              onDragStart()
-            }}
-            onDragOver={(event) => {
-              event.preventDefault()
-              onDragOver(placementAt(event))
-            }}
-            onDrop={(event) => {
-              event.preventDefault()
-              onDrop()
-            }}
-            onDragEnd={onDragEnd}
-            onMouseDown={(event) => {
-              // Stops the browser's middle-click autoscroll.
-              if (event.button === 1) event.preventDefault()
-            }}
-            onAuxClick={(event) => {
-              if (event.button !== 1) return
-              event.preventDefault()
-              void requestClose()
-            }}
-          >
+          <div ref={item} {...tabFrameProps(sessionId, props, () => void requestClose())}>
             <button
               type="button"
               role="tab"
@@ -166,17 +235,7 @@ function TabItem({
                 <Slot slot="session.badge" props={{ session }} />
               </span>
             </button>
-            <button
-              type="button"
-              className="iv-tab-bar__close"
-              tabIndex={-1}
-              aria-hidden
-              aria-label={`Close ${session.title}`}
-              data-testid="tab-close"
-              onClick={() => void requestClose()}
-            >
-              <Icon name="x" size={14} />
-            </button>
+            <TabCloseButton label={session.title} onClose={() => void requestClose()} />
           </div>
         </ContextMenu>
       </SessionCardTrigger>
@@ -230,10 +289,13 @@ const moveFocus = (event: KeyboardEvent<HTMLDivElement>) => {
 
 export function TabBar({ projectPath }: { projectPath: string }) {
   useAtomMount(sessionsOf(projectPath).ids)
-  const { tabs, selectedSessionId } = useAtomValue(tabsOf(projectPath).value)
+  const bar = useAtomValue(tabsOf(projectPath).value)
+  const { tabs } = bar
+  const selectedKey = selectedTabKey(bar)
+  const keys = tabs.map(tabKey)
   const reorder = useAtomSet(reorderTabsAtom)
   const [dragged, setDragged] = useState<string | null>(null)
-  const [over, setOver] = useState<{ id: string; placement: Placement } | null>(null)
+  const [over, setOver] = useState<{ key: string; placement: Placement } | null>(null)
 
   const end = () => {
     setDragged(null)
@@ -242,77 +304,75 @@ export function TabBar({ projectPath }: { projectPath: string }) {
 
   const drop = () => {
     if (dragged !== null && over !== null) {
-      const ids = tabs.map((tab) => tab.sessionId)
-      const next = moveTab(ids, dragged, over.id, over.placement)
-      if (next.some((id, index) => id !== ids[index])) {
-        reorder({ projectPath, sessionIds: next })
-      }
+      const next = moveTab(keys, dragged, over.key, over.placement)
+      if (next.some((key, index) => key !== keys[index])) reorder({ projectPath, keys: next })
     }
     end()
   }
 
   const step = (by: -1 | 1) => {
-    if (selectedSessionId === null) return
-    const next = moveBy(
-      tabs.map((tab) => tab.sessionId),
-      selectedSessionId,
-      by,
-    )
-    if (next !== null) reorder({ projectPath, sessionIds: next })
+    if (selectedKey === null) return
+    const next = moveBy(keys, selectedKey, by)
+    if (next !== null) reorder({ projectPath, keys: next })
   }
   const registry = useContext(RegistryContext)
   const closeTabAndWait = useAtomSet(closeTabAtom, { mode: "promiseExit" })
+  const closePageAndWait = useAtomSet(closePageAtom, { mode: "promiseExit" })
   const closeMany = async (scope: CloseScope, from: number) => {
-    const ids = tabs.map((tab) => tab.sessionId)
-    const targets = closeScopeOf(ids, scope, from)
     // A tab that needs the close prompt stays: the prompt handles one tab at a time.
-    for (const sessionId of targets) {
-      const closing = await closingOfTab(registry, projectPath, sessionId)
+    for (const tab of closeScopeOf(tabs, scope, from)) {
+      if (tab.kind === "page") {
+        const closing = closingOf(registry, pageOwner(projectPath), tab.page)
+        if (closing?.confirmation != null) continue
+        await closePageAndWait({ projectPath, page: tab.page })
+        closing?.onClose?.()
+        continue
+      }
+      const closing = await closingOfTab(registry, projectPath, tab.sessionId)
       if (closing !== null && !needsClosePrompt(closing))
-        await closeTabAndWait({ projectPath, sessionId })
+        await closeTabAndWait({ projectPath, sessionId: tab.sessionId })
     }
   }
   const startSession = useStartSession()
   const { tabs: tabSettings } = useAtomValue(settingsAtom)
   const newTabAfter =
-    tabSettings.newTabPosition === "afterCurrent" ? (selectedSessionId ?? undefined) : undefined
+    tabSettings.newTabPosition === "afterCurrent" ? (selectedKey ?? undefined) : undefined
   useCommandHandlers({
     "tab.moveLeft": () => step(-1),
     "tab.moveRight": () => step(1),
     "tab.new": () => void startSession(projectPath, newTabAfter),
   })
 
-  const focusableId = selectedSessionId ?? tabs[0]?.sessionId
+  const focusableKey = selectedKey ?? keys[0]
+  const pages = tabs.flatMap((tab) => (tab.kind === "page" ? [tab.page] : []))
 
   return (
     <div className="iv-tab-bar">
-      <div
-        className="iv-tab-bar__list"
-        role="tablist"
-        aria-label="Open sessions"
-        onKeyDown={moveFocus}
-      >
-        {tabs.map((tab, index) => (
-          <TabItem
-            key={tab.sessionId}
-            projectPath={projectPath}
-            sessionId={tab.sessionId}
-            selected={tab.sessionId === selectedSessionId}
-            focusable={tab.sessionId === focusableId}
-            drop={
-              over?.id === tab.sessionId && dragged !== tab.sessionId ? over.placement : undefined
-            }
-            onDragStart={() => setDragged(tab.sessionId)}
-            onDragOver={(placement) => {
-              if (dragged !== null) setOver({ id: tab.sessionId, placement })
-            }}
-            onDrop={drop}
-            onDragEnd={end}
-            onCloseMany={(scope) => void closeMany(scope, index)}
-          />
-        ))}
+      <div className="iv-tab-bar__list" role="tablist" aria-label="Open tabs" onKeyDown={moveFocus}>
+        {tabs.map((tab, index): ReactNode => {
+          const key = keys[index]!
+          const props: TabItemProps = {
+            projectPath,
+            selected: key === selectedKey,
+            focusable: key === focusableKey,
+            drop: over?.key === key && dragged !== key ? over.placement : undefined,
+            onDragStart: () => setDragged(key),
+            onDragOver: (placement) => {
+              if (dragged !== null) setOver({ key, placement })
+            },
+            onDrop: drop,
+            onDragEnd: end,
+            onCloseMany: (scope) => void closeMany(scope, index),
+          }
+          return tab.kind === "session" ? (
+            <TabItem key={key} sessionId={tab.sessionId} {...props} />
+          ) : (
+            <PageTabItem key={key} page={tab.page} {...props} />
+          )
+        })}
       </div>
       <NewSessionButton projectPath={projectPath} icon="plus" size="sm" after={newTabAfter} />
+      <OwnedViewLives owner={pageOwner(projectPath)} sessionId={null} views={pages} />
     </div>
   )
 }

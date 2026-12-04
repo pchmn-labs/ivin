@@ -3,29 +3,42 @@ import { Rpc, RpcGroup } from "effect/rpc"
 import { ProjectNotOpen } from "./project.ts"
 import { SessionNotFound } from "./session.ts"
 
-// The session id names the tab.
-export const Tab = Schema.Struct({
-  sessionId: Schema.String,
-  projectPath: Schema.String,
-})
-export type Tab = typeof Tab.Type
-
-export const ProjectTabs = Schema.Struct({
-  projectPath: Schema.String,
-  tabs: Schema.Array(Tab),
-  selectedSessionId: Schema.NullOr(Schema.String),
-})
-export type ProjectTabs = typeof ProjectTabs.Type
-
 export const ViewParams = Schema.Record(Schema.String, Schema.Json)
 export type ViewParams = typeof ViewParams.Type
 
-// A view opened as a sub-view: `view` is "<plugin id>/<view name>", `params` a JSON object.
+// An open view: `view` is "<plugin id>/<view name>", `params` a JSON object.
 export const SubView = Schema.Struct({
   view: Schema.String,
   params: ViewParams,
 })
 export type SubView = typeof SubView.Type
+
+// The session id names a session's tab; a `page` tab is named by its view in its project.
+export const SessionTab = Schema.Struct({
+  kind: Schema.Literal("session"),
+  sessionId: Schema.String,
+  projectPath: Schema.String,
+})
+export type SessionTab = typeof SessionTab.Type
+
+export const PageTab = Schema.Struct({
+  kind: Schema.Literal("page"),
+  page: SubView,
+  projectPath: Schema.String,
+})
+export type PageTab = typeof PageTab.Type
+
+export const Tab = Schema.Union([SessionTab, PageTab])
+export type Tab = typeof Tab.Type
+
+// At most one of `selectedSessionId` and `selectedPage` is set.
+export const ProjectTabs = Schema.Struct({
+  projectPath: Schema.String,
+  tabs: Schema.Array(Tab),
+  selectedSessionId: Schema.NullOr(Schema.String),
+  selectedPage: Schema.NullOr(SubView),
+})
+export type ProjectTabs = typeof ProjectTabs.Type
 
 // Keys sorted at every level, so equal params give equal text.
 export const canonicalJson = (value: unknown): string => {
@@ -45,6 +58,12 @@ export const subViewKey = (subView: SubView) => `${subView.view}\n${canonicalJso
 
 export const sameSubView = (a: SubView, b: SubView) => subViewKey(a) === subViewKey(b)
 
+// Never a session id, which has no line break.
+export const pageTabKey = (page: SubView) => `page\n${subViewKey(page)}`
+
+// One text per tab of a project's bar, for ordering and closing them.
+export const tabKey = (tab: Tab) => (tab.kind === "session" ? tab.sessionId : pageTabKey(tab.page))
+
 // In the order they were opened; `selected` is null only when there are none.
 // `sessionTabSelected` is only true in full width.
 export const TabSubViews = Schema.Struct({
@@ -57,7 +76,7 @@ export const TabSubViews = Schema.Struct({
 export type TabSubViews = typeof TabSubViews.Type
 
 export const TabRpcs = RpcGroup.make(
-  // Selects the session's tab, creating it at the end of its project's bar, or right after `after`'s tab.
+  // Selects the session's tab, creating it at the end of its project's bar, or right after the tab whose `tabKey` is `after`.
   Rpc.make("tab.open", {
     payload: { sessionId: Schema.String, after: Schema.optional(Schema.String) },
     success: ProjectTabs,
@@ -68,9 +87,19 @@ export const TabRpcs = RpcGroup.make(
     success: ProjectTabs,
     error: SessionNotFound,
   }),
-  // Tabs missing from `sessionIds` keep their relative order after the named ones.
+  // `keys` are `tabKey`s; tabs missing from them keep their relative order after the named ones.
   Rpc.make("tab.reorder", {
-    payload: { projectPath: Schema.String, sessionIds: Schema.Array(Schema.String) },
+    payload: { projectPath: Schema.String, keys: Schema.Array(Schema.String) },
+    success: ProjectTabs,
+  }),
+  // Selects the project's tab of the `page` view, creating it at the end of the bar.
+  Rpc.make("tab.openPage", {
+    payload: { projectPath: Schema.String, page: SubView },
+    success: ProjectTabs,
+    error: ProjectNotOpen,
+  }),
+  Rpc.make("tab.closePage", {
+    payload: { projectPath: Schema.String, page: SubView },
     success: ProjectTabs,
   }),
   Rpc.make("tab.list", { payload: { projectPath: Schema.String }, success: ProjectTabs }),

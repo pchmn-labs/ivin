@@ -12,7 +12,11 @@ export const layerSessionTabs = Layer.effect(SessionTabs)(
       openSessionIds: (projectPath) =>
         tabs
           .listByProject(projectPath)
-          .pipe(Effect.map((open) => open.map((tab) => tab.sessionId))),
+          .pipe(
+            Effect.map((open) =>
+              open.flatMap((tab) => (tab.kind === "session" ? [tab.sessionId] : [])),
+            ),
+          ),
     }
   }),
 )

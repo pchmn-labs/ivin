@@ -6,7 +6,7 @@ import { makeFakeServer } from "../core/fake-server-client.ts"
 import { makeTestSession } from "../core/test-session.ts"
 import { mountApp } from "./test-app.tsx"
 
-const openSessions = () => page.getByRole("tablist", { name: "Open sessions" })
+const openSessions = () => page.getByRole("tablist", { name: "Open tabs" })
 const mac = navigator.platform.includes("Mac")
 const mod = mac ? "Meta" : "Control"
 

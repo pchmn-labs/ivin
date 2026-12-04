@@ -22,7 +22,9 @@ export const layerProjectTabs = Layer.effect(ProjectTabs)(
       closeAll: (projectPath) =>
         Effect.gen(function* () {
           const tabs = yield* TabStore
-          const closing = (yield* tabs.listByProject(projectPath)).map((tab) => tab.sessionId)
+          const closing = (yield* tabs.listByProject(projectPath)).flatMap((tab) =>
+            tab.kind === "session" ? [tab.sessionId] : [],
+          )
           yield* tabs.removeByProject(projectPath)
           yield* afterTabsClosed(projectPath, closing)
         }).pipe(Effect.provideContext(context)),

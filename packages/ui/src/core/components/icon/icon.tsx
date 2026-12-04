@@ -158,6 +158,7 @@ const lazyIcons = {
     () => import("@phosphor-icons/core/assets/regular/brackets-curly.svg?raw"),
   ),
   "app-window": lazyGlyph(() => import("@phosphor-icons/core/assets/regular/app-window.svg?raw")),
+  tabs: lazyGlyph(() => import("@phosphor-icons/core/assets/regular/tabs.svg?raw")),
   image: lazyGlyph(() => import("@phosphor-icons/core/assets/regular/image.svg?raw")),
   "image-broken": lazyGlyph(
     () => import("@phosphor-icons/core/assets/regular/image-broken.svg?raw"),

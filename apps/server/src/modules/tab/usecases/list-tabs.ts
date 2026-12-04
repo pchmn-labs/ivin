@@ -7,16 +7,18 @@ export const listTabs = (projectPath: string) =>
   Effect.gen(function* () {
     const store = yield* TabStore
     const tabs = yield* store.listByProject(projectPath)
-    const shown = new Set(tabs.map((tab) => tab.sessionId))
+    const shown = new Set(tabs.map((tab) => (tab.kind === "session" ? tab.sessionId : null)))
     const sessions = yield* (yield* SessionStore).listByProject(projectPath)
     // Tabs restored at launch never go through tab.open, where a session is checked otherwise.
     yield* checkWorkingFolders(
       projectPath,
       sessions.filter((session) => shown.has(session.id)),
     )
+    const selected = yield* store.selectedOf(projectPath)
     return {
       projectPath,
       tabs,
-      selectedSessionId: yield* store.selectedOf(projectPath),
+      selectedSessionId: selected?.kind === "session" ? selected.sessionId : null,
+      selectedPage: selected?.kind === "page" ? selected.page : null,
     }
   })

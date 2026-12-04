@@ -69,7 +69,14 @@ import {
   SettingsFileInvalid,
   type UserSettings,
 } from "@ivin/contracts/setting"
-import type { ProjectTabs, SubView, TabSubViews } from "@ivin/contracts/tab"
+import {
+  pageTabKey,
+  tabKey,
+  type ProjectTabs,
+  type SubView,
+  type Tab,
+  type TabSubViews,
+} from "@ivin/contracts/tab"
 import {
   type LanguageServerEvent,
   LanguageServerNotFound,
@@ -372,7 +379,8 @@ export const makeFakeServer = (
     ? [{ folders: [options.project.path], workspace: false, ...options.project }]
     : []
   let selectedPath: string | null = options.project?.path ?? null
-  let tabs: Array<{ sessionId: string; projectPath: string }> = []
+  let tabs: Array<Tab> = []
+  // The selected tab's `tabKey` per project.
   const selectedTab = new Map<string, string | null>()
   const sessions = new Map<string, Session>()
   const transcripts = new Map<string, Array<TranscriptItem>>()
@@ -590,7 +598,7 @@ export const makeFakeServer = (
       (image) =>
         !image.deleted &&
         (olderThanDays === undefined || image.sentAt < Date.now() - olderThanDays * 86_400_000) &&
-        (inactiveSessions !== true || !tabs.some((tab) => tab.sessionId === image.sessionId)),
+        (inactiveSessions !== true || !tabs.some((tab) => tabKey(tab) === image.sessionId)),
     )
   const spaceOf = (images: ReadonlyArray<{ bytes: number }>) => ({
     images: images.length,
@@ -627,11 +635,26 @@ export const makeFakeServer = (
 
   const openProjects = (): OpenProjects => ({ projects: [...projects], selectedPath })
   const tabsOf = (projectPath: string) => tabs.filter((tab) => tab.projectPath === projectPath)
-  const projectTabs = (projectPath: string): ProjectTabs => ({
-    projectPath,
-    tabs: tabsOf(projectPath),
-    selectedSessionId: selectedTab.get(projectPath) ?? null,
-  })
+  const projectTabs = (projectPath: string): ProjectTabs => {
+    const bar = tabsOf(projectPath)
+    const selected = bar.find((tab) => tabKey(tab) === selectedTab.get(projectPath))
+    return {
+      projectPath,
+      tabs: bar,
+      selectedSessionId: selected?.kind === "session" ? selected.sessionId : null,
+      selectedPage: selected?.kind === "page" ? selected.page : null,
+    }
+  }
+  const removeTabOf = (projectPath: string, key: string) => {
+    const index = tabsOf(projectPath).findIndex((tab) => tabKey(tab) === key)
+    tabs = tabs.filter((tab) => !(tab.projectPath === projectPath && tabKey(tab) === key))
+    if (index >= 0 && selectedTab.get(projectPath) === key) {
+      const rest = tabsOf(projectPath)
+      const next = rest[index] ?? rest[index - 1]
+      selectedTab.set(projectPath, next === undefined ? null : tabKey(next))
+    }
+    return index >= 0
+  }
   const projectOr = <A>(path: string, run: () => A) =>
     Effect.suspend(() =>
       projects.some((p) => p.path === path)
@@ -675,15 +698,7 @@ export const makeFakeServer = (
     Effect.runSync(PubSub.publish(sessionChanges, change))
     return session
   }
-  const removeTab = (session: Session) => {
-    const index = tabsOf(session.projectPath).findIndex((tab) => tab.sessionId === session.id)
-    tabs = tabs.filter((tab) => tab.sessionId !== session.id)
-    if (index >= 0 && selectedTab.get(session.projectPath) === session.id) {
-      const rest = tabsOf(session.projectPath)
-      selectedTab.set(session.projectPath, (rest[index] ?? rest[index - 1])?.sessionId ?? null)
-    }
-    return index >= 0
-  }
+  const removeTab = (session: Session) => removeTabOf(session.projectPath, session.id)
   const sameTarget = (a: AnnotationTarget, b: AnnotationTarget) =>
     JSON.stringify(a) === JSON.stringify(b)
   const annotationsOf = (target: AnnotationTarget) =>
@@ -986,9 +1001,9 @@ export const makeFakeServer = (
         const session = sessions.get(sessionId)
         if (!session) return Effect.fail(new SessionNotFound({ sessionId }))
         return projectOr(session.projectPath, () => {
-          if (!tabs.some((tab) => tab.sessionId === sessionId)) {
-            const at = tabs.findIndex((tab) => tab.sessionId === after)
-            const tab = { sessionId, projectPath: session.projectPath }
+          if (!tabs.some((tab) => tabKey(tab) === sessionId)) {
+            const at = tabs.findIndex((tab) => tabKey(tab) === after)
+            const tab: Tab = { kind: "session", sessionId, projectPath: session.projectPath }
             if (at < 0) tabs.push(tab)
             else tabs.splice(at + 1, 0, tab)
           }
@@ -1009,13 +1024,21 @@ export const makeFakeServer = (
         }
         return Effect.succeed(projectTabs(session.projectPath))
       }),
-    "tab.reorder": ({
-      projectPath,
-      sessionIds,
-    }: {
-      projectPath: string
-      sessionIds: ReadonlyArray<string>
-    }) =>
+    "tab.openPage": ({ projectPath, page }: { projectPath: string; page: SubView }) =>
+      projectOr(projectPath, () => {
+        const key = pageTabKey(page)
+        if (!tabsOf(projectPath).some((tab) => tabKey(tab) === key)) {
+          tabs.push({ kind: "page", page, projectPath })
+        }
+        selectedTab.set(projectPath, key)
+        return projectTabs(projectPath)
+      }),
+    "tab.closePage": ({ projectPath, page }: { projectPath: string; page: SubView }) =>
+      Effect.sync(() => {
+        removeTabOf(projectPath, pageTabKey(page))
+        return projectTabs(projectPath)
+      }),
+    "tab.reorder": ({ projectPath, keys }: { projectPath: string; keys: ReadonlyArray<string> }) =>
       Effect.promise(async () => {
         if (holdReorder) {
           const ok = await holdReorder.wait
@@ -1023,8 +1046,8 @@ export const makeFakeServer = (
           if (!ok) throw new Error("reorder failed")
         }
         const bar = tabsOf(projectPath)
-        const named = sessionIds.flatMap((id) => bar.filter((tab) => tab.sessionId === id))
-        const others = bar.filter((tab) => !sessionIds.includes(tab.sessionId))
+        const named = keys.flatMap((key) => bar.filter((tab) => tabKey(tab) === key))
+        const others = bar.filter((tab) => !keys.includes(tabKey(tab)))
         tabs = [...tabs.filter((tab) => tab.projectPath !== projectPath), ...named, ...others]
         return projectTabs(projectPath)
       }),
@@ -2335,7 +2358,7 @@ export const makeFakeServer = (
       holdTabList = new Promise<void>((resolve) => (release = resolve))
       return { release }
     },
-    tabOrder: (projectPath) => tabsOf(projectPath).map((tab) => tab.sessionId),
+    tabOrder: (projectPath) => tabsOf(projectPath).map(tabKey),
     setUserSettings: (state) => {
       userSettings = state
       Effect.runSync(PubSub.publish(settingChanges, state))

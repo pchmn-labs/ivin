@@ -26,10 +26,14 @@ export const placementNames: Record<ViewPlacement, string> = {
   subView: "Beside chat",
   sheet: "Sheet",
   dialog: "Dialog",
+  page: "Project tab",
+  window: "Whole window",
 }
 
 export const placementIcons = {
   subView: "split",
   sheet: "panel-bottom",
   dialog: "app-window",
+  page: "tabs",
+  window: "arrows-out",
 } as const satisfies Record<ViewPlacement, string>

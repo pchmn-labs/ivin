@@ -1,3 +1,4 @@
+import { tabKey } from "@ivin/contracts/tab"
 import { expect, test, vi } from "vitest"
 import { AsyncResult } from "effect/reactivity"
 import { makeTestRegistry } from "../../../core/test-registry.ts"
@@ -34,7 +35,7 @@ const setup = async () => {
   await vi.waitFor(() => expect(registry.get(tabs.value).tabs).toHaveLength(2))
   const archivedIds = () =>
     AsyncResult.getOrElse(registry.get(archived), () => []).map((session) => session.id)
-  const tabIds = () => registry.get(tabs.value).tabs.map((tab) => tab.sessionId)
+  const tabIds = () => registry.get(tabs.value).tabs.map(tabKey)
   return { registry, server, sessions, archivedIds, tabIds }
 }
 
