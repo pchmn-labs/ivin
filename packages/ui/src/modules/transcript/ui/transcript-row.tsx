@@ -2,9 +2,19 @@ import { useAtomValue } from "@effect/atom-react"
 import type { TranscriptItem } from "@ivin/contracts/transcript"
 import { Slot } from "../../../app/slot-renderer.tsx"
 import { transcriptOf } from "../atoms/get-items.ts"
+import { MessageActions } from "./message-actions.tsx"
 import "./transcript-view.css"
 
-export function TranscriptRow({ sessionId, id }: { sessionId: string; id: string }) {
+// `answer`: the row is the final answer of an ended turn; `rest` keeps its actions shown.
+export function TranscriptRow({
+  sessionId,
+  id,
+  answer,
+}: {
+  sessionId: string
+  id: string
+  answer?: "hover" | "rest"
+}) {
   const item = useAtomValue(transcriptOf(sessionId).list.item(id))
   if (!item || item.type === "usage") return null
 
@@ -17,6 +27,9 @@ export function TranscriptRow({ sessionId, id }: { sessionId: string; id: string
         data-item-id={id}
       >
         <ItemSlot item={item} sessionId={sessionId} />
+        {item.type === "message" && (item.role === "user" || answer !== undefined) && (
+          <MessageActions sessionId={sessionId} item={item} atRest={answer === "rest"} />
+        )}
       </div>
     </div>
   )

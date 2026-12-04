@@ -98,6 +98,8 @@ export const formatTotal = (cents: number, currency = "EUR") =>
 export const activate = defineUi((ctx) => {
   ctx.transcriptActions.add({ on: "selection", title: "Pin", icon: "pin", run: () => {} })
   ctx.transcriptActions.add({ on: "selection", title: "Quote", icon: "quote", run: () => {} })
+  ctx.transcriptActions.add({ on: "message", title: "Pin", icon: "pin", run: () => {} })
+  ctx.transcriptActions.add({ on: "message", title: "Quote", icon: "quote", run: () => {} })
 })
 `,
   )
@@ -463,6 +465,18 @@ try {
   await window.evaluate(() => document.documentElement.removeAttribute("data-theme"))
   await window.keyboard.press("Escape")
   await window.mouse.click(0, 400)
+  await window
+    .getByTestId("transcript-item")
+    .filter({ has: window.getByTestId("message-actions") })
+    .first()
+    .hover()
+  await window.waitForTimeout(300)
+  await shoot("message-actions")
+  await window.evaluate(() => document.documentElement.setAttribute("data-theme", "forest-dark"))
+  await window.waitForTimeout(300)
+  await shoot("message-actions-dark")
+  await window.evaluate(() => document.documentElement.removeAttribute("data-theme"))
+  await window.mouse.move(0, 400)
   await window.getByRole("link", { name: "Issue #49" }).first().hover()
   await window.getByLabel("The order list crashes on an empty page").waitFor()
   await window.waitForTimeout(300)

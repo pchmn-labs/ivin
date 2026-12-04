@@ -35,7 +35,10 @@ export function SelectionActions({
       menu={menu}
       onRun={(contribution) => {
         close()
-        runTranscriptAction(registry, contribution, shown.selection)
+        runTranscriptAction(registry, contribution, {
+          on: "selection",
+          selection: shown.selection,
+        })
       }}
       onClose={close}
     />

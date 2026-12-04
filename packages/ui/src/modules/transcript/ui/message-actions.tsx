@@ -1,0 +1,136 @@
+import { RegistryContext, useAtomValue } from "@effect/atom-react"
+import type { TranscriptItem } from "@ivin/contracts/transcript"
+import { useContext, useEffect, useRef, useState, type KeyboardEvent } from "react"
+import { IconButton } from "../../../core/components/button/button.tsx"
+import type { IconName } from "../../../core/components/icon/icon.tsx"
+import { notify } from "../../../core/components/notification/notification-manager.ts"
+import { Menu } from "../../../core/components/menu/menu.tsx"
+import { copyText } from "../../../shared/adapters/clipboard.ts"
+import { transcriptActionsAtom } from "../../plugin/atoms/contributions.ts"
+import { runTranscriptAction } from "../../plugin/atoms/run-transcript-action.ts"
+import { copiedText } from "../rules/message-parts.ts"
+import "./message-actions.css"
+
+type MessageItem = Extract<TranscriptItem, { type: "message" }>
+
+const MAX_BUTTONS = 4
+const COPIED_MS = 1500
+
+interface Button {
+  readonly title: string
+  readonly icon: IconName
+  readonly run: () => void
+}
+
+export function MessageActions({
+  sessionId,
+  item,
+  atRest,
+}: {
+  sessionId: string
+  item: MessageItem
+  atRest: boolean
+}) {
+  const registry = useContext(RegistryContext)
+  const contributions = useAtomValue(transcriptActionsAtom)
+  const [copied, setCopied] = useState(false)
+  const [active, setActive] = useState(0)
+  const row = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(false), COPIED_MS)
+    return () => clearTimeout(timer)
+  }, [copied])
+
+  const buttons: ReadonlyArray<Button> = [
+    {
+      title: copied ? "Copied" : "Copy",
+      icon: copied ? "check" : "copy",
+      run: () =>
+        void copyText(copiedText(item.text, item.images)).then(
+          () => setCopied(true),
+          () => notify({ message: "Copy failed." }),
+        ),
+    },
+    ...contributions.flatMap((contribution) => {
+      const action = contribution.action
+      if (action.on !== "message" || (action.role !== undefined && action.role !== item.role))
+        return []
+      return [
+        {
+          title: action.title,
+          icon: action.icon,
+          run: () =>
+            runTranscriptAction(registry, contribution, {
+              on: "message",
+              message: { sessionId, item },
+            }),
+        },
+      ]
+    }),
+  ]
+  const shown = buttons.slice(0, MAX_BUTTONS)
+  const rest = buttons.slice(MAX_BUTTONS)
+  const stops = shown.length + (rest.length > 0 ? 1 : 0)
+  const tabIndex = (index: number) => (index === Math.min(active, stops - 1) ? 0 : -1)
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const keys: Record<string, (at: number) => number> = {
+      ArrowRight: (at) => (at + 1) % stops,
+      ArrowLeft: (at) => (at - 1 + stops) % stops,
+      Home: () => 0,
+      End: () => stops - 1,
+    }
+    const move = keys[event.key]
+    if (!move) return
+    const all = [...(row.current?.querySelectorAll<HTMLElement>("button") ?? [])]
+    const at = all.indexOf(document.activeElement as HTMLElement)
+    if (at === -1) return
+    event.preventDefault()
+    const to = move(at)
+    setActive(to)
+    all[to]?.focus()
+  }
+
+  return (
+    <div
+      ref={row}
+      className="iv-message-actions"
+      role="toolbar"
+      aria-label="Message actions"
+      data-role={item.role}
+      data-at-rest={atRest || undefined}
+      data-testid="message-actions"
+      onKeyDown={onKeyDown}
+      onFocus={(event) => {
+        const at = [...event.currentTarget.querySelectorAll<HTMLElement>("button")].indexOf(
+          event.target,
+        )
+        if (at !== -1) setActive(at)
+      }}
+    >
+      {shown.map((button, index) => (
+        <IconButton
+          key={index}
+          icon={button.icon}
+          label={button.title}
+          onClick={button.run}
+          tabIndex={tabIndex(index)}
+        />
+      ))}
+      {rest.length > 0 && (
+        <Menu
+          align="end"
+          trigger={
+            <IconButton icon="ellipsis" label="More actions" tabIndex={tabIndex(shown.length)} />
+          }
+          items={rest.map((button) => ({
+            label: button.title,
+            icon: button.icon,
+            onSelect: button.run,
+          }))}
+        />
+      )}
+    </div>
+  )
+}

@@ -132,7 +132,12 @@ export function TranscriptView({
         atBottomStateChange={shownRange.setAtBottom}
         startReached={loadBefore.startReached}
         itemContent={(_, row) => (
-          <RowContent sessionId={sessionId} row={row} live={row.id === liveId} />
+          <RowContent
+            sessionId={sessionId}
+            row={row}
+            live={row.id === liveId}
+            last={row.id === shown.at(-1)?.id}
+          />
         )}
       />
       <TranscriptMarks
@@ -146,7 +151,17 @@ export function TranscriptView({
   )
 }
 
-function RowContent({ sessionId, row, live }: { sessionId: string; row: RowData; live: boolean }) {
+function RowContent({
+  sessionId,
+  row,
+  live,
+  last,
+}: {
+  sessionId: string
+  row: RowData
+  live: boolean
+  last: boolean
+}) {
   if (row.type === "item") return <TranscriptRow sessionId={sessionId} id={row.id} />
   return (
     <>
@@ -155,6 +170,7 @@ function RowContent({ sessionId, row, live }: { sessionId: string; row: RowData;
           <div
             className="iv-transcript__item iv-transcript__item--turn"
             data-answer-below={live || row.answerIds.length > 0 || undefined}
+            data-live={live || undefined}
             data-testid="transcript-work"
           >
             <TurnWork sessionId={sessionId} rowId={row.id} live={live} />
@@ -162,7 +178,12 @@ function RowContent({ sessionId, row, live }: { sessionId: string; row: RowData;
         </div>
       )}
       {row.answerIds.map((id) => (
-        <TranscriptRow key={id} sessionId={sessionId} id={id} />
+        <TranscriptRow
+          key={id}
+          sessionId={sessionId}
+          id={id}
+          {...(!live && id === row.answerIds.at(-1) && { answer: last ? "rest" : "hover" })}
+        />
       ))}
       {!live && row.itemIds.length > 0 && <TurnEnd sessionId={sessionId} rowId={row.id} />}
     </>
