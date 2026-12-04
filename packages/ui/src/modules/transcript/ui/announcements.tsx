@@ -24,11 +24,20 @@ function TurnEndWatcher({
   // Starts from the status on screen, so opening a session announces nothing.
   const wasRunning = useRef(running)
   useEffect(() => {
-    if (wasRunning.current && !running) {
+    const ended = wasRunning.current && !running
+    wasRunning.current = running
+    if (!ended) return
+    const said = () => {
       const text = turnEndAnnouncement(registry.get(items))
       if (text !== null) announce(text)
+      return text !== null
     }
-    wasRunning.current = running
+    if (said()) return
+    // The turn's last message can reach the list after the status that ends the turn.
+    const unsubscribe = registry.subscribe(items, () => {
+      if (said()) unsubscribe()
+    })
+    return unsubscribe
   }, [running, registry, items, announce])
   return null
 }

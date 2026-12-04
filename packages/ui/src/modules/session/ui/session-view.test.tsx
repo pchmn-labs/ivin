@@ -1,6 +1,7 @@
 import { RegistryProvider } from "@effect/atom-react"
 import type { Harness, SessionStatus } from "@ivin/contracts/session"
 import { defaultSettings } from "@ivin/contracts/setting"
+import { statusLabel } from "@ivin/plugin-api/ui"
 import { DateTime } from "effect"
 import { expect, test, vi } from "vitest"
 import { page, userEvent } from "vitest/browser"
@@ -31,6 +32,10 @@ const mountSession = async (
       </PluginsProvider>
     </RegistryProvider>,
   )
+  // The composer draws it only once the session has loaded; a message sent before is not a pending one.
+  await expect
+    .element(page.getByTestId("composer-session-status"))
+    .toHaveTextContent(statusLabel(status))
   return server
 }
 
@@ -198,10 +203,13 @@ test("with composer.send moved to mod+enter and enter removed, Enter inserts a n
   const mod = navigator.platform.includes("Mac") ? "Meta" : "Control"
   const field = page.getByRole("textbox", { name: "Message" })
   await field.click()
-  await userEvent.keyboard("one{Enter}two")
-  await expect.poll(composerText).toBe("one\ntwo")
+  await userEvent.keyboard("one")
+  // The Send button's hint shows the user's keybindings have arrived: before that, Enter sends.
   await page.getByRole("button", { name: "Send" }).hover()
   await expect.element(page.getByText(/^Send \((⌘|Ctrl\+)Enter\)$/)).toBeVisible()
+  await field.click()
+  await userEvent.keyboard("{Enter}two")
+  await expect.poll(composerText).toBe("one\ntwo")
 
   await field.click()
   await userEvent.keyboard(`{${mod}>}{Enter}{/${mod}}`)

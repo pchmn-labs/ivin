@@ -99,8 +99,15 @@ test("a turn ending in another session, or switching to a session, announces not
   const server = await setup()
   const texts = heard(turnEnds().element())
   server.setStatus("s2", "working")
+  await expect
+    .element(tab("Clean the build").getByText("Working", { exact: false }))
+    .toBeInTheDocument()
   server.pushItem(answer("s2", "m1", 0, "The build is clean."))
   server.setStatus("s2", "idle")
+  // Its turn must end before it is selected: a turn that ends on screen is announced.
+  await expect
+    .element(tab("Clean the build").getByText("Working", { exact: false }))
+    .not.toBeInTheDocument()
   await tab("Clean the build").click()
   await expect.element(tab("Clean the build")).toHaveAttribute("aria-selected", "true")
   server.setStatus("s1", "working")

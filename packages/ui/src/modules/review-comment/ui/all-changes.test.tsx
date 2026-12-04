@@ -9,6 +9,7 @@ import { makeFakeServer } from "../../../core/fake-server-client.ts"
 import { ServerClient, serverClientLayerAtom } from "../../../core/server-client.ts"
 import { useKeyboardHandler } from "../../keybinding/hooks/use-keyboard-handler.ts"
 import { AllChanges } from "./all-changes.tsx"
+import { AppState, untilOpenSessions } from "../../../core/test-app-state.tsx"
 
 const mount = async () => {
   const server = makeFakeServer()
@@ -50,6 +51,7 @@ const mount = async () => {
   })
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
+      <AppState />
       <div style={{ display: "flex", height: 400 }}>
         <AllChanges
           sessionId={session.id}
@@ -63,6 +65,8 @@ const mount = async () => {
       </div>
     </RegistryProvider>,
   )
+  // The review is sent only for a session the window already lists.
+  await untilOpenSessions(1)
   return server
 }
 
@@ -145,6 +149,7 @@ test("the keyboard comments on the caret's line, moves between files and sends t
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
       <KeyboardHandler />
+      <AppState />
       <div style={{ display: "flex", height: 400 }}>
         <AllChanges
           sessionId={session.id}
@@ -160,6 +165,8 @@ test("the keyboard comments on the caret's line, moves between files and sends t
   )
 
   await vi.waitFor(() => expect(caret()).toEqual({ path: "a.ts", row: 1 }))
+  // The review is sent only for a session the window already lists.
+  await untilOpenSessions(1)
 
   await userEvent.keyboard(`{${mod}>}/{/${mod}}`)
   await expect.element(page.getByRole("textbox", { name: "Comment" })).toHaveFocus()
@@ -168,15 +175,16 @@ test("the keyboard comments on the caret's line, moves between files and sends t
   await vi.waitFor(() => expect(caret()).toEqual({ path: "a.ts", row: 1 }))
 
   await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}")
-  expect(caret()).toEqual({ path: "b.ts", row: 0 })
+  await vi.waitFor(() => expect(caret()).toEqual({ path: "b.ts", row: 0 }))
 
   viewOf("b.ts").dispatch({ selection: { anchor: 0, head: viewOf("b.ts").state.doc.length } })
   await userEvent.keyboard(`{${mod}>}/{/${mod}}`)
+  await expect.element(page.getByRole("textbox", { name: "Comment" })).toHaveFocus()
   await userEvent.keyboard("{Escape}")
   await vi.waitFor(() => expect(caret()).toEqual({ path: "b.ts", row: 1 }))
 
   await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}")
-  expect(caret()).toEqual({ path: "a.ts", row: 1 })
+  await vi.waitFor(() => expect(caret()).toEqual({ path: "a.ts", row: 1 }))
 
   await userEvent.keyboard(`{${mod}>}{Alt>}{Enter}{/Alt}{/${mod}}`)
   await vi.waitFor(() => expect(server.sentMessages).toHaveLength(1))

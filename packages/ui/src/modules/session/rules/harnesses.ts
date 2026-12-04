@@ -11,6 +11,9 @@ export interface HarnessDisplay {
 
 const FIVE_MB = 5 * 1024 * 1024
 
+// Every harness takes images up to this size.
+export const DEFAULT_MAX_IMAGE_BYTES = FIVE_MB
+
 export const HARNESSES: Record<Harness, HarnessDisplay> = {
   claude: { name: "Claude", providerName: "Claude", mark: "claude", maxImageBytes: FIVE_MB },
   codex: { name: "Codex", providerName: "Codex", mark: "agent", maxImageBytes: FIVE_MB },

@@ -11,7 +11,7 @@ import { SlotContribution } from "../../../app/slot-renderer.tsx"
 import { setSettingOf, shownSettingOf } from "../atoms/set-setting.ts"
 import { settingsPageSectionsAtom, settingsSectionAtom } from "../atoms/settings-page.ts"
 import { countOf } from "../rules/count-of.ts"
-import { settingsProblemAtom } from "../atoms/settings.ts"
+import { settingsLoadedAtom, settingsProblemAtom } from "../atoms/settings.ts"
 import { ignoredPluginSettingMessage } from "../rules/setting-message.ts"
 import type { PageSetting } from "../rules/settings-page-sections.ts"
 import { InstalledSection } from "../../plugin/ui/installed-section.tsx"
@@ -197,6 +197,8 @@ function SettingRow({ setting, disabled }: { setting: PageSetting; disabled: boo
 export function SettingsPage() {
   const selected = useAtomValue(settingsSectionAtom)
   const problem = useAtomValue(settingsProblemAtom)
+  // Before the file is read the switches show defaults, and a pick made then is dropped when it loads.
+  const loaded = useAtomValue(settingsLoadedAtom)
   const sections = useAtomValue(settingsPageSectionsAtom)
   const contributions = useAtomValue(contributionsAtom)
   const section = sections.find((s) => s.key === selected) ?? sections[0]!
@@ -209,7 +211,7 @@ export function SettingsPage() {
   )
   const ownsPage = section.pluginId !== undefined && sectionContributions.length > 0
   const settingRows = section.settings.map((setting) => (
-    <SettingRow key={setting.path} setting={setting} disabled={problem !== null} />
+    <SettingRow key={setting.path} setting={setting} disabled={problem !== null || !loaded} />
   ))
   const rows = (
     <ul className="iv-settings-page__list">

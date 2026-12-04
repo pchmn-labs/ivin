@@ -28,6 +28,10 @@ export const settingsAtom = Atom.readable((get) => {
   return AsyncResult.isSuccess(result) ? result.value.settings : defaultSettings
 })
 
+export const settingsLoadedAtom = Atom.readable((get) =>
+  AsyncResult.isSuccess(get(watchedSettingsAtom)),
+)
+
 export const settingsProblemAtom = Atom.readable((get) => {
   const result = get(watchedSettingsAtom)
   return AsyncResult.isSuccess(result) ? result.value.problem : null

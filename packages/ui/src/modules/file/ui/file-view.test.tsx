@@ -5,6 +5,7 @@ import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { makeFakeServer } from "../../../core/fake-server-client.ts"
 import { ServerClient, serverClientLayerAtom } from "../../../core/server-client.ts"
+import { AppState, untilKeybindings } from "../../../core/test-app-state.tsx"
 import { FileView } from "./file-view.tsx"
 
 const mount = async (text: string, path = "a.txt", server = makeFakeServer()) => {
@@ -18,6 +19,7 @@ const mount = async (text: string, path = "a.txt", server = makeFakeServer()) =>
   server.files.set(file, { kind: "text", text })
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
+      <AppState />
       <div style={{ display: "flex", height: 300 }}>
         <FileView sessionId={session.id} workingFolder={session.workingFolder} path={path} />
       </div>
@@ -132,6 +134,10 @@ test("an editing key removed in keybindings.json does nothing in the code view",
     problem: null,
   })
   await mount("foo foo", "a.txt", server)
+  // Until keybindings.json arrives, which nothing on screen shows, the default keys apply.
+  await untilKeybindings((commands) =>
+    expect(commands).not.toContain("editor.selectNextOccurrence"),
+  )
   await page.getByText("foo foo").click()
   await userEvent.keyboard(`{Home}{${mod}>}d{/${mod}}x`)
   await expect.poll(shown).toEqual(["xfoo foo"])

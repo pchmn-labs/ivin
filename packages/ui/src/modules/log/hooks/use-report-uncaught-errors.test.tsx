@@ -12,7 +12,12 @@ function Reporter() {
   const listed = useAtomValue(listPluginsAtom)
   const [listening, setListening] = useState(false)
   useEffect(() => setListening(true), [])
-  return <p>{listening && listed._tag === "Success" ? "reporting" : "starting"}</p>
+  // The list streams in: it is first empty, then holds each plugin as the server sends it.
+  return (
+    <p>
+      {listening && listed._tag === "Success" ? `reporting ${listed.value.length}` : "starting"}
+    </p>
+  )
 }
 
 const mount = async (plugins: ReadonlyArray<UserPlugin> = []) => {
@@ -23,7 +28,7 @@ const mount = async (plugins: ReadonlyArray<UserPlugin> = []) => {
       <Reporter />
     </RegistryContext.Provider>,
   )
-  await expect.element(screen.getByText("reporting")).toBeVisible()
+  await expect.element(screen.getByText(`reporting ${plugins.length}`)).toBeVisible()
   return server
 }
 
