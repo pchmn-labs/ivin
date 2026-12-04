@@ -132,12 +132,7 @@ export function TranscriptView({
         atBottomStateChange={shownRange.setAtBottom}
         startReached={loadBefore.startReached}
         itemContent={(_, row) => (
-          <RowContent
-            sessionId={sessionId}
-            row={row}
-            live={row.id === liveId}
-            last={row.id === shown.at(-1)?.id}
-          />
+          <RowContent sessionId={sessionId} row={row} live={row.id === liveId} />
         )}
       />
       <TranscriptMarks
@@ -151,17 +146,7 @@ export function TranscriptView({
   )
 }
 
-function RowContent({
-  sessionId,
-  row,
-  live,
-  last,
-}: {
-  sessionId: string
-  row: RowData
-  live: boolean
-  last: boolean
-}) {
+function RowContent({ sessionId, row, live }: { sessionId: string; row: RowData; live: boolean }) {
   if (row.type === "item") return <TranscriptRow sessionId={sessionId} id={row.id} />
   return (
     <>
@@ -182,7 +167,7 @@ function RowContent({
           key={id}
           sessionId={sessionId}
           id={id}
-          {...(!live && id === row.answerIds.at(-1) && { answer: last ? "rest" : "hover" })}
+          answer={!live && id === row.answerIds.at(-1)}
         />
       ))}
       {!live && row.itemIds.length > 0 && <TurnEnd sessionId={sessionId} rowId={row.id} />}

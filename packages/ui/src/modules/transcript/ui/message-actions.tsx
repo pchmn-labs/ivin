@@ -15,6 +15,7 @@ type MessageItem = Extract<TranscriptItem, { type: "message" }>
 
 const MAX_BUTTONS = 4
 const COPIED_MS = 1500
+const TIME_FORMAT = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" })
 
 interface Button {
   readonly title: string
@@ -22,15 +23,7 @@ interface Button {
   readonly run: () => void
 }
 
-export function MessageActions({
-  sessionId,
-  item,
-  atRest,
-}: {
-  sessionId: string
-  item: MessageItem
-  atRest: boolean
-}) {
+export function MessageActions({ sessionId, item }: { sessionId: string; item: MessageItem }) {
   const registry = useContext(RegistryContext)
   const contributions = useAtomValue(transcriptActionsAtom)
   const [copied, setCopied] = useState(false)
@@ -99,7 +92,6 @@ export function MessageActions({
       role="toolbar"
       aria-label="Message actions"
       data-role={item.role}
-      data-at-rest={atRest || undefined}
       data-testid="message-actions"
       onKeyDown={onKeyDown}
       onFocus={(event) => {
@@ -114,6 +106,7 @@ export function MessageActions({
           key={index}
           icon={button.icon}
           label={button.title}
+          size="sm"
           onClick={button.run}
           tabIndex={tabIndex(index)}
         />
@@ -122,7 +115,12 @@ export function MessageActions({
         <Menu
           align="end"
           trigger={
-            <IconButton icon="ellipsis" label="More actions" tabIndex={tabIndex(shown.length)} />
+            <IconButton
+              icon="ellipsis"
+              label="More actions"
+              size="sm"
+              tabIndex={tabIndex(shown.length)}
+            />
           }
           items={rest.map((button) => ({
             label: button.title,
@@ -131,6 +129,9 @@ export function MessageActions({
           }))}
         />
       )}
+      <time className="iv-message-actions__time" dateTime={new Date(item.at).toISOString()}>
+        {TIME_FORMAT.format(item.at)}
+      </time>
     </div>
   )
 }

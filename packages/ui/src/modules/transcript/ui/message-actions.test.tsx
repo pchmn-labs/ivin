@@ -76,15 +76,6 @@ test("a turn that still runs has no row under its answer", async () => {
   await expect.element(rowOf("question 0").getByTestId("message-actions")).toBeInTheDocument()
 })
 
-test("only the last answer of the transcript keeps its row shown", async () => {
-  await show([...turn, userMessage(4), toolCall(5), message(6, "the last answer")])
-
-  const atRest = rows()
-    .elements()
-    .map((row) => row.hasAttribute("data-at-rest"))
-  expect(atRest).toEqual([false, false, false, true])
-})
-
 test("Copy puts the text the user reads on the clipboard, without image markers", async () => {
   const written: Array<string> = []
   vi.spyOn(navigator.clipboard, "writeText").mockImplementation((text) => {
