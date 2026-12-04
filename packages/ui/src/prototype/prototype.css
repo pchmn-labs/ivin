@@ -1,0 +1,278 @@
+.proto-stage {
+  height: 100vh;
+  background: var(--iv-bg);
+  color: var(--iv-text);
+}
+
+.proto-chat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.proto-transcript {
+  flex: 1;
+  overflow-y: auto;
+  color: var(--iv-text-prose);
+  font-size: 14px;
+  line-height: 24px;
+}
+
+.proto-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-4);
+  max-width: 928px;
+  margin: 0 auto;
+  padding: var(--iv-space-8) var(--iv-space-6) var(--iv-space-6);
+}
+
+.proto-user {
+  padding: 10px 12px;
+  border-radius: 10px 10px 4px 10px;
+  background: var(--iv-bubble);
+  color: var(--iv-text-prose);
+}
+
+.proto-turn {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+  color: var(--iv-text-faint);
+  font-size: 13px;
+}
+
+.proto-turn__mark {
+  display: inline-flex;
+}
+
+.proto-answer p,
+.proto-answer ul {
+  margin: 0 0 var(--iv-space-3);
+}
+
+.proto-answer ul {
+  padding-left: var(--iv-space-6);
+}
+
+.proto-answer code {
+  padding: 1px 4px;
+  border-radius: var(--iv-radius-sm);
+  background: var(--iv-bg-active);
+  font-family: var(--iv-font-mono);
+  font-size: 13px;
+}
+
+.proto-answer pre {
+  margin: 0 0 var(--iv-space-3);
+  padding: var(--iv-space-3);
+  border: 1px solid var(--iv-border);
+  border-radius: var(--iv-radius-md);
+  background: var(--iv-bg-subtle);
+  white-space: pre-wrap;
+}
+
+.proto-answer pre code {
+  padding: 0;
+  background: none;
+}
+
+.proto-composer {
+  width: calc(100% - 48px);
+  max-width: 880px;
+  margin: 0 auto var(--iv-space-8);
+  padding: var(--iv-space-3);
+  border: 1px solid var(--iv-border-strong);
+  border-radius: var(--iv-radius-card);
+  background: var(--iv-bg-raised);
+}
+
+.proto-composer__field {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--iv-text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 22px;
+  resize: none;
+  outline: none;
+}
+
+.proto-composer__field::placeholder {
+  color: var(--iv-text-faint);
+}
+
+.proto-composer__foot {
+  margin-top: var(--iv-space-2);
+  color: var(--iv-text-muted);
+  font-size: 12px;
+}
+
+.proto-toast {
+  position: absolute;
+  top: var(--iv-space-4);
+  right: var(--iv-space-4);
+  padding: var(--iv-space-2) var(--iv-space-3);
+  border: 1px solid var(--iv-border-strong);
+  border-radius: var(--iv-radius-md);
+  background: var(--iv-bg-raised);
+  box-shadow: var(--iv-shadow-overlay);
+  font-size: 13px;
+}
+
+/* The bar, shared */
+
+.proto-bar {
+  position: absolute;
+  z-index: 2;
+  border: 1px solid var(--iv-border-strong);
+  background: var(--iv-bg-raised);
+  box-shadow: var(--iv-shadow-overlay);
+  animation: proto-bar-in var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.proto-bar[data-side="above"] {
+  transform-origin: center bottom;
+}
+
+.proto-bar[data-side="below"] {
+  transform-origin: center top;
+}
+
+@keyframes proto-bar-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--proto-from, 4px)) scale(0.97);
+  }
+}
+
+.proto-bar[data-side="below"] {
+  --proto-from: -4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .proto-bar {
+    animation-name: proto-bar-fade;
+  }
+}
+
+@keyframes proto-bar-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.proto-bar__row {
+  display: flex;
+  gap: var(--iv-space-half);
+}
+
+.proto-action {
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  background: none;
+  color: var(--iv-text-muted);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color var(--iv-duration-fast) var(--iv-ease-out),
+    color var(--iv-duration-fast) var(--iv-ease-out),
+    transform var(--iv-duration-press) var(--iv-ease-out);
+}
+
+.proto-action:hover {
+  background: var(--iv-bg-hover);
+  color: var(--iv-text);
+}
+
+.proto-action:active {
+  background: var(--iv-bg-active);
+  transform: scale(0.97);
+}
+
+.proto-action:focus-visible {
+  outline: 2px solid var(--iv-focus-ring);
+  outline-offset: -2px;
+}
+
+/* 1. Labels: a toolbar card centred over the selection, each action named */
+
+.proto-bar--labels {
+  padding: var(--iv-space-1);
+  border-radius: var(--iv-radius-card);
+}
+
+.proto-action--label {
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  border-radius: var(--iv-radius-md);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* 2. Icons: a small pill at the end of the selection, names on hover */
+
+.proto-bar--icons {
+  padding: 3px;
+  border-radius: var(--iv-radius-pill);
+}
+
+.proto-action--icon {
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--iv-radius-pill);
+}
+
+.proto-bar__hint {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  padding: 2px 6px;
+  border-radius: var(--iv-radius-sm);
+  background: var(--iv-bg-raised);
+  border: 1px solid var(--iv-border-strong);
+  color: var(--iv-text);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* 3. Menu: a short menu under where the pointer let go */
+
+.proto-bar--menu {
+  width: 184px;
+  padding: var(--iv-space-1);
+  border-radius: var(--iv-radius-card);
+}
+
+.proto-bar--menu[data-side="below"] {
+  transform-origin: left top;
+}
+
+.proto-bar--menu[data-side="above"] {
+  transform-origin: left bottom;
+}
+
+.proto-bar__head {
+  padding: 4px 8px 6px;
+  color: var(--iv-text-faint);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.proto-action--row {
+  gap: var(--iv-space-2);
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--iv-radius-md);
+  color: var(--iv-text);
+  font-size: 13px;
+}
