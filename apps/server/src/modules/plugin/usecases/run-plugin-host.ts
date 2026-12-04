@@ -124,7 +124,6 @@ interface Change {
   // The plugin whose running half goes, with no replacement under that id.
   readonly drop: string | null
   readonly start: string | null
-  // The id of a user plugin whose folder was deleted: its data folder goes too.
   readonly erase?: string
 }
 

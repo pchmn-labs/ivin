@@ -141,9 +141,7 @@ export const layerFsUserPlugins = (
     bundlePath: (name) => join(cacheFolder, name),
     dataFolder: (id) => join(dataRoot, id),
     removeData: (id) =>
-      isSafeName(id)
-        ? Effect.promise(() => rm(join(dataRoot, id), { recursive: true, force: true }))
-        : Effect.void,
+      Effect.promise(() => rm(join(dataRoot, id), { recursive: true, force: true })),
     check: (path) =>
       Effect.tryPromise({
         try: async () => checkTypes(await realpath(path), toolsFolder),

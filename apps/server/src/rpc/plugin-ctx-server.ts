@@ -27,7 +27,6 @@ export interface PluginServerOptions {
   // Project folders to trust, as the user would by opening them.
   readonly trusted?: ReadonlyArray<string>
   readonly safe?: boolean
-  // Reload a plugin when its folder changes on disk.
   readonly watchFolders?: boolean
 }
 

@@ -3,7 +3,7 @@ import { existsSync, rmSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { expect, test, vi } from "vitest"
 import { withPluginServer } from "./plugin-ctx-server.ts"
-import { packageJson, tempDir, writePlugin } from "./plugin-test-server.ts"
+import { packageJson, tempDir, writePlugin, type Client } from "./plugin-test-server.ts"
 import { until } from "./test-waits.ts"
 
 vi.setConfig({ testTimeout: 60_000 })
@@ -30,7 +30,7 @@ const makeKeeper = (home: string) =>
     "src/server.ts": keeper,
   })
 
-const run = (client: Parameters<Parameters<typeof withPluginServer>[1]>[0], command: string) =>
+const run = (client: Client, command: string) =>
   until(
     client["plugin.run"]({ command, args: null }).pipe(
       Effect.map((value) => ({ value })),
@@ -51,6 +51,15 @@ test("a plugin's data folder is private, survives a relaunch and holds a sqlite 
         }
       }),
     )
+  const reloaded = await withPluginServer(home, (client) =>
+    Effect.gen(function* () {
+      yield* run(client, "keeper.launches")
+      yield* client["plugin.reload"]({ id: "keeper" })
+      return yield* run(client, "keeper.launches")
+    }),
+  )
+  expect(reloaded).toBe(2)
+  rmSync(join(home, "data"), { recursive: true })
   expect(await launch()).toEqual({ launches: 1, rows: 1 })
   expect(await launch()).toEqual({ launches: 2, rows: 2 })
   expect(statSync(join(home, "data", "keeper")).mode & 0o777).toBe(0o700)

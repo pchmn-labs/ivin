@@ -2,7 +2,7 @@ import { HOST_MODULES_GLOBAL } from "@ivin/contracts/plugin"
 import type { HostReply } from "@ivin/contracts/plugin"
 import * as pluginApiServer from "@ivin/plugin-api/server"
 import { AsyncLocalStorage, createHook } from "node:async_hooks"
-import { mkdirSync, mkdtempSync } from "node:fs"
+import { chmodSync, mkdirSync, mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { format } from "node:util"
@@ -105,6 +105,8 @@ const activate = (id: string, file: string, dataDir: string | null) =>
     }
     const folder = dataDir ?? mkdtempSync(join(tmpdir(), "ivin-plugin-data-"))
     mkdirSync(folder, { recursive: true, mode: 0o700 })
+    // `mode` applies only to a folder just created.
+    chmodSync(folder, 0o700)
     const context = makePluginContext(
       (method, args) => callServer(id, method, args) as never,
       folder,
