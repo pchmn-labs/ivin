@@ -1,11 +1,12 @@
 import { Popover } from "@base-ui/react/popover"
 import { useRef, useState, type KeyboardEvent, type RefObject } from "react"
 import type { TranscriptActionContribution } from "../../plugin/atoms/contributions.ts"
-import { Button } from "../../../core/components/button/button.tsx"
+import { Icon } from "../../../core/components/icon/icon.tsx"
 import "./selection-bar.css"
 
 export interface SelectionBarProps {
   readonly range: Range
+  readonly text: string
   readonly actions: ReadonlyArray<TranscriptActionContribution>
   readonly container: RefObject<HTMLElement | null>
   readonly bar: RefObject<HTMLDivElement | null>
@@ -13,8 +14,20 @@ export interface SelectionBarProps {
   readonly onClose: () => void
 }
 
+// From the selection's top to its last line, at the point where it ends: the menu opens under that point, or above the selection.
+const endOf = (range: Range): DOMRect | null => {
+  const lines = [...range.getClientRects()].filter((rect) => rect.width > 0)
+  const last = lines.at(-1)
+  if (last === undefined) return null
+  const top = range.getBoundingClientRect().top
+  return new DOMRect(last.right, top, 0, last.bottom - top)
+}
+
+const wordsIn = (text: string) => text.trim().split(/\s+/).length
+
 export default function SelectionBarPopup({
   range,
+  text,
   actions,
   container,
   bar,
@@ -22,60 +35,68 @@ export default function SelectionBarPopup({
   onClose,
 }: SelectionBarProps) {
   const [focused, setFocused] = useState(0)
-  // A row that redraws under the selection empties the range for a moment; the bar stays where it was.
+  // A row that redraws under the selection empties the range for a moment; the menu stays where it was.
   const lastRect = useRef<DOMRect | null>(null)
   const anchor = {
     getBoundingClientRect: () => {
-      const rect = range.getBoundingClientRect()
-      if (rect.width > 0 || rect.height > 0) lastRect.current = rect
-      return lastRect.current ?? rect
+      lastRect.current = endOf(range) ?? lastRect.current
+      return lastRect.current ?? new DOMRect()
     },
   }
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
-    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0
     const to =
-      event.key === "Home"
-        ? 0
-        : event.key === "End"
-          ? actions.length - 1
-          : (focused + step + actions.length) % actions.length
-    if (step === 0 && event.key !== "Home" && event.key !== "End") return
+      event.key === "ArrowDown"
+        ? (focused + 1) % actions.length
+        : event.key === "ArrowUp"
+          ? (focused - 1 + actions.length) % actions.length
+          : event.key === "Home"
+            ? 0
+            : event.key === "End"
+              ? actions.length - 1
+              : null
+    if (to === null) return
     event.preventDefault()
     setFocused(to)
     bar.current?.querySelectorAll("button")[to]?.focus()
   }
+  const words = wordsIn(text)
   return (
     <Popover.Root open onOpenChange={(open) => !open && onClose()}>
       <Popover.Portal container={container}>
         <Popover.Positioner
           anchor={anchor}
-          side="top"
-          sideOffset={8}
+          side="bottom"
+          align="start"
+          sideOffset={6}
+          alignOffset={-12}
           collisionPadding={8}
           collisionBoundary={container.current ?? "clipping-ancestors"}
           className="iv-selection-bar__positioner"
         >
           <Popover.Popup initialFocus={false} finalFocus={false} className="iv-selection-bar">
+            <div className="iv-selection-bar__head" aria-hidden="true">
+              {words} {words === 1 ? "word" : "words"} selected
+            </div>
             <div
               ref={bar}
               role="toolbar"
+              aria-orientation="vertical"
               aria-label="Actions on the selected text"
-              className="iv-selection-bar__actions"
-              // Keeps the selection: a press on the bar would otherwise clear it.
+              // Keeps the selection: a press on the menu would otherwise clear it.
               onMouseDown={(event) => event.preventDefault()}
               onKeyDown={move}
             >
               {actions.map((contribution, index) => (
-                <Button
+                <button
                   key={`${contribution.pluginId}/${index}`}
-                  variant="ghost"
-                  size="sm"
-                  icon={contribution.action.icon}
+                  type="button"
+                  className="iv-selection-bar__action"
                   tabIndex={index === focused ? 0 : -1}
                   onClick={() => onRun(contribution)}
                 >
-                  {contribution.action.title}
-                </Button>
+                  <Icon name={contribution.action.icon} size={14} />
+                  <span className="iv-selection-bar__title">{contribution.action.title}</span>
+                </button>
               ))}
             </div>
           </Popover.Popup>

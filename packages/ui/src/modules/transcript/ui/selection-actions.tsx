@@ -29,6 +29,7 @@ export function SelectionActions({
       // A new selection draws a new bar, with the focus back on its first action.
       key={shown.selection.itemIds.join() + shown.selection.text}
       range={shown.range}
+      text={shown.selection.text}
       actions={actions}
       container={container}
       bar={bar}

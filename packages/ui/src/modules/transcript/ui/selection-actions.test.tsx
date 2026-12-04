@@ -178,7 +178,7 @@ test("the bar is reached with Tab and its actions with the arrow keys", async ()
   for (let tabs = 0; tabs < 20 && !bar().element().contains(document.activeElement); tabs++)
     await userEvent.tab()
   await expect.element(page.getByRole("button", { name: "Quote" })).toHaveFocus()
-  await userEvent.keyboard("{ArrowRight}{Enter}")
+  await userEvent.keyboard("{ArrowDown}{Enter}")
 
   expect(got.map((selection) => selection.itemIds)).toEqual([["m0"]])
 })
