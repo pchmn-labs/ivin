@@ -152,6 +152,15 @@ test("a run option change that failed names the option and offers a retry", () =
   )
 })
 
+test("a run option the harness does not offer is named and offers no retry", () => {
+  expect(
+    setRunOptionsFailure(
+      { _tag: "RunOptionNotOffered", option: "permissionMode", value: "yolo" },
+      { permissionMode: "yolo" },
+    ),
+  ).toEqual({ text: 'The permission mode "yolo" is not offered.', retryable: false })
+})
+
 test("a message refused in a folder outside every trusted project says how to trust it", () => {
   const failure = sendMessageFailure({ _tag: "ProjectNotTrusted", path: "/tmp/x" })
   expect(failure.text).toMatch(/no trusted project/)

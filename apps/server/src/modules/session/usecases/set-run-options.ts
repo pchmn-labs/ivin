@@ -1,7 +1,7 @@
-import { type RunOptions, SessionNotFound } from "@ivin/contracts/session"
+import { type RunOptions, RunOptionNotOffered, SessionNotFound } from "@ivin/contracts/session"
 import { HarnessProvider } from "@ivin/harness"
 import { DateTime, Effect } from "effect"
-import { runOptionChanges, runOptionsOf } from "../rules/run-options.ts"
+import { runOptionChanges, runOptionsOf, unofferedChange } from "../rules/run-options.ts"
 import { SessionFeed } from "./session-feed.ts"
 import { SessionRuns } from "./session-runs.ts"
 import { SessionStore } from "./session-store.ts"
@@ -13,7 +13,12 @@ export const setRunOptions = (sessionId: string, requested: Partial<RunOptions>)
     const feed = yield* SessionFeed
     const found = yield* store.findById(sessionId)
     if (!found) return yield* new SessionNotFound({ sessionId })
-    const changes = runOptionChanges(found, requested, yield* (yield* HarnessProvider).runOptions)
+    const offered = yield* (yield* HarnessProvider).runOptions
+    const changes = runOptionChanges(found, requested, offered)
+    const unoffered = unofferedChange(changes, offered)
+    if (unoffered) {
+      return yield* new RunOptionNotOffered({ option: unoffered.option, value: unoffered.to })
+    }
     if (changes.length > 0) {
       yield* store.setRunOptions(
         sessionId,
