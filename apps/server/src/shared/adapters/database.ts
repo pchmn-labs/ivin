@@ -29,18 +29,19 @@ const cachePreparedStatements = (db: DatabaseSync) => {
   }
 }
 
-// `VACUUM INTO` rather than a file copy: the database is in WAL mode, so the file alone is stale.
 const backUpBeforeMigrating = (db: DatabaseSync, path: string, known: readonly Migration[]) => {
   if (path === ":memory:" || path === "") return
   const from = schemaVersion(db)
   if (from === 0 || !known.some((migration) => migration.version > from)) return
   const prefix = `${basename(path)}.before-v`
-  for (const name of readdirSync(dirname(path)))
-    if (name.startsWith(prefix)) rmSync(join(dirname(path), name), { force: true })
   const copy = join(dirname(path), `${prefix}${from}`)
   const partial = `${copy}.partial`
   rmSync(partial, { force: true })
+  // The database is in WAL mode, so a file copy would be stale.
   db.prepare("VACUUM INTO ?").run(partial)
+  for (const name of readdirSync(dirname(path)))
+    if (name.startsWith(prefix) && join(dirname(path), name) !== partial)
+      rmSync(join(dirname(path), name), { force: true })
   renameSync(partial, copy)
 }
 
@@ -64,7 +65,12 @@ export const layerDatabase = (path: string, known: readonly Migration[] = migrat
           cachePreparedStatements(db)
           return db
         },
-        catch: (error) => new DatabaseUnreadable({ detail: String(error) }),
+        catch: (error) =>
+          new DatabaseUnreadable({
+            detail: String(error),
+            // SQLITE_NOTADB (26) and SQLITE_CORRUPT (11): a locked or unreadable file is intact.
+            damaged: [11, 26].includes((error as { errcode?: number }).errcode ?? 0),
+          }),
       }),
       (db) => Effect.sync(() => db.close()),
     ).pipe(

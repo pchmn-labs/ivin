@@ -49,6 +49,7 @@ import {
   type LaunchMode,
   type LaunchRecord,
 } from "./launch-mode.ts"
+import type { DatabaseFailure } from "@ivin/contracts/server"
 import { moveDatabaseAside } from "./move-database-aside.ts"
 import { openRefusal } from "./open-refusal.ts"
 import { linkTarget } from "./link-target.ts"
@@ -120,12 +121,12 @@ type ServerState =
   | {
       readonly kind: "gave-up"
       readonly logPath: string
-      readonly database?: { readonly message: string; readonly canMoveAside: boolean }
+      readonly database?: DatabaseFailure
     }
 
 let server: UtilityProcess | null = null
 let serverState: ServerState = { kind: "running" }
-let databaseFailure: { message: string; canMoveAside: boolean } | null = null
+let databaseFailure: DatabaseFailure | null = null
 let startServer: (options?: { readonly manual: boolean }) => void = () => {}
 
 // Registered before ready: the window loads sent images and plugins' files straight from disk.
@@ -356,13 +357,14 @@ ipcMain.handle(RESTART_SERVER, () => {
 })
 
 ipcMain.handle(MOVE_DATABASE_ASIDE, () => {
-  if (serverState.kind !== "gave-up" || !serverState.database?.canMoveAside) return null
+  if (serverState.kind !== "gave-up" || serverState.database?.kind !== "unreadable") {
+    return "The database cannot be moved aside now."
+  }
   try {
     moveDatabaseAside(databaseFile, new Date())
-  } catch (error) {
-    return `Could not move the database aside: ${String(error)}`
+  } catch {
+    return "Could not move the database aside. Quit ivin and rename ivin.db yourself."
   }
-  databaseFailure = null
   setServerState({ kind: "restarting" })
   startServer({ manual: true })
   return null
@@ -568,21 +570,15 @@ void app.whenReady().then(() => {
     })
     server = started
     let answered = false
-    started.on(
-      "message",
-      (message: { type?: string; message?: string; canMoveAside?: boolean }) => {
-        if (message.type === "database-failed") {
-          databaseFailure = {
-            message: String(message.message),
-            canMoveAside: message.canMoveAside === true,
-          }
-          return
-        }
-        if (message.type !== "ready") return
-        answered = true
-        if (serverState.kind !== "running") setServerState({ kind: "running" })
-      },
-    )
+    started.on("message", (message: { type?: string } & Partial<DatabaseFailure>) => {
+      if (message.type === "database-failed") {
+        databaseFailure = { kind: message.kind!, detail: String(message.detail) }
+        return
+      }
+      if (message.type !== "ready") return
+      answered = true
+      if (serverState.kind !== "running") setServerState({ kind: "running" })
+    })
     started.once("exit", () => {
       if (server === started) server = null
       if (quitting || serverStopped) return

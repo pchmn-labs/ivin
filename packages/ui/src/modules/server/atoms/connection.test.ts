@@ -33,14 +33,11 @@ test("a database error is shown with the log's path, and offers to move the file
   registry.set(serverStateAtom, {
     kind: "gave-up",
     logPath,
-    database: {
-      message: "ivin's database cannot be opened: file is not a database",
-      canMoveAside: true,
-    },
+    database: { kind: "unreadable", detail: "file is not a database" },
   })
   expect(registry.get(connectionAtom)).toEqual({
     state: "failed",
-    text: `ivin's database cannot be opened: file is not a database Its log is at ${logPath}.`,
+    text: `ivin's database file is damaged and cannot be opened: file is not a database. Its log is at ${logPath}.`,
     canRestart: true,
     canMoveDatabaseAside: true,
   })
@@ -48,7 +45,7 @@ test("a database error is shown with the log's path, and offers to move the file
   registry.set(serverStateAtom, {
     kind: "gave-up",
     logPath,
-    database: { message: "The database is from a newer ivin.", canMoveAside: false },
+    database: { kind: "too-new", detail: "schema version 9, this ivin knows up to 3" },
   })
   expect(registry.get(connectionAtom)).not.toHaveProperty("canMoveDatabaseAside")
 })

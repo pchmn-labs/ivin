@@ -93,6 +93,7 @@ test("a file that is not a database fails as unreadable, and a failed migration 
   writeFileSync(garbage, "this is not a database\n".repeat(400))
   await expect(open(garbage, [table(1)])).rejects.toMatchObject({
     message: expect.stringContaining("cannot be opened"),
+    damaged: true,
   })
 
   const path = join(dir, "ivin.db")

@@ -1,3 +1,4 @@
+import type { DatabaseFailure } from "@ivin/contracts/server"
 import { Atom, AsyncResult } from "effect/reactivity"
 import { getVersionAtom } from "./get-version.ts"
 import { serverStateAtom } from "./server-state.ts"
@@ -9,6 +10,15 @@ export interface Connection {
   readonly canMoveDatabaseAside?: boolean
 }
 
+const databaseText = ({ kind, detail }: DatabaseFailure) =>
+  kind === "unreadable"
+    ? `ivin's database file is damaged and cannot be opened: ${detail}.`
+    : kind === "cannot-open"
+      ? `ivin's database file cannot be opened: ${detail}.`
+      : kind === "migration-failed"
+        ? `ivin could not update its database: ${detail}`
+        : `ivin's database was written by a newer version of ivin (${detail}): update ivin to open it.`
+
 export const connectionAtom = Atom.readable((get): Connection => {
   const server = get(serverStateAtom)
   if (server.kind === "restarting") {
@@ -17,11 +27,9 @@ export const connectionAtom = Atom.readable((get): Connection => {
   if (server.kind === "gave-up") {
     return {
       state: "failed",
-      text: server.database
-        ? `${server.database.message} Its log is at ${server.logPath}.`
-        : `ivin's server keeps stopping. Its log is at ${server.logPath}.`,
+      text: `${server.database ? databaseText(server.database) : "ivin's server keeps stopping."} Its log is at ${server.logPath}.`,
       canRestart: true,
-      ...(server.database?.canMoveAside && { canMoveDatabaseAside: true }),
+      ...(server.database?.kind === "unreadable" && { canMoveDatabaseAside: true }),
     }
   }
   return AsyncResult.match(get(getVersionAtom), {

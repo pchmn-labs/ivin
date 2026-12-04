@@ -1,3 +1,4 @@
+import type { DatabaseFailure } from "@ivin/contracts/server"
 import type { UpdateState } from "@ivin/contracts/update"
 
 export type ServerState =
@@ -6,8 +7,7 @@ export type ServerState =
   | {
       readonly kind: "gave-up"
       readonly logPath: string
-      // Why the database stopped the server, when it did.
-      readonly database?: { readonly message: string; readonly canMoveAside: boolean }
+      readonly database?: DatabaseFailure
     }
 
 declare global {
@@ -35,8 +35,7 @@ declare global {
       readonly trashPath: (path: string) => Promise<string | null>
       readonly getServerState: () => Promise<ServerState>
       readonly restartServer: () => Promise<void>
-      // Renames the unreadable database to `ivin.db.corrupt-<date>` and starts the server on a new
-      // one. Null once done, else why not.
+      // Null once done, else why not.
       readonly moveDatabaseAside: () => Promise<string | null>
       // Returns the function that stops listening.
       readonly onServerState: (listener: (state: ServerState) => void) => () => void

@@ -58,7 +58,7 @@ test("a database that cannot be opened is shown, and can be moved aside to start
     const window = await app.firstWindow()
     const logPath = join(userDataDir, ".ivin", "logs", "ivin.log")
     const alert = window.getByRole("alert")
-    await expect(alert).toContainText("ivin's database cannot be opened")
+    await expect(alert).toContainText("ivin's database file is damaged and cannot be opened")
     await expect(alert).toContainText(`Its log is at ${logPath}.`)
     expect(readFileSync(logPath, "utf8")).not.toBe("")
 

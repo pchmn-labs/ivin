@@ -17,6 +17,7 @@ export class DatabaseSchemaTooNew extends Data.TaggedError("DatabaseSchemaTooNew
 
 export class DatabaseUnreadable extends Data.TaggedError("DatabaseUnreadable")<{
   readonly detail: string
+  readonly damaged: boolean
 }> {
   override get message() {
     return `ivin's database cannot be opened: ${this.detail}`

@@ -262,14 +262,19 @@ const startup = Effect.gen(function* () {
 }).pipe(Effect.scoped)
 
 // The log is where the window's message tells the user to look.
-const failAfterLogging = (message: string, databaseFailure?: { canMoveAside: boolean }) =>
+type DatabaseFailureKind = "unreadable" | "cannot-open" | "migration-failed" | "too-new"
+
+const failAfterLogging = (
+  message: string,
+  database?: { kind: DatabaseFailureKind; detail: string },
+) =>
   Effect.logError(message).pipe(
     Effect.andThen(
       Effect.sync(() => {
-        if (databaseFailure === undefined) return fail(message)
-        parentPort.postMessage({ type: "database-failed", message, ...databaseFailure })
+        if (database === undefined) return fail(message)
+        parentPort.postMessage({ type: "database-failed", ...database })
         process.stderr.write(`${message}\n`)
-        // The message must reach main before the process ends.
+        // Gives the message time to reach main before the process ends.
         setTimeout(() => process.exit(1), 300)
       }),
     ),
@@ -277,15 +282,20 @@ const failAfterLogging = (message: string, databaseFailure?: { canMoveAside: boo
 
 const startupFiber = Effect.runFork(
   startup.pipe(
-    Effect.catchTag("DatabaseSchemaTooNew", (error) =>
-      failAfterLogging(error.message, { canMoveAside: false }),
-    ),
-    Effect.catchTag("DatabaseMigrationFailed", (error) =>
-      failAfterLogging(error.message, { canMoveAside: false }),
-    ),
-    Effect.catchTag("DatabaseUnreadable", (error) =>
-      failAfterLogging(error.message, { canMoveAside: true }),
-    ),
+    Effect.catchTags({
+      DatabaseSchemaTooNew: (error) =>
+        failAfterLogging(error.message, {
+          kind: "too-new",
+          detail: `schema version ${error.databaseVersion}, this ivin knows up to ${error.knownVersion}`,
+        }),
+      DatabaseMigrationFailed: (error) =>
+        failAfterLogging(error.message, { kind: "migration-failed", detail: error.message }),
+      DatabaseUnreadable: (error) =>
+        failAfterLogging(error.message, {
+          kind: error.damaged ? "unreadable" : "cannot-open",
+          detail: error.detail,
+        }),
+    }),
     Effect.catchCause((cause) => failAfterLogging(Cause.pretty(cause))),
     Effect.provide(layerLogger),
   ),
