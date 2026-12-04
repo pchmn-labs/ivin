@@ -23,7 +23,10 @@ type PollFunction = () =>
 const orNull = (value: Json | void | undefined): Json => (value === undefined ? null : value)
 
 // `callServer` carries the plugin's calls to the server, which answers them.
-export const makePluginContext = (callServer: CallServer = () => Promise.resolve(null)) => {
+export const makePluginContext = (
+  callServer: CallServer = () => Promise.resolve(null),
+  dataDir = "",
+) => {
   const controller = new AbortController()
   const disposers: Array<() => void> = []
   // Registrations the server must know before `activate` is done: `ivin run` may come right after.
@@ -59,6 +62,7 @@ export const makePluginContext = (callServer: CallServer = () => Promise.resolve
 
   const ctx: ServerContext = {
     signal: controller.signal,
+    dataDir,
     transcript: {
       onEvent: (handler) => {
         subscribeOnce(transcriptHandlers, "transcript.subscribe")

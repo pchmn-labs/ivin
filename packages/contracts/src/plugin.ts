@@ -304,9 +304,14 @@ export type HostGroupStopped = typeof HostGroupStopped.Type
 
 // Spoken by the server to the plugin host over the host's own port; the host is the RPC server.
 export const PluginHostRpcs = RpcGroup.make(
-  // `file` is the compiled server half in ivin's plugin cache. The group's worker starts with its first plugin.
+  // `file` is the compiled server half in ivin's plugin cache. `dataDir` is null where ivin has no home folder: the worker then uses a temporary one. The group's worker starts with its first plugin.
   Rpc.make("pluginHost.activate", {
-    payload: { id: Schema.String, file: Schema.String, group: PluginGroup },
+    payload: {
+      id: Schema.String,
+      file: Schema.String,
+      group: PluginGroup,
+      dataDir: Schema.NullOr(Schema.String),
+    },
     error: PluginActivateFailed,
   }),
   Rpc.make("pluginHost.deactivate", { payload: { id: Schema.String } }),

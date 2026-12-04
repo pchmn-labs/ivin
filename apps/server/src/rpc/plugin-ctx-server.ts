@@ -9,6 +9,7 @@ import {
   defaultPluginHostTimings,
   runPluginHost,
 } from "../modules/plugin/usecases/run-plugin-host.ts"
+import { watchPluginFolders } from "../modules/plugin/usecases/watch-plugin-folders.ts"
 import { runMigrations } from "../shared/adapters/migrations.ts"
 import { makeClient, serverLayer } from "./test-server.ts"
 import { type Client } from "./plugin-test-server.ts"
@@ -26,6 +27,7 @@ export interface PluginServerOptions {
   // Project folders to trust, as the user would by opening them.
   readonly trusted?: ReadonlyArray<string>
   readonly safe?: boolean
+  readonly watchFolders?: boolean
 }
 
 // A server whose plugin host runs the server halves of the plugins in `home`.
@@ -39,6 +41,7 @@ export const withPluginServer = <A, E>(
     builtins,
     trusted = [],
     safe = false,
+    watchFolders = false,
   }: PluginServerOptions = {},
 ) => {
   const db = new DatabaseSync(database)
@@ -56,6 +59,7 @@ export const withPluginServer = <A, E>(
           restartDelay: Duration.millis(10),
         }),
       )
+      if (watchFolders) yield* Effect.forkScoped(watchPluginFolders)
       const client = yield* makeClient()
       return yield* use(client)
     }).pipe(

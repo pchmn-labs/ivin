@@ -66,6 +66,7 @@ export const startPlugin = async (start: Start = {}) => {
 
   const ctx: ServerContext = {
     signal: new AbortController().signal,
+    dataDir: "/tmp/ivin-test-plugin-data",
     fetch: () => Promise.reject(new Error("The github plugin reads GitHub through gh, not fetch.")),
     transcript: { onEvent: (handler) => void transcript.push(handler) },
     sessions: {

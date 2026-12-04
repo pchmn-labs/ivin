@@ -71,6 +71,8 @@ const setup = (behaviours: Record<string, Behaviour>, builtins: Record<string, B
         ? Effect.fail(new PluginNotCompiled({ reason: "Could not compile src/server.ts" }))
         : Effect.succeed(`${id}-${versions[id] ?? 1}.mjs`),
     bundlePath: (name) => `/cache/${name}`,
+    dataFolder: (id) => `/data/${id}`,
+    removeData: () => Effect.void,
     lock: () => Effect.void,
     changes: Stream.empty,
     foldersIn: () => Effect.succeed([]),

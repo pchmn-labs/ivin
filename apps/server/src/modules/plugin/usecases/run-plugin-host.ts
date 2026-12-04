@@ -124,6 +124,7 @@ interface Change {
   // The plugin whose running half goes, with no replacement under that id.
   readonly drop: string | null
   readonly start: string | null
+  readonly erase?: string
 }
 
 const builtinHalf = (
@@ -177,7 +178,14 @@ const resolve = (registry: Registry, { folder: folderName, force }: ReloadReques
       registry.files.delete(known)
       registry.groups.delete(known)
       registry.idOfFolder.delete(folderName)
-      return { drop: known, start: null } satisfies Change
+      // A project plugin's folder also vanishes on a branch switch, and its id may live in another checkout.
+      const removed = folder === undefined && builtinId === null && !folderName.includes("/")
+      const held = [...registry.idOfFolder.values()].includes(known)
+      return {
+        drop: known,
+        start: null,
+        ...(removed && !held ? { erase: known } : {}),
+      } satisfies Change
     }
     // A save that left the compiled file as it was swaps nothing, but it still puts the plugin in quarantine.
     if (!force && registry.files.get(compiled.id) === compiled.file) {
@@ -351,7 +359,8 @@ const runOnce = (registry: Registry, inbox: Queue.Queue<Work>, timings: PluginHo
         if (file === undefined || group === undefined || registry.disabled.has(id)) return
         if (!runs(group)) return void waiting.add(id)
         yield* beat(group)
-        const outcome = yield* host.activate({ id, file, group }).pipe(
+        const dataDir = (yield* UserPlugins)?.dataFolder(id) ?? null
+        const outcome = yield* host.activate({ id, file, group, dataDir }).pipe(
           Effect.as(null),
           Effect.catchTag("PluginActivateFailed", ({ reason }) => Effect.succeed(reason)),
           Effect.timeoutOption(timings.activateLimit),
@@ -435,12 +444,16 @@ const runOnce = (registry: Registry, inbox: Queue.Queue<Work>, timings: PluginHo
 
     const reload = (request: ReloadRequest) =>
       Effect.gen(function* () {
-        const change = yield* resolve(registry, request)
+        const change: Change = yield* resolve(registry, request)
         let ending: Ending | null = null
         if (change.drop !== null) {
           waiting.delete(change.drop)
           yield* host.deactivate(change.drop)
           yield* served.forget(change.drop)
+          if (change.erase !== undefined) {
+            const plugins = yield* UserPlugins
+            if (plugins !== null) yield* plugins.removeData(change.erase)
+          }
           yield* states.set(change.drop, "none")
         }
         if (change.start !== null) {
