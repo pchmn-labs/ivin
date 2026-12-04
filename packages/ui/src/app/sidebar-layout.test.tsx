@@ -102,6 +102,8 @@ test("the gear sits in the sidebar's top row in both layouts and shows when the 
 
 test("with the rail, the gear is in the top row and nothing shows while the server answers", async () => {
   await mountApp({ layout: "rail" })
+  // The window draws the strip until the settings arrive.
+  await expect.element(rail()).toBeVisible()
   const top = page.getByTestId("sidebar-top-row")
   await expect.element(top.getByRole("button", { name: "Settings" })).toBeVisible()
   await expect.element(rail().getByRole("button", { name: "Settings" })).not.toBeInTheDocument()

@@ -132,6 +132,8 @@ test("back and forward walk the sessions opened in this window", async () => {
 
 test("the rail's project button badge counts the sessions waiting on the user", async () => {
   const server = await mountWithSessions(undefined, { layout: "rail" })
+  // The window draws the strip until the settings arrive.
+  await expect.element(page.getByRole("navigation", { name: "Projects" })).toBeVisible()
   await vi.waitFor(() => expect(page.getByTestId("project-waiting").query()).toBeNull())
   server.setStatus("s1", "waiting")
   server.setStatus("s2", "waiting")
