@@ -50,7 +50,6 @@ const trustedVersionOf = (plugins: UserPluginsService, hash: string) =>
 
 const manifestOf = (files: PluginTree) => files.get("package.json")?.text ?? null
 
-// The ids a project plugin cannot take, with why.
 const takenIds = Effect.gen(function* () {
   const taken = new Map<string, string>()
   const idOf = (manifest: string | null) => {

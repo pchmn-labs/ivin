@@ -261,17 +261,10 @@ export const serveHost = (
           return Option.match(Schema.decodeUnknownOption(PluginFetchRequest)(args["request"]), {
             onNone: () => Effect.fail(fail("request is not a fetch request")),
             onSome: (request) =>
-              (
-                fetchForPlugin(id, plugins.permissions(id), request) as Effect.Effect<
-                  Json,
-                  PluginCallFailed
-                >
-              ).pipe(
-                Effect.timeoutOrElse({
-                  duration: plugins.callLimit,
-                  orElse: () => Effect.fail(fail(timeLimitReason)),
-                }),
-              ),
+              fetchForPlugin(id, plugins.permissions(id), request) as Effect.Effect<
+                Json,
+                PluginCallFailed
+              >,
           })
         default:
           return Effect.fail(fail(`ctx has no call named ${method}`))

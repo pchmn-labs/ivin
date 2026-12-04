@@ -231,7 +231,7 @@ const runOnce = (
         yield* keepDisabled(half.id)
         yield* reportPluginFailure(
           half.id,
-          `Disabled: Did not finish activating within ${seconds(timings.activateLimit)} s`,
+          `Disabled for not finishing activating: it did not finish activating within ${seconds(timings.activateLimit)} s`,
         )
       })
     const activation = Effect.gen(function* () {
@@ -366,7 +366,6 @@ export const runPluginHost = (timings: PluginHostTimings = defaultPluginHostTimi
       const stable = Duration.toMillis(Duration.fromInputUnsafe(timings.stableAfter))
       if ((yield* Clock.currentTimeMillis) - startedAt >= stable) delay = base
       yield* Effect.sleep(delay)
-      // A restart that blames a plugin is unchanged; one with no culprit waits twice as long next time.
       delay =
         culprit === null
           ? Math.min(

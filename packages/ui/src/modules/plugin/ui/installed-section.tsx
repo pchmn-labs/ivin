@@ -163,8 +163,8 @@ export function InstalledSection() {
             Needs you · {attentionCount}
           </Text>
           <ul className="iv-installed__cards">
-            {needsYou.map((status) => (
-              <NeedsYouCard key={status.id} status={status} />
+            {needsYou.map((status, index) => (
+              <NeedsYouCard key={`${index}:${status.id}`} status={status} />
             ))}
             {waiting.map(({ project, plugin }) => (
               <WaitingPlugin key={`${project}\0${plugin.id}`} project={project} plugin={plugin} />
