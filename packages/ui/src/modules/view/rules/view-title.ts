@@ -23,3 +23,14 @@ export const viewTitle = (
     return declaration?.title ?? view.view
   }
 }
+
+export const viewDetail = (
+  registration: RegisteredView | undefined,
+  view: SubView,
+): string | null => {
+  try {
+    return registration?.detail?.(view.params) ?? null
+  } catch {
+    return null
+  }
+}

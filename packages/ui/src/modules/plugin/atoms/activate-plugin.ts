@@ -174,7 +174,7 @@ export const activatePlugin = (
       },
     },
     views: {
-      register: (name, { component, title, icon, useLive }) => {
+      register: (name, { component, title, detail, icon, useLive }) => {
         if (!declared.some((view) => view.name === name)) {
           console.error(`plugin ${pluginId} registered the undeclared view ${name}`)
           registry.set(reportPluginFailureAtom, {
@@ -193,6 +193,7 @@ export const activatePlugin = (
             pluginId,
             component,
             ...(title && { title }),
+            ...(detail && { detail }),
             ...(icon && { icon }),
             ...(useLive && { useLive }),
           },

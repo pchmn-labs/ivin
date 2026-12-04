@@ -267,6 +267,8 @@ export interface ViewOptions {
   readonly useLive?: (props: Pick<ViewProps, "sessionId" | "params">) => ViewLive
   // The view's tab; the manifest's title when absent.
   readonly title?: (params: ViewParams) => string
+  // A word drawn fainter after the title, such as `diff`.
+  readonly detail?: (params: ViewParams) => string | null
   // The view's tab icon; the manifest's icon when absent.
   readonly icon?: (params: ViewParams) => ReactNode
 }

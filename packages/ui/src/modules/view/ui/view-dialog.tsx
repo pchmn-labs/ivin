@@ -49,7 +49,7 @@ function OpenViewDialog({
   view: SubView
   onClose: () => void | Promise<void>
 }) {
-  const { title } = useViewLook(sessionId, view)
+  const { label } = useViewLook(sessionId, view)
   const moveTo = useMoveTo(sessionId, workingFolder, view, "dialog")
   return (
     <Dialog.Root open onOpenChange={(open) => !open && void onClose()}>
@@ -57,7 +57,7 @@ function OpenViewDialog({
         <Dialog.Backdrop className="iv-dialog__backdrop" />
         <Dialog.Popup className="iv-dialog iv-view-dialog" data-view-frame="dialog">
           {moveTo.length === 0 ? (
-            <Dialog.Title className="iv-dialog__title">{title}</Dialog.Title>
+            <Dialog.Title className="iv-dialog__title">{label}</Dialog.Title>
           ) : (
             <Dialog.Title className="iv-dialog__title" render={<div />}>
               <Menu
@@ -69,7 +69,7 @@ function OpenViewDialog({
                     data-view-tab={subViewKey(view)}
                     data-movable=""
                   >
-                    {title}
+                    {label}
                     <Icon name="chevron-down" size={14} />
                   </button>
                 }

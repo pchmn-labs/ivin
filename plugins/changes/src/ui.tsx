@@ -15,10 +15,10 @@ export const activate = defineUi((ctx) => {
   const onScreen: OnScreen = { current: null }
   ctx.views.register("diff", {
     component: DiffViewOf,
-    title: ({ path, kind }) =>
-      typeof path === "string"
-        ? `${path.slice(path.lastIndexOf("/") + 1)} ${kind === "committed" ? "committed" : "diff"}`
-        : "Diff",
+    title: ({ path }) =>
+      typeof path === "string" ? path.slice(path.lastIndexOf("/") + 1) : "Diff",
+    detail: ({ path, kind }) =>
+      typeof path === "string" ? (kind === "committed" ? "committed" : "diff") : null,
   })
   ctx.views.register("all", {
     component: AllChangesViewOf,

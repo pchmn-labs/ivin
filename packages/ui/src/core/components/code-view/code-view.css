@@ -255,14 +255,21 @@
   text-align: center;
 }
 
-.iv-code-view .cm-gutterElement.iv-diff-line--added,
-.iv-code-view .cm-line.iv-diff-line--added {
+.iv-code-view .cm-gutterElement.iv-diff-line--added {
   background: var(--iv-diff-added);
 }
 
-.iv-code-view .cm-gutterElement.iv-diff-line--deleted,
-.iv-code-view .cm-line.iv-diff-line--deleted {
+.iv-code-view .cm-gutterElement.iv-diff-line--deleted {
   background: var(--iv-diff-deleted);
+}
+
+/* See-through, or they hide the selection, which CodeMirror draws under the lines. */
+.iv-code-view .cm-line.iv-diff-line--added {
+  background: var(--iv-diff-added-line);
+}
+
+.iv-code-view .cm-line.iv-diff-line--deleted {
+  background: var(--iv-diff-deleted-line);
 }
 
 .iv-code-view .iv-diff-signs .iv-diff-line--added {

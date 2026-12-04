@@ -40,9 +40,9 @@ function SubViewBody({
   selected: SubView
   close: () => void
 }) {
-  const { title } = useViewLook(sessionId, selected)
+  const { label } = useViewLook(sessionId, selected)
   return (
-    <div className="iv-sub-view-card__body" role="tabpanel" aria-label={title}>
+    <div className="iv-sub-view-card__body" role="tabpanel" aria-label={label}>
       <ViewBody sessionId={sessionId} view={selected} placement="subView" close={close} />
     </div>
   )

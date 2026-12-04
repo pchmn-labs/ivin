@@ -9,6 +9,7 @@ import { closingOf, confirmViewClosing } from "../atoms/confirm-closing.ts"
 import { sheetViewsOf } from "../atoms/overlay-views.ts"
 import { withSheetViewClosed, withSheetViewOpen } from "../rules/overlay-views.ts"
 import { tabMenu, useMoveTo } from "../hooks/use-move-to.ts"
+import { ViewTabName } from "./view-tab-name.tsx"
 import { useViewLook } from "../hooks/use-view-look.tsx"
 import { ViewBody } from "./view-body.tsx"
 
@@ -27,7 +28,7 @@ function SheetTab({
   onSelect: () => void
   onClose: () => void
 }) {
-  const { title, icon } = useViewLook(sessionId, view)
+  const { title, detail, label, icon } = useViewLook(sessionId, view)
   const moveTo = useMoveTo(sessionId, workingFolder, view, "sheet")
   return (
     <ContextMenu items={tabMenu(moveTo, onClose)}>
@@ -48,13 +49,13 @@ function SheetTab({
           <span className="iv-sub-view-card__icon" aria-hidden>
             {icon}
           </span>
-          <span className="iv-sub-view-card__name">{title}</span>
+          <ViewTabName title={title} detail={detail} />
         </button>
         <button
           type="button"
           className="iv-sub-view-card__close"
           tabIndex={-1}
-          aria-label={`Close ${title}`}
+          aria-label={`Close ${label}`}
           onClick={onClose}
         >
           <Icon name="x" size={12} />

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { viewTitle } from "./view-title.ts"
+import { viewDetail, viewTitle } from "./view-title.ts"
 
 const view = { view: "t/v", params: { name: "a" } }
 const declaration = {
@@ -42,4 +42,20 @@ test("the manifest's title shows when there is no title function, or it throws",
 
 test("the view's id shows for a view nothing declares", () => {
   expect(viewTitle(undefined, undefined, view)).toBe("t/v")
+})
+
+test("a view's detail is null when it has none, or its function throws", () => {
+  expect(viewDetail({ ...registration, detail: () => "diff" }, view)).toBe("diff")
+  expect(viewDetail(registration, view)).toBeNull()
+  expect(
+    viewDetail(
+      {
+        ...registration,
+        detail: () => {
+          throw new Error("boom")
+        },
+      },
+      view,
+    ),
+  ).toBeNull()
 })
