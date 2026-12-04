@@ -11,7 +11,7 @@ import { foldsOf } from "../atoms/folds.ts"
 import { PAGE_SIZE } from "../atoms/get-items.ts"
 import { rememberSentImages } from "../atoms/sent-images.ts"
 import { fromEnd, message, scrollEvent, scroller, toolCall, userMessage } from "../test-items.ts"
-import { defaultSettings } from "@ivin/contracts/setting"
+import { setMessageActions } from "./test-settings.ts"
 import { TranscriptView } from "./transcript-view.tsx"
 
 // Below 30 frames a second, the transcript visibly stutters; headless Chromium caps rAF at 60.
@@ -330,15 +330,6 @@ const sessionView = (server: ReturnType<typeof makeFakeServer>, height: number, 
 const longAnswer = (position: number, lines = 30) =>
   message(position, Array.from({ length: lines }, (_, i) => `line ${i}`).join("\n\n"))
 
-const floating = (server: ReturnType<typeof makeFakeServer>) =>
-  server.setUserSettings({
-    settings: {
-      ...defaultSettings,
-      transcript: { ...defaultSettings.transcript, messageActions: "floating" },
-    },
-    problem: null,
-  })
-
 const sendQuestion = async (server: ReturnType<typeof makeFakeServer>) => {
   server.seedItems("s1", [userMessage(0), ...Array.from({ length: 39 }, (_, i) => message(i + 1))])
   const screen = await render(sessionView(server, 300, false))
@@ -458,11 +449,11 @@ test("a turn that ends with a short answer stays at the end, its message in view
   expect(inView("question 40")).toBe(true)
 })
 
-test.each(["inline", "floating"])(
+test.each(["inline", "floating"] as const)(
   "when a turn ends, its answer stays where it was drawn while the agent wrote it, with %s rows of actions",
   async (mode) => {
     const server = makeFakeServer()
-    if (mode === "floating") floating(server)
+    setMessageActions(server, mode)
     const screen = await sendQuestion(server)
     server.pushItem(toolCall(41))
     server.pushItem(message(42, "The answer is long enough to wrap. ".repeat(40)))

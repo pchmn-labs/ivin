@@ -70,49 +70,10 @@
     left: -11.5px;
     border-top-left-radius: 0;
   }
-
-  .iv-transcript__item:has(> .iv-message-actions[data-role="assistant"])::before,
-  .iv-transcript__item:has(> .iv-message-actions[data-role="assistant"])::after {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    /* Out into the gap above, for 12px of fill over the text without moving it. */
-    top: calc(var(--iv-space-2) - var(--iv-space-3));
-    bottom: 0;
-    opacity: 0;
-    transition: opacity var(--iv-duration-fast) var(--iv-ease-out);
-  }
-
-  /* On the step line's axis, in the column's side padding. */
-  .iv-transcript__item:has(> .iv-message-actions[data-role="assistant"])::before {
-    left: -12.5px;
-    width: 1px;
-    background: var(--iv-border-strong);
-  }
-
-  .iv-transcript__item:has(> .iv-message-actions[data-role="assistant"])::after {
-    left: -12px;
-    right: 0;
-    border-radius: 0 var(--iv-radius-lg) var(--iv-radius-lg) 0;
-    background: linear-gradient(to right, var(--iv-bg-hover), transparent 70%);
-  }
-
-  .iv-transcript__item:has(> .iv-message-actions[data-role="assistant"]):is(
-      :hover,
-      :focus-within
-    )::before,
-  .iv-transcript__item:has(> .iv-message-actions[data-role="assistant"]):is(
-      :hover,
-      :focus-within
-    )::after {
-    opacity: 1;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .iv-message-actions,
-  .iv-transcript__item::before,
-  .iv-transcript__item::after {
+  .iv-message-actions {
     transition: none;
   }
 }

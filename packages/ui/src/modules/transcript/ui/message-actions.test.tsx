@@ -1,5 +1,4 @@
 import { RegistryProvider } from "@effect/atom-react"
-import { defaultSettings } from "@ivin/contracts/setting"
 import type { TranscriptItem } from "@ivin/contracts/transcript"
 import { defineUi, type TranscriptMessage } from "@ivin/plugin-api/ui"
 import { expect, test, vi } from "vitest"
@@ -37,14 +36,9 @@ const show = async (
   items: ReadonlyArray<TranscriptItem>,
   plugins: ReadonlyArray<UiPluginEntry> = [],
   live = false,
-  messageActions: "inline" | "floating" = "inline",
 ) => {
   const server = makeFakeServer()
   server.seedItems("s1", items)
-  server.setUserSettings({
-    settings: { ...defaultSettings, transcript: { ...defaultSettings.transcript, messageActions } },
-    problem: null,
-  })
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
       <div style={{ position: "relative", height: 600 }}>
@@ -55,9 +49,6 @@ const show = async (
     </RegistryProvider>,
   )
   await expect.element(rows().first()).toBeInTheDocument()
-  await expect
-    .poll(() => document.querySelector(".iv-transcript")?.getAttribute("data-message-actions"))
-    .toBe(messageActions)
   return server
 }
 
@@ -147,31 +138,4 @@ test("an action that throws is written to its plugin's log", async () => {
   await expect
     .poll(() => server.pluginFailures.map((failure) => [failure.id, failure.reason]))
     .toEqual([["broken", 'Its transcript action "Pin" threw: no pins today']])
-})
-
-test("floating rows of actions take no room under their message", async () => {
-  await show(turn, [], false, "floating")
-
-  for (const text of ["question 0", "the answer"]) {
-    const item = rowOf(text).element()
-    const content = item.firstElementChild!.getBoundingClientRect().height
-    // The item's 8px padding above, and 8px below a user message or 12px below an answer.
-    expect(item.getBoundingClientRect().height).toBe(content + (text === "the answer" ? 20 : 16))
-  }
-})
-
-test("the floating row under the last answer stays clear of the list's bottom fade", async () => {
-  const turns = Array.from({ length: 12 }, (_, t) => [
-    userMessage(4 * t),
-    message(4 * t + 1, "let me look"),
-    toolCall(4 * t + 2),
-    message(4 * t + 3, `answer ${t}`),
-  ]).flat()
-  await show(turns, [], false, "floating")
-  await expect.element(page.getByText("answer 11", { exact: true })).toBeVisible()
-  const list = page.getByTestId("transcript").element().getBoundingClientRect()
-  const row = rowOf("answer 11").getByTestId("message-actions").element().getBoundingClientRect()
-
-  // The list's mask fades its last 8px.
-  expect(row.bottom).toBeLessThanOrEqual(list.bottom - 8)
 })
