@@ -119,6 +119,13 @@ const read = (text: string | null, defaults: Settings): Settings => {
         Settings.fields.transcript.fields.stepLine.literals,
         defaults.transcript.stepLine,
       ),
+      messageActions: choiceOf(
+        file,
+        "transcript",
+        "messageActions",
+        Settings.fields.transcript.fields.messageActions.literals,
+        defaults.transcript.messageActions,
+      ),
     },
     agents: {
       stopWhenIdleMinutes: minutesOf(

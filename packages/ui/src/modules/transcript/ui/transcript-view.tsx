@@ -9,6 +9,7 @@ import {
 } from "../../../core/components/failure-state/failure-state.tsx"
 import { Icon } from "../../../core/components/icon/icon.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
+import { settingsAtom } from "../../setting/atoms/settings.ts"
 import { liveWorkRow, shownRows, type TranscriptRow as RowData } from "../rules/turns.ts"
 import { useLoadBefore } from "../hooks/use-load-before.ts"
 import { useRestoredPlace, useSavePlace } from "../hooks/use-transcript-place.ts"
@@ -49,6 +50,7 @@ export function TranscriptView({
   const { loaded, failed, hasBefore, prepended, rows, oldestId } = useAtomValue(
     transcriptOf(sessionId).view,
   )
+  const messageActions = useAtomValue(settingsAtom).transcript.messageActions
   const retry = useAtomRefresh(transcriptOf(sessionId).list.status)
   const loadItemsBefore = useAtomSet(loadItemsBeforeAtom)
   const allShown = useMemo(() => shownRows(rows, live), [rows, live])
@@ -107,7 +109,7 @@ export function TranscriptView({
     return <TranscriptEmpty>No messages yet. Write to the agent below.</TranscriptEmpty>
 
   return (
-    <div ref={container} className="iv-transcript">
+    <div ref={container} className="iv-transcript" data-message-actions={messageActions}>
       <Virtuoso
         ref={save.listRef}
         scrollerRef={scrollerRef}

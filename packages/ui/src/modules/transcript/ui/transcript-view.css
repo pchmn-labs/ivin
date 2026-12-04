@@ -52,6 +52,34 @@
   padding-bottom: var(--iv-space-1);
 }
 
+/* Floating rows of actions take no room; the row under the last message needs the footer to hold it. */
+.iv-transcript[data-message-actions="floating"] {
+  .iv-transcript__footer {
+    min-height: calc(var(--iv-control-xs) + 2 * var(--iv-space-1) + var(--iv-space-2));
+  }
+
+  .iv-transcript__item:has(> .iv-message-actions) {
+    position: relative;
+    isolation: isolate;
+    padding-bottom: var(--iv-space-2);
+  }
+
+  /* As much fill under the answer as left of it, between the line and the text. */
+  .iv-transcript__item:has(> .iv-message-actions[data-role="assistant"]) {
+    padding-bottom: var(--iv-space-3);
+  }
+
+  /* Lifted over the next message, which is drawn after it and would cover its row. */
+  .iv-transcript__item:has(> .iv-message-actions):is(:hover, :focus-within) {
+    z-index: 1;
+  }
+
+  /* The answer's extra room under it, so it does not move when the turn ends. */
+  .iv-transcript__item--turn[data-live] {
+    padding-bottom: calc(var(--iv-space-3) - var(--iv-space-2));
+  }
+}
+
 /* As tall as the folded working folder line it stands for. */
 .iv-transcript__folder-due {
   display: flex;

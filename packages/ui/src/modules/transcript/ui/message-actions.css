@@ -39,8 +39,80 @@
   color: var(--iv-text);
 }
 
-@media (prefers-reduced-motion: reduce) {
+.iv-transcript[data-message-actions="floating"] {
   .iv-message-actions {
+    position: absolute;
+    z-index: 1;
+    box-sizing: content-box;
+    margin: 0;
+    padding: var(--iv-space-1);
+    /* The buttons' radius plus the padding, so both corners share a centre. */
+    border-radius: calc(var(--iv-radius-md) + var(--iv-space-1));
+    background: var(--iv-bg-raised);
+    box-shadow:
+      0 0 0 1px var(--iv-border-strong),
+      var(--iv-shadow-overlay);
+  }
+
+  .iv-message-actions__time {
+    padding: 0 var(--iv-space-1) 0 6px;
+  }
+
+  /* Centred on the bubble's bottom edge. */
+  .iv-message-actions[data-role="user"] {
+    right: var(--iv-space-3);
+    bottom: calc(var(--iv-space-2) - (var(--iv-control-xs) + 2 * var(--iv-space-1)) / 2);
+  }
+
+  /* Hangs from the fill, its square corner joining the line in the margin. */
+  .iv-message-actions[data-role="assistant"] {
+    top: 100%;
+    left: -11.5px;
+    border-top-left-radius: 0;
+  }
+
+  .iv-transcript__item:has(> .iv-message-actions[data-role="assistant"])::before,
+  .iv-transcript__item:has(> .iv-message-actions[data-role="assistant"])::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    /* Out into the gap above, for 12px of fill over the text without moving it. */
+    top: calc(var(--iv-space-2) - var(--iv-space-3));
+    bottom: 0;
+    opacity: 0;
+    transition: opacity var(--iv-duration-fast) var(--iv-ease-out);
+  }
+
+  /* On the step line's axis, in the column's side padding. */
+  .iv-transcript__item:has(> .iv-message-actions[data-role="assistant"])::before {
+    left: -12.5px;
+    width: 1px;
+    background: var(--iv-border-strong);
+  }
+
+  .iv-transcript__item:has(> .iv-message-actions[data-role="assistant"])::after {
+    left: -12px;
+    right: 0;
+    border-radius: 0 var(--iv-radius-lg) var(--iv-radius-lg) 0;
+    background: linear-gradient(to right, var(--iv-bg-hover), transparent 70%);
+  }
+
+  .iv-transcript__item:has(> .iv-message-actions[data-role="assistant"]):is(
+      :hover,
+      :focus-within
+    )::before,
+  .iv-transcript__item:has(> .iv-message-actions[data-role="assistant"]):is(
+      :hover,
+      :focus-within
+    )::after {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iv-message-actions,
+  .iv-transcript__item::before,
+  .iv-transcript__item::after {
     transition: none;
   }
 }
