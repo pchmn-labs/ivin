@@ -15,12 +15,11 @@ export interface Reference {
   readonly draft: boolean
   readonly updatedAt: string
   readonly labels: ReadonlyArray<{ readonly name: string; readonly color: string }>
-  // An open pull request's status, as the session card shows it.
-  readonly checks?: PrAnnotationData["checks"]
-  readonly checkCounts?: PrAnnotationData["checkCounts"]
-  readonly review?: PrAnnotationData["review"]
-  readonly merge?: PrAnnotationData["merge"]
+  // An open pull request's, as the session card shows it.
+  readonly status?: ReferenceStatus
 }
+
+export type ReferenceStatus = Pick<PrAnnotationData, "checks" | "checkCounts" | "review" | "merge">
 
 export const REFERENCE_STATES: ReadonlyArray<ReferenceState> = ["open", "closed", "merged"]
 export const referenceFields = (kind: ReferenceKind, state: "open" | "closed") => {
@@ -72,14 +71,13 @@ export const readReferences = (output: string, kind: ReferenceKind): ReadonlyArr
     if (state !== "open" && state !== "closed" && state !== "merged") return []
     const updatedAt = typeof entry.updatedAt === "string" ? entry.updatedAt : ""
     const notPlanned = state === "closed" && entry.stateReason === "NOT_PLANNED"
-    const status =
-      kind === "pr" && state === "open"
-        ? {
-            ...checksOf(entry.statusCheckRollup),
-            review: reviewOf(entry.reviewDecision),
-            merge: mergeOf(entry.mergeable, entry.mergeStateStatus, undefined),
-          }
-        : {}
+    const review = reviewOf(entry.reviewDecision)
+    const merge = mergeOf(entry.mergeable, entry.mergeStateStatus, undefined)
+    const status: ReferenceStatus = {
+      ...checksOf(entry.statusCheckRollup),
+      ...(review !== undefined && { review }),
+      ...(merge !== undefined && { merge }),
+    }
     return [
       {
         number: entry.number,
@@ -90,20 +88,18 @@ export const readReferences = (output: string, kind: ReferenceKind): ReadonlyArr
         draft: entry.isDraft === true,
         updatedAt,
         labels: labelsOf(entry.labels),
-        ...Object.fromEntries(Object.entries(status).filter(([, value]) => value !== undefined)),
+        ...(kind === "pr" && state === "open" && { status }),
       },
     ]
   })
 }
 
 // Written out, since the optional fields keep a `Reference` from matching `Json`.
-export const referenceJson = ({ labels, checkCounts, ...reference }: Reference): Json => {
-  const json: Record<string, Json> = {}
-  for (const [key, value] of Object.entries(reference)) if (value !== undefined) json[key] = value
-  json.labels = labels.map((label) => ({ ...label }))
-  if (checkCounts !== undefined) json.checkCounts = { ...checkCounts }
-  return json
-}
+export const referenceJson = ({ labels, status, ...reference }: Reference): Json => ({
+  ...reference,
+  labels: labels.map((label) => ({ ...label })),
+  ...(status !== undefined && { status: JSON.parse(JSON.stringify(status)) as Json }),
+})
 
 const labelsOf = (value: unknown): Reference["labels"] =>
   Array.isArray(value)

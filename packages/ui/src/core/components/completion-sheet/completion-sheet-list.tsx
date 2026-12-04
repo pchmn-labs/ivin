@@ -2,7 +2,7 @@ import { Toggle } from "@base-ui/react/toggle"
 import { ToggleGroup } from "@base-ui/react/toggle-group"
 import type { CompletionFilter, CompletionItem, CompletionLabel } from "@ivin/plugin-api/ui"
 import { useAtomValue } from "@effect/atom-react"
-import { useEffect, useLayoutEffect, useRef, type CSSProperties } from "react"
+import { useEffect, useLayoutEffect, useRef } from "react"
 import { fileIconsAtom } from "../../../modules/plugin/atoms/contributions.ts"
 import { fileIconOf } from "../../../modules/plugin/rules/file-icon.ts"
 import { RelativeTime } from "../../../modules/session/ui/relative-time.tsx"
@@ -65,6 +65,7 @@ function SecondLine({ item }: { item: CompletionItem }) {
   const line = useRef<HTMLSpanElement>(null)
   const more = useRef<HTMLSpanElement>(null)
   const labels = item.labels ?? []
+  const content = [...(item.pills ?? []).map((pill) => pill.text), ...labels.map((l) => l.name)]
 
   useLayoutEffect(() => {
     const box = line.current
@@ -86,7 +87,7 @@ function SecondLine({ item }: { item: CompletionItem }) {
     const observer = new ResizeObserver(fit)
     observer.observe(box)
     return () => observer.disconnect()
-  })
+  }, [content.join("\0")])
 
   return (
     <span className="iv-completion-sheet__pills" ref={line}>
@@ -110,14 +111,7 @@ function SecondLine({ item }: { item: CompletionItem }) {
 
 function LabelPill({ label }: { label: CompletionLabel }) {
   return (
-    <span
-      className="iv-completion-sheet__label-pill"
-      data-label
-      data-colored={label.color !== undefined || undefined}
-      {...(label.color !== undefined && {
-        style: { "--iv-label": label.color } as CSSProperties,
-      })}
-    >
+    <span className="iv-completion-sheet__label-pill" data-label data-color={label.color}>
       <Marked text={label.name} match={label.match} />
     </span>
   )

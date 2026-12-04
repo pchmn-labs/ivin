@@ -51,9 +51,10 @@ const mergePill = (pr: PrStatus): StatusPill | undefined => {
   return undefined
 }
 
-// The checks, then what the merge waits on; a draft cannot merge yet, but a conflict is still work to do.
+// The checks, then what the merge waits on.
 export const prStatusPills = (pr: PrStatus): ReadonlyArray<StatusPill> => {
   if (pr.state !== "open" && pr.state !== "draft") return []
+  // A draft cannot merge yet, but a conflict is still work to do.
   const merge =
     pr.state === "open" ? mergePill(pr) : pr.merge === "conflict" ? mergePill(pr) : undefined
   return [checksPill(pr), merge].filter((pill) => pill !== undefined)
