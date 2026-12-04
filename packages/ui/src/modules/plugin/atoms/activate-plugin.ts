@@ -17,6 +17,7 @@ import {
   editorContributionsAtom,
   fileIconContributionsAtom,
   textReferencesAtom,
+  transcriptActionsAtom,
 } from "./contributions.ts"
 import { searchPattern } from "../../transcript/rules/text-references.ts"
 import { pluginFetch } from "./fetch.ts"
@@ -58,6 +59,7 @@ export const activatePlugin = (
     removeFrom(editorContributionsAtom)
     removeFrom(fileIconContributionsAtom)
     removeFrom(textReferencesAtom)
+    removeFrom(transcriptActionsAtom)
     removeFrom(completionContributionsAtom)
     removeFrom(declaredViewsAtom)
     removeFrom(registeredViewsAtom)
@@ -162,6 +164,15 @@ export const activatePlugin = (
         registry.set(textReferencesAtom, [
           ...registry.get(textReferencesAtom),
           { pluginId, pattern: search, component },
+        ])
+      },
+    },
+    transcriptActions: {
+      add: (action) => {
+        if (!active) return
+        registry.set(transcriptActionsAtom, [
+          ...registry.get(transcriptActionsAtom),
+          { pluginId, action },
         ])
       },
     },

@@ -152,7 +152,7 @@ const eagerIcons = {
   enter: arrowElbowDownLeft,
 } satisfies Partial<Record<IconName, string>>
 
-// Drawn only by settings, the Files and Changes panels, deleted images and menus; each loads the first time it is drawn.
+// Drawn only by settings, the Files and Changes panels, deleted images, menus and plugins' transcript actions; each loads the first time it is drawn.
 const lazyIcons = {
   "brackets-curly": lazyGlyph(
     () => import("@phosphor-icons/core/assets/regular/brackets-curly.svg?raw"),
@@ -177,6 +177,8 @@ const lazyIcons = {
   "panel-bottom": lazyGlyph(
     () => import("@phosphor-icons/core/assets/regular/square-half-bottom.svg?raw"),
   ),
+  pin: lazyGlyph(() => import("@phosphor-icons/core/assets/regular/push-pin.svg?raw")),
+  quote: lazyGlyph(() => import("@phosphor-icons/core/assets/regular/quotes.svg?raw")),
 } satisfies Partial<Record<IconName, ComponentType<SvgProps>>>
 
 // Fails to compile when a name is in neither map.

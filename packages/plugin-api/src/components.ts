@@ -85,6 +85,8 @@ export type IconName =
   | "download"
   | "restart"
   | "external-link"
+  | "pin"
+  | "quote"
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger"
 export type ButtonSize = "sm" | "md"

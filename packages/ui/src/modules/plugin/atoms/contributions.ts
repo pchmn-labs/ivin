@@ -1,5 +1,11 @@
 import { Atom } from "effect/reactivity"
-import type { CompletionSource, EditorExtension, FileIcon, SlotName } from "@ivin/plugin-api/ui"
+import type {
+  CompletionSource,
+  EditorExtension,
+  FileIcon,
+  SlotName,
+  TranscriptAction,
+} from "@ivin/plugin-api/ui"
 
 export interface Contribution {
   readonly id: string
@@ -49,3 +55,12 @@ export const textReferencePatternsAtom = Atom.readable((get): ReadonlyArray<RegE
 export const completionContributionsAtom = Atom.make<
   ReadonlyArray<{ readonly id: string; readonly pluginId: string; readonly use: CompletionSource }>
 >([]).pipe(Atom.keepAlive)
+
+export interface TranscriptActionContribution {
+  readonly pluginId: string
+  readonly action: TranscriptAction
+}
+
+export const transcriptActionsAtom = Atom.make<ReadonlyArray<TranscriptActionContribution>>(
+  [],
+).pipe(Atom.keepAlive)

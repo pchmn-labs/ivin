@@ -236,6 +236,23 @@ export interface TextReference {
   readonly component: ComponentType<TextReferenceProps>
 }
 
+export interface TranscriptSelection {
+  readonly sessionId: string
+  readonly text: string
+  // The transcript items the selection covers, in transcript order.
+  readonly itemIds: ReadonlyArray<string>
+}
+
+export interface TranscriptSelectionAction {
+  readonly on: "selection"
+  readonly title: string
+  readonly icon: IconName
+  // A throw or a rejection is written to the plugin's log.
+  readonly run: (selection: TranscriptSelection) => unknown
+}
+
+export type TranscriptAction = TranscriptSelectionAction
+
 // Null leaves the row to the next `fileIcons` contribution, then to the `Tree`'s own icon.
 export type FileIcon = (row: FileIconRow) => ReactNode | null
 
@@ -318,6 +335,10 @@ export interface UiContext {
   // Draws each match of `pattern` in the text of the user's messages and the agent's answers.
   readonly textReferences: {
     add: (reference: TextReference) => void
+  }
+  // A row of the menu the app opens under text the user selected in the transcript, after those added before it.
+  readonly transcriptActions: {
+    add: (action: TranscriptAction) => void
   }
   // A hook the composer's message field calls on each render; undefined opens nothing.
   readonly completions: {

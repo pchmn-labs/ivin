@@ -94,7 +94,12 @@ export const formatTotal = (cents: number, currency = "EUR") =>
   )
   writeFileSync(
     join(dir, ".ivin/plugins/pr-checks/src/ui.tsx"),
-    `import { defineUi } from "@ivin/plugin-api/ui"\nexport const activate = defineUi(() => {})\n`,
+    `import { defineUi } from "@ivin/plugin-api/ui"
+export const activate = defineUi((ctx) => {
+  ctx.transcriptActions.add({ on: "selection", title: "Pin", icon: "pin", run: () => {} })
+  ctx.transcriptActions.add({ on: "selection", title: "Quote", icon: "quote", run: () => {} })
+})
+`,
   )
   writeFileSync(
     join(dir, ".ivin/plugins/pr-checks/src/server.ts"),
@@ -440,6 +445,24 @@ try {
   await window.waitForTimeout(300)
   await shoot("message-marks")
   await window.mouse.move(0, 400)
+  const sentence = await window
+    .getByTestId("transcript")
+    .getByText("The scripted answer: this project has 3 files", { exact: false })
+    .last()
+    .boundingBox()
+  await window.mouse.move(sentence!.x + 160, sentence!.y + 12)
+  await window.mouse.down()
+  await window.mouse.move(sentence!.x + 440, sentence!.y + 12, { steps: 8 })
+  await window.mouse.up()
+  await window.getByRole("toolbar", { name: "Actions on the selected text" }).waitFor()
+  await window.waitForTimeout(300)
+  await shoot("selection-actions")
+  await window.evaluate(() => document.documentElement.setAttribute("data-theme", "forest-dark"))
+  await window.waitForTimeout(300)
+  await shoot("selection-actions-dark")
+  await window.evaluate(() => document.documentElement.removeAttribute("data-theme"))
+  await window.keyboard.press("Escape")
+  await window.mouse.click(0, 400)
   await window.getByRole("link", { name: "Issue #49" }).first().hover()
   await window.getByLabel("The order list crashes on an empty page").waitFor()
   await window.waitForTimeout(300)
