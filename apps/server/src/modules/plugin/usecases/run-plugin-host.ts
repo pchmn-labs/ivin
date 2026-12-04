@@ -56,7 +56,7 @@ type Work =
   | { readonly kind: "reload"; readonly request: ReloadRequest }
   | { readonly kind: "down"; readonly host: RunningPluginHost; readonly down: GroupDown }
   | { readonly kind: "rested"; readonly host: RunningPluginHost; readonly group: PluginGroup }
-  | { readonly kind: "calm"; readonly id: string; readonly stamp: number }
+  | { readonly kind: "quarantine-over"; readonly id: string; readonly stamp: number }
 
 type Ending =
   | { readonly kind: "exited"; readonly reason: string }
@@ -113,7 +113,7 @@ interface Registry {
   readonly groups: Map<string, PluginGroup>
   readonly idOfFolder: Map<string, string>
   readonly disabled: Set<string>
-  // The plugins in quarantine, each with the stamp of its latest change or block.
+  // The plugins in quarantine, each with the stamp of its latest change or block: a timer that finds another stamp is stale.
   readonly quarantine: Map<string, number>
   // Puts a plugin in quarantine, or starts its time over; true when it was not in quarantine.
   readonly enterQuarantine: (id: string) => Effect.Effect<boolean>
@@ -181,12 +181,12 @@ const resolve = (registry: Registry, { folder: folderName, force }: ReloadReques
     }
     // A save that left the compiled file as it was swaps nothing, but it still puts the plugin in quarantine.
     if (!force && registry.files.get(compiled.id) === compiled.file) {
-      if (folder === undefined || registry.disabled.has(compiled.id)) {
+      const failed = (yield* (yield* ServerHalves).get(compiled.id)) === "failed"
+      if (folder === undefined || registry.disabled.has(compiled.id) || failed) {
         return { drop: null, start: null } satisfies Change
       }
       const entered = yield* registry.enterQuarantine(compiled.id)
       if (!entered) return { drop: null, start: null } satisfies Change
-      registry.groups.set(compiled.id, quarantineGroup(compiled.id))
       return { drop: null, start: compiled.id } satisfies Change
     }
     registry.idOfFolder.set(folderName, compiled.id)
@@ -196,9 +196,14 @@ const resolve = (registry: Registry, { folder: folderName, force }: ReloadReques
       registry.groups.set(compiled.id, "builtin")
     } else {
       yield* registry.enterQuarantine(compiled.id)
-      registry.groups.set(compiled.id, quarantineGroup(compiled.id))
     }
     registry.disabled.delete(compiled.id)
+    // A folder that now holds another id leaves the old one nothing to run, nor a timer to bring it back.
+    if (known !== null && known !== compiled.id) {
+      yield* registry.leaveQuarantine(known)
+      registry.files.delete(known)
+      registry.groups.delete(known)
+    }
     return {
       drop: known !== null && known !== compiled.id ? known : null,
       start: compiled.id,
@@ -220,9 +225,8 @@ const blame = (registry: Registry, down: GroupDown) =>
       )
       return null
     }
-    if (registry.groups.get(down.culprit) === "shared") {
+    if (down.group === "shared") {
       yield* registry.enterQuarantine(down.culprit)
-      registry.groups.set(down.culprit, quarantineGroup(down.culprit))
       yield* reportPluginFailure(
         down.culprit,
         `Moved to quarantine, a plugin worker of its own, for ${down.cause === "blocked" ? "blocking" : "stopping"} the shared plugin worker: ${cause}.`,
@@ -302,7 +306,6 @@ const runOnce = (registry: Registry, inbox: Queue.Queue<Work>, timings: PluginHo
     const heartbeat = (group: PluginGroup) =>
       Effect.gen(function* () {
         const own = stateOf(group)
-        // A quarantine worker's state goes with it.
         while (groups.get(group) === own) {
           yield* Effect.sleep(timings.heartbeatEvery)
           if (groups.get(group) !== own || !runs(group)) continue
@@ -369,6 +372,7 @@ const runOnce = (registry: Registry, inbox: Queue.Queue<Work>, timings: PluginHo
         yield* host.deactivate(id).pipe(Effect.timeoutOption(timings.activateLimit))
         yield* served.forget(id)
         registry.disabled.add(id)
+        yield* registry.leaveQuarantine(id)
         yield* keepDisabled(id)
         yield* reportPluginFailure(
           id,
@@ -447,7 +451,6 @@ const runOnce = (registry: Registry, inbox: Queue.Queue<Work>, timings: PluginHo
           yield* activate(change.start)
         }
         yield* reloads.complete(request.folder)
-        // A quarantine worker left with no plugin stops.
         for (const group of groups.keys()) {
           if (ending === null && isQuarantine(group) && membersOf(group).length === 0) {
             ending = yield* closeGroup(group)
@@ -466,7 +469,7 @@ const runOnce = (registry: Registry, inbox: Queue.Queue<Work>, timings: PluginHo
         return { kind: "unstoppable", group, blamed: false } satisfies Ending
       })
 
-    const calm = (id: string, stamp: number) =>
+    const quarantineOver = (id: string, stamp: number) =>
       Effect.gen(function* () {
         const group = registry.groups.get(id)
         if (registry.quarantine.get(id) !== stamp || group === undefined) return null
@@ -474,7 +477,7 @@ const runOnce = (registry: Registry, inbox: Queue.Queue<Work>, timings: PluginHo
         registry.groups.set(id, "shared")
         yield* host.deactivate(id)
         yield* served.forget(id)
-        waiting.add(id)
+        if (!registry.disabled.has(id) && (yield* states.get(id)) !== "failed") waiting.add(id)
         return membersOf(group).length === 0 ? yield* closeGroup(group) : null
       })
 
@@ -501,8 +504,8 @@ const runOnce = (registry: Registry, inbox: Queue.Queue<Work>, timings: PluginHo
         if (work.kind === "reload") {
           const ending = yield* reload(work.request)
           if (ending !== null) return ending
-        } else if (work.kind === "calm") {
-          const ending = yield* calm(work.id, work.stamp)
+        } else if (work.kind === "quarantine-over") {
+          const ending = yield* quarantineOver(work.id, work.stamp)
           if (ending !== null) return ending
         } else if (
           work.host !== host ||
@@ -537,40 +540,38 @@ export const runPluginHost = (timings: PluginHostTimings = defaultPluginHostTimi
     // Held across host launches, so a request made while the host restarts is served by the next one.
     const inbox = yield* Queue.unbounded<Work>()
     const hostScope = yield* Effect.scope
+    const quarantine = new Map<string, number>()
+    let lastStamp = 0
     const registry: Registry = {
       files: new Map(),
       permissions: new Map(),
       groups: new Map(),
       idOfFolder: new Map(),
       disabled: new Set(),
-      quarantine: new Map(),
-      enterQuarantine: () => Effect.succeed(false),
-      leaveQuarantine: () => Effect.void,
-    }
-    let lastStamp = 0
-    Object.assign(registry, {
-      enterQuarantine: (id: string) =>
+      quarantine,
+      enterQuarantine: (id) =>
         Effect.gen(function* () {
-          const entered = !registry.quarantine.has(id)
+          const entered = !quarantine.has(id)
           lastStamp += 1
           const stamp = lastStamp
-          registry.quarantine.set(id, stamp)
+          quarantine.set(id, stamp)
+          registry.groups.set(id, quarantineGroup(id))
           yield* states.setQuarantined(id, true)
           // Forked in this scope, so a restart of the plugin host does not cancel it.
           yield* Effect.forkIn(
             Effect.sleep(timings.quarantineFor).pipe(
-              Effect.andThen(Queue.offer(inbox, { kind: "calm", id, stamp })),
+              Effect.andThen(Queue.offer(inbox, { kind: "quarantine-over", id, stamp })),
             ),
             hostScope,
           )
           return entered
         }),
-      leaveQuarantine: (id: string) =>
+      leaveQuarantine: (id) =>
         Effect.suspend(() => {
-          registry.quarantine.delete(id)
+          quarantine.delete(id)
           return states.setQuarantined(id, false)
         }),
-    })
+    }
     const requests = yield* reloads.subscribe
     yield* Effect.forkScoped(
       requests.pipe(

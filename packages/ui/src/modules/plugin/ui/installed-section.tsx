@@ -70,6 +70,11 @@ function NeedsYouCard({ status }: { status: PluginStatus }) {
       <Text size="sm" tone="muted">
         {SOURCE_TEXT[status.source]} · {halvesText(status)}
       </Text>
+      {inQuarantine(status) && (
+        <Text size="sm" tone="muted">
+          {QUARANTINE_EXPLAINED}
+        </Text>
+      )}
       {status.refusal !== undefined && (
         <Text size="sm" tone="muted">
           {status.refusal}. Change the id in its package.json to run it.

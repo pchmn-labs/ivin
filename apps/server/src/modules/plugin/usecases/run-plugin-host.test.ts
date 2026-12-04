@@ -310,7 +310,7 @@ test("with no user plugin that has a server half, one worker runs", async () => 
   expect(fixture.workerGroups).toEqual(["builtin"])
 })
 
-test("a half that blocks its worker after its activate returned is disabled, and the worker is replaced with the others active", async () => {
+test("a half that blocks its worker after its activate returned is moved to quarantine, and the worker is replaced with the others active", async () => {
   const fixture = setup({ first: "ok", later: "blocks-later", last: "ok" })
   await run(fixture, (halves) =>
     Effect.gen(function* () {
@@ -567,8 +567,10 @@ test("a plugin leaves quarantine after the time with no change, and is activated
   expect(fixture.workerGroups).toEqual(["shared", "quarantine:a"])
 })
 
-test("a plugin saved again in quarantine stays there and its time starts over", async () => {
+test("a plugin saved again in quarantine stays there, and its time starts over from that save", async () => {
   const fixture = setup({ a: "ok" })
+  let secondSave = 0
+  let released = 0
   await run(
     fixture,
     (halves, reloads) =>
@@ -576,17 +578,19 @@ test("a plugin saved again in quarantine stays there and its time starts over", 
         yield* until(() => fixture.events.length === 1)
         fixture.versions["a"] = 2
         yield* reloads.request("a")
-        yield* Effect.sleep(Duration.millis(60))
+        yield* until(() => fixture.events.length === 3)
+        yield* Effect.sleep(Duration.millis(20))
         fixture.versions["a"] = 3
+        secondSave = Date.now()
         yield* reloads.request("a")
-        yield* Effect.sleep(Duration.millis(70))
-        expect(yield* halves.isQuarantined("a")).toBe(true)
-        expect(fixture.events).not.toContain("restart quarantine:a")
         yield* until(() => fixture.events.includes("restart quarantine:a"))
+        released = Date.now()
         expect(yield* halves.isQuarantined("a")).toBe(false)
       }),
     { ...timings, quarantineFor: Duration.millis(100) },
   )
+  // A slower machine only lengthens this, so it cannot fail on speed.
+  expect(released - secondSave).toBeGreaterThanOrEqual(100)
 })
 
 test("a built-in plugin is never put in quarantine", async () => {
