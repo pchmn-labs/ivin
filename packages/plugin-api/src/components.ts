@@ -788,6 +788,8 @@ export interface MessageFieldProps {
 export interface FileViewProps {
   readonly sessionId: string
   readonly path: string
+  // The absolute path of the checkout or worktree the file is of; the working folder when absent.
+  readonly folder?: string
   readonly line?: number
 }
 

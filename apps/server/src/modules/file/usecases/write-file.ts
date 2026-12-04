@@ -1,7 +1,6 @@
 import { FileChangedOnDisk, FileNotWritten, PathOutsideWorkingFolder } from "@ivin/contracts/file"
-import { SessionNotFound } from "@ivin/contracts/session"
 import { Effect } from "effect"
-import { SessionStore } from "../../session/usecases/session-store.ts"
+import { sessionIn } from "./browsable-folders.ts"
 import { isWithin, relativeNames } from "../../../shared/rules/folder-path.ts"
 import { contentVersion } from "./content-version.ts"
 import { FileReader } from "./file-reader.ts"
@@ -14,10 +13,10 @@ export const writeFile = (
   path: string,
   text: string,
   expectedVersion: string | null,
+  folder?: string,
 ) =>
   Effect.gen(function* () {
-    const session = yield* (yield* SessionStore).findById(sessionId)
-    if (session === null) return yield* new SessionNotFound({ sessionId })
+    const session = yield* sessionIn(sessionId, folder)
     const relative = relativeNames(path)
     if (relative === null || relative.length === 0)
       return yield* new PathOutsideWorkingFolder({ sessionId, path })

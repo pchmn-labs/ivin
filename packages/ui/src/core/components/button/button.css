@@ -14,6 +14,11 @@
     color var(--iv-duration-fast) var(--iv-ease-out);
 }
 
+/* Lets a truncating label in the Stack shrink the button with its row. */
+.iv-button:has(> .iv-stack) {
+  min-width: 0;
+}
+
 .iv-button:disabled {
   opacity: var(--iv-opacity-disabled);
 }

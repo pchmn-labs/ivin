@@ -1,15 +1,14 @@
-import { SessionNotFound, WorkingFolderDeleted } from "@ivin/contracts/session"
+import { WorkingFolderDeleted } from "@ivin/contracts/session"
 import { Effect, Stream } from "effect"
-import { SessionStore } from "../../session/usecases/session-store.ts"
+import { sessionIn } from "./browsable-folders.ts"
 import { ChangeFeed } from "./change-feed.ts"
 import { FolderReader } from "./folder-reader.ts"
 import { prefixed, projectFoldersOf } from "./repositories.ts"
 
-export const watchFolder = (sessionId: string) =>
+export const watchFolder = (sessionId: string, folder?: string) =>
   Stream.unwrap(
     Effect.gen(function* () {
-      const session = yield* (yield* SessionStore).findById(sessionId)
-      if (session === null) return yield* new SessionNotFound({ sessionId })
+      const session = yield* sessionIn(sessionId, folder)
       const reader = yield* FolderReader
       const feed = yield* ChangeFeed
       const projectFolders = yield* projectFoldersOf(session)

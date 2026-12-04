@@ -26,7 +26,7 @@ export function useRequestSessionAction() {
   const registry = useContext(RegistryContext)
   return useCallback(
     async (action: ConfirmedAction, session: Session): Promise<void> => {
-      const unsaved = registry.get(unsavedPathsOf(session.id, session.workingFolder))
+      const unsaved = registry.get(unsavedPathsOf(session.id))
       const confirmation = { action, session, unsaved }
       if (needsConfirmation(confirmation)) confirm(confirmation)
       else await archive({ projectPath: session.projectPath, sessionId: session.id })
@@ -116,7 +116,7 @@ export function useAllSessionsActions(sessions: ReadonlyArray<Session>): {
       action,
       sessions: sessions.map((session) => ({
         session,
-        unsaved: registry.get(unsavedPathsOf(session.id, session.workingFolder)),
+        unsaved: registry.get(unsavedPathsOf(session.id)),
       })),
     })
   return {

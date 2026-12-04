@@ -19,11 +19,13 @@ const GO_TO_FILE_LIMIT = 50
 
 export function GoToFileList({
   session,
+  folder,
   query,
   onPicked,
   children,
 }: {
   session: Session
+  folder: string | undefined
   query: string
   onPicked: () => void
   children: (props: {
@@ -34,12 +36,12 @@ export function GoToFileList({
     onPick: (path: string) => void
   }) => ReactNode
 }) {
-  const { listing, retry } = useFileList(session.id, true)
-  const { entries: statuses } = useGitStatus(session.id)
+  const { listing, retry } = useFileList(session.id, true, folder)
+  const { entries: statuses } = useGitStatus(session.id, folder)
   const marks = useMemo(() => gitMarks(statuses), [statuses])
   const openFile = useOpenFile()
   const [failure, setFailure] = useState<({ path: string } & ActionFailure) | null>(null)
-  const placeholder = `Go to a file in ${useFolderLabel(session)}`
+  const placeholder = `Go to a file in ${useFolderLabel(session)(folder ?? session.workingFolder)}`
   const deferred = useDeferredValue(query)
   const index = useMemo(
     () => (listing?.kind === "listed" ? indexFiles(listing.paths) : null),
@@ -51,7 +53,7 @@ export function GoToFileList({
   )
   const onPick = async (path: string) => {
     setFailure(null)
-    const failed = await openFile(session.id, path)
+    const failed = await openFile(session.id, path, undefined, folder)
     if (failed === undefined) onPicked()
     else setFailure({ path, ...failed })
   }

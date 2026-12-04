@@ -16,13 +16,14 @@ const NOTHING_YET: TextSearchState = { files: [], count: 0, limited: false, done
 
 // Unmounting a key stops its search on the server.
 const family = Atom.family((key: string) => {
-  const [sessionId = "", , , query = "{}"] = key.split("\n")
+  const [sessionId = "", folder = "", , query = "{}"] = key.split("\n")
   return serverRuntime.atom(
     Stream.unwrap(
       Effect.gen(function* () {
         const client = yield* ServerClient
         return client["file.searchText"]({
           sessionId,
+          folder,
           query: JSON.parse(query) as TextSearchQuery,
         }).pipe(
           Stream.scan(

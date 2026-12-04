@@ -3,6 +3,7 @@ import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
 
 export const createFolderAtom = serverRuntime.fn<{
   readonly sessionId: string
+  readonly folder?: string
   readonly path: string
 }>()(
   Effect.fnUntraced(function* (input) {

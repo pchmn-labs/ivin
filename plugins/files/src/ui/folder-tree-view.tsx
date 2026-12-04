@@ -30,18 +30,29 @@ import { FolderContent } from "./folder-content.tsx"
 import { FolderRow } from "./folder-row.tsx"
 import { SearchView } from "./search-view.tsx"
 
-export function FolderTreeView({ session, state }: { session: Session; state: PluginState }) {
+export function FolderTreeView({
+  session,
+  folder,
+  onShow,
+  state,
+}: {
+  session: Session
+  // Undefined for the session's working folder.
+  folder: string | undefined
+  onShow: (folder: string) => void
+  state: PluginState
+}) {
   const listFolder = useListFolder()
   const openFile = useOpenFile()
-  const { entries: statuses, ...statusFailure } = useGitStatus(session.id)
+  const { entries: statuses, ...statusFailure } = useGitStatus(session.id, folder)
   const marks = useMemo(() => gitMarks(statuses), [statuses])
   const [openFailure, setOpenFailure] = useState<({ path: string } & ActionFailure) | null>(null)
   const open = async (path: string) => {
     setOpenFailure(null)
-    const failure = await openFile(session.id, path)
+    const failure = await openFile(session.id, path, undefined, folder)
     if (failure !== undefined) setOpenFailure({ path, ...failure })
   }
-  const key = treeKey(session)
+  const key = treeKey(session, folder)
   const [view, setView] = useState(() => state.remembered.get(key) ?? NOTHING_OPEN)
   const { tree, filter } = view
   useEffect(() => {
@@ -84,7 +95,7 @@ export function FolderTreeView({ session, state }: { session: Session; state: Pl
         ? current
         : { ...current, folders: new Map(current.folders).set(path, { kind: "loading" }) },
     )
-    return listFolder(session.id, path).then((listing) => {
+    return listFolder(session.id, path, folder).then((listing) => {
       setTree((current) => withListing(current, path, listing))
       return listing
     })
@@ -96,18 +107,22 @@ export function FolderTreeView({ session, state }: { session: Session; state: Pl
     for (const path of ["", ...openOnMount]) void load(path)
   }, [])
 
-  useFolderChanges(session.id, (paths) => {
-    void (async () => {
-      // Parents first, so a folder deleted with its parent is never listed and reported missing.
-      let batch: FolderTree = latest.current
-      for (const folder of foldersToReload(batch, paths)) {
-        if (batch.folders.get(folder)?.kind !== "listed") continue
-        batch = withListing(batch, folder, await load(folder))
-      }
-    })()
-  })
+  useFolderChanges(
+    session.id,
+    (paths) => {
+      void (async () => {
+        // Parents first, so a folder deleted with its parent is never listed and reported missing.
+        let batch: FolderTree = latest.current
+        for (const changed of foldersToReload(batch, paths)) {
+          if (batch.folders.get(changed)?.kind !== "listed") continue
+          batch = withListing(batch, changed, await load(changed))
+        }
+      })()
+    },
+    folder,
+  )
 
-  const fileOnScreen = useFileOnScreen(session.id)
+  const fileOnScreen = useFileOnScreen(session.id, folder)
   useEffect(() => {
     if (fileOnScreen === null) return
     const folders = ancestorsOf(fileOnScreen)
@@ -129,6 +144,8 @@ export function FolderTreeView({ session, state }: { session: Session; state: Pl
   const folderToReveal = useFolderToReveal(session.id)
   useEffect(() => {
     if (folderToReveal === null || folderToReveal.request <= state.handledReveal) return
+    // The tree of the working folder, mounted in this one's place, follows the request.
+    if (folder !== undefined) return onShow(session.workingFolder)
     state.handledReveal = folderToReveal.request
     const folders = [...ancestorsOf(folderToReveal.path), folderToReveal.path]
     setTree((current) => ({ ...current, open: new Set([...current.open, ...folders]) }))
@@ -156,6 +173,7 @@ export function FolderTreeView({ session, state }: { session: Session; state: Pl
   const rows = useMemo(() => treeRows(listedFolders(tree), tree.open, marks), [tree, marks])
   const actions = useEntryActions({
     session,
+    folder,
     rows,
     siblingsOf: (folder) => {
       const listing = tree.folders.get(folder)
@@ -179,6 +197,7 @@ export function FolderTreeView({ session, state }: { session: Session; state: Pl
     return (
       <SearchView
         session={session}
+        folder={folder}
         form={view.search}
         setForm={(update) => setView((current) => ({ ...current, search: update(current.search) }))}
         focusRequest={searchFocus}
@@ -200,7 +219,7 @@ export function FolderTreeView({ session, state }: { session: Session; state: Pl
           />
         ) : (
           <>
-            <FolderRow session={session} />
+            <FolderRow session={session} folder={folder} onShow={onShow} />
             <IconButton
               icon="search"
               label="Search in files"
@@ -246,6 +265,7 @@ export function FolderTreeView({ session, state }: { session: Session; state: Pl
       ) : (
         <FilteredContent
           session={session}
+          folder={folder}
           filter={filter}
           marks={marks}
           openFailure={openFailure}

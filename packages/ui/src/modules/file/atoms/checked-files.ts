@@ -21,7 +21,7 @@ export const askAboutFiles = (
 }
 
 const family = Atom.family((key: string) => {
-  const [sessionId = ""] = key.split("\n")
+  const [sessionId = "", folder = ""] = key.split("\n")
   return serverRuntime.atom((get) => {
     const asked = get(askedFamily(key))
     return Stream.unwrap(
@@ -31,9 +31,12 @@ const family = Atom.family((key: string) => {
         if (asked.length === 0) return Stream.empty
         const client = yield* ServerClient
         const paths = asked
-        return Stream.merge(Stream.make(undefined), client["file.watch"]({ sessionId })).pipe(
+        return Stream.merge(
+          Stream.make(undefined),
+          client["file.watch"]({ sessionId, folder }),
+        ).pipe(
           Stream.buffer({ capacity: 1, strategy: "sliding" }),
-          Stream.mapEffect(() => client["file.exists"]({ sessionId, paths })),
+          Stream.mapEffect(() => client["file.exists"]({ sessionId, folder, paths })),
           Stream.map((existing): CheckedFiles => ({
             asked: new Set(paths),
             existing: new Set(existing.filter((e) => e.kind === "file").map((e) => e.path)),

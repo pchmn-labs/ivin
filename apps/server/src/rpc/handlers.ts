@@ -21,6 +21,7 @@ import { layerFsFileEntries } from "../modules/file/adapters/fs-file-entries.ts"
 import { layerFsFileWriter } from "../modules/file/adapters/fs-file-writer.ts"
 import { layerFsFolderReader } from "../modules/file/adapters/fs-folder-reader.ts"
 import { layerFsFolderWatcher } from "../modules/file/adapters/fs-folder-watcher.ts"
+import { listBrowsableFolders } from "../modules/file/usecases/browsable-folders.ts"
 import { fileExists } from "../modules/file/usecases/file-exists.ts"
 import { listFiles } from "../modules/file/usecases/list-files.ts"
 import { readGitStatus } from "../modules/file/usecases/read-git-status.ts"
@@ -365,26 +366,27 @@ export const handlers = Rpcs.toLayer(
         Effect.flatMap(LanguageServers, (servers) => servers.send(serverId, data)),
       "languageServer.show": ({ serverId, viewId, shown }) =>
         Effect.flatMap(LanguageServers, (servers) => servers.show(serverId, viewId, shown)),
-      "file.listFolder": ({ sessionId, path }) => listFolder(sessionId, path),
+      "file.listFolder": ({ sessionId, path, folder }) => listFolder(sessionId, path, folder),
       "file.listOutsideFolder": ({ sessionId, path }) => listOutsideFolder(sessionId, path),
-      "file.readFile": ({ sessionId, path }) => readFile(sessionId, path),
+      "file.readFile": ({ sessionId, path, folder }) => readFile(sessionId, path, folder),
       "file.readOutsideFile": ({ sessionId, path }) => readOutsideFile(sessionId, path),
-      "file.listFiles": ({ sessionId }) => listFiles(sessionId),
-      "file.exists": ({ sessionId, paths }) => fileExists(sessionId, paths),
-      "file.gitStatus": ({ sessionId }) => readGitStatus(sessionId),
+      "file.listBrowsableFolders": ({ sessionId }) => listBrowsableFolders(sessionId),
+      "file.listFiles": ({ sessionId, folder }) => listFiles(sessionId, folder),
+      "file.exists": ({ sessionId, paths, folder }) => fileExists(sessionId, paths, folder),
+      "file.gitStatus": ({ sessionId, folder }) => readGitStatus(sessionId, folder),
       "file.listChanges": ({ sessionId }) => listChanges(sessionId),
       "file.readDiff": ({ sessionId, path }) => readDiff(sessionId, path),
       "file.listCommittedChanges": ({ sessionId }) => listCommittedChanges(sessionId),
       "file.readCommittedDiff": ({ sessionId, path }) => readCommittedDiff(sessionId, path),
       "file.discardChanges": ({ sessionId, paths }) => discardChanges(sessionId, paths),
-      "file.watch": ({ sessionId }) => watchFolder(sessionId),
-      "file.searchText": ({ sessionId, query }) => searchText(sessionId, query),
-      "file.writeFile": ({ sessionId, path, text, expectedVersion }) =>
-        writeFile(sessionId, path, text, expectedVersion),
-      "file.createFile": ({ sessionId, path }) => createFile(sessionId, path),
-      "file.createFolder": ({ sessionId, path }) => createFolder(sessionId, path),
-      "file.moveEntry": ({ sessionId, from, to }) => moveEntry(sessionId, from, to),
-      "file.copyEntry": ({ sessionId, from, to }) => copyEntry(sessionId, from, to),
+      "file.watch": ({ sessionId, folder }) => watchFolder(sessionId, folder),
+      "file.searchText": ({ sessionId, query, folder }) => searchText(sessionId, query, folder),
+      "file.writeFile": ({ sessionId, path, text, expectedVersion, folder }) =>
+        writeFile(sessionId, path, text, expectedVersion, folder),
+      "file.createFile": ({ sessionId, path, folder }) => createFile(sessionId, path, folder),
+      "file.createFolder": ({ sessionId, path, folder }) => createFolder(sessionId, path, folder),
+      "file.moveEntry": ({ sessionId, from, to, folder }) => moveEntry(sessionId, from, to, folder),
+      "file.copyEntry": ({ sessionId, from, to, folder }) => copyEntry(sessionId, from, to, folder),
       "transcript.getItems": ({ sessionId, position, before, after }) =>
         getItems(sessionId, position, before, after),
       "transcript.watchItems": ({ sessionId, before }) => watchItems(sessionId, before),

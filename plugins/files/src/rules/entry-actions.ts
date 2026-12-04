@@ -16,7 +16,8 @@ export type NameEdit =
   | { readonly kind: "create"; readonly folder: string; readonly entry: EntryKind }
 
 export interface EntryClipboard {
-  readonly sessionId: string
+  // The tree the paths were taken from, as `treeKey` names it.
+  readonly from: string
   readonly paths: ReadonlyArray<string>
   readonly cut: boolean
 }

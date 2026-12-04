@@ -4,5 +4,5 @@ import { folderLabel } from "../rules/folder-label.ts"
 export function useFolderLabel(session: Session) {
   const { projects } = useProjects()
   const project = projects.find((p) => p.path === session.projectPath)
-  return folderLabel(session.workingFolder, session.projectPath, project?.name ?? "")
+  return (path: string) => folderLabel(path, session.projectPath, project?.name ?? "")
 }

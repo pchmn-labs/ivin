@@ -19,7 +19,7 @@ export function useRequestCloseProject() {
         project,
         sessions: sessions.map((session) => ({
           title: session.title,
-          unsaved: registry.get(unsavedPathsOf(session.id, session.workingFolder)),
+          unsaved: registry.get(unsavedPathsOf(session.id)),
         })),
       }
       if (needsConfirmation(confirmation)) confirm(confirmation)

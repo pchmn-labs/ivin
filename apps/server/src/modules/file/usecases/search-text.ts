@@ -4,9 +4,9 @@ import {
   type TextSearchProgress,
   type TextSearchQuery,
 } from "@ivin/contracts/file"
-import { SessionNotFound, WorkingFolderDeleted } from "@ivin/contracts/session"
+import { WorkingFolderDeleted } from "@ivin/contracts/session"
 import { Effect, Stream } from "effect"
-import { SessionStore } from "../../session/usecases/session-store.ts"
+import { sessionIn } from "./browsable-folders.ts"
 import { isInvalidPattern } from "../../worktree/rules/grep-output.ts"
 import { Git, type GitError } from "../../worktree/usecases/git.ts"
 import {
@@ -21,11 +21,10 @@ import { prefixed, projectFoldersOf, type Repository, repositoriesIn } from "./r
 
 const NOTHING_FOUND: TextSearchProgress = { kind: "done", limited: false }
 
-export const searchText = (sessionId: string, query: TextSearchQuery) =>
+export const searchText = (sessionId: string, query: TextSearchQuery, folder?: string) =>
   Stream.unwrap(
     Effect.gen(function* () {
-      const session = yield* (yield* SessionStore).findById(sessionId)
-      if (session === null) return yield* new SessionNotFound({ sessionId })
+      const session = yield* sessionIn(sessionId, folder)
       const reader = yield* FolderReader
       const root = yield* reader.realPath(session.workingFolder)
       if (root === null && (yield* projectFoldersOf(session)) === null)

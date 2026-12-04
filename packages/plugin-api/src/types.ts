@@ -219,6 +219,12 @@ export interface Change {
   readonly deleted: number | null
 }
 
+export interface BrowsableFolder {
+  readonly path: string
+  // Null on a detached HEAD, or in a workspace's working folder whose worktrees differ.
+  readonly branch: string | null
+}
+
 export interface GitStatusEntry {
   readonly path: string
   readonly status: GitFileStatus

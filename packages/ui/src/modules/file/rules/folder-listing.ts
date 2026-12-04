@@ -14,6 +14,8 @@ export const folderListingFailure = (error: unknown, path: string): FolderListin
       return { kind: "deleted" }
     case "SessionNotFound":
       return failed("This session no longer exists, so its files cannot be listed.", false)
+    case "FolderNotBrowsable":
+      return failed("This folder is no longer a checkout or worktree of the project.", false)
     case "PathOutsideWorkingFolder":
       return failed(
         `${folder} is outside the session's working folder, so it is not listed.`,
@@ -65,9 +67,16 @@ export const fileListingFailure = (error: unknown): FileListing => {
       return { kind: "deleted" }
     case "SessionNotFound":
       return failed("This session no longer exists, so its files cannot be listed.", false)
+    case "FolderNotBrowsable":
+      return failed("This folder is no longer a checkout or worktree of the project.", false)
     case "GitFailed":
       return failed("Git could not list the working folder's files. Retry.", true)
     default:
       return failed("The working folder's files could not be listed. Retry.", true)
   }
 }
+
+export const browsableFoldersFailure = (error: unknown): ActionFailure =>
+  errorTag(error) === "SessionNotFound"
+    ? { text: "This session no longer exists, so its folders cannot be listed.", retryable: false }
+    : { text: "The project's checkouts and worktrees could not be listed. Retry.", retryable: true }

@@ -14,6 +14,7 @@ import { OpenFailure } from "./open-failure.tsx"
 
 export function FilteredContent({
   session,
+  folder,
   filter,
   marks,
   openFailure,
@@ -21,13 +22,14 @@ export function FilteredContent({
   revealId,
 }: {
   session: Session
+  folder: string | undefined
   filter: string
   marks: ReturnType<typeof gitMarks>
   openFailure: ({ path: string } & ActionFailure) | null
   open: (path: string) => Promise<void>
   revealId: string | null
 }) {
-  const { listing, retry } = useFileList(session.id, true)
+  const { listing, retry } = useFileList(session.id, true, folder)
   const query = useDeferredValue(filter)
   const rows = useMemo(
     () => (listing?.kind === "listed" ? filterRows(listing.paths, query, marks) : []),

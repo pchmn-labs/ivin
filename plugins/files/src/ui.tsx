@@ -18,6 +18,8 @@ export const activate = defineUi((ctx) => {
     searchRequested: false,
     clipboard: null,
     handledReveal: 0,
+    shownFolders: new Map(),
+    onShownFolder: new Set(),
   }
   ctx.views.register("file", {
     component: FileViewOf,

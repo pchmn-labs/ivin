@@ -24,6 +24,7 @@ export const writeFileAtom = serverRuntime.fn<{
     const exit = yield* Effect.exit(
       client["file.writeFile"]({
         sessionId,
+        folder: workingFolder,
         path,
         text,
         expectedVersion: force ? null : (before.base?.version ?? null),

@@ -39,8 +39,9 @@ const useWorkingFolder = (sessionId: string) =>
 
 let lastRequest = 0
 
-export function HostFileView({ sessionId, path, line }: FileViewProps) {
-  const workingFolder = useWorkingFolder(sessionId)
+export function HostFileView({ sessionId, path, folder, line }: FileViewProps) {
+  const sessionFolder = useWorkingFolder(sessionId)
+  const workingFolder = folder ?? sessionFolder
   const registry = useContext(RegistryContext)
   useEffect(() => {
     if (workingFolder === undefined || line === undefined) return
@@ -53,7 +54,12 @@ export function HostFileView({ sessionId, path, line }: FileViewProps) {
   if (workingFolder === undefined) return null
   return (
     <Suspense fallback={<LoadingRows label="Loading" />}>
-      <FileView sessionId={sessionId} workingFolder={workingFolder} path={path} />
+      <FileView
+        sessionId={sessionId}
+        workingFolder={workingFolder}
+        path={path}
+        languageServer={workingFolder === sessionFolder}
+      />
     </Suspense>
   )
 }

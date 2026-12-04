@@ -15,7 +15,7 @@ import { tabMenu, useMoveTo } from "../../view/hooks/use-move-to.ts"
 import { useViewLook } from "../../view/hooks/use-view-look.tsx"
 import { openSubViewAtom } from "../atoms/open-sub-view.ts"
 import { closeScopeOf, type CloseScope } from "../rules/close-scope.ts"
-import { editedFileOf, pathOf, sameSubView, subViewKey } from "../rules/sub-views.ts"
+import { editedFileOf, folderOf, pathOf, sameSubView, subViewKey } from "../rules/sub-views.ts"
 
 const moveFocus = (event: KeyboardEvent<HTMLDivElement>) => {
   if (event.altKey || event.metaKey || event.ctrlKey) return
@@ -72,7 +72,7 @@ function SubViewTab({
   const file = editedFileOf(subView)
   const runOnFile = (action: (path: string) => Promise<string | null>) => {
     if (file === null) return
-    void action(absoluteFilePath(workingFolder, file)).then((problem) => {
+    void action(absoluteFilePath(folderOf(subView) ?? workingFolder, file)).then((problem) => {
       if (problem !== null) notify({ message: problem })
     })
   }

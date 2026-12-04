@@ -3,6 +3,7 @@ import type {
   AgentCommand,
   Annotation,
   ApprovalItem,
+  BrowsableFolder,
   Change,
   FolderEntry,
   GitStatusEntry,
@@ -253,7 +254,13 @@ export interface UiHost {
     readonly items: ReadonlyArray<MenuItem>
   }
   // Lists one level of a folder of the session's working folder; `path` is relative to it, "" for itself.
-  readonly useListFolder: () => (sessionId: string, path: string) => Promise<FolderListing>
+  // `folder`, here and in the hooks below, is an absolute path from `useBrowsableFolders`; the
+  // working folder when absent.
+  readonly useListFolder: () => (
+    sessionId: string,
+    path: string,
+    folder?: string,
+  ) => Promise<FolderListing>
   // Opens the plugin's view `"<plugin>/<view>"` for the session, or selects an equal one that is
   // open. Where it opens is the user's setting, then `options.placement`, then the manifest's default.
   readonly useOpenView: () => (
@@ -267,28 +274,35 @@ export interface UiHost {
     sessionId: string,
     path: string,
     kind: EntryKind,
+    folder?: string,
   ) => Promise<ActionFailure | undefined>
   // Renames or moves a file or folder; refused when `to` exists.
   readonly useMoveEntry: () => (
     sessionId: string,
     from: string,
     to: string,
+    folder?: string,
   ) => Promise<ActionFailure | undefined>
   // Copies a file or folder with what it holds; refused when `to` exists.
   readonly useCopyEntry: () => (
     sessionId: string,
     from: string,
     to: string,
+    folder?: string,
   ) => Promise<ActionFailure | undefined>
   // Moves a file or folder to the system trash; null outside the desktop app.
   readonly useTrashEntry: () =>
-    | ((sessionId: string, path: string) => Promise<ActionFailure | undefined>)
+    | ((sessionId: string, path: string, folder?: string) => Promise<ActionFailure | undefined>)
     | null
   // Shows a file or folder in the system's file manager, which `label` names ("Reveal in Finder");
   // null outside the desktop app.
   readonly useRevealEntry: () => {
     readonly label: string
-    readonly reveal: (sessionId: string, path: string) => Promise<ActionFailure | undefined>
+    readonly reveal: (
+      sessionId: string,
+      path: string,
+      folder?: string,
+    ) => Promise<ActionFailure | undefined>
   } | null
   // Opens a file of the session's working folder as the `files/file` view, or selects it if open; `path` as above.
   // With `match`, the view scrolls to that part of the line and selects it.
@@ -296,6 +310,7 @@ export interface UiHost {
     sessionId: string,
     path: string,
     match?: LineMatch,
+    folder?: string,
   ) => Promise<ActionFailure | undefined>
   // `refresh` keeps the list shown while the server is asked again.
   readonly useAgentCommands: (sessionId: string) => {
@@ -303,11 +318,12 @@ export interface UiHost {
     readonly refresh: () => void
   }
   // Every file of the session's working folder that git does not ignore; `paths` as above.
-  readonly useListFiles: () => (sessionId: string) => Promise<FileListing>
+  readonly useListFiles: () => (sessionId: string, folder?: string) => Promise<FileListing>
   // Searched again after each change on disk; a new query stops the search still running.
   readonly useTextSearch: (
     sessionId: string,
     query: TextSearchQuery | null,
+    folder?: string,
   ) => { readonly result: TextSearchResult; readonly retry: () => void }
   // One level of any folder, `path` relative to the session's project folder (`../`, `../sibling`).
   readonly useListOutsideFolder: () => (sessionId: string, path: string) => Promise<OutsideListing>
@@ -315,16 +331,28 @@ export interface UiHost {
   readonly useFolderChanges: (
     sessionId: string,
     onChange: (paths: ReadonlyArray<string>) => void,
+    folder?: string,
   ) => void
   // The changed files of the working folder, kept up to date with the disk. `failure` is why
   // `entries` is empty when git could not read them, else null; `retry` reads them again.
-  readonly useGitStatus: (sessionId: string) => {
+  readonly useGitStatus: (
+    sessionId: string,
+    folder?: string,
+  ) => {
     readonly entries: ReadonlyArray<GitStatusEntry>
     readonly failure: ActionFailure | null
     readonly retry: () => void
   }
-  // The file the session's tab has selected beside its chat as a sub-view, or null.
-  readonly useFileOnScreen: (sessionId: string) => string | null
+  // The path of the file the session's tab has selected beside its chat as a sub-view, or null;
+  // null too when that file is of another folder than `folder`.
+  readonly useFileOnScreen: (sessionId: string, folder?: string) => string | null
+  // The checkouts and worktrees of the session's project that can be browsed; `folders` is null
+  // while they load. The session's working folder is among them.
+  readonly useBrowsableFolders: (sessionId: string) => {
+    readonly folders: ReadonlyArray<BrowsableFolder> | null
+    readonly failure: ActionFailure | null
+    readonly retry: () => void
+  }
   // The folder of the working folder that the user last asked to see in the file tree, as a
   // relative path; `request` changes with each ask, even for the same folder. Null before the first.
   readonly useFolderToReveal: (

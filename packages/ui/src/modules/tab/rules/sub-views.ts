@@ -60,6 +60,12 @@ export const editedFileOf = (subView: SubView): string | null => {
   return subView.view === "files/file" && typeof path === "string" ? path : null
 }
 
+// The folder a `files/file` view reads in, when it is not the session's working folder.
+export const folderOf = (subView: SubView): string | null => {
+  const folder = subView.params["folder"]
+  return typeof folder === "string" ? folder : null
+}
+
 export const pathOf = (subView: SubView): string | null => {
   const path = subView.params["path"]
   return typeof path === "string" ? path : null

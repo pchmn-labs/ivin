@@ -1,6 +1,7 @@
 import type { Session } from "@ivin/plugin-api/ui"
 import type { EntryClipboard } from "./entry-actions.ts"
 import type { FolderTree } from "./folder-tree.ts"
+import type { ShownFolder } from "./shown-folder.ts"
 import { EMPTY_SEARCH, type SearchForm } from "./text-search.ts"
 
 export interface SessionView {
@@ -30,7 +31,11 @@ export interface PluginState {
   // What Cut or Copy took, for Paste in the same session.
   clipboard: EntryClipboard | null
   handledReveal: number
+  // By session; `onShownFolder` runs after each change.
+  shownFolders: ReadonlyMap<string, ShownFolder>
+  readonly onShownFolder: Set<() => void>
 }
 
-// A session moved to another working folder starts a new tree.
-export const treeKey = (session: Session) => `${session.id}\n${session.workingFolder}`
+// A session moved to another working folder, or showing another folder, starts a new tree.
+export const treeKey = (session: Session, folder: string | undefined) =>
+  `${session.id}\n${folder ?? session.workingFolder}`

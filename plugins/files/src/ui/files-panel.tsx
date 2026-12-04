@@ -1,4 +1,11 @@
-import { EmptyMessage, Stack, useSelectedSessionId, useSession } from "@ivin/plugin-api/ui"
+import {
+  EmptyMessage,
+  Stack,
+  useSelectedSessionId,
+  useSession,
+  type Session,
+} from "@ivin/plugin-api/ui"
+import { useShownFolder } from "../hooks/use-shown-folder.ts"
 import { treeKey, type PluginState } from "../rules/plugin-state.ts"
 import { FOLDER_DELETED } from "../rules/messages.ts"
 import { FolderRow } from "./folder-row.tsx"
@@ -15,16 +22,29 @@ export function FilesPanel({ state }: { state: PluginState }) {
     )
   }
   if (session === undefined) return null
-  if (session.workingFolderDeleted) {
+  return <SessionFiles session={session} state={state} />
+}
+
+function SessionFiles({ session, state }: { session: Session; state: PluginState }) {
+  const { folder, show } = useShownFolder(session, state)
+  if (session.workingFolderDeleted && folder === undefined) {
     return (
       <Stack direction="column" gap={2} grow>
         {/* FolderRow grows; straight in this column it would fill the panel's height. */}
         <Stack direction="row" align="center">
-          <FolderRow session={session} />
+          <FolderRow session={session} folder={folder} onShow={show} />
         </Stack>
         <EmptyMessage>{FOLDER_DELETED}</EmptyMessage>
       </Stack>
     )
   }
-  return <FolderTreeView key={treeKey(session)} session={session} state={state} />
+  return (
+    <FolderTreeView
+      key={treeKey(session, folder)}
+      session={session}
+      folder={folder}
+      onShow={show}
+      state={state}
+    />
+  )
 }

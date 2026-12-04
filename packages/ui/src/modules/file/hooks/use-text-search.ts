@@ -24,14 +24,15 @@ const resultOf = (
   return { kind: "searching", previous: previous ?? (count > 0 ? { files, count, limited } : null) }
 }
 
-export function useTextSearch(sessionId: string, query: TextSearchQuery | null) {
+export function useTextSearch(sessionId: string, query: TextSearchQuery | null, folder?: string) {
   const registry = useContext(RegistryContext)
   const workingFolder =
     useAtomValue(openSessionsAtom).find((session) => session.id === sessionId)?.workingFolder ?? ""
+  const searched = folder ?? workingFolder
   const [run, setRun] = useState(0)
   const searching = query !== null && query.text !== ""
   const atom: Atom.Atom<AsyncResult.AsyncResult<TextSearchState, unknown>> = searching
-    ? searchTextOf(sessionId, workingFolder, run, query)
+    ? searchTextOf(sessionId, searched, run, query)
     : NO_SEARCH
   const found = useRef<TextSearchFound | null>(null)
   const value = useAtomValue(atom)
@@ -42,9 +43,9 @@ export function useTextSearch(sessionId: string, query: TextSearchQuery | null) 
   })
   useEffect(() => {
     if (!searching) return
-    return registry.subscribe(folderChangesOf(sessionId, workingFolder), (change) => {
+    return registry.subscribe(folderChangesOf(sessionId, searched), (change) => {
       if (AsyncResult.isSuccess(change)) setRun((current) => current + 1)
     })
-  }, [registry, sessionId, workingFolder, searching])
+  }, [registry, sessionId, searched, searching])
   return { result, retry: () => setRun((current) => current + 1) }
 }
