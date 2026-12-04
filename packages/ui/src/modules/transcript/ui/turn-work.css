@@ -125,14 +125,16 @@
   content: "";
   position: absolute;
   top: -20.5px;
-  /* Ends level with the centre of the last step's last line. */
+  /* Turns back right level with the centre of the last step's last line. */
   bottom: 12px;
   left: -12.5px;
   box-sizing: border-box;
   width: 10.5px;
   border-top: 1px solid var(--iv-border);
+  border-bottom: 1px solid var(--iv-border);
   border-left: 1px solid var(--iv-border);
   border-top-left-radius: var(--iv-radius-md);
+  border-bottom-left-radius: var(--iv-radius-md);
 }
 
 .iv-turn[data-step-line]
