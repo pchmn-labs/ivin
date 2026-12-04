@@ -116,13 +116,6 @@ test("Escape in the editor stays in it", async () => {
   expect(escapes).toEqual([])
 })
 
-test("Alt+Down moves the line down", async () => {
-  const { changed } = await editor("alpha\nbeta\ngamma")
-  await page.getByText("beta").click()
-  await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}")
-  await expect.poll(changed).toBe("alpha\ngamma\nbeta")
-})
-
 test("Alt+click adds a cursor", async () => {
   const { changed } = await editor("ab\nab")
   await page.getByText("ab").first().click()
@@ -131,43 +124,6 @@ test("Alt+click adds a cursor", async () => {
   await secondLine.click({ position: { x: 1, y: 5 }, modifiers: ["Alt"] })
   await userEvent.keyboard("x")
   await expect.poll(changed).toBe("abx\nxab")
-})
-
-const pressSlash = () => userEvent.keyboard(`{${mod}>}/{/${mod}}`)
-
-// userEvent types the key the US layout gives, so a French Mac's report is built by hand.
-const pressFrenchMacSlash = async () => {
-  document.activeElement!.dispatchEvent(
-    new KeyboardEvent("keydown", {
-      key: ":",
-      code: "Period",
-      shiftKey: true,
-      metaKey: mod === "Meta",
-      ctrlKey: mod === "Control",
-      bubbles: true,
-      cancelable: true,
-    }),
-  )
-}
-
-test.each([
-  ["Mod+/", pressSlash],
-  ["Mod+Shift+: on a French Mac keyboard", pressFrenchMacSlash],
-])("%s comments the line out in the file's language", async (_, press) => {
-  const { changed } = await editor("const a = 1", "main.ts")
-  await expect.element(page.getByText("const")).toHaveClass("iv-syntax-keyword")
-  await page.getByText("const").click()
-  await press()
-  await expect.poll(changed).toBe("// const a = 1")
-})
-
-test("Ctrl+G goes to a line", async () => {
-  await editor(numbered(500))
-  await page.getByText("line 1", { exact: true }).click()
-  await userEvent.keyboard("{Control>}g{/Control}")
-  await page.getByRole("textbox", { name: /Go to line/ }).fill("400")
-  await userEvent.keyboard("{Enter}")
-  await expect.element(page.getByText("line 400", { exact: true })).toBeInViewport()
 })
 
 test("extensions passed in take effect, and a new set replaces them", async () => {

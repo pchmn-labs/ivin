@@ -1,12 +1,28 @@
 import {
+  copyLineDown,
+  copyLineUp,
   defaultKeymap,
+  deleteLine,
   history,
   historyKeymap,
+  indentLess,
+  indentMore,
   indentWithTab,
+  moveLineDown,
+  moveLineUp,
+  toggleBlockComment,
   toggleComment,
 } from "@codemirror/commands"
 import { bracketMatching, indentOnInput, syntaxHighlighting } from "@codemirror/language"
-import { gotoLine, highlightSelectionMatches, search, searchKeymap } from "@codemirror/search"
+import {
+  gotoLine,
+  highlightSelectionMatches,
+  openSearchPanel,
+  search,
+  searchKeymap,
+  selectNextOccurrence,
+  selectSelectionMatches,
+} from "@codemirror/search"
 import {
   Annotation,
   Compartment,
@@ -22,6 +38,7 @@ import {
   highlightActiveLine,
   highlightActiveLineGutter,
   highlightSpecialChars,
+  type Command,
   keymap,
   lineNumbers,
 } from "@codemirror/view"
@@ -60,6 +77,29 @@ const noExtensions: Extension = []
 
 const replacedText = Annotation.define<true>()
 
+// Their keys are keybindings, run by an extension the editable view's owner passes in `extensions`.
+export const editingCommands: Readonly<Record<string, Command>> = {
+  "editor.toggleComment": toggleComment,
+  "editor.toggleBlockComment": toggleBlockComment,
+  "editor.moveLineUp": moveLineUp,
+  "editor.moveLineDown": moveLineDown,
+  "editor.copyLineUp": copyLineUp,
+  "editor.copyLineDown": copyLineDown,
+  "editor.deleteLine": deleteLine,
+  "editor.selectNextOccurrence": selectNextOccurrence,
+  "editor.selectAllOccurrences": selectSelectionMatches,
+  "editor.gotoLine": gotoLine,
+  "editor.find": openSearchPanel,
+  "editor.indentMore": indentMore,
+  "editor.indentLess": indentLess,
+}
+
+const commandRuns = new Set(Object.values(editingCommands))
+
+const fixedKeys = [...defaultKeymap, ...searchKeymap].filter(
+  ({ run }) => run === undefined || !commandRuns.has(run),
+)
+
 const editing = (onChange: () => void): Extension => [
   history(),
   indentOnInput(),
@@ -69,11 +109,7 @@ const editing = (onChange: () => void): Extension => [
   EditorState.allowMultipleSelections.of(true),
   EditorView.clickAddsSelectionRange.of((event) => event.altKey),
   keymap.of([
-    { key: "Ctrl-g", run: gotoLine, preventDefault: true },
-    // On a Mac AZERTY keyboard, ⌘⇧: types "/" but the browser reports ":".
-    { key: "Mod-:", run: toggleComment },
-    ...defaultKeymap,
-    ...searchKeymap,
+    ...fixedKeys,
     ...historyKeymap,
     indentWithTab,
     // An Escape the editor has no use for would reach the window and stop the agent.

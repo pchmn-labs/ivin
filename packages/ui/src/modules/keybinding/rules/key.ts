@@ -98,6 +98,8 @@ export const eventKeys = (event: PressedKey): ReadonlyArray<string> => {
   // Option changes the character typed on macOS, so the physical key names it too.
   const physical = event.altKey ? /^(?:Key([A-Z])|Digit(\d))$/.exec(event.code) : null
   const forms = [serialize(typed)]
+  // ⌘ makes macOS report the unshifted symbol, so "mod+shift+;" names ⇧⌘; as pressed.
+  if (symbol && (event.shiftKey || event.altKey)) forms.push(serialize(pressed))
   if (physical)
     forms.push(serialize({ ...pressed, key: (physical[1] ?? physical[2]!).toLowerCase() }))
   return forms

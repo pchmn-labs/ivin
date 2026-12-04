@@ -14,12 +14,7 @@ import {
   restartLanguageServer,
   showLanguageServerView,
 } from "../atoms/language-server.ts"
-import { addCommandHandler } from "../../command/atoms/run-command.ts"
-import { focusAreas } from "../../keybinding/adapters/focus-areas.ts"
-import { isMac } from "../../keybinding/adapters/platform.ts"
-import { keybindingsOf } from "../../keybinding/atoms/keybindings.ts"
-import { eventKeys } from "../../keybinding/rules/key.ts"
-import { findCommands } from "../../keybinding/rules/resolve-keybindings.ts"
+import { useEditorCommands } from "../../keybinding/hooks/use-editor-commands.ts"
 import { fileUri } from "../rules/file-uri.ts"
 import { languageIdOf } from "../rules/language-id.ts"
 import { noticeOf, type LanguageNotice } from "../rules/notice.ts"
@@ -121,20 +116,7 @@ export function useLanguageServer(file: {
     }
   })
 
-  const keybindings = useAtomValue(keybindingsOf(isMac()))
-  const latestKeybindings = useRef(keybindings)
-  useEffect(() => {
-    latestKeybindings.current = keybindings
-  })
-  const commands = useMemo(
-    () => ({
-      commandsFor: (event: KeyboardEvent) =>
-        findCommands(latestKeybindings.current, eventKeys(event), focusAreas()),
-      register: (commandId: string, run: () => unknown) =>
-        addCommandHandler(registry, commandId, run, null),
-    }),
-    [registry],
-  )
+  const commands = useEditorCommands()
 
   const adapter = useLanguageClientAdapter(relay !== null)
   const handle =

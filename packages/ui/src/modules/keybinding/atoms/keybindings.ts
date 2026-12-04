@@ -43,6 +43,26 @@ export const coreKeybindings: ReadonlyArray<DefaultKeybinding> = [
   { key: "mod+alt+enter", command: "allChanges.sendReview", when: "allChanges", pluginId: null },
   { key: "alt+arrowdown", command: "allChanges.nextFile", when: "allChanges", pluginId: null },
   { key: "alt+arrowup", command: "allChanges.previousFile", when: "allChanges", pluginId: null },
+  ...(
+    [
+      ["mod+/", "editor.toggleComment"],
+      // A French Mac keyboard reports ⇧⌘: as ":".
+      ["mod+:", "editor.toggleComment"],
+      ["shift+alt+a", "editor.toggleBlockComment"],
+      ["alt+arrowup", "editor.moveLineUp"],
+      ["alt+arrowdown", "editor.moveLineDown"],
+      ["shift+alt+arrowup", "editor.copyLineUp"],
+      ["shift+alt+arrowdown", "editor.copyLineDown"],
+      ["mod+shift+k", "editor.deleteLine"],
+      ["mod+d", "editor.selectNextOccurrence"],
+      ["mod+shift+l", "editor.selectAllOccurrences"],
+      ["ctrl+g", "editor.gotoLine"],
+      ["mod+alt+g", "editor.gotoLine"],
+      ["mod+f", "editor.find"],
+      ["mod+]", "editor.indentMore"],
+      ["mod+[", "editor.indentLess"],
+    ] as const
+  ).map(([key, command]) => ({ key, command, when: "editor", pluginId: null })),
   { key: "ctrl+shift+space", command: "editor.showSignature", when: "editor", pluginId: null },
   { key: "arrowdown", command: "editor.nextSignature", when: "editor", pluginId: null },
   { key: "arrowup", command: "editor.previousSignature", when: "editor", pluginId: null },
