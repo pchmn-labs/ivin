@@ -83,6 +83,8 @@ export const activate = defineServer((ctx) => {
 
 It runs in the plugin host, a process of its own: a plugin that loops or crashes takes the host down, not ivin, and ivin restarts the host without it (`ivin plugin list` shows it as `disabled`). `console` output and errors go to `ivin plugin logs <id>`. `ctx.signal` aborts when the plugin is deactivated, which a reload does before the new version's `activate` runs: anything started outside `ctx` (a timer, a socket) keeps running until you stop it on `abort`. Read the declarations in `@ivin/plugin-api/server` for the rest of `ctx`.
 
+Keep small values in `ctx.storage` (`get`, `set`: JSON, kept per plugin). Keep anything bigger, such as Markdown files or your own SQLite database, in `ctx.dataDir`: the absolute path of a folder that is yours, `<ivin home>/data/<id>/`. It exists before `activate` runs, only the user can read it, it survives a reload, an update and a relaunch, and ivin deletes it when the user removes the plugin. Open a database with `node:sqlite` under it. A synchronous query runs on the plugin host's worker, and one that holds it past 5 seconds gets the plugin disabled for blocking, so keep queries short.
+
 ## Permissions
 
 `ctx.exec` and `ctx.harness.beforeSpawn` in the server half, and `ctx.fetch` in either half, fail unless `ivin.permissions` declares the call, with the missing permission in `ivin plugin logs <id>`:

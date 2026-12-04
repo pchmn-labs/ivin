@@ -2,6 +2,9 @@ import { HOST_MODULES_GLOBAL } from "@ivin/contracts/plugin"
 import type { HostReply } from "@ivin/contracts/plugin"
 import * as pluginApiServer from "@ivin/plugin-api/server"
 import { AsyncLocalStorage, createHook } from "node:async_hooks"
+import { mkdirSync, mkdtempSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { format } from "node:util"
 import { pathToFileURL } from "node:url"
 import { parentPort, workerData } from "node:worker_threads"
@@ -93,14 +96,19 @@ const reply = ({ callId, failure, value }: HostReply) => {
   else waiting?.reject(new Error(failure))
 }
 
-const activate = (id: string, file: string) =>
+const activate = (id: string, file: string, dataDir: string | null) =>
   inPlugin(id, async () => {
     // The file name holds a hash of its content, so a changed plugin is a new module.
     const module = (await import(pathToFileURL(file).href)) as { activate?: unknown }
     if (typeof module.activate !== "function") {
       throw new Error("The server half exports no activate function.")
     }
-    const context = makePluginContext((method, args) => callServer(id, method, args) as never)
+    const folder = dataDir ?? mkdtempSync(join(tmpdir(), "ivin-plugin-data-"))
+    mkdirSync(folder, { recursive: true, mode: 0o700 })
+    const context = makePluginContext(
+      (method, args) => callServer(id, method, args) as never,
+      folder,
+    )
     active.set(id, context)
     await module.activate(context.ctx)
     await context.registered()
@@ -126,6 +134,7 @@ type Request =
       readonly requestId: number
       readonly id: string
       readonly file: string
+      readonly dataDir: string | null
     }
   | { readonly type: "deactivate"; readonly requestId: number; readonly id: string }
   | {
@@ -156,7 +165,7 @@ const answer = (requestId: number, run: () => unknown) => {
 port.on("message", (message: Request) => {
   switch (message.type) {
     case "activate":
-      return answer(message.requestId, () => activate(message.id, message.file))
+      return answer(message.requestId, () => activate(message.id, message.file, message.dataDir))
     case "deactivate":
       return answer(message.requestId, () => deactivate(message.id))
     case "dispatch":

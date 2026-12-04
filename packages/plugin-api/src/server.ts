@@ -73,6 +73,8 @@ export interface ServerContext {
     readonly get: (key: string) => Promise<Json | undefined>
     readonly set: (key: string, value: Json) => Promise<void>
   }
+  // The plugin's own folder, `<ivin home>/data/<plugin id>/`, for data too big for `storage`. It exists before `activate`, only the user can read it, and ivin deletes it when the user removes the plugin.
+  readonly dataDir: string
   readonly commands: {
     readonly register: (
       id: string,

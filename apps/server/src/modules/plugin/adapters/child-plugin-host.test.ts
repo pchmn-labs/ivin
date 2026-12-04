@@ -193,7 +193,12 @@ test("deactivating a plugin aborts its ctx.signal", async () => {
       })
       const host = yield* launcher.launch
       const lines = yield* Effect.forkChild(host.logs.pipe(Stream.take(1), Stream.runCollect))
-      yield* host.activate({ id: "stops", file: plugins.bundlePath(file), group: "shared" })
+      yield* host.activate({
+        id: "stops",
+        file: plugins.bundlePath(file),
+        group: "shared",
+        dataDir: null,
+      })
       yield* host.deactivate("stops")
       return yield* Fiber.join(lines)
     }).pipe(
@@ -239,7 +244,7 @@ const withActivated = <A>(
       yield* Effect.forkScoped(
         host.logs.pipe(Stream.runForEach(({ line }) => Effect.sync(() => void lines.push(line)))),
       )
-      yield* host.activate({ id, file: plugins.bundlePath(file), group: "shared" })
+      yield* host.activate({ id, file: plugins.bundlePath(file), group: "shared", dataDir: null })
       return yield* use(host, lines)
     }).pipe(
       Effect.provide(

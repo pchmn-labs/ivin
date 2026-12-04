@@ -130,11 +130,15 @@ const reply = (answer: HostReply) => {
 
 const handlers = PluginHostRpcs.toLayer(
   PluginHostRpcs.of({
-    "pluginHost.activate": ({ id, file, group }) =>
+    "pluginHost.activate": ({ id, file, group, dataDir }) =>
       Effect.tryPromise({
         try: () => {
           groupOf.set(id, group)
-          return request(workers.get(group) ?? start(group), { type: "activate", id, file }, false)
+          return request(
+            workers.get(group) ?? start(group),
+            { type: "activate", id, file, dataDir },
+            false,
+          )
         },
         catch: (error) =>
           new PluginActivateFailed({

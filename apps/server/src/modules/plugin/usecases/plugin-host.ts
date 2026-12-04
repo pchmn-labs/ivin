@@ -22,6 +22,7 @@ export interface RunningPluginHost {
     readonly id: string
     readonly file: string
     readonly group: PluginGroup
+    readonly dataDir: string | null
   }) => Effect.Effect<void, PluginActivateFailed>
   readonly deactivate: (id: string) => Effect.Effect<void>
   // Never answers while a plugin blocks the group's worker.

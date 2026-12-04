@@ -47,6 +47,9 @@ export interface UserPluginsService {
     readonly half: "ui" | "server"
   }) => Effect.Effect<string, PluginNotCompiled>
   readonly bundlePath: (name: string) => string
+  // The folder a plugin keeps its own data in; the plugin host creates it.
+  readonly dataFolder: (id: string) => string
+  readonly removeData: (id: string) => Effect.Effect<void>
   readonly lock: (path: string) => Effect.Effect<void, PluginNotLocked>
   readonly appendLog: (id: string, line: string) => Effect.Effect<void>
   readonly readLog: (id: string) => Effect.Effect<ReadonlyArray<string>>

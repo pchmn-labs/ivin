@@ -97,6 +97,7 @@ export const layerFsUserPlugins = (
   const dependencies = makePluginDependencies(ivinHome, pnpmFolder ?? installedPnpmFolder())
   const pluginsFolder = join(ivinHome, "plugins")
   const cacheFolder = join(ivinHome, "cache", "plugins")
+  const dataRoot = join(ivinHome, "data")
   const logFolder = join(ivinHome, "logs", "plugins")
   const logFile = (id: string) => (isSafeName(id) ? join(logFolder, `${id}.log`) : null)
 
@@ -138,6 +139,11 @@ export const layerFsUserPlugins = (
         return (await isKept(target, hash)) ? target : null
       }),
     bundlePath: (name) => join(cacheFolder, name),
+    dataFolder: (id) => join(dataRoot, id),
+    removeData: (id) =>
+      isSafeName(id)
+        ? Effect.promise(() => rm(join(dataRoot, id), { recursive: true, force: true }))
+        : Effect.void,
     check: (path) =>
       Effect.tryPromise({
         try: async () => checkTypes(await realpath(path), toolsFolder),
