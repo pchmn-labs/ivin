@@ -31,7 +31,7 @@ interface GroupWorker {
   readonly requests: Map<number, Waiting>
   // False while the worker loads its own modules, before it reads its first message.
   ready: boolean
-  asked: boolean
+  stopRequested: boolean
 }
 
 const WORKER_STOPPED = "Its plugin worker stopped."
@@ -55,7 +55,7 @@ const retire = (group: PluginGroup, entry: GroupWorker, reason: string) => {
     if (waiting.answeredOnStop) waiting.reject(new Error(WORKER_STOPPED))
   }
   entry.requests.clear()
-  if (!entry.asked) {
+  if (!entry.stopRequested) {
     Effect.runSync(Queue.offer(stops, { group, culprit: readRunning(entry.running), reason }))
   }
 }
@@ -65,7 +65,13 @@ const start = (group: PluginGroup): GroupWorker => {
   const worker = new Worker(new URL(`./plugin-worker.${extension}`, import.meta.url), {
     workerData: running,
   })
-  const entry: GroupWorker = { worker, running, requests: new Map(), ready: false, asked: false }
+  const entry: GroupWorker = {
+    worker,
+    running,
+    requests: new Map(),
+    ready: false,
+    stopRequested: false,
+  }
   workers.set(group, entry)
   worker.on("message", (message: Record<string, unknown>) => {
     switch (message["type"]) {
@@ -156,7 +162,7 @@ const handlers = PluginHostRpcs.toLayer(
       Effect.promise(async () => {
         const entry = workers.get(group)
         if (entry === undefined) return
-        entry.asked = true
+        entry.stopRequested = true
         // Settles only once a synchronous native call the worker is in has returned.
         await entry.worker.terminate()
         retire(group, entry, "asked to stop")

@@ -24,7 +24,7 @@ const timings = {
   activateLimit: Duration.millis(60),
   stopLimit: Duration.millis(40),
   callLimit: Duration.seconds(60),
-  maxActivations: 50,
+  maxReloads: 50,
 }
 
 type Behaviour =
@@ -426,7 +426,7 @@ test("an idle worker is replaced once enough versions have piled up, and the new
             fixture.launches[1]?.length === 1,
         )
       }),
-    { ...timings, maxActivations: 1 },
+    { ...timings, maxReloads: 1 },
   )
   expect(fixture.logs.some((line) => /Disabled/.test(line))).toBe(false)
   expect(fixture.hosts.launched).toBe(1)

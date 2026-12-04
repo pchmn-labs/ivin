@@ -26,7 +26,7 @@ export interface PluginHostTimings {
   // For a command a plugin runs and for a `ctx.fetch`.
   readonly callLimit: Duration.Input
   // Reloads after which a group's idle worker is replaced: each one leaves an old module in its memory.
-  readonly maxActivations: number
+  readonly maxReloads: number
 }
 
 export const defaultPluginHostTimings: PluginHostTimings = {
@@ -38,7 +38,7 @@ export const defaultPluginHostTimings: PluginHostTimings = {
   activateLimit: Duration.seconds(15),
   stopLimit: Duration.seconds(3),
   callLimit: Duration.seconds(60),
-  maxActivations: 50,
+  maxReloads: 50,
 }
 
 interface GroupDown {
@@ -327,10 +327,10 @@ const runOnce = (registry: Registry, inbox: Queue.Queue<Work>, timings: PluginHo
         )
       })
 
-    // A half that failed to activate stays failed until its files change or the server restarts.
     const queueMembers = (group: PluginGroup) =>
       Effect.gen(function* () {
         for (const id of membersOf(group)) {
+          // A half that failed to activate stays failed until its files change or the server restarts.
           if (!registry.disabled.has(id) && (yield* states.get(id)) !== "failed") waiting.add(id)
         }
       })
@@ -404,7 +404,7 @@ const runOnce = (registry: Registry, inbox: Queue.Queue<Work>, timings: PluginHo
           continue
         }
         const worn = PLUGIN_GROUPS.find(
-          (group) => runs(group) && stateOf(group).reloads >= timings.maxActivations,
+          (group) => runs(group) && stateOf(group).reloads >= timings.maxReloads,
         )
         if (worn !== undefined && (yield* Queue.size(inbox)) === 0) {
           const ending = yield* replace(worn, null)
