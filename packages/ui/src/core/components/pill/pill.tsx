@@ -7,7 +7,7 @@ import "./pill.css"
 export type { PillProps }
 
 function Status({ status }: { status: NonNullable<PillProps["status"]> }) {
-  if (status === "running") return <span className="iv-pill__spinner" />
+  if (status === "running") return <span className="iv-pill__spinner iv-spinner" />
   return (
     <span className="iv-pill__disc">
       <BoldGlyph name={status === "passed" ? "check" : "x"} size={7} />

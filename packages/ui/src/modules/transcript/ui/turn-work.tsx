@@ -38,7 +38,12 @@ export function LiveDot({ quiet = false }: { quiet?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null)
   useSyncedPulse(ref)
   return (
-    <span ref={ref} className="iv-turn__live" data-quiet={quiet || undefined} aria-hidden="true" />
+    <span
+      ref={ref}
+      className={quiet ? "iv-turn__live" : "iv-turn__live iv-spinner"}
+      data-quiet={quiet || undefined}
+      aria-hidden="true"
+    />
   )
 }
 

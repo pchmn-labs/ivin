@@ -24,12 +24,7 @@
 }
 
 .iv-pill__spinner {
-  flex: none;
-  box-sizing: border-box;
+  display: block;
   width: 10px;
   height: 10px;
-  border: 1.5px solid currentcolor;
-  border-top-color: transparent;
-  border-radius: var(--iv-radius-pill);
-  animation: iv-spin var(--iv-duration-spin) linear infinite;
 }

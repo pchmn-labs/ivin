@@ -27,7 +27,7 @@ test("under reduced motion, the spinning icon and the Working ring keep turning,
       <SessionMark status="in_background" harness="claude" />
     </>,
   )
-  await expect.poll(() => document.querySelector(".iv-icon--spin")).not.toBeNull()
+  await expect.poll(() => document.querySelector(".iv-spinner")).not.toBeNull()
   await expect
     .poll(() => document.querySelector('[data-status="in_background"] .iv-session-mark__overlay'))
     .not.toBeNull()
@@ -35,7 +35,7 @@ test("under reduced motion, the spinning icon and the Working ring keep turning,
     iterations: "infinite",
     duration: expect.not.stringMatching(/^0\.01ms|^1e-05s/),
   }
-  expect(animation(document.querySelector(".iv-icon--spin")!)).toEqual(turning)
+  expect(animation(document.querySelector(".iv-spinner")!)).toEqual(turning)
   expect(
     animation(document.querySelector('[data-status="working"] .iv-session-mark__overlay')!),
   ).toEqual(turning)

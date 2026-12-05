@@ -1,0 +1,72 @@
+.iv-working-comets {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  animation: iv-working-comets-in 300ms var(--iv-ease-out);
+}
+
+.iv-working-comets[data-leaving] {
+  animation: iv-working-comets-out 240ms var(--iv-ease-out) forwards;
+}
+
+.iv-working-comets__ring {
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  container-type: size;
+  mask:
+    linear-gradient(var(--iv-bg) 0 0) content-box exclude,
+    linear-gradient(var(--iv-bg) 0 0);
+}
+
+.iv-working-comets__glow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  filter: blur(5px);
+  opacity: 0.55;
+}
+
+.iv-working-comets__glow .iv-working-comets__ring {
+  padding: 2px;
+}
+
+/* A square wider than the field's diagonal, turned by a transform so the browser never repaints it. */
+.iv-working-comets__sweep {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 150cqmax;
+  aspect-ratio: 1;
+  background: conic-gradient(
+    transparent 0 32%,
+    color-mix(in srgb, var(--iv-accent) 35%, transparent) 43%,
+    var(--iv-accent) 49.5%,
+    transparent 50% 82%,
+    color-mix(in srgb, var(--iv-accent) 35%, transparent) 93%,
+    var(--iv-accent) 99.5%,
+    transparent 100%
+  );
+  transform: translate(-50%, -50%);
+  animation: iv-working-comets-turn 3600ms linear infinite;
+}
+
+@keyframes iv-working-comets-turn {
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@keyframes iv-working-comets-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes iv-working-comets-out {
+  to {
+    opacity: 0;
+  }
+}

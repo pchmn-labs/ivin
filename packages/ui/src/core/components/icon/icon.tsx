@@ -19,7 +19,6 @@ import warningCircleFill from "@phosphor-icons/core/assets/fill/warning-circle-f
 import warning from "@phosphor-icons/core/assets/regular/warning.svg?raw"
 import info from "@phosphor-icons/core/assets/regular/info.svg?raw"
 import checkCircle from "@phosphor-icons/core/assets/regular/check-circle.svg?raw"
-import circleNotch from "@phosphor-icons/core/assets/regular/circle-notch.svg?raw"
 import chatText from "@phosphor-icons/core/assets/regular/chat-text.svg?raw"
 import copy from "@phosphor-icons/core/assets/regular/copy.svg?raw"
 import gitBranch from "@phosphor-icons/core/assets/regular/git-branch.svg?raw"
@@ -114,7 +113,6 @@ const eagerIcons = {
   "triangle-alert": warning,
   "circle-info": info,
   "circle-check": checkCircle,
-  loader: circleNotch,
   copy: copy,
   message: chatText,
   "git-branch": gitBranch,
@@ -183,13 +181,24 @@ const lazyIcons = {
 } satisfies Partial<Record<IconName, ComponentType<SvgProps>>>
 
 // Fails to compile when a name is in neither map.
-type Missing = Exclude<IconName, keyof typeof eagerIcons | keyof typeof lazyIcons>
+type Missing = Exclude<IconName, keyof typeof eagerIcons | keyof typeof lazyIcons | "loader">
 const everyNameHasAGlyph: [Missing] extends [never] ? true : never = true
 void everyNameHasAGlyph
 
 export function Icon({ name, size = 16, label }: IconProps) {
+  if (name === "loader") {
+    return (
+      <span
+        className="iv-icon iv-spinner iv-icon--loader"
+        data-size={size}
+        aria-hidden={label === undefined ? true : undefined}
+        aria-label={label}
+        role={label === undefined ? undefined : "img"}
+      />
+    )
+  }
   const props: SvgProps = {
-    className: name === "loader" ? "iv-icon iv-icon--spin" : "iv-icon",
+    className: "iv-icon",
     size,
     "aria-hidden": label === undefined ? true : undefined,
     "aria-label": label,
