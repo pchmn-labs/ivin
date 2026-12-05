@@ -4,6 +4,7 @@ import type {
   ServerContext,
   Session,
   SpawnPatch,
+  Tab,
   TranscriptEvent,
 } from "@ivin/plugin-api/server"
 import type { PluginFetchResponse } from "@ivin/contracts/plugin-fetch"
@@ -33,7 +34,8 @@ export const makePluginContext = (
   const registering: Promise<unknown>[] = []
   const transcriptHandlers: Array<(session: Session, event: TranscriptEvent) => void> = []
   const sessionHandlers: Array<(session: Session) => void> = []
-  const sessionChangedHandlers: Array<(session: Session) => void> = []
+  const sessionChangedHandlers: Array<(session: Session, previous: Session) => void> = []
+  const eventHandlers = new Map<string, Array<(payload: { [key: string]: Json }) => void>>()
   const settingHandlers: Array<(key: string, value: Json) => void> = []
   const commands = new Map<string, CommandHandler>()
   const polls = new Map<string, PollFunction>()
@@ -58,6 +60,15 @@ export const makePluginContext = (
   const subscribeOnce = (handlers: unknown[], method: string) => {
     if (handlers.length === 0) void announce(method)
   }
+  const on =
+    <A>(kind: string, read: (payload: { [key: string]: Json }) => A) =>
+    (handler: (value: A) => void) => {
+      const handlers = eventHandlers.get(kind) ?? []
+      if (handlers.length === 0) void announce("events.subscribe", { kind })
+      eventHandlers.set(kind, [...handlers, (payload) => handler(read(payload))])
+    }
+  const sessionOf = (payload: { [key: string]: Json }) => payload["session"] as unknown as Session
+  const tabOf = (payload: { [key: string]: Json }) => payload["tab"] as unknown as Tab
   const permit = async (call: Json) => void (await callServer("permission.check", { call }))
 
   const ctx: ServerContext = {
@@ -74,12 +85,20 @@ export const makePluginContext = (
         subscribeOnce(sessionHandlers, "sessions.subscribe")
         sessionHandlers.push(handler)
       },
+      onStarted: on("sessionStarted", sessionOf),
+      onArchived: on("sessionArchived", sessionOf),
+      onRestored: on("sessionRestored", sessionOf),
+      onDeleted: on("sessionDeleted", (payload) => payload["sessionId"] as string),
       onChanged: (handler) => {
         subscribeOnce(sessionChangedHandlers, "sessions.subscribeChanged")
         sessionChangedHandlers.push(handler)
       },
       list: () => callServer("sessions.list", null) as Promise<never>,
       get: (sessionId) => optional("sessions.get", { sessionId }) as Promise<never>,
+    },
+    tabs: {
+      onOpened: on("tabOpened", tabOf),
+      onClosed: on("tabClosed", tabOf),
     },
     annotations: {
       add: (target, { kind, data }) =>
@@ -207,7 +226,15 @@ export const makePluginContext = (
           return null
         case "sessionChanged":
           for (const handler of sessionChangedHandlers)
-            handler(data["session"] as unknown as Session)
+            handler(sessionOf(data), data["previous"] as unknown as Session)
+          return null
+        case "sessionStarted":
+        case "sessionArchived":
+        case "sessionRestored":
+        case "sessionDeleted":
+        case "tabOpened":
+        case "tabClosed":
+          for (const handler of eventHandlers.get(kind) ?? []) handler(data)
           return null
         case "settingChanged":
           for (const handler of settingHandlers)

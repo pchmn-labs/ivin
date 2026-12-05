@@ -1,11 +1,21 @@
 import { CommandNotFound, type CommandFailed } from "@ivin/contracts/plugin"
 import type { Session } from "@ivin/contracts/session"
+import type { Tab } from "@ivin/plugin-api/server"
 import { Context, Effect, Layer, Queue, type Schema, SubscriptionRef } from "effect"
 
 export type PluginEvent =
   | { readonly kind: "transcript"; readonly session: Session; readonly event: unknown }
-  | { readonly kind: "sessionCreated"; readonly session: Session }
-  | { readonly kind: "sessionChanged"; readonly session: Session }
+  | { readonly kind: "sessionChanged"; readonly session: Session; readonly previous: Session }
+  | { readonly kind: "sessionStarted"; readonly session: Session }
+  | SessionLifeEvent
+  | { readonly kind: "tabOpened" | "tabClosed"; readonly tab: Tab }
+
+export type SessionLifeEvent =
+  | {
+      readonly kind: "sessionCreated" | "sessionArchived" | "sessionRestored"
+      readonly session: Session
+    }
+  | { readonly kind: "sessionDeleted"; readonly sessionId: string }
 
 export type WatchedKind = PluginEvent["kind"]
 
@@ -20,6 +30,11 @@ export const NO_SPAWN_CHANGE: SpawnOutcome = { env: {}, warnings: [] }
 export interface PluginBridgeService {
   // Builds the event only when a plugin watches its kind.
   readonly publish: (kind: WatchedKind, build: Effect.Effect<PluginEvent>) => Effect.Effect<void>
+  // Also fires `sessionStarted` when the session's `started` turns true.
+  readonly publishChanged: (session: Session) => Effect.Effect<void>
+  readonly publishLife: (event: SessionLifeEvent) => Effect.Effect<void>
+  // The sessions as they are when the server starts, the `previous` of their first change.
+  readonly remember: (sessions: ReadonlyArray<Session>) => void
   readonly events: Queue.Dequeue<PluginEvent>
   readonly watch: (kind: WatchedKind, watched: boolean) => void
   readonly windowVisible: SubscriptionRef.SubscriptionRef<boolean>
@@ -51,14 +66,43 @@ export const layerPluginBridge = Layer.effect(PluginBridge)(
     const events = yield* Queue.sliding<PluginEvent>(EVENT_BUFFER)
     const windowVisible = yield* SubscriptionRef.make(true)
     const watched = new Set<WatchedKind>()
+    // Kept whether or not a plugin watches, so a plugin that subscribes later gets a true `previous`.
+    const lastGiven = new Map<string, Session>()
     let runner: Parameters<PluginBridgeService["connect"]>[0] = null
+    const publish: PluginBridgeService["publish"] = (kind, build) =>
+      Effect.suspend(() =>
+        watched.has(kind)
+          ? build.pipe(Effect.flatMap((event) => Queue.offer(events, event)))
+          : Effect.void,
+      )
     return {
-      publish: (kind, build) =>
-        Effect.suspend(() =>
-          watched.has(kind)
-            ? build.pipe(Effect.flatMap((event) => Queue.offer(events, event)))
-            : Effect.void,
-        ),
+      publish,
+      publishChanged: (session) =>
+        Effect.suspend(() => {
+          const previous = lastGiven.get(session.id) ?? session
+          // A publish may carry the state unchanged, which is no change to report.
+          if (previous !== session && JSON.stringify(previous) === JSON.stringify(session))
+            return Effect.void
+          lastGiven.set(session.id, session)
+          const changed = publish(
+            "sessionChanged",
+            Effect.succeed({ kind: "sessionChanged", session, previous }),
+          )
+          if (previous.started || !session.started) return changed
+          return publish(
+            "sessionStarted",
+            Effect.succeed({ kind: "sessionStarted", session }),
+          ).pipe(Effect.andThen(changed))
+        }),
+      publishLife: (event) =>
+        Effect.suspend(() => {
+          if (event.kind === "sessionDeleted") lastGiven.delete(event.sessionId)
+          else lastGiven.set(event.session.id, event.session)
+          return publish(event.kind, Effect.succeed(event))
+        }),
+      remember: (sessions) => {
+        for (const session of sessions) lastGiven.set(session.id, session)
+      },
       events,
       watch: (kind, isWatched) => void (isWatched ? watched.add(kind) : watched.delete(kind)),
       windowVisible,

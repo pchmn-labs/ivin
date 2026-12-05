@@ -1,5 +1,6 @@
 import { SessionNotFound } from "@ivin/contracts/session"
 import { Effect } from "effect"
+import { PluginBridge } from "../../plugin/usecases/plugin-bridge.ts"
 import { removeTargetAnnotations } from "../../annotation/usecases/remove-target-annotations.ts"
 import { clearReviewComments } from "../../review-comment/usecases/clear-review-comments.ts"
 import { ImageStore } from "../../transcript/usecases/image-store.ts"
@@ -27,5 +28,6 @@ export const deleteSession = (sessionId: string) =>
     yield* removeTargetAnnotations({ _tag: "session", sessionId })
     yield* clearReviewComments(sessionId)
     yield* (yield* SessionFeed).publishRemoved(projectPath, sessionId)
+    yield* (yield* PluginBridge).publishLife({ kind: "sessionDeleted", sessionId })
     yield* (yield* WorktreeCleanup).afterTabsClosed(projectPath, [sessionId], [session])
   })

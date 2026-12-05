@@ -4,6 +4,7 @@ import type {
   AnnotationTarget,
   Json,
   Session,
+  Tab,
   UtcDateTime,
 } from "./types.ts"
 
@@ -48,11 +49,22 @@ export interface ServerContext {
   }
   readonly sessions: {
     readonly onCreated: (handler: (session: Session) => void) => void
-    // After a session's stored state changes: its branch, its title, its status…
-    readonly onChanged: (handler: (session: Session) => void) => void
+    // When its first user message is stored; fires along with that write's `onChanged`.
+    readonly onStarted: (handler: (session: Session) => void) => void
+    readonly onArchived: (handler: (session: Session) => void) => void
+    readonly onRestored: (handler: (session: Session) => void) => void
+    readonly onDeleted: (handler: (sessionId: string) => void) => void
+    // `previous` is the session as last given to plugins; an archive, restore or delete fires only its own event.
+    readonly onChanged: (handler: (session: Session, previous: Session) => void) => void
     // The sessions of every project, archived ones left out.
     readonly list: () => Promise<ReadonlyArray<Session>>
     readonly get: (sessionId: string) => Promise<Session | undefined>
+  }
+  // Selecting a tab fires neither.
+  readonly tabs: {
+    readonly onOpened: (handler: (tab: Tab) => void) => void
+    // Once per tab, however it closed: its ×, a Close all, its project closing, its session archived or deleted.
+    readonly onClosed: (handler: (tab: Tab) => void) => void
   }
   // In the plugin's own namespace.
   readonly annotations: {
@@ -121,6 +133,9 @@ export type {
   AnnotationTarget,
   IssueAnnotationData,
   Json,
+  PageTab,
   PrAnnotationData,
   Session,
+  SessionTab,
+  Tab,
 } from "./types.ts"

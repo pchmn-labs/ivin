@@ -51,7 +51,7 @@ export interface Start {
 export const startPlugin = async (start: Start = {}) => {
   const sessions = new Map<string, Session>(start.sessions?.map((s) => [s.id, s]))
   const created: Array<(session: Session) => void> = []
-  const changed: Array<(session: Session) => void> = []
+  const changed: Array<(session: Session, previous: Session) => void> = []
   const transcript: Array<(session: Session, event: TranscriptEvent) => void> = []
   const spawns: Array<
     (spawn: { sessionId: string }) => SpawnPatch | Promise<SpawnPatch | void> | void
@@ -71,10 +71,15 @@ export const startPlugin = async (start: Start = {}) => {
     transcript: { onEvent: (handler) => void transcript.push(handler) },
     sessions: {
       onCreated: (handler) => void created.push(handler),
+      onStarted: () => undefined,
+      onArchived: () => undefined,
+      onRestored: () => undefined,
+      onDeleted: () => undefined,
       onChanged: (handler) => void changed.push(handler),
       list: async () => [...sessions.values()],
       get: async (id) => sessions.get(id),
     },
+    tabs: { onOpened: () => undefined, onClosed: () => undefined },
     annotations: {
       add: async (target, annotation) => {
         const data = JSON.parse(JSON.stringify(annotation.data)) as Json
@@ -178,9 +183,10 @@ export const startPlugin = async (start: Start = {}) => {
       return session
     },
     updateSession: (id: string, fields: Partial<Session>) => {
-      const session = { ...sessions.get(id)!, ...fields }
+      const previous = sessions.get(id)!
+      const session = { ...previous, ...fields }
       sessions.set(id, session)
-      for (const handler of changed) handler(session)
+      for (const handler of changed) handler(session, previous)
       return session
     },
     sessionCreated: (session: Session) => {

@@ -7,7 +7,12 @@ import { PluginFetchRequest } from "@ivin/contracts/plugin-fetch"
 import type { Permissions, PluginCall } from "../rules/permissions.ts"
 import { checkPluginCall } from "./check-plugin-call.ts"
 import { fetchForPlugin } from "./fetch-for-plugin.ts"
-import { type SpawnOutcome, PluginBridge, type WatchedKind } from "./plugin-bridge.ts"
+import {
+  type PluginEvent,
+  type SpawnOutcome,
+  PluginBridge,
+  type WatchedKind,
+} from "./plugin-bridge.ts"
 import type { RunningPluginHost } from "./plugin-host.ts"
 import { PluginCallFailed, PluginServices } from "./plugin-services.ts"
 import { PluginStorage } from "./plugin-storage.ts"
@@ -15,6 +20,21 @@ import { makePollScheduler } from "./poll-scheduler.ts"
 import { reportPluginFailure } from "./report-plugin-failure.ts"
 
 const BEFORE_SPAWN_LIMIT = Duration.seconds(2)
+
+const BRIDGE_KINDS = [
+  "transcript",
+  "sessionCreated",
+  "sessionChanged",
+  "sessionStarted",
+  "sessionArchived",
+  "sessionRestored",
+  "sessionDeleted",
+  "tabOpened",
+  "tabClosed",
+] as const satisfies ReadonlyArray<WatchedKind>
+
+const payloadOf = (event: PluginEvent) =>
+  Object.fromEntries(Object.entries(event).filter(([key]) => key !== "kind"))
 
 type Json = Schema.Json
 type Args = { readonly [key: string]: Json }
@@ -65,8 +85,8 @@ export const serveHost = (
     const subscribe = (id: string, kind: WatchedKind | "settingChanged" | "beforeSpawn") => {
       const set = subscribers.get(kind) ?? new Set<string>()
       subscribers.set(kind, set.add(id))
-      if (kind === "transcript" || kind === "sessionCreated" || kind === "sessionChanged")
-        bridge.watch(kind, true)
+      if ((BRIDGE_KINDS as ReadonlyArray<string>).includes(kind))
+        bridge.watch(kind as WatchedKind, true)
     }
     const subscribersOf = (kind: WatchedKind | "settingChanged" | "beforeSpawn") =>
       plugins.order().filter((id) => subscribers.get(kind)?.has(id))
@@ -141,9 +161,7 @@ export const serveHost = (
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
         bridge.connect(null)
-        bridge.watch("transcript", false)
-        bridge.watch("sessionCreated", false)
-        bridge.watch("sessionChanged", false)
+        for (const kind of BRIDGE_KINDS) bridge.watch(kind, false)
       }),
     )
 
@@ -170,6 +188,17 @@ export const serveHost = (
             return null
           })
         }
+        case "events.subscribe":
+          return stringArg(args, "kind").pipe(
+            Effect.flatMap((kind) =>
+              (BRIDGE_KINDS as ReadonlyArray<string>).includes(kind)
+                ? Effect.sync(() => {
+                    subscribe(id, kind as WatchedKind)
+                    return null
+                  })
+                : Effect.fail(fail(`No event named ${kind}.`)),
+            ),
+          )
         case "annotations.add":
           return Effect.gen(function* () {
             const target = yield* targetArg(args)
@@ -299,15 +328,7 @@ export const serveHost = (
         Effect.forEach(
           subscribersOf(event.kind),
           (id) =>
-            dispatch(
-              id,
-              event.kind,
-              apiValues(
-                event.kind === "transcript"
-                  ? { session: event.session, event: event.event }
-                  : { session: event.session },
-              ) as Json,
-            ).pipe(
+            dispatch(id, event.kind, apiValues(payloadOf(event)) as Json).pipe(
               Effect.catchTag("PluginHandlerFailed", ({ reason }) =>
                 reportPluginFailure(id, reason),
               ),

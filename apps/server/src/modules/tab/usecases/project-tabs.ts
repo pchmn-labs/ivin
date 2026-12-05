@@ -6,6 +6,8 @@ import type { WorktreeCleanup } from "../../session/usecases/worktree-cleanup.ts
 import type { CurrentSettings } from "../../setting/usecases/current-settings.ts"
 import { afterTabsClosed } from "./after-tabs-closed.ts"
 import type { ImageCompression } from "./image-compression.ts"
+import type { PluginBridge } from "../../plugin/usecases/plugin-bridge.ts"
+import { publishTabEvent } from "./publish-tab-event.ts"
 import { TabStore } from "./tab-store.ts"
 
 export const layerProjectTabs = Layer.effect(ProjectTabs)(
@@ -13,6 +15,7 @@ export const layerProjectTabs = Layer.effect(ProjectTabs)(
     const context = yield* Effect.context<
       | CurrentSettings
       | ImageCompression
+      | PluginBridge
       | SessionRuns
       | SessionTerminals
       | TabStore
@@ -22,10 +25,10 @@ export const layerProjectTabs = Layer.effect(ProjectTabs)(
       closeAll: (projectPath) =>
         Effect.gen(function* () {
           const tabs = yield* TabStore
-          const closing = (yield* tabs.listByProject(projectPath)).flatMap((tab) =>
-            tab.kind === "session" ? [tab.sessionId] : [],
-          )
+          const open = yield* tabs.listByProject(projectPath)
+          const closing = open.flatMap((tab) => (tab.kind === "session" ? [tab.sessionId] : []))
           yield* tabs.removeByProject(projectPath)
+          yield* Effect.forEach(open, (tab) => publishTabEvent("tabClosed", tab), { discard: true })
           yield* afterTabsClosed(projectPath, closing)
         }).pipe(Effect.provideContext(context)),
     }

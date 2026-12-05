@@ -138,5 +138,6 @@ test("sessions with messages or run options that no longer match still show, wit
   expect(sessions.get("s3")).toMatchObject({
     session: { relaunchFailure: null, pendingMessages: [] },
   })
-  expect(logged.filter((line) => line.includes("s3"))).toHaveLength(2)
+  // One line per bad field: relaunch failure, pending and unread messages.
+  expect(logged.filter((line) => line.includes("s3"))).toHaveLength(3)
 })

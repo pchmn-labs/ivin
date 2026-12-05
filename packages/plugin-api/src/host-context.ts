@@ -166,7 +166,7 @@ export interface UiHost {
   readonly useProjects: () => OpenProjects
   // The session on screen: the selected project's selected tab; null while a `page` view's tab is selected.
   readonly useSelectedSessionId: () => string | null
-  // The selected project's sessions' tabs, in tab bar order, without the `page` views' tabs.
+  // The selected project's tabs, in tab bar order: its sessions' and its `page` views'.
   readonly useTabs: () => ReadonlyArray<Tab>
   // The selected project's tabs and sessions: `loaded` once its tabs first arrive from the server,
   // `failed` while either feed is down, and `retry` restarts the one that failed.

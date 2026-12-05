@@ -1,4 +1,4 @@
-import type { SessionChange } from "@ivin/contracts/session"
+import type { Session, SessionChange } from "@ivin/contracts/session"
 import { Context, Effect, Layer, type Scope, type Stream } from "effect"
 import { makeWatcherFeed } from "../../../shared/usecases/watcher-feed.ts"
 import { PluginBridge } from "../../plugin/usecases/plugin-bridge.ts"
@@ -14,6 +14,7 @@ export class SessionFeed extends Context.Service<
   {
     // Publishes the stored state of the session, an archived session as removed.
     readonly publish: (sessionId: string) => Effect.Effect<void>
+    readonly publishRestored: (sessionId: string) => Effect.Effect<void>
     readonly publishRemoved: (projectPath: string, sessionId: string) => Effect.Effect<void>
     readonly watch: (
       projectPath: string,
@@ -31,25 +32,27 @@ export const layerSessionFeed = Layer.effect(SessionFeed)(
       matches: (projectPath, change) => projectOf(change) === projectPath,
       isRemoval: (change) => change._tag === "removed",
     })
+    bridge.remember((yield* store.listAll).filter((session) => session.archivedAt === null))
     const publishRemoved = (projectPath: string, sessionId: string) =>
       feed.publish({ _tag: "removed", projectPath, sessionId })
+    const publishWith = (
+      sessionId: string,
+      tellPlugins: (session: Session) => Effect.Effect<void>,
+    ) =>
+      store.findById(sessionId).pipe(
+        Effect.flatMap((session) => {
+          if (!session) return Effect.void
+          if (session.archivedAt !== null) return publishRemoved(session.projectPath, session.id)
+          return feed
+            .publish({ _tag: "changed", session })
+            .pipe(Effect.andThen(tellPlugins(session)))
+        }),
+      )
     return {
-      publish: (sessionId) =>
-        store.findById(sessionId).pipe(
-          Effect.flatMap((session) => {
-            if (!session) return Effect.void
-            if (session.archivedAt !== null) return publishRemoved(session.projectPath, session.id)
-            return feed
-              .publish({ _tag: "changed", session })
-              .pipe(
-                Effect.andThen(
-                  bridge.publish(
-                    "sessionChanged",
-                    Effect.succeed({ kind: "sessionChanged", session }),
-                  ),
-                ),
-              )
-          }),
+      publish: (sessionId) => publishWith(sessionId, bridge.publishChanged),
+      publishRestored: (sessionId) =>
+        publishWith(sessionId, (session) =>
+          bridge.publishLife({ kind: "sessionRestored", session }),
         ),
       publishRemoved,
       watch: feed.watch,

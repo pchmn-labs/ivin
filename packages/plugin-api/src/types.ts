@@ -74,10 +74,20 @@ export interface OpenProjects {
   readonly selectedPath: string | null
 }
 
-export interface Tab {
-  readonly sessionId: string
+export interface SessionTab {
   readonly projectPath: string
+  readonly sessionId: string
 }
+
+// A view opened as a tab of its own, `view` being "<plugin id>/<view name>".
+export interface PageTab {
+  readonly projectPath: string
+  readonly view: string
+  readonly params: { readonly [key: string]: Json }
+}
+
+// Tell them apart with `"sessionId" in tab`.
+export type Tab = SessionTab | PageTab
 
 export interface Settings {
   readonly tabs: {
