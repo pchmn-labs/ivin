@@ -18,8 +18,8 @@
     "@ivin/harness": "workspace:*",
     "@ivin/server": "workspace:*",
     "@ivin/ui": "workspace:*",
-    "@playwright/test": "1.65.1",
-    "electron": "45.4.1",
+    "@playwright/test": "1.65.2",
+    "electron": "45.6.0",
     "electron-builder": "26.18.0"
   }
 }
