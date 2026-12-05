@@ -35,7 +35,6 @@ export const makePluginContext = (
   const transcriptHandlers: Array<(session: Session, event: TranscriptEvent) => void> = []
   const sessionHandlers: Array<(session: Session) => void> = []
   const sessionChangedHandlers: Array<(session: Session, previous: Session) => void> = []
-  // By the server's event kind, for the events subscribed through `events.subscribe`.
   const eventHandlers = new Map<string, Array<(payload: { [key: string]: Json }) => void>>()
   const settingHandlers: Array<(key: string, value: Json) => void> = []
   const commands = new Map<string, CommandHandler>()

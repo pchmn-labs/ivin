@@ -85,7 +85,8 @@ export const serveHost = (
     const subscribe = (id: string, kind: WatchedKind | "settingChanged" | "beforeSpawn") => {
       const set = subscribers.get(kind) ?? new Set<string>()
       subscribers.set(kind, set.add(id))
-      if (kind !== "settingChanged" && kind !== "beforeSpawn") bridge.watch(kind, true)
+      if ((BRIDGE_KINDS as ReadonlyArray<string>).includes(kind))
+        bridge.watch(kind as WatchedKind, true)
     }
     const subscribersOf = (kind: WatchedKind | "settingChanged" | "beforeSpawn") =>
       plugins.order().filter((id) => subscribers.get(kind)?.has(id))

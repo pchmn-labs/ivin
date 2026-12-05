@@ -54,7 +54,7 @@ export interface ServerContext {
     readonly onArchived: (handler: (session: Session) => void) => void
     readonly onRestored: (handler: (session: Session) => void) => void
     readonly onDeleted: (handler: (sessionId: string) => void) => void
-    // After the stored state of a session that is not archived changes: its branch, its title, its status… `previous` is the session as last given to plugins. Archiving, restoring and deleting fire only their own event.
+    // `previous` is the session as last given to plugins; an archive, restore or delete fires only its own event.
     readonly onChanged: (handler: (session: Session, previous: Session) => void) => void
     // The sessions of every project, archived ones left out.
     readonly list: () => Promise<ReadonlyArray<Session>>

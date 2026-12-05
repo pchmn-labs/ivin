@@ -1,5 +1,6 @@
-import { apiTab, type Tab } from "@ivin/contracts/tab"
+import type { Tab } from "@ivin/contracts/tab"
 import { Effect } from "effect"
+import { apiTab } from "../../plugin/rules/api-tab.ts"
 import { PluginBridge } from "../../plugin/usecases/plugin-bridge.ts"
 
 export const publishTabEvent = (kind: "tabOpened" | "tabClosed", tab: Tab) =>

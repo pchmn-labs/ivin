@@ -1,4 +1,3 @@
-import type { Tab as ApiTab } from "@ivin/plugin-api/server"
 import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
 import { ProjectNotOpen } from "./project.ts"
@@ -133,8 +132,3 @@ export const TabRpcs = RpcGroup.make(
     error: SessionNotFound,
   }),
 )
-
-export const apiTab = (tab: Tab): ApiTab =>
-  tab.kind === "session"
-    ? { projectPath: tab.projectPath, sessionId: tab.sessionId }
-    : { projectPath: tab.projectPath, view: tab.page.view, params: tab.page.params }

@@ -95,29 +95,44 @@ test("a server half hears each tab open and close, a session's and a page's, how
       yield* client["project.open"]({ path: "/p" })
       const create = () =>
         client["session.create"]({ projectPath: "/p" }).pipe(Effect.map((session) => session.id))
-      const ids = { byX: yield* create(), archived: yield* create(), byProject: yield* create() }
+      const ids = {
+        byX: yield* create(),
+        archived: yield* create(),
+        deleted: yield* create(),
+        byProject: yield* create(),
+      }
+      const closedPage = { view: "notes/card", params: { id: "2" } }
       yield* client["tab.open"]({ sessionId: ids.byX })
       yield* client["tab.open"]({ sessionId: ids.archived })
+      yield* client["tab.open"]({ sessionId: ids.deleted })
+      yield* client["tab.openPage"]({ projectPath: "/p", page: closedPage })
+      yield* client["tab.closePage"]({ projectPath: "/p", page: closedPage })
       yield* client["tab.openPage"]({
         projectPath: "/p",
         page: { view: "notes/board", params: { id: "1" } },
       })
       yield* client["tab.close"]({ sessionId: ids.byX })
       yield* client["session.archive"]({ sessionId: ids.archived })
+      yield* client["session.delete"]({ sessionId: ids.deleted })
       yield* client["tab.open"]({ sessionId: ids.byProject })
       yield* client["project.close"]({ path: "/p" })
-      const log = yield* logOf(client, (log) => log.length >= 8)
+      const log = yield* logOf(client, (log) => log.length >= 12)
       return { log, ids }
     }),
   )
   const page = 'notes/board {"id":"1"}'
-  expect(log.slice(0, 6)).toEqual([
+  const card = 'notes/card {"id":"2"}'
+  expect(log.slice(0, 10)).toEqual([
     `opened ${ids.byX}`,
     `opened ${ids.archived}`,
+    `opened ${ids.deleted}`,
+    `opened ${card}`,
+    `closed ${card}`,
     `opened ${page}`,
     `closed ${ids.byX}`,
     `closed ${ids.archived}`,
+    `closed ${ids.deleted}`,
     `opened ${ids.byProject}`,
   ])
-  expect(log.slice(6).toSorted()).toEqual([`closed ${ids.byProject}`, `closed ${page}`].toSorted())
+  expect(log.slice(10).toSorted()).toEqual([`closed ${ids.byProject}`, `closed ${page}`].toSorted())
 })
