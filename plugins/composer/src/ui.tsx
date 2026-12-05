@@ -119,9 +119,12 @@ function Composer({ sessionId }: { sessionId: string }) {
 
   const sessionLoaded = session !== undefined
   useEffect(() => {
-    // The approval sheet takes the focus, and a tab reached by the keyboard keeps it.
+    // The approval sheet takes the focus, and a tab or an alert's button reached by the keyboard keeps it.
     if (!sessionLoaded || session.status === "waiting") return
-    if (document.activeElement?.matches('[role="tab"]:focus-visible')) return
+    if (
+      document.activeElement?.matches('[role="tab"]:focus-visible, [role="alert"] :focus-visible')
+    )
+      return
     field.current?.focus()
   }, [sessionLoaded])
 
