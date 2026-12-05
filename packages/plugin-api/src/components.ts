@@ -797,6 +797,8 @@ export interface MessageFieldProps {
   readonly label: string
   readonly placeholder: string
   readonly footer?: ReactNode
+  // While true, two lights circle the field's border.
+  readonly working?: boolean
   // With several, the first whose trigger starts the word at the caret opens.
   readonly completion?: MessageFieldCompletion | ReadonlyArray<MessageFieldCompletion>
 }

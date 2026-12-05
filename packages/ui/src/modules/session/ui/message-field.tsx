@@ -35,6 +35,7 @@ import { DEFAULT_MAX_IMAGE_BYTES, HARNESSES } from "../rules/harnesses.ts"
 import { type ImageRefusal, imageRefusal, refusalMessage } from "../rules/image-refusal.ts"
 import { DraftImages } from "./draft-images.tsx"
 import { DraftPastes } from "./draft-pastes.tsx"
+import { WorkingComets } from "./working-comets.tsx"
 import { useOpenPastedText } from "../../transcript/ui/pasted-text.tsx"
 import { type MessageEditorHandle, MessageEditor, carriesFiles } from "./message-editor.tsx"
 import "./message-field.css"
@@ -68,6 +69,7 @@ function MessageFieldWithSources({
   label,
   placeholder,
   footer,
+  working = false,
   completion: completionProp,
   sources,
 }: MessageFieldProps & { readonly sources: ReadonlyArray<CompletionSource> }) {
@@ -318,6 +320,7 @@ function MessageFieldWithSources({
         />
       )}
       {footer}
+      <WorkingComets working={working} />
     </div>
   )
 }

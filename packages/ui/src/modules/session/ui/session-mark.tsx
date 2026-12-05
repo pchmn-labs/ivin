@@ -61,7 +61,14 @@ export function SessionMark({ status, harness, waitingFor = null, tasks = [] }: 
       data-waiting-for={status === "waiting" ? (waitingFor ?? undefined) : undefined}
     >
       <HarnessMark mark={HARNESSES[harness].mark} />
-      <span className="iv-session-mark__overlay" aria-hidden="true">
+      <span
+        className={
+          status === "working" || status === "preparing_worktree"
+            ? "iv-session-mark__overlay iv-spinner"
+            : "iv-session-mark__overlay"
+        }
+        aria-hidden="true"
+      >
         {status === "waiting" && (asks ? <QuestionDisc /> : <ExclamationDisc />)}
       </span>
       <span className="iv-visually-hidden">

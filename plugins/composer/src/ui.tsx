@@ -243,6 +243,7 @@ function Composer({ sessionId }: { sessionId: string }) {
         draft={draft}
         onDraftChange={setDraft}
         onRefusal={setRefusal}
+        working={session?.status === "working"}
         footer={
           <Stack direction="row" align="end" justify="between" gap={2}>
             <Stack direction="row" align="center" gap={3}>

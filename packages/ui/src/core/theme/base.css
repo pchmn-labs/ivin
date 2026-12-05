@@ -87,6 +87,47 @@ kbd {
   white-space: nowrap;
 }
 
+/* Lets a spinner placed absolutely, such as the session mark's overlay, keep its position. */
+:where(.iv-spinner) {
+  position: relative;
+}
+
+.iv-spinner {
+  --iv-spinner-stroke: 1.5px;
+
+  flex: none;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    color-mix(in srgb, currentcolor 18%, transparent),
+    currentcolor
+  );
+  mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - var(--iv-spinner-stroke) - 0.5px),
+    var(--iv-bg) calc(100% - var(--iv-spinner-stroke))
+  );
+  animation: iv-spin var(--iv-duration-spin) linear infinite;
+}
+
+.iv-spinner::after {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--iv-spinner-stroke);
+  height: var(--iv-spinner-stroke);
+  border-radius: 50%;
+  background: currentcolor;
+  content: "";
+  transform: translateX(-50%);
+}
+
+@keyframes iv-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .iv-shimmer {
   background: linear-gradient(
       100deg,
@@ -135,11 +176,7 @@ kbd {
   }
 
   /* A spinner that stops makes a waiting screen look stuck. */
-  .iv-icon--spin,
-  .iv-pill__spinner,
-  .iv-turn__live:not([data-quiet]),
-  .iv-session-mark[data-status="working"] .iv-session-mark__overlay,
-  .iv-session-mark[data-status="preparing_worktree"] .iv-session-mark__overlay {
+  .iv-spinner {
     animation-duration: var(--iv-duration-spin) !important;
     animation-iteration-count: infinite !important;
   }

@@ -2,12 +2,34 @@
   flex: none;
 }
 
-.iv-icon--spin {
-  animation: iv-spin var(--iv-duration-spin) linear infinite;
+.iv-icon--loader {
+  display: inline-block;
 }
 
-@keyframes iv-spin {
-  to {
-    transform: rotate(360deg);
-  }
+.iv-icon--loader[data-size="12"] {
+  --iv-spinner-stroke: 1.75px;
+
+  width: 12px;
+  height: 12px;
+}
+
+.iv-icon--loader[data-size="14"] {
+  --iv-spinner-stroke: 2px;
+
+  width: 14px;
+  height: 14px;
+}
+
+.iv-icon--loader[data-size="16"] {
+  --iv-spinner-stroke: 2.25px;
+
+  width: 16px;
+  height: 16px;
+}
+
+.iv-icon--loader[data-size="20"] {
+  --iv-spinner-stroke: 2.75px;
+
+  width: 20px;
+  height: 20px;
 }
