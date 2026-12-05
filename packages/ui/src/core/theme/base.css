@@ -87,7 +87,6 @@ kbd {
   white-space: nowrap;
 }
 
-/* A comet: a tail that fades into a faint track, and a round head; it sets no size or display. */
 /* Lets a spinner placed absolutely, such as the session mark's overlay, keep its position. */
 :where(.iv-spinner) {
   position: relative;

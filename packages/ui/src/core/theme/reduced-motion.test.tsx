@@ -17,7 +17,7 @@ const animation = (element: Element) => {
   return { iterations: style.animationIterationCount, duration: style.animationDuration }
 }
 
-test("under reduced motion, the spinning icon and the Working ring keep turning, and other animations stop", async () => {
+test("under reduced motion, the spinners keep turning, and other animations stop", async () => {
   await reduceMotion(true)
   expect(matchMedia("(prefers-reduced-motion: reduce)").matches).toBe(true)
   await render(
