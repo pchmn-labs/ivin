@@ -1,6 +1,5 @@
 import { useCallback, useRef } from "react"
 
-// A row drawn only once it reaches the view grows from its own top, which scroll anchoring cannot hold.
 const AHEAD = "200%"
 
 export function useDrawAhead() {

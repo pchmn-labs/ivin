@@ -2,7 +2,7 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import { useLayoutEffect, useRef } from "react"
 import { jumpTargetOf } from "../atoms/jump-to-item.ts"
 import { rowHolding, type TranscriptRow } from "../rules/turns.ts"
-import { rowAt, scrollRowTo } from "../ui/transcript-rows.ts"
+import { rowAt, scrollRowTo } from "../adapters/transcript-rows.ts"
 
 export function useScrollToJumpTarget({
   sessionId,

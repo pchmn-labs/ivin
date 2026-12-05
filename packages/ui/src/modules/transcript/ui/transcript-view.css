@@ -42,7 +42,7 @@
   min-height: var(--iv-space-3);
 }
 
-/* The browser lays out only the rows near the view; one never drawn counts as one transcript line with its padding. */
+/* A row never drawn counts as one transcript line with its padding. */
 .iv-transcript__row {
   content-visibility: auto;
   contain-intrinsic-block-size: auto 40px;
@@ -54,7 +54,7 @@
   content-visibility: visible;
 }
 
-/* Containment clips what overflows a row, like a floating row of actions hanging over the next one. */
+/* The floating row of actions hangs over the next row. */
 .iv-transcript__row:is(:hover, :focus-within) {
   position: relative;
   z-index: 1;

@@ -10,6 +10,7 @@ Now the transcript is a plain scrolling list of every loaded row, and each row h
 - Anchoring does not move a view scrolled to its very top, and a turn's row takes a new id once its first items load. The view keeps the first rows in view and puts them back where they were after older items load (`useReadingPlace`).
 - A row whose turn the user folds or unfolds, or brought into view by a jump, is held where it is until the user scrolls, since the rows around it are drawn after it moves.
 - Paint containment clips what overflows a row, such as the floating row of actions over the next message, so a hovered or focused row is drawn without it.
+- A message's images load once they come into view, since every loaded row is now in the page.
 
 `react-virtuoso` leaves the UI's dependencies.
 
@@ -21,7 +22,7 @@ Now the transcript is a plain scrolling list of every loaded row, and each row h
 | Opening the 800 items | 1,195 ms | 651 and 790 ms |
 | Jumping to the first of 300 messages, every page between loaded at once | 668 ms, longest frame 117 ms | 2,408 and 2,592 ms, longest frame 1,850 and 2,000 ms |
 
-In the app built for production, a session of 1,006 items scrolled up fast from its end to its first message, with its pages loading, dropped 37 and 31 of about 378 frames on Virtuoso, against 9 and 10 now.
+In the app built for production, a session of 1,006 items scrolled up fast from its end to its first message, with its pages loading, dropped 37 and 31 of about 378 frames on Virtuoso, against 9 and 10 now. A shorter fast scroll stops where the scroll stops, after loading one page, where the first version of this list kept loading pages up to the first message.
 
 The cost is the jump far back: every row between the oldest loaded one and the target mounts in one frame, where Virtuoso mounted only those in view. Mounting a row was already the cost ADR-0006 found, Markdown and layout, not the list.
 

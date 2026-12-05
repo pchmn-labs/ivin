@@ -3,7 +3,12 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState }
 import { transcriptOf } from "../atoms/get-items.ts"
 import { trimTranscriptAtom } from "../atoms/trim-transcript.ts"
 import { placeToRestore, type TranscriptPlace } from "../rules/transcript-place.ts"
-import { firstRowInView, offsetInView, rowWithId, scrollRowTo } from "../ui/transcript-rows.ts"
+import {
+  firstRowInView,
+  offsetInView,
+  rowWithId,
+  scrollRowTo,
+} from "../adapters/transcript-rows.ts"
 
 const ANCHORS = 5
 
@@ -40,7 +45,6 @@ export function useReadingPlace({
 }) {
   const registry = useContext(RegistryContext)
   const view = useRef<HTMLElement | null>(null)
-  // Several rows, since the oldest turn's row takes a new id once its first items load.
   const readAt = useRef<number | null>(null)
   const reading = useRef<ReadonlyArray<{ rowId: string; offset: number }>>(
     restored?.rowId === undefined ? [] : [{ rowId: restored.rowId, offset: restored.offset }],
@@ -75,7 +79,6 @@ export function useReadingPlace({
     }
   }
 
-  // Scroll anchoring leaves a view at its very top behind the items loaded above it.
   useLayoutEffect(() => {
     if (!following.current) goBack()
   }, [firstIndex, rows])

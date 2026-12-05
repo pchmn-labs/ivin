@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef } from "react"
 import { lastTurnMessageId, type TranscriptRow } from "../rules/turns.ts"
-import { offsetInView, rowWithId, scrollRowTo, scrollToEnd } from "../ui/transcript-rows.ts"
+import { offsetInView, rowWithId, scrollRowTo, scrollToEnd } from "../adapters/transcript-rows.ts"
 
 const END_SLACK = 2
 // A scroll this long after a key, a touch or a wheel turn is the user's, not a row that changed size.
@@ -85,7 +85,6 @@ export function useFollowTranscript({
   }
 
   // A row the user brought into view, held where it is until they scroll, as rows around it are drawn.
-  // Found again each time: a turn's row takes a new id when its first items load.
   const pinned = useRef<{ find: () => HTMLElement | null; offset: number } | null>(null)
   const pin = useCallback((find: () => HTMLElement | null) => {
     const view = scroller.current

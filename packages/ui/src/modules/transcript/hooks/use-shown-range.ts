@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, useSyncExternalStore } from "react"
-import { firstRowInView } from "../ui/transcript-rows.ts"
+import { firstRowInView } from "../adapters/transcript-rows.ts"
 
 const AT_BOTTOM_SLACK = 4
 const READING_LINE = 1 / 3
