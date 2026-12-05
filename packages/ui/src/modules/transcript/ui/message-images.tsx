@@ -26,6 +26,7 @@ export function MessageImages({ sessionId, images }: MessageImagesProps) {
           src={imageSrc(sessionId, image)}
           size="lg"
           showNumber
+          lazy
           deleted={isImageDeleted(image, deletedIds)}
           onOpen={() => openImage(image.id)}
         />

@@ -6,7 +6,7 @@ A built-in plugin imports only `@ivin/plugin-api` and `react`, like a user's. Wh
 
 ## Considered options
 
-- **The transcript list as a plugin**: rejected because its virtualisation and scroll anchoring are what keeps a long session smooth ([ADR-0006](0006-the-transcript-stays-on-virtuoso.md)), and its rows are already contributions.
+- **The transcript list as a plugin**: rejected because the way it draws rows and keeps the view in place is what keeps a long session smooth ([ADR-0026](0026-the-transcript-draws-every-loaded-row-and-the-browser-skips-those-away-from-the-view.md)), and its rows are already contributions.
 - **The tab bar as a plugin**: rejected because it is layout. It takes `tab.decoration` contributions instead.
 - **The composer's parts as plugin code**: rejected for the field, the pickers and the run options menu, because they hold browser code (a contenteditable field, drag and drop, file reading) and atoms a plugin cannot reach. They are host components, so the composer plugin decides what the composer shows and does, and the host draws those parts.
 

@@ -1,6 +1,5 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
-import { useMemo, useRef, useState } from "react"
-import { Virtuoso } from "react-virtuoso"
+import { useCallback, useMemo, useRef, useState } from "react"
 import { transcriptOf } from "../atoms/get-items.ts"
 import { loadItemsBeforeAtom } from "../atoms/load-items-before.ts"
 import {
@@ -12,9 +11,10 @@ import { Text } from "../../../core/components/text/text.tsx"
 import { settingsAtom } from "../../setting/atoms/settings.ts"
 import { liveWorkRow, shownRows, type TranscriptRow as RowData } from "../rules/turns.ts"
 import { useLoadBefore } from "../hooks/use-load-before.ts"
-import { useRestoredPlace, useSavePlace } from "../hooks/use-transcript-place.ts"
+import { useReadingPlace, useRestoredPlace } from "../hooks/use-transcript-place.ts"
 import { useFollowTranscript } from "../hooks/use-follow-transcript.ts"
-import { useShownRangeStore } from "../hooks/use-shown-range.ts"
+import { useShownRangeStore, useWatchShownRange } from "../hooks/use-shown-range.ts"
+import { useDrawAhead } from "../hooks/use-draw-ahead.ts"
 import { useScrollToJumpTarget } from "../hooks/use-scroll-to-jump-target.ts"
 import { TranscriptRow } from "./transcript-row.tsx"
 import { TranscriptMarks } from "./transcript-marks.tsx"
@@ -25,10 +25,8 @@ import { TurnWork } from "./turn-work.tsx"
 import type { BackgroundTask } from "@ivin/contracts/session"
 import "./transcript-view.css"
 
-// Virtuoso counts down from here when rows are prepended, so it keeps the scroll anchor.
+// Row indexes count down from here when rows are prepended, so a row keeps its index.
 const FIRST_ITEM_INDEX = 1_000_000
-// One 24px transcript line and the item's 8px padding above and below; keep in step with transcript-view.css.
-const ROW_HEIGHT = 40
 // The worktree made for the session's first message; "none" once no worktree is being made.
 export type FirstWorktree = "pending" | "none"
 
@@ -79,26 +77,32 @@ export function TranscriptView({
   const firstIndex = FIRST_ITEM_INDEX - prepended + (lifted ? 1 : 0)
   const restored = useRestoredPlace({ sessionId, loaded, firstIndex })
   const following = useRef(restored === undefined)
-  const save = useSavePlace({ sessionId, firstIndex, following })
-  const { scrollerRef, totalListHeightChanged } = useFollowTranscript({
-    rows,
-    live,
-    following,
-    list: save.list,
-  })
+  const readingRef = useReadingPlace({ sessionId, firstIndex, rows: shown, following, restored })
+  const { scrollerRef, scroller, pin } = useFollowTranscript({ rows, live, following })
   const shownRange = useShownRangeStore()
+  const watchShownRange = useWatchShownRange(shownRange)
+  const drawAhead = useDrawAhead()
+  const listRef = useCallback(
+    (element: HTMLDivElement | null) => {
+      scrollerRef(element)
+      readingRef(element)
+      watchShownRange(element)
+      drawAhead(element)
+    },
+    [scrollerRef, readingRef, watchShownRange, drawAhead],
+  )
   const container = useRef<HTMLDivElement>(null)
   const rowIds = useMemo(() => shown.map((row) => row.id), [shown])
-  const targetIndex = useScrollToJumpTarget({
+  useScrollToJumpTarget({
     sessionId,
     rows: shown,
     headerItemId: folderLineId,
-    list: save.list,
+    scroller,
     following,
+    pin,
   })
-  const loadBefore = useLoadBefore({
+  const topRef = useLoadBefore({
     oldestId,
-    firstIndex,
     hasBefore,
     load: () => loadItemsBefore(sessionId),
   })
@@ -110,33 +114,30 @@ export function TranscriptView({
 
   return (
     <div ref={container} className="iv-transcript" data-message-actions={messageActions}>
-      <Virtuoso
-        ref={save.listRef}
-        scrollerRef={scrollerRef}
-        data-testid="transcript"
-        className="iv-transcript__list"
-        data={shown}
-        defaultItemHeight={ROW_HEIGHT}
-        firstItemIndex={firstIndex}
-        {...(targetIndex !== undefined
-          ? { initialTopMostItemIndex: { index: targetIndex, align: "start" } as const }
-          : restored
-            ? { restoreStateFrom: restored.list }
-            : { initialTopMostItemIndex: { index: "LAST", align: "end" } as const })}
-        computeItemKey={(_, row) => row.id}
-        totalListHeightChanged={totalListHeightChanged}
-        components={{ Header: TranscriptHeader, Footer: TranscriptFooter }}
-        context={{ sessionId, background, folderLineDue, folderLineId }}
-        rangeChanged={(range) => {
-          loadBefore.rangeChanged(range)
-          shownRange.setTop(range.startIndex)
-        }}
-        atBottomStateChange={shownRange.setAtBottom}
-        startReached={loadBefore.startReached}
-        itemContent={(_, row) => (
-          <RowContent sessionId={sessionId} row={row} live={row.id === liveId} />
-        )}
-      />
+      <div ref={listRef} data-testid="transcript" className="iv-transcript__list" tabIndex={0}>
+        <div className="iv-transcript__content">
+          <TranscriptHeader
+            sessionId={sessionId}
+            folderLineDue={folderLineDue}
+            folderLineId={folderLineId}
+          />
+          <div ref={topRef} />
+          <div className="iv-transcript__rows">
+            {shown.map((row, index) => (
+              <div
+                key={row.id}
+                className="iv-transcript__row"
+                data-index={firstIndex + index}
+                data-list-row={row.id}
+              >
+                <RowContent sessionId={sessionId} row={row} live={row.id === liveId} />
+              </div>
+            ))}
+          </div>
+          <BackgroundFold sessionId={sessionId} tasks={background} />
+          <div className="iv-transcript__footer" />
+        </div>
+      </div>
       <TranscriptMarks
         sessionId={sessionId}
         rowIds={rowIds}
@@ -177,17 +178,18 @@ function RowContent({ sessionId, row, live }: { sessionId: string; row: RowData;
   )
 }
 
-type ListContext = {
+function TranscriptHeader({
+  sessionId,
+  folderLineDue,
+  folderLineId,
+}: {
   sessionId: string
-  background: ReadonlyArray<BackgroundTask>
   folderLineDue: boolean
   folderLineId: string | undefined
-}
-
-function TranscriptHeader({ context }: { context?: ListContext }) {
+}) {
   return (
     <div className="iv-transcript__header">
-      {context?.folderLineDue && (
+      {folderLineDue && (
         <div className="iv-transcript__column" data-testid="preparing-worktree">
           <div className="iv-transcript__item">
             <div className="iv-transcript__folder-due">
@@ -199,19 +201,8 @@ function TranscriptHeader({ context }: { context?: ListContext }) {
           </div>
         </div>
       )}
-      {context?.folderLineId !== undefined && (
-        <TranscriptRow sessionId={context.sessionId} id={context.folderLineId} />
-      )}
+      {folderLineId !== undefined && <TranscriptRow sessionId={sessionId} id={folderLineId} />}
     </div>
-  )
-}
-
-function TranscriptFooter({ context }: { context?: ListContext }) {
-  return (
-    <>
-      {context && <BackgroundFold sessionId={context.sessionId} tasks={context.background} />}
-      <div className="iv-transcript__footer" />
-    </>
   )
 }
 

@@ -3,7 +3,7 @@ export interface ItemPart {
   readonly text: string
 }
 
-// Virtuoso unmounts the rows a long selection scrolls past, so their parts are kept from when they were drawn.
+// A turn's row is drawn anew when its first items load, so the parts it held are kept from when they were drawn.
 export const keepParts = (
   kept: ReadonlyArray<ItemPart>,
   covered: ReadonlyArray<ItemPart>,

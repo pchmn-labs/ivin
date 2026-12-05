@@ -1,7 +1,21 @@
-import { useState, useSyncExternalStore } from "react"
+import { useCallback, useRef, useState, useSyncExternalStore } from "react"
+import { firstRowInView } from "../ui/transcript-rows.ts"
+
+const AT_BOTTOM_SLACK = 4
+const READING_LINE = 1 / 3
+
+// A row only its end shows of, above the reading line, is one the reader has left.
+const rowRead = (view: HTMLElement) => {
+  const line = view.scrollTop + view.clientHeight * READING_LINE
+  let row: Element | null | undefined = firstRowInView(view)
+  for (; row instanceof HTMLElement; row = row.nextElementSibling) {
+    if (row.offsetTop >= view.scrollTop - 1 || row.offsetTop + row.offsetHeight > line) return row
+  }
+  return firstRowInView(view)
+}
 
 interface ShownRange {
-  // Virtuoso's index, which stays the row's when rows are prepended.
+  // The row's data-index, which stays the row's when rows are prepended.
   readonly top: number
   readonly atBottom: boolean
 }
@@ -34,3 +48,30 @@ export type ShownRangeStore = ReturnType<typeof useShownRangeStore>
 
 export const useShownRange = (store: ShownRangeStore) =>
   useSyncExternalStore(store.subscribe, store.read)
+
+// Reports what the list shows on each scroll, and when its content changes size without a scroll.
+export function useWatchShownRange(store: ShownRangeStore) {
+  const cleanup = useRef<() => void>(undefined)
+  return useCallback(
+    (view: HTMLElement | null) => {
+      cleanup.current?.()
+      cleanup.current = undefined
+      if (!view) return
+      const report = () => {
+        const row = rowRead(view)
+        if (row) store.setTop(Number(row.dataset.index))
+        store.setAtBottom(view.scrollHeight - view.clientHeight - view.scrollTop <= AT_BOTTOM_SLACK)
+      }
+      const resizes = new ResizeObserver(report)
+      const content = view.querySelector(".iv-transcript__content")
+      if (content) resizes.observe(content)
+      view.addEventListener("scroll", report, { passive: true })
+      report()
+      cleanup.current = () => {
+        resizes.disconnect()
+        view.removeEventListener("scroll", report)
+      }
+    },
+    [store],
+  )
+}

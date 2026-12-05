@@ -1,38 +1,42 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
-import { useLayoutEffect } from "react"
-import type { VirtuosoHandle } from "react-virtuoso"
+import { useLayoutEffect, useRef } from "react"
 import { jumpTargetOf } from "../atoms/jump-to-item.ts"
 import { rowHolding, type TranscriptRow } from "../rules/turns.ts"
+import { rowAt, scrollRowTo } from "../ui/transcript-rows.ts"
 
 export function useScrollToJumpTarget({
   sessionId,
   rows,
   headerItemId,
-  list,
+  scroller,
   following,
+  pin,
 }: {
   sessionId: string
   rows: ReadonlyArray<TranscriptRow>
   headerItemId: string | undefined
-  list: React.RefObject<VirtuosoHandle | null>
+  scroller: React.RefObject<HTMLElement | null>
   following: React.RefObject<boolean>
+  pin: (find: () => HTMLElement | null) => void
 }) {
   const target = useAtomValue(jumpTargetOf(sessionId))
   const setTarget = useAtomSet(jumpTargetOf(sessionId))
-
-  const targetIndex = target === null ? -1 : rowHolding(rows, target.itemId)
+  const latestRows = useRef(rows)
+  latestRows.current = rows
 
   useLayoutEffect(() => {
-    if (target === null || list.current === null) return
+    const view = scroller.current
+    if (target === null || view === null) return
     const index = rowHolding(rows, target.itemId)
     if (index === -1 && target.itemId !== headerItemId) return
     // Or the next streamed item pulls the view back to the end.
     following.current = false
-    if (index === -1) list.current.scrollTo({ top: 0 })
-    else list.current.scrollToIndex({ index, align: "start" })
+    const row = index === -1 ? undefined : rowAt(view, index)
+    if (row) {
+      scrollRowTo(view, row)
+      const { itemId } = target
+      pin(() => rowAt(view, rowHolding(latestRows.current, itemId)) ?? null)
+    } else view.scrollTop = 0
     setTarget(null)
-  }, [rows, target, headerItemId, list, following, setTarget])
-
-  // The list opens at the target's row, since its first scroll would undo one asked in this effect.
-  return targetIndex === -1 ? undefined : targetIndex
+  }, [rows, target, headerItemId, scroller, following, pin, setTarget])
 }

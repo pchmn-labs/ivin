@@ -144,13 +144,26 @@ test("the transcript opens again where the user had scrolled it", async () => {
   const end = scroller().scrollHeight - scroller().clientHeight
   await page.getByTestId("transcript").wheel({ delta: { y: -250 } })
   await expect.poll(() => scroller().scrollTop).toBeLessThan(end - 200)
-  await expect.element(page.getByText("message 39", { exact: true })).not.toBeInTheDocument()
-  const scrolledTo = scroller().scrollTop
+  await expect.element(page.getByText("message 39", { exact: true })).not.toBeInViewport()
+  const scrolledTo = firstRowShown()
 
   await closeAndOpen(screen, server)
 
-  await vi.waitFor(() => expect(Math.abs(scroller().scrollTop - scrolledTo)).toBeLessThan(2))
+  await vi.waitFor(() => {
+    const shown = firstRowShown()
+    expect(shown.id).toBe(scrolledTo.id)
+    expect(Math.abs(shown.top - scrolledTo.top)).toBeLessThan(2)
+  })
 })
+
+// Rows above the view may not be drawn yet, so scrollTop alone does not say what shows.
+const firstRowShown = () => {
+  const viewTop = scroller().getBoundingClientRect().top
+  const row = [...scroller().querySelectorAll<HTMLElement>("[data-list-row]")].find(
+    (row) => row.getBoundingClientRect().bottom > viewTop,
+  )!
+  return { id: row.dataset.listRow, top: row.getBoundingClientRect().top - viewTop }
+}
 
 test("a transcript left at its end opens again at its end, with the items that came meanwhile", async () => {
   const server = makeFakeServer()

@@ -13,7 +13,10 @@
 }
 
 .iv-transcript__list {
+  position: relative;
   height: 100%;
+  overflow-y: auto;
+  outline: none;
   /* Only alpha counts in a mask; each fade fits in the first item's top padding or the footer, so text at rest stays whole. */
   mask-image: linear-gradient(
     to bottom,
@@ -37,6 +40,25 @@
 
 .iv-transcript__footer {
   min-height: var(--iv-space-3);
+}
+
+/* The browser lays out only the rows near the view; one never drawn counts as one transcript line with its padding. */
+.iv-transcript__row {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 40px;
+}
+
+/* A row has its true height before it shows; the last ones from the first layout, so a transcript opens at its end. */
+.iv-transcript__row[data-near],
+.iv-transcript__row:nth-last-child(-n + 20) {
+  content-visibility: visible;
+}
+
+/* Containment clips what overflows a row, like a floating row of actions hanging over the next one. */
+.iv-transcript__row:is(:hover, :focus-within) {
+  position: relative;
+  z-index: 1;
+  content-visibility: visible;
 }
 
 .iv-transcript__item {
@@ -129,7 +151,7 @@
 .iv-transcript__item--turn[data-answer-below] {
   /* The answer row's top padding is the gap; while the turn runs, the steps' bottom margin stands in for it. */
   padding-bottom: 0;
-  /* Holds the timeline's bottom margin, which Virtuoso would otherwise not measure. */
+  /* Holds the timeline's bottom margin inside the row. */
   display: flow-root;
 }
 
@@ -138,9 +160,7 @@
   padding-bottom: calc(var(--iv-control-xs) + var(--iv-space-half) - var(--iv-space-1));
 }
 
-/* A plugin may render nothing for an item; Virtuoso breaks on zero-height rows. */
 .iv-transcript__item:empty {
-  height: 1px;
   padding: 0;
 }
 

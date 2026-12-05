@@ -4,7 +4,8 @@ import { placeToRestore, type TranscriptPlace } from "./transcript-place.ts"
 const place = (overrides: Partial<TranscriptPlace> = {}): TranscriptPlace => ({
   firstIndex: 1000,
   atEnd: false,
-  list: { ranges: [], scrollTop: 120 },
+  rowId: "m3",
+  offset: -12,
   ...overrides,
 })
 

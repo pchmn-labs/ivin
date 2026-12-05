@@ -1,35 +1,55 @@
-import { useEffect, useRef } from "react"
+import { useCallback, useEffect, useRef } from "react"
 
-// Loads older items when the list's first row comes into view, page after page while it stays there.
+// The first row brought to the top of the view counts as in view, whatever the rounding.
+const SLACK = 2
+
+const topInView = (top: HTMLElement, view: HTMLElement) =>
+  top.getBoundingClientRect().bottom >= view.getBoundingClientRect().top - SLACK
+
+// Loads older items when the top of the list comes into view, page after page while it stays there.
 export function useLoadBefore({
   oldestId,
-  firstIndex,
   hasBefore,
   load,
 }: {
   // The oldest item loaded, whether a row shows it or not.
   oldestId: string | undefined
-  firstIndex: number
   hasBefore: boolean
   load: () => void
 }) {
   const loading = useRef(false)
-  const shownFrom = useRef<number | null>(null)
-  // A page that adds no row keeps the first row in view, and startReached fires once per first row.
-  useEffect(() => {
-    if (!loading.current) return
-    if (hasBefore && shownFrom.current === firstIndex) load()
-    else loading.current = false
-  }, [oldestId])
+  const watched = useRef<{ top: HTMLElement; view: HTMLElement } | null>(null)
+  const latest = useRef({ hasBefore, load })
+  latest.current = { hasBefore, load }
 
-  return {
-    rangeChanged: (range: { startIndex: number }) => {
-      shownFrom.current = range.startIndex
+  const loadIfTopShows = useCallback(() => {
+    const at = watched.current
+    if (!at || !latest.current.hasBefore || !topInView(at.top, at.view)) return false
+    loading.current = true
+    latest.current.load()
+    return true
+  }, [])
+
+  useEffect(() => {
+    if (loading.current && !loadIfTopShows()) loading.current = false
+  }, [oldestId, loadIfTopShows])
+
+  const observer = useRef<IntersectionObserver | null>(null)
+  return useCallback(
+    (top: HTMLElement | null) => {
+      observer.current?.disconnect()
+      // The marker above the first row sits in the list's content.
+      const view = top?.parentElement?.parentElement
+      watched.current = top && view ? { top, view } : null
+      if (!top || !view) return
+      observer.current = new IntersectionObserver(
+        (entries) => {
+          if (entries.at(-1)?.isIntersecting && !loading.current) loadIfTopShows()
+        },
+        { root: view, rootMargin: `${SLACK}px 0px 0px 0px` },
+      )
+      observer.current.observe(top)
     },
-    startReached: () => {
-      if (!hasBefore) return
-      loading.current = true
-      load()
-    },
-  }
+    [loadIfTopShows],
+  )
 }
