@@ -1,5 +1,6 @@
 import { SessionNotFound } from "@ivin/contracts/session"
 import { DateTime, Effect } from "effect"
+import { PluginBridge } from "../../plugin/usecases/plugin-bridge.ts"
 import { SessionFeed } from "./session-feed.ts"
 import { SessionRuns } from "./session-runs.ts"
 import { SessionStore } from "./session-store.ts"
@@ -17,5 +18,8 @@ export const archiveSession = (sessionId: string) =>
     yield* (yield* SessionTerminals).closeAll(sessionId)
     yield* (yield* SessionTabs).remove(sessionId)
     yield* (yield* SessionFeed).publish(sessionId)
+    const archived = yield* store.findById(sessionId)
+    if (archived)
+      yield* (yield* PluginBridge).publishLife({ kind: "sessionArchived", session: archived })
     yield* (yield* WorktreeCleanup).afterTabsClosed(session.projectPath, [sessionId])
   })

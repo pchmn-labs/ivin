@@ -1,6 +1,7 @@
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
-import type { ProjectTabs } from "@ivin/contracts/tab"
+import { apiTab, type ProjectTabs } from "@ivin/contracts/tab"
+import type { Tab as ApiTab } from "@ivin/plugin-api/ui"
 import { makeFedState, type FedState } from "@ivin/state/fed-state"
 import { strongFamily } from "@ivin/state/strong-family"
 import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
@@ -13,6 +14,7 @@ export const tabsOf = strongFamily(
     // `tabKey`s
     readonly closing: Atom.Writable<ReadonlyArray<string>>
     readonly sessionTabs: Atom.Atom<ReadonlyArray<{ sessionId: string; projectPath: string }>>
+    readonly apiTabs: Atom.Atom<ReadonlyArray<ApiTab>>
   } => {
     const fed = makeFedState({
       initial: { projectPath, tabs: [], selectedSessionId: null, selectedPage: null },
@@ -30,6 +32,7 @@ export const tabsOf = strongFamily(
         tab.kind === "session" ? [{ sessionId: tab.sessionId, projectPath: tab.projectPath }] : [],
       ),
     )
-    return { ...fed, value, closing, sessionTabs }
+    const apiTabs = Atom.readable((get) => get(value).tabs.map(apiTab))
+    return { ...fed, value, closing, sessionTabs, apiTabs }
   },
 )

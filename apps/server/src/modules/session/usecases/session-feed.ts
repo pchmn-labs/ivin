@@ -14,6 +14,8 @@ export class SessionFeed extends Context.Service<
   {
     // Publishes the stored state of the session, an archived session as removed.
     readonly publish: (sessionId: string) => Effect.Effect<void>
+    // Tells plugins of the restore rather than of a change.
+    readonly publishRestored: (sessionId: string) => Effect.Effect<void>
     readonly publishRemoved: (projectPath: string, sessionId: string) => Effect.Effect<void>
     readonly watch: (
       projectPath: string,
@@ -31,26 +33,28 @@ export const layerSessionFeed = Layer.effect(SessionFeed)(
       matches: (projectPath, change) => projectOf(change) === projectPath,
       isRemoval: (change) => change._tag === "removed",
     })
+    bridge.remember((yield* store.listAll).filter((session) => session.archivedAt === null))
     const publishRemoved = (projectPath: string, sessionId: string) =>
       feed.publish({ _tag: "removed", projectPath, sessionId })
+    const publishAs = (sessionId: string, restored: boolean) =>
+      store.findById(sessionId).pipe(
+        Effect.flatMap((session) => {
+          if (!session) return Effect.void
+          if (session.archivedAt !== null) return publishRemoved(session.projectPath, session.id)
+          return feed
+            .publish({ _tag: "changed", session })
+            .pipe(
+              Effect.andThen(
+                restored
+                  ? bridge.publishLife({ kind: "sessionRestored", session })
+                  : bridge.publishChanged(session),
+              ),
+            )
+        }),
+      )
     return {
-      publish: (sessionId) =>
-        store.findById(sessionId).pipe(
-          Effect.flatMap((session) => {
-            if (!session) return Effect.void
-            if (session.archivedAt !== null) return publishRemoved(session.projectPath, session.id)
-            return feed
-              .publish({ _tag: "changed", session })
-              .pipe(
-                Effect.andThen(
-                  bridge.publish(
-                    "sessionChanged",
-                    Effect.succeed({ kind: "sessionChanged", session }),
-                  ),
-                ),
-              )
-          }),
-        ),
+      publish: (sessionId) => publishAs(sessionId, false),
+      publishRestored: (sessionId) => publishAs(sessionId, true),
       publishRemoved,
       watch: feed.watch,
     }

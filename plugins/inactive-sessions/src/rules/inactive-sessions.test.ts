@@ -3,7 +3,10 @@ import { inactiveSessions } from "./inactive-sessions.ts"
 
 test("the project's sessions with no tab are inactive, in the order they are given", () => {
   const sessions = ["a", "b", "c", "d"].map((id) => ({ id, projectPath: "/p" }))
-  const tabs = [{ sessionId: "c" }, { sessionId: "a" }]
+  const tabs = [
+    { projectPath: "/p", sessionId: "c" },
+    { projectPath: "/p", sessionId: "a" },
+  ]
 
   expect(inactiveSessions(sessions, tabs, "/p").map((s) => s.id)).toEqual(["b", "d"])
   expect(inactiveSessions(sessions, [], "/p")).toEqual(sessions)

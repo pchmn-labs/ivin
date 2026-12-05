@@ -38,7 +38,7 @@ test("the plugin API's types match the contracts' they are converted from", () =
   expectTypeOf<AgentCommand>().toEqualTypeOf<Api.AgentCommand>()
   expectTypeOf<HarnessRunOptions>().toEqualTypeOf<Api.HarnessRunOptions>()
   expectTypeOf<ContractSettings>().toEqualTypeOf<Omit<Api.Settings, "plugins">>()
-  expectTypeOf<Omit<SessionTab, "kind">>().toEqualTypeOf<Api.Tab>()
+  expectTypeOf<Omit<SessionTab, "kind">>().toEqualTypeOf<Api.SessionTab>()
   expectTypeOf<ImageRef>().toEqualTypeOf<Api.ImageRef>()
   expectTypeOf<ImageData>().toEqualTypeOf<Api.ImageData>()
   expectTypeOf<PrAnnotationData>().toEqualTypeOf<Api.PrAnnotationData>()

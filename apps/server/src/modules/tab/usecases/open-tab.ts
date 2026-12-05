@@ -7,6 +7,7 @@ import { checkWorkingFolder } from "../../session/usecases/check-working-folder.
 import { SessionStore } from "../../session/usecases/session-store.ts"
 import { insertAfter } from "../rules/insert-after.ts"
 import { listTabs } from "./list-tabs.ts"
+import { publishTabEvent } from "./publish-tab-event.ts"
 import { TabStore } from "./tab-store.ts"
 
 export const openTab = (sessionId: string, after?: string) =>
@@ -23,11 +24,13 @@ export const openTab = (sessionId: string, after?: string) =>
     }
     yield* checkWorkingFolder(session)
     if (!(yield* store.find(sessionId))) {
-      yield* store.append({ kind: "session", sessionId, projectPath })
+      const tab = { kind: "session", sessionId, projectPath } as const
+      yield* store.append(tab)
       if (after !== undefined) {
         const order = (yield* store.listByProject(projectPath)).map(tabKey)
         yield* store.setOrder(projectPath, insertAfter(order, sessionId, after))
       }
+      yield* publishTabEvent("tabOpened", tab)
     }
     yield* store.select(projectPath, { kind: "session", sessionId })
     return yield* listTabs(projectPath)

@@ -9,6 +9,6 @@ export const restoreSession = (sessionId: string) =>
     const session = yield* store.findById(sessionId)
     if (!session) return yield* new SessionNotFound({ sessionId })
     yield* store.setArchivedAt(sessionId, null)
-    yield* (yield* SessionFeed).publish(sessionId)
+    yield* (yield* SessionFeed).publishRestored(sessionId)
     return { ...session, archivedAt: null }
   })

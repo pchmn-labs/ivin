@@ -41,9 +41,6 @@ export const createSession = (projectPath: string) =>
       lastImageNumber: 0,
     }
     yield* store.insert(session)
-    yield* (yield* PluginBridge).publish(
-      "sessionCreated",
-      Effect.succeed({ kind: "sessionCreated", session }),
-    )
+    yield* (yield* PluginBridge).publishLife({ kind: "sessionCreated", session })
     return session
   })
