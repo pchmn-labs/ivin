@@ -52,7 +52,12 @@ test("the app's own settings are spread over the sections by subject", () => {
     "worktrees.newSessionFolder",
     "worktrees.removeOnTabClose",
   ])
-  expect(paths("appearance")).toEqual(["window.layout", "sidebar.layout", "transcript.stepLine"])
+  expect(paths("appearance")).toEqual([
+    "window.layout",
+    "sidebar.layout",
+    "transcript.stepLine",
+    "transcript.messageActions",
+  ])
   expect(paths("files")).toEqual(["files.folderIcons"])
 })
 

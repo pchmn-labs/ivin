@@ -137,7 +137,10 @@ test("a running turn's step line shows at all times when the setting says Always
   const server = makeFakeServer()
   server.seedItems("s1", [user("u1"), text("t1", "Looking"), call("c1", "command", "running")])
   server.setUserSettings({
-    settings: { ...defaultSettings, transcript: { stepLine: "always" } },
+    settings: {
+      ...defaultSettings,
+      transcript: { ...defaultSettings.transcript, stepLine: "always" },
+    },
     problem: null,
   })
   await render(view(server, { live: true }))

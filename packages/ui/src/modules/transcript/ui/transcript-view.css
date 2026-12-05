@@ -52,6 +52,72 @@
   padding-bottom: var(--iv-space-1);
 }
 
+.iv-transcript[data-message-actions="floating"] {
+  /* Holds the row under the last message, which hangs below it, clear of the list's bottom fade. */
+  .iv-transcript__footer {
+    min-height: calc(var(--iv-control-xs) + 2 * var(--iv-space-1) + var(--iv-space-2));
+  }
+
+  .iv-transcript__item:has(> .iv-message-actions) {
+    position: relative;
+    isolation: isolate;
+    padding-bottom: var(--iv-space-2);
+  }
+
+  /* Lifted over the next message, which is drawn after it and would cover its row. */
+  .iv-transcript__item:has(> .iv-message-actions):is(:hover, :focus-within) {
+    z-index: 1;
+  }
+
+  /* The answer's line and fill; as much fill under it as left of it, between the line and the text. */
+  .iv-transcript__item:has(> .iv-message-actions[data-role="assistant"]) {
+    padding-bottom: var(--iv-space-3);
+
+    &::before,
+    &::after {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      /* Out into the gap above, for 12px of fill over the text without moving it. */
+      top: calc(var(--iv-space-2) - var(--iv-space-3));
+      bottom: 0;
+      opacity: 0;
+      transition: opacity var(--iv-duration-fast) var(--iv-ease-out);
+    }
+
+    /* On the step line's axis, in the column's side padding. */
+    &::before {
+      left: -12.5px;
+      width: 1px;
+      background: var(--iv-border-strong);
+    }
+
+    &::after {
+      left: -12px;
+      right: 0;
+      border-radius: 0 var(--iv-radius-lg) var(--iv-radius-lg) 0;
+      background: linear-gradient(to right, var(--iv-bg-hover), transparent 70%);
+    }
+
+    &:is(:hover, :focus-within)::before,
+    &:is(:hover, :focus-within)::after {
+      opacity: 1;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      &::before,
+      &::after {
+        transition: none;
+      }
+    }
+  }
+
+  /* The answer's extra room under it, so it does not move when the turn ends. */
+  .iv-transcript__item--turn[data-live] {
+    padding-bottom: calc(var(--iv-space-3) - var(--iv-space-2));
+  }
+}
+
 /* As tall as the folded working folder line it stands for. */
 .iv-transcript__folder-due {
   display: flex;

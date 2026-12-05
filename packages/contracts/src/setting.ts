@@ -13,7 +13,10 @@ export const Settings = Schema.Struct({
   files: Schema.Struct({ folderIcons: Schema.Boolean }),
   window: Schema.Struct({ layout: Schema.Literals(["panels", "plane"]) }),
   sidebar: Schema.Struct({ layout: Schema.Literals(["rail", "strip"]) }),
-  transcript: Schema.Struct({ stepLine: Schema.Literals(["onHover", "always"]) }),
+  transcript: Schema.Struct({
+    stepLine: Schema.Literals(["onHover", "always"]),
+    messageActions: Schema.Literals(["inline", "floating"]),
+  }),
   agents: Schema.Struct({
     stopWhenIdleMinutes: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   }),
@@ -27,7 +30,7 @@ export const defaultSettings: Settings = {
   files: { folderIcons: true },
   window: { layout: "panels" },
   sidebar: { layout: "strip" },
-  transcript: { stepLine: "onHover" },
+  transcript: { stepLine: "onHover", messageActions: "inline" },
   agents: { stopWhenIdleMinutes: 10 },
   updates: { automaticCheck: true, beta: false },
 }
@@ -155,6 +158,16 @@ export const settingSections: ReadonlyArray<SettingSection> = [
         choices: choicesOf(Settings.fields.transcript.fields.stepLine, {
           onHover: "On hover",
           always: "Always",
+        }),
+      },
+      {
+        path: "transcript.messageActions",
+        label: "Row of a message's actions",
+        description:
+          "Copy, pin, quote and the time, shown on hover. In the flow keeps a row of room under each message for it. Floating draws it over the bottom edge of the message, and marks the hovered answer with a line and a fill in its margin.",
+        choices: choicesOf(Settings.fields.transcript.fields.messageActions, {
+          inline: "In the flow",
+          floating: "Floating",
         }),
       },
     ],

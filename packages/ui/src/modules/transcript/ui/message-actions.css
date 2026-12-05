@@ -39,6 +39,39 @@
   color: var(--iv-text);
 }
 
+.iv-transcript[data-message-actions="floating"] {
+  .iv-message-actions {
+    position: absolute;
+    z-index: 1;
+    box-sizing: content-box;
+    margin: 0;
+    padding: var(--iv-space-1);
+    /* The buttons' radius plus the padding, so both corners share a centre. */
+    border-radius: calc(var(--iv-radius-md) + var(--iv-space-1));
+    background: var(--iv-bg-raised);
+    box-shadow:
+      0 0 0 1px var(--iv-border-strong),
+      var(--iv-shadow-overlay);
+  }
+
+  .iv-message-actions__time {
+    padding: 0 var(--iv-space-1) 0 6px;
+  }
+
+  /* Centred on the bubble's bottom edge. */
+  .iv-message-actions[data-role="user"] {
+    right: var(--iv-space-3);
+    bottom: calc(var(--iv-space-2) - (var(--iv-control-xs) + 2 * var(--iv-space-1)) / 2);
+  }
+
+  /* Hangs from the fill, its square corner joining the line in the margin. */
+  .iv-message-actions[data-role="assistant"] {
+    top: 100%;
+    left: -11.5px;
+    border-top-left-radius: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .iv-message-actions {
     transition: none;

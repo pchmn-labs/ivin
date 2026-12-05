@@ -480,6 +480,24 @@ try {
   await window.waitForTimeout(300)
   await shoot("message-actions-dark")
   await window.evaluate(() => document.documentElement.removeAttribute("data-theme"))
+  // Stands for the transcript.messageActions setting, which outlives the run.
+  await window.evaluate(() =>
+    document.querySelector(".iv-transcript")?.setAttribute("data-message-actions", "floating"),
+  )
+  const answer = window.locator('[data-testid="message-actions"]').last().locator("..")
+  await window.getByTestId("transcript").evaluate((list) => (list.scrollTop = list.scrollHeight))
+  await window.waitForTimeout(300)
+  const answerBox = (await answer.boundingBox())!
+  await window.mouse.move(answerBox.x + 40, answerBox.y + answerBox.height - 20)
+  await window.waitForTimeout(300)
+  await shoot("message-actions-floating")
+  await window.evaluate(() => document.documentElement.setAttribute("data-theme", "forest-dark"))
+  await window.waitForTimeout(300)
+  await shoot("message-actions-floating-dark")
+  await window.evaluate(() => {
+    document.documentElement.removeAttribute("data-theme")
+    document.querySelector(".iv-transcript")?.setAttribute("data-message-actions", "inline")
+  })
   await window.mouse.move(0, 400)
   await window.getByRole("link", { name: "Issue #49" }).first().hover()
   await window.getByLabel("The order list crashes on an empty page").waitFor()
