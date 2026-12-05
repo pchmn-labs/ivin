@@ -1,7 +1,8 @@
 import { useAtom } from "@effect/atom-react"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { Icon } from "../../../core/components/icon/icon.tsx"
 import { hoveredImageAtom } from "../atoms/image-viewer.ts"
+import { useInView } from "../hooks/use-in-view.ts"
 import { ImagePreview } from "./image-preview.tsx"
 import "./image-marker.css"
 
@@ -20,6 +21,8 @@ export function ImageMarker({
 }) {
   const [hovered, setHovered] = useAtom(hoveredImageAtom)
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const visible = useInView(button, true)
   const show = (element: HTMLElement) => {
     setAnchor(element)
     setHovered(imageId)
@@ -31,6 +34,7 @@ export function ImageMarker({
   return (
     <>
       <button
+        ref={button}
         type="button"
         className="iv-image-marker"
         data-hot={hovered === imageId || undefined}
@@ -43,7 +47,7 @@ export function ImageMarker({
         onBlur={hide}
       >
         <span className="iv-image-marker__image">
-          {deleted ? <Icon name="image-broken" size={12} /> : <img src={src} alt="" />}
+          {deleted ? <Icon name="image-broken" size={12} /> : visible && <img src={src} alt="" />}
         </span>
         #{number}
       </button>

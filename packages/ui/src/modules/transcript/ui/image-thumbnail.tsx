@@ -13,7 +13,6 @@ export interface ImageThumbnailProps {
   readonly showNumber?: boolean
   readonly current?: boolean
   readonly deleted?: boolean
-  // Loads the image only once the thumbnail scrolls into view, for a list that is not virtual.
   readonly lazy?: boolean
   readonly onOpen: () => void
 }

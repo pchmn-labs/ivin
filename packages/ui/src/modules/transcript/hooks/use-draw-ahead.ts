@@ -1,0 +1,29 @@
+import { useCallback, useRef } from "react"
+
+const AHEAD = "200%"
+
+export function useDrawAhead() {
+  const cleanup = useRef<() => void>(undefined)
+  return useCallback((view: HTMLElement | null) => {
+    cleanup.current?.()
+    cleanup.current = undefined
+    const rows = view?.querySelector(".iv-transcript__rows")
+    if (!view || !rows) return
+    const near = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) entry.target.toggleAttribute("data-near", entry.isIntersecting)
+      },
+      { root: view, rootMargin: `${AHEAD} 0px ${AHEAD} 0px` },
+    )
+    for (const row of rows.children) near.observe(row)
+    const added = new MutationObserver((changes) => {
+      for (const change of changes)
+        for (const node of change.addedNodes) if (node instanceof Element) near.observe(node)
+    })
+    added.observe(rows, { childList: true })
+    cleanup.current = () => {
+      near.disconnect()
+      added.disconnect()
+    }
+  }, [])
+}

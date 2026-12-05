@@ -82,7 +82,7 @@ test("clicking the mark of a loaded message scrolls to it, and the lit mark foll
   await expect.poll(litMark).toBe("question 18")
 })
 
-test("the lit mark stays on the message at the top when an older page loads above it", async () => {
+test("the lit mark stays on the message the reader is on when an older page loads above it", async () => {
   const server = makeFakeServer()
   server.seedItems("s1", turns())
   await openedAfterTabSwitch(server)
@@ -93,12 +93,14 @@ test("the lit mark stays on the message at the top when an older page loads abov
   await vi.waitFor(() => expect(server.callsOf("transcript.getItems")).toBeGreaterThan(pages))
   await expect.element(inTranscript("answer 38")).toBeInTheDocument()
 
-  // The question of the first row still in view: "answer 2t" belongs to "question 2t".
+  // The question of the first row whose top shows or that reaches a third of the view: "answer 2t" belongs to "question 2t".
   const atTop = () => {
-    const top = scroller().getBoundingClientRect().top
-    const row = [...scroller().querySelectorAll("[data-index]")].find(
-      (element) => element.getBoundingClientRect().bottom > top,
-    )
+    const view = scroller().getBoundingClientRect()
+    const line = view.top + view.height / 3
+    const row = [...scroller().querySelectorAll("[data-index]")].find((element) => {
+      const box = element.getBoundingClientRect()
+      return box.bottom > view.top && (box.top >= view.top - 1 || box.bottom > line)
+    })
     return (row as HTMLElement | undefined)?.innerText
       .match(/(?:question|answer) \d+/)?.[0]
       .replace("answer", "question")

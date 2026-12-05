@@ -1,6 +1,6 @@
 # The file tree is headless-tree on TanStack Virtual
 
-The host `Tree`, which the Files tab of the sidebar draws, is built on `@headless-tree/core` and `@headless-tree/react` for focus, selection and the structure of the rows, and on `@tanstack/react-virtual` for the rows in view. The library stays behind the host `Tree`, because plugins import nothing but `@ivin/plugin-api` and `react` ([ADR-0002](0002-design-system-on-base-ui-and-css-custom-properties.md)). The transcript stays on Virtuoso ([ADR-0006](0006-the-transcript-stays-on-virtuoso.md)).
+The host `Tree`, which the Files tab of the sidebar draws, is built on `@headless-tree/core` and `@headless-tree/react` for focus, selection and the structure of the rows, and on `@tanstack/react-virtual` for the rows in view. The library stays behind the host `Tree`, because plugins import nothing but `@ivin/plugin-api` and `react` ([ADR-0002](0002-design-system-on-base-ui-and-css-custom-properties.md)). The transcript does not use a virtual list ([ADR-0026](0026-the-transcript-draws-every-loaded-row-and-the-browser-skips-those-away-from-the-view.md)).
 
 The library's own hotkeys are left out. Each key of the tree is a command bound in the `tree` area, which calls the library's methods, so the user can rebind it ([ADR-0003](0003-keyboard-shortcuts-are-keybindings-to-commands.md)). Typing a name to jump to a row stays in the tree, as a letter is not a keybinding.
 

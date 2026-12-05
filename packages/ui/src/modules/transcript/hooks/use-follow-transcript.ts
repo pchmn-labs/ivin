@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef } from "react"
-import type { VirtuosoHandle } from "react-virtuoso"
 import { lastTurnMessageId, type TranscriptRow } from "../rules/turns.ts"
+import { offsetInView, rowWithId, scrollRowTo, scrollToEnd } from "../adapters/transcript-rows.ts"
 
 const END_SLACK = 2
 // A scroll this long after a key, a touch or a wheel turn is the user's, not a row that changed size.
@@ -16,31 +16,20 @@ const UP_KEYS = new Set(["ArrowUp", "PageUp", "Home"])
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches
 
-const readingPlace = (view: HTMLElement) => {
-  const viewTop = view.getBoundingClientRect().top
-  for (const row of view.querySelectorAll("[data-index]")) {
-    const box = row.getBoundingClientRect()
-    if (box.bottom > viewTop)
-      return { row, top: box.top - viewTop, scrollTop: view.scrollTop, height: view.scrollHeight }
-  }
-  return null
-}
-
 export function useFollowTranscript({
   rows,
   live,
   following,
-  list,
 }: {
   rows: ReadonlyArray<TranscriptRow>
   live: boolean
   following: React.RefObject<boolean>
-  list: React.RefObject<VirtuosoHandle | null>
 }) {
   const scroller = useRef<HTMLElement | null>(null)
   const userAt = useRef(Number.NEGATIVE_INFINITY)
   const scrollbarHeld = useRef(false)
   const lastTop = useRef(0)
+  const lastHeight = useRef(0)
   const frame = useRef(0)
   const glide = useRef({
     end: 0,
@@ -48,7 +37,6 @@ export function useFollowTranscript({
     gap: FIRST_GROWTH_GAP_MS,
     speed: 0,
   })
-  const reading = useRef<ReturnType<typeof readingPlace>>(null)
 
   const stopGlide = () => {
     cancelAnimationFrame(frame.current)
@@ -58,7 +46,6 @@ export function useFollowTranscript({
   const stopFollowing = () => {
     following.current = false
     stopGlide()
-    if (scroller.current) reading.current = readingPlace(scroller.current)
   }
 
   const glideToEnd = (view: HTMLElement) => {
@@ -97,25 +84,25 @@ export function useFollowTranscript({
     frame.current = requestAnimationFrame(step)
   }
 
-  // Virtuoso shifts the view by what a row that starts above it grows, even when it grows below the view.
-  const keepReadingPlace = (view: HTMLElement) => {
-    const place = reading.current
-    if (!place?.row.isConnected) return
-    const shifted = view.scrollTop - place.scrollTop
-    const grown = view.scrollHeight - place.height
-    const moved =
-      place.row.getBoundingClientRect().top - view.getBoundingClientRect().top - place.top
-    // Any other move is the user's, whose scroll event has not come yet.
-    if (shifted === 0 || Math.abs(shifted - grown) >= 1 || Math.abs(moved) < 1) return
-    view.scrollTop += moved
-    reading.current = readingPlace(view)
+  // A row the user brought into view, held where it is until they scroll, as rows around it are drawn.
+  const pinned = useRef<{ find: () => HTMLElement | null; offset: number } | null>(null)
+  const pin = useCallback((find: () => HTMLElement | null) => {
+    const view = scroller.current
+    const row = find()
+    if (view && row) pinned.current = { find, offset: offsetInView(view, row) }
+  }, [])
+  const unpin = () => {
+    pinned.current = null
   }
 
   const settle = () => {
     const view = scroller.current
     if (!view) return
     if (following.current) glideToEnd(view)
-    else keepReadingPlace(view)
+    else if (pinned.current) {
+      const row = pinned.current.find()
+      if (row) scrollRowTo(view, row, pinned.current.offset)
+    }
   }
 
   const onScroll = useCallback(() => {
@@ -124,52 +111,55 @@ export function useFollowTranscript({
     const atEnd = view.scrollHeight - view.clientHeight - view.scrollTop < END_SLACK
     // The glide only moves down, so a move up is the user's or a shorter list.
     const up = view.scrollTop < lastTop.current - 1
+    const shorter = view.scrollHeight < lastHeight.current
     lastTop.current = view.scrollTop
-    const byUser = scrollbarHeld.current || performance.now() - userAt.current < USER_SCROLL_MS
+    lastHeight.current = view.scrollHeight
+    // A find in the page or a script scrolls without a key, a wheel or the scrollbar.
+    const byUser =
+      scrollbarHeld.current || performance.now() - userAt.current < USER_SCROLL_MS || !shorter
     if (atEnd) {
       following.current = true
     } else if (up && byUser) {
       stopFollowing()
     }
-    reading.current = following.current ? null : readingPlace(view)
   }, [])
 
   // The scroll event comes a frame after the wheel; a row growing in between would pull the view back.
   const onWheel = useCallback((event: WheelEvent) => {
     userAt.current = performance.now()
+    unpin()
     if (event.deltaY < 0) stopFollowing()
   }, [])
   // A touch drag scrolls either way; reaching the end again follows again.
   const onTouch = useCallback(() => {
     userAt.current = performance.now()
+    unpin()
     stopFollowing()
   }, [])
   // Like the wheel, a key or a touch must stop following before a growing row pulls the view back.
   const onKeyDown = useCallback((event: KeyboardEvent) => {
     userAt.current = performance.now()
+    unpin()
     if (UP_KEYS.has(event.key) || (event.key === " " && event.shiftKey)) stopFollowing()
   }, [])
   const onPointerDown = useCallback((event: PointerEvent) => {
+    unpin()
     if (event.target === scroller.current) scrollbarHeld.current = true
   }, [])
   const onPointerUp = useCallback(() => {
     scrollbarHeld.current = false
   }, [])
-  // Folding or unfolding never moves the view.
+  // Folding or unfolding never moves the view, which scroll anchoring would do for content added above its anchor.
   const onClick = useCallback((event: MouseEvent) => {
-    if ((event.target as Element).closest("[aria-expanded]")) stopFollowing()
+    const control = (event.target as Element).closest<HTMLElement>("[aria-expanded]")
+    const view = scroller.current
+    if (!control || !view) return
+    stopFollowing()
+    const rowId = control.closest<HTMLElement>("[data-list-row]")?.dataset.listRow
+    if (rowId !== undefined) pin(() => rowWithId(view, rowId))
   }, [])
 
   const resizes = useRef<ResizeObserver | null>(null)
-  const watchedFooter = useRef<Element | null>(null)
-  // The list's height comes from Virtuoso once it has measured the rows; the footer is watched here.
-  const watchFooter = () => {
-    const footer = scroller.current?.querySelector(".iv-transcript__footer")?.parentElement
-    if (!footer || footer === watchedFooter.current) return
-    if (watchedFooter.current) resizes.current?.unobserve(watchedFooter.current)
-    watchedFooter.current = footer
-    resizes.current?.observe(footer, { box: "border-box" })
-  }
   const scrollerRef = useCallback(
     (element: HTMLElement | Window | null) => {
       const previous = scroller.current
@@ -193,8 +183,10 @@ export function useFollowTranscript({
       view.addEventListener("click", onClick)
       window.addEventListener("pointerup", onPointerUp)
       resizes.current = new ResizeObserver(settle)
-      watchedFooter.current = null
-      watchFooter()
+      const content = view.querySelector(".iv-transcript__content")
+      if (content) resizes.current.observe(content)
+      // A transcript opens at its end, not gliding there from its top.
+      if (following.current) scrollToEnd(view)
     },
     [onScroll, onWheel, onTouch, onKeyDown, onPointerDown, onPointerUp, onClick],
   )
@@ -209,13 +201,10 @@ export function useFollowTranscript({
     const wasFollowing = following.current
     following.current = true
     if (wasFollowing) settle()
-    else list.current?.scrollToIndex({ index: "LAST", align: "end" })
-  }, [turn, list])
+    else if (scroller.current) scrollToEnd(scroller.current)
+  }, [turn])
 
-  useLayoutEffect(() => {
-    watchFooter()
-    settle()
-  }, [rows, live])
+  useLayoutEffect(() => settle(), [rows, live])
 
-  return { scrollerRef, totalListHeightChanged: settle }
+  return { scrollerRef, scroller, pin }
 }

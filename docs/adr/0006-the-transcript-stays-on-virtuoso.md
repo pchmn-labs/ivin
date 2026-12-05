@@ -1,5 +1,7 @@
 # The transcript stays on Virtuoso
 
+Superseded by [ADR-0026](0026-the-transcript-draws-every-loaded-row-and-the-browser-skips-those-away-from-the-view.md).
+
 The transcript's virtual list stays on `react-virtuoso`. A spike measured `virtua` as the alternative, because the transcript perf tests (`transcript-view.perf.test.tsx`) measured scrolling at 37.1 fps on CI, under the 45 fps line set in #147. virtua was slower on both tests, and kept the scroll behaviours below only through code of our own.
 
 | On the CI runner, production React with the React Compiler | Virtuoso 4.18 | virtua 0.55 |

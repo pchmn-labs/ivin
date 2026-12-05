@@ -40,7 +40,7 @@ export const toolCall = (position: number): TranscriptItem => ({
 
 export const scroller = () => document.querySelector<HTMLElement>('[data-testid="transcript"]')!
 
-// The browser sends the scroll event once the view has moved, after Virtuoso has seen it.
+// The browser sends the scroll event once the view has moved, after the list's own listeners have seen it.
 export const scrollEvent = () =>
   new Promise<void>((resolve) =>
     scroller().addEventListener("scroll", () => resolve(), { once: true }),
