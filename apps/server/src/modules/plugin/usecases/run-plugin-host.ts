@@ -244,11 +244,12 @@ const blame = (registry: Registry, down: GroupDown) =>
     yield* registry.leaveQuarantine(down.culprit)
     registry.disabled.add(down.culprit)
     yield* keepDisabled(down.culprit)
-    yield* (yield* ServerHalves).set(down.culprit, "disabled")
+    // The reason is logged before the state changes, so whoever sees "disabled" can read why.
     yield* reportPluginFailure(
       down.culprit,
       `Disabled for ${down.cause === "blocked" ? "blocking" : "stopping"} its plugin worker: ${cause}.`,
     )
+    yield* (yield* ServerHalves).set(down.culprit, "disabled")
     return null
   })
 
@@ -372,21 +373,20 @@ const runOnce = (registry: Registry, inbox: Queue.Queue<Work>, timings: PluginHo
           yield* states.set(id, "active")
           return
         }
+        yield* reportPluginFailure(
+          id,
+          outcome._tag === "Some"
+            ? `Its server half failed to activate: ${outcome.value}`
+            : `Disabled for not finishing activating: it did not finish activating within ${seconds(timings.activateLimit)} s`,
+        )
         yield* states.set(id, "failed")
-        if (outcome._tag === "Some") {
-          yield* reportPluginFailure(id, `Its server half failed to activate: ${outcome.value}`)
-          return
-        }
+        if (outcome._tag === "Some") return
         // Still pending in the host: stop it, and keep it off until the user enables it.
         yield* host.deactivate(id).pipe(Effect.timeoutOption(timings.activateLimit))
         yield* served.forget(id)
         registry.disabled.add(id)
         yield* registry.leaveQuarantine(id)
         yield* keepDisabled(id)
-        yield* reportPluginFailure(
-          id,
-          `Disabled for not finishing activating: it did not finish activating within ${seconds(timings.activateLimit)} s`,
-        )
       })
 
     const queueMembers = (group: PluginGroup) =>
@@ -625,8 +625,8 @@ export const runPluginHost = (timings: PluginHostTimings = defaultPluginHostTimi
         registry.idOfFolder.set(folder.name, compiled.id)
       } else if (compiled.kind === "failed") {
         registry.idOfFolder.set(folder.name, compiled.id)
-        yield* states.set(compiled.id, "failed")
         yield* reportPluginFailure(compiled.id, compiled.reason)
+        yield* states.set(compiled.id, "failed")
       }
     }
     let delay = millis(timings.restartDelay)
