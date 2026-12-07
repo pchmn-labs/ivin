@@ -197,16 +197,17 @@ test("the side opens while the pointer is near the transcript's right edge at an
   await render(view(server, true, 400))
   await expect.poll(() => marks().all().length).toBe(10)
   const column = page.getByRole("listbox", { name: "Jump to a message" })
-  const pill = () => getComputedStyle(column.element(), "::before").opacity
+  const opened = () =>
+    getComputedStyle(column.element().querySelector(".iv-message-marks__mark")!).width === "12px"
 
   await page.getByTestId("transcript").hover()
-  await expect.poll(pill).toBe("0")
+  await expect.poll(opened).toBe(false)
   await page.getByTestId("transcript").hover({ position: { x: 380, y: 780 } })
-  await expect.poll(pill).toBe("1")
+  await expect.poll(opened).toBe(true)
   await page.getByTestId("transcript").hover()
-  await expect.poll(pill).toBe("0")
+  await expect.poll(opened).toBe(false)
 
   column.element().focus()
   await userEvent.keyboard("{Shift}")
-  await expect.poll(pill).toBe("1")
+  await expect.poll(opened).toBe(true)
 })
