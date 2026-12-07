@@ -1,6 +1,7 @@
 import type { SearchFieldProps, SearchFieldToggle } from "@ivin/plugin-api/ui"
 import { useId } from "react"
 import { Icon } from "../icon/icon.tsx"
+import "../text-field/text-field.css"
 import "./search-field.css"
 
 export type { SearchFieldProps }
@@ -27,7 +28,7 @@ export function SearchField({
   const invalidId = useId()
   const field = (
     <label
-      className="iv-search-field"
+      className="iv-field iv-field--sm iv-search-field"
       data-size={size}
       data-invalid={invalid !== undefined || undefined}
     >

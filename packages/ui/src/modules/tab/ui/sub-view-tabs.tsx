@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react"
 import { HarnessMark, type MarkName } from "../../../core/components/harness-mark/harness-mark.tsx"
 import { Icon } from "../../../core/components/icon/icon.tsx"
 import { ContextMenu } from "../../../core/components/menu/menu.tsx"
+import { TextField } from "../../../core/components/text-field/text-field.tsx"
 import {
   openWithDefaultApp,
   desktopPlatform,
@@ -106,9 +107,10 @@ function SubViewTab({
             <span className="iv-sub-view-card__icon" aria-hidden>
               {icon}
             </span>
-            <input
+            <TextField
+              size="sm"
               className="iv-sub-view-card__rename"
-              aria-label={`Name of ${title}`}
+              label={`Name of ${title}`}
               value={draft}
               autoFocus
               spellCheck={false}

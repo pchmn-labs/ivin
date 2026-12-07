@@ -167,22 +167,7 @@
 
 .iv-tree__field {
   flex: 1;
-  min-width: 0;
-  height: 20px;
-  box-sizing: border-box;
   margin-left: -5px;
-  padding: 0 var(--iv-space-1);
-  border: 1px solid var(--iv-focus-ring);
-  border-radius: var(--iv-radius-sm);
-  background: var(--iv-bg-subtle);
-  color: var(--iv-text);
-  font: inherit;
-  outline: none;
-  user-select: text;
-}
-
-.iv-tree__field[aria-invalid="true"] {
-  border-color: var(--iv-danger);
 }
 
 .iv-tree__footer {

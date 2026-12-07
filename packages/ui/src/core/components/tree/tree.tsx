@@ -26,6 +26,7 @@ import { fileIconOf } from "../../../modules/plugin/rules/file-icon.ts"
 import { settingsAtom } from "../../../modules/setting/atoms/settings.ts"
 import { Icon } from "../icon/icon.tsx"
 import { ContextMenu } from "../menu/menu.tsx"
+import { TextField } from "../text-field/text-field.tsx"
 import "./tree.css"
 
 export type { TreeEdit, TreeProps, TreeRow }
@@ -84,14 +85,14 @@ function NameField({ edit }: { edit: TreeEdit }) {
     input.setSelectionRange(start, end)
   }, [edit.id])
   return (
-    <input
+    <TextField
       ref={field}
+      size="xs"
       className="iv-tree__field"
       defaultValue={edit.initial}
-      aria-label={edit.label}
+      label={edit.label}
       aria-invalid={edit.invalid}
       spellCheck={false}
-      autoComplete="off"
       onChange={(event) => edit.onChange(event.target.value)}
       onKeyDown={(event) => {
         // The tree's keys and the window's keybindings stay out of the field.

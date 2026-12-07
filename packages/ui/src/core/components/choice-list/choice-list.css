@@ -82,11 +82,6 @@
   min-width: 0;
 }
 
-.iv-choice-list__field .iv-field--input {
-  height: var(--iv-control-sm);
-  font-size: var(--iv-text-sm);
-}
-
 .iv-choice-list__hint {
   margin-left: auto;
   padding-left: var(--iv-space-2);

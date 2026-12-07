@@ -183,6 +183,7 @@ export function ChoiceList({
                   onClick={(event) => event.stopPropagation()}
                 >
                   <TextField
+                    size="sm"
                     label={other.label}
                     value={other.text}
                     placeholder={other.placeholder}

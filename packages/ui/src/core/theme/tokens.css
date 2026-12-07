@@ -149,6 +149,7 @@
   --iv-danger: #f0644a;
   --iv-danger-subtle: rgba(229, 83, 59, 0.14);
   --iv-focus-ring: #a9d9a0;
+  --iv-field-focus-border: color-mix(in srgb, var(--iv-focus-ring) 45%, var(--iv-border-strong));
   --iv-backdrop: rgba(5, 10, 8, 0.5);
   --iv-shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
   --iv-project-hue-0: #8fbf98;

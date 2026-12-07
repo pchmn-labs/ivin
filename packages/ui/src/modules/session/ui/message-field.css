@@ -13,7 +13,7 @@
 }
 
 .iv-message-field:focus-within {
-  border-color: color-mix(in srgb, var(--iv-focus-ring) 45%, var(--iv-border-strong));
+  border-color: var(--iv-field-focus-border);
 }
 
 .iv-message-field[data-dragging] {
