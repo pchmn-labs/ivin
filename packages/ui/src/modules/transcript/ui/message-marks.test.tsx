@@ -191,28 +191,23 @@ test("the column shows from the session's second user message", async () => {
   await expect.poll(() => marks().all().length).toBe(2)
 })
 
-test("in a transcript narrower than 960px the column hides until the pointer or the focus is on it", async () => {
+test("the side opens while the pointer is near the transcript's right edge at any height, or the keyboard focus is in it", async () => {
   const server = makeFakeServer()
   server.seedItems("s1", turns(10))
-  await render(view(server, true, 700))
+  await render(view(server, true, 400))
   await expect.poll(() => marks().all().length).toBe(10)
-  const opacity = () => getComputedStyle(page.getByTestId("transcript-side").element()).opacity
+  const column = page.getByRole("listbox", { name: "Jump to a message" })
+  const opened = () =>
+    getComputedStyle(column.element().querySelector(".iv-message-marks__mark")!).width === "12px"
 
   await page.getByTestId("transcript").hover()
-  await expect.poll(opacity).toBe("0")
-  await page.getByRole("listbox", { name: "Jump to a message" }).hover()
-  await expect.poll(opacity).toBe("1")
+  await expect.poll(opened).toBe(false)
+  await page.getByTestId("transcript").hover({ position: { x: 380, y: 780 } })
+  await expect.poll(opened).toBe(true)
   await page.getByTestId("transcript").hover()
-  await expect.poll(opacity).toBe("0")
-  page.getByRole("listbox", { name: "Jump to a message" }).element().focus()
-  await expect.poll(opacity).toBe("1")
-})
+  await expect.poll(opened).toBe(false)
 
-test("in a transcript of 960px or more the column stays in view", async () => {
-  const server = makeFakeServer()
-  server.seedItems("s1", turns(10))
-  await render(view(server, true, 960))
-  await expect.poll(() => marks().all().length).toBe(10)
-
-  expect(getComputedStyle(page.getByTestId("transcript-side").element()).opacity).toBe("1")
+  column.element().focus()
+  await userEvent.keyboard("{Shift}")
+  await expect.poll(opened).toBe(true)
 })

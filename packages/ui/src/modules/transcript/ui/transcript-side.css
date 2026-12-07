@@ -1,0 +1,147 @@
+/* The buttons and the marks share a 24px lane centred in the gutter right of the messages, its pill 8px off the edge at least. */
+.iv-transcript-side {
+  --iv-side-center: calc(
+    ((100cqw - min(100cqw, var(--iv-content-width))) / 2 + var(--iv-space-6)) / 2
+  );
+  --iv-side-pad: calc(var(--iv-space-1) * 1.5);
+  --iv-side-lane: max(
+    calc(var(--iv-space-2) + var(--iv-side-pad)),
+    calc(var(--iv-side-center) - var(--iv-control-sm) / 2)
+  );
+  /* At rest the dots sit on the centre even where the lane is held off it. */
+  --iv-side-rest-shift: calc(
+    var(--iv-side-lane) + var(--iv-control-sm) / 2 - var(--iv-side-center)
+  );
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: var(--iv-space-8);
+  width: calc(2 * var(--iv-side-center));
+  min-width: calc(var(--iv-side-lane) + var(--iv-control-sm) + var(--iv-side-pad));
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+
+.iv-session-actions,
+.iv-message-marks__column {
+  transition: transform var(--iv-duration-base) var(--iv-ease-out);
+}
+
+.iv-session-actions::before,
+.iv-message-marks__column::before {
+  content: "";
+  position: absolute;
+  border: 1px solid color-mix(in srgb, var(--iv-border-strong) 80%, transparent);
+  border-radius: calc(var(--iv-radius-lg) + var(--iv-space-half));
+  background: color-mix(in srgb, var(--iv-bg-raised) 58%, transparent);
+  box-shadow: var(--iv-shadow-overlay);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5);
+  backdrop-filter: blur(14px) saturate(1.5);
+  pointer-events: none;
+  transition: opacity var(--iv-duration-base) var(--iv-ease-out);
+}
+
+.iv-session-actions::before {
+  inset: calc(-1 * var(--iv-space-1)) calc(-1 * var(--iv-side-pad));
+}
+
+.iv-message-marks__column::before {
+  inset: calc(-1 * (var(--iv-space-2) + var(--iv-space-half))) calc(-1 * var(--iv-side-pad));
+  /* The pill is the column's hit area, so a pointer on a resting dot is still on it once the pill slides in. */
+  pointer-events: auto;
+}
+
+/* A transcript this wide keeps the marks clear of the text, so they need no ground behind them. */
+@container iv-transcript (min-width: 1000px) {
+  .iv-message-marks__column::before {
+    border-color: transparent;
+    background: none;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+.iv-message-marks__column:focus-visible {
+  outline: none;
+}
+
+.iv-message-marks__column:focus-visible::before {
+  outline: 2px solid var(--iv-focus-ring);
+}
+
+.iv-session-actions .iv-button > * {
+  transition:
+    opacity var(--iv-duration-base) var(--iv-ease-out),
+    transform var(--iv-duration-base) var(--iv-ease-out);
+}
+
+.iv-session-actions .iv-button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: var(--iv-space-1);
+  height: var(--iv-space-1);
+  margin: auto;
+  border-radius: var(--iv-radius-pill);
+  background: color-mix(in srgb, var(--iv-text) 30%, transparent);
+  opacity: 0;
+  transform: scale(2.5);
+  transition:
+    opacity var(--iv-duration-base) var(--iv-ease-out),
+    transform var(--iv-duration-base) var(--iv-ease-out);
+}
+
+.iv-session-actions .iv-button[aria-pressed="true"]::after {
+  background: var(--iv-accent);
+}
+
+.iv-transcript-side:not([data-revealed], :has(:focus-visible), :has(.iv-message-marks__failure)) {
+  & .iv-session-actions,
+  & .iv-message-marks__column {
+    transform: translateX(var(--iv-side-rest-shift));
+  }
+
+  & .iv-session-actions::before,
+  & .iv-message-marks__column::before {
+    opacity: 0;
+  }
+
+  & .iv-session-actions .iv-button {
+    background: transparent;
+  }
+
+  & .iv-session-actions .iv-button > * {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+
+  & .iv-session-actions .iv-button::after {
+    opacity: 1;
+    transform: none;
+  }
+
+  & .iv-message-marks__mark {
+    width: var(--iv-space-1);
+    height: var(--iv-space-1);
+    opacity: 0.6;
+    transform: none;
+  }
+
+  & .iv-message-marks__cell[data-lit] .iv-message-marks__mark {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iv-session-actions,
+  .iv-message-marks__column {
+    transition: none;
+  }
+
+  .iv-session-actions .iv-button > *,
+  .iv-session-actions .iv-button::after {
+    transition-property: opacity;
+  }
+}

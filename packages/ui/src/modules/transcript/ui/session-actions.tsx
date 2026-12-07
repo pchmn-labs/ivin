@@ -8,6 +8,7 @@ import { useKeyHint } from "../../keybinding/hooks/use-key-hint.ts"
 import { sessionActionsAtom } from "../../plugin/atoms/contributions.ts"
 import { viewLaunchersAtom } from "../../view/atoms/view-launchers.ts"
 import "./session-actions.css"
+import { TranscriptSide } from "./transcript-side.tsx"
 
 interface Entry {
   readonly key: string
@@ -81,9 +82,9 @@ function ActionButton({
 export function BlankSessionActions({ sessionId }: { sessionId: string }) {
   return (
     <div className="iv-blank-side">
-      <div className="iv-transcript-side">
+      <TranscriptSide>
         <SessionActions sessionId={sessionId} />
-      </div>
+      </TranscriptSide>
     </div>
   )
 }
