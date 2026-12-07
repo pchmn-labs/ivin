@@ -16,7 +16,6 @@ export function WebPage({ url, pageKey, onStateChange, ref }: WebPageProps) {
   const element = useRef<HTMLDivElement>(null)
   const state = useWebPageState(key)
   const failure = state?.failure ?? null
-  const { image } = useWebPageFrame(key, element, bridge !== null && failure === null)
 
   useEffect(() => holdWebPage(key, pageKey !== undefined), [key, pageKey])
   const loaded = useRef<{ key: string; url: string } | null>(null)
@@ -28,6 +27,8 @@ export function WebPage({ url, pageKey, onStateChange, ref }: WebPageProps) {
     else if (isWebLink(url)) bridge.navigate(key, url)
     loaded.current = { key, url }
   }, [bridge, key, url])
+  // After the open above: the desktop app drops the bounds of a page it has not created yet.
+  const { image } = useWebPageFrame(key, element, bridge !== null && failure === null)
 
   useImperativeHandle(
     ref,

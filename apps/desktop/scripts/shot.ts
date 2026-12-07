@@ -9,6 +9,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs"
+import { createServer } from "node:http"
 import { basename, dirname, join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
 import { makeTempDir } from "../e2e/launch-app.ts"
@@ -603,6 +604,29 @@ try {
   await window.getByTestId("session-card").getByText("Closes #7, #8 · Mentions #9").click()
   await window.waitForTimeout(300)
   await shoot("tab-pr-card-issues")
+  const site = createServer((_request, response) => {
+    response.writeHead(200, { "content-type": "text/html" })
+    response.end(
+      `<!doctype html><title>Pull request #12</title><body style="font:15px system-ui;margin:32px"><h1>Count the files</h1><p>A page served on localhost, opened in the browser view.</p><a href="/next" target="_blank">A link to a new tab</a></body>`,
+    )
+  })
+  await new Promise<void>((done) => site.listen(0, "127.0.0.1", done))
+  await window.keyboard.press("Escape")
+  await window.mouse.move(600, 500)
+  await window.getByTestId("session-card").waitFor({ state: "hidden" })
+  const { port } = site.address() as { port: number }
+  await window.evaluate((url) => void window.open(url), `http://127.0.0.1:${port}/pull/12`)
+  await window.getByRole("tab", { name: "Pull request #12" }).waitFor()
+  await window.waitForTimeout(800)
+  // The page is a view of its own over the window, which a capture of the window leaves out; under
+  // a menu, the window draws a capture of it in its place.
+  await window.getByRole("tab", { name: "Pull request #12" }).click({ button: "right" })
+  await window.getByRole("menuitem", { name: "Dialog" }).waitFor()
+  await window.locator(".iv-web-page__capture").waitFor()
+  await window.waitForTimeout(300)
+  await shoot("browser-view-menu")
+  await window.getByRole("menuitem", { name: "Close", exact: true }).click()
+  site.close()
   await window.mouse.move(0, 400)
   await prTab.click()
   await window.getByTestId("question-sheet").waitFor()

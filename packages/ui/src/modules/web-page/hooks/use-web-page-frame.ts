@@ -65,7 +65,7 @@ export function useWebPageFrame(
       const target = element.current
       if (target === null) return
       const box = boxOf(target)
-      if (document.hidden || isEmptyBox(box) || !target.checkVisibility()) return send(null)
+      if (isEmptyBox(box) || !target.checkVisibility()) return send(null)
       if (isPageCovered(box, overlayBoxes(target))) {
         if (mode === "live") freeze()
         return
