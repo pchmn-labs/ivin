@@ -1,5 +1,6 @@
+import { PreviewCard } from "@base-ui/react/preview-card"
 import type { UserMessageEntry } from "@ivin/contracts/transcript"
-import { memo, useCallback, useId, useMemo, useRef, useState } from "react"
+import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
 import { KeyHints } from "../../../core/components/key-hints/key-hints.tsx"
 import { markCount, markOf, messageAt, plainText } from "../rules/message-marks.ts"
@@ -45,6 +46,15 @@ export function MessageMarks({
   const loading = messages.findIndex((message) => message.id === loadingId)
   const active = hovered ?? keyed
   const activeMark = active === null ? null : markOf(active, count, marks)
+  // The card keeps the last message and mark while it fades out.
+  const [shown, setShown] = useState<number | null>(null)
+  if (active !== null && active !== shown) setShown(active)
+  const shownMessage = shown === null ? undefined : messages[shown]
+  const shownMark = shown === null ? null : markOf(shown, count, marks)
+  const [anchor, setAnchor] = useState<Element | null>(null)
+  useLayoutEffect(() => {
+    setAnchor(shownMark === null ? null : (column.current?.children[shownMark] ?? null))
+  }, [shownMark, marks])
 
   const messageUnder = (clientY: number) => {
     const box = column.current!.getBoundingClientRect()
@@ -90,19 +100,19 @@ export function MessageMarks({
               lit={lit !== -1 && markOf(lit, count, marks) === at}
               near={distance !== null && distance <= 2 ? distance : undefined}
               loading={loading !== -1 && markOf(loading, count, marks) === at}
-              card={
-                at === activeMark && !failed ? (
-                  <MarkCard
-                    message={messages[active!]!}
-                    below={at < marks / 2}
-                    byKeyboard={hovered === null}
-                  />
-                ) : null
-              }
             />
           )
         })}
       </div>
+      {anchor !== null && shownMessage !== undefined && (
+        <MarkCard
+          open={activeMark !== null && !failed}
+          anchor={anchor}
+          message={shownMessage}
+          below={shownMark! < marks / 2}
+          byKeyboard={hovered === null}
+        />
+      )}
       {failed && (
         <div className="iv-message-marks__failure">
           <ErrorMessage message="The message could not be loaded." onRetry={onRetry} />
@@ -118,14 +128,12 @@ const Mark = memo(function Mark({
   lit,
   near,
   loading,
-  card,
 }: {
   id: string
   label: string
   lit: boolean
   near: number | undefined
   loading: boolean
-  card: React.ReactNode
 }) {
   return (
     <div
@@ -139,41 +147,60 @@ const Mark = memo(function Mark({
       data-loading={loading || undefined}
     >
       <span className="iv-message-marks__mark" />
-      {card}
     </div>
   )
 })
 
+// One card for the column, which moves to the hovered mark instead of reappearing there.
 function MarkCard({
+  open,
+  anchor,
   message,
   below,
   byKeyboard,
 }: {
+  open: boolean
+  anchor: Element
   message: UserMessageEntry
   below: boolean
   byKeyboard: boolean
 }) {
   return (
-    <div
-      className="iv-message-marks__card"
-      data-side={below ? "below" : "above"}
-      data-testid="message-card"
-      aria-hidden="true"
-    >
-      <p className="iv-message-marks__bubble">{plainText(message.text)}</p>
-      {message.lastAgentMessage === null ? (
-        <p className="iv-message-marks__none">No answer yet</p>
-      ) : (
-        <p className="iv-message-marks__answer">{plainText(message.lastAgentMessage)}</p>
-      )}
-      {byKeyboard && (
-        <KeyHints
-          hints={[
-            { key: "↵", label: "Jump" },
-            { key: "Esc", label: "Close" },
-          ]}
-        />
-      )}
-    </div>
+    <PreviewCard.Root open={open}>
+      <PreviewCard.Portal>
+        <PreviewCard.Positioner
+          className="iv-message-marks__positioner"
+          data-keyboard={byKeyboard || undefined}
+          anchor={anchor}
+          side="left"
+          sideOffset={4}
+          // Toward the column's middle, so the card never leaves the transcript.
+          align={below ? "start" : "end"}
+          alignOffset={-20}
+          collisionPadding={8}
+        >
+          <PreviewCard.Popup
+            className="iv-message-marks__card"
+            data-testid="message-card"
+            aria-hidden="true"
+          >
+            <p className="iv-message-marks__bubble">{plainText(message.text)}</p>
+            {message.lastAgentMessage === null ? (
+              <p className="iv-message-marks__none">No answer yet</p>
+            ) : (
+              <p className="iv-message-marks__answer">{plainText(message.lastAgentMessage)}</p>
+            )}
+            {byKeyboard && (
+              <KeyHints
+                hints={[
+                  { key: "↵", label: "Jump" },
+                  { key: "Esc", label: "Close" },
+                ]}
+              />
+            )}
+          </PreviewCard.Popup>
+        </PreviewCard.Positioner>
+      </PreviewCard.Portal>
+    </PreviewCard.Root>
   )
 }

@@ -77,13 +77,22 @@
   }
 }
 
-.iv-message-marks__card {
-  position: absolute;
-  right: calc(100% + var(--iv-space-1));
+.iv-message-marks__positioner {
   z-index: 1;
+  transition:
+    top var(--iv-duration-base) var(--iv-ease-out),
+    left var(--iv-duration-base) var(--iv-ease-out);
+}
+
+.iv-message-marks__positioner[data-keyboard] {
+  transition: none;
+}
+
+.iv-message-marks__card {
   display: flex;
   flex-direction: column;
   gap: var(--iv-space-2);
+  box-sizing: border-box;
   width: 320px;
   padding: var(--iv-space-3);
   border: 1px solid var(--iv-border-strong);
@@ -94,24 +103,16 @@
   font-size: var(--iv-text-sm);
   line-height: 19px;
   pointer-events: none;
-  transform-origin: right center;
-  animation: iv-message-card-in var(--iv-duration-fast) var(--iv-ease-out);
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity var(--iv-duration-fast) var(--iv-ease-out),
+    transform var(--iv-duration-fast) var(--iv-ease-out);
 }
 
-/* Toward the column's middle, so the card never leaves the transcript. */
-.iv-message-marks__card[data-side="below"] {
-  top: calc(-1 * var(--iv-space-5));
-}
-
-.iv-message-marks__card[data-side="above"] {
-  bottom: calc(-1 * var(--iv-space-5));
-}
-
-@keyframes iv-message-card-in {
-  from {
-    opacity: 0;
-    transform: translateX(4px) scale(0.98);
-  }
+.iv-message-marks__card[data-starting-style],
+.iv-message-marks__card[data-ending-style] {
+  opacity: 0;
+  transform: translateX(4px) scale(0.98);
 }
 
 .iv-message-marks__card p {
@@ -186,8 +187,17 @@
 @media (prefers-reduced-motion: reduce) {
   .iv-message-marks,
   .iv-message-marks__mark,
-  .iv-message-marks__card {
+  .iv-message-marks__positioner {
     transition: none;
     animation: none;
+  }
+
+  .iv-message-marks__card {
+    transition: opacity var(--iv-duration-fast) var(--iv-ease-out);
+  }
+
+  .iv-message-marks__card[data-starting-style],
+  .iv-message-marks__card[data-ending-style] {
+    transform: none;
   }
 }
