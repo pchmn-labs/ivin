@@ -87,8 +87,8 @@
   }
 
   .iv-transcript__item:has(> .iv-message-actions[data-role="user"]) {
-    /* 16px between the bubble and an answer's fill on either side. */
-    padding: var(--iv-space-3) 0 14px;
+    /* Half the floating row below, so the row centred on the bubble's edge stays inside; 16px from an answer's fill either side. */
+    padding: var(--iv-space-3) 0 calc((var(--iv-control-xs) + 2 * var(--iv-space-1)) / 2);
   }
 
   /* Lifted over the next message, which is drawn after it and would cover its row. */
@@ -98,7 +98,6 @@
 
   /* The answer's line and fill; past the 24px lines, 6px above and 8px below read as the 12px left of the text. */
   .iv-transcript__item:has(> .iv-message-actions[data-role="assistant"]) {
-    --iv-answer-fill-bottom: 8px;
     padding-bottom: var(--iv-space-3);
 
     &::before,
@@ -107,7 +106,7 @@
       position: absolute;
       z-index: -1;
       top: calc(var(--iv-space-2) - 6px);
-      bottom: calc(var(--iv-space-3) - var(--iv-answer-fill-bottom));
+      bottom: calc(var(--iv-space-3) - var(--iv-space-2));
       opacity: 0;
       transition: opacity var(--iv-duration-fast) var(--iv-ease-out);
     }
