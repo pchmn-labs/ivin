@@ -4,9 +4,20 @@ import { isRecord } from "./is-record.ts"
 // `#45`, not inside a word, an HTML entity (`&#38;`), a URL's fragment or `##`.
 export const ISSUE_REFERENCE = /(?<![\w&/#])#[1-9]\d{0,8}\b/
 
+// Nothing after the number but sentence punctuation, so `/files` or `#issuecomment-…` stay links.
+export const ISSUE_URL =
+  /(?<![\w/.])(?:https?:\/\/(?:www\.)?|www\.)github\.com\/[\w.-]+\/[\w.-]+\/(?:issues|pull)\/[1-9]\d{0,8}(?![\w/#?=&%-]|\.\w)/i
+
 export const referenceNumber = (text: string): number | null => {
   const number = Number(text.slice(1))
   return Number.isSafeInteger(number) && number > 0 ? number : null
+}
+
+// The number of `#45`, or the URL.
+export const referenceTarget = (text: string): number | string | null => {
+  if (text.startsWith("#")) return referenceNumber(text)
+  const url = /^https?:\/\//i.test(text) ? text : `https://${text}`
+  return URL.canParse(url) ? url : null
 }
 
 export type ReferenceState = "open" | "draft" | "merged" | "closed" | "completed" | "not_planned"
@@ -61,11 +72,13 @@ export const readIssueReference = (output: string, repo: string): IssueReference
     return null
   }
   if (typeof issue.html_url !== "string") return null
+  // GitHub's own casing, where a URL written by hand may differ.
+  const named = /^https:\/\/github\.com\/([^/]+\/[^/]+)\//.exec(issue.html_url)?.[1] ?? repo
   const pr = issue.pull_request !== undefined && issue.pull_request !== null
   const updatedAt = typeof issue.updated_at === "string" ? Date.parse(issue.updated_at) : NaN
   return {
     url: issue.html_url,
-    repo,
+    repo: named,
     number: issue.number,
     kind: pr ? "pr" : "issue",
     state: stateOf(issue, pr),
@@ -97,12 +110,16 @@ const PR_LOOK: Partial<Record<ReferenceState, Look>> = {
   closed: { icon: "git-pull-request-closed", tone: "hue-4", label: "Closed" },
 }
 
-export const referenceChip = (reference: IssueReference): ReferenceChipProps => {
+export type FoundReference = IssueReference & { readonly otherRepository: boolean }
+
+export const referenceChip = (reference: FoundReference): ReferenceChipProps => {
   const look = (reference.kind === "pr" ? PR_LOOK : ISSUE_LOOK)[reference.state] ?? ISSUE_LOOK.open!
   return {
     icon: look.icon,
     tone: look.tone,
-    label: `${reference.kind === "pr" ? "PR" : "Issue"} #${reference.number}`,
+    label: reference.otherRepository
+      ? `${reference.repo}#${reference.number}`
+      : `${reference.kind === "pr" ? "PR" : "Issue"} #${reference.number}`,
     href: reference.url,
     card: {
       source: `${reference.repo} · #${reference.number}`,

@@ -22,13 +22,13 @@ const reference: IssueReference = {
 
 type Answer = Awaited<ReturnType<ReturnType<UiHost["useRunServerCommand"]>>>
 
-const mount = async (sessionId: string, answer: Answer) => {
+const mount = async (sessionId: string, answer: Answer, text = "#45") => {
   const run = vi.fn().mockResolvedValue(answer)
   const host: UiHost = { ...testUiHost, useRunServerCommand: () => run }
   await render(
     <UiHostProvider host={host}>
       <p data-testid="text">
-        see <IssueReferenceChip text="#45" sessionId={sessionId} />
+        see <IssueReferenceChip text={text} sessionId={sessionId} fallback={text} />
       </p>
     </UiHostProvider>,
   )
@@ -42,6 +42,21 @@ test("a number the repository has becomes a chip that links to it and previews i
   expect(run).toHaveBeenCalledWith("github.reference", { sessionId: "s1", number: 45 })
   await chip.hover()
   await expect.element(page.getByText("Transcript ideas still to consider")).toBeVisible()
+})
+
+test("a URL of another repository is looked up by URL and labelled with its repository", async () => {
+  const run = await mount(
+    "s4",
+    { value: { ...reference, otherRepository: true } },
+    "https://github.com/acme/widgets/issues/45",
+  )
+  await expect
+    .element(page.getByRole("link", { name: "acme/widgets#45" }))
+    .toHaveAttribute("href", reference.url)
+  expect(run).toHaveBeenCalledWith("github.reference", {
+    sessionId: "s4",
+    url: "https://github.com/acme/widgets/issues/45",
+  })
 })
 
 test("a number the repository does not have, or a failed lookup, stays as text", async () => {

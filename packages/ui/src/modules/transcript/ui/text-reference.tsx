@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react"
-import { Suspense, createContext, useContext, type ComponentType } from "react"
+import { Suspense, createContext, useContext, type ComponentType, type ReactNode } from "react"
 import type { TextReferenceProps } from "@ivin/plugin-api/ui"
 import { ContributionBoundary, useReportPluginError } from "../../../app/slot-renderer.tsx"
 import { textReferencePatternsAtom, textReferencesAtom } from "../../plugin/atoms/contributions.ts"
@@ -9,19 +9,21 @@ function TextReference({
   sessionId,
   index,
   text,
+  fallback = text,
 }: {
   sessionId: string
   index: number
   text: string
+  fallback?: ReactNode
 }) {
   const reference = useAtomValue(textReferencesAtom)[index]
   const onError = useReportPluginError(reference?.pluginId ?? "", "text reference")
-  if (reference === undefined) return text
+  if (reference === undefined) return fallback
   const Component = reference.component as ComponentType<TextReferenceProps>
   return (
-    <ContributionBoundary pluginId={reference.pluginId} fallback={text} onError={onError}>
-      <Suspense fallback={text}>
-        <Component text={text} sessionId={sessionId} />
+    <ContributionBoundary pluginId={reference.pluginId} fallback={fallback} onError={onError}>
+      <Suspense fallback={fallback}>
+        <Component text={text} sessionId={sessionId} fallback={fallback} />
       </Suspense>
     </ContributionBoundary>
   )
@@ -29,8 +31,23 @@ function TextReference({
 
 export const ReferenceSession = createContext("")
 
-export function MarkdownTextReference({ index, text }: { index: number; text: string }) {
-  return <TextReference sessionId={useContext(ReferenceSession)} index={index} text={text} />
+export function MarkdownTextReference({
+  index,
+  text,
+  fallback,
+}: {
+  index: number
+  text: string
+  fallback?: ReactNode
+}) {
+  return (
+    <TextReference
+      sessionId={useContext(ReferenceSession)}
+      index={index}
+      text={text}
+      {...(fallback !== undefined && { fallback })}
+    />
+  )
 }
 
 export function ReferencedText({ sessionId, text }: { sessionId: string; text: string }) {

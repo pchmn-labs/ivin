@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { ISSUE_REFERENCE, plainExcerpt, readIssueReference } from "./issue-reference.ts"
+import { ISSUE_REFERENCE, ISSUE_URL, plainExcerpt, readIssueReference } from "./issue-reference.ts"
 
 const matches = (text: string) => text.match(new RegExp(ISSUE_REFERENCE.source, "g")) ?? []
 
@@ -10,6 +10,30 @@ describe("ISSUE_REFERENCE", () => {
 
   it("leaves a number inside a word, an entity, a URL fragment or a heading mark", () => {
     expect(matches("a#4 &#38; https://x.dev/#5 ##6 #0 #12ab")).toEqual([])
+  })
+})
+
+describe("ISSUE_URL", () => {
+  const urls = (text: string) => text.match(new RegExp(ISSUE_URL.source, "gi")) ?? []
+
+  it("finds an issue or pull request URL, before sentence punctuation", () => {
+    expect(
+      urls(
+        "see https://github.com/acme/widgets/issues/45. and (http://www.github.com/a/b/pull/7) www.github.com/a/b/issues/8",
+      ),
+    ).toEqual([
+      "https://github.com/acme/widgets/issues/45",
+      "http://www.github.com/a/b/pull/7",
+      "www.github.com/a/b/issues/8",
+    ])
+  })
+
+  it("leaves a URL with more after the number", () => {
+    expect(
+      urls(
+        "https://github.com/a/b/pull/7/files https://github.com/a/b/issues/8#issuecomment-1 https://github.com/a/b/issues/9?x=1 https://github.com/a/b/issues/10.md",
+      ),
+    ).toEqual([])
   })
 })
 

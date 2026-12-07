@@ -711,6 +711,33 @@ test("a reference to a number runs gh once while its answer is cached, for every
   expect(plugin.calls.filter((c) => c.args[0] === "api")).toHaveLength(1)
 })
 
+test("a pull request URL is read from its own repository and says whether it is the session's", async () => {
+  const pull = (repo: string, number: number) =>
+    JSON.stringify({
+      number,
+      title: "Fix it",
+      html_url: `https://github.com/${repo}/pull/${number}`,
+      state: "open",
+      pull_request: {},
+    })
+  const plugin = await referenceSession([
+    ["gh api repos/pchmn-labs/ivin/issues/7", pull("pchmn-labs/ivin", 7)],
+    ["gh api repos/acme/widgets/issues/3", pull("acme/widgets", 3)],
+  ])
+  expect(
+    await plugin.runCommand("github.reference", {
+      sessionId: "s1",
+      url: "https://github.com/pchmn-labs/ivin/pull/7",
+    }),
+  ).toMatchObject({ kind: "pr", number: 7, otherRepository: false })
+  expect(
+    await plugin.runCommand("github.reference", {
+      sessionId: "s1",
+      url: "https://github.com/Acme/Widgets/pull/3",
+    }),
+  ).toMatchObject({ kind: "pr", repo: "acme/widgets", otherRepository: true })
+})
+
 test("a number the repository does not have is null, and cached too", async () => {
   const plugin = await referenceSession([
     ["gh api", { exitCode: 1, stderr: "gh: Not Found (HTTP 404)" }],

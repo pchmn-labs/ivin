@@ -5,6 +5,7 @@ import {
   useRef,
   type ComponentProps,
   type ComponentType,
+  type ReactNode,
 } from "react"
 import ReactMarkdown, { type Components, type ExtraProps, type UrlTransform } from "react-markdown"
 import remarkGfm from "remark-gfm"
@@ -26,8 +27,12 @@ export interface MarkdownLinkRendering {
 
 export interface MarkdownTextReferences {
   readonly patterns: ReadonlyArray<RegExp>
-  // Draws a match of `patterns[index]`.
-  readonly component: ComponentType<{ readonly index: number; readonly text: string }>
+  // Draws a match of `patterns[index]`; `fallback` is the link a bare URL was.
+  readonly component: ComponentType<{
+    readonly index: number
+    readonly text: string
+    readonly fallback?: ReactNode
+  }>
 }
 
 interface BlockProps {
@@ -64,6 +69,11 @@ const blockComponents: Components = { pre: MarkdownCode, table: MarkdownTable }
 
 type SpanComponent = ComponentType<ComponentProps<"span"> & ExtraProps>
 
+type HastNode = NonNullable<ExtraProps["node"]>["children"][number]
+
+const textOf = (node: HastNode): string =>
+  node.type === "text" ? node.value : "children" in node ? node.children.map(textOf).join("") : ""
+
 const referenceSpans = new WeakMap<MarkdownTextReferences, SpanComponent>()
 
 // One component per `textReferences`, so a block that renders again keeps its chips mounted.
@@ -73,10 +83,11 @@ const referenceSpan = (references: MarkdownTextReferences): SpanComponent => {
   const Reference = references.component
   const span = function ReferenceSpan({ node, ...props }: ComponentProps<"span"> & ExtraProps) {
     const index = node?.properties[REFERENCE_PROPERTY]
-    return typeof index === "number" && typeof props.children === "string" ? (
+    if (typeof index !== "number" || node === undefined) return <span {...props} />
+    return typeof props.children === "string" ? (
       <Reference index={index} text={props.children} />
     ) : (
-      <span {...props} />
+      <Reference index={index} text={textOf(node)} fallback={props.children} />
     )
   }
   referenceSpans.set(references, span)
