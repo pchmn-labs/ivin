@@ -86,7 +86,6 @@
   background: var(--iv-accent);
 }
 
-/* At rest: no pill, a dot for each button and each mark. A load failure keeps the side open. */
 .iv-transcript-side:not([data-revealed], :has(:focus-visible), :has(.iv-message-marks__failure)) {
   & .iv-session-actions,
   & .iv-message-marks__column {

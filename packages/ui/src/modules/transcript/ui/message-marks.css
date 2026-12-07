@@ -13,8 +13,8 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  /* Keep in step with COLUMN_SHARE in message-marks.tsx. */
   flex: none;
+  /* Keep in step with COLUMN_SHARE in message-marks.tsx. */
   max-height: 70%;
   width: var(--iv-control-sm);
   cursor: pointer;

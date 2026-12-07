@@ -4,7 +4,6 @@ import { useEffect, useState, type RefObject } from "react"
 const MIN_REACH = 64
 const CLOSE_DELAY = 220
 
-// True while the pointer is within the side's width (or MIN_REACH) of its host's right edge, at any height.
 export function useEdgeReveal(side: RefObject<HTMLElement | null>): boolean {
   const [revealed, setRevealed] = useState(false)
   useEffect(() => {
@@ -25,11 +24,14 @@ export function useEdgeReveal(side: RefObject<HTMLElement | null>): boolean {
       if (near) {
         clearTimeout(closing)
         closing = undefined
-        if (!shown) setRevealed((shown = true))
+        if (shown) return
+        shown = true
+        setRevealed(true)
       } else if (shown && closing === undefined) {
         closing = setTimeout(() => {
           closing = undefined
-          setRevealed((shown = false))
+          shown = false
+          setRevealed(false)
         }, CLOSE_DELAY)
       }
     }
