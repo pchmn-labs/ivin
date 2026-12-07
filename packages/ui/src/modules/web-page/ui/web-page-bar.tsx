@@ -28,6 +28,7 @@ function AddressField({
   onDone: () => void
 }) {
   const [draft, setDraft] = useState(url)
+  const [invalid, setInvalid] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => input.current?.select(), [])
   return (
@@ -38,12 +39,17 @@ function AddressField({
       label="Address"
       spellCheck={false}
       value={draft}
-      onChange={(event) => setDraft(event.target.value)}
+      aria-invalid={invalid}
+      onChange={(event) => {
+        setDraft(event.target.value)
+        setInvalid(false)
+      }}
       onBlur={onDone}
       onKeyDown={(event) => {
         if (event.key === "Enter") {
           const address = addressOf(draft)
-          if (address !== null) onNavigate(address)
+          if (address === null) return setInvalid(true)
+          onNavigate(address)
           onDone()
         } else if (event.key === "Escape") {
           // The dialog around the page would close on this Escape too.

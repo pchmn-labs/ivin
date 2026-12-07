@@ -2,7 +2,6 @@ import { session as electronSession, WebContentsView, type BrowserWindow } from 
 import { WEB_PAGE_STATE } from "./channels.ts"
 import { browserUserAgent, isWebUrl, pageLinkTarget } from "./link-target.ts"
 
-// The pages' cookies and storage, kept across relaunches and apart from the window's and the default browser's.
 export const WEB_PAGE_PARTITION = "persist:browser"
 
 export interface WebPageBounds {
@@ -132,7 +131,6 @@ export const createWebPages = (options: {
   }
 
   return {
-    // Creates the page `key` at `url` unless it exists, and reports its state either way.
     open: (key: unknown, url: unknown) => {
       if (typeof key !== "string" || !isWebUrl(url)) return
       if (!pages.has(key)) create(key, url)

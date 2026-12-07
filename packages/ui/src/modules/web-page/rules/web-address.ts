@@ -1,10 +1,11 @@
-// What the user typed, as the address to load: without a scheme it opens as https.
 export const addressOf = (input: string): string | null => {
   const text = input.trim()
   if (text === "") return null
   const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`
   if (!URL.canParse(withScheme)) return null
   const url = new URL(withScheme)
+  // Chromium's parser keeps a space in a host, as %20.
+  if (url.hostname.includes("%20")) return null
   return url.protocol === "http:" || url.protocol === "https:" ? url.toString() : null
 }
 

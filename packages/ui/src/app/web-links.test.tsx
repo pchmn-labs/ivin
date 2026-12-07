@@ -254,3 +254,15 @@ test("while the page loads the bar offers Stop, and Escape in the address leaves
   await expect.element(page.getByRole("button", { name: `Address: ${prUrl}. Edit` })).toBeVisible()
   expect(desktop.webPages.navigate).not.toHaveBeenCalled()
 })
+
+test("an address that cannot be loaded keeps the field open and red, with what was typed", async () => {
+  const { desktop } = await setup("ivin")
+  await link().click()
+  await expect.poll(() => desktop.webPages.open.mock.calls.length).toBeGreaterThan(0)
+  await page.getByRole("button", { name: /^Address:/ }).click()
+  await userEvent.keyboard("not an address{Enter}")
+  const field = page.getByRole("textbox", { name: "Address" })
+  await expect.element(field).toHaveAttribute("aria-invalid", "true")
+  await expect.element(field).toHaveValue("not an address")
+  expect(desktop.webPages.navigate).not.toHaveBeenCalled()
+})

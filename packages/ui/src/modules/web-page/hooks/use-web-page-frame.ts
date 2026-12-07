@@ -17,6 +17,8 @@ const overlayBoxes = (page: Element): Box[] => {
       if (part.checkVisibility({ visibilityProperty: true })) boxes.push(boxOf(part))
     }
   }
+  // Toasts are not portalled.
+  for (const toast of document.querySelectorAll(".iv-notification")) boxes.push(boxOf(toast))
   return boxes
 }
 
@@ -25,8 +27,6 @@ export interface WebPageFrame {
   readonly image: string | null
 }
 
-// Keeps the desktop app's page on `element`'s box each frame, and swaps it for a capture while a
-// menu, popover or dialog of the window covers it, since the page draws above the whole window.
 export function useWebPageFrame(
   key: string,
   element: RefObject<HTMLElement | null>,

@@ -11,6 +11,7 @@ test("an empty address, or one that is not a web address, loads nothing", () => 
   expect(addressOf("   ")).toBeNull()
   expect(addressOf("file:///etc/passwd")).toBeNull()
   expect(addressOf("javascript://alert(1)")).toBeNull()
+  expect(addressOf("not an address")).toBeNull()
 })
 
 test("the bar splits the host from the path", () => {

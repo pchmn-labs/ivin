@@ -1,7 +1,7 @@
-import { useSyncExternalStore } from "react"
+import { useCallback, useSyncExternalStore } from "react"
 
 // Where each page was last, and its title, so a view restored after a relaunch opens there.
-export interface PageRecord {
+interface PageRecord {
   readonly address: string
   readonly title: string
 }
@@ -28,9 +28,9 @@ const all = () => {
   return cache.records
 }
 
-export const pageRecord = (key: string): PageRecord | undefined => all().get(key)
+const pageRecord = (key: string): PageRecord | undefined => all().get(key)
 
-export const recordPage = (key: string, record: PageRecord) => {
+const recordPage = (key: string, record: PageRecord) => {
   const current = all().get(key)
   if (current?.address === record.address && current.title === record.title) return
   const next = new Map(all())
@@ -56,4 +56,8 @@ export function usePageRecord(key: string): PageRecord | undefined {
     },
     () => pageRecord(key),
   )
+}
+
+export function useRecordPage(key: string) {
+  return useCallback((record: PageRecord) => recordPage(key, record), [key])
 }

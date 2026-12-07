@@ -14,7 +14,6 @@ export const linkPlace = (setting: unknown, otherPlace: boolean): LinkPlace => {
   return chosen === "ivin" ? "defaultBrowser" : "ivin"
 }
 
-// ⌘-click on macOS, Ctrl-click elsewhere, or a middle click.
 export const wantsOtherPlace = (
   event: Pick<MouseEvent, "metaKey" | "ctrlKey" | "button">,
   mac: boolean,

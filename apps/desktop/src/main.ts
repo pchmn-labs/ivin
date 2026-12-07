@@ -321,8 +321,9 @@ ipcMain.on(WEB_PAGE_CLOSE, (event, key: string) => {
 ipcMain.handle(WEB_PAGE_CAPTURE, (event, key: string) =>
   fromWindow(event) ? (webPages?.capture(key) ?? null) : null,
 )
-ipcMain.handle(OPEN_EXTERNAL, async (_event, url: unknown) => {
-  if (!isWebUrl(url)) return "Only a web address opens in the default browser."
+ipcMain.handle(OPEN_EXTERNAL, async (event, url: unknown) => {
+  if (!fromWindow(event) || !isWebUrl(url))
+    return "Only a web address opens in the default browser."
   return shell.openExternal(url).then(
     () => null,
     (error: unknown) => String(error),

@@ -7,7 +7,6 @@ export interface Box {
 
 export const isEmptyBox = (box: Box) => box.right <= box.left || box.bottom <= box.top
 
-// True when an overlay of the window shares some area with the page, which would draw over it.
 export const isPageCovered = (page: Box, overlays: ReadonlyArray<Box>) =>
   !isEmptyBox(page) &&
   overlays.some(
