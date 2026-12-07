@@ -3,6 +3,7 @@ import type {
   CompletionSource,
   EditorExtension,
   FileIcon,
+  SessionAction,
   SlotName,
   TranscriptAction,
 } from "@ivin/plugin-api/ui"
@@ -64,3 +65,12 @@ export interface TranscriptActionContribution {
 export const transcriptActionsAtom = Atom.make<ReadonlyArray<TranscriptActionContribution>>(
   [],
 ).pipe(Atom.keepAlive)
+
+export interface SessionActionContribution {
+  readonly pluginId: string
+  readonly action: SessionAction
+}
+
+export const sessionActionsAtom = Atom.make<ReadonlyArray<SessionActionContribution>>([]).pipe(
+  Atom.keepAlive,
+)

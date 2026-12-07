@@ -181,8 +181,6 @@ export interface SlotProps {
   "window.overlay": Record<string, never>
   // The plugin's section of the settings page, in place of the one generated from its manifest.
   "settings.section": Record<string, never>
-  // At the top right of the chat while the session's tab has no sub-view open beside it.
-  "session.corner": { readonly sessionId: string }
   // After the session's title, on its sidebar row and on its tab.
   "session.badge": { readonly session: Session }
   // A section of the card that opens after a hover on the session's row or tab, under the session's summary.
@@ -321,6 +319,17 @@ export interface OutsideSessionViewOptions extends Omit<ViewOptions, "component"
   readonly useLive?: (props: Pick<OutsideSessionViewProps, "params">) => ViewLive
 }
 
+export interface SessionAction {
+  readonly title: string
+  // A component is drawn inside the app's button, in a 14px box.
+  readonly icon: IconName | ComponentType<{ readonly sessionId: string }>
+  readonly command: string
+  // Buttons go by ascending order, 0 by default; launchers sit at 0 too, after every button of that order.
+  readonly order?: number
+  // Called on each render of the button; true draws it pressed.
+  readonly usePressed?: (sessionId: string) => boolean
+}
+
 // An entry of the "+" menu in the sub-view row: it runs `command`, such as one that opens the plugin's view.
 export interface ViewLauncher {
   readonly title: string
@@ -372,6 +381,10 @@ export interface UiContext {
   // A row of the menu the app opens under text the user selected in the transcript (`on: "selection"`), or a button of the row under a message (`on: "message"`), after those added before it.
   readonly transcriptActions: {
     add: (action: TranscriptAction) => void
+  }
+  // A button of the column at the top of the transcript's right edge, which runs the command for the session on screen. Every launcher added with `views.addLauncher` is one too.
+  readonly sessionActions: {
+    add: (action: SessionAction) => void
   }
   // A hook the composer's message field calls on each render; undefined opens nothing.
   readonly completions: {

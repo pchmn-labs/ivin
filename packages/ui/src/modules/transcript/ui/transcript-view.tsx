@@ -17,6 +17,7 @@ import { useShownRangeStore, useWatchShownRange } from "../hooks/use-shown-range
 import { useDrawAhead } from "../hooks/use-draw-ahead.ts"
 import { useScrollToJumpTarget } from "../hooks/use-scroll-to-jump-target.ts"
 import { TranscriptRow } from "./transcript-row.tsx"
+import { BlankSessionActions, SessionActions } from "./session-actions.tsx"
 import { TranscriptMarks } from "./transcript-marks.tsx"
 import { SelectionActions } from "./selection-actions.tsx"
 import { BackgroundFold } from "./background-fold.tsx"
@@ -107,10 +108,20 @@ export function TranscriptView({
     load: () => loadItemsBefore(sessionId),
   })
 
-  if (failed && !loaded) return <TranscriptFailure sessionGone={sessionGone} retry={retry} />
-  if (!loaded) return <TranscriptEmpty>Loading the transcript…</TranscriptEmpty>
-  if (shown.length === 0)
-    return <TranscriptEmpty>No messages yet. Write to the agent below.</TranscriptEmpty>
+  if (!loaded || shown.length === 0) {
+    return (
+      <>
+        {failed && !loaded ? (
+          <TranscriptFailure sessionGone={sessionGone} retry={retry} />
+        ) : (
+          <TranscriptEmpty>
+            {loaded ? "No messages yet. Write to the agent below." : "Loading the transcript…"}
+          </TranscriptEmpty>
+        )}
+        <BlankSessionActions sessionId={sessionId} />
+      </>
+    )
+  }
 
   return (
     <div ref={container} className="iv-transcript" data-message-actions={messageActions}>
@@ -138,12 +149,15 @@ export function TranscriptView({
           <div className="iv-transcript__footer" />
         </div>
       </div>
-      <TranscriptMarks
-        sessionId={sessionId}
-        rowIds={rowIds}
-        range={shownRange}
-        firstIndex={firstIndex}
-      />
+      <div className="iv-transcript-side" data-testid="transcript-side">
+        <SessionActions sessionId={sessionId} />
+        <TranscriptMarks
+          sessionId={sessionId}
+          rowIds={rowIds}
+          range={shownRange}
+          firstIndex={firstIndex}
+        />
+      </div>
       <SelectionActions sessionId={sessionId} container={container} />
     </div>
   )

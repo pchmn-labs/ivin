@@ -1,0 +1,85 @@
+import { RegistryProvider } from "@effect/atom-react"
+import { defineUi, useCommandHandler } from "@ivin/plugin-api/ui"
+import { useSyncExternalStore } from "react"
+import { expect, test, vi } from "vitest"
+import { page } from "vitest/browser"
+import { render } from "vitest-browser-react"
+import { PluginsProvider } from "../../../app/plugin-host.tsx"
+import { makeFakeServer } from "../../../core/fake-server-client.ts"
+import { serverClientLayerAtom } from "../../../core/server-client.ts"
+import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
+import type { UiPluginEntry } from "../../plugin/atoms/activate-plugin.ts"
+import { message, userMessage } from "../test-items.ts"
+import { TranscriptView } from "./transcript-view.tsx"
+
+let pressed = false
+const listeners = new Set<() => void>()
+const run = vi.fn()
+const usePressed = () =>
+  useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener)
+      return () => void listeners.delete(listener)
+    },
+    () => pressed,
+  )
+
+function Handler() {
+  useCommandHandler("demo.toggle", () => {
+    pressed = !pressed
+    run()
+    listeners.forEach((listener) => listener())
+  })
+  return null
+}
+
+const Badge = ({ sessionId }: { sessionId: string }) => <b data-testid="badge">{sessionId}!</b>
+const Broken = (): never => {
+  throw new Error("broken icon")
+}
+
+const plugin: UiPluginEntry = {
+  manifest: { id: "demo" },
+  activate: defineUi((ctx) => {
+    ctx.commands.register("demo.toggle", { title: "Toggle", run: () => undefined })
+    ctx.sessionActions.add({
+      title: "Second",
+      icon: Badge,
+      command: "demo.toggle",
+      order: 2,
+      usePressed,
+    })
+    ctx.sessionActions.add({ title: "First", icon: "pin", command: "demo.toggle", order: 1 })
+    ctx.sessionActions.add({ title: "Broken", icon: Broken, command: "demo.toggle", order: 3 })
+  }),
+}
+
+test("a plugin's buttons come in order, draw a component icon, show the pressed state and run their command", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined)
+  const server = makeFakeServer()
+  server.seedItems("s1", [userMessage(0), message(1, "answer")])
+  await render(
+    <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
+      <div style={{ position: "relative", height: 600, width: 1000 }}>
+        <PluginsProvider plugins={[...builtinPlugins, plugin]}>
+          <Handler />
+          <TranscriptView sessionId="s1" />
+        </PluginsProvider>
+      </div>
+    </RegistryProvider>,
+  )
+  const bar = page.getByRole("toolbar", { name: "Session actions" })
+  await expect.element(bar.getByRole("button").first()).toBeInTheDocument()
+  const names = bar
+    .getByRole("button")
+    .all()
+    .map((button) => button.element().getAttribute("aria-label"))
+  expect(names.slice(0, 4)).toEqual(["Terminal", "First", "Second", "Broken"])
+  await expect.element(bar.getByTestId("badge")).toHaveTextContent("s1!")
+
+  const second = bar.getByRole("button", { name: "Second" })
+  await expect.element(second).toHaveAttribute("aria-pressed", "false")
+  await second.click()
+  expect(run).toHaveBeenCalledTimes(1)
+  await expect.element(second).toHaveAttribute("aria-pressed", "true")
+})

@@ -7,7 +7,7 @@ test("a terminal opened beside the chat runs what the user types in the packaged
   const app = await launchPackagedApp(makeTempDir("user-data"))
   try {
     const window = await startSession(app)
-    await window.getByRole("button", { name: "New terminal" }).click()
+    await window.getByRole("button", { name: "Terminal", exact: true }).click()
     const views = window.getByRole("tablist", { name: "Open files" })
     await expect(views.getByRole("tab", { selected: true })).toBeVisible()
 

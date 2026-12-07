@@ -196,7 +196,7 @@ test("in a transcript narrower than 960px the column hides until the pointer or 
   server.seedItems("s1", turns(10))
   await render(view(server, true, 700))
   await expect.poll(() => marks().all().length).toBe(10)
-  const opacity = () => getComputedStyle(page.getByTestId("message-marks").element()).opacity
+  const opacity = () => getComputedStyle(page.getByTestId("transcript-side").element()).opacity
 
   await page.getByTestId("transcript").hover()
   await expect.poll(opacity).toBe("0")
@@ -214,5 +214,5 @@ test("in a transcript of 960px or more the column stays in view", async () => {
   await render(view(server, true, 960))
   await expect.poll(() => marks().all().length).toBe(10)
 
-  expect(getComputedStyle(page.getByTestId("message-marks").element()).opacity).toBe("1")
+  expect(getComputedStyle(page.getByTestId("transcript-side").element()).opacity).toBe("1")
 })
