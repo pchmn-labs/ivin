@@ -27,12 +27,9 @@
   border-bottom: 1px solid var(--iv-border);
 }
 
-.iv-sub-view-card[data-on-session] {
+.iv-sub-view-card[data-on-session],
+.iv-sub-view-card:has(> .iv-sub-view-card__body .iv-web-page) {
   background: var(--iv-bg);
-}
-
-.iv-sub-view-card[data-on-session] .iv-sub-view-card__row {
-  background: var(--iv-bg-card);
 }
 
 .iv-sub-view-card__tabs {
