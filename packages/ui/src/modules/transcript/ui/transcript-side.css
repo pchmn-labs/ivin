@@ -28,10 +28,10 @@
   transition: transform var(--iv-duration-base) var(--iv-ease-out);
 }
 
-.iv-session-actions::before {
+.iv-session-actions::before,
+.iv-message-marks__column::before {
   content: "";
   position: absolute;
-  inset: calc(-1 * var(--iv-space-1)) calc(-1 * var(--iv-side-pad));
   border: 1px solid color-mix(in srgb, var(--iv-border-strong) 80%, transparent);
   border-radius: calc(var(--iv-radius-lg) + var(--iv-space-half));
   background: color-mix(in srgb, var(--iv-bg-raised) 58%, transparent);
@@ -42,13 +42,25 @@
   transition: opacity var(--iv-duration-base) var(--iv-ease-out);
 }
 
+.iv-session-actions::before {
+  inset: calc(-1 * var(--iv-space-1)) calc(-1 * var(--iv-side-pad));
+}
+
 .iv-message-marks__column::before {
-  content: "";
-  position: absolute;
   inset: calc(-1 * (var(--iv-space-2) + var(--iv-space-half))) calc(-1 * var(--iv-side-pad));
-  border-radius: calc(var(--iv-radius-lg) + var(--iv-space-half));
-  /* A pointer on a resting dot stays on the column once it slides in. */
+  /* The pill is the column's hit area, so a pointer on a resting dot is still on it once the pill slides in. */
   pointer-events: auto;
+}
+
+/* A transcript this wide keeps the marks clear of the text, so they need no ground behind them. */
+@container iv-transcript (min-width: 1000px) {
+  .iv-message-marks__column::before {
+    border-color: transparent;
+    background: none;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 .iv-message-marks__column:focus-visible {
@@ -91,7 +103,8 @@
     transform: translateX(var(--iv-side-rest-shift));
   }
 
-  & .iv-session-actions::before {
+  & .iv-session-actions::before,
+  & .iv-message-marks__column::before {
     opacity: 0;
   }
 

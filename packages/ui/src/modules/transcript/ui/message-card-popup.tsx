@@ -24,7 +24,8 @@ export default function MessageCardPopup({
           data-keyboard={byKeyboard || undefined}
           anchor={anchor}
           side="left"
-          sideOffset={4}
+          // Clear of the marks' 6px pill by 8px.
+          sideOffset={14}
           // Toward the column's middle, so the card never leaves the transcript.
           align={below ? "start" : "end"}
           alignOffset={-20}
