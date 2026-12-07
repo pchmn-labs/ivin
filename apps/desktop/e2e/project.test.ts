@@ -57,7 +57,10 @@ test("two projects each with a session are back with their tabs after a relaunch
         "aria-current",
         "true",
       )
-      await window.getByRole("complementary").getByRole("button", { name: "New session" }).click()
+      await window
+        .getByRole("complementary")
+        .getByRole("button", { name: "New session", exact: true })
+        .click()
       await expect(window.getByRole("tablist", { name: "Open tabs" }).getByRole("tab")).toHaveCount(
         1,
       )
