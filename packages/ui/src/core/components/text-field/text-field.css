@@ -1,8 +1,9 @@
 .iv-field {
   width: 100%;
-  border: 1px solid var(--iv-border-strong);
-  border-radius: var(--iv-radius-md);
-  background: var(--iv-bg-raised);
+  min-width: 0;
+  border: 1px solid var(--iv-border);
+  outline: none;
+  background: var(--iv-bg-subtle);
   color: var(--iv-text);
   transition: border-color var(--iv-duration-fast) var(--iv-ease-out);
 }
@@ -11,24 +12,44 @@
   color: var(--iv-text-faint);
 }
 
-.iv-field:focus-visible {
-  border-color: var(--iv-focus-ring);
-  outline-offset: -1px;
+/* `:focus-within` so a box holding its input, as the search field does, takes it too. */
+.iv-field:focus-within {
+  border-color: var(--iv-field-focus-border);
+}
+
+.iv-field[aria-invalid="true"],
+.iv-field[data-invalid] {
+  border-color: var(--iv-danger);
 }
 
 .iv-field:disabled {
   opacity: var(--iv-opacity-disabled);
 }
 
-.iv-field--input {
+.iv-field--xs {
+  height: var(--iv-control-xs);
+  padding: 0 var(--iv-space-1);
+  border-radius: var(--iv-radius-sm);
+}
+
+.iv-field--sm {
+  height: var(--iv-control-sm);
+  padding: 0 var(--iv-space-2);
+  border-radius: var(--iv-radius-md);
+  font-size: var(--iv-text-sm);
+}
+
+.iv-field--md {
   height: var(--iv-control-md);
   padding: 0 var(--iv-space-2);
+  border-radius: var(--iv-radius-md);
 }
 
 .iv-field--area {
+  height: auto;
   min-height: var(--iv-control-md);
   max-height: 240px;
-  padding: 5px var(--iv-space-2);
+  padding-block: 5px;
   field-sizing: content;
   resize: none;
 }

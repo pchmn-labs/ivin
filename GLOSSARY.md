@@ -110,6 +110,13 @@ _Avoid_: editor, pane
 A shell the user runs in a session's working folder, shown as the `terminal/shell` view. It keeps the folder it opened in after a `cd`, and keeps running while the user is on another session. It closes with its view, its session's tab, its project, or when the session moves to another working folder. Terminals are not restored after a relaunch.
 _Avoid_: console, shell (for the view)
 
+**Web link**:
+An http or https address the user clicks in ivin: in an answer, on a session's card, in the terminal, in a plugin's view. It opens in a web page beside its session or in the default browser, as the setting "Open web links in" says, and ⌘-click opens it in the other one.
+
+**Web page**:
+A page of the web shown inside ivin's window, by the `browser/page` view or by a plugin's `WebPage`. Every web page shares one storage, kept across relaunches and apart from the rest of ivin, and has no access to ivin.
+_Avoid_: webview, browser tab
+
 **Plugin**:
 A folder with a manifest and up to two halves, a server half and a UI half, that adds a feature to ivin through the plugin API. ivin's own features are plugins too.
 _Avoid_: extension, add-on

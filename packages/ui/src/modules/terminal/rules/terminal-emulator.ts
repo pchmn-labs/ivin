@@ -26,7 +26,7 @@ export type KeyRoute = "terminal" | "app" | "handled"
 
 export interface TerminalEmulatorOptions {
   readonly routeKey: (event: KeyboardEvent) => KeyRoute
-  readonly openLink: (url: string) => void
+  readonly openLink: (url: string, event: MouseEvent) => void
 }
 
 // Until the screen is drawn and measured.

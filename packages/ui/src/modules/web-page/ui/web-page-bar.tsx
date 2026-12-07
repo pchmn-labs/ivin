@@ -1,0 +1,118 @@
+import { useEffect, useRef, useState } from "react"
+import { IconButton } from "../../../core/components/button/button.tsx"
+import { Icon } from "../../../core/components/icon/icon.tsx"
+import { TextField } from "../../../core/components/text-field/text-field.tsx"
+import { addressOf, addressParts } from "../rules/web-address.ts"
+import "./web-page-bar.css"
+
+export interface WebPageBarProps {
+  readonly url: string
+  readonly loading: boolean
+  readonly canGoBack: boolean
+  readonly canGoForward: boolean
+  readonly onBack: () => void
+  readonly onForward: () => void
+  readonly onReload: () => void
+  readonly onStop: () => void
+  readonly onNavigate: (url: string) => void
+  readonly onOpenOutside: () => void
+}
+
+function AddressField({
+  url,
+  onNavigate,
+  onDone,
+}: {
+  url: string
+  onNavigate: (url: string) => void
+  onDone: () => void
+}) {
+  const [draft, setDraft] = useState(url)
+  const [invalid, setInvalid] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => input.current?.select(), [])
+  return (
+    <TextField
+      ref={input}
+      size="sm"
+      className="iv-web-page-bar__field"
+      label="Address"
+      spellCheck={false}
+      value={draft}
+      aria-invalid={invalid}
+      onChange={(event) => {
+        setDraft(event.target.value)
+        setInvalid(false)
+      }}
+      onBlur={onDone}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          const address = addressOf(draft)
+          if (address === null) return setInvalid(true)
+          onNavigate(address)
+          onDone()
+        } else if (event.key === "Escape") {
+          // The dialog around the page would close on this Escape too.
+          event.stopPropagation()
+          onDone()
+        }
+      }}
+    />
+  )
+}
+
+export function WebPageBar(props: WebPageBarProps) {
+  const { url, loading } = props
+  const [editing, setEditing] = useState(false)
+  const { host, rest } = addressParts(url)
+  return (
+    <div className="iv-web-page-bar">
+      <IconButton
+        icon="arrow-left"
+        label="Back"
+        size="sm"
+        disabled={!props.canGoBack}
+        onClick={props.onBack}
+      />
+      <IconButton
+        icon="arrow-right"
+        label="Forward"
+        size="sm"
+        disabled={!props.canGoForward}
+        onClick={props.onForward}
+      />
+      {loading ? (
+        <IconButton icon="x" label="Stop" size="sm" onClick={props.onStop} />
+      ) : (
+        <IconButton icon="restart" label="Reload" size="sm" onClick={props.onReload} />
+      )}
+      <span className="iv-web-page-bar__mark">
+        <Icon
+          name={loading ? "loader" : "globe"}
+          size={14}
+          {...(loading && { label: "Loading" })}
+        />
+      </span>
+      {editing ? (
+        <AddressField url={url} onNavigate={props.onNavigate} onDone={() => setEditing(false)} />
+      ) : (
+        <button
+          type="button"
+          className="iv-web-page-bar__address"
+          aria-label={`Address: ${url}. Edit`}
+          title={url}
+          onClick={() => setEditing(true)}
+        >
+          <span className="iv-web-page-bar__host">{host}</span>
+          <span className="iv-web-page-bar__rest">{rest}</span>
+        </button>
+      )}
+      <IconButton
+        icon="external-link"
+        label="Open in default browser"
+        size="sm"
+        onClick={props.onOpenOutside}
+      />
+    </div>
+  )
+}

@@ -59,6 +59,7 @@ import { HostSlot } from "./slot-renderer.tsx"
 import { MessageImages } from "../modules/transcript/ui/message-images.tsx"
 import { MessageText } from "../modules/transcript/ui/message-text.tsx"
 import { TerminalScreen } from "../modules/terminal/ui/terminal-screen.tsx"
+import { WebPage } from "../modules/web-page/ui/web-page.tsx"
 import { HostTaskRun } from "../modules/transcript/ui/task-run.tsx"
 import { WindowViewLayout } from "../modules/view/ui/window-view-layout.tsx"
 
@@ -116,6 +117,7 @@ export const hostComponents = {
   TaskRun: HostTaskRun,
   WindowViewLayout,
   TerminalScreen,
+  WebPage,
   StatusTile,
   Pill,
   SessionCardTrigger,

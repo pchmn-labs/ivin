@@ -40,6 +40,14 @@ import {
   TRASH_PATH,
   UPDATE_STATE,
   WINDOW_LAYOUT,
+  OPEN_EXTERNAL,
+  WEB_LINK,
+  WEB_PAGE_ACT,
+  WEB_PAGE_BOUNDS,
+  WEB_PAGE_CAPTURE,
+  WEB_PAGE_CLOSE,
+  WEB_PAGE_NAVIGATE,
+  WEB_PAGE_OPEN,
 } from "./channels.ts"
 import { writeCliCommand } from "./cli-command.ts"
 import {
@@ -52,7 +60,8 @@ import {
 import type { DatabaseFailure } from "@ivin/contracts/server"
 import { moveDatabaseAside } from "./move-database-aside.ts"
 import { openRefusal } from "./open-refusal.ts"
-import { linkTarget } from "./link-target.ts"
+import { isWebUrl, linkTarget } from "./link-target.ts"
+import { createWebPages, type WebPages } from "./web-pages.ts"
 import { IMAGE_SCHEME, imageFile } from "./image-protocol.ts"
 import { PLUGIN_SCHEME, pluginFile } from "./plugin-protocol.ts"
 import { PLUGIN_BUNDLE_SCHEME, pluginBundleFile } from "./plugin-bundle-protocol.ts"
@@ -144,9 +153,17 @@ protocol.registerSchemesAsPrivileged([
   },
 ])
 
-const openOutside = (url: string) => {
-  if (linkTarget(url, appPage) === "browser") void shell.openExternal(url)
+const openInSystem = (url: string) => void shell.openExternal(url)
+
+// The window decides where a web link opens, by the user's setting and the session it was clicked in.
+const openOutside = (window: BrowserWindow, url: string, otherPlace: boolean) => {
+  const target = linkTarget(url, appPage)
+  if (target === "web") window.webContents.send(WEB_LINK, { url, otherPlace })
+  else if (target === "system") openInSystem(url)
 }
+
+let webPages: WebPages | null = null
+let appContents: Electron.WebContents | null = null
 
 type StartupNotice =
   | { readonly _tag: "safeForced" }
@@ -228,12 +245,16 @@ const createWindow = async () => {
       backgroundThrottling: !openInBackground,
     },
   })
-  window.webContents.setWindowOpenHandler(({ url }) => {
-    openOutside(url)
+  // A link the window did not route itself, such as a plugin's `window.open`; ⌘-click opens a background tab.
+  window.webContents.setWindowOpenHandler(({ url, disposition }) => {
+    openOutside(window, url, disposition === "background-tab")
     return { action: "deny" }
   })
+  webPages = createWebPages({ window, appPage, openInSystem })
+  appContents = window.webContents
   window.webContents.on("did-start-navigation", (details) => {
     if (!details.isMainFrame || details.isSameDocument) return
+    webPages?.closeAll()
     currentNotice = nextLoadNotice ?? safeNotice(launchMode)
     nextLoadNotice = null
     activity = []
@@ -242,7 +263,7 @@ const createWindow = async () => {
   window.webContents.on("will-navigate", (event) => {
     if (linkTarget(event.url, appPage) === "app") return
     event.preventDefault()
-    openOutside(event.url)
+    openOutside(window, event.url, false)
   })
   // Any show call, even showInactive, raises the window above other apps.
   if (!openInBackground) window.once("ready-to-show", () => window.show())
@@ -277,6 +298,36 @@ ipcMain.on(WINDOW_LAYOUT, (event, layout: unknown) => {
 })
 ipcMain.on(LAUNCH_SETTLED, () => {
   if (!launchRecord.settled) saveLaunchRecord({ settled: true })
+})
+
+// Only the window's own page drives the pages laid over it.
+const fromWindow = (event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent) =>
+  webPages !== null && event.sender === appContents
+ipcMain.on(WEB_PAGE_OPEN, (event, key: unknown, url: unknown) => {
+  if (fromWindow(event)) webPages?.open(key, url)
+})
+ipcMain.on(WEB_PAGE_BOUNDS, (event, key: string, bounds: unknown) => {
+  if (fromWindow(event)) webPages?.setBounds(key, bounds)
+})
+ipcMain.on(WEB_PAGE_NAVIGATE, (event, key: string, url: unknown) => {
+  if (fromWindow(event)) webPages?.navigate(key, url)
+})
+ipcMain.on(WEB_PAGE_ACT, (event, key: string, action: unknown) => {
+  if (fromWindow(event)) webPages?.act(key, action)
+})
+ipcMain.on(WEB_PAGE_CLOSE, (event, key: string) => {
+  if (fromWindow(event)) webPages?.close(key)
+})
+ipcMain.handle(WEB_PAGE_CAPTURE, (event, key: string) =>
+  fromWindow(event) ? (webPages?.capture(key) ?? null) : null,
+)
+ipcMain.handle(OPEN_EXTERNAL, async (event, url: unknown) => {
+  if (!fromWindow(event) || !isWebUrl(url))
+    return "Only a web address opens in the default browser."
+  return shell.openExternal(url).then(
+    () => null,
+    (error: unknown) => String(error),
+  )
 })
 
 ipcMain.handle(PICK_FOLDER, async (event) => {

@@ -55,6 +55,7 @@ import { SettingsNav } from "../modules/setting/ui/settings-nav.tsx"
 import { settingsAtom } from "../modules/setting/atoms/settings.ts"
 import { useApplyWindowLayout } from "../modules/setting/hooks/use-window-layout.ts"
 import "./app.css"
+import { useWebLinks } from "../modules/web-page/hooks/use-web-links.ts"
 
 const UpdateButton = lazy(() =>
   import("../modules/update/ui/update-button.tsx").then((m) => ({ default: m.UpdateButton })),
@@ -83,6 +84,7 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
   useAtomMount(tabTranscriptsAtom)
   useReportUncaughtErrors()
   useReportWindowVisible()
+  useWebLinks()
   useCommandHandler("sidebar.toggle", toggleSidebar, projectPath !== null)
   const { step } = useStepProject()
   useCommandHandler("project.next", () => step(1), projectPath !== null)

@@ -58,7 +58,7 @@ const watchedPluginSettings = (client: Client) =>
   )
 
 // The built-in files, changes, messages, tool-calls and terminal plugins declare placement settings of their own.
-const builtinIds = new Set(["files", "changes", "messages", "tool-calls", "terminal"])
+const builtinIds = new Set(["browser", "files", "changes", "messages", "tool-calls", "terminal"])
 
 test("a user plugin's manifest settings are read, with their defaults over the file's values", async () => {
   const settings = await withPlugins(homeWithPlugin(), '{ "prs": { "fold": 5 } }', (client) =>

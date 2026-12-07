@@ -1,20 +1,10 @@
-.iv-search-field {
+/* Doubled class: these win over the field's own rules whatever order the sheets load in. */
+.iv-search-field.iv-field {
   display: flex;
   flex: 1;
   align-items: center;
   gap: 6px;
-  min-width: 0;
-  height: var(--iv-control-sm);
-  padding: 0 var(--iv-space-2);
-  border: 1px solid var(--iv-border);
-  border-radius: var(--iv-radius-md);
-  background: var(--iv-bg-subtle);
   color: var(--iv-text-faint);
-  transition: border-color var(--iv-duration-fast) var(--iv-ease-out);
-}
-
-.iv-search-field:focus-within {
-  border-color: color-mix(in srgb, var(--iv-focus-ring) 45%, var(--iv-border-strong));
 }
 
 .iv-search-field__input {
@@ -31,16 +21,12 @@
   color: var(--iv-text-faint);
 }
 
-.iv-search-field[data-size="lg"] {
+.iv-search-field.iv-field[data-size="lg"] {
   height: 36px;
 }
 
 .iv-search-field[data-size="lg"] .iv-search-field__input {
   font-size: var(--iv-text-md);
-}
-
-.iv-search-field[data-invalid] {
-  border-color: var(--iv-danger);
 }
 
 .iv-search-field__toggles {

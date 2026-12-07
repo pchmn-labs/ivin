@@ -22,6 +22,15 @@ import {
   TRASH_PATH,
   UPDATE_STATE,
   WINDOW_LAYOUT,
+  OPEN_EXTERNAL,
+  WEB_LINK,
+  WEB_PAGE_ACT,
+  WEB_PAGE_BOUNDS,
+  WEB_PAGE_CAPTURE,
+  WEB_PAGE_CLOSE,
+  WEB_PAGE_NAVIGATE,
+  WEB_PAGE_OPEN,
+  WEB_PAGE_STATE,
 } from "./channels.ts"
 
 // The page cannot reach ipcRenderer, and a MessagePort cannot cross contextBridge: relay by window messages.
@@ -66,5 +75,25 @@ contextBridge.exposeInMainWorld("ivin", {
     const relay = (_event: unknown, state: unknown) => listener(state)
     ipcRenderer.on(UPDATE_STATE, relay)
     return () => ipcRenderer.removeListener(UPDATE_STATE, relay)
+  },
+  openExternal: (url: string): Promise<string | null> => ipcRenderer.invoke(OPEN_EXTERNAL, url),
+  onWebLink: (listener: (link: unknown) => void): (() => void) => {
+    const relay = (_event: unknown, link: unknown) => listener(link)
+    ipcRenderer.on(WEB_LINK, relay)
+    return () => ipcRenderer.removeListener(WEB_LINK, relay)
+  },
+  webPages: {
+    open: (key: string, url: string): void => ipcRenderer.send(WEB_PAGE_OPEN, key, url),
+    setBounds: (key: string, bounds: unknown): void =>
+      ipcRenderer.send(WEB_PAGE_BOUNDS, key, bounds),
+    navigate: (key: string, url: string): void => ipcRenderer.send(WEB_PAGE_NAVIGATE, key, url),
+    act: (key: string, action: string): void => ipcRenderer.send(WEB_PAGE_ACT, key, action),
+    capture: (key: string): Promise<string | null> => ipcRenderer.invoke(WEB_PAGE_CAPTURE, key),
+    close: (key: string): void => ipcRenderer.send(WEB_PAGE_CLOSE, key),
+    onState: (listener: (key: string, state: unknown) => void): (() => void) => {
+      const relay = (_event: unknown, key: string, state: unknown) => listener(key, state)
+      ipcRenderer.on(WEB_PAGE_STATE, relay)
+      return () => ipcRenderer.removeListener(WEB_PAGE_STATE, relay)
+    },
   },
 })

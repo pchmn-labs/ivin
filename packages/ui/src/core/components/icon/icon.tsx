@@ -178,6 +178,7 @@ const lazyIcons = {
   ),
   pin: lazyGlyph(() => import("@phosphor-icons/core/assets/regular/push-pin.svg?raw")),
   quote: lazyGlyph(() => import("@phosphor-icons/core/assets/regular/quotes.svg?raw")),
+  globe: lazyGlyph(() => import("@phosphor-icons/core/assets/regular/globe.svg?raw")),
 } satisfies Partial<Record<IconName, ComponentType<SvgProps>>>
 
 // Fails to compile when a name is in neither map.

@@ -522,6 +522,7 @@ export const useOpenTerminal = () => useHost().useOpenTerminal()
 export const useRestartTerminal = () => useHost().useRestartTerminal()
 export const useRenameTerminal = () => useHost().useRenameTerminal()
 export const useCloseTerminal = () => useHost().useCloseTerminal()
+export const useKeepWebPage = (pageKey: string) => useHost().useKeepWebPage(pageKey)
 export { formatToolInput } from "./format-tool-input.ts"
 export { statusLabel } from "./status-label.ts"
 export { useFileList } from "./use-file-list.ts"

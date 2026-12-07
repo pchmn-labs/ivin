@@ -36,6 +36,7 @@ function SessionTab({ projectPath, sessionId }: { projectPath: string; sessionId
     <>
       <div
         className="iv-tab-view__split"
+        data-link-session={sessionId}
         data-full-width={fullWidth || undefined}
         data-on-session={onSession || undefined}
       >

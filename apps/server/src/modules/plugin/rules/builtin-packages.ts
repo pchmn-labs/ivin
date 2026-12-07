@@ -1,4 +1,5 @@
 import approvals from "../../../../../../plugins/approvals/package.json" with { type: "json" }
+import browser from "../../../../../../plugins/browser/package.json" with { type: "json" }
 import changes from "../../../../../../plugins/changes/package.json" with { type: "json" }
 import composer from "../../../../../../plugins/composer/package.json" with { type: "json" }
 import fileIcons from "../../../../../../plugins/file-icons/package.json" with { type: "json" }
@@ -17,6 +18,7 @@ import working from "../../../../../../plugins/working/package.json" with { type
 // Static like the UI's `builtin-plugins.ts`, so the server knows the settings of plugins it never loads.
 export const builtinPackages: ReadonlyArray<string> = [
   JSON.stringify(approvals),
+  JSON.stringify(browser),
   JSON.stringify(changes),
   JSON.stringify(composer),
   JSON.stringify(fileIcons),
