@@ -28,7 +28,7 @@ const mount = async (sessionId: string, answer: Answer, text = "#45") => {
   await render(
     <UiHostProvider host={host}>
       <p data-testid="text">
-        see <IssueReferenceChip text={text} sessionId={sessionId} />
+        see <IssueReferenceChip text={text} sessionId={sessionId} fallback={text} />
       </p>
     </UiHostProvider>,
   )

@@ -18,8 +18,14 @@ describe("ISSUE_URL", () => {
 
   it("finds an issue or pull request URL, before sentence punctuation", () => {
     expect(
-      urls("see https://github.com/acme/widgets/issues/45. and (http://www.github.com/a/b/pull/7)"),
-    ).toEqual(["https://github.com/acme/widgets/issues/45", "http://www.github.com/a/b/pull/7"])
+      urls(
+        "see https://github.com/acme/widgets/issues/45. and (http://www.github.com/a/b/pull/7) www.github.com/a/b/issues/8",
+      ),
+    ).toEqual([
+      "https://github.com/acme/widgets/issues/45",
+      "http://www.github.com/a/b/pull/7",
+      "www.github.com/a/b/issues/8",
+    ])
   })
 
   it("leaves a URL with more after the number", () => {

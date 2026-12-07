@@ -231,9 +231,11 @@ export interface FileIconRow {
 }
 
 export interface TextReferenceProps {
-  // What the pattern matched; the component shows it as it is until it knows better.
+  // What the pattern matched.
   readonly text: string
   readonly sessionId: string
+  // What the component draws until it knows better: `text`, or the link a bare URL was.
+  readonly fallback: ReactNode
 }
 
 export interface TextReference {

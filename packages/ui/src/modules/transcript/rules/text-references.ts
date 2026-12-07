@@ -73,11 +73,11 @@ export const REFERENCE_PROPERTY = "dataIvReference"
 
 const SKIPPED = new Set(["code", "pre"])
 
-const referenceSpan = (index: number, text: string): HastElement => ({
+const referenceSpan = (index: number, child: HastNode): HastElement => ({
   type: "element",
   tagName: "span",
   properties: { [REFERENCE_PROPERTY]: index },
-  children: [{ type: "text", value: text }],
+  children: [child],
 })
 
 // A bare URL, which GFM turns into a link whose text is its address; `www.` ones get `http://`.
@@ -104,7 +104,8 @@ const transform = (node: HastParent, patterns: ReadonlyArray<RegExp>) => {
     if (child.type === "element" && (child as HastElement).tagName === "a") {
       const address = ownAddress(child as HastElement)
       const index = address === null ? null : wholeMatch(address, patterns)
-      return [index === null ? child : referenceSpan(index, address!)]
+      // The link stays inside, for the component to draw while it does not know better.
+      return [index === null ? child : referenceSpan(index, child)]
     }
     if (child.type === "text") {
       const pieces = splitTextReferences((child as HastText).value, patterns)
@@ -112,7 +113,7 @@ const transform = (node: HastParent, patterns: ReadonlyArray<RegExp>) => {
       return pieces.map((piece) =>
         piece.kind === "text"
           ? { type: "text", value: piece.text }
-          : referenceSpan(piece.index, piece.text),
+          : referenceSpan(piece.index, { type: "text", value: piece.text }),
       )
     }
     if (child.type === "element" && SKIPPED.has((child as HastElement).tagName)) return [child]
@@ -121,6 +122,6 @@ const transform = (node: HastParent, patterns: ReadonlyArray<RegExp>) => {
   })
 }
 
-// A rehype plugin: each match, and each bare URL a pattern matches whole, becomes `<span data-iv-reference="<pattern index>">`.
+// A rehype plugin: each match, and each bare URL a pattern matches whole (with its link inside), becomes `<span data-iv-reference="<pattern index>">`.
 export const rehypeTextReferences = (patterns: ReadonlyArray<RegExp>) => (tree: HastParent) =>
   transform(tree, patterns)

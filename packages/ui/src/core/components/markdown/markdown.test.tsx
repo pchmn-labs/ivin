@@ -72,6 +72,21 @@ test("a bare URL a text reference matches whole is drawn by its component, not a
   ])
 })
 
+test("a bare URL's component is given its link to draw until it knows better", async () => {
+  await render(
+    <Markdown
+      text={"See https://x.dev/issues/4\n"}
+      textReferences={{
+        patterns: [searchPattern(/https:\/\/x\.dev\/issues\/\d+/)!],
+        component: ({ fallback }) => fallback,
+      }}
+    />,
+  )
+  await expect
+    .element(page.getByRole("link", { name: "https://x.dev/issues/4" }))
+    .toHaveAttribute("href", "https://x.dev/issues/4")
+})
+
 test("a reference chip in a message keeps its state's colour, not the link colour", async () => {
   await render(
     <Markdown

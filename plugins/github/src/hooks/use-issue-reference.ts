@@ -1,11 +1,9 @@
 import { useEffect, useRef, useSyncExternalStore } from "react"
 import { useRunServerCommand } from "@ivin/plugin-api/ui"
-import type { IssueReference } from "../rules/issue-reference.ts"
+import type { FoundReference } from "../rules/issue-reference.ts"
 
 const KEEP_FOR = 5 * 60_000
 const RETRY_AFTER = 60_000
-
-export type FoundReference = IssueReference & { readonly otherRepository: boolean }
 
 interface Entry {
   readonly reference: FoundReference | null
