@@ -22,9 +22,9 @@ const mount = (server: FakeServer) => mountApp(server, { height: 800 })
 const card = () => page.getByRole("region", { name: "Open files" })
 const ready = async () => {
   await expect.element(page.getByTestId("composer-status")).toBeInTheDocument()
-  // The plugin is active once its corner button or a terminal tab is drawn.
+  // The plugin is active once its button is drawn.
   await expect
-    .element(page.getByRole("button", { name: "New terminal", exact: true }).or(card()))
+    .element(page.getByRole("button", { name: "Terminal", exact: true }).first())
     .toBeVisible()
   // A view opens only for a session of the project's list, which the sidebar shows.
   await expect
@@ -185,15 +185,24 @@ test("find opens on the find key while the terminal has the focus, and Escape cl
   await expect.element(field).not.toBeInTheDocument()
 })
 
-test("the corner button opens a terminal for the session while nothing is open beside the chat", async () => {
+test("the terminal button of the chat's right column opens a terminal for the session, and stays with one open", async () => {
   const server = makeServer()
   await mount(server)
   await ready()
-  await page.getByRole("button", { name: "New terminal", exact: true }).click()
+  await page
+    .getByRole("toolbar", { name: "Session actions" })
+    .getByRole("button", { name: "Terminal", exact: true })
+    .click()
   await vi.waitFor(() => expect(server.terminals.list("s1")).toHaveLength(1))
   expect(server.terminals.list("s1")[0]!.sessionId).toBe("s1")
   await expect.element(card().getByRole("tab", { name: "zsh" })).toBeVisible()
-  expect(page.getByRole("button", { name: "New terminal", exact: true }).query()).toBeNull()
+  await expect
+    .element(
+      page
+        .getByRole("toolbar", { name: "Session actions" })
+        .getByRole("button", { name: "Terminal", exact: true }),
+    )
+    .toBeVisible()
 })
 
 test("the plus menu of the sub-view row lists Terminal and opens one", async () => {

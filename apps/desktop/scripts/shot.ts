@@ -1188,7 +1188,7 @@ try {
   await window.waitForTimeout(300)
   await shoot("settings-tabs")
   await window.keyboard.press("Escape")
-  const newTerminal = window.getByRole("button", { name: "New terminal" })
+  const newTerminal = window.getByRole("button", { name: "Terminal", exact: true })
   await newTerminal.waitFor()
   await window.waitForTimeout(300)
   await shoot("terminal-corner")

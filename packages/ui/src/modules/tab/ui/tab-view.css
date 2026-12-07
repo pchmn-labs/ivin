@@ -67,19 +67,6 @@
   position: relative;
 }
 
-.iv-tab-view__corner {
-  position: absolute;
-  top: var(--iv-space-2);
-  right: var(--iv-space-2);
-  z-index: 2;
-  display: flex;
-  gap: var(--iv-space-1);
-}
-
-.iv-tab-view__corner:empty {
-  display: none;
-}
-
 .iv-tab-view__page {
   display: flex;
   flex: 1;

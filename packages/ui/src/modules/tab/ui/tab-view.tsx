@@ -13,7 +13,6 @@ import { SessionView } from "../../session/ui/session-view.tsx"
 import { subViewsOf } from "../atoms/list-sub-views.ts"
 import { tabsOf } from "../atoms/list-tabs.ts"
 import { useMoveToCommand } from "../../view/hooks/use-move-to-command.ts"
-import { Slot } from "../../../app/slot-renderer.tsx"
 import { SubViewCard } from "./sub-view-card.tsx"
 import { ViewBody } from "../../view/ui/view-body.tsx"
 import { useClosePage } from "../hooks/use-close-page.ts"
@@ -30,7 +29,6 @@ function SessionTab({ projectPath, sessionId }: { projectPath: string; sessionId
   const fullWidth = subViews !== null && subViews.selected !== null && subViews.fullWidth
   const onSession = fullWidth && subViews.sessionTabSelected
   const chatHidden = fullWidth && !onSession
-  const noneOpen = subViews !== null && subViews.subViews.length === 0
   useMoveToCommand()
   return (
     <>
@@ -47,11 +45,6 @@ function SessionTab({ projectPath, sessionId }: { projectPath: string; sessionId
           // Kept mounted under a file, so the chat keeps its scroll and its draft.
           inert={(fullWidth && !onSession) || undefined}
         >
-          {noneOpen && (
-            <div className="iv-tab-view__corner">
-              <Slot slot="session.corner" props={{ sessionId }} />
-            </div>
-          )}
           <SessionView
             projectPath={projectPath}
             sessionId={sessionId}

@@ -1,10 +1,20 @@
 /* Marks 12px from the edge need a 40px gutter, which the 928px column leaves from a 960px chat. */
-.iv-message-marks {
+.iv-transcript-side {
   position: absolute;
   top: 0;
   right: 0;
   bottom: var(--iv-space-8);
   width: var(--iv-space-10);
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+
+.iv-message-marks {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -154,19 +164,20 @@
   pointer-events: auto;
 }
 
-/* Narrower, the marks would cover the messages: they show on hover or focus, on a frosted tab against the edge. */
+/* Narrower, the buttons and the marks would cover the messages: they show on hover or focus, on a frosted tab against the edge. */
 @container iv-transcript (max-width: 959px) {
-  .iv-message-marks {
+  .iv-transcript-side {
     opacity: 0;
     transition: opacity var(--iv-duration-base) var(--iv-ease-out);
   }
 
-  .iv-message-marks:hover,
-  .iv-message-marks:focus-within,
-  .iv-message-marks:has(.iv-message-marks__failure) {
+  .iv-transcript-side:hover,
+  .iv-transcript-side:focus-within,
+  .iv-transcript-side:has(.iv-message-marks__failure) {
     opacity: 1;
   }
 
+  .iv-session-actions::before,
   .iv-message-marks__column::before {
     content: "";
     position: absolute;
@@ -185,7 +196,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .iv-message-marks,
+  .iv-transcript-side,
   .iv-message-marks__mark,
   .iv-message-marks__positioner {
     transition: none;

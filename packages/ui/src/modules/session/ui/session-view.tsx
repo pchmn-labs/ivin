@@ -1,6 +1,7 @@
 import { useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { AsyncResult } from "effect/reactivity"
 import { type FirstWorktree, TranscriptView } from "../../transcript/ui/transcript-view.tsx"
+import { BlankSessionActions } from "../../transcript/ui/session-actions.tsx"
 import { transcriptOf } from "../../transcript/atoms/get-items.ts"
 import { projectsAtom } from "../../project/atoms/list-projects.ts"
 import { NotificationViewport } from "../../../core/components/notification/notification.tsx"
@@ -69,6 +70,7 @@ function OpenSession({
       {blank && (
         <h1 className="iv-session-view__title">What should we work on in {projectName}?</h1>
       )}
+      {blank && <BlankSessionActions sessionId={sessionId} />}
       {!blank && (
         <div className="iv-session-view__transcript">
           <TranscriptView
