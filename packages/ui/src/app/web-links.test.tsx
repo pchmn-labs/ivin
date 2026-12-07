@@ -93,11 +93,10 @@ const setup = async (setting: "ivin" | "Default browser" = "ivin") => {
 }
 
 const link = () => page.getByRole("link", { name: "the pull request", exact: true })
-const otherPlaceClick = {
-  modifiers: [/Mac/.test(navigator.platform) ? "Meta" : "Control"],
-} as const
+const otherPlaceClick = { modifiers: ["ControlOrMeta" as const] }
 // The capture has no role: the open menu hides the rest of the window from the accessibility tree.
 const capture = () => document.querySelector(".iv-web-page__capture")
+const bar = () => page.getByTestId("web-page")
 const pageViews = (server: ReturnType<typeof makeShopServer>) =>
   server.subViews.get("s1")?.subViews.filter((view) => view.view === "browser/page") ?? []
 
@@ -215,4 +214,43 @@ test("after a relaunch, the restored view opens its page at the last address it 
   await expect
     .poll(() => relaunched.webPages.open.mock.calls)
     .toEqual([[pageKey, `${prUrl}/files`]])
+})
+
+test("the bar goes back and forward, reloads, loads a typed address as https, and opens the page in the default browser", async () => {
+  const { desktop } = await setup("ivin")
+  await link().click()
+  await expect.poll(() => desktop.webPages.open.mock.calls.length).toBeGreaterThan(0)
+  desktop.report(pageKey, { url: `${prUrl}/files`, canGoBack: true })
+  await expect
+    .element(page.getByRole("button", { name: `Address: ${prUrl}/files. Edit` }))
+    .toBeVisible()
+
+  await bar().getByRole("button", { name: "Back" }).click()
+  expect(desktop.webPages.act).toHaveBeenLastCalledWith(pageKey, "back")
+  await expect.element(bar().getByRole("button", { name: "Forward" })).toBeDisabled()
+  await bar().getByRole("button", { name: "Reload" }).click()
+  expect(desktop.webPages.act).toHaveBeenLastCalledWith(pageKey, "reload")
+
+  await page.getByRole("button", { name: /^Address:/ }).click()
+  const field = page.getByRole("textbox", { name: "Address" })
+  await expect.element(field).toHaveFocus()
+  await userEvent.keyboard("example.com/docs{Enter}")
+  expect(desktop.webPages.navigate).toHaveBeenCalledWith(pageKey, "https://example.com/docs")
+  expect(desktop.webPages.act).toHaveBeenLastCalledWith(pageKey, "focus")
+
+  await bar().getByRole("button", { name: "Open in default browser" }).click()
+  await expect.poll(() => desktop.openExternal.mock.calls).toEqual([[`${prUrl}/files`]])
+})
+
+test("while the page loads the bar offers Stop, and Escape in the address leaves it as it was", async () => {
+  const { desktop } = await setup("ivin")
+  await link().click()
+  await expect.poll(() => desktop.webPages.open.mock.calls.length).toBeGreaterThan(0)
+  desktop.report(pageKey, { loading: true })
+  await bar().getByRole("button", { name: "Stop" }).click()
+  expect(desktop.webPages.act).toHaveBeenLastCalledWith(pageKey, "stop")
+  await page.getByRole("button", { name: /^Address:/ }).click()
+  await userEvent.keyboard("elsewhere.com{Escape}")
+  await expect.element(page.getByRole("button", { name: `Address: ${prUrl}. Edit` })).toBeVisible()
+  expect(desktop.webPages.navigate).not.toHaveBeenCalled()
 })

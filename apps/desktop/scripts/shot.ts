@@ -615,7 +615,7 @@ try {
   await window.mouse.move(600, 500)
   await window.getByTestId("session-card").waitFor({ state: "hidden" })
   const { port } = site.address() as { port: number }
-  await window.evaluate((url) => void window.open(url), `http://127.0.0.1:${port}/pull/12`)
+  await window.evaluate((url) => void globalThis.open(url), `http://127.0.0.1:${port}/pull/12`)
   await window.getByRole("tab", { name: "Pull request #12" }).waitFor()
   await window.waitForTimeout(800)
   // The page is a view of its own over the window, which a capture of the window leaves out; under

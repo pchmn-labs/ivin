@@ -11,5 +11,5 @@ export function PageView({ sessionId, params }: ViewProps) {
   const record = (state: WebPageState) => {
     if (state.url !== "") recordPage(key, { address: state.url, title: state.title })
   }
-  return <WebPage url={start} pageKey={key} onStateChange={record} />
+  return <WebPage url={start} pageKey={key} bar onStateChange={record} />
 }

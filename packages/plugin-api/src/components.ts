@@ -912,6 +912,8 @@ export interface WebPageProps {
   // Keeps the page (its history, its scroll) when this component unmounts: a WebPage that mounts
   // with the same key shows it again, while a `useKeepWebPage(key)` holds it. Without, it goes with the component.
   readonly pageKey?: string
+  // A bar above the page: back, forward, reload, the address the user can edit, and Open in default browser.
+  readonly bar?: boolean
   readonly onStateChange?: (state: WebPageState) => void
   readonly ref?: Ref<WebPageHandle>
 }

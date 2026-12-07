@@ -345,7 +345,8 @@
         "packages/ui/src/modules/update/ui/update-button.tsx",
         "packages/ui/src/modules/view/ui/view-dialog.tsx",
         "packages/ui/src/modules/view/ui/view-sheet.tsx",
-        "packages/ui/src/modules/view/ui/window-view.tsx"
+        "packages/ui/src/modules/view/ui/window-view.tsx",
+        "packages/ui/src/modules/web-page/ui/web-page-bar.tsx"
       ],
       "plugins": ["react"],
       "rules": {

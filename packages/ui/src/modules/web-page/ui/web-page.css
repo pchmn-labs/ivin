@@ -1,4 +1,11 @@
 .iv-web-page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.iv-web-page__page {
   position: relative;
   display: flex;
   flex: 1;
