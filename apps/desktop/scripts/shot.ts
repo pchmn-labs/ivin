@@ -433,7 +433,10 @@ try {
     written.find((path) => path.endsWith("-trust-project.png"))!,
     "/tmp/ivin-shot/empty-orders.png",
   )
-  await sendMessage(window, "The order list crashes on an empty page (#49), can you fix it?")
+  await sendMessage(
+    window,
+    "The order list crashes on an empty page (#49), can you fix it? https://github.com/acme/checkout-kit/pull/12 did it for their lists.",
+  )
   await window
     .getByTestId("transcript")
     .getByText("pnpm test src/orders", { exact: false })
@@ -511,6 +514,11 @@ try {
   await window.getByLabel("The order list crashes on an empty page").waitFor()
   await window.waitForTimeout(300)
   await shoot("issue-reference")
+  await window.mouse.move(0, 400)
+  await window.getByRole("link", { name: "acme/checkout-kit#12" }).first().hover()
+  await window.getByLabel("Render an empty state when a list has no rows").waitFor()
+  await window.waitForTimeout(300)
+  await shoot("issue-reference-url")
   await window.mouse.move(0, 400)
   await window
     .getByTestId("transcript")

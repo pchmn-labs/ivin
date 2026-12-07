@@ -4,9 +4,19 @@ import { isRecord } from "./is-record.ts"
 // `#45`, not inside a word, an HTML entity (`&#38;`), a URL's fragment or `##`.
 export const ISSUE_REFERENCE = /(?<![\w&/#])#[1-9]\d{0,8}\b/
 
+// Nothing after the number but sentence punctuation, so `/files` or `#issuecomment-…` stay links.
+export const ISSUE_URL =
+  /(?<![\w/])https?:\/\/(?:www\.)?github\.com\/[\w.-]+\/[\w.-]+\/(?:issues|pull)\/[1-9]\d{0,8}(?![\w/#?=&%-]|\.\w)/i
+
 export const referenceNumber = (text: string): number | null => {
   const number = Number(text.slice(1))
   return Number.isSafeInteger(number) && number > 0 ? number : null
+}
+
+// The number of `#45`, or the URL as written.
+export const referenceTarget = (text: string): number | string | null => {
+  if (text.startsWith("#")) return referenceNumber(text)
+  return URL.canParse(text) ? text : null
 }
 
 export type ReferenceState = "open" | "draft" | "merged" | "closed" | "completed" | "not_planned"
@@ -97,12 +107,18 @@ const PR_LOOK: Partial<Record<ReferenceState, Look>> = {
   closed: { icon: "git-pull-request-closed", tone: "hue-4", label: "Closed" },
 }
 
-export const referenceChip = (reference: IssueReference): ReferenceChipProps => {
+// `otherRepository`: the reference is not on the session's project's repository.
+export const referenceChip = (
+  reference: IssueReference,
+  otherRepository = false,
+): ReferenceChipProps => {
   const look = (reference.kind === "pr" ? PR_LOOK : ISSUE_LOOK)[reference.state] ?? ISSUE_LOOK.open!
   return {
     icon: look.icon,
     tone: look.tone,
-    label: `${reference.kind === "pr" ? "PR" : "Issue"} #${reference.number}`,
+    label: otherRepository
+      ? `${reference.repo}#${reference.number}`
+      : `${reference.kind === "pr" ? "PR" : "Issue"} #${reference.number}`,
     href: reference.url,
     card: {
       source: `${reference.repo} · #${reference.number}`,

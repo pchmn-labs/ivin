@@ -237,7 +237,7 @@ export interface TextReferenceProps {
 }
 
 export interface TextReference {
-  // Never matches inside code or a link. Its flags are kept, with `g` added.
+  // Never matches inside code or a link, except a bare URL it matches whole. Its flags are kept, with `g` added.
   readonly pattern: RegExp
   readonly component: ComponentType<TextReferenceProps>
 }

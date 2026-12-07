@@ -49,6 +49,29 @@ test("a text reference is drawn by its component in text, never in code or a lin
   ])
 })
 
+test("a bare URL a text reference matches whole is drawn by its component, not a link with text of its own", async () => {
+  const { container } = await render(
+    <Markdown
+      text={
+        "See https://x.dev/issues/4 and www.x.dev/issues/5.\n\n[ticket](https://x.dev/issues/6) https://x.dev/issues/7/files `https://x.dev/issues/8`\n"
+      }
+      textReferences={{
+        patterns: [searchPattern(/(?:https?:\/\/)?(?:www\.)?x\.dev\/issues\/\d+(?![\w/])/)!],
+        component: ({ text }) => <mark>{text}</mark>,
+      }}
+    />,
+  )
+  await expect.element(page.getByText("https://x.dev/issues/4")).toBeVisible()
+  expect([...container.querySelectorAll("mark")].map((mark) => mark.textContent)).toEqual([
+    "https://x.dev/issues/4",
+    "www.x.dev/issues/5",
+  ])
+  expect([...container.querySelectorAll("a")].map((link) => link.textContent)).toEqual([
+    "ticket",
+    "https://x.dev/issues/7/files",
+  ])
+})
+
 test("a reference chip in a message keeps its state's colour, not the link colour", async () => {
   await render(
     <Markdown

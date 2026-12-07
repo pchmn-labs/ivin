@@ -1,6 +1,6 @@
 # github
 
-The built-in plugin that knows GitHub. Its server half (`src/server.ts`) finds each session's pull requests and writes them as `pr` annotations in namespace `github`; the `work-items` plugin shows them. Its UI half is the settings section where each project picks its `gh` account, the composer's `#` completion, and the chip that `#45` becomes in the transcript.
+The built-in plugin that knows GitHub. Its server half (`src/server.ts`) finds each session's pull requests and writes them as `pr` annotations in namespace `github`; the `work-items` plugin shows them. Its UI half is the settings section where each project picks its `gh` account, the composer's `#` completion, and the chip that `#45` or an issue or pull request URL becomes in the transcript.
 
 ## Where a session's PRs come from
 
@@ -18,7 +18,7 @@ The sheet's head holds the Open, Closed and Merged toggles, Open alone at first;
 
 ## References in the transcript
 
-`#<number>` in a user's message or an agent's answer (`ISSUE_REFERENCE`, `rules/issue-reference.ts`) goes through the `textReferences` contribution to `ui/issue-reference-chip.tsx`. It asks the `github.reference` command (`{ sessionId, number }`, or `{ sessionId, url }` with an issue's URL, which reads that URL's repository), which runs `gh api repos/<repo>/issues/<number>` on the session's repository and answers the issue or pull request (kind, state, title, start of the body, author, last update, labels), or null for a number the repository does not have or a folder with no GitHub repository. The server keeps each answer 5 minutes per repository and number, null ones too, and runs four lookups at a time; a failed `gh` is not kept. The UI keeps each answer 5 minutes per session and number, and asks again a minute after a failure. Until an answer arrives, and for null, the text stays as it is.
+`#<number>` in a user's message or an agent's answer (`ISSUE_REFERENCE`, `rules/issue-reference.ts`), and an issue or pull request URL with nothing after its number but sentence punctuation (`ISSUE_URL`), go through the `textReferences` contribution to `ui/issue-reference-chip.tsx`. It asks the `github.reference` command (`{ sessionId, number }`, or `{ sessionId, url }` with an issue's or a pull request's URL, which reads that URL's repository), which runs `gh api repos/<repo>/issues/<number>` on the session's repository and answers the issue or pull request (kind, state, title, start of the body, author, last update, labels, and `otherRepository`, true when a URL's repository is not the session's), or null for a number the repository does not have or a folder with no GitHub repository. The server keeps each answer 5 minutes per repository and number, null ones too, and runs four lookups at a time; a failed `gh` is not kept. The chip's label is `Issue #45` or `PR #45`, or `owner/repo#45` for another repository. The UI keeps each answer 5 minutes per session and number or URL, and asks again a minute after a failure. Until an answer arrives, and for null, the text stays as it is.
 
 ## Issue status
 

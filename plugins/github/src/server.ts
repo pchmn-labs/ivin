@@ -795,23 +795,29 @@ export const activate = defineServer(async (ctx: ServerContext) => {
   ctx.commands.register("github.reference", async (args) => {
     const sessionId = isRecord(args) && typeof args.sessionId === "string" ? args.sessionId : null
     const number = isRecord(args) ? args.number : undefined
+    const url = isRecord(args) && typeof args.url === "string" ? args.url : null
     const issue =
-      isRecord(args) && typeof args.url === "string"
-        ? /^https:\/\/github\.com\/([^/]+\/[^/]+)\/issues\/(\d+)$/.exec(
-            githubIssueUrl(args.url) ?? "",
+      url === null
+        ? null
+        : /^https:\/\/github\.com\/([^/]+\/[^/]+)\/(?:issues|pull)\/(\d+)$/.exec(
+            githubIssueUrl(url) ?? githubPrUrl(url) ?? "",
           )
-        : null
     const byNumber = typeof number === "number" && Number.isSafeInteger(number)
     if (sessionId === null || (!byNumber && issue === null)) {
       throw new Error("A session id and an issue number or URL are required.")
     }
     const session = await ctx.sessions.get(sessionId)
     if (session === undefined) return null
-    const reference =
-      issue === null
-        ? await readReference(session, number as number)
-        : await readReferenceIn(session, issue[1]!, Number(issue[2]))
-    return reference === null ? null : { ...reference }
+    if (issue === null) {
+      const reference = await readReference(session, number as number)
+      return reference === null ? null : { ...reference, otherRepository: false }
+    }
+    const [reference, repo] = await Promise.all([
+      readReferenceIn(session, issue[1]!, Number(issue[2])),
+      repoOf(session),
+    ])
+    if (reference === null) return null
+    return { ...reference, otherRepository: repo?.nameWithOwner.toLowerCase() !== issue[1] }
   })
 
   const references = new Map<string, { value: ReadonlyArray<Reference>; at: number }>()

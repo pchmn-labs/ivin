@@ -71,23 +71,48 @@ type HastNode = HastText | HastElement | HastParent
 
 export const REFERENCE_PROPERTY = "dataIvReference"
 
-const SKIPPED = new Set(["code", "pre", "a"])
+const SKIPPED = new Set(["code", "pre"])
+
+const referenceSpan = (index: number, text: string): HastElement => ({
+  type: "element",
+  tagName: "span",
+  properties: { [REFERENCE_PROPERTY]: index },
+  children: [{ type: "text", value: text }],
+})
+
+// A bare URL, which GFM turns into a link whose text is its address; `www.` ones get `http://`.
+const ownAddress = (link: HastElement): string | null => {
+  const [only, ...rest] = link.children
+  if (only?.type !== "text" || rest.length > 0) return null
+  const text = (only as HastText).value
+  const href = link.properties.href
+  return href === text || href === `http://${text}` ? text : null
+}
+
+const wholeMatch = (text: string, patterns: ReadonlyArray<RegExp>): number | null => {
+  for (const [index, pattern] of patterns.entries()) {
+    pattern.lastIndex = 0
+    const match = pattern.exec(text)
+    if (match?.index === 0 && match[0].length === text.length) return index
+  }
+  return null
+}
 
 const transform = (node: HastParent, patterns: ReadonlyArray<RegExp>) => {
   if (node.children === undefined) return
   node.children = node.children.flatMap((child): HastNode[] => {
+    if (child.type === "element" && (child as HastElement).tagName === "a") {
+      const address = ownAddress(child as HastElement)
+      const index = address === null ? null : wholeMatch(address, patterns)
+      return [index === null ? child : referenceSpan(index, address!)]
+    }
     if (child.type === "text") {
       const pieces = splitTextReferences((child as HastText).value, patterns)
       if (pieces.length === 1 && pieces[0]!.kind === "text") return [child]
       return pieces.map((piece) =>
         piece.kind === "text"
           ? { type: "text", value: piece.text }
-          : {
-              type: "element",
-              tagName: "span",
-              properties: { [REFERENCE_PROPERTY]: piece.index },
-              children: [{ type: "text", value: piece.text }],
-            },
+          : referenceSpan(piece.index, piece.text),
       )
     }
     if (child.type === "element" && SKIPPED.has((child as HastElement).tagName)) return [child]
@@ -96,6 +121,6 @@ const transform = (node: HastParent, patterns: ReadonlyArray<RegExp>) => {
   })
 }
 
-// A rehype plugin: each match becomes `<span data-iv-reference="<pattern index>">`.
+// A rehype plugin: each match, and each bare URL a pattern matches whole, becomes `<span data-iv-reference="<pattern index>">`.
 export const rehypeTextReferences = (patterns: ReadonlyArray<RegExp>) => (tree: HastParent) =>
   transform(tree, patterns)
