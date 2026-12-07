@@ -14,7 +14,9 @@ test("mod+W closes the selected session tab and leaves the window open", async (
     await window.keyboard.press(process.platform === "darwin" ? "Meta+W" : "Control+W")
     await expect(tabs).toHaveCount(0)
     expect(app.windows()).toHaveLength(1)
-    await expect(window.getByRole("button", { name: "New session" }).first()).toBeVisible()
+    await expect(
+      window.getByRole("button", { name: "New session", exact: true }).first(),
+    ).toBeVisible()
   } finally {
     await app.close()
   }
