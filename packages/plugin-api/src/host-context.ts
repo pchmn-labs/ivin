@@ -415,6 +415,8 @@ export interface UiHost {
     title: string | null,
   ) => Promise<ActionFailure | undefined>
   readonly useCloseTerminal: () => (terminalId: string) => Promise<ActionFailure | undefined>
+  // Keeps the page of the `WebPage` with this `pageKey` while the calling component is mounted, shown or not.
+  readonly useKeepWebPage: (pageKey: string) => void
   readonly components: HostComponents
 }
 

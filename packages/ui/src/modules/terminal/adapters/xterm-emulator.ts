@@ -53,7 +53,7 @@ export const createXtermEmulator = ({
   const search = new SearchAddon()
   term.loadAddon(fit)
   term.loadAddon(search)
-  term.loadAddon(new WebLinksAddon((_event, url) => openLink(url)))
+  term.loadAddon(new WebLinksAddon((event, url) => openLink(url, event)))
   term.loadAddon(new UnicodeGraphemesAddon())
   term.unicode.activeVersion = "15-graphemes"
   term.attachCustomKeyEventHandler((event) => {

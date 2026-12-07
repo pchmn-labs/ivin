@@ -74,6 +74,7 @@ export function TerminalScreen({
         <TerminalSurface
           ref={surface}
           terminalId={terminalId}
+          sessionId={sessionId}
           {...(autoFocus !== undefined && { autoFocus })}
           onMatches={setMatches}
           {...(message !== null && { onEnter: () => void startShell() })}

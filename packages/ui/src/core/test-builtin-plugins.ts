@@ -1,5 +1,7 @@
 import approvalsPackage from "../../../../plugins/approvals/package.json"
 import * as approvals from "../../../../plugins/approvals/src/ui.tsx"
+import browserPackage from "../../../../plugins/browser/package.json"
+import * as browser from "../../../../plugins/browser/src/ui.tsx"
 import composerPackage from "../../../../plugins/composer/package.json"
 import * as composer from "../../../../plugins/composer/src/ui.tsx"
 import changesPackage from "../../../../plugins/changes/package.json"
@@ -33,6 +35,10 @@ import type { UiPluginEntry } from "../modules/plugin/atoms/activate-plugin.ts"
 
 export const builtinPlugins: ReadonlyArray<UiPluginEntry> = [
   { manifest: approvalsPackage.ivin, activate: approvals.activate },
+  {
+    manifest: { ...browserPackage.ivin, views: builtinViews(browserPackage.ivin.views) },
+    activate: browser.activate,
+  },
   { manifest: fileIconsPackage.ivin, activate: fileIcons.activate },
   {
     manifest: { ...filesPackage.ivin, views: builtinViews(filesPackage.ivin.views) },

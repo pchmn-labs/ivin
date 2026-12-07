@@ -10,6 +10,24 @@ export type ServerState =
       readonly database?: DatabaseFailure
     }
 
+// A page of the browser view, as the desktop app reports it.
+export interface DesktopWebPageState {
+  readonly url: string
+  readonly title: string
+  readonly canGoBack: boolean
+  readonly canGoForward: boolean
+  readonly loading: boolean
+  // Chromium's name for why the page did not load, such as `ERR_NAME_NOT_RESOLVED`.
+  readonly failure: string | null
+}
+
+export interface DesktopWebPageBounds {
+  readonly x: number
+  readonly y: number
+  readonly width: number
+  readonly height: number
+}
+
 declare global {
   interface Window {
     // Exposed by apps/desktop/src/preload.ts.
@@ -55,6 +73,30 @@ declare global {
       readonly reportSettled: () => void
       // Moves the macOS traffic lights onto the layout's top row.
       readonly setWindowLayout: (layout: "panels" | "plane") => void
+      // Opens an http or https address in the system's default browser. Null once opened, else why not.
+      readonly openExternal: (url: string) => Promise<string | null>
+      // A web link the window did not route itself, such as a plugin's `window.open`; `otherPlace` when ⌘ was held.
+      readonly onWebLink: (
+        listener: (link: { readonly url: string; readonly otherPlace: boolean }) => void,
+      ) => () => void
+      // Web pages the desktop app lays over the window, each held by a key the window picks.
+      readonly webPages: {
+        // Creates the page at `url` unless one has the key, and reports its state either way.
+        readonly open: (key: string, url: string) => void
+        // In the window's CSS pixels; null hides the page.
+        readonly setBounds: (key: string, bounds: DesktopWebPageBounds | null) => void
+        readonly navigate: (key: string, url: string) => void
+        readonly act: (
+          key: string,
+          action: "back" | "forward" | "reload" | "stop" | "focus",
+        ) => void
+        // A PNG data URL of what the page shows, or null.
+        readonly capture: (key: string) => Promise<string | null>
+        readonly close: (key: string) => void
+        readonly onState: (
+          listener: (key: string, state: DesktopWebPageState) => void,
+        ) => () => void
+      }
     }
   }
 }

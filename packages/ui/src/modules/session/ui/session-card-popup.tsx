@@ -47,7 +47,7 @@ function Sections({ sessionId }: { sessionId: string }) {
   const session = useAtomValue(openSessionsAtom).find((s) => s.id === sessionId)
   if (session === undefined) return null
   return (
-    <div className="iv-session-card__sections">
+    <div className="iv-session-card__sections" data-link-session={sessionId}>
       <Summary session={session} />
       <Slot slot="session.card" props={{ session }} />
     </div>

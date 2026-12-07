@@ -65,5 +65,6 @@ export const testUiHost: UiHost = {
   useRestartTerminal: () => async () => undefined,
   useRenameTerminal: () => async () => undefined,
   useCloseTerminal: () => async () => undefined,
+  useKeepWebPage: () => {},
   components: hostComponents,
 }

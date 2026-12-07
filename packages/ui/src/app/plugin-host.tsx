@@ -148,6 +148,7 @@ import {
 } from "../modules/terminal/rules/failure-message.ts"
 import { taskOf } from "../modules/transcript/atoms/background-tasks.ts"
 import { useTaskOutput } from "../modules/transcript/hooks/use-task-output.ts"
+import { useKeepWebPage } from "../modules/web-page/hooks/use-keep-web-page.ts"
 
 const NO_PROJECT = ""
 const NO_CHANGES: ReadonlyArray<GitStatusEntry> = []
@@ -671,6 +672,7 @@ const host: UiHost = {
     const close = useAtomSet(closeTerminalAtom, { mode: "promiseExit" })
     return async (terminalId) => failureOf(await close({ terminalId }), () => closeTerminalFailure)
   },
+  useKeepWebPage,
   components: hostComponents,
 }
 

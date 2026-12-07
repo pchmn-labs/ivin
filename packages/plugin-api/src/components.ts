@@ -89,6 +89,7 @@ export type IconName =
   | "external-link"
   | "pin"
   | "quote"
+  | "globe"
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger"
 export type ButtonSize = "sm" | "md"
@@ -882,6 +883,39 @@ export interface TerminalScreenProps {
   readonly autoFocus?: boolean
 }
 
+export interface WebPageState {
+  readonly url: string
+  readonly title: string
+  readonly canGoBack: boolean
+  readonly canGoForward: boolean
+  readonly loading: boolean
+  // The page did not load; the component shows why, with a Retry, in its place.
+  readonly failed: boolean
+}
+
+export interface WebPageHandle {
+  // Loads an http or https address; any other is ignored.
+  readonly navigate: (url: string) => void
+  readonly back: () => void
+  readonly forward: () => void
+  readonly reload: () => void
+  readonly stop: () => void
+  // Moves the keyboard focus into the page.
+  readonly focus: () => void
+}
+
+// A web page filling its parent, laid by the desktop app over the window. It runs with no access to
+// ivin, in a storage of its own shared by every page; a link it opens in a new tab loads in place.
+export interface WebPageProps {
+  // Loaded when the page is created; a later change loads the new address.
+  readonly url: string
+  // Keeps the page (its history, its scroll) when this component unmounts: a WebPage that mounts
+  // with the same key shows it again, while a `useKeepWebPage(key)` holds it. Without, it goes with the component.
+  readonly pageKey?: string
+  readonly onStateChange?: (state: WebPageState) => void
+  readonly ref?: Ref<WebPageHandle>
+}
+
 export type Tone =
   | "accent"
   | "danger"
@@ -1038,6 +1072,7 @@ export interface HostComponents {
   readonly TaskRun: ComponentType<TaskRunProps>
   readonly WindowViewLayout: ComponentType<WindowViewLayoutProps>
   readonly TerminalScreen: ComponentType<TerminalScreenProps>
+  readonly WebPage: ComponentType<WebPageProps>
   readonly StatusTile: ComponentType<StatusTileProps>
   readonly Pill: ComponentType<PillProps>
   readonly SessionCardTrigger: ComponentType<SessionCardTriggerProps>
@@ -1106,6 +1141,7 @@ export const AllChanges = hostComponent((c) => c.AllChanges)
 export const TaskRun = hostComponent((c) => c.TaskRun)
 export const WindowViewLayout = hostComponent((c) => c.WindowViewLayout)
 export const TerminalScreen = hostComponent((c) => c.TerminalScreen)
+export const WebPage = hostComponent((c) => c.WebPage)
 export const StatusTile = hostComponent((c) => c.StatusTile)
 export const Pill = hostComponent((c) => c.Pill)
 export const SessionCardTrigger = hostComponent((c) => c.SessionCardTrigger)

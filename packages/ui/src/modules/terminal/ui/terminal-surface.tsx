@@ -15,6 +15,8 @@ import {
   type TerminalEmulator,
   type TerminalMatches,
 } from "../rules/terminal-emulator.ts"
+import { useOpenWebLink } from "../../web-page/hooks/use-open-web-link.ts"
+import { wantsOtherPlace } from "../../web-page/rules/web-link.ts"
 import "./terminal-surface.css"
 
 export interface TerminalSurfaceHandle {
@@ -27,6 +29,7 @@ export interface TerminalSurfaceHandle {
 interface TerminalSurfaceProps {
   readonly ref?: Ref<TerminalSurfaceHandle>
   readonly terminalId: string
+  readonly sessionId: string
   readonly autoFocus?: boolean
   readonly onMatches?: (matches: TerminalMatches) => void
   // Replaces writing Enter to the shell, while the shell is not running.
@@ -38,6 +41,7 @@ const FRAME_LIMIT = 256_000
 export function TerminalSurface({
   ref,
   terminalId,
+  sessionId,
   autoFocus,
   onMatches,
   onEnter,
@@ -51,9 +55,10 @@ export function TerminalSurface({
   const write = useAtomSet(writeTerminalAtom)
   const resize = useAtomSet(resizeTerminalAtom)
   const keybindings = useAtomValue(keybindingsOf(isMac()))
-  const latest = useRef({ onMatches, onEnter, keybindings })
+  const openWebLink = useOpenWebLink()
+  const latest = useRef({ onMatches, onEnter, keybindings, openWebLink, sessionId })
   useEffect(() => {
-    latest.current = { onMatches, onEnter, keybindings }
+    latest.current = { onMatches, onEnter, keybindings, openWebLink, sessionId }
   })
 
   useImperativeHandle(ref, () => ({
@@ -89,7 +94,12 @@ export function TerminalSurface({
           if (route === "handled" && event.type === "keydown") latest.current.onEnter?.()
           return route
         },
-        openLink: (url) => void window.open(url, "_blank", "noopener"),
+        openLink: (url, event) =>
+          latest.current.openWebLink({
+            url,
+            sessionId: latest.current.sessionId,
+            otherPlace: wantsOtherPlace(event, isMac()),
+          }),
       })
       emulator.current = term
       term.open(element)
