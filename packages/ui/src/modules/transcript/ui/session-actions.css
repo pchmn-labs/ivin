@@ -7,7 +7,6 @@
   gap: var(--iv-space-1);
   box-sizing: border-box;
   width: 100%;
-  margin-top: var(--iv-space-2);
   /* Centred on the marks: 18px from the edge. */
   padding: var(--iv-space-2) calc(var(--iv-space-1) * 1.5);
   pointer-events: auto;
@@ -23,11 +22,6 @@
   justify-content: center;
   width: 14px;
   height: 14px;
-}
-
-.iv-button--ghost[aria-pressed="true"] {
-  background: var(--iv-bg-active);
-  color: var(--iv-text);
 }
 
 .iv-blank-side {

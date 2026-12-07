@@ -108,7 +108,7 @@ export function TranscriptView({
     load: () => loadItemsBefore(sessionId),
   })
 
-  if ((failed && !loaded) || !loaded || shown.length === 0) {
+  if (!loaded || shown.length === 0) {
     return (
       <>
         {failed && !loaded ? (

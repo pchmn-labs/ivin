@@ -317,18 +317,18 @@ export interface OutsideSessionViewOptions extends Omit<ViewOptions, "component"
   readonly useLive?: (props: Pick<OutsideSessionViewProps, "params">) => ViewLive
 }
 
-// An entry of the "+" menu in the sub-view row: it runs `command`, such as one that opens the plugin's view.
 export interface SessionAction {
   readonly title: string
   // A component is drawn inside the app's button, in a 14px box.
   readonly icon: IconName | ComponentType<{ readonly sessionId: string }>
   readonly command: string
-  // Buttons go by ascending order, 0 by default; launchers sit at 0 too, after the buttons added before them.
+  // Buttons go by ascending order, 0 by default; launchers sit at 0 too, after every button of that order.
   readonly order?: number
   // Called on each render of the button; true draws it pressed.
   readonly usePressed?: (sessionId: string) => boolean
 }
 
+// An entry of the "+" menu in the sub-view row: it runs `command`, such as one that opens the plugin's view.
 export interface ViewLauncher {
   readonly title: string
   readonly icon: IconName

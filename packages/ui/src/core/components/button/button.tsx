@@ -1,6 +1,9 @@
-import type { ButtonProps as PluginButtonProps, IconButtonProps } from "@ivin/plugin-api/ui"
+import type {
+  ButtonProps as PluginButtonProps,
+  IconButtonProps,
+  IconName,
+} from "@ivin/plugin-api/ui"
 import type { ReactNode } from "react"
-import type { IconName } from "@ivin/plugin-api/ui"
 import { Icon } from "../icon/icon.tsx"
 import { Tooltip } from "../tooltip/tooltip.tsx"
 import "./button.css"

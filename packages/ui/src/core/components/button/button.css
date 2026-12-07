@@ -74,6 +74,11 @@
   color: var(--iv-text);
 }
 
+.iv-button--ghost[aria-pressed="true"] {
+  background: var(--iv-bg-active);
+  color: var(--iv-text);
+}
+
 .iv-button--danger {
   background: var(--iv-danger-subtle);
   color: var(--iv-danger);
