@@ -1,23 +1,11 @@
-/* Marks 12px from the edge need a 40px gutter, which the 928px column leaves from a 960px chat. */
-.iv-transcript-side {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: var(--iv-space-8);
-  width: var(--iv-space-10);
-  display: flex;
-  flex-direction: column;
-  pointer-events: none;
-}
-
 .iv-message-marks {
   position: relative;
   flex: 1;
   min-height: 0;
-  width: 100%;
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  padding-right: var(--iv-side-lane);
   pointer-events: none;
 }
 
@@ -26,15 +14,11 @@
   display: flex;
   flex-direction: column;
   /* Keep in step with COLUMN_SHARE in message-marks.tsx. */
+  flex: none;
   max-height: 70%;
-  width: 100%;
-  border-radius: var(--iv-radius-sm);
+  width: var(--iv-control-sm);
   cursor: pointer;
   pointer-events: auto;
-}
-
-.iv-message-marks__column:focus-visible {
-  outline-offset: -2px;
 }
 
 /* Keep in step with MAX_PITCH in message-marks.tsx. */
@@ -43,18 +27,20 @@
   display: flex;
   flex: 0 1 12px;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: center;
   min-height: 0;
-  padding-right: var(--iv-space-3);
 }
 
 .iv-message-marks__mark {
   width: var(--iv-space-3);
   height: 3px;
   border-radius: var(--iv-radius-pill);
-  background: var(--iv-bubble);
+  background: color-mix(in srgb, var(--iv-text) 22%, transparent);
   transform-origin: right center;
   transition:
+    width var(--iv-duration-base) var(--iv-ease-out),
+    height var(--iv-duration-base) var(--iv-ease-out),
+    opacity var(--iv-duration-base) var(--iv-ease-out),
     transform var(--iv-duration-fast) var(--iv-ease-out),
     background-color var(--iv-duration-fast) var(--iv-ease-out);
 }
@@ -154,7 +140,7 @@
 
 .iv-message-marks__failure {
   position: absolute;
-  right: calc(100% + var(--iv-space-1));
+  right: calc(var(--iv-side-lane) + var(--iv-space-9));
   padding: var(--iv-space-1) var(--iv-space-1) var(--iv-space-1) var(--iv-space-3);
   border: 1px solid var(--iv-border-strong);
   border-radius: var(--iv-radius-md);
@@ -164,39 +150,7 @@
   pointer-events: auto;
 }
 
-/* Narrower, the buttons and the marks would cover the messages: they show on hover or focus, on a frosted tab against the edge. */
-@container iv-transcript (max-width: 959px) {
-  .iv-transcript-side {
-    opacity: 0;
-    transition: opacity var(--iv-duration-base) var(--iv-ease-out);
-  }
-
-  .iv-transcript-side:hover,
-  .iv-transcript-side:focus-within,
-  .iv-transcript-side:has(.iv-message-marks__failure) {
-    opacity: 1;
-  }
-
-  .iv-session-actions::before,
-  .iv-message-marks__column::before {
-    content: "";
-    position: absolute;
-    top: calc(-1 * var(--iv-space-2));
-    right: 0;
-    bottom: calc(-1 * var(--iv-space-2));
-    /* 12px on each side of a resting mark. */
-    width: var(--iv-space-9);
-    border: 1px solid color-mix(in srgb, var(--iv-border-strong) 60%, transparent);
-    border-right: 0;
-    border-radius: var(--iv-radius-lg) 0 0 var(--iv-radius-lg);
-    background: color-mix(in srgb, var(--iv-bg) 72%, transparent);
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .iv-transcript-side,
   .iv-message-marks__mark,
   .iv-message-marks__positioner {
     transition: none;

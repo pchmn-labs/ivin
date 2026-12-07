@@ -19,6 +19,7 @@ import { useScrollToJumpTarget } from "../hooks/use-scroll-to-jump-target.ts"
 import { TranscriptRow } from "./transcript-row.tsx"
 import { BlankSessionActions, SessionActions } from "./session-actions.tsx"
 import { TranscriptMarks } from "./transcript-marks.tsx"
+import { TranscriptSide } from "./transcript-side.tsx"
 import { SelectionActions } from "./selection-actions.tsx"
 import { BackgroundFold } from "./background-fold.tsx"
 import { TurnEnd } from "./turn-end.tsx"
@@ -149,7 +150,7 @@ export function TranscriptView({
           <div className="iv-transcript__footer" />
         </div>
       </div>
-      <div className="iv-transcript-side" data-testid="transcript-side">
+      <TranscriptSide>
         <SessionActions sessionId={sessionId} />
         <TranscriptMarks
           sessionId={sessionId}
@@ -157,7 +158,7 @@ export function TranscriptView({
           range={shownRange}
           firstIndex={firstIndex}
         />
-      </div>
+      </TranscriptSide>
       <SelectionActions sessionId={sessionId} container={container} />
     </div>
   )

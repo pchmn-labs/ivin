@@ -3,12 +3,10 @@
   display: flex;
   flex: none;
   flex-direction: column;
-  align-items: flex-end;
+  align-self: flex-end;
   gap: var(--iv-space-1);
-  box-sizing: border-box;
-  width: 100%;
-  /* Centred on the marks: 18px from the edge. */
-  padding: var(--iv-space-2) calc(var(--iv-space-1) * 1.5);
+  width: var(--iv-control-sm);
+  margin: calc(var(--iv-space-2) + var(--iv-space-1)) var(--iv-side-lane) var(--iv-space-1) 0;
   pointer-events: auto;
 }
 
