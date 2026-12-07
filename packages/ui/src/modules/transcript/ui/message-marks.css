@@ -36,7 +36,6 @@
   height: 3px;
   border-radius: var(--iv-radius-pill);
   background: color-mix(in srgb, var(--iv-text) 22%, transparent);
-  transform-origin: right center;
   transition:
     width var(--iv-duration-base) var(--iv-ease-out),
     height var(--iv-duration-base) var(--iv-ease-out),
