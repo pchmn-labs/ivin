@@ -161,6 +161,24 @@ test("the column is one tab stop: the arrows show each message's card, Enter jum
   await expect.element(card).not.toBeInTheDocument()
 })
 
+test("moving the pointer from mark to mark keeps the one card open and moves it to the hovered message", async () => {
+  const server = makeFakeServer()
+  server.seedItems("s1", turns(10))
+  await render(view(server))
+  await expect.poll(() => marks().all().length).toBe(10)
+  const card = page.getByTestId("message-card")
+
+  await marks().nth(2).hover()
+  await expect.element(card.getByText("question 4")).toBeVisible()
+  const shown = card.element()
+  const top = shown.getBoundingClientRect().top
+  await marks().nth(3).hover()
+
+  await expect.element(card.getByText("question 6")).toBeVisible()
+  expect(card.element()).toBe(shown)
+  await vi.waitFor(() => expect(shown.getBoundingClientRect().top).toBeGreaterThan(top))
+})
+
 test("the column shows from the session's second user message", async () => {
   const server = makeFakeServer()
   server.seedItems("s1", turns(1))

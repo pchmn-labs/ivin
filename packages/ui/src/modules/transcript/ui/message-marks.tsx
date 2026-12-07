@@ -1,9 +1,20 @@
 import type { UserMessageEntry } from "@ivin/contracts/transcript"
-import { memo, useCallback, useId, useMemo, useRef, useState } from "react"
+import {
+  Suspense,
+  lazy,
+  memo,
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
-import { KeyHints } from "../../../core/components/key-hints/key-hints.tsx"
 import { markCount, markOf, messageAt, plainText } from "../rules/message-marks.ts"
 import "./message-marks.css"
+
+const MessageCard = lazy(() => import("./message-card-popup.tsx"))
 
 // Keep in step with message-marks.css: the column's share of the transcript's height, and a mark's room.
 const COLUMN_SHARE = 0.7
@@ -45,6 +56,18 @@ export function MessageMarks({
   const loading = messages.findIndex((message) => message.id === loadingId)
   const active = hovered ?? keyed
   const activeMark = active === null ? null : markOf(active, count, marks)
+  // The card keeps the last message, mark and input while it fades out.
+  const byKeyboard = hovered === null
+  const [shown, setShown] = useState<{ index: number; byKeyboard: boolean } | null>(null)
+  if (active !== null && (shown?.index !== active || shown.byKeyboard !== byKeyboard)) {
+    setShown({ index: active, byKeyboard })
+  }
+  const shownMessage = shown === null ? undefined : messages[shown.index]
+  const shownMark = shown === null ? null : markOf(shown.index, count, marks)
+  const [anchor, setAnchor] = useState<Element | null>(null)
+  useLayoutEffect(() => {
+    setAnchor(shownMark === null ? null : (column.current?.children[shownMark] ?? null))
+  }, [shownMark, marks])
 
   const messageUnder = (clientY: number) => {
     const box = column.current!.getBoundingClientRect()
@@ -90,19 +113,21 @@ export function MessageMarks({
               lit={lit !== -1 && markOf(lit, count, marks) === at}
               near={distance !== null && distance <= 2 ? distance : undefined}
               loading={loading !== -1 && markOf(loading, count, marks) === at}
-              card={
-                at === activeMark && !failed ? (
-                  <MarkCard
-                    message={messages[active!]!}
-                    below={at < marks / 2}
-                    byKeyboard={hovered === null}
-                  />
-                ) : null
-              }
             />
           )
         })}
       </div>
+      {anchor !== null && shownMessage !== undefined && (
+        <Suspense fallback={null}>
+          <MessageCard
+            open={activeMark !== null && !failed}
+            anchor={anchor}
+            message={shownMessage}
+            below={shownMark! < marks / 2}
+            byKeyboard={shown!.byKeyboard}
+          />
+        </Suspense>
+      )}
       {failed && (
         <div className="iv-message-marks__failure">
           <ErrorMessage message="The message could not be loaded." onRetry={onRetry} />
@@ -118,14 +143,12 @@ const Mark = memo(function Mark({
   lit,
   near,
   loading,
-  card,
 }: {
   id: string
   label: string
   lit: boolean
   near: number | undefined
   loading: boolean
-  card: React.ReactNode
 }) {
   return (
     <div
@@ -139,41 +162,6 @@ const Mark = memo(function Mark({
       data-loading={loading || undefined}
     >
       <span className="iv-message-marks__mark" />
-      {card}
     </div>
   )
 })
-
-function MarkCard({
-  message,
-  below,
-  byKeyboard,
-}: {
-  message: UserMessageEntry
-  below: boolean
-  byKeyboard: boolean
-}) {
-  return (
-    <div
-      className="iv-message-marks__card"
-      data-side={below ? "below" : "above"}
-      data-testid="message-card"
-      aria-hidden="true"
-    >
-      <p className="iv-message-marks__bubble">{plainText(message.text)}</p>
-      {message.lastAgentMessage === null ? (
-        <p className="iv-message-marks__none">No answer yet</p>
-      ) : (
-        <p className="iv-message-marks__answer">{plainText(message.lastAgentMessage)}</p>
-      )}
-      {byKeyboard && (
-        <KeyHints
-          hints={[
-            { key: "↵", label: "Jump" },
-            { key: "Esc", label: "Close" },
-          ]}
-        />
-      )}
-    </div>
-  )
-}
