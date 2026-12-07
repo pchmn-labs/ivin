@@ -494,6 +494,13 @@ try {
   await window.evaluate(() => document.documentElement.setAttribute("data-theme", "forest-dark"))
   await window.waitForTimeout(300)
   await shoot("message-actions-floating-dark")
+  await window
+    .getByTestId("transcript-item")
+    .filter({ has: window.locator('[data-role="user"]') })
+    .last()
+    .hover({ position: { x: 12, y: 12 } })
+  await window.waitForTimeout(300)
+  await shoot("message-actions-floating-user-dark")
   await window.evaluate(() => {
     document.documentElement.removeAttribute("data-theme")
     document.querySelector(".iv-transcript")?.setAttribute("data-message-actions", "inline")
