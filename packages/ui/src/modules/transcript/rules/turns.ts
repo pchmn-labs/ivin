@@ -13,12 +13,16 @@ export type TranscriptRow =
       readonly turnIds: ReadonlyArray<string>
       // Drawn in this row, so the turn ending adds no row.
       readonly answerIds: ReadonlyArray<string>
+      // A stopped task's line can come after the answer's last agent message.
+      readonly lastAnswerMessageId?: string
     }
 
 // A subagent's steps show in its task's sheet; the server's page leaves them out too.
 export const isSubagentStep = (item: TranscriptItem) =>
   "parentToolCallId" in item && item.parentToolCallId !== undefined
 
+const isAssistantText = (item: TranscriptItem): item is MessageItem =>
+  item.type === "message" && item.role === "assistant"
 const isSteer = (item: TranscriptItem) =>
   item.type === "message" && item.role === "user" && item.steer
 const isWork = (item: TranscriptItem) =>
@@ -52,6 +56,7 @@ export const transcriptRows = (all: ReadonlyArray<TranscriptItem>): TranscriptRo
     if (user) rows.push({ type: "item", id: user.id, opensTurn: true })
     const lastWork = rest.findLastIndex(isWork)
     const answer = rest.slice(lastWork + 1).filter((item) => item.type !== "usage")
+    const lastAnswerMessageId = answer.findLast(isAssistantText)?.id
     if (lastWork >= 0 || (user && !isCompactCommand(user))) {
       rows.push({
         type: "work",
@@ -59,6 +64,7 @@ export const transcriptRows = (all: ReadonlyArray<TranscriptItem>): TranscriptRo
         itemIds: rest.slice(0, lastWork + 1).map((item) => item.id),
         turnIds: turn.map((item) => item.id),
         answerIds: answer.map((item) => item.id),
+        ...(lastAnswerMessageId !== undefined && { lastAnswerMessageId }),
       })
     } else {
       for (const item of answer) rows.push({ type: "item", id: item.id })
@@ -85,9 +91,10 @@ const runningTurnRows = (rows: ReadonlyArray<TranscriptRow>): ReadonlyArray<Tran
   const work = liveWorkRow(rows)
   if (!work) return rows
   const index = rows.length - 1
+  const { lastAnswerMessageId: _, ...rest } = work
   return [
     ...rows.slice(0, index),
-    { ...work, itemIds: [...work.itemIds, ...work.answerIds], answerIds: [] },
+    { ...rest, itemIds: [...work.itemIds, ...work.answerIds], answerIds: [] },
     ...rows.slice(index + 1),
   ]
 }
@@ -121,9 +128,6 @@ export interface TurnWork {
   readonly endAt: number
   readonly outcome: Outcome
 }
-
-const isAssistantText = (item: TranscriptItem): item is MessageItem =>
-  item.type === "message" && item.role === "assistant"
 
 export const turnWork = (
   id: string,

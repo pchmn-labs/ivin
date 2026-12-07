@@ -72,6 +72,7 @@ test("a turn's work up to its last tool call is one row, and its answer rides in
       itemIds: ["t1", "c1", "t2", "c2"],
       turnIds: ["u1", "t1", "c1", "t2", "c2", "answer", "usage"],
       answerIds: ["answer"],
+      lastAnswerMessageId: "answer",
     },
     { type: "item", id: "u2", opensTurn: true },
     { type: "work", id: "work:u2", itemIds: [], turnIds: ["u2"], answerIds: [] },
@@ -100,6 +101,7 @@ test("while the last turn runs, its text after the last tool call heads a step, 
       itemIds: ["c0"],
       turnIds: ["u1", "c0", "a1"],
       answerIds: ["a1"],
+      lastAnswerMessageId: "a1",
     },
     { type: "item", id: "u2", opensTurn: true },
     {
@@ -137,7 +139,14 @@ test("a `/compact` turn shows its compaction line and no work row, even before t
 
   expect(shownRows(before, true)).toEqual([
     { type: "item", id: "u0", opensTurn: true },
-    { type: "work", id: "work:u0", itemIds: [], turnIds: ["u0", "a0"], answerIds: ["a0"] },
+    {
+      type: "work",
+      id: "work:u0",
+      itemIds: [],
+      turnIds: ["u0", "a0"],
+      answerIds: ["a0"],
+      lastAnswerMessageId: "a0",
+    },
     { type: "item", id: "u1", opensTurn: true },
   ])
   expect(shownRows(rows, true).slice(2)).toEqual([
@@ -165,6 +174,20 @@ test("a transcript with no work row is left as it is while running", () => {
   expect(shownRows(rows, true)).toBe(rows)
 })
 
+test("a task stopped after the answer keeps the message actions on the answer", () => {
+  const stop: TranscriptItem = {
+    ...base("stop"),
+    type: "task_stop",
+    taskId: "t1",
+    description: "Start the dev server",
+  }
+
+  expect(transcriptRows([user("u1"), call("c1"), text("answer"), stop])[1]).toMatchObject({
+    answerIds: ["answer", "stop"],
+    lastAnswerMessageId: "answer",
+  })
+})
+
 test("a turn with no tool call keeps its answer in its work row once the next turn starts", () => {
   const rows = transcriptRows([user("u1"), text("hi"), user("u2")])
 
@@ -181,6 +204,7 @@ test("items before the first user message are a turn cut by paging", () => {
       itemIds: ["c1"],
       turnIds: ["c1", "answer"],
       answerIds: ["answer"],
+      lastAnswerMessageId: "answer",
     },
   ])
 })
@@ -308,6 +332,7 @@ test("a steer stays in the running turn's work, and only a message that starts a
       itemIds: ["c1", "s1", "s2"],
       turnIds: ["u1", "c1", "s1", "s2", "answer"],
       answerIds: ["answer"],
+      lastAnswerMessageId: "answer",
     },
     { type: "item", id: "u2", opensTurn: true },
     { type: "work", id: "work:u2", itemIds: [], turnIds: ["u2"], answerIds: [] },

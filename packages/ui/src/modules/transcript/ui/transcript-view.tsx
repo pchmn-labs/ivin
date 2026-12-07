@@ -170,7 +170,7 @@ function RowContent({ sessionId, row, live }: { sessionId: string; row: RowData;
           key={id}
           sessionId={sessionId}
           id={id}
-          answer={!live && id === row.answerIds.at(-1)}
+          answer={!live && id === row.lastAnswerMessageId}
         />
       ))}
       {!live && row.itemIds.length > 0 && <TurnEnd sessionId={sessionId} rowId={row.id} />}
