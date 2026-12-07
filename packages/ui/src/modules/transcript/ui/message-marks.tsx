@@ -1,10 +1,20 @@
-import { PreviewCard } from "@base-ui/react/preview-card"
 import type { UserMessageEntry } from "@ivin/contracts/transcript"
-import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
+import {
+  Suspense,
+  lazy,
+  memo,
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
-import { KeyHints } from "../../../core/components/key-hints/key-hints.tsx"
 import { markCount, markOf, messageAt, plainText } from "../rules/message-marks.ts"
 import "./message-marks.css"
+
+const MessageCard = lazy(() => import("./message-card-popup.tsx"))
 
 // Keep in step with message-marks.css: the column's share of the transcript's height, and a mark's room.
 const COLUMN_SHARE = 0.7
@@ -46,11 +56,14 @@ export function MessageMarks({
   const loading = messages.findIndex((message) => message.id === loadingId)
   const active = hovered ?? keyed
   const activeMark = active === null ? null : markOf(active, count, marks)
-  // The card keeps the last message and mark while it fades out.
-  const [shown, setShown] = useState<number | null>(null)
-  if (active !== null && active !== shown) setShown(active)
-  const shownMessage = shown === null ? undefined : messages[shown]
-  const shownMark = shown === null ? null : markOf(shown, count, marks)
+  // The card keeps the last message, mark and input while it fades out.
+  const byKeyboard = hovered === null
+  const [shown, setShown] = useState<{ index: number; byKeyboard: boolean } | null>(null)
+  if (active !== null && (shown?.index !== active || shown.byKeyboard !== byKeyboard)) {
+    setShown({ index: active, byKeyboard })
+  }
+  const shownMessage = shown === null ? undefined : messages[shown.index]
+  const shownMark = shown === null ? null : markOf(shown.index, count, marks)
   const [anchor, setAnchor] = useState<Element | null>(null)
   useLayoutEffect(() => {
     setAnchor(shownMark === null ? null : (column.current?.children[shownMark] ?? null))
@@ -105,13 +118,15 @@ export function MessageMarks({
         })}
       </div>
       {anchor !== null && shownMessage !== undefined && (
-        <MarkCard
-          open={activeMark !== null && !failed}
-          anchor={anchor}
-          message={shownMessage}
-          below={shownMark! < marks / 2}
-          byKeyboard={hovered === null}
-        />
+        <Suspense fallback={null}>
+          <MessageCard
+            open={activeMark !== null && !failed}
+            anchor={anchor}
+            message={shownMessage}
+            below={shownMark! < marks / 2}
+            byKeyboard={shown!.byKeyboard}
+          />
+        </Suspense>
       )}
       {failed && (
         <div className="iv-message-marks__failure">
@@ -150,57 +165,3 @@ const Mark = memo(function Mark({
     </div>
   )
 })
-
-// One card for the column, which moves to the hovered mark instead of reappearing there.
-function MarkCard({
-  open,
-  anchor,
-  message,
-  below,
-  byKeyboard,
-}: {
-  open: boolean
-  anchor: Element
-  message: UserMessageEntry
-  below: boolean
-  byKeyboard: boolean
-}) {
-  return (
-    <PreviewCard.Root open={open}>
-      <PreviewCard.Portal>
-        <PreviewCard.Positioner
-          className="iv-message-marks__positioner"
-          data-keyboard={byKeyboard || undefined}
-          anchor={anchor}
-          side="left"
-          sideOffset={4}
-          // Toward the column's middle, so the card never leaves the transcript.
-          align={below ? "start" : "end"}
-          alignOffset={-20}
-          collisionPadding={8}
-        >
-          <PreviewCard.Popup
-            className="iv-message-marks__card"
-            data-testid="message-card"
-            aria-hidden="true"
-          >
-            <p className="iv-message-marks__bubble">{plainText(message.text)}</p>
-            {message.lastAgentMessage === null ? (
-              <p className="iv-message-marks__none">No answer yet</p>
-            ) : (
-              <p className="iv-message-marks__answer">{plainText(message.lastAgentMessage)}</p>
-            )}
-            {byKeyboard && (
-              <KeyHints
-                hints={[
-                  { key: "↵", label: "Jump" },
-                  { key: "Esc", label: "Close" },
-                ]}
-              />
-            )}
-          </PreviewCard.Popup>
-        </PreviewCard.Positioner>
-      </PreviewCard.Portal>
-    </PreviewCard.Root>
-  )
-}
