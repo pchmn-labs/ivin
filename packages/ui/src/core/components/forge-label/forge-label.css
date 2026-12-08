@@ -14,7 +14,7 @@
   white-space: nowrap;
 }
 
-/* Keeps the forge's hue, at the lightness and chroma of the project hues, so a label reads as part of the theme. */
+/* L and C copy the project hues' tokens: keep them in step. */
 .iv-forge-label[data-color] {
   --iv-label: attr(data-color type(<color>), currentcolor);
   --iv-label-tone: light-dark(

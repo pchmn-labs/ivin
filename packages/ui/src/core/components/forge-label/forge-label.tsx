@@ -1,13 +1,17 @@
-import type { HTMLAttributes, ReactNode } from "react"
+import type { ReactNode } from "react"
 import "./forge-label.css"
 
 export function ForgeLabel({
   color,
   children,
-  ...rest
-}: { color: string | undefined; children: ReactNode } & HTMLAttributes<HTMLSpanElement>) {
+  "data-label": dataLabel,
+}: {
+  color: string | undefined
+  children: ReactNode
+  "data-label"?: boolean
+}) {
   return (
-    <span {...rest} className="iv-forge-label" data-color={color}>
+    <span className="iv-forge-label" data-color={color} data-label={dataLabel}>
       {children}
     </span>
   )

@@ -155,7 +155,7 @@ const cssAllowed: Case[] = [
   [
     `${ui}/core/components/forge-label/forge-label.css`,
     "a forge label's colour",
-    `.iv-completion-sheet__label-pill {\n  color: oklch(from var(--iv-label) max(l, 0.8) c h);\n}\n`,
+    `.iv-forge-label {\n  color: oklch(from var(--iv-label) 0.77 min(c, 0.08) h);\n}\n`,
   ],
   [
     `${ui}/core/components/resize-handle/resize-handle.test.css`,
