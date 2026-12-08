@@ -1041,7 +1041,9 @@ export interface SettingRowProps {
 }
 
 export interface SettingListProps {
-  readonly children: ReactNode
+  // Placeholder rows, announced with this label, replace the children.
+  readonly loading?: string
+  readonly children?: ReactNode
 }
 
 export interface HostComponents {

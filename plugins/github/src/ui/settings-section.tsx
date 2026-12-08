@@ -109,7 +109,9 @@ export function SettingsSection() {
             <ProjectRow key={project.path} project={project} accounts={result.accounts} />
           ))}
         </SettingList>
-      ) : null}
+      ) : (
+        <SettingList loading="Loading the gh accounts" />
+      )}
     </>
   )
 }

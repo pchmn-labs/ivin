@@ -16,7 +16,10 @@ const accounts = [
 ]
 
 const mount = async (
-  answers: Record<string, (args: Json) => { value: Json } | { failure: string }>,
+  answers: Record<
+    string,
+    (args: Json) => { value: Json } | { failure: string } | Promise<{ value: Json }>
+  >,
 ) => {
   const calls: Array<{ command: string; args: Json | undefined }> = []
   const Section = activatePlugin(activate, "github")("settings.section")
@@ -67,4 +70,17 @@ test("with no account in gh, one message says to log in, and a gh error is shown
   await mount({ "github.accounts": () => ({ value: { accounts: [] } }) })
   await expect.element(page.getByText(/Run gh auth login/)).toBeVisible()
   expect(page.getByLabelText("gh account for shop").query()).toBeNull()
+})
+
+test("while gh lists its accounts, placeholder rows stand in for the projects", async () => {
+  let answer: (result: { value: Json }) => void = () => {}
+  await mount({
+    "github.accounts": () => new Promise((resolve) => (answer = resolve)),
+    "github.projectAccount": () => ({ value: { login: null } }),
+  })
+  await expect.element(page.getByRole("status", { name: "Loading the gh accounts" })).toBeVisible()
+
+  answer({ value: { accounts } })
+  await expect.element(page.getByLabelText("gh account for shop")).toBeVisible()
+  expect(page.getByRole("status", { name: "Loading the gh accounts" }).query()).toBeNull()
 })
