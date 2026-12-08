@@ -104,12 +104,12 @@ describe("folderMovedTo", () => {
 })
 
 describe("folderAfterRemoval", () => {
-  const back = (workingFolder: string, listed: string[], leftFor: [string, string][]) =>
+  const back = (workingFolder: string, listed: string[], returnTo: [string, string][]) =>
     folderAfterRemoval({
       workingFolder,
       projectPath: "/p",
       listed: new Set(listed),
-      leftFor: new Map(leftFor),
+      returnTo: new Map(returnTo),
     })
 
   test("returns to the folder left for a worktree adopted during the run once it is removed", () => {
@@ -125,6 +125,10 @@ describe("folderAfterRemoval", () => {
 
   test("stays in a removed worktree the run did not adopt", () => {
     expect(back("/p/.worktrees/a", [], [])).toBeNull()
+  })
+
+  test("stays in the checkout, which git never lists as a worktree", () => {
+    expect(back("/p", [], [["/p", "/p/.worktrees/a"]])).toBeNull()
   })
 
   test("stays when the folder left for the adopted worktree is gone too", () => {

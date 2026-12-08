@@ -650,8 +650,12 @@ test("a session whose own new worktree was deleted gets another new worktree, on
   expect(status).toBe("idle")
 })
 
-const approvalTurn = (command: string): ScriptedElement[] => [
+const approvalTurn = (
+  command: string,
+  before: readonly ScriptedElement[] = [],
+): ScriptedElement[] => [
   { type: "status", status: "running", raw: null },
+  ...before,
   { type: "tool_call", toolCallId: "t1", name: "Bash", input: { command }, raw: null },
   {
     type: "approval_request",
@@ -700,13 +704,6 @@ test("a session follows its worktree when the agent moves it with paths relative
   })
 })
 
-const removalTurn = (adopt: string, remove: string): ScriptedElement[] => [
-  ...approvalTurn(remove).slice(0, 1),
-  { type: "tool_call", toolCallId: "t0", name: "Bash", input: { command: adopt }, raw: null },
-  { type: "tool_result", toolCallId: "t0", output: "", isError: false, raw: null },
-  ...approvalTurn(remove).slice(1),
-]
-
 const removeDuringRun = (
   start: (client: Client) => Effect.Effect<string, unknown>,
   path: string,
@@ -742,7 +739,19 @@ test("removing a worktree the agent adopted during the run returns the session t
         Effect.map((created) => created.id),
       ),
     path,
-    [turn, removalTurn("cd .worktrees/shot && ls", "git worktree remove --force .worktrees/shot")],
+    [
+      turn,
+      approvalTurn("git worktree remove --force .worktrees/shot", [
+        {
+          type: "tool_call",
+          toolCallId: "t0",
+          name: "Bash",
+          input: { command: "cd .worktrees/shot" },
+          raw: null,
+        },
+        { type: "tool_result", toolCallId: "t0", output: "", isError: false, raw: null },
+      ]),
+    ],
   )
 
   expect(session).toMatchObject({

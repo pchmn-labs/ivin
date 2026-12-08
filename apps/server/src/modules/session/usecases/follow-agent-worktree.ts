@@ -31,8 +31,8 @@ export const followAgentWorktree = (
     const known = new Set<string>()
     const created = new Set<string>()
     const calls = new Map<string, ToolUse>()
-    // Each folder adopted during the run, and the folder the session goes back to when it is removed.
-    const leftFor = new Map<string, string>()
+    // Folder adopted during the run → the folder the session goes back to when it is removed.
+    const returnTo = new Map<string, string>()
     let worktrees: readonly Worktree[] = []
 
     const refreshWorktrees = listCheckoutWorktreesOrNone(session.projectPath).pipe(
@@ -115,19 +115,19 @@ export const followAgentWorktree = (
           appeared,
         })
         if (movedTo) {
-          const previous = leftFor.get(from)
-          leftFor.delete(from)
-          if (previous) leftFor.set(movedTo, previous)
+          const previous = returnTo.get(from)
+          returnTo.delete(from)
+          if (previous) returnTo.set(movedTo, previous)
           return yield* moveTo(movedTo)
         }
         const back = folderAfterRemoval({
           workingFolder: from,
           projectPath: session.projectPath,
           listed,
-          leftFor,
+          returnTo,
         })
         if (back) {
-          leftFor.delete(from)
+          returnTo.delete(from)
           return yield* moveTo(back)
         }
         const target = folderAfterTool({
@@ -137,8 +137,8 @@ export const followAgentWorktree = (
           adoptable: candidates(activity, from, listed, taken),
         })
         if (!target) return
-        // The folder the run started in keeps the deleted-worktree picker when it is removed.
-        if (target !== session.workingFolder && !leftFor.has(target)) leftFor.set(target, from)
+        // `session` is the run's start: its folder stays marked as deleted when removed.
+        if (target !== session.workingFolder && !returnTo.has(target)) returnTo.set(target, from)
         yield* moveTo(target)
       })
 
