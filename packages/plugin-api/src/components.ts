@@ -745,6 +745,8 @@ export interface CompletionFilter {
 export interface CompletionSourceProps {
   readonly sessionId: string
   readonly draftText: string
+  // A folder of the git repository the session works in; null when it works across several.
+  readonly repositoryFolder: string | null
 }
 
 export type CompletionSource = (props: CompletionSourceProps) => MessageFieldCompletion | undefined

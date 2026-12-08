@@ -17,6 +17,9 @@ test("each failure of gh reads as one plain sentence", () => {
   expect(
     message({ stderr: "error connecting to api.github.com\ncheck your internet connection" }),
   ).toBe("GitHub could not be reached. The status is read again at the next check.")
+  expect(message({ stderr: "HTTP 502: 502 Bad Gateway (https://api.github.com/graphql)" })).toBe(
+    "GitHub could not be reached. The status is read again at the next check.",
+  )
   expect(message({ rejected: "Command timed out after 30000ms" })).toBe(
     "GitHub could not be reached. The status is read again at the next check.",
   )

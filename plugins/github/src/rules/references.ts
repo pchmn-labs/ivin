@@ -1,7 +1,6 @@
 import type { CompletionLabel, IconName, Json, PrAnnotationData, Tone } from "@ivin/plugin-api/ui"
 import { isRecord } from "./is-record.ts"
 import { labelColor } from "./label-color.ts"
-import { checksOf, mergeOf, reviewOf } from "./pr-status.ts"
 
 export type ReferenceState = "open" | "closed" | "merged"
 export type ReferenceKind = "issue" | "pr"
@@ -16,20 +15,17 @@ export interface Reference {
   readonly draft: boolean
   readonly updatedAt: string
   readonly labels: ReadonlyArray<{ readonly name: string; readonly color: string }>
-  // An open pull request's, as the session card shows it.
+  // An open pull request's, as the session card shows it, read after the list.
   readonly status?: ReferenceStatus
 }
 
 export type ReferenceStatus = Pick<PrAnnotationData, "checks" | "checkCounts" | "review" | "merge">
 
 export const REFERENCE_STATES: ReadonlyArray<ReferenceState> = ["open", "closed", "merged"]
-export const referenceFields = (kind: ReferenceKind, state: "open" | "closed") => {
-  if (kind === "issue") return "number,title,state,stateReason,updatedAt,labels"
-  const fields = "number,title,state,isDraft,updatedAt,labels"
-  return state === "open"
-    ? `${fields},statusCheckRollup,reviewDecision,mergeable,mergeStateStatus`
-    : fields
-}
+export const referenceFields = (kind: ReferenceKind) =>
+  kind === "issue"
+    ? "number,title,state,stateReason,updatedAt,labels"
+    : "number,title,state,isDraft,updatedAt,labels"
 
 export const readStates = (value: unknown): ReadonlyArray<ReferenceState> =>
   Array.isArray(value) ? REFERENCE_STATES.filter((state) => value.includes(state)) : []
@@ -72,13 +68,6 @@ export const readReferences = (output: string, kind: ReferenceKind): ReadonlyArr
     if (state !== "open" && state !== "closed" && state !== "merged") return []
     const updatedAt = typeof entry.updatedAt === "string" ? entry.updatedAt : ""
     const notPlanned = state === "closed" && entry.stateReason === "NOT_PLANNED"
-    const review = reviewOf(entry.reviewDecision)
-    const merge = mergeOf(entry.mergeable, entry.mergeStateStatus, undefined)
-    const status: ReferenceStatus = {
-      ...checksOf(entry.statusCheckRollup),
-      ...(review !== undefined && { review }),
-      ...(merge !== undefined && { merge }),
-    }
     return [
       {
         number: entry.number,
@@ -89,7 +78,6 @@ export const readReferences = (output: string, kind: ReferenceKind): ReadonlyArr
         draft: entry.isDraft === true,
         updatedAt,
         labels: labelsOf(entry.labels),
-        ...(kind === "pr" && state === "open" && { status }),
       },
     ]
   })
@@ -189,6 +177,7 @@ export const stateCount = (
 export type Listing =
   | { readonly kind: "loading" }
   | { readonly kind: "none" }
+  | { readonly kind: "needs-folder" }
   | {
       readonly kind: "listed"
       readonly items: ReadonlyArray<Reference>
@@ -197,6 +186,7 @@ export type Listing =
   | { readonly kind: "failed"; readonly message: string }
 
 export const readListing = (value: unknown): Listing => {
+  if (isRecord(value) && value.needsFolder === true) return { kind: "needs-folder" }
   if (!isRecord(value) || value.repository !== true) return { kind: "none" }
   if (typeof value.error === "string") return { kind: "failed", message: value.error }
   return {

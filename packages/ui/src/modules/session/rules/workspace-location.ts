@@ -26,6 +26,17 @@ export const workspaceProject = (
   return sessionProjectFolder(session, folders) ?? "all"
 }
 
+// Until a workspace session's first message, its working folder is the `.code-workspace` file.
+export const workspaceRepositoryFolder = (
+  session: Place & Pick<Session, "started">,
+  choice: WorkingFolderChoice,
+  folders: readonly string[],
+): string | null => {
+  const project = workspaceProject(session, choice, folders)
+  if (project === "all") return null
+  return !session.started && choice.kind === "new_worktree" ? project : session.workingFolder
+}
+
 // "api ivin/77c0e2d4 · web fix/cart-badge" when the worktrees' branches differ.
 export const workingFolderBranch = (worktree: Worktree) =>
   worktree.branch ??

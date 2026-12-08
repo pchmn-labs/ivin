@@ -15,8 +15,10 @@ import {
   type Listing,
   type Reference,
   type ReferenceState,
+  type ReferenceStatus,
 } from "../rules/references.ts"
 import { referencePills } from "../rules/reference-pills.ts"
+import { readStatusList, withStatuses } from "../rules/reference-statuses.ts"
 
 const STATE_OPTIONS: ReadonlyArray<{ id: ReferenceState; label: string }> = [
   { id: "open", label: "Open" },
@@ -43,6 +45,7 @@ const updatedAt = (reference: Reference) => {
 
 export function useReferenceCompletion({
   sessionId,
+  repositoryFolder,
 }: CompletionSourceProps): MessageFieldCompletion | undefined {
   const run = useRunServerCommand()
   // The host returns a new `run` on each render; the effect must not fire again for it.
@@ -53,21 +56,48 @@ export function useReferenceCompletion({
   const states = useSyncExternalStore(subscribe, () => chosenStates)
   const [listing, setListing] = useState<Listing>({ kind: "loading" })
   const [asked, setAsked] = useState(0)
+  // Kept across a re-read of the list, so that its pills do not blink out while they are read again.
+  const lastStatuses = useRef<{
+    folder: string | null
+    byNumber: ReadonlyMap<number, ReferenceStatus>
+  }>({
+    folder: repositoryFolder,
+    byNumber: new Map(),
+  })
 
   useEffect(() => {
     let current = true
-    void latestRun.current("github.references", { sessionId }).then((result) => {
+    const args = { sessionId, repositoryFolder }
+    void latestRun.current("github.references", args).then((result) => {
       if (!current) return
-      setListing(
+      const read: Listing =
         "failure" in result
           ? { kind: "failed", message: result.failure }
-          : readListing(result.value),
+          : readListing(result.value)
+      if (lastStatuses.current.folder !== repositoryFolder) {
+        lastStatuses.current = { folder: repositoryFolder, byNumber: new Map() }
+      }
+      setListing(
+        read.kind === "listed"
+          ? { ...read, items: withStatuses(read.items, lastStatuses.current.byNumber) }
+          : read,
       )
+      if (read.kind !== "listed") return
+      void latestRun.current("github.referenceStatuses", args).then((statuses) => {
+        if (!current || "failure" in statuses) return
+        const byNumber = readStatusList(statuses.value)
+        lastStatuses.current = { folder: repositoryFolder, byNumber }
+        setListing((shown) =>
+          shown.kind === "listed"
+            ? { ...shown, items: withStatuses(shown.items, byNumber) }
+            : shown,
+        )
+      })
     })
     return () => {
       current = false
     }
-  }, [sessionId, asked])
+  }, [sessionId, repositoryFolder, asked])
 
   // Until the server answers, a folder with no GitHub repository must not flash a sheet.
   if (listing.kind === "none" || listing.kind === "loading") return undefined
@@ -106,6 +136,9 @@ export function useReferenceCompletion({
           }
         })
     },
+    ...(listing.kind === "needs-folder" && {
+      message: "Pick one project folder below the field to list its issues and pull requests.",
+    }),
     ...(listing.kind === "failed" && {
       message: <ErrorMessage message={listing.message} onRetry={() => setAsked((n) => n + 1)} />,
     }),

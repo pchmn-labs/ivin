@@ -2,14 +2,11 @@ import { expect, test } from "vitest"
 import {
   cutStates,
   matchReferences,
-  readReferences,
   referenceLabels,
-  referenceLook,
   REFERENCES_LIMIT,
   stateCount,
   type Reference,
 } from "./references.ts"
-import { referencePills } from "./reference-pills.ts"
 
 const reference = (
   number: number,
@@ -61,45 +58,4 @@ test("letters also match a label, which then comes first with the letters marked
     "bug",
     "area: payments",
   ])
-})
-
-test("an open pull request reads its checks, review and merge; a draft looks like one and shows only a conflict", () => {
-  const output = JSON.stringify([
-    {
-      number: 9,
-      title: "Fix the crash",
-      state: "OPEN",
-      isDraft: false,
-      updatedAt: "2026-11-04T10:00:00Z",
-      labels: [{ name: "bug", color: "d73a4a" }],
-      statusCheckRollup: [
-        { __typename: "CheckRun", name: "test", status: "COMPLETED", conclusion: "SUCCESS" },
-        { __typename: "CheckRun", name: "lint", status: "COMPLETED", conclusion: "FAILURE" },
-      ],
-      reviewDecision: "REVIEW_REQUIRED",
-      mergeable: "MERGEABLE",
-      mergeStateStatus: "BLOCKED",
-    },
-    {
-      number: 10,
-      title: "Try a thing",
-      state: "OPEN",
-      isDraft: true,
-      updatedAt: "2026-11-04T09:00:00Z",
-      labels: [],
-      statusCheckRollup: [],
-      reviewDecision: "",
-      mergeable: "CONFLICTING",
-      mergeStateStatus: "DIRTY",
-    },
-  ])
-  const [open, draft] = readReferences(output, "pr")
-  expect(open!.labels).toEqual([{ name: "bug", color: "d73a4a" }])
-  expect(referencePills(open!).map((pill) => pill.text)).toEqual([
-    "1 failing · 1 passed",
-    "Review required",
-  ])
-  expect(referenceLook(draft!)).toEqual({ name: "git-pull-request-draft", tone: "muted" })
-  expect(referencePills(draft!).map((pill) => pill.text)).toEqual(["Has conflicts"])
-  expect(referencePills({ ...open!, state: "merged" })).toEqual([])
 })
