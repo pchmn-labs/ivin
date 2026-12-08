@@ -17,6 +17,8 @@ export interface UiManifest {
   readonly views: ReadonlyArray<ViewDeclaration>
   // The name of a section of the settings page, as written; the window ignores one it does not know.
   readonly settingsSection: string | null
+  // An icon name, as written; the window draws the plugin's settings entry with it when it knows it.
+  readonly icon: string | null
 }
 
 export type ManifestReading =
@@ -42,7 +44,7 @@ export const readManifest = (text: string | null): ManifestReading => {
   }
   const ivin = isRecord(json) ? json["ivin"] : undefined
   if (!isRecord(ivin)) return invalid("package.json has no ivin key, which holds the manifest.")
-  const { id, name, ui, server, permissions, settings, views, settingsSection } = ivin
+  const { id, name, ui, server, permissions, settings, views, settingsSection, icon } = ivin
   if (typeof id !== "string" || !ID.test(id)) {
     return invalid("ivin.id in package.json must be lowercase letters, digits and dashes.")
   }
@@ -65,6 +67,9 @@ export const readManifest = (text: string | null): ManifestReading => {
   if (settingsSection !== undefined && typeof settingsSection !== "string") {
     return invalid("ivin.settingsSection in package.json must be a string.")
   }
+  if (icon !== undefined && (typeof icon !== "string" || icon === "")) {
+    return invalid("ivin.icon in package.json must be a non-empty string.")
+  }
   const declared = readManifestSettings(id, name ?? id, settings)
   if (declared.kind === "invalid") return invalid(declared.reason)
   const declaredViews = readManifestViews(views)
@@ -80,6 +85,7 @@ export const readManifest = (text: string | null): ManifestReading => {
       settings: [...declared.settings, ...placementSettings(id, name ?? id, declaredViews.views)],
       views: declaredViews.views,
       settingsSection: settingsSection ?? null,
+      icon: icon ?? null,
     },
   }
 }

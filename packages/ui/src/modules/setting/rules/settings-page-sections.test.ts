@@ -125,6 +125,12 @@ test("a name that is not a section of the app leaves the plugin its own entry", 
   expect(sectionOfPlugin(sections, "prs")?.key).toBe("plugin:prs")
 })
 
+test("a plugin's own entry carries the icon its manifest names", () => {
+  const plugins = new Map([["prs", { name: "Session PRs", icon: "github" }]])
+  const sections = settingsPageSections([setting("a")], [], plugins)
+  expect(sectionOfPlugin(sections, "prs")?.icon).toBe("github")
+})
+
 test("a plugin with no settings is in no section", () => {
   expect(sectionOfPlugin(settingsPageSections([], []), "usage")).toBeNull()
 })

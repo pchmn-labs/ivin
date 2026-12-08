@@ -18,7 +18,7 @@ export const loadUiHalf = (
 ): Effect.Effect<UserPlugin | null, never, UiHalfPermissions> => {
   const reading = readManifest(folder.manifest)
   if (reading.kind === "invalid") return failed(folder.label ?? folder.name, reading.reason)
-  const { id, name, ui, views, permissions, settingsSection } = reading.manifest
+  const { id, name, ui, views, permissions, settingsSection, icon } = reading.manifest
   if (ui === null) return Effect.succeed(null)
   return plugins.compile({ id, path: folder.path, entry: ui, half: "ui" }).pipe(
     Effect.tap(() =>
@@ -41,6 +41,7 @@ export const loadUiHalf = (
       bundle,
       views,
       ...(settingsSection !== null && { settingsSection }),
+      ...(icon !== null && { icon }),
     })),
     Effect.catchTag("PluginNotCompiled", ({ reason }) => failed(id, reason)),
   )
