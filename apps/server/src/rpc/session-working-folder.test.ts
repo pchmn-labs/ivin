@@ -107,48 +107,42 @@ const newWorktreeOf = (client: Client) =>
     return (yield* sendFirst(client, created.id, { kind: "new_worktree" })).workingFolder
   })
 
-test("a new worktree gets the project folder's ignored .env files, outside ignored folders", async () => {
-  writeFileSync(join(project, ".git", "info", "exclude"), ".env*\nnode_modules/\n.worktrees/\n")
+test("without a .worktreeinclude, a new worktree gets none of the project folder's ignored files", async () => {
+  writeFileSync(join(project, ".git", "info", "exclude"), ".env\n")
+  writeIn(project, ".env", "SECRET=1")
+
+  const path = await withServer([], newWorktreeOf)
+
+  expect(existsSync(join(path, ".env"))).toBe(false)
+})
+
+test("a new worktree gets the ignored files .worktreeinclude lists, inside ignored folders too, never replacing one", async () => {
+  writeFileSync(
+    join(project, ".git", "info", "exclude"),
+    ".env*\nconfig/\nnode_modules/\n.worktrees/\n",
+  )
+  writeIn(project, ".worktreeinclude", "# local files\n.env*\nconfig/local.json\nlisted.txt\n")
   commit(fixture.upstream, ".env.example", "TRACKED=1")
   git(fixture.upstream, "push", "--quiet", "origin", "main")
   writeIn(project, ".env.example", "LOCAL=1")
   writeIn(project, ".env", "SECRET=1")
   writeIn(project, "apps/server/.env.local", "PORT=2")
-  writeIn(project, "node_modules/x/.env", "x")
-  writeIn(project, "untracked.txt", "u")
-  git(
-    project,
-    "worktree",
-    "add",
-    "--quiet",
-    "-b",
-    "earlier",
-    join(project, ".worktrees", "earlier"),
-  )
-  writeIn(project, ".worktrees/earlier/.env.other", "other")
+  writeIn(project, "config/local.json", "{}")
+  writeIn(project, "config/other.json", "{}")
+  writeIn(project, "listed.txt", "untracked, not ignored")
+  const earlier = join(project, ".worktrees", "earlier")
+  git(project, "worktree", "add", "--quiet", "-b", "earlier", earlier)
+  writeIn(earlier, ".env.other", "other")
 
   const path = await withServer([], newWorktreeOf)
 
   expect(readFileSync(join(path, ".env"), "utf8")).toBe("SECRET=1")
   expect(readFileSync(join(path, "apps/server/.env.local"), "utf8")).toBe("PORT=2")
-  expect(readFileSync(join(path, ".env.example"), "utf8")).toBe("TRACKED=1")
-  expect(existsSync(join(path, "node_modules"))).toBe(false)
-  expect(existsSync(join(path, "untracked.txt"))).toBe(false)
-  expect(existsSync(join(path, ".worktrees"))).toBe(false)
-})
-
-test("with a .worktreeinclude, a new worktree gets the ignored files it lists instead", async () => {
-  writeFileSync(join(project, ".git", "info", "exclude"), ".env*\nconfig/\n")
-  writeIn(project, ".worktreeinclude", "# local config\nconfig/local.json\nlisted.txt\n")
-  writeIn(project, ".env", "SECRET=1")
-  writeIn(project, "config/local.json", "{}")
-  writeIn(project, "listed.txt", "untracked, not ignored")
-
-  const path = await withServer([], newWorktreeOf)
-
   expect(readFileSync(join(path, "config/local.json"), "utf8")).toBe("{}")
-  expect(existsSync(join(path, ".env"))).toBe(false)
+  expect(readFileSync(join(path, ".env.example"), "utf8")).toBe("TRACKED=1")
+  expect(existsSync(join(path, "config/other.json"))).toBe(false)
   expect(existsSync(join(path, "listed.txt"))).toBe(false)
+  expect(existsSync(join(path, ".worktrees"))).toBe(false)
 })
 
 test("a session is preparing its new worktree before it works", async () => {

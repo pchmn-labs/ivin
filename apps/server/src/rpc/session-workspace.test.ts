@@ -133,12 +133,13 @@ test("the first message creates one worktree per repository on one branch, the c
   expect(starts.map((s) => [s.cwd, s.extraDirectories])).toEqual([[folder, [notes]]])
 })
 
-test("each worktree of the working folder gets its own project folder's ignored .env files", async () => {
+test("each worktree of the working folder gets the ignored files its own project folder's .worktreeinclude lists", async () => {
   for (const [folder, text] of [
     [apiApp, "API=1"],
     [webApp, "WEB=1"],
   ] as const) {
     writeFileSync(join(folder, ".git", "info", "exclude"), ".env\n")
+    writeFileSync(join(folder, ".worktreeinclude"), ".env\n")
     writeFileSync(join(folder, ".env"), text)
   }
   const sent = await withServer([], (client) =>

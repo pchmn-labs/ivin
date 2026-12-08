@@ -92,8 +92,6 @@ export class Git extends Context.Service<
       folder: string,
       names: ReadonlyArray<string>,
     ) => Effect.Effect<ReadonlySet<string>>
-    // Untracked and ignored, relative to `repo`; an ignored folder is one entry ending in `/`.
-    readonly ignoredEntries: (repo: string) => Effect.Effect<ReadonlyArray<string>, GitError>
     // Ignored files matching the gitignore-syntax patterns of `patternsFile`, inside ignored folders too.
     readonly ignoredFilesMatching: (
       repo: string,

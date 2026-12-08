@@ -492,15 +492,6 @@ const methods: Untrusted = {
           // check-ignore exits 1 when nothing is ignored, and 128 outside a repository.
           Effect.orElseSucceed(() => new Set<string>()),
         ),
-  ignoredEntries: (repo) =>
-    git(repo, [
-      "ls-files",
-      "-z",
-      "--others",
-      "--ignored",
-      "--exclude-standard",
-      "--directory",
-    ]).pipe(Effect.map(nulSeparated)),
   ignoredFilesMatching: (repo, patternsFile) =>
     Effect.gen(function* () {
       const matching = nulSeparated(
