@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { isWebLink, linkPlace, wantsOtherPlace } from "./web-link.ts"
+import { isWebLink, linkPlace, linkViewParams, wantsOtherPlace } from "./web-link.ts"
 
 test("a link opens where the setting says, and in the other place with ⌘", () => {
   expect(linkPlace("ivin", false)).toBe("ivin")
@@ -27,4 +27,17 @@ test("⌘-click on macOS, Ctrl-click elsewhere and a middle click ask for the ot
   expect(wantsOtherPlace({ ...click, ctrlKey: true }, false)).toBe(true)
   expect(wantsOtherPlace({ ...click, button: 1 }, false)).toBe(true)
   expect(wantsOtherPlace(click, true)).toBe(false)
+})
+
+test("a link selects the browser view that shows its address now, else opens a new one", () => {
+  const issue = "https://github.com/a/b/issues/8"
+  const moved = { params: { url: issue, pageId: "p1" }, address: "https://github.com/a/b/issues" }
+  const there = { params: { url: "https://github.com/a/b", pageId: "p2" }, address: issue }
+  expect(linkViewParams([moved, there], issue, () => "new")).toEqual(there.params)
+  expect(linkViewParams([moved], issue, () => "new")).toEqual({ url: issue, pageId: "new" })
+})
+
+test("two spellings of one address are the same page", () => {
+  const shown = { params: { url: "https://example.com" }, address: "https://EXAMPLE.com/" }
+  expect(linkViewParams([shown], "https://example.com", () => "new")).toEqual(shown.params)
 })

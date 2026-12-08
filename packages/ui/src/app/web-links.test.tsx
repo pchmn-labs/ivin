@@ -5,7 +5,6 @@ import type { DesktopWebPageState } from "../core/desktop-bridge.ts"
 import { makeShopServer, mountApp } from "./test-app.tsx"
 
 const prUrl = "https://github.com/acme/shop/pull/7"
-const pageKey = `browser:s1\n${prUrl}`
 const CAPTURE =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 
@@ -99,6 +98,13 @@ const capture = () => document.querySelector(".iv-web-page__capture")
 const bar = () => page.getByTestId("web-page")
 const pageViews = (server: ReturnType<typeof makeShopServer>) =>
   server.subViews.get("s1")?.subViews.filter((view) => view.view === "browser/page") ?? []
+const keyOf = (params: Readonly<Record<string, unknown>>) =>
+  `browser:s1\n${String(params["url"])}\n${String(params["pageId"])}`
+const openLink = async (server: ReturnType<typeof makeShopServer>) => {
+  await link().click()
+  await expect.poll(() => pageViews(server)).toHaveLength(1)
+  return keyOf(pageViews(server)[0]!.params)
+}
 
 beforeEach(async () => {
   await page.viewport(1400, 800)
@@ -107,12 +113,35 @@ afterEach(() => vi.unstubAllGlobals())
 
 test("with the setting on ivin, a web link in an answer opens the page beside the session's chat", async () => {
   const { server, desktop } = await setup("ivin")
-  await link().click()
+  const pageKey = await openLink(server)
   await expect
     .poll(() => pageViews(server))
-    .toEqual([{ view: "browser/page", params: { url: prUrl } }])
+    .toEqual([{ view: "browser/page", params: { url: prUrl, pageId: expect.any(String) } }])
   await expect.poll(() => desktop.webPages.open.mock.calls).toContainEqual([pageKey, prUrl])
   expect(desktop.openExternal).not.toHaveBeenCalled()
+})
+
+test("a link selects the view that still shows its address, and opens another once that view went elsewhere", async () => {
+  const { server, desktop } = await setup("ivin")
+  const pageKey = await openLink(server)
+  await expect.poll(() => desktop.webPages.open.mock.calls.length).toBeGreaterThan(0)
+  await page.getByRole("button", { name: "Open a view" }).click()
+  await page.getByRole("menuitem", { name: /^Changes/ }).click()
+  const pageTab = page.getByRole("tab", { name: "github.com" })
+  await expect.element(pageTab).toHaveAttribute("aria-selected", "false")
+  await link().click()
+  await expect.element(pageTab).toHaveAttribute("aria-selected", "true")
+  expect(pageViews(server)).toHaveLength(1)
+
+  desktop.report(pageKey, { url: "https://github.com/acme/shop/pulls", title: "Pull requests" })
+  await expect.element(page.getByRole("tab", { name: "Pull requests" })).toBeVisible()
+  await link().click()
+  await expect.poll(() => pageViews(server)).toHaveLength(2)
+  const second = pageViews(server)[1]!
+  expect(second.params["url"]).toBe(prUrl)
+  await expect
+    .poll(() => desktop.webPages.open.mock.calls)
+    .toContainEqual([keyOf(second.params), prUrl])
 })
 
 test("with the setting on ivin, ⌘-click opens the link in the default browser", async () => {
@@ -141,8 +170,8 @@ test("a link the window did not route itself, such as a plugin's window.open, fo
 })
 
 test("the page sits on the view's box, and a menu over it swaps it for a capture until it closes", async () => {
-  const { desktop } = await setup("ivin")
-  await link().click()
+  const { server, desktop } = await setup("ivin")
+  const pageKey = await openLink(server)
   const lastBounds = () => desktop.webPages.setBounds.mock.calls.at(-1)
   await expect.poll(() => lastBounds()?.[1]).toMatchObject({ width: expect.any(Number) })
   expect(lastBounds()?.[0]).toBe(pageKey)
@@ -159,8 +188,8 @@ test("the page sits on the view's box, and a menu over it swaps it for a capture
 })
 
 test("a page that fails to load says why in its place, and Retry reloads it", async () => {
-  const { desktop } = await setup("ivin")
-  await link().click()
+  const { server, desktop } = await setup("ivin")
+  const pageKey = await openLink(server)
   await expect.poll(() => desktop.webPages.open.mock.calls.length).toBeGreaterThan(0)
   desktop.report(pageKey, { failure: "ERR_INTERNET_DISCONNECTED" })
   await expect
@@ -176,8 +205,8 @@ test("a page that fails to load says why in its place, and Retry reloads it", as
 })
 
 test("the view's tab takes the page's title, and closing the view closes its page", async () => {
-  const { desktop } = await setup("ivin")
-  await link().click()
+  const { server, desktop } = await setup("ivin")
+  const pageKey = await openLink(server)
   await expect.poll(() => desktop.webPages.open.mock.calls.length).toBeGreaterThan(0)
   desktop.report(pageKey, { title: "Fix the cart by someone · Pull Request #7" })
   const tab = page.getByRole("tab", { name: "Fix the cart by someone · Pull Request #7" })
@@ -190,7 +219,7 @@ test("the view's tab takes the page's title, and closing the view closes its pag
 
 test("moving the view to a dialog keeps its page, which the dialog it sits in does not cover", async () => {
   const { server, desktop } = await setup("ivin")
-  await link().click()
+  const pageKey = await openLink(server)
   await page.getByRole("tab", { name: "github.com" }).click({ button: "right" })
   await page.getByRole("menuitem", { name: "Dialog" }).click()
   await expect.element(page.getByRole("dialog")).toBeVisible()
@@ -203,7 +232,7 @@ test("moving the view to a dialog keeps its page, which the dialog it sits in do
 
 test("after a relaunch, the restored view opens its page at the last address it showed", async () => {
   const { server, desktop, screen } = await setup("ivin")
-  await link().click()
+  const pageKey = await openLink(server)
   await expect.poll(() => desktop.webPages.open.mock.calls.length).toBeGreaterThan(0)
   desktop.report(pageKey, { url: `${prUrl}/files`, title: "Files changed" })
   await expect.element(page.getByRole("tab", { name: "Files changed" })).toBeVisible()
@@ -217,8 +246,8 @@ test("after a relaunch, the restored view opens its page at the last address it 
 })
 
 test("the bar goes back and forward, reloads, loads a typed address as https, and opens the page in the default browser", async () => {
-  const { desktop } = await setup("ivin")
-  await link().click()
+  const { server, desktop } = await setup("ivin")
+  const pageKey = await openLink(server)
   await expect.poll(() => desktop.webPages.open.mock.calls.length).toBeGreaterThan(0)
   desktop.report(pageKey, { url: `${prUrl}/files`, canGoBack: true })
   await expect
@@ -243,8 +272,8 @@ test("the bar goes back and forward, reloads, loads a typed address as https, an
 })
 
 test("while the page loads the bar offers Stop, and Escape in the address leaves it as it was", async () => {
-  const { desktop } = await setup("ivin")
-  await link().click()
+  const { server, desktop } = await setup("ivin")
+  const pageKey = await openLink(server)
   await expect.poll(() => desktop.webPages.open.mock.calls.length).toBeGreaterThan(0)
   desktop.report(pageKey, { loading: true })
   await bar().getByRole("button", { name: "Stop" }).click()
@@ -275,12 +304,12 @@ test("Browser in the sub-view row's + menu opens a blank page, which the first t
   await page.getByRole("menuitem", { name: "Browser" }).click()
 
   await expect.poll(() => pageViews(server)).toHaveLength(2)
-  const blankId = pageViews(server)[1]?.params["blankId"] as string
+  const pageId = pageViews(server)[1]?.params["pageId"] as string
   expect(pageViews(server)[1]?.params["url"]).toBe("")
   const field = page.getByRole("textbox", { name: "Address" })
   await expect.element(field).toHaveFocus()
 
-  const blankKey = `browser:s1\n\n${blankId}`
+  const blankKey = `browser:s1\n\n${pageId}`
   await userEvent.keyboard("example.com{Enter}")
   await expect
     .poll(() => desktop.webPages.open.mock.calls)

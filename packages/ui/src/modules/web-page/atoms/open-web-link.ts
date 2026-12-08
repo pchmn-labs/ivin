@@ -3,10 +3,23 @@ import { notify } from "../../../core/components/notification/notification-manag
 import { settingsWithPluginsAtom } from "../../setting/atoms/settings.ts"
 import { openTabAtom } from "../../tab/atoms/open-tab.ts"
 import { selectedSessionIdAtom } from "../../tab/atoms/selected-session-id.ts"
+import type { SubView } from "@ivin/contracts/tab"
+import { openSessionsAtom } from "../../session/atoms/open-sessions.ts"
+import { subViewsOf } from "../../tab/atoms/list-sub-views.ts"
 import { openViewFailure } from "../../tab/rules/sub-view-failure.ts"
+import { subViewKey } from "../../tab/rules/sub-views.ts"
 import { runOpenView } from "../../view/atoms/open-view.ts"
+import { dialogViewOf, sheetViewsOf } from "../../view/atoms/overlay-views.ts"
 import { declaredViewsAtom } from "../../view/atoms/registered-views.ts"
-import { BROWSER_PLUGIN, BROWSER_VIEW, OPEN_LINKS_IN, linkPlace } from "../rules/web-link.ts"
+import { liveKey, viewLivesAtom } from "../../view/atoms/view-lives.ts"
+import {
+  BROWSER_PLUGIN,
+  BROWSER_VIEW,
+  OPEN_LINKS_IN,
+  linkPlace,
+  linkViewParams,
+  type ShownPage,
+} from "../rules/web-link.ts"
 
 export interface WebLink {
   readonly url: string
@@ -29,7 +42,11 @@ export const openWebLink = async (
   if (linkPlace(setting, otherPlace) === "ivin" && target !== null && browserView) {
     const failure = await runOpenView(
       registry,
-      { sessionId: target, view: BROWSER_VIEW, params: { url } },
+      {
+        sessionId: target,
+        view: BROWSER_VIEW,
+        params: linkViewParams(shownPages(registry, target), url, () => crypto.randomUUID()),
+      },
       (error) => openViewFailure(error, BROWSER_VIEW),
     )
     if (failure !== undefined) return notify({ message: failure.text })
@@ -38,4 +55,24 @@ export const openWebLink = async (
   }
   if ((await openInDefaultBrowser(url)) !== null)
     notify({ message: `Could not open ${url} in the default browser.` })
+}
+
+const shownPages = (registry: AtomRegistry.AtomRegistry, sessionId: string): Array<ShownPage> => {
+  const session = registry.get(openSessionsAtom).find((s) => s.id === sessionId)
+  if (session === undefined) return []
+  const { workingFolder } = session
+  const dialog = registry.get(dialogViewOf(sessionId, workingFolder))
+  const views: ReadonlyArray<SubView> = [
+    ...registry.get(subViewsOf(sessionId, workingFolder).value).subViews,
+    ...registry.get(sheetViewsOf(sessionId, workingFolder)).views,
+    ...(dialog === null ? [] : [dialog]),
+  ]
+  const lives = registry.get(viewLivesAtom)
+  // A session off screen publishes no address, and its views' opening one may be stale.
+  return views.flatMap((view) => {
+    const address = lives.get(liveKey(sessionId, subViewKey(view)))?.live.url
+    return view.view === BROWSER_VIEW && address !== undefined
+      ? [{ params: view.params, address }]
+      : []
+  })
 }
