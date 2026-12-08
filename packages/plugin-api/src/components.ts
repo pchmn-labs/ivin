@@ -214,7 +214,7 @@ export interface StackProps {
   readonly wrap?: boolean
   readonly grow?: boolean
   // Horizontal padding, in grid steps: lines a row up with the rows of a Tree or a ListRow.
-  readonly inset?: 1
+  readonly inset?: 1 | 2
   // Padding on every side, in grid steps: 2 lines content up with a ListRow's edge.
   readonly padding?: 2 | 3
   readonly as?: "div" | "span" | "ul" | "li" | "section" | "nav"

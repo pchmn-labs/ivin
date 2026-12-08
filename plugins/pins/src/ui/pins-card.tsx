@@ -16,9 +16,11 @@ export default function PinsCard({
   const fail = (failure: string | undefined) => failure && notify({ message: failure })
   return (
     <Stack gap={0}>
-      <Text size="xs" tone="faint">
-        {pins.length === 0 ? "Pins" : `Pins · ${pins.length}`}
-      </Text>
+      <Stack inset={2}>
+        <Text size="xs" tone="faint">
+          {pins.length === 0 ? "Pins" : `Pins · ${pins.length}`}
+        </Text>
+      </Stack>
       {pins.length === 0 ? (
         <EmptyMessage>
           No pins yet. Pin a message from the row under it, or a part of one from the menu of the

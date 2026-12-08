@@ -42,6 +42,8 @@ export const activate = defineUi((ctx) => {
         })
         return
       }
+      // The pinned part then shows as pinned, not as selected.
+      document.getSelection()?.removeAllRanges()
       const at = Date.now()
       await currentActs().run(
         "pins.add",
