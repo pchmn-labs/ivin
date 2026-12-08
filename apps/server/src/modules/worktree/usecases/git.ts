@@ -92,6 +92,11 @@ export class Git extends Context.Service<
       folder: string,
       names: ReadonlyArray<string>,
     ) => Effect.Effect<ReadonlySet<string>>
+    // Ignored files matching the gitignore-syntax patterns of `patternsFile`, inside ignored folders too.
+    readonly ignoredFilesMatching: (
+      repo: string,
+      patternsFile: string,
+    ) => Effect.Effect<ReadonlyArray<string>, GitError>
     // Paths relative to `folder`, none outside a repository.
     readonly statusOf: (folder: string) => Effect.Effect<ReadonlyArray<GitStatusEntry>, GitError>
     // The repository's own folder for `folder`, which holds HEAD and the index; null outside a repository.

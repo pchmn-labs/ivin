@@ -1,6 +1,7 @@
 import { Data, Effect } from "effect"
 import { WORKTREE_FETCH_REUSE_MS } from "../rules/fetch-reuse.ts"
 import { freeGeneratedBranch, worktreePath } from "../rules/worktree-branch.ts"
+import { copyLocalFiles } from "./copy-local-files.ts"
 import { Git } from "./git.ts"
 import { newWorktreeBase } from "./new-worktree-base.ts"
 import { OriginFetch } from "./origin-fetch.ts"
@@ -26,5 +27,6 @@ export const createWorktree = (repo: string, sessionId: string) =>
     const base = yield* newWorktreeBase(repo)
     if (base === null) return yield* new NoDefaultBranch()
     yield* git.createWorktree(repo, { path, branch, base })
+    yield* copyLocalFiles(repo, path)
     return { path, branch, worktreesIgnored: yield* git.isIgnored(repo, path) }
   })

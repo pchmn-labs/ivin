@@ -133,6 +133,32 @@ test("the first message creates one worktree per repository on one branch, the c
   expect(starts.map((s) => [s.cwd, s.extraDirectories])).toEqual([[folder, [notes]]])
 })
 
+test("each worktree of the working folder gets the ignored files its own project folder's .worktreeinclude lists", async () => {
+  for (const [folder, text] of [
+    [apiApp, "API=1"],
+    [webApp, "WEB=1"],
+  ] as const) {
+    writeFileSync(join(folder, ".git", "info", "exclude"), ".env\n")
+    writeFileSync(join(folder, ".worktreeinclude"), ".env\n")
+    writeFileSync(join(folder, ".env"), text)
+  }
+  const sent = await withServer([], (client) =>
+    Effect.gen(function* () {
+      yield* openTrusted(client)
+      const session = yield* client["session.create"]({ projectPath: workspace })
+      return yield* client["session.sendMessage"]({
+        sessionId: session.id,
+        messageId: "m1",
+        text: "go",
+        workingFolder: { kind: "new_worktree" },
+      })
+    }),
+  )
+
+  expect(readFileSync(join(sent.workingFolder, "app", ".env"), "utf8")).toBe("API=1")
+  expect(readFileSync(join(sent.workingFolder, "app-2", ".env"), "utf8")).toBe("WEB=1")
+})
+
 test("when one worktree cannot be created, no folder is left and the message is not sent", async () => {
   const empty = join(root, "empty")
   mkdirSync(empty)
