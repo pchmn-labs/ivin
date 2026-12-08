@@ -3,9 +3,12 @@ import type {
   CompletionSource,
   EditorExtension,
   FileIcon,
+  Highlights,
+  MessageMarks,
   SessionAction,
   SlotName,
   TranscriptAction,
+  TranscriptMarks,
 } from "@ivin/plugin-api/ui"
 
 export interface Contribution {
@@ -74,3 +77,15 @@ export interface SessionActionContribution {
 export const sessionActionsAtom = Atom.make<ReadonlyArray<SessionActionContribution>>([]).pipe(
   Atom.keepAlive,
 )
+
+export const transcriptMarksAtom = Atom.make<
+  ReadonlyArray<{ readonly pluginId: string; readonly marks: TranscriptMarks }>
+>([]).pipe(Atom.keepAlive)
+
+export const messageMarksAtom = Atom.make<
+  ReadonlyArray<{ readonly pluginId: string; readonly marks: MessageMarks }>
+>([]).pipe(Atom.keepAlive)
+
+export const highlightsAtom = Atom.make<
+  ReadonlyArray<{ readonly pluginId: string; readonly highlights: Highlights }>
+>([]).pipe(Atom.keepAlive)

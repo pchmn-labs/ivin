@@ -6,7 +6,10 @@ import type { IconName } from "../../../core/components/icon/icon.tsx"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
 import { Menu } from "../../../core/components/menu/menu.tsx"
 import { copyText } from "../../../shared/adapters/clipboard.ts"
-import { transcriptActionsAtom } from "../../plugin/atoms/contributions.ts"
+import {
+  transcriptActionsAtom,
+  type TranscriptActionContribution,
+} from "../../plugin/atoms/contributions.ts"
 import { runTranscriptAction } from "../../plugin/atoms/run-transcript-action.ts"
 import { copiedText } from "../rules/message-parts.ts"
 import "./message-actions.css"
@@ -23,9 +26,34 @@ interface Button {
   readonly run: () => void
 }
 
+// An action's `usePressed` is a hook: a new key when plugins come or go keeps the hook order fixed per mount.
 export function MessageActions({ sessionId, item }: { sessionId: string; item: MessageItem }) {
+  const all = useAtomValue(transcriptActionsAtom)
+  const contributions = all.filter(
+    (contribution) =>
+      contribution.action.on === "message" &&
+      (contribution.action.role === undefined || contribution.action.role === item.role),
+  )
+  return (
+    <MessageActionsRow
+      key={contributions.map((contribution) => contribution.pluginId).join(" ")}
+      sessionId={sessionId}
+      item={item}
+      contributions={contributions}
+    />
+  )
+}
+
+function MessageActionsRow({
+  sessionId,
+  item,
+  contributions,
+}: {
+  sessionId: string
+  item: MessageItem
+  contributions: ReadonlyArray<TranscriptActionContribution>
+}) {
   const registry = useContext(RegistryContext)
-  const contributions = useAtomValue(transcriptActionsAtom)
   const [copied, setCopied] = useState(false)
   const [active, setActive] = useState(0)
   const row = useRef<HTMLDivElement>(null)
@@ -47,12 +75,13 @@ export function MessageActions({ sessionId, item }: { sessionId: string; item: M
     },
     ...contributions.flatMap((contribution) => {
       const action = contribution.action
-      if (action.on !== "message" || (action.role !== undefined && action.role !== item.role))
-        return []
+      if (action.on !== "message") return []
+      const pressed = action.usePressed?.({ sessionId, item }) === true
+      const shown = pressed && action.pressed !== undefined ? action.pressed : action
       return [
         {
-          title: action.title,
-          icon: action.icon,
+          title: shown.title,
+          icon: shown.icon,
           run: () =>
             runTranscriptAction(registry, contribution, {
               on: "message",
@@ -93,6 +122,7 @@ export function MessageActions({ sessionId, item }: { sessionId: string; item: M
       aria-label="Message actions"
       data-role={item.role}
       data-testid="message-actions"
+      data-text-skip=""
       onKeyDown={onKeyDown}
       onFocus={(event) => {
         const at = [...event.currentTarget.querySelectorAll<HTMLElement>("button")].indexOf(

@@ -21,6 +21,7 @@ import type {
   TaskItem,
   Terminal,
   TextSearchFile,
+  TextRange,
   TextSearchQuery,
   ViewParams,
   ViewPlacement,
@@ -391,9 +392,11 @@ export interface UiHost {
   // Scrolls the session's transcript to the row that holds the item, loading the pages before it
   // first; the failure when the transcript does not show that item or could not load it. A later
   // jump in the same session replaces it, which is no failure.
+  // `light` lights the whole message or a range of its text once the transcript is there.
   readonly useJumpToItem: () => (
     sessionId: string,
     itemId: string,
+    options?: { readonly light?: "message" | TextRange },
   ) => Promise<ActionFailure | undefined>
   // A background task of the session, running or ended, or a subagent the turn waits for, whose
   // taskId is its call's toolCallId; undefined once the session no longer knows it.

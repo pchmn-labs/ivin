@@ -177,6 +177,10 @@ const lazyIcons = {
     () => import("@phosphor-icons/core/assets/regular/square-half-bottom.svg?raw"),
   ),
   pin: lazyGlyph(() => import("@phosphor-icons/core/assets/regular/push-pin.svg?raw")),
+  "pin-slash": lazyGlyph(
+    () => import("@phosphor-icons/core/assets/regular/push-pin-slash.svg?raw"),
+  ),
+  "pin-fill": lazyGlyph(() => import("@phosphor-icons/core/assets/fill/push-pin-fill.svg?raw")),
   quote: lazyGlyph(() => import("@phosphor-icons/core/assets/regular/quotes.svg?raw")),
   globe: lazyGlyph(() => import("@phosphor-icons/core/assets/regular/globe.svg?raw")),
 } satisfies Partial<Record<IconName, ComponentType<SvgProps>>>

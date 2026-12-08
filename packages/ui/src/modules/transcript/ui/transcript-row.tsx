@@ -2,7 +2,9 @@ import { useAtomValue } from "@effect/atom-react"
 import type { TranscriptItem } from "@ivin/contracts/transcript"
 import { Slot } from "../../../app/slot-renderer.tsx"
 import { transcriptOf } from "../atoms/get-items.ts"
+import { useState } from "react"
 import { MessageActions } from "./message-actions.tsx"
+import { MessageDecorations } from "./message-decorations.tsx"
 import "./transcript-view.css"
 
 // `answer`: the row is the final answer of an ended turn.
@@ -16,19 +18,29 @@ export function TranscriptRow({
   answer?: boolean
 }) {
   const item = useAtomValue(transcriptOf(sessionId).list.item(id))
+  const [element, setElement] = useState<HTMLDivElement | null>(null)
   if (!item || item.type === "usage") return null
+  // A user message or an ended turn's answer: the messages with a row of actions.
+  const acted = item.type === "message" && (item.role === "user" || answer === true)
 
   return (
     <div className="iv-transcript__column" data-row-id={id}>
       <div
+        ref={setElement}
         className="iv-transcript__item"
         data-testid="transcript-item"
         data-type={item.type}
         data-item-id={id}
+        data-message-text={acted || undefined}
+        {...(acted &&
+          item.type === "message" && { "data-role": item.role, "data-position": item.position })}
       >
         <ItemSlot item={item} sessionId={sessionId} />
-        {item.type === "message" && (item.role === "user" || answer) && (
-          <MessageActions sessionId={sessionId} item={item} />
+        {acted && item.type === "message" && (
+          <>
+            <MessageActions sessionId={sessionId} item={item} />
+            <MessageDecorations sessionId={sessionId} itemId={id} role={item.role} item={element} />
+          </>
         )}
       </div>
     </div>

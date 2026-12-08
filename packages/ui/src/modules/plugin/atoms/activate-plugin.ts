@@ -19,6 +19,9 @@ import {
   textReferencesAtom,
   sessionActionsAtom,
   transcriptActionsAtom,
+  transcriptMarksAtom,
+  messageMarksAtom,
+  highlightsAtom,
 } from "./contributions.ts"
 import { searchPattern } from "../../transcript/rules/text-references.ts"
 import { pluginFetch } from "./fetch.ts"
@@ -62,6 +65,9 @@ export const activatePlugin = (
     removeFrom(textReferencesAtom)
     removeFrom(transcriptActionsAtom)
     removeFrom(sessionActionsAtom)
+    removeFrom(transcriptMarksAtom)
+    removeFrom(messageMarksAtom)
+    removeFrom(highlightsAtom)
     removeFrom(completionContributionsAtom)
     removeFrom(declaredViewsAtom)
     removeFrom(registeredViewsAtom)
@@ -176,6 +182,27 @@ export const activatePlugin = (
           ...registry.get(transcriptActionsAtom),
           { pluginId, action },
         ])
+      },
+    },
+    transcriptMarks: {
+      add: (marks) => {
+        if (!active) return
+        registry.set(transcriptMarksAtom, [
+          ...registry.get(transcriptMarksAtom),
+          { pluginId, marks },
+        ])
+      },
+    },
+    messageMarks: {
+      add: (marks) => {
+        if (!active) return
+        registry.set(messageMarksAtom, [...registry.get(messageMarksAtom), { pluginId, marks }])
+      },
+    },
+    highlights: {
+      add: (highlights) => {
+        if (!active) return
+        registry.set(highlightsAtom, [...registry.get(highlightsAtom), { pluginId, highlights }])
       },
     },
     sessionActions: {

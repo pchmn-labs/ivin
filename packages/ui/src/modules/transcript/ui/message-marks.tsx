@@ -22,14 +22,19 @@ const MAX_PITCH = 12
 
 // Several messages share a mark once their marks no longer fit the column.
 export function MessageMarks({
+  sessionId,
   messages,
+  marked,
   litId,
   loadingId,
   failed,
   onJump,
   onRetry,
 }: {
+  sessionId: string
   messages: ReadonlyArray<UserMessageEntry>
+  // The turns whose mark takes the marked colour, by their user message's id.
+  marked: ReadonlySet<string>
   litId: string | undefined
   loadingId: string | undefined
   failed: boolean
@@ -104,6 +109,7 @@ export function MessageMarks({
       >
         {Array.from({ length: marks }, (_, at) => {
           const first = Math.ceil((at * count) / marks)
+          const next = Math.ceil(((at + 1) * count) / marks)
           const distance = activeMark === null ? null : Math.abs(at - activeMark)
           return (
             <Mark
@@ -111,6 +117,7 @@ export function MessageMarks({
               id={`${id}-${at}`}
               label={labels[first]!}
               lit={lit !== -1 && markOf(lit, count, marks) === at}
+              marked={messages.slice(first, next).some((message) => marked.has(message.id))}
               near={distance !== null && distance <= 2 ? distance : undefined}
               loading={loading !== -1 && markOf(loading, count, marks) === at}
             />
@@ -122,7 +129,9 @@ export function MessageMarks({
           <MessageCard
             open={activeMark !== null && !failed}
             anchor={anchor}
+            sessionId={sessionId}
             message={shownMessage}
+            end={messages[shown!.index + 1]?.position ?? null}
             below={shownMark! < marks / 2}
             byKeyboard={shown!.byKeyboard}
           />
@@ -141,12 +150,14 @@ const Mark = memo(function Mark({
   id,
   label,
   lit,
+  marked,
   near,
   loading,
 }: {
   id: string
   label: string
   lit: boolean
+  marked: boolean
   near: number | undefined
   loading: boolean
 }) {
@@ -158,6 +169,7 @@ const Mark = memo(function Mark({
       aria-label={label}
       aria-selected={lit}
       data-lit={lit || undefined}
+      data-marked={marked || undefined}
       data-near={near}
       data-loading={loading || undefined}
     >

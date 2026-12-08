@@ -88,6 +88,8 @@ export type IconName =
   | "restart"
   | "external-link"
   | "pin"
+  | "pin-fill"
+  | "pin-slash"
   | "quote"
   | "globe"
 
@@ -180,7 +182,7 @@ export interface TextProps {
   readonly italic?: boolean
   readonly preWrap?: boolean
   readonly truncate?: boolean
-  readonly lines?: 3
+  readonly lines?: 2 | 3
   // Set while the call or work the text names is running.
   readonly shimmer?: boolean
   readonly title?: string
@@ -212,7 +214,7 @@ export interface StackProps {
   readonly wrap?: boolean
   readonly grow?: boolean
   // Horizontal padding, in grid steps: lines a row up with the rows of a Tree or a ListRow.
-  readonly inset?: 1
+  readonly inset?: 1 | 2
   // Padding on every side, in grid steps: 2 lines content up with a ListRow's edge.
   readonly padding?: 2 | 3
   readonly as?: "div" | "span" | "ul" | "li" | "section" | "nav"

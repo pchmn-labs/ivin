@@ -457,7 +457,10 @@ const host: UiHost = {
   },
   useJumpToItem: () => {
     const jump = useJumpToItem()
-    return useCallback((sessionId, itemId) => jump(sessionId, itemId), [jump])
+    return useCallback(
+      (sessionId, itemId, options) => jump(sessionId, itemId, undefined, options?.light),
+      [jump],
+    )
   },
   useCreateEntry: () => {
     const createFile = useAtomSet(createFileAtom, { mode: "promiseExit" })

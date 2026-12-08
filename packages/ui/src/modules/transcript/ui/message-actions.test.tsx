@@ -8,6 +8,9 @@ import { PluginsProvider } from "../../../app/plugin-host.tsx"
 import { makeFakeServer } from "../../../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
+
+// The pins plugin adds its own actions, which these tests of the host's menus leave out.
+const hostPlugins = builtinPlugins.filter((plugin) => plugin.manifest.id !== "pins")
 import type { UiPluginEntry } from "../../plugin/atoms/activate-plugin.ts"
 import { message, toolCall, userMessage } from "../test-items.ts"
 import { TranscriptView } from "./transcript-view.tsx"
@@ -42,7 +45,7 @@ const show = async (
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
       <div style={{ position: "relative", height: 600 }}>
-        <PluginsProvider plugins={[...builtinPlugins, ...plugins]}>
+        <PluginsProvider plugins={[...hostPlugins, ...plugins]}>
           <TranscriptView sessionId="s1" live={live} />
         </PluginsProvider>
       </div>

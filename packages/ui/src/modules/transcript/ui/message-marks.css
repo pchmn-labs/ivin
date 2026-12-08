@@ -44,6 +44,11 @@
     background-color var(--iv-duration-fast) var(--iv-ease-out);
 }
 
+/* A turn a plugin marks; the lit mark below keeps the accent over it. */
+.iv-message-marks__cell[data-marked] .iv-message-marks__mark {
+  background: color-mix(in srgb, var(--iv-text) 48%, transparent);
+}
+
 .iv-message-marks__cell[data-lit] .iv-message-marks__mark {
   background: var(--iv-accent);
 }
@@ -116,6 +121,31 @@
   overflow: hidden;
   -webkit-box-orient: vertical;
   overflow-wrap: anywhere;
+}
+
+.iv-message-marks__ask {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.iv-message-marks__bubble-mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--iv-text-muted);
+}
+
+.iv-message-marks__slot:empty {
+  display: none;
+}
+
+/* What a plugin shows for the turn takes the place of the start of the answer. */
+.iv-message-marks__card:has(.iv-message-marks__slot:not(:empty)) {
+  & .iv-message-marks__answer,
+  & .iv-message-marks__none {
+    display: none;
+  }
 }
 
 .iv-message-marks__bubble {

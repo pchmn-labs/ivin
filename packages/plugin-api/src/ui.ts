@@ -58,6 +58,9 @@ import type {
   TextSearchFile,
   TextSearchLine,
   TextSearchQuery,
+  TextRange,
+  TranscriptTurn,
+  MarkedItem,
 } from "./types.ts"
 import type { CompletionSource, DragReorderOptions, IconName } from "./components.ts"
 import { HostContext, useHost } from "./host-context.ts"
@@ -143,6 +146,9 @@ export type {
   TextSearchFile,
   TextSearchLine,
   TextSearchQuery,
+  TextRange,
+  TranscriptTurn,
+  MarkedItem,
 }
 export type AnnotationOf<K extends string> = Omit<Annotation, "data"> & {
   readonly data: AnnotationDataOf<K>
@@ -185,7 +191,10 @@ export interface SlotProps {
   "session.badge": { readonly session: Session }
   // A section of the card that opens after a hover on the session's row or tab, under the session's summary.
   "session.card": { readonly session: Session }
+  // Under the question's bubble in the card of a turn's mark; while one renders, the card drops the start of the answer.
+  "transcript.markCard": { readonly sessionId: string; readonly turn: TranscriptTurn }
 }
+
 export type SlotName = keyof SlotProps
 
 export interface SlotOptions {
@@ -247,6 +256,14 @@ export interface TranscriptSelection {
   readonly text: string
   // The transcript items the selection covers, in transcript order.
   readonly itemIds: ReadonlyArray<string>
+  // The selection's piece of each message it covers that is drawn as its own row (a user message, or an answer of a turn that ended).
+  readonly parts: ReadonlyArray<TranscriptSelectionPart>
+}
+
+export interface TranscriptSelectionPart extends TextRange {
+  readonly itemId: string
+  readonly position: number
+  readonly role: "user" | "assistant"
 }
 
 export interface TranscriptSelectionAction {
@@ -270,9 +287,39 @@ export interface TranscriptMessageAction {
   readonly icon: IconName
   // A throw or a rejection is written to the plugin's log.
   readonly run: (message: TranscriptMessage) => unknown
+  // Called on each render of the button; true draws `pressed` in place of the title and icon.
+  readonly usePressed?: (message: TranscriptMessage) => boolean
+  readonly pressed?: { readonly title: string; readonly icon: IconName }
 }
 
 export type TranscriptAction = TranscriptSelectionAction | TranscriptMessageAction
+
+export interface TranscriptMarks {
+  // Called on each render of the column of marks; the turns holding these items take the marked colour.
+  readonly useMarked: (sessionId: string) => ReadonlyArray<MarkedItem>
+}
+
+export interface MessageMark {
+  readonly icon: IconName
+  readonly label: string
+  // Makes the icon a button; absent, it is drawn only.
+  readonly run?: () => unknown
+}
+
+export interface MessageMarks {
+  // Called on each render of a user message or an answer; its icon shows in the message's left gutter, and by the question's bubble in its mark's card.
+  readonly useMark: (sessionId: string, itemId: string) => MessageMark | null
+}
+
+export interface HighlightedRange extends TextRange {
+  // Shown over the range's first line while the pointer is on the range.
+  readonly action?: { readonly title: string; readonly icon: IconName; readonly run: () => unknown }
+}
+
+export interface Highlights {
+  // Called on each render of a user message or an answer.
+  readonly useRanges: (sessionId: string, itemId: string) => ReadonlyArray<HighlightedRange>
+}
 
 // Null leaves the row to the next `fileIcons` contribution, then to the `Tree`'s own icon.
 export type FileIcon = (row: FileIconRow) => ReactNode | null
@@ -325,11 +372,16 @@ export interface SessionAction {
   readonly title: string
   // A component is drawn inside the app's button, in a 14px box.
   readonly icon: IconName | ComponentType<{ readonly sessionId: string }>
-  readonly command: string
+  // Run on a click; required unless `card` is given.
+  readonly command?: string
+  // Opens on a click, on the button's left, in place of running the command.
+  readonly card?: ComponentType<{ readonly sessionId: string; readonly close: () => void }>
   // Buttons go by ascending order, 0 by default; launchers sit at 0 too, after every button of that order.
   readonly order?: number
   // Called on each render of the button; true draws it pressed.
   readonly usePressed?: (sessionId: string) => boolean
+  // Called on each render of the button; above 0, the app draws it on the icon's corner.
+  readonly useCount?: (sessionId: string) => number
 }
 
 // An entry of the "+" menu in the sub-view row: it runs `command`, such as one that opens the plugin's view.
@@ -383,6 +435,18 @@ export interface UiContext {
   // A row of the menu the app opens under text the user selected in the transcript (`on: "selection"`), or a button of the row under a message (`on: "message"`), after those added before it.
   readonly transcriptActions: {
     add: (action: TranscriptAction) => void
+  }
+  // Which turns' marks the column of marks draws in the marked colour; the app picks the colour.
+  readonly transcriptMarks: {
+    add: (marks: TranscriptMarks) => void
+  }
+  // An icon in the left gutter of a user message or an answer, hidden while its row of actions shows.
+  readonly messageMarks: {
+    add: (marks: MessageMarks) => void
+  }
+  // Ranges of a message's text the app draws as highlighted, line by line.
+  readonly highlights: {
+    add: (highlights: Highlights) => void
   }
   // A button of the column at the top of the transcript's right edge, which runs the command for the session on screen. Every launcher added with `views.addLauncher` is one too.
   readonly sessionActions: {

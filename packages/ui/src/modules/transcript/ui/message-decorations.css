@@ -1,0 +1,123 @@
+.iv-transcript__item[data-message-text] {
+  position: relative;
+}
+
+.iv-message-highlights {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Keep the height in step with LINE_BOX_HEIGHT in highlight-lines.ts. */
+.iv-message-highlights__box,
+.iv-message-highlights__flash {
+  position: absolute;
+  top: var(--iv-at-top);
+  left: var(--iv-at-left);
+  width: var(--iv-at-width);
+  height: var(--iv-at-height);
+  border-radius: var(--iv-radius-sm);
+}
+
+.iv-message-highlights__box {
+  background: color-mix(in srgb, var(--iv-text) 11%, transparent);
+  transition: background-color var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-message-highlights__box[data-hover] {
+  background: color-mix(in srgb, var(--iv-text) 17%, transparent);
+}
+
+/* The bubble's ground is tinted, so a part there takes a stronger wash and a faint bottom line. */
+.iv-message-highlights[data-in-bubble] .iv-message-highlights__box {
+  background: color-mix(in srgb, var(--iv-text) 16%, transparent);
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--iv-text) 28%, transparent);
+}
+
+.iv-message-highlights[data-in-bubble] .iv-message-highlights__box[data-hover] {
+  background: color-mix(in srgb, var(--iv-text) 22%, transparent);
+}
+
+.iv-message-highlights__flash {
+  background: transparent;
+  animation: iv-highlight-flash 1100ms var(--iv-ease-out);
+}
+
+.iv-message-highlights__flash[data-whole] {
+  border-radius: var(--iv-radius-lg);
+}
+
+.iv-message-highlights[data-in-bubble] .iv-message-highlights__flash[data-whole] {
+  border-radius: var(--iv-radius-lg) var(--iv-radius-lg) var(--iv-radius-sm) var(--iv-radius-lg);
+}
+
+/* Lights twice; a pinned part already holds its 11%, so the flash adds to it. */
+@keyframes iv-highlight-flash {
+  18%,
+  58% {
+    background: color-mix(in srgb, var(--iv-text) 21%, transparent);
+  }
+  38% {
+    background: transparent;
+  }
+}
+
+.iv-message-highlights__action {
+  position: absolute;
+  top: var(--iv-at-top);
+  left: var(--iv-at-left);
+  pointer-events: auto;
+  user-select: none;
+  transform-origin: bottom left;
+  animation: iv-highlight-action-in var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-message-highlights__action .iv-button {
+  box-shadow: var(--iv-shadow-overlay);
+  white-space: nowrap;
+}
+
+@keyframes iv-highlight-action-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+}
+
+/* Keep the size in step with GUTTER_SIZE in message-decorations.tsx. */
+.iv-message-gutter {
+  position: absolute;
+  top: var(--iv-at-top);
+  left: var(--iv-at-left);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--iv-control-xs);
+  height: var(--iv-control-xs);
+  color: var(--iv-text-muted);
+  user-select: none;
+  transition: opacity var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-message-gutter .iv-button {
+  width: var(--iv-control-xs);
+  height: var(--iv-control-xs);
+  color: var(--iv-text-muted);
+}
+
+.iv-message-gutter__icon {
+  display: flex;
+}
+
+/* The row of actions shows the same mark while the message is hovered or focused. */
+.iv-transcript__item:is(:hover, :focus-within) > .iv-message-gutter {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iv-message-highlights__action {
+    animation: none;
+  }
+}

@@ -1,8 +1,10 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react"
 import type { SessionAction } from "@ivin/plugin-api/ui"
-import { useContext } from "react"
+import { Popover } from "@base-ui/react/popover"
+import { useContext, useState, type ComponentType, type ReactElement } from "react"
 import { ContributionBoundary, useReportPluginError } from "../../../app/slot-renderer.tsx"
 import { IconButton } from "../../../core/components/button/button.tsx"
+import { Icon } from "../../../core/components/icon/icon.tsx"
 import { runCommand } from "../../command/atoms/run-command.ts"
 import { useKeyHint } from "../../keybinding/hooks/use-key-hint.ts"
 import { sessionActionsAtom } from "../../plugin/atoms/contributions.ts"
@@ -52,30 +54,72 @@ function ActionButton({
   action: SessionAction
 }) {
   const registry = useContext(RegistryContext)
-  const tooltip = useKeyHint(action.title, action.command)
+  const tooltip = useKeyHint(action.title, action.command ?? "")
   const pressed = action.usePressed?.(sessionId)
+  const count = action.useCount?.(sessionId) ?? 0
   const onError = useReportPluginError(pluginId, "session action icon")
   const Drawn = action.icon
-  return (
+  const button = (
     <IconButton
-      {...(typeof Drawn === "string"
-        ? { icon: Drawn }
-        : {
-            drawn: (
-              <span className="iv-session-actions__icon">
-                <ContributionBoundary pluginId={pluginId} quiet onError={onError}>
-                  <Drawn sessionId={sessionId} />
-                </ContributionBoundary>
-              </span>
-            ),
-          })}
-      label={action.title}
+      drawn={
+        <span className="iv-session-actions__icon">
+          {typeof Drawn === "string" ? (
+            <Icon name={Drawn} size={14} />
+          ) : (
+            <ContributionBoundary pluginId={pluginId} quiet onError={onError}>
+              <Drawn sessionId={sessionId} />
+            </ContributionBoundary>
+          )}
+          {count > 0 && (
+            <span className="iv-session-actions__count" aria-hidden="true">
+              {count}
+            </span>
+          )}
+        </span>
+      }
+      label={count > 0 ? `${action.title} · ${count}` : action.title}
       tooltip={tooltip}
       tooltipSide="left"
       size="sm"
       {...(pressed !== undefined && { "aria-pressed": pressed })}
-      onClick={() => void runCommand(registry, action.command)}
+      {...(action.card === undefined &&
+        action.command !== undefined && {
+          onClick: () => void runCommand(registry, action.command!),
+        })}
     />
+  )
+  if (action.card === undefined) return button
+  return (
+    <ActionCard sessionId={sessionId} pluginId={pluginId} trigger={button} card={action.card} />
+  )
+}
+
+function ActionCard({
+  sessionId,
+  pluginId,
+  trigger,
+  card: Card,
+}: {
+  sessionId: string
+  pluginId: string
+  trigger: ReactElement
+  card: ComponentType<{ readonly sessionId: string; readonly close: () => void }>
+}) {
+  const [open, setOpen] = useState(false)
+  const onError = useReportPluginError(pluginId, "session action card")
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger render={trigger} />
+      <Popover.Portal>
+        <Popover.Positioner side="left" align="start" sideOffset={12} collisionPadding={8}>
+          <Popover.Popup className="iv-session-actions__card">
+            <ContributionBoundary pluginId={pluginId} onError={onError}>
+              <Card sessionId={sessionId} close={() => setOpen(false)} />
+            </ContributionBoundary>
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   )
 }
 

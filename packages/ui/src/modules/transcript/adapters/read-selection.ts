@@ -1,4 +1,6 @@
+import type { TranscriptSelectionPart } from "@ivin/plugin-api/ui"
 import type { ItemPart } from "../rules/selected-items.ts"
+import { drawnOffset, drawnText } from "./drawn-text.ts"
 
 export interface DrawnSelection {
   readonly range: Range
@@ -6,6 +8,8 @@ export interface DrawnSelection {
   // The items the selection covers among those drawn, in the page's order.
   readonly covered: ReadonlyArray<ItemPart>
   readonly drawn: ReadonlySet<string>
+  // The selection's piece of each message row that can hold a highlight (`data-message-text`).
+  readonly parts: ReadonlyArray<TranscriptSelectionPart>
 }
 
 const ITEM = "[data-item-id]"
@@ -34,7 +38,32 @@ export const readSelection = (list: Element): DrawnSelection | null => {
     text,
     covered,
     drawn: new Set(items.map((element) => element.dataset["itemId"]!)),
+    parts: [...list.querySelectorAll<HTMLElement>("[data-message-text]")].flatMap((element) =>
+      range.intersectsNode(element) ? partOf(range, element) : [],
+    ),
   }
+}
+
+const partOf = (range: Range, element: HTMLElement) => {
+  const inside = document.createRange()
+  inside.selectNodeContents(element)
+  const from = range.compareBoundaryPoints(Range.START_TO_START, inside) > 0 ? range : inside
+  const to = range.compareBoundaryPoints(Range.END_TO_END, inside) < 0 ? range : inside
+  const start = drawnOffset(element, from.startContainer, from.startOffset)
+  const end = drawnOffset(element, to.endContainer, to.endOffset)
+  const text = drawnText(element).slice(start, end)
+  if (text.trim() === "") return []
+  const { itemId, position, role } = element.dataset
+  return [
+    {
+      itemId: itemId!,
+      position: Number(position),
+      role: role === "user" ? ("user" as const) : ("assistant" as const),
+      start,
+      end,
+      text,
+    },
+  ]
 }
 
 const coveredText = (range: Range, element: Element) => {

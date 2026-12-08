@@ -15,6 +15,7 @@
 }
 
 .iv-session-actions__icon {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -27,4 +28,65 @@
   inset: 0;
   container: iv-transcript / inline-size;
   pointer-events: none;
+}
+
+/* A plugin's card: the menu's shape, its rows sharing one edge with its label. */
+.iv-session-actions__card {
+  box-sizing: border-box;
+  width: 320px;
+  max-height: min(400px, var(--available-height));
+  padding: var(--iv-space-1);
+  overflow-y: auto;
+  border: 1px solid var(--iv-border-strong);
+  border-radius: var(--iv-radius-card);
+  background: var(--iv-bg-raised);
+  box-shadow: var(--iv-shadow-overlay);
+  color: var(--iv-text-prose);
+  font-size: var(--iv-text-sm);
+  line-height: 19px;
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity var(--iv-duration-fast) var(--iv-ease-out),
+    transform var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-session-actions__card[data-starting-style],
+.iv-session-actions__card[data-ending-style] {
+  opacity: 0;
+  transform: translateX(4px) scale(0.98);
+}
+
+.iv-session-actions__card:focus-visible {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iv-session-actions__card {
+    transition: opacity var(--iv-duration-fast) var(--iv-ease-out);
+  }
+
+  .iv-session-actions__card[data-starting-style],
+  .iv-session-actions__card[data-ending-style] {
+    transform: none;
+  }
+}
+
+/* A count on the icon's top-right corner, ringed in the ground so it reads apart from the icon. */
+.iv-session-actions__count {
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  box-sizing: border-box;
+  min-width: 12px;
+  height: 12px;
+  padding: 0 3px;
+  border-radius: var(--iv-radius-pill);
+  background: var(--iv-text-muted);
+  box-shadow: 0 0 0 1.5px var(--iv-bg);
+  color: var(--iv-bg);
+  font-size: 9px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 12px;
+  text-align: center;
 }

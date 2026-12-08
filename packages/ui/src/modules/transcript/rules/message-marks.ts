@@ -77,3 +77,23 @@ export const plainText = (text: string) =>
     .replace(/\*\*|__|`/g, "")
     .replace(/\s+/g, " ")
     .trim()
+
+// The turns holding these positions, by the id of the user message that starts each.
+export const turnsHolding = (
+  marks: ReadonlyArray<UserMessageEntry>,
+  positions: ReadonlyArray<number>,
+): ReadonlySet<string> => {
+  const turns = new Set<string>()
+  for (const position of positions) {
+    let low = 0
+    let high = marks.length
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if (marks[middle]!.position <= position) low = middle + 1
+      else high = middle
+    }
+    const turn = marks[low - 1]
+    if (turn !== undefined) turns.add(turn.id)
+  }
+  return turns
+}

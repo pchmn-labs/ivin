@@ -1,8 +1,10 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import { useLayoutEffect, useRef } from "react"
-import { jumpTargetOf } from "../atoms/jump-to-item.ts"
+import { jumpTargetOf, lightOf, type JumpTarget } from "../atoms/jump-to-item.ts"
 import { rowHolding, type TranscriptRow } from "../rules/turns.ts"
 import { rowAt, scrollRowTo } from "../adapters/transcript-rows.ts"
+import { drawnRange, drawnText } from "../adapters/drawn-text.ts"
+import { locateRange } from "../rules/highlight-lines.ts"
 
 export function useScrollToJumpTarget({
   sessionId,
@@ -21,6 +23,7 @@ export function useScrollToJumpTarget({
 }) {
   const target = useAtomValue(jumpTargetOf(sessionId))
   const setTarget = useAtomSet(jumpTargetOf(sessionId))
+  const setLight = useAtomSet(lightOf(sessionId))
   const latestRows = useRef(rows)
   latestRows.current = rows
 
@@ -32,11 +35,36 @@ export function useScrollToJumpTarget({
     // Or the next streamed item pulls the view back to the end.
     following.current = false
     const row = index === -1 ? undefined : rowAt(view, index)
+    const { itemId } = target
+    const findRow = () => rowAt(view, rowHolding(latestRows.current, itemId)) ?? null
     if (row) {
       scrollRowTo(view, row)
-      const { itemId } = target
-      pin(() => rowAt(view, rowHolding(latestRows.current, itemId)) ?? null)
+      pin(findRow)
     } else view.scrollTop = 0
     setTarget(null)
-  }, [rows, target, headerItemId, scroller, following, pin, setTarget])
+    if (target.light === undefined) return
+    // A frame later the row is drawn, so what lights can be measured and brought to the middle;
+    // not cancelled, since clearing the target runs this effect again.
+    requestAnimationFrame(() => {
+      const lit = litRect(view, target)
+      if (lit !== null) {
+        const box = view.getBoundingClientRect()
+        const top = Math.max(LIT_MARGIN, (view.clientHeight - lit.height) / 2)
+        view.scrollTop += lit.top - box.top - top
+        pin(findRow)
+      }
+      setLight({ ...target })
+    })
+  }, [rows, target, headerItemId, scroller, following, pin, setTarget, setLight])
+}
+
+const LIT_MARGIN = 24
+
+const litRect = (view: HTMLElement, { itemId, light }: JumpTarget): DOMRect | null => {
+  const element = view.querySelector(`[data-message-text][data-item-id="${CSS.escape(itemId)}"]`)
+  if (element === null) return null
+  if (light === "message" || light === undefined) return element.getBoundingClientRect()
+  const at = locateRange(drawnText(element), light)
+  const range = at && drawnRange(element, at.start, at.end)
+  return range?.getClientRects()[0] ?? null
 }
