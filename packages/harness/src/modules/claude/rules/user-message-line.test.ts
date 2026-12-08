@@ -54,3 +54,18 @@ test("an image marker inside a pasted text stays in the text", () => {
     block(png),
   ])
 })
+
+test("an agent command keeps its whole text in the last block, after each image under its marker", () => {
+  const line = userMessageLine({
+    id: "m1",
+    text: "/prototype the page [Image #2] and [Image #1]",
+    images: [png, webp],
+  })
+  expect(content(line)).toEqual([
+    { type: "text", text: "[Image #1]" },
+    block(png),
+    { type: "text", text: "[Image #2]" },
+    block(webp),
+    { type: "text", text: "/prototype the page [Image #2] and [Image #1]" },
+  ])
+})

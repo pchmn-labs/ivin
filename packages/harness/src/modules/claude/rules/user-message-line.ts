@@ -9,7 +9,18 @@ const imageBlock = ({ mediaType, base64 }: ImageData) => ({
   source: { type: "base64", media_type: mediaType, data: base64 },
 })
 
+// Claude Code reads an agent command only from the last block.
+const agentCommandContent = ({ text, images }: Pick<UserMessage, "text" | "images">) => [
+  ...images.flatMap((image) => [
+    { type: "text", text: `[Image #${image.number}]` },
+    imageBlock(image),
+  ]),
+  { type: "text", text },
+]
+
 const contentOf = ({ text, images }: UserMessage) => {
+  if (images.length > 0 && text.trimStart().startsWith("/"))
+    return agentCommandContent({ text, images })
   const byNumber = new Map(images.map((image) => [image.number, image]))
   const placed = new Set<ImageData>()
   const blocks: unknown[] = []
