@@ -129,12 +129,14 @@ function SessionsPanel() {
   const inProject = sessions.filter((session) => session.projectPath === selectedPath)
   const open = openSessions(inProject, tabs)
   const moveTab = useMoveTab()
-  const tabOf = (sessionId: string) =>
-    tabs.find((tab) => "sessionId" in tab && tab.sessionId === sessionId)!
   const reorder = useDragReorder({
     axis: "y",
     keys: open.map((session) => session.id),
-    onMove: (moved, target, placement) => moveTab(tabOf(moved), tabOf(target), placement),
+    onMove: (moved, target, placement) => {
+      const tabOf = (id: string) => tabs.find((tab) => "sessionId" in tab && tab.sessionId === id)
+      const [movedTab, targetTab] = [tabOf(moved), tabOf(target)]
+      if (movedTab && targetTab) moveTab(movedTab, targetTab, placement)
+    },
   })
 
   return (

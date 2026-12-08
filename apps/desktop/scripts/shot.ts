@@ -719,7 +719,12 @@ try {
   await holdDrag(tabs.first(), (await tabs.nth(1).boundingBox())!.width * 1.4, 0, "tab-drag")
   const rows = sidebar.getByTestId("session-item")
   if ((await rows.count()) > 1)
-    await holdDrag(rows.first(), 0, (await rows.nth(1).boundingBox())!.height * 1.4, "session-row-drag")
+    await holdDrag(
+      rows.first(),
+      0,
+      (await rows.nth(1).boundingBox())!.height * 1.4,
+      "session-row-drag",
+    )
   const closeTab = async (title: string) => {
     const tab = window.getByTestId("tab").filter({ hasText: title }).first()
     await tab.hover()

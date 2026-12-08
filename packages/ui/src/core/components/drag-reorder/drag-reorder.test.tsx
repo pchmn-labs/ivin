@@ -3,6 +3,7 @@ import { expect, test, vi } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { useDragReorder } from "./drag-reorder.ts"
+import { firePointer } from "./test-pointer.ts"
 
 const moved = (keys: ReadonlyArray<string>, key: string, target: string, after: boolean) => {
   const rest = keys.filter((other) => other !== key)
@@ -34,10 +35,11 @@ function List({ onSelect }: { onSelect: (key: string) => void }) {
 const items = () => [...document.querySelectorAll<HTMLElement>('[data-testid="item"]')]
 const order = () => items().map((item) => item.textContent)
 
-const pointer = (target: EventTarget, type: string, clientY: number) =>
-  target.dispatchEvent(
-    new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, button: 0, clientY }),
-  )
+const pointer = (
+  target: EventTarget,
+  type: "pointerdown" | "pointermove" | "pointerup",
+  clientY: number,
+) => firePointer(target, type, { clientY })
 
 const middle = (element: Element) => {
   const box = element.getBoundingClientRect()
@@ -72,12 +74,14 @@ test("Escape puts the dragged item back, and a press that does not move stays a 
   pointer(window, "pointermove", middle(second!) + 4)
   await userEvent.keyboard("{Escape}")
   pointer(window, "pointerup", middle(second!) + 4)
+  first!.querySelector("button")!.click()
 
   await vi.waitFor(() =>
     expect(items().every((item) => item.dataset.reorder === undefined)).toBe(true),
   )
   expect(order()).toEqual(["a", "b", "c"])
 
+  expect(onSelect).not.toHaveBeenCalled()
   await page.getByRole("button", { name: "b" }).click()
   expect(onSelect).toHaveBeenCalledWith("b")
 })

@@ -1,13 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type PointerEvent } from "react"
-import type { ReorderItem, ReorderPlacement } from "@ivin/plugin-api/ui"
+import type { DragReorderOptions, ReorderItem } from "@ivin/plugin-api/ui"
 import { clampOffset, shifts, targetIndex, type Span } from "./slots.ts"
 import "./drag-reorder.css"
-
-export interface DragReorderOptions {
-  readonly axis: "x" | "y"
-  readonly keys: ReadonlyArray<string>
-  readonly onMove: (key: string, target: string, placement: ReorderPlacement) => void
-}
 
 const threshold = 4
 const settleFallbackMs = 250
@@ -33,11 +27,27 @@ interface Drag {
   readonly pointerId: number
   readonly origin: number
   readonly owner: HTMLElement
+  readonly order: string
   started: boolean
   elements: HTMLElement[]
   spans: Span[]
   from: number
   to: number
+}
+
+// The press ended a drag, not a click on the item.
+const swallowClick = () => {
+  const stop = (click: MouseEvent) => {
+    click.stopPropagation()
+    click.preventDefault()
+  }
+  window.addEventListener("click", stop, { capture: true, once: true })
+  window.setTimeout(() => window.removeEventListener("click", stop, { capture: true }))
+}
+
+const endReordering = () => {
+  delete document.documentElement.dataset.reordering
+  setActive(false)
 }
 
 export function useDragReorder({ axis, keys, onMove }: DragReorderOptions) {
@@ -81,8 +91,7 @@ export function useDragReorder({ axis, keys, onMove }: DragReorderOptions) {
     drag.current = null
     if (current.owner.hasPointerCapture(current.pointerId))
       current.owner.releasePointerCapture(current.pointerId)
-    delete document.documentElement.dataset.reordering
-    setActive(false)
+    endReordering()
     const offsets = shifts(current.spans, current.from, to)
     current.elements.forEach((element, index) =>
       place(element, offsets[index]!, index === current.from ? "settle" : "shift"),
@@ -93,9 +102,10 @@ export function useDragReorder({ axis, keys, onMove }: DragReorderOptions) {
     const settle = () => {
       if (settled) return
       settled = true
-      dragged.removeEventListener("transitionend", settle)
+      dragged.removeEventListener("transitionend", onSlid)
       window.clearTimeout(settling.current?.timer)
-      if (!moved) return endSettling()
+      // `to` counts in the order the drag started with.
+      if (!moved || latest.current.keys.join("\n") !== current.order) return endSettling()
       settling.current = {
         elements: current.elements,
         moved: true,
@@ -109,7 +119,11 @@ export function useDragReorder({ axis, keys, onMove }: DragReorderOptions) {
       moved: false,
       timer: window.setTimeout(settle, settleFallbackMs),
     }
-    dragged.addEventListener("transitionend", settle)
+    // A child's own transition bubbles here too.
+    const onSlid = (event: TransitionEvent) => {
+      if (event.target === dragged && event.propertyName === "translate") settle()
+    }
+    dragged.addEventListener("transitionend", onSlid)
   }
 
   const start = (current: Drag) => {
@@ -154,6 +168,7 @@ export function useDragReorder({ axis, keys, onMove }: DragReorderOptions) {
       pointerId: event.pointerId,
       origin: coordinate(event),
       owner: event.currentTarget,
+      order: latest.current.keys.join("\n"),
       started: false,
       elements: [],
       spans: [],
@@ -168,35 +183,28 @@ export function useDragReorder({ axis, keys, onMove }: DragReorderOptions) {
       if (!current.started && (Math.abs(delta) < threshold || !start(current))) return
       follow(current, delta)
     }
+    const forget = () => {
+      detach.current()
+      drag.current = null
+    }
     const up = (upEvent: globalThis.PointerEvent) => {
       if (upEvent.pointerId !== current.pointerId) return
-      if (!current.started) {
-        detach.current()
-        drag.current = null
-        return
-      }
-      // The press ended a drag, not a click on the item.
-      const stop = (click: MouseEvent) => {
-        click.stopPropagation()
-        click.preventDefault()
-      }
-      window.addEventListener("click", stop, { capture: true, once: true })
-      window.setTimeout(() => window.removeEventListener("click", stop, { capture: true }))
+      if (!current.started) return forget()
+      swallowClick()
       finish(current, current.to)
     }
     const cancel = (cancelEvent: globalThis.PointerEvent) => {
       if (cancelEvent.pointerId !== current.pointerId) return
       if (current.started) finish(current, current.from)
-      else {
-        detach.current()
-        drag.current = null
-      }
+      else forget()
     }
     const escape = (keyEvent: KeyboardEvent) => {
       if (keyEvent.key !== "Escape" || !current.started) return
       keyEvent.preventDefault()
       keyEvent.stopPropagation()
       finish(current, current.from)
+      // The button is still down: its release must not click the item either.
+      window.addEventListener("pointerup", swallowClick, { once: true })
     }
     window.addEventListener("pointermove", move)
     window.addEventListener("pointerup", up)
@@ -224,8 +232,7 @@ export function useDragReorder({ axis, keys, onMove }: DragReorderOptions) {
       const current = drag.current
       detach.current()
       if (current?.started) {
-        delete document.documentElement.dataset.reordering
-        setActive(false)
+        endReordering()
         clear(current.elements)
       }
       if (settling.current !== null) {

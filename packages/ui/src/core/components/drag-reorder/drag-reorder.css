@@ -1,15 +1,16 @@
-[data-reorder] {
+/* Above the item's own transition, whichever stylesheet loads first. */
+:root [data-reorder] {
   position: relative;
   transition: translate var(--iv-duration-base) var(--iv-ease-out);
   translate: var(--iv-reorder-x, 0) var(--iv-reorder-y, 0);
 }
 
-[data-reorder="drag"],
-[data-reorder="settle"] {
+:root [data-reorder="drag"],
+:root [data-reorder="settle"] {
   z-index: 1;
 }
 
-[data-reorder="drag"] {
+:root [data-reorder="drag"] {
   transition: none;
 }
 

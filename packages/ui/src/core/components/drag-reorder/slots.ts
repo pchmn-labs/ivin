@@ -5,7 +5,6 @@ export interface Span {
 
 const end = (span: Span) => span.start + span.size
 
-// Keeps the dragged item between the list's first and last edges.
 export const clampOffset = (spans: ReadonlyArray<Span>, from: number, offset: number): number => {
   const dragged = spans[from]!
   const min = spans[0]!.start - dragged.start

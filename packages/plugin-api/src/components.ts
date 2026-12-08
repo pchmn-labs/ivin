@@ -191,7 +191,13 @@ export interface TextProps {
 
 export type ReorderPlacement = "before" | "after"
 
-// What `useDragReorder` puts on one item of its list.
+export interface DragReorderOptions {
+  readonly axis: "x" | "y"
+  // In the list's order.
+  readonly keys: ReadonlyArray<string>
+  readonly onMove: (key: string, target: string, placement: ReorderPlacement) => void
+}
+
 export interface ReorderItem {
   readonly ref: (element: HTMLElement | null) => () => void
   readonly onPointerDown: (event: PointerEvent<HTMLElement>) => void
