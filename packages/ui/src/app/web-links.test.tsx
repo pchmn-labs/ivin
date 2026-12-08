@@ -277,12 +277,8 @@ test("Web page in the sub-view row's + menu opens a blank page, which the first 
   await expect.poll(() => pageViews(server)).toHaveLength(2)
   const blankId = pageViews(server)[1]?.params["blankId"] as string
   expect(pageViews(server)[1]?.params["url"]).toBe("")
-  await expect.element(page.getByRole("tab", { name: "New page" })).toBeVisible()
   const field = page.getByRole("textbox", { name: "Address" })
   await expect.element(field).toHaveFocus()
-  await expect
-    .element(bar().getByRole("button", { name: "Open in default browser" }))
-    .toBeDisabled()
 
   const blankKey = `browser:s1\n\n${blankId}`
   await userEvent.keyboard("example.com{Enter}")

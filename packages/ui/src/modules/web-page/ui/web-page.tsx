@@ -21,7 +21,6 @@ export function WebPage({ url, pageKey, bar, onStateChange, ref }: WebPageProps)
   const failure = state?.failure ?? null
 
   useEffect(() => holdWebPage(key, pageKey !== undefined), [key, pageKey])
-  // A page opened blank is created by the first address typed in its bar.
   const [typed, setTyped] = useState<string | null>(null)
   const address = isWebLink(url) ? url : (typed ?? url)
   const blank = !isWebLink(address) && state === undefined
@@ -41,14 +40,18 @@ export function WebPage({ url, pageKey, bar, onStateChange, ref }: WebPageProps)
   useImperativeHandle(
     ref,
     () => ({
-      navigate: (address) => isWebLink(address) && bridge?.navigate(key, address),
+      navigate: (target) => {
+        if (!isWebLink(target)) return
+        if (blank) setTyped(target)
+        else bridge?.navigate(key, target)
+      },
       back: () => bridge?.act(key, "back"),
       forward: () => bridge?.act(key, "forward"),
       reload: () => bridge?.act(key, "reload"),
       stop: () => bridge?.act(key, "stop"),
       focus: () => bridge?.act(key, "focus"),
     }),
-    [bridge, key],
+    [bridge, key, blank],
   )
 
   const reportState = useRef(onStateChange)

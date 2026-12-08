@@ -64,7 +64,8 @@ function AddressField({
 
 export function WebPageBar(props: WebPageBarProps) {
   const { url, loading } = props
-  const [editing, setEditing] = useState(url === "")
+  const blank = url === ""
+  const [editing, setEditing] = useState(blank)
   const { host, rest } = addressParts(url)
   return (
     <div className="iv-web-page-bar">
@@ -85,7 +86,13 @@ export function WebPageBar(props: WebPageBarProps) {
       {loading ? (
         <IconButton icon="x" label="Stop" size="sm" onClick={props.onStop} />
       ) : (
-        <IconButton icon="restart" label="Reload" size="sm" onClick={props.onReload} />
+        <IconButton
+          icon="restart"
+          label="Reload"
+          size="sm"
+          disabled={blank}
+          onClick={props.onReload}
+        />
       )}
       <span className="iv-web-page-bar__mark">
         <Icon
@@ -100,11 +107,11 @@ export function WebPageBar(props: WebPageBarProps) {
         <button
           type="button"
           className="iv-web-page-bar__address"
-          aria-label={url === "" ? "Enter an address" : `Address: ${url}. Edit`}
+          aria-label={blank ? "Enter an address" : `Address: ${url}. Edit`}
           title={url}
           onClick={() => setEditing(true)}
         >
-          {url === "" ? (
+          {blank ? (
             <span className="iv-web-page-bar__rest">Enter an address</span>
           ) : (
             <>
@@ -118,7 +125,7 @@ export function WebPageBar(props: WebPageBarProps) {
         icon="external-link"
         label="Open in default browser"
         size="sm"
-        disabled={url === ""}
+        disabled={blank}
         onClick={props.onOpenOutside}
       />
     </div>
