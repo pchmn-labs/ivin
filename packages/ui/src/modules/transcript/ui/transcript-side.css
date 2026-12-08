@@ -33,7 +33,7 @@
   content: "";
   position: absolute;
   border: 1px solid color-mix(in srgb, var(--iv-border-strong) 80%, transparent);
-  border-radius: calc(var(--iv-radius-lg) + var(--iv-space-half));
+  border-radius: var(--iv-radius-lg);
   background: color-mix(in srgb, var(--iv-bg-raised) 58%, transparent);
   box-shadow: var(--iv-shadow-raised);
   -webkit-backdrop-filter: blur(14px) saturate(1.5);
