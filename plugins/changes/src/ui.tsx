@@ -26,6 +26,7 @@ export const activate = defineUi((ctx) => {
   })
   ctx.commands.register("allChanges.open", { title: "Open all changes", run: () => undefined })
   ctx.keybindings.add({ key: "mod+shift+g", command: "allChanges.open" })
+  ctx.views.addLauncher({ title: "All changes", icon: "diff", command: "allChanges.open" })
   ctx.slots.add("window.overlay", () => <OpenAllChangesCommand notify={ctx.notify} />, {
     name: "commands",
   })

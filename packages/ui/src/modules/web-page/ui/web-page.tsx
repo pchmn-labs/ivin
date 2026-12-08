@@ -21,17 +21,22 @@ export function WebPage({ url, pageKey, bar, onStateChange, ref }: WebPageProps)
   const failure = state?.failure ?? null
 
   useEffect(() => holdWebPage(key, pageKey !== undefined), [key, pageKey])
+  // A page opened blank is created by the first address typed in its bar.
+  const [typed, setTyped] = useState<string | null>(null)
+  const address = isWebLink(url) ? url : (typed ?? url)
+  const blank = !isWebLink(address) && state === undefined
   const loaded = useRef<{ key: string; url: string } | null>(null)
   useEffect(() => {
     const last = loaded.current
-    if (bridge === null || (last?.key === key && last.url === url)) return
+    if (bridge === null || (last?.key === key && last.url === address)) return
     // The first address creates the page, or finds the kept one as it was; a later one loads.
-    if (last?.key !== key) bridge.open(key, url)
-    else if (isWebLink(url)) bridge.navigate(key, url)
-    loaded.current = { key, url }
-  }, [bridge, key, url])
+    if (last?.key !== key) bridge.open(key, address)
+    else if (isWebLink(address)) bridge.navigate(key, address)
+    // A blank address creates nothing, so the first one typed must still open the page.
+    if (isWebLink(address)) loaded.current = { key, url: address }
+  }, [bridge, key, address])
   // After the open above: the desktop app drops the bounds of a page it has not created yet.
-  const { image } = useWebPageFrame(key, element, bridge !== null && failure === null)
+  const { image } = useWebPageFrame(key, element, bridge !== null && failure === null && !blank)
 
   useImperativeHandle(
     ref,
@@ -56,7 +61,7 @@ export function WebPage({ url, pageKey, bar, onStateChange, ref }: WebPageProps)
     reportState.current?.({ ...rest, failed: failed !== null })
   }, [state])
 
-  const shownUrl = state?.url || url
+  const shownUrl = state?.url || address
   const openOutside = async () => {
     if ((await openInDefaultBrowser(shownUrl)) !== null)
       notify({ message: `Could not open ${shownUrl} in the default browser.` })
@@ -66,15 +71,16 @@ export function WebPage({ url, pageKey, bar, onStateChange, ref }: WebPageProps)
       {bar && bridge !== null && (
         <WebPageBar
           url={shownUrl}
-          loading={state?.loading ?? true}
+          loading={state?.loading ?? !blank}
           canGoBack={state?.canGoBack ?? false}
           canGoForward={state?.canGoForward ?? false}
           onBack={() => bridge.act(key, "back")}
           onForward={() => bridge.act(key, "forward")}
           onReload={() => bridge.act(key, "reload")}
           onStop={() => bridge.act(key, "stop")}
-          onNavigate={(address) => {
-            bridge.navigate(key, address)
+          onNavigate={(typedAddress) => {
+            if (blank) return setTyped(typedAddress)
+            bridge.navigate(key, typedAddress)
             bridge.act(key, "focus")
           }}
           onOpenOutside={() => void openOutside()}

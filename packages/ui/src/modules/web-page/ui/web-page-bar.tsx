@@ -37,6 +37,7 @@ function AddressField({
       size="sm"
       className="iv-web-page-bar__field"
       label="Address"
+      placeholder="Enter an address"
       spellCheck={false}
       value={draft}
       aria-invalid={invalid}
@@ -63,7 +64,7 @@ function AddressField({
 
 export function WebPageBar(props: WebPageBarProps) {
   const { url, loading } = props
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState(url === "")
   const { host, rest } = addressParts(url)
   return (
     <div className="iv-web-page-bar">
@@ -99,18 +100,25 @@ export function WebPageBar(props: WebPageBarProps) {
         <button
           type="button"
           className="iv-web-page-bar__address"
-          aria-label={`Address: ${url}. Edit`}
+          aria-label={url === "" ? "Enter an address" : `Address: ${url}. Edit`}
           title={url}
           onClick={() => setEditing(true)}
         >
-          <span className="iv-web-page-bar__host">{host}</span>
-          <span className="iv-web-page-bar__rest">{rest}</span>
+          {url === "" ? (
+            <span className="iv-web-page-bar__rest">Enter an address</span>
+          ) : (
+            <>
+              <span className="iv-web-page-bar__host">{host}</span>
+              <span className="iv-web-page-bar__rest">{rest}</span>
+            </>
+          )}
         </button>
       )}
       <IconButton
         icon="external-link"
         label="Open in default browser"
         size="sm"
+        disabled={url === ""}
         onClick={props.onOpenOutside}
       />
     </div>
