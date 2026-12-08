@@ -702,10 +702,13 @@ export interface CompletionItem {
   readonly labels?: ReadonlyArray<CompletionLabel>
 }
 
-export interface CompletionLabel {
+export interface ForgeLabel {
   readonly name: string
-  // A CSS colour, such as the forge's "#d73a4a"; a grey pill without it.
+  // A CSS colour, such as the forge's "#d73a4a", shown in the theme's tones; a grey pill without it.
   readonly color?: string
+}
+
+export interface CompletionLabel extends ForgeLabel {
   // Positions of the name's characters to highlight.
   readonly match?: ReadonlyArray<number>
 }
@@ -995,7 +998,7 @@ export interface ReferenceCard {
   readonly excerpt?: string
   readonly author?: string
   readonly updatedAt?: UtcDateTime
-  readonly tags?: ReadonlyArray<string>
+  readonly labels?: ReadonlyArray<ForgeLabel>
 }
 
 // What a reference card shows, as a block of its own, such as a pull request's row in the session card.

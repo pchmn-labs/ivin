@@ -153,7 +153,7 @@ const cssAllowed: Case[] = [
     `.iv-harness-mark--claude {\n  color: #d97757;\n}\n`,
   ],
   [
-    `${ui}/core/components/completion-sheet/forge-label.css`,
+    `${ui}/core/components/forge-label/forge-label.css`,
     "a forge label's colour",
     `.iv-completion-sheet__label-pill {\n  color: oklch(from var(--iv-label) max(l, 0.8) c h);\n}\n`,
   ],

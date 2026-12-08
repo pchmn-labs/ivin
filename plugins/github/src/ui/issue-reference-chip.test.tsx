@@ -17,7 +17,7 @@ const reference: IssueReference = {
   excerpt: "Ideas noted while comparing transcripts.",
   author: "paul",
   updatedAt: 0,
-  labels: ["needs-triage"],
+  labels: [{ name: "needs-triage", color: "#fbca04" }],
 }
 
 type Answer = Awaited<ReturnType<ReturnType<UiHost["useRunServerCommand"]>>>

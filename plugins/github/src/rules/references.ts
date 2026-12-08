@@ -1,5 +1,6 @@
 import type { CompletionLabel, IconName, Json, PrAnnotationData, Tone } from "@ivin/plugin-api/ui"
 import { isRecord } from "./is-record.ts"
+import { labelColor } from "./label-color.ts"
 import { checksOf, mergeOf, reviewOf } from "./pr-status.ts"
 
 export type ReferenceState = "open" | "closed" | "merged"
@@ -146,7 +147,7 @@ export const referenceLabels = (
     const at = word === undefined ? -1 : name.indexOf(word)
     return {
       name: label.name,
-      ...(/^[0-9a-f]{6}$/i.test(label.color) && { color: `#${label.color}` }),
+      ...labelColor(label.color),
       ...(word !== undefined && { match: Array.from(word, (_, i) => at + i) }),
     }
   })

@@ -104,7 +104,7 @@ test("a reference chip in a message keeps its state's colour, not the link colou
               state: "Merged",
               title: "t",
               excerpt: "",
-              tags: [],
+              labels: [],
             }}
           />
         ),

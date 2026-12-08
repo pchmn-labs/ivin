@@ -1,5 +1,6 @@
 import type { IconName, ReferenceChipProps, Tone } from "@ivin/plugin-api/ui"
 import { isRecord } from "./is-record.ts"
+import { labelColor } from "./label-color.ts"
 
 // `#45`, not inside a word, an HTML entity (`&#38;`), a URL's fragment or `##`.
 export const ISSUE_REFERENCE = /(?<![\w&/#])#[1-9]\d{0,8}\b/
@@ -32,7 +33,7 @@ export interface IssueReference {
   readonly excerpt: string
   readonly author: string | null
   readonly updatedAt: number | null
-  readonly labels: ReadonlyArray<string>
+  readonly labels: ReadonlyArray<{ readonly name: string; readonly color?: string }>
 }
 
 const EXCERPT_LENGTH = 280
@@ -88,7 +89,9 @@ export const readIssueReference = (output: string, repo: string): IssueReference
     updatedAt: Number.isNaN(updatedAt) ? null : updatedAt,
     labels: Array.isArray(issue.labels)
       ? issue.labels.flatMap((label) =>
-          isRecord(label) && typeof label.name === "string" ? [label.name] : [],
+          isRecord(label) && typeof label.name === "string"
+            ? [{ name: label.name, ...labelColor(label.color) }]
+            : [],
         )
       : [],
   }
@@ -130,7 +133,7 @@ export const referenceChip = (reference: FoundReference): ReferenceChipProps => 
       ...(reference.updatedAt !== null && {
         updatedAt: { epochMilliseconds: reference.updatedAt },
       }),
-      tags: reference.labels,
+      labels: reference.labels,
     },
   }
 }

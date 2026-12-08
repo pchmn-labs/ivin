@@ -54,7 +54,7 @@ describe("readIssueReference", () => {
           body: "## Plan\n- [ ] Ship **it**",
           user: { login: "paul" },
           updated_at: "2026-11-25T10:00:00Z",
-          labels: [{ name: "needs-triage" }],
+          labels: [{ name: "needs-triage", color: "fbca04" }, { name: "no colour" }],
         }),
         "acme/widgets",
       ),
@@ -68,7 +68,7 @@ describe("readIssueReference", () => {
       excerpt: "Plan Ship it",
       author: "paul",
       updatedAt: Date.parse("2026-11-25T10:00:00Z"),
-      labels: ["needs-triage"],
+      labels: [{ name: "needs-triage", color: "#fbca04" }, { name: "no colour" }],
     })
   })
 

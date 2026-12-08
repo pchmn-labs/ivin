@@ -38,7 +38,7 @@
   },
   "overrides": [
     {
-      "files": ["packages/ui/src/core/components/completion-sheet/forge-label.css"],
+      "files": ["packages/ui/src/core/components/forge-label/forge-label.css"],
       "rules": {
         "function-disallowed-list": null
       }
