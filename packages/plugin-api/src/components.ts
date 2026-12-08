@@ -1,5 +1,5 @@
 import { createElement } from "react"
-import type { ComponentType, ReactElement, ReactNode, Ref } from "react"
+import type { ComponentType, PointerEvent, ReactElement, ReactNode, Ref } from "react"
 import type {
   ChangeStatus,
   GitFileStatus,
@@ -189,6 +189,21 @@ export interface TextProps {
   readonly children?: ReactNode
 }
 
+export type ReorderPlacement = "before" | "after"
+
+export interface DragReorderOptions {
+  readonly axis: "x" | "y"
+  // In the list's order.
+  readonly keys: ReadonlyArray<string>
+  readonly onMove: (key: string, target: string, placement: ReorderPlacement) => void
+}
+
+export interface ReorderItem {
+  readonly ref: (element: HTMLElement | null) => () => void
+  readonly onPointerDown: (event: PointerEvent<HTMLElement>) => void
+  readonly "data-reorder-item": ""
+}
+
 export interface StackProps {
   readonly direction?: "column" | "row"
   readonly gap?: 0 | 1 | 1.5 | 2 | 3 | 4 | 6 | 8
@@ -203,6 +218,8 @@ export interface StackProps {
   readonly as?: "div" | "span" | "ul" | "li" | "section" | "nav"
   readonly "aria-label"?: string
   readonly "data-testid"?: string
+  // Makes the stack an item `useDragReorder` moves.
+  readonly reorder?: ReorderItem
   readonly children?: ReactNode
 }
 

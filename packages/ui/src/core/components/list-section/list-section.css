@@ -30,3 +30,9 @@
   padding: 0;
   list-style: none;
 }
+
+.iv-list-section__rows > :is([data-reorder="drag"], [data-reorder="settle"]) {
+  border-radius: var(--iv-radius-md);
+  background: var(--iv-bg-raised);
+  box-shadow: var(--iv-shadow-raised);
+}

@@ -59,7 +59,7 @@ import type {
   TextSearchLine,
   TextSearchQuery,
 } from "./types.ts"
-import type { CompletionSource, IconName } from "./components.ts"
+import type { CompletionSource, DragReorderOptions, IconName } from "./components.ts"
 import { HostContext, useHost } from "./host-context.ts"
 import type {
   ActionError,
@@ -471,6 +471,8 @@ export const useSelectedSessionId = () => useHost().useSelectedSessionId()
 export const useTabs = () => useHost().useTabs()
 export const useSessionListStatus = () => useHost().useSessionListStatus()
 export const useOpenTab = () => useHost().useOpenTab()
+export const useMoveTab = () => useHost().useMoveTab()
+export const useDragReorder = (options: DragReorderOptions) => useHost().useDragReorder(options)
 export const usePendingApproval = (sessionId: string) => useHost().usePendingApproval(sessionId)
 export const usePendingQuestion = (sessionId: string) => useHost().usePendingQuestion(sessionId)
 export const useUsage = (sessionId: string) => useHost().useUsage(sessionId)

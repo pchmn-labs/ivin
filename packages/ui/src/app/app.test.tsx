@@ -5,6 +5,7 @@ import { page, userEvent } from "vitest/browser"
 import { makeFakeServer } from "../core/fake-server-client.ts"
 import { makeTestSession } from "../core/test-session.ts"
 import { mountApp } from "./test-app.tsx"
+import { firePointer } from "../core/components/drag-reorder/test-pointer.ts"
 
 const openSessions = () => page.getByRole("tablist", { name: "Open tabs" })
 const mac = navigator.platform.includes("Mac")
@@ -149,17 +150,10 @@ test("each tab shows its session, closes on its button, and the bar reorders by 
     .toHaveAttribute("aria-selected", "true")
 
   const items = document.querySelectorAll<HTMLElement>('[data-testid="tab"]')
-  const dataTransfer = new DataTransfer()
-  const fire = (target: HTMLElement, type: string, clientX = 0) =>
-    target.dispatchEvent(
-      new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer, clientX }),
-    )
-  fire(items[1]!, "dragstart")
-  await vi.waitFor(() => {
-    fire(items[0]!, "dragover", items[0]!.getBoundingClientRect().left + 1)
-    expect(items[0]!.dataset.drop).toBe("before")
-  })
-  fire(items[0]!, "drop")
+  const start = items[1]!.getBoundingClientRect().left + 10
+  firePointer(items[1]!, "pointerdown", { clientX: start })
+  firePointer(window, "pointermove", { clientX: start - 400 })
+  firePointer(window, "pointerup", { clientX: start - 400 })
   await vi.waitFor(() => expect(server.tabOrder("/dev/ivin")).toEqual(["s2", "s1"]))
 
   await openSessions()

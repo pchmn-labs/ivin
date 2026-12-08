@@ -72,6 +72,9 @@ import { useKeyHint } from "../modules/keybinding/hooks/use-key-hint.ts"
 import { tabsOf } from "../modules/tab/atoms/list-tabs.ts"
 import { useJumpToItem } from "../modules/transcript/hooks/use-jump-to-item.ts"
 import { openTabAtom } from "../modules/tab/atoms/open-tab.ts"
+import { useMoveTab } from "../modules/tab/hooks/use-move-tab.ts"
+import { apiTabKey } from "../modules/tab/rules/api-tab.ts"
+import { useDragReorder } from "../core/components/drag-reorder/drag-reorder.ts"
 import { selectedSessionIdAtom } from "../modules/tab/atoms/selected-session-id.ts"
 import { folderKey, listFolderOf } from "../modules/file/atoms/list-folder.ts"
 import { browsableFoldersOf } from "../modules/file/atoms/list-browsable-folders.ts"
@@ -263,6 +266,11 @@ const host: UiHost = {
     const openTab = useAtomSet(openTabAtom)
     return (sessionId) => openTab({ sessionId })
   },
+  useMoveTab: () => {
+    const move = useMoveTab(useProjectPath())
+    return (tab, target, placement) => move(apiTabKey(tab), apiTabKey(target), placement)
+  },
+  useDragReorder,
   usePendingApproval: (sessionId) => useAtomValue(pendingApprovalOf(sessionId)),
   usePendingQuestion: (sessionId) => useAtomValue(pendingQuestionOf(sessionId)),
   useUsage: (sessionId) => {

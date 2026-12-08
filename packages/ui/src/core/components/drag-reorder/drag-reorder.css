@@ -1,0 +1,19 @@
+/* Above the item's own transition, whichever stylesheet loads first. */
+:root [data-reorder] {
+  position: relative;
+  transition: translate var(--iv-duration-base) var(--iv-ease-out);
+  translate: var(--iv-reorder-x, 0) var(--iv-reorder-y, 0);
+}
+
+:root [data-reorder="drag"],
+:root [data-reorder="settle"] {
+  z-index: 1;
+}
+
+:root [data-reorder="drag"] {
+  transition: none;
+}
+
+:root[data-reordering] {
+  user-select: none;
+}

@@ -13,6 +13,8 @@ import {
   Stack,
   TextField,
   defineUi,
+  useDragReorder,
+  useMoveTab,
   useOpenTab,
   useProjects,
   useRenameSession,
@@ -23,11 +25,20 @@ import {
   useTabs,
   useSessionListStatus,
   type MenuItem,
+  type ReorderItem,
   type Session,
 } from "@ivin/plugin-api/ui"
 import { openSessions } from "./rules/open-sessions.ts"
 
-function SessionRow({ session, selected }: { session: Session; selected: boolean }) {
+function SessionRow({
+  session,
+  selected,
+  reorder,
+}: {
+  session: Session
+  selected: boolean
+  reorder: ReorderItem
+}) {
   const openTab = useOpenTab()
   const { rename, failure: renameFailure } = useRenameSession(session)
   const [draft, setDraft] = useState<string | null>(null)
@@ -70,7 +81,7 @@ function SessionRow({ session, selected }: { session: Session; selected: boolean
   }
 
   return (
-    <Stack as="li">
+    <Stack as="li" reorder={reorder}>
       <SessionCardTrigger session={session} place="row">
         <ListRow
           data-testid="session-item"
@@ -117,6 +128,16 @@ function SessionsPanel() {
   const selectedSessionId = useSelectedSessionId()
   const inProject = sessions.filter((session) => session.projectPath === selectedPath)
   const open = openSessions(inProject, tabs)
+  const moveTab = useMoveTab()
+  const reorder = useDragReorder({
+    axis: "y",
+    keys: open.map((session) => session.id),
+    onMove: (moved, target, placement) => {
+      const tabOf = (id: string) => tabs.find((tab) => "sessionId" in tab && tab.sessionId === id)
+      const [movedTab, targetTab] = [tabOf(moved), tabOf(target)]
+      if (movedTab && targetTab) moveTab(movedTab, targetTab, placement)
+    },
+  })
 
   return (
     <Stack as="nav" aria-label="Sessions" direction="column">
@@ -138,6 +159,7 @@ function SessionsPanel() {
               key={session.id}
               session={session}
               selected={session.id === selectedSessionId}
+              reorder={reorder.item(session.id)}
             />
           ))}
         </ListSection>
