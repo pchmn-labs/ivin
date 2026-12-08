@@ -282,7 +282,7 @@ The design does without dense dashboards, IDE chrome and decoration.
 - One green accent and two signals, each with a single job: amber for "the user must answer", red for "something failed". Dashed amber goes around what the user must answer.
 - System UI type at 13px body, with mono for code, commands and paths.
 - A 4px grid, 28px controls (`--iv-control-md`; 24px small, `--iv-control-sm`; 20px extra small, `--iv-control-xs`), 30px list rows (`--iv-row-height`), 6px corners on controls and 10px on surfaces.
-- Shadows only on overlays: menus, tooltips and dialogs. The cards of Two panels float by inset and border, not shadow.
+- The overlay shadow only on overlays: menus, tooltips and dialogs. The cards of Two panels float by inset and border, not shadow.
 - Every value is a `--iv-` token a theme file can override; a harness mark's brand colour and a file icon theme's icons are the two exceptions.
 
 ## Colors
@@ -376,7 +376,7 @@ From the session's second user message, a column of marks runs down the transcri
 
 Above the marks, in the same 24px lane, a column of 24px ghost icon buttons holds the session's actions: each launcher a plugin added (`ctx.views.addLauncher`) and each button a plugin added with `ctx.sessionActions.add` (a title, an icon or a component the plugin draws in a 14px box, a command, an `order`, and an optional pressed state), by ascending order, 4px apart, 12px from the top. The app draws every button alike: hover wash, active wash when pressed, focus ring, the tooltip (title and the command's key) and the title as accessible name; a click runs the command for the session on screen. They show whether or not a sub-view is open beside the chat, and with no button the column holds only the marks. The marks are centred in the height left under the buttons. In the keyboard order they come first, then the marks (one tab stop), then the selection menu.
 
-At rest, at any width, each button and each mark is a 4px dot centred in the gutter right of the messages: a mark's dot in the text colour at 22% and 60% opacity (the lit one in the accent, fully opaque), a button's dot in the text colour at 30% (in the accent while the button is pressed). They open while the pointer is within the gutter's width (64px at least) of the transcript's right edge, at any height, while the keyboard focus is on a button or the marks, and while a load failure shows; they close 220ms after the pointer leaves that strip. Opened, the buttons and the marks each sit on a floating pill 36px wide, 6px around the lane (4px above and under the buttons, 10px above and under the marks), with 12px corners, the raised ground at 58% behind a 14px blur saturated to 150%, a strong hairline at 80% and the faint raised shadow (`--iv-shadow-raised`), since they sit in the window rather than above it. In a transcript at least 1000px wide the marks stay clear of the text, so their pill has no ground and the card is the only surface beside them. The marks' pill is their hit area and carries their focus ring. Over 180ms on `--iv-ease-out`, the pills fade in, each mark's dot widens into its pill and each button's dot fades out as its icon grows in from 60%. The lane stays on the gutter's centre while it keeps 14px from the edge; where the gutter is narrower, the buttons and the marks slide in from the dots by the difference. Reduced motion keeps the fades only.
+At rest, at any width, each button and each mark is a 4px dot centred in the gutter right of the messages: a mark's dot in the text colour at 22% and 60% opacity (the lit one in the accent, fully opaque), a button's dot in the text colour at 30% (in the accent while the button is pressed). They open while the pointer is within the gutter's width (64px at least) of the transcript's right edge, at any height, while the keyboard focus is on a button or the marks, and while a load failure shows; they close 220ms after the pointer leaves that strip. Opened, the buttons and the marks each sit on a floating pill 36px wide, 6px around the lane (4px above and under the buttons, 10px above and under the marks), with 12px corners, the raised ground at 58% behind a 14px blur saturated to 150%, a strong hairline at 80% and the raised shadow (`--iv-shadow-raised`). In a transcript at least 1000px wide the marks stay clear of the text, so their pill has no ground and the card is the only surface beside them. The marks' pill is their hit area and carries their focus ring. Over 180ms on `--iv-ease-out`, the pills fade in, each mark's dot widens into its pill and each button's dot fades out as its icon grows in from 60%. The lane stays on the gutter's centre while it keeps 14px from the edge; where the gutter is narrower, the buttons and the marks slide in from the dots by the difference. Reduced motion keeps the fades only.
 
 When the user selects text in the transcript and a plugin has added a selection action, a menu of those actions opens once they let go: under the point where the selection ends, its left edge 12px before that point and 6px under the last line, or above the selection when there is no room under it. It has the menu's shape: at least 184px wide (at most 280px), 4px of padding, the raised ground with a strong hairline, 10px corners and the overlay shadow, growing in from 4px toward the selection at 97% scale over 120ms. It opens on a faint 11px "29 words selected", then one 28px row per action, in the order the plugins added them: its 14px icon and its title in 13px text, the active wash on hover or keyboard focus. The menu keeps the selection when pressed; it closes when an action runs, on Escape (which then does not stop the agent), on a press elsewhere and when a text field takes the focus, but not when the rows under it redraw while the agent works. It is one tab stop after the column of marks, so Shift+Tab from the composer reaches it; ↑ and ↓ move between its actions and Enter runs one.
 
@@ -392,15 +392,16 @@ Spacing is a 4px grid (`--iv-space-1` to `--iv-space-10`). Layout gaps go throug
 
 ## Elevation & Depth
 
-The app is flat at rest. Depth comes from the ground tones and 1px hairlines. In Two panels the sidebar and main cards read as floating because they are inset from the window edges on the darker window ground and carry a hairline; they cast no shadow. In One plane nothing floats: the sidebar and the main area meet at a hairline. The action sheet docks onto the composer and shares its edge rather than rising above it. Only things that float above the window cast a shadow: menus, tooltips and dialogs. A dialog adds a dim backdrop (`--iv-backdrop`, set per theme) and a strong hairline.
+The app is flat at rest. Depth comes from the ground tones and 1px hairlines. In Two panels the sidebar and main cards read as floating because they are inset from the window edges on the darker window ground and carry a hairline; they cast no shadow. In One plane nothing floats: the sidebar and the main area meet at a hairline. The action sheet docks onto the composer and shares its edge rather than rising above it. Only things that float above the window cast the overlay shadow: menus, tooltips and dialogs. A few small things that sit on top of the content inside the window cast the raised shadow instead. A dialog adds a dim backdrop (`--iv-backdrop`, set per theme) and a strong hairline.
 
 ### Shadow Vocabulary
 - **Overlay** (`--iv-shadow-overlay`): menus, tooltips and dialogs. In dark, `0 8px 24px rgba(0,0,0,0.45), 0 2px 6px rgba(0,0,0,0.3)`; in light, the same shape in a soft green-black.
+- **Raised** (`--iv-shadow-raised`): `0 1px 2px` black at 12%, for a small thing that sits on top of the content inside the window: the selected rail button, a notification, the pills of the transcript's side buttons and marks.
 
 A zero-blur `box-shadow` ring that stands in for a border (the selected rail button's 1px ring, the tab bar's bottom hairline, the badge's 2px card-coloured ring, the idle status ring) is a line, not elevation.
 
 ### Named Rules
-**The Overlays-Only Rule.** A shadow means "this floats above the window". Blocks, the cards of Two panels, the composer, the action sheet, rows and buttons never cast one.
+**The Overlays-Only Rule.** The overlay shadow means "this floats above the window"; the raised shadow is the only other one. Blocks, the cards of Two panels, the composer, the action sheet, rows and buttons never cast one.
 
 ## Shapes
 
@@ -709,7 +710,7 @@ Decided but not built, because the data they need does not exist yet. Build them
 - **Do** keep transcript rows flat and cheap: a block, text, a disclosure, a code block.
 
 ### Don't:
-- **Don't** put a shadow on anything that does not float above the window, the cards of Two panels included.
+- **Don't** put the overlay shadow on anything that does not float above the window, the cards of Two panels included.
 - **Don't** put the agent's answers in a bubble: only the user's message is one, and a subagent's prompt.
 - **Don't** use dense dashboards, IDE chrome or decoration.
 - **Don't** add inline styles to screens or plugins, or import a UI library or an icon set into a plugin.
