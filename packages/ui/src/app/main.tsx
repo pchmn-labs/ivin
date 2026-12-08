@@ -3,6 +3,7 @@ import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import "../core/theme/tokens.css"
 import "../core/theme/base.css"
+import { TooltipProvider } from "../core/components/tooltip/tooltip.tsx"
 import { useUpdateStateBridge } from "../modules/update/hooks/use-update-state-bridge.ts"
 import { useServerStateBridge } from "../modules/server/hooks/use-server-state-bridge.ts"
 import { useStartupNoticeBridge } from "../modules/plugin/hooks/use-startup-notice-bridge.ts"
@@ -15,7 +16,9 @@ function DesktopApp() {
   useStartupNoticeBridge()
   return (
     <WindowFailureBoundary>
-      <App />
+      <TooltipProvider>
+        <App />
+      </TooltipProvider>
     </WindowFailureBoundary>
   )
 }

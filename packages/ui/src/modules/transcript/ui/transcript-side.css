@@ -3,7 +3,7 @@
   --iv-side-center: calc(
     ((100cqw - min(100cqw, var(--iv-content-width))) / 2 + var(--iv-space-6)) / 2
   );
-  --iv-side-pad: calc(var(--iv-space-1) * 1.5);
+  --iv-side-pad: var(--iv-space-1);
   --iv-side-lane: max(
     calc(var(--iv-space-2) + var(--iv-side-pad)),
     calc(var(--iv-side-center) - var(--iv-control-sm) / 2)
@@ -43,7 +43,7 @@
 }
 
 .iv-session-actions::before {
-  inset: calc(-1 * var(--iv-space-1)) calc(-1 * var(--iv-side-pad));
+  inset: calc(-1 * var(--iv-side-pad));
 }
 
 .iv-message-marks__column::before {
