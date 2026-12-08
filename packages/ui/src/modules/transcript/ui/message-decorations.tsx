@@ -92,6 +92,11 @@ function Decorations({
   useLayoutEffect(() => {
     const element = item
     if (element === null) return
+    // Most messages hold nothing to draw: they measure nothing and observe nothing.
+    if (ranges.length === 0 && lit === null && !hasMark) {
+      setDrawn(NOTHING)
+      return
+    }
     const draw = () => setDrawn(measure(element, role, ranges, lit, hasMark))
     draw()
     const resizes = new ResizeObserver(draw)
