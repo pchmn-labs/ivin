@@ -68,11 +68,11 @@ const shownPages = (registry: AtomRegistry.AtomRegistry, sessionId: string): Arr
     ...(dialog === null ? [] : [dialog]),
   ]
   const lives = registry.get(viewLivesAtom)
-  return views
-    .filter((view) => view.view === BROWSER_VIEW)
-    .map((view) => {
-      const live = lives.get(liveKey(sessionId, subViewKey(view)))?.live.url
-      const opened = typeof view.params["url"] === "string" ? view.params["url"] : ""
-      return { params: view.params, address: live ?? opened }
-    })
+  // A session off screen publishes no address, and its views' opening one may be stale.
+  return views.flatMap((view) => {
+    const address = lives.get(liveKey(sessionId, subViewKey(view)))?.live.url
+    return view.view === BROWSER_VIEW && address !== undefined
+      ? [{ params: view.params, address }]
+      : []
+  })
 }

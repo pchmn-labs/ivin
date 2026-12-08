@@ -100,7 +100,6 @@ const pageViews = (server: ReturnType<typeof makeShopServer>) =>
   server.subViews.get("s1")?.subViews.filter((view) => view.view === "browser/page") ?? []
 const keyOf = (params: Readonly<Record<string, unknown>>) =>
   `browser:s1\n${String(params["url"])}\n${String(params["pageId"])}`
-// Clicks the link and answers the key of the page it opened.
 const openLink = async (server: ReturnType<typeof makeShopServer>) => {
   await link().click()
   await expect.poll(() => pageViews(server)).toHaveLength(1)
@@ -126,7 +125,12 @@ test("a link selects the view that still shows its address, and opens another on
   const { server, desktop } = await setup("ivin")
   const pageKey = await openLink(server)
   await expect.poll(() => desktop.webPages.open.mock.calls.length).toBeGreaterThan(0)
+  await page.getByRole("button", { name: "Open a view" }).click()
+  await page.getByRole("menuitem", { name: /^Changes/ }).click()
+  const pageTab = page.getByRole("tab", { name: "github.com" })
+  await expect.element(pageTab).toHaveAttribute("aria-selected", "false")
   await link().click()
+  await expect.element(pageTab).toHaveAttribute("aria-selected", "true")
   expect(pageViews(server)).toHaveLength(1)
 
   desktop.report(pageKey, { url: "https://github.com/acme/shop/pulls", title: "Pull requests" })
