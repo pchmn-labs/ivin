@@ -16,5 +16,5 @@ export const activate = defineUi((ctx) => {
   ctx.slots.add("window.overlay", () => <NewPageCommand notify={ctx.notify} />, {
     name: "commands",
   })
-  ctx.views.addLauncher({ title: "Web page", icon: "globe", command: "browser.newPage" })
+  ctx.views.addLauncher({ title: "Browser", icon: "globe", command: "browser.newPage" })
 })

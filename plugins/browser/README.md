@@ -2,7 +2,7 @@
 
 Web pages inside ivin, as the view `browser/page` (`{ url }`, placements `subView` and `dialog`, default `subView`, restored after a relaunch). Its page is the host's `WebPage` with its `bar`, held under the key `browser:<session id>\n<url>` (`rules/page-key.ts`): `usePageLive`, which the host calls for every open view, keeps that page with `useKeepWebPage`, so a view that is not on screen keeps its history and scroll, and gives the tab the page's title, else the site's host.
 
-The command `browser.newPage` opens a blank page: the view with `{ url: "", blankId }`, a random `blankId` that tells it from another blank page and is added to its key. It is the "Web page" launcher (`ctx.views.addLauncher`) of the sub-view row's "+" menu and of the transcript's right column, and its handler is the `window.overlay` contribution `browser/commands`, which knows the session on screen. The tab says "New page" until the page names itself.
+The command `browser.newPage` opens a blank page: the view with `{ url: "", blankId }`, a random `blankId` that tells it from another blank page and is added to its key. It is the "Browser" launcher (`ctx.views.addLauncher`) of the sub-view row's "+" menu and of the transcript's right column, and its handler is the `window.overlay` contribution `browser/commands`, which knows the session on screen. The tab says "New page" until the page names itself.
 
 Each page's last address and title are kept in `localStorage` (`hooks/use-page-record.ts`, the 200 most recent), so a view restored after a relaunch opens where it was, though its parameters still hold the address it opened with: opening that address again selects the view, wherever it went since.
 

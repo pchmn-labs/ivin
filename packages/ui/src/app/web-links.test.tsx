@@ -267,12 +267,12 @@ test("an address that cannot be loaded keeps the field open and red, with what w
   expect(desktop.webPages.navigate).not.toHaveBeenCalled()
 })
 
-test("Web page in the sub-view row's + menu opens a blank page, which the first typed address creates", async () => {
+test("Browser in the sub-view row's + menu opens a blank page, which the first typed address creates", async () => {
   const { server, desktop } = await setup("ivin")
   await link().click()
   await expect.poll(() => pageViews(server)).toHaveLength(1)
   await page.getByRole("button", { name: "Open a view" }).click()
-  await page.getByRole("menuitem", { name: "Web page" }).click()
+  await page.getByRole("menuitem", { name: "Browser" }).click()
 
   await expect.poll(() => pageViews(server)).toHaveLength(2)
   const blankId = pageViews(server)[1]?.params["blankId"] as string
@@ -288,12 +288,12 @@ test("Web page in the sub-view row's + menu opens a blank page, which the first 
   expect(desktop.webPages.navigate).not.toHaveBeenCalled()
 })
 
-test("All changes in the sub-view row's + menu opens the all changes view", async () => {
+test("Changes in the sub-view row's + menu opens the all changes view", async () => {
   const { server } = await setup("ivin")
   await link().click()
   await expect.poll(() => pageViews(server)).toHaveLength(1)
   await page.getByRole("button", { name: "Open a view" }).click()
-  await page.getByRole("menuitem", { name: /^All changes/ }).click()
+  await page.getByRole("menuitem", { name: /^Changes/ }).click()
   await expect
     .poll(() => server.subViews.get("s1")?.subViews.map((view) => view.view))
     .toContain("changes/all")
