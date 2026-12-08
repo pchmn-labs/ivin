@@ -1,6 +1,19 @@
 import { PreviewCard } from "@base-ui/react/preview-card"
-import { Suspense, createContext, lazy, useContext, useMemo, useState, type ReactNode } from "react"
+import {
+  Suspense,
+  createContext,
+  lazy,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react"
 import type { SessionCardTriggerProps } from "@ivin/plugin-api/ui"
+import {
+  isDragReordering,
+  onDragReorderChange,
+} from "../../../core/components/drag-reorder/drag-reorder.ts"
 import "./session-card.css"
 
 export type Place = SessionCardTriggerProps["place"]
@@ -25,7 +38,12 @@ function PlaceRoot({
   loaded: boolean
 }) {
   return (
-    <PreviewCard.Root handle={handle}>
+    <PreviewCard.Root
+      handle={handle}
+      onOpenChange={(open, details) => {
+        if (open && isDragReordering()) details.cancel()
+      }}
+    >
       {({ payload }) =>
         loaded ? (
           <Suspense fallback={null}>
@@ -44,6 +62,15 @@ export function SessionCards({ children }: { readonly children: ReactNode }) {
     tab: PreviewCard.createHandle<string>(),
   }))
   const [loaded, setLoaded] = useState(false)
+  useEffect(
+    () =>
+      onDragReorderChange((active) => {
+        if (!active) return
+        handles.row.close()
+        handles.tab.close()
+      }),
+    [handles],
+  )
   const context = useMemo(
     () => ({
       handles,

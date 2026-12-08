@@ -1,7 +1,8 @@
 import { RegistryContext, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { AtomRegistry } from "effect/reactivity"
-import { pageTabKey, subViewKey, tabKey, type SubView } from "@ivin/contracts/tab"
-import { useContext, useState, type DragEvent, type ReactNode } from "react"
+import { subViewKey, tabKey, type SubView } from "@ivin/contracts/tab"
+import { useContext, useState, type ReactNode } from "react"
+import type { ReorderItem } from "@ivin/plugin-api/ui"
 import { Button } from "../../../core/components/button/button.tsx"
 import { Dialog } from "../../../core/components/dialog/dialog.tsx"
 import { ContextMenu } from "../../../core/components/menu/menu.tsx"
@@ -35,10 +36,10 @@ import { openPageAtom } from "../atoms/open-page.ts"
 import { selectedTabKey } from "../rules/selected-tab.ts"
 import { closeScopeOf, type CloseScope } from "../rules/close-scope.ts"
 import { closePrompt, needsClosePrompt, type TabClosing } from "../rules/close-prompt.ts"
-import { moveBy, moveTab } from "../rules/reorder.ts"
+import { moveBy } from "../rules/reorder.ts"
+import { useMoveTab } from "../hooks/use-move-tab.ts"
+import { useDragReorder } from "../../../core/components/drag-reorder/drag-reorder.ts"
 import "./tab-bar.css"
-
-type Placement = "before" | "after"
 
 const closingOfTab = async (
   registry: AtomRegistry.AtomRegistry,
@@ -59,41 +60,9 @@ interface TabItemProps {
   projectPath: string
   selected: boolean
   focusable: boolean
-  drop: Placement | undefined
-  onDragStart: () => void
-  onDragOver: (placement: Placement) => void
-  onDrop: () => void
-  onDragEnd: () => void
+  reorder: ReorderItem
   onCloseMany: (scope: CloseScope) => void
 }
-
-const placementAt = (event: DragEvent<HTMLDivElement>): Placement => {
-  const box = event.currentTarget.getBoundingClientRect()
-  return event.clientX < box.left + box.width / 2 ? "before" : "after"
-}
-
-const dragProps = (
-  key: string,
-  { drop, onDragStart, onDragOver, onDrop, onDragEnd }: TabItemProps,
-) => ({
-  draggable: true,
-  "data-drop": drop,
-  "data-testid": "tab",
-  onDragStart: (event: DragEvent<HTMLDivElement>) => {
-    event.dataTransfer.effectAllowed = "move"
-    event.dataTransfer.setData("text/plain", key)
-    onDragStart()
-  },
-  onDragOver: (event: DragEvent<HTMLDivElement>) => {
-    event.preventDefault()
-    onDragOver(placementAt(event))
-  },
-  onDrop: (event: DragEvent<HTMLDivElement>) => {
-    event.preventDefault()
-    onDrop()
-  },
-  onDragEnd,
-})
 
 function PageTabItem({ page, ...props }: TabItemProps & { page: SubView }) {
   const { projectPath, selected, focusable, onCloseMany } = props
@@ -107,7 +76,8 @@ function PageTabItem({ page, ...props }: TabItemProps & { page: SubView }) {
   return (
     <ContextMenu items={[...tabMenu(moveTo, requestClose), ...closeManyItems(onCloseMany, "tabs")]}>
       <Tab
-        {...dragProps(pageTabKey(page), props)}
+        {...props.reorder}
+        data-testid="tab"
         look="bar"
         selected={selected}
         focusable={focusable}
@@ -162,7 +132,8 @@ function TabItem({ sessionId, ...props }: TabItemProps & { sessionId: string }) 
           ]}
         >
           <Tab
-            {...dragProps(sessionId, props)}
+            {...props.reorder}
+            data-testid="tab"
             look="bar"
             selected={selected}
             focusable={focusable}
@@ -218,21 +189,7 @@ export function TabBar({ projectPath }: { projectPath: string }) {
   const selectedKey = selectedTabKey(bar)
   const keys = tabs.map(tabKey)
   const reorder = useAtomSet(reorderTabsAtom)
-  const [dragged, setDragged] = useState<string | null>(null)
-  const [over, setOver] = useState<{ key: string; placement: Placement } | null>(null)
-
-  const end = () => {
-    setDragged(null)
-    setOver(null)
-  }
-
-  const drop = () => {
-    if (dragged !== null && over !== null) {
-      const next = moveTab(keys, dragged, over.key, over.placement)
-      if (next.some((key, index) => key !== keys[index])) reorder({ projectPath, keys: next })
-    }
-    end()
-  }
+  const drag = useDragReorder({ axis: "x", keys, onMove: useMoveTab(projectPath) })
 
   const step = (by: -1 | 1) => {
     if (selectedKey === null) return
@@ -279,13 +236,7 @@ export function TabBar({ projectPath }: { projectPath: string }) {
             projectPath,
             selected: key === selectedKey,
             focusable: key === focusableKey,
-            drop: over?.key === key && dragged !== key ? over.placement : undefined,
-            onDragStart: () => setDragged(key),
-            onDragOver: (placement) => {
-              if (dragged !== null) setOver({ key, placement })
-            },
-            onDrop: drop,
-            onDragEnd: end,
+            reorder: drag.item(key),
             onCloseMany: (scope) => void closeMany(scope, index),
           }
           return tab.kind === "session" ? (

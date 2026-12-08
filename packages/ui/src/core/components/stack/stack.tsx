@@ -14,6 +14,7 @@ export function Stack({
   padding,
   as: Tag = "div",
   className,
+  reorder,
   children,
   ...rest
 }: StackProps) {
@@ -32,7 +33,7 @@ export function Stack({
     .filter(Boolean)
     .join(" ")
   return (
-    <Tag {...rest} className={classes}>
+    <Tag {...rest} {...reorder} className={classes}>
       {children}
     </Tag>
   )

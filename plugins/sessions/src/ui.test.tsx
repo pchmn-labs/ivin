@@ -64,3 +64,48 @@ test("tabs that arrive before their sessions show placeholder rows, not an empty
     .element(page.getByRole("region", { name: "Sessions" }))
     .toHaveAttribute("aria-busy", "true")
 })
+
+test("dragging a session's row above another moves its tab before that one", async () => {
+  const Panel = activatePlugin(activate, "sessions")("sidebar.panel")
+  const moves: Array<[string, string, string]> = []
+  const host: UiHost = {
+    ...testUiHost,
+    useProjects: () => ({
+      projects: [
+        { path: "/p", name: "p", lastOpenedAt: testDateTime(0), folders: ["/p"], workspace: false },
+      ],
+      selectedPath: "/p",
+    }),
+    useSessions: () => [
+      makeTestSession({ id: "s1", title: "Fix the export" }),
+      makeTestSession({ id: "s2", title: "Add the import" }),
+    ],
+    useTabs: () => [
+      { sessionId: "s1", projectPath: "/p" },
+      { sessionId: "s2", projectPath: "/p" },
+    ],
+    useMoveTab: () => (tab, target, placement) =>
+      void moves.push([
+        "sessionId" in tab ? tab.sessionId : "",
+        "sessionId" in target ? target.sessionId : "",
+        placement,
+      ]),
+  }
+  await render(
+    <UiHostProvider host={host}>
+      <Panel />
+    </UiHostProvider>,
+  )
+  await expect.element(page.getByText("Add the import")).toBeVisible()
+  const row = page.getByText("Add the import").element()
+  const pointer = (target: EventTarget, type: string, clientY: number) =>
+    target.dispatchEvent(
+      new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, button: 0, clientY }),
+    )
+  const from = row.getBoundingClientRect().top
+  pointer(row, "pointerdown", from)
+  pointer(window, "pointermove", from - 400)
+  pointer(window, "pointerup", from - 400)
+
+  await vi.waitFor(() => expect(moves).toEqual([["s2", "s1", "before"]]))
+})

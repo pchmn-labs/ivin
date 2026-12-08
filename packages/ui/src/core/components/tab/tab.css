@@ -209,20 +209,10 @@
   }
 }
 
-.iv-tab[data-drop]::before {
-  position: absolute;
-  top: var(--iv-space-1);
-  bottom: var(--iv-space-1);
-  width: var(--iv-line-bold);
-  border-radius: var(--iv-radius-sm);
-  background: var(--iv-accent);
-  content: "";
+.iv-tab:is([data-reorder="drag"], [data-reorder="settle"]) {
+  box-shadow: var(--iv-shadow-raised);
 }
 
-.iv-tab[data-drop="before"]::before {
-  left: calc((var(--iv-space-half) + var(--iv-line-bold)) / -2);
-}
-
-.iv-tab[data-drop="after"]::before {
-  right: calc((var(--iv-space-half) + var(--iv-line-bold)) / -2);
+.iv-tab:is([data-reorder="drag"], [data-reorder="settle"]):not([data-selected]) {
+  background: var(--iv-bg-raised);
 }

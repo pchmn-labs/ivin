@@ -1,0 +1,18 @@
+[data-reorder] {
+  position: relative;
+  transition: translate var(--iv-duration-base) var(--iv-ease-out);
+  translate: var(--iv-reorder-x, 0) var(--iv-reorder-y, 0);
+}
+
+[data-reorder="drag"],
+[data-reorder="settle"] {
+  z-index: 1;
+}
+
+[data-reorder="drag"] {
+  transition: none;
+}
+
+:root[data-reordering] {
+  user-select: none;
+}

@@ -1,5 +1,6 @@
 import { defaultSettings } from "@ivin/contracts/setting"
 import type { UiHost } from "@ivin/plugin-api/ui"
+import { useDragReorder } from "../core/components/drag-reorder/drag-reorder.ts"
 import { emptyDraft } from "../modules/session/rules/draft.ts"
 import { hostComponents } from "./host-components.ts"
 
@@ -12,6 +13,8 @@ export const testUiHost: UiHost = {
   useTabs: () => [],
   useSessionListStatus: () => ({ loaded: true, failed: false, retry: () => {} }),
   useOpenTab: () => () => {},
+  useMoveTab: () => () => {},
+  useDragReorder,
   usePendingApproval: () => undefined,
   usePendingQuestion: () => undefined,
   useUsage: () => null,

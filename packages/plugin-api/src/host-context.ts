@@ -25,7 +25,13 @@ import type {
   ViewParams,
   ViewPlacement,
 } from "./types.ts"
-import type { ErrorMessageProps, HostComponents, MenuItem } from "./components.ts"
+import type {
+  ErrorMessageProps,
+  HostComponents,
+  MenuItem,
+  ReorderItem,
+  ReorderPlacement,
+} from "./components.ts"
 
 export type EntryKind = "file" | "folder"
 
@@ -177,6 +183,14 @@ export interface UiHost {
   }
   // Selects the session's project and its tab, opening one if it has none.
   readonly useOpenTab: () => (sessionId: string) => void
+  // Moves a tab of the selected project before or after another of its tabs.
+  readonly useMoveTab: () => (tab: Tab, target: Tab, placement: ReorderPlacement) => void
+  // Reorders a list by dragging its items along one axis, as the tab bar does; `keys` in the list's order.
+  readonly useDragReorder: (options: {
+    readonly axis: "x" | "y"
+    readonly keys: ReadonlyArray<string>
+    readonly onMove: (key: string, target: string, placement: ReorderPlacement) => void
+  }) => { readonly item: (key: string) => ReorderItem }
   // The approval the session waits on: the last one still unanswered.
   readonly usePendingApproval: (sessionId: string) => ApprovalItem | undefined
   // The questions the session waits on: the last ones still unanswered.

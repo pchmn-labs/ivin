@@ -149,17 +149,14 @@ test("each tab shows its session, closes on its button, and the bar reorders by 
     .toHaveAttribute("aria-selected", "true")
 
   const items = document.querySelectorAll<HTMLElement>('[data-testid="tab"]')
-  const dataTransfer = new DataTransfer()
-  const fire = (target: HTMLElement, type: string, clientX = 0) =>
+  const pointer = (target: EventTarget, type: string, clientX: number) =>
     target.dispatchEvent(
-      new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer, clientX }),
+      new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, button: 0, clientX }),
     )
-  fire(items[1]!, "dragstart")
-  await vi.waitFor(() => {
-    fire(items[0]!, "dragover", items[0]!.getBoundingClientRect().left + 1)
-    expect(items[0]!.dataset.drop).toBe("before")
-  })
-  fire(items[0]!, "drop")
+  const start = items[1]!.getBoundingClientRect().left + 10
+  pointer(items[1]!, "pointerdown", start)
+  pointer(window, "pointermove", start - 400)
+  pointer(window, "pointerup", start - 400)
   await vi.waitFor(() => expect(server.tabOrder("/dev/ivin")).toEqual(["s2", "s1"]))
 
   await openSessions()
