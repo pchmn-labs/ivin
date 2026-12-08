@@ -2,14 +2,13 @@ import { RegistryContext, useAtom } from "@effect/atom-react"
 import { useContext } from "react"
 import { sameSubView, subViewKey, type SubView } from "@ivin/contracts/tab"
 import { SheetFrame } from "../../../core/components/sheet-frame/sheet-frame.tsx"
-import { Icon } from "../../../core/components/icon/icon.tsx"
 import { ContextMenu } from "../../../core/components/menu/menu.tsx"
+import { Tab, TabList } from "../../../core/components/tab/tab.tsx"
 import { useCommandHandler } from "../../command/hooks/use-command-handler.ts"
 import { closingOf, confirmViewClosing } from "../atoms/confirm-closing.ts"
 import { sheetViewsOf } from "../atoms/overlay-views.ts"
 import { withSheetViewClosed, withSheetViewOpen } from "../rules/overlay-views.ts"
 import { tabMenu, useMoveTo } from "../hooks/use-move-to.ts"
-import { ViewTabName } from "./view-tab-name.tsx"
 import { useViewLook } from "../hooks/use-view-look.tsx"
 import { ViewBody } from "./view-body.tsx"
 
@@ -32,35 +31,19 @@ function SheetTab({
   const moveTo = useMoveTo(sessionId, workingFolder, view, "sheet")
   return (
     <ContextMenu items={tabMenu(moveTo, onClose)}>
-      <div
-        className="iv-sub-view-card__item"
-        role="presentation"
-        data-selected={selected || undefined}
-      >
-        <button
-          type="button"
-          role="tab"
-          className="iv-sub-view-card__tab"
-          aria-selected={selected}
-          data-view-tab={subViewKey(view)}
-          data-movable={moveTo.length > 0 || undefined}
-          onClick={onSelect}
-        >
-          <span className="iv-sub-view-card__icon" aria-hidden>
-            {icon}
-          </span>
-          <ViewTabName title={title} detail={detail} />
-        </button>
-        <button
-          type="button"
-          className="iv-sub-view-card__close"
-          tabIndex={-1}
-          aria-label={`Close ${label}`}
-          onClick={onClose}
-        >
-          <Icon name="x" size={12} />
-        </button>
-      </div>
+      <Tab
+        look="row"
+        selected={selected}
+        icon={icon}
+        title={title}
+        detail={detail}
+        close={{ label, onClose }}
+        onSelect={onSelect}
+        tabProps={{
+          "data-view-tab": subViewKey(view),
+          "data-movable": moveTo.length > 0 ? "" : undefined,
+        }}
+      />
     </ContextMenu>
   )
 }
@@ -94,7 +77,7 @@ export function ViewSheet({
       closeLabel="Close the view"
       onClose={() => void close(selected)}
       tabs={
-        <div className="iv-sub-view-card__tabs" role="tablist" aria-label="Open views">
+        <TabList aria-label="Open views">
           {views.map((view) => (
             <SheetTab
               key={subViewKey(view)}
@@ -106,7 +89,7 @@ export function ViewSheet({
               onClose={() => void close(view)}
             />
           ))}
-        </div>
+        </TabList>
       }
     >
       <ViewBody

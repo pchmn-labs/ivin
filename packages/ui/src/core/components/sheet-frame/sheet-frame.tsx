@@ -1,7 +1,6 @@
 import type { ReactNode, Ref } from "react"
 import { Icon } from "../icon/icon.tsx"
 import { ResizeHandle } from "../resize-handle/resize-handle.tsx"
-import "../../../modules/tab/ui/sub-view-card.css"
 import "./sheet-frame.css"
 
 // A raised panel docked on the composer: a row of tabs with an aside and a close button, then its body.
@@ -47,15 +46,10 @@ export function SheetFrame({
         min={160}
         max={(element) => (element.parentElement?.getBoundingClientRect().top ?? 400) - 48}
       />
-      <div className="iv-sub-view-card__row iv-sheet__row">
+      <div className="iv-sheet__row">
         {tabs}
         {aside}
-        <button
-          type="button"
-          className="iv-sub-view-card__close iv-sheet__close"
-          aria-label={closeLabel}
-          onClick={onClose}
-        >
+        <button type="button" className="iv-sheet__close" aria-label={closeLabel} onClick={onClose}>
           <Icon name="x" size={12} />
         </button>
       </div>

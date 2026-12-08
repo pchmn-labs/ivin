@@ -226,7 +226,7 @@ const tsxAllowed: Case[] = [
     "project/ui/project-icon-picker.tsx",
     "project/ui/project-rail.tsx",
     "transcript/ui/turn-work.tsx",
-    "view/ui/view-sheet.tsx",
+    "web-page/ui/web-page-bar.tsx",
   ].map((file): Case => [
     `${ui}/modules/${file}`,
     "a native control, as a control no core component draws",

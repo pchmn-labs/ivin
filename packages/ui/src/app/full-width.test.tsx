@@ -229,7 +229,7 @@ test("the file tab list holds only tabs: its close buttons and separator are hid
   await expect.element(rowTab("Session")).toBeVisible()
 
   const list = card().getByRole("tablist", { name: "Open files" }).element()
-  const hidden = list.querySelectorAll(".iv-sub-view-card__close, .iv-sub-view-card__separator")
+  const hidden = list.querySelectorAll(".iv-tab__close, .iv-sub-view-card__separator")
   expect(hidden).toHaveLength(3)
   for (const element of hidden) {
     expect(element.getAttribute("aria-hidden")).toBe("true")

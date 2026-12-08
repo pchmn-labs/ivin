@@ -929,6 +929,17 @@ try {
   await window.waitForTimeout(300)
   await shoot("file-tab-menu")
   await window.keyboard.press("Escape")
+  const longName = "order-total-with-discounts-taxes-and-shipping-rules.test.ts"
+  writeFileSync(join(repo, longName), "")
+  await sidebar.getByRole("treeitem", { name: longName, exact: true }).click()
+  const longTab = window
+    .getByRole("region", { name: "Open files" })
+    .getByRole("tab", { name: longName })
+  await longTab.waitFor()
+  await window.waitForTimeout(300)
+  await shoot("long-file-tab")
+  await longTab.click({ button: "middle" })
+  await longTab.waitFor({ state: "detached" })
   mkdirSync(join(repo, "assets"))
   copyFileSync(join(desktopDir, "build/icon.png"), join(repo, "assets/logo.png"))
   copyFileSync(join(desktopDir, "build/icon.svg"), join(repo, "assets/mark.svg"))
