@@ -4,6 +4,8 @@ import "./tooltip.css"
 
 export type { TooltipProps }
 
+export const TooltipProvider = BaseTooltip.Provider
+
 export function Tooltip({ content, label, mono = false, children, side = "top" }: TooltipProps) {
   return (
     <BaseTooltip.Root>

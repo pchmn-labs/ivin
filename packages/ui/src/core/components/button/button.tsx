@@ -5,7 +5,7 @@ import type {
 } from "@ivin/plugin-api/ui"
 import type { ReactNode } from "react"
 import { Icon } from "../icon/icon.tsx"
-import { Tooltip } from "../tooltip/tooltip.tsx"
+import { Tooltip, type TooltipProps } from "../tooltip/tooltip.tsx"
 import "./button.css"
 
 export type ButtonProps = PluginButtonProps
@@ -15,6 +15,7 @@ export type { IconButtonProps }
 type DrawnIconButtonProps = Omit<IconButtonProps, "icon"> & {
   readonly icon?: IconName
   readonly drawn?: ReactNode
+  readonly tooltipSide?: TooltipProps["side"]
 }
 
 export function Button({
@@ -46,6 +47,7 @@ export function IconButton({
   drawn,
   label,
   tooltip = label,
+  tooltipSide,
   size = "md",
   variant = "ghost",
   onClick,
@@ -53,7 +55,7 @@ export function IconButton({
   ...rest
 }: DrawnIconButtonProps) {
   return (
-    <Tooltip content={tooltip}>
+    <Tooltip content={tooltip} {...(tooltipSide !== undefined && { side: tooltipSide })}>
       <button
         {...rest}
         type="button"

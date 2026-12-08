@@ -71,6 +71,7 @@ function ActionButton({
           })}
       label={action.title}
       tooltip={tooltip}
+      tooltipSide="left"
       size="sm"
       {...(pressed !== undefined && { "aria-pressed": pressed })}
       onClick={() => void runCommand(registry, action.command)}
