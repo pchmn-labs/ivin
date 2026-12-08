@@ -131,7 +131,7 @@ test("a click on a pin in the Pins card brings an answer whose page is not loade
   })
   expect(rowOf("m3")).toBeNull()
 
-  await page.getByRole("button", { name: "Pins" }).click()
+  await page.getByRole("button", { name: "Pins · 1" }).click()
   await page.getByTestId("pin-row").getByRole("button").first().click()
 
   await expect.poll(() => rowOf("m3")).not.toBeNull()

@@ -27,7 +27,7 @@ export default function PinsCard({
           text you select.
         </EmptyMessage>
       ) : (
-        <div role="list" style={{ maxHeight: 360, overflowY: "auto" }}>
+        <div role="list">
           {pins.map((pin) => (
             <div role="listitem" key={pin.id}>
               <PinRow

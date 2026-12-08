@@ -4,7 +4,6 @@ import { currentActs } from "./hooks/use-acts.ts"
 import { usePins } from "./hooks/use-pins.ts"
 import { excerptOf, partsOf, pinArgs, wholePin, type PinData } from "./rules/pins.ts"
 import { MarkCard } from "./ui/mark-card.tsx"
-import { PinsIcon } from "./ui/pins-icon.tsx"
 import { PinsOverlay } from "./ui/pins-overlay.tsx"
 
 const PinsCard = lazy(() => import("./ui/pins-card.tsx"))
@@ -90,7 +89,8 @@ export const activate = defineUi((ctx) => {
 
   ctx.sessionActions.add({
     title: "Pins",
-    icon: PinsIcon,
+    icon: "pin",
+    useCount: (sessionId) => usePins(sessionId).length,
     order: 10,
     card: ({ sessionId, close }) => (
       <PinsCard sessionId={sessionId} close={close} notify={ctx.notify} />

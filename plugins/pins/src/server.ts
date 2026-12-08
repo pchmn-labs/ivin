@@ -1,5 +1,5 @@
 import { defineServer, type Json } from "@ivin/plugin-api/server"
-import { isPinData, pinOf } from "./rules/pins.ts"
+import { isPinData, pinsInOrder, wholePin } from "./rules/pins.ts"
 
 const target = (sessionId: string) => ({ _tag: "session" as const, sessionId })
 
@@ -21,12 +21,11 @@ export const activate = defineServer((ctx) => {
     const { sessionId, pins } = argsOf(args)
     const [data] = pins
     if (data === undefined) return
-    const whole = (await ctx.annotations.list(target(sessionId), "pin")).filter((annotation) => {
-      const pin = pinOf(annotation)
-      return pin !== null && pin.itemId === data.itemId && pin.range === undefined
-    })
-    if (whole.length > 0)
-      for (const annotation of whole) await ctx.annotations.remove(annotation.id)
+    const pinned = wholePin(
+      pinsInOrder(await ctx.annotations.list(target(sessionId), "pin")),
+      data.itemId,
+    )
+    if (pinned !== undefined) await ctx.annotations.remove(pinned.id)
     else await ctx.annotations.add(target(sessionId), { kind: "pin", data })
   })
 

@@ -482,3 +482,16 @@ export interface TextRange {
   // The text between them, which finds the piece again when the offsets no longer match.
   readonly text: string
 }
+
+export interface TranscriptTurn {
+  // The user message that starts the turn.
+  readonly id: string
+  readonly position: number
+  // The position of the next turn's user message; null for the last turn.
+  readonly end: number | null
+}
+
+export interface MarkedItem {
+  readonly id: string
+  readonly position: number
+}

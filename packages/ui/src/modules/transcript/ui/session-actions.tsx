@@ -4,6 +4,7 @@ import { Popover } from "@base-ui/react/popover"
 import { useContext, useState, type ComponentType, type ReactElement } from "react"
 import { ContributionBoundary, useReportPluginError } from "../../../app/slot-renderer.tsx"
 import { IconButton } from "../../../core/components/button/button.tsx"
+import { Icon } from "../../../core/components/icon/icon.tsx"
 import { runCommand } from "../../command/atoms/run-command.ts"
 import { useKeyHint } from "../../keybinding/hooks/use-key-hint.ts"
 import { sessionActionsAtom } from "../../plugin/atoms/contributions.ts"
@@ -55,22 +56,28 @@ function ActionButton({
   const registry = useContext(RegistryContext)
   const tooltip = useKeyHint(action.title, action.command ?? "")
   const pressed = action.usePressed?.(sessionId)
+  const count = action.useCount?.(sessionId) ?? 0
   const onError = useReportPluginError(pluginId, "session action icon")
   const Drawn = action.icon
   const button = (
     <IconButton
-      {...(typeof Drawn === "string"
-        ? { icon: Drawn }
-        : {
-            drawn: (
-              <span className="iv-session-actions__icon">
-                <ContributionBoundary pluginId={pluginId} quiet onError={onError}>
-                  <Drawn sessionId={sessionId} />
-                </ContributionBoundary>
-              </span>
-            ),
-          })}
-      label={action.title}
+      drawn={
+        <span className="iv-session-actions__icon">
+          {typeof Drawn === "string" ? (
+            <Icon name={Drawn} size={14} />
+          ) : (
+            <ContributionBoundary pluginId={pluginId} quiet onError={onError}>
+              <Drawn sessionId={sessionId} />
+            </ContributionBoundary>
+          )}
+          {count > 0 && (
+            <span className="iv-session-actions__count" aria-hidden="true">
+              {count}
+            </span>
+          )}
+        </span>
+      }
+      label={count > 0 ? `${action.title} · ${count}` : action.title}
       tooltip={tooltip}
       tooltipSide="left"
       size="sm"

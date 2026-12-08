@@ -59,6 +59,8 @@ import type {
   TextSearchLine,
   TextSearchQuery,
   TextRange,
+  TranscriptTurn,
+  MarkedItem,
 } from "./types.ts"
 import type { CompletionSource, DragReorderOptions, IconName } from "./components.ts"
 import { HostContext, useHost } from "./host-context.ts"
@@ -145,6 +147,8 @@ export type {
   TextSearchLine,
   TextSearchQuery,
   TextRange,
+  TranscriptTurn,
+  MarkedItem,
 }
 export type AnnotationOf<K extends string> = Omit<Annotation, "data"> & {
   readonly data: AnnotationDataOf<K>
@@ -191,13 +195,6 @@ export interface SlotProps {
   "transcript.markCard": { readonly sessionId: string; readonly turn: TranscriptTurn }
 }
 
-export interface TranscriptTurn {
-  // The user message that starts the turn.
-  readonly id: string
-  readonly position: number
-  // The position of the next turn's user message; null for the last turn.
-  readonly end: number | null
-}
 export type SlotName = keyof SlotProps
 
 export interface SlotOptions {
@@ -297,11 +294,6 @@ export interface TranscriptMessageAction {
 
 export type TranscriptAction = TranscriptSelectionAction | TranscriptMessageAction
 
-export interface MarkedItem {
-  readonly id: string
-  readonly position: number
-}
-
 export interface TranscriptMarks {
   // Called on each render of the column of marks; the turns holding these items take the marked colour.
   readonly useMarked: (sessionId: string) => ReadonlyArray<MarkedItem>
@@ -388,6 +380,8 @@ export interface SessionAction {
   readonly order?: number
   // Called on each render of the button; true draws it pressed.
   readonly usePressed?: (sessionId: string) => boolean
+  // Called on each render of the button; above 0, the app draws it on the icon's corner.
+  readonly useCount?: (sessionId: string) => number
 }
 
 // An entry of the "+" menu in the sub-view row: it runs `command`, such as one that opens the plugin's view.
