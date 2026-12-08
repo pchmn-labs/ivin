@@ -74,7 +74,7 @@ test("a plugin's buttons come in order, draw a component icon, show the pressed 
     .getByRole("button")
     .all()
     .map((button) => button.element().getAttribute("aria-label"))
-  expect(names.slice(0, 4)).toEqual(["Terminal", "First", "Second", "Broken"])
+  expect(names.slice(0, 6)).toEqual(["Browser", "Changes", "Terminal", "First", "Second", "Broken"])
   await expect.element(bar.getByTestId("badge")).toHaveTextContent("s1!")
 
   const second = bar.getByRole("button", { name: "Second" })

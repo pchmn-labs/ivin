@@ -132,8 +132,9 @@ export const createWebPages = (options: {
 
   return {
     open: (key: unknown, url: unknown) => {
-      if (typeof key !== "string" || !isWebUrl(url)) return
-      if (!pages.has(key)) create(key, url)
+      if (typeof key !== "string") return
+      // A page opened blank finds its kept page, but creates none until it has an address.
+      if (!pages.has(key) && isWebUrl(url)) create(key, url)
       publish(key)
     },
     // Bounds in the window's CSS pixels; null hides the page.
