@@ -2,7 +2,6 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: var(--iv-space-1);
   box-sizing: border-box;
   /* The empty composer's height: borders, padding, two editor lines, gap and button row. */
   min-height: calc(
@@ -16,7 +15,12 @@
 }
 
 .iv-pick-working-folder > .iv-text {
-  padding: var(--iv-space-1) var(--iv-space-2) 0;
+  /* The room the foot leaves above its bottom-aligned note, so the chips sit midway between both texts. */
+  padding: 0 var(--iv-space-2) calc(var(--iv-control-md) - var(--iv-text-xs-lh));
+}
+
+.iv-pick-working-folder__alert {
+  padding-block: var(--iv-space-1);
 }
 
 .iv-pick-working-folder__options {
@@ -97,7 +101,7 @@
 
 .iv-pick-working-folder__foot {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: var(--iv-space-2);
   min-height: var(--iv-control-md);

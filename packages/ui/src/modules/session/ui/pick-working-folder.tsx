@@ -171,12 +171,15 @@ export function PickWorkingFolder(props: PickWorkingFolderProps) {
         )}
       </fieldset>
       {AsyncResult.isFailure(listedWorktrees) && (
-        <div data-testid="pick-working-folder-worktrees-alert">
+        <div
+          className="iv-pick-working-folder__alert"
+          data-testid="pick-working-folder-worktrees-alert"
+        >
           <ErrorMessage message={listWorktreesFailure} onRetry={refreshWorktrees} />
         </div>
       )}
       {failure && (
-        <div data-testid="pick-working-folder-alert">
+        <div className="iv-pick-working-folder__alert" data-testid="pick-working-folder-alert">
           <ErrorMessage
             message={failure.text}
             {...(failure.retryable && { onRetry: () => void submit() })}
