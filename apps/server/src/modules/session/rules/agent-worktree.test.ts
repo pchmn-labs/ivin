@@ -1,6 +1,11 @@
 import type { ToolActivity } from "@ivin/harness"
 import { describe, expect, test } from "vitest"
-import { folderAfterTool, folderMovedTo, needsWorktreeList } from "./agent-worktree.ts"
+import {
+  folderAfterRemoval,
+  folderAfterTool,
+  folderMovedTo,
+  needsWorktreeList,
+} from "./agent-worktree.ts"
 
 const checkout = "/repo"
 const switched = `${checkout}/.claude/worktrees/try-adopt`
@@ -95,5 +100,34 @@ describe("folderMovedTo", () => {
       moved("/p/.worktrees/a", ["/p/.worktrees/a", "/p/.worktrees/b"], ["/p/.worktrees/b"]),
     ).toBeNull()
     expect(moved("/p", ["/p/.worktrees/b"], ["/p/.worktrees/b"])).toBeNull()
+  })
+})
+
+describe("folderAfterRemoval", () => {
+  const back = (workingFolder: string, listed: string[], leftFor: [string, string][]) =>
+    folderAfterRemoval({
+      workingFolder,
+      projectPath: "/p",
+      listed: new Set(listed),
+      leftFor: new Map(leftFor),
+    })
+
+  test("returns to the folder left for a worktree adopted during the run once it is removed", () => {
+    expect(back("/p/.worktrees/a", [], [["/p/.worktrees/a", "/p"]])).toBe("/p")
+    expect(
+      back("/p/.worktrees/b", ["/p/.worktrees/a"], [["/p/.worktrees/b", "/p/.worktrees/a"]]),
+    ).toBe("/p/.worktrees/a")
+  })
+
+  test("stays while the adopted worktree is still listed", () => {
+    expect(back("/p/.worktrees/a", ["/p/.worktrees/a"], [["/p/.worktrees/a", "/p"]])).toBeNull()
+  })
+
+  test("stays in a removed worktree the run did not adopt", () => {
+    expect(back("/p/.worktrees/a", [], [])).toBeNull()
+  })
+
+  test("stays when the folder left for the adopted worktree is gone too", () => {
+    expect(back("/p/.worktrees/b", [], [["/p/.worktrees/b", "/p/.worktrees/a"]])).toBeNull()
   })
 })

@@ -56,6 +56,23 @@ export const folderMovedTo = ({
     ? appeared[0]!
     : null
 
+// After the agent removes a worktree adopted during the run, the folder it left for that worktree, if still there.
+export const folderAfterRemoval = ({
+  workingFolder,
+  projectPath,
+  listed,
+  leftFor,
+}: {
+  readonly workingFolder: string
+  readonly projectPath: string
+  readonly listed: ReadonlySet<string>
+  readonly leftFor: ReadonlyMap<string, string>
+}): string | null => {
+  const previous = leftFor.get(workingFolder)
+  if (!previous || listed.has(workingFolder)) return null
+  return previous === projectPath || listed.has(previous) ? previous : null
+}
+
 // Where the agent works after this tool call, or null when it stays.
 // `folders`: the checkout and the worktrees git lists; `adoptable`: the worktrees the agent may be working in.
 export const folderAfterTool = ({

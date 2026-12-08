@@ -700,6 +700,73 @@ test("a session follows its worktree when the agent moves it with paths relative
   })
 })
 
+const removalTurn = (adopt: string, remove: string): ScriptedElement[] => [
+  ...approvalTurn(remove).slice(0, 1),
+  { type: "tool_call", toolCallId: "t0", name: "Bash", input: { command: adopt }, raw: null },
+  { type: "tool_result", toolCallId: "t0", output: "", isError: false, raw: null },
+  ...approvalTurn(remove).slice(1),
+]
+
+const removeDuringRun = (
+  start: (client: Client) => Effect.Effect<string, unknown>,
+  path: string,
+  scripted: readonly (readonly ScriptedElement[])[],
+) =>
+  withServer(
+    [],
+    (client) =>
+      Effect.gen(function* () {
+        const sessionId = yield* start(client)
+        yield* untilStatus(client, sessionId, "idle")
+        yield* client["session.sendMessage"]({ sessionId, messageId: "m2", text: "check" })
+        yield* untilStatus(client, sessionId, "waiting")
+        git(project, "worktree", "remove", "--force", path)
+        yield* client["session.answerApproval"]({ sessionId, requestId: "r1", allow: true })
+        yield* untilStatus(client, sessionId, "idle")
+        yield* client["tab.open"]({ sessionId })
+        return {
+          session: yield* sessionOf(client, sessionId),
+          items: yield* itemsOf(client, sessionId),
+        }
+      }),
+    scripted,
+  )
+
+test("removing a worktree the agent adopted during the run returns the session to the folder it left", async () => {
+  const path = addWorktree("shot")
+  const { session, items } = await removeDuringRun(
+    (client) =>
+      client["project.open"]({ path: project }).pipe(
+        Effect.andThen(client["session.create"]({ projectPath: project })),
+        Effect.tap((created) => send(client, created.id, "m1")),
+        Effect.map((created) => created.id),
+      ),
+    path,
+    [turn, removalTurn("cd .worktrees/shot && ls", "git worktree remove --force .worktrees/shot")],
+  )
+
+  expect(session).toMatchObject({
+    workingFolder: project,
+    inWorktree: false,
+    branch: "main",
+    workingFolderDeleted: false,
+  })
+  expect(items.filter((i) => i.type === "working_folder")).toMatchObject([
+    { path, cause: "adoption" },
+    { path: project, cause: "adoption" },
+  ])
+})
+
+test("removing the worktree the session started the run in leaves it marked as deleted", async () => {
+  const path = addWorktree("own")
+  const { session } = await removeDuringRun((client) => startInWorktree(client, path), path, [
+    turn,
+    approvalTurn(`cd ${project} && git worktree remove --force .worktrees/own`),
+  ])
+
+  expect(session).toMatchObject({ workingFolder: path, workingFolderDeleted: true })
+})
+
 test("picking a working folder while the agent works is refused, and the run goes on", async () => {
   const path = addWorktree("gone")
   const closed: string[] = []

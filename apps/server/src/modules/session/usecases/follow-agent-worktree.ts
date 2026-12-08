@@ -6,7 +6,12 @@ import { Effect } from "effect"
 import { isWorkspaceFile } from "../../project/rules/workspace-file.ts"
 import { Git } from "../../worktree/usecases/git.ts"
 import { listCheckoutWorktreesOrNone } from "../../worktree/usecases/list-worktrees.ts"
-import { folderAfterTool, folderMovedTo, needsWorktreeList } from "../rules/agent-worktree.ts"
+import {
+  folderAfterRemoval,
+  folderAfterTool,
+  folderMovedTo,
+  needsWorktreeList,
+} from "../rules/agent-worktree.ts"
 import { SessionStore } from "./session-store.ts"
 import { SessionTerminals } from "./session-terminals.ts"
 
@@ -26,6 +31,8 @@ export const followAgentWorktree = (
     const known = new Set<string>()
     const created = new Set<string>()
     const calls = new Map<string, ToolUse>()
+    // Each folder adopted during the run, and the folder the session goes back to when it is removed.
+    const leftFor = new Map<string, string>()
     let worktrees: readonly Worktree[] = []
 
     const refreshWorktrees = listCheckoutWorktreesOrNone(session.projectPath).pipe(
@@ -100,21 +107,39 @@ export const followAgentWorktree = (
             .filter((other) => other.id !== session.id)
             .map((other) => other.workingFolder),
         )
+        const from = current.workingFolder
         const movedTo = folderMovedTo({
-          workingFolder: current.workingFolder,
+          workingFolder: from,
           projectPath: session.projectPath,
           listed,
           appeared,
         })
-        const target =
-          movedTo ??
-          folderAfterTool({
-            activity,
-            workingFolder: current.workingFolder,
-            folders: [session.projectPath, ...listed],
-            adoptable: candidates(activity, current.workingFolder, listed, taken),
-          })
-        if (target) yield* moveTo(target)
+        if (movedTo) {
+          const previous = leftFor.get(from)
+          leftFor.delete(from)
+          if (previous) leftFor.set(movedTo, previous)
+          return yield* moveTo(movedTo)
+        }
+        const back = folderAfterRemoval({
+          workingFolder: from,
+          projectPath: session.projectPath,
+          listed,
+          leftFor,
+        })
+        if (back) {
+          leftFor.delete(from)
+          return yield* moveTo(back)
+        }
+        const target = folderAfterTool({
+          activity,
+          workingFolder: from,
+          folders: [session.projectPath, ...listed],
+          adoptable: candidates(activity, from, listed, taken),
+        })
+        if (!target) return
+        // The folder the run started in keeps the deleted-worktree picker when it is removed.
+        if (target !== session.workingFolder && !leftFor.has(target)) leftFor.set(target, from)
+        yield* moveTo(target)
       })
 
     return { turnStarted, observe }
