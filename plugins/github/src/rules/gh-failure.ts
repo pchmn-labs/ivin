@@ -41,7 +41,7 @@ export const classifyGhFailure = (
   }
   if (/HTTP 404|Not Found|Could not resolve to/i.test(stderr)) return { kind: "not-found", detail }
   if (
-    /error connecting|could not resolve host|dial tcp|network is unreachable|ECONN|ENOTFOUND|ETIMEDOUT|timeout|i\/o timeout|EAI_AGAIN/i.test(
+    /HTTP 50[234]|error connecting|could not resolve host|dial tcp|network is unreachable|ECONN|ENOTFOUND|ETIMEDOUT|timeout|i\/o timeout|EAI_AGAIN/i.test(
       stderr,
     )
   ) {

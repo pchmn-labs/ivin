@@ -29,6 +29,7 @@ import { ImagePreview } from "../../transcript/ui/image-preview.tsx"
 import { readImageFile } from "../adapters/read-image-file.ts"
 import { completionContributionsAtom } from "../../plugin/atoms/contributions.ts"
 import { openSessionsAtom } from "../atoms/open-sessions.ts"
+import { useRepositoryFolder } from "../hooks/use-repository-folder.ts"
 import { chosenWordEnd, completionWord, pickedText, wordKey } from "../rules/completion-word.ts"
 import { draftImages, draftPastes, nextImageNumber } from "../rules/draft.ts"
 import { DEFAULT_MAX_IMAGE_BYTES, HARNESSES } from "../rules/harnesses.ts"
@@ -92,7 +93,10 @@ function MessageFieldWithSources({
   // The word Escape closed the sheet on, until the word changes.
   const [dismissed, setDismissed] = useState<string | null>(null)
   const [active, setActive] = useState(0)
-  const contributed = sources.map((useSource) => useSource({ sessionId, draftText: draft.text }))
+  const repositoryFolder = useRepositoryFolder(sessionId, session)
+  const contributed = sources.map((useSource) =>
+    useSource({ sessionId, draftText: draft.text, repositoryFolder }),
+  )
   const completions: ReadonlyArray<MessageFieldCompletion> = [
     ...(completionProp === undefined ? [] : [completionProp].flat()),
     ...contributed.filter((candidate) => candidate !== undefined),

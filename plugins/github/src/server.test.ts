@@ -847,6 +847,72 @@ test("a folder with no GitHub repository has no references, and a failed gh is a
   })
 })
 
+test("gh lists the references in the folder the composer names, and asks nothing for several repositories", async () => {
+  const plugin = await startPlugin({
+    sessions: [
+      makeSession("s1", {
+        projectPath: "/shop.code-workspace",
+        workingFolder: "/shop.code-workspace",
+      }),
+    ],
+    replies: [REPO, ["gh issue list", "[]"], ["gh pr list", "[]"]],
+  })
+  expect(
+    await plugin.runCommand("github.references", { sessionId: "s1", repositoryFolder: null }),
+  ).toEqual({ repository: false, needsFolder: true })
+  const listing = () =>
+    plugin.calls.filter((call) => call.args.includes("list") || call.args.includes("view"))
+  expect(listing()).toHaveLength(0)
+  await plugin.runCommand("github.references", { sessionId: "s1", repositoryFolder: "/shop/api" })
+  expect(listing().map((call) => call.options?.cwd)).toEqual(Array(5).fill("/shop/api"))
+})
+
+const GRAPHQL =
+  "gh api graphql -f query=query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) {"
+
+test("the open pull requests' statuses are read by number, in batches at once, and kept while cached", async () => {
+  const numbers = Array.from({ length: 30 }, (_, i) => i + 1)
+  const open = JSON.stringify(
+    numbers.map((number) => ({ number, title: `PR ${number}`, state: "OPEN", updatedAt: "" })),
+  )
+  const answer = (batch: ReadonlyArray<number>) =>
+    JSON.stringify({
+      data: {
+        repository: Object.fromEntries(
+          batch.map((number) => [
+            `p${number}`,
+            {
+              number,
+              reviewDecision: "APPROVED",
+              mergeable: "MERGEABLE",
+              mergeStateStatus: "CLEAN",
+            },
+          ]),
+        ),
+      },
+    })
+  const plugin = await startPlugin({
+    sessions: [makeSession("s1")],
+    replies: [
+      REPO,
+      ["gh pr list --repo pchmn-labs/ivin --state open", open],
+      [`${GRAPHQL}\np1:`, answer(numbers.slice(0, 25))],
+      [`${GRAPHQL}\np26:`, answer(numbers.slice(25))],
+    ],
+  })
+  const result = (await plugin.runCommand("github.referenceStatuses", { sessionId: "s1" })) as {
+    statuses: ReadonlyArray<{ number: number; status: unknown }>
+  }
+  const graphql = plugin.calls.filter((call) => call.args[0] === "api")
+  expect(graphql).toHaveLength(2)
+  expect(graphql[0]!.args).toContain("owner=pchmn-labs")
+  expect(graphql[1]!.args.join(" ")).toContain("p26: pullRequest(number: 26)")
+  expect(result.statuses).toHaveLength(30)
+  expect(result.statuses[0]).toEqual({ number: 1, status: { review: "approved", merge: "ready" } })
+  await plugin.runCommand("github.referenceStatuses", { sessionId: "s1" })
+  expect(plugin.calls.filter((call) => call.args[0] === "api")).toHaveLength(2)
+})
+
 test("an explicit related role survives the status copy of a created issue", async () => {
   const plugin = await startPlugin({
     sessions: [makeSession("s1")],

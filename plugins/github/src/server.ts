@@ -55,6 +55,14 @@ import {
   type Reference,
   type ReferenceKind,
 } from "./rules/references.ts"
+import {
+  batches,
+  prStatusJson,
+  prStatusQuery,
+  readPrStatuses,
+  STATUS_BATCH,
+  type PrStatus,
+} from "./rules/reference-statuses.ts"
 
 const SWEEP_EVERY = 60_000
 const ISSUE_EVERY = 10 * 60_000
@@ -834,7 +842,7 @@ export const activate = defineServer(async (ctx: ServerContext) => {
     let value: ReadonlyArray<Reference>
     try {
       const output = await gh(
-        [...args, "--limit", String(REFERENCES_LIMIT), "--json", referenceFields(kind, state)],
+        [...args, "--limit", String(REFERENCES_LIMIT), "--json", referenceFields(kind)],
         session,
       )
       value = readReferences(output, kind)
@@ -847,11 +855,22 @@ export const activate = defineServer(async (ctx: ServerContext) => {
     return value
   }
 
-  // The project's latest issues and pull requests in every state, for the composer's `#`.
-  ctx.commands.register("github.references", async (args) => {
+  // No `repositoryFolder`: gh runs in the working folder; null: the session spans several repositories.
+  const referencesSession = async (args: Json): Promise<Session | null> => {
     const sessionId = isRecord(args) && typeof args.sessionId === "string" ? args.sessionId : null
     const session = sessionId === null ? undefined : await ctx.sessions.get(sessionId)
     if (session === undefined) throw new Error("A session id is required.")
+    const folder = isRecord(args) ? args.repositoryFolder : undefined
+    if (folder === null) return null
+    return typeof folder === "string" && folder.startsWith("/")
+      ? { ...session, workingFolder: folder }
+      : session
+  }
+
+  // The project's latest issues and pull requests in every state, for the composer's `#`.
+  ctx.commands.register("github.references", async (args) => {
+    const session = await referencesSession(args)
+    if (session === null) return { repository: false, needsFolder: true }
     try {
       const repo = await repoOf(session)
       if (repo === null) return { repository: false }
@@ -870,6 +889,58 @@ export const activate = defineServer(async (ctx: ServerContext) => {
       if (!(error instanceof GhError)) throw error
       if (error.failure.kind === "no-repo") return { repository: false }
       return { repository: true, error: referencesFailure(error.failure) }
+    }
+  })
+
+  const statuses = new Map<string, { value: ReadonlyArray<PrStatus>; at: number }>()
+  const readStatuses = async (session: Session, repo: string, numbers: ReadonlyArray<number>) => {
+    const [owner, name] = repo.split("/")
+    const read = await Promise.allSettled(
+      batches(numbers, STATUS_BATCH).map(async (batch) =>
+        readPrStatuses(
+          await gh(
+            [
+              "api",
+              "graphql",
+              "-f",
+              `query=${prStatusQuery(batch)}`,
+              "-f",
+              `owner=${owner}`,
+              "-f",
+              `name=${name}`,
+            ],
+            session,
+          ),
+        ),
+      ),
+    )
+    const value = read.flatMap((batch) => (batch.status === "fulfilled" ? batch.value : []))
+    if (read.every((batch) => batch.status === "fulfilled")) {
+      statuses.set(repo, { value, at: Date.now() })
+    }
+    return value
+  }
+
+  ctx.commands.register("github.referenceStatuses", async (args) => {
+    const session = await referencesSession(args)
+    if (session === null) return { statuses: [] }
+    try {
+      const repo = await repoOf(session)
+      if (repo === null) return { statuses: [] }
+      const hit = statuses.get(repo.nameWithOwner)
+      if (hit !== undefined && Date.now() - hit.at < REFERENCES_FOR) {
+        return { statuses: hit.value.map(prStatusJson) }
+      }
+      const open = await listReferences(session, repo.nameWithOwner, "pr", "open")
+      const read = await readStatuses(
+        session,
+        repo.nameWithOwner,
+        open.map((pr) => pr.number),
+      )
+      return { statuses: read.map(prStatusJson) }
+    } catch (error) {
+      if (!(error instanceof GhError)) throw error
+      return { statuses: [] }
     }
   })
 
