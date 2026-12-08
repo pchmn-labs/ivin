@@ -8,6 +8,9 @@ import { PluginsProvider } from "../../../app/plugin-host.tsx"
 import { makeFakeServer } from "../../../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
+
+// The pins plugin adds its own actions, which these tests of the host's menus leave out.
+const hostPlugins = builtinPlugins.filter((plugin) => plugin.manifest.id !== "pins")
 import type { UiPluginEntry } from "../../plugin/atoms/activate-plugin.ts"
 import { message, scroller, toolCall, userMessage } from "../test-items.ts"
 import { TranscriptView } from "./transcript-view.tsx"
@@ -34,7 +37,7 @@ const show = async (
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
       <p>Outside the transcript</p>
       <div style={{ position: "relative", height: 400 }}>
-        <PluginsProvider plugins={[...builtinPlugins, ...plugins]}>
+        <PluginsProvider plugins={[...hostPlugins, ...plugins]}>
           <TranscriptView sessionId="s1" live={live} />
         </PluginsProvider>
       </div>
@@ -75,7 +78,14 @@ test("an action receives the text and the item of a selection inside one user me
   select("question 0", 0, "question 0", 8)
   await page.getByRole("button", { name: "Pin" }).click()
 
-  expect(got).toEqual([{ sessionId: "s1", text: "question", itemIds: ["m0"] }])
+  expect(got).toEqual([
+    {
+      sessionId: "s1",
+      text: "question",
+      itemIds: ["m0"],
+      parts: [{ itemId: "m0", position: 0, role: "user", start: 0, end: 8, text: "question" }],
+    },
+  ])
   await expect.element(menu()).not.toBeInTheDocument()
 })
 
@@ -86,7 +96,14 @@ test("an action receives the item of a selection inside one agent answer", async
   select("the agent's answer", 4, "the agent's answer", 11)
   await page.getByRole("button", { name: "Pin" }).click()
 
-  expect(got).toEqual([{ sessionId: "s1", text: "agent's", itemIds: ["m1"] }])
+  expect(got).toEqual([
+    {
+      sessionId: "s1",
+      text: "agent's",
+      itemIds: ["m1"],
+      parts: [{ itemId: "m1", position: 1, role: "assistant", start: 4, end: 11, text: "agent's" }],
+    },
+  ])
 })
 
 test("a selection across a user message and the answer under it covers both items, in order", async () => {

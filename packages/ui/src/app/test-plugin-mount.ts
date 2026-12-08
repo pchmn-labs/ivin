@@ -16,6 +16,9 @@ export const activatePlugin = (activate: (ctx: UiContext) => void, pluginId: str
     textReferences: { add: () => undefined },
     transcriptActions: { add: () => undefined },
     sessionActions: { add: () => undefined },
+    transcriptMarks: { add: () => undefined },
+    messageMarks: { add: () => undefined },
+    highlights: { add: () => undefined },
     completions: { add: () => undefined },
     fileUrl: (path) => path,
     views: {

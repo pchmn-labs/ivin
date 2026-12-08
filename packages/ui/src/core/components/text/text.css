@@ -87,10 +87,15 @@
   color: var(--iv-attention);
 }
 
+.iv-text--lines-2,
 .iv-text--lines-3 {
   display: -webkit-box;
   overflow: hidden;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
+}
+
+.iv-text--lines-2 {
+  -webkit-line-clamp: 2;
 }

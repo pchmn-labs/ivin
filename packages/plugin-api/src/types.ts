@@ -474,3 +474,11 @@ export type TranscriptItem =
   | WorkingFolderItem
   | RunOptionItem
   | TaskStopItem
+
+// A piece of a message's drawn text: offsets in the text the row shows, the row of actions left out.
+export interface TextRange {
+  readonly start: number
+  readonly end: number
+  // The text between them, which finds the piece again when the offsets no longer match.
+  readonly text: string
+}

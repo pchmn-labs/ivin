@@ -57,6 +57,7 @@ export function useTranscriptSelection({
           sessionId,
           text: selectedText(parts, drawn.drawn, drawn.text),
           itemIds: parts.map((part) => part.id),
+          parts: drawn.parts,
         },
         range: drawn.range.cloneRange(),
       })

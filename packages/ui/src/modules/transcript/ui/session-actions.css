@@ -28,3 +28,42 @@
   container: iv-transcript / inline-size;
   pointer-events: none;
 }
+
+/* A plugin's card: the menu's shape, its rows sharing one edge with its label. */
+.iv-session-actions__card {
+  box-sizing: border-box;
+  width: 320px;
+  padding: var(--iv-space-1);
+  border: 1px solid var(--iv-border-strong);
+  border-radius: var(--iv-radius-card);
+  background: var(--iv-bg-raised);
+  box-shadow: var(--iv-shadow-overlay);
+  color: var(--iv-text-prose);
+  font-size: var(--iv-text-sm);
+  line-height: 19px;
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity var(--iv-duration-fast) var(--iv-ease-out),
+    transform var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-session-actions__card[data-starting-style],
+.iv-session-actions__card[data-ending-style] {
+  opacity: 0;
+  transform: translateX(4px) scale(0.98);
+}
+
+.iv-session-actions__card:focus-visible {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iv-session-actions__card {
+    transition: opacity var(--iv-duration-fast) var(--iv-ease-out);
+  }
+
+  .iv-session-actions__card[data-starting-style],
+  .iv-session-actions__card[data-ending-style] {
+    transform: none;
+  }
+}

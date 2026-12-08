@@ -152,6 +152,8 @@ export interface FakeServer {
   agentCommands: ReadonlyArray<AgentCommand> | null
   // Makes `annotation.remove` fail with an error no contract names, as a lost connection does.
   annotationRemovalFails: boolean
+  // The commands `plugin.run` answers, as a server half registers them; any other is not found.
+  readonly pluginCommands: Map<string, (args: Schema.Json) => Promise<Schema.Json | void>>
   // What `session.taskOutput` returns for a running command, by `<sessionId>/<taskId>`.
   readonly taskOutputs: Map<string, string>
   // `<sessionId>/<taskId>` of each task `session.stopTask` was called for.
@@ -389,6 +391,7 @@ export const makeFakeServer = (
   const pubsub = Effect.runSync(PubSub.unbounded<TranscriptItemChange>())
   const sessionChanges = Effect.runSync(PubSub.unbounded<SessionChange>())
   const annotations = new Map<string, Annotation>()
+  const pluginCommands = new Map<string, (args: Schema.Json) => Promise<Schema.Json | void>>()
   const annotationChanges = Effect.runSync(PubSub.unbounded<AnnotationChange>())
   const reviewComments = new Map<string, ReviewComment>()
   const reviewCommentChanges = Effect.runSync(PubSub.unbounded<ReviewCommentChange>())
@@ -790,8 +793,12 @@ export const makeFakeServer = (
     "plugin.readLog": ({ id }: { id: string }) =>
       Effect.sync(() => pluginFailures.filter((f) => f.id === id).map((f) => f.reason)),
     "plugin.status": () => Effect.sync(() => [...pluginStatuses]),
-    "plugin.run": ({ command }: { command: string }) =>
-      Effect.fail(new CommandNotFound({ command })),
+    "plugin.run": ({ command, args }: { command: string; args: Schema.Json }) => {
+      const handler = pluginCommands.get(command)
+      return handler === undefined
+        ? Effect.fail(new CommandNotFound({ command }))
+        : Effect.promise(async () => (await handler(args)) ?? null)
+    },
     "plugin.fetch": () => Effect.fail(new PluginFetchFailed({ reason: "No network in tests." })),
     "plugin.setWindowVisible": () => Effect.void,
     "plugin.reload": ({ id }) =>
@@ -2398,6 +2405,7 @@ export const makeFakeServer = (
     entryFailure: null,
     truncatedListing: false,
     agentCommands: null,
+    pluginCommands,
     annotationRemovalFails: false,
     holdNextRead: () => {
       let release!: () => void

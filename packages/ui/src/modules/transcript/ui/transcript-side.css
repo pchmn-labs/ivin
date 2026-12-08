@@ -97,7 +97,12 @@
   background: var(--iv-accent);
 }
 
-.iv-transcript-side:not([data-revealed], :has(:focus-visible), :has(.iv-message-marks__failure)) {
+.iv-transcript-side:not(
+  [data-revealed],
+  :has(:focus-visible),
+  :has(.iv-message-marks__failure),
+  :has([aria-expanded="true"])
+) {
   & .iv-session-actions,
   & .iv-message-marks__column {
     transform: translateX(var(--iv-side-rest-shift));
@@ -129,7 +134,7 @@
     transform: none;
   }
 
-  & .iv-message-marks__cell[data-lit] .iv-message-marks__mark {
+  & .iv-message-marks__cell:is([data-lit], [data-marked]) .iv-message-marks__mark {
     opacity: 1;
   }
 }
