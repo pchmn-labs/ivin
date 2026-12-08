@@ -1,0 +1,35 @@
+import { expect, test } from "vitest"
+import type { Annotation } from "@ivin/plugin-api/ui"
+import { pinsInOrder, stepPin } from "./pins.ts"
+
+const annotation = (id: string, data: unknown, ns = "pins") =>
+  ({ id, ns, kind: "pin", data }) as unknown as Annotation
+
+const part = (position: number, start: number) => ({
+  itemId: `m${position}`,
+  position,
+  role: "assistant",
+  at: 0,
+  range: { start, end: start + 3, text: "abc" },
+})
+
+test("pins come in transcript order, a whole message before its parts, and what holds no pin is left out", () => {
+  const pins = pinsInOrder([
+    annotation("b", part(5, 10)),
+    annotation("a", part(5, 2)),
+    annotation("w", { itemId: "m5", position: 5, role: "assistant", at: 0, excerpt: "x" }),
+    annotation("first", part(1, 0)),
+    annotation("broken", { itemId: "m9" }),
+    annotation("foreign", part(0, 0), "cli"),
+  ])
+  expect(pins.map((pin) => pin.id)).toEqual(["first", "w", "a", "b"])
+})
+
+test("stepping goes round from the pin jumped to last, and starts at an end", () => {
+  const pins = pinsInOrder([annotation("a", part(1, 0)), annotation("b", part(2, 0))])
+  expect(stepPin(pins, undefined, 1)?.id).toBe("a")
+  expect(stepPin(pins, undefined, -1)?.id).toBe("b")
+  expect(stepPin(pins, "b", 1)?.id).toBe("a")
+  expect(stepPin(pins, "a", -1)?.id).toBe("b")
+  expect(stepPin([], undefined, 1)).toBeUndefined()
+})
