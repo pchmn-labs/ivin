@@ -83,6 +83,7 @@ test("keyboard only: open, filter, move, pick and Escape, with focus back on the
   await expect.element(trigger).toHaveFocus()
 
   await userEvent.keyboard("{Enter}")
+  await expect.element(page.getByRole("combobox", { name: "Switch branch" })).toHaveFocus()
   await userEvent.keyboard("typo")
   await expect.element(row("fix/typo")).toHaveAttribute("data-highlighted")
   await userEvent.keyboard("{Enter}")
