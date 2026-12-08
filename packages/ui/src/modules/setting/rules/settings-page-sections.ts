@@ -21,12 +21,14 @@ export interface PageSection {
   readonly description: string
   readonly settings: ReadonlyArray<PageSetting>
   readonly pluginId?: string
+  readonly icon?: string
   readonly pluginIds: ReadonlyArray<string>
 }
 
 export interface PluginEntry {
   readonly name: string
   readonly settingsSection?: string
+  readonly icon?: string
 }
 
 const installed: PageSection = {
@@ -114,6 +116,7 @@ export const settingsPageSections = (
     installed,
     trust,
     ...[...own].map(([pluginId, { name, settings }]): PageSection => {
+      const icon = plugins.get(pluginId)?.icon
       return {
         key: `plugin:${pluginId}`,
         group: "plugins",
@@ -121,6 +124,7 @@ export const settingsPageSections = (
         description: `Settings of the ${name} plugin.`,
         settings: settings.map(pluginSetting),
         pluginId,
+        ...(icon !== undefined && { icon }),
         pluginIds: [pluginId],
       }
     }),

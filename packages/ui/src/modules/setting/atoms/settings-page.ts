@@ -17,6 +17,7 @@ export const settingsPageSectionsAtom = Atom.readable((get) => {
         plugins.set(plugin.id, {
           name: plugin.name,
           ...(plugin.settingsSection !== undefined && { settingsSection: plugin.settingsSection }),
+          ...(plugin.icon !== undefined && { icon: plugin.icon }),
         })
       }
   }

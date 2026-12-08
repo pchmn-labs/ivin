@@ -8,6 +8,7 @@
   "ivin": {
     "id": "github",
     "name": "GitHub",
+    "icon": "github",
     "server": "src/server.ts",
     "ui": "src/ui.tsx",
     "permissions": {

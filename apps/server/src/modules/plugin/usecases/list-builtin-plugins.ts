@@ -12,7 +12,7 @@ export const listBuiltinPlugins = Effect.gen(function* () {
   return (builtins?.plugins ?? []).flatMap((builtin): UserPlugin[] => {
     const reading = readManifest(builtin.manifest)
     if (reading.kind === "invalid" || builtin.ui === null) return []
-    const { id, name, views, permissions, settingsSection } = reading.manifest
+    const { id, name, views, permissions, settingsSection, icon } = reading.manifest
     if (disabled.has(id)) return []
     known.set(id, "builtin", permissions)
     return [
@@ -23,6 +23,7 @@ export const listBuiltinPlugins = Effect.gen(function* () {
         bundle: builtin.ui,
         views,
         ...(settingsSection !== null && { settingsSection }),
+        ...(icon !== null && { icon }),
       },
     ]
   })

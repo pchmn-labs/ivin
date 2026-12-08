@@ -8,6 +8,7 @@
   "ivin": {
     "id": "browser",
     "name": "Browser",
+    "icon": "globe",
     "ui": "src/ui.tsx",
     "views": {
       "page": {

@@ -15,6 +15,7 @@ test("a manifest with an id and a UI entry is valid, and its name defaults to it
       settings: [],
       views: [],
       settingsSection: null,
+      icon: null,
     },
   })
 })
@@ -26,6 +27,17 @@ test("a manifest may name the section of the settings page that shows its settin
   expect(readManifest(manifest({ id: "x", ui: "src/ui.tsx", settingsSection: 3 }))).toMatchObject({
     kind: "invalid",
     reason: expect.stringContaining("ivin.settingsSection"),
+  })
+})
+
+test("a manifest may name the icon of its entry on the settings page", () => {
+  expect(readManifest(manifest({ id: "x", ui: "src/ui.tsx", icon: "globe" }))).toMatchObject({
+    kind: "valid",
+    manifest: { icon: "globe" },
+  })
+  expect(readManifest(manifest({ id: "x", ui: "src/ui.tsx", icon: "" }))).toMatchObject({
+    kind: "invalid",
+    reason: expect.stringContaining("ivin.icon"),
   })
 })
 

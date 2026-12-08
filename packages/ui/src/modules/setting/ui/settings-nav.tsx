@@ -3,7 +3,7 @@ import { AsyncResult } from "effect/reactivity"
 import { useEffect, useRef, type KeyboardEvent } from "react"
 import { IconButton } from "../../../core/components/button/button.tsx"
 import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
-import { Icon, type IconName } from "../../../core/components/icon/icon.tsx"
+import { Icon, isIconName, type IconName } from "../../../core/components/icon/icon.tsx"
 import { ListRow } from "../../../core/components/list-row/list-row.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
 import { useKeyHint } from "../../keybinding/hooks/use-key-hint.ts"
@@ -13,19 +13,24 @@ import { connectionAtom } from "../../server/atoms/connection.ts"
 import { settingsPageSectionsAtom, settingsSectionAtom } from "../atoms/settings-page.ts"
 import { useOpenSettingsFile } from "../hooks/use-open-settings-file.ts"
 import { SETTINGS_FILE } from "../rules/setting-message.ts"
+import type { PageSection } from "../rules/settings-page-sections.ts"
 import "./settings-nav.css"
 
 const sectionIcons: Record<string, IconName> = {
-  sessions: "app-window",
-  appearance: "split",
-  files: "folder",
-  views: "diff",
-  storage: "image",
-  updates: "download",
+  sessions: "chats",
+  appearance: "palette",
+  files: "files",
+  views: "layout",
+  storage: "hard-drives",
+  updates: "restore",
   commandLine: "terminal",
-  installed: "stack",
-  trust: "lock",
+  installed: "puzzle-piece",
+  trust: "shield-check",
 }
+
+const iconOf = (section: PageSection): IconName =>
+  sectionIcons[section.key] ??
+  (section.icon !== undefined && isIconName(section.icon) ? section.icon : "puzzle-piece")
 
 const GROUPS = [
   { group: "app", label: "App" },
@@ -90,7 +95,7 @@ export function SettingsNav({ onClose }: { onClose: () => void }) {
                 .map((section) => (
                   <li key={section.key}>
                     <ListRow
-                      leading={<Icon name={sectionIcons[section.key] ?? "stack"} size={14} />}
+                      leading={<Icon name={iconOf(section)} size={14} />}
                       title={section.title}
                       selected={section.key === selected}
                       onSelect={() => select(section.key)}

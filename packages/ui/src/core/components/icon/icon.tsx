@@ -183,12 +183,27 @@ const lazyIcons = {
   "pin-fill": lazyGlyph(() => import("@phosphor-icons/core/assets/fill/push-pin-fill.svg?raw")),
   quote: lazyGlyph(() => import("@phosphor-icons/core/assets/regular/quotes.svg?raw")),
   globe: lazyGlyph(() => import("@phosphor-icons/core/assets/regular/globe.svg?raw")),
+  chats: lazyGlyph(() => import("@phosphor-icons/core/assets/regular/chats-teardrop.svg?raw")),
+  palette: lazyGlyph(() => import("@phosphor-icons/core/assets/regular/palette.svg?raw")),
+  files: lazyGlyph(() => import("@phosphor-icons/core/assets/regular/files.svg?raw")),
+  layout: lazyGlyph(() => import("@phosphor-icons/core/assets/regular/layout.svg?raw")),
+  "hard-drives": lazyGlyph(() => import("@phosphor-icons/core/assets/regular/hard-drives.svg?raw")),
+  "puzzle-piece": lazyGlyph(
+    () => import("@phosphor-icons/core/assets/regular/puzzle-piece.svg?raw"),
+  ),
+  "shield-check": lazyGlyph(
+    () => import("@phosphor-icons/core/assets/regular/shield-check.svg?raw"),
+  ),
+  github: lazyGlyph(() => import("@phosphor-icons/core/assets/regular/github-logo.svg?raw")),
 } satisfies Partial<Record<IconName, ComponentType<SvgProps>>>
 
 // Fails to compile when a name is in neither map.
 type Missing = Exclude<IconName, keyof typeof eagerIcons | keyof typeof lazyIcons | "loader">
 const everyNameHasAGlyph: [Missing] extends [never] ? true : never = true
 void everyNameHasAGlyph
+
+export const isIconName = (name: string): name is IconName =>
+  name === "loader" || Object.hasOwn(eagerIcons, name) || Object.hasOwn(lazyIcons, name)
 
 export function Icon({ name, size = 16, label }: IconProps) {
   if (name === "loader") {

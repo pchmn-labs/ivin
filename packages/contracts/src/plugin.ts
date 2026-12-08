@@ -43,6 +43,7 @@ export const UserPlugin = Schema.Union([
     bundle: Schema.String,
     views: Schema.Array(ViewDeclaration),
     settingsSection: Schema.optionalKey(Schema.String),
+    icon: Schema.optionalKey(Schema.String),
   }),
   Schema.TaggedStruct("failed", { id: Schema.String, reason: Schema.String }),
   // The plugin is gone from the window: disabled, deleted, or no longer trusted.
