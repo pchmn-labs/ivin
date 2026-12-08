@@ -137,7 +137,8 @@ export function useReferenceCompletion({
         })
     },
     ...(listing.kind === "needs-folder" && {
-      message: "Pick one project folder below the field to list its issues and pull requests.",
+      message:
+        "This session works across several project folders, so it has no one repository to list issues and pull requests from.",
     }),
     ...(listing.kind === "failed" && {
       message: <ErrorMessage message={listing.message} onRetry={() => setAsked((n) => n + 1)} />,

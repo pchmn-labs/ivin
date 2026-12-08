@@ -3,7 +3,6 @@ import { isRecord } from "./is-record.ts"
 import { checksOf, mergeOf, reviewOf } from "./pr-status.ts"
 import type { Reference, ReferenceStatus } from "./references.ts"
 
-// GitHub gives up on a query after about 10 s: 25 pull requests with their checks take about 4.
 export const STATUS_BATCH = 25
 
 const PR_STATUS_FIELDS = `number reviewDecision mergeable mergeStateStatus

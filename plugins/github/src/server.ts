@@ -921,7 +921,6 @@ export const activate = defineServer(async (ctx: ServerContext) => {
     return value
   }
 
-  // Read apart from the list: GitHub takes about 10 s for the checks of 100 pull requests.
   ctx.commands.register("github.referenceStatuses", async (args) => {
     const session = await referencesSession(args)
     if (session === null) return { statuses: [] }
