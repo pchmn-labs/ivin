@@ -78,6 +78,15 @@
   white-space: nowrap;
 }
 
+/* The hover and press tints are translucent: laid on the raised ground, the text behind stays hidden. */
+.iv-message-highlights__action .iv-button:hover:not(:disabled) {
+  background: linear-gradient(var(--iv-bg-hover), var(--iv-bg-hover)) var(--iv-bg-raised);
+}
+
+.iv-message-highlights__action .iv-button:active:not(:disabled) {
+  background: linear-gradient(var(--iv-bg-active), var(--iv-bg-active)) var(--iv-bg-raised);
+}
+
 @keyframes iv-highlight-action-in {
   from {
     opacity: 0;
