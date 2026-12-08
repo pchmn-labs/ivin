@@ -46,7 +46,7 @@ One normalised entry of a transcript, such as a user message, a tool call or an 
 _Avoid_: message (for anything but a user or assistant message), log entry
 
 **Image marker**:
-`[Image #N]` in a user message's text: where image N of the session goes. The composer and the transcript draw it as the image's marker; the agent reads the image right after it.
+`[Image #N]` in a user message's text: where image N of the session goes. The composer and the transcript draw it as the image's marker; the agent reads the image right after it, except in a message that starts with an agent command, where each image comes before the text under its own marker.
 _Avoid_: attachment, placeholder
 
 **Pasted text**:
