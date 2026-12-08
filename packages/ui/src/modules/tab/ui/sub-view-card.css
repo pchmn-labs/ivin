@@ -32,17 +32,6 @@
   background: var(--iv-bg);
 }
 
-.iv-sub-view-card__tabs {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: var(--iv-space-1);
-  min-width: 0;
-  height: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
 .iv-sub-view-card__scroll {
   display: flex;
   flex: 1;
@@ -62,114 +51,9 @@
   background: var(--iv-border);
 }
 
-.iv-sub-view-card__item {
-  position: relative;
-  display: flex;
-  flex: none;
-  align-items: center;
-  height: var(--iv-tab-height);
-  border-radius: var(--iv-radius-tab);
-  color: var(--iv-text-muted);
-  transition:
-    background-color var(--iv-duration-fast) ease-out,
-    color var(--iv-duration-fast) ease-out;
-}
-
-.iv-sub-view-card__item:hover {
-  background: var(--iv-bg-hover);
-  color: var(--iv-text);
-}
-
-.iv-sub-view-card__item[data-selected] {
-  background: var(--iv-bg-active);
-  color: var(--iv-text);
-}
-
-.iv-sub-view-card__tab {
-  display: flex;
-  align-items: center;
-  gap: var(--iv-space-2);
-  height: 100%;
-  padding: 0 calc(var(--iv-tab-close-size) + var(--iv-space-2)) 0 var(--iv-tab-padding);
-  border: 0;
-  border-radius: var(--iv-radius-tab);
-  background: transparent;
-  color: inherit;
-  font-size: var(--iv-text-sm);
-  font-weight: var(--iv-weight-medium);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.iv-sub-view-card__tab--session {
-  /* The mark draws 1px inside its box; its circle reads airier than text, so 2px more on the right. */
+/* The mark draws 1px inside its box; its circle reads airier than text, so 2px more on the right. */
+.iv-tab.iv-sub-view-card__session:not([data-closable]) > .iv-tab__tab {
   padding: 0 calc(var(--iv-tab-padding) + var(--iv-space-half)) 0 calc(var(--iv-tab-padding) - 1px);
-}
-
-.iv-sub-view-card__tab:focus-visible,
-.iv-sub-view-card__close:focus-visible {
-  outline: 2px solid var(--iv-focus-ring);
-  outline-offset: -2px;
-}
-
-.iv-sub-view-card__icon {
-  display: inline-flex;
-  color: var(--iv-text-faint);
-}
-
-.iv-sub-view-card__icon img {
-  display: block;
-  width: 14px;
-  height: 14px;
-}
-
-.iv-sub-view-card__item[data-selected] .iv-sub-view-card__icon {
-  color: var(--iv-text-muted);
-}
-
-.iv-sub-view-card__name {
-  max-width: var(--iv-sub-view-name-max-width);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.iv-sub-view-card__detail {
-  /* Takes back half of the tab's gap: the word belongs to the name. */
-  margin-left: calc(var(--iv-space-1) - var(--iv-space-2));
-  color: var(--iv-text-faint);
-  font-size: var(--iv-text-xs);
-  font-weight: var(--iv-weight-regular);
-}
-
-.iv-sub-view-card__close {
-  position: absolute;
-  top: 50%;
-  right: var(--iv-space-1);
-  display: inline-grid;
-  place-items: center;
-  width: var(--iv-tab-close-size);
-  height: var(--iv-tab-close-size);
-  padding: 0;
-  border: 0;
-  border-radius: var(--iv-radius-sm);
-  background: transparent;
-  color: var(--iv-text-faint);
-  opacity: 0;
-  pointer-events: none;
-  cursor: pointer;
-  transform: translateY(-50%);
-  transition: opacity var(--iv-duration-fast) ease-out;
-}
-
-.iv-sub-view-card__item:is(:hover, [data-selected], [data-unsaved], :focus-within)
-  .iv-sub-view-card__close {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.iv-sub-view-card__close:hover {
-  background: var(--iv-bg-hover);
-  color: var(--iv-text);
 }
 
 .iv-sub-view-card__body {
@@ -187,32 +71,6 @@
   flex: none;
   padding: var(--iv-space-2) var(--iv-space-3) 0;
   background: inherit;
-}
-
-.iv-sub-view-card__unsaved {
-  display: none;
-  width: var(--iv-space-2);
-  height: var(--iv-space-2);
-  border-radius: var(--iv-radius-pill);
-  background: var(--iv-text-muted);
-}
-
-.iv-sub-view-card__item[data-unsaved] .iv-sub-view-card__unsaved {
-  display: block;
-}
-
-.iv-sub-view-card__item[data-unsaved] .iv-sub-view-card__close > svg {
-  display: none;
-}
-
-.iv-sub-view-card__item[data-unsaved]:hover .iv-sub-view-card__unsaved,
-.iv-sub-view-card__item[data-unsaved]:focus-within .iv-sub-view-card__unsaved {
-  display: none;
-}
-
-.iv-sub-view-card__item[data-unsaved]:hover .iv-sub-view-card__close > svg,
-.iv-sub-view-card__item[data-unsaved]:focus-within .iv-sub-view-card__close > svg {
-  display: block;
 }
 
 .iv-sub-view-card__rename {

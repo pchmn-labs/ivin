@@ -334,8 +334,6 @@
         "packages/ui/src/modules/session/ui/run-options-menu.tsx",
         "packages/ui/src/modules/session/ui/working-folder-picker.tsx",
         "packages/ui/src/modules/session/ui/workspace-folder-picker.tsx",
-        "packages/ui/src/modules/tab/ui/sub-view-tabs.tsx",
-        "packages/ui/src/modules/tab/ui/tab-bar.tsx",
         "packages/ui/src/modules/transcript/ui/background-fold.tsx",
         "packages/ui/src/modules/transcript/ui/image-marker.tsx",
         "packages/ui/src/modules/transcript/ui/image-thumbnail.tsx",
@@ -344,7 +342,6 @@
         "packages/ui/src/modules/transcript/ui/turn-work.tsx",
         "packages/ui/src/modules/update/ui/update-button.tsx",
         "packages/ui/src/modules/view/ui/view-dialog.tsx",
-        "packages/ui/src/modules/view/ui/view-sheet.tsx",
         "packages/ui/src/modules/view/ui/window-view.tsx",
         "packages/ui/src/modules/web-page/ui/web-page-bar.tsx"
       ],

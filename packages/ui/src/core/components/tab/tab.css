@@ -1,0 +1,228 @@
+.iv-tab-list {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--iv-space-1);
+  min-width: 0;
+  height: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.iv-tab-list::-webkit-scrollbar {
+  display: none;
+}
+
+.iv-tab {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-width: 0;
+  height: var(--iv-tab-height);
+  border-radius: var(--iv-radius-tab);
+  color: var(--iv-text-muted);
+  transition:
+    background-color var(--iv-duration-fast) ease-out,
+    color var(--iv-duration-fast) ease-out;
+}
+
+.iv-tab[data-look="bar"] {
+  flex: 1 1 auto;
+}
+
+.iv-tab[data-selected] {
+  color: var(--iv-text);
+}
+
+.iv-tab[data-look="bar"][data-selected] {
+  background: color-mix(in srgb, var(--iv-accent) 12%, var(--iv-bg-raised));
+}
+
+.iv-tab[data-look="row"][data-selected] {
+  background: var(--iv-bg-active);
+}
+
+.iv-tab[data-look="row"] :is(.iv-tab__tab, .iv-tab__close) {
+  cursor: pointer;
+}
+
+.iv-tab__tab {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0 calc(var(--iv-tab-close-size) + var(--iv-space-2)) 0 var(--iv-tab-padding);
+  border: 0;
+  border-radius: var(--iv-radius-tab);
+  background: transparent;
+  color: inherit;
+  font-size: var(--iv-text-sm);
+  font-weight: var(--iv-weight-medium);
+  text-align: left;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.iv-tab:not([data-closable]) .iv-tab__tab {
+  padding: 0 var(--iv-tab-padding);
+}
+
+/* In the tab bar, the title and badge take the close button's place while it is hidden. */
+.iv-tab[data-look="bar"][data-closable]:not([data-selected], :focus-within) .iv-tab__tab {
+  padding-right: var(--iv-space-2);
+}
+
+.iv-tab__tab:focus-visible,
+.iv-tab__close:focus-visible {
+  outline: 2px solid var(--iv-focus-ring);
+  outline-offset: -2px;
+}
+
+.iv-tab__icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.iv-tab[data-look="row"] .iv-tab__icon {
+  color: var(--iv-text-faint);
+}
+
+.iv-tab[data-look="row"][data-selected] .iv-tab__icon {
+  color: var(--iv-text-muted);
+}
+
+.iv-tab__icon img {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+.iv-tab__title {
+  min-width: 0;
+  /* The cut text runs 4px past the title, into the gap after it, where it fades out. */
+  margin-right: calc(-1 * var(--iv-space-1));
+  padding-right: var(--iv-space-1);
+  overflow: hidden;
+  /* A scroll timeline is inactive while the title fits, so only a cut title fades. */
+  animation: iv-tab-title-fade linear both;
+  animation-timeline: scroll(self inline);
+}
+
+.iv-tab[data-look="row"] .iv-tab__title {
+  max-width: var(--iv-sub-view-name-max-width);
+}
+
+@keyframes iv-tab-title-fade {
+  from,
+  to {
+    mask-image: linear-gradient(to right, var(--iv-bg) calc(100% - 40px), transparent);
+  }
+}
+
+.iv-tab__detail {
+  flex: none;
+  /* Takes back half of the tab's gap: the word belongs to the title. */
+  margin-left: calc(var(--iv-space-1) - var(--iv-space-2));
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+  font-weight: var(--iv-weight-regular);
+}
+
+.iv-tab__badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--iv-space-1);
+  margin-left: auto;
+}
+
+.iv-tab__badge:empty {
+  display: none;
+}
+
+.iv-tab__close {
+  position: absolute;
+  top: 50%;
+  right: var(--iv-space-1);
+  display: grid;
+  width: var(--iv-tab-close-size);
+  height: var(--iv-tab-close-size);
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: var(--iv-radius-sm);
+  background: transparent;
+  color: var(--iv-text-faint);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+  transition:
+    opacity var(--iv-duration-fast) ease-out,
+    background-color var(--iv-duration-fast) ease-out;
+}
+
+.iv-tab:is([data-selected], [data-unsaved], :focus-within) .iv-tab__close {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.iv-tab__unsaved {
+  display: none;
+  width: var(--iv-space-2);
+  height: var(--iv-space-2);
+  border-radius: var(--iv-radius-pill);
+  background: var(--iv-text-muted);
+}
+
+.iv-tab[data-unsaved]:not(:hover, :focus-within) .iv-tab__unsaved {
+  display: block;
+}
+
+.iv-tab[data-unsaved]:not(:hover, :focus-within) .iv-tab__close > svg {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .iv-tab:hover {
+    color: var(--iv-text);
+  }
+
+  .iv-tab:not([data-selected]):hover {
+    background: var(--iv-bg-hover);
+  }
+
+  .iv-tab[data-look="bar"][data-closable]:hover .iv-tab__tab {
+    padding-right: calc(var(--iv-tab-close-size) + var(--iv-space-2));
+  }
+
+  .iv-tab:hover .iv-tab__close {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .iv-tab__close:hover {
+    background: var(--iv-bg-hover);
+    color: var(--iv-text);
+  }
+}
+
+.iv-tab[data-drop]::before {
+  position: absolute;
+  top: var(--iv-space-1);
+  bottom: var(--iv-space-1);
+  width: var(--iv-line-bold);
+  border-radius: var(--iv-radius-sm);
+  background: var(--iv-accent);
+  content: "";
+}
+
+.iv-tab[data-drop="before"]::before {
+  left: calc((var(--iv-space-half) + var(--iv-line-bold)) / -2);
+}
+
+.iv-tab[data-drop="after"]::before {
+  right: calc((var(--iv-space-half) + var(--iv-line-bold)) / -2);
+}

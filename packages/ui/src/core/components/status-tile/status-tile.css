@@ -44,11 +44,11 @@
   background: var(--iv-danger);
 }
 
-.iv-tab-bar__item .iv-status-tile {
+.iv-tab[data-look="bar"] .iv-status-tile {
   --iv-status-tile-ring: var(--iv-bg);
 }
 
-.iv-tab-bar__item[data-selected] .iv-status-tile {
+.iv-tab[data-look="bar"][data-selected] .iv-status-tile {
   --iv-status-tile-ring: color-mix(in srgb, var(--iv-accent) 12%, var(--iv-bg-raised));
 }
 

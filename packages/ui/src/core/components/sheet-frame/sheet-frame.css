@@ -25,19 +25,37 @@
 }
 
 .iv-sheet__row {
-  padding-right: calc((var(--iv-tab-row-height) - var(--iv-tab-close-size)) / 2);
-}
-
-/* A tab with no close button of its own takes the same room on both sides. */
-.iv-sub-view-card__tab.iv-sheet__tab {
-  padding: 0 var(--iv-space-3);
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--iv-space-1);
+  height: var(--iv-tab-row-height);
+  padding: 0 calc((var(--iv-tab-row-height) - var(--iv-tab-close-size)) / 2) 0
+    calc((var(--iv-tab-row-height) - var(--iv-tab-height)) / 2);
+  border-bottom: 1px solid var(--iv-border);
 }
 
 .iv-sheet__close {
-  position: static;
-  opacity: 1;
-  pointer-events: auto;
-  transform: none;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--iv-tab-close-size);
+  height: var(--iv-tab-close-size);
+  padding: 0;
+  border: 0;
+  border-radius: var(--iv-radius-sm);
+  background: transparent;
+  color: var(--iv-text-faint);
+  cursor: pointer;
+}
+
+.iv-sheet__close:focus-visible {
+  outline-offset: -2px;
+}
+
+.iv-sheet__close:hover {
+  background: var(--iv-bg-hover);
+  color: var(--iv-text);
 }
 
 .iv-sheet__body {
