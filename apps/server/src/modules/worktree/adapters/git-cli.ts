@@ -263,7 +263,7 @@ const grep = (folder: string, request: GrepRequest) =>
 
 const nulSeparated = (output: string) => output.split("\0").filter((path) => path !== "")
 
-const failWhenTooLong = <A, E, R>(effect: Effect.Effect<A, E | OutputTooLong, R>) =>
+const tooLongAsGitError = <A, E, R>(effect: Effect.Effect<A, E | OutputTooLong, R>) =>
   effect.pipe(
     Effect.catchTag("OutputTooLong", () =>
       Effect.fail(new GitError({ message: "git wrote too much" })),
@@ -271,7 +271,7 @@ const failWhenTooLong = <A, E, R>(effect: Effect.Effect<A, E | OutputTooLong, R>
   )
 
 const git = (cwd: string, args: readonly string[], input?: string) =>
-  runGit(cwd, args, input === undefined ? {} : { input }).pipe(failWhenTooLong)
+  runGit(cwd, args, input === undefined ? {} : { input }).pipe(tooLongAsGitError)
 
 // What a diff compares the working folder with: HEAD, or the empty tree before the first commit.
 const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
@@ -518,7 +518,7 @@ const methods: Untrusted = {
       const ignored = yield* runGit(repo, ["check-ignore", "-z", "--stdin"], {
         input: matching.join("\0"),
         succeedsOn: [1],
-      }).pipe(failWhenTooLong)
+      }).pipe(tooLongAsGitError)
       return nulSeparated(ignored)
     }),
   statusOf: (folder) =>

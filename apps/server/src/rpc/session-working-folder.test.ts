@@ -109,6 +109,9 @@ const newWorktreeOf = (client: Client) =>
 
 test("a new worktree gets the project folder's ignored .env files, outside ignored folders", async () => {
   writeFileSync(join(project, ".git", "info", "exclude"), ".env*\nnode_modules/\n.worktrees/\n")
+  commit(fixture.upstream, ".env.example", "TRACKED=1")
+  git(fixture.upstream, "push", "--quiet", "origin", "main")
+  writeIn(project, ".env.example", "LOCAL=1")
   writeIn(project, ".env", "SECRET=1")
   writeIn(project, "apps/server/.env.local", "PORT=2")
   writeIn(project, "node_modules/x/.env", "x")
@@ -128,6 +131,7 @@ test("a new worktree gets the project folder's ignored .env files, outside ignor
 
   expect(readFileSync(join(path, ".env"), "utf8")).toBe("SECRET=1")
   expect(readFileSync(join(path, "apps/server/.env.local"), "utf8")).toBe("PORT=2")
+  expect(readFileSync(join(path, ".env.example"), "utf8")).toBe("TRACKED=1")
   expect(existsSync(join(path, "node_modules"))).toBe(false)
   expect(existsSync(join(path, "untracked.txt"))).toBe(false)
   expect(existsSync(join(path, ".worktrees"))).toBe(false)

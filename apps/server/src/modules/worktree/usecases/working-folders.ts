@@ -16,7 +16,7 @@ export class WorkingFolders extends Context.Service<
     // Replaces the file; a failure to write it is not an error.
     readonly write: (path: string, content: string) => Effect.Effect<void>
     // Creates the missing folders above `to`; a file already at `to` is kept.
-    readonly copyNew: (from: string, to: string) => Effect.Effect<void, FileNotCopied>
+    readonly copyKeepingExisting: (from: string, to: string) => Effect.Effect<void, FileNotCopied>
     // The folder and what is in it; no-op when it is gone.
     readonly remove: (path: string) => Effect.Effect<void>
   }

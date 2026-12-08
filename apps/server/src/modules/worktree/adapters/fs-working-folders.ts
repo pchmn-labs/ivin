@@ -13,7 +13,7 @@ export const layerFsWorkingFolders = Layer.succeed(WorkingFolders)({
     }),
   entries: (path) => Effect.promise(() => readdir(path).catch(() => [])),
   write: (path, content) => Effect.promise(() => writeFile(path, content).catch(() => undefined)),
-  copyNew: (from, to) =>
+  copyKeepingExisting: (from, to) =>
     Effect.tryPromise({
       try: async () => {
         await mkdir(dirname(to), { recursive: true })
