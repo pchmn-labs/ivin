@@ -35,7 +35,7 @@
   border: 1px solid color-mix(in srgb, var(--iv-border-strong) 80%, transparent);
   border-radius: calc(var(--iv-radius-lg) + var(--iv-space-half));
   background: color-mix(in srgb, var(--iv-bg-raised) 58%, transparent);
-  box-shadow: var(--iv-shadow-overlay);
+  box-shadow: var(--iv-shadow-raised);
   -webkit-backdrop-filter: blur(14px) saturate(1.5);
   backdrop-filter: blur(14px) saturate(1.5);
   pointer-events: none;
