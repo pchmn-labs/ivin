@@ -1,6 +1,6 @@
 import type { ReferenceSummaryProps } from "@ivin/plugin-api/ui"
 import { RelativeTime } from "../../../modules/session/ui/relative-time.tsx"
-import { Pill } from "../pill/pill.tsx"
+import { ForgeLabel } from "../forge-label/forge-label.tsx"
 import { StatusTile } from "../status-tile/status-tile.tsx"
 import "../../theme/tones.css"
 import "./reference-summary.css"
@@ -37,12 +37,12 @@ export function ReferenceSummary({ icon, tone, card, compact, children }: Refere
           )}
         </span>
       )}
-      {card.tags !== undefined && card.tags.length > 0 && (
+      {card.labels !== undefined && card.labels.length > 0 && (
         <span className="iv-reference-summary__pills">
-          {card.tags.map((tag) => (
-            <Pill key={tag} tone="muted">
-              {tag}
-            </Pill>
+          {card.labels.map((label) => (
+            <ForgeLabel key={label.name} color={label.color}>
+              {label.name}
+            </ForgeLabel>
           ))}
         </span>
       )}

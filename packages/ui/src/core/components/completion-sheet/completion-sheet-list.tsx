@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef } from "react"
 import { fileIconsAtom } from "../../../modules/plugin/atoms/contributions.ts"
 import { fileIconOf } from "../../../modules/plugin/rules/file-icon.ts"
 import { RelativeTime } from "../../../modules/session/ui/relative-time.tsx"
+import { ForgeLabel } from "../forge-label/forge-label.tsx"
 import { Icon } from "../icon/icon.tsx"
 import { KeyHints } from "../key-hints/key-hints.tsx"
 import { Pill } from "../pill/pill.tsx"
@@ -13,7 +14,6 @@ import { StatusTile } from "../status-tile/status-tile.tsx"
 import { type CompletionSheetProps, completionOptionId } from "./completion-sheet.tsx"
 import "../../theme/tones.css"
 import "./completion-sheet.css"
-import "./forge-label.css"
 
 const HINTS = [
   { key: "↑↓", label: "Move" },
@@ -111,9 +111,9 @@ function SecondLine({ item }: { item: CompletionItem }) {
 
 function LabelPill({ label }: { label: CompletionLabel }) {
   return (
-    <span className="iv-completion-sheet__label-pill" data-label data-color={label.color}>
+    <ForgeLabel color={label.color} data-label>
       <Marked text={label.name} match={label.match} />
-    </span>
+    </ForgeLabel>
   )
 }
 

@@ -30,7 +30,7 @@ packages/ui/src/
 
 ## Colour
 
-Every colour is a `--iv-` token, or `color-mix()` on one, with three exceptions: a harness mark keeps its brand colour (in `core/components/harness-mark/harness-mark.css`), an icon from a file icon theme (a `fileIcons` contribution, such as the `file-icons` plugin's) keeps its own colours, and a forge label keeps its hue, its text moved to a lightness the theme can read (in `core/components/completion-sheet/forge-label.css`).
+Every colour is a `--iv-` token, or `color-mix()` on one, with three exceptions: a harness mark keeps its brand colour (in `core/components/harness-mark/harness-mark.css`), an icon from a file icon theme (a `fileIcons` contribution, such as the `file-icons` plugin's) keeps its own colours, and a forge label keeps its hue, at the lightness and chroma of the project hues (in `core/components/forge-label/forge-label.css`).
 
 ## Checked by `pnpm lint`
 
