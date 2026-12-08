@@ -1,4 +1,9 @@
-import { Context, type Effect } from "effect"
+import { Context, Data, type Effect } from "effect"
+
+export class FileNotCopied extends Data.TaggedError("FileNotCopied")<{
+  readonly path: string
+  readonly cause: unknown
+}> {}
 
 export class WorkingFolders extends Context.Service<
   WorkingFolders,
@@ -10,6 +15,8 @@ export class WorkingFolders extends Context.Service<
     readonly entries: (path: string) => Effect.Effect<readonly string[]>
     // Replaces the file; a failure to write it is not an error.
     readonly write: (path: string, content: string) => Effect.Effect<void>
+    // Creates the missing folders above `to`; a file already at `to` is kept.
+    readonly copyNew: (from: string, to: string) => Effect.Effect<void, FileNotCopied>
     // The folder and what is in it; no-op when it is gone.
     readonly remove: (path: string) => Effect.Effect<void>
   }

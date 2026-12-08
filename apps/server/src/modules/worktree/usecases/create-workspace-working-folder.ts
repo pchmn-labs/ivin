@@ -10,6 +10,7 @@ import {
   workingFolderAgentsFile,
   workingFolderPath,
 } from "../rules/workspace-folder.ts"
+import { copyLocalFiles } from "./copy-local-files.ts"
 import { GitError, Git } from "./git.ts"
 import { NoDefaultBranch } from "./create-worktree.ts"
 import { newWorktreeBase } from "./new-worktree-base.ts"
@@ -95,6 +96,7 @@ export const createWorkspaceWorkingFolder = (workspace: string, sessionId: strin
           git.createWorktree(repository, { path: worktree, branch, base: bases[index]! }),
         )
         created.push({ repository, path: worktree })
+        yield* copyLocalFiles(repository, worktree)
       }
       yield* files.write(
         `${path}/${WORKING_FOLDER_AGENTS_FILE}`,

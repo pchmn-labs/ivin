@@ -261,12 +261,17 @@ const grep = (folder: string, request: GrepRequest) =>
     )
   })
 
-const git = (cwd: string, args: readonly string[], input?: string) =>
-  runGit(cwd, args, input === undefined ? {} : { input }).pipe(
+const nulSeparated = (output: string) => output.split("\0").filter((path) => path !== "")
+
+const failWhenTooLong = <A, E, R>(effect: Effect.Effect<A, E | OutputTooLong, R>) =>
+  effect.pipe(
     Effect.catchTag("OutputTooLong", () =>
       Effect.fail(new GitError({ message: "git wrote too much" })),
     ),
   )
+
+const git = (cwd: string, args: readonly string[], input?: string) =>
+  runGit(cwd, args, input === undefined ? {} : { input }).pipe(failWhenTooLong)
 
 // What a diff compares the working folder with: HEAD, or the empty tree before the first commit.
 const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
@@ -487,6 +492,35 @@ const methods: Untrusted = {
           // check-ignore exits 1 when nothing is ignored, and 128 outside a repository.
           Effect.orElseSucceed(() => new Set<string>()),
         ),
+  ignoredEntries: (repo) =>
+    git(repo, [
+      "ls-files",
+      "-z",
+      "--others",
+      "--ignored",
+      "--exclude-standard",
+      "--directory",
+    ]).pipe(Effect.map(nulSeparated)),
+  ignoredFilesMatching: (repo, patternsFile) =>
+    Effect.gen(function* () {
+      const matching = nulSeparated(
+        yield* git(repo, [
+          "ls-files",
+          "-z",
+          "--others",
+          "--ignored",
+          "--exclude-from",
+          patternsFile,
+        ]),
+      )
+      if (matching.length === 0) return []
+      // check-ignore exits 1 when none of them is ignored.
+      const ignored = yield* runGit(repo, ["check-ignore", "-z", "--stdin"], {
+        input: matching.join("\0"),
+        succeedsOn: [1],
+      }).pipe(failWhenTooLong)
+      return nulSeparated(ignored)
+    }),
   statusOf: (folder) =>
     Effect.gen(function* () {
       const prefix = yield* prefixInRepository(folder)
