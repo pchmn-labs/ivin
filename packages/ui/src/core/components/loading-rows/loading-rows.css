@@ -1,6 +1,8 @@
 .iv-loading-rows {
   display: flex;
   flex-direction: column;
+  /* In a flex row, such as a settings row, it would shrink to its 0-wide lines. */
+  width: 100%;
 }
 
 .iv-loading-rows__row {

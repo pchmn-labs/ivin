@@ -1,4 +1,5 @@
 import type { SettingListProps, SettingRowProps } from "@ivin/plugin-api/ui"
+import { LoadingRows } from "../../../core/components/loading-rows/loading-rows.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
 import "./settings-page.css"
 
@@ -29,6 +30,16 @@ export function SettingRow({
   )
 }
 
-export function SettingList({ children }: SettingListProps) {
-  return <ul className="iv-settings-page__list">{children}</ul>
+export function SettingList({ loading, children }: SettingListProps) {
+  return (
+    <ul className="iv-settings-page__list">
+      {loading === undefined ? (
+        children
+      ) : (
+        <li className="iv-settings-page__setting">
+          <LoadingRows label={loading} />
+        </li>
+      )}
+    </ul>
+  )
 }
