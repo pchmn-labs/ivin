@@ -299,6 +299,8 @@ export interface ViewLive {
   // Adds Rename to the view's tab menu and a double click on its title; receives the name trimmed, `null` when the user emptied it.
   readonly rename?: (name: string | null) => void
   readonly closing?: ViewClosing
+  // The web address the view shows now: a web link the user clicks to it selects this view.
+  readonly url?: string
 }
 
 export interface ViewOptions {

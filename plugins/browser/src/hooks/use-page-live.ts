@@ -9,6 +9,7 @@ export function usePageLive({ sessionId, params }: Pick<ViewProps, "sessionId" |
   const { key, url } = pageKeyOfParams(sessionId, params)
   useKeepWebPage(key)
   const record = usePageRecord(key)
-  const title = record?.title || hostTitle(record?.address ?? url)
-  return useMemo<ViewLive>(() => ({ title }), [title])
+  const address = record?.address ?? url
+  const title = record?.title || hostTitle(address)
+  return useMemo<ViewLive>(() => ({ title, url: address }), [title, address])
 }

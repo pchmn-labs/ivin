@@ -12,7 +12,7 @@ export function NewPageCommand({ notify }: { notify: (n: NotifyOptions) => void 
     "browser.newPage",
     () => {
       if (sessionId === null) return
-      void openView(sessionId, "browser/page", { url: "", blankId: crypto.randomUUID() }).then(
+      void openView(sessionId, "browser/page", { url: "", pageId: crypto.randomUUID() }).then(
         (failure) => failure && notify({ message: failure.text }),
       )
     },
