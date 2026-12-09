@@ -872,7 +872,7 @@ export const activate = defineServer(async (ctx: ServerContext) => {
       .map((folder) => ({ ...session, workingFolder: folder }))
   }
 
-  // Each folder's GitHub repository once, in the folders' order; a failed `gh repo view` names its folder.
+  // Two folders can share a remote; a failed `gh repo view` is named after its folder.
   const repositoriesOf = async (sessions: ReadonlyArray<Session>) => {
     const read = await Promise.all(
       sessions.map(async (session): Promise<FolderRepository | null> => {
@@ -888,7 +888,8 @@ export const activate = defineServer(async (ctx: ServerContext) => {
     )
     const seen = new Set<string>()
     return read.filter((entry): entry is FolderRepository => {
-      if (entry === null || !("repo" in entry)) return entry !== null
+      if (entry === null) return false
+      if (!("repo" in entry)) return true
       if (seen.has(entry.repo)) return false
       seen.add(entry.repo)
       return true

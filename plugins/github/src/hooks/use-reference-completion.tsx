@@ -31,7 +31,7 @@ const STATE_OPTIONS: ReadonlyArray<{ id: ReferenceState; label: string }> = [
   { id: "merged", label: "Merged" },
 ]
 
-// Shared by every composer until the app quits; the repositories turned off are kept per set of folders.
+// Shared by every composer until the app quits.
 let chosenStates: ReadonlyArray<ReferenceState> = ["open"]
 let hiddenRepositories: ReadonlyMap<string, ReadonlyArray<string>> = new Map()
 const listeners = new Set<() => void>()
@@ -114,6 +114,8 @@ export function useReferenceCompletion({
   if (listing.kind === "none" || listing.kind === "loading") return undefined
   const retry = () => setAsked((n) => n + 1)
   const repositories = listing.kind === "listed" ? listing.repositories : []
+  // Folders whose repository failed or is not on GitHub still make a bare `#12` ambiguous.
+  const spansSeveral = repositoryFolders.length > 1
   const several = repositories.length > 1
   const shownIn = (reference: Reference) =>
     reference.repository === undefined || !hidden.includes(reference.repository)
@@ -149,11 +151,10 @@ export function useReferenceCompletion({
         }
       : null
 
-  const failures =
-    listing.kind === "failed" ? listing.failures : listing.kind === "listed" ? listing.failures : []
+  const failures = "failures" in listing ? listing.failures : []
   const failed =
     failures.length === 0 ? null : (
-      <ErrorMessage message={failureText(failures, repositoryFolders.length > 1)} onRetry={retry} />
+      <ErrorMessage message={failureText(failures, spansSeveral)} onRetry={retry} />
     )
 
   return {
@@ -171,7 +172,7 @@ export function useReferenceCompletion({
           return {
             id: `${reference.repository ?? ""}-${reference.kind}-${label}`,
             label,
-            ...(several && {
+            ...(spansSeveral && {
               replacement: repositoryReference(reference),
               note: repositoryName(reference.repository ?? ""),
             }),
