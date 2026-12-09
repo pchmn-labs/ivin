@@ -19,6 +19,7 @@ import { PluginsSection } from "../../plugin/ui/plugins-section.tsx"
 import { CommandLineSection } from "./command-line-section.tsx"
 import { ImagesSection } from "./images-section.tsx"
 import { SettingsFileProblem } from "./settings-file-problem.tsx"
+import { UpdatesPanel } from "../../update/ui/updates-panel.tsx"
 import "./settings-page.css"
 
 function DraftField<Value extends number | string>({
@@ -233,6 +234,7 @@ export function SettingsPage() {
           {section.title}
         </h2>
         <Text tone="muted">{section.description}</Text>
+        {section.key === "updates" && <UpdatesPanel />}
         {section.key === "installed" ? (
           <InstalledSection />
         ) : ownsPage ? (

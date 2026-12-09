@@ -4,6 +4,7 @@ export const UpdateFailure = Schema.Literals(["network", "fingerprint", "notWrit
 export type UpdateFailure = typeof UpdateFailure.Type
 
 const idle = Schema.Struct({ kind: Schema.Literal("idle"), current: Schema.String })
+const unavailable = Schema.Struct({ kind: Schema.Literal("unavailable"), current: Schema.String })
 const checking = Schema.Struct({ kind: Schema.Literal("checking"), current: Schema.String })
 const downloading = Schema.Struct({
   kind: Schema.Literal("downloading"),
@@ -26,5 +27,5 @@ const failed = Schema.Struct({
   reason: UpdateFailure,
 })
 
-export const UpdateState = Schema.Union([idle, checking, downloading, ready, failed])
+export const UpdateState = Schema.Union([idle, unavailable, checking, downloading, ready, failed])
 export type UpdateState = typeof UpdateState.Type

@@ -1,18 +1,15 @@
 import { useAtomValue } from "@effect/atom-react"
 import { PreviewCard } from "@base-ui/react/preview-card"
-import { useState } from "react"
 import type { UpdateState } from "@ivin/contracts/update"
-import { Button } from "../../../core/components/button/button.tsx"
-import { Dialog } from "../../../core/components/dialog/dialog.tsx"
 import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
 import { Icon } from "../../../core/components/icon/icon.tsx"
 import type { IconName } from "../../../core/components/icon/icon.tsx"
 import { Markdown } from "../../../core/components/markdown/markdown.tsx"
-import { isAgentBusy } from "../../session/rules/is-running.ts"
-import { openSessionsAtom } from "../../session/atoms/open-sessions.ts"
-import { checkForUpdates, restartToUpdate } from "../adapters/desktop-update.ts"
+import { checkForUpdates } from "../adapters/desktop-update.ts"
 import { updateStateAtom } from "../atoms/update-state.ts"
-import { failureMessage, restartPrompt } from "../rules/update-message.ts"
+import { useRestartToUpdate } from "../hooks/use-restart-to-update.ts"
+import { failureMessage } from "../rules/update-message.ts"
+import { RestartDialog } from "./restart-dialog.tsx"
 import "./update-button.css"
 
 const iconOf = (state: UpdateState): IconName =>
@@ -35,6 +32,7 @@ const labelOf = (state: UpdateState): string => {
     case "failed":
       return "Update failed"
     case "idle":
+    case "unavailable":
       return ""
   }
 }
@@ -68,18 +66,13 @@ function Card({ state, onRetry }: { state: UpdateState; onRetry: () => void }) {
 
 export function UpdateButton() {
   const state = useAtomValue(updateStateAtom)
-  const sessions = useAtomValue(openSessionsAtom)
-  const [confirming, setConfirming] = useState(false)
-  if (state === null || state.kind === "idle") return null
+  const restart = useRestartToUpdate()
+  if (state === null || state.kind === "idle" || state.kind === "unavailable") return null
 
-  const running = sessions.filter((session) => isAgentBusy(session.status))
   const retry = () => void checkForUpdates()
-  const prompt = state.kind === "ready" ? restartPrompt(state.version, running.length) : null
   const onClick = () => {
     if (state.kind === "failed") return retry()
-    if (state.kind !== "ready") return
-    if (prompt === null) return void restartToUpdate()
-    setConfirming(true)
+    if (state.kind === "ready") restart.request()
   }
   return (
     <>
@@ -109,34 +102,7 @@ export function UpdateButton() {
           </PreviewCard.Positioner>
         </PreviewCard.Portal>
       </PreviewCard.Root>
-      <Dialog
-        open={confirming && prompt !== null}
-        onOpenChange={setConfirming}
-        title={prompt?.title ?? ""}
-        description={prompt?.description ?? ""}
-        actions={
-          <>
-            <Button variant="secondary" onClick={() => setConfirming(false)}>
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                setConfirming(false)
-                void restartToUpdate()
-              }}
-            >
-              Restart and update
-            </Button>
-          </>
-        }
-      >
-        <ul className="iv-update-agents">
-          {running.map((session) => (
-            <li key={session.id}>{session.title}</li>
-          ))}
-        </ul>
-      </Dialog>
+      <RestartDialog restart={restart} />
     </>
   )
 }
