@@ -5,6 +5,9 @@ import { labelColor } from "./label-color.ts"
 // `#45`, not inside a word, an HTML entity (`&#38;`), a URL's fragment or `##`.
 export const ISSUE_REFERENCE = /(?<![\w&/#])#[1-9]\d{0,8}\b/
 
+// `owner/repo#45`, not inside a path or a URL.
+export const REPOSITORY_REFERENCE = /(?<![\w&/#.-])[\w.-]+\/[\w.-]+#[1-9]\d{0,8}\b/
+
 // Nothing after the number but sentence punctuation, so `/files` or `#issuecomment-…` stay links.
 export const ISSUE_URL =
   /(?<![\w/.])(?:https?:\/\/(?:www\.)?|www\.)github\.com\/[\w.-]+\/[\w.-]+\/(?:issues|pull)\/[1-9]\d{0,8}(?![\w/#?=&%-]|\.\w)/i
@@ -14,9 +17,11 @@ export const referenceNumber = (text: string): number | null => {
   return Number.isSafeInteger(number) && number > 0 ? number : null
 }
 
-// The number of `#45`, or the URL.
+// The number of `#45`, or the URL, which `owner/repo#45` becomes.
 export const referenceTarget = (text: string): number | string | null => {
   if (text.startsWith("#")) return referenceNumber(text)
+  const named = /^([\w.-]+\/[\w.-]+)#(\d+)$/.exec(text)
+  if (named !== null) return `https://github.com/${named[1]}/issues/${named[2]}`
   const url = /^https?:\/\//i.test(text) ? text : `https://${text}`
   return URL.canParse(url) ? url : null
 }

@@ -787,40 +787,44 @@ test("the references list every state of the repository's issues and pull reques
     ],
   })
   expect(await plugin.runCommand("github.references", { sessionId: "s1" })).toEqual({
-    repository: true,
-    items: [
+    repositories: [
       {
-        number: 9,
-        title: "Fix the crash",
-        kind: "pr",
-        state: "merged",
-        notPlanned: false,
-        draft: false,
-        updatedAt: "2026-11-04T10:00:00Z",
-        labels: [],
-      },
-      {
-        number: 7,
-        title: "Crash on start",
-        kind: "issue",
-        state: "open",
-        notPlanned: false,
-        draft: false,
-        updatedAt: "2026-11-03T10:00:00Z",
-        labels: [],
-      },
-      {
-        number: 6,
-        title: "Old idea",
-        kind: "issue",
-        state: "closed",
-        notPlanned: true,
-        draft: false,
-        updatedAt: "2026-11-01T10:00:00Z",
-        labels: [],
+        name: "pchmn-labs/ivin",
+        items: [
+          {
+            number: 9,
+            title: "Fix the crash",
+            kind: "pr",
+            state: "merged",
+            notPlanned: false,
+            draft: false,
+            updatedAt: "2026-11-04T10:00:00Z",
+            labels: [],
+          },
+          {
+            number: 7,
+            title: "Crash on start",
+            kind: "issue",
+            state: "open",
+            notPlanned: false,
+            draft: false,
+            updatedAt: "2026-11-03T10:00:00Z",
+            labels: [],
+          },
+          {
+            number: 6,
+            title: "Old idea",
+            kind: "issue",
+            state: "closed",
+            notPlanned: true,
+            draft: false,
+            updatedAt: "2026-11-01T10:00:00Z",
+            labels: [],
+          },
+        ],
+        cut: [],
       },
     ],
-    cut: [],
   })
   await plugin.runCommand("github.references", { sessionId: "s1" })
   expect(plugin.calls.filter((c) => c.args.includes("list"))).toHaveLength(4)
@@ -832,7 +836,7 @@ test("a folder with no GitHub repository has no references, and a failed gh is a
     replies: [["gh repo view", { exitCode: 1, stderr: "none of the git remotes configured" }]],
   })
   expect(await plugin.runCommand("github.references", { sessionId: "s1" })).toEqual({
-    repository: false,
+    repositories: [],
   })
   const other = await startPlugin({
     sessions: [makeSession("s1")],
@@ -842,12 +846,11 @@ test("a folder with no GitHub repository has no references, and a failed gh is a
     ],
   })
   expect(await other.runCommand("github.references", { sessionId: "s1" })).toEqual({
-    repository: true,
-    error: "GitHub could not be reached.",
+    repositories: [{ name: "pchmn-labs/ivin", error: "GitHub could not be reached." }],
   })
 })
 
-test("gh lists the references in the folder the composer names, and asks nothing for several repositories", async () => {
+test("gh lists the references in the folder the composer names", async () => {
   const plugin = await startPlugin({
     sessions: [
       makeSession("s1", {
@@ -857,14 +860,54 @@ test("gh lists the references in the folder the composer names, and asks nothing
     ],
     replies: [REPO, ["gh issue list", "[]"], ["gh pr list", "[]"]],
   })
+  await plugin.runCommand("github.references", {
+    sessionId: "s1",
+    repositoryFolders: ["/shop/api"],
+  })
+  const listing = plugin.calls.filter(
+    (call) => call.args.includes("list") || call.args.includes("view"),
+  )
+  expect(listing.map((call) => call.options?.cwd)).toEqual(Array(5).fill("/shop/api"))
+})
+
+test("a workspace's references come from each project folder's repository once, a failed one named", async () => {
+  const repoView = (nameWithOwner: string) =>
+    JSON.stringify({ owner: { login: "acme" }, defaultBranchRef: { name: "main" }, nameWithOwner })
+  const plugin = await startPlugin({
+    sessions: [
+      makeSession("s1", {
+        projectPath: "/shop.code-workspace",
+        workingFolder: "/root/shop/ivin-1",
+      }),
+    ],
+    replies: [
+      ["gh issue list", "[]"],
+      ["gh pr list", "[]"],
+      ["[/shop/api] gh repo view", repoView("acme/api")],
+      ["[/shop/api-copy] gh repo view", repoView("acme/api")],
+      ["[/shop/web] gh repo view", repoView("acme/web")],
+      ["[/shop/notes] gh repo view", { exitCode: 1, stderr: "not a git repository" }],
+      ["[/shop/docs] gh repo view", { exitCode: 1, stderr: "error connecting to api.github.com" }],
+      ["gh issue list --repo acme/api --state open", listed({ number: 3 })],
+      ["gh issue list --repo acme/web --state open", listed({ number: 3 })],
+    ],
+  })
+  const result = (await plugin.runCommand("github.references", {
+    sessionId: "s1",
+    repositoryFolders: ["/shop/api", "/shop/api-copy", "/shop/web", "/shop/notes", "/shop/docs"],
+  })) as { repositories: ReadonlyArray<Record<string, unknown>> }
   expect(
-    await plugin.runCommand("github.references", { sessionId: "s1", repositoryFolder: null }),
-  ).toEqual({ repository: false, needsFolder: true })
-  const listing = () =>
-    plugin.calls.filter((call) => call.args.includes("list") || call.args.includes("view"))
-  expect(listing()).toHaveLength(0)
-  await plugin.runCommand("github.references", { sessionId: "s1", repositoryFolder: "/shop/api" })
-  expect(listing().map((call) => call.options?.cwd)).toEqual(Array(5).fill("/shop/api"))
+    result.repositories.map((repository) => [
+      repository.name,
+      repository.error ??
+        (repository.items as ReadonlyArray<{ number: number }>).map((item) => item.number),
+    ]),
+  ).toEqual([
+    ["acme/api", [3]],
+    ["acme/web", [3]],
+    ["docs", "GitHub could not be reached."],
+  ])
+  expect(plugin.calls.filter((call) => call.args.includes("list"))).toHaveLength(8)
 })
 
 const GRAPHQL =
@@ -908,7 +951,11 @@ test("the open pull requests' statuses are read by number, in batches at once, a
   expect(graphql[0]!.args).toContain("owner=pchmn-labs")
   expect(graphql[1]!.args.join(" ")).toContain("p26: pullRequest(number: 26)")
   expect(result.statuses).toHaveLength(30)
-  expect(result.statuses[0]).toEqual({ number: 1, status: { review: "approved", merge: "ready" } })
+  expect(result.statuses[0]).toEqual({
+    repository: "pchmn-labs/ivin",
+    number: 1,
+    status: { review: "approved", merge: "ready" },
+  })
   await plugin.runCommand("github.referenceStatuses", { sessionId: "s1" })
   expect(plugin.calls.filter((call) => call.args[0] === "api")).toHaveLength(2)
 })

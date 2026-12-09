@@ -151,7 +151,7 @@ export default function CompletionSheetList({
   active,
   message,
   footer,
-  filter,
+  filters,
   query,
   onHover,
   onPick,
@@ -173,7 +173,9 @@ export default function CompletionSheetList({
       <div className="iv-completion-sheet__head">
         <span className="iv-completion-sheet__heading">
           <span>{title}</span>
-          {filter && <Filter filter={filter} query={query} />}
+          {filters?.map((filter) => (
+            <Filter key={filter.label} filter={filter} query={query} />
+          ))}
         </span>
         <KeyHints hints={HINTS} />
       </div>

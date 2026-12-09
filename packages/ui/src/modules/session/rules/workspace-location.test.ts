@@ -2,7 +2,7 @@ import { expect, test } from "vitest"
 import {
   sessionProjectFolder,
   workspaceLocation,
-  workspaceRepositoryFolder,
+  workspaceRepositoryFolders,
 } from "./workspace-location.ts"
 
 const folders = ["/w/api", "/w/web"]
@@ -64,21 +64,21 @@ test("a project folder is found from its checkout or a worktree under it, not a 
   expect(at("/w/web-2/.worktrees/a", true)).toBeNull()
 })
 
-test("the repository a workspace session works in is its picked project folder, none for all of them", () => {
-  expect(workspaceRepositoryFolder(fresh, { kind: "checkout" }, folders)).toBeNull()
-  expect(workspaceRepositoryFolder(fresh, { kind: "new_worktree" }, folders)).toBeNull()
+test("the repositories a workspace session works in are its picked project folder, or every one", () => {
+  expect(workspaceRepositoryFolders(fresh, { kind: "checkout" }, folders)).toEqual(folders)
+  expect(workspaceRepositoryFolders(fresh, { kind: "new_worktree" }, folders)).toEqual(folders)
   expect(
-    workspaceRepositoryFolder(fresh, { kind: "new_worktree", folder: "/w/web" }, folders),
-  ).toBe("/w/web")
+    workspaceRepositoryFolders(fresh, { kind: "new_worktree", folder: "/w/web" }, folders),
+  ).toEqual(["/w/web"])
   const inWorktree = { ...fresh, workingFolder: "/w/api/.worktrees/x", inWorktree: true }
-  expect(workspaceRepositoryFolder(inWorktree, { kind: "checkout" }, folders)).toBe(
+  expect(workspaceRepositoryFolders(inWorktree, { kind: "checkout" }, folders)).toEqual([
     "/w/api/.worktrees/x",
-  )
+  ])
   const acrossAll = {
     ...fresh,
     workingFolder: "/root/shop/ivin-1",
     inWorktree: true,
     started: true,
   }
-  expect(workspaceRepositoryFolder(acrossAll, { kind: "new_worktree" }, folders)).toBeNull()
+  expect(workspaceRepositoryFolders(acrossAll, { kind: "new_worktree" }, folders)).toEqual(folders)
 })

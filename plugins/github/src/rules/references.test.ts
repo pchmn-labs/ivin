@@ -4,6 +4,8 @@ import {
   matchReferences,
   referenceLabels,
   REFERENCES_LIMIT,
+  readListing,
+  repositoryReference,
   stateCount,
   type Reference,
 } from "./references.ts"
@@ -58,4 +60,34 @@ test("letters also match a label, which then comes first with the letters marked
     "bug",
     "area: payments",
   ])
+})
+
+test("several repositories list as one, newest first, each item knowing its repository", () => {
+  const item = (number: number, updatedAt: string) => ({
+    number,
+    title: "",
+    kind: "issue",
+    state: "open",
+    notPlanned: false,
+    draft: false,
+    updatedAt,
+    labels: [],
+  })
+  const listing = readListing({
+    repositories: [
+      { name: "acme/api", items: [item(3, "2026-11-01")], cut: [] },
+      { name: "acme/web", items: [item(3, "2026-11-02")], cut: ["closed"] },
+      { name: "docs", error: "GitHub could not be reached." },
+    ],
+  })
+  expect(listing).toMatchObject({
+    kind: "listed",
+    repositories: ["acme/api", "acme/web"],
+    cut: ["closed"],
+    failures: [{ name: "docs", message: "GitHub could not be reached." }],
+  })
+  if (listing.kind !== "listed") return
+  expect(listing.items.map(repositoryReference)).toEqual(["acme/web#3", "acme/api#3"])
+  expect(readListing({ repositories: [{ name: "docs", error: "x" }] }).kind).toBe("failed")
+  expect(readListing({ repositories: [] }).kind).toBe("none")
 })

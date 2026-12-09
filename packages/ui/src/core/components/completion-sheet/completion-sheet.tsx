@@ -12,7 +12,7 @@ export interface CompletionSheetProps {
   // In place of the items: a message of the caller's, or what shows when none matches.
   readonly message: ReactNode
   readonly footer?: ReactNode
-  readonly filter?: CompletionFilter
+  readonly filters?: ReadonlyArray<CompletionFilter>
   // The letters typed after the trigger.
   readonly query: string
   readonly onHover: (index: number) => void
