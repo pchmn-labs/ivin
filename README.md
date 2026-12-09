@@ -4,7 +4,7 @@ A desktop app to run and supervise coding agents (Claude Code, Codex, ACP agents
 
 ## Status
 
-Work in progress, version 0.x: the app runs from source, with Claude Code as its only harness. Releases are published by hand as unsigned macOS zips. The design is in [docs/architecture/](docs/architecture/README.md), and the plugin API may change without notice until 1.0.
+Work in progress, version 0.x, with Claude Code as its only harness. Betas for macOS on Apple silicon are published on the [Releases](https://github.com/pchmn-labs/ivin/releases) page. The design is in [docs/architecture/](docs/architecture/README.md), and the plugin API may change without notice until 1.0.
 
 ## What it is
 
@@ -13,7 +13,19 @@ Work in progress, version 0.x: the app runs from source, with Claude Code as its
 - **Files and a CLI first**: settings, themes and keybindings live in watched files, session annotations in the app's database, and every `ivin` command is something the UI can do too.
 - **A broken plugin does not take the app down**: the plugins' server halves run in a process of their own, which restarts without a plugin that blocks or crashes it, and the app starts in safe mode after a crash ([Error isolation](docs/architecture/README.md#error-isolation)).
 
-## Run it
+## Install it
+
+ivin runs on Macs with Apple silicon (M1 and later).
+
+1. On the [Releases](https://github.com/pchmn-labs/ivin/releases) page, download `ivin-<version>-arm64.dmg` from the newest release.
+2. Open the DMG and drag `ivin` onto `Applications`.
+3. Open ivin from `Applications`. macOS says it cannot verify that ivin is free of malware, because ivin is not signed with an Apple Developer ID: click **Done**.
+4. In System Settings → Privacy & Security, scroll to Security, where macOS says ivin was blocked, and click **Open Anyway**.
+5. Open ivin again and click **Open**.
+
+macOS asks only the first time. ivin then updates itself: Settings → Updates has the option to get beta versions, on by default when you installed a beta.
+
+## Run it from source
 
 Needs Node 24.11 or later and pnpm (the version is pinned by `packageManager` in `package.json`).
 
