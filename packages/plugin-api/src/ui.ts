@@ -214,7 +214,8 @@ export interface SlotOptions {
 
 export interface CommandOptions {
   readonly title: string
-  // A rejected promise shows its command's title as a notification. Omitted, the command runs only through a component's `useCommandHandler`, and the palette lists it only while one is mounted.
+  // A rejected promise shows its command's title as a notification.
+  // Omitted, only a component's `useCommandHandler` runs it, and the palette lists it only then.
   readonly run?: () => unknown
   readonly hideInPalette?: boolean
   // Read when the command palette opens: running the command there lists these instead of calling `run`. Null leaves the command out of the palette.
@@ -231,7 +232,6 @@ export interface CommandChoice {
 }
 
 export interface CommandChoices {
-  // The field's placeholder, such as "Pick a model".
   readonly placeholder: string
   readonly items: ReadonlyArray<CommandChoice>
   readonly pick: (id: string) => unknown

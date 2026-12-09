@@ -6,7 +6,6 @@ export const RECENT_COUNT = 3
 const CORE_GROUP_ORDER = ["Session", "Composer", "Tabs", "Files", "Editor", "Changes"]
 const LAST_GROUP = "App"
 
-// The group of the commands that act on a keybinding area.
 const AREA_GROUPS: Readonly<Record<string, string>> = {
   composer: "Composer",
   editor: "Editor",

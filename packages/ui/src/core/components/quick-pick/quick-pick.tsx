@@ -9,7 +9,6 @@ export interface CoreQuickPickItem extends QuickPickItem {
   readonly leading?: ReactNode
   // Right after the label, such as a pill.
   readonly badge?: ReactNode
-  // At the row's right end.
   readonly trailing?: ReactNode
   // A faint caption drawn above the row, opening a section of the list.
   readonly caption?: { readonly label: string; readonly note?: string }
@@ -21,7 +20,6 @@ export interface CoreQuickPickProps extends Omit<QuickPickProps, "items" | "foot
   readonly hints?: KeyHintsProps["hints"]
   // Draws each row's detail in the body font rather than mono.
   readonly plainDetail?: boolean
-  // In place of the magnifier, before the field.
   readonly head?: ReactNode
   // The row highlighted when the items change, rather than the first.
   readonly highlight?: string

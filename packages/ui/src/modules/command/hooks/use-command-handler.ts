@@ -11,6 +11,7 @@ export function useCommandHandler(
 ) {
   const registry = useContext(RegistryContext)
   const latest = useRef({ run, choices })
+  // Layout effects: a key right after a commit must not run the previous render's handler.
   useLayoutEffect(() => {
     latest.current = { run, choices }
   })

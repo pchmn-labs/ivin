@@ -15,6 +15,7 @@ import { sessionsOf } from "../../session/atoms/list-sessions.ts"
 import { selectedSessionIdAtom } from "../../tab/atoms/selected-session-id.ts"
 import { commandHandlersAtom, commandsAtom, recentCommandsAtom } from "../atoms/commands.ts"
 import { runCommand, runCommandChoice } from "../atoms/run-command.ts"
+import { reportPluginFailureAtom } from "../../plugin/atoms/report-plugin-failure.ts"
 import { useCommandHandler } from "../hooks/use-command-handler.ts"
 import type { Command } from "../rules/command.ts"
 import { choiceRows, focusGroup, paletteRows, recordRecent } from "../rules/palette.ts"
@@ -25,7 +26,6 @@ interface Listed {
   readonly choices: CommandChoices | null
 }
 
-// Read when the palette opens: what can run, and where the focus was.
 interface Opening {
   readonly listed: ReadonlyArray<Listed>
   readonly focused: string | null
@@ -61,7 +61,10 @@ export function CommandPalette() {
         const choices = handler.choices()
         return choices === null ? [] : [{ command, choices }]
       } catch (error) {
-        console.error(`command ${command.id} failed to list its choices`, error)
+        const reason = `Its command ${command.id} threw while listing its choices: ${error instanceof Error ? error.message : String(error)}`
+        if (command.pluginId !== null)
+          registry.set(reportPluginFailureAtom, { id: command.pluginId, reason })
+        else console.error(reason, error)
         return []
       }
     })
