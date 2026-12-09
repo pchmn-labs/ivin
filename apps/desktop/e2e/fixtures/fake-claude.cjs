@@ -75,6 +75,8 @@ createInterface({ input: process.stdin }).on("line", (text) => {
     return
   }
   if (line.type === "user") {
+    // Without it ivin takes a message sent mid-turn as still waiting, which Escape gives back.
+    if (line.uuid) emit({ type: "command_lifecycle", command_uuid: line.uuid, state: "started" })
     const block = line.message.content.find((part) => part.type === "text")
     const text = block ? block.text : ""
     answer(

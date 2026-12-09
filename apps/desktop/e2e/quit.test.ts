@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { launchPackagedApp, makeTempDir, openServerVersion } from "./launch-app.ts"
+import { appVersion, launchPackagedApp, makeTempDir, openServerVersion } from "./launch-app.ts"
 import { descendantsOf, isAlive } from "./processes.ts"
 
 test("quitting the app leaves no server process running", async () => {
@@ -9,7 +9,7 @@ test("quitting the app leaves no server process running", async () => {
   try {
     const appPid = appProcess.pid!
     const window = await app.firstWindow()
-    await expect(await openServerVersion(window)).toHaveText("ivin 0.0.0")
+    await expect(await openServerVersion(window)).toHaveText(`ivin ${appVersion}`)
 
     const children = descendantsOf(appPid)
     const servers = children.filter((proc) => proc.command.includes("node.mojom.NodeService"))
