@@ -298,7 +298,7 @@ export const HarnessTaskOutputFile = Schema.Struct({
 })
 export type HarnessTaskOutputFile = typeof HarnessTaskOutputFile.Type
 
-// The message the agent predicts the user will send next, once a turn ends. Never stored as an event.
+// Never stored as an event.
 export const HarnessPromptSuggestion = Schema.Struct({
   type: Schema.Literal("prompt_suggestion"),
   text: Schema.String,

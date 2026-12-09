@@ -126,9 +126,7 @@ const buildRun = (
     let busy = false
     let turn = 0
     let started = false
-    // A suggestion is taken only once a turn ended with no message sent since.
-    let suggestible = false
-    let suggested = false
+    let turnEndedSinceLastMessage = false
     let firstTurn: { readonly message: string; error: string | null } | null = null
     const endFirstTurn = Effect.suspend(() => {
       const first = firstTurn
@@ -150,14 +148,28 @@ const buildRun = (
     )
     const stop = end.pipe(Effect.andThen(guarded("set idle status", setStatus(session.id, "idle"))))
     const fail = (error: HarnessError) => end.pipe(Effect.andThen(writer.fail(error)))
+    const publish = SessionFeed.use((feed) => feed.publish(session.id)).pipe(
+      Effect.provideContext(context),
+    )
+    const suggest = (text: string) =>
+      Effect.gen(function* () {
+        if (busy || !turnEndedSinceLastMessage) return
+        if ((yield* sessions.pendingMessages(session.id)).length > 0) return
+        yield* sessions.setPromptSuggestion(session.id, text)
+        yield* publish
+      })
+    // Reads the store, since a suggestion may outlive the run that took it.
+    const clearSuggestion = Effect.gen(function* () {
+      if ((yield* sessions.findById(session.id))?.promptSuggestion == null) return
+      yield* sessions.setPromptSuggestion(session.id, null)
+      yield* publish
+    })
     const send = (message: UserMessage) =>
       Effect.suspend(() => {
         if (!started) firstTurn = { message: message.text, error: null }
         started = true
-        suggestible = false
-        // The message's use case cleared the stored suggestion.
-        suggested = false
-        return harness.send(message)
+        turnEndedSinceLastMessage = false
+        return clearSuggestion.pipe(Effect.andThen(harness.send(message)))
       }).pipe(Effect.catchTag("HarnessError", fail))
 
     const run: AgentRun = {
@@ -201,23 +213,6 @@ const buildRun = (
       ).pipe(Effect.andThen(stop)),
       fail,
     }
-
-    const publish = SessionFeed.use((feed) => feed.publish(session.id)).pipe(
-      Effect.provideContext(context),
-    )
-    const suggest = (text: string) =>
-      Effect.gen(function* () {
-        if (busy || !suggestible) return
-        if ((yield* sessions.pendingMessages(session.id)).length > 0) return
-        yield* sessions.setPromptSuggestion(session.id, text)
-        suggested = true
-        yield* publish
-      })
-    const clearSuggestion = Effect.suspend(() => {
-      if (!suggested) return Effect.void
-      suggested = false
-      return sessions.setPromptSuggestion(session.id, null).pipe(Effect.andThen(publish))
-    })
 
     const readMessage = (messageId: string) =>
       Effect.gen(function* () {
@@ -273,7 +268,7 @@ const buildRun = (
       if (output.type === "status") {
         if (output.status === "running" && !busy) turn += 1
         busy = output.status === "running"
-        if (output.status === "idle") suggestible = true
+        if (output.status === "idle") turnEndedSinceLastMessage = true
       }
       if (output.type === "error" && firstTurn !== null) firstTurn.error ??= output.message
       const turnEnded = output.type === "status" && output.status === "idle"

@@ -41,7 +41,6 @@ export interface MessageEditorProps {
   readonly images: ReadonlyArray<DraftImage>
   readonly label: string
   readonly placeholder: string
-  // Drawn after the placeholder, as faint as it.
   readonly placeholderEnd?: ReactNode
   readonly hotImageId: string | null
   readonly hotPaste: number | null
