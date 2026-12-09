@@ -5,6 +5,7 @@ import {
   MessageNotWithdrawn,
   QuestionNotOpen,
   SessionNotFound,
+  type PendingMessage,
   type Session,
 } from "@ivin/contracts/session"
 import type { HarnessEvent } from "@ivin/contracts/transcript"
@@ -20,8 +21,8 @@ import { sessionFolderTrusted } from "./session-trust.ts"
 import type { ProjectStore } from "../../project/usecases/project-store.ts"
 import type { ProjectTrust } from "../../project/usecases/project-trust.ts"
 import { CurrentSettings } from "../../setting/usecases/current-settings.ts"
-import type { ItemFeed } from "../../transcript/usecases/item-feed.ts"
-import type { TranscriptStore } from "../../transcript/usecases/transcript-store.ts"
+import { ItemFeed } from "../../transcript/usecases/item-feed.ts"
+import { TranscriptStore } from "../../transcript/usecases/transcript-store.ts"
 import type { Git } from "../../worktree/usecases/git.ts"
 import { runOptionsOf, sameRunOptions } from "../rules/run-options.ts"
 import { type UserMessage, unsent } from "../rules/user-message.ts"
@@ -56,7 +57,8 @@ export class SessionRuns extends Context.Service<
       session: Session,
       answer: QuestionAnswers,
     ) => Effect.Effect<void, QuestionNotOpen>
-    // No-op with no run. With only background tasks running, stops the agent and so its tasks.
+    // No-op with no run. Gives back the pending messages, else drops the turn, else stops it;
+    // with only background tasks running, stops the agent and so its tasks.
     readonly interrupt: (sessionId: string) => Effect.Effect<void>
     // No-op with no run or no such listed task; else records the stop, then asks the agent.
     readonly stopTask: (sessionId: string, taskId: string) => Effect.Effect<void>
@@ -104,6 +106,8 @@ export const layerSessionRunsWith = (
       >()
       const sessions = yield* SessionStore
       const sessionFeed = yield* SessionFeed
+      const transcript = yield* TranscriptStore
+      const itemFeed = yield* ItemFeed
       const runs = new Map<string, AgentRun>()
       const layerScope = yield* Effect.scope
       const locks = new Map<string, Semaphore.Semaphore>()
@@ -210,6 +214,38 @@ export const layerSessionRunsWith = (
           )
         })
 
+      const withdraw = (sessionId: string, run: AgentRun, messageId: string) =>
+        Effect.gen(function* () {
+          const withdrawn = yield* run.withdraw(messageId).pipe(
+            Effect.tapError((error) => logFailure("withdraw message", Cause.fail(error))),
+            Effect.mapError(() => new MessageNotWithdrawn({ sessionId, messageId })),
+          )
+          if (!withdrawn) return false
+          yield* sessions.markPendingMessageUnread(sessionId, messageId)
+          yield* sessionFeed.publish(sessionId)
+          return true
+        })
+
+      // False when the agent had already read every one.
+      const withdrawAll = (sessionId: string, run: AgentRun, pending: readonly PendingMessage[]) =>
+        Effect.forEach(pending, (message) =>
+          withdraw(sessionId, run, message.id).pipe(
+            Effect.catchTag("MessageNotWithdrawn", () => Effect.succeed(false)),
+          ),
+        ).pipe(Effect.map((withdrawn) => withdrawn.includes(true)))
+
+      const dropTurn = (sessionId: string, run: AgentRun, prompt: UserMessage | PendingMessage) =>
+        Effect.gen(function* () {
+          yield* run.end
+          const position = yield* transcript.dropTurn(sessionId, prompt.id)
+          if (position !== null) yield* itemFeed.publish({ type: "truncate", sessionId, position })
+          // An earlier drop the agent has not gone past yet already leaves this prompt out.
+          if ((yield* sessions.droppedTurn(sessionId)) === null)
+            yield* sessions.setDroppedTurn(sessionId, prompt.id)
+          yield* sessions.addUnreadMessage(sessionId, unsent(prompt))
+          yield* setSessionStatus(sessionId, "idle").pipe(Effect.provideContext(context))
+        })
+
       // Closing the run's scope also interrupts the fiber that would have set the status.
       const stopRun = (sessionId: string) =>
         Effect.suspend(() => runs.get(sessionId)?.stop ?? Effect.void)
@@ -275,7 +311,10 @@ export const layerSessionRunsWith = (
               // No turn to stop: the tasks run in the agent, so the agent stops.
               if (!run.busy() && run.hasTasks()) return yield* run.stopInterrupted
               const pending = yield* sessions.pendingMessages(sessionId)
-              yield* pending.length === 0 ? interruptTurn(sessionId, run) : run.stopInterrupted
+              if (pending.length > 0 && (yield* withdrawAll(sessionId, run, pending))) return
+              const prompt = run.droppable()
+              if (prompt !== null) return yield* dropTurn(sessionId, run, prompt)
+              yield* interruptTurn(sessionId, run)
             }),
           ),
         stopTask: (sessionId, taskId) =>
@@ -313,14 +352,8 @@ export const layerSessionRunsWith = (
               const run = runs.get(sessionId)
               const pending = yield* sessions.pendingMessages(sessionId)
               if (!run || !pending.some((message) => message.id === messageId)) return
-              const withdrawn = yield* run.withdraw(messageId).pipe(
-                Effect.tapError((error) => logFailure("withdraw message", Cause.fail(error))),
-                Effect.mapError(() => new MessageNotWithdrawn({ sessionId, messageId })),
-              )
-              if (!withdrawn) return
-              yield* sessions.markPendingMessageUnread(sessionId, messageId)
-              yield* sessionFeed.publish(sessionId)
-            }).pipe(Effect.provideContext(context)),
+              yield* withdraw(sessionId, run, messageId)
+            }),
           ),
         stop: (sessionId) => locked(sessionId, stopRun(sessionId)),
         close: (sessionId, effect) =>

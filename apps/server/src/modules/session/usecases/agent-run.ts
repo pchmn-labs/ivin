@@ -1,4 +1,4 @@
-import type { RunOptions, Session } from "@ivin/contracts/session"
+import type { PendingMessage, RunOptions, Session } from "@ivin/contracts/session"
 import type { HarnessEvent, HarnessOutput } from "@ivin/contracts/transcript"
 import { extraDirectoriesOf } from "./extra-directories.ts"
 import { HarnessError, HarnessProvider, type RequestAnswer } from "@ivin/harness"
@@ -19,6 +19,8 @@ export interface AgentRun {
   readonly busy: () => boolean
   readonly turn: () => number
   readonly hasTasks: () => boolean
+  // The prompt of the current turn while the agent has only thought and written; null otherwise.
+  readonly droppable: () => UserMessage | PendingMessage | null
   // The end of a running background command's output, as the agent writes it; null with no such task.
   readonly taskOutput: (taskId: string) => Effect.Effect<string | null>
   // Stops one background task; the agent reports its end like any other.
@@ -45,6 +47,21 @@ export interface AgentRunHooks {
   // Runs first when the run ends, whatever ends it.
   readonly ended: (run: AgentRun) => Effect.Effect<void>
 }
+
+// What the agent may do in a turn that can still be dropped: anything else has effects or other messages.
+const KEEPS_TURN_DROPPABLE = new Set<HarnessOutput["type"]>([
+  "delta",
+  "assistant_text",
+  "thinking",
+  "status",
+  "context",
+  "provider_session",
+  "message_read",
+  "prompt_suggestion",
+])
+
+const keepsTurnDroppable = (output: HarnessOutput) =>
+  KEEPS_TURN_DROPPABLE.has(output.type) && !(output.type === "status" && output.status === "idle")
 
 export const runFailed = new HarnessError({ message: "ivin failed while running the agent" })
 
@@ -103,6 +120,7 @@ const buildRun = (
       setSessionStatus(...args).pipe(Effect.provideContext(context))
 
     const storedProviderSessionId = yield* sessions.providerSessionId(session.id)
+    let droppedTurn = yield* sessions.droppedTurn(session.id)
     const options = runOptionsOf(session)
     const spawn = yield* (yield* PluginBridge).beforeSpawn(session.id)
     for (const warning of spawn.warnings)
@@ -114,6 +132,7 @@ const buildRun = (
         extraDirectories: yield* extraDirectoriesOf(session),
         options,
         providerSessionId: storedProviderSessionId,
+        dropTurn: droppedTurn,
         env: spawn.env,
       })
       .pipe(Scope.provide(scope))
@@ -127,6 +146,12 @@ const buildRun = (
     let turn = 0
     let started = false
     let turnEndedSinceLastMessage = false
+    let droppable: UserMessage | PendingMessage | null = null
+    const forgetDroppedTurn = Effect.suspend(() => {
+      if (droppedTurn === null) return Effect.void
+      droppedTurn = null
+      return sessions.setDroppedTurn(session.id, null)
+    })
     let firstTurn: { readonly message: string; error: string | null } | null = null
     const endFirstTurn = Effect.suspend(() => {
       const first = firstTurn
@@ -178,6 +203,7 @@ const buildRun = (
       busy: () => busy,
       turn: () => turn,
       hasTasks: writer.hasOpenTasks,
+      droppable: () => droppable,
       taskOutput: (taskId) =>
         Effect.suspend(() => {
           const path = taskFiles.get(taskId)
@@ -189,6 +215,7 @@ const buildRun = (
         Effect.gen(function* () {
           // Mid-turn, a worktree the agent just made would be taken for one that was already there.
           if (!busy) yield* follower.turnStarted
+          if (!busy) droppable = message
           yield* writer.record(userMessageEvent(message), message.id)
           yield* send(message)
         }),
@@ -219,6 +246,7 @@ const buildRun = (
         const message = yield* sessions.takePendingMessage(session.id, messageId)
         if (message === null) return
         const steer = busy
+        droppable = steer ? null : message
         busy = true
         if (!steer) turn += 1
         if (!steer) yield* follower.turnStarted
@@ -241,6 +269,9 @@ const buildRun = (
         yield* writer.afterTaskEnded(busy)
       })
     const handle = (output: HarnessOutput) => {
+      if (!keepsTurnDroppable(output)) droppable = null
+      if (output.type === "message_read")
+        return forgetDroppedTurn.pipe(Effect.andThen(readMessage(output.messageId)))
       if (output.type === "delta") return writer.stream(output)
       if (output.type === "task_output_file") {
         taskFiles.set(output.taskId, output.path)
@@ -253,7 +284,6 @@ const buildRun = (
       if (output.type === "task_started") {
         return writer.record(output).pipe(Effect.andThen(writer.afterTaskStarted(busy)))
       }
-      if (output.type === "message_read") return readMessage(output.messageId)
       if (output.type === "prompt_suggestion") return suggest(output.text)
       if (output.type === "provider_session") {
         if (output.providerSessionId === providerSessionId) return Effect.void

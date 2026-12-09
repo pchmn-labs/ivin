@@ -24,6 +24,8 @@ export class TranscriptStore extends Context.Service<
       touchedAt: DateTime.Utc | null,
     ) => Effect.Effect<void>
     readonly lastSequence: (sessionId: string) => Effect.Effect<number>
+    // Returns the position the turn's items started at; null when the session holds no such message.
+    readonly dropTurn: (sessionId: string, messageId: string) => Effect.Effect<number | null>
     readonly userMessages: (sessionId: string) => Effect.Effect<readonly UserMessageEvent[]>
     // Replaces the session's items with `derive`'s unless they were derived at `version`.
     readonly ensureItems: (

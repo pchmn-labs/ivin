@@ -21,6 +21,8 @@ export const claudeArgs = (
   { model, effort, permissionMode }: RunOptions,
   providerSessionId: string | null,
   extraDirectories: readonly string[] = [],
+  // The last assistant line the resumed conversation keeps.
+  resumeAt: string | null = null,
 ) => [
   ...ARGS,
   "--model",
@@ -31,4 +33,5 @@ export const claudeArgs = (
   permissionMode,
   ...extraDirectories.flatMap((directory) => ["--add-dir", directory]),
   ...(providerSessionId === null ? [] : ["--resume", providerSessionId]),
+  ...(resumeAt === null ? [] : ["--resume-session-at", resumeAt]),
 ]

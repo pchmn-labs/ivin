@@ -34,6 +34,7 @@ import { join } from "node:path"
 import { WorkingFolderRoot } from "../modules/project/usecases/working-folder-root.ts"
 import { ImageFolder } from "../modules/transcript/usecases/image-folder.ts"
 import { testServerInfo } from "./test-server-info.ts"
+import { calledTool } from "./test-scripts.ts"
 
 const turn: readonly HarnessOutput[] = [
   { type: "status", status: "running", raw: { from: "scripted" } },
@@ -483,7 +484,7 @@ test("interrupting reaches the provider, stores an interruption, and the session
   const interrupted: string[] = []
   const { id, page, status, before } = await withServer(
     newDatabase(),
-    [[running, said("Working")]],
+    [[running, said("Working"), calledTool]],
     [],
     (client) =>
       Effect.gen(function* () {
@@ -493,11 +494,11 @@ test("interrupting reaches the provider, stores an interruption, and the session
           messageId: "m1",
           text: "go",
         })
-        yield* until(endOfTranscript(client, session.id), (p) => p.items.length === 2)
+        yield* until(endOfTranscript(client, session.id), (p) => p.items.length === 3)
         const before = yield* statusOf(client, "/p", session.id)
         const returned = yield* client["session.interrupt"]({ sessionId: session.id })
         const status = yield* until(statusOf(client, "/p", session.id), (s) => s === "idle")
-        const page = yield* until(endOfTranscript(client, session.id), (p) => p.items.length === 3)
+        const page = yield* until(endOfTranscript(client, session.id), (p) => p.items.length === 4)
         return { id: session.id, page, status, before: [sent.status, before, returned.id] }
       }),
     { interrupted },
@@ -505,7 +506,12 @@ test("interrupting reaches the provider, stores an interruption, and the session
 
   expect(interrupted).toEqual([id])
   expect(before.slice(0, 2)).toEqual(["working", "working"])
-  expect(page.items.map((item) => item.type)).toEqual(["message", "message", "interruption"])
+  expect(page.items.map((item) => item.type)).toEqual([
+    "message",
+    "message",
+    "tool_call",
+    "interruption",
+  ])
   expect(status).toBe("idle")
 })
 
@@ -706,7 +712,7 @@ test("closing the server closes the agent of every run", async () => {
   const closed: string[] = []
   const id = await withServer(
     newDatabase(),
-    [[running, said("Working")]],
+    [[running, said("Working"), calledTool]],
     [],
     (client) =>
       Effect.gen(function* () {
@@ -745,7 +751,10 @@ test("a run started by one client is seen, interrupted and continued by another,
               }),
               layerKeybindingsFileOf([]),
               layerSettingsFileOf([]),
-              layerScripted([[running, said("Working")], [said("Noted")]], { sent, interrupted }),
+              layerScripted([[running, said("Working"), calledTool], [said("Noted")]], {
+                sent,
+                interrupted,
+              }),
             ),
           ),
         ),
@@ -761,7 +770,7 @@ test("a run started by one client is seen, interrupted and continued by another,
         Effect.gen(function* () {
           const session = yield* a["session.create"]({ projectPath: "/p" })
           yield* a["session.sendMessage"]({ sessionId: session.id, messageId: "m1", text: "go" })
-          yield* until(endOfTranscript(a, session.id), (p) => p.items.length === 2)
+          yield* until(endOfTranscript(a, session.id), (p) => p.items.length === 3)
           return session.id
         }),
       )
@@ -769,9 +778,9 @@ test("a run started by one client is seen, interrupted and continued by another,
         Effect.gen(function* () {
           const status = yield* statusOf(b, "/p", id)
           yield* b["session.interrupt"]({ sessionId: id })
-          yield* until(endOfTranscript(b, id), (p) => p.items.length === 3)
+          yield* until(endOfTranscript(b, id), (p) => p.items.length === 4)
           yield* b["session.sendMessage"]({ sessionId: id, messageId: "m2", text: "more" })
-          const page = yield* until(endOfTranscript(b, id), (p) => p.items.length === 5)
+          const page = yield* until(endOfTranscript(b, id), (p) => p.items.length === 6)
           return { id, status, page }
         }),
       )
@@ -784,6 +793,7 @@ test("a run started by one client is seen, interrupted and continued by another,
   expect(outcome.page.items.map((i) => i.type)).toEqual([
     "message",
     "message",
+    "tool_call",
     "interruption",
     "message",
     "message",

@@ -15,6 +15,8 @@ export interface StartInput {
   readonly extraDirectories: readonly string[]
   readonly options: RunOptions
   readonly providerSessionId: string | null
+  // A user message whose turn the conversation forgets: the agent resumes as it was before it.
+  readonly dropTurn?: string | null
   // Added to the agent's process environment.
   readonly env?: Readonly<Record<string, string>>
 }

@@ -216,6 +216,17 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
             id,
           )
         }),
+      droppedTurn: (id) =>
+        Effect.sync(() => {
+          const row = db.prepare("SELECT dropped_turn FROM sessions WHERE id = ?").get(id) as
+            | { dropped_turn: string | null }
+            | undefined
+          return row?.dropped_turn ?? null
+        }),
+      setDroppedTurn: (id, messageId) =>
+        Effect.sync(() => {
+          db.prepare("UPDATE sessions SET dropped_turn = ? WHERE id = ?").run(messageId, id)
+        }),
       setRunOptions: (id, { model, effort, permissionMode }, at) =>
         Effect.sync(() => {
           db.prepare(
@@ -298,6 +309,12 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
                SELECT 1 FROM json_each(pending_messages) WHERE json_extract(value, '$.id') = ?1
              )`,
           ).run(messageId, id)
+        }),
+      addUnreadMessage: (id, message) =>
+        Effect.sync(() => {
+          db.prepare(
+            "UPDATE sessions SET unread_messages = json_insert(unread_messages, '$[#]', json(?)) WHERE id = ?",
+          ).run(JSON.stringify(message), id)
         }),
       setPromptSuggestion: (id, text) =>
         Effect.sync(() => {

@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process"
 import { existsSync } from "node:fs"
-import { open } from "node:fs/promises"
+import { open, readFile, readdir } from "node:fs/promises"
 import { homedir } from "node:os"
 import { randomUUID } from "node:crypto"
 import { createInterface } from "node:readline"
@@ -16,6 +16,7 @@ import {
   withdrawResponse,
 } from "../rules/control-response.ts"
 import { claudeArgs } from "../rules/claude-args.ts"
+import { resumePoint } from "../rules/resume-point.ts"
 import { claudeRunOptions } from "../rules/run-options.ts"
 import { completeTextWithClaude } from "./complete-text.ts"
 import { findOnPath } from "./find-on-path.ts"
@@ -35,6 +36,7 @@ import {
 } from "../rules/decode-claude-line.ts"
 import { askInitialize } from "./ask-initialize.ts"
 import { describeExit, type ProcessExit } from "../rules/describe-exit.ts"
+import { claudeConfigFolder } from "../rules/config-folder.ts"
 import { claudeSkillsFolder } from "../rules/skills-folder.ts"
 import { toolActivity } from "../rules/tool-activity.ts"
 import { toolKind } from "../rules/tool-kind.ts"
@@ -71,15 +73,43 @@ const readTail = async (path: string): Promise<string> => {
   }
 }
 
+// Searched in every project folder: the session may have moved since Claude Code wrote it.
+const readSessionFile = async (providerSessionId: string): Promise<string | null> => {
+  const projects = `${claudeConfigFolder(process.env, homedir())}/projects`
+  const folders = await readdir(projects).catch(() => [])
+  for (const folder of folders) {
+    const file = await readFile(`${projects}/${folder}/${providerSessionId}.jsonl`, "utf8").catch(
+      () => null,
+    )
+    if (file !== null) return file
+  }
+  return null
+}
+
+interface Resume {
+  readonly providerSessionId: string | null
+  readonly at: string | null
+}
+
+const resumeWithout = async (providerSessionId: string, dropTurn: string): Promise<Resume> => {
+  const file = await readSessionFile(providerSessionId)
+  const point = file === null ? { type: "as_is" as const } : resumePoint(file, dropTurn)
+  if (point.type === "fresh") return { providerSessionId: null, at: null }
+  return {
+    providerSessionId,
+    at: point.type === "at" ? point.messageId : null,
+  }
+}
+
 const spawnClaude = (
   sessionId: string,
   cwd: string,
   options: RunOptions,
-  providerSessionId: string | null,
+  { providerSessionId, at }: Resume,
   extraDirectories: readonly string[],
   env: Readonly<Record<string, string>>,
 ) => {
-  const child = spawn("claude", claudeArgs(options, providerSessionId, extraDirectories), {
+  const child = spawn("claude", claudeArgs(options, providerSessionId, extraDirectories, at), {
     cwd,
     env: { ...process.env, ...env, IVIN_SESSION_ID: sessionId },
     stdio: ["pipe", "pipe", "pipe"],
@@ -169,7 +199,15 @@ export const layerClaudeWith = (
       readTaskOutput: (path) => Effect.promise(() => readTail(path).catch(() => "")),
       toolActivity,
       toolKind,
-      start: ({ sessionId, cwd, extraDirectories, options, providerSessionId, env = {} }) =>
+      start: ({
+        sessionId,
+        cwd,
+        extraDirectories,
+        options,
+        providerSessionId,
+        dropTurn = null,
+        env = {},
+      }) =>
         Effect.gen(function* () {
           // spawn reports a missing cwd as ENOENT, the same as a missing binary.
           if (!existsSync(cwd)) {
@@ -177,11 +215,13 @@ export const layerClaudeWith = (
               message: `The working folder does not exist: ${cwd}`,
             })
           }
+          const resume =
+            providerSessionId === null || dropTurn === null
+              ? { providerSessionId, at: null }
+              : yield* Effect.promise(() => resumeWithout(providerSessionId, dropTurn))
           let stoppedByIvin = false
           const { child, lines, exited, started, stderr } = yield* Effect.acquireRelease(
-            Effect.sync(() =>
-              spawnClaude(sessionId, cwd, options, providerSessionId, extraDirectories, env),
-            ),
+            Effect.sync(() => spawnClaude(sessionId, cwd, options, resume, extraDirectories, env)),
             ({ child, exited }) =>
               Effect.gen(function* () {
                 stoppedByIvin = true
