@@ -4,12 +4,16 @@ import {
   expect,
   type Page,
 } from "@playwright/test"
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync } from "node:fs"
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { delimiter, dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const releaseDir = join(dirname(fileURLToPath(import.meta.url)), "../release")
+
+export const appVersion: string = JSON.parse(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../package.json"), "utf8"),
+).version
 
 export const packagedExecutable =
   process.platform === "darwin"

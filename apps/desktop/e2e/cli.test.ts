@@ -3,6 +3,7 @@ import { execFile } from "node:child_process"
 import { lstatSync, mkdirSync, existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import {
+  appVersion,
   claudeConfigDir,
   launchPackagedApp,
   makeFakeClaudeBin,
@@ -32,7 +33,7 @@ test("a session's agent runs ivin doctor, which passes every check", async () =>
 
     // The fake agent works until interrupted, so its text heads the running turn's last step.
     const answer = window.getByTestId("turn-step").filter({ hasText: /exit=\d/ })
-    await expect(answer).toContainText("✓ ivin 0.0.0 is running")
+    await expect(answer).toContainText(`✓ ivin ${appVersion} is running`)
     await expect(answer).toContainText("settings.json is valid or absent")
     await expect(answer).toContainText("claude found at")
     await expect(answer).toContainText("exit=0")
@@ -50,7 +51,7 @@ test("the socket is its owner's only, replaces a stale one, and is gone once the
   const app = await launchPackagedApp(userDataDir)
   try {
     const window = await app.firstWindow()
-    await expect(await openServerVersion(window)).toHaveText("ivin 0.0.0")
+    await expect(await openServerVersion(window)).toHaveText(`ivin ${appVersion}`)
     await expect.poll(() => lstatSync(socketPath).isSocket()).toBe(true)
     expect(lstatSync(socketPath).mode & 0o777).toBe(0o600)
 
