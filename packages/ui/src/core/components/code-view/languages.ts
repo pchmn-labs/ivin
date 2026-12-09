@@ -13,7 +13,12 @@ export const loadLanguage: Record<LanguageName, () => Promise<Extension>> = {
     ),
   javascript: () => import("@codemirror/lang-javascript").then((m) => m.javascript()),
   jsx: () => import("@codemirror/lang-javascript").then((m) => m.javascript({ jsx: true })),
-  json: () => import("@codemirror/lang-json").then((m) => m.json()),
+  json: () =>
+    import("@codemirror/lang-json").then((m) => [
+      m.json(),
+      // JSON has no comment syntax, but many config files are JSONC.
+      m.jsonLanguage.data.of({ commentTokens: { line: "//", block: { open: "/*", close: "*/" } } }),
+    ]),
   css: () => import("@codemirror/lang-css").then((m) => m.css()),
   html: () => import("@codemirror/lang-html").then((m) => m.html()),
   markdown: () => import("@codemirror/lang-markdown").then((m) => m.markdown()),
