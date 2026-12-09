@@ -1092,6 +1092,23 @@ try {
   await window.getByRole("heading", { name: "Updates" }).waitFor()
   await window.waitForTimeout(300)
   await shoot("settings-updates")
+  const sendUpdate = (state: object) =>
+    app.evaluate(({ BrowserWindow }, update) => {
+      for (const win of BrowserWindow.getAllWindows())
+        win.webContents.send("ivin:update:state", update)
+    }, state)
+  await sendUpdate({
+    kind: "ready",
+    current: "0.3.2",
+    version: "0.4.0",
+    notes:
+      "### Features\n\n- show a session whose agent runs background tasks as in background\n- resize the files card and show file icons in its tabs\n\n### Fixes\n\n- keep a running step's calls where the user wheeled up",
+    url: "https://github.com/pchmn-labs/ivin/releases/tag/v0.4.0",
+  })
+  await window.getByText("What's new in 0.4.0").waitFor()
+  await window.waitForTimeout(300)
+  await shoot("settings-updates-ready")
+  await sendUpdate({ kind: "idle", current: "0.3.2" })
   await window
     .getByRole("navigation", { name: "Settings sections" })
     .getByRole("button", { name: "Command line" })
