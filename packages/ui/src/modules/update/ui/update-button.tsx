@@ -32,6 +32,7 @@ const labelOf = (state: UpdateState): string => {
     case "failed":
       return "Update failed"
     case "idle":
+    case "unavailable":
       return ""
   }
 }
@@ -65,8 +66,8 @@ function Card({ state, onRetry }: { state: UpdateState; onRetry: () => void }) {
 
 export function UpdateButton() {
   const state = useAtomValue(updateStateAtom)
-  const restart = useRestartToUpdate(state?.kind === "ready" ? state.version : null)
-  if (state === null || state.kind === "idle") return null
+  const restart = useRestartToUpdate()
+  if (state === null || state.kind === "idle" || state.kind === "unavailable") return null
 
   const retry = () => void checkForUpdates()
   const onClick = () => {

@@ -21,7 +21,7 @@ export function RestartDialog({ restart }: { restart: ReturnType<typeof useResta
         </>
       }
     >
-      <ul className="iv-update-agents">
+      <ul className="iv-restart-dialog__agents">
         {restart.running.map((session) => (
           <li key={session.id}>{session.title}</li>
         ))}

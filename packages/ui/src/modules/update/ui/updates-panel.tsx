@@ -9,7 +9,7 @@ import { Text } from "../../../core/components/text/text.tsx"
 import { checkForUpdates } from "../adapters/desktop-update.ts"
 import { updateStateAtom } from "../atoms/update-state.ts"
 import { useRestartToUpdate } from "../hooks/use-restart-to-update.ts"
-import { failureMessage } from "../rules/update-message.ts"
+import { failureMessage, UNAVAILABLE } from "../rules/update-message.ts"
 import { RestartDialog } from "./restart-dialog.tsx"
 import "./updates-panel.css"
 
@@ -50,11 +50,21 @@ function Status({
       return (
         <span className="iv-updates-panel__status" data-tone="accent">
           <Icon name="download" size={14} />
-          <Text size="sm">ivin {state.version} is ready. Restart to update.</Text>
+          <Text size="sm" tone="accent">
+            ivin {state.version} is ready. Restart to update.
+          </Text>
         </span>
       )
     case "failed":
       return <ErrorMessage message={failureMessage(state.reason)} onRetry={onRetry} />
+    case "unavailable":
+      return (
+        <span className="iv-updates-panel__status">
+          <Text size="sm" tone="muted">
+            {UNAVAILABLE}
+          </Text>
+        </span>
+      )
     case "idle":
       // Idle also means no check has run yet, so only a check made here can say up to date.
       return upToDate ? (
@@ -71,7 +81,7 @@ function Status({
 export function UpdatesPanel() {
   const state = useAtomValue(updateStateAtom)
   const [upToDate, setUpToDate] = useState(false)
-  const restart = useRestartToUpdate(state?.kind === "ready" ? state.version : null)
+  const restart = useRestartToUpdate()
   if (state === null) return null
 
   const check = () => {
@@ -89,7 +99,7 @@ export function UpdatesPanel() {
           <span className="iv-updates-panel__version">{state.current}</span>
           <Status state={state} upToDate={upToDate} onRetry={check} />
         </div>
-        {state.kind === "ready" ? (
+        {state.kind === "unavailable" ? null : state.kind === "ready" ? (
           <Button variant="primary" onClick={restart.request}>
             Restart to update
           </Button>
@@ -113,7 +123,7 @@ export function UpdatesPanel() {
               target="_blank"
               rel="noreferrer"
             >
-              View on GitHub
+              View release on GitHub
               <Icon name="external-link" size={12} />
             </a>
           </div>

@@ -94,7 +94,7 @@ test("a ready update shows its notes, and Restart to update restarts at once wit
   await show(ready, ["idle"])
   await expect.element(page.getByText("ivin 0.4.0 is ready. Restart to update.")).toBeVisible()
   await expect.element(page.getByText("What's new in 0.4.0")).toBeVisible()
-  await expect.element(page.getByRole("link", { name: "View on GitHub" })).toBeVisible()
+  await expect.element(page.getByRole("link", { name: "View release on GitHub" })).toBeVisible()
 
   await page.getByRole("button", { name: "Restart to update" }).click()
 
@@ -119,4 +119,10 @@ test("a failed update says why, and Retry checks again", async () => {
   await page.getByRole("button", { name: "Retry" }).click()
 
   await vi.waitFor(() => expect(desktop.checkForUpdates).toHaveBeenCalledOnce())
+})
+
+test("a build that does not update itself says so, with no button", async () => {
+  await show({ kind: "unavailable", current: "0.3.2" })
+  await expect.element(page.getByText("This build of ivin does not update itself.")).toBeVisible()
+  await expect.element(page.getByRole("button")).not.toBeInTheDocument()
 })

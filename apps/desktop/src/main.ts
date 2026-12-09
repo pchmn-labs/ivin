@@ -70,6 +70,7 @@ import { createRestartPolicy } from "./restart-policy.ts"
 import { automaticCheckFrom, betaFrom } from "./update-settings.ts"
 import { TRAFFIC_LIGHTS, isWindowLayout, windowLayoutFrom } from "./window-layout.ts"
 import { createUpdater, startSwap } from "./updater.ts"
+import type { UpdateState } from "@ivin/contracts/update"
 
 // A dev build keeps its own data, so it never shares a database with the installed app.
 const devBuild = !app.isPackaged
@@ -446,10 +447,12 @@ const updater = createUpdater({
     for (const window of BrowserWindow.getAllWindows()) window.webContents.send(UPDATE_STATE, state)
   },
 })
-ipcMain.handle(GET_UPDATE_STATE, () => updater.state())
+const shownUpdateState = (): UpdateState =>
+  updatesEnabled ? updater.state() : { kind: "unavailable", current: app.getVersion() }
+ipcMain.handle(GET_UPDATE_STATE, shownUpdateState)
 ipcMain.handle(CHECK_FOR_UPDATES, async () => {
   if (updatesEnabled) await updater.check({ manual: true })
-  return updater.state()
+  return shownUpdateState()
 })
 ipcMain.handle(RESTART_TO_UPDATE, () => {
   if (updater.state().kind !== "ready") return
