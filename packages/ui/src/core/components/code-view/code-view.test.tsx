@@ -1,4 +1,5 @@
-import { EditorView } from "@codemirror/view"
+import { toggleComment } from "@codemirror/commands"
+import { EditorView, keymap } from "@codemirror/view"
 import { expect, test } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
@@ -102,6 +103,22 @@ test("with a change handler, the text can be edited and each edit reports the ne
   await expect.poll(changed).toBe("hello world")
   await userEvent.keyboard(`{${mod}>}z{/${mod}}`)
   await expect.poll(changed).toBe("hello")
+})
+
+test("a line of a JSON file is commented with //", async () => {
+  const changes: string[] = []
+  await render(
+    <CodeView
+      text={'{\n  "a": 1\n}'}
+      fileName="config.json"
+      onChange={(next) => changes.push(next)}
+      extensions={[keymap.of([{ key: "Mod-/", run: toggleComment }])]}
+    />,
+  )
+  await expect.element(page.getByText('"a"')).toHaveClass("iv-syntax-property")
+  await page.getByText('"a"').click()
+  await userEvent.keyboard(`{${mod}>}/{/${mod}}`)
+  await expect.poll(() => changes.at(-1)).toBe('{\n  // "a": 1\n}')
 })
 
 test("a file with Windows line endings keeps them", async () => {
