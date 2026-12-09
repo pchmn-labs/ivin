@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>#640 Committed base picker</title>
+<style>
+:root {
+  --iv-font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+  --iv-font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --iv-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --iv-bg: #161e1a;
+  --iv-bg-subtle: #0b110e;
+  --iv-bg-raised: #1e2823;
+  --iv-bg-card: #0b110e;
+  --iv-bg-window: #050806;
+  --iv-bg-hover: rgba(169, 217, 160, 0.06);
+  --iv-bg-active: rgba(169, 217, 160, 0.11);
+  --iv-border: rgba(214, 235, 220, 0.08);
+  --iv-border-strong: rgba(214, 235, 220, 0.15);
+  --iv-text: #e4ebe6;
+  --iv-text-muted: #9daba2;
+  --iv-text-faint: #788a7e;
+  --iv-accent: #a9d9a0;
+  --iv-attention: #e2b04f;
+  --iv-danger: #f0644a;
+  --iv-focus-ring: #a9d9a0;
+  --iv-shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --hue-0: #8fbf98; --hue-2: #d2b273; --hue-4: #cf9d80; --hue-5: #7fc0ba;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --iv-bg: #eeede2; --iv-bg-subtle: #e9e8db; --iv-bg-raised: #f7f6ee; --iv-bg-card: #e4e4d5;
+    --iv-bg-window: #d4d4c1; --iv-bg-hover: rgba(42, 56, 28, 0.05); --iv-bg-active: rgba(42, 56, 28, 0.09);
+    --iv-border: rgba(42, 56, 28, 0.12); --iv-border-strong: rgba(42, 56, 28, 0.2);
+    --iv-text: #1c2a1f; --iv-text-muted: #4f5a49; --iv-text-faint: #5b6555;
+    --iv-accent: #2f6a3c; --iv-attention: #8f6411; --iv-danger: #b8432b; --iv-focus-ring: #2f6a3c;
+    --iv-shadow-overlay: 0 8px 24px rgba(11, 35, 24, 0.14), 0 2px 6px rgba(11, 35, 24, 0.08);
+    --hue-0: #3f7a4c; --hue-2: #87661a; --hue-4: #93593a; --hue-5: #2f7570;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--iv-bg-window); color: var(--iv-text); font: 13px/20px var(--iv-font-sans);
+  -webkit-font-smoothing: antialiased; padding: 6px; display: flex; gap: 6px;
+}
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--iv-focus-ring); outline-offset: 1px; }
+
+.sidebar { width: 300px; flex: none; background: var(--iv-bg); border-radius: 10px; display: flex; flex-direction: column; min-height: 0; }
+.main { flex: 1; background: var(--iv-bg); border-radius: 10px; display: flex; flex-direction: column; }
+.main-top { height: 40px; border-bottom: 1px solid var(--iv-border); }
+.main-body { flex: 1; display: grid; place-items: center; color: var(--iv-text-faint); font-size: 12px; }
+
+.proj { height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 14px; font-weight: 600; font-size: 14px; }
+.proj i { width: 18px; height: 18px; border-radius: 5px; background: color-mix(in srgb, var(--hue-0) 30%, transparent); }
+.tabs { display: flex; gap: 2px; padding: 0 8px 8px; }
+.tab { height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--iv-text-muted); cursor: default; }
+.tab[data-on] { background: var(--iv-bg-active); color: var(--iv-text); }
+.tab b { font-weight: 500; color: var(--iv-text-faint); font-size: 11px; margin-left: 4px; }
+.panel { padding: 4px 8px 16px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+
+.btn-secondary { height: 24px; border-radius: 6px; border: 1px solid var(--iv-border-strong); background: var(--iv-bg-raised); display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; font-weight: 500; cursor: default; }
+.btn-secondary svg { width: 13px; height: 13px; }
+
+.group { display: flex; flex-direction: column; gap: 2px; }
+.heading { height: 24px; border-radius: 4px; display: flex; align-items: center; gap: 4px; padding: 0 4px; color: var(--iv-text-faint); font-size: 11px; font-weight: 500; }
+.heading:hover { background: var(--iv-bg-hover); }
+.heading .chev { width: 12px; height: 12px; flex: none; transform: rotate(90deg); }
+.heading .name { color: var(--iv-text-muted); font-size: 12px; }
+.heading .spacer { flex: 1; min-width: 4px; }
+.row { height: 26px; border-radius: 4px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 20px; font-size: 13px; }
+.row:hover { background: var(--iv-bg-hover); }
+.ficon { position: relative; width: 16px; height: 16px; flex: none; border-radius: 3px; background: color-mix(in srgb, var(--c) 22%, transparent); }
+.ficon::after { content: attr(data-s); position: absolute; right: -3px; bottom: -3px; font: 600 8px/9px var(--iv-font-mono); color: var(--c); background: var(--iv-bg); padding: 0 1px; border-radius: 2px; }
+.fname { color: var(--c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60%; }
+.ffolder { color: var(--iv-text-faint); font: 11px var(--iv-font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; flex: 1; min-width: 0; }
+.counts { font: 11px var(--iv-font-mono); font-variant-numeric: tabular-nums; display: flex; gap: 4px; }
+.counts .a { color: var(--hue-0); } .counts .d { color: var(--hue-4); }
+.empty { color: var(--iv-text-faint); font-size: 12px; padding: 4px 6px; line-height: 18px; }
+.note { color: var(--iv-attention); font-size: 11px; line-height: 16px; padding: 2px 6px 4px 20px; }
+.note code, .empty code { font: 11px var(--iv-font-mono); }
+
+/* Triggers */
+.ghost-trigger { height: 20px; max-width: 200px; min-width: 0; display: inline-flex; align-items: center; gap: 3px; padding: 0 4px 0 6px; border: 0; border-radius: 4px; background: none; color: var(--iv-text-faint); font: 11px var(--iv-font-mono); cursor: default; }
+.ghost-trigger:hover, .ghost-trigger[aria-expanded="true"] { background: var(--iv-bg-hover); color: var(--iv-text-muted); }
+.ghost-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ghost-trigger svg { width: 10px; height: 10px; flex: none; opacity: .8; }
+.ghost-trigger .pr { flex: none; font: 500 10px/14px var(--iv-font-sans); padding: 0 4px; border-radius: 3px; background: var(--iv-bg-active); color: var(--iv-text-muted); }
+.ghost-trigger[data-picked] { color: var(--iv-accent); }
+.inline-trigger { display: inline-flex; align-items: center; gap: 2px; padding: 0 3px; margin: 0 -1px; border: 0; border-radius: 3px; background: var(--iv-bg-hover); color: var(--iv-text-muted); font: 11px var(--iv-font-mono); cursor: default; vertical-align: baseline; }
+.inline-trigger:hover { background: var(--iv-bg-active); }
+.inline-trigger svg { width: 9px; height: 9px; }
+
+.base-row { display: flex; flex-direction: column; gap: 4px; }
+.base-row label { font-size: 11px; font-weight: 500; color: var(--iv-text-faint); padding-left: 2px; }
+.field { height: 28px; width: 100%; display: flex; align-items: center; gap: 6px; padding: 0 8px; border: 1px solid var(--iv-border); border-radius: 6px; background: var(--iv-bg-subtle); cursor: default; text-align: left; }
+.field:hover, .field[aria-expanded="true"] { background: var(--iv-bg-hover); }
+.field .val { font: 12px var(--iv-font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.field .why { color: var(--iv-text-faint); font-size: 11px; white-space: nowrap; }
+.field .spacer { flex: 1; }
+.field svg { width: 12px; height: 12px; color: var(--iv-text-muted); flex: none; }
+.field .reset { width: 18px; height: 18px; display: grid; place-items: center; border: 0; border-radius: 4px; background: none; color: var(--iv-text-faint); padding: 0; }
+.field .reset:hover { background: var(--iv-bg-active); color: var(--iv-text); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 4px; padding-left: 2px; }
+.chip { height: 22px; display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: var(--iv-text-muted); font: 11px var(--iv-font-mono); cursor: default; max-width: 100%; }
+.chip span.n { font: 500 11px var(--iv-font-sans); color: var(--iv-text-faint); font-variant-numeric: tabular-nums; }
+.chip:hover { background: var(--iv-bg-hover); }
+.chip[aria-pressed="true"] { background: var(--iv-bg-active); color: var(--iv-text); }
+.chip .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip.other { font-family: var(--iv-font-sans); }
+.chip svg { width: 10px; height: 10px; }
+.chips-label { font-size: 11px; font-weight: 500; color: var(--iv-text-faint); padding: 0 2px 2px; }
+
+/* Menu */
+.menu { position: fixed; z-index: 50; width: 320px; border: 1px solid var(--iv-border-strong); border-radius: 10px; background: var(--iv-bg-raised); box-shadow: var(--iv-shadow-overlay); display: flex; flex-direction: column; animation: pop 150ms var(--iv-ease-out); }
+@keyframes pop { from { opacity: 0; transform: scale(0.97); } }
+@media (prefers-reduced-motion: reduce) { .menu { animation: fade 150ms ease-out; } @keyframes fade { from { opacity: 0; } } }
+.menu-search { margin: 4px 4px 0; height: 28px; padding: 0 8px; border: 0; border-bottom: 1px solid var(--iv-border); background: none; color: var(--iv-text); font: 13px var(--iv-font-sans); outline: none; }
+.menu-search::placeholder { color: var(--iv-text-faint); }
+.menu-list { scrollbar-width: thin; scrollbar-color: var(--iv-border-strong) transparent; padding: 4px; max-height: 296px; overflow-y: auto; overscroll-behavior: contain; }
+.caption { font-size: 11px; font-weight: 500; color: var(--iv-text-faint); padding: 6px 8px 2px; }
+.hair { height: 1px; background: var(--iv-border); margin: 4px 4px; }
+.item { min-height: 28px; display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 4px; cursor: default; }
+.item[data-hl] { background: var(--iv-bg-active); }
+.item .check { width: 14px; height: 14px; flex: none; color: var(--iv-accent); }
+.item .txt { display: flex; flex-direction: column; min-width: 0; }
+.item .label { font: 12px/18px var(--iv-font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .label.sans { font: 13px/18px var(--iv-font-sans); }
+.item .desc { font-size: 11px; line-height: 15px; color: var(--iv-text-faint); }
+.item .hint { margin-left: auto; font-size: 11px; color: var(--iv-text-faint); white-space: nowrap; }
+.menu-foot { display: flex; gap: 12px; padding: 6px 12px; border-top: 1px solid var(--iv-border); font-size: 12px; color: var(--iv-text-faint); }
+.menu-foot b { font-weight: 500; color: var(--iv-text-muted); }
+.no-match { padding: 8px; color: var(--iv-text-faint); font-size: 12px; }
+
+/* Harness-only scenario switch, top right */
+.scenario { position: fixed; top: 12px; right: 16px; display: flex; gap: 2px; padding: 3px; border-radius: 8px; background: rgba(10,10,10,.82); font: 12px -apple-system, sans-serif; z-index: 60; }
+.scenario button { border: 0; background: none; color: rgba(255,255,255,.55); padding: 4px 8px; border-radius: 6px; cursor: pointer; }
+.scenario button[data-on] { background: rgba(255,255,255,.12); color: #fff; }
+
+/* Picker — verbatim spec */
+.proto-picker { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 2147483647; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px; background: rgba(10, 10, 10, 0.82); -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) inset, 0 8px 24px rgba(0, 0, 0, 0.24), 0 2px 6px rgba(0, 0, 0, 0.12); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; line-height: 1; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+.proto-picker-highlight { position: absolute; top: 4px; left: 0; height: 28px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); }
+.proto-picker[data-ready] .proto-picker-highlight { transition: transform 250ms cubic-bezier(0.23, 1, 0.32, 1), width 250ms cubic-bezier(0.23, 1, 0.32, 1); }
+@media (prefers-reduced-motion: reduce) { .proto-picker[data-ready] .proto-picker-highlight { transition: none; } }
+.proto-picker-item { position: relative; display: flex; align-items: center; height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: rgba(255, 255, 255, 0.55); font: inherit; cursor: pointer; transition: color 150ms ease-out, transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+@media (hover: hover) and (pointer: fine) { .proto-picker-item:hover { color: rgba(255, 255, 255, 0.85); } }
+.proto-picker-item:active { transform: scale(0.97); }
+.proto-picker-item:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.4); outline-offset: 2px; }
+.proto-picker-item[data-active] { color: #fff; }
+.proto-picker-divider { width: 1px; height: 16px; margin: 0 4px; background: rgba(255, 255, 255, 0.12); }
+.proto-picker-replay { padding: 0 10px; font-size: 14px; }
+</style>
+</head>
+<body>
+<aside class="sidebar">
+  <div class="proj"><i></i>ivin</div>
+  <div class="tabs"><button class="tab">Sessions</button><button class="tab">Files</button><button class="tab" data-on>Changes<b id="count"></b></button></div>
+  <div class="panel" id="stage"></div>
+</aside>
+<section class="main"><div class="main-top"></div><div class="main-body">feat/onboarding-steps · PR #642 → feat/onboarding-shell</div></section>
+
+<div class="scenario" id="scenario">
+  <button data-s="pr" data-on>PR open</button>
+  <button data-s="nopr">No PR</button>
+  <button data-s="missing">Base not found</button>
+  <button data-s="empty">Nothing committed</button>
+</div>
+
+<nav class="proto-picker" aria-label="Prototype variants">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-active aria-current="true">Heading menu</button>
+  <button class="proto-picker-item">Base field</button>
+  <button class="proto-picker-item">Base chips</button>
+</nav>
+
+<script>
+const ICON = {
+  chev: '<svg class="chev" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 4l4 4-4 4"/></svg>',
+  down: '<svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6l4 4 4-4"/></svg>',
+  check: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3.5 8.5l3 3 6-7"/></svg>',
+  diff: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 2v6M5 5h6M5 13h6"/></svg>',
+  x: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" width="10" height="10"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
+};
+const ORIGIN = ["origin/main", "origin/feat/onboarding-shell", "origin/feat/onboarding-steps", "origin/release/0.1", "origin/fix/cart-badge", "origin/chore/bump-electron"];
+const LOCAL = ["feat/onboarding-shell", "spike/one-plane-layout"];
+const UNCOMMITTED = [
+  ["onboarding.test.tsx", "packages/ui/src/app", "M", "--hue-2", 14, 3],
+  ["onboarding-steps.tsx", "packages/ui/src/app", "U", "--hue-5", null, null],
+];
+const ABOVE = [
+  ["finish-onboarding.ts", "apps/server/src/modules/onboarding/usecases", "A", "--hue-0", 42, 0],
+  ["onboarding.ts", "packages/contracts/src", "M", "--hue-2", 12, 2],
+  ["app.tsx", "packages/ui/src/app", "M", "--hue-2", 26, 2],
+];
+const BELOW = [
+  ["get-onboarding.ts", "apps/server/src/modules/onboarding/usecases", "A", "--hue-0", 31, 0],
+  ["sqlite-onboarding-store.ts", "apps/server/src/modules/onboarding/adapters", "A", "--hue-0", 58, 0],
+  ["migrations.ts", "apps/server/src/shared/adapters", "M", "--hue-2", 7, 0],
+  ["window-layout.test.ts", "apps/desktop/src", "M", "--hue-2", 5, 5],
+];
+
+const state = { scenario: "pr", picked: null, menu: null, query: "", hl: 0 };
+
+const autoBase = () => (state.scenario === "pr" || state.scenario === "empty" ? "origin/feat/onboarding-shell" : state.scenario === "missing" ? "origin/feat/onboarding-shell" : "origin/main");
+const autoWhy = () => (state.scenario === "nopr" ? "origin's default branch" : "PR #642's target");
+// What the list compares with, and the name asked for that the clone lacks.
+function resolved() {
+  const wanted = state.picked ?? autoBase();
+  if (state.scenario === "missing" && wanted === "origin/feat/onboarding-shell") return { base: "origin/main", missing: wanted };
+  return { base: wanted, missing: null };
+}
+function committedFor(base) {
+  if (state.scenario === "empty" && base === "origin/feat/onboarding-shell") return [];
+  if (base === "origin/feat/onboarding-shell" || base === "feat/onboarding-shell") return ABOVE;
+  if (base === "origin/feat/onboarding-steps") return [];
+  if (base === "spike/one-plane-layout") return ABOVE.slice(0, 2);
+  return [...ABOVE, ...BELOW].sort((a, b) => a[0].localeCompare(b[0]));
+}
+
+const row = ([name, folder, s, c, a, d]) => `
+  <div class="row" style="--c: var(${c})">
+    <span class="ficon" data-s="${s}"></span><span class="fname">${name}</span>
+    <span class="ffolder">${folder}</span>
+    <span class="counts">${a === null ? "" : `<span class="a">+${a}</span><span class="d">−${d}</span>`}</span>
+  </div>`;
+const heading = (name, n, end = "") => `
+  <div class="heading">${ICON.chev}<span class="name">${name}</span><span>${n}</span><span class="spacer"></span>${end}</div>`;
+const uncommittedGroup = () => `<div class="group">${heading("Uncommitted", UNCOMMITTED.length)}${UNCOMMITTED.map(row).join("")}</div>`;
+const viewAll = `<button class="btn-secondary">${ICON.diff}View all changes</button>`;
+const missingNote = (missing, base) => `<div class="note"><code>${missing}</code> is not in this clone, so the list compares with <code>${base}</code>. Fetch origin to get it.</div>`;
+
+function setCount(n) { document.getElementById("count").textContent = n; }
+
+/* 1 — Heading menu: the base sits at the end of the Committed heading; the empty sentence carries it too. */
+function vHeading() {
+  const { base, missing } = resolved();
+  const files = committedFor(base);
+  setCount(UNCOMMITTED.length + files.length);
+  const auto = state.picked === null;
+  const trigger = `<button class="ghost-trigger" data-open="menu" ${auto ? "" : "data-picked"} aria-haspopup="menu" aria-expanded="${state.menu !== null}" title="Since the branch left ${base}">${auto && !missing && state.scenario !== "nopr" ? '<span class="pr">PR</span>' : ""}<span>${base}</span>${ICON.down}</button>`;
+  const committed = files.length > 0
+    ? `<div class="group">${heading("Committed", files.length, trigger)}${missing ? missingNote(missing, base) : ""}${files.map(row).join("")}</div>`
+    : `<div class="empty">No committed changes since <button class="inline-trigger" data-open="menu" aria-haspopup="menu">${base}${ICON.down}</button>.</div>${missing ? missingNote(missing, base) : ""}`;
+  return `${viewAll}${uncommittedGroup()}${committed}`;
+}
+
+/* 2 — Base field: a standing "Compared with" field above the groups, whatever they hold. */
+function vField() {
+  const { base, missing } = resolved();
+  const files = committedFor(base);
+  setCount(UNCOMMITTED.length + files.length);
+  const auto = state.picked === null;
+  const why = auto ? (missing ? "" : autoWhy()) : "picked";
+  const field = `
+    <div class="base-row">
+      <label>Commits compared with</label>
+      <button class="field" data-open="menu" aria-haspopup="menu" aria-expanded="${state.menu !== null}">
+        <span class="val">${base}</span><span class="why">${why}</span><span class="spacer"></span>
+        ${auto ? "" : `<span class="reset" data-auto title="Back to automatic">${ICON.x}</span>`}${ICON.down}
+      </button>
+      ${missing ? `<div class="note" style="padding-left:2px"><code>${missing}</code> is not in this clone. Fetch origin to get it.</div>` : ""}
+    </div>`;
+  const committed = files.length > 0
+    ? `<div class="group">${heading("Committed", files.length)}${files.map(row).join("")}</div>`
+    : `<div class="empty">No committed changes since <code>${base}</code>.</div>`;
+  return `${field}${viewAll}${uncommittedGroup()}${committed}`;
+}
+
+/* 3 — Base chips: the automatic base and origin's default branch one click apart, with their counts; Other… opens the list. */
+function vChips() {
+  const { base, missing } = resolved();
+  const files = committedFor(base);
+  setCount(UNCOMMITTED.length + files.length);
+  const autoName = autoBase();
+  const choices = [...new Set([autoName, "origin/main"])];
+  const pickedOther = state.picked !== null && !choices.includes(state.picked);
+  if (pickedOther) choices.push(state.picked);
+  const pressed = (b) => (state.picked ?? autoName) === b;
+  const chip = (b) => {
+    const isAuto = b === autoName;
+    const n = state.scenario === "missing" && b === autoName ? "–" : committedFor(b).length;
+    return `<button class="chip" data-chip="${b}" aria-pressed="${pressed(b)}" title="${isAuto ? autoWhy() : b === "origin/main" ? "origin's default branch" : "picked"}"><span class="lbl">${b.replace(/^origin\//, "")}</span><span class="n">${n}</span></button>`;
+  };
+  const chips = `
+    <div><div class="chips-label">Commits since</div>
+    <div class="chips">${choices.map(chip).join("")}<button class="chip other" data-open="menu" aria-haspopup="menu" aria-expanded="${state.menu !== null}">Other…</button></div>
+    ${missing ? `<div class="note" style="padding-left:2px"><code>${missing}</code> is not in this clone, so the list compares with <code>${base}</code>.</div>` : ""}</div>`;
+  const committed = files.length > 0
+    ? `<div class="group">${heading("Committed", files.length)}${files.map(row).join("")}</div>`
+    : `<div class="empty">No committed changes since <code>${base}</code>.</div>`;
+  return `${viewAll}${uncommittedGroup()}${chips}${committed}`;
+}
+
+const variants = [vHeading, vField, vChips];
+let current = 0;
+
+/* Menu, shared by the three: Automatic, origin's branches, local branches. */
+function menuItems() {
+  const q = state.query.toLowerCase();
+  const auto = { kind: "auto", label: "Automatic", desc: `${autoBase()} · ${autoWhy()}` };
+  const match = (b) => b.toLowerCase().includes(q);
+  const items = [];
+  if (!q || "automatic".includes(q)) items.push(auto);
+  const o = ORIGIN.filter(match), l = LOCAL.filter(match);
+  if (o.length) items.push({ kind: "caption", label: "origin" }, ...o.map((b) => ({ kind: "branch", label: b })));
+  if (l.length) items.push({ kind: "caption", label: "Local" }, ...l.map((b) => ({ kind: "branch", label: b })));
+  return items;
+}
+function renderMenu() {
+  document.querySelector(".menu")?.remove();
+  if (state.menu === null) return;
+  const items = menuItems();
+  const pickable = items.filter((i) => i.kind !== "caption");
+  state.hl = Math.min(state.hl, Math.max(0, pickable.length - 1));
+  let k = -1;
+  const current = state.picked;
+  const html = items.map((i) => {
+    if (i.kind === "caption") return `<div class="caption">${i.label}</div>`;
+    k++;
+    const on = i.kind === "auto" ? current === null : current === i.label;
+    return `<div class="item" role="menuitemradio" aria-checked="${on}" data-k="${k}" ${k === state.hl ? "data-hl" : ""}>
+      <span class="check">${on ? ICON.check : ""}</span>
+      <span class="txt"><span class="label ${i.kind === "auto" ? "sans" : ""}">${i.label}</span>${i.desc ? `<span class="desc">${i.desc}</span>` : ""}</span></div>`;
+  }).join("");
+  const m = document.createElement("div");
+  m.className = "menu"; m.setAttribute("role", "menu");
+  m.innerHTML = `<input class="menu-search" placeholder="Find a branch…" value="${state.query}" />
+    <div class="menu-list">${html || '<div class="no-match">No branch matches.</div>'}</div>
+    <div class="menu-foot"><span><b>↑↓</b> Move</span><span><b>↵</b> Pick</span><span><b>Esc</b> Close</span></div>`;
+  document.body.appendChild(m);
+  const r = state.menu.getBoundingClientRect();
+  const left = Math.min(r.left, innerWidth - 332);
+  m.style.left = left + "px"; m.style.top = r.bottom + 4 + "px";
+  m.style.transformOrigin = `${r.left - left + 8}px 0`;
+  const input = m.querySelector("input");
+  input.focus(); input.setSelectionRange(input.value.length, input.value.length);
+  input.addEventListener("input", () => { state.query = input.value; state.hl = 0; renderMenuList(); });
+  m.addEventListener("mousemove", (e) => { const it = e.target.closest(".item"); if (it && +it.dataset.k !== state.hl) { state.hl = +it.dataset.k; paintHl(); } });
+  m.addEventListener("click", (e) => { const it = e.target.closest(".item"); if (it) pick(+it.dataset.k); });
+}
+const renderMenuList = renderMenu;
+function paintHl() { document.querySelectorAll(".menu .item").forEach((el) => el.toggleAttribute("data-hl", +el.dataset.k === state.hl)); }
+function pick(k) {
+  const it = menuItems().filter((i) => i.kind !== "caption")[k];
+  if (!it) return;
+  state.picked = it.kind === "auto" ? null : it.label;
+  closeMenu();
+}
+function openMenu(el) { state.menu = el; state.query = ""; state.hl = 0; renderMenu(); el.setAttribute("aria-expanded", "true"); }
+function closeMenu() { const t = state.menu; state.menu = null; renderMenu(); draw(); t && document.querySelector(`[data-open]`)?.focus(); }
+
+function draw() { document.getElementById("stage").innerHTML = variants[current](); }
+
+document.getElementById("stage").addEventListener("click", (e) => {
+  if (e.target.closest("[data-auto]")) { e.stopPropagation(); state.picked = null; draw(); return; }
+  const chip = e.target.closest("[data-chip]");
+  if (chip) { state.picked = chip.dataset.chip === autoBase() ? null : chip.dataset.chip; draw(); return; }
+  const opener = e.target.closest("[data-open]");
+  if (opener) { if (state.menu) closeMenu(); else openMenu(opener); }
+});
+document.addEventListener("mousedown", (e) => {
+  if (state.menu && !e.target.closest(".menu") && !e.target.closest("[data-open]")) closeMenu();
+});
+document.getElementById("scenario").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  state.scenario = b.dataset.s; state.picked = null;
+  document.querySelectorAll("#scenario button").forEach((x) => x.toggleAttribute("data-on", x === b));
+  draw();
+});
+
+/* Picker wiring — reference, verbatim behaviour. */
+const stage = document.getElementById("stage");
+const picker = document.querySelector(".proto-picker");
+const highlight = picker.querySelector(".proto-picker-highlight");
+const items = [...picker.querySelectorAll(".proto-picker-item:not(.proto-picker-replay)")];
+function moveHighlight() { const el = items[current]; highlight.style.width = el.offsetWidth + "px"; highlight.style.transform = `translateX(${el.offsetLeft}px)`; }
+function mount(i) { stage.innerHTML = ""; requestAnimationFrame(() => { stage.innerHTML = variants[i](); }); }
+function setActive(i) {
+  if (i < 0 || i >= variants.length) return;
+  current = i;
+  if (state.menu) { state.menu = null; renderMenu(); }
+  items.forEach((el, j) => { el.toggleAttribute("data-active", j === i); if (j === i) el.setAttribute("aria-current", "true"); else el.removeAttribute("aria-current"); });
+  moveHighlight();
+  const url = new URL(location); url.searchParams.set("v", i + 1); history.replaceState(null, "", url);
+  mount(i);
+}
+items.forEach((el, i) => el.addEventListener("click", () => setActive(i)));
+window.addEventListener("resize", moveHighlight);
+document.addEventListener("keydown", (e) => {
+  if (state.menu) {
+    const n = menuItems().filter((i) => i.kind !== "caption").length;
+    if (e.key === "Escape") { e.preventDefault(); closeMenu(); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); state.hl = (state.hl + 1) % n; paintHl(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); state.hl = (state.hl - 1 + n) % n; paintHl(); }
+    else if (e.key === "Enter") { e.preventDefault(); pick(state.hl); }
+    return;
+  }
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const num = parseInt(e.key, 10);
+  if (num >= 1 && num <= variants.length) setActive(num - 1);
+  else if (e.key === "ArrowRight") setActive((current + 1) % variants.length);
+  else if (e.key === "ArrowLeft") setActive((current - 1 + variants.length) % variants.length);
+});
+const requested = parseInt(new URLSearchParams(location.search).get("v"), 10);
+setActive(requested >= 1 && requested <= variants.length ? requested - 1 : 0);
+requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute("data-ready", "")));
+</script>
+</body>
+</html>
