@@ -1,0 +1,348 @@
+body {
+  margin: 0;
+}
+
+.proto-stage {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: var(--iv-bg);
+  color: var(--iv-text-prose);
+  font-family: var(--iv-font-sans);
+  font-size: 14px;
+  line-height: 24px;
+}
+
+.proto-icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.proto-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+}
+
+.proto-column {
+  width: min(var(--iv-content-width, 720px), calc(100% - 48px));
+  margin: 0 auto;
+}
+
+.proto-transcript {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow-y: auto;
+  padding: var(--iv-space-6) 0 var(--iv-space-4);
+}
+
+.proto-transcript .proto-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-4);
+}
+
+.proto-bubble {
+  align-self: flex-end;
+  max-width: 80%;
+  padding: 10px var(--iv-space-3);
+  border-radius: var(--iv-radius-card) var(--iv-radius-card) var(--iv-radius-sm)
+    var(--iv-radius-card);
+  background: var(--iv-bubble);
+  color: var(--iv-text);
+}
+
+.proto-answer {
+  margin: 0;
+}
+
+.proto-answer code {
+  padding: 1px 4px;
+  border-radius: var(--iv-radius-sm);
+  background: var(--iv-bg-subtle);
+  font-family: var(--iv-font-mono);
+  font-size: 12.5px;
+}
+
+.proto-working {
+  margin: 0;
+  color: var(--iv-text-faint);
+}
+
+.proto-dock {
+  padding-bottom: 96px;
+}
+
+.proto-composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-2);
+  padding: var(--iv-space-2);
+  border: 1px solid var(--iv-border-strong);
+  border-radius: var(--iv-radius-lg);
+  background: var(--iv-bg-raised);
+  transition: border-color var(--iv-duration-fast) ease-out;
+}
+
+.proto-composer:focus-within {
+  border-color: var(--iv-field-focus-border);
+}
+
+.proto-editor {
+  position: relative;
+}
+
+.proto-field {
+  min-height: calc(2 * var(--iv-text-md-lh) + 2 * var(--iv-space-1));
+  max-height: 240px;
+  padding: var(--iv-space-1) var(--iv-space-2);
+  overflow-y: auto;
+  color: var(--iv-text);
+  font-size: var(--iv-text-md);
+  line-height: var(--iv-text-md-lh);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  outline: none;
+}
+
+.proto-placeholder {
+  position: absolute;
+  top: var(--iv-space-1);
+  right: var(--iv-space-2);
+  left: var(--iv-space-2);
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-md);
+  line-height: var(--iv-text-md-lh);
+  pointer-events: none;
+}
+
+.proto-footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.proto-runoptions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--iv-radius-sm);
+  background: transparent;
+  color: var(--iv-text-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: var(--iv-weight-medium);
+}
+
+.proto-harness {
+  color: #d97757;
+  font-size: 14px;
+}
+
+.proto-send {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--iv-radius-md);
+  background: var(--iv-accent);
+  color: var(--iv-accent-contrast);
+  cursor: pointer;
+}
+
+.proto-send:disabled {
+  opacity: var(--iv-opacity-disabled);
+  cursor: default;
+}
+
+.proto-send--stop {
+  border: 1px solid var(--iv-border-strong);
+  background: var(--iv-bg-subtle);
+  color: var(--iv-text);
+}
+
+.proto-status {
+  padding: var(--iv-space-1) var(--iv-space-2) 0;
+  color: var(--iv-text-faint);
+  font-size: 12px;
+  text-align: right;
+}
+
+.proto-key {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--iv-border-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--iv-radius-sm);
+  color: var(--iv-text-muted);
+  font-family: var(--iv-font-sans);
+  font-size: 11px;
+  font-weight: var(--iv-weight-medium);
+  line-height: 1;
+}
+
+/* Every in-field suggestion fades in; each variant adds its own motion on top. */
+.proto-enter {
+  display: block;
+  animation: proto-fade 200ms var(--iv-ease-out) both;
+}
+
+@keyframes proto-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* 1. Ghost: one step stronger than the placeholder, and a key cap. */
+.proto-ghost-suggestion {
+  color: var(--iv-text-muted);
+}
+
+.proto-ghost-suggestion .proto-key {
+  margin-left: var(--iv-space-2);
+  vertical-align: 1px;
+}
+
+/* 2. Marked: the agent's mark leads, the hint sits at the line's end. */
+.proto-marked {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+}
+
+.proto-marked__mark {
+  display: inline-flex;
+  color: var(--iv-accent);
+  animation: proto-pop 260ms var(--iv-ease-out) both;
+}
+
+@keyframes proto-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.5) rotate(-30deg);
+  }
+}
+
+.proto-marked__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--iv-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.proto-marked__hint {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--iv-text-faint);
+  font-size: 12px;
+}
+
+/* 3. Chip: a separate object above the field, in the colour of the user's own messages. */
+.proto-above {
+  display: flex;
+  animation: proto-rise 220ms var(--iv-ease-out) both;
+}
+
+@keyframes proto-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+
+.proto-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+  max-width: 100%;
+  height: 28px;
+  padding: 0 6px 0 10px;
+  border: 0;
+  border-radius: var(--iv-radius-pill);
+  background: var(--iv-bubble);
+  color: var(--iv-text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    background-color var(--iv-duration-fast) ease-out,
+    transform 160ms var(--iv-ease-out);
+  transform-origin: left center;
+}
+
+.proto-chip > .proto-icon {
+  color: var(--iv-accent);
+}
+
+.proto-chip__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .proto-chip:hover {
+    background: color-mix(in srgb, var(--iv-accent) 22%, var(--iv-bg-raised));
+  }
+}
+
+.proto-chip:active {
+  transform: scale(0.97);
+}
+
+/* 4. Accent: the colour says it comes from the agent; the text writes itself in. */
+.proto-accent {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+  max-width: 100%;
+}
+
+.proto-accent__text {
+  overflow: hidden;
+  color: color-mix(in srgb, var(--iv-accent) 85%, var(--iv-text-faint));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: proto-type 360ms var(--iv-ease-out) both;
+}
+
+@keyframes proto-type {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+.proto-accent .proto-key {
+  border-color: color-mix(in srgb, var(--iv-accent) 40%, transparent);
+  background: color-mix(in srgb, var(--iv-accent) 12%, transparent);
+  color: var(--iv-accent);
+  animation: proto-fade 200ms var(--iv-ease-out) 240ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .proto-marked__mark,
+  .proto-accent__text {
+    animation-name: proto-fade;
+  }
+
+  .proto-above {
+    animation-name: proto-fade;
+  }
+}
