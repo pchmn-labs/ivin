@@ -17,10 +17,17 @@ const ARGS = [
   "stdio",
 ]
 
+// `messageId`: the last assistant line the resumed conversation keeps; `dropsTurn`: the prompt it discards.
+export interface ResumeAt {
+  readonly messageId: string
+  readonly dropsTurn: string
+}
+
 export const claudeArgs = (
   { model, effort, permissionMode }: RunOptions,
   providerSessionId: string | null,
   extraDirectories: readonly string[] = [],
+  resumeAt: ResumeAt | null = null,
 ) => [
   ...ARGS,
   "--model",
@@ -31,4 +38,7 @@ export const claudeArgs = (
   permissionMode,
   ...extraDirectories.flatMap((directory) => ["--add-dir", directory]),
   ...(providerSessionId === null ? [] : ["--resume", providerSessionId]),
+  ...(providerSessionId === null || resumeAt === null
+    ? []
+    : ["--resume-session-at", resumeAt.messageId, "--resume-drops-turn", resumeAt.dropsTurn]),
 ]

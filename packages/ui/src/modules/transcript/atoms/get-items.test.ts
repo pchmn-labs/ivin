@@ -87,3 +87,28 @@ test("a feed that fails marks the transcript failed, and refreshing it loads the
     expect(registry.get(transcript.view)).toMatchObject({ failed: false, loaded: true }),
   )
 })
+
+test("a truncate removes the items from its position on, the streamed ones and their pending text included", async () => {
+  const { registry, server, transcript } = await setup()
+  const message = (id: string, position: number): TranscriptItem => ({
+    id,
+    sessionId: "s1",
+    position,
+    at: 0,
+    type: "message",
+    role: "user",
+    text: id,
+    images: [],
+    steer: false,
+  })
+  server.pushChange({ type: "upsert", item: message("kept", 0) })
+  server.pushChange({ type: "upsert", item: message("prompt", 1) })
+  server.pushChange(delta("streamed", "Hel", 2))
+  await vi.waitFor(() => expect(registry.get(transcript.list.ids)).toHaveLength(3))
+
+  server.pushChange(delta("streamed", "lo", 2))
+  server.pushChange({ type: "truncate", sessionId: "s1", position: 1 })
+  server.pushChange(delta("after", "next", 3))
+  await vi.waitFor(() => expect(registry.get(transcript.list.ids)).toContain("after"))
+  expect(registry.get(transcript.list.ids)).toEqual(["kept", "after"])
+})

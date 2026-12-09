@@ -171,6 +171,30 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
             .get(sessionId) as { sequence: number | null }
           return row.sequence ?? 0
         }),
+      dropTurn: (sessionId, messageId) =>
+        Effect.sync(() => {
+          const row = db
+            .prepare(
+              `SELECT sequence FROM transcript_events
+               WHERE session_id = ? AND id = ? AND type = 'user_message'`,
+            )
+            .get(sessionId, messageId) as { sequence: number } | undefined
+          if (row === undefined) return null
+          inTransaction(db, () => {
+            db.prepare(
+              `DELETE FROM transcript_events
+               WHERE session_id = ? AND sequence >= ? AND type <> 'context'`,
+            ).run(sessionId, row.sequence)
+            db.prepare("DELETE FROM transcript_items WHERE session_id = ? AND position >= ?").run(
+              sessionId,
+              row.sequence,
+            )
+            db.prepare(
+              "UPDATE transcript_item_states SET open_message_id = NULL WHERE session_id = ?",
+            ).run(sessionId)
+          })
+          return row.sequence
+        }),
       userMessages: (sessionId) =>
         decoding((report) =>
           readEvents(report, sessionId, "user_message").filter(

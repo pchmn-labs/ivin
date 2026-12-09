@@ -3,7 +3,16 @@ import type { ScriptedElement, ScriptedOptions } from "@ivin/harness"
 import { Deferred, type Duration, Effect, Fiber } from "effect"
 import { TestClock } from "effect/testing"
 import { expect, test } from "vitest"
-import { idle, running, said, send, typesOf, untilClosed, untilSession } from "./test-scripts.ts"
+import {
+  calledTool,
+  idle,
+  running,
+  said,
+  send,
+  typesOf,
+  untilClosed,
+  untilSession,
+} from "./test-scripts.ts"
 import {
   makeClient,
   newDatabase,
@@ -16,7 +25,7 @@ import { layerServicesWith } from "./handlers.ts"
 import { until } from "./test-waits.ts"
 
 const turn: ScriptedElement[] = [running, said("hi"), idle]
-const working: ScriptedElement[] = [running, said("working")]
+const working: ScriptedElement[] = [running, said("working"), calledTool]
 
 const serverOptions = (
   db: DatabaseSync,

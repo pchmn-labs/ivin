@@ -1190,6 +1190,13 @@ export const makeFakeServer = (
       }),
     "session.interrupt": ({ sessionId }: { sessionId: string }) =>
       Effect.sync(() => {
+        const waiting = sessions.get(sessionId)!
+        if (waiting.pendingMessages.length > 0)
+          return saveSession({
+            ...waiting,
+            pendingMessages: [],
+            unreadMessages: [...waiting.unreadMessages, ...waiting.pendingMessages],
+          })
         const items = itemsOf(sessionId)
         publish({
           id: `interruption-${nextId++}`,

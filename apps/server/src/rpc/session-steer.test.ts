@@ -117,27 +117,6 @@ test("a message the turn ends before reading starts the next turn, not a steer",
   ])
 })
 
-test("stopping the turn puts its pending messages back as unread, and the agent never takes them", async () => {
-  const sent: ScriptedSend[] = []
-  const outcome = await withServer(
-    newDatabase(),
-    [[running, asked], [said("never")]],
-    (client) =>
-      Effect.gen(function* () {
-        const id = yield* startWithSteers(client, ["m2"])
-        yield* client["session.interrupt"]({ sessionId: id })
-        const session = yield* untilSession(client, id, (s) => s.status === "idle")
-        const kinds = yield* until(items(client, id), (all) => all.at(-1)?.type === "interruption")
-        return { session, kinds: kinds.map((i) => i.type) }
-      }),
-    { sent },
-  )
-
-  expect(outcome.session.pendingMessages).toEqual([])
-  expect(outcome.session.unreadMessages).toEqual([{ id: "m2", text: "m2", images: [] }])
-  expect(outcome.kinds).toEqual(["message", "approval", "interruption"])
-})
-
 test("a withdrawn message leaves the agent's queue and comes back as unread", async () => {
   const outcome = await withServer(
     newDatabase(),

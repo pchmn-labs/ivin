@@ -27,6 +27,9 @@ export class SessionStore extends Context.Service<
     readonly replaceMessageTitle: (id: string, title: string) => Effect.Effect<boolean>
     readonly providerSessionId: (id: string) => Effect.Effect<string | null>
     readonly setProviderSessionId: (id: string, providerSessionId: string) => Effect.Effect<void>
+    // The prompt whose turn was dropped, until the agent's conversation goes on without it.
+    readonly droppedTurn: (id: string) => Effect.Effect<string | null>
+    readonly setDroppedTurn: (id: string, messageId: string | null) => Effect.Effect<void>
     readonly setRunOptions: (
       id: string,
       options: RunOptions,
@@ -50,6 +53,7 @@ export class SessionStore extends Context.Service<
     readonly pendingMessages: (id: string) => Effect.Effect<readonly PendingMessage[]>
     readonly markPendingUnread: (id: string) => Effect.Effect<void>
     readonly markPendingMessageUnread: (id: string, messageId: string) => Effect.Effect<void>
+    readonly addUnreadMessage: (id: string, message: PendingMessage) => Effect.Effect<void>
     readonly clearUnreadMessages: (id: string) => Effect.Effect<void>
     readonly setPromptSuggestion: (id: string, text: string | null) => Effect.Effect<void>
     readonly setWorkingFolder: (

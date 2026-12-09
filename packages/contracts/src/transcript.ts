@@ -528,6 +528,12 @@ export const TranscriptItemChange = Schema.Union([
     kind: Schema.Literals(["message", "thinking"]),
     text: Schema.String,
   }),
+  // Every item at `position` or after it is gone, the streamed ones included.
+  Schema.Struct({
+    type: Schema.Literal("truncate"),
+    sessionId: Schema.String,
+    position: Schema.Int,
+  }),
 ])
 export type TranscriptItemChange = typeof TranscriptItemChange.Type
 export type TranscriptDelta = Extract<TranscriptItemChange, { type: "delta" }>

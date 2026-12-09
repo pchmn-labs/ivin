@@ -46,6 +46,7 @@ function PendingSheet({ session }: { session: Session }) {
   const pending = session.pendingMessages
   useCommandHandler("session.sendNow", sendNow, pending.length > 0)
   const sendNowHint = useKeyHint("Stops this turn and sends your messages", "session.sendNow")
+  const interruptHint = useKeyHint("Interrupt", "session.interrupt")
   if (pending.length === 0) return null
   return (
     <>
@@ -56,7 +57,7 @@ function PendingSheet({ session }: { session: Session }) {
             ? "Sent to the agent"
             : `${pending.length} messages sent to the agent`
         }
-        note={`Read once the agent's current tool call or turn ends. Stop puts ${pending.length === 1 ? "it" : "them"} back here.`}
+        note={`Read once the agent's current tool call or turn ends. ${interruptHint} puts ${pending.length === 1 ? "it" : "them"} back here.`}
         actions={
           <Tooltip content={sendNowHint}>
             <Button variant="ghost" size="sm" onClick={sendNow}>

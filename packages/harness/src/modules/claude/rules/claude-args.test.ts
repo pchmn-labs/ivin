@@ -48,3 +48,15 @@ test("a listed model set without sonnet starts on its first model", () => {
   const [opus] = FALLBACK_MODELS
   expect(claudeRunOptions([opus!]).model.default).toBe("opus")
 })
+
+test("a resume that drops a turn names the line it resumes at and the prompt it drops", () => {
+  const args = claudeArgs(options, "abc", [], { messageId: "r1", dropsTurn: "p2" })
+  expect(args.slice(-6)).toEqual([
+    "--resume",
+    "abc",
+    "--resume-session-at",
+    "r1",
+    "--resume-drops-turn",
+    "p2",
+  ])
+})

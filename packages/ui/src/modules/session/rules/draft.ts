@@ -63,7 +63,7 @@ export const withUnreadMessages = (
   })
   const unread = texts.join("\n\n")
   return {
-    text: draft.text === "" ? unread : `${draft.text}\n\n${unread}`,
+    text: draft.text === "" ? unread : `${unread}\n\n${draft.text}`,
     images: [...draft.images, ...added],
   }
 }
