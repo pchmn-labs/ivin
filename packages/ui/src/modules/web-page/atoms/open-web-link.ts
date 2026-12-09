@@ -11,7 +11,7 @@ import { subViewKey } from "../../tab/rules/sub-views.ts"
 import { runOpenView } from "../../view/atoms/open-view.ts"
 import { dialogViewOf, sheetViewsOf } from "../../view/atoms/overlay-views.ts"
 import { declaredViewsAtom } from "../../view/atoms/registered-views.ts"
-import { liveKey, viewLivesAtom } from "../../view/atoms/view-lives.ts"
+import { liveKey, viewAddressesAtom } from "../../view/atoms/view-lives.ts"
 import {
   BROWSER_PLUGIN,
   BROWSER_VIEW,
@@ -67,10 +67,10 @@ const shownPages = (registry: AtomRegistry.AtomRegistry, sessionId: string): Arr
     ...registry.get(sheetViewsOf(sessionId, workingFolder)).views,
     ...(dialog === null ? [] : [dialog]),
   ]
-  const lives = registry.get(viewLivesAtom)
-  // A session off screen publishes no address, and its views' opening one may be stale.
+  const addresses = registry.get(viewAddressesAtom)
+  // A view not shown since the window loaded has no known address, and its opening one may be stale.
   return views.flatMap((view) => {
-    const address = lives.get(liveKey(sessionId, subViewKey(view)))?.live.url
+    const address = addresses.get(liveKey(sessionId, subViewKey(view)))
     return view.view === BROWSER_VIEW && address !== undefined
       ? [{ params: view.params, address }]
       : []

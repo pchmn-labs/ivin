@@ -17,3 +17,7 @@ export const liveKey = (owner: string, viewKey: string) => `${owner}\n${viewKey}
 // Never a session id, which has no line break.
 export const pageOwner = (projectPath: string) => `page\n${projectPath}`
 export const WINDOW_OWNER = "window\n"
+
+export const viewAddressesAtom = Atom.make<ReadonlyMap<string, string>>(new Map()).pipe(
+  Atom.keepAlive,
+)
