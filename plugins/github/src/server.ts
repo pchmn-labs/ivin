@@ -720,7 +720,11 @@ export const activate = defineServer(async (ctx: ServerContext) => {
     try {
       result = await ctx.exec("gh", ["auth", "status"])
     } catch (error) {
-      return { error: failureMessage(classifyGhFailure({ rejected: String(error) })) }
+      const failure = classifyGhFailure({ rejected: String(error) })
+      return {
+        error: failureMessage(failure),
+        ...(failure.kind === "missing" && { missing: true }),
+      }
     }
     const output = `${result.stdout}\n${result.stderr}`
     const accounts = parseAuthStatus(output)

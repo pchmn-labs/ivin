@@ -124,6 +124,10 @@ _Avoid_: extension, add-on
 **Quarantine**:
 The state of a user or project plugin whose server half runs alone in a worker of its own, so that a plugin that blocks stalls no other. A plugin enters it when its files change or when it blocks or stops the shared worker, and leaves it after 10 minutes with no change and no block. One that blocks its quarantine worker is disabled.
 
+**Onboarding**:
+The steps ivin shows on a first launch, before any project was opened: the agent it found, the plugins' checks, three settings, then opening a project. Finished or skipped once, it shows again only through the Show onboarding command.
+_Avoid_: setup wizard, welcome screen
+
 **Slot**:
 A named place in the UI where plugins render their components, such as a session's badges.
 

@@ -473,6 +473,7 @@ test("a plugin's own settings.section replaces the generated one", async () => {
       replaces: undefined,
       tool: undefined,
       title: undefined,
+      description: undefined,
       badge: undefined,
     },
   ])

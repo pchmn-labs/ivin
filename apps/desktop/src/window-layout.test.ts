@@ -1,11 +1,11 @@
 import { expect, test } from "vitest"
 import { windowLayoutFrom } from "./window-layout.ts"
 
-test("the window opens on the layout the settings file names, else on Two panels", () => {
-  expect(windowLayoutFrom('{\n  // edge to edge\n  "window": { "layout": "plane", },\n}')).toBe(
-    "plane",
+test("the window opens on the layout the settings file names, else on One plane", () => {
+  expect(windowLayoutFrom('{\n  // two cards\n  "window": { "layout": "panels", },\n}')).toBe(
+    "panels",
   )
-  expect(windowLayoutFrom('{ "window": { "layout": "panels" } }')).toBe("panels")
+  expect(windowLayoutFrom('{ "window": { "layout": "plane" } }')).toBe("plane")
   for (const file of [
     null,
     "{ nope",
@@ -14,6 +14,6 @@ test("the window opens on the layout the settings file names, else on Two panels
     '{ "window": 3 }',
     '{ "window": { "layout": "x" } }',
   ]) {
-    expect(windowLayoutFrom(file)).toBe("panels")
+    expect(windowLayoutFrom(file)).toBe("plane")
   }
 })

@@ -17,6 +17,7 @@ import {
   ReviewCommentNotFound,
 } from "@ivin/contracts/review-comment"
 import type { ShellCommandNotOurs, ShellFoldersRefused, ShellInstall } from "@ivin/contracts/cli"
+import type { HarnessProgram } from "@ivin/contracts/server"
 import {
   EntryNotChanged,
   FileChangedOnDisk,
@@ -261,6 +262,7 @@ export interface FakeServer {
   // Streams the user's settings to `setting.watch`, as after a change to the file.
   readonly setUserSettings: (state: UserSettings) => void
   readonly shell: FakeShell
+  readonly onboarding: FakeOnboarding
   readonly terminals: FakeTerminals
   readonly languageServer: FakeLanguageServer
 }
@@ -309,6 +311,14 @@ export type FakeFile =
   | { readonly kind: "text"; readonly text: string }
   | Exclude<FileContent, { kind: "text" }>
   | "unreadable"
+
+export interface FakeOnboarding {
+  // What `onboarding.get` answers; false by default, so a test sees the app as after its first launch.
+  due: boolean
+  finishCalls: number
+  // What `server.checkHarness` finds.
+  program: HarnessProgram | null
+}
 
 export interface FakeShell {
   // What `cli.getShellInstall` returns.
@@ -399,6 +409,11 @@ export const makeFakeServer = (
   const keybindingChanges = Effect.runSync(PubSub.unbounded<UserKeybindings>())
   let userSettings: UserSettings = { settings: defaultSettings, problem: null }
   const settingChanges = Effect.runSync(PubSub.unbounded<UserSettings>())
+  const onboarding: FakeOnboarding = {
+    due: false,
+    finishCalls: 0,
+    program: { name: "claude", path: "/usr/local/bin/claude", install: "npm i -g claude" },
+  }
   const shell: FakeShell = {
     installed: null,
     nextInstall: { folder: "/usr/local/bin", path: "/usr/local/bin/ivin", onPath: true },
@@ -774,6 +789,13 @@ export const makeFakeServer = (
         harness: { id: harness, program: null },
         skills: [],
       })),
+    "server.checkHarness": () => Effect.sync(() => ({ id: harness, program: onboarding.program })),
+    "onboarding.get": () => Effect.sync(() => ({ due: onboarding.due })),
+    "onboarding.finish": () =>
+      Effect.sync(() => {
+        onboarding.finishCalls++
+        onboarding.due = false
+      }),
     "log.writeError": (report: ErrorReport) => Effect.sync(() => void errorReports.push(report)),
     "plugin.list": () =>
       Stream.unwrap(
@@ -2387,6 +2409,7 @@ export const makeFakeServer = (
       return { release: () => settle(true), fail: () => settle(false) }
     },
     shell,
+    onboarding,
     folders,
     listedFolders,
     gitStatus,

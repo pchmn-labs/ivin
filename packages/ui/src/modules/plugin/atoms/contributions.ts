@@ -20,6 +20,7 @@ export interface Contribution {
   readonly replaces: string | undefined
   readonly tool: string | undefined
   readonly title: string | undefined
+  readonly description: string | undefined
   readonly badge: unknown
 }
 

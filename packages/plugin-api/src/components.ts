@@ -271,6 +271,20 @@ export interface StatusMarkProps {
   readonly showLabel?: boolean
 }
 
+// One thing the app needs, as the onboarding checks it: found, missing with the command that
+// installs it, or a check that failed.
+export interface SetupCheckProps {
+  readonly name: string
+  // A 16px icon or mark.
+  readonly mark: ReactNode
+  readonly state: "checking" | "ready" | "missing" | "failed"
+  // What was found when ready, such as a path; what is wrong otherwise.
+  readonly detail: string
+  // The shell command that fixes a missing one.
+  readonly fix?: string
+  readonly onCheck: () => void
+}
+
 export interface MeterProps {
   readonly label: string
   // 0 to 100.
@@ -1071,6 +1085,7 @@ export interface HostComponents {
   readonly Disclosure: ComponentType<DisclosureProps>
   readonly CodeBlock: ComponentType<CodeBlockProps>
   readonly StatusMark: ComponentType<StatusMarkProps>
+  readonly SetupCheck: ComponentType<SetupCheckProps>
   readonly MeterCard: ComponentType<MeterCardProps>
   readonly Markdown: ComponentType<MarkdownProps>
   readonly FilePath: ComponentType<FilePathProps>
@@ -1141,6 +1156,7 @@ export const Block = hostComponent((c) => c.Block)
 export const Disclosure = hostComponent((c) => c.Disclosure)
 export const CodeBlock = hostComponent((c) => c.CodeBlock)
 export const StatusMark = hostComponent((c) => c.StatusMark)
+export const SetupCheck = hostComponent((c) => c.SetupCheck)
 export const MeterCard = hostComponent((c) => c.MeterCard)
 export const Markdown = hostComponent((c) => c.Markdown)
 export const FilePath = hostComponent((c) => c.FilePath)

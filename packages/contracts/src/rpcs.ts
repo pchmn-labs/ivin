@@ -5,6 +5,7 @@ import { FileRpcs } from "./file.ts"
 import { KeybindingRpcs } from "./keybinding.ts"
 import { LanguageServerRpcs } from "./language-server.ts"
 import { LogRpcs } from "./log.ts"
+import { OnboardingRpcs } from "./onboarding.ts"
 import { PluginRpcs } from "./plugin.ts"
 import { ProjectRpcs } from "./project.ts"
 import { ReviewCommentRpcs } from "./review-comment.ts"
@@ -23,6 +24,7 @@ export const Rpcs = ServerRpcs.merge(
   KeybindingRpcs,
   LanguageServerRpcs,
   LogRpcs,
+  OnboardingRpcs,
   PluginRpcs,
   ProjectRpcs,
   ReviewCommentRpcs,

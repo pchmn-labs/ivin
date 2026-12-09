@@ -17,6 +17,7 @@ import { Steps } from "../core/components/steps/steps.tsx"
 import { Stack } from "../core/components/stack/stack.tsx"
 import { MeterCard } from "../core/components/meter-card/meter-card.tsx"
 import { StatusMark } from "../core/components/status-mark/status-mark.tsx"
+import { SetupCheck } from "../core/components/setup-check/setup-check.tsx"
 import { Text } from "../core/components/text/text.tsx"
 import { Tooltip } from "../core/components/tooltip/tooltip.tsx"
 import { Tree } from "../core/components/tree/tree.tsx"
@@ -76,6 +77,7 @@ export const hostComponents = {
   Disclosure,
   CodeBlock,
   StatusMark,
+  SetupCheck,
   MeterCard,
   Markdown: SessionMarkdown,
   FilePath,

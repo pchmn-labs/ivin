@@ -11,7 +11,7 @@ export const Settings = Schema.Struct({
     newSessionFolder: Schema.Literals(["checkout", "newWorktree"]),
   }),
   files: Schema.Struct({ folderIcons: Schema.Boolean }),
-  window: Schema.Struct({ layout: Schema.Literals(["panels", "plane"]) }),
+  window: Schema.Struct({ layout: Schema.Literals(["plane", "panels"]) }),
   sidebar: Schema.Struct({ layout: Schema.Literals(["rail", "strip"]) }),
   transcript: Schema.Struct({
     stepLine: Schema.Literals(["onHover", "always"]),
@@ -28,7 +28,7 @@ export const defaultSettings: Settings = {
   tabs: { stopAgentOnClose: true, newTabPosition: "end" },
   worktrees: { removeOnTabClose: true, newSessionFolder: "checkout" },
   files: { folderIcons: true },
-  window: { layout: "panels" },
+  window: { layout: "plane" },
   sidebar: { layout: "strip" },
   transcript: { stepLine: "onHover", messageActions: "inline" },
   agents: { stopWhenIdleMinutes: 10 },
@@ -136,8 +136,8 @@ export const settingSections: ReadonlyArray<SettingSection> = [
         description:
           "Two panels sets the sidebar and the session area apart as two cards on a darker ground. One plane joins them edge to edge, with the tab bar level with the sidebar's top row.",
         choices: choicesOf(Settings.fields.window.fields.layout, {
-          panels: "Two panels",
           plane: "One plane",
+          panels: "Two panels",
         }),
       },
       {

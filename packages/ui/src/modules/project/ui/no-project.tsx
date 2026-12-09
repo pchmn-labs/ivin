@@ -6,11 +6,14 @@ import { Stack } from "../../../core/components/stack/stack.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
 import { projectsAtom } from "../atoms/list-projects.ts"
 import { openFolderFailureAtom } from "../atoms/open-folder-failure.ts"
+import { onboardingPendingAtom } from "../../onboarding/atoms/onboarding.ts"
 import { useOpenFolder } from "../hooks/use-open-folder.ts"
 import "./no-project.css"
 
 export function NoProject() {
   const status = useAtomValue(projectsAtom.status)
+  const onboardingPending = useAtomValue(onboardingPendingAtom)
+  const loading = AsyncResult.isInitial(status) || onboardingPending
   const { openFolder } = useOpenFolder()
   const retry = useAtomRefresh(projectsAtom.status)
   return (
@@ -18,11 +21,9 @@ export function NoProject() {
       {AsyncResult.isFailure(status) ? (
         <ErrorMessage message="The projects could not be loaded." onRetry={retry} />
       ) : (
-        <Text tone="muted">
-          {AsyncResult.isInitial(status) ? "Loading the projects…" : "No project open"}
-        </Text>
+        <Text tone="muted">{loading ? "Loading the projects…" : "No project open"}</Text>
       )}
-      {AsyncResult.isSuccess(status) && (
+      {AsyncResult.isSuccess(status) && !loading && (
         <Button variant="primary" icon="folder-open" onClick={openFolder}>
           Open folder…
         </Button>

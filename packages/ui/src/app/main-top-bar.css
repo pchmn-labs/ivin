@@ -25,3 +25,9 @@
   /* Narrower than the top gap: beside the sidebar's hairline, an equal gap looks wider. */
   padding-left: calc((var(--iv-tab-row-height) - var(--iv-tab-height)) / 2 - 2px);
 }
+
+.iv-main-top-bar__end {
+  display: flex;
+  margin-left: auto;
+  -webkit-app-region: no-drag;
+}

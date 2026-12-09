@@ -97,6 +97,7 @@ export const activatePlugin = (
             replaces: options?.replaces,
             tool: options?.tool,
             title: options?.title,
+            description: options?.description,
             badge: options?.badge,
           },
         ])

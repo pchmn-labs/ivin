@@ -53,6 +53,7 @@ export const layerSqliteProjectStore = Layer.effect(ProjectStore)(
         Effect.sync(
           () => db.prepare("SELECT 1 FROM projects WHERE path = ?").get(path) !== undefined,
         ),
+      anyKnown: Effect.sync(() => db.prepare("SELECT 1 FROM projects LIMIT 1").get() !== undefined),
       listOpen: Effect.sync(() => {
         const rows = db
           .prepare(

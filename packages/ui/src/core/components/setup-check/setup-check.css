@@ -1,0 +1,62 @@
+.iv-setup-check {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-4);
+}
+
+.iv-setup-check__card {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-3);
+  padding: var(--iv-space-3);
+  border: 1px solid var(--iv-border);
+  border-radius: var(--iv-radius-lg);
+  background: var(--iv-bg-card);
+}
+
+.iv-setup-check__card[data-state="missing"] {
+  border-style: dashed;
+  border-color: var(--iv-attention-outline);
+}
+
+.iv-setup-check__mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--iv-radius-md);
+  background: var(--iv-bg-raised);
+  color: var(--iv-text);
+}
+
+.iv-setup-check__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.iv-setup-check__state {
+  display: flex;
+  flex: none;
+  color: var(--iv-text-faint);
+}
+
+.iv-setup-check__state[data-state="ready"] {
+  color: var(--iv-accent);
+}
+
+.iv-setup-check__state[data-state="missing"] {
+  color: var(--iv-attention);
+}
+
+.iv-setup-check__state[data-state="failed"] {
+  color: var(--iv-danger);
+}
+
+.iv-setup-check__fix {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-2);
+}

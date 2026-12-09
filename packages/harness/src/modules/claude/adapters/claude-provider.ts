@@ -158,7 +158,11 @@ export const layerClaudeWith = (
     return HarnessProvider.of({
       id: "claude",
       runOptions: listedRunOptions(listTimeout),
-      program: Effect.sync(() => ({ name: "claude", path: findOnPath("claude") })),
+      program: Effect.sync(() => ({
+        name: "claude",
+        path: findOnPath("claude"),
+        install: "npm install -g @anthropic-ai/claude-code",
+      })),
       skillsFolder: claudeSkillsFolder(process.env, homedir()),
       completeText: (prompt) => completeTextWithClaude(prompt, COMPLETE_TEXT_TIMEOUT),
       listCommands: commands.list,

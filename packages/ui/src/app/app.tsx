@@ -56,9 +56,17 @@ import { settingsAtom } from "../modules/setting/atoms/settings.ts"
 import { useApplyWindowLayout } from "../modules/setting/hooks/use-window-layout.ts"
 import "./app.css"
 import { useWebLinks } from "../modules/web-page/hooks/use-web-links.ts"
+import {
+  onboardingRequestedAtom,
+  onboardingShownAtom,
+} from "../modules/onboarding/atoms/onboarding.ts"
+import { SkipOnboardingButton } from "../modules/onboarding/ui/skip-onboarding-button.tsx"
 
 const UpdateButton = lazy(() =>
   import("../modules/update/ui/update-button.tsx").then((m) => ({ default: m.UpdateButton })),
+)
+const Onboarding = lazy(() =>
+  import("../modules/onboarding/ui/onboarding.tsx").then((m) => ({ default: m.Onboarding })),
 )
 const SettingsPage = lazy(() =>
   import("../modules/setting/ui/settings-page.tsx").then((m) => ({ default: m.SettingsPage })),
@@ -136,7 +144,10 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
   useEffect(() => {
     if (!windowViewShown && !registry.get(settingsPageOpenAtom)) lastFocus.current?.focus()
   }, [windowViewShown, registry])
-  const covered = settingsOpen || windowViewShown
+  const onboardingShown = useAtomValue(onboardingShownAtom) && !settingsOpen
+  const setOnboardingRequested = useAtomSet(onboardingRequestedAtom)
+  useCommandHandler("onboarding.show", () => setOnboardingRequested(true))
+  const covered = settingsOpen || windowViewShown || onboardingShown
   useCommandHandler(
     "sidebar.showSessions",
     () => showSidebarTab(registry, SESSIONS_TAB, { focus: true }),
@@ -267,12 +278,25 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
               <Slot slot="window.overlay" props={{}} />
             </div>
           )}
-          {windowView !== null && !settingsOpen && (
+          {windowView !== null && !settingsOpen && !onboardingShown && (
             <AreaFailureBoundary>
               <WindowViewFrame view={windowView} windowLayout={windowLayout} />
             </AreaFailureBoundary>
           )}
           <CloseConfirmation />
+          {onboardingShown && (
+            <div className="iv-app iv-app--empty" data-window-layout={windowLayout}>
+              <main className="iv-app__main">
+                <MainTopBar projectPath={null} controls={null} end={<SkipOnboardingButton />} />
+                {serverLost}
+                <AreaFailureBoundary>
+                  <Suspense fallback={<LoadingRows label="Loading" />}>
+                    <Onboarding />
+                  </Suspense>
+                </AreaFailureBoundary>
+              </main>
+            </div>
+          )}
           {settingsOpen && (
             // Focusable, so a click on the page keeps the keyboard in its area.
             <div

@@ -1,0 +1,109 @@
+.iv-onboarding {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(340px, 420px) 1fr;
+  min-height: 0;
+}
+
+.iv-onboarding__step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-6);
+  min-height: 0;
+  padding: var(--iv-space-6) var(--iv-space-8);
+  overflow-y: auto;
+}
+
+.iv-onboarding__progress {
+  display: flex;
+  gap: 6px;
+}
+
+.iv-onboarding__dash {
+  width: 20px;
+  height: 4px;
+  border-radius: var(--iv-radius-pill);
+  background: var(--iv-bg-active);
+  transition: background-color var(--iv-duration-base) var(--iv-ease-out);
+}
+
+.iv-onboarding__dash[data-done] {
+  background: color-mix(in srgb, var(--iv-accent) 45%, transparent);
+}
+
+.iv-onboarding__dash[data-current] {
+  background: var(--iv-accent);
+}
+
+.iv-onboarding__content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--iv-space-6);
+  animation: iv-onboarding-enter var(--iv-duration-base) var(--iv-ease-out);
+}
+
+@keyframes iv-onboarding-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes iv-onboarding-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iv-onboarding__content {
+    animation-name: iv-onboarding-fade;
+  }
+
+  .iv-onboarding__dash {
+    transition: none;
+  }
+}
+
+.iv-onboarding__heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-1);
+}
+
+.iv-onboarding__title {
+  margin: 0;
+  color: var(--iv-text);
+  font-size: var(--iv-text-2xl);
+  font-weight: 600;
+  line-height: var(--iv-text-2xl-lh);
+}
+
+.iv-onboarding__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-4);
+}
+
+.iv-onboarding__field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--iv-space-2);
+}
+
+.iv-onboarding__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.iv-onboarding__preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--iv-space-8);
+  border-left: 1px solid var(--iv-border);
+  background: var(--iv-bg-card);
+}
