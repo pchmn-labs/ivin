@@ -34,7 +34,6 @@ import { chosenWordEnd, completionWord, pickedText, wordKey } from "../rules/com
 import { draftImages, draftPastes, nextImageNumber } from "../rules/draft.ts"
 import { DEFAULT_MAX_IMAGE_BYTES, HARNESSES } from "../rules/harnesses.ts"
 import { type ImageRefusal, imageRefusal, refusalMessage } from "../rules/image-refusal.ts"
-import { KeyHints } from "../../../core/components/key-hints/key-hints.tsx"
 import { DraftImages } from "./draft-images.tsx"
 import { DraftPastes } from "./draft-pastes.tsx"
 import { WorkingComets } from "./working-comets.tsx"
@@ -166,6 +165,12 @@ function MessageFieldWithSources({
     if (shownSuggestion !== null && plain && (event.key === "Tab" || event.key === "ArrowRight")) {
       event.preventDefault()
       editor.current?.replaceAroundCaret(0, 0, shownSuggestion)
+      const element = surface.current
+      if (!element) return
+      element.removeAttribute("data-accepted")
+      // Reading the layout restarts the animation when the attribute comes back.
+      void element.offsetWidth
+      element.setAttribute("data-accepted", "")
       return
     }
     if (!open) return
@@ -294,11 +299,7 @@ function MessageFieldWithSources({
         label={label}
         placeholder={shownSuggestion ?? placeholder}
         {...(shownSuggestion !== null && {
-          placeholderEnd: (
-            <span className="iv-message-field__suggestion-key">
-              <KeyHints hints={[{ key: "Tab", label: "Accept" }]} />
-            </span>
-          ),
+          placeholderView: <PromptSuggestion key={shownSuggestion} text={shownSuggestion} />,
         })}
         value={draft.text}
         images={draft.images}
@@ -344,6 +345,19 @@ function MessageFieldWithSources({
       {footer}
       <WorkingComets working={working} />
     </div>
+  )
+}
+
+function PromptSuggestion({ text }: { readonly text: string }) {
+  return (
+    <span className="iv-prompt-suggestion">
+      {text.split(" ").map((word, index) => (
+        <span key={index} className="iv-prompt-suggestion__word">
+          {word}{" "}
+        </span>
+      ))}
+      <kbd className="iv-prompt-suggestion__key">Tab</kbd>
+    </span>
   )
 }
 

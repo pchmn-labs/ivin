@@ -41,7 +41,8 @@ export interface MessageEditorProps {
   readonly images: ReadonlyArray<DraftImage>
   readonly label: string
   readonly placeholder: string
-  readonly placeholderEnd?: ReactNode
+  // Drawn in place of `placeholder`, which stays the field's accessible placeholder.
+  readonly placeholderView?: ReactNode
   readonly hotImageId: string | null
   readonly hotPaste: number | null
   readonly agentCommandEnd: number | null
@@ -188,7 +189,7 @@ export function MessageEditor({
   images,
   label,
   placeholder,
-  placeholderEnd,
+  placeholderView,
   hotImageId,
   hotPaste,
   agentCommandEnd,
@@ -378,8 +379,7 @@ export function MessageEditor({
     <div className="iv-message-editor">
       {value === "" && (
         <span className="iv-message-editor__placeholder" aria-hidden="true">
-          {placeholder}
-          {placeholderEnd}
+          {placeholderView ?? placeholder}
         </span>
       )}
       <div
