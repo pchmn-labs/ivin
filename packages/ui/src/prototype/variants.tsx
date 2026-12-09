@@ -1,8 +1,6 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react"
-import arrowBend from "@phosphor-icons/core/assets/regular/arrow-bend-down-right.svg?raw"
 import arrowUp from "@phosphor-icons/core/assets/bold/arrow-up-bold.svg?raw"
 import caretDown from "@phosphor-icons/core/assets/regular/caret-down.svg?raw"
-import sparkle from "@phosphor-icons/core/assets/fill/sparkle-fill.svg?raw"
 import stop from "@phosphor-icons/core/assets/fill/stop-fill.svg?raw"
 
 const PLACEHOLDER = "Ask the agent, paste an image, /skills, @files"
@@ -35,45 +33,52 @@ function Key({ children }: { children: ReactNode }) {
   return <kbd className="proto-key">{children}</kbd>
 }
 
+const words = (text: string) =>
+  text.split(" ").map((word, index) => (
+    <span key={index} className="proto-typed__word" style={{ animationDelay: `${index * 35}ms` }}>
+      {word}{" "}
+    </span>
+  ))
+
 export const VARIANTS: ReadonlyArray<Variant> = [
   {
-    name: "Ghost",
+    name: "Settle",
     inField: ({ text }) => (
-      <span className="proto-ghost-suggestion">
+      <span className="proto-ghost-suggestion proto-settle">
         {text}
         <Key>Tab</Key>
       </span>
     ),
   },
   {
-    name: "Marked",
+    name: "Typed",
     inField: ({ text }) => (
-      <span className="proto-marked">
-        <span className="proto-marked__mark">
-          <Icon svg={sparkle} size={12} />
-        </span>
-        <span className="proto-marked__text">{text}</span>
-        <span className="proto-marked__hint">
-          <Key>Tab</Key> to accept
+      <span
+        className="proto-ghost-suggestion proto-typed"
+        style={{ ["--proto-words" as string]: text.split(" ").length }}
+      >
+        {words(text)}
+        <Key>Tab</Key>
+      </span>
+    ),
+  },
+  {
+    name: "Roll",
+    inField: ({ text }) => (
+      <span className="proto-roll">
+        <span className="proto-roll__out">{PLACEHOLDER}</span>
+        <span className="proto-ghost-suggestion proto-roll__in">
+          {text}
+          <Key>Tab</Key>
         </span>
       </span>
     ),
   },
   {
-    name: "Chip",
-    aboveField: ({ text, accept }) => (
-      <button type="button" className="proto-chip" tabIndex={-1} onClick={accept}>
-        <Icon svg={arrowBend} size={13} />
-        <span className="proto-chip__text">{text}</span>
-        <Key>Tab</Key>
-      </button>
-    ),
-  },
-  {
-    name: "Accent",
+    name: "Glint",
     inField: ({ text }) => (
-      <span className="proto-accent">
-        <span className="proto-accent__text">{text}</span>
+      <span className="proto-ghost-suggestion proto-glint">
+        <span className="proto-glint__text">{text}</span>
         <Key>Tab</Key>
       </span>
     ),
@@ -163,7 +168,14 @@ export function Stage({ variant }: { variant: Variant }) {
 
   const shown = suggestion !== null && text === "" ? suggestion : null
   const accept = () => {
-    if (shown !== null) setField(shown)
+    if (shown === null) return
+    setField(shown)
+    const element = field.current
+    if (!element) return
+    element.removeAttribute("data-accepted")
+    // Reading the layout restarts the animation on the next attribute.
+    void element.offsetWidth
+    element.setAttribute("data-accepted", "")
   }
 
   const send = () => {

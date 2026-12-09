@@ -191,19 +191,10 @@ body {
   line-height: 1;
 }
 
-/* Every in-field suggestion fades in; each variant adds its own motion on top. */
 .proto-enter {
   display: block;
-  animation: proto-fade 200ms var(--iv-ease-out) both;
 }
 
-@keyframes proto-fade {
-  from {
-    opacity: 0;
-  }
-}
-
-/* 1. Ghost: one step stronger than the placeholder, and a key cap. */
 .proto-ghost-suggestion {
   color: var(--iv-text-muted);
 }
@@ -213,136 +204,141 @@ body {
   vertical-align: 1px;
 }
 
-/* 2. Marked: the agent's mark leads, the hint sits at the line's end. */
-.proto-marked {
-  display: flex;
-  align-items: center;
-  gap: var(--iv-space-2);
-}
-
-.proto-marked__mark {
-  display: inline-flex;
-  color: var(--iv-accent);
-  animation: proto-pop 260ms var(--iv-ease-out) both;
-}
-
-@keyframes proto-pop {
+@keyframes proto-fade {
   from {
     opacity: 0;
-    transform: scale(0.5) rotate(-30deg);
   }
 }
 
-.proto-marked__text {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--iv-text-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* Accepting: the text the suggestion became brightens from its ghost colour. */
+.proto-field[data-accepted] {
+  animation: proto-brighten 180ms var(--iv-ease-out);
 }
 
-.proto-marked__hint {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  color: var(--iv-text-faint);
-  font-size: 12px;
+@keyframes proto-brighten {
+  from {
+    color: var(--iv-text-muted);
+  }
 }
 
-/* 3. Chip: a separate object above the field, in the colour of the user's own messages. */
-.proto-above {
-  display: flex;
-  animation: proto-rise 220ms var(--iv-ease-out) both;
+/* 1. Settle: comes into focus, the key cap a beat after. */
+.proto-settle {
+  display: inline-block;
+  animation: proto-settle 280ms var(--iv-ease-out) both;
 }
 
-@keyframes proto-rise {
+.proto-settle .proto-key {
+  animation: proto-fade 180ms var(--iv-ease-out) 140ms both;
+}
+
+@keyframes proto-settle {
   from {
     opacity: 0;
-    transform: translateY(4px) scale(0.98);
+    filter: blur(3px);
+    transform: translateY(3px);
   }
 }
 
-.proto-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--iv-space-2);
-  max-width: 100%;
-  height: 28px;
-  padding: 0 6px 0 10px;
-  border: 0;
-  border-radius: var(--iv-radius-pill);
-  background: var(--iv-bubble);
-  color: var(--iv-text);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-  transition:
-    background-color var(--iv-duration-fast) ease-out,
-    transform 160ms var(--iv-ease-out);
-  transform-origin: left center;
+/* 2. Typed: word after word, as the agent would write it. */
+.proto-typed__word {
+  display: inline-block;
+  white-space: pre;
+  animation: proto-word 180ms var(--iv-ease-out) both;
 }
 
-.proto-chip > .proto-icon {
-  color: var(--iv-accent);
-}
-
-.proto-chip__text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .proto-chip:hover {
-    background: color-mix(in srgb, var(--iv-accent) 22%, var(--iv-bg-raised));
-  }
-}
-
-.proto-chip:active {
-  transform: scale(0.97);
-}
-
-/* 4. Accent: the colour says it comes from the agent; the text writes itself in. */
-.proto-accent {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--iv-space-2);
-  max-width: 100%;
-}
-
-.proto-accent__text {
-  overflow: hidden;
-  color: color-mix(in srgb, var(--iv-accent) 85%, var(--iv-text-faint));
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  animation: proto-type 360ms var(--iv-ease-out) both;
-}
-
-@keyframes proto-type {
+@keyframes proto-word {
   from {
-    clip-path: inset(0 100% 0 0);
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
+.proto-typed .proto-key {
+  margin-left: var(--iv-space-1);
+  animation: proto-fade 160ms var(--iv-ease-out) both;
+  animation-delay: calc(var(--proto-words) * 35ms + 60ms);
+}
+
+/* 3. Roll: the placeholder rolls up and out as the suggestion rolls in from below. */
+.proto-roll {
+  position: relative;
+  display: block;
+  height: var(--iv-text-md-lh);
+  overflow: hidden;
+}
+
+.proto-roll__out,
+.proto-roll__in {
+  position: absolute;
+  inset: 0 auto auto 0;
+  white-space: nowrap;
+}
+
+.proto-roll__out {
+  animation: proto-roll-out 240ms var(--iv-ease-out) both;
+}
+
+.proto-roll__in {
+  animation: proto-roll-in 240ms var(--iv-ease-out) both;
+}
+
+@keyframes proto-roll-out {
+  to {
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+}
+
+@keyframes proto-roll-in {
+  from {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+
+/* 4. Glint: fades in, then one light passes over it, once. */
+.proto-glint {
+  animation: proto-fade 200ms var(--iv-ease-out) both;
+}
+
+.proto-glint__text {
+  background: linear-gradient(
+      100deg,
+      var(--iv-text-muted) 0%,
+      var(--iv-text-muted) 36%,
+      var(--iv-text) 50%,
+      var(--iv-text-muted) 64%,
+      var(--iv-text-muted) 100%
+    )
+    0 0 / 300% 100% no-repeat;
+  color: transparent;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: proto-glint 900ms var(--iv-ease-in-out) 150ms both;
+}
+
+@keyframes proto-glint {
+  from {
+    background-position: 100% 0;
   }
   to {
-    clip-path: inset(0 0 0 0);
+    background-position: 0 0;
   }
-}
-
-.proto-accent .proto-key {
-  border-color: color-mix(in srgb, var(--iv-accent) 40%, transparent);
-  background: color-mix(in srgb, var(--iv-accent) 12%, transparent);
-  color: var(--iv-accent);
-  animation: proto-fade 200ms var(--iv-ease-out) 240ms both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .proto-marked__mark,
-  .proto-accent__text {
+  .proto-settle,
+  .proto-typed__word,
+  .proto-roll__in {
     animation-name: proto-fade;
   }
 
-  .proto-above {
-    animation-name: proto-fade;
+  .proto-roll__out {
+    animation: none;
+    opacity: 0;
+  }
+
+  .proto-glint__text {
+    animation: none;
   }
 }
