@@ -105,7 +105,7 @@ function Decorations({
     // `key` stands for the ranges, which a plugin may give anew on each render.
   }, [item, role, key, lit, hasMark])
 
-  // The pointer is on a range when it is inside one of its boxes, or on its action.
+  // The pointer is on a range when it is inside one of its boxes, on its action, or between the two.
   useLayoutEffect(() => {
     const element = item
     if (element === null || drawn.ranges.length === 0) return
@@ -114,12 +114,16 @@ function Decorations({
       const box = element.getBoundingClientRect()
       const x = event.clientX - box.left
       const y = event.clientY - box.top
-      const at = drawn.ranges.findIndex(({ boxes }) =>
-        boxes.some(
-          (b) => x >= b.left && x <= b.left + b.width && y >= b.top && y <= b.top + b.height,
-        ),
-      )
-      setHovered(at === -1 ? null : at)
+      const inside = (b: Box) =>
+        x >= b.left && x <= b.left + b.width && y >= b.top && y <= b.top + b.height
+      const at = drawn.ranges.findIndex(({ boxes }) => boxes.some(inside))
+      setHovered((shown) => {
+        if (at !== -1) return at
+        const first = shown === null ? undefined : drawn.ranges[shown]?.boxes[0]
+        const onTheWay =
+          first !== undefined && inside(towardAction(first, action.current?.offsetWidth ?? 0))
+        return onTheWay ? shown : null
+      })
     }
     const onLeave = () => setHovered(null)
     element.addEventListener("pointermove", onMove)
@@ -163,7 +167,7 @@ function Decorations({
               ref={(element) => {
                 action.current = element
                 const first = shownAction.boxes[0]!
-                placeAt({ ...first, top: first.top - ACTION_HEIGHT - ACTION_GAP })(element)
+                placeAt({ ...first, top: actionTop(first) })(element)
               }}
               className="iv-message-highlights__action"
             >
@@ -204,6 +208,15 @@ function Decorations({
     </>
   )
 }
+
+const actionTop = (first: Box) => first.top - ACTION_HEIGHT - ACTION_GAP
+
+const towardAction = (first: Box, actionWidth: number): Box => ({
+  left: first.left,
+  top: actionTop(first),
+  width: Math.max(first.width, actionWidth),
+  height: ACTION_HEIGHT + ACTION_GAP,
+})
 
 // Measured places go through custom properties, which the stylesheet reads.
 const placeAt =
