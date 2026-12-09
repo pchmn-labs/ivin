@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { indexFiles, rankFiles } from "./rank-files.ts"
+import { indexFiles, rankFiles, rankNames } from "./rank-files.ts"
 
 const paths = [
   "apps/server/src/config.ts",
@@ -49,4 +49,13 @@ test("the first results are the same whatever the limit", () => {
   const index = indexFiles(many)
   for (const query of ["c", "con", "cn", "src", "s0c", "3"])
     expect(rankFiles(index, query, 5)).toEqual(rankFiles(indexFiles(many), query, 300).slice(0, 5))
+})
+
+test("names rank as file names do, and keep their order when nothing is typed or they tie", () => {
+  const names = ["Close tab", "Toggle sidebar", "Choose the model", "Close file"]
+  const rank = (query: string) => rankNames(names, (name) => name, query)
+  expect(rank("").map((r) => r.item)).toEqual(names)
+  expect(rank("clo").map((r) => r.item)).toEqual(["Close tab", "Close file"])
+  expect(rank("cm")).toEqual([{ item: "Choose the model", match: [0, 11] }])
+  expect(rank("xyz")).toEqual([])
 })

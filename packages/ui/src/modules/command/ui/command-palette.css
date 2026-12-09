@@ -1,0 +1,41 @@
+.iv-command-palette__step {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  color: var(--iv-text-muted);
+  font-size: var(--iv-text-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iv-command-palette__rule {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  background: var(--iv-border-strong);
+}
+
+.iv-command-palette__group {
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-sm);
+}
+
+.iv-command-palette__key {
+  color: var(--iv-text-muted);
+  font-family: var(--iv-font-sans);
+  font-size: var(--iv-text-sm);
+  font-weight: var(--iv-weight-medium);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.iv-command-palette__check {
+  display: flex;
+  flex: none;
+  width: 14px;
+  color: var(--iv-accent);
+}
+
+.iv-command-palette__session {
+  color: var(--iv-text-muted);
+}

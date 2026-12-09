@@ -1,8 +1,8 @@
 import { Dialog as BaseDialog } from "@base-ui/react/dialog"
-import type { QuickPickItem, QuickPickProps } from "@ivin/plugin-api/ui"
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react"
+import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent } from "react"
 import { Icon } from "../icon/icon.tsx"
 import { KeyHints } from "../key-hints/key-hints.tsx"
+import type { CoreQuickPickItem, CoreQuickPickProps } from "./quick-pick.tsx"
 import "./quick-pick.css"
 
 const STATUS_LETTER = {
@@ -13,7 +13,13 @@ const STATUS_LETTER = {
   conflicted: "C",
 } as const
 
-function Label({ item }: { item: QuickPickItem }) {
+const DEFAULT_HINTS = [
+  { key: "↑↓", label: "Move" },
+  { key: "↵", label: "Open" },
+  { key: "Esc", label: "Close" },
+]
+
+function Label({ item }: { item: CoreQuickPickItem }) {
   if (item.match === undefined || item.match.length === 0)
     return <span className="iv-quick-pick__label">{item.label}</span>
   const marked = new Set(item.match)
@@ -44,14 +50,26 @@ export default function QuickPickPopup({
   onPick,
   message,
   footer,
-}: QuickPickProps) {
+  hints = DEFAULT_HINTS,
+  plainDetail = false,
+  head,
+  highlight,
+  onFieldKeyDown,
+  onEscape,
+  returnFocus = true,
+}: CoreQuickPickProps) {
   const listId = useId()
   const list = useRef<HTMLDivElement>(null)
-  const [highlighted, setHighlighted] = useState(0)
+  const highlightAt = () =>
+    Math.max(
+      0,
+      items.findIndex((item) => item.id === highlight),
+    )
+  const [highlighted, setHighlighted] = useState(highlightAt)
   const [shown, setShown] = useState({ items, query })
   if (shown.items !== items || shown.query !== query) {
     setShown({ items, query })
-    setHighlighted(0)
+    setHighlighted(highlightAt())
   }
   const current = items[Math.min(highlighted, items.length - 1)]
   const showList = message === undefined && items.length > 0
@@ -63,6 +81,8 @@ export default function QuickPickPopup({
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing) return
+    onFieldKeyDown?.(event)
+    if (event.defaultPrevented) return
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault()
       const step = event.key === "ArrowDown" ? 1 : -1
@@ -74,12 +94,26 @@ export default function QuickPickPopup({
   }
 
   return (
-    <BaseDialog.Root open={open} onOpenChange={onOpenChange}>
+    <BaseDialog.Root
+      open={open}
+      onOpenChange={(next, details) => {
+        if (!next && details.reason === "escape-key" && onEscape?.() === true) {
+          details.cancel()
+          return
+        }
+        onOpenChange(next)
+      }}
+    >
       <BaseDialog.Portal>
         <BaseDialog.Backdrop className="iv-quick-pick__backdrop" />
-        <BaseDialog.Popup className="iv-quick-pick" aria-label={label}>
+        <BaseDialog.Popup
+          className="iv-quick-pick"
+          aria-label={label}
+          finalFocus={returnFocus}
+          data-plain-detail={plainDetail || undefined}
+        >
           <div className="iv-quick-pick__field">
-            <Icon name="search" size={16} />
+            {head ?? <Icon name="search" size={16} />}
             <input
               className="iv-quick-pick__input"
               type="text"
@@ -109,40 +143,47 @@ export default function QuickPickPopup({
               ref={list}
             >
               {items.map((item, index) => (
-                <div
-                  key={item.id}
-                  id={optionId(index)}
-                  role="option"
-                  aria-selected={item === current}
-                  className="iv-quick-pick__option"
-                  data-status={item.status}
-                  onMouseMove={() => setHighlighted(index)}
-                  onClick={() => onPick(item.id)}
-                >
-                  <Icon name="file" size={14} />
-                  <Label item={item} />
-                  {item.detail === undefined ? null : (
-                    <span className="iv-quick-pick__detail">{item.detail}</span>
+                <Fragment key={item.id}>
+                  {item.caption === undefined ? null : (
+                    <div className="iv-quick-pick__caption" role="presentation">
+                      {item.caption.label}
+                      {item.caption.note === undefined ? null : (
+                        <span className="iv-quick-pick__caption-note">{item.caption.note}</span>
+                      )}
+                    </div>
                   )}
-                  {item.status === undefined ? null : (
-                    <span className="iv-quick-pick__status" aria-hidden>
-                      {STATUS_LETTER[item.status]}
-                    </span>
-                  )}
-                </div>
+                  <div
+                    id={optionId(index)}
+                    role="option"
+                    aria-selected={item === current}
+                    className="iv-quick-pick__option"
+                    data-status={item.status}
+                    onMouseMove={() => setHighlighted(index)}
+                    onClick={() => onPick(item.id)}
+                  >
+                    {item.leading === undefined ? <Icon name="file" size={14} /> : item.leading}
+                    <Label item={item} />
+                    {item.badge}
+                    {item.detail === undefined ? null : (
+                      <span className="iv-quick-pick__detail">{item.detail}</span>
+                    )}
+                    {item.status === undefined ? null : (
+                      <span className="iv-quick-pick__status" aria-hidden>
+                        {STATUS_LETTER[item.status]}
+                      </span>
+                    )}
+                    {item.trailing === undefined ? null : (
+                      <span className="iv-quick-pick__end">{item.trailing}</span>
+                    )}
+                  </div>
+                </Fragment>
               ))}
             </div>
           ) : (
             <div className="iv-quick-pick__message">{message}</div>
           )}
           <div className="iv-quick-pick__foot">
-            <KeyHints
-              hints={[
-                { key: "↑↓", label: "Move" },
-                { key: "↵", label: "Open" },
-                { key: "Esc", label: "Close" },
-              ]}
-            />
+            <KeyHints hints={hints} />
             {footer === undefined ? null : <span className="iv-quick-pick__count">{footer}</span>}
           </div>
         </BaseDialog.Popup>

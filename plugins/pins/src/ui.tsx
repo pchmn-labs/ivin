@@ -96,6 +96,6 @@ export const activate = defineUi((ctx) => {
       <PinsCard sessionId={sessionId} close={close} notify={ctx.notify} />
     ),
   })
-  ctx.commands.register("pins.next", { title: "Next pin", run: () => undefined })
-  ctx.commands.register("pins.previous", { title: "Previous pin", run: () => undefined })
+  ctx.commands.register("pins.next", { title: "Next pin" })
+  ctx.commands.register("pins.previous", { title: "Previous pin" })
 })
