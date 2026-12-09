@@ -38,6 +38,7 @@ export const sendMessage = (
     }
     if (found.relaunchFailure !== null) yield* store.setRelaunchFailure(sessionId, null)
     if (found.unreadMessages.length > 0) yield* store.clearUnreadMessages(sessionId)
+    if (found.promptSuggestion !== null) yield* store.setPromptSuggestion(sessionId, null)
     if (!found.started) {
       if (workingFolder?.kind === "new_worktree") {
         yield* moveToNewWorktree(found, "creation", workingFolder.folder)

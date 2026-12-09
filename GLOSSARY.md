@@ -70,6 +70,10 @@ One sentence the agent writes in a turn's work and the tool calls that follow it
 A user message the agent reads while a turn runs, when a tool call ends: it joins that turn instead of starting one. A message sent while the agent works is **pending** until the agent reads it. If the turn ends first, the message starts the next turn instead; if the user stops the turn, it goes back to the composer unread.
 _Avoid_: queued message, interjection
 
+**Prompt suggestion**:
+The message the agent predicts the user will send next, offered in the empty composer once a turn ends. The user takes it with Tab or →; it goes away when a message is sent or a turn starts. The harness makes it, and the user's harness settings turn it off.
+_Avoid_: ghost text, autocomplete
+
 **Approval**:
 An agent's request to run a tool that the user allows or denies, together with that decision. It is open until decided, and the session waits meanwhile. When its turn or run ends first, it stays unanswered.
 _Avoid_: permission, permission prompt

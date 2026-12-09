@@ -126,6 +126,9 @@ const buildRun = (
     let busy = false
     let turn = 0
     let started = false
+    // A suggestion is taken only once a turn ended with no message sent since.
+    let suggestible = false
+    let suggested = false
     let firstTurn: { readonly message: string; error: string | null } | null = null
     const endFirstTurn = Effect.suspend(() => {
       const first = firstTurn
@@ -151,6 +154,9 @@ const buildRun = (
       Effect.suspend(() => {
         if (!started) firstTurn = { message: message.text, error: null }
         started = true
+        suggestible = false
+        // The message's use case cleared the stored suggestion.
+        suggested = false
         return harness.send(message)
       }).pipe(Effect.catchTag("HarnessError", fail))
 
@@ -196,6 +202,23 @@ const buildRun = (
       fail,
     }
 
+    const publish = SessionFeed.use((feed) => feed.publish(session.id)).pipe(
+      Effect.provideContext(context),
+    )
+    const suggest = (text: string) =>
+      Effect.gen(function* () {
+        if (busy || !suggestible) return
+        if ((yield* sessions.pendingMessages(session.id)).length > 0) return
+        yield* sessions.setPromptSuggestion(session.id, text)
+        suggested = true
+        yield* publish
+      })
+    const clearSuggestion = Effect.suspend(() => {
+      if (!suggested) return Effect.void
+      suggested = false
+      return sessions.setPromptSuggestion(session.id, null).pipe(Effect.andThen(publish))
+    })
+
     const readMessage = (messageId: string) =>
       Effect.gen(function* () {
         const message = yield* sessions.takePendingMessage(session.id, messageId)
@@ -205,6 +228,7 @@ const buildRun = (
         if (!steer) turn += 1
         if (!steer) yield* follower.turnStarted
         yield* writer.record(userMessageEvent(message, steer), message.id)
+        if (!steer) yield* clearSuggestion
         if (!steer) yield* setStatus(session.id, "working")
       })
     const endedTask = (output: Extract<HarnessOutput, { type: "task_ended" }>) =>
@@ -235,6 +259,7 @@ const buildRun = (
         return writer.record(output).pipe(Effect.andThen(writer.afterTaskStarted(busy)))
       }
       if (output.type === "message_read") return readMessage(output.messageId)
+      if (output.type === "prompt_suggestion") return suggest(output.text)
       if (output.type === "provider_session") {
         if (output.providerSessionId === providerSessionId) return Effect.void
         providerSessionId = output.providerSessionId
@@ -248,10 +273,12 @@ const buildRun = (
       if (output.type === "status") {
         if (output.status === "running" && !busy) turn += 1
         busy = output.status === "running"
+        if (output.status === "idle") suggestible = true
       }
       if (output.type === "error" && firstTurn !== null) firstTurn.error ??= output.message
       const turnEnded = output.type === "status" && output.status === "idle"
-      return (turnEnded ? endFirstTurn : Effect.void).pipe(
+      const turnStarted = output.type === "status" && output.status === "running"
+      return (turnEnded ? endFirstTurn : turnStarted ? clearSuggestion : Effect.void).pipe(
         Effect.andThen(writer.record(output)),
         Effect.andThen(output.type === "status" ? writer.turnStatus(output.status) : Effect.void),
         Effect.andThen(follower.observe(output)),

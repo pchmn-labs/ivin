@@ -611,3 +611,19 @@ test("a compaction that fails ends with Claude's reason", () => {
     },
   ])
 })
+
+test("the prompt Claude Code suggests after a turn is read as a prompt suggestion, and an empty one is dropped", () => {
+  const line = (suggestion: string) =>
+    JSON.stringify({
+      type: "prompt_suggestion",
+      suggestion,
+      uuid: "37e6c356-72f6-42d2-b61a-9d43d07afd7c",
+      session_id: "e204756d-2d32-4f5f-9945-9f41155364c1",
+      written_at: "2026-12-09T14:31:04.842Z",
+    })
+
+  expect(decodeClaudeLine(line("run the tests"))).toEqual([
+    { type: "prompt_suggestion", text: "run the tests" },
+  ])
+  expect(decodeClaudeLine(line("  "))).toEqual([])
+})

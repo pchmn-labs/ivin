@@ -240,6 +240,7 @@ function Composer({ sessionId }: { sessionId: string }) {
         sessionId={sessionId}
         label="Message"
         placeholder="Ask the agent, paste an image, /skills, @files"
+        suggestion={session?.pendingMessages.length === 0 ? session.promptSuggestion : null}
         draft={draft}
         onDraftChange={setDraft}
         onRefusal={setRefusal}

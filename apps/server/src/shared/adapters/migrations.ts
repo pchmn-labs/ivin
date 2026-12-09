@@ -401,6 +401,10 @@ export const migrations: readonly Migration[] = [
       finished_at INTEGER NOT NULL
     )`,
   },
+  {
+    version: 35,
+    sql: "ALTER TABLE sessions ADD COLUMN prompt_suggestion TEXT",
+  },
 ]
 
 const inTransaction = <A, E>(db: DatabaseSync, body: Effect.Effect<A, E>) =>

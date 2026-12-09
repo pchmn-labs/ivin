@@ -34,6 +34,7 @@ import { chosenWordEnd, completionWord, pickedText, wordKey } from "../rules/com
 import { draftImages, draftPastes, nextImageNumber } from "../rules/draft.ts"
 import { DEFAULT_MAX_IMAGE_BYTES, HARNESSES } from "../rules/harnesses.ts"
 import { type ImageRefusal, imageRefusal, refusalMessage } from "../rules/image-refusal.ts"
+import { KeyHints } from "../../../core/components/key-hints/key-hints.tsx"
 import { DraftImages } from "./draft-images.tsx"
 import { DraftPastes } from "./draft-pastes.tsx"
 import { WorkingComets } from "./working-comets.tsx"
@@ -69,6 +70,7 @@ function MessageFieldWithSources({
   onRefusal,
   label,
   placeholder,
+  suggestion = null,
   footer,
   working = false,
   completion: completionProp,
@@ -155,9 +157,18 @@ function MessageFieldWithSources({
     editor.current?.replaceAroundCaret(caret - word.start, word.end - caret, text)
   }
 
+  const shownSuggestion =
+    suggestion !== null && draft.text === "" && draft.images.length === 0 ? suggestion : null
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!open || event.nativeEvent.isComposing) return
+    if (event.nativeEvent.isComposing) return
     const plain = !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey
+    if (shownSuggestion !== null && plain && (event.key === "Tab" || event.key === "ArrowRight")) {
+      event.preventDefault()
+      editor.current?.replaceAroundCaret(0, 0, shownSuggestion)
+      return
+    }
+    if (!open) return
     if (event.key === "Escape") {
       event.preventDefault()
       setDismissed(shownWord)
@@ -281,7 +292,14 @@ function MessageFieldWithSources({
       <MessageEditor
         ref={editor}
         label={label}
-        placeholder={placeholder}
+        placeholder={shownSuggestion ?? placeholder}
+        {...(shownSuggestion !== null && {
+          placeholderEnd: (
+            <span className="iv-message-field__suggestion-key">
+              <KeyHints hints={[{ key: "Tab", label: "Accept" }]} />
+            </span>
+          ),
+        })}
         value={draft.text}
         images={draft.images}
         hotImageId={hoveredImage}

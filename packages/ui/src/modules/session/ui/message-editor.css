@@ -18,6 +18,7 @@
 .iv-message-editor__placeholder {
   position: absolute;
   top: var(--iv-space-1);
+  right: var(--iv-space-2);
   left: var(--iv-space-2);
   color: var(--iv-text-faint);
   pointer-events: none;

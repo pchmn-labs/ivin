@@ -113,6 +113,8 @@ export const Session = Schema.Struct({
   relaunchFailure: Schema.NullOr(RelaunchFailure),
   pendingMessages: Schema.Array(PendingMessage),
   unreadMessages: Schema.Array(PendingMessage),
+  // Cleared when the user sends a message or a turn starts.
+  promptSuggestion: Schema.NullOr(Schema.String),
   status: SessionStatus,
   waitingFor: WaitingFor,
   // In the order they started; empty once the agent stops.

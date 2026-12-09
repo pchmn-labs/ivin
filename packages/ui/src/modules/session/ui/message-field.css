@@ -26,3 +26,9 @@
   border-top-left-radius: 0;
   border-top-right-radius: 0;
 }
+
+.iv-message-field__suggestion-key {
+  display: inline-flex;
+  margin-left: var(--iv-space-2);
+  vertical-align: middle;
+}
