@@ -1,6 +1,7 @@
-import { session as electronSession, WebContentsView, type BrowserWindow } from "electron"
+import { app, session as electronSession, WebContentsView, type BrowserWindow } from "electron"
+import { chromeClientHints, chromeUserAgent, takesClientHints } from "./browser-identity.ts"
 import { WEB_PAGE_STATE } from "./channels.ts"
-import { browserUserAgent, isWebUrl, pageLinkTarget } from "./link-target.ts"
+import { isWebUrl, pageLinkTarget } from "./link-target.ts"
 
 export const WEB_PAGE_PARTITION = "persist:browser"
 
@@ -29,6 +30,16 @@ const isBounds = (value: unknown): value is WebPageBounds => {
   return [x, y, width, height].every((n) => typeof n === "number" && Number.isFinite(n))
 }
 
+const presentPagesAsChrome = () => {
+  const native = app.userAgentFallback
+  const chrome = chromeUserAgent(native)
+  if (chrome === native) return
+  // The window's session follows the fallback unless pinned to its own.
+  electronSession.defaultSession.setUserAgent(native)
+  // Not the session's user agent: workers read only this fallback, and a page would have two identities.
+  app.userAgentFallback = chrome
+}
+
 // Chromium reports a navigation the page replaced or the user stopped as aborted; it is no failure.
 const ABORTED = -3
 
@@ -40,8 +51,24 @@ export const createWebPages = (options: {
   const { window, appPage, openInSystem } = options
   const pages = new Map<string, { view: WebContentsView; failure: string | null }>()
 
+  presentPagesAsChrome()
   const browserSession = electronSession.fromPartition(WEB_PAGE_PARTITION)
-  browserSession.setUserAgent(browserUserAgent(browserSession.getUserAgent()))
+  const clientHints = chromeClientHints(process.versions.chrome, process.platform)
+  browserSession.webRequest.onBeforeSendHeaders(
+    { urls: ["http://*/*", "https://*/*"] },
+    ({ url, resourceType, requestHeaders }, callback) => {
+      const navigation = resourceType === "mainFrame" || resourceType === "subFrame"
+      const hasHints = Object.keys(requestHeaders).some(
+        (name) => name.toLowerCase() === "sec-ch-ua",
+      )
+      // Electron sends client hints on subresources only, and some sites refuse a navigation without them.
+      callback(
+        navigation && !hasHints && takesClientHints(url)
+          ? { requestHeaders: { ...requestHeaders, ...clientHints } }
+          : {},
+      )
+    },
+  )
   browserSession.setPermissionRequestHandler((_contents, permission, grant) =>
     grant(permission === "clipboard-sanitized-write"),
   )

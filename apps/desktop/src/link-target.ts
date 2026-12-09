@@ -22,12 +22,3 @@ export const pageLinkTarget = (url: string, appPage: string): LinkTarget => {
   const target = linkTarget(url, appPage)
   return target === "app" ? "nowhere" : target
 }
-
-// Sites such as Google refuse to sign in a browser whose user agent names Electron.
-export const browserUserAgent = (userAgent: string) =>
-  userAgent
-    .split(/ (?![^(]*\))/)
-    .filter(
-      (token) => token.startsWith("(") || /^(Mozilla|AppleWebKit|Chrome|Safari)\//.test(token),
-    )
-    .join(" ")
