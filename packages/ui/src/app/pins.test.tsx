@@ -76,6 +76,17 @@ const markedMarks = () => document.querySelectorAll('[data-testid="message-marks
 const boxes = (id: string) =>
   document.querySelectorAll(`[data-item-id="${id}"] .iv-message-highlights__box`)
 
+const pinSelection = async (id: string, part: string) => {
+  const text = [...row(id).element().querySelectorAll("p")].find((p) =>
+    p.textContent?.includes(part),
+  )!
+  const node = text.firstChild as Text
+  const from = node.data.indexOf(part)
+  document.getSelection()!.setBaseAndExtent(node, from, node, from + part.length)
+  document.dispatchEvent(new KeyboardEvent("keyup", { key: "Shift", shiftKey: true }))
+  await page.getByRole("button", { name: "Pin selection" }).click()
+}
+
 test("pinning a whole answer from its row shows Unpin, its gutter pin and its turn's mark, and the gutter pin unpins it", async () => {
   await opened()
   await row("m79").hover()
@@ -93,14 +104,7 @@ test("pinning a whole answer from its row shows Unpin, its gutter pin and its tu
 
 test("a pinned part of an answer is drawn as boxes, and its Unpin removes it", async () => {
   await opened()
-  const text = [...row("m77").element().querySelectorAll("p")].find((p) =>
-    p.textContent?.includes("pnpm export"),
-  )!
-  const node = text.firstChild as Text
-  const from = node.data.indexOf("pnpm export")
-  document.getSelection()!.setBaseAndExtent(node, from, node, from + "pnpm export".length)
-  document.dispatchEvent(new KeyboardEvent("keyup", { key: "Shift", shiftKey: true }))
-  await page.getByRole("button", { name: "Pin selection" }).click()
+  await pinSelection("m77", "pnpm export")
 
   await expect.poll(() => boxes("m77").length).toBe(1)
   await expect.poll(() => markedMarks().length).toBe(1)
@@ -120,6 +124,27 @@ test("a pinned part of an answer is drawn as boxes, and its Unpin removes it", a
     .getByRole("button", { name: "Unpin" })
     .click()
 
+  await expect.poll(() => boxes("m77").length).toBe(0)
+})
+
+test("the Unpin of a pinned part stays while the pointer crosses the gap up to it", async () => {
+  await opened()
+  await pinSelection("m77", "pnpm export")
+  await expect.poll(() => boxes("m77").length).toBe(1)
+
+  const box = boxes("m77")[0]!.getBoundingClientRect()
+  const origin = row("m77").element().getBoundingClientRect()
+  const action = () => rowOf("m77")!.querySelector(".iv-message-highlights__action")
+  await userEvent.hover(row("m77"), {
+    position: { x: box.right - 4 - origin.left, y: box.top + 4 - origin.top },
+  })
+  await expect.poll(action).not.toBeNull()
+  await userEvent.hover(row("m77"), {
+    position: { x: box.right - 4 - origin.left, y: box.top - 2 - origin.top },
+  })
+
+  await expect.poll(action).not.toBeNull()
+  await page.elementLocator(action()!).getByRole("button", { name: "Unpin" }).click()
   await expect.poll(() => boxes("m77").length).toBe(0)
 })
 
