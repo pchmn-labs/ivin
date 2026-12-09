@@ -302,6 +302,9 @@ export interface PrAnnotationData {
   readonly error?: string
   readonly closes?: ReadonlyArray<string>
   readonly mentions?: ReadonlyArray<string>
+  // The branches it merges into and from, without the remote's name.
+  readonly base?: string
+  readonly head?: string
 }
 
 export interface IssueAnnotationData {

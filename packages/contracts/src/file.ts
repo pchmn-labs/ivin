@@ -156,12 +156,14 @@ export const ChangeList = Schema.Union([
 ])
 export type ChangeList = typeof ChangeList.Type
 
-// `base`: the branch compared with, `origin/<default branch>`; the changes are those of the commits
-// since its merge base, the uncommitted ones left out.
+// `base`: the branch compared with; the changes are those of the commits since its merge base, the
+// uncommitted ones left out. `missing`: the base asked for, which the clone does not have, so
+// `origin/<default branch>` stood in.
 export const CommittedChangeList = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("listed"),
     base: Schema.String,
+    missing: Schema.optionalKey(Schema.String),
     changes: Schema.Array(Change),
   }),
   Schema.Struct({ kind: Schema.Literal("not_repository") }),
@@ -360,16 +362,21 @@ export const FileRpcs = RpcGroup.make(
       GitFailed,
     ]),
   }),
-  // What the commits of the session's branch changed since its merge base with
-  // `origin/<default branch>`, sorted by path, with paths as in `file.listChanges`.
+  // What the commits of the session's branch changed since its merge base with `base`, sorted by
+  // path, with paths as in `file.listChanges`. No `base`: the target branch of the branch's pull
+  // request, else `origin/<default branch>`.
   Rpc.make("file.listCommittedChanges", {
-    payload: { sessionId: Schema.String },
+    payload: { sessionId: Schema.String, base: Schema.optionalKey(Schema.String) },
     success: CommittedChangeList,
     error: Schema.Union([SessionNotFound, WorkingFolderDeleted, GitFailed]),
   }),
   // The diff of one path `file.listCommittedChanges` lists, from that merge base to HEAD.
   Rpc.make("file.readCommittedDiff", {
-    payload: { sessionId: Schema.String, path: Schema.String },
+    payload: {
+      sessionId: Schema.String,
+      path: Schema.String,
+      base: Schema.optionalKey(Schema.String),
+    },
     success: FileDiff,
     error: Schema.Union([
       SessionNotFound,

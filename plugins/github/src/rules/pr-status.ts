@@ -3,7 +3,7 @@ import { githubIssueUrl } from "./github-url.ts"
 import { isRecord } from "./is-record.ts"
 
 export const PR_VIEW_FIELDS =
-  "state,isDraft,title,statusCheckRollup,reviewDecision,mergeable,mergeStateStatus,updatedAt,closingIssuesReferences,body"
+  "state,isDraft,title,statusCheckRollup,reviewDecision,mergeable,mergeStateStatus,updatedAt,closingIssuesReferences,body,baseRefName,headRefName"
 
 export const POLL_EVERY = 180_000
 export const POLL_EVERY_WHILE_PENDING = 30_000
@@ -11,7 +11,16 @@ export const POLL_TICK = 15_000
 
 type Fields = Pick<
   PrAnnotationData,
-  "title" | "state" | "checks" | "checkCounts" | "review" | "merge" | "activityAt" | "closes"
+  | "title"
+  | "state"
+  | "checks"
+  | "checkCounts"
+  | "review"
+  | "merge"
+  | "activityAt"
+  | "closes"
+  | "base"
+  | "head"
 >
 
 const FAILED = new Set([
@@ -147,8 +156,18 @@ export const readPrView = (json: string, lastMerge: PrAnnotationData["merge"]): 
     ...(merge === undefined ? {} : { merge }),
     ...(typeof view.updatedAt === "string" ? { activityAt: view.updatedAt } : {}),
     ...(closes.length === 0 ? {} : { closes }),
+    ...branchesOf(view),
   }
 }
+
+export const branchesOf = (view: Record<string, unknown>): Pick<Fields, "base" | "head"> => ({
+  ...(typeof view.baseRefName === "string" && view.baseRefName !== ""
+    ? { base: view.baseRefName }
+    : {}),
+  ...(typeof view.headRefName === "string" && view.headRefName !== ""
+    ? { head: view.headRefName }
+    : {}),
+})
 
 export const isFinished = (state: PrAnnotationData["state"]) =>
   state === "merged" || state === "closed"

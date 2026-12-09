@@ -23,6 +23,14 @@ test("a recorded merged PR reads as merged, with its passing checks and no merge
   })
 })
 
+test("carries the branches the PR merges into and from", () => {
+  const view = { state: "OPEN", baseRefName: "feat/below", headRefName: "feat/above" }
+  expect(readPrView(JSON.stringify(view), undefined)).toMatchObject({
+    base: "feat/below",
+    head: "feat/above",
+  })
+})
+
 test("the state maps from OPEN, isDraft, MERGED and CLOSED", () => {
   const state = (state: string, isDraft = false) =>
     readPrView(JSON.stringify({ state, isDraft, title: "t" }), undefined)?.state

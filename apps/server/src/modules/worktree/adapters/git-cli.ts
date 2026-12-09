@@ -548,20 +548,31 @@ const methods: Untrusted = {
   grep,
   listChanges,
   diffOf,
-  tips: (folder) =>
-    orNull(
-      git(folder, [
-        "rev-parse",
-        "HEAD",
-        "refs/remotes/origin/HEAD",
-        "--abbrev-ref",
-        "refs/remotes/origin/HEAD",
-      ]),
-    ).pipe(
+  tips: (folder, base) =>
+    orNull(git(folder, ["rev-parse", "HEAD", base, "--abbrev-ref", base])).pipe(
       Effect.map((out) => {
         const [head, baseCommit, base] = out?.trim().split("\n") ?? []
         return head && baseCommit && base ? { head, base, baseCommit } : null
       }),
+    ),
+  // for-each-ref also matches the refs under a pattern, so only an exact name counts.
+  findRef: (folder, candidates) =>
+    orNull(git(folder, ["for-each-ref", "--format=%(refname)", ...candidates])).pipe(
+      Effect.map((out) => {
+        const refs = new Set(out?.split("\n") ?? [])
+        return candidates.find((candidate) => refs.has(candidate)) ?? null
+      }),
+    ),
+  remoteUrls: (folder) =>
+    orNull(git(folder, ["remote", "-v"])).pipe(
+      Effect.map((out) => [
+        ...new Set(
+          (out ?? "").split("\n").flatMap((line) => {
+            const url = line.split(/\s+/)[1]
+            return url === undefined || url === "" ? [] : [url]
+          }),
+        ),
+      ]),
     ),
   hasCommit: (folder) => diffBase(folder).pipe(Effect.map((base) => base === "HEAD")),
   // merge-base exits 1, with no output, when the histories share no commit.

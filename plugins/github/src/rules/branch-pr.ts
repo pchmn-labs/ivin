@@ -1,6 +1,6 @@
 import type { PrAnnotationData } from "@ivin/plugin-api/server"
 import { githubPrUrl } from "./github-url.ts"
-import { stateOf } from "./pr-status.ts"
+import { branchesOf, stateOf } from "./pr-status.ts"
 import { isRecord } from "./is-record.ts"
 
 export interface RepoInfo {
@@ -38,7 +38,7 @@ export const bareBranch = (branch: string): string => branch.replace(/^refs\/hea
 export const hasBranchPr = (branch: string | null, repo: RepoInfo): branch is string =>
   branch !== null && bareBranch(branch) !== repo.defaultBranch
 
-type Fields = Pick<PrAnnotationData, "title" | "state" | "activityAt">
+type Fields = Pick<PrAnnotationData, "title" | "state" | "activityAt" | "base" | "head">
 
 export interface BranchPr extends Fields {
   readonly url: string
@@ -67,6 +67,7 @@ export const pickBranchPr = (json: string, repoOwner: string): BranchPr | null =
       state,
       ...(typeof item.title === "string" ? { title: item.title } : {}),
       ...(updatedAt === undefined ? {} : { activityAt: updatedAt }),
+      ...branchesOf(item),
       open: state === "open" || state === "draft",
       updated: updatedAt === undefined ? 0 : Date.parse(updatedAt) || 0,
     })

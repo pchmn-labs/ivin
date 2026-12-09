@@ -75,6 +75,9 @@ export const PrAnnotationData = Schema.Struct({
   closes: Schema.optionalKey(Schema.Array(forgeUrl("issue"))),
   // The issues its description names without closing them.
   mentions: Schema.optionalKey(Schema.Array(forgeUrl("issue"))),
+  // The branches it merges into and from, without the remote's name.
+  base: Schema.optionalKey(Schema.String),
+  head: Schema.optionalKey(Schema.String),
 })
 export type PrAnnotationData = typeof PrAnnotationData.Type
 

@@ -445,7 +445,7 @@ export const activate = defineServer(async (ctx: ServerContext) => {
               "--state",
               "all",
               "--json",
-              "url,headRepositoryOwner,state,isDraft,title,updatedAt",
+              "url,headRepositoryOwner,state,isDraft,title,updatedAt,baseRefName,headRefName",
               "--limit",
               "20",
             ],

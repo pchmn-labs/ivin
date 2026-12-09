@@ -389,8 +389,9 @@ export const handlers = Rpcs.toLayer(
       "file.gitStatus": ({ sessionId, folder }) => readGitStatus(sessionId, folder),
       "file.listChanges": ({ sessionId }) => listChanges(sessionId),
       "file.readDiff": ({ sessionId, path }) => readDiff(sessionId, path),
-      "file.listCommittedChanges": ({ sessionId }) => listCommittedChanges(sessionId),
-      "file.readCommittedDiff": ({ sessionId, path }) => readCommittedDiff(sessionId, path),
+      "file.listCommittedChanges": ({ sessionId, base }) => listCommittedChanges(sessionId, base),
+      "file.readCommittedDiff": ({ sessionId, path, base }) =>
+        readCommittedDiff(sessionId, path, base),
       "file.discardChanges": ({ sessionId, paths }) => discardChanges(sessionId, paths),
       "file.watch": ({ sessionId, folder }) => watchFolder(sessionId, folder),
       "file.searchText": ({ sessionId, query, folder }) => searchText(sessionId, query, folder),
