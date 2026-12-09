@@ -229,6 +229,17 @@ try {
     await window.screenshot({ path })
     written.push(path)
   }
+  await window.getByRole("heading", { name: "Your agent" }).waitFor()
+  await window.waitForTimeout(300)
+  await shoot("onboarding-agent")
+  const continueButton = window.getByRole("button", { name: "Continue", exact: true })
+  await continueButton.click()
+  await window.getByRole("heading", { name: "GitHub" }).waitFor()
+  await continueButton.click()
+  await window.getByRole("heading", { name: "How you work" }).waitFor()
+  await window.waitForTimeout(300)
+  await shoot("onboarding-settings")
+  await window.getByRole("button", { name: "Skip setup" }).click()
   await app.evaluate(({ dialog }, path) => {
     dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] })
   }, projectDir)

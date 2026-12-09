@@ -394,6 +394,13 @@ export const migrations: readonly Migration[] = [
     ALTER TABLE open_projects ADD COLUMN selected_page_view TEXT;
     ALTER TABLE open_projects ADD COLUMN selected_page_params TEXT`,
   },
+  {
+    version: 34,
+    sql: `CREATE TABLE onboarding (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      finished_at INTEGER NOT NULL
+    )`,
+  },
 ]
 
 const inTransaction = <A, E>(db: DatabaseSync, body: Effect.Effect<A, E>) =>

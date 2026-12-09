@@ -1,6 +1,6 @@
 # github
 
-The built-in plugin that knows GitHub. Its server half (`src/server.ts`) finds each session's pull requests and writes them as `pr` annotations in namespace `github`; the `work-items` plugin shows them. Its UI half is the settings section where each project picks its `gh` account, the composer's `#` completion, and the chip that `#45` or an issue or pull request URL becomes in the transcript.
+The built-in plugin that knows GitHub. Its server half (`src/server.ts`) finds each session's pull requests and writes them as `pr` annotations in namespace `github`; the `work-items` plugin shows them. Its UI half is the onboarding's GitHub step, which checks that `gh` is installed and logged in (`github.accounts`, which adds `missing: true` when `gh` cannot be found), the settings section where each project picks its `gh` account, the composer's `#` completion, and the chip that `#45` or an issue or pull request URL becomes in the transcript.
 
 ## Where a session's PRs come from
 

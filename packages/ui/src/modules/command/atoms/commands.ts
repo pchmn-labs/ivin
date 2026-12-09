@@ -40,6 +40,7 @@ export const coreCommands: ReadonlyArray<Command> = [
   { id: "settings.open", title: "Open settings", pluginId: null },
   { id: "settings.close", title: "Close settings", pluginId: null },
   { id: "update.check", title: "Check for updates", pluginId: null },
+  { id: "onboarding.show", title: "Show onboarding", pluginId: null },
   { id: "cli.installInShell", title: "Install the ivin command in your shell", pluginId: null },
   { id: "tree.focusPrevious", title: "Move up in the tree", pluginId: null },
   { id: "tree.focusNext", title: "Move down in the tree", pluginId: null },

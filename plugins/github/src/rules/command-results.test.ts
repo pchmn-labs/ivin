@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { accountOptions, readAccounts, readLogin } from "./command-results.ts"
+import { accountOptions, onboardingCheck, readAccounts, readLogin } from "./command-results.ts"
 
 test("the accounts command's answer is an account list or an error", () => {
   expect(readAccounts({ error: "gh is not installed" })).toEqual({ error: "gh is not installed" })
@@ -28,4 +28,25 @@ test("the options start with gh's active account, leave out accounts of other ho
   ])
   expect(accountOptions(accounts, "gone")[1]).toEqual({ value: "gone", label: "gone" })
   expect(accountOptions(accounts, "ada")).toHaveLength(2)
+})
+
+test("the onboarding's check: the active github.com login, or how to install gh or log in", () => {
+  const accounts = [
+    { host: "ghe.example.com", login: "ada-work", active: true },
+    { host: "github.com", login: "ada", active: false },
+  ]
+  expect(onboardingCheck({ accounts }, true)).toEqual({ state: "ready", detail: "ada" })
+  expect(onboardingCheck({ accounts: [] }, true)).toMatchObject({
+    state: "missing",
+    fix: "gh auth login",
+  })
+  expect(onboardingCheck({ error: "no gh", missing: true }, true)).toMatchObject({
+    state: "missing",
+    fix: "brew install gh",
+  })
+  expect(onboardingCheck({ error: "no gh", missing: true }, false)).not.toHaveProperty("fix")
+  expect(onboardingCheck({ error: "gh failed" }, true)).toEqual({
+    state: "failed",
+    detail: "gh failed",
+  })
 })

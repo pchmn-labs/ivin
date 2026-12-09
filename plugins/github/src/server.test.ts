@@ -680,6 +680,7 @@ test("the accounts gh knows are listed, and a gh that cannot run is an error", a
   expect(await plugin.runCommand("github.accounts")).toEqual({
     error:
       "gh is not installed, or not on the PATH ivin reads, so the pull request's status cannot be read.",
+    missing: true,
   })
 })
 

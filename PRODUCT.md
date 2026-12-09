@@ -8,7 +8,7 @@ web
 
 ## Users
 
-A developer who runs several coding agents (Claude Code first, later Codex and ACP agents) at once, all day, across several projects and git worktrees. The author is the first user and sets the bar; the app will be published for other developers later, but first-run onboarding for strangers is not a goal yet.
+A developer who runs several coding agents (Claude Code first, later Codex and ACP agents) at once, all day, across several projects and git worktrees. The author is the first user and sets the bar; other developers use it too, and a first launch walks them through what ivin needs.
 
 ## Product Purpose
 

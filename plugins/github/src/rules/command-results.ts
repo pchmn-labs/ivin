@@ -1,3 +1,4 @@
+import type { SetupCheckProps } from "@ivin/plugin-api/ui"
 import type { GhAccount } from "./auth-status.ts"
 import { isRecord } from "./is-record.ts"
 
@@ -5,10 +6,12 @@ type Value = unknown
 
 export type AccountsResult =
   | { readonly accounts: ReadonlyArray<GhAccount> }
-  | { readonly error: string }
+  // `missing`: gh itself could not be found.
+  | { readonly error: string; readonly missing?: boolean }
 
 export const readAccounts = (value: Value): AccountsResult => {
-  if (isRecord(value) && typeof value.error === "string") return { error: value.error }
+  if (isRecord(value) && typeof value.error === "string")
+    return { error: value.error, ...(value.missing === true && { missing: true }) }
   if (isRecord(value) && Array.isArray(value.accounts)) {
     const accounts = value.accounts.filter(
       (account): account is GhAccount =>
@@ -38,4 +41,24 @@ export const accountOptions = (
     ...(chosen === null || known ? [] : [{ value: chosen, label: chosen }]),
     ...usable.map((account) => ({ value: account.login, label: account.login })),
   ]
+}
+
+export type OnboardingCheck = Pick<SetupCheckProps, "state" | "detail" | "fix">
+
+// `mac`: Homebrew is the install command to show; elsewhere the step points to gh's site.
+export const onboardingCheck = (result: AccountsResult | null, mac: boolean): OnboardingCheck => {
+  if (result === null) return { state: "checking", detail: "" }
+  if ("error" in result) {
+    if (result.missing !== true) return { state: "failed", detail: result.error }
+    return mac
+      ? { state: "missing", detail: "Not installed", fix: "brew install gh" }
+      : { state: "missing", detail: "Not installed: see cli.github.com" }
+  }
+  const account =
+    result.accounts.find((each) => each.active && each.host === "github.com") ??
+    result.accounts.find((each) => each.host === "github.com") ??
+    result.accounts[0]
+  return account === undefined
+    ? { state: "missing", detail: "Not logged in", fix: "gh auth login" }
+    : { state: "ready", detail: account.login }
 }

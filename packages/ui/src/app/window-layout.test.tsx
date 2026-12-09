@@ -9,7 +9,7 @@ afterEach(() => {
   localStorage.removeItem("ivin.window.layout")
 })
 
-test("choosing One plane in Settings moves the traffic lights at once", async () => {
+test("choosing Two panels in Settings moves the traffic lights at once", async () => {
   const told: Array<string> = []
   Object.assign(window, { ivin: { setWindowLayout: (layout: string) => told.push(layout) } })
   const server = makeFakeServer({
@@ -17,7 +17,7 @@ test("choosing One plane in Settings moves the traffic lights at once", async ()
   })
   await mountApp(server)
   await expect.element(page.getByTestId("project-name")).toHaveTextContent("ivin")
-  expect(told.at(-1)).toBe("panels")
+  expect(told.at(-1)).toBe("plane")
 
   await page.getByRole("button", { name: "Settings" }).click()
   await page
@@ -25,8 +25,8 @@ test("choosing One plane in Settings moves the traffic lights at once", async ()
     .getByRole("button", { name: "Appearance" })
     .click()
   await page.getByRole("combobox", { name: "Layout" }).click()
-  await page.getByRole("option", { name: "One plane" }).click()
+  await page.getByRole("option", { name: "Two panels" }).click()
   await page.getByRole("button", { name: "Back to sessions" }).click()
 
-  await vi.waitFor(() => expect(told.at(-1)).toBe("plane"))
+  await vi.waitFor(() => expect(told.at(-1)).toBe("panels"))
 })

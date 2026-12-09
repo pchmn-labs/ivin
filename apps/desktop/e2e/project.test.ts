@@ -86,3 +86,26 @@ test("two projects each with a session are back with their tabs after a relaunch
     await second.close()
   }
 })
+
+test("a first launch shows the onboarding, and once skipped a relaunch opens on the screen with no project", async () => {
+  const userDataDir = makeTempDir("user-data")
+
+  const first = await launchPackagedApp(userDataDir, { onboarding: true })
+  try {
+    const window = await first.firstWindow()
+    await expect(window.getByRole("heading", { name: "Your agent" })).toBeVisible()
+    await window.getByRole("button", { name: "Skip setup" }).click()
+    await expect(window.getByText("No project open")).toBeVisible()
+  } finally {
+    await first.close()
+  }
+
+  const second = await launchPackagedApp(userDataDir, { onboarding: true })
+  try {
+    const window = await second.firstWindow()
+    await expect(window.getByText("No project open")).toBeVisible()
+    await expect(window.getByRole("button", { name: "Skip setup" })).toHaveCount(0)
+  } finally {
+    await second.close()
+  }
+})

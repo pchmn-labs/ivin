@@ -193,6 +193,8 @@ export interface SlotProps {
   "session.card": { readonly session: Session }
   // Under the question's bubble in the card of a turn's mark; while one renders, the card drops the start of the answer.
   "transcript.markCard": { readonly sessionId: string; readonly turn: TranscriptTurn }
+  // A step of the first-run onboarding, after the agent's, under the contribution's `title` and `description`.
+  "onboarding.step": Record<string, never>
 }
 
 export type SlotName = keyof SlotProps
@@ -202,8 +204,10 @@ export interface SlotOptions {
   readonly name?: string
   readonly replaces?: string
   readonly tool?: string
-  // The tab's name, for a `sidebar.panel` contribution.
+  // The tab's name, for a `sidebar.panel` contribution; the step's title, for an `onboarding.step`.
   readonly title?: string
+  // The line under an `onboarding.step`'s title.
+  readonly description?: string
   // Shown after a `sidebar.panel` tab's name, such as a count; it renders nothing to show none.
   readonly badge?: ComponentType
 }

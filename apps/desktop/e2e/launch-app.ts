@@ -54,6 +54,8 @@ export interface LaunchOptions {
   readonly prependPath?: string
   // False shows the window, as a user's launch does.
   readonly background?: boolean
+  // True shows the onboarding on a first launch, which the other tests skip.
+  readonly onboarding?: boolean
 }
 
 export const packagedLaunch = (userDataDir: string, options: LaunchOptions = {}) => {
@@ -64,6 +66,7 @@ export const packagedLaunch = (userDataDir: string, options: LaunchOptions = {})
     ...process.env,
     IVIN_HOME: join(userDataDir, ".ivin"),
     ...(options.background === false ? {} : { IVIN_BACKGROUND: "1" }),
+    ...(options.onboarding === true ? {} : { IVIN_SKIP_ONBOARDING: "1" }),
   }
   return {
     executablePath: packagedExecutable,

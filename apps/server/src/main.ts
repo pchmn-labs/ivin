@@ -34,6 +34,7 @@ import { layerFsSettingsFile } from "./modules/setting/adapters/fs-settings-file
 import { SettingDefaults } from "./modules/setting/usecases/setting-defaults.ts"
 import { layerFsSkillInstallation } from "./modules/skill/adapters/fs-skill-install.ts"
 import { layerServices } from "./rpc/handlers.ts"
+import { finishOnboarding } from "./modules/onboarding/usecases/finish-onboarding.ts"
 import { serveOverClosingPort, serveOverSocket } from "./rpc/serve.ts"
 import {
   layerHarnessAfterLoginShellPath,
@@ -218,6 +219,9 @@ const startup = Effect.gen(function* () {
       ),
     ),
   )
+  // The packaged-app tests start on an empty database and must not land on the onboarding.
+  if (process.env["IVIN_SKIP_ONBOARDING"] === "1")
+    yield* finishOnboarding.pipe(Effect.provide(context))
   yield* Effect.forkScoped(
     runPluginHost().pipe(
       Effect.provide(context),

@@ -84,6 +84,10 @@ import { selectProject } from "../modules/project/usecases/select-project.ts"
 import { getProjectIconImage } from "../modules/project/usecases/get-project-icon-image.ts"
 import { setProjectIcon } from "../modules/project/usecases/set-project-icon.ts"
 import { doctor } from "../modules/server/usecases/doctor.ts"
+import { checkHarness } from "../modules/server/usecases/check-harness.ts"
+import { layerSqliteOnboardingStore } from "../modules/onboarding/adapters/sqlite-onboarding-store.ts"
+import { finishOnboarding } from "../modules/onboarding/usecases/finish-onboarding.ts"
+import { getOnboarding } from "../modules/onboarding/usecases/get-onboarding.ts"
 import { getHarness } from "../modules/server/usecases/get-harness.ts"
 import { getVersion } from "../modules/server/usecases/get-version.ts"
 import { getHomeFolder } from "../modules/server/usecases/get-home-folder.ts"
@@ -226,6 +230,7 @@ export const layerServicesWith = (sessionRuns: typeof layerSessionRuns) =>
     ),
     Layer.provideMerge(layerFsProjectTrust),
     Layer.provideMerge(layerSqliteProjectStore),
+    Layer.provideMerge(layerSqliteOnboardingStore),
     Layer.provideMerge(layerFsProjectIconFiles),
   )
 
@@ -255,6 +260,9 @@ export const handlers = Rpcs.toLayer(
       "server.getHarness": () => getHarness,
       "server.getHomeFolder": () => getHomeFolder,
       "server.doctor": () => doctor,
+      "server.checkHarness": () => checkHarness,
+      "onboarding.get": () => getOnboarding,
+      "onboarding.finish": () => finishOnboarding,
       "annotation.add": ({ target, ns, kind, data }) => addAnnotation(target, ns, kind, data),
       "annotation.remove": ({ id }) => removeAnnotation(id),
       "annotation.list": ({ target, kind }) => listAnnotations(target, kind),
