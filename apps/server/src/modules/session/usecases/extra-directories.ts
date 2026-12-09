@@ -7,16 +7,14 @@ import { listCheckoutWorktreesOrNone } from "../../worktree/usecases/list-worktr
 import { sessionProjectFolder } from "./session-project-folder.ts"
 
 // On one project folder's checkout or worktree the other project folders; on a working folder of
-// several repositories its worktrees too, as Claude Code loads a subfolder's skills only from `--add-dir`.
+// several repositories its worktrees and the non-repositories.
 export const extraDirectoriesOf = (session: Session) =>
   Effect.gen(function* () {
+    const isInside = (path: string) => path.startsWith(`${session.workingFolder}/`)
     if (!isWorkspaceFile(session.projectPath)) return []
     const folders = (yield* (yield* ProjectStore).folders(session.projectPath)) ?? []
     if (!session.inWorktree) {
-      return folders.filter(
-        (folder) =>
-          folder !== session.workingFolder && !folder.startsWith(`${session.workingFolder}/`),
-      )
+      return folders.filter((folder) => folder !== session.workingFolder && !isInside(folder))
     }
     const own = yield* sessionProjectFolder(session)
     if (own !== null) return folders.filter((folder) => folder !== own)
@@ -28,7 +26,7 @@ export const extraDirectoriesOf = (session: Session) =>
         continue
       }
       const inside = (yield* listCheckoutWorktreesOrNone(folder)).find((worktree) =>
-        worktree.path.startsWith(`${session.workingFolder}/`),
+        isInside(worktree.path),
       )
       if (inside) directories.push(inside.path)
     }
