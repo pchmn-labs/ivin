@@ -57,9 +57,8 @@ export class SessionRuns extends Context.Service<
       session: Session,
       answer: QuestionAnswers,
     ) => Effect.Effect<void, QuestionNotOpen>
-    // No-op with no run. With only background tasks running, stops the agent and so its tasks.
-    // Else gives back the messages waiting for the agent, or drops a turn that has only thought and written,
-    // its prompt given back; otherwise stops the turn.
+    // No-op with no run. Gives back the pending messages, else drops the turn, else stops it;
+    // with only background tasks running, stops the agent and so its tasks.
     readonly interrupt: (sessionId: string) => Effect.Effect<void>
     // No-op with no run or no such listed task; else records the stop, then asks the agent.
     readonly stopTask: (sessionId: string, taskId: string) => Effect.Effect<void>
@@ -313,7 +312,7 @@ export const layerSessionRunsWith = (
               if (!run.busy() && run.hasTasks()) return yield* run.stopInterrupted
               const pending = yield* sessions.pendingMessages(sessionId)
               if (pending.length > 0 && (yield* withdrawAll(sessionId, run, pending))) return
-              const prompt = run.rewindable()
+              const prompt = run.droppable()
               if (prompt !== null) return yield* dropTurn(sessionId, run, prompt)
               yield* interruptTurn(sessionId, run)
             }),

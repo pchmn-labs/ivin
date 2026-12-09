@@ -15,7 +15,7 @@ import {
   withdrawRequestLine,
   withdrawResponse,
 } from "../rules/control-response.ts"
-import { claudeArgs, type ResumeAt } from "../rules/claude-args.ts"
+import { claudeArgs } from "../rules/claude-args.ts"
 import { resumePoint } from "../rules/resume-point.ts"
 import { claudeRunOptions } from "../rules/run-options.ts"
 import { completeTextWithClaude } from "./complete-text.ts"
@@ -36,7 +36,8 @@ import {
 } from "../rules/decode-claude-line.ts"
 import { askInitialize } from "./ask-initialize.ts"
 import { describeExit, type ProcessExit } from "../rules/describe-exit.ts"
-import { claudeConfigFolder, claudeSkillsFolder } from "../rules/skills-folder.ts"
+import { claudeConfigFolder } from "../rules/config-folder.ts"
+import { claudeSkillsFolder } from "../rules/skills-folder.ts"
 import { toolActivity } from "../rules/tool-activity.ts"
 import { toolKind } from "../rules/tool-kind.ts"
 import { userMessageLine } from "../rules/user-message-line.ts"
@@ -87,7 +88,7 @@ const readSessionFile = async (providerSessionId: string): Promise<string | null
 
 interface Resume {
   readonly providerSessionId: string | null
-  readonly at: ResumeAt | null
+  readonly at: string | null
 }
 
 const resumeWithout = async (providerSessionId: string, dropTurn: string): Promise<Resume> => {
@@ -96,7 +97,7 @@ const resumeWithout = async (providerSessionId: string, dropTurn: string): Promi
   if (point.type === "fresh") return { providerSessionId: null, at: null }
   return {
     providerSessionId,
-    at: point.type === "at" ? { messageId: point.messageId, dropsTurn: dropTurn } : null,
+    at: point.type === "at" ? point.messageId : null,
   }
 }
 

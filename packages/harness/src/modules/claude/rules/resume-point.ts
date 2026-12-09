@@ -1,6 +1,4 @@
-// How to resume a conversation without the turn of prompt `promptId`, from the lines of Claude's session file.
-// `as_is`: the file does not hold the prompt; `fresh`: nothing the agent said comes before it;
-// `at`: resume at the last assistant line before it.
+// `fresh`: nothing the agent said comes before the prompt; `at`: the last assistant line before it.
 export type ResumePoint =
   | { readonly type: "as_is" }
   | { readonly type: "fresh" }

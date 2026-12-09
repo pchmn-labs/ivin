@@ -27,7 +27,6 @@ export class SessionStore extends Context.Service<
     readonly replaceMessageTitle: (id: string, title: string) => Effect.Effect<boolean>
     readonly providerSessionId: (id: string) => Effect.Effect<string | null>
     readonly setProviderSessionId: (id: string, providerSessionId: string) => Effect.Effect<void>
-    // The prompt whose turn was dropped, until the agent's conversation goes on without it.
     readonly droppedTurn: (id: string) => Effect.Effect<string | null>
     readonly setDroppedTurn: (id: string, messageId: string | null) => Effect.Effect<void>
     readonly setRunOptions: (

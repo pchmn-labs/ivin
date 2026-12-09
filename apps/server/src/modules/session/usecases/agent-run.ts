@@ -20,7 +20,7 @@ export interface AgentRun {
   readonly turn: () => number
   readonly hasTasks: () => boolean
   // The prompt of the current turn while the agent has only thought and written; null otherwise.
-  readonly rewindable: () => UserMessage | PendingMessage | null
+  readonly droppable: () => UserMessage | PendingMessage | null
   // The end of a running background command's output, as the agent writes it; null with no such task.
   readonly taskOutput: (taskId: string) => Effect.Effect<string | null>
   // Stops one background task; the agent reports its end like any other.
@@ -49,7 +49,7 @@ export interface AgentRunHooks {
 }
 
 // What the agent may do in a turn that can still be dropped: anything else has effects or other messages.
-const REWINDABLE = new Set<HarnessOutput["type"]>([
+const KEEPS_TURN_DROPPABLE = new Set<HarnessOutput["type"]>([
   "delta",
   "assistant_text",
   "thinking",
@@ -59,6 +59,9 @@ const REWINDABLE = new Set<HarnessOutput["type"]>([
   "message_read",
   "prompt_suggestion",
 ])
+
+const keepsTurnDroppable = (output: HarnessOutput) =>
+  KEEPS_TURN_DROPPABLE.has(output.type) && !(output.type === "status" && output.status === "idle")
 
 export const runFailed = new HarnessError({ message: "ivin failed while running the agent" })
 
@@ -143,9 +146,8 @@ const buildRun = (
     let turn = 0
     let started = false
     let turnEndedSinceLastMessage = false
-    let rewindable: UserMessage | PendingMessage | null = null
-    // The conversation goes on without the dropped turn once the agent reads a message.
-    const keepDroppedTurnOut = Effect.suspend(() => {
+    let droppable: UserMessage | PendingMessage | null = null
+    const forgetDroppedTurn = Effect.suspend(() => {
       if (droppedTurn === null) return Effect.void
       droppedTurn = null
       return sessions.setDroppedTurn(session.id, null)
@@ -170,12 +172,7 @@ const buildRun = (
         ),
     )
     const stop = end.pipe(Effect.andThen(guarded("set idle status", setStatus(session.id, "idle"))))
-    // A run that fails before going on, such as Claude Code refusing the resume, would fail again the same way.
-    const fail = (error: HarnessError) =>
-      end.pipe(
-        Effect.andThen(guarded("forget dropped turn", keepDroppedTurnOut)),
-        Effect.andThen(writer.fail(error)),
-      )
+    const fail = (error: HarnessError) => end.pipe(Effect.andThen(writer.fail(error)))
     const publish = SessionFeed.use((feed) => feed.publish(session.id)).pipe(
       Effect.provideContext(context),
     )
@@ -206,7 +203,7 @@ const buildRun = (
       busy: () => busy,
       turn: () => turn,
       hasTasks: writer.hasOpenTasks,
-      rewindable: () => rewindable,
+      droppable: () => droppable,
       taskOutput: (taskId) =>
         Effect.suspend(() => {
           const path = taskFiles.get(taskId)
@@ -218,7 +215,7 @@ const buildRun = (
         Effect.gen(function* () {
           // Mid-turn, a worktree the agent just made would be taken for one that was already there.
           if (!busy) yield* follower.turnStarted
-          if (!busy) rewindable = message
+          if (!busy) droppable = message
           yield* writer.record(userMessageEvent(message), message.id)
           yield* send(message)
         }),
@@ -249,7 +246,7 @@ const buildRun = (
         const message = yield* sessions.takePendingMessage(session.id, messageId)
         if (message === null) return
         const steer = busy
-        rewindable = steer ? null : message
+        droppable = steer ? null : message
         busy = true
         if (!steer) turn += 1
         if (!steer) yield* follower.turnStarted
@@ -272,10 +269,9 @@ const buildRun = (
         yield* writer.afterTaskEnded(busy)
       })
     const handle = (output: HarnessOutput) => {
-      if (!REWINDABLE.has(output.type)) rewindable = null
-      if (output.type === "status" && output.status === "idle") rewindable = null
+      if (!keepsTurnDroppable(output)) droppable = null
       if (output.type === "message_read")
-        return keepDroppedTurnOut.pipe(Effect.andThen(readMessage(output.messageId)))
+        return forgetDroppedTurn.pipe(Effect.andThen(readMessage(output.messageId)))
       if (output.type === "delta") return writer.stream(output)
       if (output.type === "task_output_file") {
         taskFiles.set(output.taskId, output.path)
