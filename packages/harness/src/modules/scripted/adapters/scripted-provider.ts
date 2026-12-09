@@ -90,7 +90,10 @@ export interface ScriptedOptions {
   readonly reportSession?: boolean
   readonly runOptions?: HarnessRunOptions
   readonly completeText?: (prompt: string) => Effect.Effect<string, HarnessError>
-  readonly listCommands?: (cwd: string) => Effect.Effect<readonly AgentCommand[], HarnessError>
+  readonly listCommands?: (
+    cwd: string,
+    extraDirectories: readonly string[],
+  ) => Effect.Effect<readonly AgentCommand[], HarnessError>
   // What reading a task's output file gives, by path.
   readonly taskOutputs?: Readonly<Record<string, string>>
 }

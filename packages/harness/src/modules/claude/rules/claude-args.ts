@@ -17,6 +17,9 @@ const ARGS = [
   "stdio",
 ]
 
+export const addDirArgs = (directories: readonly string[]) =>
+  directories.flatMap((directory) => ["--add-dir", directory])
+
 export const claudeArgs = (
   { model, effort, permissionMode }: RunOptions,
   providerSessionId: string | null,
@@ -31,7 +34,7 @@ export const claudeArgs = (
   effort,
   "--permission-mode",
   permissionMode,
-  ...extraDirectories.flatMap((directory) => ["--add-dir", directory]),
+  ...addDirArgs(extraDirectories),
   ...(providerSessionId === null ? [] : ["--resume", providerSessionId]),
   ...(resumeAt === null ? [] : ["--resume-session-at", resumeAt]),
 ]
