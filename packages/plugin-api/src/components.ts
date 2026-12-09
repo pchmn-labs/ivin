@@ -271,8 +271,6 @@ export interface StatusMarkProps {
   readonly showLabel?: boolean
 }
 
-// One thing the app needs, as the onboarding checks it: found, missing with the command that
-// installs it, or a check that failed.
 export interface SetupCheckProps {
   readonly name: string
   // A 16px icon or mark.

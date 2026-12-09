@@ -62,7 +62,7 @@ test("a layout picked in the onboarding is written to the settings, and the comm
   await expect.element(onboarding().getByText("/usr/local/bin/claude")).toBeVisible()
   await next.click()
   await expect.element(onboarding().getByRole("heading", { name: "GitHub" })).toBeVisible()
-  await next.click()
+  await onboarding().getByRole("button", { name: "Continue without it" }).click()
   await onboarding().getByRole("button", { name: "Two panels" }).click()
 
   await vi.waitFor(() =>

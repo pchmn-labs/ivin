@@ -1,3 +1,4 @@
+import type { SetupCheckProps } from "@ivin/plugin-api/ui"
 import type { GhAccount } from "./auth-status.ts"
 import { isRecord } from "./is-record.ts"
 
@@ -42,11 +43,7 @@ export const accountOptions = (
   ]
 }
 
-export interface OnboardingCheck {
-  readonly state: "checking" | "ready" | "missing" | "failed"
-  readonly detail: string
-  readonly fix?: string
-}
+export type OnboardingCheck = Pick<SetupCheckProps, "state" | "detail" | "fix">
 
 // `mac`: Homebrew is the install command to show; elsewhere the step points to gh's site.
 export const onboardingCheck = (result: AccountsResult | null, mac: boolean): OnboardingCheck => {

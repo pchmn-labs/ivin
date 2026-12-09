@@ -1,6 +1,5 @@
-import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
-import type { HarnessCheck } from "@ivin/contracts/server"
-import { AsyncResult } from "effect/reactivity"
+import { useAtomSet, useAtomValue } from "@effect/atom-react"
+import type { SettingPath } from "@ivin/contracts/setting"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Button } from "../../../core/components/button/button.tsx"
 import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
@@ -8,6 +7,7 @@ import { HarnessMark } from "../../../core/components/harness-mark/harness-mark.
 import { Segmented } from "../../../core/components/segmented/segmented.tsx"
 import {
   SetupCheck,
+  SetupCheckReport,
   type SetupCheckProps,
 } from "../../../core/components/setup-check/setup-check.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
@@ -16,10 +16,10 @@ import { isMac } from "../../keybinding/adapters/platform.ts"
 import { contributionsAtom, type Contribution } from "../../plugin/atoms/contributions.ts"
 import { visibleContributions } from "../../plugin/rules/visible-contributions.ts"
 import { useOpenFolder } from "../../project/hooks/use-open-folder.ts"
-import { checkHarnessAtom } from "../../server/atoms/check-harness.ts"
-import { HARNESSES } from "../../session/rules/harnesses.ts"
 import { setSettingOf, shownSettingOf } from "../../setting/atoms/set-setting.ts"
 import { useFinishOnboarding } from "../hooks/use-finish-onboarding.ts"
+import { useAgentCheck } from "../hooks/use-agent-check.ts"
+import { settingChoices } from "../rules/setting-choices.ts"
 import { WindowMiniature } from "./window-miniature.tsx"
 import "./onboarding.css"
 
@@ -27,42 +27,19 @@ type Step =
   | { readonly key: "agent" | "settings" | "open"; readonly title: string; readonly lede: string }
   | { readonly key: string; readonly contribution: Contribution }
 
-const agentCheck = (
-  result: AsyncResult.AsyncResult<HarnessCheck, unknown>,
-): Pick<SetupCheckProps, "state" | "detail" | "fix"> => {
-  if (AsyncResult.isInitial(result) || result.waiting) return { state: "checking", detail: "" }
-  if (AsyncResult.isFailure(result))
-    return { state: "failed", detail: "ivin could not look for the agent." }
-  const { program } = result.value
-  if (program === null) return { state: "ready", detail: "Nothing to install" }
-  return program.path === null
-    ? { state: "missing", detail: "Not found on your PATH", fix: program.install }
-    : { state: "ready", detail: program.path }
-}
-
 function AgentStep() {
-  const result = useAtomValue(checkHarnessAtom)
-  const check = useAtomRefresh(checkHarnessAtom)
-  const harness = AsyncResult.isSuccess(result) ? HARNESSES[result.value.id] : null
+  const { harness, check, refresh } = useAgentCheck()
   return (
     <SetupCheck
       name={harness?.name ?? "The agent"}
       mark={<HarnessMark mark={harness?.mark ?? "agent"} />}
-      {...agentCheck(result)}
-      onCheck={check}
+      {...check}
+      onCheck={refresh}
     />
   )
 }
 
-function SettingChoice<V extends string>({
-  path,
-  label,
-  options,
-}: {
-  path: string
-  label: string
-  options: ReadonlyArray<{ readonly value: V; readonly label: string }>
-}) {
+function SettingChoice({ path, label }: { path: SettingPath; label: string }) {
   const shown = useAtomValue(shownSettingOf(path))
   const set = useAtomSet(setSettingOf(path))
   return (
@@ -70,7 +47,12 @@ function SettingChoice<V extends string>({
       <Text size="sm" weight="medium">
         {label}
       </Text>
-      <Segmented label={label} options={options} value={shown.value as V} onChange={set} />
+      <Segmented
+        label={label}
+        options={settingChoices(path)}
+        value={String(shown.value)}
+        onChange={set}
+      />
       {shown.failure !== null && <ErrorMessage message={shown.failure} />}
     </div>
   )
@@ -79,36 +61,15 @@ function SettingChoice<V extends string>({
 function SettingsStep() {
   return (
     <div className="iv-onboarding__fields">
-      <SettingChoice
-        path="worktrees.newSessionFolder"
-        label="A new session starts in"
-        options={[
-          { value: "checkout", label: "Current checkout" },
-          { value: "newWorktree", label: "New worktree" },
-        ]}
-      />
-      <SettingChoice
-        path="window.layout"
-        label="Window layout"
-        options={[
-          { value: "plane", label: "One plane" },
-          { value: "panels", label: "Two panels" },
-        ]}
-      />
-      <SettingChoice
-        path="sidebar.layout"
-        label="Projects in the sidebar"
-        options={[
-          { value: "strip", label: "Strip" },
-          { value: "rail", label: "Rail" },
-        ]}
-      />
+      <SettingChoice path="worktrees.newSessionFolder" label="A new session starts in" />
+      <SettingChoice path="window.layout" label="Window layout" />
+      <SettingChoice path="sidebar.layout" label="Projects in the sidebar" />
     </div>
   )
 }
 
 function Miniature({ step }: { step: string }) {
-  const result = useAtomValue(checkHarnessAtom)
+  const { check } = useAgentCheck()
   const windowLayout = useAtomValue(shownSettingOf("window.layout")).value
   const sidebarLayout = useAtomValue(shownSettingOf("sidebar.layout")).value
   const folder = useAtomValue(shownSettingOf("worktrees.newSessionFolder")).value
@@ -117,7 +78,7 @@ function Miniature({ step }: { step: string }) {
       <WindowMiniature
         windowLayout={windowLayout === "panels" ? "panels" : "plane"}
         sidebarLayout={sidebarLayout === "rail" ? "rail" : "strip"}
-        agentReady={agentCheck(result).state === "ready"}
+        agentReady={check.state === "ready"}
         worktree={folder === "newWorktree"}
       />
     </section>
@@ -128,7 +89,7 @@ export function Onboarding() {
   const contributions = useAtomValue(contributionsAtom)
   const finish = useFinishOnboarding()
   const { openFolder } = useOpenFolder()
-  const agent = agentCheck(useAtomValue(checkHarnessAtom))
+  const [check, setCheck] = useState<SetupCheckProps["state"] | null>(null)
   const steps: ReadonlyArray<Step> = [
     { key: "agent", title: "Your agent", lede: "It runs in each session." },
     ...visibleContributions(contributions, "onboarding.step").map((contribution) => ({
@@ -150,7 +111,10 @@ export function Onboarding() {
   )
   const step = steps[index]!
   const last = index === steps.length - 1
-  const go = (to: number) => setCurrentKey(steps[to]!.key)
+  const go = (to: number) => {
+    setCheck(null)
+    setCurrentKey(steps[to]!.key)
+  }
 
   const content = useRef<HTMLDivElement>(null)
   const next = useRef<HTMLDivElement>(null)
@@ -169,7 +133,7 @@ export function Onboarding() {
   const title =
     "contribution" in step ? (step.contribution.title ?? step.contribution.pluginId) : step.title
   const lede = "contribution" in step ? step.contribution.description : step.lede
-  const missing = step.key === "agent" && (agent.state === "missing" || agent.state === "failed")
+  const missing = check === "missing" || check === "failed"
   let body: ReactNode
   if ("contribution" in step)
     body = <SlotContribution<"onboarding.step"> contribution={step.contribution} props={{}} />
@@ -216,7 +180,7 @@ export function Onboarding() {
               </Text>
             )}
           </header>
-          {body}
+          <SetupCheckReport.Provider value={setCheck}>{body}</SetupCheckReport.Provider>
         </div>
         <footer className="iv-onboarding__footer" ref={next}>
           {index > 0 ? (
@@ -228,7 +192,7 @@ export function Onboarding() {
           )}
           {!last && (
             <Button
-              variant={missing || agent.state === "checking" ? "secondary" : "primary"}
+              variant={missing || check === "checking" ? "secondary" : "primary"}
               onClick={() => go(index + 1)}
             >
               {missing ? "Continue without it" : "Continue"}

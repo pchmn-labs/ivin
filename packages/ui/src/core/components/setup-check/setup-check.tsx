@@ -1,4 +1,5 @@
 import type { SetupCheckProps } from "@ivin/plugin-api/ui"
+import { createContext, useContext, useEffect } from "react"
 import { Button } from "../button/button.tsx"
 import { CodeBlock } from "../code-block/code-block.tsx"
 import { Icon } from "../icon/icon.tsx"
@@ -6,6 +7,11 @@ import { Text } from "../text/text.tsx"
 import "./setup-check.css"
 
 export type { SetupCheckProps }
+
+// Lets the step around a check, a plugin's too, offer to go on without what is missing.
+export const SetupCheckReport = createContext<((state: SetupCheckProps["state"]) => void) | null>(
+  null,
+)
 
 function StateIcon({ state }: { state: SetupCheckProps["state"] }) {
   if (state === "checking") return <Icon name="loader" size={14} label="Checking" />
@@ -15,6 +21,8 @@ function StateIcon({ state }: { state: SetupCheckProps["state"] }) {
 }
 
 export function SetupCheck({ name, mark, state, detail, fix, onCheck }: SetupCheckProps) {
+  const report = useContext(SetupCheckReport)
+  useEffect(() => report?.(state), [report, state])
   return (
     <div className="iv-setup-check">
       <div className="iv-setup-check__card" data-state={state}>

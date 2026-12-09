@@ -10,7 +10,6 @@ export class ProjectStore extends Context.Service<
     // order; null when that file cannot be read or is not a workspace.
     readonly folders: (path: string) => Effect.Effect<readonly string[] | null>
     readonly isKnown: (path: string) => Effect.Effect<boolean>
-    // Whether any project was ever opened.
     readonly anyKnown: Effect.Effect<boolean>
     readonly listOpen: Effect.Effect<OpenProjects>
     // Appends at the end of the list; no-op if already open.

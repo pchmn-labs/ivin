@@ -9,6 +9,5 @@ export type OnboardingState = typeof OnboardingState.Type
 
 export const OnboardingRpcs = RpcGroup.make(
   Rpc.make("onboarding.get", { success: OnboardingState }),
-  // Called when the user finishes or skips it.
   Rpc.make("onboarding.finish"),
 )
