@@ -200,8 +200,10 @@ interface HarnessProvider {
   readonly toolKind: (name: string) => ToolKind
   // One prompt to a small model, outside any session; null when the harness has none.
   readonly completeText: ((prompt: string) => Effect<string, HarnessError>) | null
-  // The agent commands the harness runs in a folder; null when it has none.
-  readonly listCommands: ((cwd: string) => Effect<ReadonlyArray<AgentCommand>, HarnessError>) | null
+  // The agent commands the harness runs in a folder with these extra directories; null when it has none.
+  readonly listCommands:
+    | ((cwd: string, extraDirectories: ReadonlyArray<string>) => Effect<ReadonlyArray<AgentCommand>, HarnessError>)
+    | null
 }
 interface HarnessRun {
   readonly events: Stream<HarnessEvent | HarnessDelta, HarnessError>

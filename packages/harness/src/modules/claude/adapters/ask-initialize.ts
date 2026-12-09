@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto"
 import { createInterface } from "node:readline"
 import { type Duration, Effect } from "effect"
 import { HarnessError } from "../../../shared/harness-provider.ts"
+import { addDirArgs } from "../rules/claude-args.ts"
 import { initializeRequestLine } from "../rules/initialize.ts"
 
 const ARGS = [
@@ -23,9 +24,15 @@ export const askInitialize = <A>(
   cwd: string,
   read: (line: unknown, requestId: string) => A | undefined,
   timeout: Duration.Input,
+  extraDirectories: readonly string[] = [],
 ) =>
   Effect.acquireUseRelease(
-    Effect.sync(() => spawn("claude", ARGS, { cwd, stdio: ["pipe", "pipe", "ignore"] })),
+    Effect.sync(() =>
+      spawn("claude", [...ARGS, ...addDirArgs(extraDirectories)], {
+        cwd,
+        stdio: ["pipe", "pipe", "ignore"],
+      }),
+    ),
     (child) =>
       Effect.callback<A, HarnessError>((resume) => {
         const requestId = randomUUID()

@@ -159,22 +159,29 @@ const listedRunOptions = (timeout: Duration.Input) => {
 
 const listedCommands = (timeout: Duration.Input) => {
   let facts = initialFacts
-  const entriesByFolder = new Map<string, readonly CommandEntry[]>()
-  const list = (cwd: string): Effect.Effect<readonly AgentCommand[], HarnessError> =>
+  const entriesByFolders = new Map<string, readonly CommandEntry[]>()
+  const keyOf = (cwd: string, extraDirectories: readonly string[]) =>
+    [cwd, ...extraDirectories].join("\n")
+  const list = (
+    cwd: string,
+    extraDirectories: readonly string[],
+  ): Effect.Effect<readonly AgentCommand[], HarnessError> =>
     Effect.suspend(() => {
-      const entries = entriesByFolder.get(cwd)
+      const key = keyOf(cwd, extraDirectories)
+      const entries = entriesByFolders.get(key)
       if (entries) return Effect.succeed(agentCommands(entries, facts))
-      return askInitialize(cwd, commandEntriesFromInitialize, timeout).pipe(
-        Effect.tap((listed) => Effect.sync(() => entriesByFolder.set(cwd, listed))),
+      return askInitialize(cwd, commandEntriesFromInitialize, timeout, extraDirectories).pipe(
+        Effect.tap((listed) => Effect.sync(() => entriesByFolders.set(key, listed))),
         Effect.map((listed) => agentCommands(listed, facts)),
       )
     })
-  const learnFromRun = (cwd: string, line: unknown) => {
+  const learnFromRun = (cwd: string, extraDirectories: readonly string[], line: unknown) => {
     const run = commandsOfRun(line)
     if (!run) return
     facts = run.facts
-    const entries = entriesByFolder.get(cwd)
-    if (entries && !runListsSameNames(entries, run)) entriesByFolder.delete(cwd)
+    const key = keyOf(cwd, extraDirectories)
+    const entries = entriesByFolders.get(key)
+    if (entries && !runListsSameNames(entries, run)) entriesByFolders.delete(key)
   }
   return { list, learnFromRun }
 }
@@ -269,7 +276,7 @@ export const layerClaudeWith = (
                 Stream.map(parseClaudeLine),
                 Stream.tap((line) =>
                   Effect.sync(() => {
-                    commands.learnFromRun(cwd, line)
+                    commands.learnFromRun(cwd, extraDirectories, line)
                     const answer = withdrawResponse(line)
                     if (answer) withdrawals.get(answer.requestId)?.(answer.result)
                   }),

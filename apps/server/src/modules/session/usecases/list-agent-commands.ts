@@ -1,6 +1,7 @@
 import { AgentCommandsNotListed, SessionNotFound } from "@ivin/contracts/session"
 import { HarnessProvider } from "@ivin/harness"
 import { Effect } from "effect"
+import { extraDirectoriesOf } from "./extra-directories.ts"
 import { logError } from "../../log/usecases/log-error.ts"
 import { sessionFolderTrusted } from "./session-trust.ts"
 import { SessionStore } from "./session-store.ts"
@@ -14,7 +15,7 @@ export const listAgentCommands = (sessionId: string) =>
     if (listCommands === null || session.harness !== id) return null
     if (!(yield* sessionFolderTrusted(session)))
       return yield* new AgentCommandsNotListed({ sessionId })
-    return yield* listCommands(session.workingFolder).pipe(
+    return yield* listCommands(session.workingFolder, yield* extraDirectoriesOf(session)).pipe(
       Effect.tapError((error) => logError("session.listAgentCommands", error)),
       Effect.mapError(() => new AgentCommandsNotListed({ sessionId })),
     )

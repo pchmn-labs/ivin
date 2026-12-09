@@ -78,7 +78,10 @@ export class HarnessProvider extends Context.Service<
     readonly completeText: ((prompt: string) => Effect.Effect<string, HarnessError>) | null
     // What the user can send as `/name` in `cwd`, kept until a run there lists other names; null for a harness that has none.
     readonly listCommands:
-      | ((cwd: string) => Effect.Effect<readonly AgentCommand[], HarnessError>)
+      | ((
+          cwd: string,
+          extraDirectories: readonly string[],
+        ) => Effect.Effect<readonly AgentCommand[], HarnessError>)
       | null
     readonly start: (input: StartInput) => Effect.Effect<HarnessRun, HarnessError, Scope.Scope>
     // The end of a file the agent writes a background task's output to; empty when it cannot be read.
