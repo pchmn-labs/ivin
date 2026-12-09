@@ -16,5 +16,6 @@ The app does not update itself through `electron-updater`: Squirrel.Mac refuses 
 ## Consequences
 
 - A user opens the app past Gatekeeper's warning, and the zip must be made with `ditto` to keep the symlinks and permissions Electron's frameworks need.
+- The workflow pushes the release commit and tag to `main` with a deploy key whose private key is the `RELEASE_DEPLOY_KEY` secret, because the ruleset on `main` requires CI checks the release commit never gets and exempts only that key.
 - A failure after the push (creating the release) leaves a tag with no release; the next dispatch then finds nothing to release, so the release is created by hand from the tag.
 - Reopened when ivin gets an Apple Developer ID: signing, notarising and `electron-updater` become possible.

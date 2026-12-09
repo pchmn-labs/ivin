@@ -59,10 +59,16 @@ jobs:
           ditto -c -k --keepParent apps/desktop/release/mac-arm64/ivin.app "ivin-$VERSION-arm64.zip"
           node tools/release/main.ts manifest "$VERSION" "ivin-$VERSION-arm64.zip" manifest.json
           node tools/release/main.ts notes notes.md
+      # The ruleset on main exempts only this deploy key from its required checks.
       - if: steps.check.outputs.release == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: git push --atomic "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" HEAD "refs/tags/v$VERSION"
+          DEPLOY_KEY: ${{ secrets.RELEASE_DEPLOY_KEY }}
+        run: |
+          printf '%s\n' "$DEPLOY_KEY" > "$RUNNER_TEMP/deploy_key"
+          chmod 600 "$RUNNER_TEMP/deploy_key"
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$RUNNER_TEMP/known_hosts"
+          GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/deploy_key -o IdentitiesOnly=yes -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts" \
+            git push --atomic "git@github.com:$GITHUB_REPOSITORY.git" HEAD "refs/tags/v$VERSION"
       - if: steps.check.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
