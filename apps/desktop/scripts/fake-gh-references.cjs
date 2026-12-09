@@ -1,9 +1,12 @@
 #!/usr/bin/env node
-// Lists issues and pull requests for the composer's `#`, reads issue #49, acme/checkout-kit#12 and pull requests for the transcript's chips and the session card; any other call fails as on a folder with no GitHub remote.
+// Lists issues and pull requests for the composer's `#` (acme/web, a workspace's second folder, numbered lower), reads issue #49, acme/checkout-kit#12 and pull requests for the transcript's chips and the session card; any other call fails as on a folder with no GitHub remote.
 const args = process.argv.slice(2)
 const print = (value) => process.stdout.write(`${JSON.stringify(value)}\n`)
 const ago = (hours) => new Date(Date.now() - hours * 3_600_000).toISOString()
 const state = args[args.indexOf("--state") + 1]
+const repo = args.includes("--repo") ? args[args.indexOf("--repo") + 1] : ""
+const listed = (items) =>
+  repo === "acme/web" ? items.map((item) => ({ ...item, number: item.number - 30 })) : items
 
 const issues = {
   open: [
@@ -91,7 +94,7 @@ if (args[0] === "repo" && args[1] === "view") {
   print({
     owner: { login: "acme" },
     defaultBranchRef: { name: "main" },
-    nameWithOwner: "acme/shop",
+    nameWithOwner: `acme/${["api", "web"].includes(require("node:path").basename(process.cwd())) ? require("node:path").basename(process.cwd()) : "shop"}`,
   })
 } else if (args[0] === "api" && (args[1] ?? "").endsWith("/issues/49")) {
   print({
@@ -130,9 +133,9 @@ if (args[0] === "repo" && args[1] === "view") {
     updatedAt: ago(1),
   })
 } else if (args[0] === "issue" && args[1] === "list") {
-  print(issues[state] ?? [])
+  print(listed(issues[state] ?? []))
 } else if (args[0] === "pr" && args[1] === "list" && args.includes("--limit")) {
-  print(prs[state] ?? [])
+  print(listed(prs[state] ?? []))
 } else if (args[0] === "pr" && args[1] === "list") {
   print([])
 } else {

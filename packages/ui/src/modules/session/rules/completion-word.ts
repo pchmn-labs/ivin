@@ -42,11 +42,10 @@ export const wordKey = (start: number, word: string) => `${start}:${word}`
 
 export const pickedText = (
   word: CompletionWord,
-  trigger: string,
-  inserted: string,
+  replaced: string,
   text: string,
   keepOpen: boolean,
-) => `${trigger}${inserted}${keepOpen || /^\s/.test(text.slice(word.end)) ? "" : " "}`
+) => `${replaced}${keepOpen || /^\s/.test(text.slice(word.end)) ? "" : " "}`
 
 export const chosenWordEnd = (text: string, completion: MessageFieldCompletion): number | null => {
   if (!completion.atStart) return null

@@ -29,6 +29,7 @@ import {
   classifyGhFailure,
   failureMessage,
   GhError,
+  type GhFailure,
   issuesDisabled,
   referencesFailure,
 } from "./rules/gh-failure.ts"
@@ -82,6 +83,10 @@ interface Holder {
   readonly session: Session
   readonly annotations: ReadonlyArray<Annotation>
 }
+
+type FolderRepository =
+  | { readonly session: Session; readonly repo: string }
+  | { readonly name: string; readonly failure: GhFailure }
 
 const sessionTarget = (sessionId: string): AnnotationTarget => ({ _tag: "session", sessionId })
 
@@ -855,41 +860,67 @@ export const activate = defineServer(async (ctx: ServerContext) => {
     return value
   }
 
-  // No `repositoryFolder`: gh runs in the working folder; null: the session spans several repositories.
-  const referencesSession = async (args: Json): Promise<Session | null> => {
+  // No `repositoryFolders`: gh runs in the working folder.
+  const referencesSessions = async (args: Json): Promise<ReadonlyArray<Session>> => {
     const sessionId = isRecord(args) && typeof args.sessionId === "string" ? args.sessionId : null
     const session = sessionId === null ? undefined : await ctx.sessions.get(sessionId)
     if (session === undefined) throw new Error("A session id is required.")
-    const folder = isRecord(args) ? args.repositoryFolder : undefined
-    if (folder === null) return null
-    return typeof folder === "string" && folder.startsWith("/")
-      ? { ...session, workingFolder: folder }
-      : session
+    const folders = isRecord(args) ? args.repositoryFolders : undefined
+    if (!Array.isArray(folders) || folders.length === 0) return [session]
+    return folders
+      .filter((folder): folder is string => typeof folder === "string" && folder.startsWith("/"))
+      .map((folder) => ({ ...session, workingFolder: folder }))
   }
 
-  // The project's latest issues and pull requests in every state, for the composer's `#`.
+  // Two folders can share a remote; a failed `gh repo view` is named after its folder.
+  const repositoriesOf = async (sessions: ReadonlyArray<Session>) => {
+    const read = await Promise.all(
+      sessions.map(async (session): Promise<FolderRepository | null> => {
+        try {
+          const repo = await repoOf(session)
+          return repo === null ? null : { session, repo: repo.nameWithOwner }
+        } catch (error) {
+          if (!(error instanceof GhError)) throw error
+          const folder = session.workingFolder
+          return { name: folder.slice(folder.lastIndexOf("/") + 1), failure: error.failure }
+        }
+      }),
+    )
+    const seen = new Set<string>()
+    return read.filter((entry): entry is FolderRepository => {
+      if (entry === null) return false
+      if (!("repo" in entry)) return true
+      if (seen.has(entry.repo)) return false
+      seen.add(entry.repo)
+      return true
+    })
+  }
+
+  // The repositories' latest issues and pull requests in every state, for the composer's `#`.
   ctx.commands.register("github.references", async (args) => {
-    const session = await referencesSession(args)
-    if (session === null) return { repository: false, needsFolder: true }
-    try {
-      const repo = await repoOf(session)
-      if (repo === null) return { repository: false }
-      const lists = await Promise.all(
-        REFERENCE_LISTS.map(async ({ kind, state }) => {
-          const items = await listReferences(session, repo.nameWithOwner, kind, state)
-          return { kind, state, items, count: items.length }
-        }),
-      )
-      return {
-        repository: true,
-        items: byRecentUpdate(lists.flatMap((list) => list.items)).map(referenceJson),
-        cut: [...cutStates(lists)],
-      }
-    } catch (error) {
-      if (!(error instanceof GhError)) throw error
-      if (error.failure.kind === "no-repo") return { repository: false }
-      return { repository: true, error: referencesFailure(error.failure) }
-    }
+    const repositories = await repositoriesOf(await referencesSessions(args))
+    const read = await Promise.all(
+      repositories.map(async (entry) => {
+        if (!("repo" in entry)) return { name: entry.name, error: referencesFailure(entry.failure) }
+        try {
+          const lists = await Promise.all(
+            REFERENCE_LISTS.map(async ({ kind, state }) => {
+              const items = await listReferences(entry.session, entry.repo, kind, state)
+              return { kind, state, items, count: items.length }
+            }),
+          )
+          return {
+            name: entry.repo,
+            items: byRecentUpdate(lists.flatMap((list) => list.items)).map(referenceJson),
+            cut: [...cutStates(lists)],
+          }
+        } catch (error) {
+          if (!(error instanceof GhError)) throw error
+          return { name: entry.repo, error: referencesFailure(error.failure) }
+        }
+      }),
+    )
+    return { repositories: read }
   })
 
   const statuses = new Map<string, { value: ReadonlyArray<PrStatus>; at: number }>()
@@ -921,27 +952,35 @@ export const activate = defineServer(async (ctx: ServerContext) => {
     return value
   }
 
-  ctx.commands.register("github.referenceStatuses", async (args) => {
-    const session = await referencesSession(args)
-    if (session === null) return { statuses: [] }
+  const statusesIn = async (session: Session, repo: string) => {
+    const hit = statuses.get(repo)
+    if (hit !== undefined && Date.now() - hit.at < REFERENCES_FOR) return hit.value
     try {
-      const repo = await repoOf(session)
-      if (repo === null) return { statuses: [] }
-      const hit = statuses.get(repo.nameWithOwner)
-      if (hit !== undefined && Date.now() - hit.at < REFERENCES_FOR) {
-        return { statuses: hit.value.map(prStatusJson) }
-      }
-      const open = await listReferences(session, repo.nameWithOwner, "pr", "open")
-      const read = await readStatuses(
+      const open = await listReferences(session, repo, "pr", "open")
+      return await readStatuses(
         session,
-        repo.nameWithOwner,
+        repo,
         open.map((pr) => pr.number),
       )
-      return { statuses: read.map(prStatusJson) }
     } catch (error) {
       if (!(error instanceof GhError)) throw error
-      return { statuses: [] }
+      return []
     }
+  }
+
+  ctx.commands.register("github.referenceStatuses", async (args) => {
+    const repositories = await repositoriesOf(await referencesSessions(args))
+    const read = await Promise.all(
+      repositories.map(async (entry) =>
+        "repo" in entry
+          ? (await statusesIn(entry.session, entry.repo)).map((status) => ({
+              repository: entry.repo,
+              ...(prStatusJson(status) as Record<string, Json>),
+            }))
+          : [],
+      ),
+    )
+    return { statuses: read.flat() }
   })
 
   ctx.commands.register("github.projectAccount", async (args) => ({

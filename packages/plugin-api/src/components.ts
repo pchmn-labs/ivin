@@ -689,6 +689,8 @@ export interface CompletionItem {
   // What picking it puts after the trigger, followed by a space, unless `insert` says otherwise.
   readonly label: string
   readonly insert?: string
+  // Picking it puts this in place of the trigger and the letters after it, followed by a space.
+  readonly replacement?: string
   // Drawn with the file icon theme's icon for `label`, in place of the trigger.
   readonly fileIcon?: { readonly folder: boolean }
   // Picking it puts `insert` with no space after and leaves the sheet open, to go on typing.
@@ -739,8 +741,8 @@ export interface MessageFieldCompletion {
   // Under the items, such as a note that the list is cut.
   readonly footer?: ReactNode
   readonly onOpen?: () => void
-  // Toggles in the sheet's head, after its title; the user may turn on several.
-  readonly filter?: CompletionFilter
+  // Groups of toggles in the sheet's head, after its title; the user may turn on several in each.
+  readonly filters?: ReadonlyArray<CompletionFilter>
 }
 
 export interface CompletionFilter {
@@ -750,13 +752,15 @@ export interface CompletionFilter {
   readonly onChange: (selected: ReadonlyArray<string>) => void
   // Shown after the option's label, for the letters typed after the trigger.
   readonly count?: (option: string, query: string) => string
+  // One button with this text, opening a checklist under `label`, in place of a toggle per option.
+  readonly menu?: string
 }
 
 export interface CompletionSourceProps {
   readonly sessionId: string
   readonly draftText: string
-  // A folder of the git repository the session works in; null when it works across several.
-  readonly repositoryFolder: string | null
+  // A folder of each git repository the session works in: one, or every project folder of a workspace it works across.
+  readonly repositoryFolders: ReadonlyArray<string>
 }
 
 export type CompletionSource = (props: CompletionSourceProps) => MessageFieldCompletion | undefined

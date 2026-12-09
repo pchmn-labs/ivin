@@ -32,10 +32,8 @@ test("a caret before the trigger, or no caret, opens nothing", () => {
 })
 
 test("a pick adds a space after the label unless one follows already", () => {
-  expect(pickedText({ start: 0, end: 4, query: "rev" }, "/", "review", "/rev", false)).toBe(
-    "/review ",
-  )
-  expect(pickedText({ start: 0, end: 4, query: "rev" }, "/", "review", "/rev it", false)).toBe(
+  expect(pickedText({ start: 0, end: 4, query: "rev" }, "/review", "/rev", false)).toBe("/review ")
+  expect(pickedText({ start: 0, end: 4, query: "rev" }, "/review", "/rev it", false)).toBe(
     "/review",
   )
 })
@@ -57,7 +55,7 @@ test("the first word is chosen once it is the trigger and an item's exact label"
 })
 
 test("a picked folder keeps its trailing slash and gets no space after", () => {
-  expect(pickedText({ start: 0, end: 4, query: "pac" }, "@", "packages/", "@pac", true)).toBe(
+  expect(pickedText({ start: 0, end: 4, query: "pac" }, "@packages/", "@pac", true)).toBe(
     "@packages/",
   )
 })

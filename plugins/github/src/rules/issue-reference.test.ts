@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest"
-import { ISSUE_REFERENCE, ISSUE_URL, plainExcerpt, readIssueReference } from "./issue-reference.ts"
+import {
+  ISSUE_REFERENCE,
+  ISSUE_URL,
+  plainExcerpt,
+  readIssueReference,
+  referenceTarget,
+  REPOSITORY_REFERENCE,
+} from "./issue-reference.ts"
 
 const matches = (text: string) => text.match(new RegExp(ISSUE_REFERENCE.source, "g")) ?? []
 
@@ -10,6 +17,20 @@ describe("ISSUE_REFERENCE", () => {
 
   it("leaves a number inside a word, an entity, a URL fragment or a heading mark", () => {
     expect(matches("a#4 &#38; https://x.dev/#5 ##6 #0 #12ab")).toEqual([])
+  })
+})
+
+describe("REPOSITORY_REFERENCE", () => {
+  const named = (text: string) => text.match(new RegExp(REPOSITORY_REFERENCE.source, "g")) ?? []
+
+  it("finds owner/repo#N, which #N alone leaves, and reads it as the issue's URL", () => {
+    expect(named("see acme/web.app#12, and #4")).toEqual(["acme/web.app#12"])
+    expect(matches("see acme/web#12")).toEqual([])
+    expect(referenceTarget("acme/web#12")).toBe("https://github.com/acme/web/issues/12")
+  })
+
+  it("leaves one inside a path or a URL", () => {
+    expect(named("src/a/b#3 https://github.com/a/b#4")).toEqual([])
   })
 })
 

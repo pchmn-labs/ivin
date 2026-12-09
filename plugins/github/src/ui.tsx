@@ -1,6 +1,6 @@
 import { lazy } from "react"
 import { defineUi } from "@ivin/plugin-api/ui"
-import { ISSUE_REFERENCE, ISSUE_URL } from "./rules/issue-reference.ts"
+import { ISSUE_REFERENCE, ISSUE_URL, REPOSITORY_REFERENCE } from "./rules/issue-reference.ts"
 import { useReferenceCompletion } from "./hooks/use-reference-completion.tsx"
 
 const SettingsSection = lazy(() =>
@@ -22,5 +22,6 @@ export const activate = defineUi((ctx) => {
   ctx.slots.add("session.card", RefreshOnCardOpen, { name: "refreshOnCardOpen" })
   ctx.textReferences.add({ pattern: ISSUE_REFERENCE, component: IssueReferenceChip })
   ctx.textReferences.add({ pattern: ISSUE_URL, component: IssueReferenceChip })
+  ctx.textReferences.add({ pattern: REPOSITORY_REFERENCE, component: IssueReferenceChip })
   ctx.completions.add(useReferenceCompletion)
 })

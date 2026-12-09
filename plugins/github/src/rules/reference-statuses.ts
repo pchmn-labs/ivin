@@ -82,26 +82,38 @@ export const prStatusJson = ({ number, status }: PrStatus): Json => ({
   status: JSON.parse(JSON.stringify(status)) as Json,
 })
 
-export const readStatusList = (value: unknown): ReadonlyMap<number, ReferenceStatus> =>
+// Keyed by `statusKey`, since two repositories can both have a #12.
+export const readStatusList = (value: unknown): ReadonlyMap<string, ReferenceStatus> =>
   new Map(
     (isRecord(value) && Array.isArray(value.statuses) ? value.statuses : []).flatMap(
-      (entry: unknown): ReadonlyArray<[number, ReferenceStatus]> =>
+      (entry: unknown): ReadonlyArray<[string, ReferenceStatus]> =>
         isRecord(entry) && typeof entry.number === "number" && isRecord(entry.status)
-          ? [[entry.number, entry.status as ReferenceStatus]]
+          ? [
+              [
+                statusKey(
+                  typeof entry.repository === "string" ? entry.repository : undefined,
+                  entry.number,
+                ),
+                entry.status as ReferenceStatus,
+              ],
+            ]
           : [],
     ),
   )
 
+const statusKey = (repository: string | undefined, number: number) =>
+  `${repository ?? ""}#${number}`
+
 export const withStatuses = (
   references: ReadonlyArray<Reference>,
-  statuses: ReadonlyMap<number, ReferenceStatus>,
+  statuses: ReadonlyMap<string, ReferenceStatus>,
 ): ReadonlyArray<Reference> =>
   statuses.size === 0
     ? references
     : references.map((reference) => {
         const status =
           reference.kind === "pr" && reference.state === "open"
-            ? statuses.get(reference.number)
+            ? statuses.get(statusKey(reference.repository, reference.number))
             : undefined
         return status === undefined ? reference : { ...reference, status }
       })

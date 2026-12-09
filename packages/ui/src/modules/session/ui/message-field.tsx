@@ -29,7 +29,7 @@ import { ImagePreview } from "../../transcript/ui/image-preview.tsx"
 import { readImageFile } from "../adapters/read-image-file.ts"
 import { completionContributionsAtom } from "../../plugin/atoms/contributions.ts"
 import { openSessionsAtom } from "../atoms/open-sessions.ts"
-import { useRepositoryFolder } from "../hooks/use-repository-folder.ts"
+import { useRepositoryFolders } from "../hooks/use-repository-folders.ts"
 import { chosenWordEnd, completionWord, pickedText, wordKey } from "../rules/completion-word.ts"
 import { draftImages, draftPastes, nextImageNumber } from "../rules/draft.ts"
 import { DEFAULT_MAX_IMAGE_BYTES, HARNESSES } from "../rules/harnesses.ts"
@@ -93,9 +93,9 @@ function MessageFieldWithSources({
   // The word Escape closed the sheet on, until the word changes.
   const [dismissed, setDismissed] = useState<string | null>(null)
   const [active, setActive] = useState(0)
-  const repositoryFolder = useRepositoryFolder(sessionId, session)
+  const repositoryFolders = useRepositoryFolders(sessionId, session)
   const contributed = sources.map((useSource) =>
-    useSource({ sessionId, draftText: draft.text, repositoryFolder }),
+    useSource({ sessionId, draftText: draft.text, repositoryFolders }),
   )
   const completions: ReadonlyArray<MessageFieldCompletion> = [
     ...(completionProp === undefined ? [] : [completionProp].flat()),
@@ -148,10 +148,10 @@ function MessageFieldWithSources({
 
   const pick = (item: CompletionItem) => {
     if (!completion || !word || caret === null) return
-    const inserted = item.insert ?? item.label
-    const keepOpen = item.keepOpen ?? false
-    const text = pickedText(word, completion.trigger, inserted, draft.text, keepOpen)
-    if (!keepOpen) setDismissed(wordKey(word.start, `${completion.trigger}${inserted}`))
+    const keepOpen = item.replacement === undefined && (item.keepOpen ?? false)
+    const replaced = item.replacement ?? `${completion.trigger}${item.insert ?? item.label}`
+    const text = pickedText(word, replaced, draft.text, keepOpen)
+    if (!keepOpen) setDismissed(wordKey(word.start, replaced))
     editor.current?.replaceAroundCaret(caret - word.start, word.end - caret, text)
   }
 
@@ -257,7 +257,7 @@ function MessageFieldWithSources({
           active={highlighted}
           message={message}
           footer={completion.footer}
-          {...(completion.filter && { filter: completion.filter })}
+          {...(completion.filters && { filters: completion.filters })}
           query={word?.query ?? ""}
           onHover={setActive}
           onPick={pick}

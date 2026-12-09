@@ -172,8 +172,17 @@
   min-width: 0;
 }
 
+/* The filters and the key hints keep their room; the title gives way with an ellipsis. */
+.iv-completion-sheet__head-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .iv-completion-sheet__filter {
   display: flex;
+  flex: none;
   gap: var(--iv-space-half);
 }
 
@@ -209,6 +218,131 @@
 .iv-completion-sheet__toggle:focus-visible {
   outline: 2px solid var(--iv-focus-ring);
   outline-offset: 1px;
+}
+
+.iv-completion-sheet__menu-anchor {
+  position: relative;
+  flex: none;
+}
+
+.iv-completion-sheet__menu-anchor > .iv-completion-sheet__toggle {
+  white-space: nowrap;
+}
+
+.iv-completion-sheet__menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 1;
+  min-width: 240px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: var(--iv-space-1);
+  border: 1px solid var(--iv-border-strong);
+  border-radius: var(--iv-radius-lg);
+  background: var(--iv-bg-raised);
+  box-shadow: var(--iv-shadow-overlay);
+  transform-origin: top left;
+  animation: iv-completion-sheet-menu-in var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+@keyframes iv-completion-sheet-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iv-completion-sheet__menu {
+    animation: none;
+  }
+}
+
+.iv-completion-sheet__menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 26px;
+  padding: 0 2px 0 var(--iv-space-2);
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+}
+
+.iv-completion-sheet__menu-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: var(--iv-radius-sm);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .iv-completion-sheet__menu-row:hover {
+    background: var(--iv-bg-hover);
+  }
+}
+
+.iv-completion-sheet__menu-item {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--iv-space-2);
+  min-width: 0;
+  height: 28px;
+  padding: 0 var(--iv-space-2);
+  border: 0;
+  border-radius: var(--iv-radius-sm);
+  background: none;
+  color: var(--iv-text);
+  font: inherit;
+  font-size: var(--iv-text-sm);
+  text-align: left;
+  cursor: default;
+}
+
+.iv-completion-sheet__menu-item:focus-visible {
+  outline: 2px solid var(--iv-focus-ring);
+  outline-offset: -2px;
+}
+
+.iv-completion-sheet__menu-check {
+  display: inline-flex;
+  width: 12px;
+}
+
+.iv-completion-sheet__menu-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iv-completion-sheet__menu-count {
+  flex: none;
+  min-width: 2ch;
+  padding-right: var(--iv-space-2);
+  text-align: right;
+}
+
+/* Only takes the count's place while the row is hovered or the button has the keyboard's focus. */
+.iv-completion-sheet__menu-only {
+  position: absolute;
+  right: 2px;
+  display: inline-flex;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.iv-completion-sheet__menu-row:hover .iv-completion-sheet__menu-only,
+.iv-completion-sheet__menu-only:has(:focus-visible) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.iv-completion-sheet__menu-row:is(:hover, :has(.iv-completion-sheet__menu-only :focus-visible))
+  .iv-completion-sheet__menu-count {
+  visibility: hidden;
 }
 
 .iv-completion-sheet__count {

@@ -45,6 +45,7 @@ export interface Start {
   readonly sessions?: ReadonlyArray<Session>
   readonly storage?: Readonly<Record<string, Json>>
   readonly annotations?: ReadonlyArray<{ ns: string; sessionId: string; kind: string; data: Json }>
+  // A prefix may start with `[<cwd>] ` to answer only in that folder.
   readonly replies?: ReadonlyArray<[string, Reply | string]>
 }
 
@@ -136,7 +137,10 @@ export const startPlugin = async (start: Start = {}) => {
     exec: async (program, args, options) => {
       calls.push({ program, args, options })
       const line = [program, ...args].join(" ")
-      const hit = [...replies].reverse().find((r) => line.startsWith(r.prefix))
+      const inFolder = `[${options?.cwd ?? ""}] ${line}`
+      const hit = [...replies]
+        .reverse()
+        .find((r) => line.startsWith(r.prefix) || inFolder.startsWith(r.prefix))
       if (hit === undefined) return { stdout: "", stderr: `unscripted: ${line}`, exitCode: 1 }
       if (hit.reply instanceof Error) throw hit.reply
       return { stdout: "", stderr: "", exitCode: 0, ...hit.reply }

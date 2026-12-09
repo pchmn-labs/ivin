@@ -15,6 +15,8 @@ export interface Reference {
   readonly draft: boolean
   readonly updatedAt: string
   readonly labels: ReadonlyArray<{ readonly name: string; readonly color: string }>
+  // The `owner/name` it was listed from, which the UI adds.
+  readonly repository?: string
   // An open pull request's, as the session card shows it, read after the list.
   readonly status?: ReferenceStatus
 }
@@ -174,24 +176,77 @@ export const stateCount = (
   return cut.some((cutState) => cutState === state) ? `${count}+` : String(count)
 }
 
+export interface ListingFailure {
+  // `owner/name`, or the folder's name when gh could not read its repository.
+  readonly name: string
+  readonly message: string
+}
+
 export type Listing =
   | { readonly kind: "loading" }
   | { readonly kind: "none" }
-  | { readonly kind: "needs-folder" }
   | {
       readonly kind: "listed"
       readonly items: ReadonlyArray<Reference>
       readonly cut: ReadonlyArray<ReferenceState>
+      // `owner/name` of each repository listed, in the project folders' order.
+      readonly repositories: ReadonlyArray<string>
+      readonly failures: ReadonlyArray<ListingFailure>
     }
-  | { readonly kind: "failed"; readonly message: string }
+  | { readonly kind: "failed"; readonly failures: ReadonlyArray<ListingFailure> }
 
 export const readListing = (value: unknown): Listing => {
-  if (isRecord(value) && value.needsFolder === true) return { kind: "needs-folder" }
-  if (!isRecord(value) || value.repository !== true) return { kind: "none" }
-  if (typeof value.error === "string") return { kind: "failed", message: value.error }
+  const entries = isRecord(value) && Array.isArray(value.repositories) ? value.repositories : []
+  const listed: Array<{ name: string; items: ReadonlyArray<Reference>; cut: unknown }> = []
+  const failures: Array<ListingFailure> = []
+  for (const entry of entries) {
+    if (!isRecord(entry) || typeof entry.name !== "string") continue
+    const name = entry.name
+    if (typeof entry.error === "string") failures.push({ name, message: entry.error })
+    else if (Array.isArray(entry.items)) {
+      const items = entry.items as ReadonlyArray<Reference>
+      listed.push({
+        name,
+        items: items.map((item) => ({ ...item, repository: name })),
+        cut: entry.cut,
+      })
+    }
+  }
+  if (listed.length === 0)
+    return failures.length === 0 ? { kind: "none" } : { kind: "failed", failures }
   return {
     kind: "listed",
-    items: Array.isArray(value.items) ? (value.items as ReadonlyArray<Reference>) : [],
-    cut: readStates(value.cut),
+    items: byRecentUpdate(listed.flatMap((repository) => repository.items)),
+    cut: REFERENCE_STATES.filter((state) =>
+      listed.some((repository) => readStates(repository.cut).includes(state)),
+    ),
+    repositories: listed.map((repository) => repository.name),
+    failures,
   }
 }
+
+// `#12` alone would not say which of a session's several repositories it is in.
+export const repositoryReference = (reference: Reference) =>
+  `${reference.repository ?? ""}#${reference.number}`
+
+export const repositoryName = (repository: string) => repository.slice(repository.indexOf("/") + 1)
+
+export const repositoriesSummary = (
+  repositories: ReadonlyArray<string>,
+  hidden: ReadonlyArray<string>,
+): string => {
+  const shown = repositories.filter((repository) => !hidden.includes(repository))
+  if (shown.length === repositories.length) return "All repositories"
+  if (shown.length === 1) return repositoryName(shown[0]!)
+  return shown.length === 0 ? "No repository" : `${shown.length} repositories`
+}
+
+// A failure names its repository once the sheet lists several, or lists others beside it.
+export const failureText = (failures: ReadonlyArray<ListingFailure>, named: boolean) =>
+  failures
+    .map((failure) =>
+      named && failure.name !== ""
+        ? `${repositoryName(failure.name)}: ${failure.message}`
+        : failure.message,
+    )
+    .join(" ")
