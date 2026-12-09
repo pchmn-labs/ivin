@@ -114,6 +114,16 @@ button { font: inherit; color: inherit; }
 .chip svg { width: 10px; height: 10px; }
 .chips-label { font-size: 11px; font-weight: 500; color: var(--iv-text-faint); padding: 0 2px 2px; }
 
+.heading .lead { color: var(--iv-text-faint); font-size: 11px; font-weight: 400; }
+.sub { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 0 4px 4px 20px; color: var(--iv-text-faint); font-size: 11px; line-height: 20px; }
+.sub .lead { flex: none; white-space: nowrap; }
+.sub .ghost-trigger { margin-left: -2px; flex: 0 1 auto; }
+.sub .reason { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1000 auto; }
+.sub .reason::before { content: "· "; }
+.compare .arrow { color: var(--iv-text-faint); flex: none; }
+.compare .head { font: 11px var(--iv-font-mono); color: var(--iv-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 40px; flex: 0 100 auto; }
+.compare .lead { flex: none; }
+
 /* Menu */
 .menu { position: fixed; z-index: 50; width: 320px; border: 1px solid var(--iv-border-strong); border-radius: 10px; background: var(--iv-bg-raised); box-shadow: var(--iv-shadow-overlay); display: flex; flex-direction: column; animation: pop 150ms var(--iv-ease-out); }
 @keyframes pop { from { opacity: 0; transform: scale(0.97); } }
@@ -171,9 +181,9 @@ button { font: inherit; color: inherit; }
 
 <nav class="proto-picker" aria-label="Prototype variants">
   <span class="proto-picker-highlight" aria-hidden="true"></span>
-  <button class="proto-picker-item" data-active aria-current="true">Heading menu</button>
-  <button class="proto-picker-item">Base field</button>
-  <button class="proto-picker-item">Base chips</button>
+  <button class="proto-picker-item" data-active aria-current="true">Since</button>
+  <button class="proto-picker-item">Sentence</button>
+  <button class="proto-picker-item">Compare</button>
 </nav>
 
 <script>
@@ -230,71 +240,54 @@ const heading = (name, n, end = "") => `
   <div class="heading">${ICON.chev}<span class="name">${name}</span><span>${n}</span><span class="spacer"></span>${end}</div>`;
 const uncommittedGroup = () => `<div class="group">${heading("Uncommitted", UNCOMMITTED.length)}${UNCOMMITTED.map(row).join("")}</div>`;
 const viewAll = `<button class="btn-secondary">${ICON.diff}View all changes</button>`;
-const missingNote = (missing, base) => `<div class="note"><code>${missing}</code> is not in this clone, so the list compares with <code>${base}</code>. Fetch origin to get it.</div>`;
+const missingNote = (missing, base) => `<div class="note"><code>${missing}</code>, the PR's target, is not in this clone, so the list compares with <code>${base}</code>. Fetch origin to get it.</div>`;
 
 function setCount(n) { document.getElementById("count").textContent = n; }
 
-/* 1 — Heading menu: the base sits at the end of the Committed heading; the empty sentence carries it too. */
-function vHeading() {
+const isAuto = () => state.picked === null;
+const prTag = (missing) => (isAuto() && !missing && state.scenario !== "nopr" ? '<span class="pr">PR</span>' : "");
+const trig = (base, missing, extra = "") =>
+  `<button class="ghost-trigger" data-open="menu" ${isAuto() ? "" : "data-picked"} aria-haspopup="menu" aria-expanded="${state.menu !== null}" ${extra}>${prTag(missing)}<span>${base}</span>${ICON.down}</button>`;
+const why = (missing) => (isAuto() ? (missing ? "" : autoWhy()) : "picked by you");
+
+/* 1 — Since: the heading reads "Committed 3 since <base>", the word saying what the branch is. */
+function vSince() {
   const { base, missing } = resolved();
   const files = committedFor(base);
   setCount(UNCOMMITTED.length + files.length);
-  const auto = state.picked === null;
-  const trigger = `<button class="ghost-trigger" data-open="menu" ${auto ? "" : "data-picked"} aria-haspopup="menu" aria-expanded="${state.menu !== null}" title="Since the branch left ${base}">${auto && !missing && state.scenario !== "nopr" ? '<span class="pr">PR</span>' : ""}<span>${base}</span>${ICON.down}</button>`;
+  const end = `<span class="lead">since</span>${trig(base, missing, `title="${why(missing) || "origin's default branch"}"`)}`;
   const committed = files.length > 0
-    ? `<div class="group">${heading("Committed", files.length, trigger)}${missing ? missingNote(missing, base) : ""}${files.map(row).join("")}</div>`
-    : `<div class="empty">No committed changes since <button class="inline-trigger" data-open="menu" aria-haspopup="menu">${base}${ICON.down}</button>.</div>${missing ? missingNote(missing, base) : ""}`;
+    ? `<div class="group">${heading("Committed", files.length, end)}${missing ? missingNote(missing, base) : ""}${files.map(row).join("")}</div>`
+    : `<div class="group">${heading("Committed", 0, end)}<div class="empty" style="padding-left:20px">No commit of this branch since then.</div>${missing ? missingNote(missing, base) : ""}</div>`;
   return `${viewAll}${uncommittedGroup()}${committed}`;
 }
 
-/* 2 — Base field: a standing "Compared with" field above the groups, whatever they hold. */
-function vField() {
+/* 2 — Sentence: a faint line under the heading says it in full, with the reason for the base. */
+function vSentence() {
   const { base, missing } = resolved();
   const files = committedFor(base);
   setCount(UNCOMMITTED.length + files.length);
-  const auto = state.picked === null;
-  const why = auto ? (missing ? "" : autoWhy()) : "picked";
-  const field = `
-    <div class="base-row">
-      <label>Commits compared with</label>
-      <button class="field" data-open="menu" aria-haspopup="menu" aria-expanded="${state.menu !== null}">
-        <span class="val">${base}</span><span class="why">${why}</span><span class="spacer"></span>
-        ${auto ? "" : `<span class="reset" data-auto title="Back to automatic">${ICON.x}</span>`}${ICON.down}
-      </button>
-      ${missing ? `<div class="note" style="padding-left:2px"><code>${missing}</code> is not in this clone. Fetch origin to get it.</div>` : ""}
-    </div>`;
+  const reason = why(missing);
+  const line = `<div class="sub"><span class="lead">Compared with</span>${trig(base, missing)}${reason ? `<span class="reason">${reason}</span>` : ""}</div>`;
   const committed = files.length > 0
-    ? `<div class="group">${heading("Committed", files.length)}${files.map(row).join("")}</div>`
-    : `<div class="empty">No committed changes since <code>${base}</code>.</div>`;
-  return `${field}${viewAll}${uncommittedGroup()}${committed}`;
+    ? `<div class="group">${heading("Committed", files.length)}${line}${missing ? missingNote(missing, base) : ""}${files.map(row).join("")}</div>`
+    : `<div class="group">${heading("Committed", 0)}${line}<div class="empty" style="padding-left:20px">No commit of this branch since then.</div>${missing ? missingNote(missing, base) : ""}</div>`;
+  return `${viewAll}${uncommittedGroup()}${committed}`;
 }
 
-/* 3 — Base chips: the automatic base and origin's default branch one click apart, with their counts; Other… opens the list. */
-function vChips() {
+/* 3 — Compare: base ← branch, the way a pull request shows what it merges into what. */
+function vCompare() {
   const { base, missing } = resolved();
   const files = committedFor(base);
   setCount(UNCOMMITTED.length + files.length);
-  const autoName = autoBase();
-  const choices = [...new Set([autoName, "origin/main"])];
-  const pickedOther = state.picked !== null && !choices.includes(state.picked);
-  if (pickedOther) choices.push(state.picked);
-  const pressed = (b) => (state.picked ?? autoName) === b;
-  const chip = (b) => {
-    const isAuto = b === autoName;
-    const n = state.scenario === "missing" && b === autoName ? "–" : committedFor(b).length;
-    return `<button class="chip" data-chip="${b}" aria-pressed="${pressed(b)}" title="${isAuto ? autoWhy() : b === "origin/main" ? "origin's default branch" : "picked"}"><span class="lbl">${b.replace(/^origin\//, "")}</span><span class="n">${n}</span></button>`;
-  };
-  const chips = `
-    <div><div class="chips-label">Commits since</div>
-    <div class="chips">${choices.map(chip).join("")}<button class="chip other" data-open="menu" aria-haspopup="menu" aria-expanded="${state.menu !== null}">Other…</button></div>
-    ${missing ? `<div class="note" style="padding-left:2px"><code>${missing}</code> is not in this clone, so the list compares with <code>${base}</code>.</div>` : ""}</div>`;
+  const line = `<div class="sub compare" title="${why(missing)}"><span class="lead">base</span>${trig(base, missing)}<span class="arrow">←</span><span class="head">feat/onboarding-steps</span></div>`;
   const committed = files.length > 0
-    ? `<div class="group">${heading("Committed", files.length)}${files.map(row).join("")}</div>`
-    : `<div class="empty">No committed changes since <code>${base}</code>.</div>`;
-  return `${viewAll}${uncommittedGroup()}${chips}${committed}`;
+    ? `<div class="group">${heading("Committed", files.length)}${line}${missing ? missingNote(missing, base) : ""}${files.map(row).join("")}</div>`
+    : `<div class="group">${heading("Committed", 0)}${line}<div class="empty" style="padding-left:20px">The branch has no commit of its own.</div>${missing ? missingNote(missing, base) : ""}</div>`;
+  return `${viewAll}${uncommittedGroup()}${committed}`;
 }
 
-const variants = [vHeading, vField, vChips];
+const variants = [vSince, vSentence, vCompare];
 let current = 0;
 
 /* Menu, shared by the three: Automatic, origin's branches, local branches. */
