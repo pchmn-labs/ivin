@@ -26,3 +26,61 @@
   border-top-left-radius: 0;
   border-top-right-radius: 0;
 }
+
+.iv-message-field[data-accepted] .iv-message-editor__field {
+  animation: iv-prompt-suggestion-accepted 180ms var(--iv-ease-out);
+}
+
+@keyframes iv-prompt-suggestion-accepted {
+  from {
+    color: var(--iv-text-muted);
+  }
+}
+
+.iv-prompt-suggestion {
+  color: var(--iv-text-muted);
+}
+
+.iv-prompt-suggestion__word {
+  display: inline-block;
+  white-space: pre;
+  animation: iv-prompt-suggestion-word 180ms var(--iv-ease-out) both;
+  animation-delay: calc((sibling-index() - 1) * 35ms);
+}
+
+@keyframes iv-prompt-suggestion-word {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
+.iv-prompt-suggestion__key {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  margin-left: var(--iv-space-1);
+  padding: 0 5px;
+  border: 1px solid var(--iv-border-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--iv-radius-sm);
+  font-family: var(--iv-font-sans);
+  font-size: 11px;
+  font-weight: var(--iv-weight-medium);
+  line-height: 1;
+  vertical-align: 1px;
+  animation: iv-prompt-suggestion-key 160ms var(--iv-ease-out) both;
+  animation-delay: calc((sibling-count() - 1) * 35ms + 60ms);
+}
+
+@keyframes iv-prompt-suggestion-key {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iv-prompt-suggestion__word {
+    animation-name: iv-prompt-suggestion-key;
+  }
+}

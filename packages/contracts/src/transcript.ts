@@ -298,12 +298,20 @@ export const HarnessTaskOutputFile = Schema.Struct({
 })
 export type HarnessTaskOutputFile = typeof HarnessTaskOutputFile.Type
 
+// Never stored as an event.
+export const HarnessPromptSuggestion = Schema.Struct({
+  type: Schema.Literal("prompt_suggestion"),
+  text: Schema.String,
+})
+export type HarnessPromptSuggestion = typeof HarnessPromptSuggestion.Type
+
 export const HarnessOutput = Schema.Union([
   HarnessEvent,
   HarnessDelta,
   HarnessProviderSession,
   HarnessMessageRead,
   HarnessTaskOutputFile,
+  HarnessPromptSuggestion,
 ])
 export type HarnessOutput = typeof HarnessOutput.Type
 

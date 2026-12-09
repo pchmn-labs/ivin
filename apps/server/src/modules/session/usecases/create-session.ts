@@ -31,6 +31,7 @@ export const createSession = (projectPath: string) =>
       relaunchFailure: null,
       pendingMessages: [],
       unreadMessages: [],
+      promptSuggestion: null,
       backgroundTasks: [],
       status: "idle",
       waitingFor: null,

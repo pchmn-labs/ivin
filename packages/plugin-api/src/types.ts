@@ -205,6 +205,7 @@ export interface Session {
   readonly relaunchFailure: RelaunchFailure | null
   readonly pendingMessages: ReadonlyArray<PendingMessage>
   readonly unreadMessages: ReadonlyArray<PendingMessage>
+  readonly promptSuggestion: string | null
   readonly status: SessionStatus
   readonly waitingFor: "approval" | "question" | null
   readonly backgroundTasks: ReadonlyArray<BackgroundTask>

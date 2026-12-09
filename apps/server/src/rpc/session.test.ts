@@ -623,6 +623,33 @@ test("a message sent while a turn is still running reaches the provider", async 
   expect(status).toBe("working")
 })
 
+test("the prompt the agent suggests after a turn is kept on the session until the next message", async () => {
+  const suggestion: HarnessOutput = { type: "prompt_suggestion", text: "run the tests" }
+  const { suggested, afterSend, afterTurn } = await withServer(
+    newDatabase(),
+    [[...turn, suggestion], turn],
+    [],
+    (client) =>
+      Effect.gen(function* () {
+        const session = yield* client["session.create"]({ projectPath: "/p" })
+        const list = client["session.list"]({ projectPath: "/p" })
+        yield* client["session.sendMessage"]({ sessionId: session.id, messageId: "m1", text: "go" })
+        const [suggested] = yield* until(list, ([s]) => s?.promptSuggestion !== null)
+        const afterSend = yield* client["session.sendMessage"]({
+          sessionId: session.id,
+          messageId: "m2",
+          text: "again",
+        })
+        const [afterTurn] = yield* until(list, ([s]) => s?.status === "idle")
+        return { suggested, afterSend, afterTurn }
+      }),
+  )
+
+  expect(suggested?.promptSuggestion).toBe("run the tests")
+  expect(afterSend.promptSuggestion).toBeNull()
+  expect(afterTurn?.promptSuggestion).toBeNull()
+})
+
 test("watching a project's sessions streams each status and title change, and a status keeps the time it changed until it changes again", async () => {
   const changes = await withServer(newDatabase(), [turn], [], (client) =>
     Effect.gen(function* () {

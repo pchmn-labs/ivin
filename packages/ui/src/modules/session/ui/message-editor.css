@@ -18,9 +18,14 @@
 .iv-message-editor__placeholder {
   position: absolute;
   top: var(--iv-space-1);
+  right: var(--iv-space-2);
   left: var(--iv-space-2);
+  display: -webkit-box;
+  overflow: hidden;
   color: var(--iv-text-faint);
   pointer-events: none;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 /* Highlights take no font-weight; the stroke thickens the glyphs without moving the caret. */

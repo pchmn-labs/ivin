@@ -69,6 +69,7 @@ function MessageFieldWithSources({
   onRefusal,
   label,
   placeholder,
+  suggestion = null,
   footer,
   working = false,
   completion: completionProp,
@@ -155,9 +156,24 @@ function MessageFieldWithSources({
     editor.current?.replaceAroundCaret(caret - word.start, word.end - caret, text)
   }
 
+  const shownSuggestion =
+    suggestion !== null && draft.text === "" && draft.images.length === 0 ? suggestion : null
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!open || event.nativeEvent.isComposing) return
+    if (event.nativeEvent.isComposing) return
     const plain = !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey
+    if (shownSuggestion !== null && plain && (event.key === "Tab" || event.key === "ArrowRight")) {
+      event.preventDefault()
+      editor.current?.replaceAroundCaret(0, 0, shownSuggestion)
+      const element = surface.current
+      if (!element) return
+      element.removeAttribute("data-accepted")
+      // Reading the layout restarts the animation when the attribute comes back.
+      void element.offsetWidth
+      element.setAttribute("data-accepted", "")
+      return
+    }
+    if (!open) return
     if (event.key === "Escape") {
       event.preventDefault()
       setDismissed(shownWord)
@@ -281,7 +297,10 @@ function MessageFieldWithSources({
       <MessageEditor
         ref={editor}
         label={label}
-        placeholder={placeholder}
+        placeholder={shownSuggestion ?? placeholder}
+        {...(shownSuggestion !== null && {
+          placeholderView: <PromptSuggestion key={shownSuggestion} text={shownSuggestion} />,
+        })}
         value={draft.text}
         images={draft.images}
         hotImageId={hoveredImage}
@@ -326,6 +345,19 @@ function MessageFieldWithSources({
       {footer}
       <WorkingComets working={working} />
     </div>
+  )
+}
+
+function PromptSuggestion({ text }: { readonly text: string }) {
+  return (
+    <span className="iv-prompt-suggestion">
+      {text.split(" ").map((word, index) => (
+        <span key={index} className="iv-prompt-suggestion__word">
+          {word}{" "}
+        </span>
+      ))}
+      <kbd className="iv-prompt-suggestion__key">Tab</kbd>
+    </span>
   )
 }
 

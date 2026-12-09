@@ -8,6 +8,8 @@ const ARGS = [
   "stream-json",
   "--verbose",
   "--include-partial-messages",
+  // Claude Code skips it when the user turned prompt suggestions off in its settings.
+  "--prompt-suggestions",
   // Without it the thinking blocks come back empty.
   "--thinking-display",
   "summarized",

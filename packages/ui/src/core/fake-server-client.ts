@@ -1099,6 +1099,7 @@ export const makeFakeServer = (
           relaunchFailure: null,
           pendingMessages: [],
           unreadMessages: [],
+          promptSuggestion: null,
           backgroundTasks: [],
           title: "New session",
           status: "idle",
@@ -1307,6 +1308,7 @@ export const makeFakeServer = (
               ...session,
               pendingMessages: [...session.pendingMessages, unsent],
               unreadMessages: [],
+              promptSuggestion: null,
               backgroundTasks: [],
             })
           }
@@ -1342,6 +1344,7 @@ export const makeFakeServer = (
             workingFolderDeleted: false,
             relaunchFailure: null,
             unreadMessages: [],
+            promptSuggestion: null,
             backgroundTasks: [],
             status: "working",
             title: isFirstMessage ? input.text : session.title,

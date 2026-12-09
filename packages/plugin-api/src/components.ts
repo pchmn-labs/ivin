@@ -845,6 +845,8 @@ export interface MessageFieldProps {
   readonly onRefusal: (message: string | null) => void
   readonly label: string
   readonly placeholder: string
+  // Shown in place of the placeholder while the draft is empty; Tab or → puts it in the draft.
+  readonly suggestion?: string | null
   readonly footer?: ReactNode
   // While true, two lights circle the field's border.
   readonly working?: boolean
