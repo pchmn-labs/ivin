@@ -6,7 +6,7 @@ import { subViewsOf } from "../../tab/atoms/list-sub-views.ts"
 import { subViewKey } from "../../tab/rules/sub-views.ts"
 import { dialogViewOf, sheetViewsOf } from "../atoms/overlay-views.ts"
 import { registeredViewsAtom } from "../atoms/registered-views.ts"
-import { liveKey, viewLivesAtom } from "../atoms/view-lives.ts"
+import { liveKey, viewAddressesAtom, viewLivesAtom } from "../atoms/view-lives.ts"
 import { registeredViewOf } from "../rules/view-title.ts"
 import type { RegisteredView } from "../rules/view-types.ts"
 
@@ -29,6 +29,9 @@ function PublishLive({
   const key = liveKey(owner, subViewKey(view))
   useEffect(() => {
     registry.set(viewLivesAtom, new Map(registry.get(viewLivesAtom)).set(key, { owner, live }))
+    const addresses = registry.get(viewAddressesAtom)
+    if (live.url !== undefined && addresses.get(key) !== live.url)
+      registry.set(viewAddressesAtom, new Map(addresses).set(key, live.url))
   }, [registry, key, owner, live])
   useEffect(
     () => () => {

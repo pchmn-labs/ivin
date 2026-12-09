@@ -81,9 +81,10 @@ const openLinksIn = (value: "ivin" | "Default browser") => ({
   ],
 })
 
-const setup = async (setting: "ivin" | "Default browser" = "ivin") => {
+const setup = async (setting: "ivin" | "Default browser" = "ivin", otherSession = false) => {
   const desktop = fakeDesktop()
   const server = makeShopServer()
+  if (otherSession) server.openTab("s2")
   server.openTab("s1")
   server.seedItems("s1", [answer(`Opened [the pull request](${prUrl}).`)])
   server.setUserSettings(openLinksIn(setting))
@@ -142,6 +143,25 @@ test("a link selects the view that still shows its address, and opens another on
   await expect
     .poll(() => desktop.webPages.open.mock.calls)
     .toContainEqual([keyOf(second.params), prUrl])
+})
+
+test("a link clicked for a session off screen selects that session's view still at its address", async () => {
+  const { server } = await setup("ivin", true)
+  await openLink(server)
+  await page.getByRole("tab", { name: /Fix the cart/ }).click()
+  await expect.element(page.getByRole("tab", { name: "github.com" })).not.toBeInTheDocument()
+
+  const card = document.createElement("div")
+  card.setAttribute("data-link-session", "s1")
+  card.innerHTML = `<a href="${prUrl}">the pull request of s1</a>`
+  document.body.append(card)
+  try {
+    await page.getByRole("link", { name: "the pull request of s1" }).click()
+    await expect.element(page.getByRole("tab", { name: "github.com" })).toBeVisible()
+    expect(pageViews(server)).toHaveLength(1)
+  } finally {
+    card.remove()
+  }
 })
 
 test("with the setting on ivin, ⌘-click opens the link in the default browser", async () => {
