@@ -231,6 +231,16 @@ export const repositoryReference = (reference: Reference) =>
 
 export const repositoryName = (repository: string) => repository.slice(repository.indexOf("/") + 1)
 
+export const repositoriesSummary = (
+  repositories: ReadonlyArray<string>,
+  hidden: ReadonlyArray<string>,
+): string => {
+  const shown = repositories.filter((repository) => !hidden.includes(repository))
+  if (shown.length === repositories.length) return "All repositories"
+  if (shown.length === 1) return repositoryName(shown[0]!)
+  return shown.length === 0 ? "No repository" : `${shown.length} repositories`
+}
+
 // A failure names its repository once the sheet lists several, or lists others beside it.
 export const failureText = (failures: ReadonlyArray<ListingFailure>, named: boolean) =>
   failures

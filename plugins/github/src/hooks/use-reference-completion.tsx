@@ -15,6 +15,7 @@ import {
   referenceLook,
   repositoryReference,
   repositoryName,
+  repositoriesSummary,
   stateCount,
   type Listing,
   type Reference,
@@ -131,6 +132,7 @@ export function useReferenceCompletion({
     listing.kind === "listed" && several
       ? {
           label: "Repositories",
+          menu: repositoriesSummary(repositories, hidden),
           options: repositories.map((id) => ({ id, label: repositoryName(id) })),
           selected: repositories.filter((repository) => !hidden.includes(repository)),
           onChange: (selected) =>

@@ -752,6 +752,8 @@ export interface CompletionFilter {
   readonly onChange: (selected: ReadonlyArray<string>) => void
   // Shown after the option's label, for the letters typed after the trigger.
   readonly count?: (option: string, query: string) => string
+  // One button with this text, opening a checklist under `label`, in place of a toggle per option.
+  readonly menu?: string
 }
 
 export interface CompletionSourceProps {

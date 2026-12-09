@@ -2,10 +2,11 @@ import { Toggle } from "@base-ui/react/toggle"
 import { ToggleGroup } from "@base-ui/react/toggle-group"
 import type { CompletionFilter, CompletionItem, CompletionLabel } from "@ivin/plugin-api/ui"
 import { useAtomValue } from "@effect/atom-react"
-import { useEffect, useLayoutEffect, useRef } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { fileIconsAtom } from "../../../modules/plugin/atoms/contributions.ts"
 import { fileIconOf } from "../../../modules/plugin/rules/file-icon.ts"
 import { RelativeTime } from "../../../modules/session/ui/relative-time.tsx"
+import { Button } from "../button/button.tsx"
 import { ForgeLabel } from "../forge-label/forge-label.tsx"
 import { Icon } from "../icon/icon.tsx"
 import { KeyHints } from "../key-hints/key-hints.tsx"
@@ -22,6 +23,8 @@ const HINTS = [
 ]
 
 function Filter({ filter, query }: { filter: CompletionFilter; query: string }) {
+  if (filter.menu !== undefined)
+    return <FilterMenu filter={filter} query={query} menu={filter.menu} />
   return (
     <ToggleGroup
       multiple
@@ -40,6 +43,99 @@ function Filter({ filter, query }: { filter: CompletionFilter; query: string }) 
         </Toggle>
       ))}
     </ToggleGroup>
+  )
+}
+
+function FilterMenu({
+  filter,
+  query,
+  menu,
+}: {
+  filter: CompletionFilter
+  query: string
+  menu: string
+}) {
+  const [open, setOpen] = useState(false)
+  const anchor = useRef<HTMLSpanElement>(null)
+  const all = filter.options.every((option) => filter.selected.includes(option.id))
+  const allIds = filter.options.map((option) => option.id)
+
+  useEffect(() => {
+    if (!open) return
+    const close = (event: MouseEvent) => {
+      if (!anchor.current?.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener("mousedown", close)
+    return () => document.removeEventListener("mousedown", close)
+  }, [open])
+
+  return (
+    <span className="iv-completion-sheet__menu-anchor" ref={anchor}>
+      <button
+        type="button"
+        className="iv-completion-sheet__toggle"
+        aria-expanded={open}
+        aria-haspopup="true"
+        {...(!all && { "data-pressed": "" })}
+        onClick={() => setOpen((shown) => !shown)}
+      >
+        {menu}
+        <Icon name="chevron-down" size={12} />
+      </button>
+      {open && (
+        <div className="iv-completion-sheet__menu" role="group" aria-label={filter.label}>
+          <div className="iv-completion-sheet__menu-head">
+            <span>{filter.label}</span>
+            {!all && (
+              <Button variant="ghost" size="sm" onClick={() => filter.onChange(allIds)}>
+                All
+              </Button>
+            )}
+          </div>
+          {filter.options.map((option) => {
+            const on = filter.selected.includes(option.id)
+            const sole = on && filter.selected.length === 1
+            return (
+              <div key={option.id} className="iv-completion-sheet__menu-row">
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={on}
+                  className="iv-completion-sheet__menu-item"
+                  onClick={() =>
+                    filter.onChange(
+                      on
+                        ? filter.selected.filter((id) => id !== option.id)
+                        : [...filter.selected, option.id],
+                    )
+                  }
+                >
+                  <span className="iv-completion-sheet__menu-check">
+                    {on && <Icon name="check" size={12} />}
+                  </span>
+                  <span className="iv-completion-sheet__menu-name">{option.label}</span>
+                </button>
+                <span className="iv-completion-sheet__menu-only">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={sole ? `All ${filter.label.toLowerCase()}` : `Only ${option.label}`}
+                    onClick={() => filter.onChange(sole ? allIds : [option.id])}
+                  >
+                    {sole ? "All" : "Only"}
+                  </Button>
+                </span>
+                {filter.count && (
+                  <span className="iv-completion-sheet__count iv-completion-sheet__menu-count">
+                    {filter.count(option.id, query)}
+                  </span>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </span>
   )
 }
 
@@ -172,7 +268,7 @@ export default function CompletionSheetList({
     >
       <div className="iv-completion-sheet__head">
         <span className="iv-completion-sheet__heading">
-          <span>{title}</span>
+          <span className="iv-completion-sheet__head-title">{title}</span>
           {filters?.map((filter) => (
             <Filter key={filter.label} filter={filter} query={query} />
           ))}
