@@ -9,9 +9,9 @@ Work in progress, version 0.x: the app runs from source, with Claude Code as its
 ## What it is
 
 - **Electron, React and TypeScript**, with a server process written with Effect.
-- **Everything is a plugin**, the built-in features included: a plugin is a folder with a `package.json`, and a `server.ts` and a `ui.tsx` under `src/`. A user's UI half is compiled on load.
+- **Everything is a plugin**, the built-in features included: a plugin is a folder with a `package.json`, and a `server.ts`, a `ui.tsx` or both under `src/`. A user's UI half is compiled on load.
 - **Files and a CLI first**: settings, themes and keybindings live in watched files, session annotations in the app's database, and every `ivin` command is something the UI can do too.
-- **A broken plugin does not take the app down**: the design gives plugins their own process and a safe mode; the plugin host that does it is not built yet ([Error isolation](docs/architecture/README.md#error-isolation)).
+- **A broken plugin does not take the app down**: the plugins' server halves run in a process of their own, which restarts without a plugin that blocks or crashes it, and the app starts in safe mode after a crash ([Error isolation](docs/architecture/README.md#error-isolation)).
 
 ## Run it
 
