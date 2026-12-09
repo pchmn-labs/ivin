@@ -111,3 +111,35 @@ export const rankFiles = (
   index.last = { letters, matches }
   return best.map(({ path, nameMatch }) => ({ path, nameMatch }))
 }
+
+export interface RankedName<T> {
+  readonly item: T
+  // Positions in the name of the query's letters.
+  readonly match: ReadonlyArray<number>
+}
+
+// Ranks names as `rankFiles` ranks file names; `items` in their order when the query is empty.
+export const rankNames = <T>(
+  items: ReadonlyArray<T>,
+  nameOf: (item: T) => string,
+  query: string,
+): ReadonlyArray<RankedName<T>> => {
+  const letters = query.replaceAll(/\s/g, "").toLowerCase()
+  if (letters === "") return items.map((item) => ({ item, match: [] }))
+  const scored: Array<RankedName<T> & { readonly score: number; readonly length: number }> = []
+  for (const item of items) {
+    const name = nameOf(item)
+    const match = tightest(name.toLowerCase(), letters)
+    if (match === null) continue
+    scored.push({
+      item,
+      match,
+      score: nameScore(spread(match), match[0] ?? 0),
+      length: name.length,
+    })
+  }
+  // A stable sort keeps the given order between names that rank the same.
+  return scored
+    .sort((a, b) => a.score - b.score || a.length - b.length)
+    .map(({ item, match }) => ({ item, match }))
+}

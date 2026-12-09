@@ -1,5 +1,5 @@
 import type { HarnessRunOptions, Session } from "@ivin/contracts/session"
-import type { RunOptionsMenuProps } from "@ivin/plugin-api/ui"
+import type { CommandChoices, RunOptionsMenuProps } from "@ivin/plugin-api/ui"
 import type { RunOption } from "@ivin/contracts/transcript"
 import {
   ColumnMenu,
@@ -27,6 +27,35 @@ const COMMANDS: Record<RunOption, string> = {
   model: "composer.chooseModel",
   effort: "composer.chooseEffort",
   permissionMode: "composer.choosePermissionMode",
+}
+
+const PLACEHOLDERS: Record<RunOption, string> = {
+  model: "Pick a model",
+  effort: "Pick an effort",
+  permissionMode: "Pick a permission mode",
+}
+
+// The command palette's list of a column's values; null when none can be picked.
+const choicesOf = (
+  column: ColumnMenuColumn | undefined,
+  option: RunOption,
+  pick: (option: RunOption, value: string) => void,
+): CommandChoices | null => {
+  const choices = (column?.sections ?? []).flatMap((section) =>
+    section.items
+      .filter((item) => item.disabled !== true)
+      .map((item) => {
+        const detail = item.description ?? (section.label === undefined ? null : "Older model")
+        return {
+          id: item.value,
+          label: item.label,
+          current: item.checked,
+          ...(detail !== null && { detail }),
+        }
+      }),
+  )
+  if (choices.length === 0) return null
+  return { placeholder: PLACEHOLDERS[option], items: choices, pick: (value) => pick(option, value) }
 }
 
 const items = (
@@ -93,14 +122,24 @@ export function RunOptionsMenu({
   onChange,
 }: RunOptionsMenuProps) {
   const session = contractSession(pluginSession)
-  useCommandHandler(COMMANDS.model, () => onStateChange({ open: true, start: "model" }))
-  useCommandHandler(COMMANDS.effort, () => onStateChange({ open: true, start: "effort" }))
-  useCommandHandler(COMMANDS.permissionMode, () =>
-    onStateChange({ open: true, start: "permissionMode" }),
+  const columns = columnsFor(offered, session)
+  const choices = (option: RunOption) => () =>
+    choicesOf(
+      columns.find((column) => column.key === option),
+      option,
+      pick,
+    )
+  const openAt = (option: RunOption) => () => onStateChange({ open: true, start: option })
+  useCommandHandler(COMMANDS.model, openAt("model"), true, choices("model"))
+  useCommandHandler(COMMANDS.effort, openAt("effort"), true, choices("effort"))
+  useCommandHandler(
+    COMMANDS.permissionMode,
+    openAt("permissionMode"),
+    true,
+    choices("permissionMode"),
   )
 
-  const pick = (column: string, value: string) => {
-    const option = column as RunOption
+  const pick = (option: RunOption, value: string) => {
     if (value === session[option]) return
     if (option !== "model" || offered === null) return onChange({ [option]: value })
     const effort = effortFor(offered, value, session.effort)
@@ -116,8 +155,8 @@ export function RunOptionsMenu({
       open={state.open}
       onOpenChange={(open) => onStateChange({ ...state, open })}
       startColumn={state.start}
-      columns={columnsFor(offered, session)}
-      onPick={pick}
+      columns={columns}
+      onPick={(column, value) => pick(column as RunOption, value)}
       hint={running ? "" : "Applies to this session from the next message"}
       trigger={
         <button

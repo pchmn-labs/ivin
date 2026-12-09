@@ -1,9 +1,31 @@
 import { RegistryContext } from "@effect/atom-react"
 import { useContext, useLayoutEffect, useRef } from "react"
+import type { CommandChoices } from "@ivin/plugin-api/ui"
 import { addCommandHandler } from "../atoms/run-command.ts"
 
-export function useCommandHandler(commandId: string, run: () => unknown, enabled = true) {
-  useCommandHandlers({ [commandId]: run }, enabled)
+export function useCommandHandler(
+  commandId: string,
+  run: () => unknown,
+  enabled = true,
+  choices?: () => CommandChoices | null,
+) {
+  const registry = useContext(RegistryContext)
+  const latest = useRef({ run, choices })
+  // Layout effects: a key right after a commit must not run the previous render's handler.
+  useLayoutEffect(() => {
+    latest.current = { run, choices }
+  })
+  const hasChoices = choices !== undefined
+  useLayoutEffect(() => {
+    if (!enabled) return
+    return addCommandHandler(
+      registry,
+      commandId,
+      () => latest.current.run(),
+      null,
+      hasChoices ? () => latest.current.choices?.() ?? null : undefined,
+    )
+  }, [registry, commandId, enabled, hasChoices])
 }
 
 export function useCommandHandlers(

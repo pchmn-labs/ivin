@@ -2,6 +2,7 @@ import type { AtomRegistry } from "effect/reactivity"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
 import { CommandFailure } from "../rules/command-failure.ts"
 import { reportPluginFailureAtom } from "../../plugin/atoms/report-plugin-failure.ts"
+import type { CommandChoices } from "@ivin/plugin-api/ui"
 import { commandHandlersAtom, commandsAtom } from "./commands.ts"
 
 export const notifyCommandFailure = ({ message, retry }: CommandFailure): void =>
@@ -12,20 +13,37 @@ export const runCommand = (registry: AtomRegistry.AtomRegistry, commandId: strin
   // The last handler registered wins: a component mounted later takes over the command.
   const handler = registry.get(commandHandlersAtom).findLast((h) => h.commandId === commandId)
   if (handler === undefined) return false
+  settle(registry, commandId, handler.pluginId, handler.run)
+  return true
+}
+
+// A choice picked in the command palette fails as its command would.
+export const runCommandChoice = (
+  registry: AtomRegistry.AtomRegistry,
+  commandId: string,
+  pluginId: string | null,
+  pick: () => unknown,
+): void => settle(registry, commandId, pluginId, pick)
+
+const settle = (
+  registry: AtomRegistry.AtomRegistry,
+  commandId: string,
+  pluginId: string | null,
+  work: () => unknown,
+) => {
   // async turns a handler that throws synchronously into a rejection.
-  const run = async (): Promise<unknown> => handler.run()
+  const run = async (): Promise<unknown> => work()
   void run().catch((error: unknown) => {
     if (error instanceof CommandFailure) return notifyCommandFailure(error)
     const title = registry.get(commandsAtom).find((c) => c.id === commandId)?.title ?? commandId
     notify({ message: `${title} failed.` })
-    if (handler.pluginId !== null) {
+    if (pluginId !== null) {
       const reason = `Its command ${commandId} threw: ${error instanceof Error ? error.message : String(error)}`
-      return registry.set(reportPluginFailureAtom, { id: handler.pluginId, reason })
+      return registry.set(reportPluginFailureAtom, { id: pluginId, reason })
     }
     // Left unhandled, so the window's error reporter writes it to the log.
     throw error
   })
-  return true
 }
 
 export const addCommandHandler = (
@@ -33,8 +51,9 @@ export const addCommandHandler = (
   commandId: string,
   run: () => unknown,
   pluginId: string | null,
+  choices?: () => CommandChoices | null,
 ): (() => void) => {
-  const handler = { commandId, run, pluginId }
+  const handler = { commandId, run, pluginId, ...(choices !== undefined && { choices }) }
   registry.set(commandHandlersAtom, [...registry.get(commandHandlersAtom), handler])
   return () =>
     registry.set(

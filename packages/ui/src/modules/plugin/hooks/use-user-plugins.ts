@@ -31,6 +31,7 @@ export function useUserPlugins(importBundle: ImportBundle) {
     let stopped = false
     const load = async (
       id: string,
+      name: string,
       bundle: string,
       views: ViewDeclarations,
     ): Promise<UiPluginEntry | null> => {
@@ -38,7 +39,7 @@ export function useUserPlugins(importBundle: ImportBundle) {
       try {
         const { activate } = await importBundle(bundle, false)
         if (typeof activate === "function")
-          return { manifest: { id, views }, activate: activate as UiPlugin }
+          return { manifest: { id, name, views }, activate: activate as UiPlugin }
         reason = "Its UI half exports no activate function."
       } catch (error) {
         reason = `Could not load its UI half: ${messageOf(error)}`
@@ -49,7 +50,8 @@ export function useUserPlugins(importBundle: ImportBundle) {
     const entries = listed.flatMap((plugin) => {
       if (plugin._tag !== "compiled") return []
       const key = `${plugin.id}\0${plugin.bundle}`
-      const started = loads.current.get(key) ?? load(plugin.id, plugin.bundle, plugin.views)
+      const started =
+        loads.current.get(key) ?? load(plugin.id, plugin.name, plugin.bundle, plugin.views)
       loads.current.set(key, started)
       return [
         started.then((entry) => {

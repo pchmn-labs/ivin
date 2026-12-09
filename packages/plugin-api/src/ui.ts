@@ -215,7 +215,26 @@ export interface SlotOptions {
 export interface CommandOptions {
   readonly title: string
   // A rejected promise shows its command's title as a notification.
-  readonly run: () => unknown
+  // Omitted, only a component's `useCommandHandler` runs it, and the palette lists it only then.
+  readonly run?: () => unknown
+  readonly hideInPalette?: boolean
+  // Read when the command palette opens: running the command there lists these instead of calling `run`. Null leaves the command out of the palette.
+  readonly choices?: () => CommandChoices | null
+}
+
+export interface CommandChoice {
+  readonly id: string
+  readonly label: string
+  // Faint text after the label.
+  readonly detail?: string
+  // Checked, and highlighted when the choices open.
+  readonly current?: boolean
+}
+
+export interface CommandChoices {
+  readonly placeholder: string
+  readonly items: ReadonlyArray<CommandChoice>
+  readonly pick: (id: string) => unknown
 }
 
 export type NotificationKind = "error" | "warning" | "info" | "success"
@@ -614,4 +633,11 @@ export { formatToolInput } from "./format-tool-input.ts"
 export { statusLabel } from "./status-label.ts"
 export { useFileList } from "./use-file-list.ts"
 export { useOutsideFolder } from "./use-outside-folder.ts"
-export { indexFiles, rankFiles, type FileIndex, type RankedFile } from "./rank-files.ts"
+export {
+  indexFiles,
+  rankFiles,
+  rankNames,
+  type FileIndex,
+  type RankedFile,
+  type RankedName,
+} from "./rank-files.ts"

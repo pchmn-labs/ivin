@@ -46,7 +46,9 @@ test("a command that fails with a CommandFailure shows its message, with Retry w
 test("a command that fails with an error it does not know shows the command's title", async () => {
   const registry = AtomRegistry.make()
   const add = vi.spyOn(notificationManager, "add").mockReturnValue("n")
-  registry.set(commandsAtom, [{ id: "a.b", title: "Archive session", pluginId: null }])
+  registry.set(commandsAtom, [
+    { id: "a.b", title: "Archive session", pluginId: null, group: "Session" },
+  ])
   const unhandled = vi.fn()
   process.on("unhandledRejection", unhandled)
   addCommandHandler(registry, "a.b", () => Promise.reject(new Error("raw")), null)

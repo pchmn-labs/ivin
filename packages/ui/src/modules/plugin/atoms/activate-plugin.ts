@@ -28,7 +28,11 @@ import { pluginFetch } from "./fetch.ts"
 import { reportPluginFailureAtom } from "./report-plugin-failure.ts"
 
 export interface UiPluginEntry {
-  readonly manifest: { readonly id: string; readonly views?: ReadonlyArray<ViewDeclaration> }
+  readonly manifest: {
+    readonly id: string
+    readonly name?: string
+    readonly views?: ReadonlyArray<ViewDeclaration>
+  }
   readonly activate: UiPlugin
 }
 
@@ -104,11 +108,16 @@ export const activatePlugin = (
       },
     },
     commands: {
-      register: (id, { title, run }) => {
+      register: (id, { title, run, hideInPalette, choices }) => {
         const current = registry.get(commandsAtom)
         if (current.some((c) => c.id === id)) throw new Error(`Command ${id} already exists`)
-        registry.set(commandsAtom, [...current, { id, title, pluginId }])
-        addCommandHandler(registry, id, run, pluginId)
+        const group = manifest.name ?? pluginId
+        registry.set(commandsAtom, [
+          ...current,
+          { id, title, pluginId, group, ...(hideInPalette === true && { hideInPalette }) },
+        ])
+        if (run !== undefined || choices !== undefined)
+          addCommandHandler(registry, id, run ?? (() => undefined), pluginId, choices)
       },
     },
     notify,

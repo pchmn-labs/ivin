@@ -1,6 +1,8 @@
 import type { UiPluginEntry } from "../modules/plugin/atoms/activate-plugin.ts"
 import { useReportWindowVisible } from "../modules/plugin/hooks/use-report-window-visible.ts"
 import { CloseConfirmation } from "../modules/view/ui/close-confirmation.tsx"
+import { CommandPalette } from "../modules/command/ui/command-palette.tsx"
+import { GoToSession } from "../modules/session/ui/go-to-session.tsx"
 import { WindowViewFrame } from "../modules/view/ui/window-view.tsx"
 import { closeWindowView, windowViewAtom } from "../modules/view/atoms/window-view.ts"
 import {
@@ -284,6 +286,8 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
             </AreaFailureBoundary>
           )}
           <CloseConfirmation />
+          <CommandPalette />
+          <GoToSession projectPath={projectPath} />
           {onboardingShown && (
             <div className="iv-app iv-app--empty" data-window-layout={windowLayout}>
               <main className="iv-app__main">
