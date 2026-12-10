@@ -19,7 +19,7 @@ export interface StartInput {
   readonly dropTurn?: string | null
   // Added to the agent's process environment.
   readonly env?: Readonly<Record<string, string>>
-  // False when the user turned prompt suggestions off; true when left out.
+  // Left out means true.
   readonly promptSuggestions?: boolean
 }
 

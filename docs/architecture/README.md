@@ -498,7 +498,7 @@ The server reads `settings.json` and streams it (`setting.watch`). `setting.get`
   "window": { "layout": "panels" }, // or "plane"
   "sidebar": { "layout": "strip" }, // or "rail"
   "transcript": { "stepLine": "onHover", "messageActions": "inline" }, // or "always"; or "floating"
-  // 0 keeps idle agents running; promptSuggestions false: the agent is not asked for one.
+  // 0 keeps idle agents running; promptSuggestions false: no prompt suggestion (session.md).
   "agents": { "stopWhenIdleMinutes": 10, "promptSuggestions": true },
   // automaticCheck false: no check until Check for updates is run.
   // beta: the newest release, beta or not; on by default when the installed version is a beta.
