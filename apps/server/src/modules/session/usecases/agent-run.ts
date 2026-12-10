@@ -2,7 +2,7 @@ import type { PendingMessage, RunOptions, Session } from "@ivin/contracts/sessio
 import type { HarnessEvent, HarnessOutput } from "@ivin/contracts/transcript"
 import { extraDirectoriesOf } from "./extra-directories.ts"
 import { HarnessError, HarnessProvider, type RequestAnswer } from "@ivin/harness"
-import { Cause, Effect, Exit, Option, Scope, Stream } from "effect"
+import { Cause, Effect, Exit, Fiber, Option, Scope, Stream } from "effect"
 import { PluginBridge } from "../../plugin/usecases/plugin-bridge.ts"
 import { guarded, logError } from "../../log/usecases/log-error.ts"
 import { type FirstTurn, firstTurnOutcome, runOptionsOf } from "../rules/run-options.ts"
@@ -35,6 +35,8 @@ export interface AgentRun {
   // False when no request of the answer's kind is open under its id.
   readonly answer: (answer: RequestAnswer) => Effect.Effect<boolean>
   readonly interrupt: Effect.Effect<void>
+  // Removes the run and stops recording what the agent emits; its process lives until `end`.
+  readonly detach: Effect.Effect<void>
   readonly end: Effect.Effect<void>
   readonly stop: Effect.Effect<void>
   readonly stopInterrupted: Effect.Effect<void>
@@ -160,7 +162,12 @@ const buildRun = (
       return settleFirstTurn(session.id, options, first).pipe(Effect.provideContext(context))
     })
 
+    let listening: Fiber.Fiber<void, HarnessError> | undefined
+    const detach = Effect.suspend(() =>
+      hooks.ended(run).pipe(Effect.andThen(listening ? Fiber.interrupt(listening) : Effect.void)),
+    )
     const end: Effect.Effect<void> = Effect.suspend(() =>
+      // Not `detach`: the listening fiber itself ends the run, and would wait on its own end.
       hooks
         .ended(run)
         .pipe(
@@ -237,6 +244,7 @@ const buildRun = (
             ),
           ),
       interrupt: harness.interrupt,
+      detach,
       end,
       stop,
       stopInterrupted: guarded(
@@ -317,7 +325,7 @@ const buildRun = (
     }
 
     // The run's only exit path: it must never take the session lock, which `stop` holds while closing the run.
-    yield* Stream.runForEach(harness.events, handle).pipe(
+    listening = yield* Stream.runForEach(harness.events, handle).pipe(
       Effect.onExit((exit) => {
         if (Exit.isSuccess(exit)) {
           return stop
