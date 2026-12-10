@@ -13,7 +13,11 @@ import { SessionView } from "../../session/ui/session-view.tsx"
 import { subViewsOf } from "../atoms/list-sub-views.ts"
 import { selectSessionTabAtom } from "../atoms/select-session-tab.ts"
 import { useCommandHandler } from "../../command/hooks/use-command-handler.ts"
-import { caretAtEnd, firstMatch, focusWhenShown } from "../../../core/focus-when-shown.ts"
+import {
+  caretAtEnd,
+  firstMatch,
+  focusWhenShown,
+} from "../../../shared/adapters/focus-when-shown.ts"
 import { tabsOf } from "../atoms/list-tabs.ts"
 import { useMoveToCommand } from "../../view/hooks/use-move-to-command.ts"
 import { SubViewCard } from "./sub-view-card.tsx"

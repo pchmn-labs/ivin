@@ -1,7 +1,7 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react"
 import { useContext, useEffect, useRef } from "react"
 import { Tabs } from "../core/components/tabs/tabs.tsx"
-import { firstMatch, focusWhenShown } from "../core/focus-when-shown.ts"
+import { firstMatch, focusWhenShown } from "../shared/adapters/focus-when-shown.ts"
 import { contributionsAtom } from "../modules/plugin/atoms/contributions.ts"
 import { shownPanel } from "../modules/plugin/rules/shown-panel.ts"
 import { visibleContributions } from "../modules/plugin/rules/visible-contributions.ts"

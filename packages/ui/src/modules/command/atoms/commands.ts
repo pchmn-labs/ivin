@@ -1,6 +1,6 @@
 import { Atom } from "effect/reactivity"
 import type { Command, CommandHandler } from "../rules/command.ts"
-import { GO_TO_TAB_NUMBERS } from "../../tab/rules/tab-to-select.ts"
+import { GO_TO_TAB_NUMBERS, goToTabCommand } from "../../tab/rules/tab-to-select.ts"
 
 type Entry = readonly [id: string, title: string, options?: { readonly hideInPalette: true }]
 
@@ -43,7 +43,7 @@ export const coreCommands: ReadonlyArray<Command> = [
     ["tab.close", "Close tab"],
     ["tab.next", "Next tab"],
     ["tab.previous", "Previous tab"],
-    ...GO_TO_TAB_NUMBERS.map((n): Entry => [`tab.goTo${n}`, `Go to tab ${n}`]),
+    ...GO_TO_TAB_NUMBERS.map((n): Entry => [goToTabCommand(n), `Go to tab ${n}`]),
     ["tab.goToLast", "Go to last tab"],
     ["tab.moveLeft", "Move tab left"],
     ["tab.moveRight", "Move tab right"],

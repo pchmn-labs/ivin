@@ -1,6 +1,6 @@
 const WAIT_MS = 3_000
 
-const focused = (target: HTMLElement | null) => {
+const focusAndConfirm = (target: HTMLElement | null) => {
   target?.focus()
   // An inert or hidden target refuses the focus.
   return target !== null && document.activeElement === target
@@ -36,13 +36,13 @@ export const focusWhenShown = (
 ): (() => void) => {
   const tryFocus = () => {
     const target = find()
-    if (!focused(target)) return false
+    if (!focusAndConfirm(target)) return false
     onFocus(target!)
     return true
   }
   if (tryFocus()) return () => {}
   const holder = meanwhile()
-  const held = focused(holder)
+  const held = focusAndConfirm(holder)
   const stop = () => {
     observer.disconnect()
     clearTimeout(giveUp)

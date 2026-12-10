@@ -3,7 +3,7 @@ import { Effect, Stream } from "effect"
 import { Atom, AsyncResult } from "effect/reactivity"
 import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
 import { resolveKeybindings, unreadableKeys } from "../rules/resolve-keybindings.ts"
-import { GO_TO_TAB_NUMBERS } from "../../tab/rules/tab-to-select.ts"
+import { GO_TO_TAB_NUMBERS, goToTabCommand } from "../../tab/rules/tab-to-select.ts"
 
 export interface DefaultKeybinding extends Keybinding {
   readonly pluginId: string | null
@@ -31,7 +31,7 @@ export const coreKeybindings: ReadonlyArray<DefaultKeybinding> = [
   { key: "mod+alt+arrowleft", command: "tab.previous", when: null, pluginId: null },
   ...GO_TO_TAB_NUMBERS.map((n) => ({
     key: `mod+${n}`,
-    command: `tab.goTo${n}`,
+    command: goToTabCommand(n),
     when: null,
     pluginId: null,
   })),

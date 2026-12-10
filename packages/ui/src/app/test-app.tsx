@@ -11,6 +11,8 @@ import { makeTestSession } from "../core/test-session.ts"
 import { builtinPlugins } from "../core/test-builtin-plugins.ts"
 import { App } from "./app.tsx"
 
+export const mod = navigator.platform.includes("Mac") ? "Meta" : "Control"
+
 export const showFilesByKeybinding = async () => {
   // The files plugin adds this tab and ctrl+2 when it activates, after the app's first render.
   await expect

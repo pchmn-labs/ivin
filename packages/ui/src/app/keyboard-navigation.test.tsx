@@ -6,12 +6,12 @@ import {
   fileView,
   folder,
   makeShopServer,
+  mod,
   mountApp,
   seedSubViews,
   shopProject,
 } from "./test-app.tsx"
 
-const mod = navigator.platform.includes("Mac") ? "Meta" : "Control"
 const project = shopProject
 
 const makeServer = () => {
