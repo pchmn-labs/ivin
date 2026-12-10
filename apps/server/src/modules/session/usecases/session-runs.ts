@@ -244,7 +244,8 @@ export const layerSessionRunsWith = (
             yield* sessions.setDroppedTurn(sessionId, prompt.id)
           yield* sessions.addUnreadMessage(sessionId, unsent(prompt))
           yield* setSessionStatus(sessionId, "idle").pipe(Effect.provideContext(context))
-        })
+          // Once the agent is stopped, a caller that stops waiting must not leave the session working.
+        }).pipe(Effect.uninterruptible)
 
       // Closing the run's scope also interrupts the fiber that would have set the status.
       const stopRun = (sessionId: string) =>

@@ -156,3 +156,26 @@ test("interrupting a turn once the agent has called a tool stops it and keeps it
   expect(outcome.items).toEqual(["user:go", "assistant:let me look", "tool_call", "interruption"])
   expect(outcome.session.unreadMessages).toEqual([])
 })
+
+test("a drop the client stops waiting for still gives the prompt back and leaves the session idle", async () => {
+  const closed: string[] = []
+  const session = await withServer(
+    newDatabase(),
+    [[running, said("partial")]],
+    (client) =>
+      Effect.gen(function* () {
+        const { id } = yield* client["session.create"]({ projectPath: "/p" })
+        yield* client["session.sendMessage"]({ sessionId: id, messageId: "m1", text: "go" })
+        yield* untilSaid(client, id, "partial")
+        yield* client["session.interrupt"]({ sessionId: id }).pipe(
+          Effect.timeout("50 millis"),
+          Effect.ignore,
+        )
+        return yield* until(sessionOf(client, id), (s) => s.unreadMessages.length === 1, 600)
+      }),
+    { closed, closeDelay: "300 millis" },
+  )
+
+  expect(closed).toHaveLength(1)
+  expect(session.status).toBe("idle")
+})

@@ -171,8 +171,13 @@ const buildRun = (
           ),
         ),
     )
-    const stop = end.pipe(Effect.andThen(guarded("set idle status", setStatus(session.id, "idle"))))
-    const fail = (error: HarnessError) => end.pipe(Effect.andThen(writer.fail(error)))
+    // A caller that stops waiting must not leave the agent stopped and the session working.
+    const stop = end.pipe(
+      Effect.andThen(guarded("set idle status", setStatus(session.id, "idle"))),
+      Effect.uninterruptible,
+    )
+    const fail = (error: HarnessError) =>
+      end.pipe(Effect.andThen(writer.fail(error)), Effect.uninterruptible)
     const publish = SessionFeed.use((feed) => feed.publish(session.id)).pipe(
       Effect.provideContext(context),
     )
@@ -237,7 +242,7 @@ const buildRun = (
       stopInterrupted: guarded(
         "record interruption",
         writer.record({ type: "interruption", raw: null }),
-      ).pipe(Effect.andThen(stop)),
+      ).pipe(Effect.andThen(stop), Effect.uninterruptible),
       fail,
     }
 

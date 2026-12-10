@@ -12,4 +12,6 @@ export const interruptSessionAtom = serverRuntime.fn<{
     yield* sessionsOf(projectPath).upsert([session])
     return session
   }),
+  // A second Escape would otherwise cut short the first, which may be stopping the agent.
+  { concurrent: true },
 )
