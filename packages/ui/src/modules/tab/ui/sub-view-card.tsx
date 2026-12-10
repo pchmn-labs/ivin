@@ -10,6 +10,7 @@ import { Tooltip } from "../../../core/components/tooltip/tooltip.tsx"
 import { useCommandHandler } from "../../command/hooks/use-command-handler.ts"
 import { fileName } from "../../file/rules/file-name.ts"
 import { useKeyHint } from "../../keybinding/hooks/use-key-hint.ts"
+import { firstMatch, focusWhenShown } from "../../../core/focus-when-shown.ts"
 import { subViewsOf } from "../atoms/list-sub-views.ts"
 import { openSubViewAtom } from "../atoms/open-sub-view.ts"
 import { useSubViewActions } from "../hooks/use-sub-view-actions.ts"
@@ -21,6 +22,13 @@ import { useViewLook } from "../../view/hooks/use-view-look.tsx"
 import "./sub-view-card.css"
 
 const CARD_MIN = 280
+
+// In this order: a code editor, a tree, then what the view offers first.
+const BODY_TARGETS = [
+  '[contenteditable="true"]',
+  '[role="tree"]',
+  'input, textarea, button, [tabindex="0"]',
+]
 
 const cardMax = (card: HTMLElement) => {
   const split = card.parentElement
@@ -93,6 +101,20 @@ export function SubViewCard({
   useCommandHandler("tab.toggleFullWidth", () => void switchMode(!fullWidth), hasFiles)
   useCommandHandler("tab.nextCardTab", () => selectAdjacent(1), hasFiles)
   useCommandHandler("tab.previousCardTab", () => selectAdjacent(-1), hasFiles)
+  useCommandHandler(
+    "tab.focusCard",
+    () => {
+      if (onSession && selected !== null) open({ sessionId, workingFolder, subView: selected })
+      focusWhenShown(
+        () => firstMatch(card.current?.querySelector(".iv-sub-view-card__body"), BODY_TARGETS),
+        {
+          meanwhile: () =>
+            card.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]') ?? null,
+        },
+      )
+    },
+    hasFiles,
+  )
 
   if (selected === null) return null
 

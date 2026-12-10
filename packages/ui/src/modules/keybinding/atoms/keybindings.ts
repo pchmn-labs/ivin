@@ -3,6 +3,7 @@ import { Effect, Stream } from "effect"
 import { Atom, AsyncResult } from "effect/reactivity"
 import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
 import { resolveKeybindings, unreadableKeys } from "../rules/resolve-keybindings.ts"
+import { GO_TO_TAB_NUMBERS } from "../../tab/rules/tab-to-select.ts"
 
 export interface DefaultKeybinding extends Keybinding {
   readonly pluginId: string | null
@@ -10,7 +11,10 @@ export interface DefaultKeybinding extends Keybinding {
 
 export const coreKeybindings: ReadonlyArray<DefaultKeybinding> = [
   { key: "mod+\\", command: "sidebar.toggle", when: null, pluginId: null },
-  { key: "mod+1", command: "sidebar.showSessions", when: null, pluginId: null },
+  { key: "mod+shift+1", command: "sidebar.focus", when: null, pluginId: null },
+  { key: "mod+shift+2", command: "composer.focus", when: null, pluginId: null },
+  { key: "mod+l", command: "composer.focus", when: null, pluginId: null },
+  { key: "mod+shift+3", command: "tab.focusCard", when: null, pluginId: null },
   { key: "ctrl+mod+]", command: "project.next", when: null, pluginId: null },
   { key: "ctrl+mod+[", command: "project.previous", when: null, pluginId: null },
   { key: "escape", command: "session.interrupt", when: null, pluginId: null },
@@ -21,13 +25,26 @@ export const coreKeybindings: ReadonlyArray<DefaultKeybinding> = [
   { key: "mod+backspace", command: "session.delete", when: "archivedSessions", pluginId: null },
   { key: "mod+t", command: "tab.new", when: null, pluginId: null },
   { key: "mod+w", command: "tab.close", when: null, pluginId: null },
+  { key: "ctrl+tab", command: "tab.next", when: null, pluginId: null },
+  { key: "mod+alt+arrowright", command: "tab.next", when: null, pluginId: null },
+  { key: "ctrl+shift+tab", command: "tab.previous", when: null, pluginId: null },
+  { key: "mod+alt+arrowleft", command: "tab.previous", when: null, pluginId: null },
+  ...GO_TO_TAB_NUMBERS.map((n) => ({
+    key: `mod+${n}`,
+    command: `tab.goTo${n}`,
+    when: null,
+    pluginId: null,
+  })),
+  { key: "mod+9", command: "tab.goToLast", when: null, pluginId: null },
+  // After mod+1: where mod is Ctrl, ctrl+1 keeps showing Sessions.
+  { key: "ctrl+1", command: "sidebar.showSessions", when: null, pluginId: null },
   { key: "ctrl+shift+pageup", command: "tab.moveLeft", when: null, pluginId: null },
   { key: "ctrl+shift+pagedown", command: "tab.moveRight", when: null, pluginId: null },
   { key: "mod+shift+w", command: "tab.closeFile", when: null, pluginId: null },
   { key: "mod+s", command: "file.save", when: null, pluginId: null },
   { key: "mod+shift+enter", command: "tab.toggleFullWidth", when: null, pluginId: null },
-  { key: "mod+alt+arrowright", command: "tab.nextCardTab", when: null, pluginId: null },
-  { key: "mod+alt+arrowleft", command: "tab.previousCardTab", when: null, pluginId: null },
+  { key: "ctrl+mod+arrowright", command: "tab.nextCardTab", when: null, pluginId: null },
+  { key: "ctrl+mod+arrowleft", command: "tab.previousCardTab", when: null, pluginId: null },
   { key: "mod+shift+o", command: "view.moveTo", when: null, pluginId: null },
   { key: "mod+shift+m", command: "composer.chooseModel", when: "composer", pluginId: null },
   { key: "mod+shift+e", command: "composer.chooseEffort", when: "composer", pluginId: null },

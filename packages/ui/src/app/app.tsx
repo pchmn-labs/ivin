@@ -17,6 +17,7 @@ import { LoadingRows } from "../core/components/loading-rows/loading-rows.tsx"
 import { notify } from "../core/components/notification/notification-manager.ts"
 import { NotificationProvider } from "../core/components/notification/notification.tsx"
 import { ErrorMessage } from "../core/components/error-message/error-message.tsx"
+import { firstMatch, focusWhenShown } from "../core/focus-when-shown.ts"
 import { selectedProjectAtom } from "../modules/project/atoms/selected-project.ts"
 import { ProjectColumn } from "../modules/project/ui/project-column.tsx"
 import { ProjectRail } from "../modules/project/ui/project-rail.tsx"
@@ -38,7 +39,7 @@ import { Announcements } from "../modules/transcript/ui/announcements.tsx"
 import { MainTopBar } from "./main-top-bar.tsx"
 import { ShellControls } from "./shell-controls.tsx"
 import { SidebarTabs } from "./sidebar-tabs.tsx"
-import { SESSIONS_TAB, showSidebarTab, sidebarOpenAtom } from "./sidebar.ts"
+import { SESSIONS_TAB, showSidebarTab, sidebarOpenAtom, sidebarTabAtom } from "./sidebar.ts"
 import { SessionCards } from "../modules/session/ui/session-card.tsx"
 import { Slot } from "./slot-renderer.tsx"
 import { ResizeHandle } from "../core/components/resize-handle/resize-handle.tsx"
@@ -78,6 +79,11 @@ const CARD_MIN = 240
 const CARD_MAX = 480
 const BOTTOM_MIN = 96
 const BOTTOM_MAX_SHARE = 0.7
+
+const ARCHIVED_FOCUS_TARGETS = [
+  ".iv-archived-session-list__rows button",
+  ".iv-archived-session-list button",
+]
 
 // `plugins` replaces the built-in plugins the server lists, for a test that has no bundles to import.
 export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}) {
@@ -153,6 +159,16 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
   useCommandHandler(
     "sidebar.showSessions",
     () => showSidebarTab(registry, SESSIONS_TAB, { focus: true }),
+    projectPath !== null,
+  )
+  useCommandHandler(
+    "sidebar.focus",
+    () => {
+      if (!registry.get(archivedViewOpenAtom))
+        return showSidebarTab(registry, registry.get(sidebarTabAtom), { focus: true })
+      setSidebarOpen(true)
+      focusWhenShown(() => firstMatch(document, ARCHIVED_FOCUS_TARGETS))
+    },
     projectPath !== null,
   )
 
