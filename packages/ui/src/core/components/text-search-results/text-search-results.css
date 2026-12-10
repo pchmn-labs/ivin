@@ -84,7 +84,6 @@
   text-overflow: ellipsis;
 }
 
-/* Cut at its start, so the folder nearest the file stays. */
 .iv-text-search-results__folder {
   flex: 1;
   min-width: 0;
@@ -93,8 +92,6 @@
   font-family: var(--iv-font-mono);
   font-size: var(--iv-text-xs);
   text-overflow: ellipsis;
-  direction: rtl;
-  text-align: left;
 }
 
 .iv-text-search-results__count {
