@@ -66,6 +66,9 @@ export const folderOf = (subView: SubView): string | null => {
   return typeof folder === "string" ? folder : null
 }
 
+export const shownFileOf = (subView: SubView): string | null =>
+  subView.view === "files/file" || subView.view === "changes/diff" ? pathOf(subView) : null
+
 export const pathOf = (subView: SubView): string | null => {
   const path = subView.params["path"]
   return typeof path === "string" ? path : null
