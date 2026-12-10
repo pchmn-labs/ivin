@@ -49,6 +49,7 @@ test("the app's own settings are spread over the sections by subject", () => {
     "tabs.stopAgentOnClose",
     "tabs.newTabPosition",
     "agents.stopWhenIdleMinutes",
+    "agents.promptSuggestions",
     "worktrees.newSessionFolder",
     "worktrees.removeOnTabClose",
   ])

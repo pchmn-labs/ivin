@@ -250,13 +250,13 @@ test("the idle limit follows a change made outside the page and is disabled whil
   await openAgents()
 
   server.setUserSettings({
-    settings: { ...defaultSettings, agents: { stopWhenIdleMinutes: 5 } },
+    settings: { ...defaultSettings, agents: { ...defaultSettings.agents, stopWhenIdleMinutes: 5 } },
     problem: null,
   })
   await expect.element(idleLimit()).toHaveValue("5")
 
   server.setUserSettings({
-    settings: { ...defaultSettings, agents: { stopWhenIdleMinutes: 5 } },
+    settings: { ...defaultSettings, agents: { ...defaultSettings.agents, stopWhenIdleMinutes: 5 } },
     problem: { reason: "invalidSetting", setting: "agents.stopWhenIdleMinutes" },
   })
   await expect.element(idleLimit()).toBeDisabled()

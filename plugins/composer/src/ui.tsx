@@ -27,6 +27,7 @@ import {
   useTakeUnreadMessages,
   useSession,
   useSetRunOptions,
+  useSettings,
   type ActionFailure,
   type Draft,
   type ErrorMessageProps,
@@ -104,6 +105,7 @@ function Composer({ sessionId }: { sessionId: string }) {
   useTakeUnreadMessages(sessionId)
   const interrupt = useInterruptSession(sessionId)
   const session = useSession(sessionId)
+  const { agents } = useSettings()
   const running =
     session?.status === "working" ||
     session?.status === "waiting" ||
@@ -241,7 +243,7 @@ function Composer({ sessionId }: { sessionId: string }) {
         sessionId={sessionId}
         label="Message"
         placeholder="Ask the agent, paste an image, /skills, @files"
-        suggestion={session?.promptSuggestion ?? null}
+        suggestion={agents.promptSuggestions ? (session?.promptSuggestion ?? null) : null}
         draft={draft}
         onDraftChange={setDraft}
         onRefusal={setRefusal}

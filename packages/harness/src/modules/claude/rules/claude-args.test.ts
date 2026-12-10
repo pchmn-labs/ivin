@@ -53,3 +53,8 @@ test("a resume that drops a turn names the line it resumes at", () => {
   const args = claudeArgs(options, "abc", [], "r1")
   expect(args.slice(-4)).toEqual(["--resume", "abc", "--resume-session-at", "r1"])
 })
+
+test("claude is asked for prompt suggestions unless they are turned off", () => {
+  expect(claudeArgs(options, null)).toContain("--prompt-suggestions")
+  expect(claudeArgs(options, null, [], null, false)).not.toContain("--prompt-suggestions")
+})

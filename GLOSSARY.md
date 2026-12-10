@@ -75,7 +75,7 @@ A turn the user interrupts before the agent has called any tool. It leaves the t
 _Avoid_: rewind, undo, cancelled turn
 
 **Prompt suggestion**:
-The message the agent predicts the user will send next, offered in the empty composer once a turn ends. The user takes it with Tab or →; it goes away when a message is sent or a turn starts. The harness makes it, and the user's harness settings turn it off.
+The message the agent predicts the user will send next, offered in the empty composer once a turn ends. The user takes it with Tab or →; it goes away when a message is sent or a turn starts. The harness makes it; the user turns it off in ivin's settings or in the harness's own.
 _Avoid_: ghost text, autocomplete
 
 **Approval**:

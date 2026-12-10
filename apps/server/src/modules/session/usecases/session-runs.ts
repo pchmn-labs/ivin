@@ -89,6 +89,7 @@ export class SessionRuns extends Context.Service<
 export const layerSessionRunsWith = (
   interruptDeadline: Duration.Input,
   idleLimit: Effect.Effect<Duration.Input> = Effect.succeed(0),
+  promptSuggestions: Effect.Effect<boolean> = Effect.succeed(true),
 ) =>
   Layer.effect(SessionRuns)(
     Effect.gen(function* () {
@@ -152,6 +153,7 @@ export const layerSessionRunsWith = (
 
       const startRun = (session: Session, writer: TranscriptWriter) =>
         startAgentRun(session, writer, {
+          promptSuggestions,
           turnEnded: (run) => idleStop.start(session.id, run, writer),
           ended: (run) =>
             Effect.suspend(() => {
@@ -382,6 +384,7 @@ export const layerSessionRuns = Layer.unwrap(
     return layerSessionRunsWith(
       "10 seconds",
       settings.get.pipe(Effect.map(({ agents }) => Duration.minutes(agents.stopWhenIdleMinutes))),
+      settings.get.pipe(Effect.map(({ agents }) => agents.promptSuggestions)),
     )
   }),
 )

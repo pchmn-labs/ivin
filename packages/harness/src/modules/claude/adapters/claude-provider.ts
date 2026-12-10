@@ -108,8 +108,10 @@ const spawnClaude = (
   { providerSessionId, at }: Resume,
   extraDirectories: readonly string[],
   env: Readonly<Record<string, string>>,
+  promptSuggestions: boolean,
 ) => {
-  const child = spawn("claude", claudeArgs(options, providerSessionId, extraDirectories, at), {
+  const args = claudeArgs(options, providerSessionId, extraDirectories, at, promptSuggestions)
+  const child = spawn("claude", args, {
     cwd,
     env: { ...process.env, ...env, IVIN_SESSION_ID: sessionId },
     stdio: ["pipe", "pipe", "pipe"],
@@ -214,6 +216,7 @@ export const layerClaudeWith = (
         providerSessionId,
         dropTurn = null,
         env = {},
+        promptSuggestions = true,
       }) =>
         Effect.gen(function* () {
           // spawn reports a missing cwd as ENOENT, the same as a missing binary.
@@ -228,7 +231,17 @@ export const layerClaudeWith = (
               : yield* Effect.promise(() => resumeWithout(providerSessionId, dropTurn))
           let stoppedByIvin = false
           const { child, lines, exited, started, stderr } = yield* Effect.acquireRelease(
-            Effect.sync(() => spawnClaude(sessionId, cwd, options, resume, extraDirectories, env)),
+            Effect.sync(() =>
+              spawnClaude(
+                sessionId,
+                cwd,
+                options,
+                resume,
+                extraDirectories,
+                env,
+                promptSuggestions,
+              ),
+            ),
             ({ child, exited }) =>
               Effect.gen(function* () {
                 stoppedByIvin = true

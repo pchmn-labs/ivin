@@ -20,7 +20,7 @@ test("a setting in the file replaces its default, and one left out falls back to
       window: { layout: "plane" as const },
       sidebar: { layout: "rail" as const },
       transcript: { stepLine: "onHover" as const, messageActions: "floating" as const },
-      agents: { stopWhenIdleMinutes: 0 },
+      agents: { stopWhenIdleMinutes: 0, promptSuggestions: true },
       updates: { automaticCheck: true, beta: false },
     },
     problem: null,
@@ -33,7 +33,7 @@ test("a setting in the file replaces its default, and one left out falls back to
     "window": { "layout": "plane" },
     "sidebar": { "layout": "rail" },
     "transcript": { "stepLine": "always", "messageActions": "inline" },
-    "agents": { "stopWhenIdleMinutes": 0 },
+    "agents": { "stopWhenIdleMinutes": 0, "promptSuggestions": false },
     "editor": { "fontSize": 13 },
   }`
   expect(readWithDefaults(off, text)).toEqual({
@@ -44,7 +44,7 @@ test("a setting in the file replaces its default, and one left out falls back to
       window: { layout: "plane" },
       sidebar: { layout: "rail" },
       transcript: { stepLine: "always", messageActions: "inline" },
-      agents: { stopWhenIdleMinutes: 0 },
+      agents: { stopWhenIdleMinutes: 0, promptSuggestions: false },
       updates: { automaticCheck: true, beta: false },
     },
     problem: null,

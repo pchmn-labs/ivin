@@ -1,3 +1,4 @@
+import { defaultSettings } from "@ivin/contracts/setting"
 import { expect, test } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
@@ -38,4 +39,18 @@ test("once the user types, Tab no longer takes the suggestion", async () => {
   await userEvent.keyboard("{Tab}")
 
   expect(fieldText()).toBe("go")
+})
+
+test("turning prompt suggestions off hides the suggestion already shown", async () => {
+  const server = await mount()
+
+  server.setUserSettings({
+    settings: {
+      ...defaultSettings,
+      agents: { ...defaultSettings.agents, promptSuggestions: false },
+    },
+    problem: null,
+  })
+
+  await expect.element(field()).not.toHaveAttribute("aria-placeholder", "run the tests")
 })

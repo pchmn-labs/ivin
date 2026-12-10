@@ -19,6 +19,8 @@ export interface StartInput {
   readonly dropTurn?: string | null
   // Added to the agent's process environment.
   readonly env?: Readonly<Record<string, string>>
+  // Left out means true.
+  readonly promptSuggestions?: boolean
 }
 
 export interface UserMessage {
