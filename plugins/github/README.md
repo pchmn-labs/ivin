@@ -39,4 +39,4 @@ A failed check stores a plain message in `error` next to the last known fields (
 
 ## Tests
 
-`src/server.test.ts` drives the server half through the fake `ctx` of `src/test-ctx.ts` (scripted `gh`/`git` output by command prefix, a poll registry that `tick` runs, in-memory annotations and storage). `src/rules/fixtures/` holds real `gh` 2.98.0 output (`auth-status`, `repo-view`, `pr-view-merged`, `pr-list`); `gh auth status` prints on stdout in that version and on stderr in older ones, and the parser reads both.
+`src/server.test.ts` drives the server half, and `src/usecases/*.test.ts` one use case without activating the plugin, through the fake `ctx` of `src/test-ctx.ts` (scripted `gh`/`git` output by command prefix, a poll registry that `tick` runs, in-memory annotations and storage). `src/rules/fixtures/` holds real `gh` 2.98.0 output (`auth-status`, `repo-view`, `pr-view-merged`, `pr-list`); `gh auth status` prints on stdout in that version and on stderr in older ones, and the parser reads both.

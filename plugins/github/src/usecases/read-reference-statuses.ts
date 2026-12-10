@@ -8,7 +8,7 @@ import {
   STATUS_BATCH,
 } from "../rules/reference-statuses.ts"
 import { gh } from "./gh.ts"
-import { listReferences, REFERENCES_FOR, repositoriesOf } from "./list-references.ts"
+import { readReferenceList, REFERENCES_FOR, repositoriesOf } from "./list-references.ts"
 import { fresh, type GithubState } from "./state.ts"
 
 // A batch that fails leaves the others' statuses, uncached.
@@ -50,7 +50,7 @@ const statusesIn = async (github: GithubState, session: Session, repo: string) =
   const hit = fresh(github.statuses, repo, REFERENCES_FOR)
   if (hit !== undefined) return hit
   try {
-    const open = await listReferences(github, session, repo, "pr", "open")
+    const open = await readReferenceList(github, session, repo, "pr", "open")
     return await readStatuses(
       github,
       session,

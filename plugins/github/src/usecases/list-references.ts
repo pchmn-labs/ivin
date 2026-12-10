@@ -1,5 +1,6 @@
 import type { Json, Session } from "@ivin/plugin-api/server"
 import { GhError, issuesDisabled, referencesFailure, type GhFailure } from "../rules/gh-failure.ts"
+import { sessionIdArg } from "../rules/command-args.ts"
 import { isRecord } from "../rules/is-record.ts"
 import {
   byRecentUpdate,
@@ -21,7 +22,7 @@ type FolderRepository =
   | { readonly session: Session; readonly repo: string }
   | { readonly name: string; readonly failure: GhFailure }
 
-export const listReferences = async (
+export const readReferenceList = async (
   github: GithubState,
   session: Session,
   repo: string,
@@ -54,7 +55,7 @@ const referencesSessions = async (
   github: GithubState,
   args: Json,
 ): Promise<ReadonlyArray<Session>> => {
-  const sessionId = isRecord(args) && typeof args.sessionId === "string" ? args.sessionId : null
+  const sessionId = sessionIdArg(args)
   const session = sessionId === null ? undefined : await github.ctx.sessions.get(sessionId)
   if (session === undefined) throw new Error("A session id is required.")
   const folders = isRecord(args) ? args.repositoryFolders : undefined
@@ -91,7 +92,7 @@ export const repositoriesOf = async (github: GithubState, args: Json) => {
 }
 
 // The repositories' latest issues and pull requests in every state, for the composer's `#`.
-export const listRecentReferences = async (github: GithubState, args: Json) => {
+export const listReferences = async (github: GithubState, args: Json) => {
   const repositories = await repositoriesOf(github, args)
   const read = await Promise.all(
     repositories.map(async (entry) => {
@@ -99,7 +100,7 @@ export const listRecentReferences = async (github: GithubState, args: Json) => {
       try {
         const lists = await Promise.all(
           REFERENCE_LISTS.map(async ({ kind, state }) => {
-            const items = await listReferences(github, entry.session, entry.repo, kind, state)
+            const items = await readReferenceList(github, entry.session, entry.repo, kind, state)
             return { kind, state, items, count: items.length }
           }),
         )

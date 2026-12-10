@@ -1,6 +1,6 @@
 import type { IssueAnnotationData, Session } from "@ivin/plugin-api/server"
 import { isClosedIssue, readIssueData, sameData } from "../rules/annotation-data.ts"
-import { issueUrlOf, roleHeld, sessionTarget, type Holder } from "../rules/holders.ts"
+import { issueUrlOf, roleHeld, sessionTarget, type Holder } from "../rules/session-annotations.ts"
 import { readIssueReference } from "../rules/issue-reference.ts"
 import { gh } from "./gh.ts"
 import { withLookupSlot } from "./read-reference.ts"
@@ -63,7 +63,6 @@ const fetchIssue = async (github: GithubState, url: string) => {
   }
 }
 
-// Reads again each open issue last read at least `after` ms ago.
 export const refreshIssues = async (github: GithubState, urls: Iterable<string>, after: number) => {
   const now = Date.now()
   const due = [...new Set(urls)].filter(

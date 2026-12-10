@@ -3,7 +3,7 @@ import { bareBranch, hasBranchPr, pickBranchPr } from "../rules/branch-pr.ts"
 import { isRecord } from "../rules/is-record.ts"
 import { gh, repoOf } from "./gh.ts"
 import type { GithubState } from "./state.ts"
-import { adoptPr } from "./watch-prs.ts"
+import { adoptPr } from "./adopt-pr.ts"
 
 // Looks once per branch, across restarts, for the pull request opened from the session's branch.
 export const lookUpBranchPr = async (github: GithubState, session: Session) => {

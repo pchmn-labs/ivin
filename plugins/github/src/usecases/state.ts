@@ -11,7 +11,6 @@ export interface Cached<T> {
   readonly at: number
 }
 
-// A pull request polled for its status.
 export interface Watch {
   readonly stop: () => void
   dueAt: number

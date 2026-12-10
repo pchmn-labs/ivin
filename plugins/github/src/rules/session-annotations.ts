@@ -9,7 +9,6 @@ import { readIssueData, readPrData, strongerRelation } from "./annotation-data.t
 import { githubIssueUrl, githubPrUrl } from "./github-url.ts"
 import { isRecord } from "./is-record.ts"
 
-// A session and its annotations of one pull request or issue.
 export interface Holder {
   readonly session: Session
   readonly annotations: ReadonlyArray<Annotation>

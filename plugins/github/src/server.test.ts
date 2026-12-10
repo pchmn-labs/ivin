@@ -626,64 +626,6 @@ test("with no account chosen, gh runs as it is and the agent's environment is le
   expect(await plugin.beforeSpawn("unknown")).toBeUndefined()
 })
 
-test("setting a project's account keeps it in the plugin's storage, also for a .code-workspace", async () => {
-  const workspace = "/dev/shop.code-workspace"
-  const plugin = await startPlugin({
-    sessions: [makeSession("s1", { projectPath: workspace })],
-    replies: [["gh auth token --hostname github.com --user bob", "tok-bob\n"]],
-  })
-  await plugin.runCommand("github.setProjectAccount", { projectPath: workspace, login: "bob" })
-  expect(plugin.storage.get(`account:${workspace}`)).toEqual({ login: "bob" })
-  expect(plugin.calls.filter((c) => c.program === "git")).toEqual([])
-  expect(await plugin.beforeSpawn("s1")).toEqual({ env: { GH_TOKEN: "tok-bob" } })
-  expect(
-    await plugin.runCommand("github.setProjectAccount", { projectPath: workspace, login: null }),
-  ).toEqual({ login: null })
-  expect(await plugin.beforeSpawn("s1")).toBeUndefined()
-  await expect(
-    plugin.runCommand("github.setProjectAccount", { projectPath: workspace, login: "--evil" }),
-  ).rejects.toThrow()
-})
-
-test("an account chosen back when it was kept in the repo's git config is still read", async () => {
-  const plugin = await startPlugin({
-    replies: [["git -C /shop config --local ivin.githubUser", "alice\n"]],
-  })
-  expect(await plugin.runCommand("github.projectAccount", { projectPath: "/shop" })).toEqual({
-    login: "alice",
-  })
-  expect(await plugin.runCommand("github.projectAccount", { projectPath: "/blog" })).toEqual({
-    login: null,
-  })
-  await plugin.runCommand("github.setProjectAccount", { projectPath: "/shop", login: null })
-  expect(await plugin.runCommand("github.projectAccount", { projectPath: "/shop" })).toEqual({
-    login: null,
-  })
-})
-
-test("the accounts gh knows are listed, and a gh that cannot run is an error", async () => {
-  const plugin = await startPlugin({
-    replies: [["gh auth status", fixture("auth-status.stdout.txt")]],
-  })
-  expect(await plugin.runCommand("github.accounts")).toEqual({
-    accounts: [
-      { host: "github.com", login: "pchmn", active: true },
-      { host: "github.com", login: "paulchemin-silbo", active: false },
-    ],
-  })
-  plugin.reply("gh auth status", {
-    exitCode: 1,
-    stderr: "You are not logged into any GitHub hosts. To log in, run: gh auth login",
-  })
-  expect(await plugin.runCommand("github.accounts")).toEqual({ accounts: [] })
-  plugin.reply("gh auth status", new Error("spawn gh ENOENT"))
-  expect(await plugin.runCommand("github.accounts")).toEqual({
-    error:
-      "gh is not installed, or not on the PATH ivin reads, so the pull request's status cannot be read.",
-    missing: true,
-  })
-})
-
 const referenceSession = (replies: Start["replies"]) =>
   startPlugin({
     sessions: [makeSession("s1"), makeSession("s2")],

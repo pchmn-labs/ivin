@@ -49,7 +49,7 @@ export interface Start {
   readonly replies?: ReadonlyArray<[string, Reply | string]>
 }
 
-export const startPlugin = async (start: Start = {}) => {
+export const fakeCtx = (start: Start = {}) => {
   const sessions = new Map<string, Session>(start.sessions?.map((s) => [s.id, s]))
   const created: Array<(session: Session) => void> = []
   const changed: Array<(session: Session, previous: Session) => void> = []
@@ -169,8 +169,6 @@ export const startPlugin = async (start: Start = {}) => {
     } as Annotation)
   }
 
-  await activate(ctx)
-
   const getPoll = (key: string) => {
     const poll = polls.get(key)
     if (poll === undefined) throw new Error(`no poll ${key}`)
@@ -178,6 +176,7 @@ export const startPlugin = async (start: Start = {}) => {
   }
 
   return {
+    ctx,
     calls,
     storage,
     annotations,
@@ -232,4 +231,10 @@ export const startPlugin = async (start: Start = {}) => {
         .filter((a) => a.ns === ns && a.kind === "pr" && sessionIdOf(a.target) === sessionId)
         .map((a) => a.data as Record<string, Json>),
   }
+}
+
+export const startPlugin = async (start: Start = {}) => {
+  const fake = fakeCtx(start)
+  await activate(fake.ctx)
+  return fake
 }

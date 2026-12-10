@@ -1,5 +1,5 @@
 import { readPrData } from "../rules/annotation-data.ts"
-import { prUrlOf, sessionTarget } from "../rules/holders.ts"
+import { prUrlOf, sessionTarget } from "../rules/session-annotations.ts"
 import { isFinished } from "../rules/pr-status.ts"
 import { lookUpBranchPr } from "./look-up-branch-pr.ts"
 import { openIssueUrls, refreshIssues } from "./refresh-issues.ts"

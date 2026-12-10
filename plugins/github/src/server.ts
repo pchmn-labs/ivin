@@ -1,11 +1,12 @@
 import { defineServer, type ServerContext, type Session } from "@ivin/plugin-api/server"
+import { projectPathArg } from "./rules/command-args.ts"
 import { followToolCalls } from "./usecases/follow-tool-calls.ts"
 import { listAccounts } from "./usecases/list-accounts.ts"
-import { listRecentReferences } from "./usecases/list-references.ts"
+import { listReferences } from "./usecases/list-references.ts"
 import { lookUpBranchPr } from "./usecases/look-up-branch-pr.ts"
-import { projectPathOf, readProjectAccount, setProjectAccount } from "./usecases/project-account.ts"
+import { readProjectAccount, setProjectAccount } from "./usecases/project-account.ts"
 import { readReferenceStatuses } from "./usecases/read-reference-statuses.ts"
-import { lookUpReference } from "./usecases/read-reference.ts"
+import { readReference } from "./usecases/read-reference.ts"
 import { refresh } from "./usecases/refresh.ts"
 import { spawnEnv } from "./usecases/spawn-env.ts"
 import { newState, report } from "./usecases/state.ts"
@@ -25,11 +26,11 @@ export const activate = defineServer(async (ctx: ServerContext) => {
 
   ctx.commands.register("github.accounts", () => listAccounts(github))
   ctx.commands.register("github.refresh", (args) => refresh(github, args))
-  ctx.commands.register("github.reference", (args) => lookUpReference(github, args))
-  ctx.commands.register("github.references", (args) => listRecentReferences(github, args))
+  ctx.commands.register("github.reference", (args) => readReference(github, args))
+  ctx.commands.register("github.references", (args) => listReferences(github, args))
   ctx.commands.register("github.referenceStatuses", (args) => readReferenceStatuses(github, args))
   ctx.commands.register("github.projectAccount", async (args) => ({
-    login: await readProjectAccount(github, projectPathOf(args)),
+    login: await readProjectAccount(github, projectPathArg(args)),
   }))
   ctx.commands.register("github.setProjectAccount", (args) => setProjectAccount(github, args))
 

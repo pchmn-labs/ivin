@@ -1,9 +1,8 @@
 import type { PrAnnotationData } from "@ivin/plugin-api/server"
 import { readPrData, sameData } from "../rules/annotation-data.ts"
-import { prUrlOf, sessionTarget, type Holder } from "../rules/holders.ts"
+import { prUrlOf, sessionTarget, type Holder } from "../rules/session-annotations.ts"
 import type { GithubState } from "./state.ts"
 
-// Adds the annotation only when its data changes.
 export const writePr = async (
   { ctx }: GithubState,
   sessionId: string,

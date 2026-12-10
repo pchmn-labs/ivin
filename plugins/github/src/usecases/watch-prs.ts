@@ -1,9 +1,9 @@
-import type { PrAnnotationData, Session } from "@ivin/plugin-api/server"
-import { readPrData, strongerRelation } from "../rules/annotation-data.ts"
+import type { Session } from "@ivin/plugin-api/server"
+import { readPrData } from "../rules/annotation-data.ts"
 import { issuesNamedIn } from "../rules/body-issues.ts"
 import { classifyGhFailure, failureMessage, GhError } from "../rules/gh-failure.ts"
 import { githubIssueUrl } from "../rules/github-url.ts"
-import { prUrlOf, relationHeld, roleHeld, sessionTarget, type Holder } from "../rules/holders.ts"
+import { relationHeld, roleHeld, type Holder } from "../rules/session-annotations.ts"
 import {
   isFinished,
   POLL_EVERY,
@@ -18,7 +18,6 @@ import { prHolders, writePr } from "./pr-annotations.ts"
 import { readReferenceIn } from "./read-reference.ts"
 import { report, type GithubState, type Watch } from "./state.ts"
 
-const AFTER_PUSH = 10_000
 export const REFRESH_AFTER = 5_000
 
 const unwatch = ({ watched }: GithubState, url: string) => {
@@ -174,42 +173,4 @@ export const watchPr = (github: GithubState, url: string, pushedAt?: number) => 
     pushedAt,
     fetching: false,
   })
-}
-
-export const adoptPr = async (
-  github: GithubState,
-  session: Session,
-  url: string,
-  relation: PrAnnotationData["relation"],
-  initial: Partial<PrAnnotationData> = {},
-) => {
-  const data = await writePr(github, session.id, url, (existing) =>
-    existing === null
-      ? { ...initial, url, relation }
-      : {
-          ...existing,
-          relation: strongerRelation(existing.relation, relation),
-          ...(initial.role !== undefined && { role: initial.role }),
-        },
-  )
-  if (isFinished(data.state)) github.finished.add(url)
-  // `gh pr create` may push the branch itself, and a push just before it found no PR to speed up.
-  else
-    watchPr(
-      github,
-      url,
-      relation === "created" ? Date.now() : github.sessionPushedAt.get(session.id),
-    )
-}
-
-export const speedUpAfterPush = async (github: GithubState, session: Session) => {
-  const now = Date.now()
-  github.sessionPushedAt.set(session.id, now)
-  for (const link of await github.ctx.annotations.listAll(sessionTarget(session.id), "pr")) {
-    const url = prUrlOf(link)
-    const pr = url === null ? undefined : github.watched.get(url)
-    if (pr === undefined) continue
-    pr.pushedAt = now
-    pr.dueAt = Math.min(pr.dueAt, now + AFTER_PUSH)
-  }
 }

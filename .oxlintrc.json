@@ -251,7 +251,7 @@
                 "message": "usecases/ runs with a fake ctx and does not import react, see docs/adr/0029-a-plugins-server-half-puts-its-acts-in-usecases.md"
               },
               {
-                "regex": "^\\.\\./(hooks/|ui/|server\\.ts$|ui\\.tsx$)",
+                "regex": "^(\\.\\./)+(hooks/|ui/|server\\.ts$|ui\\.tsx$)",
                 "message": "usecases/ does not import the plugin's entries or its UI half, see docs/adr/0029-a-plugins-server-half-puts-its-acts-in-usecases.md"
               },
               {

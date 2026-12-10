@@ -1,6 +1,7 @@
 import type { Json, Session } from "@ivin/plugin-api/server"
 import { GhError } from "../rules/gh-failure.ts"
 import { githubIssueUrl, githubPrUrl } from "../rules/github-url.ts"
+import { sessionIdArg } from "../rules/command-args.ts"
 import { isRecord } from "../rules/is-record.ts"
 import { readIssueReference, type IssueReference } from "../rules/issue-reference.ts"
 import { gh, repoOf } from "./gh.ts"
@@ -54,8 +55,8 @@ export const readReferenceIn = async (
 }
 
 // The issue or pull request a session's number or URL names, for the composer's `#`.
-export const lookUpReference = async (github: GithubState, args: Json) => {
-  const sessionId = isRecord(args) && typeof args.sessionId === "string" ? args.sessionId : null
+export const readReference = async (github: GithubState, args: Json) => {
+  const sessionId = sessionIdArg(args)
   const number = isRecord(args) ? args.number : undefined
   const url = isRecord(args) && typeof args.url === "string" ? args.url : null
   const target =

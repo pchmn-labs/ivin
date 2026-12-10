@@ -2,11 +2,11 @@ import type { Json, Session } from "@ivin/plugin-api/server"
 import { readIssueData, readPrData } from "../rules/annotation-data.ts"
 import { GhError } from "../rules/gh-failure.ts"
 import { githubIssueUrl, githubPrUrl } from "../rules/github-url.ts"
-import { readCitation, sessionTarget } from "../rules/holders.ts"
+import { readCitation, sessionTarget } from "../rules/session-annotations.ts"
 import { isRecord } from "../rules/is-record.ts"
 import { gh, repoOf } from "./gh.ts"
 import { report, type GithubState } from "./state.ts"
-import { adoptPr } from "./watch-prs.ts"
+import { adoptPr } from "./adopt-pr.ts"
 
 // Citations resolved before roles existed were stored as `referenced`, which reads as related.
 const backfillRole = async (github: GithubState, session: Session, number: number) => {

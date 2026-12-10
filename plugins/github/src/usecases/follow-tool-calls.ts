@@ -1,7 +1,8 @@
 import type { Session, TranscriptEvent } from "@ivin/plugin-api/server"
 import { createdPrUrls, createsPullRequest, pushesBranch } from "../rules/created-prs.ts"
 import { report, type GithubState } from "./state.ts"
-import { adoptPr, speedUpAfterPush } from "./watch-prs.ts"
+import { adoptPr } from "./adopt-pr.ts"
+import { speedUpAfterPush } from "./speed-up-after-push.ts"
 
 const track = (calls: Map<string, Set<string>>, sessionId: string, toolCallId: string) =>
   calls.set(sessionId, (calls.get(sessionId) ?? new Set()).add(toolCallId))
