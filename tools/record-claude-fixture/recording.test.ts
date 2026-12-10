@@ -102,11 +102,11 @@ test("Claude Code gets the harness's arguments, only the allowed and denied tool
     "stream-json",
     "--verbose",
     "--include-partial-messages",
-    "--prompt-suggestions",
     "--thinking-display",
     "summarized",
     "--permission-prompt-tool",
     "stdio",
+    "--prompt-suggestions",
     "--model",
   ])
   expect(args).toContain("sonnet")

@@ -656,6 +656,31 @@ test("the prompt the agent suggests after a turn is kept on the session until th
   expect(afterTurn?.promptSuggestion).toBeNull()
 })
 
+test("with prompt suggestions turned off, the agent is not asked for one and a suggestion it sends is dropped", async () => {
+  const starts: StartInput[] = []
+  const suggestion: HarnessOutput = { type: "prompt_suggestion", text: "run the tests" }
+  const listed = await withTestServer(
+    (client) =>
+      Effect.gen(function* () {
+        yield* until(client["setting.get"]({ path: "agents.promptSuggestions" }), (on) => !on)
+        const session = yield* client["session.create"]({ projectPath: "/p" })
+        const list = client["session.list"]({ projectPath: "/p" })
+        yield* client["session.sendMessage"]({ sessionId: session.id, messageId: "m1", text: "go" })
+        yield* untilItems(client, session.id, 4)
+        return yield* list
+      }),
+    {
+      db: newDatabase(),
+      turns: [[...turn, suggestion]],
+      scripted: scriptedOptions([], { starts }),
+      settings: ['{ "agents": { "promptSuggestions": false } }'],
+    },
+  )
+
+  expect(starts.map((s) => s.promptSuggestions)).toEqual([false])
+  expect(listed[0]?.promptSuggestion).toBeNull()
+})
+
 test("watching a project's sessions streams each status and title change, and a status keeps the time it changed until it changes again", async () => {
   const changes = await withServer(newDatabase(), [turn], [], (client) =>
     Effect.gen(function* () {

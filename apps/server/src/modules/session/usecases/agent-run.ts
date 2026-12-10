@@ -45,6 +45,7 @@ export interface AgentRun {
 }
 
 export interface AgentRunHooks {
+  readonly promptSuggestions: Effect.Effect<boolean>
   readonly turnEnded: (run: AgentRun) => Effect.Effect<void>
   // Runs first when the run ends, whatever ends it.
   readonly ended: (run: AgentRun) => Effect.Effect<void>
@@ -136,6 +137,7 @@ const buildRun = (
         providerSessionId: storedProviderSessionId,
         dropTurn: droppedTurn,
         env: spawn.env,
+        promptSuggestions: yield* hooks.promptSuggestions,
       })
       .pipe(Scope.provide(scope))
 
@@ -190,7 +192,7 @@ const buildRun = (
     )
     const suggest = (text: string) =>
       Effect.gen(function* () {
-        if (busy || !turnEndedSinceLastMessage) return
+        if (busy || !turnEndedSinceLastMessage || !(yield* hooks.promptSuggestions)) return
         if ((yield* sessions.pendingMessages(session.id)).length > 0) return
         yield* sessions.setPromptSuggestion(session.id, text)
         yield* publish

@@ -8,8 +8,6 @@ const ARGS = [
   "stream-json",
   "--verbose",
   "--include-partial-messages",
-  // Claude Code skips it when the user turned prompt suggestions off in its settings.
-  "--prompt-suggestions",
   // Without it the thinking blocks come back empty.
   "--thinking-display",
   "summarized",
@@ -26,8 +24,11 @@ export const claudeArgs = (
   extraDirectories: readonly string[] = [],
   // The last assistant line the resumed conversation keeps.
   resumeAt: string | null = null,
+  promptSuggestions = true,
 ) => [
   ...ARGS,
+  // Claude Code also skips it when the user turned prompt suggestions off in its own settings.
+  ...(promptSuggestions ? ["--prompt-suggestions"] : []),
   "--model",
   model,
   "--effort",
