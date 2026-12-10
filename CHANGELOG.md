@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.0-beta.1](https://github.com/pchmn-labs/ivin/compare/v0.1.0-beta.0...v0.1.0-beta.1) (2026-12-10)
+
+### Features
+
+* **command:** add a command palette on ⌘⇧P and a Go to session quick pick on ⌘K ([#654](https://github.com/pchmn-labs/ivin/issues/654)) ([8163010](https://github.com/pchmn-labs/ivin/commit/81630104eed4daa1fcf31b2efdce0dba67fa6928)), closes [#649](https://github.com/pchmn-labs/ivin/issues/649), references [#649](https://github.com/pchmn-labs/ivin/issues/649)
+* **composer:** show the agent's prompt suggestion in the empty composer ([#646](https://github.com/pchmn-labs/ivin/issues/646)) ([516201b](https://github.com/pchmn-labs/ivin/commit/516201baec1e458cf5d72769ac3aeb466d72196e))
+* **session:** give back queued messages and drop a turn without tool calls on Escape ([#648](https://github.com/pchmn-labs/ivin/issues/648)) ([0cd2e07](https://github.com/pchmn-labs/ivin/commit/0cd2e079121f0be41caedcdfc47bc02cf0846051)), closes [#647](https://github.com/pchmn-labs/ivin/issues/647)
+* **settings:** check for updates from the Updates section of the settings page ([#653](https://github.com/pchmn-labs/ivin/issues/653)) ([fb678bd](https://github.com/pchmn-labs/ivin/commit/fb678bd3a6b8a76b869477cea21a222d1d213dc8))
+
+### Bug Fixes
+
+* **desktop:** present the browser view's pages as Chrome ([#652](https://github.com/pchmn-labs/ivin/issues/652)) ([f1627e5](https://github.com/pchmn-labs/ivin/commit/f1627e5d31638fd8c428d15e1c63387a5262ce94)), references [#651](https://github.com/pchmn-labs/ivin/issues/651) [pingdotgg/t3code#45049](https://github.com/pingdotgg/t3code/issues/45049) [#651](https://github.com/pchmn-labs/ivin/issues/651)
+* **session:** load each repository's skills on a workspace's working folder ([#650](https://github.com/pchmn-labs/ivin/issues/650)) ([f1e9f4d](https://github.com/pchmn-labs/ivin/commit/f1e9f4d9101534c1f1f00b41f837ae65fd47a895))
+
 ## 0.1.0-beta.0 (2026-12-09)
 
 ### Features
