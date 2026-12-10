@@ -204,25 +204,22 @@
               },
               {
                 "group": [
-                  "**/adapters/**",
-                  "**/usecases/**",
-                  "**/atoms/**",
-                  "**/hooks/**",
-                  "**/ui/**"
-                ],
-                "message": "rules/ does not import the layers above it, see docs/adr/0001-code-grouped-by-subject-and-layered-by-test.md"
-              },
-              {
-                "group": [
                   "**",
                   "!@ivin/plugin-api",
                   "!@ivin/plugin-api/**",
                   "!react",
                   "!react/**",
                   "!./**",
-                  "!../**"
+                  "!../**",
+                  "../**/adapters/**",
+                  "../**/usecases/**",
+                  "../**/atoms/**",
+                  "../**/hooks/**",
+                  "../**/ui/**",
+                  "../**/ui.tsx",
+                  "../**/server.ts"
                 ],
-                "message": "A plugin imports only @ivin/plugin-api and react, see docs/adr/0001-code-grouped-by-subject-and-layered-by-test.md"
+                "message": "rules/ imports only @ivin/plugin-api and the plugin's other rules, see docs/adr/0001-code-grouped-by-subject-and-layered-by-test.md"
               }
             ]
           }
@@ -251,12 +248,18 @@
                 "message": "usecases/ runs with a fake ctx and does not import react, see docs/adr/0029-a-plugins-server-half-puts-its-acts-in-usecases.md"
               },
               {
-                "regex": "^(\\.\\./)+(hooks/|ui/|server\\.ts$|ui\\.tsx$)",
-                "message": "usecases/ does not import the plugin's entries or its UI half, see docs/adr/0029-a-plugins-server-half-puts-its-acts-in-usecases.md"
-              },
-              {
-                "group": ["**", "!@ivin/plugin-api", "!@ivin/plugin-api/**", "!./**", "!../**"],
-                "message": "A plugin's usecases/ imports only @ivin/plugin-api, see docs/adr/0029-a-plugins-server-half-puts-its-acts-in-usecases.md"
+                "group": [
+                  "**",
+                  "!@ivin/plugin-api",
+                  "!@ivin/plugin-api/**",
+                  "!./**",
+                  "!../**",
+                  "../**/hooks/**",
+                  "../**/ui/**",
+                  "../**/ui.tsx",
+                  "../**/server.ts"
+                ],
+                "message": "usecases/ imports only @ivin/plugin-api, rules/ and other use cases, see docs/adr/0029-a-plugins-server-half-puts-its-acts-in-usecases.md"
               }
             ]
           }
