@@ -1,6 +1,6 @@
 # Code layout: `plugins/<id>`
 
-Reasons: [ADR-0001](../adr/0001-code-grouped-by-subject-and-layered-by-test.md). Rules shared with every package: [README](README.md).
+Reasons: [ADR-0001](../adr/0001-code-grouped-by-subject-and-layered-by-test.md), [ADR-0029](../adr/0029-a-plugins-server-half-puts-its-acts-in-usecases.md). Rules shared with every package: [README](README.md).
 
 ```
 plugins/<id>/
@@ -8,6 +8,7 @@ plugins/<id>/
   README.md             what it does, for the next agent that edits it
   src/
     server.ts           optional: the server half, activate(ctx)
+    usecases/<act>.ts   optional: one act of the server half per file, given the state activate creates
     ui.tsx              optional: the UI half's entry, activate(ctx) only
     ui/<name>.tsx       optional: one component per file; a heavy one is loaded with import()
     hooks/use-<name>.ts optional: one hook per file, use- in the filename and in every export
@@ -17,6 +18,7 @@ plugins/<id>/
 | Layer | Test of membership |
 |---|---|
 | `rules/` | a test calls it with no `ctx`, no mock and no `await` |
+| `usecases/` | a test runs it with a fake `ctx`, without activating the plugin |
 | `hooks/` | a test needs a mounted component |
 | `ui/` | a test needs a renderer |
 | `server.ts`, `ui.tsx` | a test needs a `ctx` |

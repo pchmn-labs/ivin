@@ -230,6 +230,40 @@
       }
     },
     {
+      "files": ["plugins/**/usecases/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react",
+                "message": "usecases/ runs with a fake ctx and does not import react, see docs/adr/0029-a-plugins-server-half-puts-its-acts-in-usecases.md"
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["node:*"],
+                "message": "Imports of node:* are not allowed in this layer, see docs/adr/0001-code-grouped-by-subject-and-layered-by-test.md"
+              },
+              {
+                "group": ["react/**"],
+                "message": "usecases/ runs with a fake ctx and does not import react, see docs/adr/0029-a-plugins-server-half-puts-its-acts-in-usecases.md"
+              },
+              {
+                "regex": "^\\.\\./(hooks/|ui/|server\\.ts$|ui\\.tsx$)",
+                "message": "usecases/ does not import the plugin's entries or its UI half, see docs/adr/0029-a-plugins-server-half-puts-its-acts-in-usecases.md"
+              },
+              {
+                "group": ["**", "!@ivin/plugin-api", "!@ivin/plugin-api/**", "!./**", "!../**"],
+                "message": "A plugin's usecases/ imports only @ivin/plugin-api, see docs/adr/0029-a-plugins-server-half-puts-its-acts-in-usecases.md"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["plugins/**/*.test.ts", "plugins/**/*.test.tsx"],
       "rules": {
         "no-restricted-imports": [
