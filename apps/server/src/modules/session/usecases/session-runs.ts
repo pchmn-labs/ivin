@@ -236,7 +236,7 @@ export const layerSessionRunsWith = (
 
       const dropTurn = (sessionId: string, run: AgentRun, prompt: UserMessage | PendingMessage) =>
         Effect.gen(function* () {
-          yield* run.end
+          yield* run.detach
           const position = yield* transcript.dropTurn(sessionId, prompt.id)
           if (position !== null) yield* itemFeed.publish({ type: "truncate", sessionId, position })
           // An earlier drop the agent has not gone past yet already leaves this prompt out.
@@ -244,7 +244,9 @@ export const layerSessionRunsWith = (
             yield* sessions.setDroppedTurn(sessionId, prompt.id)
           yield* sessions.addUnreadMessage(sessionId, unsent(prompt))
           yield* setSessionStatus(sessionId, "idle").pipe(Effect.provideContext(context))
-        })
+          yield* run.end
+          // A caller that stops waiting must not leave the session working with its agent stopped.
+        }).pipe(Effect.uninterruptible)
 
       // Closing the run's scope also interrupts the fiber that would have set the status.
       const stopRun = (sessionId: string) =>

@@ -1,6 +1,9 @@
 import { Effect } from "effect"
+import { Atom } from "effect/reactivity"
 import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { isAgentBusy } from "../rules/is-running.ts"
 import { sessionsOf } from "./list-sessions.ts"
+import { stopAskedAtOf } from "./stop-asked-at.ts"
 
 export const interruptSessionAtom = serverRuntime.fn<{
   readonly projectPath: string
@@ -8,8 +11,15 @@ export const interruptSessionAtom = serverRuntime.fn<{
 }>()(
   Effect.fnUntraced(function* ({ projectPath, sessionId }) {
     const client = yield* ServerClient
+    const askedAt = Date.now()
     const session = yield* client["session.interrupt"]({ sessionId })
+    const before = yield* Atom.get(sessionsOf(projectPath).item(sessionId))
     yield* sessionsOf(projectPath).upsert([session])
+    // Messages given back mean the turn goes on: only they were taken out.
+    const gaveBack = session.unreadMessages.length > (before?.unreadMessages.length ?? 0)
+    if (isAgentBusy(session.status) && !gaveBack) yield* Atom.set(stopAskedAtOf(sessionId), askedAt)
     return session
   }),
+  // A second Escape would otherwise cut short the first, which may be stopping the agent.
+  { concurrent: true },
 )

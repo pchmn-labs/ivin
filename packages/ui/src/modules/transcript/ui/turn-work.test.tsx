@@ -8,6 +8,7 @@ import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
 import { PluginsProvider } from "../../../app/plugin-host.tsx"
 import { makeFakeServer } from "../../../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
+import { stopAskedAtOf } from "../../session/atoms/stop-asked-at.ts"
 import { PromptBubble } from "./turn-work.tsx"
 import { TranscriptView } from "./transcript-view.tsx"
 
@@ -438,4 +439,34 @@ test("a short prompt has no Show more link", async () => {
 
   await expect.element(page.getByText("Review it")).toBeVisible()
   await expect.element(page.getByRole("button", { name: "Show more" })).not.toBeInTheDocument()
+})
+
+const withStopAskedAt = (server: ReturnType<typeof makeFakeServer>, at: number) => (
+  <RegistryProvider
+    initialValues={[
+      [serverClientLayerAtom, server.layer],
+      [stopAskedAtOf("s1"), at],
+    ]}
+  >
+    <PluginsProvider plugins={builtinPlugins}>
+      <TranscriptView sessionId="s1" live />
+    </PluginsProvider>
+  </RegistryProvider>
+)
+
+test("a running turn the user asked to stop reads Stopping…", async () => {
+  const { user, call } = items(10_000)
+  const server = makeFakeServer()
+  server.seedItems("s1", [user("u1", "fix it"), call("c1", "command", "running")])
+  await render(withStopAskedAt(server, 20_000))
+  await expect.element(turnLine()).toHaveTextContent("Stopping…")
+})
+
+test("a turn that started after the user asked to stop the one before reads Working", async () => {
+  const { user, call } = items(10_000)
+  const server = makeFakeServer()
+  server.seedItems("s1", [user("u1", "fix it"), call("c1", "command", "running")])
+  await render(withStopAskedAt(server, 5_000))
+  await expect.element(page.getByTestId("turn-clock")).toBeVisible()
+  await expect.element(turnLine()).not.toHaveTextContent("Stopping…")
 })

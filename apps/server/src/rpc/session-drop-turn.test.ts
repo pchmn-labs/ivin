@@ -5,7 +5,7 @@ import {
   type ScriptedOptions,
   type StartInput,
 } from "@ivin/harness"
-import { Effect } from "effect"
+import { Effect, Fiber } from "effect"
 import type { DatabaseSync } from "node:sqlite"
 import { expect, test } from "vitest"
 import {
@@ -155,4 +155,54 @@ test("interrupting a turn once the agent has called a tool stops it and keeps it
 
   expect(outcome.items).toEqual(["user:go", "assistant:let me look", "tool_call", "interruption"])
   expect(outcome.session.unreadMessages).toEqual([])
+})
+
+test("a drop the client stops waiting for still gives the prompt back and leaves the session idle", async () => {
+  const closed: string[] = []
+  const session = await withServer(
+    newDatabase(),
+    [[running, said("partial")]],
+    (client) =>
+      Effect.gen(function* () {
+        const { id } = yield* client["session.create"]({ projectPath: "/p" })
+        yield* client["session.sendMessage"]({ sessionId: id, messageId: "m1", text: "go" })
+        yield* untilSaid(client, id, "partial")
+        yield* client["session.interrupt"]({ sessionId: id }).pipe(
+          Effect.timeout("50 millis"),
+          Effect.ignore,
+        )
+        return yield* until(sessionOf(client, id), (s) => s.unreadMessages.length === 1, 600)
+      }),
+    { closed, closeDelay: "300 millis" },
+  )
+
+  expect(closed).toHaveLength(1)
+  expect(session.status).toBe("idle")
+})
+
+test("a dropped turn gives its prompt back before the agent's process has exited", async () => {
+  const closed: string[] = []
+  const outcome = await withServer(
+    newDatabase(),
+    [[running, said("partial")]],
+    (client) =>
+      Effect.gen(function* () {
+        const { id } = yield* client["session.create"]({ projectPath: "/p" })
+        yield* client["session.sendMessage"]({ sessionId: id, messageId: "m1", text: "go" })
+        yield* untilSaid(client, id, "partial")
+        const interrupt = yield* client["session.interrupt"]({ sessionId: id }).pipe(
+          Effect.forkChild,
+        )
+        const session = yield* untilSession(client, id, (s) => s.unreadMessages.length === 1)
+        const closedWhenShown = [...closed]
+        const items = yield* shown(client, id)
+        yield* Fiber.join(interrupt)
+        return { session, closedWhenShown, items }
+      }),
+    { closed, closeDelay: "500 millis" },
+  )
+
+  expect(outcome.closedWhenShown).toEqual([])
+  expect(outcome.session.status).toBe("idle")
+  expect(outcome.items).toEqual([])
 })

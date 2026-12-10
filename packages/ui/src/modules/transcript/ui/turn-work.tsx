@@ -5,6 +5,7 @@ import { Icon, type IconName } from "../../../core/components/icon/icon.tsx"
 import { ItemSlot } from "./transcript-row.tsx"
 import { transcriptOf } from "../atoms/get-items.ts"
 import { settingsAtom } from "../../setting/atoms/settings.ts"
+import { stopAskedAtOf } from "../../session/atoms/stop-asked-at.ts"
 import { foldsOf } from "../atoms/folds.ts"
 import { useFollowEnd } from "../hooks/use-follow-end.ts"
 import { useLeavingIds } from "../hooks/use-leaving-ids.ts"
@@ -149,7 +150,15 @@ const MARKS: Record<Outcome, IconName> = {
   failed: "circle-alert",
 }
 
-function TurnLine({ work, live }: { work: Work; live: boolean }): ReactNode {
+function TurnLine({
+  work,
+  live,
+  stopping,
+}: {
+  work: Work
+  live: boolean
+  stopping: boolean
+}): ReactNode {
   const verb = turnVerb(work.outcome, live)
   const mark = MARKS[work.outcome]
   const staysInView = work.outcome === "stopped" || work.outcome === "failed"
@@ -170,7 +179,13 @@ function TurnLine({ work, live }: { work: Work; live: boolean }): ReactNode {
       <span className="iv-turn__label">
         {live ? (
           <span className="iv-shimmer">
-            {verb} <ElapsedClock since={work.startAt} />
+            {stopping ? (
+              "Stopping…"
+            ) : (
+              <>
+                {verb} <ElapsedClock since={work.startAt} />
+              </>
+            )}
           </span>
         ) : (
           `${verb} ${duration(work.endAt - work.startAt)}`
@@ -251,6 +266,8 @@ export function TurnWork({
 }) {
   const work = useAtomValue(transcriptOf(sessionId).work(live)(rowId))
   const stepLine = useAtomValue(settingsAtom).transcript.stepLine
+  const stopAskedAt = useAtomValue(stopAskedAtOf(sessionId))
+  const stopping = live && work !== null && stopAskedAt !== null && stopAskedAt >= work.startAt
   const [folds, setFolds] = useAtom(foldsOf(sessionId))
   const earlierOpen = folds.get(earlierStepsKey(rowId)) ?? false
   const earlier = work === null ? [] : earlierSteps(work, live)
@@ -274,7 +291,7 @@ export function TurnWork({
     >
       {work.steps.length === 0 ? (
         <div className="iv-turn__line">
-          <TurnLine work={work} live={live} />
+          <TurnLine work={work} live={live} stopping={stopping} />
         </div>
       ) : (
         <button
@@ -284,7 +301,7 @@ export function TurnWork({
           data-testid="turn-line"
           onClick={() => toggle(rowId, open)}
         >
-          <TurnLine work={work} live={live} />
+          <TurnLine work={work} live={live} stopping={stopping} />
         </button>
       )}
       {open && work.steps.length > 0 && (
