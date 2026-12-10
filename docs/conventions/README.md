@@ -15,7 +15,7 @@ What belongs to no subject goes in `src/shared/`.
 | Layer | A file belongs here if a test of it… | In |
 |---|---|---|
 | `rules/` | calls it directly: no mock, no Layer, no `await` | every package with logic |
-| `usecases/` | runs it with test Layers: no real process, file or database | server |
+| `usecases/` | runs it with test Layers: no real process, file or database | server, a plugin's server half (a fake `ctx`) |
 | `atoms/` | runs it in an atom registry with a fake RPC client, no component mounted | ui |
 | `hooks/` | needs a mounted component | ui |
 | `ui/` | needs a renderer | ui |
