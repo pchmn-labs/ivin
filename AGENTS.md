@@ -16,25 +16,15 @@ The default vocabulary: `needs-triage`, `ready-for-agent`, `wontfix`, `bug`, `en
 
 Single-context: one `GLOSSARY.md` for the domain's terms and `docs/adr/` for its decisions, at the repo root. `docs/agents/domain.md` says what to do when a change runs into an ADR.
 
-### Design of record
+### Docs
 
-`docs/architecture/` is the design the code follows: one file per module of its Domain model, and `README.md` for the rest. `DESIGN.md` is the design the UI follows. A PR updates one of them only when it changes a rule or a decision written there, not for each screen or behaviour it touches; in `docs/architecture/`, it updates the file of the module the decision belongs to. `DESIGN.md` is written by hand: never regenerate it from the code.
+`docs/architecture/` is the design the code follows, one file per module, and `DESIGN.md` the design the UI follows. A PR updates one of them only when it changes a rule or a decision written there. `DESIGN.md` is written by hand: never regenerate it from the code.
 
-### Conventions
+`docs/conventions/` says how code is written. `docs/finished-features.md` lists what a feature the user sees is often missing.
 
-`docs/conventions/` holds how code is written: `README.md` for every package, and one file for each of `apps/server`, `packages/harness`, `packages/ui` and `plugins`.
+### Tools
 
-`docs/finished-features.md` lists what a feature the user sees is often missing.
-
-### Launching ivin
-
-The `launch-ivin` skill runs ivin and captures its screens, for the user or a pull request.
-
-### Running scripts and tools
-
-Run a tool through the root `package.json` script that wraps it, because the script carries the config. With no script for what you need, call Vite+ through `pnpm vp <command>`, and any other tool through `pnpm exec <tool>`, never `npx`.
-
-`pnpm install-app` replaces `/Applications/ivin.app`: run it only when the user asks.
+Run a tool through the root `package.json` script that wraps it, because the script carries the config; otherwise through `pnpm vp <command>` for Vite+, or `pnpm exec <tool>`, never `npx`. Run `pnpm install-app`, which replaces `/Applications/ivin.app`, only when the user asks.
 
 ### Grilling
 
@@ -54,19 +44,17 @@ Start every branch in its own git worktree under `.worktrees/`, named after the 
 
 One PR per ticket or ticketless change, opened against `main`. Its title is a conventional commit, `<type>(<scope>): <subject>`, because a squash merge takes the title. Its body follows `.github/pull_request_template.md` when the repo has one.
 
-The end-to-end tests of the packaged app run on a pull request only with the `e2e:linux` or `e2e:macos` label, and otherwise after the merge, on `main`. Add the label when the change can break what only the packaged app shows, or behave differently on macOS.
+The packaged app's end-to-end tests run on a pull request only with the `e2e:linux` or `e2e:macos` label: add it when the change can break what only the packaged app shows, or behaves differently on macOS.
 
 Before opening the PR, run the `code-review` skill on the branch since its merge-base with `main`, and fix what it finds or say in the PR why you left it.
 
-Once the PR is open, comment `@coderabbitai review`: CodeRabbit does not review on its own. Fix what its review finds that breaks the ticket's behaviour, answer each other finding in its thread and resolve it, and open a ticket for a real problem outside the ticket. Push the fixes together, then ask for one more review only if they changed more than the lines a finding pointed at.
+CodeRabbit reviews only when asked: comment `@coderabbitai review` once the PR is open. Fix what breaks the ticket's behaviour, answer the rest in its thread, and open a ticket for a real problem outside the ticket.
 
 Everything written to the tracker is in English, whatever the language of the conversation: a ticket, a PR title, a PR body, a comment. The code, the commits and the docs are too.
 
 ### Design
 
-`/prototype` is the user's global skill, launched by the user. An old prototype is read from git history, never as a spec: `DESIGN.md` and the app are the only design sources.
-
-Motion goes through the `animate` and `choreograph` skills. A new UI component is built on Base UI and styled with plain CSS and `--iv-` tokens ([ADR-0002](docs/adr/0002-design-system-on-base-ui-and-css-custom-properties.md)); a new UI library is the user's decision.
+`/prototype` is the user's own skill, launched by the user. An old prototype in git history is never a spec: `DESIGN.md` and the app are the design sources. A new UI library is the user's decision.
 
 ### Code comments
 
