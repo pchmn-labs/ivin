@@ -717,3 +717,52 @@ test("each repository with commits gets its own committed group, with its branch
     .element(repositoryRegion("web").getByTestId("committed-base"))
     .toHaveAccessibleName(/^Compared with master\./)
 })
+
+test("a base picked while no repository could list its commits stays each repository's own, and goes back there", async () => {
+  const server = makeServer()
+  server.changes.set(project, { kind: "listed", repositories: ["api", "web"], changes: [] })
+  server.baseBranches.origin = []
+  server.baseBranches.local = ["release"]
+  server.committedChanges.set(project, { kind: "no_origin" })
+  const api = [change("api/only.ts", "added")]
+  const web = [change("web/only.ts", "added")]
+  const listedAgainstRelease = (names: ReadonlyArray<string>) => {
+    const repositories = [
+      names.includes("api")
+        ? repositoryListing("api", "feat/a", "release", api)
+        : repositoryListing("api", "feat/a", "main", []),
+      repositoryListing("web", "feat/w", "release", web),
+    ].map((repository) => ({
+      ...repository,
+      listing: { ...repository.listing, automatic: { base: null } },
+    }))
+    return {
+      kind: "listed" as const,
+      base: "release",
+      automatic: { base: null },
+      changes: repositories.flatMap(({ listing }) => listing.changes),
+      repositories,
+    }
+  }
+  server.committedChanges.set(
+    `${project}\nrefs/heads/release`,
+    listedAgainstRelease(["api", "web"]),
+  )
+  server.committedChanges.set(
+    `${project}\napi=refs/heads/release,web=refs/heads/release`,
+    listedAgainstRelease(["api", "web"]),
+  )
+  server.committedChanges.set(`${project}\nweb=refs/heads/release`, listedAgainstRelease(["web"]))
+  await mount(server)
+  await baseField().click()
+  await page.getByRole("option", { name: "release" }).click()
+  await expect
+    .element(repositoryRegion("api").getByTestId("committed-base"))
+    .toHaveAccessibleName(/^Compared with release\./)
+
+  await repositoryRegion("api")
+    .getByRole("button", { name: /^Back to/ })
+    .click()
+  await expect.element(repositoryRow("web", "only.ts")).toBeVisible()
+  await expect.element(repositoryList("api")).not.toBeInTheDocument()
+})

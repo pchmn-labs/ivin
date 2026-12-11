@@ -132,11 +132,12 @@ export interface CommittedListed {
   readonly changes: ReadonlyArray<Change>
 }
 
-// One repository of a working folder of several, its paths starting with its name.
+// One repository of a working folder of several that lists its commits, its paths starting with
+// its name.
 export interface CommittedRepository {
   readonly name: string
   readonly branch: string | null
-  readonly listing: CommittedListed | CommittedUnlisted
+  readonly listing: CommittedListed
 }
 
 export type CommittedChangeListing =

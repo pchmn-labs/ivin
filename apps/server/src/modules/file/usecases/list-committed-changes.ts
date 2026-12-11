@@ -218,8 +218,7 @@ const shownListing = (
   repository: Repository,
   listing: Effect.Success<ReturnType<typeof committedChangesIn>>,
 ): CommittedRepository["listing"] | null => {
-  if (listing.kind !== "listed")
-    return listing.kind === "not_repository" ? null : { kind: listing.kind }
+  if (listing.kind !== "listed") return null
   return {
     kind: "listed",
     base: listing.base,

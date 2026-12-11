@@ -662,6 +662,17 @@ const host: UiHost = {
     if (read.kind !== "loading") last.current = { key, listing: read }
     const listing =
       read.kind === "loading" && last.current?.key === key ? last.current.listing : read
+    const setBases = useAtomSet(committedBasesOf(sessionId))
+    const repositories =
+      kind === "committed" && listing.kind === "listed" && "repositories" in listing
+        ? listing.repositories
+        : undefined
+    useEffect(() => {
+      // A base picked before the folder listed its repositories becomes each one's own pick.
+      if (repositories === undefined || bases[""] === undefined) return
+      const { "": all, ...own } = bases
+      setBases({ ...Object.fromEntries(repositories.map(({ name }) => [name, all])), ...own })
+    }, [repositories, bases, setBases])
     return { listing, retry } as never
   },
   useOpenDiff: () => {

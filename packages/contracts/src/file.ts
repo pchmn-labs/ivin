@@ -180,11 +180,12 @@ const Unlisted = [
   Schema.Struct({ kind: Schema.Literal("no_merge_base") }),
 ] as const
 
-// One repository of a working folder of several, with its paths as in the whole listing.
+// One repository of a working folder of several that lists its commits, with its paths as in the
+// whole listing.
 export const CommittedRepository = Schema.Struct({
   name: Schema.String,
   branch: Schema.NullOr(Schema.String),
-  listing: Schema.Union([Schema.Struct(CommittedListed), ...Unlisted]),
+  listing: Schema.Struct(CommittedListed),
 })
 export type CommittedRepository = typeof CommittedRepository.Type
 
