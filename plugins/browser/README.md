@@ -8,4 +8,4 @@ Each page's last address and title are kept in `localStorage` (`hooks/use-page-r
 
 The manifest's setting `openLinksIn` (`ivin` or `Default browser`) is read by the window, which routes every web link clicked in it (`packages/ui/src/modules/web-page`): a link selects the session's page view that shows its address now, else opens a new view `{ url, pageId }`, so a view that went elsewhere since is never taken for the link.
 
-Every page shares one storage, so a sign-in made in one page holds in all of them and in no other part of ivin. A menu, popover or dialog that covers a page draws over a still image of it, and the live page returns when it closes.
+Every page shares one storage partition: cookies and site data, so most sign-ins, carry across pages and reach no other part of ivin (`sessionStorage` stays with its page). A menu, popover or dialog that covers a page draws over a still image of it, and the live page returns when it closes.

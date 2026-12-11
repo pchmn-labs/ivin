@@ -61,7 +61,7 @@ Transcript events are written to SQLite as they stream, never re-read from the p
 
 ## Performance and memory
 
-- **Transcripts are paged, not loaded.** The renderer holds a window of pages around the viewport. Sent images are files beside the database, not rows ([ADR-0005](../adr/0005-sent-images-are-files-served-to-the-window-by-the-desktop-app.md)).
+- **Transcripts are paged, not loaded.** The renderer holds a window of pages around the viewport. Sent images are files beside the database, with a row each for their metadata ([ADR-0005](../adr/0005-sent-images-are-files-served-to-the-window-by-the-desktop-app.md)).
 - **Atoms die with their readers.** No `keepAlive` by default. The exception is the transcript of a session with an open tab, so switching tabs is instant; off screen and left at its end, it keeps only its last page.
 - **Stopping an agent stops its process group**, so the shells and dev servers it started stop too.
 - **Everything long-lived is scoped** to an Effect `Scope` or the plugin's `ctx`.
@@ -74,9 +74,9 @@ Transcript events are written to SQLite as they stream, never re-read from the p
 
 ## Plugin system
 
-A plugin is a folder: `package.json` (its `ivin` key is the manifest: id, halves, settings, views, permissions), `src/server.ts` and/or `src/ui.tsx`, compiled by the server on load. Folders load in order, a later `id` replacing an earlier one: built-in (`plugins/`), user (`~/.ivin/plugins/`), project (`<repo>/.ivin/plugins/`).
+A plugin is a folder: `package.json` (its `ivin` key is the manifest: id, halves, settings, views, permissions), `src/server.ts` and/or `src/ui.tsx`, compiled by the server on load. Folders load in order, a later `id` replacing an earlier one, except that a project plugin never replaces a built-in or user plugin: built-in (`plugins/`), user (`~/.ivin/plugins/`), project (`<repo>/.ivin/plugins/`).
 
-- **Two halves.** A server half runs in the plugin host, and every `ctx` call crosses a process boundary, so the server API is asynchronous. A UI half runs in the renderer. `react`, `react-dom` and `@ivin/plugin-api` come from the host, so there is one React instance. `@ivin/plugin-api` is the only package a plugin imports ([ADR-0014](../adr/0014-the-plugin-api-declares-its-own-types-and-one-hook-per-piece-of-data.md)); the host supplies the design-system components ([ADR-0002](../adr/0002-design-system-on-base-ui-and-css-custom-properties.md)).
+- **Two halves.** A server half runs in the plugin host, and every `ctx` call that reaches the server crosses a process boundary, so those calls are asynchronous; worker-local calls such as `ctx.poll` and `ctx.setInterval` are not. A UI half runs in the renderer. `react`, `react-dom` and `@ivin/plugin-api` come from the host, so there is one React instance. `@ivin/plugin-api` is the only package a plugin imports ([ADR-0014](../adr/0014-the-plugin-api-declares-its-own-types-and-one-hook-per-piece-of-data.md)); the host supplies the design-system components ([ADR-0002](../adr/0002-design-system-on-base-ui-and-css-custom-properties.md)).
 - **Contributions.** A UI half contributes components to named slots, in `order`, and may `replace` a built-in one; when several replace one, all render. Transcript slots render once per loaded item and must stay cheap. Views are declared in the manifest and the app picks where they open ([ADR-0017](../adr/0017-a-plugin-declares-its-views-in-its-manifest-and-the-app-picks-where-a-view-opens.md)).
 - **Sharing.** Plugins declare no dependency on each other. They share through annotation kinds defined in `contracts`, commands with a result (`ctx.commands.run`, untyped) and core services (git, `ctx.poll`, `ctx.exec`). The core knows no forge: `github` writes `pr` and `issue` annotations that `work-items` renders.
 - **Hot reload** swaps a half with no window reload. Rolldown does not type-check: `ivin plugin check <id>` does, and errors go to `ivin plugin logs <id>`.
@@ -84,7 +84,7 @@ A plugin is a folder: `package.json` (its `ivin` key is the manifest: id, halves
 
 ### Trust
 
-A project plugin lives in the agent's working directory, so a file write could become code execution outside the harness's permissions. Trust is given to a content hash of the plugin directory, only in a trusted project: a change leaves the previous trusted version running and asks again with the diff. Full trust runs each change at once and lists it. A project plugin with a built-in or user plugin's id is refused under any trust level. [ADR-0019](../adr/0019-a-project-plugin-runs-only-content-the-user-trusted-unless-the-project-has-full-trust.md), [ADR-0010](../adr/0010-ivin-asks-the-user-to-trust-a-project-folder-before-running-git-or-an-agent-in-it.md).
+A project plugin lives in the agent's working directory, so a file write could become code execution outside the harness's permissions. Trust is given to a content hash of the plugin directory, only in a trusted project: a change leaves the previous trusted version running and asks again with the diff. Full trust runs each change at once and lists it, except a change to the manifest's `permissions`, which asks again. A project plugin with a built-in or user plugin's id is refused under any trust level. [ADR-0019](../adr/0019-a-project-plugin-runs-only-content-the-user-trusted-unless-the-project-has-full-trust.md), [ADR-0010](../adr/0010-ivin-asks-the-user-to-trust-a-project-folder-before-running-git-or-an-agent-in-it.md).
 
 There is no sandbox: plugins are local code chosen by the user, as in VS Code. A manifest's `permissions` list the `ctx` calls a plugin may make (`exec`, `harness`, `fetch`) and ivin refuses the others; they never limit its code ([ADR-0011](../adr/0011-a-plugin-declares-the-harness-exec-and-fetch-calls-it-makes.md)).
 

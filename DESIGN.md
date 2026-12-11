@@ -112,7 +112,7 @@ Pick by what the user does.
 | sees whether something ivin needs is installed (onboarding, plugin steps) | `SetupCheck` | a bare `Text` |
 | sees a reference to an issue or pull request in a message | `ReferenceChip` | a link |
 | sees a usage or context share | `MeterCard` | a custom bar |
-| sees the keys a surface offers | `KeyHints` in its footer, `KeyCap` for one key | the key written as text |
+| sees the keys a surface offers | `KeyHints` in its footer, `KeyCap` for one key (a plugin uses `KeyHints` with one entry: `KeyCap` is not in the plugin API) | the key written as text |
 
 ### Rules that apply to several components
 
