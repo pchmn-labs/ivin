@@ -72,6 +72,7 @@ import { readPluginLog } from "../modules/plugin/usecases/read-plugin-log.ts"
 import { fetchForUiHalf } from "../modules/plugin/usecases/fetch.ts"
 import { layerUiHalfPermissions } from "../modules/plugin/usecases/ui-half-permissions.ts"
 import { reportPluginFailure } from "../modules/plugin/usecases/report-plugin-failure.ts"
+import { editKeybindings } from "../modules/keybinding/usecases/edit-keybindings.ts"
 import { watchKeybindings } from "../modules/keybinding/usecases/watch-keybindings.ts"
 import { layerFsWorkingFolders } from "../modules/worktree/adapters/fs-working-folders.ts"
 import { layerFsProjectTrust } from "../modules/project/adapters/fs-project-trust.ts"
@@ -276,6 +277,7 @@ export const handlers = Rpcs.toLayer(
       "cli.getShellInstall": () => getShellInstall,
       "cli.installInShell": () => installInShell,
       "keybinding.watch": () => watchKeybindings,
+      "keybinding.edit": ({ edits }) => editKeybindings(edits),
       "log.writeError": (report) => writeError(report),
       "plugin.list": () => watchPlugins,
       "plugin.listBuiltin": () => listBuiltinPlugins,

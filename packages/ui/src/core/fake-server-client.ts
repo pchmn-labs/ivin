@@ -40,7 +40,12 @@ import {
   type TextSearchProgress,
   type TextSearchQuery,
 } from "@ivin/contracts/file"
-import type { UserKeybindings } from "@ivin/contracts/keybinding"
+import {
+  type Keybinding,
+  type KeybindingEdit,
+  KeybindingsFileInvalid,
+  type UserKeybindings,
+} from "@ivin/contracts/keybinding"
 import type { ErrorReport } from "@ivin/contracts/log"
 import {
   CommandNotFound,
@@ -888,6 +893,38 @@ export const makeFakeServer = (
           changes: state.changes.map((change) => ({ ...change, seen: true })),
         })),
       ),
+    "keybinding.edit": ({ edits }: { edits: ReadonlyArray<KeybindingEdit> }) =>
+      userKeybindings.problem !== null
+        ? Effect.fail(
+            new KeybindingsFileInvalid({
+              path: "~/.ivin/keybindings.json",
+              ...userKeybindings.problem,
+            }),
+          )
+        : Effect.sync(() => {
+            const same = (a: Keybinding, b: Keybinding) =>
+              a.key === b.key && a.command === b.command && a.when === b.when
+            const keybindings = edits.reduce<ReadonlyArray<Keybinding>>((list, edit) => {
+              switch (edit._tag) {
+                case "add":
+                  return [...list, edit.keybinding]
+                case "remove": {
+                  const index = list.findIndex((entry) => same(entry, edit.keybinding))
+                  return index === -1 ? list : list.toSpliced(index, 1)
+                }
+                case "replace": {
+                  const index = list.findIndex((entry) => same(entry, edit.keybinding))
+                  return index === -1 ? [...list, edit.with] : list.with(index, edit.with)
+                }
+                case "reset":
+                  return list.filter(
+                    ({ command }) => command !== edit.command && command !== `-${edit.command}`,
+                  )
+              }
+            }, userKeybindings.keybindings)
+            userKeybindings = { keybindings, problem: null }
+            Effect.runSync(PubSub.publish(keybindingChanges, userKeybindings))
+          }),
     "keybinding.watch": () =>
       Stream.unwrap(
         Effect.map(PubSub.subscribe(keybindingChanges), (subscription) =>
