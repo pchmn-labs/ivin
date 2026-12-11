@@ -34,6 +34,8 @@ export const coreCommands: ReadonlyArray<Command> = [
   ...group("Composer", [
     ["composer.send", "Send"],
     ["composer.focus", "Focus composer"],
+    ["composer.previousMessage", "Put the previous sent message in the composer", hidden],
+    ["composer.nextMessage", "Put the next sent message in the composer", hidden],
     ["composer.chooseModel", "Choose the model"],
     ["composer.chooseEffort", "Choose the effort"],
     ["composer.choosePermissionMode", "Choose the permission mode"],

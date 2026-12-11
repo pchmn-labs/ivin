@@ -15,6 +15,7 @@ import { sessionsOf } from "../../session/atoms/list-sessions.ts"
 import { selectedSessionIdAtom } from "../../tab/atoms/selected-session-id.ts"
 import { commandHandlersAtom, commandsAtom, recentCommandsAtom } from "../atoms/commands.ts"
 import { runCommand, runCommandChoice } from "../atoms/run-command.ts"
+import { handles } from "../rules/command.ts"
 import { reportPluginFailureAtom } from "../../plugin/atoms/report-plugin-failure.ts"
 import { useCommandHandler } from "../hooks/use-command-handler.ts"
 import type { Command } from "../rules/command.ts"
@@ -54,7 +55,7 @@ export function CommandPalette() {
     const handlers = registry.get(commandHandlersAtom)
     const listed = registry.get(commandsAtom).flatMap((command): Array<Listed> => {
       if (command.hideInPalette === true) return []
-      const handler = handlers.findLast((h) => h.commandId === command.id)
+      const handler = handlers.findLast(handles(command.id))
       if (handler === undefined) return []
       if (handler.choices === undefined) return [{ command, choices: null }]
       try {

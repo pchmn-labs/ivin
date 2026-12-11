@@ -201,6 +201,26 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
             (event): event is UserMessageEvent => event.type === "user_message",
           ),
         ),
+      lastUserMessages: (projectPath, limit) =>
+        decoding((report) => {
+          const rows = db
+            .prepare(
+              `SELECT e.id, e.session_id, e.sequence, e.type, e.at, e.payload
+               FROM transcript_events e JOIN sessions s ON s.id = e.session_id
+               WHERE e.type = 'user_message' AND s.project_path = ?
+               ORDER BY e.at DESC, e.sequence DESC LIMIT ?`,
+            )
+            .all(projectPath, limit) as unknown as EventRow[]
+          const imagesOf = new Map<string, ReturnType<typeof storedImages>>()
+          return rows.flatMap((row) => {
+            const event = toEvent(row, report)
+            if (event?.type !== "user_message") return []
+            if (!event.images) return [event]
+            let images = imagesOf.get(event.sessionId)
+            if (!images) imagesOf.set(event.sessionId, (images = storedImages(db, event.sessionId)))
+            return [{ ...event, images: images(event.images) }]
+          })
+        }),
       ensureItems: (sessionId, version, derive) =>
         decoding((report) => {
           const stored = db

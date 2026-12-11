@@ -6,26 +6,34 @@ import { addCommandHandler } from "../atoms/run-command.ts"
 export function useCommandHandler(
   commandId: string,
   run: () => unknown,
-  enabled = true,
+  // A function is asked each time the command runs.
+  enabled: boolean | (() => boolean) = true,
   choices?: () => CommandChoices | null,
 ) {
   const registry = useContext(RegistryContext)
-  const latest = useRef({ run, choices })
+  const latest = useRef({ run, choices, enabled })
   // Layout effects: a key right after a commit must not run the previous render's handler.
   useLayoutEffect(() => {
-    latest.current = { run, choices }
+    latest.current = { run, choices, enabled }
   })
   const hasChoices = choices !== undefined
+  const asked = typeof enabled === "function"
   useLayoutEffect(() => {
-    if (!enabled) return
+    if (enabled === false) return
     return addCommandHandler(
       registry,
       commandId,
       () => latest.current.run(),
       null,
       hasChoices ? () => latest.current.choices?.() ?? null : undefined,
+      asked
+        ? () => {
+            const current = latest.current.enabled
+            return typeof current === "function" ? current() : current
+          }
+        : undefined,
     )
-  }, [registry, commandId, enabled, hasChoices])
+  }, [registry, commandId, enabled === false, asked, hasChoices])
 }
 
 export function useCommandHandlers(

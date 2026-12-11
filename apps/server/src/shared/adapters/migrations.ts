@@ -409,6 +409,10 @@ export const migrations: readonly Migration[] = [
     version: 36,
     sql: "ALTER TABLE sessions ADD COLUMN dropped_turn TEXT",
   },
+  {
+    version: 37,
+    sql: "CREATE INDEX user_messages_by_time ON transcript_events (at DESC) WHERE type = 'user_message'",
+  },
 ]
 
 const inTransaction = <A, E>(db: DatabaseSync, body: Effect.Effect<A, E>) =>
