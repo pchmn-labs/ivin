@@ -62,75 +62,58 @@ button { font: inherit; color: inherit; }
 .panel { padding: 4px 8px 16px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
 
 .btn-secondary { height: 24px; border-radius: 6px; border: 1px solid var(--iv-border-strong); background: var(--iv-bg-raised); display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; font-weight: 500; cursor: default; }
-.btn-secondary svg { width: 13px; height: 13px; }
+
 
 .group { display: flex; flex-direction: column; gap: 2px; }
-.heading { height: 24px; border-radius: 4px; display: flex; align-items: center; gap: 4px; padding: 0 4px; color: var(--iv-text-faint); font-size: 11px; font-weight: 500; }
-.heading:hover { background: var(--iv-bg-hover); }
-.heading .chev { width: 12px; height: 12px; flex: none; transform: rotate(90deg); }
-.heading .name { color: var(--iv-text-muted); font-size: 12px; }
-.heading .spacer { flex: 1; min-width: 4px; }
-.row { height: 26px; border-radius: 4px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 20px; font-size: 13px; }
+.heading { height: 24px; border-radius: 4px; display: flex; align-items: center; gap: 4px; padding: 0 4px; color: var(--iv-text-faint); font-size: 11px; font-weight: 500; transition: background-color 120ms var(--iv-ease-out); }
+.heading:hover { background: var(--iv-bg-hover); color: var(--iv-text-muted); }
+.heading .chev { flex: none; transform: rotate(90deg); }
+.heading .count { font-variant-numeric: tabular-nums; }
+.row { height: 26px; border-radius: 4px; display: flex; align-items: center; gap: 6px; padding: 0 6px; font-size: 12px; white-space: nowrap; transition: background-color 120ms var(--iv-ease-out); }
 .row:hover { background: var(--iv-bg-hover); }
-.ficon { position: relative; width: 16px; height: 16px; flex: none; border-radius: 3px; background: color-mix(in srgb, var(--c) 22%, transparent); }
-.ficon::after { content: attr(data-s); position: absolute; right: -3px; bottom: -3px; font: 600 8px/9px var(--iv-font-mono); color: var(--c); background: var(--iv-bg); padding: 0 1px; border-radius: 2px; }
-.fname { color: var(--c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60%; }
-.ffolder { color: var(--iv-text-faint); font: 11px var(--iv-font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; flex: 1; min-width: 0; }
-.counts { font: 11px var(--iv-font-mono); font-variant-numeric: tabular-nums; display: flex; gap: 4px; }
+.ficon { position: relative; width: 16px; height: 16px; flex: none; display: grid; place-items: center; color: var(--iv-text-faint); }
+.ficon b { position: absolute; right: -4px; bottom: -3px; min-width: 9px; padding: 0 1px; border-radius: 3px; background: var(--iv-bg); font: 600 8px/9px var(--iv-font-mono); text-align: center; color: var(--c); }
+.fname { color: var(--c); flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
+.ffolder { color: var(--iv-text-faint); font: 11px var(--iv-font-mono); overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; flex: 1; min-width: 0; }
+.counts { font: 11px var(--iv-font-mono); font-variant-numeric: tabular-nums; display: inline-flex; flex: none; gap: 4px; }
 .counts .a { color: var(--hue-0); } .counts .d { color: var(--hue-4); }
-.empty { color: var(--iv-text-faint); font-size: 12px; padding: 4px 6px; line-height: 18px; }
-.note { color: var(--iv-attention); font-size: 11px; line-height: 16px; padding: 2px 6px 4px 20px; }
-.note code, .empty code { font: 11px var(--iv-font-mono); }
+.empty { color: var(--iv-text-faint); font-size: 12px; line-height: 16px; padding: 2px 6px 4px 28px; }
 
-/* Triggers */
-.ghost-trigger { height: 20px; max-width: 200px; min-width: 0; display: inline-flex; align-items: center; gap: 3px; padding: 0 4px 0 6px; border: 0; border-radius: 4px; background: none; color: var(--iv-text-faint); font: 11px var(--iv-font-mono); cursor: default; }
-.ghost-trigger:hover, .ghost-trigger[aria-expanded="true"] { background: var(--iv-bg-hover); color: var(--iv-text-muted); }
-.ghost-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ghost-trigger svg { width: 10px; height: 10px; flex: none; opacity: .8; }
-.ghost-trigger .pr { flex: none; font: 500 10px/14px var(--iv-font-sans); padding: 0 4px; border-radius: 3px; background: var(--iv-bg-active); color: var(--iv-text-muted); }
-.ghost-trigger[data-picked] { color: var(--iv-accent); }
-.inline-trigger { display: inline-flex; align-items: center; gap: 2px; padding: 0 3px; margin: 0 -1px; border: 0; border-radius: 3px; background: var(--iv-bg-hover); color: var(--iv-text-muted); font: 11px var(--iv-font-mono); cursor: default; vertical-align: baseline; }
-.inline-trigger:hover { background: var(--iv-bg-active); }
-.inline-trigger svg { width: 9px; height: 9px; }
+/* What the three share: the branch's name, the base's button, why that base, the way back. */
+.mono { font: 11px/16px var(--iv-font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.head-name { color: var(--iv-text-muted); }
+.base { display: inline-flex; align-items: center; gap: 4px; min-width: 0; height: 20px; margin-left: -4px; padding: 0 4px; border: 0; border-radius: 4px; background: none; color: var(--iv-text); cursor: default; transition: background-color 120ms var(--iv-ease-out); }
+.base:hover, .base[aria-expanded="true"] { background: var(--iv-bg-hover); }
+.base:active { background: var(--iv-bg-active); }
+.base:focus-visible, .pair-pick:focus-visible { outline-offset: -1px; }
+.base .caret { flex: none; color: var(--iv-text-faint); }
+.grow { flex: 1; min-width: 8px; }
+.why { display: inline-flex; align-items: center; gap: 3px; flex: none; color: var(--iv-text-faint); font-size: 11px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.reset { flex: none; width: 20px; height: 20px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--iv-text-faint); cursor: default; transition: background-color 120ms var(--iv-ease-out), color 120ms var(--iv-ease-out); }
+.reset:hover { background: var(--iv-bg-hover); color: var(--iv-text); }
+.note { display: grid; grid-template-columns: 16px 1fr; gap: 6px; padding: 2px 8px 6px 6px; color: var(--iv-attention); font-size: 11px; line-height: 16px; }
+.note svg { justify-self: center; margin-top: 2px; }
+.note code { font: 11px var(--iv-font-mono); }
 
-.base-row { display: flex; flex-direction: column; gap: 4px; }
-.base-row label { font-size: 11px; font-weight: 500; color: var(--iv-text-faint); padding-left: 2px; }
-.field { height: 28px; width: 100%; display: flex; align-items: center; gap: 6px; padding: 0 8px; border: 1px solid var(--iv-border); border-radius: 6px; background: var(--iv-bg-subtle); cursor: default; text-align: left; }
-.field:hover, .field[aria-expanded="true"] { background: var(--iv-bg-hover); }
-.field .val { font: 12px var(--iv-font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.field .why { color: var(--iv-text-faint); font-size: 11px; white-space: nowrap; }
-.field .spacer { flex: 1; }
-.field svg { width: 12px; height: 12px; color: var(--iv-text-muted); flex: none; }
-.field .reset { width: 18px; height: 18px; display: grid; place-items: center; border: 0; border-radius: 4px; background: none; color: var(--iv-text-faint); padding: 0; }
-.field .reset:hover { background: var(--iv-bg-active); color: var(--iv-text); }
+/* 1 — Rail */
+.rail { position: relative; padding-bottom: 4px; }
+.rail-line { display: flex; align-items: center; gap: 0; height: 22px; padding: 0 6px 0 28px; }
+.rail-graph { position: absolute; left: 6px; top: 0; color: var(--iv-text-faint); pointer-events: none; }
 
-.chips { display: flex; flex-wrap: wrap; gap: 4px; padding-left: 2px; }
-.chip { height: 22px; display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: var(--iv-text-muted); font: 11px var(--iv-font-mono); cursor: default; max-width: 100%; }
-.chip span.n { font: 500 11px var(--iv-font-sans); color: var(--iv-text-faint); font-variant-numeric: tabular-nums; }
-.chip:hover { background: var(--iv-bg-hover); }
-.chip[aria-pressed="true"] { background: var(--iv-bg-active); color: var(--iv-text); }
-.chip .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chip.other { font-family: var(--iv-font-sans); }
-.chip svg { width: 10px; height: 10px; }
-.chips-label { font-size: 11px; font-weight: 500; color: var(--iv-text-faint); padding: 0 2px 2px; }
+/* 2 — Icons */
+.plain { padding-bottom: 4px; }
+.plain-line { display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 6px; }
+.plain-line .slot { flex: none; width: 16px; height: 16px; display: grid; place-items: center; color: var(--iv-text-faint); }
 
-.heading .lead { color: var(--iv-text-faint); font-size: 11px; font-weight: 400; }
-.sub { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 0 4px 4px 20px; color: var(--iv-text-faint); font-size: 11px; line-height: 20px; }
-.sub .lead { flex: none; white-space: nowrap; }
-.sub .ghost-trigger { margin-left: -2px; flex: 0 1 auto; }
-.sub .reason { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1000 auto; }
-.sub .reason::before { content: "· "; }
-.compare .arrow { color: var(--iv-text-faint); flex: none; }
-.compare .head { font: 11px var(--iv-font-mono); color: var(--iv-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 40px; flex: 0 100 auto; }
-.compare .lead { flex: none; }
-
-.stack { display: flex; flex-direction: column; padding: 0 4px 6px 20px; min-width: 0; }
-.stack-head { height: 18px; display: flex; align-items: center; gap: 6px; min-width: 0; }
-.stack-head .dot { width: 7px; height: 7px; margin-left: 0; flex: none; border-radius: 50%; border: 1.2px solid var(--iv-text-faint); }
-.stack-head .head { font: 11px var(--iv-font-mono); color: var(--iv-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.stack-base { display: flex; align-items: flex-end; min-width: 0; margin-top: -4px; }
-.stack-base .elbow { flex: none; color: var(--iv-text-faint); margin-bottom: -1px; }
-.stack-base .ghost-trigger { margin-left: 2px; flex: 0 1 auto; max-width: none; }
+/* 3 — Field */
+.pair { position: relative; margin: 2px 0 6px; border: 1px solid var(--iv-border); border-radius: 6px; background: var(--iv-bg-subtle); }
+.pair-line { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px 0 27px; }
+.pair-pick { width: 100%; border: 0; border-top: 1px solid var(--iv-border); border-radius: 0 0 5px 5px; background: none; color: var(--iv-text); text-align: left; cursor: default; transition: background-color 120ms var(--iv-ease-out); }
+.pair-pick:hover, .pair-pick[aria-expanded="true"] { background: var(--iv-bg-hover); }
+.pair-pick:active { background: var(--iv-bg-active); }
+.pair-pick .caret { flex: none; color: var(--iv-text-muted); }
+.pair-arrow { position: absolute; left: 5px; top: 18px; width: 16px; height: 16px; display: grid; place-items: center; border: 1px solid var(--iv-border-strong); border-radius: 50%; background: var(--iv-bg-raised); color: var(--iv-text-muted); pointer-events: none; }
+.pair .reset { position: absolute; right: 26px; top: 30px; }
 
 /* Menu */
 .menu { position: fixed; z-index: 50; width: 320px; border: 1px solid var(--iv-border-strong); border-radius: 10px; background: var(--iv-bg-raised); box-shadow: var(--iv-shadow-overlay); display: flex; flex-direction: column; animation: pop 150ms var(--iv-ease-out); }
@@ -189,20 +172,26 @@ button { font: inherit; color: inherit; }
 
 <nav class="proto-picker" aria-label="Prototype variants">
   <span class="proto-picker-highlight" aria-hidden="true"></span>
-  <button class="proto-picker-item" data-active aria-current="true">Since</button>
-  <button class="proto-picker-item">Sentence</button>
-  <button class="proto-picker-item">Compare</button>
-  <button class="proto-picker-item">Stacked</button>
+  <button class="proto-picker-item" data-active aria-current="true">Rail</button>
+  <button class="proto-picker-item">Icons</button>
+  <button class="proto-picker-item">Field</button>
 </nav>
 
 <script>
-const ICON = {
-  chev: '<svg class="chev" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 4l4 4-4 4"/></svg>',
-  down: '<svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6l4 4 4-4"/></svg>',
-  check: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3.5 8.5l3 3 6-7"/></svg>',
-  diff: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 2v6M5 5h6M5 13h6"/></svg>',
-  x: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" width="10" height="10"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
+const P = {
+  "chev": "M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z",
+  "down": "M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z",
+  "check": "M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z",
+  "diff": "M112,152a8,8,0,0,0-8,8v28.69L66.34,151A8,8,0,0,1,64,145.37V95a32,32,0,1,0-16,0v50.38a23.85,23.85,0,0,0,7,17L92.69,200H64a8,8,0,0,0,0,16h48a8,8,0,0,0,8-8V160A8,8,0,0,0,112,152ZM40,64A16,16,0,1,1,56,80,16,16,0,0,1,40,64Zm168,97V110.63a23.85,23.85,0,0,0-7-17L163.31,56H192a8,8,0,0,0,0-16H144a8,8,0,0,0-8,8V96a8,8,0,0,0,16,0V67.31L189.66,105a8,8,0,0,1,2.34,5.66V161a32,32,0,1,0,16,0Zm-8,47a16,16,0,1,1,16-16A16,16,0,0,1,200,208Z",
+  "branch": "M232,64a32,32,0,1,0-40,31v17a8,8,0,0,1-8,8H96a23.84,23.84,0,0,0-8,1.38V95a32,32,0,1,0-16,0v66a32,32,0,1,0,16,0V144a8,8,0,0,1,8-8h88a24,24,0,0,0,24-24V95A32.06,32.06,0,0,0,232,64ZM64,64A16,16,0,1,1,80,80,16,16,0,0,1,64,64ZM96,192a16,16,0,1,1-16-16A16,16,0,0,1,96,192ZM200,80a16,16,0,1,1,16-16A16,16,0,0,1,200,80Z",
+  "pr": "M104,64A32,32,0,1,0,64,95v66a32,32,0,1,0,16,0V95A32.06,32.06,0,0,0,104,64ZM56,64A16,16,0,1,1,72,80,16,16,0,0,1,56,64ZM88,192a16,16,0,1,1-16-16A16,16,0,0,1,88,192Zm120-31V110.63a23.85,23.85,0,0,0-7-17L163.31,56H192a8,8,0,0,0,0-16H144a8,8,0,0,0-8,8V96a8,8,0,0,0,16,0V67.31L189.66,105a8,8,0,0,1,2.34,5.66V161a32,32,0,1,0,16,0Zm-8,47a16,16,0,1,1,16-16A16,16,0,0,1,200,208Z",
+  "elbow": "M221.66,181.66l-48,48a8,8,0,0,1-11.32-11.32L196.69,184H72a8,8,0,0,1-8-8V32a8,8,0,0,1,16,0V168H196.69l-34.35-34.34a8,8,0,0,1,11.32-11.32l48,48A8,8,0,0,1,221.66,181.66Z",
+  "arrowDown": "M205.66,149.66l-72,72a8,8,0,0,1-11.32,0l-72-72a8,8,0,0,1,11.32-11.32L120,196.69V40a8,8,0,0,1,16,0V196.69l58.34-58.35a8,8,0,0,1,11.32,11.32Z",
+  "reset": "M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z",
+  "warn": "M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z",
+  "file": "M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Z"
 };
+const ph = (name, size, cls = "") => `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="${P[name]}"/></svg>`;
 const ORIGIN = ["origin/main", "origin/feat/onboarding-shell", "origin/feat/onboarding-steps", "origin/release/0.1", "origin/fix/cart-badge", "origin/chore/bump-electron"];
 const LOCAL = ["feat/onboarding-shell", "spike/one-plane-layout"];
 const UNCOMMITTED = [
@@ -239,80 +228,62 @@ function committedFor(base) {
   return [...ABOVE, ...BELOW].sort((a, b) => a[0].localeCompare(b[0]));
 }
 
-const row = ([name, folder, s, c, a, d]) => `
+const row = ([name, folder, st, c, a, d]) => `
   <div class="row" style="--c: var(${c})">
-    <span class="ficon" data-s="${s}"></span><span class="fname">${name}</span>
+    <span class="ficon">${ph("file", 16)}<b>${st}</b></span><span class="fname">${name}</span>
     <span class="ffolder">${folder}</span>
     <span class="counts">${a === null ? "" : `<span class="a">+${a}</span><span class="d">−${d}</span>`}</span>
   </div>`;
-const heading = (name, n, end = "") => `
-  <div class="heading">${ICON.chev}<span class="name">${name}</span><span>${n}</span><span class="spacer"></span>${end}</div>`;
+const heading = (name, n) => `<div class="heading">${ph("chev", 12, "chev")}<span>${name}</span><span class="count">${n}</span></div>`;
 const uncommittedGroup = () => `<div class="group">${heading("Uncommitted", UNCOMMITTED.length)}${UNCOMMITTED.map(row).join("")}</div>`;
-const viewAll = `<button class="btn-secondary">${ICON.diff}View all changes</button>`;
-const missingNote = (missing, base) => `<div class="note"><code>${missing}</code>, the PR's target, is not in this clone, so the list compares with <code>${base}</code>. Fetch origin to get it.</div>`;
-
+const viewAll = `<button class="btn-secondary">${ph("diff", 13)}View all changes</button>`;
+const HEAD = "feat/onboarding-steps";
+const missingNote = (missing, base) => `<div class="note">${ph("warn", 12)}<span><code>${missing}</code>, the pull request's target, is not in this clone. Comparing with <code>${base}</code>.</span></div>`;
 function setCount(n) { document.getElementById("count").textContent = n; }
 
 const isAuto = () => state.picked === null;
-const prTag = (missing) => (isAuto() && !missing && state.scenario !== "nopr" ? '<span class="pr">PR</span>' : "");
-const trig = (base, missing, extra = "") =>
-  `<button class="ghost-trigger" data-open="menu" ${isAuto() ? "" : "data-picked"} aria-haspopup="menu" aria-expanded="${state.menu !== null}" ${extra}>${prTag(missing)}<span>${base}</span>${ICON.down}</button>`;
-const why = (missing) => (isAuto() ? (missing ? "" : autoWhy()) : "picked by you");
+// Why this base, when the user did not pick it: the branch's pull request, or origin's default branch.
+const auto = (missing) => isAuto() && !missing;
+const prRef = (missing) => (auto(missing) && state.scenario !== "nopr" ? `<span class="why" title="PR #642 merges into the branch below">${ph("pr", 12)}#642</span>` : "");
+const isDefault = (missing) => (auto(missing) && state.scenario === "nopr" ? `<span class="why" title="origin's default branch">default</span>` : "");
+const reset = () => (isAuto() ? "" : `<button class="reset" data-auto aria-label="Back to automatic" title="Back to automatic">${ph("reset", 12)}</button>`);
+const baseButton = (base) => `<button class="base" data-open="menu" aria-haspopup="menu" aria-expanded="${state.menu !== null}" aria-label="Compared with ${base}. Change the base branch"><span class="mono">${base}</span>${ph("down", 10, "caret")}</button>`;
 
-/* 1 — Since: the heading reads "Committed 3 since <base>", the word saying what the branch is. */
-function vSince() {
+function committedGroup(block) {
   const { base, missing } = resolved();
   const files = committedFor(base);
   setCount(UNCOMMITTED.length + files.length);
-  const end = `<span class="lead">since</span>${trig(base, missing, `title="${why(missing) || "origin's default branch"}"`)}`;
-  const committed = files.length > 0
-    ? `<div class="group">${heading("Committed", files.length, end)}${missing ? missingNote(missing, base) : ""}${files.map(row).join("")}</div>`
-    : `<div class="group">${heading("Committed", 0, end)}<div class="empty" style="padding-left:20px">No commit of this branch since then.</div>${missing ? missingNote(missing, base) : ""}</div>`;
-  return `${viewAll}${uncommittedGroup()}${committed}`;
+  const body = files.length > 0 ? files.map(row).join("") : `<div class="empty">This branch has no commit of its own.</div>`;
+  return `${viewAll}${uncommittedGroup()}<div class="group">${heading("Committed", files.length)}${block(base, missing)}${missing ? missingNote(missing, base) : ""}${body}</div>`;
 }
 
-/* 2 — Sentence: a faint line under the heading says it in full, with the reason for the base. */
-function vSentence() {
-  const { base, missing } = resolved();
-  const files = committedFor(base);
-  setCount(UNCOMMITTED.length + files.length);
-  const reason = why(missing);
-  const line = `<div class="sub"><span class="lead">Compared with</span>${trig(base, missing)}${reason ? `<span class="reason">${reason}</span>` : ""}</div>`;
-  const committed = files.length > 0
-    ? `<div class="group">${heading("Committed", files.length)}${line}${missing ? missingNote(missing, base) : ""}${files.map(row).join("")}</div>`
-    : `<div class="group">${heading("Committed", 0)}${line}<div class="empty" style="padding-left:20px">No commit of this branch since then.</div>${missing ? missingNote(missing, base) : ""}</div>`;
-  return `${viewAll}${uncommittedGroup()}${committed}`;
-}
+/* 1 — Rail: one drawn line leaves the branch's node, turns, and points at its base. */
+const vRail = () => committedGroup((base, missing) => `
+  <div class="rail">
+    <svg class="rail-graph" width="18" height="44" viewBox="0 0 18 44" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="8" cy="11" r="3"/><path d="M8 14.5V28a5 5 0 0 0 5 5h2.5"/><path d="M13 30.5l2.5 2.5-2.5 2.5"/>
+    </svg>
+    <div class="rail-line"><span class="mono head-name">${HEAD}</span><span class="grow"></span>${prRef(missing)}</div>
+    <div class="rail-line">${baseButton(base)}<span class="grow"></span>${isDefault(missing)}${reset()}</div>
+  </div>`);
 
-/* 3 — Compare: base ← branch, the way a pull request shows what it merges into what. */
-function vCompare() {
-  const { base, missing } = resolved();
-  const files = committedFor(base);
-  setCount(UNCOMMITTED.length + files.length);
-  const line = `<div class="sub compare" title="${why(missing)}"><span class="lead">base</span>${trig(base, missing)}<span class="arrow">←</span><span class="head">feat/onboarding-steps</span></div>`;
-  const committed = files.length > 0
-    ? `<div class="group">${heading("Committed", files.length)}${line}${missing ? missingNote(missing, base) : ""}${files.map(row).join("")}</div>`
-    : `<div class="group">${heading("Committed", 0)}${line}<div class="empty" style="padding-left:20px">The branch has no commit of its own.</div>${missing ? missingNote(missing, base) : ""}</div>`;
-  return `${viewAll}${uncommittedGroup()}${committed}`;
-}
+/* 2 — Icons: the app's own icons in the file-icon column, nothing drawn for it. */
+const vIcons = () => committedGroup((base, missing) => `
+  <div class="plain">
+    <div class="plain-line"><span class="slot">${ph("branch", 14)}</span><span class="mono head-name">${HEAD}</span><span class="grow"></span>${prRef(missing)}</div>
+    <div class="plain-line"><span class="slot">${ph("elbow", 14)}</span>${baseButton(base)}<span class="grow"></span>${isDefault(missing)}${reset()}</div>
+  </div>`);
 
-/* 4 — Stacked: the branch on one line, its base under it, an arrow going from the first to the second. */
-function vStacked() {
-  const { base, missing } = resolved();
-  const files = committedFor(base);
-  setCount(UNCOMMITTED.length + files.length);
-  const elbow = '<svg class="elbow" width="14" height="22" viewBox="0 0 14 22" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 1v12.5a3 3 0 0 0 3 3H12"/><path d="M9.5 14l2.5 2.5-2.5 2.5"/></svg>';
-  const pair = `<div class="stack" title="${why(missing)}">
-      <div class="stack-head"><span class="dot"></span><span class="head">feat/onboarding-steps</span></div>
-      <div class="stack-base">${elbow}${trig(base, missing)}</div>
-    </div>`;
-  const committed = files.length > 0
-    ? `<div class="group">${heading("Committed", files.length)}${pair}${missing ? missingNote(missing, base) : ""}${files.map(row).join("")}</div>`
-    : `<div class="group">${heading("Committed", 0)}${pair}<div class="empty" style="padding-left:20px">The branch has no commit of its own.</div>${missing ? missingNote(missing, base) : ""}</div>`;
-  return `${viewAll}${uncommittedGroup()}${committed}`;
-}
+/* 3 — Field: the pair in a box, its second line a select. */
+const vField = () => committedGroup((base, missing) => `
+  <div class="pair">
+    <div class="pair-line"><span class="mono head-name">${HEAD}</span><span class="grow"></span>${prRef(missing)}</div>
+    <button class="pair-line pair-pick" data-open="menu" aria-haspopup="menu" aria-expanded="${state.menu !== null}" aria-label="Compared with ${base}. Change the base branch"><span class="mono">${base}</span><span class="grow"></span>${isDefault(missing)}${isAuto() ? "" : '<span style="width:20px"></span>'}${ph("down", 12, "caret")}</button>
+    <span class="pair-arrow">${ph("arrowDown", 10)}</span>
+    ${reset()}
+  </div>`);
 
-const variants = [vSince, vSentence, vCompare, vStacked];
+const variants = [vRail, vIcons, vField];
 let current = 0;
 
 /* Menu, shared by the three: Automatic, origin's branches, local branches. */
@@ -340,7 +311,7 @@ function renderMenu() {
     k++;
     const on = i.kind === "auto" ? current === null : current === i.label;
     return `<div class="item" role="menuitemradio" aria-checked="${on}" data-k="${k}" ${k === state.hl ? "data-hl" : ""}>
-      <span class="check">${on ? ICON.check : ""}</span>
+      <span class="check">${on ? ph("check", 14) : ""}</span>
       <span class="txt"><span class="label ${i.kind === "auto" ? "sans" : ""}">${i.label}</span>${i.desc ? `<span class="desc">${i.desc}</span>` : ""}</span></div>`;
   }).join("");
   const m = document.createElement("div");
