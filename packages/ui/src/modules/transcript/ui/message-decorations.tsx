@@ -8,7 +8,7 @@ import { highlightsAtom, messageMarksAtom } from "../../plugin/atoms/contributio
 import { reportPluginFailureAtom } from "../../plugin/atoms/report-plugin-failure.ts"
 import { drawnRange, drawnText, textRects } from "../adapters/drawn-text.ts"
 import { lightOf, type JumpTarget } from "../atoms/jump-to-item.ts"
-import { lineBoxes, locateRange, type Box } from "../rules/highlight-lines.ts"
+import { gapBetween, lineBoxes, locateRange, type Box } from "../rules/highlight-lines.ts"
 import "./message-decorations.css"
 
 interface Props {
@@ -105,7 +105,7 @@ function Decorations({
     // `key` stands for the ranges, which a plugin may give anew on each render.
   }, [item, role, key, lit, hasMark])
 
-  // The pointer is on a range when it is inside one of its boxes, on its action, or between the two.
+  // The pointer is on a range when it is inside one of its boxes or the gaps between them, on its action, or between the two.
   useLayoutEffect(() => {
     const element = item
     if (element === null || drawn.ranges.length === 0) return
@@ -116,7 +116,14 @@ function Decorations({
       const y = event.clientY - box.top
       const inside = (b: Box) =>
         x >= b.left && x <= b.left + b.width && y >= b.top && y <= b.top + b.height
-      const at = drawn.ranges.findIndex(({ boxes }) => boxes.some(inside))
+      const at = drawn.ranges.findIndex(
+        ({ boxes }) =>
+          boxes.some(inside) ||
+          boxes.slice(1).some((below, line) => {
+            const gap = gapBetween(boxes[line]!, below)
+            return gap !== null && inside(gap)
+          }),
+      )
       setHovered((shown) => {
         if (at !== -1) return at
         const first = shown === null ? undefined : drawn.ranges[shown]?.boxes[0]

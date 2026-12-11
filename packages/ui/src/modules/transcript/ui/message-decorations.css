@@ -9,7 +9,6 @@
   pointer-events: none;
 }
 
-/* Keep the height in step with LINE_BOX_HEIGHT in highlight-lines.ts. */
 .iv-message-highlights__box,
 .iv-message-highlights__flash {
   position: absolute;
