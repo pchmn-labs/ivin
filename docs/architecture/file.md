@@ -5,10 +5,8 @@ What the design adds to the [glossary](../../GLOSSARY.md)'s terms in the `file` 
 ## Reading and paths
 
 - A path outside the working folder opens read-only and is never followed on disk or written ([ADR-0015](../adr/0015-the-file-view-reads-a-file-outside-the-working-folder-read-only-when-the-user-opens-it.md)). The desktop's `OPEN_FOLDER` refuses a macOS `.app` bundle, since `shell.openPath` would run it.
-- `inlineCodeTarget` decides which inline code links to a file ([ADR-0020](../adr/0020-inline-code-opens-a-relative-path-when-the-working-folder-lists-it-or-the-disk-has-the-file.md)).
 - A `folder` argument on the Files calls must be one of the session's browsable folders and gets the same path checks as the working folder (`sessionIn`); the changes calls always use the working folder.
 - `file.readFile` never sends a file that would freeze the window (`FILE_SIZE_LIMIT`, `IMAGE_SIZE_LIMIT`). An SVG is shown through an `<img>`, so its scripts never run.
-- `file.listOutsideFolder` lists by names only, with no git ([ADR-0025](../adr/0025-the-at-menu-lists-the-folders-above-the-project-folder-by-names-only-when-the-user-types-at-dot-dot-slash.md)).
 
 ## Listing, watching, git
 
