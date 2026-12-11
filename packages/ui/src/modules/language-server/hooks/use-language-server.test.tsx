@@ -234,6 +234,14 @@ const lspAnswers = (
 
 const documentText = () => document.querySelector(".cm-content")?.textContent ?? ""
 
+// A key typed before the client opens the file sends no request, so its popup never comes.
+const fileOpened = (server: FakeServer) =>
+  vi.waitFor(() =>
+    expect(server.languageServer.sent.map((data) => JSON.parse(data).method)).toContain(
+      "textDocument/didOpen",
+    ),
+  )
+
 test("accepting a symbol another file exports adds its import, and a space asks nothing", async () => {
   const { server } = await mount(
     "a.ts",
@@ -264,6 +272,7 @@ test("accepting a symbol another file exports adds its import, and a space asks 
       }),
     "\n",
   )
+  await fileOpened(server)
   await page.getByRole("textbox", { name: "a.ts" }).click()
   await userEvent.keyboard("useT")
 
@@ -288,7 +297,7 @@ test("accepting a symbol another file exports adds its import, and a space asks 
 })
 
 test("typing ( shows the call's signature, a comma moves to the next parameter, and the arrows go through the overloads", async () => {
-  await mount(
+  const { server } = await mount(
     "a.ts",
     tsServer,
     (fake) =>
@@ -307,6 +316,7 @@ test("typing ( shows the call's signature, a comma moves to the next parameter, 
       }),
     "\n",
   )
+  await fileOpened(server)
   await page.getByRole("textbox", { name: "a.ts" }).click()
   await userEvent.keyboard("f(")
 

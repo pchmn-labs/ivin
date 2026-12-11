@@ -98,13 +98,15 @@
   overflow: hidden;
   font-family: var(--iv-font-mono);
   font-size: var(--iv-text-xs);
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
   white-space: nowrap;
 }
 
-/* rtl puts the ellipsis at the start; the inner span keeps the path reading left to right. */
+/* rtl cuts the path at its start; the inner span keeps it reading left to right. */
 .iv-session-card__path--tail {
   direction: rtl;
+  animation-name: iv-cut-fade-start;
   text-align: left;
 }
 

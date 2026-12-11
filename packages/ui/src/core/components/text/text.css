@@ -79,7 +79,8 @@
   display: block;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
   white-space: nowrap;
 }
 

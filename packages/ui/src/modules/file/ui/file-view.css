@@ -93,7 +93,8 @@
   min-width: 48px;
   overflow: hidden;
   font-family: var(--iv-font-mono);
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
   white-space: nowrap;
 }
 
@@ -101,7 +102,8 @@
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
   white-space: nowrap;
   color: var(--iv-text-faint);
   font-size: var(--iv-text-xs);

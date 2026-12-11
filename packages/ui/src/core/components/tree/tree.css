@@ -94,7 +94,8 @@
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
 }
 
 .iv-tree__row[data-status="modified"] .iv-tree__name,

@@ -115,7 +115,8 @@
   color: var(--iv-text-faint);
   font-family: var(--iv-font-mono);
   font-size: var(--iv-text-xs);
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-start linear both;
+  animation-timeline: scroll(self inline);
   white-space: nowrap;
   direction: rtl;
 }
@@ -155,7 +156,8 @@
   min-width: 0;
   overflow: hidden;
   font-family: var(--iv-font-mono);
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
   white-space: nowrap;
 }
 
@@ -236,7 +238,8 @@
   font-family: var(--iv-font-mono);
   font-size: var(--iv-text-xs);
   text-align: left;
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-start linear both;
+  animation-timeline: scroll(self inline);
   white-space: nowrap;
   direction: rtl;
 }

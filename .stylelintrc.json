@@ -34,6 +34,12 @@
       {
         "message": "Unknown variable: read a --iv- token from core/theme/tokens.css, or a variable the component library sets (--available-height, --available-width, --transform-origin, --toast-*) (docs/conventions/ui.md#styles)"
       }
+    ],
+    "declaration-property-value-allowed-list": [
+      { "text-overflow": ["clip"] },
+      {
+        "message": "Ellipsis: fade a cut line out through the iv-cut-fade-* keyframes of core/theme/base.css, over --iv-cut-fade (docs/conventions/ui.md#styles)"
+      }
     ]
   },
   "overrides": [

@@ -55,5 +55,6 @@
 .iv-web-page-bar__rest {
   overflow: hidden;
   color: var(--iv-text-faint);
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
 }
