@@ -28,7 +28,6 @@ export const KeybindingEdit = Schema.Union([
   Schema.TaggedStruct("add", { keybinding: Keybinding }),
   Schema.TaggedStruct("remove", { keybinding: Keybinding }),
   Schema.TaggedStruct("replace", { keybinding: Keybinding, with: Keybinding }),
-  // Removes every entry of the command, its `-command` entries included.
   Schema.TaggedStruct("reset", { command: Schema.String }),
 ])
 export type KeybindingEdit = typeof KeybindingEdit.Type
@@ -49,7 +48,6 @@ export class KeybindingsFileUnavailable extends Schema.TaggedError<KeybindingsFi
 
 export const KeybindingRpcs = RpcGroup.make(
   Rpc.make("keybinding.watch", { success: UserKeybindings, stream: true }),
-  // Applies every edit, in order, or none.
   Rpc.make("keybinding.edit", {
     payload: { edits: Schema.Array(KeybindingEdit) },
     error: Schema.Union([KeybindingsFileInvalid, KeybindingsFileUnavailable]),

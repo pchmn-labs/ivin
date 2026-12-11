@@ -148,6 +148,14 @@ export const refusal = (key: string, when: string | null, platform: Platform): s
     ? `${keyLabel(key, platform)} alone would stop you typing it. Hold ${platform.mac ? "⌘, ⌃ or ⌥" : "Ctrl or Alt"} with it.`
     : null
 
+// Recording a key the command already has in `when` changes nothing.
+export const hasKey = (
+  row: CommandRow,
+  key: string,
+  when: string | null,
+  platform: Platform,
+): boolean => row.keys.some((k) => k.when === when && sameKey(k.key, key, platform))
+
 export interface Holder {
   readonly row: CommandRow
   readonly key: KeyOfCommand

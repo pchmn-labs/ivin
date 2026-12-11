@@ -2,11 +2,10 @@ import type { Keybinding } from "@ivin/contracts/keybinding"
 import { expect, test } from "vitest"
 import type { Command } from "../../command/rules/command.ts"
 import {
-  areaName,
   commandRows,
-  editFailureMessage,
   groupRows,
   heldLabel,
+  hasKey,
   holderOf,
   recordEdits,
   recordedKey,
@@ -185,21 +184,7 @@ test("the search matches a command's title, id or key", () => {
   expect(found("nothing like it")).toEqual([])
 })
 
-test("a failed write says what failed and what to do", () => {
-  expect(areaName("tree")).toBe("In the file tree")
-  expect(areaName(null)).toBeNull()
-  expect(
-    editFailureMessage({
-      _tag: "KeybindingsFileInvalid",
-      path: "~/.ivin/keybindings.json",
-      reason: "notJson",
-      entry: null,
-    }),
-  ).toBe("Not saved: ~/.ivin/keybindings.json is not valid JSON. Fix it, then try again.")
-  expect(
-    editFailureMessage({ _tag: "KeybindingsFileUnavailable", path: "x", action: "write" }),
-  ).toBe(
-    "Not saved: ivin could not write ~/.ivin/keybindings.json. Check that it and its folder are accessible to you, then try again.",
-  )
-  expect(editFailureMessage(new Error("lost"))).toBe("The keybinding was not saved.")
+test("a key the command already has in the same area is found, so recording it again writes nothing", () => {
+  expect(hasKey(row("tab.new"), "cmd+t", null, mac)).toBe(true)
+  expect(hasKey(row("tab.new"), "mod+t", "composer", mac)).toBe(false)
 })

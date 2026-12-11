@@ -27,6 +27,7 @@ import {
   editFailureMessage,
   groupRows,
   heldLabel,
+  hasKey,
   holderOf,
   keyLabel,
   recordEdits,
@@ -76,7 +77,14 @@ function NoticeLine({
         <Icon name="triangle-alert" size={12} />
       </span>
       {notice.kind === "refused" ? (
-        <Text size="sm">{notice.message}</Text>
+        <>
+          <Text size="sm">{notice.message}</Text>
+          <span className="iv-keybindings-section__notice-actions">
+            <Button size="sm" variant="ghost" onClick={onCancel}>
+              Dismiss
+            </Button>
+          </span>
+        </>
       ) : (
         <>
           <Text size="sm">
@@ -292,6 +300,7 @@ export function KeybindingsSection() {
         setNotice({ command: row.command.id, kind: "refused", message: refused })
         return
       }
+      if (hasKey(row, key, when, platform)) return
       const taken = holderOf(rows, key, when, row.command.id, platform)
       if (taken === null) {
         write(row.command.id, recordEdits(row, recording.old, key))

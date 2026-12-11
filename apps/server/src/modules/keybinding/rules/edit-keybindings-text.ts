@@ -69,7 +69,6 @@ const applyEdit = (
   }
 }
 
-// Edits only the entries the edits name, so the rest of the file, comments included, stays as it was.
 export const editKeybindingsText = (
   original: string | null,
   edits: ReadonlyArray<KeybindingEdit>,
