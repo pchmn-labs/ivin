@@ -1,17 +1,19 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react"
 import type { TranscriptItem } from "@ivin/contracts/transcript"
+import { Effect } from "effect"
 import { useContext, useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { IconButton } from "../../../core/components/button/button.tsx"
 import type { IconName } from "../../../core/components/icon/icon.tsx"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
 import { Menu } from "../../../core/components/menu/menu.tsx"
-import { copyText } from "../../../shared/adapters/clipboard.ts"
+import { copyText, copyTextAndHtml } from "../../../shared/adapters/clipboard.ts"
+import { readStoredImage } from "../../session/atoms/read-stored-image.ts"
 import {
   transcriptActionsAtom,
   type TranscriptActionContribution,
 } from "../../plugin/atoms/contributions.ts"
 import { runTranscriptAction } from "../../plugin/atoms/run-transcript-action.ts"
-import { copiedText } from "../rules/message-parts.ts"
+import { copiedHtml, copiedText } from "../rules/message-parts.ts"
 import "./message-actions.css"
 
 type MessageItem = Extract<TranscriptItem, { type: "message" }>
@@ -19,6 +21,32 @@ type MessageItem = Extract<TranscriptItem, { type: "message" }>
 const MAX_BUTTONS = 4
 const COPIED_MS = 1500
 const TIME_FORMAT = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" })
+
+// Resolves to how many images could not be read and were left out.
+const copyMessage = async (sessionId: string, item: MessageItem): Promise<number> => {
+  const text = copiedText(item.text, item.images)
+  const kept = item.images.filter((image) => image.deleted !== true)
+  if (kept.length === 0) {
+    await copyText(text)
+    return 0
+  }
+  const read = await Promise.all(
+    kept.map((image) => Effect.runPromise(readStoredImage(sessionId, image))),
+  )
+  const base64 = new Map(
+    kept.flatMap((image, index) => {
+      const data = read[index]?.base64
+      return data === undefined ? [] : [[image.id, data] as const]
+    }),
+  )
+  await copyTextAndHtml(text, copiedHtml(item.text, item.images, base64))
+  return kept.length - base64.size
+}
+
+const leftOutMessage = (count: number) =>
+  count === 1
+    ? "Copied without one image, which could not be read."
+    : `Copied without ${count} images, which could not be read.`
 
 interface Button {
   readonly title: string
@@ -68,8 +96,11 @@ function MessageActionsRow({
       title: copied ? "Copied" : "Copy",
       icon: copied ? "check" : "copy",
       run: () =>
-        void copyText(copiedText(item.text, item.images)).then(
-          () => setCopied(true),
+        void copyMessage(sessionId, item).then(
+          (leftOut) => {
+            setCopied(true)
+            if (leftOut > 0) notify({ kind: "warning", message: leftOutMessage(leftOut) })
+          },
           () => notify({ message: "Copy failed." }),
         ),
     },

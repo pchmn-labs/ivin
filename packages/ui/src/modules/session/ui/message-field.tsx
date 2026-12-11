@@ -40,7 +40,12 @@ import { DraftImages } from "./draft-images.tsx"
 import { DraftPastes } from "./draft-pastes.tsx"
 import { WorkingComets } from "./working-comets.tsx"
 import { useOpenPastedText } from "../../transcript/ui/pasted-text.tsx"
-import { type MessageEditorHandle, MessageEditor, carriesFiles } from "./message-editor.tsx"
+import {
+  type MessageEditorHandle,
+  type PastedPart,
+  MessageEditor,
+  carriesFiles,
+} from "./message-editor.tsx"
 import "./message-field.css"
 
 // Images still being read, per session; module-level so a read outlives the composer it began in.
@@ -246,6 +251,44 @@ function MessageFieldWithSources({
     handle?.insertImages(added, at)
   }
 
+  const pasteMessage = (parts: ReadonlyArray<PastedPart>, at: Range | null) => {
+    const handle = editor.current
+    if (!handle) return
+    const reading = readsInFlight.get(sessionId) ?? { count: 0, highest: 0 }
+    let number = nextImageNumber(Math.max(session?.lastImageNumber ?? 0, reading.highest), draft)
+    const refused: Array<ImageRefusal> = []
+    const added: Array<DraftImage> = []
+    const pieces = parts.flatMap((part): Array<string | DraftImage> => {
+      if (part.type === "text") return [part.text]
+      const size =
+        Math.floor((part.base64.length * 3) / 4) - (part.base64.match(/=+$/)?.[0].length ?? 0)
+      const problem = imageRefusal(
+        { name: "A pasted image", type: part.mediaType, size },
+        maxImageBytes,
+      )
+      if (problem) {
+        refused.push(problem)
+        return []
+      }
+      const image: DraftImage = {
+        id: crypto.randomUUID(),
+        number: number++,
+        mediaType: part.mediaType,
+        base64: part.base64,
+        name: "Pasted image",
+      }
+      added.push(image)
+      return [image]
+    })
+    onRefusal(
+      refused.length === 0
+        ? null
+        : refusalMessage(refused, harness?.name ?? "the agent", maxImageBytes),
+    )
+    onDraftChange((current) => ({ ...current, images: [...current.images, ...added] }))
+    handle.insertMessage(pieces, at)
+  }
+
   const openDraftImage = (imageId: string) => openViewer({ sessionId, images: "draft", imageId })
 
   return (
@@ -319,6 +362,7 @@ function MessageFieldWithSources({
         onHoverAgentCommand={setAgentCommandAnchor}
         onChange={(next) => onDraftChange((current) => ({ ...current, text: next }))}
         onImageFiles={(files, at) => void addImageFiles(files, at)}
+        onPasteMessage={pasteMessage}
         onOpenImage={openDraftImage}
         onCaret={setCaret}
         onKeyDown={onKeyDown}

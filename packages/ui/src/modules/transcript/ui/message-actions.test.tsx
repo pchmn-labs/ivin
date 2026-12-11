@@ -1,13 +1,14 @@
 import { RegistryProvider } from "@effect/atom-react"
 import type { TranscriptItem } from "@ivin/contracts/transcript"
 import { defineUi, type TranscriptMessage } from "@ivin/plugin-api/ui"
-import { expect, test, vi } from "vitest"
+import { afterEach, expect, test, vi } from "vitest"
 import { page } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { PluginsProvider } from "../../../app/plugin-host.tsx"
 import { makeFakeServer } from "../../../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
+import { notificationManager } from "../../../core/components/notification/notification-manager.ts"
 
 // The pins plugin adds its own actions, which these tests of the host's menus leave out.
 const hostPlugins = builtinPlugins.filter((plugin) => plugin.manifest.id !== "pins")
@@ -34,6 +35,11 @@ const messagePlugin = (
 })
 
 const rows = () => page.getByTestId("message-actions")
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
 
 const show = async (
   items: ReadonlyArray<TranscriptItem>,
@@ -79,12 +85,16 @@ test("a turn that still runs has no row under its answer", async () => {
   await expect.element(rowOf("question 0").getByTestId("message-actions")).toBeInTheDocument()
 })
 
-test("Copy puts the text the user reads on the clipboard, without image markers", async () => {
-  const written: Array<string> = []
-  vi.spyOn(navigator.clipboard, "writeText").mockImplementation((text) => {
-    written.push(text)
-    return Promise.resolve()
+test("Copy puts the text the user reads on the clipboard, and rich text with the images where their markers were", async () => {
+  const written: Array<{ text: string; html: string }> = []
+  vi.spyOn(navigator.clipboard, "write").mockImplementation(async ([item]) => {
+    const read = async (type: string) => (await item!.getType(type)).text()
+    written.push({ text: await read("text/plain"), html: await read("text/html") })
   })
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(new Uint8Array([104, 105]))),
+  )
   await show([
     {
       ...userMessage(0),
@@ -97,7 +107,41 @@ test("Copy puts the text the user reads on the clipboard, without image markers"
 
   await page.getByRole("button", { name: "Copy" }).first().click()
 
-  expect(written).toEqual(["question 0"])
+  await expect
+    .poll(() => written)
+    .toEqual([
+      {
+        text: "question 0",
+        html: '<div style="white-space: pre-wrap">question 0\n<img src="data:image/png;base64,aGk=" alt="[Image #1]"></div>',
+      },
+    ])
+})
+
+test("an image that cannot be read is left out of the copy, which says so", async () => {
+  const written: Array<string> = []
+  vi.spyOn(navigator.clipboard, "write").mockImplementation(async ([item]) => {
+    written.push(await (await item!.getType("text/html")).text())
+  })
+  const add = vi.spyOn(notificationManager, "add").mockReturnValue("n")
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(null, { status: 404 })),
+  )
+  await show([
+    {
+      ...userMessage(0),
+      text: "see [Image #1]",
+      images: [{ id: "i1", number: 1, mediaType: "image/png" }],
+    } as TranscriptItem,
+  ])
+
+  await page.getByRole("button", { name: "Copy" }).first().click()
+
+  await vi.waitFor(() => expect(add).toHaveBeenCalledOnce())
+  expect(add.mock.calls[0]![0]).toMatchObject({
+    description: "Copied without one image, which could not be read.",
+  })
+  expect(written).toEqual(['<div style="white-space: pre-wrap">see</div>'])
 })
 
 test("a plugin's action receives the session and the message item", async () => {
