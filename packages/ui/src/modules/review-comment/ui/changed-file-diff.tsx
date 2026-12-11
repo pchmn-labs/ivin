@@ -11,6 +11,7 @@ import { reviewExtensions, trackView } from "../adapters/review-extension.ts"
 import type { ActionFailure, ChangeKind } from "@ivin/plugin-api/ui"
 import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
+import { committedBaseOf } from "../../file/atoms/committed-base.ts"
 import { diffOf } from "../../file/atoms/read-diff.ts"
 import { diffDocument } from "../../file/rules/diff-document.ts"
 import { diffReading, diffReadingFailure } from "../../file/rules/diff-reading.ts"
@@ -80,7 +81,13 @@ export function ChangedFileDiff({
   onOpenFile: () => void
 }) {
   const diffKind = kind === "committed" ? "committed_diff" : "diff"
-  const atom = diffOf(diffKind, sessionId, workingFolder, path)
+  const atom = diffOf(
+    diffKind,
+    sessionId,
+    workingFolder,
+    path,
+    useAtomValue(committedBaseOf(sessionId)),
+  )
   const retry = useAtomRefresh(atom)
   const result = useDeferredValue(useAtomValue(atom))
   const reading = AsyncResult.isSuccess(result)

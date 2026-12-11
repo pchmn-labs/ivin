@@ -86,6 +86,7 @@ import { folderKey, listFolderOf } from "../modules/file/atoms/list-folder.ts"
 import { browsableFoldersOf } from "../modules/file/atoms/list-browsable-folders.ts"
 import { gitStatusOf } from "../modules/file/atoms/git-status.ts"
 import { changesOf } from "../modules/file/atoms/list-changes.ts"
+import { committedBaseOf } from "../modules/file/atoms/committed-base.ts"
 import { committedChangesOf } from "../modules/file/atoms/list-committed-changes.ts"
 import { discardChangesAtom } from "../modules/file/atoms/discard-changes.ts"
 import { discardFailure } from "../modules/file/rules/discard-failure.ts"
@@ -640,18 +641,27 @@ const host: UiHost = {
   },
   useChanges: (sessionId, kind) => {
     const workingFolder = useWorkingFolderOf(sessionId)
+    const base = useAtomValue(committedBaseOf(sessionId))
     const atom = (
       kind === "committed"
-        ? committedChangesOf(sessionId, workingFolder)
+        ? committedChangesOf(sessionId, workingFolder, base)
         : changesOf(sessionId, workingFolder)
     ) as Atom.Atom<AsyncResult.AsyncResult<CommittedChangeListing, unknown>>
     const result = useAtomValue(atom)
     const retry = useAtomRefresh(atom)
-    const listing = AsyncResult.isSuccess(result)
+    const read = AsyncResult.isSuccess(result)
       ? result.value
       : AsyncResult.isFailure(result)
         ? changeListingFailure(Cause.squash(result.cause))
         : LOADING
+    // A new base keeps the last listing on screen until its own arrives, so no view unmounts.
+    const last = useRef<{ readonly key: string; readonly listing: CommittedChangeListing } | null>(
+      null,
+    )
+    const key = `${sessionId}\n${workingFolder}\n${kind}`
+    if (read.kind !== "loading") last.current = { key, listing: read }
+    const listing =
+      read.kind === "loading" && last.current?.key === key ? last.current.listing : read
     return { listing, retry } as never
   },
   useOpenDiff: () => {

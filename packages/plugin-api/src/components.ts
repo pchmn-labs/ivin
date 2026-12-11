@@ -13,7 +13,12 @@ import type {
   UtcDateTime,
 } from "./types.ts"
 import { useHost } from "./host-context.ts"
-import type { ChangeKind, Draft, SessionLocationLabel } from "./host-context.ts"
+import type {
+  ChangeKind,
+  CommittedChangeListing,
+  Draft,
+  SessionLocationLabel,
+} from "./host-context.ts"
 import type { StatusPill } from "./pr-status-pills.ts"
 
 export type IconName =
@@ -599,6 +604,10 @@ export interface ChangeGroup {
   }
   // Shown under the heading, such as why discarding them all failed.
   readonly error?: ChangeListError
+  // Shown above the rows while the group is unfolded.
+  readonly header?: ReactNode
+  // Shown in place of the rows when there are none.
+  readonly empty?: string
 }
 
 export interface ChangeListRow {
@@ -807,6 +816,17 @@ export interface SessionLocationProps {
 // branch picker after.
 export interface SessionLocationPickerProps {
   readonly session: Session
+}
+
+// The session's branch over the branch its committed changes compare with, which it lets the user
+// pick for as long as the window stays open.
+export interface CommittedBaseProps {
+  readonly session: Session
+  // A listing that failed still offers the picker, to compare with a branch that can be listed.
+  readonly listing: Extract<
+    CommittedChangeListing,
+    { kind: "listed" | "no_origin" | "no_default_branch" | "no_merge_base" }
+  >
 }
 
 // Asks where a session whose working folder was deleted goes on.
@@ -1120,6 +1140,7 @@ export interface HostComponents {
   readonly Slot: ComponentType<SlotComponentProps>
   readonly SessionLocation: ComponentType<SessionLocationProps>
   readonly SessionLocationPicker: ComponentType<SessionLocationPickerProps>
+  readonly CommittedBase: ComponentType<CommittedBaseProps>
   readonly PickWorkingFolder: ComponentType<PickWorkingFolderProps>
   readonly RunOptionsMenu: ComponentType<RunOptionsMenuProps>
   readonly MessageField: ComponentType<MessageFieldProps>
@@ -1190,6 +1211,7 @@ export const QuickPick = hostComponent((c) => c.QuickPick)
 export const TextField = hostComponent((c) => c.TextField)
 export const SessionLocation = hostComponent((c) => c.SessionLocation)
 export const SessionLocationPicker = hostComponent((c) => c.SessionLocationPicker)
+export const CommittedBase = hostComponent((c) => c.CommittedBase)
 export const PickWorkingFolder = hostComponent((c) => c.PickWorkingFolder)
 export const RunOptionsMenu = hostComponent((c) => c.RunOptionsMenu)
 export const MessageField = hostComponent((c) => c.MessageField)

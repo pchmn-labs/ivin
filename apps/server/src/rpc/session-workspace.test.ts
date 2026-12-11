@@ -363,6 +363,51 @@ test("the commits of each repository are listed under it, with a diff read there
   expect(diff).toMatchObject({ kind: "text", status: "added", added: 1 })
 })
 
+test("a base asked for applies to each repository that has it, the others keep origin's default branch", async () => {
+  for (const repo of [apiApp, webApp]) {
+    const bare = `${repo}-origin.git`
+    git(root, "init", "--quiet", "--bare", "-b", "main", bare)
+    git(repo, "remote", "add", "origin", bare)
+    git(repo, "push", "--quiet", "origin", "main")
+    git(repo, "remote", "set-head", "origin", "main")
+  }
+  git(apiApp, "switch", "--quiet", "-c", "release")
+  commit(apiApp, "release.txt")
+  git(apiApp, "push", "--quiet", "origin", "release")
+  git(apiApp, "switch", "--quiet", "main")
+  commit(apiApp, "later.txt")
+  git(apiApp, "push", "--quiet", "origin", "main")
+  const committed = await withServer([], (client) =>
+    Effect.gen(function* () {
+      yield* openTrusted(client)
+      const session = yield* client["session.create"]({ projectPath: workspace })
+      const sent = yield* client["session.sendMessage"]({
+        sessionId: session.id,
+        messageId: "m1",
+        text: "go",
+        workingFolder: { kind: "new_worktree" },
+      })
+      commit(join(sent.workingFolder, "app"), "api.txt")
+      commit(join(sent.workingFolder, "app-2"), "web.txt")
+      return yield* client["file.listCommittedChanges"]({
+        sessionId: sent.id,
+        base: "origin/release",
+      })
+    }),
+  )
+
+  expect(committed).toEqual({
+    kind: "listed",
+    base: "origin/release and origin/main",
+    automatic: { base: "origin/main" },
+    changes: [
+      expect.objectContaining({ path: "app-2/web.txt" }),
+      expect.objectContaining({ path: "app/api.txt" }),
+      expect.objectContaining({ path: "app/later.txt" }),
+    ],
+  })
+})
+
 test("a repository that cannot list its commits is left out while another can", async () => {
   const bare = `${apiApp}-origin.git`
   git(root, "init", "--quiet", "--bare", "-b", "main", bare)

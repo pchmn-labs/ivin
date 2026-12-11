@@ -124,6 +124,13 @@ import { isSubagentStep } from "../modules/transcript/rules/turns.ts"
 import { messageMarks } from "../modules/transcript/rules/message-marks.ts"
 import { ServerClient } from "./server-client.ts"
 
+type ListedCommittedChanges = Extract<CommittedChangeList, { kind: "listed" }>
+
+// `automatic` left out is the listing's own base.
+export type FakeCommittedChangeList =
+  | Exclude<CommittedChangeList, { kind: "listed" }>
+  | (Omit<ListedCommittedChanges, "automatic"> & Partial<Pick<ListedCommittedChanges, "automatic">>)
+
 export interface FakeServer {
   readonly layer: Layer.Layer<ServerClient>
   readonly sessions: Map<string, Session>
@@ -231,9 +238,11 @@ export interface FakeServer {
   readonly changes: Map<string, ChangeList | { readonly gitMessage: string }>
   // What `file.readDiff` returns, by absolute path; `unchanged` when missing here.
   readonly diffs: Map<string, FileDiff>
-  // What `file.listCommittedChanges` returns, by working folder; a `gitMessage` makes it fail.
-  // None listed when missing here.
-  readonly committedChanges: Map<string, CommittedChangeList | { readonly gitMessage: string }>
+  // What `file.listCommittedChanges` returns, by working folder, or by working folder, a line
+  // break and the base asked for; a `gitMessage` makes it fail. None listed when missing here.
+  readonly committedChanges: Map<string, FakeCommittedChangeList | { readonly gitMessage: string }>
+  // What `file.listBaseBranches` returns.
+  readonly baseBranches: { origin: ReadonlyArray<string>; local: ReadonlyArray<string> }
   // What `file.readCommittedDiff` returns, by absolute path; `unchanged` when missing here.
   readonly committedDiffs: Map<string, FileDiff>
   // `file.discardChanges` fails with this git message when given one of these absolute paths;
@@ -449,7 +458,11 @@ export const makeFakeServer = (
   const gitStatus = new Map<string, ReadonlyArray<GitStatusEntry>>()
   const changes = new Map<string, ChangeList | { readonly gitMessage: string }>()
   const diffs = new Map<string, FileDiff>()
-  const committedChanges = new Map<string, CommittedChangeList | { readonly gitMessage: string }>()
+  const committedChanges = new Map<
+    string,
+    FakeCommittedChangeList | { readonly gitMessage: string }
+  >()
+  const baseBranches: FakeServer["baseBranches"] = { origin: ["main"], local: ["main"] }
   const committedDiffs = new Map<string, FileDiff>()
   const discardFailures = new Map<string, string>()
   let fileListings = 0
@@ -1563,19 +1576,25 @@ export const makeFakeServer = (
           diffs.get(`${session.workingFolder}/${path}`) ?? { kind: "unchanged" },
         )
       }),
-    "file.listCommittedChanges": ({ sessionId }: { sessionId: string }) =>
+    "file.listCommittedChanges": ({ sessionId, base }: { sessionId: string; base?: string }) =>
       Effect.suspend((): Effect.Effect<CommittedChangeList, SessionNotFound | GitFailed> => {
         const session = sessions.get(sessionId)
         if (session === undefined) return Effect.fail(new SessionNotFound({ sessionId }))
-        const listed = committedChanges.get(session.workingFolder) ?? {
-          kind: "listed",
-          base: "origin/main",
-          changes: [],
-        }
-        return "gitMessage" in listed
-          ? Effect.fail(new GitFailed({ sessionId, gitMessage: listed.gitMessage }))
-          : Effect.succeed(listed)
+        const listed = committedChanges.get(`${session.workingFolder}\n${base}`) ??
+          committedChanges.get(session.workingFolder) ?? {
+            kind: "listed",
+            base: "origin/main",
+            changes: [],
+          }
+        if ("gitMessage" in listed)
+          return Effect.fail(new GitFailed({ sessionId, gitMessage: listed.gitMessage }))
+        return Effect.succeed(
+          listed.kind === "listed"
+            ? { ...listed, automatic: listed.automatic ?? { base: listed.base } }
+            : listed,
+        )
       }),
+    "file.listBaseBranches": () => Effect.sync(() => ({ ...baseBranches })),
     "file.readCommittedDiff": ({ sessionId, path }: { sessionId: string; path: string }) =>
       Effect.suspend((): Effect.Effect<FileDiff, SessionNotFound> => {
         const session = sessions.get(sessionId)
@@ -2482,6 +2501,7 @@ export const makeFakeServer = (
     changes,
     diffs,
     committedChanges,
+    baseBranches,
     committedDiffs,
     discardFailures,
     fileListings: () => fileListings,

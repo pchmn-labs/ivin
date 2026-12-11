@@ -24,7 +24,7 @@ export interface ChangeListing {
 
 export interface Tips {
   readonly head: string
-  // `origin/<name>` and its commit, from `refs/remotes/origin/HEAD`.
+  // The base's short name, such as `origin/main`, and its commit.
   readonly base: string
   readonly baseCommit: string
 }
@@ -123,8 +123,15 @@ export class Git extends Context.Service<
       limit: number,
       range: CommitRange,
     ) => Effect.Effect<string | null, GitError>
-    // Null before the first commit, or with no `refs/remotes/origin/HEAD`.
-    readonly tips: (folder: string) => Effect.Effect<Tips | null>
+    // `base` is a full ref name. Null before the first commit, or when `base` does not exist.
+    readonly tips: (folder: string, base: string) => Effect.Effect<Tips | null>
+    // The first of the full ref names `candidates` that exists.
+    readonly findRef: (
+      folder: string,
+      candidates: ReadonlyArray<string>,
+    ) => Effect.Effect<string | null>
+    // Each remote's URL once, none outside a repository.
+    readonly originUrls: (folder: string) => Effect.Effect<ReadonlyArray<string>>
     // False on a branch with no commit yet.
     readonly hasCommit: (folder: string) => Effect.Effect<boolean>
     // Null when HEAD and `target` share no commit.

@@ -1,19 +1,29 @@
 import { Effect, Stream } from "effect"
 import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
 
-// Runs `read` once, then again after each batch of changes on disk in `folder`.
+// Runs `read` once, then again after each batch of changes on disk in `folder`; with
+// `pullRequests`, also after each change to the session's annotations, which hold them.
 export const rereadOnChange = <A, E>(
   sessionId: string,
   folder: string,
   read: (client: ServerClient["Service"]) => Effect.Effect<A, E>,
+  { pullRequests = false }: { readonly pullRequests?: boolean } = {},
 ) =>
   serverRuntime.atom(
     Stream.unwrap(
       Effect.gen(function* () {
         const client = yield* ServerClient
-        return Stream.merge(
+        const changes = Stream.merge(
           Stream.make(undefined),
           client["file.watch"]({ sessionId, folder }),
+        )
+        return (
+          pullRequests
+            ? Stream.merge(
+                changes,
+                client["annotation.watch"]({ target: { _tag: "session", sessionId } }),
+              )
+            : changes
         ).pipe(
           // A read sees every change before it, so changes during one need a single read after it.
           Stream.buffer({ capacity: 1, strategy: "sliding" }),

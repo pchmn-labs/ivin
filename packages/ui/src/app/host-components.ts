@@ -30,6 +30,7 @@ import { Pill } from "../core/components/pill/pill.tsx"
 import { Select } from "../core/components/select/select.tsx"
 import { StatusTile } from "../core/components/status-tile/status-tile.tsx"
 import { ListSection } from "../core/components/list-section/list-section.tsx"
+import { CommittedBase } from "../modules/file/ui/committed-base.tsx"
 import { FilePath } from "../modules/file/ui/file-path.tsx"
 import { ChangeChip } from "../core/components/file-changes/change-chip.tsx"
 import { ChangedFiles } from "../core/components/file-changes/changed-files.tsx"
@@ -109,6 +110,7 @@ export const hostComponents = {
   Slot: HostSlot,
   SessionLocation,
   SessionLocationPicker,
+  CommittedBase,
   PickWorkingFolder,
   RunOptionsMenu,
   MessageField,

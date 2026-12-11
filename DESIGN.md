@@ -171,7 +171,7 @@ Two things are announced through live regions with nothing drawn: the start of t
 - **The file icon theme's icons** (from the `file-icons` plugin) are the only icons drawn in their own colours. A changed file's name takes its git status colour (`--iv-git-*`); a folder takes the colour of the most pressing change inside it.
 - **The tree** follows the disk and keeps its keys in the `tree` area as keybindings. A click or Enter on a file opens it in the files card and leaves the focus in the tree.
 - **The code view** is editable, and a file outside the working folder opens read-only. A shown file follows the disk; with unsaved edits, a bar offers to reload or overwrite, and Save does nothing while it shows. A file git ignores is not followed. An edited file's tab shows a dot in place of its close button.
-- **Changes** has two groups, Uncommitted (against HEAD) and Committed (since the merge base with the default branch); the badge counts each file once. Discard always asks first.
+- **Changes** has two groups, Uncommitted (against HEAD) and Committed (since the merge base with a base branch: the pull request's target, else the default branch, or one the user picks under its heading); the badge counts each file once. Discard always asks first.
 - **Review drafts** are comments on diff lines, kept per session, sent as one message with Send review, and shown as outdated when their lines are no longer in the diff.
 - **Quick picks** (go to file, command palette, go to session) are one `QuickPick` placed and drawn alike; the palette lists only the commands that can run at that moment, and the area that had the focus comes first.
 
