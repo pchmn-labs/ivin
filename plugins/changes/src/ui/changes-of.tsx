@@ -24,7 +24,8 @@ import {
 } from "@ivin/plugin-api/ui"
 import { changeItems } from "../rules/change-items.ts"
 import type { Discarding } from "../rules/discarding.ts"
-import { AREA, COMMITTED, UNCOMMITTED } from "../rules/groups.ts"
+import { AREA, UNCOMMITTED, committedGroupOf, isCommittedGroup } from "../rules/groups.ts"
+import { committedBlocksOf } from "../rules/committed-blocks.ts"
 import { listError } from "../rules/list-error.ts"
 import { FOLDER_DELETED, committedMessage, emptyMessages } from "../rules/messages.ts"
 
@@ -73,13 +74,14 @@ export function ChangesOf({ session, onScreen }: { session: Session; onScreen: O
   const unlisted = UNLISTED.has(committed.listing.kind)
     ? (committed.listing as CommittedBaseProps["listing"])
     : null
-  const committedGroupShown =
-    unlisted !== null ||
-    (listed !== null &&
-      (changes.length > 0 ||
-        committedChanges.length > 0 ||
-        listed.replaced !== undefined ||
-        listed.base !== listed.automatic.base))
+  const committedBlocks = committedBlocksOf(
+    listed?.repositories?.filter((repository) => picked === ALL || repository.name === picked) ?? [
+      { listing: listed ?? unlisted },
+    ],
+    picked,
+    changes.length > 0,
+  )
+  const committedGroupShown = committedBlocks.length > 0
 
   const askOne = (path: string) => {
     const change = changes.find((candidate) => candidate.path === path)
@@ -126,21 +128,25 @@ export function ChangesOf({ session, onScreen }: { session: Session; onScreen: O
           },
         ]
       : []),
-    ...((listed ?? unlisted) !== null && committedGroupShown
-      ? [
-          {
-            id: COMMITTED,
-            heading: "Committed",
-            label: "Committed changes",
-            header: <CommittedBase session={session} listing={(listed ?? unlisted)!} />,
-            empty:
-              unlisted !== null
-                ? (committedMessage(unlisted) ?? "")
-                : "This branch has no commit of its own.",
-            items: changeItems(committedChanges),
-          },
-        ]
-      : []),
+    ...committedBlocks.map(({ repository, listing, changes: blockChanges }) => ({
+      id: committedGroupOf(repository?.name),
+      heading: "Committed",
+      ...(repository !== undefined && { headingDetail: repository.name }),
+      label:
+        repository === undefined ? "Committed changes" : `Committed changes in ${repository.name}`,
+      header: (
+        <CommittedBase
+          session={session}
+          listing={listing}
+          {...(repository !== undefined && { repository })}
+        />
+      ),
+      empty:
+        listing.kind === "listed"
+          ? "This branch has no commit of its own."
+          : (committedMessage(listing) ?? ""),
+      items: changeItems(blockChanges),
+    })),
   ]
 
   const run = async (path: string, kind: ChangeKind) => {
@@ -216,13 +222,20 @@ export function ChangesOf({ session, onScreen }: { session: Session; onScreen: O
               selected={
                 diffOnScreen !== null
                   ? {
-                      groupId: diffOnScreen.kind === "committed" ? COMMITTED : UNCOMMITTED,
+                      groupId:
+                        diffOnScreen.kind === "committed"
+                          ? committedGroupOf(
+                              committedBlocks.find(({ changes: blockChanges }) =>
+                                blockChanges.some(({ path }) => path === diffOnScreen.path),
+                              )?.repository?.name,
+                            )
+                          : UNCOMMITTED,
                       id: diffOnScreen.path,
                     }
                   : null
               }
               onOpen={(row) =>
-                void run(row.id, row.groupId === COMMITTED ? "committed" : "working")
+                void run(row.id, isCommittedGroup(row.groupId) ? "committed" : "working")
               }
               onFocusRow={(row) => {
                 focusedRow.current = row

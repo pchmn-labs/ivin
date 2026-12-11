@@ -586,6 +586,8 @@ export interface ChangeListError {
 export interface ChangeGroup {
   readonly id: string
   readonly heading: string
+  // Shown after the heading in mono, such as the repository the rows belong to.
+  readonly headingDetail?: string
   // The rows' accessible name.
   readonly label: string
   // Shown on hover over the heading.
@@ -827,6 +829,8 @@ export interface CommittedBaseProps {
     CommittedChangeListing,
     { kind: "listed" | "no_origin" | "no_default_branch" | "no_merge_base" }
   >
+  // In a working folder of several repositories, the one whose branch and base it shows.
+  readonly repository?: { readonly name: string; readonly branch: string | null }
 }
 
 // Asks where a session whose working folder was deleted goes on.

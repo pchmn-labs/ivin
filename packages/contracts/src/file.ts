@@ -163,23 +163,41 @@ export const ReplacedBase = Schema.Struct({
 })
 export type ReplacedBase = typeof ReplacedBase.Type
 
+const CommittedListed = {
+  kind: Schema.Literal("listed"),
+  base: Schema.String,
+  automatic: Schema.Struct({
+    base: Schema.NullOr(Schema.String),
+    pullRequest: Schema.optionalKey(Schema.String),
+  }),
+  replaced: Schema.optionalKey(ReplacedBase),
+  changes: Schema.Array(Change),
+}
+
+const Unlisted = [
+  Schema.Struct({ kind: Schema.Literal("no_origin") }),
+  Schema.Struct({ kind: Schema.Literal("no_default_branch") }),
+  Schema.Struct({ kind: Schema.Literal("no_merge_base") }),
+] as const
+
+// One repository of a working folder of several that lists its commits, with its paths as in the
+// whole listing.
+export const CommittedRepository = Schema.Struct({
+  name: Schema.String,
+  branch: Schema.NullOr(Schema.String),
+  listing: Schema.Struct(CommittedListed),
+})
+export type CommittedRepository = typeof CommittedRepository.Type
+
 // `automatic`: the base when none is asked for, with the URL of the pull request it comes from.
 // `replaced`: the base that `base` stands in for.
 export const CommittedChangeList = Schema.Union([
   Schema.Struct({
-    kind: Schema.Literal("listed"),
-    base: Schema.String,
-    automatic: Schema.Struct({
-      base: Schema.NullOr(Schema.String),
-      pullRequest: Schema.optionalKey(Schema.String),
-    }),
-    replaced: Schema.optionalKey(ReplacedBase),
-    changes: Schema.Array(Change),
+    ...CommittedListed,
+    repositories: Schema.optionalKey(Schema.Array(CommittedRepository)),
   }),
   Schema.Struct({ kind: Schema.Literal("not_repository") }),
-  Schema.Struct({ kind: Schema.Literal("no_origin") }),
-  Schema.Struct({ kind: Schema.Literal("no_default_branch") }),
-  Schema.Struct({ kind: Schema.Literal("no_merge_base") }),
+  ...Unlisted,
 ])
 export type CommittedChangeList = typeof CommittedChangeList.Type
 
@@ -373,16 +391,22 @@ export const FileRpcs = RpcGroup.make(
     ]),
   }),
   // What the branch's commits changed since its merge base with `base` (`origin/<name>`, or a
-  // local branch's name), sorted by path, with paths as in `file.listChanges`.
+  // local branch's name), sorted by path, with paths as in `file.listChanges`. In a working folder
+  // of several repositories, `bases` names a repository's own base, by its name.
   Rpc.make("file.listCommittedChanges", {
-    payload: { sessionId: Schema.String, base: Schema.optionalKey(Schema.String) },
+    payload: {
+      sessionId: Schema.String,
+      base: Schema.optionalKey(Schema.String),
+      bases: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+    },
     success: CommittedChangeList,
     error: Schema.Union([SessionNotFound, WorkingFolderDeleted, GitFailed]),
   }),
   // The branches a session's commits can be compared with, read with no fetch: origin's without
-  // `origin/`, then the local ones. In a working folder of several repositories, those of any.
+  // `origin/`, then the local ones. In a working folder of several repositories, those of
+  // `repository`, or of any.
   Rpc.make("file.listBaseBranches", {
-    payload: { sessionId: Schema.String },
+    payload: { sessionId: Schema.String, repository: Schema.optionalKey(Schema.String) },
     success: Schema.Struct({
       origin: Schema.Array(Schema.String),
       local: Schema.Array(Schema.String),

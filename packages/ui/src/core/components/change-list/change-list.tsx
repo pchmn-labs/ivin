@@ -127,7 +127,15 @@ export function ChangeList({ label, groups, selected, onOpen, area, onFocusRow }
         const discardAllKey = group.discardAll ? keyOf(group.discardAll.command) : null
         const discardKey = group.onDiscard ? keyOf(group.discardCommand) : null
         return (
-          <section key={group.id} className="iv-change-list__group" aria-label={group.heading}>
+          <section
+            key={group.id}
+            className="iv-change-list__group"
+            aria-label={
+              group.headingDetail === undefined
+                ? group.heading
+                : `${group.heading} ${group.headingDetail}`
+            }
+          >
             <div className="iv-change-list__heading">
               <button
                 type="button"
@@ -148,7 +156,11 @@ export function ChangeList({ label, groups, selected, onOpen, area, onFocusRow }
                 <span className="iv-change-list__chevron" aria-hidden>
                   <Icon name="chevron-right" size={12} />
                 </span>
-                {group.heading} <span className="iv-change-list__count">{group.items.length}</span>
+                {group.heading}{" "}
+                {group.headingDetail !== undefined && (
+                  <span className="iv-change-list__detail">{group.headingDetail}</span>
+                )}{" "}
+                <span className="iv-change-list__count">{group.items.length}</span>
               </button>
               {group.discardAll && (
                 <IconButton

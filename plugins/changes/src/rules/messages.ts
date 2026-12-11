@@ -12,7 +12,10 @@ export const committedMessage = (listing: CommittedChangeListing): string | null
     case "no_merge_base":
       return "The branch shares no commit with the branch it is compared with, so its commits cannot be listed."
     case "listed":
-      return listing.changes.length === 0 ? `No committed changes since ${listing.base}.` : null
+      if (listing.changes.length > 0) return null
+      return listing.repositories === undefined
+        ? `No committed changes since ${listing.base}.`
+        : "No repository has a commit of its own."
     default:
       return null
   }
@@ -37,7 +40,10 @@ export const emptyMessages = (
   if (committed.kind === "loading") return { uncommitted: null, committed: null }
   if (committed.kind === "listed" && committed.changes.length === 0 && !committedGroupShown)
     return {
-      uncommitted: `No changes since ${committed.base}. What the agent changes shows up here.`,
+      uncommitted:
+        committed.repositories === undefined
+          ? `No changes since ${committed.base}. What the agent changes shows up here.`
+          : "No changes in any repository. What the agent changes shows up here.",
       committed: null,
     }
   return {
