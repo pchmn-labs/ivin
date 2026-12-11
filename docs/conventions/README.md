@@ -25,7 +25,7 @@ A layer exists only when it holds a file. Create a folder with its first file.
 
 ## Harnesses
 
-Code outside `packages/harness/src/modules/<provider>/` names no harness: no harness name in copy or identifiers, no provider flag, tool name or file format, no harness-specific branch. Copy says "the agent"; a harness's name and mark come from the session's harness, through the UI's one harness table (`packages/ui/src/modules/session/rules/harnesses.ts`), and the values of its run options from its provider, through `server.getHarness`. The exceptions are `apps/server/src/main.ts`, which picks the provider, and the migrations that gave existing sessions `claude`, then Claude's default effort and permission mode. The reason: [Principles](../architecture/README.md#principles), "No harness is special".
+Code outside `packages/harness/src/modules/<provider>/` names no harness: no harness name in copy or identifiers, no provider flag, tool name or file format, no harness-specific branch ([Principles](../architecture/README.md#principles), "No harness is special"). A harness's name and mark come from the UI's one harness table (`packages/ui/src/modules/session/rules/harnesses.ts`), its run options from its provider. Only `apps/server/src/main.ts`, which picks the provider, and old migrations name one.
 
 ## Imports
 
@@ -71,7 +71,7 @@ No modules and no layers; one file per concern, kebab-case.
 |---|---|
 | `apps/desktop` | Electron main and preload, packaging |
 | `apps/cli` | the `ivin` binary, one file per command |
-| `packages/contracts` | Effect `Schema` only, the pure functions their checks call, the format of a block that the window and the server both read (`pasted-text`), and each setting's label and description beside the `Settings` schema, one file per subject |
+| `packages/contracts` | Effect `Schema`, the pure functions their checks call, and formats the window and the server both read, one file per subject |
 | `packages/state` | atom families, optimistic writes, stream bridging, the RPC message-port protocols |
 | `packages/plugin-api` | entry points `server.ts`, `ui.ts` and `editor.ts`: types and runtime shims, and the host's CodeMirror |
 

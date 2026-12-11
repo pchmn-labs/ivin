@@ -39,5 +39,5 @@ Modules on the same line import none of each other; a port between two of them h
 
 ## Tests
 
-- Everything but `rules/`: through the `rpc/` handlers, with an in-memory SQLite and the scripted `HarnessProvider` from `@ivin/harness`. No test spawns a real agent.
+- Everything but `rules/`: through the `rpc/` handlers, with an in-memory SQLite and the scripted `HarnessProvider`, never a real agent.
 - A test file that spawns real processes (`git`) sets its own timeout with `vi.setConfig({ testTimeout })`, of about ten times its slowest test's duration when run alone, since the parallel suite slows it down. The global default stays, so a slow test elsewhere still fails.
