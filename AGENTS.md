@@ -18,7 +18,7 @@ Single-context: one `GLOSSARY.md` for the domain's terms and `docs/adr/` for its
 
 ### Design of record
 
-`docs/architecture/` is the design the code follows: one file per module of its Domain model, and `README.md` for the rest. `DESIGN.md` is the design the UI follows. A change that departs from one updates it in the same PR; in `docs/architecture/`, it updates the file of the module it touches.
+`docs/architecture/` is the design the code follows: one file per module of its Domain model, and `README.md` for the rest. `DESIGN.md` is the design the UI follows. A PR updates one of them only when it changes a rule or a decision written there, not for each screen or behaviour it touches; in `docs/architecture/`, it updates the file of the module the decision belongs to. `DESIGN.md` is written by hand: never regenerate it from the code.
 
 ### Conventions
 
@@ -64,7 +64,7 @@ Everything written to the tracker is in English, whatever the language of the co
 
 `/prototype` is the user's global skill, launched by the user. An old prototype is read from git history, never as a spec: `DESIGN.md` and the app are the only design sources.
 
-Motion goes through the `animate` and `choreograph` skills, not `impeccable animate`. A new UI dependency goes through `pick-ui-library` first.
+Motion goes through the `animate` and `choreograph` skills. A new UI component is built on Base UI and styled with plain CSS and `--iv-` tokens ([ADR-0002](docs/adr/0002-design-system-on-base-ui-and-css-custom-properties.md)); a new UI library is the user's decision.
 
 ### Code comments
 

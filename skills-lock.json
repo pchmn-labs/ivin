@@ -7,20 +7,6 @@
       "source": "emilkowalski/skills",
       "sourceType": "github"
     },
-    "animation-performance": {
-      "commit": "64eb3deb9a5fbfa041faf783e0bc3fd635872e9c",
-      "computedHash": "1ff92f577fc2b7781ed622fd4eb5e514c252cf5cb95c3661743cd127ee01290a",
-      "skillPath": "skills/animation-performance/SKILL.md",
-      "source": "emilkowalski/skills",
-      "sourceType": "github"
-    },
-    "break-ui": {
-      "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
-      "computedHash": "f089f3663e197fb4e106249df70e815a96e3236520a2e1c0919d1694816baca8",
-      "skillPath": "skills/break-ui/SKILL.md",
-      "source": "emilkowalski/skills",
-      "sourceType": "github"
-    },
     "choreograph": {
       "commit": "64eb3deb9a5fbfa041faf783e0bc3fd635872e9c",
       "computedHash": "a33a7cf57eacff502f833778eed62244fb5a890bb25124dacde73bcf8716218c",
@@ -28,24 +14,10 @@
       "source": "emilkowalski/skills",
       "sourceType": "github"
     },
-    "code-layout": {
-      "commit": "a04c2245f598b757ae85b2c758b64130b78c9c8a",
-      "computedHash": "50672c66cfc1356c8d5225f9deba2be8372a69924c4fe4805d75e6be86a36a23",
-      "skillPath": "skills/in-progress/code-layout/SKILL.md",
-      "source": "pchmn/skills",
-      "sourceType": "github"
-    },
     "code-review": {
-      "commit": "5cea9d25d6fef0cb8098851f54013cd7fa9a9da3",
-      "computedHash": "42dcedd3ef9877f4467a6d7aebee17c4cf84344a0d058dcc86b0765695f8b01c",
+      "commit": "f0422b9797821366c26687b0b4f365c9c365e80d",
+      "computedHash": "0f53ecff058baca91ce3b9fa6214ef187efcdc4d2bf303686b7b77ade505cef1",
       "skillPath": "skills/engineering/code-review/SKILL.md",
-      "source": "pchmn/skills",
-      "sourceType": "github"
-    },
-    "codebase-design": {
-      "commit": "a04c2245f598b757ae85b2c758b64130b78c9c8a",
-      "computedHash": "d40f025dc1b0f2020663260f38f2bcb8d6ed3523afb11e5fda624b01238677e8",
-      "skillPath": "skills/engineering/codebase-design/SKILL.md",
       "source": "pchmn/skills",
       "sourceType": "github"
     },
@@ -56,20 +28,6 @@
       "source": "pchmn/skills",
       "sourceType": "github"
     },
-    "find-animation-opportunities": {
-      "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
-      "computedHash": "9ec1c8c622b2c3caf9bda1712440e25dd4f9bc6da1207db4fa80b784aa319186",
-      "skillPath": "skills/find-animation-opportunities/SKILL.md",
-      "source": "emilkowalski/skills",
-      "sourceType": "github"
-    },
-    "fix-layout-shift": {
-      "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
-      "computedHash": "793dcba8da9e496154aafad4619f16bb1aeedf563e8c0491de1574f97ca8e3ea",
-      "skillPath": "skills/fix-layout-shift/SKILL.md",
-      "source": "emilkowalski/skills",
-      "sourceType": "github"
-    },
     "grill-with-docs": {
       "commit": "a04c2245f598b757ae85b2c758b64130b78c9c8a",
       "computedHash": "02e258f41d210f9b2e7cce9faf62b3c59e8fcebe5d2736369c3cd07d471324f8",
@@ -78,8 +36,8 @@
       "sourceType": "github"
     },
     "grilling": {
-      "commit": "a04c2245f598b757ae85b2c758b64130b78c9c8a",
-      "computedHash": "bafc24ebfb58ae05c6ae6c34a3ee3bb2c49c1d3917cf023605bf4f9bac2ea694",
+      "commit": "f0422b9797821366c26687b0b4f365c9c365e80d",
+      "computedHash": "ccac77512b265c80856cff0f4e87bd2be9ad304dc44f6c8c7eff1ffd0c869562",
       "skillPath": "skills/productivity/grilling/SKILL.md",
       "source": "pchmn/skills",
       "sourceType": "github"
@@ -91,52 +49,10 @@
       "source": "pchmn/skills",
       "sourceType": "github"
     },
-    "improve-codebase-architecture": {
-      "commit": "a04c2245f598b757ae85b2c758b64130b78c9c8a",
-      "computedHash": "f0820b18426a7d9a6c823a890988ba0ac70bf0fd596d30d7ef07c88558728c23",
-      "skillPath": "skills/engineering/improve-codebase-architecture/SKILL.md",
-      "source": "pchmn/skills",
-      "sourceType": "github"
-    },
     "interactive-form": {
       "commit": "a04c2245f598b757ae85b2c758b64130b78c9c8a",
       "computedHash": "0a5388281d2a7fa045106e838e28f730f40f05034b0fe63fd5248f9284bb91ee",
       "skillPath": "skills/productivity/interactive-form/SKILL.md",
-      "source": "pchmn/skills",
-      "sourceType": "github"
-    },
-    "pick-ui-library": {
-      "commit": "64eb3deb9a5fbfa041faf783e0bc3fd635872e9c",
-      "computedHash": "3bc44e7faccb949583f4af6c8a15b5a50acc04a5e656f5168a96e5aa43e9f3cd",
-      "skillPath": "skills/pick-ui-library/SKILL.md",
-      "source": "emilkowalski/skills",
-      "sourceType": "github"
-    },
-    "retro": {
-      "commit": "a04c2245f598b757ae85b2c758b64130b78c9c8a",
-      "computedHash": "e260aefb7b75b3548a3ee9883afbf8808e521f2e86feec92399617894f83b7c2",
-      "skillPath": "skills/engineering/retro/SKILL.md",
-      "source": "pchmn/skills",
-      "sourceType": "github"
-    },
-    "review-animations": {
-      "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
-      "computedHash": "50f1de2394b88bb3433eca1e30da6866a4e310963d872a66af20ca77fd77f07d",
-      "skillPath": "skills/review-animations/SKILL.md",
-      "source": "emilkowalski/skills",
-      "sourceType": "github"
-    },
-    "setup-matt-pocock-skills": {
-      "commit": "4149880e74e7847ab96f2023d820a4331a900daa",
-      "computedHash": "2cef867aac04a5c127234f59b3a040097cea91b003f14ba26189806d33c33b9c",
-      "skillPath": "skills/engineering/setup-matt-pocock-skills/SKILL.md",
-      "source": "pchmn/skills",
-      "sourceType": "github"
-    },
-    "tdd": {
-      "commit": "a04c2245f598b757ae85b2c758b64130b78c9c8a",
-      "computedHash": "e3e0f78ff1c2d52ffefa0378baa1e80e129d359288cf9a56f4e59afcd2aac86c",
-      "skillPath": "skills/engineering/tdd/SKILL.md",
       "source": "pchmn/skills",
       "sourceType": "github"
     },
@@ -148,15 +64,15 @@
       "sourceType": "github"
     },
     "to-tickets": {
-      "commit": "60708c9fbe5b24ac36d11b185c0777862ad6ca9e",
-      "computedHash": "e3f6ac380c27113e22af7630b344f2d49b6d5eb2ac86dc393c4a108d142d82e8",
+      "commit": "f0422b9797821366c26687b0b4f365c9c365e80d",
+      "computedHash": "7d787edcd81479b61781aee0ee12075bc39add56fd901a80a724b82121b68d10",
       "skillPath": "skills/engineering/to-tickets/SKILL.md",
       "source": "pchmn/skills",
       "sourceType": "github"
     },
     "triage": {
-      "commit": "a04c2245f598b757ae85b2c758b64130b78c9c8a",
-      "computedHash": "d2dbf484b294d98318f35cb738b9a25957b9872dba2f96e6fa25a4baf8483794",
+      "commit": "f0422b9797821366c26687b0b4f365c9c365e80d",
+      "computedHash": "cd40639d6685dd2a3cc981d680cff3eb012152f6f1b571f6c17c2242fcf08e90",
       "skillPath": "skills/engineering/triage/SKILL.md",
       "source": "pchmn/skills",
       "sourceType": "github"

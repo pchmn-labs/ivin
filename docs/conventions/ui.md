@@ -24,18 +24,11 @@ packages/ui/src/
 
 ## Styles
 
-- A component's styles live in a `.css` file beside it, with `iv-` classes and `--iv-` tokens only; no inline `style`. A screen in `modules/<subject>/ui/` does the same. The exceptions set a measured size as a custom property for a stylesheet to read: `core/components/resize-handle` (the size the user dragged, on its parent), `core/components/tree` (the room above and under the rows in view) `modules/session/ui/message-field` (the room above the field, which its completion sheet shrinks to) `core/components/drag-reorder` (how far a dragged item and its neighbours move) and `modules/transcript/ui/message-decorations` (where a highlighted line, a message mark and their action sit in a message's row).
-- A line of text too long for its place fades out at its cut end, through the `iv-cut-fade-*` keyframes of `core/theme/base.css` on a `scroll(self inline)` timeline, never with `text-overflow: ellipsis`. Text clamped to several lines (`line-clamp`) keeps its ellipsis.
-- A `var()` reads a `--iv-` token, or a variable the component library sets on its popups: `--available-height`, `--available-width`, `--transform-origin`, and the `--toast-*` ones of the notification stack.
-- `modules/` and `app/` use the `core/components` controls, not a native `<button>`, `<input>`, `<select>` or `<textarea>`. The exceptions are the files whose controls no core component draws yet (the tabs, the project rail, the composer's triggers, the image thumbnails…), listed in the `.oxlintrc.json` override that turns `react/forbid-elements` off.
+A component's styles live in a `.css` file beside it, a screen's in `modules/<subject>/ui/` too. What else a style may use is checked by `pnpm lint`: Stylelint for the CSS, Oxlint for the TSX, both tested in `tools/lint-rules/ui-styles.test.ts`. An exception goes in the linter's config and that test.
 
 ## Colour
 
-Every colour is a `--iv-` token, or `color-mix()` on one, with three exceptions: a harness mark keeps its brand colour (in `core/components/harness-mark/harness-mark.css`), an icon from a file icon theme (a `fileIcons` contribution, such as the `file-icons` plugin's) keeps its own colours, and a forge label keeps its hue, at the lightness and chroma of the project hues (in `core/components/forge-label/forge-label.css`).
-
-## Checked by `pnpm lint`
-
-The rules of Styles and Colour fail `pnpm lint` in `packages/ui/src`, test files left out: Stylelint checks the CSS (`.stylelintrc.json`), Oxlint the TSX (`.oxlintrc.json`), and `tools/lint-rules/ui-styles.test.ts` tests both. An exception goes in the config and its test, not only in this file.
+A colour value is defined only in `core/theme/tokens.css`, so a theme file can change every colour by overriding its tokens ([ADR-0002](../adr/0002-design-system-on-base-ui-and-css-custom-properties.md)). Checked by `pnpm lint`.
 
 ## Tests
 
