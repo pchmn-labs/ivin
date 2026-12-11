@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.1.0-beta.2](https://github.com/pchmn-labs/ivin/compare/v0.1.0-beta.1...v0.1.0-beta.2) (2026-12-11)
+
+### Features
+
+* **changes:** compare a session's committed changes with its pull request's target, or a base the user picks ([#677](https://github.com/pchmn-labs/ivin/issues/677)) ([d96637e](https://github.com/pchmn-labs/ivin/commit/d96637e9d4aa7411fa7e59295f45a12f526e0810)), closes [#640](https://github.com/pchmn-labs/ivin/issues/640)
+* **composer:** recall sent messages with the up and down arrows, from every session of the project ([#672](https://github.com/pchmn-labs/ivin/issues/672)) ([b6a960b](https://github.com/pchmn-labs/ivin/commit/b6a960bfea0a0854e3558b9a68ee63c74f794e42)), closes [#670](https://github.com/pchmn-labs/ivin/issues/670)
+* **keybinding:** add commands to select the next, previous or n-th tab and to focus the sidebar, the composer or the files card ([#667](https://github.com/pchmn-labs/ivin/issues/667)) ([43431d1](https://github.com/pchmn-labs/ivin/commit/43431d1955151bab5abb8c659b02aa137c3425e9)), closes [#664](https://github.com/pchmn-labs/ivin/issues/664)
+* **session:** add a setting that turns off the agent's prompt suggestion in the composer ([#660](https://github.com/pchmn-labs/ivin/issues/660)) ([abff0cc](https://github.com/pchmn-labs/ivin/commit/abff0cc9e6737b1637070dffe6a5cc58cbef481b)), closes [#659](https://github.com/pchmn-labs/ivin/issues/659)
+* **tab:** add Copy Path and Copy Relative Path to a file tab's right-click menu ([#663](https://github.com/pchmn-labs/ivin/issues/663)) ([64b4db0](https://github.com/pchmn-labs/ivin/commit/64b4db0b3d83abfd7bd809d6048709e31bf92750))
+* **transcript:** copy a user message with its images, so pasting it into the composer brings them back ([#675](https://github.com/pchmn-labs/ivin/issues/675)) ([6b7d3f1](https://github.com/pchmn-labs/ivin/commit/6b7d3f148745cb5867011885b71ed6e4059bf16d)), closes [#671](https://github.com/pchmn-labs/ivin/issues/671)
+* **ui:** add a Keybindings section to the settings page ([#673](https://github.com/pchmn-labs/ivin/issues/673)) ([3677cae](https://github.com/pchmn-labs/ivin/commit/3677cae95e35155eefe4ccc397ce71a2a2d2e84f)), closes [#665](https://github.com/pchmn-labs/ivin/issues/665)
+* **ui:** fade out cut single-line text, as tab titles do, instead of ending it with an ellipsis ([#674](https://github.com/pchmn-labs/ivin/issues/674)) ([625be16](https://github.com/pchmn-labs/ivin/commit/625be168b8aa4bbf1625ea83e9fa983e3dd5892d)), closes [#668](https://github.com/pchmn-labs/ivin/issues/668), references [#662](https://github.com/pchmn-labs/ivin/issues/662)
+
+### Bug Fixes
+
+* **session:** keep a message sent during /compact pending until the agent reads it ([#669](https://github.com/pchmn-labs/ivin/issues/669)) ([db280a2](https://github.com/pchmn-labs/ivin/commit/db280a2457e437b709e917cb937a10ec1cb5b270))
+* **ui:** show the start of a file's folder in Changes and search results, and its whole path on hover ([#662](https://github.com/pchmn-labs/ivin/issues/662)) ([68e76ef](https://github.com/pchmn-labs/ivin/commit/68e76ef3579d3d5893b3f6ebaada45dda1177271))
+* **ui:** strengthen the added and deleted line washes in diffs ([#666](https://github.com/pchmn-labs/ivin/issues/666)) ([3763df5](https://github.com/pchmn-labs/ivin/commit/3763df53c299ec59dc8eba580d4a9320d5e6d780))
+
+### Performance Improvements
+
+* **session:** drop a turn without waiting for the agent to exit, and show Stopping… while a stopped turn ends ([#657](https://github.com/pchmn-labs/ivin/issues/657)) ([6b66535](https://github.com/pchmn-labs/ivin/commit/6b66535d9aa812bcc9db6b881d27c860da69b710)), references [#656](https://github.com/pchmn-labs/ivin/issues/656) [#656](https://github.com/pchmn-labs/ivin/issues/656)
+
 ## [0.1.0-beta.1](https://github.com/pchmn-labs/ivin/compare/v0.1.0-beta.0...v0.1.0-beta.1) (2026-12-10)
 
 ### Features
