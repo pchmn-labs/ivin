@@ -629,3 +629,23 @@ body {
 .kb-rrow[data-look="hover"][data-active] .kb-rrow-actions {
   opacity: 1;
 }
+
+.kb-rrow-where-label {
+  color: var(--iv-text-faint);
+}
+
+.kb-rrow[data-look="hover"] .kb-rrow-where {
+  color: var(--iv-text-muted);
+}
+
+/* The actions take no room: they show left of the keys, over the row's empty middle. */
+.kb-rrow[data-look="hover"] .kb-rrow-keys {
+  position: relative;
+}
+
+.kb-rrow[data-look="hover"] .kb-rrow-actions {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + var(--iv-space-2));
+  transform: translateY(-50%);
+}

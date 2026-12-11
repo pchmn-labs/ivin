@@ -5,6 +5,7 @@ import { Icon } from "../core/components/icon/icon.tsx"
 import { Text } from "../core/components/text/text.tsx"
 import {
   areaName,
+  shortAreaName,
   groupRows,
   keyLabel,
   recordedKey,
@@ -305,6 +306,10 @@ function RiffRow({
           {where !== null &&
             (look === "tag" ? (
               <span className="kb-tag">{where}</span>
+            ) : look === "hover" ? (
+              <span className="kb-rrow-where">
+                <span className="kb-rrow-where-label">Where:</span> {shortAreaName(row.area)}
+              </span>
             ) : (
               <span className="kb-rrow-where">{where}</span>
             ))}
@@ -343,7 +348,7 @@ function RiffRow({
                   label="Reset to default"
                   onClick={() => model.reset(row)}
                 />
-              ) : (
+              ) : look === "hover" ? null : (
                 <span className="kb-action-gap" />
               )}
             </>

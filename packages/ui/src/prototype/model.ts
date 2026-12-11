@@ -50,6 +50,23 @@ const AREA_NAMES: Readonly<Record<string, string>> = {
   windowView: "In a view over the window",
 }
 
+const SHORT_AREA_NAMES: Readonly<Record<string, string>> = {
+  composer: "Composer",
+  editor: "Editor",
+  tree: "File tree",
+  sessionList: "Session list",
+  archivedSessions: "Archived sessions",
+  allChanges: "All changes",
+  changes: "Changes",
+  terminal: "Terminal",
+  settings: "Settings",
+  sheet: "Sheet",
+  windowView: "View over the window",
+}
+
+export const shortAreaName = (when: string | null) =>
+  when === null ? null : (SHORT_AREA_NAMES[when] ?? when)
+
 export const areaName = (when: string | null) => (when === null ? null : (AREA_NAMES[when] ?? when))
 
 const TYPING_SAFE_AREAS = new Set(["tree", "sessionList", "archivedSessions"])
