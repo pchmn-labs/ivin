@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+reviews:
+  path_instructions:
+    - path: "DESIGN.md"
+      instructions: &docs >-
+        This doc keeps only rules, decisions and constraints the code does not state; the code is the
+        source for how things work. Flag a statement only when it contradicts the code in a way that would
+        lead someone to build or change something wrongly. Do not ask to add a detail, an exception, an
+        error name, a limit or a list the doc leaves out: leaving it to the code is deliberate.
+    - path: "docs/architecture/**"
+      instructions: *docs
+    - path: "docs/conventions/**"
+      instructions: *docs
+    - path: "docs/agents/**"
+      instructions: *docs
+    - path: "plugins/*/README.md"
+      instructions: *docs
