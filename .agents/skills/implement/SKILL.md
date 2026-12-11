@@ -3,7 +3,7 @@ name: implement
 description: "Implement a ticket or a spec end to end: branch, build, review, pull request. Use when the user asks to implement or build an issue (`implement #42`, `implémente 42`) or a spec."
 ---
 
-Take the work from a ticket, a spec or the plan in the conversation to an open pull request. The repo's docs say how to fetch a ticket, name a branch and write a pull request. How you build, and what you run to check it, is yours to decide.
+Take the work from a ticket, a spec or the plan in the conversation to an open pull request. The repo's docs say how to fetch a ticket (fetch its spec too, if it has one), name a branch and write a pull request. How you build, and what you run to check it, is yours to decide.
 
 What the user expects of the run, which the repo does not show:
 

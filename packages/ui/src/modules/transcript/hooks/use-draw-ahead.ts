@@ -1,5 +1,6 @@
 import { useCallback, useRef } from "react"
 
+// A row drawn only once in view grows from its top, which anchoring cannot hold: a fast scroll then loads page after page.
 const AHEAD = "200%"
 
 export function useDrawAhead() {

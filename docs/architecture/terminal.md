@@ -2,12 +2,10 @@
 
 What the design adds to the [glossary](../../GLOSSARY.md)'s terms in the `terminal` module. The design shared by every module is in [the architecture](README.md). Why xterm.js and `node-pty`: [ADR-0021](../adr/0021-the-terminal-emulator-is-xterm-js-and-its-shell-runs-in-the-server-through-node-pty.md).
 
-- Terminals live in the server's memory only. `terminal.open` is refused with `ProjectNotTrusted` outside a trusted project, as git is ([ADR-0010](../adr/0010-ivin-asks-the-user-to-trust-a-project-folder-before-running-git-or-an-agent-in-it.md)), and with `PathOutsideWorkingFolder` when `folder` leaves the working folder.
-- The environment is the server's, which already holds the login shell's `PATH`, plus `IVIN_SESSION_ID`, so `ivin` commands typed in it apply to its session. The `ELECTRON_*` and server-only `IVIN_*` variables are dropped, except `IVIN_SOCKET` and `IVIN_HOME`.
-- node-pty does not throw when the shell or folder is missing: the shell exits at once. A shell that exits non-zero before any output or input turns its terminal `failed`, which the UI learns through `terminal.watch`, not from `terminal.open`'s answer.
-- The server starts the shell once its screen sends its size (`terminal.resize`), or after 1 s at the size `terminal.open` gave, and writes what was typed before; a shell started at another width formats its first lines wrong (zsh's `%` mark).
-- Every 500 ms the server reads each terminal's foreground process: its name is the title unless the user renamed it, and the terminal is busy while that process is not the shell.
-- The scrollback is capped (2 MB, cut back to about 1.5 MB after a newline). A reader more than 1 MB behind has its queued chunks dropped and gets a `reset` with the scrollback, so a slow window never grows an unbounded queue on the server. The window does the same when more than 4 MB waits unwritten.
-- Closing a terminal ends the shell's whole process group (SIGHUP, then SIGKILL after 500 ms). A terminal closes with `terminal.close`, its session's tab, archive or delete, a move of the session to another working folder (`SessionTerminals.closeOutside`, after every move), its project, and the server's stop. Lower modules reach terminals through ports in their own `usecases/` ([ADR-0012](../adr/0012-server-modules-import-each-other-in-one-order.md)); removing merged worktrees skips one that holds an open terminal ([worktree](worktree.md)).
-- The packaged app ships `node-pty` unpacked beside the bundle; the adapter imports it from its `app.asar` path, which node-pty itself rewrites to `app.asar.unpacked` for `spawn-helper`.
-- `terminal/adapters/xterm-emulator.ts` is the only file that imports xterm.js, loaded on first use. Closing a busy terminal asks first ([tab](tab.md)).
+- Terminals live in the server's memory only, and open only in a trusted project, as git does ([ADR-0010](../adr/0010-ivin-asks-the-user-to-trust-a-project-folder-before-running-git-or-an-agent-in-it.md)).
+- The shell gets `IVIN_SESSION_ID`, so `ivin` commands typed in it apply to its session.
+- node-pty does not throw when the shell or folder is missing: the shell exits at once. The UI learns a terminal `failed` through `terminal.watch`, never from `terminal.open`'s answer.
+- The shell starts once its screen sends its size, because a shell started at another width formats its first lines wrong (zsh's `%` mark).
+- A reader that falls too far behind gets a `reset` with the scrollback instead of the queued chunks, so a slow window never grows an unbounded queue on the server.
+- A terminal closes with every way its session leaves its folder: its tab, archive, delete, a move to another working folder, its project, and the server's stop. Removing merged worktrees skips one that holds an open terminal ([worktree](worktree.md)).
+- The packaged app ships `node-pty` unpacked beside the bundle, because `spawn-helper` cannot run from inside `app.asar`.

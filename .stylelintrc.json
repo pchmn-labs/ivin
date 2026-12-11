@@ -10,19 +10,19 @@
     "color-no-hex": [
       true,
       {
-        "message": "Hard-coded colour: use a --iv- colour token from core/theme/tokens.css, or color-mix() on one (docs/conventions/ui.md#colour)"
+        "message": "Hard-coded colour: use a --iv- colour token from core/theme/tokens.css, or color-mix() on one (docs/conventions/ui.md#styles)"
       }
     ],
     "color-named": [
       "never",
       {
-        "message": "Named colour: use a --iv- colour token from core/theme/tokens.css, or color-mix() on one (docs/conventions/ui.md#colour)"
+        "message": "Named colour: use a --iv- colour token from core/theme/tokens.css, or color-mix() on one (docs/conventions/ui.md#styles)"
       }
     ],
     "function-disallowed-list": [
       ["/^(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|device-cmyk)$/i"],
       {
-        "message": "Hard-coded colour function: use a --iv- colour token from core/theme/tokens.css, or color-mix() on one (docs/conventions/ui.md#colour)"
+        "message": "Hard-coded colour function: use a --iv- colour token from core/theme/tokens.css, or color-mix() on one (docs/conventions/ui.md#styles)"
       }
     ],
     "declaration-property-value-disallowed-list": [

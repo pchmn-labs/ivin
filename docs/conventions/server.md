@@ -35,9 +35,9 @@ Reasons: [ADR-0012](../adr/0012-server-modules-import-each-other-in-one-order.md
 8. tab, terminal
 9. file, server, language-server, onboarding
 
-Modules on the same line import none of each other; a port between two of them has its Layer built in `rpc/`, as `rpc/plugin-setting-declarations.ts` does for the plugin manifests `setting` reads. A module that needs one above it declares a port in its `usecases/`, and the module above provides its Layer, as `tab` does for `SessionTabs` and `ProjectTabs`, and `terminal` for `SessionTerminals`, `ProjectTerminals` and `OpenTerminals`.
+Modules on the same line import none of each other; a port between two of them has its Layer built in `rpc/`, as `rpc/plugin-setting-declarations.ts` does for the plugin manifests `setting` reads. A module that needs one above it declares a port in its `usecases/`, and the module above provides its Layer, as `tab` does for `SessionTabs` and `ProjectTabs`, and `terminal` for `SessionTerminals`, `ProjectTerminals` and `OpenTerminals`. An adapter may read another module's tables when the port it implements asks about them: `AnnotationStore` answers whether a session or a project exists.
 
 ## Tests
 
-- Everything but `rules/`: through the `rpc/` handlers, with an in-memory SQLite and the scripted `HarnessProvider` from `@ivin/harness`. No test spawns a real agent.
+- Everything but `rules/`: through the `rpc/` handlers, with an in-memory SQLite and the scripted `HarnessProvider`, never a real agent.
 - A test file that spawns real processes (`git`) sets its own timeout with `vi.setConfig({ testTimeout })`, of about ten times its slowest test's duration when run alone, since the parallel suite slows it down. The global default stays, so a slow test elsewhere still fails.

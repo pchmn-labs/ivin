@@ -26,6 +26,7 @@ export function MessageImages({ sessionId, images }: MessageImagesProps) {
           src={imageSrc(sessionId, image)}
           size="lg"
           showNumber
+          // Every loaded row is in the page, so an eager image would load the whole session's images.
           lazy
           deleted={isImageDeleted(image, deletedIds)}
           onOpen={() => openImage(image.id)}

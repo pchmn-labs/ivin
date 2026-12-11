@@ -30,15 +30,13 @@ The solution to the problem, from the user's perspective.
 
 ## User Stories
 
-A LONG, numbered list of user stories. Each user story should be in the format of:
+A numbered list of user stories, one per behaviour the feature adds or changes, each in the format:
 
 1. As an <actor>, I want a <feature>, so that <benefit>
 
 <user-story-example>
 1. As a mobile bank customer, I want to see balance on my accounts, so that I can make better informed decisions about my spending
 </user-story-example>
-
-This list of user stories should be extremely extensive and cover all aspects of the feature.
 
 ## Implementation Decisions
 
@@ -60,7 +58,7 @@ Exception: if a prototype produced a snippet that encodes a decision more precis
 
 A list of testing decisions that were made. Include:
 
-- A description of what makes a good test (only test external behavior, not implementation details)
+- Which behaviours get a test: only those that could break without anyone seeing it (logic, a contract between parts, a bug being fixed), tested through their external behaviour
 - Which modules will be tested
 - Prior art for the tests (i.e. similar types of tests in the codebase)
 

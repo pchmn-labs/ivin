@@ -57,20 +57,19 @@ Transcript events are written to SQLite as they stream, never re-read from the p
 - **Optimistic by default:** the atom updates at once and reconciles with the server's answer.
 - **Frame-batched streaming.** Token deltas are coalesced per animation frame; only the open Markdown block is re-parsed.
 - **Lists drawn near the view only.** Trees are virtualised; the transcript keeps every loaded row in the page ([ADR-0026](../adr/0026-the-transcript-draws-every-loaded-row-and-the-browser-skips-those-away-from-the-view.md)).
-- The renderer never holds a copy of whole collections: queries run in the server and stream. Perf tests stream a 10k-token answer and scroll a 2k-event transcript.
+- The renderer never holds a copy of whole collections: queries run in the server and stream.
 
 ## Performance and memory
 
-- **Transcripts are paged, not loaded.** The renderer holds a window of pages around the viewport. Sent images are files beside the database, with a row each for their metadata ([ADR-0005](../adr/0005-sent-images-are-files-served-to-the-window-by-the-desktop-app.md)).
+- **Transcripts are paged, not loaded.** The renderer holds a window of pages around the viewport. Sent images are files beside the database, with a row each that keeps their session and number ([ADR-0005](../adr/0005-sent-images-are-files-served-to-the-window-by-the-desktop-app.md)).
 - **Atoms die with their readers.** No `keepAlive` by default. The exception is the transcript of a session with an open tab, so switching tabs is instant; off screen and left at its end, it keeps only its last page.
 - **Stopping an agent stops its process group**, so the shells and dev servers it started stop too.
 - **Everything long-lived is scoped** to an Effect `Scope` or the plugin's `ctx`.
 - **Bounded streams.** Each watcher of a server feed has its own bounded buffer that never makes the writer wait. A watcher whose buffer overflows has the buffer dropped, stays subscribed and gets the current state again: a slow renderer falls back to a snapshot instead of queuing events.
-- **Stored rows are checked.** Every row read from SQLite is decoded with its contract schema; a field added since takes the schema's default, and a transcript event or item, or an annotation, that no longer matches is left out and logged once, while a session whose stored messages or run options no longer match shows with those fields empty. A request never fails on one bad row.
+- **Stored rows are checked.** Every row read from SQLite is decoded with its contract schema, and a row that no longer matches is left out or shown with the bad fields empty: a request never fails on one bad row.
 - **SQLite** runs in WAL with `synchronous = NORMAL`: a power cut can lose the last commits, never corrupt the file.
 - **Polling** goes through one scheduler (`ctx.poll` for plugins), deduplicated per key and paused while the window is hidden.
-- **Lazy loading.** A plugin's heavy code is loaded with `import()` when its slot first renders; the file view, diff view, settings and CodeMirror's languages load on first use.
-- **Leak test.** A packaged-app test opens and closes a session 10 times and fails if an agent process, the open files or the window's heap grow past a threshold.
+- **Lazy loading.** A plugin's heavy code is loaded with `import()` when its slot first renders; the file view, diff view, settings, the terminal's xterm.js and CodeMirror's languages load on first use.
 
 ## Plugin system
 

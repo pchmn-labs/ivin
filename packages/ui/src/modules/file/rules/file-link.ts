@@ -199,6 +199,7 @@ export const inlineCodeTarget = (
     if (/^[/~]/.test(target) || link.kind === "outside") return isPathShaped(target) ? FILE : CODE
     if (files === "unreadable" || (files !== "loading" && files.truncated))
       return isPathShaped(target) ? FILE : CODE
+    // Text alone cannot tell `origin/main` from `src/main`: the listed files, then the disk, decide.
     if (files !== "loading" && files.paths.has(link.path)) return FILE
     const path = pathToCheck(code, workingFolder, files)
     if (path !== null) {
