@@ -1,5 +1,6 @@
 import type { ImageRef } from "@ivin/contracts/transcript"
 import { splitPastes } from "@ivin/contracts/pasted-text"
+import { imageDataUrl } from "./image-url.ts"
 
 export type MessagePart<I extends ImageRef = ImageRef> =
   | { readonly type: "text"; readonly text: string }
@@ -45,3 +46,25 @@ export const copiedText = (text: string, images: ReadonlyArray<ImageRef>): strin
     .flatMap((part) => (part.type === "image" ? [] : [part.text]))
     .join("")
     .trim()
+
+export const escapeHtml = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+
+// `copiedText` for apps that take rich text: each image read (`base64` by id) where its marker was.
+export const copiedHtml = (
+  text: string,
+  images: ReadonlyArray<ImageRef>,
+  base64: ReadonlyMap<string, string>,
+): string => {
+  const body = messageParts(text.trim(), images)
+    .map((part) => {
+      if (part.type === "text") return escapeHtml(part.text).replace(/\n/g, "<br>")
+      if (part.type === "paste") return `<pre>${escapeHtml(part.text)}</pre>`
+      const data = base64.get(part.image.id)
+      if (data === undefined) return ""
+      const src = imageDataUrl({ mediaType: part.image.mediaType, base64: data })
+      return `<img src="${src}" alt="${imageMarker(part.image.number)}">`
+    })
+    .join("")
+  return `<div style="white-space: pre-wrap">${body}</div>`
+}
