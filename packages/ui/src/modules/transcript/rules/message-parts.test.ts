@@ -44,14 +44,10 @@ test("a marker with no image is copied as the text it is", () => {
   expect(copiedText("[Image #9] gone", [shot])).toBe("[Image #9] gone")
 })
 
-test("the copied HTML holds each image read where its marker was, and leaves out one not read", () => {
+test("the copied HTML holds each image read where its marker was, its lines and its pasted texts, and leaves out an image not read", () => {
   const other: ImageRef = { id: "b", number: 4, mediaType: "image/jpeg" }
-  const html = copiedHtml(
-    "<b>see</b> [Image #3] & [Image #4]\n",
-    [shot, other],
-    new Map([["a", "AAA"]]),
-  )
-  expect(html).toBe(
-    '<div style="white-space: pre-wrap">&lt;b&gt;see&lt;/b&gt; <img src="data:image/png;base64,AAA" alt="[Image #3]"> &amp;</div>',
+  const text = `<b>see</b> [Image #3]\n& [Image #4] ${pastedBlock("a <log>")}\n`
+  expect(copiedHtml(text, [shot, other], new Map([["a", "AAA"]]))).toBe(
+    '<div style="white-space: pre-wrap">&lt;b&gt;see&lt;/b&gt; <img src="data:image/png;base64,AAA" alt="[Image #3]"><br>&amp;  <pre>a &lt;log&gt;</pre></div>',
   )
 })

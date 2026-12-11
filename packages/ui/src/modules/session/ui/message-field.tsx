@@ -33,7 +33,7 @@ import { recallOf } from "../atoms/recall-message.ts"
 import { isRecalled } from "../rules/recall.ts"
 import { useRepositoryFolders } from "../hooks/use-repository-folders.ts"
 import { chosenWordEnd, completionWord, pickedText, wordKey } from "../rules/completion-word.ts"
-import { draftImages, draftPastes, nextImageNumber } from "../rules/draft.ts"
+import { base64Bytes, draftImages, draftPastes, nextImageNumber } from "../rules/draft.ts"
 import { DEFAULT_MAX_IMAGE_BYTES, HARNESSES } from "../rules/harnesses.ts"
 import { type ImageRefusal, imageRefusal, refusalMessage } from "../rules/image-refusal.ts"
 import { DraftImages } from "./draft-images.tsx"
@@ -42,6 +42,7 @@ import { WorkingComets } from "./working-comets.tsx"
 import { useOpenPastedText } from "../../transcript/ui/pasted-text.tsx"
 import {
   type MessageEditorHandle,
+  type MessagePiece,
   type PastedPart,
   MessageEditor,
   carriesFiles,
@@ -258,12 +259,10 @@ function MessageFieldWithSources({
     let number = nextImageNumber(Math.max(session?.lastImageNumber ?? 0, reading.highest), draft)
     const refused: Array<ImageRefusal> = []
     const added: Array<DraftImage> = []
-    const pieces = parts.flatMap((part): Array<string | DraftImage> => {
-      if (part.type === "text") return [part.text]
-      const size =
-        Math.floor((part.base64.length * 3) / 4) - (part.base64.match(/=+$/)?.[0].length ?? 0)
+    const pieces = parts.flatMap((part): Array<MessagePiece> => {
+      if (part.type !== "image") return [part]
       const problem = imageRefusal(
-        { name: "A pasted image", type: part.mediaType, size },
+        { name: "A pasted image", type: part.mediaType, size: base64Bytes(part.base64) },
         maxImageBytes,
       )
       if (problem) {
@@ -278,7 +277,7 @@ function MessageFieldWithSources({
         name: "Pasted image",
       }
       added.push(image)
-      return [image]
+      return [{ type: "image", image }]
     })
     onRefusal(
       refused.length === 0

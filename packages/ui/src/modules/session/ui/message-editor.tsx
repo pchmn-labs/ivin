@@ -11,7 +11,8 @@ import type { CardAnchor } from "../../transcript/ui/agent-command-card.tsx"
 import { innerOf } from "../../../core/components/icon/icon.tsx"
 import file from "@phosphor-icons/core/assets/regular/file.svg?raw"
 import { imageDataUrl } from "../../transcript/rules/image-url.ts"
-import { imageMarker, messageParts } from "../../transcript/rules/message-parts.ts"
+import { escapeHtml, imageMarker, messageParts } from "../../transcript/rules/message-parts.ts"
+import { isImageMediaType } from "../rules/image-refusal.ts"
 import { isBigPaste, pastedBlock, splitPastes } from "@ivin/contracts/pasted-text"
 import { pastedLabel } from "../../transcript/rules/pasted-text.ts"
 import type { DraftImage } from "@ivin/plugin-api/ui"
@@ -24,7 +25,7 @@ export interface MessageEditorHandle {
   // At `at` when it is still in the field, else at the caret, else at the end.
   readonly insertImages: (images: ReadonlyArray<DraftImage>, at: Range | null) => void
   // Text runs and images in order, as a copied message holds them.
-  readonly insertMessage: (parts: ReadonlyArray<string | DraftImage>, at: Range | null) => void
+  readonly insertMessage: (pieces: ReadonlyArray<MessagePiece>, at: Range | null) => void
   readonly removeImage: (number: number) => void
   readonly removePaste: (index: number) => void
   readonly focus: () => void
@@ -54,7 +55,6 @@ export interface MessageEditorProps {
   readonly onHoverAgentCommand?: (anchor: CardAnchor | null) => void
   readonly onChange: (text: string) => void
   readonly onImageFiles: (files: ReadonlyArray<File>, at: Range | null) => void
-  // A paste whose HTML holds images ivin can send, such as a message copied from a transcript.
   readonly onPasteMessage: (parts: ReadonlyArray<PastedPart>, at: Range | null) => void
   readonly onOpenImage: (imageId: string) => void
   readonly onOpenPaste: (text: string) => void
@@ -125,50 +125,50 @@ const rangeOfStart = (field: HTMLElement, length: number): Range | null => {
   return null
 }
 
-const textHtml = (text: string) =>
-  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>")
+const textHtml = (text: string) => escapeHtml(text).replace(/\n/g, "<br>")
 
 export type PastedPart =
-  | { readonly type: "text"; readonly text: string }
+  | { readonly type: "text" | "paste"; readonly text: string }
   | { readonly type: "image"; readonly mediaType: ImageMediaType; readonly base64: string }
 
-const DATA_IMAGE = /^data:(image\/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/=\s]+)$/
-const BLOCKS = new Set(["DIV", "P", "LI", "PRE", "TR", "H1", "H2", "H3", "H4", "H5", "H6"])
+export type MessagePiece =
+  | { readonly type: "text" | "paste"; readonly text: string }
+  | { readonly type: "image"; readonly image: DraftImage }
 
-// Null when the HTML holds no image as data: the paste then keeps its usual way.
+// `copiedHtml` writes each image's marker as its alt text, which the clipboard keeps.
+const COPIED_IMAGE_ALT = /^\[Image #\d+\]$/
+const DATA_URL = /^data:([\w/+.-]+);base64,([A-Za-z0-9+/=]+)$/
+
+const copiedImage = (element: HTMLImageElement) => {
+  const data = DATA_URL.exec(element.getAttribute("src") ?? "")
+  if (!COPIED_IMAGE_ALT.test(element.alt) || !data || !isImageMediaType(data[1]!)) return null
+  return { type: "image" as const, mediaType: data[1], base64: data[2]! }
+}
+
+// Null for HTML that holds no image a copied message wrote: it pastes as its plain text.
 const pastedMessage = (html: string): ReadonlyArray<PastedPart> | null => {
   if (!html.includes("data:image/")) return null
+  const body = new DOMParser().parseFromString(html, "text/html").body
+  if (![...body.querySelectorAll("img")].some((image) => copiedImage(image) !== null)) return null
   const parts: Array<PastedPart> = []
   let text = ""
-  const endLine = () => {
-    if (text !== "" && !text.endsWith("\n")) text += "\n"
+  const push = (part: PastedPart) => {
+    if (text !== "") parts.push({ type: "text", text })
+    text = ""
+    parts.push(part)
   }
-  const walk = (node: Node, keepsSpaces: boolean) => {
+  const walk = (node: Node) =>
     node.childNodes.forEach((child) => {
-      if (child.nodeType === Node.TEXT_NODE) {
-        const value = child.nodeValue ?? ""
-        text += keepsSpaces ? value : value.replace(/\s+/g, " ")
-      } else if (child instanceof HTMLImageElement) {
-        const data = DATA_IMAGE.exec(child.getAttribute("src") ?? "")
-        if (!data) return
-        if (text !== "") parts.push({ type: "text", text })
-        text = ""
-        const mediaType = data[1] as ImageMediaType
-        parts.push({ type: "image", mediaType, base64: (data[2] ?? "").replace(/\s/g, "") })
-      } else if (child.nodeName === "BR") text += "\n"
-      else if (child instanceof HTMLElement) {
-        const block = BLOCKS.has(child.nodeName)
-        if (block) endLine()
-        const pre = child.nodeName === "PRE" || child.style.whiteSpace.startsWith("pre")
-        walk(child, keepsSpaces || pre)
-        if (block) endLine()
-      }
+      if (child.nodeType === Node.TEXT_NODE) text += (child.nodeValue ?? "").replace(/[\r\n]/g, "")
+      else if (child.nodeName === "BR") text += "\n"
+      else if (child.nodeName === "PRE") push({ type: "paste", text: child.textContent ?? "" })
+      else if (child instanceof HTMLImageElement) {
+        const image = copiedImage(child)
+        if (image) push(image)
+      } else walk(child)
     })
-  }
-  walk(new DOMParser().parseFromString(html, "text/html").body, false)
-  if (!parts.some((part) => part.type === "image")) return null
-  const rest = text.replace(/\n$/, "")
-  if (rest !== "") parts.push({ type: "text", text: rest })
+  walk(body)
+  if (text !== "") parts.push({ type: "text", text })
   return parts
 }
 
@@ -333,7 +333,7 @@ export function MessageEditor({
     return () => document.removeEventListener("selectionchange", report)
   })
 
-  // A run of text goes in as typed; `spaced` sets the markers apart from each other and their neighbours.
+  // `spaced` sets the markers apart from each other and their neighbours.
   const insertPieces = (
     pieces: ReadonlyArray<string | HTMLElement>,
     at: Range | null,
@@ -381,14 +381,14 @@ export function MessageEditor({
 
   useImperativeHandle(ref, () => ({
     insertImages: (added, at) => insertPieces(added.map(markerElement), at, true),
-    insertMessage: (parts, at) =>
+    insertMessage: (pieces, at) =>
       insertPieces(
-        parts.map((part) =>
-          typeof part !== "string"
-            ? markerElement(part)
-            : isBigPaste(part)
-              ? pasteMarkerElement(part)
-              : part,
+        pieces.map((piece) =>
+          piece.type === "image"
+            ? markerElement(piece.image)
+            : piece.type === "paste"
+              ? pasteMarkerElement(piece.text)
+              : piece.text,
         ),
         at,
         false,

@@ -112,7 +112,7 @@ test("Copy puts the text the user reads on the clipboard, and rich text with the
     .toEqual([
       {
         text: "question 0",
-        html: '<div style="white-space: pre-wrap">question 0\n<img src="data:image/png;base64,aGk=" alt="[Image #1]"></div>',
+        html: '<div style="white-space: pre-wrap">question 0<br><img src="data:image/png;base64,aGk=" alt="[Image #1]"></div>',
       },
     ])
 })
@@ -141,7 +141,7 @@ test("an image that cannot be read is left out of the copy, which says so", asyn
   expect(add.mock.calls[0]![0]).toMatchObject({
     description: "Copied without one image, which could not be read.",
   })
-  expect(written).toEqual(['<div style="white-space: pre-wrap">see</div>'])
+  expect(written).toEqual(['<div style="white-space: pre-wrap">see </div>'])
 })
 
 test("a plugin's action receives the session and the message item", async () => {

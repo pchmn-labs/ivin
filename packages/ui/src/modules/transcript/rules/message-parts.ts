@@ -47,7 +47,7 @@ export const copiedText = (text: string, images: ReadonlyArray<ImageRef>): strin
     .join("")
     .trim()
 
-const escapeHtml = (text: string) =>
+export const escapeHtml = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 
 // `copiedText` for apps that take rich text: each image read (`base64` by id) where its marker was.
@@ -56,15 +56,15 @@ export const copiedHtml = (
   images: ReadonlyArray<ImageRef>,
   base64: ReadonlyMap<string, string>,
 ): string => {
-  const body = messageParts(text, images)
+  const body = messageParts(text.trim(), images)
     .map((part) => {
-      if (part.type !== "image") return escapeHtml(part.text)
+      if (part.type === "text") return escapeHtml(part.text).replace(/\n/g, "<br>")
+      if (part.type === "paste") return `<pre>${escapeHtml(part.text)}</pre>`
       const data = base64.get(part.image.id)
       if (data === undefined) return ""
       const src = imageDataUrl({ mediaType: part.image.mediaType, base64: data })
       return `<img src="${src}" alt="${imageMarker(part.image.number)}">`
     })
     .join("")
-    .trim()
   return `<div style="white-space: pre-wrap">${body}</div>`
 }

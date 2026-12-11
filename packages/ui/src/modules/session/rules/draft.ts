@@ -75,3 +75,6 @@ export const bytesToBase64 = (bytes: Uint8Array): string => {
   }
   return btoa(binary)
 }
+
+export const base64Bytes = (base64: string): number =>
+  Math.floor((base64.length * 3) / 4) - (base64.match(/=+$/)?.[0].length ?? 0)
