@@ -29,9 +29,9 @@ Code outside `packages/harness/src/modules/<provider>/` names no harness: no har
 
 ## Imports
 
-Oxlint rejects an import that crosses the layers the wrong way (`no-restricted-imports` in `.oxlintrc.json`). Between workspaces, a package imports only what its `package.json` declares, and nothing declares an app.
+`pnpm lint` rejects an import that crosses the layers the wrong way. Between workspaces, a package imports only what its `package.json` declares, and nothing declares an app.
 
-Unchecked: `ui/` reads `hooks/` and `atoms/`, `hooks/` read `atoms/`. In the server, modules import each other in one order: [server](server.md#module-order).
+Not checked: `ui/` reads `hooks/` and `atoms/`, `hooks/` read `atoms/`. In the server, modules import each other in one order: [server](server.md#module-order).
 
 ## Files
 

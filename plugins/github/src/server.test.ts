@@ -126,6 +126,36 @@ test("a branch looked up before PRs carried their branches is looked up once mor
     .toEqual({ branch: "feat/x", branches: true })
 })
 
+test("a branch looked up before PRs carried their branches fills each PR the session holds, not only the newest", async () => {
+  const OLD = "https://github.com/pchmn-labs/ivin/pull/4"
+  const [newest] = JSON.parse(listed({ baseRefName: "main", headRefName: "feat/x" }))
+  const [older] = JSON.parse(
+    listed({ state: "MERGED", baseRefName: "feat/below", headRefName: "feat/x" }),
+  )
+  const plugin = await startPlugin({
+    replies: [
+      REPO,
+      [
+        "gh pr list",
+        JSON.stringify([newest, { ...older, url: OLD, updatedAt: "2026-10-01T10:00:00Z" }]),
+      ],
+    ],
+    storage: { "branch:s1": { branch: "feat/x" } },
+    annotations: [
+      {
+        ns: "github",
+        sessionId: "s1",
+        kind: "pr",
+        data: { url: OLD, relation: "branch", state: "merged" },
+      },
+    ],
+  })
+  plugin.sessionCreated(plugin.addSession("s1", { branch: "feat/x" }))
+  await expect
+    .poll(() => plugin.prAnnotations("s1"))
+    .toEqual([expect.objectContaining({ url: OLD, base: "feat/below", head: "feat/x" })])
+})
+
 test("a branch looked up before PRs carried their branches does not bring back a PR the user removed", async () => {
   const plugin = await startPlugin({
     replies: [REPO, ["gh pr list", listed({ baseRefName: "main", headRefName: "feat/x" })]],

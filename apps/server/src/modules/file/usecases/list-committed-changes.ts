@@ -134,6 +134,14 @@ const listAgainstBranch = (sessionId: string, root: string, branch: string) =>
       : { listing }
   })
 
+const sharesCommit = (root: string, branch: string) =>
+  Effect.gen(function* () {
+    const ref = yield* refOf(root, branch)
+    if (ref === null) return false
+    const git = yield* Git
+    return (yield* git.mergeBase(root, ref).pipe(Effect.orElseSucceed(() => null))) !== null
+  })
+
 const compared = (
   listing: Extract<CommittedListing, { kind: "listed" }>,
   base: string | null,
@@ -160,15 +168,12 @@ export const committedChangesIn = (sessionId: string, root: string, base?: strin
         continue
       }
       if (tried.listing.kind !== "listed") return tried.listing
-      const target =
-        branch === base && pullRequest !== null
-          ? yield* listAgainstBranch(sessionId, root, pullRequest.base)
-          : null
+      // Named, not listed: a second listing would evict this one from the cache.
       const automatic =
         branch !== base
           ? branch
-          : target !== null && "listing" in target && target.listing.kind === "listed"
-            ? pullRequest!.base
+          : pullRequest !== null && (yield* sharesCommit(root, pullRequest.base))
+            ? pullRequest.base
             : yield* git.originHead(root)
       return compared(tried.listing, automatic, pullRequest?.url, replaced)
     }

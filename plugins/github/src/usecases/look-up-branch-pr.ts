@@ -1,5 +1,5 @@
 import type { Session } from "@ivin/plugin-api/server"
-import { bareBranch, hasBranchPr, pickBranchPr } from "../rules/branch-pr.ts"
+import { bareBranch, branchPrs, hasBranchPr } from "../rules/branch-pr.ts"
 import { isRecord } from "../rules/is-record.ts"
 import { gh, repoOf } from "./gh.ts"
 import type { GithubState } from "./state.ts"
@@ -45,19 +45,20 @@ export const lookUpBranchPr = async (github: GithubState, session: Session) => {
           ],
           session,
         )
-        const pr = pickBranchPr(list, repo.owner)
-        if (pr !== null) {
-          const { url, ...initial } = pr
-          // A lookup stored before `branches` runs once more, only to add them to a PR still there.
-          if (!looked) await adoptPr(github, session, url, "branch", initial)
-          else if (await holdsPr(github, session.id, url))
+        const prs = branchPrs(list, repo.owner)
+        // A lookup stored before `branches` runs once more, only to add them to the PRs still there.
+        if (looked) {
+          for (const { url, base, head } of prs) {
+            if (!(await holdsPr(github, session.id, url))) continue
             await writePr(github, session.id, url, (existing) => ({
               ...existing!,
-              ...(existing?.base === undefined &&
-                initial.base !== undefined && { base: initial.base }),
-              ...(existing?.head === undefined &&
-                initial.head !== undefined && { head: initial.head }),
+              ...(existing?.base === undefined && base !== undefined && { base }),
+              ...(existing?.head === undefined && head !== undefined && { head }),
             }))
+          }
+        } else if (prs[0] !== undefined) {
+          const { url, ...initial } = prs[0]
+          await adoptPr(github, session, url, "branch", initial)
         }
       }
     }

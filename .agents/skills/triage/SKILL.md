@@ -10,8 +10,7 @@ Move issues on the project issue tracker through a small state machine of triage
 
 ## Reference docs
 
-- [AGENT-BRIEF.md](AGENT-BRIEF.md): how to write a durable agent brief
-- [OUT-OF-SCOPE.md](OUT-OF-SCOPE.md): how the `.out-of-scope/` knowledge base works
+- [AGENT-BRIEF.md](AGENT-BRIEF.md): how to write a durable agent brief, when the tracker doc names no ticket template
 
 ## Roles
 
@@ -53,7 +52,7 @@ Show counts and a one-line summary per item. Let the maintainer pick.
 
 ## Triage a specific issue
 
-1. **Gather context.** Read the full issue (body, comments, labels, dates). Explore the codebase using the project's domain glossary, respecting ADRs in the area. Run two checks against the codebase: (a) **redundancy**: search for an existing implementation of the requested behavior by domain concept (not just the request's wording), and report where you looked. If found, it's an already-implemented `wontfix` (step 5). (b) **prior rejection**: read `.out-of-scope/*.md` and surface any that resembles this request.
+1. **Gather context.** Read the full issue (body, comments, labels, dates). Explore the codebase using the project's domain glossary, respecting ADRs in the area. Search for an existing implementation of the requested behavior by domain concept (not just the request's wording), and report where you looked. If found, it's an already-implemented `wontfix` (step 5). Search closed `wontfix` issues the same way, and surface any that resembles this request with its closing reason.
 
 2. **Recommend.** Tell the maintainer your category and state recommendation with reasoning, plus a brief codebase summary relevant to the request (including whether it's already implemented). Wait for direction.
 
@@ -64,9 +63,8 @@ Show counts and a one-line summary per item. Let the maintainer pick.
 5. **Apply the outcome:**
    - `ready-for-agent`: rewrite the issue's body as an agent brief ([AGENT-BRIEF.md](AGENT-BRIEF.md)), then swap the state label. The body is the brief, so post no comment.
    - For `wontfix`, close the issue with a one-line comment that depends on *why*:
-     - **Already implemented**: the change already exists in the codebase. Point to where it lives; do **not** write to `.out-of-scope/` (that KB is for *rejected* requests, not built ones).
-     - **Rejected (bug)**: give the reason, then close.
-     - **Rejected (enhancement)**: write to `.out-of-scope/`, link to it from the comment, then close ([OUT-OF-SCOPE.md](OUT-OF-SCOPE.md)).
+     - **Already implemented**: point to where it lives.
+     - **Rejected**: give the reason, so a later request for the same thing finds it.
    - `needs-triage`: the session ended with gaps open. Leave the label, and record what was settled in a comment so the next session starts from it.
 
 ## Quick state override

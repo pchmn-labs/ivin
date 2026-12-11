@@ -45,14 +45,14 @@ export interface BranchPr extends Fields {
 }
 
 // Open first, then the most recently updated; a fork's PR from the same branch name is left out.
-export const pickBranchPr = (json: string, repoOwner: string): BranchPr | null => {
+export const branchPrs = (json: string, repoOwner: string): BranchPr[] => {
   let list: unknown
   try {
     list = JSON.parse(json)
   } catch {
-    return null
+    return []
   }
-  if (!Array.isArray(list)) return null
+  if (!Array.isArray(list)) return []
   const candidates: Array<BranchPr & { open: boolean; updated: number }> = []
   for (const item of list) {
     if (!isRecord(item) || typeof item.url !== "string") continue
@@ -73,8 +73,8 @@ export const pickBranchPr = (json: string, repoOwner: string): BranchPr | null =
     })
   }
   candidates.sort((a, b) => Number(b.open) - Number(a.open) || b.updated - a.updated)
-  const best = candidates[0]
-  if (best === undefined) return null
-  const { open: _open, updated: _updated, ...pr } = best
-  return pr
+  return candidates.map(({ open: _open, updated: _updated, ...pr }) => pr)
 }
+
+export const pickBranchPr = (json: string, repoOwner: string): BranchPr | null =>
+  branchPrs(json, repoOwner)[0] ?? null
