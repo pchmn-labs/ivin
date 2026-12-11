@@ -21,6 +21,20 @@ export const showFilesByKeybinding = async () => {
   await userEvent.keyboard("{Control>}2{/Control}")
 }
 
+export const terminalReady = async () => {
+  await expect.element(page.getByTestId("composer-status")).toBeInTheDocument()
+  // The terminal plugin is active once its button is drawn.
+  await expect
+    .element(page.getByRole("button", { name: "Terminal", exact: true }).first())
+    .toBeVisible()
+  // A view opens only for a session of the project's list, which the sidebar shows.
+  await expect
+    .element(
+      page.getByRole("region", { name: "Sessions" }).getByRole("button", { name: /Checkout flow/ }),
+    )
+    .toBeVisible()
+}
+
 // A trailing `/` makes a folder, a leading `!` an entry git ignores.
 export const folder = (...names: string[]): ReadonlyArray<FolderEntry> =>
   names.map((raw) => {

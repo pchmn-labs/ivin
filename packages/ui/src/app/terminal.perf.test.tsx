@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest"
 import { page, userEvent } from "vitest/browser"
-import { makeShopServer, mountApp } from "./test-app.tsx"
+import { makeShopServer, mountApp, terminalReady } from "./test-app.tsx"
 
 // The DOM renderer is the slower one, so the frame rate holds on the WebGL one too.
 vi.mock("@xterm/addon-webgl", () => ({
@@ -24,7 +24,7 @@ test("10 MB of output streamed to a terminal keeps the frame rate and ends on th
   server.openTab("s1")
   await page.viewport(1400, 800)
   await mountApp(server, { height: 800 })
-  await expect.element(page.getByTestId("composer-status")).toBeInTheDocument()
+  await terminalReady()
   await userEvent.keyboard("{Control>}`{/Control}")
   await vi.waitFor(() => expect(server.terminals.list("s1")).toHaveLength(1))
   const id = server.terminals.list("s1")[0]!.id
