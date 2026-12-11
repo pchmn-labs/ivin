@@ -7,3 +7,5 @@ The command `browser.newPage` opens a blank page: the view with `{ url: "", page
 Each page's last address and title are kept in `localStorage` (`hooks/use-page-record.ts`, the 200 most recent), so a view restored after a relaunch opens where it was, though its parameters still hold the address it opened with.
 
 The manifest's setting `openLinksIn` (`ivin` or `Default browser`) is read by the window, which routes every web link clicked in it (`packages/ui/src/modules/web-page`): a link selects the session's page view that shows its address now, else opens a new view `{ url, pageId }`, so a view that went elsewhere since is never taken for the link.
+
+Every page shares one storage, so a sign-in made in one page holds in all of them and in no other part of ivin. A menu, popover or dialog that covers a page draws over a still image of it, and the live page returns when it closes.
