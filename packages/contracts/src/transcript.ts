@@ -494,6 +494,14 @@ export const UserMessageEntry = Schema.Struct({
 })
 export type UserMessageEntry = typeof UserMessageEntry.Type
 
+export const SentMessage = Schema.Struct({
+  id: Schema.String,
+  sessionId: Schema.String,
+  text: Schema.String,
+  images: Schema.Array(ImageRef),
+})
+export type SentMessage = typeof SentMessage.Type
+
 export const TranscriptPage = Schema.Struct({
   items: Schema.Array(TranscriptItem),
   hasBefore: Schema.Boolean,
@@ -586,6 +594,11 @@ export const TranscriptRpcs = RpcGroup.make(
   Rpc.make("transcript.listUserMessages", {
     payload: { sessionId: Schema.String },
     success: Schema.Array(UserMessageEntry),
+  }),
+  // The user's last messages in every session of the project, steers included, newest first.
+  Rpc.make("transcript.listSentMessages", {
+    payload: { projectPath: Schema.String },
+    success: Schema.Array(SentMessage),
   }),
   // The images not deleted that the selection takes, and the size of their files.
   Rpc.make("transcript.getImageSpace", {

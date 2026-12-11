@@ -236,6 +236,13 @@ export interface UiHost {
     readonly send: (draft: Draft) => void
     readonly failure: ActionError | null
   }
+  // Puts a message sent in any session of the project in the draft, with its images; `newer` past
+  // the newest gives back the replaced draft. `recalling` until the user changes the recalled draft.
+  readonly useRecallMessage: (sessionId: string) => {
+    readonly recall: (direction: "older" | "newer") => void
+    readonly recalling: boolean
+    readonly failure: ActionError | null
+  }
   // Puts the messages the agent never read, with their images, in the session's draft once.
   readonly useTakeUnreadMessages: (sessionId: string) => void
   readonly useInterruptSession: (sessionId: string) => () => void
@@ -254,8 +261,13 @@ export interface UiHost {
   readonly useSetRunOptions: (
     sessionId: string,
   ) => (options: Partial<RunOptions>) => Promise<ActionFailure | undefined>
-  // Runs `run` for the command while mounted and `enabled`, in place of its other handlers.
-  readonly useCommandHandler: (commandId: string, run: () => void, enabled?: boolean) => void
+  // Runs `run` for the command while mounted and `enabled`, in place of its other handlers;
+  // a function is asked each time the command runs, and false leaves the key to its default action.
+  readonly useCommandHandler: (
+    commandId: string,
+    run: () => void,
+    enabled?: boolean | (() => boolean),
+  ) => void
   // `title` followed by the command's key, as a tooltip shows it: "Send (↵)".
   readonly useKeyHint: (title: string, commandId: string) => string
   // Archive and Delete for the session's menu, and the last of them that failed.

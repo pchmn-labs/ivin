@@ -12,7 +12,7 @@ import { innerOf } from "../../../core/components/icon/icon.tsx"
 import file from "@phosphor-icons/core/assets/regular/file.svg?raw"
 import { imageDataUrl } from "../../transcript/rules/image-url.ts"
 import { imageMarker, messageParts } from "../../transcript/rules/message-parts.ts"
-import { isBigPaste, pastedBlock } from "@ivin/contracts/pasted-text"
+import { isBigPaste, pastedBlock, splitPastes } from "@ivin/contracts/pasted-text"
 import { pastedLabel } from "../../transcript/rules/pasted-text.ts"
 import type { DraftImage } from "@ivin/plugin-api/ui"
 import "../../transcript/ui/image-marker.css"
@@ -25,6 +25,8 @@ export interface MessageEditorHandle {
   readonly removeImage: (number: number) => void
   readonly removePaste: (index: number) => void
   readonly focus: () => void
+  // Whether the focused field's caret is on its first or last line as drawn, wrapped lines counting.
+  readonly caretOnLine: (line: "first" | "last") => boolean
   // Replaces the characters from `before` behind the caret to `after` past it, on the undo stack.
   readonly replaceAroundCaret: (before: number, after: number, text: string) => void
 }
@@ -59,6 +61,8 @@ export interface MessageEditorProps {
   readonly onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void
   // The list the field's keys move through, while it shows.
   readonly combobox?: EditorCombobox | null
+  // Where the caret goes when a new value fills the focused field; the end by default.
+  readonly fillCaret?: "start" | "end"
 }
 
 const markerElement = (image: DraftImage) => {
@@ -203,6 +207,7 @@ export function MessageEditor({
   onCaret,
   onKeyDown,
   combobox,
+  fillCaret = "end",
 }: MessageEditorProps) {
   const field = useRef<HTMLDivElement>(null)
   // What the field holds, so a value it emitted itself does not redraw it under the caret.
@@ -211,8 +216,14 @@ export function MessageEditor({
 
   useLayoutEffect(() => {
     if (!field.current || value === shown.current) return
+    const focused = document.activeElement === field.current
     fill(field.current, value, images)
     shown.current = value
+    if (!focused) return
+    const edge = document.createRange()
+    edge.selectNodeContents(field.current)
+    edge.collapse(fillCaret === "start")
+    select(edge)
   }, [value, images])
 
   useEffect(() => {
@@ -348,6 +359,30 @@ export function MessageEditor({
       for (let i = 0; i < before + after; i++) selection.modify("extend", "forward", "character")
       document.execCommand("insertText", false, text)
       emit()
+    },
+    caretOnLine: (line) => {
+      const element = field.current
+      const range = caret()
+      if (!element || !range || !range.collapsed || document.activeElement !== element) return false
+      const offset = caretOffset() ?? 0
+      const text = shown.current ?? ""
+      const breaks = (part: string) =>
+        splitPastes(part).some((piece) => piece.type === "text" && piece.text.includes("\n"))
+      if (breaks(line === "first" ? text.slice(0, offset) : text.slice(offset))) return false
+      const rect = range.getClientRects()[0]
+      // A caret on an empty line draws no rectangle; no newline on its side then settles it.
+      if (!rect) return true
+      const box = element.getBoundingClientRect()
+      const style = getComputedStyle(element)
+      const half = (parseFloat(style.lineHeight) || rect.height) / 2
+      const top = box.top + element.clientTop + parseFloat(style.paddingTop) - element.scrollTop
+      const bottom =
+        box.top +
+        element.clientTop -
+        element.scrollTop +
+        element.scrollHeight -
+        parseFloat(style.paddingBottom)
+      return line === "first" ? rect.top < top + half : rect.bottom > bottom - half
     },
     focus: () => {
       const element = field.current

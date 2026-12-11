@@ -3,6 +3,7 @@ import { notify } from "../../../core/components/notification/notification-manag
 import { CommandFailure } from "../rules/command-failure.ts"
 import { reportPluginFailureAtom } from "../../plugin/atoms/report-plugin-failure.ts"
 import type { CommandChoices } from "@ivin/plugin-api/ui"
+import { handles } from "../rules/command.ts"
 import { commandHandlersAtom, commandsAtom } from "./commands.ts"
 
 export const notifyCommandFailure = ({ message, retry }: CommandFailure): void =>
@@ -11,7 +12,7 @@ export const notifyCommandFailure = ({ message, retry }: CommandFailure): void =
 // False when no handler runs the command, so the key can keep its default action.
 export const runCommand = (registry: AtomRegistry.AtomRegistry, commandId: string): boolean => {
   // The last handler registered wins: a component mounted later takes over the command.
-  const handler = registry.get(commandHandlersAtom).findLast((h) => h.commandId === commandId)
+  const handler = registry.get(commandHandlersAtom).findLast(handles(commandId))
   if (handler === undefined) return false
   settle(registry, commandId, handler.pluginId, handler.run)
   return true
@@ -52,8 +53,15 @@ export const addCommandHandler = (
   run: () => unknown,
   pluginId: string | null,
   choices?: () => CommandChoices | null,
+  when?: () => boolean,
 ): (() => void) => {
-  const handler = { commandId, run, pluginId, ...(choices !== undefined && { choices }) }
+  const handler = {
+    commandId,
+    run,
+    pluginId,
+    ...(choices !== undefined && { choices }),
+    ...(when !== undefined && { when }),
+  }
   registry.set(commandHandlersAtom, [...registry.get(commandHandlersAtom), handler])
   return () =>
     registry.set(

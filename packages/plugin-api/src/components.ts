@@ -830,6 +830,8 @@ export interface RunOptionsMenuProps {
 
 export interface MessageFieldHandle {
   readonly focus: () => void
+  // Whether the focused field's caret is on its first or last line as drawn, wrapped lines counting.
+  readonly caretOnLine: (line: "first" | "last") => boolean
   // Whether the target is inside this field's text.
   readonly holds: (target: EventTarget | null) => boolean
 }

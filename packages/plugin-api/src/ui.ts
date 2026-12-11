@@ -576,6 +576,7 @@ export const useRenameSession = (session: Session) => useHost().useRenameSession
 export const useSessionLocation = (session: Session) => useHost().useSessionLocation(session)
 export const useDraft = (sessionId: string) => useHost().useDraft(sessionId)
 export const useSendMessage = (sessionId: string) => useHost().useSendMessage(sessionId)
+export const useRecallMessage = (sessionId: string) => useHost().useRecallMessage(sessionId)
 export const useTakeUnreadMessages = (sessionId: string) =>
   useHost().useTakeUnreadMessages(sessionId)
 export const useInterruptSession = (sessionId: string) => useHost().useInterruptSession(sessionId)
@@ -583,8 +584,11 @@ export const useSendNow = (sessionId: string) => useHost().useSendNow(sessionId)
 export const useWithdrawMessage = (sessionId: string) => useHost().useWithdrawMessage(sessionId)
 export const useOfferedRunOptions = (sessionId: string) => useHost().useOfferedRunOptions(sessionId)
 export const useSetRunOptions = (sessionId: string) => useHost().useSetRunOptions(sessionId)
-export const useCommandHandler = (commandId: string, run: () => void, enabled?: boolean) =>
-  useHost().useCommandHandler(commandId, run, enabled)
+export const useCommandHandler = (
+  commandId: string,
+  run: () => void,
+  enabled?: boolean | (() => boolean),
+) => useHost().useCommandHandler(commandId, run, enabled)
 export const useKeyHint = (title: string, commandId: string) =>
   useHost().useKeyHint(title, commandId)
 export const useListFolder = () => useHost().useListFolder()

@@ -22,6 +22,7 @@ import {
   useKeyHint,
   useOfferedRunOptions,
   useSendMessage,
+  useRecallMessage,
   useSendNow,
   useWithdrawMessage,
   useTakeUnreadMessages,
@@ -153,24 +154,31 @@ function Composer({ sessionId }: { sessionId: string }) {
   }
 
   useCommandHandler("composer.send", submit)
+  const { recall, recalling, failure: recallFailure } = useRecallMessage(sessionId)
+  useCommandHandler(
+    "composer.previousMessage",
+    () => recall("older"),
+    () => field.current?.caretOnLine("first") === true,
+  )
+  useCommandHandler(
+    "composer.nextMessage",
+    () => recall("newer"),
+    () => recalling && field.current?.caretOnLine("last") === true,
+  )
   const sendHint = useKeyHint("Send", "composer.send")
   const interruptHint = useKeyHint("Interrupt", "session.interrupt")
 
   const isEmptyComposer = (target: EventTarget | null) =>
     text === "" && field.current?.holds(target) === true
 
-  const shown: ErrorMessageProps | null = failure
-    ? failure
-    : refusal !== null
-      ? { message: refusal }
-      : optionsFailure
-        ? {
-            message: optionsFailure.text,
-            ...(optionsFailure.retryable && {
-              onRetry: () => changeRunOptions(optionsFailure.options),
-            }),
-          }
-        : null
+  const optionsError: ErrorMessageProps | null = optionsFailure && {
+    message: optionsFailure.text,
+    ...(optionsFailure.retryable && {
+      onRetry: () => changeRunOptions(optionsFailure.options),
+    }),
+  }
+  const shown: ErrorMessageProps | null =
+    failure ?? recallFailure ?? (refusal !== null ? { message: refusal } : optionsError)
   const alert = shown && <ErrorMessage {...shown} />
   const status = <Slot slot="composer.status" props={{ sessionId }} />
   const location = session && <SessionLocationPicker session={session} />

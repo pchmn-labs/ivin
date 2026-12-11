@@ -2125,6 +2125,25 @@ export const makeFakeServer = (
       ),
     "transcript.listUserMessages": ({ sessionId }: { sessionId: string }) =>
       Effect.sync(() => messageMarks([], itemsOf(sessionId))),
+    "transcript.listSentMessages": ({ projectPath }: { projectPath: string }) =>
+      Effect.sync(() =>
+        [...sessions.values()]
+          .filter((session) => session.projectPath === projectPath)
+          .flatMap((session) =>
+            itemsOf(session.id).flatMap((item, index) =>
+              item.type === "message" && item.role === "user"
+                ? [{ item, index, sessionId: session.id }]
+                : [],
+            ),
+          )
+          .sort((a, b) => b.item.at - a.item.at || b.index - a.index)
+          .map(({ item, sessionId }) => ({
+            id: item.id,
+            sessionId,
+            text: item.text,
+            images: item.images,
+          })),
+      ),
     "transcript.getImageSpace": (selection: ImageSelection) =>
       Effect.sync(() => spaceOf(selectedImages(selection))),
     "transcript.deleteImages": (selection: ImageSelection) =>
