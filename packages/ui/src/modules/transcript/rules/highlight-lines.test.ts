@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { lineBoxes, locateRange } from "./highlight-lines.ts"
+import { gapBetween, lineBoxes, locateRange } from "./highlight-lines.ts"
 
 test("a range whose offsets still hold its text keeps them", () => {
   expect(locateRange("run pnpm export now", { start: 4, end: 15, text: "pnpm export" })).toEqual({
@@ -26,7 +26,14 @@ test("rects of one line merge into one box of the line's height, centred on the 
     { left: 40, right: 40, top: 28, bottom: 48 },
   ])
   expect(boxes).toEqual([
-    { left: 10, top: 3, width: 80, height: 22 },
-    { left: 0, top: 27, width: 30, height: 22 },
+    { left: 10, top: 5, width: 80, height: 18 },
+    { left: 0, top: 29, width: 30, height: 18 },
   ])
+})
+
+test("the gap between two line boxes spans both lines' widths, and there is none when they touch", () => {
+  const above = { left: 20, top: 3, width: 200, height: 18 }
+  const below = { left: 0, top: 27, width: 60, height: 18 }
+  expect(gapBetween(above, below)).toEqual({ left: 0, top: 21, width: 220, height: 6 })
+  expect(gapBetween(above, { ...below, top: 21 })).toBeNull()
 })

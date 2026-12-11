@@ -14,8 +14,7 @@ interface Rect {
   readonly bottom: number
 }
 
-// Keep in step with message-decorations.css.
-export const LINE_BOX_HEIGHT = 22
+export const LINE_BOX_HEIGHT = 18
 
 // The range's offsets when its text is still there, else the nearest place its text is; null once it is gone.
 export const locateRange = (
@@ -51,4 +50,13 @@ export const lineBoxes = (rects: ReadonlyArray<Rect>, height = LINE_BOX_HEIGHT):
       width: line.right - line.left,
       height,
     }))
+}
+
+// The space between two consecutive line boxes of one range, so the pointer crossing it stays on the range.
+export const gapBetween = (above: Box, below: Box): Box | null => {
+  const top = above.top + above.height
+  if (below.top <= top) return null
+  const left = Math.min(above.left, below.left)
+  const right = Math.max(above.left + above.width, below.left + below.width)
+  return { left, top, width: right - left, height: below.top - top }
 }
