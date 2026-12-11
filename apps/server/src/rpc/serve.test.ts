@@ -23,6 +23,7 @@ test("closing a port ends the streams it opened", async () => {
       Stream.concat(Stream.never),
       Stream.ensuring(Effect.sync(() => (watchEnded = true))),
     ),
+    edit: () => Effect.void,
   })
   let receive: (data: unknown) => void = () => {}
   let close: () => void = () => {}
@@ -82,6 +83,7 @@ test("a handler that dies fails only its own request, and the connection's other
   const layerKeybindings = Layer.succeed(KeybindingsFile)({
     path: "/home/.ivin/keybindings.json",
     contents: Stream.make(null).pipe(Stream.concat(Stream.never)),
+    edit: () => Effect.void,
   })
   const layerBrokenSettings = Layer.succeed(SettingsFile)({
     path: "/home/.ivin/settings.json",

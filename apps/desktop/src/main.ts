@@ -26,6 +26,7 @@ import {
   MOVE_DATABASE_ASIDE,
   LAUNCH_SETTLED,
   OPEN_SETTINGS_FILE,
+  OPEN_KEYBINDINGS_FILE,
   PICK_FOLDER,
   PICK_IMAGE,
   PLUGIN_ACTIVITY,
@@ -471,12 +472,13 @@ app.on("quit", () => {
   })
 })
 
-ipcMain.handle(OPEN_SETTINGS_FILE, async () => {
-  const file = join(ivinHome, "settings.json")
+// Null once opened, else why not.
+const openIvinFile = async (name: string, empty: string): Promise<string | null> => {
+  const file = join(ivinHome, name)
   try {
     await mkdir(ivinHome, { recursive: true, mode: 0o700 })
-    // The system has nothing to open until a setting is first changed.
-    await writeFile(file, "{}\n", { flag: "wx" }).catch((error: NodeJS.ErrnoException) => {
+    // The system has nothing to open until the file is first changed.
+    await writeFile(file, empty, { flag: "wx" }).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== "EEXIST") throw error
     })
   } catch (error) {
@@ -484,7 +486,10 @@ ipcMain.handle(OPEN_SETTINGS_FILE, async () => {
   }
   const failure = await shell.openPath(file)
   return failure === "" ? null : `could not open ${file}: ${failure}`
-})
+}
+
+ipcMain.handle(OPEN_SETTINGS_FILE, () => openIvinFile("settings.json", "{}\n"))
+ipcMain.handle(OPEN_KEYBINDINGS_FILE, () => openIvinFile("keybindings.json", "[]\n"))
 
 // Null when `path` is an absolute path to an existing file, or to a folder when `folders` is set.
 const fileProblem = async (path: unknown, folders = false): Promise<string | null> => {

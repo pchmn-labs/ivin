@@ -21,6 +21,7 @@ const sectionIcons: Record<string, IconName> = {
   appearance: "palette",
   files: "files",
   views: "layout",
+  keybindings: "keyboard",
   storage: "hard-drives",
   updates: "restore",
   commandLine: "terminal",

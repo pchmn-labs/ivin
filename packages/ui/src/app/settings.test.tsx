@@ -596,6 +596,7 @@ test("the sections are listed in an App group, then a Plugins group", async () =
     "Appearance",
     "Files",
     "Views",
+    "Keybindings",
     "Storage",
     "Updates",
     "Command line",

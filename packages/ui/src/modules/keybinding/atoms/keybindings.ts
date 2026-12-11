@@ -2,6 +2,8 @@ import type { Keybinding } from "@ivin/contracts/keybinding"
 import { Effect, Stream } from "effect"
 import { Atom, AsyncResult } from "effect/reactivity"
 import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { commandsAtom } from "../../command/atoms/commands.ts"
+import { commandRows } from "../rules/keybindings-section.ts"
 import { resolveKeybindings, unreadableKeys } from "../rules/resolve-keybindings.ts"
 import { GO_TO_TAB_NUMBERS, goToTabCommand } from "../../tab/rules/tab-to-select.ts"
 
@@ -116,10 +118,14 @@ export const userKeybindingsAtom = serverRuntime
   )
   .pipe(Atom.keepAlive)
 
-const userKeybindingsValueAtom = Atom.readable((get) => {
+export const userKeybindingsValueAtom = Atom.readable((get) => {
   const result = get(userKeybindingsAtom)
   return AsyncResult.isSuccess(result) ? result.value : { keybindings: [], problem: null }
 })
+
+export const userKeybindingsLoadedAtom = Atom.readable((get) =>
+  AsyncResult.isSuccess(get(userKeybindingsAtom)),
+)
 
 export const keybindingsFileProblemAtom = Atom.readable(
   (get) => get(userKeybindingsValueAtom).problem,
@@ -139,4 +145,15 @@ export const keybindingsOf = Atom.family((mac: boolean) =>
     for (const conflict of conflicts) console.warn("keybinding replaces a default one", conflict)
     return keybindings
   }),
+)
+
+export const commandRowsOf = Atom.family((mac: boolean) =>
+  Atom.readable((get) =>
+    commandRows({
+      commands: get(commandsAtom),
+      defaults: get(defaultKeybindingsAtom),
+      user: get(userKeybindingsValueAtom).keybindings,
+      platform: { mac },
+    }),
+  ),
 )

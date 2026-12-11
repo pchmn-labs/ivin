@@ -23,6 +23,33 @@ export const UserKeybindings = Schema.Struct({
 })
 export type UserKeybindings = typeof UserKeybindings.Type
 
+// An entry is found by its key, command and area as the file spells them; one already gone is left alone.
+export const KeybindingEdit = Schema.Union([
+  Schema.TaggedStruct("add", { keybinding: Keybinding }),
+  Schema.TaggedStruct("remove", { keybinding: Keybinding }),
+  Schema.TaggedStruct("replace", { keybinding: Keybinding, with: Keybinding }),
+  Schema.TaggedStruct("reset", { command: Schema.String }),
+])
+export type KeybindingEdit = typeof KeybindingEdit.Type
+
+export class KeybindingsFileInvalid extends Schema.TaggedError<KeybindingsFileInvalid>()(
+  "KeybindingsFileInvalid",
+  {
+    path: Schema.String,
+    reason: KeybindingsFileProblem.fields.reason,
+    entry: KeybindingsFileProblem.fields.entry,
+  },
+) {}
+
+export class KeybindingsFileUnavailable extends Schema.TaggedError<KeybindingsFileUnavailable>()(
+  "KeybindingsFileUnavailable",
+  { path: Schema.String, action: Schema.Literals(["read", "write"]) },
+) {}
+
 export const KeybindingRpcs = RpcGroup.make(
   Rpc.make("keybinding.watch", { success: UserKeybindings, stream: true }),
+  Rpc.make("keybinding.edit", {
+    payload: { edits: Schema.Array(KeybindingEdit) },
+    error: Schema.Union([KeybindingsFileInvalid, KeybindingsFileUnavailable]),
+  }),
 )
