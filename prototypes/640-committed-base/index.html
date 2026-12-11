@@ -124,6 +124,14 @@ button { font: inherit; color: inherit; }
 .compare .head { font: 11px var(--iv-font-mono); color: var(--iv-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 40px; flex: 0 100 auto; }
 .compare .lead { flex: none; }
 
+.stack { display: flex; flex-direction: column; padding: 0 4px 6px 20px; min-width: 0; }
+.stack-head { height: 18px; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.stack-head .dot { width: 7px; height: 7px; margin-left: 0; flex: none; border-radius: 50%; border: 1.2px solid var(--iv-text-faint); }
+.stack-head .head { font: 11px var(--iv-font-mono); color: var(--iv-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stack-base { display: flex; align-items: flex-end; min-width: 0; margin-top: -4px; }
+.stack-base .elbow { flex: none; color: var(--iv-text-faint); margin-bottom: -1px; }
+.stack-base .ghost-trigger { margin-left: 2px; flex: 0 1 auto; max-width: none; }
+
 /* Menu */
 .menu { position: fixed; z-index: 50; width: 320px; border: 1px solid var(--iv-border-strong); border-radius: 10px; background: var(--iv-bg-raised); box-shadow: var(--iv-shadow-overlay); display: flex; flex-direction: column; animation: pop 150ms var(--iv-ease-out); }
 @keyframes pop { from { opacity: 0; transform: scale(0.97); } }
@@ -184,6 +192,7 @@ button { font: inherit; color: inherit; }
   <button class="proto-picker-item" data-active aria-current="true">Since</button>
   <button class="proto-picker-item">Sentence</button>
   <button class="proto-picker-item">Compare</button>
+  <button class="proto-picker-item">Stacked</button>
 </nav>
 
 <script>
@@ -287,7 +296,23 @@ function vCompare() {
   return `${viewAll}${uncommittedGroup()}${committed}`;
 }
 
-const variants = [vSince, vSentence, vCompare];
+/* 4 — Stacked: the branch on one line, its base under it, an arrow going from the first to the second. */
+function vStacked() {
+  const { base, missing } = resolved();
+  const files = committedFor(base);
+  setCount(UNCOMMITTED.length + files.length);
+  const elbow = '<svg class="elbow" width="14" height="22" viewBox="0 0 14 22" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 1v12.5a3 3 0 0 0 3 3H12"/><path d="M9.5 14l2.5 2.5-2.5 2.5"/></svg>';
+  const pair = `<div class="stack" title="${why(missing)}">
+      <div class="stack-head"><span class="dot"></span><span class="head">feat/onboarding-steps</span></div>
+      <div class="stack-base">${elbow}${trig(base, missing)}</div>
+    </div>`;
+  const committed = files.length > 0
+    ? `<div class="group">${heading("Committed", files.length)}${pair}${missing ? missingNote(missing, base) : ""}${files.map(row).join("")}</div>`
+    : `<div class="group">${heading("Committed", 0)}${pair}<div class="empty" style="padding-left:20px">The branch has no commit of its own.</div>${missing ? missingNote(missing, base) : ""}</div>`;
+  return `${viewAll}${uncommittedGroup()}${committed}`;
+}
+
+const variants = [vSince, vSentence, vCompare, vStacked];
 let current = 0;
 
 /* Menu, shared by the three: Automatic, origin's branches, local branches. */
