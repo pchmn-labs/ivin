@@ -117,9 +117,8 @@ export type ChangeListing =
       readonly gitMessage: string | null
     }
 
-// `base`: the branch compared with; the changes are its commits' since. `automatic`: the base when
-// the user picks none, the target branch of `pullRequest` (its URL) or else origin's default
-// branch. `replaced`: the base that one stood in for, and why.
+// `automatic`: the base when the user picks none, with the URL of the pull request it comes from.
+// `replaced`: the base that `base` stands in for.
 export type CommittedChangeListing =
   | Exclude<ChangeListing, { kind: "listed" }>
   | {

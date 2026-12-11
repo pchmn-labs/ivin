@@ -131,7 +131,7 @@ export class Git extends Context.Service<
       candidates: ReadonlyArray<string>,
     ) => Effect.Effect<string | null>
     // Each remote's URL once, none outside a repository.
-    readonly remoteUrls: (folder: string) => Effect.Effect<ReadonlyArray<string>>
+    readonly originUrls: (folder: string) => Effect.Effect<ReadonlyArray<string>>
     // False on a branch with no commit yet.
     readonly hasCommit: (folder: string) => Effect.Effect<boolean>
     // Null when HEAD and `target` share no commit.

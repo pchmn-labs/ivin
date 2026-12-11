@@ -563,13 +563,13 @@ const methods: Untrusted = {
         return candidates.find((candidate) => refs.has(candidate)) ?? null
       }),
     ),
-  remoteUrls: (folder) =>
+  originUrls: (folder) =>
     orNull(git(folder, ["remote", "-v"])).pipe(
       Effect.map((out) => [
         ...new Set(
           (out ?? "").split("\n").flatMap((line) => {
-            const url = line.split(/\s+/)[1]
-            return url === undefined || url === "" ? [] : [url]
+            const [name, url] = line.split(/\s+/)
+            return name !== "origin" || url === undefined || url === "" ? [] : [url]
           }),
         ),
       ]),

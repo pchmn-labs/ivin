@@ -66,7 +66,7 @@ export function ChangesOf({ session, onScreen }: { session: Session; onScreen: O
   )
 
   // A session with no change at all keeps its one sentence, unless the base needs a word.
-  const grouped =
+  const committedGroupShown =
     listed !== null &&
     (changes.length > 0 ||
       committedChanges.length > 0 ||
@@ -118,7 +118,7 @@ export function ChangesOf({ session, onScreen }: { session: Session; onScreen: O
           },
         ]
       : []),
-    ...(listed !== null && grouped
+    ...(listed !== null && committedGroupShown
       ? [
           {
             id: COMMITTED,
@@ -167,7 +167,7 @@ export function ChangesOf({ session, onScreen }: { session: Session; onScreen: O
     case "failed":
       return <ListingFailure listing={listing} retry={retry} />
     case "listed": {
-      const empty = emptyMessages(changes.length, committed.listing, grouped)
+      const empty = emptyMessages(changes.length, committed.listing, committedGroupShown)
       return (
         <Stack direction="column" gap={3}>
           {openFailure !== null && (

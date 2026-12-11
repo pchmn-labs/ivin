@@ -1,14 +1,22 @@
+import type { CommittedChangeList } from "@ivin/contracts/file"
+
 const ORIGIN = "origin/"
 
-type Listed = {
-  readonly base: string
-  readonly automatic: { readonly base: string | null; readonly pullRequest?: string }
-  readonly replaced?: { readonly base: string; readonly reason: "missing" | "unrelated" }
-}
-
-export const isLocalBase = (base: string) => !base.startsWith(ORIGIN)
+type Listed = Pick<
+  Extract<CommittedChangeList, { kind: "listed" }>,
+  "base" | "automatic" | "replaced"
+>
 
 // Several repositories' bases come joined by " and ".
+export const isLocalBase = (base: string) =>
+  base.split(" and ").every((name) => !name.startsWith(ORIGIN))
+
+// The pull request's target the clone lacks, when the automatic base stands in for it.
+export const missingTarget = ({ replaced }: Listed, picked: string | null) =>
+  replaced !== undefined && replaced.base !== picked && replaced.reason === "missing"
+    ? replaced.base
+    : null
+
 export const shownBase = (base: string) =>
   base
     .split(" and ")

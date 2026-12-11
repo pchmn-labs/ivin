@@ -23,23 +23,25 @@ export interface EmptyMessages {
   readonly committed: string | null
 }
 
-// `grouped`: the committed group shows, which says by itself what the branch compares with.
 export const emptyMessages = (
   uncommitted: number,
   committed: CommittedChangeListing,
-  grouped: boolean,
+  committedGroupShown: boolean,
 ): EmptyMessages => {
   if (uncommitted > 0)
-    return { uncommitted: null, committed: grouped ? null : committedMessage(committed) }
+    return {
+      uncommitted: null,
+      committed: committedGroupShown ? null : committedMessage(committed),
+    }
   // Waiting for the commits keeps a sentence from being swapped for another as they arrive.
   if (committed.kind === "loading") return { uncommitted: null, committed: null }
-  if (committed.kind === "listed" && !grouped)
+  if (committed.kind === "listed" && !committedGroupShown)
     return {
       uncommitted: `No changes since ${committed.base}. What the agent changes shows up here.`,
       committed: null,
     }
   return {
     uncommitted: "No uncommitted changes. What the agent changes shows up here.",
-    committed: grouped ? null : committedMessage(committed),
+    committed: committedGroupShown ? null : committedMessage(committed),
   }
 }

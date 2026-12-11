@@ -81,6 +81,11 @@
   min-width: var(--iv-space-2);
 }
 
+/* Room for the button that goes back to the automatic base. */
+.iv-committed-base__grow[data-reset] {
+  min-width: calc(var(--iv-control-sm) + var(--iv-space-1));
+}
+
 .iv-committed-base__arrow {
   position: absolute;
   top: 18px;

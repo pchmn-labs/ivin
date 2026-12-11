@@ -15,6 +15,7 @@ import { baseBranchesOf } from "../atoms/list-base-branches.ts"
 import {
   automaticLabel,
   isLocalBase,
+  missingTarget,
   pullRequestNumber,
   replacedMessage,
   shownBase,
@@ -36,6 +37,8 @@ export function CommittedBase({ session, listing }: CommittedBaseProps) {
   const number = pullRequestNumber(automatic.pullRequest)
   const base = shownBase(listing.base)
   const warning = replacedMessage(listing, picked)
+  const missing = missingTarget(listing, picked)
+  const fromPullRequest = picked === null && number !== null && missing === null
   const branch = (value: string, label: string): ComposerMenuItem<string | null> => ({
     value,
     key: value,
@@ -53,7 +56,7 @@ export function CommittedBase({ session, listing }: CommittedBaseProps) {
           <span className="iv-committed-base__name" data-head title={session.branch ?? undefined}>
             {session.branch ?? "HEAD"}
           </span>
-          {picked === null && number !== null && (
+          {fromPullRequest && (
             <span className="iv-committed-base__why">
               <Icon name="git-pull-request" size={12} />#{number}
             </span>
@@ -71,7 +74,9 @@ export function CommittedBase({ session, listing }: CommittedBaseProps) {
                   value: null,
                   key: "automatic",
                   label: automaticName,
-                  ...(automatic.base !== null && { hint: shownBase(automatic.base) }),
+                  ...(missing !== null
+                    ? { hint: `${shownBase(missing)} · not in this clone` }
+                    : automatic.base !== null && { hint: shownBase(automatic.base) }),
                   checked: picked === null,
                   testId: "base-row",
                 },
@@ -104,11 +109,11 @@ export function CommittedBase({ session, listing }: CommittedBaseProps) {
               title={`The committed changes are those since the branch left ${listing.base}`}
             >
               <span className="iv-committed-base__name">{base}</span>
-              {picked === null && number === null && (
+              {picked === null && !fromPullRequest && (
                 <span className="iv-committed-base__why">default</span>
               )}
               {isLocalBase(listing.base) && <span className="iv-committed-base__why">local</span>}
-              <span className="iv-committed-base__grow" />
+              <span className="iv-committed-base__grow" data-reset={picked !== null || undefined} />
               <Icon name="chevron-down" size={12} />
             </button>
           }

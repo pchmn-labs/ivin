@@ -163,9 +163,8 @@ export const ReplacedBase = Schema.Struct({
 })
 export type ReplacedBase = typeof ReplacedBase.Type
 
-// `base`: the branch compared with; the changes are those of the commits since its merge base, the
-// uncommitted ones left out. `automatic`: the base when none is asked for, the target branch of
-// `pullRequest` or else `origin/<default branch>`. `replaced`: the base that one stood in for.
+// `automatic`: the base when none is asked for, with the URL of the pull request it comes from.
+// `replaced`: the base that `base` stands in for.
 export const CommittedChangeList = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("listed"),
@@ -373,9 +372,8 @@ export const FileRpcs = RpcGroup.make(
       GitFailed,
     ]),
   }),
-  // What the commits of the session's branch changed since its merge base with `base`, sorted by
-  // path, with paths as in `file.listChanges`. No `base`: the target branch of the branch's pull
-  // request, else `origin/<default branch>`.
+  // What the branch's commits changed since its merge base with `base` (`origin/<name>`, or a
+  // local branch's name), sorted by path, with paths as in `file.listChanges`.
   Rpc.make("file.listCommittedChanges", {
     payload: { sessionId: Schema.String, base: Schema.optionalKey(Schema.String) },
     success: CommittedChangeList,

@@ -347,6 +347,7 @@ test("a base the clone lacks is named, with the branch that stands in, even when
   server.committedChanges.set(project, {
     kind: "listed",
     base: "origin/main",
+    automatic: { base: "origin/main", pullRequest: "https://github.com/acme/shop/pull/642" },
     replaced: { base: "origin/feat/below", reason: "missing" },
     changes: [],
   })
@@ -357,6 +358,10 @@ test("a base the clone lacks is named, with the branch that stands in, even when
       "feat/below, the pull request's target, is not in this clone. Comparing with main.",
     )
   await expect.element(page.getByText("This branch has no commit of its own.")).toBeVisible()
+  await baseField().click()
+  await expect
+    .element(page.getByRole("option", { name: /^PR #642 target/ }))
+    .toMatchTextContent(/feat\/below · not in this clone/)
 })
 
 test("a click on a committed change opens what the commits changed, apart from its uncommitted diff", async () => {

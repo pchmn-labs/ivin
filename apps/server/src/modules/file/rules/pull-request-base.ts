@@ -34,14 +34,14 @@ const repositoryOfPullRequest = (url: string): string | null => {
 
 const isOpen = (pr: PullRequest) => pr.state === "open" || pr.state === "draft"
 
-// The pull request from `branch` and the branch it merges into, as `origin/<name>`; an open one
-// first.
+// The pull request from `branch` into origin's repository, with its target as `origin/<name>`; an
+// open one first.
 export const pullRequestBase = (
   pullRequests: ReadonlyArray<PullRequest>,
   branch: string,
-  remotes: ReadonlyArray<string>,
+  originUrls: ReadonlyArray<string>,
 ): { readonly base: string; readonly url: string } | null => {
-  const repositories = new Set(remotes.map(repositoryOfRemote))
+  const repositories = new Set(originUrls.map(repositoryOfRemote))
   const fromBranch = pullRequests.filter(
     (pr) =>
       pr.head === branch &&

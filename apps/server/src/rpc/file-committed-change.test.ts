@@ -136,12 +136,12 @@ test("lists the branches to compare with, origin's without its name, then the lo
     await callIn(repo.project, (client, sessionId) =>
       client["file.listBaseBranches"]({ sessionId }),
     ),
-  ).toEqual({ origin: ["below", "main"], local: ["above", "feature", "main"] })
+  ).toEqual({ origin: ["main", "below"], local: ["above", "feature", "main"] })
 })
 
 test("compares with the target branch of the branch's pull request, unless another base is asked for", async () => {
   stack()
-  git(repo.project, "remote", "add", "github", "git@github.com:acme/app.git")
+  git(repo.project, "remote", "set-url", "origin", "git@github.com:acme/app.git")
   const listed = await withServer((client) =>
     Effect.gen(function* () {
       const { id: sessionId } = yield* client["session.create"]({ projectPath: repo.project })
