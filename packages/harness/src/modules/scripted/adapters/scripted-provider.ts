@@ -183,7 +183,7 @@ export const layerScripted = (
               providerSessionId: input.providerSessionId ?? `scripted-${sessionId}`,
             })
           let paused: readonly ScriptedElement[] | null = null
-          // Between a scripted running status and its idle one; a turn with no status never opens.
+          // Between a scripted running status or compaction start and the idle status; a turn with neither never opens.
           let open = false
           const waiting: string[] = []
           const readWaiting = Effect.suspend(() =>
@@ -218,6 +218,7 @@ export const layerScripted = (
             }
             return Queue.offer(queue, element).pipe(
               Effect.andThen(() => {
+                if (element.type === "compaction_started") open = true
                 if (element.type !== "status") return Effect.void
                 if (element.status === "running") open = true
                 return element.status === "idle" ? turnEnded : Effect.void

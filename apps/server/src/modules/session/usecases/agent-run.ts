@@ -310,6 +310,11 @@ const buildRun = (
             Effect.provideContext(context),
           )
       }
+      // A compaction can open a turn with no running status, and the agent queues what it is sent meanwhile.
+      if (output.type === "compaction_started" && !busy) {
+        turn += 1
+        busy = true
+      }
       if (output.type === "status") {
         if (output.status === "running" && !busy) turn += 1
         busy = output.status === "running"
