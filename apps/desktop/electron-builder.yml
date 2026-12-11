@@ -59,6 +59,7 @@ mac:
   target:
     - target: dir
       arch: arm64
+  # With no signature, macOS calls a downloaded app damaged; an ad hoc one gets Open Anyway.
   identity: "-"
   # Hardened runtime would reject the Electron frameworks under an ad-hoc signature; only notarisation needs it.
   hardenedRuntime: false

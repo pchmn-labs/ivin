@@ -10,5 +10,6 @@ Once a session has no tab, its images are re-encoded as WebP when that is smalle
 - **The files with no row**: rejected because nothing would keep two images of a session from taking the same number.
 - **Compressing when a session is archived, or right after sending**: rejected because users rarely archive, and the session in use would show degraded images.
 - **Rewriting the events with the compressed type**: rejected because events record what was sent and are never rewritten.
-- **`sharp` for the encoding**: rejected because it is a native module to ship per platform; the encoding runs on WebAssembly codecs in a worker instead.
+- **`sharp` for the encoding**: rejected because it is a native module to ship per platform; the encoding runs on WebAssembly codecs in a worker instead, since a large screenshot takes most of a second and the server answers every RPC on one thread.
+- **Electron's `nativeImage`**: rejected because it encodes no WebP and does not exist in the server's utility process.
 - **Deleting old images after a retention period**: rejected because an image would disappear without the user asking.

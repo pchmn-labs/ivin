@@ -32,7 +32,7 @@ Ask each round of a grilling session through the `interactive-form` skill, unles
 
 ### Writing
 
-Tickets, pull requests, ADRs, docs and questions use plain words and the glossary's terms: no metaphors, no terms of your own, each thing said once. A title names the concrete thing and what changes about it.
+Tickets, pull requests, ADRs, docs and questions use plain words and the glossary's terms: no metaphors, no terms of your own, each thing said once. A title names the concrete thing and what changes about it, so a reader new to the project understands it without opening it.
 
 ### Branching
 
@@ -40,9 +40,9 @@ One branch per ticket, `<type>/<issue-number>-<slug>` (`<type>/<slug>` without a
 
 ### Pull requests
 
-One PR per ticket, against `main`, titled as a conventional commit, since a squash merge takes the title, with a body that follows `.github/pull_request_template.md` when the repo has one. Run the `code-review` skill on the branch before opening it.
+One PR per ticket, against `main`, titled as a conventional commit, since a squash merge takes the title, with a body that follows `.github/pull_request_template.md` when the repo has one. Run the `code-review` skill on the branch before opening it, and fix each finding or say in the PR why it stays.
 
-Everything written to the tracker, the code, the commits and the docs are in English.
+Everything written to the tracker, the code, the commits and the docs is in English.
 
 ### Review and end-to-end tests
 
@@ -56,4 +56,4 @@ CodeRabbit reviews only when asked: comment `@coderabbitai review` once the PR i
 
 ### Code comments
 
-A comment says what the code cannot (a constraint, a gotcha, a why), in English, on the line it protects, in one line by default. Nothing already in an ADR, the glossary, the schema or a test name is repeated in one. Declarative config (YAML, JSON, TOML) gets none, unless it hides a coupling with another file.
+A comment says what the code cannot (a constraint, a gotcha, a why), in English, on the line it protects, in one line by default, two at most. The reason for a design choice goes in an ADR, not a comment. Nothing already in an ADR, the glossary, the schema or a test name is repeated in one. Declarative config (YAML, JSON, TOML) gets none, unless it hides a coupling with another file, a setting left out on purpose, or a dependency on something outside the file. When in doubt, delete.

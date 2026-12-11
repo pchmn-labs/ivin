@@ -6,6 +6,7 @@ ivin uses the tsgo the project has installed, found from the file's folder up to
 
 ## Considered options
 
+- **The MonoCode fork's own hover, signature help and go to definition**: not ported, since `lsp-client` now has them; its built-in features are used as they are.
 - **A built-in plugin**: rejected for now. The plugin API has no long-lived process with stdio, no channel between a plugin's two halves, and shares too little of CodeMirror for a plugin's `lsp-client` to work with the host editor.
 - **No help when the project has no tsgo**: the first version of this decision, rejected later because a worktree without `pnpm install` had no help at all, and TypeScript 7's false errors on a TypeScript 5 project are better shown with a notice than hidden.
 - **The `tsgo` on `PATH`**: rejected because its version is the user's accident, and it is a second place to look.

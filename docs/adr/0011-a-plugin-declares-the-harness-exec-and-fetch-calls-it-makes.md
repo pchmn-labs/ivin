@@ -10,10 +10,11 @@ A plugin can change how agents are spawned, run a program and reach a host throu
 }
 ```
 
-The check sits where the call crosses into the server or the plugin host, so a UI half cannot skip it. The permissions limit `ctx` only: a server half is Node code and can reach the file system and the network without it. ivin says so in the trust prompt, and never words a permission as a limit on the plugin's code.
+The check sits where the call crosses into the server or the plugin host, so a UI half cannot skip it. The permissions limit `ctx` only: a server half is Node code and can reach the file system and the network without it. ivin says so in the trust prompt, and never words a permission as a limit on the plugin's code. `ctx.commands.run` calls another plugin's command, which runs with that plugin's permissions.
 
 ## Considered options
 
 - **`fs` and server-side `net` permissions**: rejected because a server half reaches both without `ctx`, so a permission would promise a limit nothing enforces.
 - **A process per plugin under Node's permission model**: rejected because it multiplies processes and memory for a limit that still leaves `child_process` behind a flag.
+- **Naming the permission `net`**: rejected because it reads as raw sockets; it covers `ctx.fetch` and hosts only.
 - **Refusing `node:` imports at compile time**: rejected because a dependency can reach the same modules, and a dynamic import evades a check on names.

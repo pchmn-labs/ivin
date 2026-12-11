@@ -1,6 +1,6 @@
 # Issue tracker: GitHub
 
-Issues live on GitHub, handled with the `gh` CLI. A new issue gets its state and category labels (`docs/agents/triage-labels.md`), and its body follows `.github/ISSUE_TEMPLATE/ticket.md`.
+Issues live on GitHub, handled with the `gh` CLI. A new issue gets its state and category labels (`docs/agents/triage-labels.md`), and its body follows `.github/ISSUE_TEMPLATE/ticket.md`. Pass a multi-line body with `--body-file -` and a quoted heredoc: in zsh, backticks inside `--body "..."` run as commands.
 
 What `gh` does not make obvious:
 

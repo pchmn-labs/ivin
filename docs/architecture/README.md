@@ -61,7 +61,7 @@ Transcript events are written to SQLite as they stream, never re-read from the p
 
 ## Performance and memory
 
-- **Transcripts are paged, not loaded.** The renderer holds a window of pages around the viewport. Sent images are files, not database rows ([ADR-0005](../adr/0005-sent-images-are-files-served-to-the-window-by-the-desktop-app.md)).
+- **Transcripts are paged, not loaded.** The renderer holds a window of pages around the viewport. Sent images are files beside the database, with a row each that keeps their session and number ([ADR-0005](../adr/0005-sent-images-are-files-served-to-the-window-by-the-desktop-app.md)).
 - **Atoms die with their readers.** No `keepAlive` by default. The exception is the transcript of a session with an open tab, so switching tabs is instant; off screen and left at its end, it keeps only its last page.
 - **Stopping an agent stops its process group**, so the shells and dev servers it started stop too.
 - **Everything long-lived is scoped** to an Effect `Scope` or the plugin's `ctx`.
@@ -69,7 +69,7 @@ Transcript events are written to SQLite as they stream, never re-read from the p
 - **Stored rows are checked.** Every row read from SQLite is decoded with its contract schema, and a row that no longer matches is left out or shown with the bad fields empty: a request never fails on one bad row.
 - **SQLite** runs in WAL with `synchronous = NORMAL`: a power cut can lose the last commits, never corrupt the file.
 - **Polling** goes through one scheduler (`ctx.poll` for plugins), deduplicated per key and paused while the window is hidden.
-- **Lazy loading.** A plugin's heavy code is loaded with `import()` when its slot first renders; the file view, diff view, settings and CodeMirror's languages load on first use.
+- **Lazy loading.** A plugin's heavy code is loaded with `import()` when its slot first renders; the file view, diff view, settings, the terminal's xterm.js and CodeMirror's languages load on first use.
 
 ## Plugin system
 
