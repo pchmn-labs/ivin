@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import type { FakeServer } from "../core/fake-server-client.ts"
-import { makeShopServer, mountApp } from "./test-app.tsx"
+import { makeShopServer, mountApp, terminalReady } from "./test-app.tsx"
 
 // Drawn on the DOM, so the tests can read the rows.
 vi.mock("@xterm/addon-webgl", () => ({
@@ -20,21 +20,8 @@ const makeServer = () => {
 
 const mount = (server: FakeServer) => mountApp(server, { height: 800 })
 const card = () => page.getByRole("region", { name: "Open files" })
-const ready = async () => {
-  await expect.element(page.getByTestId("composer-status")).toBeInTheDocument()
-  // The plugin is active once its button is drawn.
-  await expect
-    .element(page.getByRole("button", { name: "Terminal", exact: true }).first())
-    .toBeVisible()
-  // A view opens only for a session of the project's list, which the sidebar shows.
-  await expect
-    .element(
-      page.getByRole("region", { name: "Sessions" }).getByRole("button", { name: /Checkout flow/ }),
-    )
-    .toBeVisible()
-}
 const newTerminal = async () => {
-  await ready()
+  await terminalReady()
   await userEvent.keyboard("{Control>}`{/Control}")
 }
 const typeInTerminal = (text: string) => userEvent.keyboard(text)
@@ -188,7 +175,7 @@ test("find opens on the find key while the terminal has the focus, and Escape cl
 test("the terminal button of the chat's right column opens a terminal for the session, and stays with one open", async () => {
   const server = makeServer()
   await mount(server)
-  await ready()
+  await terminalReady()
   await page
     .getByRole("toolbar", { name: "Session actions" })
     .getByRole("button", { name: "Terminal", exact: true })

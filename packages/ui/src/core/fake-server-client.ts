@@ -40,7 +40,12 @@ import {
   type TextSearchProgress,
   type TextSearchQuery,
 } from "@ivin/contracts/file"
-import type { UserKeybindings } from "@ivin/contracts/keybinding"
+import {
+  type Keybinding,
+  type KeybindingEdit,
+  KeybindingsFileInvalid,
+  type UserKeybindings,
+} from "@ivin/contracts/keybinding"
 import type { ErrorReport } from "@ivin/contracts/log"
 import {
   CommandNotFound,
@@ -901,6 +906,38 @@ export const makeFakeServer = (
           changes: state.changes.map((change) => ({ ...change, seen: true })),
         })),
       ),
+    "keybinding.edit": ({ edits }: { edits: ReadonlyArray<KeybindingEdit> }) =>
+      userKeybindings.problem !== null
+        ? Effect.fail(
+            new KeybindingsFileInvalid({
+              path: "~/.ivin/keybindings.json",
+              ...userKeybindings.problem,
+            }),
+          )
+        : Effect.sync(() => {
+            const same = (a: Keybinding, b: Keybinding) =>
+              a.key === b.key && a.command === b.command && a.when === b.when
+            const keybindings = edits.reduce<ReadonlyArray<Keybinding>>((list, edit) => {
+              switch (edit._tag) {
+                case "add":
+                  return [...list, edit.keybinding]
+                case "remove": {
+                  const index = list.findIndex((entry) => same(entry, edit.keybinding))
+                  return index === -1 ? list : list.toSpliced(index, 1)
+                }
+                case "replace": {
+                  const index = list.findIndex((entry) => same(entry, edit.keybinding))
+                  return index === -1 ? [...list, edit.with] : list.with(index, edit.with)
+                }
+                case "reset":
+                  return list.filter(
+                    ({ command }) => command !== edit.command && command !== `-${edit.command}`,
+                  )
+              }
+            }, userKeybindings.keybindings)
+            userKeybindings = { keybindings, problem: null }
+            Effect.runSync(PubSub.publish(keybindingChanges, userKeybindings))
+          }),
     "keybinding.watch": () =>
       Stream.unwrap(
         Effect.map(PubSub.subscribe(keybindingChanges), (subscription) =>
@@ -1112,6 +1149,7 @@ export const makeFakeServer = (
           relaunchFailure: null,
           pendingMessages: [],
           unreadMessages: [],
+          promptSuggestion: null,
           backgroundTasks: [],
           title: "New session",
           status: "idle",
@@ -1202,6 +1240,13 @@ export const makeFakeServer = (
       }),
     "session.interrupt": ({ sessionId }: { sessionId: string }) =>
       Effect.sync(() => {
+        const waiting = sessions.get(sessionId)!
+        if (waiting.pendingMessages.length > 0)
+          return saveSession({
+            ...waiting,
+            pendingMessages: [],
+            unreadMessages: [...waiting.unreadMessages, ...waiting.pendingMessages],
+          })
         const items = itemsOf(sessionId)
         publish({
           id: `interruption-${nextId++}`,
@@ -1320,6 +1365,7 @@ export const makeFakeServer = (
               ...session,
               pendingMessages: [...session.pendingMessages, unsent],
               unreadMessages: [],
+              promptSuggestion: null,
               backgroundTasks: [],
             })
           }
@@ -1355,6 +1401,7 @@ export const makeFakeServer = (
             workingFolderDeleted: false,
             relaunchFailure: null,
             unreadMessages: [],
+            promptSuggestion: null,
             backgroundTasks: [],
             status: "working",
             title: isFirstMessage ? input.text : session.title,
@@ -2134,6 +2181,25 @@ export const makeFakeServer = (
       ),
     "transcript.listUserMessages": ({ sessionId }: { sessionId: string }) =>
       Effect.sync(() => messageMarks([], itemsOf(sessionId))),
+    "transcript.listSentMessages": ({ projectPath }: { projectPath: string }) =>
+      Effect.sync(() =>
+        [...sessions.values()]
+          .filter((session) => session.projectPath === projectPath)
+          .flatMap((session) =>
+            itemsOf(session.id).flatMap((item, index) =>
+              item.type === "message" && item.role === "user"
+                ? [{ item, index, sessionId: session.id }]
+                : [],
+            ),
+          )
+          .sort((a, b) => b.item.at - a.item.at || b.index - a.index)
+          .map(({ item, sessionId }) => ({
+            id: item.id,
+            sessionId,
+            text: item.text,
+            images: item.images,
+          })),
+      ),
     "transcript.getImageSpace": (selection: ImageSelection) =>
       Effect.sync(() => spaceOf(selectedImages(selection))),
     "transcript.deleteImages": (selection: ImageSelection) =>

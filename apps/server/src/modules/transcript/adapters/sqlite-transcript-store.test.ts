@@ -172,3 +172,36 @@ test("a session with 30k tool calls finds its running items and a task's steps t
   expect(plans.length).toBeGreaterThan(0)
   expect(plans.filter((plan) => plan.startsWith("SCAN"))).toEqual([])
 })
+
+test("a project's last user messages are found through indexes, without reading other projects' events", () => {
+  const db = new DatabaseSync(":memory:")
+  Effect.runSync(runMigrations(db))
+  const plans: string[] = []
+  const recording = new Proxy(db, {
+    get: (target, key) =>
+      key === "prepare"
+        ? (sql: string) => {
+            if (/project_path = \?/.test(sql))
+              for (const row of db
+                .prepare(`EXPLAIN QUERY PLAN ${sql}`)
+                .all(...(sql.includes("LIMIT ?") ? ["/p", 200] : ["/p"])))
+                plans.push(String((row as { detail: string }).detail))
+            return target.prepare(sql)
+          }
+        : Reflect.get(target, key).bind(target),
+  })
+  Effect.runSync(
+    Effect.gen(function* () {
+      yield* (yield* TranscriptStore).lastUserMessages("/p", 200)
+    }).pipe(
+      Effect.provide(
+        layerSqliteTranscriptStore.pipe(Layer.provide(Layer.succeed(Database)(recording))),
+      ),
+    ),
+  )
+
+  expect(plans.length).toBeGreaterThan(0)
+  expect(
+    plans.filter((plan) => /^SCAN (e|transcript_events|images|s|sessions)\b/.test(plan)),
+  ).toEqual([])
+})

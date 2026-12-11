@@ -24,12 +24,12 @@
   --iv-git-ignored: color-mix(in srgb, var(--iv-text-faint) 70%, transparent);
 
   /* Opaque, so a diff's gutter keeps its line's colour while the lines scroll sideways under it. */
-  --iv-diff-added: color-mix(in srgb, var(--iv-git-added) 10%, var(--iv-bg-card));
-  --iv-diff-deleted: color-mix(in srgb, var(--iv-git-deleted) 10%, var(--iv-bg-card));
-  --iv-diff-added-line: color-mix(in srgb, var(--iv-git-added) 10%, transparent);
-  --iv-diff-deleted-line: color-mix(in srgb, var(--iv-git-deleted) 10%, transparent);
-  --iv-diff-added-change: color-mix(in srgb, var(--iv-git-added) 22%, transparent);
-  --iv-diff-deleted-change: color-mix(in srgb, var(--iv-git-deleted) 22%, transparent);
+  --iv-diff-added: color-mix(in srgb, var(--iv-git-added) 18%, var(--iv-bg-card));
+  --iv-diff-deleted: color-mix(in srgb, var(--iv-git-deleted) 18%, var(--iv-bg-card));
+  --iv-diff-added-line: color-mix(in srgb, var(--iv-git-added) 18%, transparent);
+  --iv-diff-deleted-line: color-mix(in srgb, var(--iv-git-deleted) 18%, transparent);
+  --iv-diff-added-change: color-mix(in srgb, var(--iv-git-added) 30%, transparent);
+  --iv-diff-deleted-change: color-mix(in srgb, var(--iv-git-deleted) 30%, transparent);
 
   --iv-font-sans:
     -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", sans-serif;
@@ -110,6 +110,8 @@
   --iv-list-head-height: 36px;
   --iv-shadow-raised: 0 1px 2px color-mix(in srgb, black 12%, transparent);
   --iv-content-width: 928px;
+  --iv-cut-fade: 40px;
+  --iv-cut-fade-short: 16px;
 
   --iv-opacity-disabled: 0.45;
 

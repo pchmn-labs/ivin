@@ -309,7 +309,9 @@ export default function CompletionSheetList({
                   <span className="iv-completion-sheet__note">{item.note}</span>
                 )}
                 {item.tag === undefined ? null : (
-                  <span className="iv-completion-sheet__tag">{item.tag}</span>
+                  <span className="iv-completion-sheet__tag">
+                    <span className="iv-completion-sheet__tag-text">{item.tag}</span>
+                  </span>
                 )}
                 {item.updatedAt === undefined ? null : (
                   <span className="iv-completion-sheet__note">

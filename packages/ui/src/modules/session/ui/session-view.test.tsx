@@ -679,7 +679,7 @@ test("Edit on a message sent while the agent works takes it out of the sheet and
   expect(server.sessions.get("s1")?.pendingMessages.map((m) => m.text)).toEqual(["and the config"])
 })
 
-test("unread messages come back after a draft the user typed in the meantime, and a message of images alone still shows in the sheet", async () => {
+test("unread messages come back before a draft the user typed in the meantime, and a message of images alone still shows in the sheet", async () => {
   const server = await mountSession("working")
   const pending = [
     { id: "p1", text: "also check the logs", images: [] },
@@ -697,5 +697,5 @@ test("unread messages come back after a draft the user typed in the meantime, an
   })
   server.setStatus("s1", "idle")
 
-  await vi.waitFor(() => expect(composerText()).toBe("one more thing\n\nalso check the logs"))
+  await vi.waitFor(() => expect(composerText()).toBe("also check the logs\n\none more thing"))
 })

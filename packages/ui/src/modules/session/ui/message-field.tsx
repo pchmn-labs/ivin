@@ -29,16 +29,24 @@ import { ImagePreview } from "../../transcript/ui/image-preview.tsx"
 import { readImageFile } from "../adapters/read-image-file.ts"
 import { completionContributionsAtom } from "../../plugin/atoms/contributions.ts"
 import { openSessionsAtom } from "../atoms/open-sessions.ts"
+import { recallOf } from "../atoms/recall-message.ts"
+import { isRecalled } from "../rules/recall.ts"
 import { useRepositoryFolders } from "../hooks/use-repository-folders.ts"
 import { chosenWordEnd, completionWord, pickedText, wordKey } from "../rules/completion-word.ts"
-import { draftImages, draftPastes, nextImageNumber } from "../rules/draft.ts"
+import { base64Bytes, draftImages, draftPastes, nextImageNumber } from "../rules/draft.ts"
 import { DEFAULT_MAX_IMAGE_BYTES, HARNESSES } from "../rules/harnesses.ts"
 import { type ImageRefusal, imageRefusal, refusalMessage } from "../rules/image-refusal.ts"
 import { DraftImages } from "./draft-images.tsx"
 import { DraftPastes } from "./draft-pastes.tsx"
 import { WorkingComets } from "./working-comets.tsx"
 import { useOpenPastedText } from "../../transcript/ui/pasted-text.tsx"
-import { type MessageEditorHandle, MessageEditor, carriesFiles } from "./message-editor.tsx"
+import {
+  type MessageEditorHandle,
+  type MessagePiece,
+  type PastedPart,
+  MessageEditor,
+  carriesFiles,
+} from "./message-editor.tsx"
 import "./message-field.css"
 
 // Images still being read, per session; module-level so a read outlives the composer it began in.
@@ -69,6 +77,7 @@ function MessageFieldWithSources({
   onRefusal,
   label,
   placeholder,
+  suggestion = null,
   footer,
   working = false,
   completion: completionProp,
@@ -87,6 +96,10 @@ function MessageFieldWithSources({
   const harness = session && HARNESSES[session.harness]
   // The session list may not have loaded yet: a 0 limit would refuse every image.
   const maxImageBytes = harness?.maxImageBytes ?? DEFAULT_MAX_IMAGE_BYTES
+
+  const recall = useAtomValue(recallOf(sessionId))
+  // Stepping back, the caret starts on the first line, so the next ↑ steps back again.
+  const recalledOlder = isRecalled(recall, draft) && recall?.direction === "older"
 
   const listId = useId()
   const [caret, setCaret] = useState<number | null>(null)
@@ -155,9 +168,24 @@ function MessageFieldWithSources({
     editor.current?.replaceAroundCaret(caret - word.start, word.end - caret, text)
   }
 
+  const shownSuggestion =
+    suggestion !== null && draft.text === "" && draft.images.length === 0 ? suggestion : null
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!open || event.nativeEvent.isComposing) return
+    if (event.nativeEvent.isComposing) return
     const plain = !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey
+    if (shownSuggestion !== null && plain && (event.key === "Tab" || event.key === "ArrowRight")) {
+      event.preventDefault()
+      editor.current?.replaceAroundCaret(0, 0, shownSuggestion)
+      const element = surface.current
+      if (!element) return
+      element.removeAttribute("data-accepted")
+      // Reading the layout restarts the animation when the attribute comes back.
+      void element.offsetWidth
+      element.setAttribute("data-accepted", "")
+      return
+    }
+    if (!open) return
     if (event.key === "Escape") {
       event.preventDefault()
       setDismissed(shownWord)
@@ -177,6 +205,7 @@ function MessageFieldWithSources({
 
   useImperativeHandle(ref, () => ({
     focus: () => editor.current?.focus(),
+    caretOnLine: (line) => editor.current?.caretOnLine(line) ?? false,
     holds: (target) =>
       target instanceof Element &&
       surface.current?.contains(target) === true &&
@@ -221,6 +250,42 @@ function MessageFieldWithSources({
       images: [...current.images, ...added],
     }))
     handle?.insertImages(added, at)
+  }
+
+  const pasteMessage = (parts: ReadonlyArray<PastedPart>, at: Range | null) => {
+    const handle = editor.current
+    if (!handle) return
+    const reading = readsInFlight.get(sessionId) ?? { count: 0, highest: 0 }
+    let number = nextImageNumber(Math.max(session?.lastImageNumber ?? 0, reading.highest), draft)
+    const refused: Array<ImageRefusal> = []
+    const added: Array<DraftImage> = []
+    const pieces = parts.flatMap((part): Array<MessagePiece> => {
+      if (part.type !== "image") return [part]
+      const problem = imageRefusal(
+        { name: "A pasted image", type: part.mediaType, size: base64Bytes(part.base64) },
+        maxImageBytes,
+      )
+      if (problem) {
+        refused.push(problem)
+        return []
+      }
+      const image: DraftImage = {
+        id: crypto.randomUUID(),
+        number: number++,
+        mediaType: part.mediaType,
+        base64: part.base64,
+        name: "Pasted image",
+      }
+      added.push(image)
+      return [{ type: "image", image }]
+    })
+    onRefusal(
+      refused.length === 0
+        ? null
+        : refusalMessage(refused, harness?.name ?? "the agent", maxImageBytes),
+    )
+    onDraftChange((current) => ({ ...current, images: [...current.images, ...added] }))
+    handle.insertMessage(pieces, at)
   }
 
   const openDraftImage = (imageId: string) => openViewer({ sessionId, images: "draft", imageId })
@@ -280,8 +345,12 @@ function MessageFieldWithSources({
       />
       <MessageEditor
         ref={editor}
+        fillCaret={recalledOlder ? "start" : "end"}
         label={label}
-        placeholder={placeholder}
+        placeholder={shownSuggestion ?? placeholder}
+        {...(shownSuggestion !== null && {
+          placeholderView: <PromptSuggestion key={shownSuggestion} text={shownSuggestion} />,
+        })}
         value={draft.text}
         images={draft.images}
         hotImageId={hoveredImage}
@@ -292,6 +361,7 @@ function MessageFieldWithSources({
         onHoverAgentCommand={setAgentCommandAnchor}
         onChange={(next) => onDraftChange((current) => ({ ...current, text: next }))}
         onImageFiles={(files, at) => void addImageFiles(files, at)}
+        onPasteMessage={pasteMessage}
         onOpenImage={openDraftImage}
         onCaret={setCaret}
         onKeyDown={onKeyDown}
@@ -326,6 +396,19 @@ function MessageFieldWithSources({
       {footer}
       <WorkingComets working={working} />
     </div>
+  )
+}
+
+function PromptSuggestion({ text }: { readonly text: string }) {
+  return (
+    <span className="iv-prompt-suggestion">
+      {text.split(" ").map((word, index) => (
+        <span key={index} className="iv-prompt-suggestion__word">
+          {word}{" "}
+        </span>
+      ))}
+      <kbd className="iv-prompt-suggestion__key">Tab</kbd>
+    </span>
   )
 }
 

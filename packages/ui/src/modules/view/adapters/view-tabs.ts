@@ -1,3 +1,5 @@
+import type { ViewPlacement } from "@ivin/plugin-api/ui"
+
 // Frames mark themselves `data-view-frame` with their placement; a view's tab, or the dialog's title, `data-view-tab` with its key.
 // A `page` frame's tab is in the tab bar, outside it: the frame names it with `data-view-key`.
 
@@ -21,7 +23,8 @@ const frameInFocus = (): HTMLElement | undefined => {
   )
 }
 
-export const openMoveMenu = () => {
+// The tab or title of the view that "Move view to" moves.
+const moveOpener = (): HTMLElement | undefined => {
   const frame = frameInFocus()
   const opener =
     frame?.querySelector<HTMLElement>('[data-view-tab][aria-selected="true"]') ??
@@ -31,7 +34,32 @@ export const openMoveMenu = () => {
         frame?.dataset["viewKey"] !== undefined &&
         tab.dataset["viewTab"] === frame.dataset["viewKey"],
     )
-  if (opener == null || !opener.hasAttribute("data-movable")) return
+  return opener != null && opener.hasAttribute("data-movable") ? opener : undefined
+}
+
+export interface ViewMoves {
+  readonly from: ViewPlacement
+  readonly targets: ReadonlyArray<ViewPlacement>
+  readonly move: (to: ViewPlacement) => void
+}
+
+const movesByView = new Map<string, ViewMoves>()
+
+export const registerViewMoves = (key: string, moves: ViewMoves): (() => void) => {
+  movesByView.set(key, moves)
+  return () => {
+    if (movesByView.get(key) === moves) movesByView.delete(key)
+  }
+}
+
+export const movesOfFocusedView = (): ViewMoves | undefined => {
+  const key = moveOpener()?.dataset["viewTab"]
+  return key === undefined ? undefined : movesByView.get(key)
+}
+
+export const openMoveMenu = () => {
+  const opener = moveOpener()
+  if (opener === undefined) return
   opener.focus()
   // The dialog's title is a menu button; a tab opens its menu on a right click.
   if (opener.getAttribute("aria-haspopup") === "menu") {

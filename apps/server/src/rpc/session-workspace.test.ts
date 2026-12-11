@@ -130,7 +130,9 @@ test("the first message creates one worktree per repository on one branch, the c
   expect(git(join(folder, "app-2"), "branch", "--show-current")).toBe(branch)
   expect(git(join(folder, "app"), "rev-parse", "--git-common-dir")).toBe(join(apiApp, ".git"))
   expect(git(join(folder, "app-2"), "rev-parse", "--git-common-dir")).toBe(join(webApp, ".git"))
-  expect(starts.map((s) => [s.cwd, s.extraDirectories])).toEqual([[folder, [notes]]])
+  expect(starts.map((s) => [s.cwd, s.extraDirectories])).toEqual([
+    [folder, [join(folder, "app"), join(folder, "app-2"), notes]],
+  ])
 })
 
 test("each worktree of the working folder gets the ignored files its own project folder's .worktreeinclude lists", async () => {
@@ -523,9 +525,40 @@ test("the workspace's working folders are listed with their branch, and picking 
   }
   expect(readdirSync(join(worktrees, "ivin"))).toEqual([folderName(first.workingFolder)])
   expect(git(apiApp, "worktree", "list", "--porcelain").match(/^worktree /gm)).toHaveLength(2)
+  const inside = [join(first.workingFolder, "app"), join(first.workingFolder, "app-2"), notes]
   expect(starts.map((s) => [s.cwd, s.extraDirectories])).toEqual([
-    [first.workingFolder, [notes]],
-    [first.workingFolder, [notes]],
+    [first.workingFolder, inside],
+    [first.workingFolder, inside],
+  ])
+})
+
+test("a working folder of several repositories lists the agent commands with its worktrees as extra directories", async () => {
+  const asked: (readonly [string, readonly string[]])[] = []
+  const session = await withTestServer(
+    (client) =>
+      Effect.gen(function* () {
+        yield* openTrusted(client)
+        const created = yield* client["session.create"]({ projectPath: workspace })
+        const sent = yield* sendFirst(client, created.id, { kind: "new_worktree" })
+        yield* client["session.listAgentCommands"]({ sessionId: sent.id })
+        return sent
+      }),
+    {
+      db: newDatabase({ trusted: false }),
+      workingFolderRoot: worktrees,
+      turns: [[{ type: "status", status: "idle", raw: null }]],
+      scripted: {
+        listCommands: (cwd, extraDirectories) =>
+          Effect.sync(() => (asked.push([cwd, extraDirectories]), [])),
+      },
+    },
+  )
+
+  expect(asked).toEqual([
+    [
+      session.workingFolder,
+      [join(session.workingFolder, "app"), join(session.workingFolder, "app-2"), notes],
+    ],
   ])
 })
 

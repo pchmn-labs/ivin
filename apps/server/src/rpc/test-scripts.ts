@@ -13,6 +13,15 @@ export const said = (text: string): HarnessOutput => ({
 export const running: HarnessOutput = { type: "status", status: "running", raw: null }
 export const idle: HarnessOutput = { type: "status", status: "idle", raw: null }
 
+// Makes the turn too far along to drop, so an interrupt stops it.
+export const calledTool: HarnessOutput = {
+  type: "tool_call",
+  toolCallId: "t0",
+  name: "Bash",
+  input: { command: "ls" },
+  raw: null,
+}
+
 export const askedApproval: HarnessOutput = {
   type: "approval_request",
   requestId: "r1",

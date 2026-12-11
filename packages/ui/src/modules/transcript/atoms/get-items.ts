@@ -2,7 +2,7 @@ import { Effect, Stream } from "effect"
 import { Atom, AsyncResult, AtomRegistry } from "effect/reactivity"
 import type { TranscriptDelta, TranscriptItem } from "@ivin/contracts/transcript"
 import { makeFrameBatch } from "@ivin/state/frame-batch"
-import { makeEntityList, type EntityWriter } from "@ivin/state/entity-list"
+import { makeEntityList, type EntityList, type EntityWriter } from "@ivin/state/entity-list"
 import { strongFamily } from "@ivin/state/strong-family"
 import { foldDeltas } from "../rules/fold-deltas.ts"
 import { stableRows } from "../rules/stable-rows.ts"
@@ -37,7 +37,7 @@ export const transcriptOf = strongFamily((sessionId: string) => {
   // Kept alive: the feed writes it before anything reads it, and an unread node is dropped.
   const paging = Atom.keepAlive(Atom.make<Paging>(unloaded))
   const place = Atom.keepAlive(Atom.make<TranscriptPlace | null>(null))
-  const list = makeEntityList({
+  const list: EntityList<TranscriptItem> = makeEntityList({
     id: (item: TranscriptItem) => item.id,
     compare: (a, b) => a.position - b.position,
     feed: {
@@ -70,6 +70,13 @@ export const transcriptOf = strongFamily((sessionId: string) => {
               if (change.type === "upsert") {
                 dropDeltasOf([change.item])
                 return writer.upsert([change.item])
+              }
+              if (change.type === "truncate") {
+                deltas.drop((delta) => delta.position >= change.position)
+                const gone = registry
+                  .get(list.items)
+                  .filter((item) => item.position >= change.position)
+                return Effect.forEach(gone, (item) => writer.remove(item.id), { discard: true })
               }
               dropDeltasOf(change.page.items)
               return writer.upsert(change.page.items).pipe(

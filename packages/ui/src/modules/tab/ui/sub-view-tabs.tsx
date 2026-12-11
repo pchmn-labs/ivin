@@ -11,12 +11,21 @@ import {
   showInFolder,
 } from "../../file/adapters/show-in-folder.ts"
 import { absoluteFilePath, fileOpeningItems } from "../../file/rules/show-in-folder.ts"
+import { copyPathItems } from "../../file/rules/copy-path.ts"
+import { copyText } from "../../../shared/adapters/clipboard.ts"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
 import { tabMenu, useMoveTo } from "../../view/hooks/use-move-to.ts"
 import { useViewLook } from "../../view/hooks/use-view-look.tsx"
 import { openSubViewAtom } from "../atoms/open-sub-view.ts"
 import { closeScopeOf, type CloseScope } from "../rules/close-scope.ts"
-import { editedFileOf, folderOf, pathOf, sameSubView, subViewKey } from "../rules/sub-views.ts"
+import {
+  editedFileOf,
+  folderOf,
+  pathOf,
+  sameSubView,
+  shownFileOf,
+  subViewKey,
+} from "../rules/sub-views.ts"
 
 function SubViewTab({
   sessionId,
@@ -48,21 +57,36 @@ function SubViewTab({
     rename?.(name === "" ? null : name)
   }
   const file = editedFileOf(subView)
+  const folder = folderOf(subView) ?? workingFolder
   const runOnFile = (action: (path: string) => Promise<string | null>) => {
     if (file === null) return
-    void action(absoluteFilePath(folderOf(subView) ?? workingFolder, file)).then((problem) => {
+    void action(absoluteFilePath(folder, file)).then((problem) => {
       if (problem !== null) notify({ message: problem })
     })
   }
-  const fileItems =
-    file === null
+  const shownFile = shownFileOf(subView)
+  const copyItems =
+    shownFile === null
+      ? []
+      : copyPathItems(
+          folder,
+          shownFile,
+          (text) =>
+            void copyText(text).catch(() =>
+              notify({ message: "The path could not be copied to the clipboard." }),
+            ),
+        )
+  const fileItems = [
+    ...copyItems,
+    ...(file === null
       ? []
       : fileOpeningItems(
           desktopPlatform(),
           file,
           () => runOnFile(openWithDefaultApp),
           () => runOnFile(showInFolder),
-        )
+        )),
+  ]
   return (
     <ContextMenu items={tabMenu(moveTo, () => void onClose(), startRename, onCloseMany, fileItems)}>
       <Tab

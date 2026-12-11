@@ -119,6 +119,7 @@ const cssForbidden: Case[] = [
     "a variable as the fallback of a token",
     `.a {\n  width: var(--iv-card-width, var(--width));\n}\n`,
   ],
+  [`${ui}/modules/session/ui/a.css`, "an ellipsis", `.a {\n  text-overflow: ellipsis;\n}\n`],
   [
     `${ui}/core/theme/tokens.css`,
     "a variable of its own",
@@ -134,6 +135,11 @@ const cssAllowed: Case[] = [
     `.a {\n  background: color-mix(in srgb, var(--iv-accent) 8%, transparent);\n}\n`,
   ],
   [`${ui}/modules/session/ui/a.css`, "transparent", `.a {\n  background: transparent;\n}\n`],
+  [
+    `${ui}/modules/session/ui/a.css`,
+    "a cut line that fades out",
+    `.a {\n  animation: iv-cut-fade-end linear both;\n  animation-timeline: scroll(self inline);\n}\n`,
+  ],
   [`${ui}/modules/session/ui/a.css`, "currentColor", `.a {\n  fill: currentColor;\n}\n`],
   [
     `${ui}/core/components/menu/menu.css`,

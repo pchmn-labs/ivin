@@ -67,8 +67,16 @@ A user message that the agent reads while idle, and everything the agent does in
 One sentence the agent writes in a turn's work and the tool calls that follow it, up to its next sentence. A steer heads a step too, with the agent's next sentence under it. In a running turn, the last sentence heads a step before it has any calls.
 
 **Steer**:
-A user message the agent reads while a turn runs, when a tool call ends: it joins that turn instead of starting one. A message sent while the agent works is **pending** until the agent reads it. If the turn ends first, the message starts the next turn instead; if the user stops the turn, it goes back to the composer unread.
+A user message the agent reads while a turn runs, when a tool call ends: it joins that turn instead of starting one. A message sent while the agent works is **pending** until the agent reads it. If the turn ends first, the message starts the next turn instead; if the user interrupts while it is pending, it goes back to the composer unread and the turn goes on.
 _Avoid_: queued message, interjection
+
+**Dropped turn**:
+A turn the user interrupts before the agent has called any tool. It leaves the transcript and the agent's conversation, and its message goes back to the composer, as if it had never been sent.
+_Avoid_: rewind, undo, cancelled turn
+
+**Prompt suggestion**:
+The message the agent predicts the user will send next, offered in the empty composer once a turn ends. The user takes it with Tab or →; it goes away when a message is sent or a turn starts. The harness makes it; the user turns it off in ivin's settings or in the harness's own.
+_Avoid_: ghost text, autocomplete
 
 **Approval**:
 An agent's request to run a tool that the user allows or denies, together with that decision. It is open until decided, and the session waits meanwhile. When its turn or run ends first, it stays unanswered.

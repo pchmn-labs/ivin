@@ -81,10 +81,10 @@
   flex: none;
   max-width: 70%;
   overflow: hidden;
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
 }
 
-/* Cut at its start, so the folder nearest the file stays. */
 .iv-text-search-results__folder {
   flex: 1;
   min-width: 0;
@@ -92,9 +92,8 @@
   color: var(--iv-text-faint);
   font-family: var(--iv-font-mono);
   font-size: var(--iv-text-xs);
-  text-overflow: ellipsis;
-  direction: rtl;
-  text-align: left;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
 }
 
 .iv-text-search-results__count {
@@ -140,8 +139,14 @@
   min-width: 0;
   overflow: hidden;
   color: var(--iv-text);
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
   white-space: pre;
+}
+
+.iv-text-search-results__text[data-from-middle] {
+  mask-image: linear-gradient(to right, transparent, var(--iv-bg) var(--iv-cut-fade-short));
+  animation-name: iv-cut-fade-both;
 }
 
 .iv-text-search-results__match {

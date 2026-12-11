@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { createServer, type Server } from "node:http"
 import type { AddressInfo } from "node:net"
 import { join } from "node:path"
-import { makeTempDir, packagedExecutable, packagedLaunch } from "./launch-app.ts"
+import { appVersion, makeTempDir, packagedExecutable, packagedLaunch } from "./launch-app.ts"
 import { startSession } from "./session-helpers.ts"
 
 test.skip(
@@ -13,7 +13,7 @@ test.skip(
   "an update replaces a macOS arm64 app bundle",
 )
 
-const NEW_VERSION = "0.0.1"
+const NEW_VERSION = `${Number(appVersion.split(".")[0]) + 1}.0.0`
 const ZIP = `ivin-${NEW_VERSION}-arm64.zip`
 
 interface FakeRelease {
@@ -35,20 +35,22 @@ const releaseServer = async (): Promise<FakeRelease> => {
   const zip = readFileSync(zipFile)
   const requests: string[] = []
   let base = ""
+  const release = () => ({
+    tag_name: `v${NEW_VERSION}`,
+    body: "- a newer ivin",
+    html_url: `${base}/page`,
+    assets: [
+      { name: "manifest.json", browser_download_url: `${base}/manifest.json` },
+      { name: ZIP, browser_download_url: `${base}/${ZIP}` },
+    ],
+  })
   const server: Server = createServer((request, response) => {
     requests.push(request.url ?? "")
-    if (request.url === "/releases/latest") {
-      response.end(
-        JSON.stringify({
-          tag_name: `v${NEW_VERSION}`,
-          body: "- a newer ivin",
-          html_url: `${base}/page`,
-          assets: [
-            { name: "manifest.json", browser_download_url: `${base}/manifest.json` },
-            { name: ZIP, browser_download_url: `${base}/${ZIP}` },
-          ],
-        }),
-      )
+    // An installed beta reads the list of releases, a stable version the latest one.
+    if (request.url === "/releases") {
+      response.end(JSON.stringify([release()]))
+    } else if (request.url === "/releases/latest") {
+      response.end(JSON.stringify(release()))
     } else if (request.url === "/manifest.json") {
       response.end(
         JSON.stringify({
@@ -146,7 +148,7 @@ test("with the automatic check off, no request leaves the app until Check for up
     await expect(page.getByRole("button", { name: "Restart to update" })).toBeVisible({
       timeout: 30_000,
     })
-    expect(release.requests).toContain("/releases/latest")
+    expect(release.requests).toContain("/manifest.json")
   } finally {
     release.close()
     await app.close()

@@ -43,3 +43,9 @@ test("Check for updates stays quiet when it found an update, as the sidebar show
 
   await expect.element(page.getByText(/up to date/)).not.toBeInTheDocument()
 })
+
+test("Check for updates says when this build does not update itself", async () => {
+  await check({ kind: "unavailable", current: "0.3.2" })
+
+  await expect.element(page.getByText("This build of ivin does not update itself.")).toBeVisible()
+})

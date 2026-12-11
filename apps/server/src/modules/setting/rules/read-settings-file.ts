@@ -134,6 +134,12 @@ const read = (text: string | null, defaults: Settings): Settings => {
         "stopWhenIdleMinutes",
         defaults.agents.stopWhenIdleMinutes,
       ),
+      promptSuggestions: booleanOf(
+        file,
+        "agents",
+        "promptSuggestions",
+        defaults.agents.promptSuggestions,
+      ),
     },
     updates: {
       automaticCheck: booleanOf(file, "updates", "automaticCheck", defaults.updates.automaticCheck),

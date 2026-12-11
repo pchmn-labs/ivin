@@ -1,0 +1,80 @@
+import type { Json, Session } from "@ivin/plugin-api/server"
+import { GhError } from "../rules/gh-failure.ts"
+import {
+  batches,
+  prStatusJson,
+  prStatusQuery,
+  readPrStatuses,
+  STATUS_BATCH,
+} from "../rules/reference-statuses.ts"
+import { gh } from "./gh.ts"
+import { readReferenceList, REFERENCES_FOR, repositoriesOf } from "./list-references.ts"
+import { fresh, type GithubState } from "./state.ts"
+
+// A batch that fails leaves the others' statuses, uncached.
+const readStatuses = async (
+  github: GithubState,
+  session: Session,
+  repo: string,
+  numbers: ReadonlyArray<number>,
+) => {
+  const [owner, name] = repo.split("/")
+  const read = await Promise.allSettled(
+    batches(numbers, STATUS_BATCH).map(async (batch) =>
+      readPrStatuses(
+        await gh(
+          github,
+          [
+            "api",
+            "graphql",
+            "-f",
+            `query=${prStatusQuery(batch)}`,
+            "-f",
+            `owner=${owner}`,
+            "-f",
+            `name=${name}`,
+          ],
+          session,
+        ),
+      ),
+    ),
+  )
+  const value = read.flatMap((batch) => (batch.status === "fulfilled" ? batch.value : []))
+  if (read.every((batch) => batch.status === "fulfilled")) {
+    github.statuses.set(repo, { value, at: Date.now() })
+  }
+  return value
+}
+
+const statusesIn = async (github: GithubState, session: Session, repo: string) => {
+  const hit = fresh(github.statuses, repo, REFERENCES_FOR)
+  if (hit !== undefined) return hit
+  try {
+    const open = await readReferenceList(github, session, repo, "pr", "open")
+    return await readStatuses(
+      github,
+      session,
+      repo,
+      open.map((pr) => pr.number),
+    )
+  } catch (error) {
+    if (!(error instanceof GhError)) throw error
+    return []
+  }
+}
+
+// The status of each open pull request of the repositories, for the composer's `#`.
+export const readReferenceStatuses = async (github: GithubState, args: Json) => {
+  const repositories = await repositoriesOf(github, args)
+  const read = await Promise.all(
+    repositories.map(async (entry) =>
+      "repo" in entry
+        ? (await statusesIn(github, entry.session, entry.repo)).map((status) => ({
+            repository: entry.repo,
+            ...(prStatusJson(status) as Record<string, Json>),
+          }))
+        : [],
+    ),
+  )
+  return { statuses: read.flat() }
+}

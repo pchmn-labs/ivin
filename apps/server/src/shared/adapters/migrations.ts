@@ -401,6 +401,18 @@ export const migrations: readonly Migration[] = [
       finished_at INTEGER NOT NULL
     )`,
   },
+  {
+    version: 35,
+    sql: "ALTER TABLE sessions ADD COLUMN prompt_suggestion TEXT",
+  },
+  {
+    version: 36,
+    sql: "ALTER TABLE sessions ADD COLUMN dropped_turn TEXT",
+  },
+  {
+    version: 37,
+    sql: "CREATE INDEX user_messages_by_session ON transcript_events (session_id, at) WHERE type = 'user_message'",
+  },
 ]
 
 const inTransaction = <A, E>(db: DatabaseSync, body: Effect.Effect<A, E>) =>

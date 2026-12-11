@@ -67,8 +67,11 @@
 }
 
 .iv-pick-working-folder__chip-label {
+  --iv-cut-fade: var(--iv-cut-fade-short);
+
   overflow: hidden;
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
   white-space: nowrap;
 }
 

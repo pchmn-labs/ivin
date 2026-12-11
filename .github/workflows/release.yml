@@ -57,6 +57,10 @@ jobs:
       - if: steps.check.outputs.release == 'true'
         run: |
           ditto -c -k --keepParent apps/desktop/release/mac-arm64/ivin.app "ivin-$VERSION-arm64.zip"
+          mkdir -m 755 dmg
+          ditto apps/desktop/release/mac-arm64/ivin.app dmg/ivin.app
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname ivin -srcfolder dmg -format ULFO "ivin-$VERSION-arm64.dmg"
           node tools/release/main.ts manifest "$VERSION" "ivin-$VERSION-arm64.zip" manifest.json
           node tools/release/main.ts notes notes.md
       - if: steps.check.outputs.release == 'true'
@@ -76,5 +80,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CHANNEL: ${{ inputs.channel }}
         run: |
-          gh release create "v$VERSION" "ivin-$VERSION-arm64.zip" manifest.json --title "v$VERSION" --notes-file notes.md \
+          gh release create "v$VERSION" "ivin-$VERSION-arm64.zip" "ivin-$VERSION-arm64.dmg" manifest.json --title "v$VERSION" --notes-file notes.md \
             $([ "$CHANNEL" = beta ] && echo --prerelease)

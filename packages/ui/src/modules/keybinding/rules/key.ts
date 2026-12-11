@@ -83,6 +83,16 @@ export const normalizeKey = (text: string, platform: Platform): string | null =>
   return chord === null ? null : serialize(chord)
 }
 
+// The physical key also names a pressed key whose character the modifiers or the layout change.
+const physicalKey = (event: PressedKey): string | null => {
+  const match = /^(?:Key([A-Z])|Digit(\d))$/.exec(event.code)
+  if (match === null) return null
+  // Option changes the character typed on macOS.
+  if (event.altKey) return (match[1] ?? match[2]!).toLowerCase()
+  // A French layout types digits with Shift, so ⌘ with the 1 key reports "&".
+  return match[2] !== undefined && (event.metaKey || event.ctrlKey) ? match[2] : null
+}
+
 // The written forms a pressed key can match.
 export const eventKeys = (event: PressedKey): ReadonlyArray<string> => {
   const pressed = {
@@ -95,13 +105,11 @@ export const eventKeys = (event: PressedKey): ReadonlyArray<string> => {
   // The layout may need Shift or Option to type a symbol, so the symbol alone names it.
   const symbol = /^[^\p{L}\p{N}]$/u.test(event.key)
   const typed = symbol ? { ...pressed, shift: false, alt: false } : pressed
-  // Option changes the character typed on macOS, so the physical key names it too.
-  const physical = event.altKey ? /^(?:Key([A-Z])|Digit(\d))$/.exec(event.code) : null
+  const physical = physicalKey(event)
   const forms = [serialize(typed)]
   // ⌘ makes macOS report the unshifted symbol, so "mod+shift+;" names ⇧⌘; as pressed.
   if (symbol && (event.shiftKey || event.altKey)) forms.push(serialize(pressed))
-  if (physical)
-    forms.push(serialize({ ...pressed, key: (physical[1] ?? physical[2]!).toLowerCase() }))
+  if (physical !== null) forms.push(serialize({ ...pressed, key: physical }))
   return forms
 }
 

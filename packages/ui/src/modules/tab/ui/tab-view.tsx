@@ -1,7 +1,7 @@
-import { useAtomValue } from "@effect/atom-react"
+import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import { sameSubView, subViewKey, type SubView } from "@ivin/contracts/tab"
 import { Atom } from "effect/reactivity"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { Button } from "../../../core/components/button/button.tsx"
 import { NotificationViewport } from "../../../core/components/notification/notification.tsx"
 import { Stack } from "../../../core/components/stack/stack.tsx"
@@ -11,6 +11,13 @@ import { sessionsOf } from "../../session/atoms/list-sessions.ts"
 import { HARNESSES } from "../../session/rules/harnesses.ts"
 import { SessionView } from "../../session/ui/session-view.tsx"
 import { subViewsOf } from "../atoms/list-sub-views.ts"
+import { selectSessionTabAtom } from "../atoms/select-session-tab.ts"
+import { useCommandHandler } from "../../command/hooks/use-command-handler.ts"
+import {
+  caretAtEnd,
+  firstMatch,
+  focusWhenShown,
+} from "../../../shared/adapters/focus-when-shown.ts"
 import { tabsOf } from "../atoms/list-tabs.ts"
 import { useMoveToCommand } from "../../view/hooks/use-move-to-command.ts"
 import { SubViewCard } from "./sub-view-card.tsx"
@@ -19,6 +26,12 @@ import { useClosePage } from "../hooks/use-close-page.ts"
 import "./tab-view.css"
 
 const noSubViews = Atom.make(null)
+
+// The message field, else what a composer without one offers, such as a working folder to pick.
+const COMPOSER_TARGETS = [
+  '.iv-composer [contenteditable="true"]',
+  '.iv-composer input, .iv-composer button, .iv-composer [tabindex="0"]',
+]
 
 function SessionTab({ projectPath, sessionId }: { projectPath: string; sessionId: string }) {
   const session = useAtomValue(sessionsOf(projectPath).item(sessionId))
@@ -30,6 +43,12 @@ function SessionTab({ projectPath, sessionId }: { projectPath: string; sessionId
   const onSession = fullWidth && subViews.sessionTabSelected
   const chatHidden = fullWidth && !onSession
   useMoveToCommand()
+  const selectSessionTab = useAtomSet(selectSessionTabAtom)
+  const chat = useRef<HTMLDivElement>(null)
+  useCommandHandler("composer.focus", () => {
+    if (chatHidden && workingFolder !== undefined) selectSessionTab({ sessionId, workingFolder })
+    focusWhenShown(() => firstMatch(chat.current, COMPOSER_TARGETS), { onFocus: caretAtEnd })
+  })
   return (
     <>
       <div
@@ -39,6 +58,7 @@ function SessionTab({ projectPath, sessionId }: { projectPath: string; sessionId
         data-on-session={onSession || undefined}
       >
         <div
+          ref={chat}
           className="iv-tab-view__session"
           role={fullWidth ? "tabpanel" : undefined}
           aria-label={fullWidth ? "Session" : undefined}

@@ -26,7 +26,7 @@ export const layerItemFeed = Layer.sync(ItemFeed)(() => {
     matches: (sessionId, change) =>
       change.type === "upsert"
         ? change.item.sessionId === sessionId
-        : (change.type === "delta" || change.type === "context") && change.sessionId === sessionId,
+        : change.type !== "page" && change.sessionId === sessionId,
   })
   return { publish: feed.publish, watch: feed.watch }
 })

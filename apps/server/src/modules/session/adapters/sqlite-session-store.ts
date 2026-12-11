@@ -37,6 +37,7 @@ interface SessionRow {
   relaunch_failure: string | null
   pending_messages: string
   unread_messages: string
+  prompt_suggestion: string | null
   status: SessionStatus
   waiting_for: WaitingFor
   background_tasks: string
@@ -87,6 +88,7 @@ const toSession = (row: SessionRow, report: Report): Session => ({
   relaunchFailure: relaunchFailureOf(row, report),
   pendingMessages: messagesOf(row.id, "pending_messages", row.pending_messages, report),
   unreadMessages: messagesOf(row.id, "unread_messages", row.unread_messages, report),
+  promptSuggestion: row.prompt_suggestion,
   status: row.status,
   waitingFor: row.waiting_for,
   backgroundTasks: backgroundTasksOf(row, report),
@@ -98,7 +100,7 @@ const toSession = (row: SessionRow, report: Report): Session => ({
 })
 
 const columns = `id, project_path, working_folder, in_worktree, working_folder_deleted, branch, title, harness, provider_session_id, model,
-  effort, permission_mode, relaunch_failure, pending_messages, unread_messages, status,
+  effort, permission_mode, relaunch_failure, pending_messages, unread_messages, prompt_suggestion, status,
   waiting_for, background_tasks, status_changed_at, created_at, last_activity_at, archived_at, EXISTS (
     SELECT 1 FROM transcript_events e WHERE e.session_id = sessions.id AND e.type = 'user_message'
   ) AS started,
@@ -214,6 +216,17 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
             id,
           )
         }),
+      droppedTurn: (id) =>
+        Effect.sync(() => {
+          const row = db.prepare("SELECT dropped_turn FROM sessions WHERE id = ?").get(id) as
+            | { dropped_turn: string | null }
+            | undefined
+          return row?.dropped_turn ?? null
+        }),
+      setDroppedTurn: (id, messageId) =>
+        Effect.sync(() => {
+          db.prepare("UPDATE sessions SET dropped_turn = ? WHERE id = ?").run(messageId, id)
+        }),
       setRunOptions: (id, { model, effort, permissionMode }, at) =>
         Effect.sync(() => {
           db.prepare(
@@ -296,6 +309,16 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
                SELECT 1 FROM json_each(pending_messages) WHERE json_extract(value, '$.id') = ?1
              )`,
           ).run(messageId, id)
+        }),
+      addUnreadMessage: (id, message) =>
+        Effect.sync(() => {
+          db.prepare(
+            "UPDATE sessions SET unread_messages = json_insert(unread_messages, '$[#]', json(?)) WHERE id = ?",
+          ).run(JSON.stringify(message), id)
+        }),
+      setPromptSuggestion: (id, text) =>
+        Effect.sync(() => {
+          db.prepare("UPDATE sessions SET prompt_suggestion = ? WHERE id = ?").run(text, id)
         }),
       clearUnreadMessages: (id) =>
         Effect.sync(() => {

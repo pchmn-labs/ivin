@@ -419,6 +419,27 @@ try {
   await shoot("settings-images-confirm")
   await window.getByRole("button", { name: "Delete all images" }).click()
   await window.getByText("No image is stored.").waitFor()
+  await settingsSections.getByRole("button", { name: "Keybindings" }).click()
+  const sidebarRow = window
+    .getByRole("listitem")
+    .filter({ has: window.getByText("Toggle sidebar", { exact: true }) })
+  await sidebarRow.waitFor()
+  await window.waitForTimeout(300)
+  await shoot("settings-keybindings")
+  const recordMod = process.platform === "darwin" ? "Meta" : "Control"
+  await sidebarRow.getByRole("button", { name: "Add a key" }).click()
+  await window.keyboard.down(recordMod)
+  await window.keyboard.down("Shift")
+  await window.waitForTimeout(300)
+  await shoot("settings-keybindings-held")
+  await window.keyboard.up("Shift")
+  await window.keyboard.press("t")
+  await window.keyboard.up(recordMod)
+  await sidebarRow.getByRole("button", { name: "Replace" }).waitFor()
+  await sidebarRow.hover()
+  await window.waitForTimeout(300)
+  await shoot("settings-keybindings-conflict")
+  await sidebarRow.getByRole("button", { name: "Cancel" }).click()
   // The later "settings" capture expects the page to open on its first section.
   await settingsSections.getByRole("button", { name: "Sessions", exact: true }).click()
   await window.getByRole("button", { name: "Back to sessions" }).click()
@@ -437,6 +458,30 @@ try {
   await shoot("run-options-menu")
   await window.keyboard.press("Escape")
   await window.getByRole("listbox", { name: "Permissions" }).waitFor({ state: "detached" })
+  const modKey = process.platform === "darwin" ? "Meta" : "Control"
+  await window.getByRole("textbox", { name: "Message" }).click()
+  await window.keyboard.press(`${modKey}+Shift+P`)
+  const palette = window.getByRole("combobox", { name: "Command palette" })
+  await palette.waitFor()
+  await window.waitForTimeout(300)
+  await shoot("command-palette")
+  await window.keyboard.type("model")
+  await window.waitForTimeout(200)
+  await shoot("command-palette-search")
+  await window.keyboard.press("Enter")
+  await window.getByRole("img", { name: "Current" }).waitFor()
+  await window.waitForTimeout(300)
+  await shoot("command-palette-choices")
+  await window.keyboard.press("Escape")
+  await window.keyboard.press("Escape")
+  await palette.waitFor({ state: "detached" })
+  await window.keyboard.press(`${modKey}+K`)
+  const goToSession = window.getByRole("combobox", { name: "Go to session" })
+  await goToSession.waitFor()
+  await window.waitForTimeout(300)
+  await shoot("go-to-session")
+  await window.keyboard.press("Escape")
+  await goToSession.waitFor({ state: "detached" })
   mkdirSync("/tmp/ivin-shot", { recursive: true })
   copyFileSync(
     written.find((path) => path.endsWith("-trust-project.png"))!,
@@ -929,6 +974,11 @@ try {
   writeFileSync(join(repo, "README.md"), "hello\n\nOrders, with totals in cents.\n")
   writeFileSync(join(repo, "src/main.ts"), 'import { total } from "./orders/total.ts"\n')
   writeFileSync(join(repo, "NOTES.md"), "- empty page\n")
+  // Long enough for its name and its folder to be cut.
+  const longChange =
+    "src/orders/pricing/discounts/seasonal/order-total-with-discounts-and-shipping-rules.ts"
+  mkdirSync(join(repo, dirname(longChange)), { recursive: true })
+  writeFileSync(join(repo, longChange), "")
   await sidebar.getByRole("tab", { name: /^Changes/ }).click()
   await sidebar
     .getByRole("list", { name: "Committed changes" })
@@ -937,6 +987,7 @@ try {
   await sidebar.getByRole("list", { name: "Uncommitted changes" }).getByText("NOTES.md").waitFor()
   await window.waitForTimeout(300)
   await shoot("changes-tab")
+  rmSync(join(repo, "src/orders/pricing"), { recursive: true })
   await sidebar.getByRole("list", { name: "Uncommitted changes" }).getByText("README.md").hover()
   await window.getByRole("button", { name: "Discard the changes to README.md" }).hover()
   await window.getByText("Discard changes…").waitFor()
@@ -964,6 +1015,10 @@ try {
   await allChanges.locator(".iv-all-changes__file").nth(1).waitFor()
   await window.waitForTimeout(300)
   await shoot("all-changes")
+  await window.evaluate(() => document.documentElement.setAttribute("data-theme", "forest-dark"))
+  await window.waitForTimeout(300)
+  await shoot("all-changes-dark")
+  await window.evaluate(() => document.documentElement.removeAttribute("data-theme"))
   const firstLine = allChanges.locator(".cm-line").first()
   await firstLine.hover()
   await allChanges.locator(".iv-review-gutter .cm-gutterElement").nth(1).click()
@@ -1092,6 +1147,23 @@ try {
   await window.getByRole("heading", { name: "Updates" }).waitFor()
   await window.waitForTimeout(300)
   await shoot("settings-updates")
+  const sendUpdate = (state: object) =>
+    app.evaluate(({ BrowserWindow }, update) => {
+      for (const win of BrowserWindow.getAllWindows())
+        win.webContents.send("ivin:update:state", update)
+    }, state)
+  await sendUpdate({
+    kind: "ready",
+    current: "0.3.2",
+    version: "0.4.0",
+    notes:
+      "### Features\n\n- show a session whose agent runs background tasks as in background\n- resize the files card and show file icons in its tabs\n\n### Fixes\n\n- keep a running step's calls where the user wheeled up",
+    url: "https://github.com/pchmn-labs/ivin/releases/tag/v0.4.0",
+  })
+  await window.getByText("What's new in 0.4.0").waitFor()
+  await window.waitForTimeout(300)
+  await shoot("settings-updates-ready")
+  await sendUpdate({ kind: "idle", current: "0.3.2" })
   await window
     .getByRole("navigation", { name: "Settings sections" })
     .getByRole("button", { name: "Command line" })

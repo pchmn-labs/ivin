@@ -194,6 +194,7 @@ const lazyIcons = {
   "shield-check": lazyGlyph(
     () => import("@phosphor-icons/core/assets/regular/shield-check.svg?raw"),
   ),
+  keyboard: lazyGlyph(() => import("@phosphor-icons/core/assets/regular/keyboard.svg?raw")),
   github: lazyGlyph(() => import("@phosphor-icons/core/assets/regular/github-logo.svg?raw")),
 } satisfies Partial<Record<IconName, ComponentType<SvgProps>>>
 

@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from "vitest"
 import { makeTestRegistry } from "../../../core/test-registry.ts"
 import { notificationManager } from "../../../core/components/notification/notification-manager.ts"
 import { CommandFailure } from "../rules/command-failure.ts"
-import { commandsAtom } from "./commands.ts"
+import { commandHandlersAtom, commandsAtom } from "./commands.ts"
 import { addCommandHandler, runCommand } from "./run-command.ts"
 
 test("a command runs through its last handler, and does nothing once none is left", () => {
@@ -19,6 +19,31 @@ test("a command runs through its last handler, and does nothing once none is lef
   expect(runCommand(registry, "a.b")).toBe(false)
   expect(runCommand(registry, "unknown")).toBe(false)
   expect(ran).toEqual(["second", "first"])
+})
+
+test("a handler that declines leaves the command to the one before it, then to the key", () => {
+  const registry = AtomRegistry.make()
+  const ran: Array<string> = []
+  let takes = false
+  addCommandHandler(registry, "a.b", () => ran.push("first"), null)
+  const removeFirst = () =>
+    registry.set(commandHandlersAtom, registry.get(commandHandlersAtom).slice(1))
+  addCommandHandler(
+    registry,
+    "a.b",
+    () => ran.push("second"),
+    null,
+    undefined,
+    () => takes,
+  )
+
+  expect(runCommand(registry, "a.b")).toBe(true)
+  takes = true
+  expect(runCommand(registry, "a.b")).toBe(true)
+  takes = false
+  removeFirst()
+  expect(runCommand(registry, "a.b")).toBe(false)
+  expect(ran).toEqual(["first", "second"])
 })
 
 afterEach(() => vi.restoreAllMocks())
@@ -46,7 +71,9 @@ test("a command that fails with a CommandFailure shows its message, with Retry w
 test("a command that fails with an error it does not know shows the command's title", async () => {
   const registry = AtomRegistry.make()
   const add = vi.spyOn(notificationManager, "add").mockReturnValue("n")
-  registry.set(commandsAtom, [{ id: "a.b", title: "Archive session", pluginId: null }])
+  registry.set(commandsAtom, [
+    { id: "a.b", title: "Archive session", pluginId: null, group: "Session" },
+  ])
   const unhandled = vi.fn()
   process.on("unhandledRejection", unhandled)
   addCommandHandler(registry, "a.b", () => Promise.reject(new Error("raw")), null)

@@ -1,6 +1,7 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react"
 import { useContext, useEffect, useRef } from "react"
 import { Tabs } from "../core/components/tabs/tabs.tsx"
+import { firstMatch, focusWhenShown } from "../shared/adapters/focus-when-shown.ts"
 import { contributionsAtom } from "../modules/plugin/atoms/contributions.ts"
 import { shownPanel } from "../modules/plugin/rules/shown-panel.ts"
 import { visibleContributions } from "../modules/plugin/rules/visible-contributions.ts"
@@ -11,8 +12,6 @@ import "./sidebar-tabs.css"
 // In this order: the selected session row, a tree, then what the panel offers first.
 const FOCUS_TARGETS = ['[aria-current="true"]', '[role="tree"]', 'button, input, [tabindex="0"]']
 
-const FOCUS_WAIT_MS = 3_000
-
 export function SidebarTabs() {
   const registry = useContext(RegistryContext)
   const contributions = useAtomValue(contributionsAtom)
@@ -21,35 +20,16 @@ export function SidebarTabs() {
   const panel = shownPanel(all, panels, useAtomValue(sidebarTabAtom))
   const focusRequest = useAtomValue(panelFocusRequestAtom)
   const content = useRef<HTMLDivElement>(null)
-  const handledRequest = useRef(focusRequest)
+  const stopFocus = useRef(() => {})
   useEffect(() => {
-    if (focusRequest === handledRequest.current) return
-    handledRequest.current = focusRequest
+    if (!focusRequest) return
+    registry.set(panelFocusRequestAtom, false)
     // The panel may have focused one of its own fields as it showed, such as a search it opened.
     if (content.current?.contains(document.activeElement)) return
-    const focusFirstTarget = () => {
-      for (const selector of FOCUS_TARGETS) {
-        const target = content.current?.querySelector<HTMLElement>(selector)
-        if (target) {
-          target.focus()
-          return true
-        }
-      }
-      return false
-    }
-    if (focusFirstTarget() || content.current === null) return
-    // A panel still loading its code has nothing to focus yet; it gets the focus when it arrives.
-    const observer = new MutationObserver(() => {
-      if (focusFirstTarget()) observer.disconnect()
-    })
-    observer.observe(content.current, { childList: true, subtree: true })
-    // A panel that never gets a target must not take the focus long after the request.
-    const giveUp = setTimeout(() => observer.disconnect(), FOCUS_WAIT_MS)
-    return () => {
-      observer.disconnect()
-      clearTimeout(giveUp)
-    }
-  }, [focusRequest])
+    stopFocus.current()
+    stopFocus.current = focusWhenShown(() => firstMatch(content.current, FOCUS_TARGETS))
+  }, [focusRequest, registry])
+  useEffect(() => () => stopFocus.current(), [])
 
   return (
     <Tabs

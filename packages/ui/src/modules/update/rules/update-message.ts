@@ -9,6 +9,8 @@ const FAILURES: Record<UpdateFailure, string> = {
     "ivin cannot replace itself where it is installed. Move ivin to a folder you can write to, such as /Applications, then try again.",
 }
 
+export const UNAVAILABLE = "This build of ivin does not update itself."
+
 export const failureMessage = (reason: UpdateFailure): string => FAILURES[reason]
 
 export const restartPrompt = (

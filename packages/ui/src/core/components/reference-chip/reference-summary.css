@@ -25,7 +25,8 @@
   flex: 1;
   overflow: hidden;
   color: var(--iv-text-muted);
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
   white-space: nowrap;
 }
 

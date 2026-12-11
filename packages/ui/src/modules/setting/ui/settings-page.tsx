@@ -14,11 +14,13 @@ import { countOf } from "../rules/count-of.ts"
 import { settingsLoadedAtom, settingsProblemAtom } from "../atoms/settings.ts"
 import { ignoredPluginSettingMessage } from "../rules/setting-message.ts"
 import type { PageSetting } from "../rules/settings-page-sections.ts"
+import { KeybindingsSection } from "../../keybinding/ui/keybindings-section.tsx"
 import { InstalledSection } from "../../plugin/ui/installed-section.tsx"
 import { PluginsSection } from "../../plugin/ui/plugins-section.tsx"
 import { CommandLineSection } from "./command-line-section.tsx"
 import { ImagesSection } from "./images-section.tsx"
 import { SettingsFileProblem } from "./settings-file-problem.tsx"
+import { UpdatesPanel } from "../../update/ui/updates-panel.tsx"
 import "./settings-page.css"
 
 function DraftField<Value extends number | string>({
@@ -233,8 +235,11 @@ export function SettingsPage() {
           {section.title}
         </h2>
         <Text tone="muted">{section.description}</Text>
+        {section.key === "updates" && <UpdatesPanel />}
         {section.key === "installed" ? (
           <InstalledSection />
+        ) : section.key === "keybindings" ? (
+          <KeybindingsSection />
         ) : ownsPage ? (
           sectionContributions.map((contribution) => (
             <SlotContribution key={contribution.id} contribution={contribution} props={{}} />

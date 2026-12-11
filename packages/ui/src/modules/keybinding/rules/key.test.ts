@@ -54,6 +54,15 @@ test("Option changes the character on macOS: alt with a letter or digit matches 
   expect(eventKeys(press("∫", { alt: true }, "KeyB"))).toEqual(pressing("alt+b"))
 })
 
+test("⌘ or Ctrl with a digit key matches the digit on a layout that types it with Shift", () => {
+  expect(eventKeys(press("&", { meta: true }, "Digit1"))).toEqual(pressing("mod+1"))
+  expect(eventKeys(press("&", { meta: true, shift: true }, "Digit1"))).toEqual(
+    pressing("mod+shift+1"),
+  )
+  expect(eventKeys(press("&", { ctrl: true }, "Digit1"))).toEqual(pressing("ctrl+1"))
+  expect(eventKeys(press("&", {}, "Digit1"))).not.toEqual(pressing("1"))
+})
+
 test("a symbol matches whatever Shift or Option the layout needs to type it", () => {
   // `\` is Option+Shift+7 on a German Mac.
   expect(eventKeys(press("\\", { meta: true, alt: true, shift: true }, "Digit7"))).toEqual(

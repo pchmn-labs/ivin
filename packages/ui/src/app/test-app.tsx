@@ -11,14 +11,28 @@ import { makeTestSession } from "../core/test-session.ts"
 import { builtinPlugins } from "../core/test-builtin-plugins.ts"
 import { App } from "./app.tsx"
 
-const mod = navigator.platform.includes("Mac") ? "Meta" : "Control"
+export const mod = navigator.platform.includes("Mac") ? "Meta" : "Control"
 
 export const showFilesByKeybinding = async () => {
-  // The files plugin adds this tab and mod+2 when it activates, after the app's first render.
+  // The files plugin adds this tab and ctrl+2 when it activates, after the app's first render.
   await expect
     .element(page.getByRole("tablist", { name: "Sidebar" }).getByRole("tab", { name: "Files" }))
     .toBeVisible()
-  await userEvent.keyboard(`{${mod}>}2{/${mod}}`)
+  await userEvent.keyboard("{Control>}2{/Control}")
+}
+
+export const terminalReady = async () => {
+  await expect.element(page.getByTestId("composer-status")).toBeInTheDocument()
+  // The terminal plugin is active once its button is drawn.
+  await expect
+    .element(page.getByRole("button", { name: "Terminal", exact: true }).first())
+    .toBeVisible()
+  // A view opens only for a session of the project's list, which the sidebar shows.
+  await expect
+    .element(
+      page.getByRole("region", { name: "Sessions" }).getByRole("button", { name: /Checkout flow/ }),
+    )
+    .toBeVisible()
 }
 
 // A trailing `/` makes a folder, a leading `!` an entry git ignores.

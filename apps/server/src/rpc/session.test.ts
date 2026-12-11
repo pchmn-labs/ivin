@@ -34,6 +34,7 @@ import { join } from "node:path"
 import { WorkingFolderRoot } from "../modules/project/usecases/working-folder-root.ts"
 import { ImageFolder } from "../modules/transcript/usecases/image-folder.ts"
 import { testServerInfo } from "./test-server-info.ts"
+import { calledTool } from "./test-scripts.ts"
 
 const turn: readonly HarnessOutput[] = [
   { type: "status", status: "running", raw: { from: "scripted" } },
@@ -483,7 +484,7 @@ test("interrupting reaches the provider, stores an interruption, and the session
   const interrupted: string[] = []
   const { id, page, status, before } = await withServer(
     newDatabase(),
-    [[running, said("Working")]],
+    [[running, said("Working"), calledTool]],
     [],
     (client) =>
       Effect.gen(function* () {
@@ -493,11 +494,11 @@ test("interrupting reaches the provider, stores an interruption, and the session
           messageId: "m1",
           text: "go",
         })
-        yield* until(endOfTranscript(client, session.id), (p) => p.items.length === 2)
+        yield* until(endOfTranscript(client, session.id), (p) => p.items.length === 3)
         const before = yield* statusOf(client, "/p", session.id)
         const returned = yield* client["session.interrupt"]({ sessionId: session.id })
         const status = yield* until(statusOf(client, "/p", session.id), (s) => s === "idle")
-        const page = yield* until(endOfTranscript(client, session.id), (p) => p.items.length === 3)
+        const page = yield* until(endOfTranscript(client, session.id), (p) => p.items.length === 4)
         return { id: session.id, page, status, before: [sent.status, before, returned.id] }
       }),
     { interrupted },
@@ -505,7 +506,12 @@ test("interrupting reaches the provider, stores an interruption, and the session
 
   expect(interrupted).toEqual([id])
   expect(before.slice(0, 2)).toEqual(["working", "working"])
-  expect(page.items.map((item) => item.type)).toEqual(["message", "message", "interruption"])
+  expect(page.items.map((item) => item.type)).toEqual([
+    "message",
+    "message",
+    "tool_call",
+    "interruption",
+  ])
   expect(status).toBe("idle")
 })
 
@@ -623,6 +629,58 @@ test("a message sent while a turn is still running reaches the provider", async 
   expect(status).toBe("working")
 })
 
+test("the prompt the agent suggests after a turn is kept on the session until the next message", async () => {
+  const suggestion: HarnessOutput = { type: "prompt_suggestion", text: "run the tests" }
+  const { suggested, afterSend, afterTurn } = await withServer(
+    newDatabase(),
+    [[...turn, suggestion], turn],
+    [],
+    (client) =>
+      Effect.gen(function* () {
+        const session = yield* client["session.create"]({ projectPath: "/p" })
+        const list = client["session.list"]({ projectPath: "/p" })
+        yield* client["session.sendMessage"]({ sessionId: session.id, messageId: "m1", text: "go" })
+        const [suggested] = yield* until(list, ([s]) => s?.promptSuggestion !== null)
+        const afterSend = yield* client["session.sendMessage"]({
+          sessionId: session.id,
+          messageId: "m2",
+          text: "again",
+        })
+        const [afterTurn] = yield* until(list, ([s]) => s?.status === "idle")
+        return { suggested, afterSend, afterTurn }
+      }),
+  )
+
+  expect(suggested?.promptSuggestion).toBe("run the tests")
+  expect(afterSend.promptSuggestion).toBeNull()
+  expect(afterTurn?.promptSuggestion).toBeNull()
+})
+
+test("with prompt suggestions turned off, the agent is not asked for one and a suggestion it sends is dropped", async () => {
+  const starts: StartInput[] = []
+  const suggestion: HarnessOutput = { type: "prompt_suggestion", text: "run the tests" }
+  const listed = await withTestServer(
+    (client) =>
+      Effect.gen(function* () {
+        yield* until(client["setting.get"]({ path: "agents.promptSuggestions" }), (on) => !on)
+        const session = yield* client["session.create"]({ projectPath: "/p" })
+        const list = client["session.list"]({ projectPath: "/p" })
+        yield* client["session.sendMessage"]({ sessionId: session.id, messageId: "m1", text: "go" })
+        yield* untilItems(client, session.id, 4)
+        return yield* list
+      }),
+    {
+      db: newDatabase(),
+      turns: [[...turn, suggestion]],
+      scripted: scriptedOptions([], { starts }),
+      settings: ['{ "agents": { "promptSuggestions": false } }'],
+    },
+  )
+
+  expect(starts.map((s) => s.promptSuggestions)).toEqual([false])
+  expect(listed[0]?.promptSuggestion).toBeNull()
+})
+
 test("watching a project's sessions streams each status and title change, and a status keeps the time it changed until it changes again", async () => {
   const changes = await withServer(newDatabase(), [turn], [], (client) =>
     Effect.gen(function* () {
@@ -679,7 +737,7 @@ test("closing the server closes the agent of every run", async () => {
   const closed: string[] = []
   const id = await withServer(
     newDatabase(),
-    [[running, said("Working")]],
+    [[running, said("Working"), calledTool]],
     [],
     (client) =>
       Effect.gen(function* () {
@@ -718,7 +776,10 @@ test("a run started by one client is seen, interrupted and continued by another,
               }),
               layerKeybindingsFileOf([]),
               layerSettingsFileOf([]),
-              layerScripted([[running, said("Working")], [said("Noted")]], { sent, interrupted }),
+              layerScripted([[running, said("Working"), calledTool], [said("Noted")]], {
+                sent,
+                interrupted,
+              }),
             ),
           ),
         ),
@@ -734,7 +795,7 @@ test("a run started by one client is seen, interrupted and continued by another,
         Effect.gen(function* () {
           const session = yield* a["session.create"]({ projectPath: "/p" })
           yield* a["session.sendMessage"]({ sessionId: session.id, messageId: "m1", text: "go" })
-          yield* until(endOfTranscript(a, session.id), (p) => p.items.length === 2)
+          yield* until(endOfTranscript(a, session.id), (p) => p.items.length === 3)
           return session.id
         }),
       )
@@ -742,9 +803,9 @@ test("a run started by one client is seen, interrupted and continued by another,
         Effect.gen(function* () {
           const status = yield* statusOf(b, "/p", id)
           yield* b["session.interrupt"]({ sessionId: id })
-          yield* until(endOfTranscript(b, id), (p) => p.items.length === 3)
+          yield* until(endOfTranscript(b, id), (p) => p.items.length === 4)
           yield* b["session.sendMessage"]({ sessionId: id, messageId: "m2", text: "more" })
-          const page = yield* until(endOfTranscript(b, id), (p) => p.items.length === 5)
+          const page = yield* until(endOfTranscript(b, id), (p) => p.items.length === 6)
           return { id, status, page }
         }),
       )
@@ -757,6 +818,7 @@ test("a run started by one client is seen, interrupted and continued by another,
   expect(outcome.page.items.map((i) => i.type)).toEqual([
     "message",
     "message",
+    "tool_call",
     "interruption",
     "message",
     "message",

@@ -94,7 +94,7 @@ test("Claude Code gets the harness's arguments, only the allowed and denied tool
     parsed("x", "--send", "hi", "--allow", "Bash", "--deny", "Write", "--model", "sonnet"),
   )
 
-  expect(args.slice(0, 12)).toEqual([
+  expect(args.slice(0, 13)).toEqual([
     "-p",
     "--output-format",
     "stream-json",
@@ -106,6 +106,7 @@ test("Claude Code gets the harness's arguments, only the allowed and denied tool
     "summarized",
     "--permission-prompt-tool",
     "stdio",
+    "--prompt-suggestions",
     "--model",
   ])
   expect(args).toContain("sonnet")

@@ -105,7 +105,7 @@ export interface Settings {
     readonly stepLine: "onHover" | "always"
     readonly messageActions: "inline" | "floating"
   }
-  readonly agents: { readonly stopWhenIdleMinutes: number }
+  readonly agents: { readonly stopWhenIdleMinutes: number; readonly promptSuggestions: boolean }
   readonly updates: { readonly automaticCheck: boolean; readonly beta: boolean }
   // Each plugin's own settings by plugin id, as its manifest declares them.
   readonly plugins: Readonly<Record<string, Readonly<Record<string, boolean | number | string>>>>
@@ -205,6 +205,7 @@ export interface Session {
   readonly relaunchFailure: RelaunchFailure | null
   readonly pendingMessages: ReadonlyArray<PendingMessage>
   readonly unreadMessages: ReadonlyArray<PendingMessage>
+  readonly promptSuggestion: string | null
   readonly status: SessionStatus
   readonly waitingFor: "approval" | "question" | null
   readonly backgroundTasks: ReadonlyArray<BackgroundTask>

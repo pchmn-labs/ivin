@@ -21,6 +21,7 @@ export const makeTestSession = (
   relaunchFailure: null,
   pendingMessages: [],
   unreadMessages: [],
+  promptSuggestion: null,
   backgroundTasks: [],
   status: "idle",
   statusChangedAt: DateTime.makeUnsafe(0),

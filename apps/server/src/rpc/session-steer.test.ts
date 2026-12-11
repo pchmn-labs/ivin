@@ -1,10 +1,12 @@
+import type { HarnessOutput } from "@ivin/contracts/transcript"
 import {
+  scriptedLater,
   scriptedRead,
   type ScriptedElement,
   type ScriptedOptions,
   type ScriptedSend,
 } from "@ivin/harness"
-import { Effect } from "effect"
+import { Deferred, Effect } from "effect"
 import type { DatabaseSync } from "node:sqlite"
 import { expect, test } from "vitest"
 import {
@@ -117,25 +119,50 @@ test("a message the turn ends before reading starts the next turn, not a steer",
   ])
 })
 
-test("stopping the turn puts its pending messages back as unread, and the agent never takes them", async () => {
-  const sent: ScriptedSend[] = []
+test("a message sent while /compact runs waits as pending, then starts the next turn", async () => {
+  const gate = Effect.runSync(Deferred.make<void>())
+  const compacted: HarnessOutput = {
+    type: "compaction_ended",
+    outcome: "completed",
+    auto: false,
+    beforeTokens: null,
+    afterTokens: null,
+    reason: null,
+    raw: null,
+  }
   const outcome = await withServer(
     newDatabase(),
-    [[running, asked], [said("never")]],
+    [
+      [{ type: "compaction_started", raw: null }, scriptedLater(gate, [compacted, idle])],
+      [running, said("Next"), idle],
+    ],
     (client) =>
       Effect.gen(function* () {
-        const id = yield* startWithSteers(client, ["m2"])
-        yield* client["session.interrupt"]({ sessionId: id })
-        const session = yield* untilSession(client, id, (s) => s.status === "idle")
-        const kinds = yield* until(items(client, id), (all) => all.at(-1)?.type === "interruption")
-        return { session, kinds: kinds.map((i) => i.type) }
+        const session = yield* client["session.create"]({ projectPath: "/p" })
+        const id = session.id
+        yield* client["session.sendMessage"]({ sessionId: id, messageId: "m1", text: "/compact" })
+        yield* until(items(client, id), (all) => all.some((i) => i.type === "compaction"))
+        yield* client["session.sendMessage"]({ sessionId: id, messageId: "m2", text: "m2" })
+        const pending = yield* sessionOf(client, id)
+        const before = yield* messages(client, id)
+        yield* Deferred.succeed(gate, undefined)
+        yield* until(items(client, id), (all) => {
+          const last = all.at(-1)
+          return last?.type === "message" && last.role === "assistant"
+        })
+        const after = yield* untilSession(client, id, (s) => s.status === "idle")
+        return { pending, before, after, messages: yield* messages(client, id) }
       }),
-    { sent },
   )
 
-  expect(outcome.session.pendingMessages).toEqual([])
-  expect(outcome.session.unreadMessages).toEqual([{ id: "m2", text: "m2", images: [] }])
-  expect(outcome.kinds).toEqual(["message", "approval", "interruption"])
+  expect(outcome.pending.status).toBe("working")
+  expect(outcome.pending.pendingMessages.map((m) => m.id)).toEqual(["m2"])
+  expect(outcome.before).toEqual([{ id: "m1", steer: false }])
+  expect(outcome.after.pendingMessages).toEqual([])
+  expect(outcome.messages).toEqual([
+    { id: "m1", steer: false },
+    { id: "m2", steer: false },
+  ])
 })
 
 test("a withdrawn message leaves the agent's queue and comes back as unread", async () => {

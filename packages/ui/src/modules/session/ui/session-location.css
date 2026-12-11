@@ -31,7 +31,8 @@
 
 .iv-session-location__name {
   overflow: hidden;
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
 }
 
 .iv-session-location__gone {

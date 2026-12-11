@@ -104,6 +104,7 @@ export type IconName =
   | "hard-drives"
   | "puzzle-piece"
   | "shield-check"
+  | "keyboard"
   | "github"
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger"
@@ -846,6 +847,8 @@ export interface RunOptionsMenuProps {
 
 export interface MessageFieldHandle {
   readonly focus: () => void
+  // Whether the focused field's caret is on its first or last line as drawn, wrapped lines counting.
+  readonly caretOnLine: (line: "first" | "last") => boolean
   // Whether the target is inside this field's text.
   readonly holds: (target: EventTarget | null) => boolean
 }
@@ -861,6 +864,8 @@ export interface MessageFieldProps {
   readonly onRefusal: (message: string | null) => void
   readonly label: string
   readonly placeholder: string
+  // Shown in place of the placeholder while the draft is empty; Tab or → puts it in the draft.
+  readonly suggestion?: string | null
   readonly footer?: ReactNode
   // While true, two lights circle the field's border.
   readonly working?: boolean

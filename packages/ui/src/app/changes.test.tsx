@@ -154,7 +154,7 @@ test("the Changes tab lists the uncommitted changes with their status, and its l
   const server = makeServer()
   server.committedChanges.delete(project)
   await mountApp(server, { height: 800 })
-  await userEvent.keyboard(`{${mod}>}3{/${mod}}`)
+  await userEvent.keyboard("{Control>}3{/Control}")
   await expect.element(changesTab()).toHaveTextContent("Changes3")
   await expect.element(row("README.md")).toMatchTextContent(/\+2−1$/)
   await expect.element(row("cart.ts")).toMatchTextContent(/cart\.tssrc\+3$/)

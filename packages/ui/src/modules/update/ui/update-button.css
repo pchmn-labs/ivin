@@ -85,9 +85,3 @@
   gap: var(--iv-space-1);
   color: var(--iv-text-muted);
 }
-
-.iv-update-agents {
-  margin: 0;
-  padding-left: var(--iv-space-4);
-  color: var(--iv-text-muted);
-}

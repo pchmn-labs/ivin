@@ -12,7 +12,7 @@ export const activate = defineUi((ctx) => {
     useLive: usePageLive,
     title: ({ url }) => hostTitle(url),
   })
-  ctx.commands.register("browser.newPage", { title: "New web page", run: () => undefined })
+  ctx.commands.register("browser.newPage", { title: "New web page" })
   ctx.slots.add("window.overlay", () => <NewPageCommand notify={ctx.notify} />, {
     name: "commands",
   })

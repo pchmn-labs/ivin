@@ -2,28 +2,14 @@ import { strongFamily } from "@ivin/state/strong-family"
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 import type { PendingMessage } from "@ivin/contracts/session"
-import type { DraftImage } from "@ivin/plugin-api/ui"
-import { storedImageUrl } from "../../transcript/rules/image-url.ts"
-import { bytesToBase64, withUnreadMessages, type UnreadMessage } from "../rules/draft.ts"
+import { readStoredImage } from "./read-stored-image.ts"
+import { withUnreadMessages, type UnreadMessage } from "../rules/draft.ts"
 import { draftOf } from "./draft.ts"
 
 // Ids of the unread messages already put in the draft, kept because the composer remounts on each tab switch.
 const takenUnreadOf = strongFamily((_sessionId: string) =>
   Atom.make<ReadonlyArray<string>>([]).pipe(Atom.keepAlive),
 )
-
-const readImage = (sessionId: string, image: PendingMessage["images"][number]) =>
-  Effect.tryPromise(async (signal): Promise<DraftImage> => {
-    const response = await fetch(storedImageUrl(sessionId, image), { signal })
-    if (!response.ok) throw new Error(`image ${image.id}: ${response.status}`)
-    return {
-      id: crypto.randomUUID(),
-      number: image.number,
-      mediaType: image.mediaType,
-      base64: bytesToBase64(new Uint8Array(await response.arrayBuffer())),
-      name: "Image",
-    }
-  }).pipe(Effect.orElseSucceed(() => null))
 
 export const takeUnreadMessagesAtom = Atom.fn<{
   readonly sessionId: string
@@ -43,7 +29,7 @@ export const takeUnreadMessagesAtom = Atom.fn<{
       Effect.forEach(
         message.images,
         (image) =>
-          readImage(sessionId, image).pipe(
+          readStoredImage(sessionId, image).pipe(
             Effect.map((read) => ({ number: image.number, image: read })),
           ),
         { concurrency: 4 },

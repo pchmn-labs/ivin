@@ -59,7 +59,9 @@ mac:
   target:
     - target: dir
       arch: arm64
-  identity: null
+  identity: "-"
+  # Hardened runtime would reject the Electron frameworks under an ad-hoc signature; only notarisation needs it.
+  hardenedRuntime: false
 linux:
   target:
     - target: dir

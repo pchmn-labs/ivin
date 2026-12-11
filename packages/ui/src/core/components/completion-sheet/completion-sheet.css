@@ -86,7 +86,8 @@
   color: var(--iv-text);
   font-family: var(--iv-font-mono);
   font-size: var(--iv-text-sm);
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
   white-space: nowrap;
 }
 
@@ -127,23 +128,33 @@
   color: var(--iv-text-faint);
   font-family: var(--iv-font-mono);
   font-size: var(--iv-text-xs);
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
   white-space: nowrap;
 }
 
 .iv-completion-sheet__tag {
+  display: inline-flex;
   flex: none;
   max-width: 180px;
   margin-left: auto;
-  overflow: hidden;
   padding: 0 var(--iv-space-2);
   border: 1px solid var(--iv-border);
   border-radius: var(--iv-radius-pill);
   color: var(--iv-text-faint);
   font-size: var(--iv-text-xs);
   line-height: var(--iv-text-xs-lh);
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The fade sits on the text, or it would also fade the pill's border. */
+.iv-completion-sheet__tag-text {
+  --iv-cut-fade: var(--iv-cut-fade-short);
+
+  min-width: 0;
+  overflow: hidden;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
 }
 
 .iv-completion-sheet__description {
@@ -151,7 +162,8 @@
   color: var(--iv-text-faint);
   font-size: var(--iv-text-xs);
   line-height: var(--iv-text-xs-lh);
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
   white-space: nowrap;
 }
 
@@ -172,11 +184,12 @@
   min-width: 0;
 }
 
-/* The filters and the key hints keep their room; the title gives way with an ellipsis. */
+/* The filters and the key hints keep their room; the title gives way. */
 .iv-completion-sheet__head-title {
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
   white-space: nowrap;
 }
 
@@ -314,7 +327,8 @@
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
   white-space: nowrap;
 }
 
@@ -356,7 +370,8 @@
   overflow: hidden;
   color: var(--iv-text-muted);
   font-size: var(--iv-text-md);
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
   white-space: nowrap;
 }
 

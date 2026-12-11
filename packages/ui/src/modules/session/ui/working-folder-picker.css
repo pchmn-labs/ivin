@@ -57,5 +57,6 @@
 .iv-working-folder-picker__name {
   overflow: hidden;
   font-family: var(--iv-font-mono);
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
 }

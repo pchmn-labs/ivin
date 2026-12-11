@@ -31,6 +31,15 @@ export interface PluginEntry {
   readonly icon?: string
 }
 
+const keybindings: PageSection = {
+  key: "keybindings",
+  group: "app",
+  title: "Keybindings",
+  description: "The keys that run each command. A change is saved to ~/.ivin/keybindings.json.",
+  settings: [],
+  pluginIds: [],
+}
+
 const installed: PageSection = {
   key: "installed",
   group: "plugins",
@@ -111,8 +120,11 @@ export const settingsPageSections = (
       pluginIds: [...ids],
     }
   })
+  const afterViews = app.findIndex((section) => section.key === "views") + 1
   return [
-    ...app,
+    ...app.slice(0, afterViews),
+    keybindings,
+    ...app.slice(afterViews),
     installed,
     trust,
     ...[...own].map(([pluginId, { name, settings }]): PageSection => {

@@ -37,6 +37,7 @@ declare global {
       readonly pickImage: () => Promise<string | null>
       // Null once opened, else why the system could not open the file.
       readonly openSettingsFile: () => Promise<string | null>
+      readonly openKeybindingsFile: () => Promise<string | null>
       // Node's `process.platform`.
       readonly platform: string
       // True in a build that is not packaged.

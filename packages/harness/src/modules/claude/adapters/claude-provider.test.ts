@@ -554,11 +554,12 @@ test("the program is the claude found first on the PATH, or none when it is miss
   }
 })
 
-// Lists FAKE_COMMANDS on initialize and FAKE_RUN_COMMANDS in a run's first line; logs each start's folder and hooks setting.
+// Lists FAKE_COMMANDS on initialize and FAKE_RUN_COMMANDS in a run's first line; logs each start's folder, hooks setting and added directories.
 const answerCommands = `
 const fs = require("node:fs")
 const settings = process.argv[process.argv.indexOf("--settings") + 1]
-fs.appendFileSync(process.env.FAKE_LOG, process.cwd() + " " + settings + "\\n")
+const added = process.argv.flatMap((arg, i) => (process.argv[i - 1] === "--add-dir" ? [arg] : []))
+fs.appendFileSync(process.env.FAKE_LOG, [process.cwd(), settings, ...added].join(" ") + "\\n")
 const names = (variable) => fs.readFileSync(process.env[variable], "utf8").split(",")
 require("node:readline").createInterface({ input: process.stdin }).on("line", (text) => {
   const line = JSON.parse(text)
@@ -590,10 +591,10 @@ const withFakeCommands = (
     )
   })
 
-const listCommandsIn = (cwd: string) =>
+const listCommandsIn = (cwd: string, extraDirectories: readonly string[] = []) =>
   Effect.gen(function* () {
     const { listCommands } = yield* HarnessProvider
-    return (yield* listCommands!(cwd)).map((command) => command.name)
+    return (yield* listCommands!(cwd, extraDirectories)).map((command) => command.name)
   })
 
 const runOnce = (cwd: string) =>
@@ -620,6 +621,21 @@ test("the commands are listed in the working folder with hooks off, asked for on
     expect(second).toEqual(first)
     expect(readFileSync(join(dir, "starts.log"), "utf8")).toBe(
       `${realpathSync(dir)} {"disableAllHooks":true}\n`,
+    )
+  })
+})
+
+test("extra directories are passed as --add-dir, and listed apart from the folder alone", async () => {
+  await withFakeCommands(async (dir, list) => {
+    list("review")
+    await Effect.runPromise(
+      Effect.all([listCommandsIn(dir), listCommandsIn(dir, ["/a", "/b"])]).pipe(
+        Effect.provide(layerClaude),
+      ),
+    )
+
+    expect(readFileSync(join(dir, "starts.log"), "utf8")).toBe(
+      `${realpathSync(dir)} {"disableAllHooks":true}\n${realpathSync(dir)} {"disableAllHooks":true} /a /b\n`,
     )
   })
 })

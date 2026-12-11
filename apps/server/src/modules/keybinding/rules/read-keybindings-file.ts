@@ -5,7 +5,7 @@ import type {
 } from "@ivin/contracts/keybinding"
 import { parseJsonc } from "@ivin/contracts/jsonc"
 
-type Read =
+export type KeybindingsText =
   | { readonly keybindings: ReadonlyArray<Keybinding> }
   | { readonly problem: KeybindingsFileProblem }
 
@@ -18,7 +18,7 @@ const readEntry = (entry: unknown): Keybinding | null => {
   return { key, command, when: when ?? null }
 }
 
-const read = (text: string | null): Read => {
+export const readKeybindingsText = (text: string | null): KeybindingsText => {
   if (text === null || text.trim() === "") return { keybindings: [] }
   const parsed = parseJsonc(text)
   if (!parsed.ok) return { problem: { reason: "notJson", entry: null } }
@@ -36,7 +36,7 @@ export const readKeybindingsFile = (
   previous: UserKeybindings,
   text: string | null,
 ): UserKeybindings => {
-  const result = read(text)
+  const result = readKeybindingsText(text)
   return "problem" in result
     ? { keybindings: previous.keybindings, problem: result.problem }
     : { keybindings: result.keybindings, problem: null }

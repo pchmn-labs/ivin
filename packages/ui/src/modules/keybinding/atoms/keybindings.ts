@@ -2,7 +2,10 @@ import type { Keybinding } from "@ivin/contracts/keybinding"
 import { Effect, Stream } from "effect"
 import { Atom, AsyncResult } from "effect/reactivity"
 import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { commandsAtom } from "../../command/atoms/commands.ts"
+import { commandRows } from "../rules/keybindings-section.ts"
 import { resolveKeybindings, unreadableKeys } from "../rules/resolve-keybindings.ts"
+import { GO_TO_TAB_NUMBERS, goToTabCommand } from "../../tab/rules/tab-to-select.ts"
 
 export interface DefaultKeybinding extends Keybinding {
   readonly pluginId: string | null
@@ -10,33 +13,48 @@ export interface DefaultKeybinding extends Keybinding {
 
 export const coreKeybindings: ReadonlyArray<DefaultKeybinding> = [
   { key: "mod+\\", command: "sidebar.toggle", when: null, pluginId: null },
-  { key: "mod+1", command: "sidebar.showSessions", when: null, pluginId: null },
+  { key: "mod+shift+1", command: "sidebar.focus", when: null, pluginId: null },
+  { key: "mod+shift+2", command: "composer.focus", when: null, pluginId: null },
+  { key: "mod+l", command: "composer.focus", when: null, pluginId: null },
+  { key: "mod+shift+3", command: "tab.focusCard", when: null, pluginId: null },
   { key: "ctrl+mod+]", command: "project.next", when: null, pluginId: null },
   { key: "ctrl+mod+[", command: "project.previous", when: null, pluginId: null },
   { key: "escape", command: "session.interrupt", when: null, pluginId: null },
   { key: "enter", command: "composer.send", when: "composer", pluginId: null },
   { key: "mod+alt+enter", command: "session.sendNow", when: "composer", pluginId: null },
+  { key: "arrowup", command: "composer.previousMessage", when: "composer", pluginId: null },
+  { key: "arrowdown", command: "composer.nextMessage", when: "composer", pluginId: null },
   { key: "mod+shift+backspace", command: "session.archive", when: null, pluginId: null },
   { key: "mod+shift+a", command: "session.showArchived", when: null, pluginId: null },
   { key: "mod+backspace", command: "session.delete", when: "archivedSessions", pluginId: null },
   { key: "mod+t", command: "tab.new", when: null, pluginId: null },
   { key: "mod+w", command: "tab.close", when: null, pluginId: null },
+  { key: "ctrl+tab", command: "tab.next", when: null, pluginId: null },
+  { key: "mod+alt+arrowright", command: "tab.next", when: null, pluginId: null },
+  { key: "ctrl+shift+tab", command: "tab.previous", when: null, pluginId: null },
+  { key: "mod+alt+arrowleft", command: "tab.previous", when: null, pluginId: null },
+  ...GO_TO_TAB_NUMBERS.map((n) => ({
+    key: `mod+${n}`,
+    command: goToTabCommand(n),
+    when: null,
+    pluginId: null,
+  })),
+  { key: "mod+9", command: "tab.goToLast", when: null, pluginId: null },
+  // After mod+1: where mod is Ctrl, ctrl+1 keeps showing Sessions.
+  { key: "ctrl+1", command: "sidebar.showSessions", when: null, pluginId: null },
   { key: "ctrl+shift+pageup", command: "tab.moveLeft", when: null, pluginId: null },
   { key: "ctrl+shift+pagedown", command: "tab.moveRight", when: null, pluginId: null },
   { key: "mod+shift+w", command: "tab.closeFile", when: null, pluginId: null },
   { key: "mod+s", command: "file.save", when: null, pluginId: null },
   { key: "mod+shift+enter", command: "tab.toggleFullWidth", when: null, pluginId: null },
-  { key: "mod+alt+arrowright", command: "tab.nextCardTab", when: null, pluginId: null },
-  { key: "mod+alt+arrowleft", command: "tab.previousCardTab", when: null, pluginId: null },
+  { key: "ctrl+mod+arrowright", command: "tab.nextCardTab", when: null, pluginId: null },
+  { key: "ctrl+mod+arrowleft", command: "tab.previousCardTab", when: null, pluginId: null },
   { key: "mod+shift+o", command: "view.moveTo", when: null, pluginId: null },
   { key: "mod+shift+m", command: "composer.chooseModel", when: "composer", pluginId: null },
   { key: "mod+shift+e", command: "composer.chooseEffort", when: "composer", pluginId: null },
-  {
-    key: "mod+shift+p",
-    command: "composer.choosePermissionMode",
-    when: "composer",
-    pluginId: null,
-  },
+  { key: "mod+alt+p", command: "composer.choosePermissionMode", when: "composer", pluginId: null },
+  { key: "mod+shift+p", command: "palette.open", when: null, pluginId: null },
+  { key: "mod+k", command: "session.goTo", when: null, pluginId: null },
   { key: "mod+,", command: "settings.open", when: null, pluginId: null },
   { key: "escape", command: "settings.close", when: "settings", pluginId: null },
   { key: "escape", command: "view.closeWindow", when: "windowView", pluginId: null },
@@ -100,10 +118,14 @@ export const userKeybindingsAtom = serverRuntime
   )
   .pipe(Atom.keepAlive)
 
-const userKeybindingsValueAtom = Atom.readable((get) => {
+export const userKeybindingsValueAtom = Atom.readable((get) => {
   const result = get(userKeybindingsAtom)
   return AsyncResult.isSuccess(result) ? result.value : { keybindings: [], problem: null }
 })
+
+export const userKeybindingsLoadedAtom = Atom.readable((get) =>
+  AsyncResult.isSuccess(get(userKeybindingsAtom)),
+)
 
 export const keybindingsFileProblemAtom = Atom.readable(
   (get) => get(userKeybindingsValueAtom).problem,
@@ -123,4 +145,15 @@ export const keybindingsOf = Atom.family((mac: boolean) =>
     for (const conflict of conflicts) console.warn("keybinding replaces a default one", conflict)
     return keybindings
   }),
+)
+
+export const commandRowsOf = Atom.family((mac: boolean) =>
+  Atom.readable((get) =>
+    commandRows({
+      commands: get(commandsAtom),
+      defaults: get(defaultKeybindingsAtom),
+      user: get(userKeybindingsValueAtom).keybindings,
+      platform: { mac },
+    }),
+  ),
 )

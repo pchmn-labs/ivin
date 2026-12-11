@@ -1,8 +1,8 @@
-import type { RunOptions, Session } from "@ivin/contracts/session"
+import type { PendingMessage, RunOptions, Session } from "@ivin/contracts/session"
 import type { HarnessEvent, HarnessOutput } from "@ivin/contracts/transcript"
 import { extraDirectoriesOf } from "./extra-directories.ts"
 import { HarnessError, HarnessProvider, type RequestAnswer } from "@ivin/harness"
-import { Cause, Effect, Exit, Option, Scope, Stream } from "effect"
+import { Cause, Effect, Exit, Fiber, Option, Scope, Stream } from "effect"
 import { PluginBridge } from "../../plugin/usecases/plugin-bridge.ts"
 import { guarded, logError } from "../../log/usecases/log-error.ts"
 import { type FirstTurn, firstTurnOutcome, runOptionsOf } from "../rules/run-options.ts"
@@ -19,6 +19,8 @@ export interface AgentRun {
   readonly busy: () => boolean
   readonly turn: () => number
   readonly hasTasks: () => boolean
+  // The prompt of the current turn while the agent has only thought and written; null otherwise.
+  readonly droppable: () => UserMessage | PendingMessage | null
   // The end of a running background command's output, as the agent writes it; null with no such task.
   readonly taskOutput: (taskId: string) => Effect.Effect<string | null>
   // Stops one background task; the agent reports its end like any other.
@@ -33,6 +35,8 @@ export interface AgentRun {
   // False when no request of the answer's kind is open under its id.
   readonly answer: (answer: RequestAnswer) => Effect.Effect<boolean>
   readonly interrupt: Effect.Effect<void>
+  // Removes the run and stops recording what the agent emits; its process lives until `end`.
+  readonly detach: Effect.Effect<void>
   readonly end: Effect.Effect<void>
   readonly stop: Effect.Effect<void>
   readonly stopInterrupted: Effect.Effect<void>
@@ -41,10 +45,26 @@ export interface AgentRun {
 }
 
 export interface AgentRunHooks {
+  readonly promptSuggestions: Effect.Effect<boolean>
   readonly turnEnded: (run: AgentRun) => Effect.Effect<void>
   // Runs first when the run ends, whatever ends it.
   readonly ended: (run: AgentRun) => Effect.Effect<void>
 }
+
+// What the agent may do in a turn that can still be dropped: anything else has effects or other messages.
+const KEEPS_TURN_DROPPABLE = new Set<HarnessOutput["type"]>([
+  "delta",
+  "assistant_text",
+  "thinking",
+  "status",
+  "context",
+  "provider_session",
+  "message_read",
+  "prompt_suggestion",
+])
+
+const keepsTurnDroppable = (output: HarnessOutput) =>
+  KEEPS_TURN_DROPPABLE.has(output.type) && !(output.type === "status" && output.status === "idle")
 
 export const runFailed = new HarnessError({ message: "ivin failed while running the agent" })
 
@@ -103,6 +123,7 @@ const buildRun = (
       setSessionStatus(...args).pipe(Effect.provideContext(context))
 
     const storedProviderSessionId = yield* sessions.providerSessionId(session.id)
+    let droppedTurn = yield* sessions.droppedTurn(session.id)
     const options = runOptionsOf(session)
     const spawn = yield* (yield* PluginBridge).beforeSpawn(session.id)
     for (const warning of spawn.warnings)
@@ -114,7 +135,9 @@ const buildRun = (
         extraDirectories: yield* extraDirectoriesOf(session),
         options,
         providerSessionId: storedProviderSessionId,
+        dropTurn: droppedTurn,
         env: spawn.env,
+        promptSuggestions: yield* hooks.promptSuggestions,
       })
       .pipe(Scope.provide(scope))
 
@@ -126,6 +149,13 @@ const buildRun = (
     let busy = false
     let turn = 0
     let started = false
+    let turnEndedSinceLastMessage = false
+    let droppable: UserMessage | PendingMessage | null = null
+    const forgetDroppedTurn = Effect.suspend(() => {
+      if (droppedTurn === null) return Effect.void
+      droppedTurn = null
+      return sessions.setDroppedTurn(session.id, null)
+    })
     let firstTurn: { readonly message: string; error: string | null } | null = null
     const endFirstTurn = Effect.suspend(() => {
       const first = firstTurn
@@ -134,7 +164,12 @@ const buildRun = (
       return settleFirstTurn(session.id, options, first).pipe(Effect.provideContext(context))
     })
 
+    let listening: Fiber.Fiber<void, HarnessError> | undefined
+    const detach = Effect.suspend(() =>
+      hooks.ended(run).pipe(Effect.andThen(listening ? Fiber.interrupt(listening) : Effect.void)),
+    )
     const end: Effect.Effect<void> = Effect.suspend(() =>
+      // Not `detach`: the listening fiber itself ends the run, and would wait on its own end.
       hooks
         .ended(run)
         .pipe(
@@ -145,13 +180,35 @@ const buildRun = (
           ),
         ),
     )
-    const stop = end.pipe(Effect.andThen(guarded("set idle status", setStatus(session.id, "idle"))))
-    const fail = (error: HarnessError) => end.pipe(Effect.andThen(writer.fail(error)))
+    // A caller that stops waiting must not leave the agent stopped and the session working.
+    const stop = end.pipe(
+      Effect.andThen(guarded("set idle status", setStatus(session.id, "idle"))),
+      Effect.uninterruptible,
+    )
+    const fail = (error: HarnessError) =>
+      end.pipe(Effect.andThen(writer.fail(error)), Effect.uninterruptible)
+    const publish = SessionFeed.use((feed) => feed.publish(session.id)).pipe(
+      Effect.provideContext(context),
+    )
+    const suggest = (text: string) =>
+      Effect.gen(function* () {
+        if (busy || !turnEndedSinceLastMessage || !(yield* hooks.promptSuggestions)) return
+        if ((yield* sessions.pendingMessages(session.id)).length > 0) return
+        yield* sessions.setPromptSuggestion(session.id, text)
+        yield* publish
+      })
+    // Reads the store, since a suggestion may outlive the run that took it.
+    const clearSuggestion = Effect.gen(function* () {
+      if ((yield* sessions.findById(session.id))?.promptSuggestion == null) return
+      yield* sessions.setPromptSuggestion(session.id, null)
+      yield* publish
+    })
     const send = (message: UserMessage) =>
       Effect.suspend(() => {
         if (!started) firstTurn = { message: message.text, error: null }
         started = true
-        return harness.send(message)
+        turnEndedSinceLastMessage = false
+        return clearSuggestion.pipe(Effect.andThen(harness.send(message)))
       }).pipe(Effect.catchTag("HarnessError", fail))
 
     const run: AgentRun = {
@@ -160,6 +217,7 @@ const buildRun = (
       busy: () => busy,
       turn: () => turn,
       hasTasks: writer.hasOpenTasks,
+      droppable: () => droppable,
       taskOutput: (taskId) =>
         Effect.suspend(() => {
           const path = taskFiles.get(taskId)
@@ -171,6 +229,7 @@ const buildRun = (
         Effect.gen(function* () {
           // Mid-turn, a worktree the agent just made would be taken for one that was already there.
           if (!busy) yield* follower.turnStarted
+          if (!busy) droppable = message
           yield* writer.record(userMessageEvent(message), message.id)
           yield* send(message)
         }),
@@ -187,12 +246,13 @@ const buildRun = (
             ),
           ),
       interrupt: harness.interrupt,
+      detach,
       end,
       stop,
       stopInterrupted: guarded(
         "record interruption",
         writer.record({ type: "interruption", raw: null }),
-      ).pipe(Effect.andThen(stop)),
+      ).pipe(Effect.andThen(stop), Effect.uninterruptible),
       fail,
     }
 
@@ -201,10 +261,12 @@ const buildRun = (
         const message = yield* sessions.takePendingMessage(session.id, messageId)
         if (message === null) return
         const steer = busy
+        droppable = steer ? null : message
         busy = true
         if (!steer) turn += 1
         if (!steer) yield* follower.turnStarted
         yield* writer.record(userMessageEvent(message, steer), message.id)
+        if (!steer) yield* clearSuggestion
         if (!steer) yield* setStatus(session.id, "working")
       })
     const endedTask = (output: Extract<HarnessOutput, { type: "task_ended" }>) =>
@@ -222,6 +284,9 @@ const buildRun = (
         yield* writer.afterTaskEnded(busy)
       })
     const handle = (output: HarnessOutput) => {
+      if (!keepsTurnDroppable(output)) droppable = null
+      if (output.type === "message_read")
+        return forgetDroppedTurn.pipe(Effect.andThen(readMessage(output.messageId)))
       if (output.type === "delta") return writer.stream(output)
       if (output.type === "task_output_file") {
         taskFiles.set(output.taskId, output.path)
@@ -234,7 +299,7 @@ const buildRun = (
       if (output.type === "task_started") {
         return writer.record(output).pipe(Effect.andThen(writer.afterTaskStarted(busy)))
       }
-      if (output.type === "message_read") return readMessage(output.messageId)
+      if (output.type === "prompt_suggestion") return suggest(output.text)
       if (output.type === "provider_session") {
         if (output.providerSessionId === providerSessionId) return Effect.void
         providerSessionId = output.providerSessionId
@@ -245,13 +310,20 @@ const buildRun = (
             Effect.provideContext(context),
           )
       }
+      // A compaction can open a turn with no running status, and the agent queues what it is sent meanwhile.
+      if (output.type === "compaction_started" && !busy) {
+        turn += 1
+        busy = true
+      }
       if (output.type === "status") {
         if (output.status === "running" && !busy) turn += 1
         busy = output.status === "running"
+        if (output.status === "idle") turnEndedSinceLastMessage = true
       }
       if (output.type === "error" && firstTurn !== null) firstTurn.error ??= output.message
       const turnEnded = output.type === "status" && output.status === "idle"
-      return (turnEnded ? endFirstTurn : Effect.void).pipe(
+      const turnStarted = output.type === "status" && output.status === "running"
+      return (turnEnded ? endFirstTurn : turnStarted ? clearSuggestion : Effect.void).pipe(
         Effect.andThen(writer.record(output)),
         Effect.andThen(output.type === "status" ? writer.turnStatus(output.status) : Effect.void),
         Effect.andThen(follower.observe(output)),
@@ -260,7 +332,7 @@ const buildRun = (
     }
 
     // The run's only exit path: it must never take the session lock, which `stop` holds while closing the run.
-    yield* Stream.runForEach(harness.events, handle).pipe(
+    listening = yield* Stream.runForEach(harness.events, handle).pipe(
       Effect.onExit((exit) => {
         if (Exit.isSuccess(exit)) {
           return stop

@@ -62,8 +62,7 @@ function LineText({ line, language }: { line: TextSearchLine; language: Language
     [line, language],
   )
   return (
-    <span className="iv-text-search-results__text">
-      {line.offset > 0 && "…"}
+    <span className="iv-text-search-results__text" data-from-middle={line.offset > 0 || undefined}>
       {parts.map((part, index) => {
         const text =
           part.className === null ? part.text : <span className={part.className}>{part.text}</span>

@@ -1,6 +1,6 @@
 # github
 
-The built-in plugin that knows GitHub. Its server half (`src/server.ts`) finds each session's pull requests and writes them as `pr` annotations in namespace `github`; the `work-items` plugin shows them. Its UI half is the onboarding's GitHub step, which checks that `gh` is installed and logged in (`github.accounts`, which adds `missing: true` when `gh` cannot be found), the settings section where each project picks its `gh` account, the composer's `#` completion, and the chip that `#45` or an issue or pull request URL becomes in the transcript.
+The built-in plugin that knows GitHub. Its server half (`src/server.ts`, which wires the acts of `src/usecases/` to `ctx`) finds each session's pull requests and writes them as `pr` annotations in namespace `github`; the `work-items` plugin shows them. Its UI half is the onboarding's GitHub step, which checks that `gh` is installed and logged in (`github.accounts`, which adds `missing: true` when `gh` cannot be found), the settings section where each project picks its `gh` account, the composer's `#` completion, and the chip that `#45` or an issue or pull request URL becomes in the transcript.
 
 ## Where a session's PRs come from
 
@@ -40,4 +40,4 @@ A failed check stores a plain message in `error` next to the last known fields (
 
 ## Tests
 
-`src/server.test.ts` drives the server half through the fake `ctx` of `src/test-ctx.ts` (scripted `gh`/`git` output by command prefix, a poll registry that `tick` runs, in-memory annotations and storage). `src/rules/fixtures/` holds real `gh` 2.98.0 output (`auth-status`, `repo-view`, `pr-view-merged`, `pr-list`); `gh auth status` prints on stdout in that version and on stderr in older ones, and the parser reads both.
+`src/server.test.ts` drives the server half, and `src/usecases/*.test.ts` one use case without activating the plugin, through the fake `ctx` of `src/test-ctx.ts` (scripted `gh`/`git` output by command prefix, a poll registry that `tick` runs, in-memory annotations and storage). `src/rules/fixtures/` holds real `gh` 2.98.0 output (`auth-status`, `repo-view`, `pr-view-merged`, `pr-list`); `gh auth status` prints on stdout in that version and on stderr in older ones, and the parser reads both.

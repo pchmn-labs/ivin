@@ -11,7 +11,6 @@ import {
   showFilesByKeybinding,
 } from "./test-app.tsx"
 
-const mod = navigator.platform.includes("Mac") ? "Meta" : "Control"
 const project = shopProject
 const worktree = shopWorktree
 
@@ -60,12 +59,12 @@ test("each tab has a keybinding, which also opens a hidden sidebar", async () =>
   await showFilesByKeybinding()
   await expect.element(tree()).toBeVisible()
 
-  await userEvent.keyboard(`{${mod}>}1{/${mod}}`)
+  await userEvent.keyboard("{Control>}1{/Control}")
   await expect.element(page.getByRole("navigation", { name: "Sessions" })).toBeVisible()
 
   await page.getByRole("button", { name: "Toggle sidebar" }).click()
   await expect.element(page.getByRole("complementary")).not.toBeInTheDocument()
-  await userEvent.keyboard(`{${mod}>}2{/${mod}}`)
+  await userEvent.keyboard("{Control>}2{/Control}")
   await expect.element(tree()).toBeVisible()
 })
 
@@ -163,7 +162,7 @@ test("a tab's keybinding puts the focus in its panel", async () => {
   await userEvent.keyboard("{ArrowDown}{ArrowUp}{ArrowRight}")
   await expect.element(item("cart")).toHaveAttribute("aria-expanded", "true")
 
-  await userEvent.keyboard(`{${mod}>}1{/${mod}}`)
+  await userEvent.keyboard("{Control>}1{/Control}")
   await expect
     .element(
       page

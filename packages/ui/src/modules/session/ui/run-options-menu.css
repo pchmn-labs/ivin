@@ -48,7 +48,8 @@
 .iv-run-options-menu__value {
   overflow: hidden;
   max-width: calc(4 * var(--iv-space-10));
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
   white-space: nowrap;
 }
 

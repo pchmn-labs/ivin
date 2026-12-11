@@ -19,6 +19,7 @@ export const Settings = Schema.Struct({
   }),
   agents: Schema.Struct({
     stopWhenIdleMinutes: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+    promptSuggestions: Schema.Boolean,
   }),
   updates: Schema.Struct({ automaticCheck: Schema.Boolean, beta: Schema.Boolean }),
 })
@@ -31,7 +32,7 @@ export const defaultSettings: Settings = {
   window: { layout: "plane" },
   sidebar: { layout: "strip" },
   transcript: { stepLine: "onHover", messageActions: "inline" },
-  agents: { stopWhenIdleMinutes: 10 },
+  agents: { stopWhenIdleMinutes: 10, promptSuggestions: true },
   updates: { automaticCheck: true, beta: false },
 }
 
@@ -106,6 +107,12 @@ export const settingSections: ReadonlyArray<SettingSection> = [
         description:
           "An agent whose session has had no turn for this long is stopped, which ends the background commands it started; an agent that still runs background tasks is left alone. The session stays as it was, and your next message starts the agent again. 0 keeps agents running until their tab closes.",
         count: { min: 0, unit: "minutes" },
+      },
+      {
+        path: "agents.promptSuggestions",
+        label: "Suggest your next message",
+        description:
+          "Once a turn ends, the composer offers the message the agent predicts you will send next, which Tab or → takes. Off, the composer shows none, and the agent is not asked for one.",
       },
       {
         path: "worktrees.newSessionFolder",

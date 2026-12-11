@@ -151,10 +151,10 @@
   flex: none;
   max-width: 60%;
   overflow: hidden;
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
 }
 
-/* Cut from the left, so the folder nearest the file stays in view. */
 .iv-change-list__folder {
   flex: 1;
   min-width: 0;
@@ -162,9 +162,8 @@
   color: var(--iv-text-faint);
   font-family: var(--iv-font-mono);
   font-size: var(--iv-text-xs);
-  text-align: left;
-  text-overflow: ellipsis;
-  direction: rtl;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
 }
 
 .iv-change-list__counts {

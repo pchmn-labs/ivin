@@ -15,18 +15,27 @@ const ARGS = [
   "stdio",
 ]
 
+export const addDirArgs = (directories: readonly string[]) =>
+  directories.flatMap((directory) => ["--add-dir", directory])
+
 export const claudeArgs = (
   { model, effort, permissionMode }: RunOptions,
   providerSessionId: string | null,
   extraDirectories: readonly string[] = [],
+  // The last assistant line the resumed conversation keeps.
+  resumeAt: string | null = null,
+  promptSuggestions = true,
 ) => [
   ...ARGS,
+  // Claude Code also skips it when the user turned prompt suggestions off in its own settings.
+  ...(promptSuggestions ? ["--prompt-suggestions"] : []),
   "--model",
   model,
   "--effort",
   effort,
   "--permission-mode",
   permissionMode,
-  ...extraDirectories.flatMap((directory) => ["--add-dir", directory]),
+  ...addDirArgs(extraDirectories),
   ...(providerSessionId === null ? [] : ["--resume", providerSessionId]),
+  ...(resumeAt === null ? [] : ["--resume-session-at", resumeAt]),
 ]

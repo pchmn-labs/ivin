@@ -298,12 +298,20 @@ export const HarnessTaskOutputFile = Schema.Struct({
 })
 export type HarnessTaskOutputFile = typeof HarnessTaskOutputFile.Type
 
+// Never stored as an event.
+export const HarnessPromptSuggestion = Schema.Struct({
+  type: Schema.Literal("prompt_suggestion"),
+  text: Schema.String,
+})
+export type HarnessPromptSuggestion = typeof HarnessPromptSuggestion.Type
+
 export const HarnessOutput = Schema.Union([
   HarnessEvent,
   HarnessDelta,
   HarnessProviderSession,
   HarnessMessageRead,
   HarnessTaskOutputFile,
+  HarnessPromptSuggestion,
 ])
 export type HarnessOutput = typeof HarnessOutput.Type
 
@@ -486,6 +494,14 @@ export const UserMessageEntry = Schema.Struct({
 })
 export type UserMessageEntry = typeof UserMessageEntry.Type
 
+export const SentMessage = Schema.Struct({
+  id: Schema.String,
+  sessionId: Schema.String,
+  text: Schema.String,
+  images: Schema.Array(ImageRef),
+})
+export type SentMessage = typeof SentMessage.Type
+
 export const TranscriptPage = Schema.Struct({
   items: Schema.Array(TranscriptItem),
   hasBefore: Schema.Boolean,
@@ -519,6 +535,12 @@ export const TranscriptItemChange = Schema.Union([
     position: Schema.Int,
     kind: Schema.Literals(["message", "thinking"]),
     text: Schema.String,
+  }),
+  // Every item at `position` or after it is gone, the streamed ones included.
+  Schema.Struct({
+    type: Schema.Literal("truncate"),
+    sessionId: Schema.String,
+    position: Schema.Int,
   }),
 ])
 export type TranscriptItemChange = typeof TranscriptItemChange.Type
@@ -572,6 +594,11 @@ export const TranscriptRpcs = RpcGroup.make(
   Rpc.make("transcript.listUserMessages", {
     payload: { sessionId: Schema.String },
     success: Schema.Array(UserMessageEntry),
+  }),
+  // The user's last messages in every session of the project, steers included, newest first.
+  Rpc.make("transcript.listSentMessages", {
+    payload: { projectPath: Schema.String },
+    success: Schema.Array(SentMessage),
   }),
   // The images not deleted that the selection takes, and the size of their files.
   Rpc.make("transcript.getImageSpace", {

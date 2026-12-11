@@ -127,6 +127,8 @@ const ControlRequestLine = Schema.Struct({
 
 const CommandLifecycleLine = Schema.Struct({ command_uuid: Schema.String, state: Schema.String })
 
+const PromptSuggestionLine = Schema.Struct({ suggestion: Schema.String })
+
 const isHandback = Schema.is(Schema.Struct({ message: Schema.NonEmptyString }))
 const isBlock = Schema.is(AssistantBlock)
 const isToolResultBlock = Schema.is(ToolResultBlock)
@@ -411,6 +413,11 @@ const fromCommandLifecycle = (line: unknown): HarnessOutput[] => {
   return state === "started" ? [{ type: "message_read", messageId: command_uuid }] : []
 }
 
+const fromPromptSuggestion = (line: unknown): HarnessOutput[] => {
+  const text = Schema.decodeUnknownSync(PromptSuggestionLine)(line).suggestion.trim()
+  return text === "" ? [] : [{ type: "prompt_suggestion", text }]
+}
+
 // Undefined: the line is not JSON.
 export const parseClaudeLine = (text: string): unknown => {
   try {
@@ -444,6 +451,8 @@ export const decodeParsedLine = (line: unknown): HarnessOutput[] => {
         return fromSystem(line, subtype)
       case "command_lifecycle":
         return fromCommandLifecycle(line)
+      case "prompt_suggestion":
+        return fromPromptSuggestion(line)
       default:
         return []
     }

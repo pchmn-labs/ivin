@@ -36,7 +36,7 @@ export const activate = defineUi((ctx) => {
     title: "Show files",
     run: () => ctx.sidebar.showPanel("panel"),
   })
-  ctx.keybindings.add({ key: "mod+2", command: "files.show" })
+  ctx.keybindings.add({ key: "ctrl+2", command: "files.show" })
   ctx.commands.register("files.collapseAll", {
     title: "Collapse all folders",
     run: () => state.collapseAll.forEach((run) => run()),
@@ -68,7 +68,7 @@ export const activate = defineUi((ctx) => {
     ["files.copyRelativePath", "Copy the relative path of the selected files", "mod+alt+shift+c"],
   ]
   for (const [command, title, key] of treeCommands) {
-    ctx.commands.register(command, { title, run: () => undefined })
+    ctx.commands.register(command, { title })
     if (key !== null) ctx.keybindings.add({ key, command, when: "tree" })
   }
 })

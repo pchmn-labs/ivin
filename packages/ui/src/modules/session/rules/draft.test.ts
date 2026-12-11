@@ -26,7 +26,7 @@ test("a new image takes the number after the session's last one and the draft's"
   expect(nextImageNumber(9, { text: "", images: [image(7)] })).toBe(10)
 })
 
-test("unread messages join the draft with their images renumbered after the draft's and the session's", () => {
+test("unread messages go before the draft, their images renumbered after the draft's and the session's", () => {
   const unread = [
     { text: "see [Image #1] and [Image #2]", images: [fetched(1, "a"), fetched(2, "b")] },
     { text: "again [Image #1]", images: [fetched(1, "c")] },
@@ -35,7 +35,7 @@ test("unread messages join the draft with their images renumbered after the draf
 
   const next = withUnreadMessages(draft, 6, unread)
 
-  expect(next.text).toBe("typed [Image #4]\n\nsee [Image #7] and [Image #8]\n\nagain [Image #9]")
+  expect(next.text).toBe("see [Image #7] and [Image #8]\n\nagain [Image #9]\n\ntyped [Image #4]")
   expect(next.images.map((i) => [i.id, i.number])).toEqual([
     ["i4", 4],
     ["a", 7],

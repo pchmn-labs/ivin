@@ -22,11 +22,13 @@ import {
   useKeyHint,
   useOfferedRunOptions,
   useSendMessage,
+  useRecallMessage,
   useSendNow,
   useWithdrawMessage,
   useTakeUnreadMessages,
   useSession,
   useSetRunOptions,
+  useSettings,
   type ActionFailure,
   type Draft,
   type ErrorMessageProps,
@@ -46,6 +48,7 @@ function PendingSheet({ session }: { session: Session }) {
   const pending = session.pendingMessages
   useCommandHandler("session.sendNow", sendNow, pending.length > 0)
   const sendNowHint = useKeyHint("Stops this turn and sends your messages", "session.sendNow")
+  const interruptHint = useKeyHint("Interrupt", "session.interrupt")
   if (pending.length === 0) return null
   return (
     <>
@@ -56,7 +59,7 @@ function PendingSheet({ session }: { session: Session }) {
             ? "Sent to the agent"
             : `${pending.length} messages sent to the agent`
         }
-        note={`Read once the agent's current tool call or turn ends. Stop puts ${pending.length === 1 ? "it" : "them"} back here.`}
+        note={`Read once the agent's current tool call or turn ends. ${interruptHint} puts ${pending.length === 1 ? "it" : "them"} back here.`}
         actions={
           <Tooltip content={sendNowHint}>
             <Button variant="ghost" size="sm" onClick={sendNow}>
@@ -103,6 +106,7 @@ function Composer({ sessionId }: { sessionId: string }) {
   useTakeUnreadMessages(sessionId)
   const interrupt = useInterruptSession(sessionId)
   const session = useSession(sessionId)
+  const { agents } = useSettings()
   const running =
     session?.status === "working" ||
     session?.status === "waiting" ||
@@ -150,24 +154,31 @@ function Composer({ sessionId }: { sessionId: string }) {
   }
 
   useCommandHandler("composer.send", submit)
+  const { recall, recalling, failure: recallFailure } = useRecallMessage(sessionId)
+  useCommandHandler(
+    "composer.previousMessage",
+    () => recall("older"),
+    () => field.current?.caretOnLine("first") === true,
+  )
+  useCommandHandler(
+    "composer.nextMessage",
+    () => recall("newer"),
+    () => recalling && field.current?.caretOnLine("last") === true,
+  )
   const sendHint = useKeyHint("Send", "composer.send")
   const interruptHint = useKeyHint("Interrupt", "session.interrupt")
 
   const isEmptyComposer = (target: EventTarget | null) =>
     text === "" && field.current?.holds(target) === true
 
-  const shown: ErrorMessageProps | null = failure
-    ? failure
-    : refusal !== null
-      ? { message: refusal }
-      : optionsFailure
-        ? {
-            message: optionsFailure.text,
-            ...(optionsFailure.retryable && {
-              onRetry: () => changeRunOptions(optionsFailure.options),
-            }),
-          }
-        : null
+  const optionsError: ErrorMessageProps | null = optionsFailure && {
+    message: optionsFailure.text,
+    ...(optionsFailure.retryable && {
+      onRetry: () => changeRunOptions(optionsFailure.options),
+    }),
+  }
+  const shown: ErrorMessageProps | null =
+    failure ?? recallFailure ?? (refusal !== null ? { message: refusal } : optionsError)
   const alert = shown && <ErrorMessage {...shown} />
   const status = <Slot slot="composer.status" props={{ sessionId }} />
   const location = session && <SessionLocationPicker session={session} />
@@ -240,6 +251,7 @@ function Composer({ sessionId }: { sessionId: string }) {
         sessionId={sessionId}
         label="Message"
         placeholder="Ask the agent, paste an image, /skills, @files"
+        suggestion={agents.promptSuggestions ? (session?.promptSuggestion ?? null) : null}
         draft={draft}
         onDraftChange={setDraft}
         onRefusal={setRefusal}
