@@ -2,33 +2,29 @@
 
 What the design adds to the [glossary](../../GLOSSARY.md)'s terms in the `transcript` module. The design shared by every module is in [the architecture](README.md). Plugins render transcript items; they don't re-derive them from events.
 
-## Stored items
-
-- Each item is stored in `transcript_items`, in the same transaction as the event that creates or changes it. A page counts only the main agent's items (a subagent's steps load with its task through `transcript.getTaskItems`), and the queries filter on indexed generated columns over the payload (`parent_tool_call_id`, `status`, `decision`).
-- `transcript_item_states` holds, per session, the version of the derivation rules (`ITEMS_VERSION`) and the assistant message still open, so a writer started after a restart carries on from the stored items. A session whose items are absent or older gets them derived from all its events on its next read or write; a change to the rules that alters stored items bumps the version. A tool call's `kind` is computed on each read, so a change to the harness's tool table needs no new version.
-- `transcript.watchItems` gives the last page, then each change: an upsert, streamed text, or a `truncate` when a dropped turn erases every item from a position on. A watcher that falls behind (1024 changes) gets the last page again, then the open tool calls and requests older than it.
-- When a turn or run ends with approvals or questions open, a `request_unanswered` event closes each one, and the running tool call an approval was for gets a failed `tool_result`. A session left working or waiting at startup gets the same events.
-- `transcript.watchUsage` gives the session's usage so it does not depend on which pages the window holds. The context's tokens come from the last `context` event (the Claude decoder emits one per model request of the main agent; it makes an event only, never an item), or, in an older session with none, from the last `usage` event's input and cache tokens; the context's size and model from the last `usage` event, read from the `result` line's `modelUsage`, and ivin keeps no table of model sizes; the totals are summed in SQL over every `usage` event.
-- A compaction is one `compaction` item updated in place. Claude sends `compacting` twice for one compaction, so a start while one is open adds nothing; a turn that ends while one runs leaves it `failed` with no reason. The boundary's `post_tokens` is the session's new context.
-- A pasted text is part of its message's `text`, between `<pasted-text chars="N">` tags ([ADR-0023](../adr/0023-a-long-pasted-text-travels-in-the-message-text-and-opens-as-a-view.md)). `messageParts` and `withoutImageMarkers` skip what a block holds, so an `[Image #N]` inside a pasted text stays text.
-- `transcript.deleteImages` returns the ids it deleted and the window keeps them for as long as it runs, so a transcript already loaded shows those images as deleted without reloading.
-- `transcript.listSentMessages` gives the last 200 user messages of every session of a project, archived included, from an index of `user_message` events by session and time, so other projects' events are never read. It feeds the composer's ↑ ([session](session.md)).
-
-## In the window
-
-- A tab's transcript stays fed while the tab is open. When its view closes with the transcript left at its end, the items before the last page are removed and `hasBefore` set; one left scrolled back keeps every page. The view on screen is never trimmed: rows above the viewport would move under the reader.
-- `TranscriptView` draws every loaded row in a plain list ([ADR-0026](../adr/0026-the-transcript-draws-every-loaded-row-and-the-browser-skips-those-away-from-the-view.md)). A row not yet drawn counts as one 40px line; rows within two view heights and the last 20 are always drawn. A row the user folds, or that a jump brought to the top, is held in place until the user scrolls. A row's `data-index` counts down from `FIRST_ITEM_INDEX` as pages are prepended, so a prepended page does not change it.
-- The column of marks reads `transcript.listUserMessages` at open, so it never depends on which pages are loaded; loaded items replace entries from the first loaded item on, so a message sent meanwhile adds its mark at once.
-- A jump (`useJumpToItem`) takes the item's position from the loaded items, else from `transcript.getItemPosition`, which fails `TranscriptItemNotFound` for an id the pages do not hold (a subagent's step too). When the item's page is not loaded it loads every item from it to the oldest loaded one in one `getItems` call, so the window still holds one run of items. A jump asked while another runs in the same session replaces it silently.
-- Selection actions: the menu keeps a selection only when both ends sit in the transcript's list and it holds non-blank text, and reads it when the user finishes (pointer release, or release of a selecting key), because a row that redraws while the agent streams must not close the menu. Each item's element carries `data-item-id`, so an id names the item the text belongs to, never the turn's row. A turn's row is drawn anew when its first items load, so during the drag every selection change records the text of each item it covers, and an item whose row is gone keeps what was recorded (`rules/selected-items.ts`).
-- A user message and an ended turn's answer carry `data-message-text`: the selection's parts, a message mark and highlighted ranges are measured in it, counting the row's text nodes in order and skipping `[data-text-skip]` (the row of actions, the decorations).
-- The row of actions under a message reserves its height whether shown or not, and the running turn's item reserves it (`data-live`), so neither the row appearing nor the turn ending moves the list. Copy puts the message's text and pasted texts on the clipboard with no image marker; a message with images also gets `copiedHtml` (`<br>` lines, `<pre>` pasted texts, each image as a `data:` `<img>` with its marker as alt text) for rich-text apps and the composer's paste ([session](session.md)). An image that cannot be read is left out with a notification.
-- A transcript whose feed fails shows its message with Retry, which keeps the items already loaded; when the session is no longer in its project it shows "This session no longer exists." with no Retry.
-- Two polite live regions speak for the transcript: the end of a turn in the session on screen, and each new approval in the selected project, except those already waiting when a project's sessions first list.
-- A background task's detail is the `tool-calls/task` view; the transcript's list reads no view state but whether its task's view is the one shown (`taskShownOf`), so the rows stay cheap. A subagent the turn waits for has no task: `useTask` and `TaskRun` take its call's `toolCallId` as `taskId` and draw the run from the loaded `tool_call`. The Claude harness empties a call's output when it only points to the report already given through `SubagentHandback`.
-- A turn's changed files card opens `changes/diff`, except for a file outside the working folder, which the server does not diff: that opens `tool-calls/outside-diff`, computed from the calls, whose Open file reads it read-only ([ADR-0015](../adr/0015-the-file-view-reads-a-file-outside-the-working-folder-read-only-when-the-user-opens-it.md)).
-
 ## Owning the transcript
 
 - Codex and ACP have no equivalent of Claude's JSONL, and annotations and plugins need event ids that don't depend on a provider's file. Plugins, search and the UI read one store with one shape, and ivin keeps events providers drop or rewrite (approvals, steering, interruptions, timings).
 - Providers keep their own files for resuming: ivin stores the provider's session id and resumes through it. ivin's copy is for display and plugins, never fed back to the agent. When the two diverge (a session resumed in a terminal, a Claude `/compact`), the provider's files win for the agent.
+
+## Stored items
+
+- Each item is stored in the same transaction as the event that creates or changes it.
+- Stored items carry the version of the derivation rules (`ITEMS_VERSION`): a change to the rules that alters stored items bumps it, and a session with older items gets them derived again from its events. A tool call's `kind` is computed on each read, so a change to the harness's tool table needs no new version.
+- When a turn or run ends with approvals or questions open, each one is closed as unanswered, and a running tool call an approval was for fails. A session left working or waiting at startup gets the same.
+- The session's usage is read apart from the pages, so it does not depend on which pages the window holds. ivin keeps no table of model sizes: the context's size and model come from the harness.
+- Claude sends `compacting` twice for one compaction, so a start while one is open adds nothing.
+- A pasted text is part of its message's `text` ([ADR-0023](../adr/0023-a-long-pasted-text-travels-in-the-message-text-and-opens-as-a-view.md)), so an `[Image #N]` inside it stays text.
+- The composer's history of sent messages reads an index of user messages by session and time, so other projects' events are never read.
+
+## In the window
+
+- A tab's transcript stays fed while the tab is open. When its view closes with the transcript left at its end, only the last page is kept; one left scrolled back keeps every page. The view on screen is never trimmed: rows above the viewport would move under the reader.
+- `TranscriptView` draws every loaded row in a plain list ([ADR-0026](../adr/0026-the-transcript-draws-every-loaded-row-and-the-browser-skips-those-away-from-the-view.md)). A row the user folds, or that a jump brought to the top, is held in place until the user scrolls.
+- The column of message marks is read from the server at open, so it never depends on which pages are loaded.
+- A jump loads every item from the target's page to the oldest loaded one, so the window still holds one run of items.
+- The selection menu reads the selection when the user finishes selecting, because a row that redraws while the agent streams must not close the menu. During the drag, the text of each covered item is recorded, since a turn's row is drawn anew when its first items load.
+- Neither the row of actions under a message appearing nor a turn ending moves the list: both reserve their height.
+- Copying a message with images also puts HTML on the clipboard, so pasting it into the composer brings the images back.
+- Transcript rows stay cheap: a row reads no view state but whether its task's view is the one shown.
+- A changed file outside the working folder is not diffed by the server: its diff is computed from the tool calls and its file opens read-only ([ADR-0015](../adr/0015-the-file-view-reads-a-file-outside-the-working-folder-read-only-when-the-user-opens-it.md)).
