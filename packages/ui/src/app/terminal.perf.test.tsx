@@ -25,6 +25,12 @@ test("10 MB of output streamed to a terminal keeps the frame rate and ends on th
   await page.viewport(1400, 800)
   await mountApp(server, { height: 800 })
   await expect.element(page.getByTestId("composer-status")).toBeInTheDocument()
+  // A view opens only for a session of the project's list, which the sidebar shows.
+  await expect
+    .element(
+      page.getByRole("region", { name: "Sessions" }).getByRole("button", { name: /Checkout flow/ }),
+    )
+    .toBeVisible()
   await userEvent.keyboard("{Control>}`{/Control}")
   await vi.waitFor(() => expect(server.terminals.list("s1")).toHaveLength(1))
   const id = server.terminals.list("s1")[0]!.id
