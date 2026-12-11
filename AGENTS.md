@@ -58,6 +58,8 @@ The end-to-end tests of the packaged app run on a pull request only with the `e2
 
 Before opening the PR, run the `code-review` skill on the branch since its merge-base with `main`, and fix what it finds or say in the PR why you left it.
 
+Once the PR is open, comment `@coderabbitai review`: CodeRabbit does not review on its own. Fix what its review finds that breaks the ticket's behaviour, answer each other finding in its thread and resolve it, and open a ticket for a real problem outside the ticket. Push the fixes together, then ask for one more review only if they changed more than the lines a finding pointed at.
+
 Everything written to the tracker is in English, whatever the language of the conversation: a ticket, a PR title, a PR body, a comment. The code, the commits and the docs are too.
 
 ### Design
