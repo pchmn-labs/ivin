@@ -515,3 +515,117 @@ body {
   gap: var(--iv-space-1);
   margin-left: auto;
 }
+
+/* Rows riff */
+
+.kb-rgroup {
+  margin-top: var(--iv-space-5);
+}
+
+.kb-rlist {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kb-rlist[data-look="hover"] {
+  gap: 2px;
+}
+
+.kb-rrow {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-4);
+  padding: var(--iv-space-2) 0;
+}
+
+.kb-rrow[data-look="hover"] {
+  margin: 0 calc(var(--iv-space-3) * -1);
+  padding: var(--iv-space-2) var(--iv-space-3);
+  border-radius: var(--iv-radius-lg);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .kb-rrow[data-look="hover"]:hover {
+    background: var(--iv-bg-hover);
+  }
+}
+
+.kb-rrow[data-look="hover"][data-active] {
+  background: var(--iv-bg-active);
+}
+
+.kb-rrow-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.kb-rrow-line {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+  min-width: 0;
+}
+
+.kb-rrow[data-look="inline"] .kb-changed-dot:not([data-on]),
+.kb-rrow[data-look="hover"] .kb-changed-dot:not([data-on]) {
+  display: none;
+}
+
+.kb-rrow-where {
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-sm);
+  white-space: nowrap;
+}
+
+.kb-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--iv-radius-pill);
+  background: var(--iv-bg-active);
+  color: var(--iv-text-muted);
+  font-size: var(--iv-text-xs);
+  white-space: nowrap;
+}
+
+.kb-tag--changed {
+  background: color-mix(in srgb, var(--iv-accent) 16%, transparent);
+  color: var(--iv-accent);
+}
+
+.kb-rrow-id {
+  color: var(--iv-text-faint);
+  font-family: var(--iv-font-mono);
+  font-size: var(--iv-text-xs);
+  line-height: var(--iv-text-xs-lh);
+}
+
+.kb-rrow-keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--iv-space-2);
+}
+
+.kb-rrow-actions {
+  display: flex;
+  align-items: center;
+}
+
+.kb-rrow[data-look="hover"] .kb-rrow-actions {
+  opacity: 0;
+  transition: opacity var(--iv-duration-fast) ease-out;
+}
+
+.kb-rrow[data-look="hover"]:hover .kb-rrow-actions,
+.kb-rrow[data-look="hover"]:focus-within .kb-rrow-actions,
+.kb-rrow[data-look="hover"][data-active] .kb-rrow-actions {
+  opacity: 1;
+}

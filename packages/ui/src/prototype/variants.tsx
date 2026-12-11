@@ -267,84 +267,129 @@ function Table({ model, query }: BodyProps) {
   )
 }
 
-/* 2. Rows: each command is a setting row, as on the page's other sections. */
+/* Rows riff: title and area on one line, the command id under it, no separators. */
 
-function SettingStyleRow({
+type RowStyle = "inline" | "tag" | "hover"
+
+function RiffRow({
   row,
   model,
   ed,
+  look,
 }: {
   row: CommandRow
   model: KeybindingsModel
   ed: EditingState
+  look: RowStyle
 }) {
   const notice = ed.notice?.command === row.command.id ? ed.notice : null
   const adding = ed.isRecording(row, null)
   const where = areaName(row.area)
+  const iconActions = look !== "inline"
   return (
-    <li className="kb-srow">
-      <div className="kb-srow-text">
-        <Text weight="medium">{row.command.title}</Text>
-        {(where !== null || row.changed) && (
-          <Text size="sm" tone="muted">
-            {[where, row.changed && "Changed"].filter(Boolean).join(" · ")}
-          </Text>
-        )}
-        <code className="kb-srow-id">{row.command.id}</code>
+    <li
+      className="kb-rrow"
+      data-look={look}
+      data-active={ed.editing?.command === row.command.id || undefined}
+    >
+      <div className="kb-rrow-text">
+        <div className="kb-rrow-line">
+          {look !== "tag" && (
+            <span
+              className="kb-changed-dot"
+              data-on={row.changed || undefined}
+              aria-label={row.changed ? "Changed" : undefined}
+            />
+          )}
+          <Text weight="medium">{row.command.title}</Text>
+          {where !== null &&
+            (look === "tag" ? (
+              <span className="kb-tag">{where}</span>
+            ) : (
+              <span className="kb-rrow-where">{where}</span>
+            ))}
+          {look === "tag" && row.changed && <span className="kb-tag kb-tag--changed">Changed</span>}
+        </div>
+        <code className="kb-rrow-id">{row.command.id}</code>
         <SequenceNote row={row} />
         {notice !== null && <NoticeLine notice={notice} onClose={ed.clearNotice} />}
       </div>
-      <div className="kb-srow-control">
-        <div className="kb-srow-keys">
-          {row.keys.map((k) => (
-            <KeyCap
-              key={`${k.key} ${k.when}`}
-              k={k}
-              recording={ed.isRecording(row, k)}
-              onChange={() => ed.start(row.command.id, k)}
-              onRemove={() => model.remove(row, k)}
-            />
-          ))}
-          {adding ? (
-            <RecordingCap />
+      <div className="kb-rrow-keys">
+        {row.keys.map((k) => (
+          <KeyCap
+            key={`${k.key} ${k.when}`}
+            k={k}
+            recording={ed.isRecording(row, k)}
+            onChange={() => ed.start(row.command.id, k)}
+            onRemove={() => model.remove(row, k)}
+          />
+        ))}
+        {adding && <RecordingCap />}
+        <span className="kb-rrow-actions">
+          {iconActions ? (
+            <>
+              {!adding && (
+                <IconButton
+                  icon="plus"
+                  size="sm"
+                  label="Add a key"
+                  onClick={() => ed.start(row.command.id, null)}
+                />
+              )}
+              {row.changed ? (
+                <IconButton
+                  icon="undo"
+                  size="sm"
+                  label="Reset to default"
+                  onClick={() => model.reset(row)}
+                />
+              ) : (
+                <span className="kb-action-gap" />
+              )}
+            </>
           ) : (
-            <Button
-              size="sm"
-              variant="ghost"
-              icon="plus"
-              onClick={() => ed.start(row.command.id, null)}
-            >
-              {row.keys.length === 0 ? "Add key" : "Add"}
-            </Button>
+            <>
+              {!adding && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon="plus"
+                  onClick={() => ed.start(row.command.id, null)}
+                >
+                  Add
+                </Button>
+              )}
+              {row.changed && (
+                <Button size="sm" variant="ghost" icon="undo" onClick={() => model.reset(row)}>
+                  Reset
+                </Button>
+              )}
+            </>
           )}
-        </div>
-        {row.changed && (
-          <Button size="sm" variant="ghost" icon="undo" onClick={() => model.reset(row)}>
-            Reset
-          </Button>
-        )}
+        </span>
       </div>
     </li>
   )
 }
 
-function Rows({ model, query }: BodyProps) {
-  const ed = useEditing(model)
-  return (
-    <Groups query={query} model={model}>
-      {(group, rows) => (
-        <section key={group} className="kb-sgroup">
-          <h3 className="kb-sgroup-title">{group}</h3>
-          <ul className="kb-slist">
-            {rows.map((row) => (
-              <SettingStyleRow key={row.command.id} row={row} model={model} ed={ed} />
-            ))}
-          </ul>
-        </section>
-      )}
-    </Groups>
-  )
-}
+const riff = (look: RowStyle) =>
+  function RowsRiff({ model, query }: BodyProps) {
+    const ed = useEditing(model)
+    return (
+      <Groups query={query} model={model}>
+        {(group, rows) => (
+          <section key={group} className="kb-rgroup">
+            <h3 className="kb-sgroup-title">{group}</h3>
+            <ul className="kb-rlist" data-look={look}>
+              {rows.map((row) => (
+                <RiffRow key={row.command.id} row={row} model={model} ed={ed} look={look} />
+              ))}
+            </ul>
+          </section>
+        )}
+      </Groups>
+    )
+  }
 
 /* 3. Inspector: a quiet list like the palette's; a row opens in place to edit it. */
 
@@ -470,7 +515,7 @@ function Inspector({ model, query }: BodyProps) {
 }
 
 export const VARIANTS: ReadonlyArray<Variant> = [
-  { name: "Table", Body: Table },
-  { name: "Rows", Body: Rows },
-  { name: "Inspector", Body: Inspector },
+  { name: "Inline", Body: riff("inline") },
+  { name: "Tags", Body: riff("tag") },
+  { name: "Hover", Body: riff("hover") },
 ]
