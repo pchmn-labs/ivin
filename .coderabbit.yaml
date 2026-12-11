@@ -1,6 +1,14 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 reviews:
+  profile: quiet
+  # Reviews start from the `@coderabbitai review` comment that AGENTS.md asks for.
+  auto_review:
+    enabled: false
   path_instructions:
+    - path: "{apps,packages,plugins,tools}/**/*.{ts,tsx,css}"
+      instructions: >-
+        Report only a defect that breaks behaviour a user or a caller relies on, in what this pull request
+        changes. Do not report an edge case the code cannot reach, style, naming, or what the lint checks.
     - path: "DESIGN.md"
       instructions: &docs >-
         This doc keeps only rules, decisions and constraints the code does not state; the code is the
@@ -15,3 +23,8 @@ reviews:
       instructions: *docs
     - path: "plugins/*/README.md"
       instructions: *docs
+knowledge_base:
+  code_guidelines:
+    filePatterns:
+      - AGENTS.md
+      - docs/conventions/**
