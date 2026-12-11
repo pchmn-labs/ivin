@@ -12,6 +12,6 @@ Sort a collision with the decision before you raise it:
 
   > _Contradicts ADR-0007 (event-sourced orders), but worth reopening because…_
 
-- **It extends what the ADR describes** (one more case, one more entry in a list the ADR spells out) and the user asked for it: the request is the new decision. Rewrite the ADR in the same change, per `/domain-modeling`'s ADR format, and name it in one line of your reply.
+- **It extends what the ADR describes** (one more case of the decision itself, not a detail of how the code carries it out) and the user asked for it: the request is the new decision. Rewrite the ADR in the same change, per `/domain-modeling`'s ADR format, and name it in one line of your reply.
 - **Keeping the decision would take a workaround**, or what it rests on has changed (its **Revisit if** line is met, or a fact it states no longer holds): surface it like a reversal, naming what keeping it costs or what changed. Never work around an ADR without saying so.
 - **Your own choice would break it**, keeping it costs nothing, and nothing in the request asks for that: follow the ADR.

@@ -36,7 +36,7 @@ Tickets, pull requests, ADRs, docs and questions use plain words and the glossar
 
 ### Branching
 
-One branch per ticket, `<type>/<issue-number>-<slug>` (`<type>/<slug>` without a ticket), in its own worktree under `.worktrees/`, cut from a fresh `origin/main`: another session may be working in the main checkout. Commits never land directly on `main`.
+One branch per ticket, `<type>/<issue-number>-<slug>` (`<type>/<slug>` without a ticket), in its own worktree under `.worktrees/`, cut from a fresh `origin/main` (work that builds on another branch, such as a prototype branch, starts from that branch): another session may be working in the main checkout. Commits never land directly on `main`.
 
 ### Pull requests
 
@@ -48,7 +48,7 @@ Everything written to the tracker, the code, the commits and the docs are in Eng
 
 The packaged app's end-to-end tests run on a pull request only with the `e2e:linux` or `e2e:macos` label: add it when the change can break what only the packaged app shows, or behaves differently on macOS.
 
-CodeRabbit reviews only when asked: comment `@coderabbitai review` once the PR is open. Fix what breaks the ticket's behaviour, answer the rest in its thread, and open a ticket for a real problem outside the ticket.
+CodeRabbit reviews only when asked: comment `@coderabbitai review` once the PR is open. Fix what breaks the ticket's behaviour, answer the rest in its thread and resolve it, and open a ticket for a real problem outside the ticket. Push the fixes together, and ask for one more review only if they changed more than the lines a finding pointed at.
 
 ### Design
 

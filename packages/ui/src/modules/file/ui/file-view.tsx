@@ -72,7 +72,7 @@ export function FileView({
   })
   const commands = useEditorCommands()
   const editingKeys = useMemo(
-    // Not Prec.highest, so a plugin's keymap still wins over the editor's commands.
+    // Not Prec.highest, so a plugin keymap at Prec.highest still wins over the editor's commands.
     () =>
       outside ? [] : editorCommandKeys({ commands, table: editingCommands, precedence: Prec.high }),
     [commands, outside],

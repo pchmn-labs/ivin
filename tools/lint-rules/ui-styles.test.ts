@@ -264,7 +264,7 @@ describe("UI styles in CSS", () => {
       rule: "color-no-hex",
       line: 2,
       message: expect.stringContaining(
-        "use a --iv- colour token from core/theme/tokens.css, or color-mix() on one (docs/conventions/ui.md#colour)",
+        "use a --iv- colour token from core/theme/tokens.css, or color-mix() on one (docs/conventions/ui.md#styles)",
       ),
     })
   })
