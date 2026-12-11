@@ -78,6 +78,8 @@ export const PrAnnotationData = Schema.Struct({
   // The branches it merges into and from, without the remote's name.
   base: Schema.optionalKey(Schema.String),
   head: Schema.optionalKey(Schema.String),
+  // Found from the session's branch or created in the session, whatever its relation became since.
+  fromBranch: Schema.optionalKey(Schema.Boolean),
 })
 export type PrAnnotationData = typeof PrAnnotationData.Type
 

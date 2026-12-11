@@ -132,11 +132,18 @@ test("falls back the same way when the base asked for shares no commit with the 
 test("lists the branches to compare with, origin's without its name, then the local ones", async () => {
   stack()
   git(repo.project, "branch", "--quiet", "-D", "below")
+  // Git then names origin's default branch remotes/origin/main.
+  git(repo.project, "branch", "--quiet", "origin/main", "main")
   expect(
     await callIn(repo.project, (client, sessionId) =>
       client["file.listBaseBranches"]({ sessionId }),
     ),
-  ).toEqual({ origin: ["main", "below"], local: ["above", "feature", "main"] })
+  ).toEqual({ origin: ["main", "below"], local: ["above", "feature", "main", "origin/main"] })
+  expect(await committedChangesIn(repo.project)).toMatchObject({
+    kind: "listed",
+    base: "origin/main",
+    automatic: { base: "origin/main" },
+  })
 })
 
 test("compares with the target branch of the branch's pull request, unless another base is asked for", async () => {
@@ -152,6 +159,7 @@ test("compares with the target branch of the branch's pull request, unless anoth
         data: {
           url: "https://github.com/acme/app/pull/7",
           relation: "created",
+          fromBranch: true,
           state: "open",
           base: "below",
           head: "above",
@@ -194,6 +202,7 @@ test("falls back to origin's default branch when the pull request's target share
         data: {
           url: "https://github.com/acme/app/pull/8",
           relation: "branch",
+          fromBranch: true,
           state: "open",
           base: "lone",
           head: "above",

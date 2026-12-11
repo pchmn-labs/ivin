@@ -5,6 +5,7 @@ export interface PullRequest {
   readonly state?: string
   readonly base?: string
   readonly head?: string
+  readonly fromBranch?: boolean
 }
 
 // `git@host:owner/name.git`, `ssh://git@host/owner/name`, `https://host/owner/name.git`.
@@ -44,6 +45,7 @@ export const pullRequestBase = (
   const repositories = new Set(originUrls.map(repositoryOfRemote))
   const fromBranch = pullRequests.filter(
     (pr) =>
+      pr.fromBranch === true &&
       pr.head === branch &&
       pr.base !== undefined &&
       repositories.has(repositoryOfPullRequest(pr.url)),

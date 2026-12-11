@@ -60,6 +60,12 @@ const unlisted = (kind: Unlisted["kind"]) => ({ kind }) as const
 
 const ORIGIN_HEAD = "refs/remotes/origin/HEAD"
 
+// Git shortens to `remotes/origin/main` when a local branch is named `origin/main`.
+const defaultBranchOf = (root: string) =>
+  Git.use((git) => git.originHead(root)).pipe(
+    Effect.map((name) => name?.replace(/^remotes\//, "") ?? null),
+  )
+
 const listBetween = (sessionId: string, root: string, head: string, baseRef: string) =>
   Effect.gen(function* () {
     const git = yield* Git
@@ -70,7 +76,7 @@ const listBetween = (sessionId: string, root: string, head: string, baseRef: str
     if (baseRef === ORIGIN_HEAD) {
       if (!(yield* git.hasRemote(root, "origin").pipe(Effect.mapError(failed))))
         return unlisted("no_origin")
-      const originHead = yield* git.originHead(root)
+      const originHead = yield* defaultBranchOf(root)
       if (originHead === null) return unlisted("no_default_branch")
       base = originHead
     }
@@ -157,7 +163,6 @@ const compared = (
 // first that gave way is named in `replaced`.
 export const committedChangesIn = (sessionId: string, root: string, base?: string) =>
   Effect.gen(function* () {
-    const git = yield* Git
     const pullRequest = yield* pullRequestBaseOf(sessionId, root)
     let replaced: ReplacedBase | null = null
     for (const branch of new Set([base, pullRequest?.base])) {
@@ -174,7 +179,7 @@ export const committedChangesIn = (sessionId: string, root: string, base?: strin
           ? branch
           : pullRequest !== null && (yield* sharesCommit(root, pullRequest.base))
             ? pullRequest.base
-            : yield* git.originHead(root)
+            : yield* defaultBranchOf(root)
       return compared(tried.listing, automatic, pullRequest?.url, replaced)
     }
     const listing = yield* listAgainst(sessionId, root, ORIGIN_HEAD)
@@ -254,7 +259,7 @@ export const listBaseBranches = (sessionId: string) =>
     const local = new Set<string>()
     for (const folder of repositories?.map((repository) => repository.folder) ?? [root]) {
       const branches = yield* git.listBranches(folder).pipe(Effect.mapError(gitFailed(sessionId)))
-      const originHead = yield* git.originHead(folder)
+      const originHead = yield* defaultBranchOf(folder)
       if (originHead !== null) defaults.add(originHead.slice("origin/".length))
       for (const name of branches.local) local.add(name)
       for (const name of branches.remote)

@@ -306,6 +306,8 @@ export interface PrAnnotationData {
   // The branches it merges into and from, without the remote's name.
   readonly base?: string
   readonly head?: string
+  // Found from the session's branch or created in the session, whatever its relation became since.
+  readonly fromBranch?: boolean
 }
 
 export interface IssueAnnotationData {

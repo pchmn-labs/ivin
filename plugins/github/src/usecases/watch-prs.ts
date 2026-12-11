@@ -114,6 +114,7 @@ const readPrStatus = async (github: GithubState, url: string, pr: Watch) => {
       url,
       relation: existing?.relation ?? relationHeld(holder),
       role: existing?.role ?? roleHeld(holder),
+      ...(existing?.fromBranch === true && { fromBranch: true }),
       ...fields,
     }))
   }

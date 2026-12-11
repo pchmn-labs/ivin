@@ -12,11 +12,13 @@ export const adoptPr = async (
   relation: PrAnnotationData["relation"],
   initial: Partial<PrAnnotationData> = {},
 ) => {
+  const fromBranch = relation === "branch" || relation === "created"
   const data = await writePr(github, session.id, url, (existing) =>
     existing === null
-      ? { ...initial, url, relation }
+      ? { ...initial, url, relation, ...(fromBranch && { fromBranch }) }
       : {
           ...existing,
+          ...(fromBranch && { fromBranch }),
           ...(existing.base === undefined && initial.base !== undefined && { base: initial.base }),
           ...(existing.head === undefined && initial.head !== undefined && { head: initial.head }),
           relation: strongerRelation(existing.relation, relation),
