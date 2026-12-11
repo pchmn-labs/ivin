@@ -176,6 +176,48 @@ test("compares with the target branch of the branch's pull request, unless anoth
   })
 })
 
+test("falls back to origin's default branch when the pull request's target shares no commit with the branch, and a local branch is asked for by its ref", async () => {
+  stack()
+  git(repo.project, "switch", "--quiet", "--orphan", "lone")
+  commit(repo.project, { "lone.ts": "l\n" })
+  git(repo.project, "push", "--quiet", "origin", "lone")
+  git(repo.project, "switch", "--quiet", "above")
+  git(repo.project, "remote", "set-url", "origin", "git@github.com:acme/app.git")
+  git(repo.project, "branch", "--quiet", "origin/below", "main")
+  const listed = await withServer((client) =>
+    Effect.gen(function* () {
+      const { id: sessionId } = yield* client["session.create"]({ projectPath: repo.project })
+      yield* client["annotation.add"]({
+        target: { _tag: "session", sessionId },
+        ns: "github",
+        kind: "pr",
+        data: {
+          url: "https://github.com/acme/app/pull/8",
+          relation: "branch",
+          state: "open",
+          base: "lone",
+          head: "above",
+        },
+      })
+      return yield* Effect.all([
+        client["file.listCommittedChanges"]({ sessionId }),
+        client["file.listCommittedChanges"]({ sessionId, base: "refs/heads/origin/below" }),
+        client["file.listCommittedChanges"]({ sessionId, base: "origin/below" }),
+      ])
+    }),
+  )
+  expect(listed[0]).toMatchObject({
+    kind: "listed",
+    base: "origin/main",
+    replaced: { base: "origin/lone", reason: "unrelated" },
+  })
+  expect(listed[1]).toMatchObject({
+    base: "origin/below",
+    changes: [{ path: "above.ts" }, { path: "below.ts" }],
+  })
+  expect(listed[2]).toMatchObject({ base: "origin/below", changes: aboveOnly })
+})
+
 test("says when the branch shares no commit with origin's default branch", async () => {
   git(repo.project, "switch", "--quiet", "--orphan", "lone")
   commit(repo.project, { "lone.ts": "l\n" })

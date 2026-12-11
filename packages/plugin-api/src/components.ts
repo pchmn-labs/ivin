@@ -822,7 +822,11 @@ export interface SessionLocationPickerProps {
 // pick for as long as the window stays open.
 export interface CommittedBaseProps {
   readonly session: Session
-  readonly listing: Extract<CommittedChangeListing, { kind: "listed" }>
+  // A listing that failed still offers the picker, to compare with a branch that can be listed.
+  readonly listing: Extract<
+    CommittedChangeListing,
+    { kind: "listed" | "no_origin" | "no_default_branch" | "no_merge_base" }
+  >
 }
 
 // Asks where a session whose working folder was deleted goes on.

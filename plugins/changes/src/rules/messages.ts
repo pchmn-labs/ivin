@@ -35,7 +35,7 @@ export const emptyMessages = (
     }
   // Waiting for the commits keeps a sentence from being swapped for another as they arrive.
   if (committed.kind === "loading") return { uncommitted: null, committed: null }
-  if (committed.kind === "listed" && !committedGroupShown)
+  if (committed.kind === "listed" && committed.changes.length === 0 && !committedGroupShown)
     return {
       uncommitted: `No changes since ${committed.base}. What the agent changes shows up here.`,
       committed: null,

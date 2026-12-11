@@ -5,7 +5,11 @@ export interface PullRequest {
   readonly state?: string
   readonly base?: string
   readonly head?: string
+  readonly relation?: string
 }
+
+// A pull request only cited in the session may come from another repository's same-named branch.
+const FROM_THE_SESSION = new Set(["branch", "created"])
 
 // `git@host:owner/name.git`, `ssh://git@host/owner/name`, `https://host/owner/name.git`.
 const repositoryOfRemote = (remote: string): string | null => {
@@ -45,6 +49,7 @@ export const pullRequestBase = (
   const fromBranch = pullRequests.filter(
     (pr) =>
       pr.head === branch &&
+      FROM_THE_SESSION.has(pr.relation ?? "") &&
       pr.base !== undefined &&
       repositories.has(repositoryOfPullRequest(pr.url)),
   )

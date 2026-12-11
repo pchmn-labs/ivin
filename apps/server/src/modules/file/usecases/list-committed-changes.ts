@@ -111,29 +111,26 @@ const pullRequestBaseOf = (sessionId: string, root: string) =>
     return pullRequestBase(pullRequests, branch, yield* git.originUrls(root))
   })
 
-// `origin/x` is origin's branch x, and `x` a local branch.
+// `origin/x` is origin's branch x; a local branch comes as `refs/heads/x`, or as `x`.
 const refOf = (root: string, branch: string) =>
   Git.use((git) =>
-    git.findRef(
-      root,
-      branch.startsWith("origin/")
-        ? [`refs/remotes/${branch}`, `refs/heads/${branch}`]
-        : [`refs/heads/${branch}`],
-    ),
+    git.findRef(root, [
+      branch.startsWith("refs/heads/")
+        ? branch
+        : branch.startsWith("origin/")
+          ? `refs/remotes/${branch}`
+          : `refs/heads/${branch}`,
+    ]),
   )
 
-const automaticOf = (sessionId: string, root: string) =>
+const listAgainstBranch = (sessionId: string, root: string, branch: string) =>
   Effect.gen(function* () {
-    const pullRequest = yield* pullRequestBaseOf(sessionId, root)
-    if (pullRequest === null) return { ref: ORIGIN_HEAD, replaced: null } as const
-    const ref = yield* refOf(root, pullRequest.base)
-    return ref === null
-      ? ({
-          ref: ORIGIN_HEAD,
-          pullRequest: pullRequest.url,
-          replaced: { base: pullRequest.base, reason: "missing" },
-        } as const)
-      : ({ ref, base: pullRequest.base, pullRequest: pullRequest.url, replaced: null } as const)
+    const ref = yield* refOf(root, branch)
+    if (ref === null) return { replaced: { base: branch, reason: "missing" } as const }
+    const listing = yield* listAgainst(sessionId, root, ref)
+    return listing.kind === "no_merge_base"
+      ? { replaced: { base: branch, reason: "unrelated" } as const }
+      : { listing }
   })
 
 const compared = (
@@ -147,25 +144,34 @@ const compared = (
   ...(replaced !== null && { replaced }),
 })
 
-// A base the clone lacks, or that shares no commit with the branch, gives way to the automatic one.
+// Tries the base asked for, then the pull request's target, then origin's default branch; the
+// first that gave way is named in `replaced`.
 export const committedChangesIn = (sessionId: string, root: string, base?: string) =>
   Effect.gen(function* () {
     const git = yield* Git
-    const automatic = yield* automaticOf(sessionId, root)
-    let replaced: ReplacedBase | null = automatic.replaced
-    if (base !== undefined) {
-      const ref = yield* refOf(root, base)
-      const asked = ref === null ? null : yield* listAgainst(sessionId, root, ref)
-      if (asked?.kind === "listed") {
-        const automaticBase = automatic.base ?? (yield* git.originHead(root))
-        return compared(asked, automaticBase, automatic.pullRequest, null)
+    const pullRequest = yield* pullRequestBaseOf(sessionId, root)
+    let replaced: ReplacedBase | null = null
+    for (const branch of new Set([base, pullRequest?.base])) {
+      if (branch === undefined) continue
+      const tried = yield* listAgainstBranch(sessionId, root, branch)
+      if ("replaced" in tried) {
+        replaced ??= tried.replaced
+        continue
       }
-      if (asked !== null && asked.kind !== "no_merge_base") return asked
-      replaced = { base, reason: asked === null ? "missing" : "unrelated" }
+      if (tried.listing.kind !== "listed") return tried.listing
+      // The automatic base of a listing against the base asked for is not listed, only named.
+      const automatic =
+        branch !== base
+          ? branch
+          : pullRequest !== null && (yield* refOf(root, pullRequest.base)) !== null
+            ? pullRequest.base
+            : yield* git.originHead(root)
+      return compared(tried.listing, automatic, pullRequest?.url, replaced)
     }
-    const listing = yield* listAgainst(sessionId, root, automatic.ref)
-    if (listing.kind !== "listed") return listing
-    return compared(listing, listing.base, automatic.pullRequest, replaced)
+    const listing = yield* listAgainst(sessionId, root, ORIGIN_HEAD)
+    if (listing.kind === "listed")
+      return compared(listing, listing.base, pullRequest?.url, replaced)
+    return replaced?.reason === "unrelated" ? unlisted("no_merge_base") : listing
   })
 
 export const committedChangesOf = (sessionId: string, base?: string) =>

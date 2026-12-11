@@ -14,7 +14,8 @@ export const lookUpBranchPr = async (github: GithubState, session: Session) => {
   try {
     const key = `branch:${session.id}`
     const stored = await github.ctx.storage.get(key)
-    if (isRecord(stored) && stored.branch === session.branch) {
+    // A lookup stored before `branches` read no base or head branch, so it runs once more.
+    if (isRecord(stored) && stored.branch === session.branch && stored.branches === true) {
       seenBranch.set(session.id, session.branch)
       return
     }
@@ -44,7 +45,7 @@ export const lookUpBranchPr = async (github: GithubState, session: Session) => {
         }
       }
     }
-    await github.ctx.storage.set(key, { branch: session.branch })
+    await github.ctx.storage.set(key, { branch: session.branch, branches: true })
     seenBranch.set(session.id, session.branch)
   } finally {
     lookingUp.delete(session.id)

@@ -11,6 +11,7 @@ import {
 test("a base shows without origin's name, each one of several repositories", () => {
   expect(shownBase("origin/feat/below")).toBe("feat/below")
   expect(shownBase("main")).toBe("main")
+  expect(shownBase("refs/heads/origin/below")).toBe("origin/below")
   expect(shownBase("origin/main and origin/develop")).toBe("main and develop")
   expect(isLocalBase("main")).toBe(true)
   expect(isLocalBase("origin/main")).toBe(false)

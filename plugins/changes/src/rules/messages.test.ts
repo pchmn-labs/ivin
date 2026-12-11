@@ -13,6 +13,9 @@ test("one sentence covers both groups when neither has a change", () => {
 })
 
 test("each group says what it lacks when only one is empty, or when the commits cannot be listed", () => {
+  expect(emptyMessages(0, listed(2), false).uncommitted).toBe(
+    "No uncommitted changes. What the agent changes shows up here.",
+  )
   expect(emptyMessages(0, listed(2), true).uncommitted).toBe(
     "No uncommitted changes. What the agent changes shows up here.",
   )

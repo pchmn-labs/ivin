@@ -11,16 +11,31 @@ type Listed = Pick<
 export const isLocalBase = (base: string) =>
   base.split(" and ").every((name) => !name.startsWith(ORIGIN))
 
+type Listing = Listed | { readonly kind: "no_origin" | "no_default_branch" | "no_merge_base" }
+
+export const listedOf = (listing: Listing): Listed | null => ("base" in listing ? listing : null)
+
 // The pull request's target the clone lacks, when the automatic base stands in for it.
 export const missingTarget = ({ replaced }: Listed, picked: string | null) =>
   replaced !== undefined && replaced.base !== picked && replaced.reason === "missing"
     ? replaced.base
     : null
 
+const LOCAL = "refs/heads/"
+
+// A picked local branch is `refs/heads/<name>`, so it never reads as origin's branch of that name.
+export const localBase = (name: string) => `${LOCAL}${name}`
+
 export const shownBase = (base: string) =>
   base
     .split(" and ")
-    .map((name) => (name.startsWith(ORIGIN) ? name.slice(ORIGIN.length) : name))
+    .map((name) =>
+      name.startsWith(ORIGIN)
+        ? name.slice(ORIGIN.length)
+        : name.startsWith(LOCAL)
+          ? name.slice(LOCAL.length)
+          : name,
+    )
     .join(" and ")
 
 export const pullRequestNumber = (url: string | undefined) =>

@@ -341,6 +341,26 @@ test("a branch picked with the keyboard becomes the base until the user goes bac
   await expect.element(baseField()).toHaveAccessibleName(/^Compared with main\./)
 })
 
+test("with no origin, the field still offers the local branches, and one picked lists the commits", async () => {
+  const server = makeServer()
+  server.baseBranches.origin = []
+  server.baseBranches.local = ["main", "release"]
+  server.committedChanges.set(project, { kind: "no_origin" })
+  server.committedChanges.set(`${project}\nrefs/heads/release`, {
+    kind: "listed",
+    base: "release",
+    automatic: { base: null },
+    changes: [change("only.ts", "added")],
+  })
+  await mount(server)
+  await expect.element(baseField()).toHaveAccessibleName("No base branch. Pick one")
+  await baseField().click()
+  await page.getByRole("option", { name: "release" }).click()
+  await expect.element(committedRow("only.ts")).toBeVisible()
+  await expect.element(baseField()).toHaveAccessibleName(/^Compared with release\./)
+  await expect.element(baseField()).toMatchTextContent(/local/)
+})
+
 test("a base the clone lacks is named, with the branch that stands in, even when the branch has no change", async () => {
   const server = makeServer()
   server.changes.set(project, { kind: "listed", changes: [] })

@@ -18,6 +18,7 @@ import {
   type ActionFailure,
   type ChangeGroup,
   type ChangeListRow,
+  type CommittedBaseProps,
   type DiscardFailure,
   type Session,
 } from "@ivin/plugin-api/ui"
@@ -25,7 +26,10 @@ import { changeItems } from "../rules/change-items.ts"
 import type { Discarding } from "../rules/discarding.ts"
 import { AREA, COMMITTED, UNCOMMITTED } from "../rules/groups.ts"
 import { listError } from "../rules/list-error.ts"
-import { FOLDER_DELETED, emptyMessages } from "../rules/messages.ts"
+import { FOLDER_DELETED, committedMessage, emptyMessages } from "../rules/messages.ts"
+
+// The commits cannot be listed against this base, but another may be picked.
+const UNLISTED = new Set(["no_origin", "no_default_branch", "no_merge_base"])
 import type { OnScreen } from "../rules/on-screen.ts"
 import { ALL, inRepository, repositoryChips } from "../rules/repository-filter.ts"
 import { DiscardDialog } from "./discard-dialog.tsx"
@@ -66,12 +70,16 @@ export function ChangesOf({ session, onScreen }: { session: Session; onScreen: O
   )
 
   // A session with no change at all keeps its one sentence, unless the base needs a word.
+  const unlisted = UNLISTED.has(committed.listing.kind)
+    ? (committed.listing as CommittedBaseProps["listing"])
+    : null
   const committedGroupShown =
-    listed !== null &&
-    (changes.length > 0 ||
-      committedChanges.length > 0 ||
-      listed.replaced !== undefined ||
-      listed.base !== listed.automatic.base)
+    unlisted !== null ||
+    (listed !== null &&
+      (changes.length > 0 ||
+        committedChanges.length > 0 ||
+        listed.replaced !== undefined ||
+        listed.base !== listed.automatic.base))
 
   const askOne = (path: string) => {
     const change = changes.find((candidate) => candidate.path === path)
@@ -118,14 +126,17 @@ export function ChangesOf({ session, onScreen }: { session: Session; onScreen: O
           },
         ]
       : []),
-    ...(listed !== null && committedGroupShown
+    ...((listed ?? unlisted) !== null && committedGroupShown
       ? [
           {
             id: COMMITTED,
             heading: "Committed",
             label: "Committed changes",
-            header: <CommittedBase session={session} listing={listed} />,
-            empty: "This branch has no commit of its own.",
+            header: <CommittedBase session={session} listing={(listed ?? unlisted)!} />,
+            empty:
+              unlisted !== null
+                ? (committedMessage(unlisted) ?? "")
+                : "This branch has no commit of its own.",
             items: changeItems(committedChanges),
           },
         ]

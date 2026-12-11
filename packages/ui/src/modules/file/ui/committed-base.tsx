@@ -15,6 +15,8 @@ import { baseBranchesOf } from "../atoms/list-base-branches.ts"
 import {
   automaticLabel,
   isLocalBase,
+  listedOf,
+  localBase,
   missingTarget,
   pullRequestNumber,
   replacedMessage,
@@ -28,16 +30,18 @@ export function CommittedBase({ session, listing }: CommittedBaseProps) {
   const [picked, setPicked] = useAtom(committedBaseOf(session.id))
   const [open, setOpen] = useState(false)
   const branchesAtom = baseBranchesOf(session.id)
-  const listed = useAtomValue(branchesAtom)
+  const branchList = useAtomValue(branchesAtom)
   const refresh = useAtomRefresh(branchesAtom)
-  const branches = AsyncResult.getOrElse(listed, () => NO_BRANCHES)
+  const branches = AsyncResult.getOrElse(branchList, () => NO_BRANCHES)
 
-  const { automatic } = listing
+  const listed = listedOf(listing)
+  const automatic = listed?.automatic ?? { base: null }
   const automaticName = automaticLabel(automatic.pullRequest)
   const number = pullRequestNumber(automatic.pullRequest)
-  const base = shownBase(listing.base)
-  const warning = replacedMessage(listing, picked)
-  const missing = missingTarget(listing, picked)
+  const comparedWith = listed?.base ?? picked
+  const base = comparedWith === null ? null : shownBase(comparedWith)
+  const warning = listed === null ? null : replacedMessage(listed, picked)
+  const missing = listed === null ? null : missingTarget(listed, picked)
   const fromPullRequest = picked === null && number !== null && missing === null
   const branch = (value: string, label: string): ComposerMenuItem<string | null> => ({
     value,
@@ -86,7 +90,10 @@ export function CommittedBase({ session, listing }: CommittedBaseProps) {
               label: "origin",
               items: branches.origin.map((name) => branch(`origin/${name}`, name)),
             },
-            { label: "Local", items: branches.local.map((name) => branch(name, name)) },
+            {
+              label: "Local",
+              items: branches.local.map((name) => branch(localBase(name), name)),
+            },
           ].filter((group) => group.items.length > 0)}
           open={open}
           onOpenChange={(next) => {
@@ -96,7 +103,7 @@ export function CommittedBase({ session, listing }: CommittedBaseProps) {
           onPick={setPicked}
           checkedLabel="Compared with"
           status={() =>
-            AsyncResult.isFailure(listed) && (
+            AsyncResult.isFailure(branchList) && (
               <ComposerMenuNote>Could not list this repository's branches.</ComposerMenuNote>
             )
           }
@@ -105,14 +112,23 @@ export function CommittedBase({ session, listing }: CommittedBaseProps) {
               type="button"
               className="iv-committed-base__line iv-committed-base__pick"
               data-testid="committed-base"
-              aria-label={`Compared with ${base}. Change the base branch`}
-              title={`The committed changes are those since the branch left ${listing.base}`}
+              aria-label={
+                base === null
+                  ? "No base branch. Pick one"
+                  : `Compared with ${base}. Change the base branch`
+              }
             >
-              <span className="iv-committed-base__name">{base}</span>
-              {picked === null && !fromPullRequest && (
+              {base === null ? (
+                <span className="iv-committed-base__why">Pick a branch</span>
+              ) : (
+                <span className="iv-committed-base__name">{base}</span>
+              )}
+              {listed !== null && picked === null && !fromPullRequest && (
                 <span className="iv-committed-base__why">default</span>
               )}
-              {isLocalBase(listing.base) && <span className="iv-committed-base__why">local</span>}
+              {comparedWith !== null && isLocalBase(comparedWith) && (
+                <span className="iv-committed-base__why">local</span>
+              )}
               <span className="iv-committed-base__grow" data-reset={picked !== null || undefined} />
               <Icon name="chevron-down" size={12} />
             </button>

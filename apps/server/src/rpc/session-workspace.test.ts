@@ -375,6 +375,8 @@ test("a base asked for applies to each repository that has it, the others keep o
   commit(apiApp, "release.txt")
   git(apiApp, "push", "--quiet", "origin", "release")
   git(apiApp, "switch", "--quiet", "main")
+  commit(apiApp, "later.txt")
+  git(apiApp, "push", "--quiet", "origin", "main")
   const committed = await withServer([], (client) =>
     Effect.gen(function* () {
       yield* openTrusted(client)
@@ -401,6 +403,7 @@ test("a base asked for applies to each repository that has it, the others keep o
     changes: [
       expect.objectContaining({ path: "app-2/web.txt" }),
       expect.objectContaining({ path: "app/api.txt" }),
+      expect.objectContaining({ path: "app/later.txt" }),
     ],
   })
 })

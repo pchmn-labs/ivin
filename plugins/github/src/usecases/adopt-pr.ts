@@ -17,6 +17,8 @@ export const adoptPr = async (
       ? { ...initial, url, relation }
       : {
           ...existing,
+          ...(existing.base === undefined && initial.base !== undefined && { base: initial.base }),
+          ...(existing.head === undefined && initial.head !== undefined && { head: initial.head }),
           relation: strongerRelation(existing.relation, relation),
           ...(initial.role !== undefined && { role: initial.role }),
         },

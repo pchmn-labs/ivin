@@ -649,11 +649,19 @@ const host: UiHost = {
     ) as Atom.Atom<AsyncResult.AsyncResult<CommittedChangeListing, unknown>>
     const result = useAtomValue(atom)
     const retry = useAtomRefresh(atom)
-    const listing = AsyncResult.isSuccess(result)
+    const read = AsyncResult.isSuccess(result)
       ? result.value
       : AsyncResult.isFailure(result)
         ? changeListingFailure(Cause.squash(result.cause))
         : LOADING
+    // A new base keeps the last listing on screen until its own arrives, so no view unmounts.
+    const last = useRef<{ readonly key: string; readonly listing: CommittedChangeListing } | null>(
+      null,
+    )
+    const key = `${sessionId}\n${workingFolder}\n${kind}`
+    if (read.kind !== "loading") last.current = { key, listing: read }
+    const listing =
+      read.kind === "loading" && last.current?.key === key ? last.current.listing : read
     return { listing, retry } as never
   },
   useOpenDiff: () => {
