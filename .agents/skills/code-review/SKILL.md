@@ -5,7 +5,7 @@ description: "Find what the changes since a fixed point (commit, branch, tag, or
 
 Find what the diff between `HEAD` and a fixed point would break once merged. Style is the linter's job, not this review's.
 
-1. **Pin the fixed point** the user gave (a SHA, branch, tag, `main`); ask if there is none. Check that it resolves (`git rev-parse`) and that `git diff <fixed-point>...HEAD` is not empty. A diff of docs or config only gets no review: say so and stop.
+1. **Pin the fixed point** the user gave (a SHA, branch, tag, `main`); ask if there is none. Check that it resolves (`git rev-parse`) and that `git diff <fixed-point>...HEAD` is not empty. A diff of docs only gets no review: say so and stop. Config (a manifest, a CI workflow, a build setting) is reviewed, since it can break the build.
 2. **Find the ticket**: an issue referenced in the commit messages, fetched through the tracker doc, or a path the user passed. With none, the ticket check is skipped; do not ask the user for one.
 3. **Spawn one sub-agent** on Opus (`model: "opus"` in Claude Code), whatever model this session runs on, with a fresh context. Give it the diff command, the commit list, the ticket, and the review notes the repo keeps (`docs/agents/review.md`, `CODING_STANDARDS.md`) when they exist. Its brief, under 400 words:
    - **Bugs**: edge cases (empty, missing, very large, concurrent input), errors left unhandled, races.

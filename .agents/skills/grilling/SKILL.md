@@ -23,7 +23,7 @@ Ask a round where the repo's docs say to ask it (a form, for instance); otherwis
 
 Word each question so "yes" accepts your recommended answer.
 
-Write plainly. Name the concrete thing the question is about (the file, the screen, the table, the command) and use ordinary words or the glossary's terms: no metaphors, no terms of your own. A question the user would have to ask you to explain is a question to rewrite.
+Write plainly: a question the user would have to ask you to explain is a question to rewrite.
 
 Before the first round, read what is already decided: the docs and ADRs the repo points at, and earlier answers in this conversation. Don't ask a settled question again. Reopen one only when something new bears on it: the request contradicts it, a fact it rests on has changed, or keeping it now takes a workaround. Then ask it as a single question that names the decision and what changed.
 
