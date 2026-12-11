@@ -7,7 +7,7 @@ Interview the user until you reach a shared understanding. Map this as a **desig
 
 Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask _now_ without guessing at answers you haven't heard yet. Ask the whole frontier in one round: number each question and give your recommended answer. Then wait for the user's answers before the next round.
 
-Format a round like so:
+Ask a round where the repo's docs say to ask it (a form, for instance); otherwise, in the chat, format it like so:
 
 ```
 ❓ **Q1** - **<question title>**: <question body, three short lines at most, with the choices as a short list>
