@@ -357,6 +357,7 @@
     },
     {
       "files": [
+        "packages/ui/src/modules/file/ui/committed-base.tsx",
         "packages/ui/src/modules/file/ui/session-markdown.tsx",
         "packages/ui/src/modules/project/ui/project-icon-picker.tsx",
         "packages/ui/src/modules/project/ui/project-rail.tsx",

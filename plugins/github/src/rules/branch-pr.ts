@@ -1,6 +1,6 @@
 import type { PrAnnotationData } from "@ivin/plugin-api/server"
 import { githubPrUrl } from "./github-url.ts"
-import { stateOf } from "./pr-status.ts"
+import { branchesOf, stateOf } from "./pr-status.ts"
 import { isRecord } from "./is-record.ts"
 
 export interface RepoInfo {
@@ -38,21 +38,21 @@ export const bareBranch = (branch: string): string => branch.replace(/^refs\/hea
 export const hasBranchPr = (branch: string | null, repo: RepoInfo): branch is string =>
   branch !== null && bareBranch(branch) !== repo.defaultBranch
 
-type Fields = Pick<PrAnnotationData, "title" | "state" | "activityAt">
+type Fields = Pick<PrAnnotationData, "title" | "state" | "activityAt" | "base" | "head">
 
 export interface BranchPr extends Fields {
   readonly url: string
 }
 
 // Open first, then the most recently updated; a fork's PR from the same branch name is left out.
-export const pickBranchPr = (json: string, repoOwner: string): BranchPr | null => {
+export const branchPrs = (json: string, repoOwner: string): BranchPr[] => {
   let list: unknown
   try {
     list = JSON.parse(json)
   } catch {
-    return null
+    return []
   }
-  if (!Array.isArray(list)) return null
+  if (!Array.isArray(list)) return []
   const candidates: Array<BranchPr & { open: boolean; updated: number }> = []
   for (const item of list) {
     if (!isRecord(item) || typeof item.url !== "string") continue
@@ -67,13 +67,14 @@ export const pickBranchPr = (json: string, repoOwner: string): BranchPr | null =
       state,
       ...(typeof item.title === "string" ? { title: item.title } : {}),
       ...(updatedAt === undefined ? {} : { activityAt: updatedAt }),
+      ...branchesOf(item),
       open: state === "open" || state === "draft",
       updated: updatedAt === undefined ? 0 : Date.parse(updatedAt) || 0,
     })
   }
   candidates.sort((a, b) => Number(b.open) - Number(a.open) || b.updated - a.updated)
-  const best = candidates[0]
-  if (best === undefined) return null
-  const { open: _open, updated: _updated, ...pr } = best
-  return pr
+  return candidates.map(({ open: _open, updated: _updated, ...pr }) => pr)
 }
+
+export const pickBranchPr = (json: string, repoOwner: string): BranchPr | null =>
+  branchPrs(json, repoOwner)[0] ?? null

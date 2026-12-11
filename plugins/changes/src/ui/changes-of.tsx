@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import {
   ChangeList,
   Chips,
+  CommittedBase,
   EmptyMessage,
   ErrorMessage,
   Stack,
@@ -16,9 +17,8 @@ import {
   Tooltip,
   type ActionFailure,
   type ChangeGroup,
-  type Change,
   type ChangeListRow,
-  type CommittedChangeListing,
+  type CommittedBaseProps,
   type DiscardFailure,
   type Session,
 } from "@ivin/plugin-api/ui"
@@ -26,7 +26,10 @@ import { changeItems } from "../rules/change-items.ts"
 import type { Discarding } from "../rules/discarding.ts"
 import { AREA, COMMITTED, UNCOMMITTED } from "../rules/groups.ts"
 import { listError } from "../rules/list-error.ts"
-import { FOLDER_DELETED, emptyMessages } from "../rules/messages.ts"
+import { FOLDER_DELETED, committedMessage, emptyMessages } from "../rules/messages.ts"
+
+// The commits cannot be listed against this base, but another may be picked.
+const UNLISTED = new Set(["no_origin", "no_default_branch", "no_merge_base"])
 import type { OnScreen } from "../rules/on-screen.ts"
 import { ALL, inRepository, repositoryChips } from "../rules/repository-filter.ts"
 import { DiscardDialog } from "./discard-dialog.tsx"
@@ -35,11 +38,6 @@ import { ListingFailure } from "./listing-failure.tsx"
 interface OpenFailure extends ActionFailure {
   readonly retry: () => void
 }
-
-const filtered = (
-  listing: CommittedChangeListing,
-  changes: ReadonlyArray<Change>,
-): CommittedChangeListing => (listing.kind === "listed" ? { ...listing, changes } : listing)
 
 export function ChangesOf({ session, onScreen }: { session: Session; onScreen: OnScreen }) {
   const { listing, retry } = useChanges(session.id, "working")
@@ -70,6 +68,18 @@ export function ChangesOf({ session, onScreen }: { session: Session; onScreen: O
     () => inRepository(listed?.changes ?? [], picked),
     [listed, picked],
   )
+
+  // A session with no change at all keeps its one sentence, unless the base needs a word.
+  const unlisted = UNLISTED.has(committed.listing.kind)
+    ? (committed.listing as CommittedBaseProps["listing"])
+    : null
+  const committedGroupShown =
+    unlisted !== null ||
+    (listed !== null &&
+      (changes.length > 0 ||
+        committedChanges.length > 0 ||
+        listed.replaced !== undefined ||
+        listed.base !== listed.automatic.base))
 
   const askOne = (path: string) => {
     const change = changes.find((candidate) => candidate.path === path)
@@ -116,13 +126,17 @@ export function ChangesOf({ session, onScreen }: { session: Session; onScreen: O
           },
         ]
       : []),
-    ...(listed !== null && committedChanges.length > 0
+    ...((listed ?? unlisted) !== null && committedGroupShown
       ? [
           {
             id: COMMITTED,
             heading: "Committed",
             label: "Committed changes",
-            title: `Since the branch left ${listed.base}`,
+            header: <CommittedBase session={session} listing={(listed ?? unlisted)!} />,
+            empty:
+              unlisted !== null
+                ? (committedMessage(unlisted) ?? "")
+                : "This branch has no commit of its own.",
             items: changeItems(committedChanges),
           },
         ]
@@ -164,7 +178,7 @@ export function ChangesOf({ session, onScreen }: { session: Session; onScreen: O
     case "failed":
       return <ListingFailure listing={listing} retry={retry} />
     case "listed": {
-      const empty = emptyMessages(changes.length, filtered(committed.listing, committedChanges))
+      const empty = emptyMessages(changes.length, committed.listing, committedGroupShown)
       return (
         <Stack direction="column" gap={3}>
           {openFailure !== null && (

@@ -21,6 +21,25 @@ const repo = useClonedProject(({ upstream, project }) => {
   git(project, "switch", "--quiet", "-c", "feature")
 })
 
+const committedAgainst = (projectPath: string, base: string, path?: string) =>
+  callIn(projectPath, (client, sessionId) =>
+    Effect.all([
+      client["file.listCommittedChanges"]({ sessionId, base }),
+      client["file.readCommittedDiff"]({ sessionId, base, path: path ?? "" }),
+    ]),
+  )
+
+// A branch `above`, stacked on `below`, which origin has.
+const stack = () => {
+  git(repo.project, "switch", "--quiet", "-c", "below")
+  commit(repo.project, { "below.ts": "b\n" })
+  git(repo.project, "push", "--quiet", "origin", "below")
+  git(repo.project, "switch", "--quiet", "-c", "above")
+  commit(repo.project, { "above.ts": "a\n" })
+}
+
+const aboveOnly = [{ path: "above.ts", previousPath: null, status: "added", added: 1, deleted: 0 }]
+
 const discardIn = (projectPath: string, ...paths: string[]) =>
   callIn(projectPath, (client, sessionId) => client["file.discardChanges"]({ sessionId, paths }))
 
@@ -34,6 +53,7 @@ test("lists what the branch's commits changed since its merge base with origin's
   expect(await committedChangesIn(repo.project)).toEqual({
     kind: "listed",
     base: "origin/main",
+    automatic: { base: "origin/main" },
     changes: [
       { path: "feature.ts", previousPath: null, status: "added", added: 1, deleted: 0 },
       { path: "gone.ts", previousPath: null, status: "deleted", added: 0, deleted: 1 },
@@ -59,9 +79,153 @@ test("leaves out what origin's default branch gained since, a squash merge inclu
   expect(await committedChangesIn(repo.project)).toEqual({
     kind: "listed",
     base: "origin/main",
+    automatic: { base: "origin/main" },
     changes: [{ path: "feature.ts", previousPath: null, status: "added", added: 1, deleted: 0 }],
   })
   expect(await committedDiffIn(repo.project, "side.ts")).toEqual({ kind: "unchanged" })
+})
+
+test("lists a stacked branch's own commits against the base asked for, origin's or a local one", async () => {
+  stack()
+  expect(await committedAgainst(repo.project, "origin/below", "below.ts")).toEqual([
+    {
+      kind: "listed",
+      base: "origin/below",
+      automatic: { base: "origin/main" },
+      changes: aboveOnly,
+    },
+    { kind: "unchanged" },
+  ])
+  git(repo.project, "branch", "--quiet", "local-below", "below")
+  expect((await committedAgainst(repo.project, "local-below"))[0]).toEqual({
+    kind: "listed",
+    base: "refs/heads/local-below",
+    automatic: { base: "origin/main" },
+    changes: aboveOnly,
+  })
+})
+
+test("falls back to origin's default branch, and names the base, when the clone lacks the base asked for", async () => {
+  stack()
+  expect((await committedAgainst(repo.project, "origin/gone"))[0]).toMatchObject({
+    kind: "listed",
+    base: "origin/main",
+    automatic: { base: "origin/main" },
+    replaced: { base: "origin/gone", reason: "missing" },
+    changes: [{ path: "above.ts" }, { path: "below.ts" }],
+  })
+})
+
+test("falls back the same way when the base asked for shares no commit with the branch", async () => {
+  stack()
+  git(repo.project, "switch", "--quiet", "--orphan", "lone")
+  commit(repo.project, { "lone.ts": "l\n" })
+  git(repo.project, "switch", "--quiet", "above")
+  expect((await committedAgainst(repo.project, "lone"))[0]).toMatchObject({
+    kind: "listed",
+    base: "origin/main",
+    replaced: { base: "lone", reason: "unrelated" },
+    changes: [{ path: "above.ts" }, { path: "below.ts" }],
+  })
+})
+
+test("lists the branches to compare with, origin's without its name, then the local ones", async () => {
+  stack()
+  git(repo.project, "branch", "--quiet", "-D", "below")
+  // Git then names origin's default branch remotes/origin/main.
+  git(repo.project, "branch", "--quiet", "origin/main", "main")
+  expect(
+    await callIn(repo.project, (client, sessionId) =>
+      client["file.listBaseBranches"]({ sessionId }),
+    ),
+  ).toEqual({ origin: ["main", "below"], local: ["above", "feature", "main", "origin/main"] })
+  expect(await committedChangesIn(repo.project)).toMatchObject({
+    kind: "listed",
+    base: "origin/main",
+    automatic: { base: "origin/main" },
+  })
+})
+
+test("compares with the target branch of the branch's pull request, unless another base is asked for", async () => {
+  stack()
+  git(repo.project, "remote", "set-url", "origin", "git@github.com:acme/app.git")
+  const listed = await withServer((client) =>
+    Effect.gen(function* () {
+      const { id: sessionId } = yield* client["session.create"]({ projectPath: repo.project })
+      yield* client["annotation.add"]({
+        target: { _tag: "session", sessionId },
+        ns: "github",
+        kind: "pr",
+        data: {
+          url: "https://github.com/acme/app/pull/7",
+          relation: "created",
+          fromBranch: true,
+          state: "open",
+          base: "below",
+          head: "above",
+        },
+      })
+      return yield* Effect.all([
+        client["file.listCommittedChanges"]({ sessionId }),
+        client["file.listCommittedChanges"]({ sessionId, base: "origin/main" }),
+      ])
+    }),
+  )
+  expect(listed[0]).toEqual({
+    kind: "listed",
+    base: "origin/below",
+    automatic: { base: "origin/below", pullRequest: "https://github.com/acme/app/pull/7" },
+    changes: aboveOnly,
+  })
+  expect(listed[1]).toMatchObject({
+    kind: "listed",
+    base: "origin/main",
+    automatic: { base: "origin/below", pullRequest: "https://github.com/acme/app/pull/7" },
+  })
+})
+
+test("falls back to origin's default branch when the pull request's target shares no commit with the branch, and a local branch is asked for by its ref", async () => {
+  stack()
+  git(repo.project, "switch", "--quiet", "--orphan", "lone")
+  commit(repo.project, { "lone.ts": "l\n" })
+  git(repo.project, "push", "--quiet", "origin", "lone")
+  git(repo.project, "switch", "--quiet", "above")
+  git(repo.project, "remote", "set-url", "origin", "git@github.com:acme/app.git")
+  git(repo.project, "branch", "--quiet", "origin/below", "main")
+  const listed = await withServer((client) =>
+    Effect.gen(function* () {
+      const { id: sessionId } = yield* client["session.create"]({ projectPath: repo.project })
+      yield* client["annotation.add"]({
+        target: { _tag: "session", sessionId },
+        ns: "github",
+        kind: "pr",
+        data: {
+          url: "https://github.com/acme/app/pull/8",
+          relation: "branch",
+          fromBranch: true,
+          state: "open",
+          base: "lone",
+          head: "above",
+        },
+      })
+      return yield* Effect.all([
+        client["file.listCommittedChanges"]({ sessionId }),
+        client["file.listCommittedChanges"]({ sessionId, base: "refs/heads/origin/below" }),
+        client["file.listCommittedChanges"]({ sessionId, base: "origin/below" }),
+      ])
+    }),
+  )
+  expect(listed[0]).toMatchObject({
+    kind: "listed",
+    base: "origin/main",
+    replaced: { base: "origin/lone", reason: "unrelated" },
+  })
+  expect(listed[1]).toMatchObject({
+    base: "refs/heads/origin/below",
+    automatic: { base: "origin/main", pullRequest: "https://github.com/acme/app/pull/8" },
+    changes: [{ path: "above.ts" }, { path: "below.ts" }],
+  })
+  expect(listed[2]).toMatchObject({ base: "origin/below", changes: aboveOnly })
 })
 
 test("says when the branch shares no commit with origin's default branch", async () => {
@@ -137,6 +301,7 @@ test("a branch with no commit yet has no committed changes", async () => {
   expect(await committedChangesIn(repo.project)).toEqual({
     kind: "listed",
     base: "origin/main",
+    automatic: { base: "origin/main" },
     changes: [],
   })
 })

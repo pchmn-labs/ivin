@@ -49,7 +49,7 @@ const withCreatedPr = async (extra: Start = {}) => {
   const session = makeSession("s1", { branch: "feat/x" })
   const plugin = await startPlugin({
     sessions: [session],
-    storage: { "branch:s1": { branch: "feat/x" } },
+    storage: { "branch:s1": { branch: "feat/x", branches: true } },
     annotations: [
       { ns: "github", sessionId: "s1", kind: "pr", data: { url: PR, relation: "created" } },
     ],
@@ -91,6 +91,7 @@ test("a new session's branch PR is attached with its state, and its status poll 
   expect(plugin.prAnnotations("s1")[0]).toEqual({
     url: PR,
     relation: "branch",
+    fromBranch: true,
     state: "open",
     title: "Add the thing",
     activityAt: "2026-11-01T10:00:00Z",
@@ -101,12 +102,107 @@ test("a new session's branch PR is attached with its state, and its status poll 
   expect(list.options?.cwd).toBe("/shop/wt")
 })
 
+test("a branch looked up before PRs carried their branches is looked up once more, and its PR gains them", async () => {
+  const plugin = await startPlugin({
+    replies: [
+      REPO,
+      ["gh pr list", listed({ state: "MERGED", baseRefName: "main", headRefName: "feat/x" })],
+    ],
+    storage: { "branch:s1": { branch: "feat/x" } },
+    annotations: [
+      {
+        ns: "github",
+        sessionId: "s1",
+        kind: "pr",
+        data: { url: PR, relation: "branch", state: "merged" },
+      },
+    ],
+  })
+  plugin.sessionCreated(plugin.addSession("s1", { branch: "feat/x" }))
+  await expect
+    .poll(() => plugin.prAnnotations("s1")[0])
+    .toMatchObject({ url: PR, base: "main", head: "feat/x", state: "merged" })
+  await expect
+    .poll(() => plugin.storage.get("branch:s1"))
+    .toEqual({ branch: "feat/x", branches: true })
+})
+
+test("a branch looked up before PRs carried their branches fills each PR the session holds, not only the newest", async () => {
+  const OLD = "https://github.com/pchmn-labs/ivin/pull/4"
+  const [newest] = JSON.parse(listed({ baseRefName: "main", headRefName: "feat/x" }))
+  const [older] = JSON.parse(
+    listed({ state: "MERGED", baseRefName: "feat/below", headRefName: "feat/x" }),
+  )
+  const plugin = await startPlugin({
+    replies: [
+      REPO,
+      [
+        "gh pr list",
+        JSON.stringify([newest, { ...older, url: OLD, updatedAt: "2026-10-01T10:00:00Z" }]),
+      ],
+    ],
+    storage: { "branch:s1": { branch: "feat/x" } },
+    annotations: [
+      {
+        ns: "github",
+        sessionId: "s1",
+        kind: "pr",
+        data: { url: OLD, relation: "branch", state: "merged" },
+      },
+    ],
+  })
+  plugin.sessionCreated(plugin.addSession("s1", { branch: "feat/x" }))
+  await expect
+    .poll(() => plugin.prAnnotations("s1"))
+    .toEqual([expect.objectContaining({ url: OLD, base: "feat/below", head: "feat/x" })])
+})
+
+test("a branch looked up before PRs carried their branches reads a held PR the branch list leaves out", async () => {
+  const OLD = "https://github.com/pchmn-labs/ivin/pull/3"
+  const plugin = await startPlugin({
+    replies: [
+      REPO,
+      ["gh pr list", listed()],
+      [`gh pr view ${OLD}`, JSON.stringify({ baseRefName: "feat/below", headRefName: "feat/x" })],
+    ],
+    storage: { "branch:s1": { branch: "feat/x" } },
+    annotations: [
+      {
+        ns: "github",
+        sessionId: "s1",
+        kind: "pr",
+        data: { url: OLD, relation: "branch", state: "merged" },
+      },
+    ],
+  })
+  plugin.sessionCreated(plugin.addSession("s1", { branch: "feat/x" }))
+  await expect
+    .poll(() => plugin.prAnnotations("s1"))
+    .toEqual([
+      expect.objectContaining({ url: OLD, base: "feat/below", head: "feat/x", fromBranch: true }),
+    ])
+})
+
+test("a branch looked up before PRs carried their branches does not bring back a PR the user removed", async () => {
+  const plugin = await startPlugin({
+    replies: [REPO, ["gh pr list", listed({ baseRefName: "main", headRefName: "feat/x" })]],
+    storage: { "branch:s1": { branch: "feat/x" } },
+  })
+  plugin.sessionCreated(plugin.addSession("s1", { branch: "feat/x" }))
+  await expect
+    .poll(() => plugin.storage.get("branch:s1"))
+    .toEqual({ branch: "feat/x", branches: true })
+  expect(plugin.prAnnotations("s1")).toEqual([])
+})
+
 test("a PR from a fork with the same branch name does not attach", async () => {
   const plugin = await startPlugin({
     replies: [REPO, ["gh pr list", listed({ headRepositoryOwner: { login: "someone" } })]],
   })
   plugin.sessionCreated(plugin.addSession("s1", { branch: "feat/x" }))
-  await expect.poll(() => plugin.storage.get("branch:s1")).toEqual({ branch: "feat/x" })
+  await expect
+    .poll(() => plugin.storage.get("branch:s1"))
+    .toEqual({ branch: "feat/x", branches: true })
   expect(plugin.prAnnotations("s1")).toEqual([])
 })
 
@@ -114,8 +210,12 @@ test("the default branch and no branch have no PR, and a null branch asks nothin
   const plugin = await startPlugin({ replies: [REPO, ["gh pr list", listed()]] })
   plugin.sessionCreated(plugin.addSession("main-session", { branch: "main" }))
   plugin.sessionCreated(plugin.addSession("detached", { branch: null }))
-  await expect.poll(() => plugin.storage.get("branch:main-session")).toEqual({ branch: "main" })
-  await expect.poll(() => plugin.storage.get("branch:detached")).toEqual({ branch: null })
+  await expect
+    .poll(() => plugin.storage.get("branch:main-session"))
+    .toEqual({ branch: "main", branches: true })
+  await expect
+    .poll(() => plugin.storage.get("branch:detached"))
+    .toEqual({ branch: null, branches: true })
   expect(plugin.annotations).toEqual([])
   expect(plugin.calls.some((c) => c.args.includes("list"))).toBe(false)
 })
@@ -134,7 +234,7 @@ test("a branch is looked up again only when it changes, and a restart does not a
 
   const restarted = await startPlugin({
     sessions: [makeSession("s1", { branch: "feat/y" })],
-    storage: { "branch:s1": { branch: "feat/y" } },
+    storage: { "branch:s1": { branch: "feat/y", branches: true } },
     replies: [REPO, ["gh pr list", listed()]],
   })
   await restarted.tick("github:sweep")
@@ -144,7 +244,7 @@ test("a branch is looked up again only when it changes, and a restart does not a
 test("a session whose branch changed while ivin was closed is looked up at activation", async () => {
   const plugin = await startPlugin({
     sessions: [makeSession("s1", { branch: "feat/new" })],
-    storage: { "branch:s1": { branch: "feat/old" } },
+    storage: { "branch:s1": { branch: "feat/old", branches: true } },
     replies: [REPO, ["gh pr list", listed()]],
   })
   await expect.poll(() => plugin.prAnnotations("s1").length).toBe(1)
@@ -256,7 +356,7 @@ test("a PR the agent creates after pushing is fetched often while its checks sta
   const session = makeSession("s1", { branch: "feat/x" })
   const plugin = await startPlugin({
     sessions: [session],
-    storage: { "branch:s1": { branch: "feat/x" } },
+    storage: { "branch:s1": { branch: "feat/x", branches: true } },
     replies: [[`gh pr view ${PR}`, view({ statusCheckRollup: [] })]],
   })
   for (const event of created(`${PR}\n`)) plugin.emit(session, event)
@@ -329,7 +429,7 @@ test("a merged PR is written once more, then never fetched again, even after a r
 
   const restarted = await startPlugin({
     sessions: [makeSession("s1", { branch: "feat/x" })],
-    storage: { "branch:s1": { branch: "feat/x" } },
+    storage: { "branch:s1": { branch: "feat/x", branches: true } },
     annotations: [
       {
         ns: "github",
@@ -410,7 +510,7 @@ test("a PR the user removed from the session is not written back, and its poll s
 test("a link written by the CLI gets polled, and its status keeps the CLI's relation", async () => {
   const plugin = await startPlugin({
     sessions: [makeSession("s1")],
-    storage: { "branch:s1": { branch: null } },
+    storage: { "branch:s1": { branch: null, branches: true } },
     annotations: [
       { ns: "cli", sessionId: "s1", kind: "pr", data: { url: PR, relation: "reviewed" } },
     ],
@@ -425,7 +525,10 @@ test("a link written by the CLI gets polled, and its status keeps the CLI's rela
 test("a PR several sessions hold is polled once and written on each", async () => {
   const plugin = await startPlugin({
     sessions: [makeSession("s1"), makeSession("s2")],
-    storage: { "branch:s1": { branch: null }, "branch:s2": { branch: null } },
+    storage: {
+      "branch:s1": { branch: null, branches: true },
+      "branch:s2": { branch: null, branches: true },
+    },
     annotations: [
       { ns: "cli", sessionId: "s1", kind: "pr", data: { url: PR, relation: "created" } },
       { ns: "cli", sessionId: "s2", kind: "pr", data: { url: PR, relation: "referenced" } },
@@ -443,7 +546,7 @@ test("a PR several sessions hold is polled once and written on each", async () =
 const citationSession = (data: Json, replies: Start["replies"]) =>
   startPlugin({
     sessions: [makeSession("s1")],
-    storage: { "branch:s1": { branch: null } },
+    storage: { "branch:s1": { branch: null, branches: true } },
     annotations: [{ ns: "ivin", sessionId: "s1", kind: "citation", data }],
     replies: [REPO, ...(replies ?? [])],
   })
@@ -530,7 +633,7 @@ test("a closed issue is never read again, and the window focus reads an open one
 test("a citation resolved before roles existed becomes a subject", async () => {
   const plugin = await startPlugin({
     sessions: [makeSession("s1")],
-    storage: { "branch:s1": { branch: null }, "citations:s1": [12] },
+    storage: { "branch:s1": { branch: null, branches: true }, "citations:s1": [12] },
     annotations: [
       { ns: "ivin", sessionId: "s1", kind: "citation", data: { kind: "issue", number: 12 } },
       {
@@ -549,7 +652,7 @@ test("a citation resolved before roles existed becomes a subject", async () => {
 test("an issue linked from elsewhere keeps its relation and a related role when its status is read", async () => {
   const plugin = await startPlugin({
     sessions: [makeSession("s1")],
-    storage: { "branch:s1": { branch: null } },
+    storage: { "branch:s1": { branch: null, branches: true } },
     annotations: [
       { ns: "cli", sessionId: "s1", kind: "issue", data: { url: ISSUE, relation: "referenced" } },
     ],
@@ -629,7 +732,10 @@ test("with no account chosen, gh runs as it is and the agent's environment is le
 const referenceSession = (replies: Start["replies"]) =>
   startPlugin({
     sessions: [makeSession("s1"), makeSession("s2")],
-    storage: { "branch:s1": { branch: null }, "branch:s2": { branch: null } },
+    storage: {
+      "branch:s1": { branch: null, branches: true },
+      "branch:s2": { branch: null, branches: true },
+    },
     replies: [REPO, ...(replies ?? [])],
   })
 
@@ -906,7 +1012,7 @@ test("the open pull requests' statuses are read by number, in batches at once, a
 test("an explicit related role survives the status copy of a created issue", async () => {
   const plugin = await startPlugin({
     sessions: [makeSession("s1")],
-    storage: { "branch:s1": { branch: null } },
+    storage: { "branch:s1": { branch: null, branches: true } },
     annotations: [
       {
         ns: "cli",

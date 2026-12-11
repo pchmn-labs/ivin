@@ -37,6 +37,7 @@ import { listChanges } from "../modules/file/usecases/list-changes.ts"
 import { readDiff } from "../modules/file/usecases/read-diff.ts"
 import {
   layerCommittedListings,
+  listBaseBranches,
   listCommittedChanges,
 } from "../modules/file/usecases/list-committed-changes.ts"
 import { readCommittedDiff } from "../modules/file/usecases/read-committed-diff.ts"
@@ -392,8 +393,10 @@ export const handlers = Rpcs.toLayer(
       "file.gitStatus": ({ sessionId, folder }) => readGitStatus(sessionId, folder),
       "file.listChanges": ({ sessionId }) => listChanges(sessionId),
       "file.readDiff": ({ sessionId, path }) => readDiff(sessionId, path),
-      "file.listCommittedChanges": ({ sessionId }) => listCommittedChanges(sessionId),
-      "file.readCommittedDiff": ({ sessionId, path }) => readCommittedDiff(sessionId, path),
+      "file.listCommittedChanges": ({ sessionId, base }) => listCommittedChanges(sessionId, base),
+      "file.listBaseBranches": ({ sessionId }) => listBaseBranches(sessionId),
+      "file.readCommittedDiff": ({ sessionId, path, base }) =>
+        readCommittedDiff(sessionId, path, base),
       "file.discardChanges": ({ sessionId, paths }) => discardChanges(sessionId, paths),
       "file.watch": ({ sessionId, folder }) => watchFolder(sessionId, folder),
       "file.searchText": ({ sessionId, query, folder }) => searchText(sessionId, query, folder),

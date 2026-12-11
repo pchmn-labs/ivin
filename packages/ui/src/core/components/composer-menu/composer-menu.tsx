@@ -37,6 +37,8 @@ export interface ComposerMenuProps<T> {
   readonly onPick: (value: T) => void
   readonly searchPlaceholder: string
   readonly noMatch: (query: string) => string
+  // The side of the trigger the menu opens on: above it by default.
+  readonly side?: "top" | "bottom"
   readonly disabled?: boolean
   readonly open?: boolean
   readonly onOpenChange?: (open: boolean) => void
