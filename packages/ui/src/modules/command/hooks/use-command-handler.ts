@@ -6,7 +6,6 @@ import { addCommandHandler } from "../atoms/run-command.ts"
 export function useCommandHandler(
   commandId: string,
   run: () => unknown,
-  // A function is asked each time the command runs.
   enabled: boolean | (() => boolean) = true,
   choices?: () => CommandChoices | null,
 ) {

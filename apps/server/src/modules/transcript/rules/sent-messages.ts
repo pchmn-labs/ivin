@@ -1,14 +1,12 @@
 import type { SentMessage, TranscriptEvent } from "@ivin/contracts/transcript"
 
-type UserMessageEvent = Extract<TranscriptEvent, { type: "user_message" }>
+type UserMessage = Pick<
+  Extract<TranscriptEvent, { type: "user_message" }>,
+  "id" | "sessionId" | "text" | "images"
+>
 
-const sameText = (a: SentMessage, b: SentMessage) =>
-  a.text === b.text && a.images.length === 0 && b.images.length === 0
-
-// `events`: newest first. A text sent again right after itself is kept once.
-export const sentMessages = (
-  events: ReadonlyArray<UserMessageEvent>,
-): ReadonlyArray<SentMessage> => {
+// `events`: newest first.
+export const sentMessages = (events: ReadonlyArray<UserMessage>): ReadonlyArray<SentMessage> => {
   const messages: SentMessage[] = []
   for (const event of events) {
     const message = {
@@ -18,7 +16,7 @@ export const sentMessages = (
       images: event.images ?? [],
     }
     const last = messages.at(-1)
-    if (last === undefined || !sameText(last, message)) messages.push(message)
+    if (last?.text !== message.text) messages.push(message)
   }
   return messages
 }

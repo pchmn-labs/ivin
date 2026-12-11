@@ -61,15 +61,22 @@ type OpenTask = Extract<TranscriptItem, { type: "task" }>
 type OpenCompaction = Extract<TranscriptItem, { type: "compaction" }>
 
 // Images are stored with the type they were sent in; compression and deletion change them afterwards.
-const storedImages = (db: DatabaseSync, sessionId: string) => {
+const storedImages = (
+  db: DatabaseSync,
+  of: { readonly sessionId: string } | { readonly projectPath: string },
+) => {
+  const scope =
+    "sessionId" in of
+      ? "session_id = ?"
+      : "session_id IN (SELECT id FROM sessions WHERE project_path = ?)"
   const changed = new Map(
     (
       db
         .prepare(
           `SELECT id, compressed_media_type, deleted_at FROM images
-           WHERE session_id = ? AND (compressed_media_type IS NOT NULL OR deleted_at IS NOT NULL)`,
+           WHERE ${scope} AND (compressed_media_type IS NOT NULL OR deleted_at IS NOT NULL)`,
         )
-        .all(sessionId) as {
+        .all("sessionId" in of ? of.sessionId : of.projectPath) as {
         id: string
         compressed_media_type: ImageMediaType | null
         deleted_at: number | null
@@ -123,7 +130,7 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
            WHERE session_id = ? AND (? IS NULL OR type = ?) ORDER BY sequence`,
         )
         .all(sessionId, type, type) as unknown as EventRow[]
-      const images = storedImages(db, sessionId)
+      const images = storedImages(db, { sessionId })
       return rows
         .map((row) => toEvent(row, report))
         .filter((event) => event !== undefined)
@@ -211,14 +218,11 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
                ORDER BY e.at DESC, e.sequence DESC LIMIT ?`,
             )
             .all(projectPath, limit) as unknown as EventRow[]
-          const imagesOf = new Map<string, ReturnType<typeof storedImages>>()
+          const images = storedImages(db, { projectPath })
           return rows.flatMap((row) => {
             const event = toEvent(row, report)
             if (event?.type !== "user_message") return []
-            if (!event.images) return [event]
-            let images = imagesOf.get(event.sessionId)
-            if (!images) imagesOf.set(event.sessionId, (images = storedImages(db, event.sessionId)))
-            return [{ ...event, images: images(event.images) }]
+            return [event.images ? { ...event, images: images(event.images) } : event]
           })
         }),
       ensureItems: (sessionId, version, derive) =>
@@ -263,7 +267,7 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
                   after + 1,
                 )
           const items = [...earlier.slice(0, before).toReversed(), ...later.slice(0, after)]
-          const images = storedImages(db, sessionId)
+          const images = storedImages(db, { sessionId })
           return {
             items: items.map((item) =>
               item.type === "message" && item.images.length > 0

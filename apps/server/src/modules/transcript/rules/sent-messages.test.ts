@@ -1,24 +1,18 @@
-import type { TranscriptEvent } from "@ivin/contracts/transcript"
 import { expect, test } from "vitest"
 import { sentMessages } from "./sent-messages.ts"
 
-type UserMessageEvent = Extract<TranscriptEvent, { type: "user_message" }>
-
-const event = (id: string, text: string, imageIds: string[] = []): UserMessageEvent => ({
+const event = (id: string, text: string, imageIds: string[] = []) => ({
   id,
   sessionId: "s",
-  sequence: 1,
-  at: { epochMilliseconds: 0 },
-  type: "user_message",
   text,
   images: imageIds.map((imageId, index) => ({
     id: imageId,
     number: index + 1,
-    mediaType: "image/png",
+    mediaType: "image/png" as const,
   })),
 })
 
-test("a text sent again right after itself is kept once, unless it carries images", () => {
+test("a text sent again right after itself is kept once, images or not", () => {
   const listed = sentMessages([
     event("a", "go"),
     event("b", "go"),
@@ -27,5 +21,5 @@ test("a text sent again right after itself is kept once, unless it carries image
     event("e", "[Image #1]", ["i1"]),
     event("f", "[Image #1]", ["i2"]),
   ])
-  expect(listed.map((message) => message.id)).toEqual(["a", "c", "d", "e", "f"])
+  expect(listed.map((message) => message.id)).toEqual(["a", "c", "d", "e"])
 })

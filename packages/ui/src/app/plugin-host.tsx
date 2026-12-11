@@ -363,7 +363,11 @@ const host: UiHost = {
     const run = useAtomSet(recallMessageOf(sessionId))
     const draft = useAtomValue(draftOf(sessionId))
     const recalling = isRecalled(useAtomValue(recallOf(sessionId)), draft)
-    const failure = useAtomValue(recallFailureOf(sessionId))
+    const [failure, setFailure] = useAtom(recallFailureOf(sessionId))
+    // A failure stays with the draft it was about: a draft the user changes drops it.
+    useEffect(() => {
+      if (!recalling) setFailure(null)
+    }, [draft])
     const recall = (direction: "older" | "newer") =>
       run({
         projectPath: session?.projectPath ?? NO_PROJECT,

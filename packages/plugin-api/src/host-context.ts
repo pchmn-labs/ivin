@@ -236,9 +236,8 @@ export interface UiHost {
     readonly send: (draft: Draft) => void
     readonly failure: ActionError | null
   }
-  // Puts a message the user sent in any session of the project, with its images, in the draft:
-  // `older` steps back from the newest; `newer` past the newest gives back the draft it replaced.
-  // `recalling` while the draft is a recalled message the user has not changed.
+  // Puts a message sent in any session of the project in the draft, with its images; `newer` past
+  // the newest gives back the replaced draft. `recalling` until the user changes the recalled draft.
   readonly useRecallMessage: (sessionId: string) => {
     readonly recall: (direction: "older" | "newer") => void
     readonly recalling: boolean

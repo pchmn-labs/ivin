@@ -411,7 +411,7 @@ export const migrations: readonly Migration[] = [
   },
   {
     version: 37,
-    sql: "CREATE INDEX user_messages_by_time ON transcript_events (at DESC) WHERE type = 'user_message'",
+    sql: "CREATE INDEX user_messages_by_session ON transcript_events (session_id, at) WHERE type = 'user_message'",
   },
 ]
 

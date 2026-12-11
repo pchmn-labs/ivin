@@ -130,3 +130,26 @@ test("an image that cannot be read is left out, and the composer says so", async
     .toHaveTextContent("An image of this message could not be read, so it was left out.")
   await expect.poll(text).toBe("look")
 })
+
+test("two presses of ↑ while the list loads step back two messages", async () => {
+  const server = await mount()
+  const list = server.holdNextCall("transcript.listSentMessages")
+
+  await userEvent.keyboard("{ArrowUp}{ArrowUp}")
+  list.release()
+
+  await expect.poll(text).toBe("first")
+})
+
+test("a failure to load the list goes away once the user changes the draft", async () => {
+  const server = await mount()
+  server.failNextCall("transcript.listSentMessages")
+  await userEvent.keyboard("{ArrowUp}")
+  await expect.element(page.getByText("Your sent messages could not be loaded.")).toBeVisible()
+
+  await userEvent.keyboard("x")
+
+  await expect
+    .element(page.getByText("Your sent messages could not be loaded."))
+    .not.toBeInTheDocument()
+})

@@ -171,20 +171,14 @@ function Composer({ sessionId }: { sessionId: string }) {
   const isEmptyComposer = (target: EventTarget | null) =>
     text === "" && field.current?.holds(target) === true
 
-  const shown: ErrorMessageProps | null = failure
-    ? failure
-    : recallFailure
-      ? recallFailure
-      : refusal !== null
-        ? { message: refusal }
-        : optionsFailure
-          ? {
-              message: optionsFailure.text,
-              ...(optionsFailure.retryable && {
-                onRetry: () => changeRunOptions(optionsFailure.options),
-              }),
-            }
-          : null
+  const optionsError: ErrorMessageProps | null = optionsFailure && {
+    message: optionsFailure.text,
+    ...(optionsFailure.retryable && {
+      onRetry: () => changeRunOptions(optionsFailure.options),
+    }),
+  }
+  const shown: ErrorMessageProps | null =
+    failure ?? recallFailure ?? (refusal !== null ? { message: refusal } : optionsError)
   const alert = shown && <ErrorMessage {...shown} />
   const status = <Slot slot="composer.status" props={{ sessionId }} />
   const location = session && <SessionLocationPicker session={session} />
