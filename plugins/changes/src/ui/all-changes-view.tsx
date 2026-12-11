@@ -64,7 +64,7 @@ export function AllChangesViewOf({ sessionId, params }: ViewProps) {
       ? undefined
       : kind === "committed"
         ? committedMessage(committed.listing)
-        : emptyMessages(0, committed.listing).uncommitted
+        : emptyMessages(0, committed.listing, false).uncommitted
   return (
     <AllChanges
       sessionId={sessionId}

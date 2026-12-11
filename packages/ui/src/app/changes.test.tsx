@@ -134,6 +134,7 @@ const rowIn = (rows: ReturnType<typeof list>, name: string) =>
   })
 const row = (name: string) => rowIn(list(), name)
 const committedRow = (name: string) => rowIn(committedList(), name)
+const baseField = () => page.getByTestId("committed-base")
 const discardDialog = () => page.getByRole("dialog")
 const heading = (name: string) => page.getByRole("button", { name: new RegExp(`^${name} \\d`) })
 const card = () => page.getByRole("region", { name: "Open files" })
@@ -281,9 +282,7 @@ test("the Changes tab lists what the branch's commits changed under the uncommit
   await expect.element(changesTab()).toHaveTextContent("Changes5")
   await expect.element(heading("Uncommitted")).toHaveTextContent("Uncommitted 3")
   await expect.element(heading("Committed")).toHaveTextContent("Committed 3")
-  await expect
-    .element(heading("Committed"))
-    .toHaveAttribute("title", "Since the branch left origin/main")
+  await expect.element(baseField()).toHaveAccessibleName(/^Compared with main\./)
   await expect.element(committedRow("plan.md")).toMatchTextContent(/plan\.mddocs\+8$/)
   await expect.element(committedRow("README.md")).toMatchTextContent(/\+4−2$/)
   await committedRow("plan.md").hover()
@@ -296,6 +295,68 @@ test("the Changes tab lists what the branch's commits changed under the uncommit
   await expect.element(changesTab()).toHaveTextContent("Changes3")
   await expect.element(page.getByText("No uncommitted changes.", { exact: false })).toBeVisible()
   await expect.element(committedRow("plan.md")).toBeVisible()
+})
+
+test("the committed changes compare with the target branch of the branch's pull request, which the field names", async () => {
+  const server = makeServer()
+  server.committedChanges.set(project, {
+    kind: "listed",
+    base: "origin/feat/below",
+    automatic: { base: "origin/feat/below", pullRequest: "https://github.com/acme/shop/pull/642" },
+    changes: [change("docs/plan.md", "added", 8)],
+  })
+  await mount(server)
+  await expect.element(baseField()).toHaveAccessibleName(/^Compared with feat\/below\./)
+  await expect
+    .element(page.getByRole("region", { name: "Committed", exact: true }))
+    .toMatchTextContent(/#642/)
+  await baseField().click()
+  await expect
+    .element(page.getByRole("option", { name: /^PR #642 target/ }))
+    .toMatchTextContent(/feat\/below/)
+})
+
+test("a branch picked with the keyboard becomes the base until the user goes back to the automatic one", async () => {
+  const server = makeServer()
+  server.baseBranches.origin = ["main", "release"]
+  server.committedChanges.set(`${project}\norigin/release`, {
+    kind: "listed",
+    base: "origin/release",
+    automatic: { base: "origin/main" },
+    changes: [change("only.ts", "added")],
+  })
+  await mount(server)
+  await expect.element(committedRow("plan.md")).toBeVisible()
+  ;(baseField().element() as HTMLElement).focus()
+  await userEvent.keyboard("{Enter}")
+  await expect.element(page.getByRole("option", { name: /^Default branch/ })).toBeVisible()
+  await expect.element(page.getByRole("option", { name: "release" })).toBeVisible()
+  await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}{Enter}")
+  await expect.element(committedRow("only.ts")).toBeVisible()
+  await expect.element(committedRow("plan.md")).not.toBeInTheDocument()
+  await expect.element(baseField()).toHaveAccessibleName(/^Compared with release\./)
+
+  await page.getByRole("button", { name: "Back to Default branch" }).click()
+  await expect.element(committedRow("plan.md")).toBeVisible()
+  await expect.element(baseField()).toHaveAccessibleName(/^Compared with main\./)
+})
+
+test("a base the clone lacks is named, with the branch that stands in, even when the branch has no change", async () => {
+  const server = makeServer()
+  server.changes.set(project, { kind: "listed", changes: [] })
+  server.committedChanges.set(project, {
+    kind: "listed",
+    base: "origin/main",
+    replaced: { base: "origin/feat/below", reason: "missing" },
+    changes: [],
+  })
+  await mount(server)
+  await expect
+    .element(page.getByRole("region", { name: "Committed", exact: true }).getByRole("status"))
+    .toHaveTextContent(
+      "feat/below, the pull request's target, is not in this clone. Comparing with main.",
+    )
+  await expect.element(page.getByText("This branch has no commit of its own.")).toBeVisible()
 })
 
 test("a click on a committed change opens what the commits changed, apart from its uncommitted diff", async () => {

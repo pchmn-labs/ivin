@@ -156,14 +156,25 @@ export const ChangeList = Schema.Union([
 ])
 export type ChangeList = typeof ChangeList.Type
 
+// Why a base was not compared with: the clone lacks it, or it shares no commit with the branch.
+export const ReplacedBase = Schema.Struct({
+  base: Schema.String,
+  reason: Schema.Literals(["missing", "unrelated"]),
+})
+export type ReplacedBase = typeof ReplacedBase.Type
+
 // `base`: the branch compared with; the changes are those of the commits since its merge base, the
-// uncommitted ones left out. `missing`: the base asked for, which the clone does not have, so
-// `origin/<default branch>` stood in.
+// uncommitted ones left out. `automatic`: the base when none is asked for, the target branch of
+// `pullRequest` or else `origin/<default branch>`. `replaced`: the base that one stood in for.
 export const CommittedChangeList = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("listed"),
     base: Schema.String,
-    missing: Schema.optionalKey(Schema.String),
+    automatic: Schema.Struct({
+      base: Schema.NullOr(Schema.String),
+      pullRequest: Schema.optionalKey(Schema.String),
+    }),
+    replaced: Schema.optionalKey(ReplacedBase),
     changes: Schema.Array(Change),
   }),
   Schema.Struct({ kind: Schema.Literal("not_repository") }),
@@ -368,6 +379,16 @@ export const FileRpcs = RpcGroup.make(
   Rpc.make("file.listCommittedChanges", {
     payload: { sessionId: Schema.String, base: Schema.optionalKey(Schema.String) },
     success: CommittedChangeList,
+    error: Schema.Union([SessionNotFound, WorkingFolderDeleted, GitFailed]),
+  }),
+  // The branches a session's commits can be compared with, read with no fetch: origin's without
+  // `origin/`, then the local ones. In a working folder of several repositories, those of any.
+  Rpc.make("file.listBaseBranches", {
+    payload: { sessionId: Schema.String },
+    success: Schema.Struct({
+      origin: Schema.Array(Schema.String),
+      local: Schema.Array(Schema.String),
+    }),
     error: Schema.Union([SessionNotFound, WorkingFolderDeleted, GitFailed]),
   }),
   // The diff of one path `file.listCommittedChanges` lists, from that merge base to HEAD.

@@ -117,12 +117,16 @@ export type ChangeListing =
       readonly gitMessage: string | null
     }
 
-// `base`: the branch compared with, `origin/<default branch>`; the changes are its commits' since.
+// `base`: the branch compared with; the changes are its commits' since. `automatic`: the base when
+// the user picks none, the target branch of `pullRequest` (its URL) or else origin's default
+// branch. `replaced`: the base that one stood in for, and why.
 export type CommittedChangeListing =
   | Exclude<ChangeListing, { kind: "listed" }>
   | {
       readonly kind: "listed"
       readonly base: string
+      readonly automatic: { readonly base: string | null; readonly pullRequest?: string }
+      readonly replaced?: { readonly base: string; readonly reason: "missing" | "unrelated" }
       readonly changes: ReadonlyArray<Change>
     }
   | { readonly kind: "no_origin" }

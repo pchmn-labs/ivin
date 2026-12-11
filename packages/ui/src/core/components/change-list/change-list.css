@@ -250,3 +250,11 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* The text lines up with the rows' names. */
+.iv-change-list__empty {
+  margin: 0;
+  padding: var(--iv-space-1) var(--iv-space-2) var(--iv-space-1) 28px;
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-sm);
+}

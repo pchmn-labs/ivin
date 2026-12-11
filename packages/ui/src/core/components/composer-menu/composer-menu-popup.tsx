@@ -23,6 +23,7 @@ export default function ComposerMenuPopup<T>({
   onPick,
   searchPlaceholder,
   noMatch,
+  side = "top",
   disabled,
   open: openProp,
   onOpenChange,
@@ -70,7 +71,7 @@ export default function ComposerMenuPopup<T>({
       <Combobox.Trigger render={trigger} disabled={disabled} />
       <Combobox.Portal>
         <Combobox.Positioner
-          side="top"
+          side={side}
           align="start"
           sideOffset={4}
           collisionPadding={8}

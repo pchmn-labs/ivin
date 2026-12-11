@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import {
   ChangeList,
   Chips,
+  CommittedBase,
   EmptyMessage,
   ErrorMessage,
   Stack,
@@ -16,9 +17,7 @@ import {
   Tooltip,
   type ActionFailure,
   type ChangeGroup,
-  type Change,
   type ChangeListRow,
-  type CommittedChangeListing,
   type DiscardFailure,
   type Session,
 } from "@ivin/plugin-api/ui"
@@ -35,11 +34,6 @@ import { ListingFailure } from "./listing-failure.tsx"
 interface OpenFailure extends ActionFailure {
   readonly retry: () => void
 }
-
-const filtered = (
-  listing: CommittedChangeListing,
-  changes: ReadonlyArray<Change>,
-): CommittedChangeListing => (listing.kind === "listed" ? { ...listing, changes } : listing)
 
 export function ChangesOf({ session, onScreen }: { session: Session; onScreen: OnScreen }) {
   const { listing, retry } = useChanges(session.id, "working")
@@ -70,6 +64,14 @@ export function ChangesOf({ session, onScreen }: { session: Session; onScreen: O
     () => inRepository(listed?.changes ?? [], picked),
     [listed, picked],
   )
+
+  // A session with no change at all keeps its one sentence, unless the base needs a word.
+  const grouped =
+    listed !== null &&
+    (changes.length > 0 ||
+      committedChanges.length > 0 ||
+      listed.replaced !== undefined ||
+      listed.base !== listed.automatic.base)
 
   const askOne = (path: string) => {
     const change = changes.find((candidate) => candidate.path === path)
@@ -116,13 +118,14 @@ export function ChangesOf({ session, onScreen }: { session: Session; onScreen: O
           },
         ]
       : []),
-    ...(listed !== null && committedChanges.length > 0
+    ...(listed !== null && grouped
       ? [
           {
             id: COMMITTED,
             heading: "Committed",
             label: "Committed changes",
-            title: `Since the branch left ${listed.base}`,
+            header: <CommittedBase session={session} listing={listed} />,
+            empty: "This branch has no commit of its own.",
             items: changeItems(committedChanges),
           },
         ]
@@ -164,7 +167,7 @@ export function ChangesOf({ session, onScreen }: { session: Session; onScreen: O
     case "failed":
       return <ListingFailure listing={listing} retry={retry} />
     case "listed": {
-      const empty = emptyMessages(changes.length, filtered(committed.listing, committedChanges))
+      const empty = emptyMessages(changes.length, committed.listing, grouped)
       return (
         <Stack direction="column" gap={3}>
           {openFailure !== null && (

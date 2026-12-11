@@ -53,6 +53,7 @@ test("lists what the branch's commits changed since its merge base with origin's
   expect(await committedChangesIn(repo.project)).toEqual({
     kind: "listed",
     base: "origin/main",
+    automatic: { base: "origin/main" },
     changes: [
       { path: "feature.ts", previousPath: null, status: "added", added: 1, deleted: 0 },
       { path: "gone.ts", previousPath: null, status: "deleted", added: 0, deleted: 1 },
@@ -78,6 +79,7 @@ test("leaves out what origin's default branch gained since, a squash merge inclu
   expect(await committedChangesIn(repo.project)).toEqual({
     kind: "listed",
     base: "origin/main",
+    automatic: { base: "origin/main" },
     changes: [{ path: "feature.ts", previousPath: null, status: "added", added: 1, deleted: 0 }],
   })
   expect(await committedDiffIn(repo.project, "side.ts")).toEqual({ kind: "unchanged" })
@@ -86,13 +88,19 @@ test("leaves out what origin's default branch gained since, a squash merge inclu
 test("lists a stacked branch's own commits against the base asked for, origin's or a local one", async () => {
   stack()
   expect(await committedAgainst(repo.project, "origin/below", "below.ts")).toEqual([
-    { kind: "listed", base: "origin/below", changes: aboveOnly },
+    {
+      kind: "listed",
+      base: "origin/below",
+      automatic: { base: "origin/main" },
+      changes: aboveOnly,
+    },
     { kind: "unchanged" },
   ])
   git(repo.project, "branch", "--quiet", "local-below", "below")
   expect((await committedAgainst(repo.project, "local-below"))[0]).toEqual({
     kind: "listed",
     base: "local-below",
+    automatic: { base: "origin/main" },
     changes: aboveOnly,
   })
 })
@@ -102,9 +110,33 @@ test("falls back to origin's default branch, and names the base, when the clone 
   expect((await committedAgainst(repo.project, "origin/gone"))[0]).toMatchObject({
     kind: "listed",
     base: "origin/main",
-    missing: "origin/gone",
+    automatic: { base: "origin/main" },
+    replaced: { base: "origin/gone", reason: "missing" },
     changes: [{ path: "above.ts" }, { path: "below.ts" }],
   })
+})
+
+test("falls back the same way when the base asked for shares no commit with the branch", async () => {
+  stack()
+  git(repo.project, "switch", "--quiet", "--orphan", "lone")
+  commit(repo.project, { "lone.ts": "l\n" })
+  git(repo.project, "switch", "--quiet", "above")
+  expect((await committedAgainst(repo.project, "lone"))[0]).toMatchObject({
+    kind: "listed",
+    base: "origin/main",
+    replaced: { base: "lone", reason: "unrelated" },
+    changes: [{ path: "above.ts" }, { path: "below.ts" }],
+  })
+})
+
+test("lists the branches to compare with, origin's without its name, then the local ones", async () => {
+  stack()
+  git(repo.project, "branch", "--quiet", "-D", "below")
+  expect(
+    await callIn(repo.project, (client, sessionId) =>
+      client["file.listBaseBranches"]({ sessionId }),
+    ),
+  ).toEqual({ origin: ["below", "main"], local: ["above", "feature", "main"] })
 })
 
 test("compares with the target branch of the branch's pull request, unless another base is asked for", async () => {
@@ -131,8 +163,17 @@ test("compares with the target branch of the branch's pull request, unless anoth
       ])
     }),
   )
-  expect(listed[0]).toEqual({ kind: "listed", base: "origin/below", changes: aboveOnly })
-  expect(listed[1]).toMatchObject({ kind: "listed", base: "origin/main" })
+  expect(listed[0]).toEqual({
+    kind: "listed",
+    base: "origin/below",
+    automatic: { base: "origin/below", pullRequest: "https://github.com/acme/app/pull/7" },
+    changes: aboveOnly,
+  })
+  expect(listed[1]).toMatchObject({
+    kind: "listed",
+    base: "origin/main",
+    automatic: { base: "origin/below", pullRequest: "https://github.com/acme/app/pull/7" },
+  })
 })
 
 test("says when the branch shares no commit with origin's default branch", async () => {
@@ -208,6 +249,7 @@ test("a branch with no commit yet has no committed changes", async () => {
   expect(await committedChangesIn(repo.project)).toEqual({
     kind: "listed",
     base: "origin/main",
+    automatic: { base: "origin/main" },
     changes: [],
   })
 })

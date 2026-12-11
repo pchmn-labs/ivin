@@ -162,7 +162,11 @@ export function ChangeList({ label, groups, selected, onOpen, area, onFocusRow }
               )}
             </div>
             {group.error && <ErrorLines error={group.error} />}
-            {open && (
+            {open && group.header}
+            {open && group.items.length === 0 && group.empty !== undefined && (
+              <p className="iv-change-list__empty">{group.empty}</p>
+            )}
+            {open && group.items.length > 0 && (
               <ul className="iv-change-list__rows" aria-label={group.label}>
                 {group.items.map((item) => {
                   const itemKey = rowKey(group, item)

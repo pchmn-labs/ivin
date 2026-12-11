@@ -1,0 +1,148 @@
+import { useAtom, useAtomRefresh, useAtomValue } from "@effect/atom-react"
+import type { CommittedBaseProps } from "@ivin/plugin-api/ui"
+import { AsyncResult } from "effect/reactivity"
+import { useState } from "react"
+import { IconButton } from "../../../core/components/button/button.tsx"
+import {
+  ComposerMenu,
+  ComposerMenuNote,
+  type ComposerMenuItem,
+} from "../../../core/components/composer-menu/composer-menu.tsx"
+import { Icon } from "../../../core/components/icon/icon.tsx"
+import { KeyHints } from "../../../core/components/key-hints/key-hints.tsx"
+import { committedBaseOf } from "../atoms/committed-base.ts"
+import { baseBranchesOf } from "../atoms/list-base-branches.ts"
+import {
+  automaticLabel,
+  isLocalBase,
+  pullRequestNumber,
+  replacedMessage,
+  shownBase,
+} from "../rules/committed-base.ts"
+import "./committed-base.css"
+
+const NO_BRANCHES = { origin: [], local: [] }
+
+export function CommittedBase({ session, listing }: CommittedBaseProps) {
+  const [picked, setPicked] = useAtom(committedBaseOf(session.id))
+  const [open, setOpen] = useState(false)
+  const branchesAtom = baseBranchesOf(session.id)
+  const listed = useAtomValue(branchesAtom)
+  const refresh = useAtomRefresh(branchesAtom)
+  const branches = AsyncResult.getOrElse(listed, () => NO_BRANCHES)
+
+  const { automatic } = listing
+  const automaticName = automaticLabel(automatic.pullRequest)
+  const number = pullRequestNumber(automatic.pullRequest)
+  const base = shownBase(listing.base)
+  const warning = replacedMessage(listing, picked)
+  const branch = (value: string, label: string): ComposerMenuItem<string | null> => ({
+    value,
+    key: value,
+    label,
+    icon: "git-branch",
+    mono: true,
+    checked: value === picked,
+    testId: "base-row",
+  })
+
+  return (
+    <div className="iv-committed-base">
+      <div className="iv-committed-base__field">
+        <div className="iv-committed-base__line">
+          <span className="iv-committed-base__name" data-head title={session.branch ?? undefined}>
+            {session.branch ?? "HEAD"}
+          </span>
+          {picked === null && number !== null && (
+            <span className="iv-committed-base__why">
+              <Icon name="git-pull-request" size={12} />#{number}
+            </span>
+          )}
+        </div>
+        <ComposerMenu<string | null>
+          label="Compare with"
+          side="bottom"
+          searchPlaceholder="Find a branch…"
+          noMatch={(query) => `No branch matches “${query}”.`}
+          groups={[
+            {
+              items: [
+                {
+                  value: null,
+                  key: "automatic",
+                  label: automaticName,
+                  ...(automatic.base !== null && { hint: shownBase(automatic.base) }),
+                  checked: picked === null,
+                  testId: "base-row",
+                },
+              ],
+            },
+            {
+              label: "origin",
+              items: branches.origin.map((name) => branch(`origin/${name}`, name)),
+            },
+            { label: "Local", items: branches.local.map((name) => branch(name, name)) },
+          ].filter((group) => group.items.length > 0)}
+          open={open}
+          onOpenChange={(next) => {
+            setOpen(next)
+            if (next) refresh()
+          }}
+          onPick={setPicked}
+          checkedLabel="Compared with"
+          status={() =>
+            AsyncResult.isFailure(listed) && (
+              <ComposerMenuNote>Could not list this repository's branches.</ComposerMenuNote>
+            )
+          }
+          trigger={
+            <button
+              type="button"
+              className="iv-committed-base__line iv-committed-base__pick"
+              data-testid="committed-base"
+              aria-label={`Compared with ${base}. Change the base branch`}
+              title={`The committed changes are those since the branch left ${listing.base}`}
+            >
+              <span className="iv-committed-base__name">{base}</span>
+              {picked === null && number === null && (
+                <span className="iv-committed-base__why">default</span>
+              )}
+              {isLocalBase(listing.base) && <span className="iv-committed-base__why">local</span>}
+              <span className="iv-committed-base__grow" />
+              <Icon name="chevron-down" size={12} />
+            </button>
+          }
+        >
+          <div className="iv-committed-base__foot">
+            <KeyHints
+              hints={[
+                { key: "↑↓", label: "Move" },
+                { key: "↵", label: "Pick" },
+                { key: "Esc", label: "Close" },
+              ]}
+            />
+          </div>
+        </ComposerMenu>
+        <span className="iv-committed-base__arrow" aria-hidden>
+          <Icon name="arrow-down" size={12} />
+        </span>
+        {picked !== null && (
+          <span className="iv-committed-base__reset">
+            <IconButton
+              icon="restore"
+              label={`Back to ${automaticName}`}
+              size="sm"
+              onClick={() => setPicked(null)}
+            />
+          </span>
+        )}
+      </div>
+      {warning !== null && (
+        <p className="iv-committed-base__warning" role="status">
+          <Icon name="triangle-alert" size={12} />
+          <span>{warning}</span>
+        </p>
+      )}
+    </div>
+  )
+}

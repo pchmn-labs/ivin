@@ -395,6 +395,7 @@ test("a base asked for applies to each repository that has it, the others keep o
   expect(committed).toEqual({
     kind: "listed",
     base: "origin/release and origin/main",
+    automatic: { base: "origin/main" },
     changes: [
       expect.objectContaining({ path: "app-2/web.txt" }),
       expect.objectContaining({ path: "app/api.txt" }),

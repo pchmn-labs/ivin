@@ -10,7 +10,7 @@ export const committedMessage = (listing: CommittedChangeListing): string | null
     case "no_default_branch":
       return "Git does not know origin's default branch, so the branch's commits cannot be listed. Run git remote set-head origin --auto."
     case "no_merge_base":
-      return "The branch shares no commit with origin's default branch, so its commits cannot be listed."
+      return "The branch shares no commit with the branch it is compared with, so its commits cannot be listed."
     case "listed":
       return listing.changes.length === 0 ? `No committed changes since ${listing.base}.` : null
     default:
@@ -23,20 +23,23 @@ export interface EmptyMessages {
   readonly committed: string | null
 }
 
+// `grouped`: the committed group shows, which says by itself what the branch compares with.
 export const emptyMessages = (
   uncommitted: number,
   committed: CommittedChangeListing,
+  grouped: boolean,
 ): EmptyMessages => {
-  if (uncommitted > 0) return { uncommitted: null, committed: committedMessage(committed) }
+  if (uncommitted > 0)
+    return { uncommitted: null, committed: grouped ? null : committedMessage(committed) }
   // Waiting for the commits keeps a sentence from being swapped for another as they arrive.
   if (committed.kind === "loading") return { uncommitted: null, committed: null }
-  if (committed.kind === "listed" && committed.changes.length === 0)
+  if (committed.kind === "listed" && !grouped)
     return {
       uncommitted: `No changes since ${committed.base}. What the agent changes shows up here.`,
       committed: null,
     }
   return {
     uncommitted: "No uncommitted changes. What the agent changes shows up here.",
-    committed: committedMessage(committed),
+    committed: grouped ? null : committedMessage(committed),
   }
 }

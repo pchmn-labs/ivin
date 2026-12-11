@@ -1,5 +1,5 @@
 import { PrAnnotationData } from "@ivin/contracts/annotation"
-import type { Change, CommittedChangeList } from "@ivin/contracts/file"
+import type { Change, CommittedChangeList, ReplacedBase } from "@ivin/contracts/file"
 import { Context, Effect, Layer, Schema } from "effect"
 import { AnnotationStore } from "../../annotation/usecases/annotation-store.ts"
 import { type CommitRange, Git, type Tips } from "../../worktree/usecases/git.ts"
@@ -7,6 +7,8 @@ import { pullRequestBase } from "../rules/pull-request-base.ts"
 import { gitFailed } from "./git-failed.ts"
 import { rootOf } from "./list-changes.ts"
 import { prefixChange, sessionRoot } from "./repositories.ts"
+
+type Automatic = Extract<CommittedChangeList, { kind: "listed" }>["automatic"]
 
 type Unlisted = Exclude<CommittedChangeList, { kind: "listed" }>
 
@@ -16,7 +18,8 @@ export type CommittedListing =
       readonly kind: "listed"
       readonly root: string
       readonly base: string
-      readonly missing?: string
+      readonly automatic?: Automatic
+      readonly replaced?: ReplacedBase
       readonly range: CommitRange
       readonly changes: ReadonlyArray<Change>
     }
@@ -110,34 +113,58 @@ const pullRequestBaseOf = (sessionId: string, root: string) =>
     return pullRequestBase(pullRequests, branch, yield* git.remoteUrls(root))
   })
 
-const withMissing = (listing: CommittedListing, missing: string | null): CommittedListing =>
-  listing.kind === "listed" && missing !== null ? { ...listing, missing } : listing
-
 // `origin/x` is origin's branch x, and `x` a local branch.
 const refOf = (root: string, branch: string) =>
   Git.use((git) => git.findRef(root, [`refs/heads/${branch}`, `refs/remotes/${branch}`]))
 
-// `base`: the branch asked for; without it, or when the clone lacks it, the pull request's target
-// branch, then origin's default branch. `missing` names the first one the clone lacks.
+// The base when none is asked for: the pull request's target branch, else origin's default branch.
+const automaticOf = (sessionId: string, root: string) =>
+  Effect.gen(function* () {
+    const pullRequest = yield* pullRequestBaseOf(sessionId, root)
+    const ref = pullRequest === null ? null : yield* refOf(root, pullRequest.base)
+    if (pullRequest !== null && ref !== null)
+      return { ref, base: pullRequest.base, pullRequest: pullRequest.url, replaced: null } as const
+    return {
+      ref: ORIGIN_HEAD,
+      base: yield* (yield* Git).originHead(root),
+      replaced:
+        pullRequest === null ? null : ({ base: pullRequest.base, reason: "missing" } as const),
+    } as const
+  })
+
+// `base`: the branch asked for. One the clone lacks, or that shares no commit with the branch,
+// gives way to the automatic base and is named in `replaced`.
 export const committedChangesIn = (sessionId: string, root: string, base?: string) =>
   Effect.gen(function* () {
-    let missing: string | null = null
-    const tryBranch = (branch: string | null) =>
-      Effect.gen(function* () {
-        if (branch === null) return null
-        const ref = yield* refOf(root, branch)
-        if (ref === null) missing ??= branch
-        return ref
-      })
-    const ref =
-      (yield* tryBranch(base ?? null)) ??
-      (yield* tryBranch(yield* pullRequestBaseOf(sessionId, root))) ??
-      ORIGIN_HEAD
-    return withMissing(yield* listAgainst(sessionId, root, ref), missing)
+    const automatic = yield* automaticOf(sessionId, root)
+    const described = (listing: CommittedListing, replaced: ReplacedBase | null) =>
+      listing.kind === "listed"
+        ? {
+            ...listing,
+            automatic: {
+              base: automatic.base,
+              ...(automatic.pullRequest !== undefined && { pullRequest: automatic.pullRequest }),
+            },
+            ...(replaced !== null && { replaced }),
+          }
+        : listing
+    let replaced: ReplacedBase | null = automatic.replaced
+    if (base !== undefined) {
+      const ref = yield* refOf(root, base)
+      if (ref === null) replaced = { base, reason: "missing" }
+      else {
+        const listing = yield* listAgainst(sessionId, root, ref)
+        if (listing.kind !== "no_merge_base") return described(listing, null)
+        replaced = { base, reason: "unrelated" }
+      }
+    }
+    return described(yield* listAgainst(sessionId, root, automatic.ref), replaced)
   })
 
 export const committedChangesOf = (sessionId: string, base?: string) =>
   rootOf(sessionId).pipe(Effect.flatMap((root) => committedChangesIn(sessionId, root, base)))
+
+const NO_AUTOMATIC: Automatic = { base: null }
 
 const listRepositoryCommittedChanges = (sessionId: string, base?: string) =>
   committedChangesOf(sessionId, base).pipe(
@@ -146,12 +173,16 @@ const listRepositoryCommittedChanges = (sessionId: string, base?: string) =>
         ? {
             kind: "listed",
             base: listing.base,
-            ...(listing.missing !== undefined && { missing: listing.missing }),
+            automatic: listing.automatic ?? NO_AUTOMATIC,
+            ...(listing.replaced !== undefined && { replaced: listing.replaced }),
             changes: listing.changes,
           }
         : listing,
     ),
   )
+
+const joined = (names: ReadonlyArray<string | null | undefined>) =>
+  [...new Set(names.filter((name) => name !== null && name !== undefined))].join(" and ")
 
 export const listCommittedChanges = (sessionId: string, base?: string) =>
   Effect.gen(function* () {
@@ -168,18 +199,40 @@ export const listCommittedChanges = (sessionId: string, base?: string) =>
       listing.kind === "listed" ? [{ repository, listing }] : [],
     )
     if (listed.length === 0) return listings[0]?.listing ?? ({ kind: "not_repository" } as const)
-    // A branch one repository lacks is only missing when no repository has it.
-    const missing = listed.every(({ listing }) => listing.missing !== undefined)
-      ? listed[0]!.listing.missing
+    // A branch one repository lacks is only replaced when no repository compares with it.
+    const replaced = listed.every(({ listing }) => listing.replaced !== undefined)
+      ? listed[0]!.listing.replaced
       : undefined
+    const pullRequest = listed.find(({ listing }) => listing.automatic?.pullRequest)?.listing
+      .automatic?.pullRequest
     return {
       kind: "listed",
-      base: [...new Set(listed.map(({ listing }) => listing.base))].join(" and "),
-      ...(missing !== undefined && { missing }),
+      base: joined(listed.map(({ listing }) => listing.base)),
+      automatic: {
+        base: joined(listed.map(({ listing }) => listing.automatic?.base)) || null,
+        ...(pullRequest !== undefined && { pullRequest }),
+      },
+      ...(replaced !== undefined && { replaced }),
       changes: listed
         .flatMap(({ repository, listing }) =>
           listing.changes.map((change) => prefixChange(repository, change)),
         )
         .sort((a, b) => a.path.localeCompare(b.path)),
     } satisfies CommittedChangeList
+  })
+
+// Each repository's branches, with no fetch.
+export const listBaseBranches = (sessionId: string) =>
+  Effect.gen(function* () {
+    const { root, repositories } = yield* sessionRoot(sessionId)
+    const git = yield* Git
+    const origin = new Set<string>()
+    const local = new Set<string>()
+    for (const folder of repositories?.map((repository) => repository.folder) ?? [root]) {
+      const branches = yield* git.listBranches(folder).pipe(Effect.mapError(gitFailed(sessionId)))
+      for (const name of branches.local) local.add(name)
+      for (const name of branches.remote)
+        if (name.startsWith("origin/")) origin.add(name.slice("origin/".length))
+    }
+    return { origin: [...origin].sort(), local: [...local].sort() }
   })
