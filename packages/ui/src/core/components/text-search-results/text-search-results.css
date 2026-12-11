@@ -149,19 +149,6 @@
   animation-name: iv-cut-fade-both;
 }
 
-@keyframes iv-cut-fade-both {
-  from,
-  to {
-    mask-image: linear-gradient(
-      to right,
-      transparent,
-      var(--iv-bg) var(--iv-cut-fade-short),
-      var(--iv-bg) calc(100% - var(--iv-cut-fade)),
-      transparent
-    );
-  }
-}
-
 .iv-text-search-results__match {
   border-radius: 2px;
   background: color-mix(in srgb, var(--iv-accent) 24%, transparent);

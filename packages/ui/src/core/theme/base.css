@@ -176,6 +176,20 @@ kbd {
   }
 }
 
+/* For a line shown from its middle, cut at both ends. */
+@keyframes iv-cut-fade-both {
+  from,
+  to {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      var(--iv-bg) var(--iv-cut-fade-short),
+      var(--iv-bg) calc(100% - var(--iv-cut-fade)),
+      transparent
+    );
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .iv-shimmer {
     background: none;
