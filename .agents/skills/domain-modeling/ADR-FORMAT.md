@@ -22,7 +22,6 @@ The title says the decision in plain words: it names the concrete thing and what
 
 Only include these when they add genuine value. Most ADRs won't need them.
 
-- **Status** frontmatter (`proposed | accepted | deprecated | superseded by ADR-NNNN`): useful when decisions are revisited
 - **Considered Options**: only when the rejected alternatives are worth remembering
 - **Consequences**: only when non-obvious downstream effects need to be called out
 - **Revisit if**: one line naming the concrete event that would reopen the decision (a library gaining a feature, a measured limit being crossed), when there is one
@@ -33,10 +32,11 @@ Scan `docs/adr/` for the highest existing number and increment by one.
 
 ## Editing an ADR
 
-An ADR reads as one current decision, so a reader never has to replay its history; `git log` keeps that.
+The code says _what_ the app does and stays the source of truth for it; an ADR adds _why_. An ADR reads as one current decision, so a reader never has to replay its history; `git log` keeps that.
 
 - **The decision still holds** and a change extends or sharpens it: rewrite the text in place. Add no "Amendment" section.
-- **The decision is reversed**: write a new ADR, and mark the old one `superseded by ADR-NNNN`.
+- **The decision is reversed**: write a new ADR, list the old approach in its Considered Options ("we did this, and dropped it, because..."), and delete the old ADR. Git keeps it.
+- **An ADR fails the bar below**: delete it.
 
 ## When to offer an ADR
 
