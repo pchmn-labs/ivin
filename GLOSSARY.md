@@ -20,7 +20,7 @@ A linked git worktree of a project folder's repository, on its own branch, that 
 _Avoid_: workspace, clone
 
 **Working folder**:
-Where a session's agent runs: the checkout, a worktree, or, on a project with several project folders, a folder ivin creates that holds one worktree per project folder, all on the same branch name. Several sessions may share one.
+Where a session's agent runs: the checkout, a worktree, or, on a project with several project folders, a folder ivin creates that holds one worktree per project folder that is a git repository, all on the same branch name. Several sessions may share one.
 _Avoid_: cwd, workspace
 
 **Shown folder**:

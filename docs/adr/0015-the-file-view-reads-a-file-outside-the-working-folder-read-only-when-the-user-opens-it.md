@@ -1,6 +1,6 @@
 # The file view reads a file outside the working folder, read-only, when the user opens it
 
-An agent's answer often names a file outside the session's working folder: the user's shell config, a file in their Downloads, a sibling repository. Such a path opens in the file view like any other file, read-only, through a read of its own that the UI calls only when the user opens the file. That file is never listed, followed on disk or written; every other file call keeps its working folder check.
+An agent's answer often names a file outside the session's working folder: the user's shell config, a file in their Downloads, a sibling repository. Such a path opens in the file view like any other file, read-only, through a read of its own that the UI calls only when the user opens the file. That file is never listed, followed on disk or written; `file.readFile`, `file.listFiles`, `file.watch` and `file.writeFile` keep their working folder check.
 
 ## Considered options
 

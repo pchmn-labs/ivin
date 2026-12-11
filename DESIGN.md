@@ -157,7 +157,7 @@ Only the user's message is a bubble, and a subagent's prompt at the top of its d
 - **A subagent's steps and a background task never show among the turns:** they show in the task view and under the call the turn waits for. Stopping the agent stops its tasks, and asks first while a turn is running; with only background tasks left, Escape stops them without asking.
 - **Code blocks** show at most a fixed number of lines, then say how many are cut; Copy still copies all. A folded disclosure's content is not in the page until unfolded.
 - **A path in an agent's answer** opens its file beside the chat; inline code naming a file is a link, and so is a domain (opened as a web link).
-- **After a call that edits or writes a file,** the row shows its file as a chip with the counts, and an ended turn with such calls closes on a "Changed N files" card. A stopped or failed turn shows no card.
+- **After a call of the harness's edit or write tool** (a shell command that writes a file shows nothing), the row shows its file as a chip with the counts, and an ended turn with such calls closes on a "Changed N files" card. A stopped or failed turn shows no card.
 - **Compaction** is one faint line, not an error, even when it did not happen.
 
 ### Notification

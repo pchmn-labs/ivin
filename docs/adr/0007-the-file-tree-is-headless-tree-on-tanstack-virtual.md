@@ -1,6 +1,6 @@
 # The file tree is headless-tree on TanStack Virtual
 
-The host `Tree` is built on `@headless-tree/react` for focus, selection and the structure of the rows, and on `@tanstack/react-virtual` for the rows in view. The library stays behind the host component, since plugins import no UI library ([ADR-0002](0002-design-system-on-base-ui-and-css-custom-properties.md)). Its own hotkeys are left out: each key of the tree is a command, so the user can rebind it ([ADR-0003](0003-keyboard-shortcuts-are-keybindings-to-commands.md)).
+The host `Tree` is built on `@headless-tree/react` for focus, selection and the structure of the rows, and on `@tanstack/react-virtual` for the rows in view. The library stays behind the host component, since plugins import no UI library ([ADR-0002](0002-design-system-on-base-ui-and-css-custom-properties.md)). Its own hotkeys are left out: each key of the tree is a command the user can rebind, except typing a name to jump to a row ([ADR-0003](0003-keyboard-shortcuts-are-keybindings-to-commands.md)).
 
 Two candidates were tried in a spike each, against the `Tree` written on Virtuoso for #121:
 

@@ -1,6 +1,6 @@
 # A session on several project folders runs in a folder ivin creates, with one worktree per project folder
 
-A project opened from a `.code-workspace` has several project folders, each its own repository. A session's first message creates a working folder in ivin's own data folder, holding one worktree per project folder, all on the same branch name, and the agent starts there. No project folder is the main one, and one turn can change every repository. The folder is in ivin's data folder because a workspace has no single folder to hold it, and nothing should be written beside the user's files.
+A project opened from a `.code-workspace` has several project folders, each its own repository. By default, unless the user picks one project folder before it, a session's first message creates a working folder in ivin's own data folder, holding one worktree per project folder, all on the same branch name, and the agent starts there. No project folder is the main one, and one turn can change every repository. The folder is in ivin's data folder because a workspace has no single folder to hold it, and nothing should be written beside the user's files.
 
 ## Considered options
 
