@@ -7,7 +7,8 @@ import { SearchField } from "../core/components/search-field/search-field.tsx"
 import { Text } from "../core/components/text/text.tsx"
 import "../modules/setting/ui/settings-nav.css"
 import "../modules/setting/ui/settings-page.css"
-import { useKeybindingsModel, type KeybindingsModel } from "./model.ts"
+import type { PressedKey } from "../modules/keybinding/rules/key.ts"
+import { isModifier, useKeybindingsModel, type KeybindingsModel } from "./model.ts"
 
 export interface BodyProps {
   readonly model: KeybindingsModel
@@ -41,22 +42,52 @@ const KeyboardIcon = () => (
 )
 
 // Recording owns the keyboard: the window's keyboard handler and the picker never see the key.
+// It shows the keys as they are held, and takes them once every key is released.
 export function useRecorder(
   active: boolean,
-  onKey: (key: KeyboardEvent) => void,
-  onCancel: () => void,
+  handlers: {
+    readonly onPreview: (held: PressedKey | null) => void
+    readonly onCommit: (pressed: PressedKey) => void
+    readonly onCancel: () => void
+  },
 ) {
   useEffect(() => {
     if (!active) return
+    let pending: PressedKey | null = null
+    const snapshot = (event: KeyboardEvent): PressedKey => ({
+      key: event.key,
+      code: event.code,
+      metaKey: event.metaKey,
+      ctrlKey: event.ctrlKey,
+      altKey: event.altKey,
+      shiftKey: event.shiftKey,
+    })
+    const held = (event: KeyboardEvent) =>
+      event.metaKey || event.ctrlKey || event.altKey || event.shiftKey
     const onKeyDown = (event: KeyboardEvent) => {
       event.preventDefault()
       event.stopImmediatePropagation()
-      if (event.key === "Escape") onCancel()
-      else onKey(event)
+      if (event.key === "Escape" && !held(event)) return handlers.onCancel()
+      if (!isModifier(event.key)) pending = snapshot(event)
+      handlers.onPreview(pending ?? snapshot(event))
+    }
+    const onKeyUp = (event: KeyboardEvent) => {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      if (held(event)) {
+        if (pending === null) handlers.onPreview(snapshot(event))
+        return
+      }
+      if (pending === null) handlers.onPreview(null)
+      else handlers.onCommit(pending)
     }
     window.addEventListener("keydown", onKeyDown, { capture: true })
-    return () => window.removeEventListener("keydown", onKeyDown, { capture: true })
-  })
+    window.addEventListener("keyup", onKeyUp, { capture: true })
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, { capture: true })
+      window.removeEventListener("keyup", onKeyUp, { capture: true })
+    }
+  }, [active])
 }
 
 export function Stage({ variant }: { variant: Variant }) {

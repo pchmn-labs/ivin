@@ -102,6 +102,22 @@ export const keyLabel = (key: string) =>
 
 const MODIFIER_ONLY = new Set(["Meta", "Shift", "Control", "Alt", "CapsLock", "Fn"])
 
+export const isModifier = (key: string) => MODIFIER_ONLY.has(key)
+
+// What is held so far, as the key caps write it: the modifiers alone until a key joins them.
+export const heldLabel = (event: PressedKey): string => {
+  if (!isModifier(event.key)) return keyLabel(recordedKey(event)!)
+  const mods = platform.mac
+    ? [event.ctrlKey && "⌃", event.altKey && "⌥", event.shiftKey && "⇧", event.metaKey && "⌘"]
+    : [
+        event.ctrlKey && "Ctrl+",
+        event.shiftKey && "Shift+",
+        event.altKey && "Alt+",
+        event.metaKey && "Super+",
+      ]
+  return mods.filter(Boolean).join("")
+}
+
 // The key a keydown names, written as keybindings.json writes it; null for a modifier alone.
 export const recordedKey = (event: PressedKey): string | null => {
   if (MODIFIER_ONLY.has(event.key)) return null

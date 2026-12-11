@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import { createContext, useContext, useRef, useState, type ReactNode } from "react"
 import { Button, IconButton } from "../core/components/button/button.tsx"
 import { EmptyMessage } from "../core/components/empty-message/empty-message.tsx"
 import { Icon } from "../core/components/icon/icon.tsx"
@@ -7,6 +7,7 @@ import {
   areaName,
   groupRows,
   keyLabel,
+  heldLabel,
   recordedKey,
   type CommandRow,
   type KeyOfCommand,
@@ -30,18 +31,26 @@ interface Notice {
 function useEditing(model: KeybindingsModel) {
   const [editing, setEditing] = useState<Editing | null>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
-  useRecorder(
-    editing !== null,
-    (event) => {
-      const key = recordedKey(event)
+  const [preview, setPreview] = useState<string | null>(null)
+  const latest = useRef({ editing, model })
+  latest.current = { editing, model }
+  useRecorder(editing !== null, {
+    onPreview: (held) => setPreview(held === null ? null : heldLabel(held)),
+    onCommit: (pressed) => {
+      const { editing, model } = latest.current
+      const key = recordedKey(pressed)
+      setPreview(null)
       if (key === null || editing === null) return
       const row = model.rows.find((r) => r.command.id === editing.command)!
       const outcome = model.record(row, editing.old, key)
       setEditing(null)
       setNotice(outcome.kind === "done" ? null : { command: row.command.id, key, outcome })
     },
-    () => setEditing(null),
-  )
+    onCancel: () => {
+      setPreview(null)
+      setEditing(null)
+    },
+  })
   const start = (command: string, old: KeyOfCommand | null) => {
     setNotice(null)
     setEditing({ command, old })
@@ -50,6 +59,7 @@ function useEditing(model: KeybindingsModel) {
     editing?.command === row.command.id && editing.old === old
   return {
     editing,
+    preview,
     notice,
     start,
     isRecording,
@@ -97,7 +107,18 @@ function KeyCap({
   )
 }
 
+const PreviewContext = createContext<string | null>(null)
+
 function RecordingCap({ label = "Press a key" }: { readonly label?: string }) {
+  const preview = useContext(PreviewContext)
+  if (preview !== null && preview !== "") {
+    return (
+      <span className="kb-cap kb-cap--recording kb-cap--held" role="status">
+        <span className="kb-rec-dot" aria-hidden="true" />
+        {preview}
+      </span>
+    )
+  }
   return (
     <span className="kb-cap kb-cap--recording" role="status">
       <span className="kb-rec-dot" aria-hidden="true" />
@@ -381,18 +402,20 @@ const riff = (look: RowStyle) =>
   function RowsRiff({ model, query }: BodyProps) {
     const ed = useEditing(model)
     return (
-      <Groups query={query} model={model}>
-        {(group, rows) => (
-          <section key={group} className="kb-rgroup">
-            <h3 className="kb-sgroup-title">{group}</h3>
-            <ul className="kb-rlist" data-look={look}>
-              {rows.map((row) => (
-                <RiffRow key={row.command.id} row={row} model={model} ed={ed} look={look} />
-              ))}
-            </ul>
-          </section>
-        )}
-      </Groups>
+      <PreviewContext.Provider value={ed.preview}>
+        <Groups query={query} model={model}>
+          {(group, rows) => (
+            <section key={group} className="kb-rgroup">
+              <h3 className="kb-sgroup-title">{group}</h3>
+              <ul className="kb-rlist" data-look={look}>
+                {rows.map((row) => (
+                  <RiffRow key={row.command.id} row={row} model={model} ed={ed} look={look} />
+                ))}
+              </ul>
+            </section>
+          )}
+        </Groups>
+      </PreviewContext.Provider>
     )
   }
 
