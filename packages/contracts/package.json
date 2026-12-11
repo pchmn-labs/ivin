@@ -33,6 +33,6 @@
   },
   "dependencies": {
     "@ivin/plugin-api": "workspace:*",
-    "effect": "4.1.5"
+    "effect": "4.2.0"
   }
 }
