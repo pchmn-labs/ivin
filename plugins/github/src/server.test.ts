@@ -126,6 +126,18 @@ test("a branch looked up before PRs carried their branches is looked up once mor
     .toEqual({ branch: "feat/x", branches: true })
 })
 
+test("a branch looked up before PRs carried their branches does not bring back a PR the user removed", async () => {
+  const plugin = await startPlugin({
+    replies: [REPO, ["gh pr list", listed({ baseRefName: "main", headRefName: "feat/x" })]],
+    storage: { "branch:s1": { branch: "feat/x" } },
+  })
+  plugin.sessionCreated(plugin.addSession("s1", { branch: "feat/x" }))
+  await expect
+    .poll(() => plugin.storage.get("branch:s1"))
+    .toEqual({ branch: "feat/x", branches: true })
+  expect(plugin.prAnnotations("s1")).toEqual([])
+})
+
 test("a PR from a fork with the same branch name does not attach", async () => {
   const plugin = await startPlugin({
     replies: [REPO, ["gh pr list", listed({ headRepositoryOwner: { login: "someone" } })]],

@@ -3,7 +3,7 @@ import { githubIssueUrl } from "./github-url.ts"
 import { isRecord } from "./is-record.ts"
 
 export const PR_VIEW_FIELDS =
-  "state,isDraft,title,statusCheckRollup,reviewDecision,mergeable,mergeStateStatus,updatedAt,closingIssuesReferences,body,baseRefName,headRefName"
+  "state,isDraft,title,statusCheckRollup,reviewDecision,mergeable,mergeStateStatus,updatedAt,closingIssuesReferences,body,baseRefName,headRefName,isCrossRepository"
 
 export const POLL_EVERY = 180_000
 export const POLL_EVERY_WHILE_PENDING = 30_000
@@ -164,7 +164,10 @@ export const branchesOf = (view: Record<string, unknown>): Pick<Fields, "base" |
   ...(typeof view.baseRefName === "string" && view.baseRefName !== ""
     ? { base: view.baseRefName }
     : {}),
-  ...(typeof view.headRefName === "string" && view.headRefName !== ""
+  // A fork's branch is not the clone's branch of that name.
+  ...(typeof view.headRefName === "string" &&
+  view.headRefName !== "" &&
+  view.isCrossRepository !== true
     ? { head: view.headRefName }
     : {}),
 })

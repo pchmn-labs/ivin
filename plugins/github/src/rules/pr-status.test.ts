@@ -29,6 +29,10 @@ test("carries the branches the PR merges into and from", () => {
     base: "feat/below",
     head: "feat/above",
   })
+  const fromFork = { ...view, isCrossRepository: true }
+  const read = readPrView(JSON.stringify(fromFork), undefined)
+  expect(read).toMatchObject({ base: "feat/below" })
+  expect(read).not.toHaveProperty("head")
 })
 
 test("the state maps from OPEN, isDraft, MERGED and CLOSED", () => {

@@ -4,6 +4,13 @@ import { isRecord } from "../rules/is-record.ts"
 import { gh, repoOf } from "./gh.ts"
 import type { GithubState } from "./state.ts"
 import { adoptPr } from "./adopt-pr.ts"
+import { writePr } from "./pr-annotations.ts"
+import { prUrlOf, sessionTarget } from "../rules/session-annotations.ts"
+
+const holdsPr = async ({ ctx }: GithubState, sessionId: string, url: string) =>
+  (await ctx.annotations.list(sessionTarget(sessionId), "pr")).some(
+    (annotation) => prUrlOf(annotation) === url,
+  )
 
 // Looks once per branch, across restarts, for the pull request opened from the session's branch.
 export const lookUpBranchPr = async (github: GithubState, session: Session) => {
@@ -14,8 +21,8 @@ export const lookUpBranchPr = async (github: GithubState, session: Session) => {
   try {
     const key = `branch:${session.id}`
     const stored = await github.ctx.storage.get(key)
-    // A lookup stored before `branches` read no base or head branch, so it runs once more.
-    if (isRecord(stored) && stored.branch === session.branch && stored.branches === true) {
+    const looked = isRecord(stored) && stored.branch === session.branch
+    if (looked && stored.branches === true) {
       seenBranch.set(session.id, session.branch)
       return
     }
@@ -32,7 +39,7 @@ export const lookUpBranchPr = async (github: GithubState, session: Session) => {
             "--state",
             "all",
             "--json",
-            "url,headRepositoryOwner,state,isDraft,title,updatedAt,baseRefName,headRefName",
+            "url,headRepositoryOwner,state,isDraft,title,updatedAt,baseRefName,headRefName,isCrossRepository",
             "--limit",
             "20",
           ],
@@ -41,7 +48,16 @@ export const lookUpBranchPr = async (github: GithubState, session: Session) => {
         const pr = pickBranchPr(list, repo.owner)
         if (pr !== null) {
           const { url, ...initial } = pr
-          await adoptPr(github, session, url, "branch", initial)
+          // A lookup stored before `branches` runs once more, only to add them to a PR still there.
+          if (!looked) await adoptPr(github, session, url, "branch", initial)
+          else if (await holdsPr(github, session.id, url))
+            await writePr(github, session.id, url, (existing) => ({
+              ...existing!,
+              ...(existing?.base === undefined &&
+                initial.base !== undefined && { base: initial.base }),
+              ...(existing?.head === undefined &&
+                initial.head !== undefined && { head: initial.head }),
+            }))
         }
       }
     }

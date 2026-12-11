@@ -4,7 +4,6 @@ import { pullRequestBase } from "./pull-request-base.ts"
 const pr = (url: string, fields: object = {}) => ({
   url,
   state: "open",
-  relation: "branch",
   head: "feat/above",
   base: "feat/below",
   ...fields,
@@ -36,14 +35,9 @@ test("reads https, ssh and GitLab remotes", () => {
   })
 })
 
-test("leaves out a pull request the session only cites or reviews", () => {
-  const remotes = ["https://github.com/acme/app"]
-  const cited = pr("https://github.com/acme/app/pull/4", { relation: "referenced" })
-  expect(pullRequestBase([cited], "feat/above", remotes)).toBeNull()
-  const created = pr("https://github.com/acme/app/pull/4", { relation: "created" })
-  expect(pullRequestBase([created], "feat/above", remotes)).toMatchObject({
-    base: "origin/feat/below",
-  })
+test("a pull request with no head branch, as one from a fork, sets no base", () => {
+  const fromFork = pr("https://github.com/acme/app/pull/4", { head: undefined })
+  expect(pullRequestBase([fromFork], "feat/above", ["https://github.com/acme/app"])).toBeNull()
 })
 
 test("prefers an open pull request to a closed one", () => {

@@ -361,6 +361,27 @@ test("with no origin, the field still offers the local branches, and one picked 
   await expect.element(baseField()).toMatchTextContent(/local/)
 })
 
+test("a local branch named like origin's, picked with no change against it, keeps the field and its way back", async () => {
+  const server = makeServer()
+  server.changes.set(project, { kind: "listed", changes: [] })
+  server.baseBranches.local = ["origin/main"]
+  server.committedChanges.set(`${project}\nrefs/heads/origin/main`, {
+    kind: "listed",
+    base: "refs/heads/origin/main",
+    automatic: { base: "origin/main" },
+    changes: [],
+  })
+  await mount(server)
+  await expect.element(baseField()).toHaveAccessibleName(/^Compared with main\./)
+  await baseField().click()
+  await page.getByRole("option", { name: "origin/main" }).click()
+  await expect.element(baseField()).toHaveAccessibleName(/^Compared with origin\/main\./)
+  await expect.element(baseField()).toMatchTextContent(/local/)
+  await expect.element(page.getByText("This branch has no commit of its own.")).toBeVisible()
+  await page.getByRole("button", { name: "Back to Default branch" }).click()
+  await expect.element(committedRow("plan.md")).toBeVisible()
+})
+
 test("a base the clone lacks is named, with the branch that stands in, even when the branch has no change", async () => {
   const server = makeServer()
   server.changes.set(project, { kind: "listed", changes: [] })

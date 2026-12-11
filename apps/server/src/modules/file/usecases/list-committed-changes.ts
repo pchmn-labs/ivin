@@ -65,7 +65,8 @@ const listBetween = (sessionId: string, root: string, head: string, baseRef: str
     const git = yield* Git
     if ((yield* git.gitDir(root)) === null) return unlisted("not_repository")
     const failed = gitFailed(sessionId)
-    let base = baseRef.replace(/^refs\/(?:heads|remotes)\//, "")
+    // A local base keeps `refs/heads/`, so a local `origin/x` never reads as origin's x.
+    let base = baseRef.replace(/^refs\/remotes\//, "")
     if (baseRef === ORIGIN_HEAD) {
       if (!(yield* git.hasRemote(root, "origin").pipe(Effect.mapError(failed))))
         return unlisted("no_origin")
@@ -159,12 +160,15 @@ export const committedChangesIn = (sessionId: string, root: string, base?: strin
         continue
       }
       if (tried.listing.kind !== "listed") return tried.listing
-      // The automatic base of a listing against the base asked for is not listed, only named.
+      const target =
+        branch === base && pullRequest !== null
+          ? yield* listAgainstBranch(sessionId, root, pullRequest.base)
+          : null
       const automatic =
         branch !== base
           ? branch
-          : pullRequest !== null && (yield* refOf(root, pullRequest.base)) !== null
-            ? pullRequest.base
+          : target !== null && "listing" in target && target.listing.kind === "listed"
+            ? pullRequest!.base
             : yield* git.originHead(root)
       return compared(tried.listing, automatic, pullRequest?.url, replaced)
     }

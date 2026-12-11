@@ -99,7 +99,7 @@ test("lists a stacked branch's own commits against the base asked for, origin's 
   git(repo.project, "branch", "--quiet", "local-below", "below")
   expect((await committedAgainst(repo.project, "local-below"))[0]).toEqual({
     kind: "listed",
-    base: "local-below",
+    base: "refs/heads/local-below",
     automatic: { base: "origin/main" },
     changes: aboveOnly,
   })
@@ -212,7 +212,8 @@ test("falls back to origin's default branch when the pull request's target share
     replaced: { base: "origin/lone", reason: "unrelated" },
   })
   expect(listed[1]).toMatchObject({
-    base: "origin/below",
+    base: "refs/heads/origin/below",
+    automatic: { base: "origin/main", pullRequest: "https://github.com/acme/app/pull/8" },
     changes: [{ path: "above.ts" }, { path: "below.ts" }],
   })
   expect(listed[2]).toMatchObject({ base: "origin/below", changes: aboveOnly })
