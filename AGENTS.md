@@ -28,29 +28,27 @@ Run a tool through the root `package.json` script that wraps it, because the scr
 
 ### Grilling
 
-Ask each round of a grilling session (`grilling`, `grill-with-docs`) through the `interactive-form` skill rather than in the chat, unless the user asks for the terminal.
+Ask each round of a grilling session through the `interactive-form` skill, unless the user asks for the terminal.
 
 ### Writing
 
-Write tickets, pull requests, ADRs, docs and questions in plain words. A title names the concrete thing and what changes about it, so a reader who has never seen the project understands it without opening it. Use the glossary's terms and ordinary words: no metaphors, no terms of your own. Say each thing once.
+Tickets, pull requests, ADRs, docs and questions use plain words and the glossary's terms: no metaphors, no terms of your own, each thing said once. A title names the concrete thing and what changes about it.
 
 ### Branching
 
-One branch per ticket, cut from `origin/main`: `<type>/<issue-number>-<slug>`, where `<type>` is the conventional-commit type of the work and `<slug>` is the kebab-cased ticket title. A ticketless change takes `<type>/<slug>`. Implementation commits land on that branch, never directly on `main`.
-
-Start every branch in its own git worktree under `.worktrees/`, named after the branch, never by switching branches in the main checkout: another session may be working there. Cut it from a fresh `origin/main`, because a local `main` lags behind the PRs merged since; only work that builds on another branch starts from that branch.
+One branch per ticket, `<type>/<issue-number>-<slug>` (`<type>/<slug>` without a ticket), in its own worktree under `.worktrees/`, cut from a fresh `origin/main`: another session may be working in the main checkout. Commits never land directly on `main`.
 
 ### Pull requests
 
-One PR per ticket or ticketless change, opened against `main`. Its title is a conventional commit, `<type>(<scope>): <subject>`, because a squash merge takes the title. Its body follows `.github/pull_request_template.md` when the repo has one.
+One PR per ticket, against `main`, titled as a conventional commit, since a squash merge takes the title, with a body that follows `.github/pull_request_template.md` when the repo has one. Run the `code-review` skill on the branch before opening it.
+
+Everything written to the tracker, the code, the commits and the docs are in English.
+
+### Review and end-to-end tests
 
 The packaged app's end-to-end tests run on a pull request only with the `e2e:linux` or `e2e:macos` label: add it when the change can break what only the packaged app shows, or behaves differently on macOS.
 
-Before opening the PR, run the `code-review` skill on the branch since its merge-base with `main`, and fix what it finds or say in the PR why you left it.
-
 CodeRabbit reviews only when asked: comment `@coderabbitai review` once the PR is open. Fix what breaks the ticket's behaviour, answer the rest in its thread, and open a ticket for a real problem outside the ticket.
-
-Everything written to the tracker is in English, whatever the language of the conversation: a ticket, a PR title, a PR body, a comment. The code, the commits and the docs are too.
 
 ### Design
 
@@ -58,6 +56,4 @@ Everything written to the tracker is in English, whatever the language of the co
 
 ### Code comments
 
-Write them in English, on the exact line they protect: one line by default, two only if each carries a fact of its own. A comment states something the code cannot (a constraint, a gotcha, a why), never a paraphrase of the line below it, never a receipt for a decision explained elsewhere. Design rationale belongs in `docs/adr/`, and nothing already written there, in `GLOSSARY.md`, in the schema or in a test name is repeated in a comment. When in doubt, delete.
-
-In declarative config (YAML, JSON, TOML) the default is none. Only a cross-file coupling, a parameter deliberately left out, or an operational dependency the file cannot show earns one.
+A comment says what the code cannot (a constraint, a gotcha, a why), in English, on the line it protects, in one line by default. Nothing already in an ADR, the glossary, the schema or a test name is repeated in one. Declarative config (YAML, JSON, TOML) gets none, unless it hides a coupling with another file.
