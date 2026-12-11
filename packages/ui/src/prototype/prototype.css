@@ -635,7 +635,9 @@ body {
 }
 
 .kb-rrow[data-look="hover"] .kb-rrow-where {
-  color: var(--iv-text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 /* The actions take no room: they show left of the keys, over the row's empty middle. */

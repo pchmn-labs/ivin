@@ -5,7 +5,6 @@ import { Icon } from "../core/components/icon/icon.tsx"
 import { Text } from "../core/components/text/text.tsx"
 import {
   areaName,
-  shortAreaName,
   groupRows,
   keyLabel,
   recordedKey,
@@ -308,7 +307,8 @@ function RiffRow({
               <span className="kb-tag">{where}</span>
             ) : look === "hover" ? (
               <span className="kb-rrow-where">
-                <span className="kb-rrow-where-label">Where:</span> {shortAreaName(row.area)}
+                <span className="kb-rrow-where-label">where</span>
+                <span className="kb-tag">{where}</span>
               </span>
             ) : (
               <span className="kb-rrow-where">{where}</span>
