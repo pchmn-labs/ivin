@@ -19,7 +19,7 @@ jobs:
   release:
     name: Publish an unsigned GitHub Release (${{ inputs.channel }})
     if: github.ref == 'refs/heads/main'
-    runs-on: macos-latest
+    runs-on: avrea-macos-latest-8-vcpu
     timeout-minutes: 45
     permissions:
       contents: write
