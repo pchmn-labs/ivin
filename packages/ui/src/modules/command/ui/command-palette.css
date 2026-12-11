@@ -4,7 +4,8 @@
   overflow: hidden;
   color: var(--iv-text-muted);
   font-size: var(--iv-text-lg);
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
   white-space: nowrap;
 }
 

@@ -106,20 +106,12 @@
   margin-right: calc(-1 * var(--iv-space-1));
   padding-right: var(--iv-space-1);
   overflow: hidden;
-  /* A scroll timeline is inactive while the title fits, so only a cut title fades. */
-  animation: iv-tab-title-fade linear both;
+  animation: iv-cut-fade-end linear both;
   animation-timeline: scroll(self inline);
 }
 
 .iv-tab[data-look="row"] .iv-tab__title {
   max-width: var(--iv-sub-view-name-max-width);
-}
-
-@keyframes iv-tab-title-fade {
-  from,
-  to {
-    mask-image: linear-gradient(to right, var(--iv-bg) calc(100% - 40px), transparent);
-  }
 }
 
 .iv-tab__detail {

@@ -953,6 +953,11 @@ try {
   writeFileSync(join(repo, "README.md"), "hello\n\nOrders, with totals in cents.\n")
   writeFileSync(join(repo, "src/main.ts"), 'import { total } from "./orders/total.ts"\n')
   writeFileSync(join(repo, "NOTES.md"), "- empty page\n")
+  // Long enough for its name and its folder to be cut.
+  const longChange =
+    "src/orders/pricing/discounts/seasonal/order-total-with-discounts-and-shipping-rules.ts"
+  mkdirSync(join(repo, dirname(longChange)), { recursive: true })
+  writeFileSync(join(repo, longChange), "")
   await sidebar.getByRole("tab", { name: /^Changes/ }).click()
   await sidebar
     .getByRole("list", { name: "Committed changes" })
@@ -961,6 +966,7 @@ try {
   await sidebar.getByRole("list", { name: "Uncommitted changes" }).getByText("NOTES.md").waitFor()
   await window.waitForTimeout(300)
   await shoot("changes-tab")
+  rmSync(join(repo, "src/orders/pricing"), { recursive: true })
   await sidebar.getByRole("list", { name: "Uncommitted changes" }).getByText("README.md").hover()
   await window.getByRole("button", { name: "Discard the changes to README.md" }).hover()
   await window.getByText("Discard changes…").waitFor()

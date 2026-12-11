@@ -151,7 +151,8 @@
   flex: none;
   max-width: 60%;
   overflow: hidden;
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
 }
 
 .iv-change-list__folder {
@@ -161,7 +162,8 @@
   color: var(--iv-text-faint);
   font-family: var(--iv-font-mono);
   font-size: var(--iv-text-xs);
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
 }
 
 .iv-change-list__counts {

@@ -68,7 +68,8 @@
 
 .iv-pick-working-folder__chip-label {
   overflow: hidden;
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
   white-space: nowrap;
 }
 

@@ -42,7 +42,8 @@
   font-size: var(--iv-text-md);
   line-height: var(--iv-text-md-lh);
   font-weight: var(--iv-weight-semibold);
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
   white-space: nowrap;
 }
 

@@ -126,7 +126,7 @@ test("Escape closes the menu and returns focus to the button", async () => {
   expect(onPick).not.toHaveBeenCalled()
 })
 
-test("a label longer than the menu is cut with an ellipsis and shown in full on hover", async () => {
+test("a label longer than the menu fades out where it is cut and is shown in full on hover", async () => {
   const long = `feat/${"a-very-long-branch-name-".repeat(6)}end`
   await setup([long])
   await trigger().click()
@@ -135,7 +135,7 @@ test("a label longer than the menu is cut with an ellipsis and shown in full on 
     .element()
     .querySelector<HTMLElement>(".iv-composer-menu__label")!
   await vi.waitFor(() => expect(label.scrollWidth).toBeGreaterThan(label.clientWidth))
-  expect(getComputedStyle(label).textOverflow).toBe("ellipsis")
+  await expect.poll(() => getComputedStyle(label).maskImage).toContain("linear-gradient")
   expect(label.title).toBe(long)
 })
 

@@ -12,7 +12,7 @@ export function ForgeLabel({
 }) {
   return (
     <span className="iv-forge-label" data-color={color} data-label={dataLabel}>
-      {children}
+      <span className="iv-forge-label__text">{children}</span>
     </span>
   )
 }

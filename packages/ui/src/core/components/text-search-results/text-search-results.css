@@ -81,7 +81,8 @@
   flex: none;
   max-width: 70%;
   overflow: hidden;
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
 }
 
 .iv-text-search-results__folder {
@@ -91,7 +92,8 @@
   color: var(--iv-text-faint);
   font-family: var(--iv-font-mono);
   font-size: var(--iv-text-xs);
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
 }
 
 .iv-text-search-results__count {
@@ -137,8 +139,27 @@
   min-width: 0;
   overflow: hidden;
   color: var(--iv-text);
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
   white-space: pre;
+}
+
+.iv-text-search-results__text[data-from-middle] {
+  mask-image: linear-gradient(to right, transparent, var(--iv-bg) var(--iv-cut-fade-short));
+  animation-name: iv-cut-fade-both;
+}
+
+@keyframes iv-cut-fade-both {
+  from,
+  to {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      var(--iv-bg) var(--iv-cut-fade-short),
+      var(--iv-bg) calc(100% - var(--iv-cut-fade)),
+      transparent
+    );
+  }
 }
 
 .iv-text-search-results__match {

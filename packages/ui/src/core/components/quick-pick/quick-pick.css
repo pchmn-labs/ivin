@@ -79,7 +79,8 @@
   max-width: 60%;
   overflow: hidden;
   color: var(--iv-text);
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
 }
 
 .iv-quick-pick__label:last-child {
@@ -99,7 +100,8 @@
   overflow: hidden;
   font-family: var(--iv-font-mono);
   font-size: var(--iv-text-sm);
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
 }
 
 .iv-quick-pick__status {
@@ -149,7 +151,8 @@
   min-width: 0;
   overflow: hidden;
   font-variant-numeric: tabular-nums;
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
   white-space: nowrap;
 }
 
