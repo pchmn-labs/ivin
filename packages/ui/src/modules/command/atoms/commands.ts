@@ -1,5 +1,6 @@
 import { Atom } from "effect/reactivity"
 import type { Command, CommandHandler } from "../rules/command.ts"
+import { GO_TO_TAB_NUMBERS, goToTabCommand } from "../../tab/rules/tab-to-select.ts"
 
 type Entry = readonly [id: string, title: string, options?: { readonly hideInPalette: true }]
 
@@ -13,6 +14,7 @@ export const coreCommands: ReadonlyArray<Command> = [
     ["palette.open", "Open the command palette", hidden],
     ["sidebar.toggle", "Toggle sidebar"],
     ["sidebar.showSessions", "Show sessions"],
+    ["sidebar.focus", "Focus sidebar"],
     ["project.next", "Next project"],
     ["project.previous", "Previous project"],
     ["settings.open", "Open settings"],
@@ -31,6 +33,7 @@ export const coreCommands: ReadonlyArray<Command> = [
   ]),
   ...group("Composer", [
     ["composer.send", "Send"],
+    ["composer.focus", "Focus composer"],
     ["composer.chooseModel", "Choose the model"],
     ["composer.chooseEffort", "Choose the effort"],
     ["composer.choosePermissionMode", "Choose the permission mode"],
@@ -38,12 +41,17 @@ export const coreCommands: ReadonlyArray<Command> = [
   ...group("Tabs", [
     ["tab.new", "New tab"],
     ["tab.close", "Close tab"],
+    ["tab.next", "Next tab"],
+    ["tab.previous", "Previous tab"],
+    ...GO_TO_TAB_NUMBERS.map((n): Entry => [goToTabCommand(n), `Go to tab ${n}`]),
+    ["tab.goToLast", "Go to last tab"],
     ["tab.moveLeft", "Move tab left"],
     ["tab.moveRight", "Move tab right"],
     ["tab.closeFile", "Close file"],
     ["tab.toggleFullWidth", "Toggle full width"],
     ["tab.nextCardTab", "Next tab of the files card"],
     ["tab.previousCardTab", "Previous tab of the files card"],
+    ["tab.focusCard", "Focus files card"],
     ["view.moveTo", "Move view to…"],
     ["view.closeWindow", "Close the view over the window"],
   ]),

@@ -55,8 +55,11 @@ const composer = () => page.getByRole("textbox", { name: "Message" })
 const fullWidthButton = () => card().getByRole("button", { name: "Full width" })
 const besideButton = () => card().getByRole("button", { name: "Beside chat" })
 const toggleKeys = `{${mod}>}{Shift>}{Enter}{/Shift}{/${mod}}`
-const nextKeys = `{${mod}>}{Alt>}{ArrowRight}{/Alt}{/${mod}}`
-const previousKeys = `{${mod}>}{Alt>}{ArrowLeft}{/Alt}{/${mod}}`
+// ctrl+mod is Ctrl alone where mod is Ctrl.
+const ctrlMod =
+  mod === "Meta" ? ["{Control>}{Meta>}", "{/Meta}{/Control}"] : ["{Control>}", "{/Control}"]
+const nextKeys = `${ctrlMod[0]}{ArrowRight}${ctrlMod[1]}`
+const previousKeys = `${ctrlMod[0]}{ArrowLeft}${ctrlMod[1]}`
 
 const seedTwoFiles = (
   server: FakeServer,

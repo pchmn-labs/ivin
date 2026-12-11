@@ -37,6 +37,12 @@ import { selectedTabKey } from "../rules/selected-tab.ts"
 import { closeScopeOf, type CloseScope } from "../rules/close-scope.ts"
 import { closePrompt, needsClosePrompt, type TabClosing } from "../rules/close-prompt.ts"
 import { moveBy } from "../rules/reorder.ts"
+import {
+  GO_TO_TAB_NUMBERS,
+  goToTabCommand,
+  tabToSelect,
+  type TabTarget,
+} from "../rules/tab-to-select.ts"
 import { useMoveTab } from "../hooks/use-move-tab.ts"
 import { useDragReorder } from "../../../core/components/drag-reorder/drag-reorder.ts"
 import "./tab-bar.css"
@@ -214,6 +220,14 @@ export function TabBar({ projectPath }: { projectPath: string }) {
         await closeTabAndWait({ projectPath, sessionId: tab.sessionId })
     }
   }
+  const openTab = useAtomSet(openTabAtom)
+  const openPage = useAtomSet(openPageAtom)
+  const selectTab = (target: TabTarget) => {
+    const index = tabToSelect(keys.length, keys.indexOf(selectedKey ?? ""), target)
+    const tab = index === null ? undefined : tabs[index]
+    if (tab?.kind === "session") openTab({ sessionId: tab.sessionId })
+    else if (tab?.kind === "page") openPage({ projectPath, page: tab.page })
+  }
   const startSession = useStartSession()
   const { tabs: tabSettings } = useAtomValue(settingsAtom)
   const newTabAfter =
@@ -222,6 +236,12 @@ export function TabBar({ projectPath }: { projectPath: string }) {
     "tab.moveLeft": () => step(-1),
     "tab.moveRight": () => step(1),
     "tab.new": () => void startSession(projectPath, newTabAfter),
+    "tab.next": () => selectTab({ by: 1 }),
+    "tab.previous": () => selectTab({ by: -1 }),
+    "tab.goToLast": () => selectTab("last"),
+    ...Object.fromEntries(
+      GO_TO_TAB_NUMBERS.map((n) => [goToTabCommand(n), () => selectTab({ at: n - 1 })]),
+    ),
   })
 
   const focusableKey = selectedKey ?? keys[0]

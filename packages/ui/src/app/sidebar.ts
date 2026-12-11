@@ -14,8 +14,8 @@ export const sidebarTabAtom = Atom.readable(
   (get) => get(pickedTabAtom) ?? readStoredSidebarTab() ?? SESSIONS_TAB,
 )
 
-// Counts the requests to move the focus into the selected tab's panel.
-export const panelFocusRequestAtom = Atom.make(0).pipe(Atom.keepAlive)
+// True until the selected tab's panel, which may mount later with a hidden sidebar, takes the focus.
+export const panelFocusRequestAtom = Atom.make(false).pipe(Atom.keepAlive)
 
 // `focus`: from a keybinding, where the focus is elsewhere in the window.
 export const showSidebarTab = (
@@ -27,5 +27,5 @@ export const showSidebarTab = (
   registry.set(archivedViewOpenAtom, false)
   registry.set(pickedTabAtom, tab)
   storeSidebarTab(tab)
-  if (focus) registry.set(panelFocusRequestAtom, registry.get(panelFocusRequestAtom) + 1)
+  if (focus) registry.set(panelFocusRequestAtom, true)
 }

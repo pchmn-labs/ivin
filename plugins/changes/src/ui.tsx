@@ -48,7 +48,7 @@ export const activate = defineUi((ctx) => {
     title: "Discard all uncommitted changes",
     run: () => onScreen.current?.discardAll(),
   })
-  ctx.keybindings.add({ key: "mod+3", command: "changes.show" })
+  ctx.keybindings.add({ key: "ctrl+3", command: "changes.show" })
   ctx.keybindings.add({ key: "backspace", command: "changes.discard", when: AREA })
   ctx.keybindings.add({ key: "mod+backspace", command: "changes.discardAll", when: AREA })
 })
