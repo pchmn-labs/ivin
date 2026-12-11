@@ -45,7 +45,7 @@ Weights are 400, 500 and 600 only. Times, counts and costs use tabular figures.
 
 ### Named Rules
 
-**The Native Type Rule.** Body copy is the app's body size. Hierarchy comes from weight and muted tones, not size jumps. The largest size appears only inside Markdown and on the onboarding's step titles. The transcript is the one place set larger, for long answers; its tokens are scoped to it, so the same `Markdown` and `CodeBlock` keep the smaller sizes elsewhere. No font size, weight or radius outside the scales in `tokens.css`.
+**The Native Type Rule.** Body copy is the app's body size. Hierarchy comes from weight and muted tones, not size jumps. The largest size appears only inside Markdown and on the onboarding's step titles. The transcript is the one place set larger, for long answers; its tokens are scoped to it, so the same `Markdown` and `CodeBlock` keep the smaller sizes elsewhere.
 
 **The Fade Rule.** A single line of text too long for its place is cut with a fade, not an ellipsis, and text that fits does not fade. A path is cut at its start, so it keeps the folder it ends in. Text clamped to several lines ends with an ellipsis. A label cut this way shows in full in a tooltip.
 
@@ -157,7 +157,7 @@ Only the user's message is a bubble, and a subagent's prompt at the top of its d
 - **A subagent's steps and a background task never show among the turns:** they show in the task view and under the call the turn waits for. Stopping the agent stops its tasks, and asks first while a turn is running; with only background tasks left, Escape stops them without asking.
 - **Code blocks** show at most a fixed number of lines, then say how many are cut; Copy still copies all. A folded disclosure's content is not in the page until unfolded.
 - **A path in an agent's answer** opens its file beside the chat; inline code naming a file is a link, and so is a domain (opened as a web link).
-- **After an Edit, MultiEdit or Write,** the row shows its file as a chip with the counts, and an ended turn with such calls closes on a "Changed N files" card. A stopped or failed turn shows no card.
+- **After a call that edits or writes a file,** the row shows its file as a chip with the counts, and an ended turn with such calls closes on a "Changed N files" card. A stopped or failed turn shows no card.
 - **Compaction** is one faint line, not an error, even when it did not happen.
 
 ### Notification
@@ -194,25 +194,3 @@ Decided but not built, because the data they need does not exist yet.
 
 - **Letter project icons:** lettered project icons in place of the pixel creatures, chosen on the settings page.
 - **"Allow <rule> for this session":** a third approval option, waiting for an approval answer richer than allow or deny.
-
-## Do's and Don'ts
-
-### Do
-
-- **Do** take every colour, size, radius and duration from a `--iv-` token, so a theme file can override it.
-- **Do** keep yew green for focus, selection, the primary action and "working", and use at most one primary button per surface.
-- **Do** keep amber for "waiting for you" and approvals, and cursor red for errors and failures, through the `--iv-status-*` tokens.
-- **Do** mark anything the user must answer with the dashed `--iv-attention-outline`, and only that.
-- **Do** build plugin UI only from `@ivin/plugin-api` components, with layout through `Stack` and `Block`, and dock plugin prompts on the composer through `composer.above`.
-- **Do** draw icons through `Icon` by name.
-- **Do** use mono for code, commands and file paths, and tabular figures for times, counts and costs.
-- **Do** keep transcript rows flat and cheap: a block, text, a disclosure, a code block.
-
-### Don't
-
-- **Don't** put the overlay shadow on anything that does not float above the window, the cards of Two panels included.
-- **Don't** put the agent's answers in a bubble.
-- **Don't** use dense dashboards, IDE chrome or decoration.
-- **Don't** add inline styles to screens or plugins, or import a UI library or an icon set into a plugin.
-- **Don't** add a font size, weight or radius outside the scales.
-- **Don't** use red or amber for emphasis or decoration, or project hues for anything but project identity.
