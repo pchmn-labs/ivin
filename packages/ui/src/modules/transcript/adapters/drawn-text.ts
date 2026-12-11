@@ -56,3 +56,15 @@ export const drawnRange = (root: Element, start: number, end: number): Range | n
   }
   return null
 }
+
+// Range.getClientRects() also returns the box of each element the range holds whole, such as a paragraph or a list.
+export const textRects = (root: Element, range: Range): DOMRect[] =>
+  textNodes(root)
+    .filter((node) => range.intersectsNode(node))
+    .flatMap((node) => {
+      const part = document.createRange()
+      part.selectNodeContents(node)
+      if (node === range.startContainer) part.setStart(node, range.startOffset)
+      if (node === range.endContainer) part.setEnd(node, range.endOffset)
+      return [...part.getClientRects()]
+    })

@@ -15,7 +15,7 @@ interface Rect {
 }
 
 // Keep in step with message-decorations.css.
-export const LINE_BOX_HEIGHT = 22
+export const LINE_BOX_HEIGHT = 18
 
 // The range's offsets when its text is still there, else the nearest place its text is; null once it is gone.
 export const locateRange = (

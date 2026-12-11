@@ -26,7 +26,7 @@ test("rects of one line merge into one box of the line's height, centred on the 
     { left: 40, right: 40, top: 28, bottom: 48 },
   ])
   expect(boxes).toEqual([
-    { left: 10, top: 3, width: 80, height: 22 },
-    { left: 0, top: 27, width: 30, height: 22 },
+    { left: 10, top: 5, width: 80, height: 18 },
+    { left: 0, top: 29, width: 30, height: 18 },
   ])
 })

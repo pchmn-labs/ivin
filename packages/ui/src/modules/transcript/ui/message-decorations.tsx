@@ -6,7 +6,7 @@ import { Icon } from "../../../core/components/icon/icon.tsx"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
 import { highlightsAtom, messageMarksAtom } from "../../plugin/atoms/contributions.ts"
 import { reportPluginFailureAtom } from "../../plugin/atoms/report-plugin-failure.ts"
-import { drawnRange, drawnText } from "../adapters/drawn-text.ts"
+import { drawnRange, drawnText, textRects } from "../adapters/drawn-text.ts"
 import { lightOf, type JumpTarget } from "../atoms/jump-to-item.ts"
 import { lineBoxes, locateRange, type Box } from "../rules/highlight-lines.ts"
 import "./message-decorations.css"
@@ -268,7 +268,7 @@ const measure = (
   const boxesOf = (range: TextRange) => {
     const at = locateRange(text, range)
     const dom = at && drawnRange(element, at.start, at.end)
-    return dom ? lineBoxes([...dom.getClientRects()].map(relative)) : []
+    return dom ? lineBoxes(textRects(element, dom).map(relative)) : []
   }
   const all = drawnRange(element, 0, text.length)
   const first = all?.getClientRects()[0]
