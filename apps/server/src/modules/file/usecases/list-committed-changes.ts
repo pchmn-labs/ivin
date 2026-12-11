@@ -1,12 +1,17 @@
 import { PrAnnotationData } from "@ivin/contracts/annotation"
-import type { Change, CommittedChangeList, ReplacedBase } from "@ivin/contracts/file"
+import type {
+  Change,
+  CommittedChangeList,
+  CommittedRepository,
+  ReplacedBase,
+} from "@ivin/contracts/file"
 import { Context, Effect, Layer, Schema } from "effect"
 import { AnnotationStore } from "../../annotation/usecases/annotation-store.ts"
 import { type CommitRange, Git, type Tips } from "../../worktree/usecases/git.ts"
 import { pullRequestBase } from "../rules/pull-request-base.ts"
 import { gitFailed } from "./git-failed.ts"
 import { rootOf } from "./list-changes.ts"
-import { prefixChange, sessionRoot } from "./repositories.ts"
+import { prefixChange, type Repository, sessionRoot } from "./repositories.ts"
 
 type Automatic = Extract<CommittedChangeList, { kind: "listed" }>["automatic"]
 
@@ -209,15 +214,45 @@ const listRepositoryCommittedChanges = (sessionId: string, base?: string) =>
 const joined = (names: ReadonlyArray<string | null | undefined>) =>
   [...new Set(names.filter((name) => name !== null && name !== undefined))].join(" and ")
 
-export const listCommittedChanges = (sessionId: string, base?: string) =>
+const shownListing = (
+  repository: Repository,
+  listing: Effect.Success<ReturnType<typeof committedChangesIn>>,
+): CommittedRepository["listing"] | null => {
+  if (listing.kind !== "listed")
+    return listing.kind === "not_repository" ? null : { kind: listing.kind }
+  return {
+    kind: "listed",
+    base: listing.base,
+    automatic: listing.automatic,
+    ...(listing.replaced !== undefined && { replaced: listing.replaced }),
+    changes: listing.changes.map((change) => prefixChange(repository, change)),
+  }
+}
+
+export const listCommittedChanges = (
+  sessionId: string,
+  base?: string,
+  bases?: Readonly<Record<string, string>>,
+) =>
   Effect.gen(function* () {
     const { repositories } = yield* sessionRoot(sessionId)
     if (repositories === null) return yield* listRepositoryCommittedChanges(sessionId, base)
+    const git = yield* Git
     const listings = []
+    const shown: CommittedRepository[] = []
     for (const repository of repositories) {
-      listings.push({
-        repository,
-        listing: yield* committedChangesIn(sessionId, repository.folder, base),
+      const listing = yield* committedChangesIn(
+        sessionId,
+        repository.folder,
+        bases?.[repository.name] ?? base,
+      )
+      listings.push({ repository, listing })
+      const own = shownListing(repository, listing)
+      if (own === null) continue
+      shown.push({
+        name: repository.name,
+        branch: yield* git.currentBranch(repository.folder),
+        listing: own,
       })
     }
     const listed = listings.flatMap(({ repository, listing }) =>
@@ -246,18 +281,21 @@ export const listCommittedChanges = (sessionId: string, base?: string) =>
           listing.changes.map((change) => prefixChange(repository, change)),
         )
         .sort((a, b) => a.path.localeCompare(b.path)),
+      repositories: shown,
     } satisfies CommittedChangeList
   })
 
 // Each repository's branches, with no fetch; origin's default branch first.
-export const listBaseBranches = (sessionId: string) =>
+export const listBaseBranches = (sessionId: string, repository?: string) =>
   Effect.gen(function* () {
     const { root, repositories } = yield* sessionRoot(sessionId)
     const git = yield* Git
     const defaults = new Set<string>()
     const origin = new Set<string>()
     const local = new Set<string>()
-    for (const folder of repositories?.map((repository) => repository.folder) ?? [root]) {
+    const named = repositories?.filter((candidate) => candidate.name === repository)
+    const folders = (named?.length ? named : repositories)?.map(({ folder }) => folder) ?? [root]
+    for (const folder of folders) {
       const branches = yield* git.listBranches(folder).pipe(Effect.mapError(gitFailed(sessionId)))
       const originHead = yield* defaultBranchOf(folder)
       if (originHead !== null) defaults.add(originHead.slice("origin/".length))

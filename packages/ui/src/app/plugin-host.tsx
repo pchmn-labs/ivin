@@ -86,7 +86,7 @@ import { folderKey, listFolderOf } from "../modules/file/atoms/list-folder.ts"
 import { browsableFoldersOf } from "../modules/file/atoms/list-browsable-folders.ts"
 import { gitStatusOf } from "../modules/file/atoms/git-status.ts"
 import { changesOf } from "../modules/file/atoms/list-changes.ts"
-import { committedBaseOf } from "../modules/file/atoms/committed-base.ts"
+import { committedBasesOf } from "../modules/file/atoms/committed-base.ts"
 import { committedChangesOf } from "../modules/file/atoms/list-committed-changes.ts"
 import { discardChangesAtom } from "../modules/file/atoms/discard-changes.ts"
 import { discardFailure } from "../modules/file/rules/discard-failure.ts"
@@ -641,10 +641,10 @@ const host: UiHost = {
   },
   useChanges: (sessionId, kind) => {
     const workingFolder = useWorkingFolderOf(sessionId)
-    const base = useAtomValue(committedBaseOf(sessionId))
+    const bases = useAtomValue(committedBasesOf(sessionId))
     const atom = (
       kind === "committed"
-        ? committedChangesOf(sessionId, workingFolder, base)
+        ? committedChangesOf(sessionId, workingFolder, bases)
         : changesOf(sessionId, workingFolder)
     ) as Atom.Atom<AsyncResult.AsyncResult<CommittedChangeListing, unknown>>
     const result = useAtomValue(atom)

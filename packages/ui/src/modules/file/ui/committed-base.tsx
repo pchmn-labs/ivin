@@ -10,7 +10,7 @@ import {
 } from "../../../core/components/composer-menu/composer-menu.tsx"
 import { Icon } from "../../../core/components/icon/icon.tsx"
 import { KeyHints } from "../../../core/components/key-hints/key-hints.tsx"
-import { committedBaseOf } from "../atoms/committed-base.ts"
+import { committedBasesOf } from "../atoms/committed-base.ts"
 import { baseBranchesOf } from "../atoms/list-base-branches.ts"
 import {
   automaticLabel,
@@ -26,10 +26,17 @@ import "./committed-base.css"
 
 const NO_BRANCHES = { origin: [], local: [] }
 
-export function CommittedBase({ session, listing }: CommittedBaseProps) {
-  const [picked, setPicked] = useAtom(committedBaseOf(session.id))
+export function CommittedBase({ session, listing, repository }: CommittedBaseProps) {
+  const key = repository?.name ?? ""
+  const [bases, setBases] = useAtom(committedBasesOf(session.id))
+  const picked = bases[key] ?? null
+  const setPicked = (value: string | null) => {
+    const { [key]: _dropped, ...others } = bases
+    setBases(value === null ? others : { ...others, [key]: value })
+  }
+  const head = repository === undefined ? session.branch : repository.branch
   const [open, setOpen] = useState(false)
-  const branchesAtom = baseBranchesOf(session.id)
+  const branchesAtom = baseBranchesOf(session.id, key)
   const branchList = useAtomValue(branchesAtom)
   const refresh = useAtomRefresh(branchesAtom)
   const branches = AsyncResult.getOrElse(branchList, () => NO_BRANCHES)
@@ -57,8 +64,8 @@ export function CommittedBase({ session, listing }: CommittedBaseProps) {
     <div className="iv-committed-base">
       <div className="iv-committed-base__field">
         <div className="iv-committed-base__line">
-          <span className="iv-committed-base__name" data-head title={session.branch ?? undefined}>
-            {session.branch ?? "HEAD"}
+          <span className="iv-committed-base__name" data-head title={head ?? undefined}>
+            {head ?? "HEAD"}
           </span>
           {fromPullRequest && (
             <span className="iv-committed-base__why">

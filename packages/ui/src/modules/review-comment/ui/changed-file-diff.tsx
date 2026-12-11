@@ -11,7 +11,8 @@ import { reviewExtensions, trackView } from "../adapters/review-extension.ts"
 import type { ActionFailure, ChangeKind } from "@ivin/plugin-api/ui"
 import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
-import { committedBaseOf } from "../../file/atoms/committed-base.ts"
+import { committedBasesOf } from "../../file/atoms/committed-base.ts"
+import { baseOfPath } from "../../file/rules/committed-base.ts"
 import { diffOf } from "../../file/atoms/read-diff.ts"
 import { diffDocument } from "../../file/rules/diff-document.ts"
 import { diffReading, diffReadingFailure } from "../../file/rules/diff-reading.ts"
@@ -86,7 +87,7 @@ export function ChangedFileDiff({
     sessionId,
     workingFolder,
     path,
-    useAtomValue(committedBaseOf(sessionId)),
+    baseOfPath(useAtomValue(committedBasesOf(sessionId)), path),
   )
   const retry = useAtomRefresh(atom)
   const result = useDeferredValue(useAtomValue(atom))

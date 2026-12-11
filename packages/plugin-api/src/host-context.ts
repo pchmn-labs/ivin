@@ -119,18 +119,30 @@ export type ChangeListing =
 
 // `automatic`: the base when the user picks none, with the URL of the pull request it comes from.
 // `replaced`: the base that `base` stands in for.
-export type CommittedChangeListing =
-  | Exclude<ChangeListing, { kind: "listed" }>
-  | {
-      readonly kind: "listed"
-      readonly base: string
-      readonly automatic: { readonly base: string | null; readonly pullRequest?: string }
-      readonly replaced?: { readonly base: string; readonly reason: "missing" | "unrelated" }
-      readonly changes: ReadonlyArray<Change>
-    }
+type CommittedUnlisted =
   | { readonly kind: "no_origin" }
   | { readonly kind: "no_default_branch" }
   | { readonly kind: "no_merge_base" }
+
+export interface CommittedListed {
+  readonly kind: "listed"
+  readonly base: string
+  readonly automatic: { readonly base: string | null; readonly pullRequest?: string }
+  readonly replaced?: { readonly base: string; readonly reason: "missing" | "unrelated" }
+  readonly changes: ReadonlyArray<Change>
+}
+
+// One repository of a working folder of several, its paths starting with its name.
+export interface CommittedRepository {
+  readonly name: string
+  readonly branch: string | null
+  readonly listing: CommittedListed | CommittedUnlisted
+}
+
+export type CommittedChangeListing =
+  | Exclude<ChangeListing, { kind: "listed" }>
+  | (CommittedListed & { readonly repositories?: ReadonlyArray<CommittedRepository> })
+  | CommittedUnlisted
 
 export type ChangeKind = "working" | "committed"
 

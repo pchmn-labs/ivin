@@ -57,3 +57,7 @@ export const replacedMessage = ({ base, replaced }: Listed, picked: string | nul
     ? `${name} is not in this clone. ${instead}`
     : `${name}, the pull request's target, is not in this clone. ${instead}`
 }
+
+// A repository's path starts with its name; a working folder of one repository picks under "".
+export const baseOfPath = (bases: Readonly<Record<string, string>>, path: string) =>
+  bases[path.slice(0, path.indexOf("/"))] ?? bases[""] ?? null
