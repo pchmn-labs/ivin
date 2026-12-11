@@ -99,6 +99,7 @@ export type IconName =
   | "hard-drives"
   | "puzzle-piece"
   | "shield-check"
+  | "keyboard"
   | "github"
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger"

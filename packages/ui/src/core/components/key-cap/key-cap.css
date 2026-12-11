@@ -1,0 +1,93 @@
+.iv-key-cap {
+  position: relative;
+  display: inline-flex;
+}
+
+.iv-key-cap__key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  margin: 0;
+  padding: 0 7px;
+  border: 1px solid var(--iv-border-strong);
+  border-radius: var(--iv-radius-sm);
+  background: var(--iv-bg-raised);
+  color: var(--iv-text);
+  font-family: var(--iv-font-sans);
+  font-size: var(--iv-text-sm);
+  font-weight: var(--iv-weight-medium);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  cursor: default;
+  transition:
+    border-color var(--iv-duration-fast) var(--iv-ease-out),
+    transform var(--iv-duration-press) var(--iv-ease-out);
+}
+
+button.iv-key-cap__key:active {
+  transform: scale(0.97);
+}
+
+.iv-key-cap__key:focus-visible,
+.iv-key-cap__remove:focus-visible {
+  outline: 2px solid var(--iv-focus-ring);
+  outline-offset: 1px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button.iv-key-cap__key:hover {
+    border-color: var(--iv-field-focus-border);
+  }
+}
+
+.iv-key-cap[data-muted] .iv-key-cap__key {
+  border-style: dashed;
+  color: var(--iv-text-muted);
+}
+
+.iv-key-cap__key--recording {
+  border-color: var(--iv-accent);
+  background: color-mix(in srgb, var(--iv-accent) 10%, var(--iv-bg-raised));
+  color: var(--iv-accent);
+  letter-spacing: 0;
+}
+
+.iv-key-cap__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentcolor;
+  animation: iv-key-cap-pulse var(--iv-duration-pulse) ease-in-out infinite;
+}
+
+@keyframes iv-key-cap-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.iv-key-cap__remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 1px solid var(--iv-border-strong);
+  border-radius: 50%;
+  background: var(--iv-bg);
+  color: var(--iv-text-muted);
+  opacity: 0;
+  cursor: default;
+  transition: opacity var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-key-cap:hover .iv-key-cap__remove,
+.iv-key-cap__remove:focus-visible {
+  opacity: 1;
+}

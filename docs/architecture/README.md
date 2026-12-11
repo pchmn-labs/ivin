@@ -506,7 +506,7 @@ The server reads `settings.json` and streams it (`setting.watch`). `setting.get`
 }
 ```
 
-The settings page shows the streamed settings and writes a change through `setting.set`, as `ivin settings set` does. After the app's own sections it shows one section per plugin that declares settings in its manifest, built from the declarations (a switch, a number field, a text field or a list, by type). Each setting's label and description sit beside the `Settings` schema, in `settingSections` in `contracts`, and a test fails when a setting has none. The page opens `settings.json` in the system's app for JSON files through the desktop app (`window.ivin.openSettingsFile`), which first creates the file when it is missing.
+The settings page shows the streamed settings and writes a change through `setting.set`, as `ivin settings set` does. After the app's own sections it shows one section per plugin that declares settings in its manifest, built from the declarations (a switch, a number field, a text field or a list, by type). Each setting's label and description sit beside the `Settings` schema, in `settingSections` in `contracts`, and a test fails when a setting has none. The page opens `settings.json` in the system's app for JSON files through the desktop app (`window.ivin.openSettingsFile`), which first creates the file when it is missing; its Keybindings section opens `keybindings.json` the same way (`window.ivin.openKeybindingsFile`), and changes it through `keybinding.edit`.
 
 ### CLI
 
