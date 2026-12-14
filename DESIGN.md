@@ -101,7 +101,7 @@ Pick by what the user does.
 | jumps to one item among many by typing its name, from anywhere (a file, a session, a command) | `QuickPick`, opened by a command | a `Dialog` holding a field and a list |
 | reads why a panel's list shows nothing or only part (no changes, an empty folder, no session on screen, a cut list) | `EmptyMessage` in place of the list or beside it | a bare `Text`, which starts further left than a `ListSection`'s label |
 | sees that an action failed | `ErrorMessage` under what failed, with Retry when retrying can work, and a `CodeBlock` when there is output to read (git's) | a danger `Block`, which is for an error in the transcript |
-| sees that a command run from a key failed and its target is hidden, or a plugin has something to say that no screen shows | `notify`, which draws a `Notification` in the corner of the session's chat | an `ErrorMessage`, which needs the screen the failure belongs to |
+| sees that a command run from a key failed and its target is hidden, that an update is ready to install, or that a plugin has something to say that no screen shows | `notify`, which draws a `Notification` in the corner of the session's chat | an `ErrorMessage`, which needs the screen the failure belongs to |
 | reads code or a command's output | `CodeBlock`, inside a `Disclosure` when it is secondary, as tool output is | `Markdown`, which is for the agent's answer |
 | sees a session's status | `SessionMark` | `StatusMark`, which shows no harness |
 | turns a setting on or off, applied at once | `Switch` | a checkbox, which reads as a choice to submit later |

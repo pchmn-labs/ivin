@@ -29,11 +29,16 @@ export const notificationManager: typeof toasts = {
   },
 }
 
-export function notify({ kind = "error", message, action }: NotifyOptions): void {
+export const notify = (options: NotifyOptions): void => show(options, SHOWN_FOR)
+
+// For news that can arrive while the window is in the background or no viewport is on screen.
+export const notifyUntilClosed = (options: NotifyOptions): void => show(options, 0)
+
+function show({ kind = "error", message, action }: NotifyOptions, timeout: number): void {
   const id: string = notificationManager.add({
     type: kind,
     description: message,
-    timeout: SHOWN_FOR,
+    timeout,
     priority: kind === "error" ? "high" : "low",
     ...(action && {
       actionProps: {

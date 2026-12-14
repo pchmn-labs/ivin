@@ -299,6 +299,15 @@ try {
     url: "https://github.com/pchmn-labs/ivin/releases/tag/v0.4.0",
   }
   await sendUpdateState({ kind: "ready", ...release })
+  const updateNotification = window.locator(".iv-notification", {
+    hasText: "ivin 0.4.0 is ready to install.",
+  })
+  await updateNotification.waitFor()
+  await window.waitForTimeout(300)
+  await shoot("update-ready-notification")
+  // It stays until closed, and would cover the captures that follow.
+  await updateNotification.locator("[aria-label=Close]").click()
+  await updateNotification.waitFor({ state: "detached" })
   await window.getByRole("button", { name: "Restart to update" }).hover()
   await window.getByText("ivin 0.4.0 is ready. Restart to update.").waitFor()
   await window.waitForTimeout(300)

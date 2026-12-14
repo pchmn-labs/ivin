@@ -68,6 +68,11 @@ import { SkipOnboardingButton } from "../modules/onboarding/ui/skip-onboarding-b
 const UpdateButton = lazy(() =>
   import("../modules/update/ui/update-button.tsx").then((m) => ({ default: m.UpdateButton })),
 )
+const UpdateReadyNotice = lazy(() =>
+  import("../modules/update/ui/update-ready-notice.tsx").then((m) => ({
+    default: m.UpdateReadyNotice,
+  })),
+)
 const Onboarding = lazy(() =>
   import("../modules/onboarding/ui/onboarding.tsx").then((m) => ({ default: m.Onboarding })),
 )
@@ -196,6 +201,9 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
 
   return (
     <NotificationProvider>
+      <Suspense fallback={null}>
+        <UpdateReadyNotice />
+      </Suspense>
       <PluginsProvider {...(plugins !== undefined && { plugins })} fallback={serverLost || null}>
         <SessionCards>
           {current === null || projectPath === null ? (

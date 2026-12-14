@@ -2,7 +2,12 @@ import { afterEach, expect, test, vi } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { NotificationProvider, NotificationViewport } from "./notification.tsx"
-import { notificationManager, notify, SHOWN_FOR } from "./notification-manager.ts"
+import {
+  notificationManager,
+  notify,
+  notifyUntilClosed,
+  SHOWN_FOR,
+} from "./notification-manager.ts"
 
 afterEach(() => {
   notificationManager.close()
@@ -27,6 +32,19 @@ test("a notification shows its message and goes away on its own", async () => {
 
   await vi.advanceTimersByTimeAsync(SHOWN_FOR + 1000)
   await expect.element(shown("The session was not archived.")).not.toBeInTheDocument()
+})
+
+test("a notification shown until closed does not go away on its own", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+  await mount()
+  notifyUntilClosed({ kind: "info", message: "ivin 0.4.0 is ready to install." })
+  await expect.element(shown("ivin 0.4.0 is ready to install.")).toBeVisible()
+
+  await vi.advanceTimersByTimeAsync(SHOWN_FOR * 3)
+  vi.useRealTimers()
+  // A closing notification stays in the page until its exit animation ends.
+  await new Promise((resolve) => setTimeout(resolve, 500))
+  expect(shown("ivin 0.4.0 is ready to install.").query()).not.toBeNull()
 })
 
 test("a notification stays while the pointer is on it", async () => {
