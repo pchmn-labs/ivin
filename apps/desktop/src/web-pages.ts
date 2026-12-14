@@ -2,8 +2,7 @@ import { app, session as electronSession, WebContentsView, type BrowserWindow } 
 import { chromeClientHints, chromeUserAgent, takesClientHints } from "./browser-identity.ts"
 import { WEB_PAGE_STATE } from "./channels.ts"
 import { isWebUrl, pageLinkTarget } from "./link-target.ts"
-
-export const WEB_PAGE_PARTITION = "persist:browser"
+import { webPagePartition } from "./web-page-partition.ts"
 
 export interface WebPageBounds {
   readonly x: number
@@ -52,26 +51,33 @@ export const createWebPages = (options: {
   const pages = new Map<string, { view: WebContentsView; failure: string | null }>()
 
   presentPagesAsChrome()
-  const browserSession = electronSession.fromPartition(WEB_PAGE_PARTITION)
   const clientHints = chromeClientHints(process.versions.chrome, process.platform)
-  browserSession.webRequest.onBeforeSendHeaders(
-    { urls: ["http://*/*", "https://*/*"] },
-    ({ url, resourceType, requestHeaders }, callback) => {
-      const navigation = resourceType === "mainFrame" || resourceType === "subFrame"
-      const hasHints = Object.keys(requestHeaders).some(
-        (name) => name.toLowerCase() === "sec-ch-ua",
-      )
-      // Electron sends client hints on subresources only, and some sites refuse a navigation without them.
-      callback(
-        navigation && !hasHints && takesClientHints(url)
-          ? { requestHeaders: { ...requestHeaders, ...clientHints } }
-          : {},
-      )
-    },
-  )
-  browserSession.setPermissionRequestHandler((_contents, permission, grant) =>
-    grant(permission === "clipboard-sanitized-write"),
-  )
+  const setUp = new Set<string>()
+  const sessionOf = (project: unknown) => {
+    const partition = webPagePartition(project)
+    const browserSession = electronSession.fromPartition(partition)
+    if (setUp.has(partition)) return browserSession
+    setUp.add(partition)
+    browserSession.webRequest.onBeforeSendHeaders(
+      { urls: ["http://*/*", "https://*/*"] },
+      ({ url, resourceType, requestHeaders }, callback) => {
+        const navigation = resourceType === "mainFrame" || resourceType === "subFrame"
+        const hasHints = Object.keys(requestHeaders).some(
+          (name) => name.toLowerCase() === "sec-ch-ua",
+        )
+        // Electron sends client hints on subresources only, and some sites refuse a navigation without them.
+        callback(
+          navigation && !hasHints && takesClientHints(url)
+            ? { requestHeaders: { ...requestHeaders, ...clientHints } }
+            : {},
+        )
+      },
+    )
+    browserSession.setPermissionRequestHandler((_contents, permission, grant) =>
+      grant(permission === "clipboard-sanitized-write"),
+    )
+    return browserSession
+  }
 
   const stateOf = (key: string): WebPageState | null => {
     const page = pages.get(key)
@@ -99,10 +105,10 @@ export const createWebPages = (options: {
     void page.view.webContents.loadURL(url).catch(() => undefined)
   }
 
-  const create = (key: string, url: string) => {
+  const create = (key: string, url: string, project: unknown) => {
     const view = new WebContentsView({
       webPreferences: {
-        session: browserSession,
+        session: sessionOf(project),
         sandbox: true,
         contextIsolation: true,
         nodeIntegration: false,
@@ -158,10 +164,11 @@ export const createWebPages = (options: {
   }
 
   return {
-    open: (key: unknown, url: unknown) => {
+    // A page already open keeps its storage, whatever `project` says now.
+    open: (key: unknown, url: unknown, project: unknown) => {
       if (typeof key !== "string") return
       // A page opened blank finds its kept page, but creates none until it has an address.
-      if (!pages.has(key) && isWebUrl(url)) create(key, url)
+      if (!pages.has(key) && isWebUrl(url)) create(key, url, project)
       publish(key)
     },
     // Bounds in the window's CSS pixels; null hides the page.
