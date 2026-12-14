@@ -20,8 +20,10 @@ export const ImageRef = Schema.Struct({
 })
 export type ImageRef = typeof ImageRef.Type
 
+// `bytes` counts the attached files' copies with the images.
 export const ImageSpace = Schema.Struct({
   images: Schema.Int,
+  files: Schema.Int,
   bytes: Schema.Int,
 })
 export type ImageSpace = typeof ImageSpace.Type
@@ -51,6 +53,19 @@ export const SessionImage = Schema.Struct({
   messageText: Schema.String,
 })
 export type SessionImage = typeof SessionImage.Type
+
+export const AttachedFileData = Schema.Struct({
+  path: Schema.String,
+  bytes: Schema.Int,
+})
+
+export class AttachedFileRefused extends Schema.TaggedError<AttachedFileRefused>()(
+  "AttachedFileRefused",
+  {
+    name: Schema.String,
+    reason: Schema.Literals(["folder", "size", "unreadable"]),
+  },
+) {}
 
 const UserMessageBody = Schema.Struct({
   type: Schema.Literal("user_message"),
@@ -604,6 +619,12 @@ export const TranscriptRpcs = RpcGroup.make(
   Rpc.make("transcript.getImageSpace", {
     payload: ImageSelection,
     success: ImageSpace,
+  }),
+  // Copies the file at `path` beside the database, for a message of the session to name.
+  Rpc.make("transcript.attachFile", {
+    payload: { sessionId: Schema.String, path: Schema.String },
+    success: AttachedFileData,
+    error: AttachedFileRefused,
   }),
   // Returns what it freed.
   Rpc.make("transcript.deleteImages", {

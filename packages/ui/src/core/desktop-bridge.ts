@@ -33,6 +33,8 @@ declare global {
     // Exposed by apps/desktop/src/preload.ts.
     readonly ivin: {
       readonly pickFolder: () => Promise<string | null>
+      // Where a dropped or pasted file is on disk, or "" when it has no file there.
+      readonly pathForFile: (file: File) => string
       // The path of the PNG, JPEG, WebP or SVG file the user picked, or null if they cancelled.
       readonly pickImage: () => Promise<string | null>
       // Null once opened, else why the system could not open the file.

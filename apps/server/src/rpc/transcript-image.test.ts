@@ -260,10 +260,10 @@ test("the space reported is the size of the image files; deleting the images old
 
   const screenshotBytes = Buffer.from(screenshot.base64, "base64").byteLength
   const photoBytes = Buffer.from(photo.base64, "base64").byteLength
-  expect(result.total).toEqual({ images: 2, bytes: screenshotBytes + photoBytes })
-  expect(result.before).toEqual({ images: 1, bytes: screenshotBytes })
-  expect(result.freed).toEqual({ images: 1, bytes: screenshotBytes, imageIds: ["i1"] })
-  expect(result.after).toEqual({ images: 1, bytes: photoBytes })
+  expect(result.total).toEqual({ images: 2, files: 0, bytes: screenshotBytes + photoBytes })
+  expect(result.before).toEqual({ images: 1, files: 0, bytes: screenshotBytes })
+  expect(result.freed).toEqual({ images: 1, files: 0, bytes: screenshotBytes, imageIds: ["i1"] })
+  expect(result.after).toEqual({ images: 1, files: 0, bytes: photoBytes })
   expect(existsSync(join(folder, result.oldSession, "i1.png"))).toBe(false)
   expect(existsSync(join(folder, result.newSession, "i2.jpg"))).toBe(true)
   expect(db.prepare("SELECT id FROM images WHERE deleted_at IS NOT NULL").all()).toEqual([
@@ -300,7 +300,7 @@ test("deleting all images removes every file, and a session's next image takes t
   )
 
   expect(result.freed.images).toBe(2)
-  expect(result.after).toEqual({ images: 0, bytes: 0 })
+  expect(result.after).toEqual({ images: 0, files: 0, bytes: 0 })
   expect(existsSync(join(folder, result.sessionId, "i1.png"))).toBe(false)
   expect(result.session?.lastImageNumber).toBe(1)
 })
@@ -348,8 +348,8 @@ test("deleting the images of inactive sessions keeps those of the sessions with 
   )
 
   const photoBytes = Buffer.from(photo.base64, "base64").byteLength
-  expect(result.before).toEqual({ images: 1, bytes: photoBytes })
-  expect(result.freed).toEqual({ images: 1, bytes: photoBytes, imageIds: ["i2"] })
+  expect(result.before).toEqual({ images: 1, files: 0, bytes: photoBytes })
+  expect(result.freed).toEqual({ images: 1, files: 0, bytes: photoBytes, imageIds: ["i2"] })
   expect(existsSync(join(folder, result.open, "i1.png"))).toBe(true)
   expect(existsSync(join(folder, result.inactive, "i2.jpg"))).toBe(false)
 })

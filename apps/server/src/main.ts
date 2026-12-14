@@ -43,6 +43,7 @@ import {
 import { layerDatabase } from "./shared/adapters/database.ts"
 import { WorkingFolderRoot } from "./modules/project/usecases/working-folder-root.ts"
 import { ImageFolder } from "./modules/transcript/usecases/image-folder.ts"
+import { FileFolder } from "./modules/transcript/usecases/file-folder.ts"
 
 interface MainPort {
   on(event: "message", listener: (event: { data: unknown }) => void): void
@@ -65,6 +66,7 @@ const {
     log: logPath,
     home: homePath,
     images: imagesPath,
+    files: filesPath,
     skills: skillsPath,
     pnpm: pnpmPath,
     "plugin-tools": pluginToolsPath,
@@ -81,6 +83,7 @@ const {
     log: { type: "string" },
     home: { type: "string" },
     images: { type: "string" },
+    files: { type: "string" },
     skills: { type: "string" },
     pnpm: { type: "string" },
     "plugin-tools": { type: "string" },
@@ -106,6 +109,8 @@ if (typeof homePath !== "string") fail("Missing --home <path>, the folder of the
 const ivinHome = homePath as string
 if (typeof imagesPath !== "string") fail("Missing --images <path>, the folder of the sent images")
 const imageFolder = imagesPath as string
+if (typeof filesPath !== "string") fail("Missing --files <path>, the folder of the attached files")
+const fileFolder = filesPath as string
 if (typeof skillsPath !== "string") fail("Missing --skills <path>, the folder of ivin's skills")
 const skillsSource = skillsPath as string
 if (typeof pnpmPath !== "string") fail("Missing --pnpm <path>, the folder of the pnpm ivin ships")
@@ -195,6 +200,7 @@ const startup = Effect.gen(function* () {
         Layer.mergeAll(
           layerDatabase(path),
           Layer.succeed(ImageFolder)({ path: imageFolder }),
+          Layer.succeed(FileFolder)({ path: fileFolder }),
           Layer.succeed(ProjectIconFolder)({ path: join(ivinHome, "project-icons") }),
           Layer.succeed(WorkingFolderRoot)({ path: join(ivinHome, "worktrees") }),
           layerHarnessAfterLoginShellPath(layerHarness).pipe(Layer.provide(layerLoginShellPath)),

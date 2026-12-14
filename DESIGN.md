@@ -139,12 +139,12 @@ Only the user's message is a bubble, and a subagent's prompt at the top of its d
 
 - The composer is one surface; sheets (action sheet, completion sheet, view sheet) dock on its top edge and share it, the composer's top corners going square. In an attention sheet the dashed amber edge runs between the sheets. Plugins dock a sheet on it through `composer.above`.
 - While the agent works (not while it waits on the user or rests on background tasks), the border shows the working animation; it stands still under reduced motion.
-- A draft (text, images, pasted texts) survives a session switch. Text the user removed stays removed when they come back.
+- A draft (text, images, pasted texts, attached files) survives a session switch. Text the user removed stays removed when they come back.
 - Run options show by the names the harness gives them, never by what the harness takes. Picking a model whose effort levels leave out the current one moves the effort to the closest lower level.
 - Send is the primary button and is disabled while the field is empty; Stop replaces it while the session works and the field is empty.
 - Messages sent during a turn wait in an action sheet ("Sent to the agent") until the agent reads them; Edit and Interrupt (Esc) take them back into the field, with their images, before what the user typed.
 - A first message after a change of run options that fails gets a danger action sheet: the message comes back in the field, and the user picks another value or goes back to the previous one.
-- Pasted text above the size limit and pasted or dropped images become one-character markers in the text (for the caret and Backspace), with a thumbnail or tile above the text. Every image takes its own number in the session, in the order pasted. An image deleted from Storage keeps its place as an empty tile.
+- Pasted text above the size limit, pasted or dropped images and attached files become one-character markers in the text (for the caret and Backspace), with a thumbnail or tile above the text. Files dropped anywhere on the session's panel join the draft, and the composer shows the drop border while they are dragged over the panel. Every image takes its own number in the session, in the order pasted. An image deleted from Storage keeps its place as an empty tile.
 - Completion sheets (`/`, `@`, `#`) never take the focus out of the field. Enter picks and never sends while the sheet shows a list; with nothing listed, Enter sends the text as typed. The trigger character inside a word (an email address, `C#`) or a path opens nothing.
 - A `/command` chosen at the start of the draft is drawn in the accent, once the word is exactly a listed name.
 - When the session's worktree was deleted, a panel in place of the composer asks where the agent continues; the status line shows the old branch struck through.

@@ -12,6 +12,7 @@ import { ServerInfo } from "../modules/server/usecases/server-info.ts"
 import { layerSettingsFileOf } from "../modules/setting/usecases/settings-file.ts"
 import { WorkingFolderRoot } from "../modules/project/usecases/working-folder-root.ts"
 import { ImageFolder } from "../modules/transcript/usecases/image-folder.ts"
+import { FileFolder } from "../modules/transcript/usecases/file-folder.ts"
 import { Database } from "../shared/adapters/database.ts"
 import { runMigrations } from "../shared/adapters/migrations.ts"
 import { handlers, layerServices } from "./handlers.ts"
@@ -35,6 +36,7 @@ interface ServerOptions {
   readonly scripted?: Parameters<typeof layerScripted>[1]
   readonly settings?: ReadonlyArray<string | null>
   readonly keybindings?: ReadonlyArray<string | null>
+  readonly fileFolder?: string
   readonly imageFolder?: string
   readonly projectIconFolder?: string
   readonly workingFolderRoot?: string
@@ -49,6 +51,7 @@ export const serverLayer = ({
   settings = [],
   keybindings = [],
   imageFolder = mkdtempSync(join(tmpdir(), "ivin-images-")),
+  fileFolder = mkdtempSync(join(tmpdir(), "ivin-files-")),
   projectIconFolder = mkdtempSync(join(tmpdir(), "ivin-project-icons-")),
   workingFolderRoot = mkdtempSync(join(tmpdir(), "ivin-worktrees-")),
   services = layerServices,
@@ -58,6 +61,7 @@ export const serverLayer = ({
     Layer.provide(Layer.succeed(ServerInfo)(testServerInfo)),
     Layer.provideMerge(Layer.succeed(Database)(db)),
     Layer.provide(Layer.succeed(ImageFolder)({ path: imageFolder })),
+    Layer.provide(Layer.succeed(FileFolder)({ path: fileFolder })),
     Layer.provide(Layer.succeed(ProjectIconFolder)({ path: projectIconFolder })),
     Layer.provide(Layer.succeed(WorkingFolderRoot)({ path: workingFolderRoot })),
     Layer.provide(layerKeybindingsFileOf(keybindings)),

@@ -90,6 +90,7 @@ import {
 } from "@ivin/contracts/language-server"
 import { TerminalNotFound, type Terminal, type TerminalOutput } from "@ivin/contracts/terminal"
 import {
+  AttachedFileRefused,
   TranscriptItemNotFound,
   type ImageData,
   type QuestionAnswer,
@@ -166,6 +167,8 @@ export interface FakeServer {
   agentCommands: ReadonlyArray<AgentCommand> | null
   // Makes `annotation.remove` fail with an error no contract names, as a lost connection does.
   annotationRemovalFails: boolean
+  // What `transcript.attachFile` finds at a path: a file's size, or why it is refused; else unreadable.
+  readonly attachableFiles: Map<string, number | "folder" | "size">
   // The commands `plugin.run` answers, as a server half registers them; any other is not found.
   readonly pluginCommands: Map<string, (args: Schema.Json) => Promise<Schema.Json | void>>
   // What `session.taskOutput` returns for a running command, by `<sessionId>/<taskId>`.
@@ -638,8 +641,10 @@ export const makeFakeServer = (
         (olderThanDays === undefined || image.sentAt < Date.now() - olderThanDays * 86_400_000) &&
         (inactiveSessions !== true || !tabs.some((tab) => tabKey(tab) === image.sessionId)),
     )
+  const attachableFiles = new Map<string, number | "folder" | "size">()
   const spaceOf = (images: ReadonlyArray<{ bytes: number }>) => ({
     images: images.length,
+    files: 0,
     bytes: images.reduce((sum, image) => sum + image.bytes, 0),
   })
   const failing = new Set<string>()
@@ -2228,6 +2233,13 @@ export const makeFakeServer = (
             images: item.images,
           })),
       ),
+    "transcript.attachFile": ({ sessionId, path }: { sessionId: string; path: string }) => {
+      const found = attachableFiles.get(path)
+      const name = path.slice(path.lastIndexOf("/") + 1)
+      return typeof found === "number"
+        ? Effect.succeed({ path: `/data/files/${sessionId}/${name}`, bytes: found })
+        : Effect.fail(new AttachedFileRefused({ name, reason: found ?? "unreadable" }))
+    },
     "transcript.getImageSpace": (selection: ImageSelection) =>
       Effect.sync(() => spaceOf(selectedImages(selection))),
     "transcript.deleteImages": (selection: ImageSelection) =>
@@ -2544,6 +2556,7 @@ export const makeFakeServer = (
     agentCommands: null,
     pluginCommands,
     annotationRemovalFails: false,
+    attachableFiles,
     holdNextRead: () => {
       let release!: () => void
       holdRead = new Promise<void>((resolve) => (release = resolve))

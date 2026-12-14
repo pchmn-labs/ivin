@@ -1,6 +1,7 @@
 import type { Draft, DraftImage } from "@ivin/plugin-api/ui"
 import { imageMarker, messageParts } from "../../transcript/rules/message-parts.ts"
 import { pastedBlock, splitPastes } from "@ivin/contracts/pasted-text"
+import { type AttachedFile, splitAttachedFiles } from "@ivin/contracts/attached-file"
 
 export const emptyDraft: Draft = { text: "", images: [] }
 
@@ -13,6 +14,15 @@ export const draftImages = (draft: Draft): ReadonlyArray<DraftImage> => {
 
 export const draftPastes = (draft: Draft): ReadonlyArray<string> =>
   splitPastes(draft.text).flatMap((part) => (part.type === "paste" ? [part.text] : []))
+
+export const draftFiles = (draft: Draft): ReadonlyArray<AttachedFile> =>
+  splitPastes(draft.text).flatMap((part) =>
+    part.type === "paste"
+      ? []
+      : splitAttachedFiles(part.text).flatMap((piece) =>
+          piece.type === "file" ? [piece.file] : [],
+        ),
+  )
 
 const withoutPastes = (text: string) =>
   splitPastes(text)

@@ -15,16 +15,19 @@ import { AgentCommandPreview } from "./agent-command-preview.tsx"
 import { ImageMarker } from "./image-marker.tsx"
 import { ReferencedText } from "./text-reference.tsx"
 import { PastedMarker, PastedTile, useOpenPastedText } from "./pasted-text.tsx"
+import { AttachedFileMarker, AttachedFileTile, useOpenAttachedFile } from "./attached-file.tsx"
 import { useOpenSessionImage } from "./message-images.tsx"
 import "./message-images.css"
 
 export function MessageText({ sessionId, text, images }: MessageTextProps) {
   const openImage = useOpenSessionImage(sessionId)
   const openPastedText = useOpenPastedText(sessionId)
+  const openFile = useOpenAttachedFile(sessionId)
   const [hotPaste, setHotPaste] = useState<number | null>(null)
   const deletedIds = useAtomValue(deletedImageIdsAtom)
   const parts = messageParts(text, images)
   const pastes = parts.flatMap((part) => (part.type === "paste" ? [part.text] : []))
+  const files = parts.flatMap((part) => (part.type === "file" ? [part.file] : []))
   return (
     <>
       <p className="iv-message-text">
@@ -41,6 +44,14 @@ export function MessageText({ sessionId, text, images }: MessageTextProps) {
               />
             )
           }
+          if (part.type === "file")
+            return (
+              <AttachedFileMarker
+                key={index}
+                file={part.file}
+                onOpen={() => void openFile(part.file)}
+              />
+            )
           return part.type === "text" ? (
             <TextPart key={index} sessionId={sessionId} text={part.text} first={index === 0} />
           ) : (
@@ -55,7 +66,7 @@ export function MessageText({ sessionId, text, images }: MessageTextProps) {
           )
         })}
       </p>
-      {pastes.length > 0 && (
+      {pastes.length + files.length > 0 && (
         <div className="iv-message-pastes">
           {pastes.map((pasted, at) => (
             <PastedTile
@@ -65,6 +76,9 @@ export function MessageText({ sessionId, text, images }: MessageTextProps) {
               onHot={(hot) => setHotPaste(hot ? at : null)}
               onOpen={() => void openPastedText(pasted)}
             />
+          ))}
+          {files.map((file, at) => (
+            <AttachedFileTile key={`file-${at}`} file={file} onOpen={() => void openFile(file)} />
           ))}
         </div>
       )}

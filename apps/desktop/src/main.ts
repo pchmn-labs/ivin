@@ -554,6 +554,7 @@ void app.whenReady().then(() => {
   }
   Menu.setApplicationMenu(Menu.buildFromTemplate(appMenuTemplate(process.platform)))
   const imageFolder = join(app.getPath("userData"), "images")
+  const fileFolder = join(app.getPath("userData"), "files")
   protocol.handle(IMAGE_SCHEME, async (request) => {
     const file = imageFile(imageFolder, request.url)
     if (!file) return new Response(null, { status: 404 })
@@ -597,6 +598,8 @@ void app.whenReady().then(() => {
     ivinHome,
     "--images",
     imageFolder,
+    "--files",
+    fileFolder,
     "--skills",
     skillsFolder,
     "--pnpm",

@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from "electron"
+import { contextBridge, ipcRenderer, webUtils } from "electron"
 import {
   CHECK_FOR_UPDATES,
   DEV_BUILD_ARGUMENT,
@@ -49,6 +49,7 @@ ipcRenderer.on(RPC_PORT_REPLY, (event, id: unknown) => {
 
 contextBridge.exposeInMainWorld("ivin", {
   pickFolder: (): Promise<string | null> => ipcRenderer.invoke(PICK_FOLDER),
+  pathForFile: (file: File): string => webUtils.getPathForFile(file),
   pickImage: (): Promise<string | null> => ipcRenderer.invoke(PICK_IMAGE),
   openSettingsFile: (): Promise<string | null> => ipcRenderer.invoke(OPEN_SETTINGS_FILE),
   openKeybindingsFile: (): Promise<string | null> => ipcRenderer.invoke(OPEN_KEYBINDINGS_FILE),

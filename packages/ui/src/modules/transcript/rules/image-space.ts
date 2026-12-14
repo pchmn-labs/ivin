@@ -15,33 +15,47 @@ const count = (n: number, one: string) => `${n.toLocaleString("en")} ${one}${n =
 
 export const imageCount = (n: number) => count(n, "image")
 
+const isEmpty = (space: ImageSpace) => space.images + space.files === 0
+
+// The attached files' copies are named only when there are some.
+const storedCount = (space: ImageSpace) =>
+  space.files === 0
+    ? imageCount(space.images)
+    : space.images === 0
+      ? count(space.files, "file")
+      : `${imageCount(space.images)} and ${count(space.files, "file")}`
+
 export const storedImagesSummary = (space: ImageSpace) =>
-  space.images === 0 ? "No image is stored." : imageCount(space.images)
+  isEmpty(space) ? "No image is stored." : storedCount(space)
 
 export const olderImagesSummary = (space: ImageSpace, days: number) =>
-  space.images === 0
+  isEmpty(space)
     ? `No image is older than ${count(days, "day")}.`
-    : `${imageCount(space.images)} · ${byteSize(space.bytes)}`
+    : `${storedCount(space)} · ${byteSize(space.bytes)}`
 
 export const inactiveImagesSummary = (space: ImageSpace) =>
-  space.images === 0
+  isEmpty(space)
     ? "No inactive session has an image."
-    : `${imageCount(space.images)} · ${byteSize(space.bytes)}`
+    : `${storedCount(space)} · ${byteSize(space.bytes)}`
 
 export const deleteImagesTitle = (scope: DeleteScope, space: ImageSpace) =>
   scope === "all"
-    ? space.images === 1
-      ? "Delete the stored image?"
-      : `Delete all ${imageCount(space.images)}?`
+    ? space.images + space.files === 1
+      ? `Delete the stored ${space.images === 1 ? "image" : "file"}?`
+      : `Delete all ${storedCount(space)}?`
     : scope === "inactive"
-      ? `Delete ${imageCount(space.images)} of inactive sessions?`
-      : `Delete ${imageCount(space.images)} sent more than ${count(scope, "day")} ago?`
+      ? `Delete ${storedCount(space)} of inactive sessions?`
+      : `Delete ${storedCount(space)} sent more than ${count(scope, "day")} ago?`
 
 export const deleteImagesDescription = (space: ImageSpace) =>
   `This frees ${byteSize(space.bytes)}. ${
-    space.images === 1
-      ? "Its message keeps its text and shows the image as deleted."
-      : "Their messages keep their text and show each image as deleted."
+    space.images + space.files === 1
+      ? space.images === 1
+        ? "Its message keeps its text and shows the image as deleted."
+        : "Its message keeps its text."
+      : space.images === 0
+        ? "Their messages keep their text."
+        : "Their messages keep their text and show each image as deleted."
   } This cannot be undone.`
 
 export const DAYS_INVALID = "Enter a whole number of days, 1 or more."

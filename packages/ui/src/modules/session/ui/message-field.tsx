@@ -27,17 +27,34 @@ import type { CardAnchor } from "../../transcript/ui/agent-command-card.tsx"
 import { AgentCommandPreview } from "../../transcript/ui/agent-command-preview.tsx"
 import { ImagePreview } from "../../transcript/ui/image-preview.tsx"
 import { readImageFile } from "../adapters/read-image-file.ts"
+import { pathForFile } from "../adapters/path-for-file.ts"
+import { attachFilesAtom } from "../atoms/attach-files.ts"
+import { type FileRefusal, fileRefusal, fileRefusalMessage } from "../rules/file-refusal.ts"
+import { type AttachedFile, attachedFileBlock } from "@ivin/contracts/attached-file"
 import { completionContributionsAtom } from "../../plugin/atoms/contributions.ts"
 import { openSessionsAtom } from "../atoms/open-sessions.ts"
 import { recallOf } from "../atoms/recall-message.ts"
 import { useRepositoryFolders } from "../hooks/use-repository-folders.ts"
 import { chosenWordEnd, completionWord, pickedText, wordKey } from "../rules/completion-word.ts"
-import { base64Bytes, draftImages, draftPastes, nextImageNumber } from "../rules/draft.ts"
+import {
+  base64Bytes,
+  draftFiles,
+  draftImages,
+  draftPastes,
+  nextImageNumber,
+} from "../rules/draft.ts"
 import { DEFAULT_MAX_IMAGE_BYTES, HARNESSES } from "../rules/harnesses.ts"
-import { type ImageRefusal, imageRefusal, refusalMessage } from "../rules/image-refusal.ts"
+import {
+  type ImageRefusal,
+  imageRefusal,
+  isImageMediaType,
+  refusalMessage,
+} from "../rules/image-refusal.ts"
 import { showsRecalledMessage } from "../rules/recall.ts"
 import { DraftImages } from "./draft-images.tsx"
 import { DraftPastes } from "./draft-pastes.tsx"
+import { DraftFiles } from "./draft-files.tsx"
+import { useOpenAttachedFile } from "../../transcript/ui/attached-file.tsx"
 import { WorkingComets } from "./working-comets.tsx"
 import { useOpenPastedText } from "../../transcript/ui/pasted-text.tsx"
 import {
@@ -52,9 +69,9 @@ import "./message-field.css"
 // Images still being read, per session; module-level so a read outlives the composer it began in.
 const readsInFlight = new Map<string, { count: number; highest: number }>()
 
-const withMarkers = (text: string, images: ReadonlyArray<DraftImage>) => {
-  const markers = images.map((image) => imageMarker(image.number)).join(" ")
-  return text === "" || /\s$/.test(text) ? text + markers : `${text} ${markers}`
+const withMarkers = (text: string, markers: ReadonlyArray<string>) => {
+  const joined = markers.join(" ")
+  return text === "" || /\s$/.test(text) ? text + joined : `${text} ${joined}`
 }
 
 export function MessageField(props: MessageFieldProps) {
@@ -92,6 +109,8 @@ function MessageFieldWithSources({
   const [hotPaste, setHotPaste] = useState<number | null>(null)
   const openPastedText = useOpenPastedText(sessionId)
   const openViewer = useAtomSet(imageViewerAtom)
+  const attachFiles = useAtomSet(attachFilesAtom, { mode: "promise" })
+  const openAttachedFile = useOpenAttachedFile(sessionId)
   const session = useAtomValue(openSessionsAtom).find((s) => s.id === sessionId)
   const harness = session && HARNESSES[session.harness]
   // The session list may not have loaded yet: a 0 limit would refuse every image.
@@ -211,19 +230,59 @@ function MessageFieldWithSources({
       target.closest(".iv-message-editor") !== null,
   }))
 
-  const addImageFiles = async (files: ReadonlyArray<File>, at: Range | null) => {
-    const refused: Array<ImageRefusal> = []
-    const accepted: Array<File> = []
+  const addFiles = async (files: ReadonlyArray<File>, at: Range | null) => {
+    const refusedImages: Array<ImageRefusal> = []
+    const images: Array<File> = []
+    const refusedFiles: Array<FileRefusal> = []
+    const others: Array<{ readonly name: string; readonly path: string }> = []
     for (const file of files) {
-      const problem = imageRefusal(file, maxImageBytes)
-      if (problem) refused.push(problem)
-      else accepted.push(file)
+      const name = file.name || "A pasted file"
+      if (isImageMediaType(file.type)) {
+        const problem = imageRefusal(file, maxImageBytes)
+        if (problem) refusedImages.push(problem)
+        else images.push(file)
+        continue
+      }
+      const path = pathForFile(file)
+      const problem = fileRefusal(file)
+      if (problem) refusedFiles.push({ name, reason: problem })
+      else if (path === null) refusedFiles.push({ name, reason: "no-path" })
+      else others.push({ name, path })
     }
-    onRefusal(
-      refused.length === 0
-        ? null
-        : refusalMessage(refused, harness?.name ?? "the agent", maxImageBytes),
-    )
+    const report = () => {
+      const messages = [
+        refusedImages.length === 0
+          ? null
+          : refusalMessage(refusedImages, harness?.name ?? "the agent", maxImageBytes),
+        fileRefusalMessage(refusedFiles),
+      ].filter((message) => message !== null)
+      onRefusal(messages.length === 0 ? null : messages.join(" "))
+    }
+    report()
+    const attaching = async () => {
+      if (others.length === 0) return
+      const results = await attachFiles({ sessionId, paths: others.map(({ path }) => path) })
+      const attached: Array<AttachedFile> = []
+      results.forEach((result, i) => {
+        const { name } = others[i]!
+        if (result.kind === "attached") attached.push(result.file)
+        else
+          refusedFiles.push({ name, reason: result.kind === "refused" ? result.refusal : "failed" })
+      })
+      if (attached.length < results.length) report()
+      if (attached.length === 0) return
+      const handle = editor.current
+      if (handle) handle.insertFiles(attached, at)
+      else
+        onDraftChange((current) => ({
+          ...current,
+          text: withMarkers(current.text, attached.map(attachedFileBlock)),
+        }))
+    }
+    await Promise.all([addImageFiles(images, at), attaching()])
+  }
+
+  const addImageFiles = async (accepted: ReadonlyArray<File>, at: Range | null) => {
     if (accepted.length === 0) return
     const reading = readsInFlight.get(sessionId) ?? { count: 0, highest: 0 }
     let number = nextImageNumber(Math.max(session?.lastImageNumber ?? 0, reading.highest), draft)
@@ -245,11 +304,55 @@ function MessageFieldWithSources({
     }))
     const handle = editor.current
     onDraftChange((current) => ({
-      text: handle ? current.text : withMarkers(current.text, added),
+      text: handle
+        ? current.text
+        : withMarkers(
+            current.text,
+            added.map((image) => imageMarker(image.number)),
+          ),
       images: [...current.images, ...added],
     }))
     handle?.insertImages(added, at)
   }
+
+  const dropFiles = useEffectEvent((files: ReadonlyArray<File>) => void addFiles(files, null))
+  // Files dropped anywhere on the session's panel join the draft; the field places its own under the pointer.
+  useEffect(() => {
+    const panel = surface.current?.closest<HTMLElement>(".iv-session-view") ?? surface.current
+    if (!panel) return
+    const withFiles = (event: DragEvent) =>
+      event.dataTransfer !== null && carriesFiles(event.dataTransfer)
+    const enter = (event: DragEvent) => {
+      if (withFiles(event)) setDragging((n) => n + 1)
+    }
+    const leave = (event: DragEvent) => {
+      if (withFiles(event)) setDragging((n) => Math.max(0, n - 1))
+    }
+    const over = (event: DragEvent) => {
+      if (withFiles(event)) event.preventDefault()
+    }
+    const reset = () => setDragging(0)
+    const drop = (event: DragEvent) => {
+      // A native listener runs before React's: the field's own drop handles what lands on it.
+      const onField =
+        event.target instanceof Element && event.target.closest(".iv-message-editor__field")
+      if (!withFiles(event) || onField) return
+      event.preventDefault()
+      dropFiles([...event.dataTransfer!.files])
+    }
+    panel.addEventListener("dragenter", enter)
+    panel.addEventListener("dragleave", leave)
+    panel.addEventListener("dragover", over)
+    panel.addEventListener("drop", reset, true)
+    panel.addEventListener("drop", drop)
+    return () => {
+      panel.removeEventListener("dragenter", enter)
+      panel.removeEventListener("dragleave", leave)
+      panel.removeEventListener("dragover", over)
+      panel.removeEventListener("drop", reset, true)
+      panel.removeEventListener("drop", drop)
+    }
+  }, [])
 
   const pasteMessage = (parts: ReadonlyArray<PastedPart>, at: Range | null) => {
     const handle = editor.current
@@ -295,21 +398,6 @@ function MessageFieldWithSources({
       className="iv-message-field"
       data-dragging={dragging > 0 || undefined}
       data-completion={open || undefined}
-      onDragEnter={(event) => {
-        if (carriesFiles(event.dataTransfer)) setDragging((n) => n + 1)
-      }}
-      onDragLeave={(event) => {
-        if (carriesFiles(event.dataTransfer)) setDragging((n) => Math.max(0, n - 1))
-      }}
-      onDragOver={(event) => {
-        if (carriesFiles(event.dataTransfer)) event.preventDefault()
-      }}
-      onDropCapture={() => setDragging(0)}
-      onDrop={(event) => {
-        if (!carriesFiles(event.dataTransfer)) return
-        event.preventDefault()
-        void addImageFiles([...event.dataTransfer.files], null)
-      }}
     >
       {completion && (
         <CompletionSheet
@@ -342,6 +430,11 @@ function MessageFieldWithSources({
         onOpen={(text) => void openPastedText(text)}
         onRemove={(index) => editor.current?.removePaste(index)}
       />
+      <DraftFiles
+        files={draftFiles(draft)}
+        onOpen={(file) => void openAttachedFile(file)}
+        onRemove={(index) => editor.current?.removeFile(index)}
+      />
       <MessageEditor
         ref={editor}
         label={label}
@@ -355,10 +448,11 @@ function MessageFieldWithSources({
         hotPaste={hotPaste}
         onHoverPaste={setHotPaste}
         onOpenPaste={(text) => void openPastedText(text)}
+        onOpenFile={(file) => void openAttachedFile(file)}
         agentCommandEnd={agentCommandEnd}
         onHoverAgentCommand={setAgentCommandAnchor}
         onChange={(next) => onDraftChange((current) => ({ ...current, text: next }))}
-        onImageFiles={(files, at) => void addImageFiles(files, at)}
+        onFiles={(files, at) => void addFiles(files, at)}
         onPasteMessage={pasteMessage}
         onOpenImage={openDraftImage}
         onCaret={setCaret}

@@ -13,6 +13,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { WorkingFolderRoot } from "../modules/project/usecases/working-folder-root.ts"
 import { ImageFolder } from "../modules/transcript/usecases/image-folder.ts"
+import { FileFolder } from "../modules/transcript/usecases/file-folder.ts"
 import { testServerInfo } from "../rpc/test-server-info.ts"
 
 test("serves the rpc group over a message port", async () => {
@@ -35,6 +36,9 @@ test("serves the rpc group over a message port", async () => {
           Layer.provide(layerDatabase(":memory:")),
           Layer.provide(
             Layer.succeed(ImageFolder)({ path: mkdtempSync(join(tmpdir(), "ivin-images-")) }),
+          ),
+          Layer.provide(
+            Layer.succeed(FileFolder)({ path: mkdtempSync(join(tmpdir(), "ivin-files-")) }),
           ),
           Layer.provide(
             Layer.succeed(ProjectIconFolder)({
