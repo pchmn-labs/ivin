@@ -12,8 +12,9 @@ import {
 import { agentModes } from "../rules/config-options.ts"
 import { type AcpAgent, layerAcp } from "./acp-provider.ts"
 
-// Answers by the prompt's text: "hello" replies, "wait" runs until cancelled, "ask" asks to run a command, "who" names the session.
+// Answers by the prompt's text: "hello" replies, "refuse" fails the prompt, "wait" runs until cancelled, "ask" asks to run a command, "who" names the session.
 // Session "elsewhere-1" started in /old: it resumes nowhere else, and loads there with its history.
+// "elsewhere-2" is listed in /broken, where it fails to load; "elsewhere-3" is listed nowhere.
 const FAKE_AGENT = `
 const readline = require("node:readline")
 const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\\n")
@@ -42,15 +43,17 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
     return write({ id, result: { sessionId: session, configOptions: configOptions() } })
   }
   if (method === "session/list")
-    return write({ id, result: { sessions: [{ sessionId: "elsewhere-1", cwd: "/old" }] } })
+    return write({ id, result: { sessions: [{ sessionId: "elsewhere-1", cwd: "/old" }, { sessionId: "elsewhere-2", cwd: "/broken" }] } })
+  if (method === "session/load" && params.cwd === "/broken")
+    return write({ id, error: { code: -32603, message: "storage is locked" } })
   if (method === "session/load" && params.sessionId === "elsewhere-1" && params.cwd === "/old") {
     session = "elsewhere-1"
     update({ sessionUpdate: "user_message_chunk", content: { type: "text", text: "remember kumquat" } })
     update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "OK" } })
     return write({ id, result: { configOptions: configOptions() } })
   }
-  if (method === "session/resume" && params.sessionId === "elsewhere-1")
-    return write({ id, error: { code: -32602, message: "session elsewhere-1 does not belong to cwd" } })
+  if (method === "session/resume" && params.sessionId.startsWith("elsewhere-"))
+    return write({ id, error: { code: -32602, message: "session does not belong to cwd" } })
   if (method === "session/resume") {
     session = params.sessionId
     return write({ id, result: { configOptions: configOptions() } })
@@ -62,6 +65,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
   if (method === "session/cancel") return running && end(running, "cancelled")
   if (method === "session/prompt") {
     const text = params.prompt.map((block) => block.text ?? "").join(" ")
+    if (text.endsWith("refuse")) return write({ id, error: { code: -32603, message: "refused" } })
     if (text === "wait") { running = id; return say("waiting") }
     if (text === "ask") {
       running = id
@@ -272,11 +276,61 @@ test("a conversation the agent refuses to resume in this folder continues in a n
     { providerSessionId: "elsewhere-1" },
   )
 
-  expect(outputs.filter((o) => o.type === "conversation_restarted")).toHaveLength(1)
-  expect(outputs).toContainEqual({ type: "provider_session", providerSessionId: "fake-1" })
+  const restarted = outputs.findIndex((o) => o.type === "conversation_restarted")
+  expect(outputs.filter((o) => o.type === "conversation_restarted")).toEqual([
+    { type: "conversation_restarted", history: true },
+  ])
+  expect(outputs[restarted + 1]).toEqual({ type: "provider_session", providerSessionId: "fake-1" })
+  expect(outputs.filter((o) => o.type === "provider_session")).toHaveLength(1)
+  // Stored once the agent took the prompt carrying the history, not when the session opened.
+  expect(restarted).toBeGreaterThan(outputs.findIndex((o) => o.type === "message_read"))
   const [first, second] = texts(outputs)
   expect(first).toContain("continues your session elsewhere-1, which ran in /old")
   expect(first).toContain("User: remember kumquat\n\nAgent: OK")
   expect(first).toMatch(/hello$/)
   expect(second).toBe("you said again")
+})
+
+test("a conversation the agent no longer lists continues in a new one without history", async () => {
+  const outputs = await runTurns(1, (run) => run.send(message("hello")), undefined, {
+    providerSessionId: "elsewhere-3",
+  })
+
+  expect(outputs).toContainEqual({ type: "conversation_restarted", history: false })
+  expect(texts(outputs)[0]).toContain("You no longer have its messages.")
+})
+
+test("a history that fails to load fails the start and keeps the stored conversation", async () => {
+  const outputs: HarnessOutput[] = []
+  const error = await Effect.runPromise(
+    Effect.gen(function* () {
+      const run = yield* (yield* HarnessProvider).start(input({ providerSessionId: "elsewhere-2" }))
+      yield* Stream.runForEach(run.events, (o) => Effect.sync(() => outputs.push(o)))
+    }).pipe(
+      Effect.flip,
+      Effect.provide(layerAcp(fakeAgent(), { killGrace: "200 millis" })),
+      Effect.scoped,
+    ),
+  )
+
+  expect(error.message).toContain("storage is locked")
+  expect(outputs.some((o) => o.type === "provider_session")).toBe(false)
+})
+
+test("a first prompt the agent refuses leaves the new conversation unstored and the history for the next one", async () => {
+  let idles = 0
+  const outputs = await runTurns(
+    2,
+    (run) => run.send(message("refuse")),
+    (run, output) => (idle(output) && ++idles === 1 ? run.send(message("hello")) : Effect.void),
+    { providerSessionId: "elsewhere-1" },
+  )
+
+  const first = outputs.findIndex(idle)
+  expect(outputs.slice(0, first).some((o) => o.type === "provider_session")).toBe(false)
+  expect(outputs.slice(first)).toContainEqual({
+    type: "provider_session",
+    providerSessionId: "fake-1",
+  })
+  expect(texts(outputs)[0]).toContain("User: remember kumquat")
 })

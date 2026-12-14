@@ -630,7 +630,7 @@ test("a message sent while a turn is still running reaches the provider", async 
 })
 
 test("a new conversation the agent started because it would not resume here shows as a folder line", async () => {
-  const restarted: HarnessOutput = { type: "conversation_restarted" }
+  const restarted: HarnessOutput = { type: "conversation_restarted", history: true }
   const page = await withServer(newDatabase(), [[restarted, ...turn]], [], (client) =>
     Effect.gen(function* () {
       const session = yield* client["session.create"]({ projectPath: "/p" })

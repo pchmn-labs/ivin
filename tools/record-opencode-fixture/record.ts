@@ -85,6 +85,7 @@ export const record = async (recording: Recording, fixturesDir: string): Promise
         options
     }
     const prompts: Promise<unknown>[] = []
+    let lost: unknown = null
     for (const { wait, action } of recording.steps) {
       if (wait !== null) await waitFor(wait)
       if (action.type === "interrupt") rpc.notify("session/cancel", { sessionId })
@@ -95,12 +96,13 @@ export const record = async (recording: Recording, fixturesDir: string): Promise
           rpc
             .request("session/prompt", { sessionId, prompt: promptBlocks([message], false) })
             .catch((error: unknown) => {
-              if (!(error instanceof RpcError && error.code !== null)) throw error
+              if (!(error instanceof RpcError && error.code !== null)) lost = error
             }),
         )
       }
     }
     await Promise.all(prompts)
+    if (lost !== null) throw lost
   }
 
   let timer: NodeJS.Timeout | undefined

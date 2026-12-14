@@ -211,7 +211,8 @@ const workingFolderFields = {
   // `creation`: a new worktree; `choice`: a worktree the user picked before the first message;
   // `adoption`: the agent entered a worktree it made, or left one;
   // `pick`: the folder the user picked after the previous one was deleted;
-  // `new_conversation`: the agent would not resume here, so a new conversation took over with the history.
+  // `new_conversation`: the agent would not resume here, so a new conversation took over with the history;
+  // `new_conversation_without_history`: the same, for a conversation the agent no longer had.
   cause: Schema.Literals([
     "creation",
     "choice",
@@ -219,6 +220,7 @@ const workingFolderFields = {
     "branch_picker",
     "pick",
     "new_conversation",
+    "new_conversation_without_history",
   ]),
   // False when git does not ignore `.worktrees/`, so the checkout lists it as untracked.
   worktreesIgnored: Schema.Boolean,
@@ -294,6 +296,7 @@ export type HarnessProviderSession = typeof HarnessProviderSession.Type
 // The agent would not resume its conversation in the session's folder and started a new one there. Never stored as an event.
 export const HarnessConversationRestarted = Schema.Struct({
   type: Schema.Literal("conversation_restarted"),
+  history: Schema.Boolean,
 })
 export type HarnessConversationRestarted = typeof HarnessConversationRestarted.Type
 

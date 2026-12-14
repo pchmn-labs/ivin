@@ -168,8 +168,8 @@ export const acpDecoder = (requestPrefix = ""): AcpDecoder => {
     }
     calls.set(update.toolCallId, call)
     if (hasInput(update.rawInput)) call.input = update.rawInput
-    if (update.content != null && update.content.length > 0)
-      call.output = { ...call.output, content: update.content }
+    // An empty list clears the output; an update without content keeps it.
+    if (update.content != null) call.output = { ...call.output, content: update.content }
     if (update.rawOutput !== undefined)
       call.output = { ...call.output, rawOutput: update.rawOutput }
     call.raw = { ...call.raw, ...update }

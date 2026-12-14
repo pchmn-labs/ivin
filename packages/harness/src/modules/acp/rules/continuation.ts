@@ -56,6 +56,6 @@ export const continuationText = ({
     `This conversation continues your session ${previousSessionId}${from === null ? "" : `, which ran in ${from}`}.`,
     `The work now happens in ${to}: run your commands and edit files there.`,
     history === ""
-      ? "Its messages could not be read back."
+      ? "You no longer have its messages."
       : `Its messages so far:\n\n<previous-conversation>\n${history}\n</previous-conversation>`,
   ].join("\n")

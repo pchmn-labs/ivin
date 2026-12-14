@@ -306,7 +306,7 @@ const buildRun = (
           path: session.workingFolder,
           inWorktree: session.inWorktree,
           branch: session.branch,
-          cause: "new_conversation",
+          cause: output.history ? "new_conversation" : "new_conversation_without_history",
           // The warning is for the worktrees ivin creates under .worktrees/.
           worktreesIgnored: true,
           raw: null,

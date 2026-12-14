@@ -36,6 +36,14 @@ const ASK_TIMEOUT: Duration.Input = "20 seconds"
 const START_CALL_TIMEOUT: Duration.Input = "60 seconds"
 const METHOD_NOT_FOUND = -32601
 const LISTED_PAGES = 20
+// The updates that show the agent took a prompt, unlike the commands or options it sends unasked.
+const TURN_UPDATES = new Set([
+  "user_message_chunk",
+  "agent_message_chunk",
+  "agent_thought_chunk",
+  "tool_call",
+  "plan",
+])
 
 // What a harness module tells the ACP provider about its agent.
 export interface AcpAgent extends AgentCommandLine {
@@ -180,12 +188,39 @@ export const layerAcp = (
           // session/load replays the conversation as updates, which the transcript already holds.
           let replaying = false
           const replayed: unknown[] = []
+          // A new conversation that took over is stored only once the agent took the prompt carrying the history.
+          let handoff: {
+            readonly sessionId: string
+            readonly history: boolean
+            armed: boolean
+          } | null = null
+          const handOver = (message: {
+            readonly method?: string
+            readonly params?: unknown
+            readonly result?: unknown
+          }) => {
+            if (handoff === null || !handoff.armed) return
+            const took =
+              (message.method === "session/update" &&
+                field(message.params, "sessionId") === handoff.sessionId &&
+                TURN_UPDATES.has(
+                  field(field(message.params, "update"), "sessionUpdate") as string,
+                )) ||
+              field(message.result, "stopReason") !== undefined
+            if (!took) return
+            emit([
+              { type: "conversation_restarted", history: handoff.history },
+              { type: "provider_session", providerSessionId: handoff.sessionId },
+            ])
+            handoff = null
+          }
           const rpc = rpcConnection(agentProcess.child.stdin, agentProcess.child.stdout, {
             onMessage: (side, message) => {
               if (replaying && side === "agent" && message.method === "session/update") {
                 replayed.push(field(message.params, "update"))
                 return
               }
+              if (side === "agent") handOver(message)
               const outputs = decoder[side](message)
               for (const output of outputs)
                 if (output.type === "tool_call" && agent.toolKinds[output.name] === undefined)
@@ -258,21 +293,22 @@ export const layerAcp = (
             })
           // The text the next prompt starts with, when a new conversation took over from one the agent refused here.
           let continuation: string | null = null
+          // A failed read keeps the stored conversation, so the next message tries again; one the agent no longer lists has no history to read.
           const startOver = (previousSessionId: string) =>
             Effect.gen(function* () {
-              const from = capabilities.listSessions
-                ? yield* folderOf(previousSessionId).pipe(Effect.orElseSucceed(() => null))
-                : null
+              const from = capabilities.listSessions ? yield* folderOf(previousSessionId) : null
               const history =
                 from !== null && capabilities.loadSession
                   ? yield* load(previousSessionId, from).pipe(
                       Effect.map(() => historyText(replayed)),
-                      Effect.orElseSucceed(() => ""),
                     )
                   : ""
               const opened = yield* call("session/new", params)
+              const openedId = field(opened, "sessionId")
+              if (typeof openedId !== "string")
+                return yield* new HarnessError({ message: `${agent.name} opened no session` })
               continuation = continuationText({ previousSessionId, from, to: cwd, history })
-              emit([{ type: "conversation_restarted" }])
+              handoff = { sessionId: openedId, history: history !== "", armed: false }
               return opened
             })
           const refusedHere = (error: HarnessError) =>
@@ -292,7 +328,7 @@ export const layerAcp = (
           if (session === null) {
             return yield* new HarnessError({ message: `${agent.name} opened no session` })
           }
-          emit([{ type: "provider_session", providerSessionId: session }])
+          if (handoff === null) emit([{ type: "provider_session", providerSessionId: session }])
 
           let configOptions = configOptionsOf(opened) ?? []
           const wanted: [ConfigCategory, string][] = [
@@ -316,8 +352,14 @@ export const layerAcp = (
             prompting = true
             // A message the server already recorded ignores its read; one sent as a turn ended needs it.
             emit(messages.map((message) => ({ type: "message_read", messageId: message.id })))
-            const lead = continuation === null ? [] : [{ type: "text", text: continuation }]
+            const carried = continuation
             continuation = null
+            if (carried !== null && handoff !== null) handoff.armed = true
+            // An agent-only block: a slash command in the user's text still starts the visible text.
+            const lead =
+              carried === null
+                ? []
+                : [{ type: "text", text: carried, annotations: { audience: ["assistant"] } }]
             void rpc
               .request("session/prompt", {
                 sessionId: session,
@@ -330,6 +372,11 @@ export const layerAcp = (
               )
               .then((answered) => {
                 prompting = false
+                // The agent never took the history: the next prompt carries it again.
+                if (carried !== null && handoff !== null) {
+                  continuation = carried
+                  handoff.armed = false
+                }
                 // Queued messages stay pending, so the server gives them back when the run ends.
                 if (answered && queued.length > 0) prompt(queued.splice(0))
               })
