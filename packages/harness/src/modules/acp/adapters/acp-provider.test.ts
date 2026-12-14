@@ -13,6 +13,7 @@ import { agentModes } from "../rules/config-options.ts"
 import { type AcpAgent, layerAcp } from "./acp-provider.ts"
 
 // Answers by the prompt's text: "hello" replies, "wait" runs until cancelled, "ask" asks to run a command, "who" names the session.
+// Session "elsewhere-1" started in /old: it resumes nowhere else, and loads there with its history.
 const FAKE_AGENT = `
 const readline = require("node:readline")
 const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\\n")
@@ -35,11 +36,21 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
   const message = JSON.parse(line)
   const { id, method, params } = message
   if (method === "initialize")
-    return write({ id, result: { protocolVersion: 1, agentCapabilities: { promptCapabilities: { image: true }, sessionCapabilities: { resume: {} } } } })
+    return write({ id, result: { protocolVersion: 1, agentCapabilities: { loadSession: true, promptCapabilities: { image: true }, sessionCapabilities: { resume: {}, list: {} } } } })
   if (method === "session/new") {
     session = "fake-1"
     return write({ id, result: { sessionId: session, configOptions: configOptions() } })
   }
+  if (method === "session/list")
+    return write({ id, result: { sessions: [{ sessionId: "elsewhere-1", cwd: "/old" }] } })
+  if (method === "session/load" && params.sessionId === "elsewhere-1" && params.cwd === "/old") {
+    session = "elsewhere-1"
+    update({ sessionUpdate: "user_message_chunk", content: { type: "text", text: "remember kumquat" } })
+    update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "OK" } })
+    return write({ id, result: { configOptions: configOptions() } })
+  }
+  if (method === "session/resume" && params.sessionId === "elsewhere-1")
+    return write({ id, error: { code: -32602, message: "session elsewhere-1 does not belong to cwd" } })
   if (method === "session/resume") {
     session = params.sessionId
     return write({ id, result: { configOptions: configOptions() } })
@@ -85,6 +96,7 @@ const fakeAgent = (): AcpAgent => {
     completeText: null,
     permissionModes: agentModes,
     toolKinds: {},
+    refusesOtherFolder: (error) => error.code === -32602,
   }
 }
 
@@ -249,4 +261,22 @@ test("an approval the user answers after an interrupt cancelled it is ignored, n
     requestId: expect.stringMatching(/:7$/),
   })
   expect(outputs.at(-1)).toMatchObject({ type: "status", status: "idle" })
+})
+
+test("a conversation the agent refuses to resume in this folder continues in a new one that gets its history", async () => {
+  let idles = 0
+  const outputs = await runTurns(
+    2,
+    (run) => run.send(message("hello")),
+    (run, output) => (idle(output) && ++idles === 1 ? run.send(message("again")) : Effect.void),
+    { providerSessionId: "elsewhere-1" },
+  )
+
+  expect(outputs.filter((o) => o.type === "conversation_restarted")).toHaveLength(1)
+  expect(outputs).toContainEqual({ type: "provider_session", providerSessionId: "fake-1" })
+  const [first, second] = texts(outputs)
+  expect(first).toContain("continues your session elsewhere-1, which ran in /old")
+  expect(first).toContain("User: remember kumquat\n\nAgent: OK")
+  expect(first).toMatch(/hello$/)
+  expect(second).toBe("you said again")
 })

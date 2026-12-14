@@ -436,7 +436,7 @@ export interface WorkingFolderItem extends ItemFields {
   readonly path: string
   readonly inWorktree: boolean
   readonly branch: string | null
-  readonly cause: "creation" | "choice" | "adoption" | "branch_picker" | "pick"
+  readonly cause: "creation" | "choice" | "adoption" | "branch_picker" | "pick" | "new_conversation"
   readonly worktreesIgnored: boolean
 }
 

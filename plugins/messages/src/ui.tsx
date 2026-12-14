@@ -33,6 +33,7 @@ const workingFolderLabel = (item: WorkingFolderItem) => {
   if (item.cause === "creation") return "Started in a new worktree on"
   if (item.cause === "choice") return "Started in the worktree on"
   if (item.cause === "branch_picker") return "Switched to"
+  if (item.cause === "new_conversation") return "Continued in a new agent conversation on"
   if (item.cause === "pick" && !item.inWorktree) return "Moved to the checkout on"
   return item.inWorktree ? "Moved to the worktree on" : "Back in the checkout on"
 }
@@ -166,6 +167,12 @@ function Message({ item, sessionId }: SlotProps["transcript.message"]) {
           }
         >
           <Stack>
+            {item.cause === "new_conversation" && (
+              <Text size="xs" tone="faint">
+                The agent cannot resume a conversation in another folder, so a new one got the
+                earlier messages.
+              </Text>
+            )}
             <Text size="xs" tone="faint" mono>
               {item.path}
             </Text>

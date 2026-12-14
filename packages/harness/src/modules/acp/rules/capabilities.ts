@@ -12,7 +12,12 @@ const InitializeResult = Schema.Struct({
         ),
         sessionCapabilities: Schema.optional(
           Schema.NullOr(
-            Schema.Struct({ resume: present, additionalDirectories: present, delete: present }),
+            Schema.Struct({
+              resume: present,
+              additionalDirectories: present,
+              delete: present,
+              list: present,
+            }),
           ),
         ),
       }),
@@ -26,6 +31,7 @@ export interface AgentCapabilities {
   readonly resume: boolean
   readonly additionalDirectories: boolean
   readonly deleteSession: boolean
+  readonly listSessions: boolean
   readonly images: boolean
 }
 
@@ -39,6 +45,7 @@ export const capabilitiesOf = (result: unknown): AgentCapabilities => {
     resume: session?.resume != null,
     additionalDirectories: session?.additionalDirectories != null,
     deleteSession: session?.delete != null,
+    listSessions: session?.list != null,
     images: agent?.promptCapabilities?.image === true,
   }
 }

@@ -629,6 +629,24 @@ test("a message sent while a turn is still running reaches the provider", async 
   expect(status).toBe("working")
 })
 
+test("a new conversation the agent started because it would not resume here shows as a folder line", async () => {
+  const restarted: HarnessOutput = { type: "conversation_restarted" }
+  const page = await withServer(newDatabase(), [[restarted, ...turn]], [], (client) =>
+    Effect.gen(function* () {
+      const session = yield* client["session.create"]({ projectPath: "/p" })
+      yield* client["session.sendMessage"]({ sessionId: session.id, messageId: "m1", text: "go" })
+      return yield* until(endOfTranscript(client, session.id), (p) =>
+        p.items.some((item) => item.type === "working_folder"),
+      )
+    }),
+  )
+
+  expect(page.items.find((item) => item.type === "working_folder")).toMatchObject({
+    path: "/p",
+    cause: "new_conversation",
+  })
+})
+
 test("the prompt the agent suggests after a turn is kept on the session until the next message", async () => {
   const suggestion: HarnessOutput = { type: "prompt_suggestion", text: "run the tests" }
   const { suggested, afterSend, afterTurn } = await withServer(

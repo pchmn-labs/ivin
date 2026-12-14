@@ -20,6 +20,7 @@ import {
   configChange,
   configOptionsOf,
 } from "../rules/config-options.ts"
+import { continuationText, folderInPage, historyText } from "../rules/continuation.ts"
 import { acpDecoder } from "../rules/decode-acp.ts"
 import { describeExit } from "../rules/describe-exit.ts"
 import { CANCELLED_OUTCOME, permissionOutcome } from "../rules/permission-answer.ts"
@@ -34,6 +35,7 @@ const ASK_TIMEOUT: Duration.Input = "20 seconds"
 // Each call before the first message; a stuck agent would otherwise hold the session.
 const START_CALL_TIMEOUT: Duration.Input = "60 seconds"
 const METHOD_NOT_FOUND = -32601
+const LISTED_PAGES = 20
 
 // What a harness module tells the ACP provider about its agent.
 export interface AcpAgent extends AgentCommandLine {
@@ -46,6 +48,11 @@ export interface AcpAgent extends AgentCommandLine {
   readonly permissionModes: PermissionModes
   // The kind of each tool the agent names, for calls stored before this server saw one run.
   readonly toolKinds: Readonly<Record<string, ToolKind>>
+  // True for the error the agent answers a resume with when the session started in another folder.
+  readonly refusesOtherFolder: (error: {
+    readonly code: number | null
+    readonly message: string
+  }) => boolean
 }
 
 export interface AcpTimings {
@@ -172,9 +179,13 @@ export const layerAcp = (
           const permissions = new Map<string, { id: number | string; params: unknown }>()
           // session/load replays the conversation as updates, which the transcript already holds.
           let replaying = false
+          const replayed: unknown[] = []
           const rpc = rpcConnection(agentProcess.child.stdin, agentProcess.child.stdout, {
             onMessage: (side, message) => {
-              if (replaying && side === "agent" && message.method === "session/update") return
+              if (replaying && side === "agent" && message.method === "session/update") {
+                replayed.push(field(message.params, "update"))
+                return
+              }
               const outputs = decoder[side](message)
               for (const output of outputs)
                 if (output.type === "tool_call" && agent.toolKinds[output.name] === undefined)
@@ -218,17 +229,63 @@ export const layerAcp = (
 
           const capabilities = capabilitiesOf(yield* call("initialize", INITIALIZE_PARAMS))
           const params = sessionParams(cwd, extraDirectories, capabilities)
+          const load = (sessionId: string, folder: string) =>
+            Effect.acquireUseRelease(
+              Effect.sync(() => {
+                replaying = true
+                replayed.length = 0
+              }),
+              () =>
+                call("session/load", {
+                  ...sessionParams(folder, extraDirectories, capabilities),
+                  sessionId,
+                }),
+              () => Effect.sync(() => (replaying = false)),
+            )
+          const folderOf = (sessionId: string) =>
+            Effect.gen(function* () {
+              let cursor: string | null = null
+              for (let page = 0; page < LISTED_PAGES; page++) {
+                const found = folderInPage(
+                  yield* call("session/list", cursor === null ? {} : { cursor }),
+                  sessionId,
+                )
+                if ("folder" in found) return found.folder
+                if (found.next === null) return null
+                cursor = found.next
+              }
+              return null
+            })
+          // The text the next prompt starts with, when a new conversation took over from one the agent refused here.
+          let continuation: string | null = null
+          const startOver = (previousSessionId: string) =>
+            Effect.gen(function* () {
+              const from = capabilities.listSessions
+                ? yield* folderOf(previousSessionId).pipe(Effect.orElseSucceed(() => null))
+                : null
+              const history =
+                from !== null && capabilities.loadSession
+                  ? yield* load(previousSessionId, from).pipe(
+                      Effect.map(() => historyText(replayed)),
+                      Effect.orElseSucceed(() => ""),
+                    )
+                  : ""
+              const opened = yield* call("session/new", params)
+              continuation = continuationText({ previousSessionId, from, to: cwd, history })
+              emit([{ type: "conversation_restarted" }])
+              return opened
+            })
+          const refusedHere = (error: HarnessError) =>
+            error.cause instanceof RpcError && agent.refusesOtherFolder(error.cause)
           const opened =
-            providerSessionId !== null && capabilities.resume
-              ? yield* call("session/resume", { ...params, sessionId: providerSessionId })
-              : providerSessionId !== null && capabilities.loadSession
-                ? yield* Effect.acquireUseRelease(
-                    Effect.sync(() => (replaying = true)),
-                    () => call("session/load", { ...params, sessionId: providerSessionId }),
-                    () => Effect.sync(() => (replaying = false)),
-                  )
-                : // An agent that cannot resume starts the conversation over.
-                  yield* call("session/new", params)
+            providerSessionId !== null && (capabilities.resume || capabilities.loadSession)
+              ? yield* (
+                  capabilities.resume
+                    ? call("session/resume", { ...params, sessionId: providerSessionId })
+                    : load(providerSessionId, cwd)
+                ).pipe(Effect.catchIf(refusedHere, () => startOver(providerSessionId)))
+              : // An agent that cannot resume starts the conversation over.
+                yield* call("session/new", params)
           // session/resume and session/load answer without the id they were given.
           const openedId = field(opened, "sessionId")
           const session = typeof openedId === "string" ? openedId : providerSessionId
@@ -259,10 +316,12 @@ export const layerAcp = (
             prompting = true
             // A message the server already recorded ignores its read; one sent as a turn ended needs it.
             emit(messages.map((message) => ({ type: "message_read", messageId: message.id })))
+            const lead = continuation === null ? [] : [{ type: "text", text: continuation }]
+            continuation = null
             void rpc
               .request("session/prompt", {
                 sessionId: session,
-                prompt: promptBlocks(messages, capabilities.images),
+                prompt: [...lead, ...promptBlocks(messages, capabilities.images)],
               })
               .then(
                 () => true,
