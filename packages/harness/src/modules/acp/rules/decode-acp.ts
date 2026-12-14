@@ -282,7 +282,7 @@ export const acpDecoder = (): AcpDecoder => {
 
   return {
     client: (message) => {
-      if (message.method === "session/cancel") cancelSent = true
+      if (message.method === "session/cancel" && prompts.size > 0) cancelSent = true
       if (message.method !== "session/prompt" || message.id == null) return []
       prompts.add(keyOf(message.id))
       return [{ type: "status", status: "running", raw: null }]

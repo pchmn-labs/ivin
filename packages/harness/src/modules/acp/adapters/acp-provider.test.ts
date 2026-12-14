@@ -135,6 +135,7 @@ test("a message is answered with streamed text, usage and idle, in a new session
   expect(outputs[0]).toEqual({ type: "provider_session", providerSessionId: "fake-1" })
   expect(outputs.map((o) => o.type)).toEqual([
     "provider_session",
+    "message_read",
     "status",
     "delta",
     "assistant_text",
@@ -206,7 +207,7 @@ test("a message sent during a turn waits for its end, is read, then runs as the 
         : Effect.void,
   )
 
-  const read = outputs.findIndex((o) => o.type === "message_read")
+  const read = outputs.findIndex((o) => o.type === "message_read" && o.messageId === "second")
   expect(outputs[read]).toEqual({ type: "message_read", messageId: "second" })
   expect(read).toBeGreaterThan(outputs.findIndex(idle))
   expect(texts(outputs)).toEqual(["waiting", "you said hello"])
@@ -226,5 +227,21 @@ test("a message withdrawn before the turn ends is never sent", async () => {
         : Effect.void,
   )
 
-  expect(outputs.some((o) => o.type === "message_read")).toBe(false)
+  expect(outputs.some((o) => o.type === "message_read" && o.messageId === "second")).toBe(false)
+})
+
+test("an approval the user answers after an interrupt cancelled it is ignored, not a failure", async () => {
+  const outputs = await runTurns(
+    1,
+    (run) => run.send(message("ask")),
+    (run, output) =>
+      output.type === "approval_request"
+        ? run.interrupt.pipe(
+            Effect.andThen(run.respond({ requestId: output.requestId, allow: true })),
+          )
+        : Effect.void,
+  )
+
+  expect(outputs.find((o) => o.type === "request_unanswered")).toMatchObject({ requestId: "7" })
+  expect(outputs.at(-1)).toMatchObject({ type: "status", status: "idle" })
 })

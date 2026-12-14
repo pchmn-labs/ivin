@@ -30,6 +30,8 @@ import { rpcConnection } from "./json-rpc.ts"
 
 const DEFAULT_KILL_GRACE: Duration.Input = "2 seconds"
 const ASK_TIMEOUT: Duration.Input = "20 seconds"
+// Each call before the first message; a stuck agent would otherwise hold the session.
+const START_CALL_TIMEOUT: Duration.Input = "60 seconds"
 const METHOD_NOT_FOUND = -32601
 
 // What a harness module tells the ACP provider about its agent.
@@ -187,7 +189,15 @@ export const layerAcp = (
                   message: `${agent.name} refused ${method}: ${messageOf(cause)}`,
                   cause,
                 }),
-            })
+            }).pipe(
+              Effect.timeoutOrElse({
+                duration: START_CALL_TIMEOUT,
+                orElse: () =>
+                  Effect.fail(
+                    new HarnessError({ message: `${agent.name} did not answer ${method} in time` }),
+                  ),
+              }),
+            )
 
           const capabilities = capabilitiesOf(yield* call("initialize", INITIALIZE_PARAMS))
           const params = sessionParams(cwd, extraDirectories, capabilities)
@@ -228,10 +238,10 @@ export const layerAcp = (
 
           let prompting = false
           const queued: UserMessage[] = []
-          const prompt = (messages: readonly UserMessage[], read: boolean) => {
+          const prompt = (messages: readonly UserMessage[]) => {
             prompting = true
-            if (read)
-              emit(messages.map((message) => ({ type: "message_read", messageId: message.id })))
+            // A message the server already recorded ignores its read; one sent as a turn ended needs it.
+            emit(messages.map((message) => ({ type: "message_read", messageId: message.id })))
             void rpc
               .request("session/prompt", {
                 sessionId: session,
@@ -241,20 +251,23 @@ export const layerAcp = (
               .catch(() => undefined)
               .finally(() => {
                 prompting = false
-                if (queued.length > 0) prompt(queued.splice(0), true)
+                if (queued.length > 0) prompt(queued.splice(0))
               })
           }
 
+          // Answered as cancelled by an interrupt, which the user may still answer before its unanswered event lands.
+          const cancelled = new Set<string>()
           const run: HarnessRun = {
             events: Stream.fromQueue(queue),
             send: (message) =>
               Effect.sync(() => {
                 if (prompting) queued.push(message)
-                else prompt([message], false)
+                else prompt([message])
               }),
             respond: (answer) =>
               Effect.suspend(() => {
                 const open = permissions.get(answer.requestId)
+                if (!open && cancelled.has(answer.requestId)) return Effect.void
                 if (!open)
                   return Effect.fail(
                     new HarnessError({
@@ -274,6 +287,7 @@ export const layerAcp = (
               // ACP asks the client to answer what is still open with a cancelled outcome.
               for (const [requestId, open] of permissions) {
                 rpc.respond(open.id, CANCELLED_OUTCOME)
+                cancelled.add(requestId)
                 emit([{ type: "request_unanswered", requestId, raw: null }])
               }
               permissions.clear()
