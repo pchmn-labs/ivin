@@ -114,6 +114,14 @@
   overflow-wrap: anywhere;
 }
 
+.iv-file-tile__name > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  word-break: break-all;
+}
+
 .iv-file-tile__name svg {
   flex: none;
   margin-top: 1px;
