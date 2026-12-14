@@ -99,30 +99,3 @@
   gap: var(--iv-space-2);
   margin-top: var(--iv-space-2);
 }
-
-.iv-file-tile__name {
-  position: absolute;
-  inset: 6px 6px 22px;
-  display: flex;
-  align-items: flex-start;
-  gap: var(--iv-space-1);
-  overflow: hidden;
-  color: var(--iv-text-muted);
-  font-size: var(--iv-text-xs);
-  line-height: var(--iv-text-xs-lh);
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-
-.iv-file-tile__name > span {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow-wrap: anywhere;
-}
-
-.iv-file-tile__name svg {
-  flex: none;
-  margin-top: 1px;
-}

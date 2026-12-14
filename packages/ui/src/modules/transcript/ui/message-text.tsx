@@ -15,7 +15,7 @@ import { AgentCommandPreview } from "./agent-command-preview.tsx"
 import { ImageMarker } from "./image-marker.tsx"
 import { ReferencedText } from "./text-reference.tsx"
 import { PastedMarker, PastedTile, useOpenPastedText } from "./pasted-text.tsx"
-import { AttachedFileMarker, AttachedFileTile, useOpenAttachedFile } from "./attached-file.tsx"
+import { AttachedFileChip, AttachedFileMarker, useOpenAttachedFile } from "./attached-file.tsx"
 import { useOpenSessionImage } from "./message-images.tsx"
 import "./message-images.css"
 
@@ -66,7 +66,7 @@ export function MessageText({ sessionId, text, images }: MessageTextProps) {
           )
         })}
       </p>
-      {pastes.length + files.length > 0 && (
+      {pastes.length > 0 && (
         <div className="iv-message-pastes">
           {pastes.map((pasted, at) => (
             <PastedTile
@@ -77,8 +77,12 @@ export function MessageText({ sessionId, text, images }: MessageTextProps) {
               onOpen={() => void openPastedText(pasted)}
             />
           ))}
+        </div>
+      )}
+      {files.length > 0 && (
+        <div className="iv-attached-files">
           {files.map((file, at) => (
-            <AttachedFileTile key={`file-${at}`} file={file} onOpen={() => void openFile(file)} />
+            <AttachedFileChip key={at} file={file} onOpen={() => void openFile(file)} />
           ))}
         </div>
       )}

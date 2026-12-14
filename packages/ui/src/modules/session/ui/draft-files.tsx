@@ -1,7 +1,5 @@
-import { type AttachedFile, attachedFileName } from "@ivin/contracts/attached-file"
-import { Icon } from "../../../core/components/icon/icon.tsx"
-import { AttachedFileTile } from "../../transcript/ui/attached-file.tsx"
-import "./draft-images.css"
+import type { AttachedFile } from "@ivin/contracts/attached-file"
+import { AttachedFileChip } from "../../transcript/ui/attached-file.tsx"
 
 export function DraftFiles({
   files,
@@ -14,19 +12,14 @@ export function DraftFiles({
 }) {
   if (files.length === 0) return null
   return (
-    <div className="iv-draft-images" data-testid="draft-files">
+    <div className="iv-attached-files iv-attached-files--draft" data-testid="draft-files">
       {files.map((file, index) => (
-        <div key={index} className="iv-draft-images__item">
-          <AttachedFileTile file={file} onOpen={() => onOpen(file)} />
-          <button
-            type="button"
-            className="iv-draft-images__remove"
-            aria-label={`Remove ${attachedFileName(file.path)}`}
-            onClick={() => onRemove(index)}
-          >
-            <Icon name="x" size={12} />
-          </button>
-        </div>
+        <AttachedFileChip
+          key={index}
+          file={file}
+          onOpen={() => onOpen(file)}
+          onRemove={() => onRemove(index)}
+        />
       ))}
     </div>
   )

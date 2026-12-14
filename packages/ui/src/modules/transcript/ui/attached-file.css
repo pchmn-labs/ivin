@@ -1,0 +1,126 @@
+.iv-attached-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--iv-space-2);
+  margin-top: var(--iv-space-2);
+}
+
+.iv-attached-files--draft {
+  margin: 0;
+  padding: 0 var(--iv-space-2);
+}
+
+.iv-file-chip {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  height: 28px;
+  border-radius: var(--iv-radius-md);
+  background: var(--iv-bg-subtle);
+  box-shadow: inset 0 0 0 1px var(--iv-border);
+  animation: iv-file-chip-in var(--iv-duration-base) var(--iv-ease-out);
+  transition:
+    background-color var(--iv-duration-fast) ease-out,
+    box-shadow var(--iv-duration-fast) ease-out;
+}
+
+.iv-file-chip:hover {
+  background: var(--iv-bg-hover);
+}
+
+.iv-file-chip__open {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--iv-space-3) 0 var(--iv-space-2);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--iv-text);
+  font: inherit;
+  font-size: var(--iv-text-sm);
+  cursor: pointer;
+}
+
+.iv-file-chip__open:focus-visible,
+.iv-file-chip__remove:focus-visible {
+  outline: 2px solid var(--iv-accent);
+  outline-offset: -2px;
+}
+
+.iv-file-chip__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  color: var(--iv-text-muted);
+}
+
+.iv-file-chip__icon img {
+  display: block;
+  width: var(--iv-tree-icon-size);
+  height: var(--iv-tree-icon-size);
+}
+
+.iv-file-chip__name {
+  overflow: hidden;
+  max-width: 28ch;
+  font-weight: var(--iv-weight-medium);
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
+  white-space: nowrap;
+}
+
+.iv-file-chip__size {
+  flex: none;
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.iv-file-chip__open:has(+ .iv-file-chip__remove) {
+  padding-right: var(--iv-space-1);
+}
+
+.iv-file-chip__remove {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: var(--iv-space-1);
+  padding: 0;
+  border: 0;
+  border-radius: var(--iv-radius-sm);
+  background: transparent;
+  color: var(--iv-text-faint);
+  cursor: pointer;
+  transition:
+    background-color var(--iv-duration-fast) ease-out,
+    color var(--iv-duration-fast) ease-out,
+    scale var(--iv-duration-press) var(--iv-ease-out);
+}
+
+.iv-file-chip__remove:hover {
+  background: var(--iv-bg-active);
+  color: var(--iv-text);
+}
+
+.iv-file-chip__remove:active {
+  scale: 0.92;
+}
+
+@keyframes iv-file-chip-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iv-file-chip {
+    animation: none;
+  }
+}

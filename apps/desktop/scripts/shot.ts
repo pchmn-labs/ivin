@@ -400,6 +400,7 @@ try {
   ])
   await chooser.setFiles(notes)
   await window.getByTestId("draft-files").waitFor()
+  await window.waitForTimeout(300)
   await shoot("composer-image")
   await window.evaluate(() => {
     const data = new DataTransfer()
