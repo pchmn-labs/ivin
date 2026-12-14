@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 reviews:
   profile: quiet
-  # Reviews start from the `@coderabbitai review` comment that AGENTS.md asks for.
+  # Reviews start from the `@coderabbitai review` comment that .github/workflows/coderabbit.yml posts.
   auto_review:
     enabled: false
   path_instructions:
