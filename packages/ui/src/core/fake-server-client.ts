@@ -815,7 +815,7 @@ export const makeFakeServer = (
     "server.listHarnesses": () =>
       Effect.succeed({
         harnesses: harnesses.map((offered) => ({
-          ...offered,
+          id: offered.id,
           program:
             offered.runOptions === null
               ? { name: offered.id, path: null, install: `install ${offered.id}` }
@@ -823,6 +823,8 @@ export const makeFakeServer = (
         })),
         default: harness,
       }),
+    "server.getRunOptions": ({ harness: asked }: { harness: Harness }) =>
+      Effect.succeed(harnesses.find(({ id }) => id === asked)?.runOptions ?? null),
     "server.getHomeFolder": () => Effect.succeed({ path: "/Users/me" }),
     "server.doctor": () =>
       Effect.sync(() => ({

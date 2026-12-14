@@ -107,7 +107,7 @@ export function RunOptionsTrigger({
 
 export function RunOptionsMenu({
   session: pluginSession,
-  harnesses,
+  harnesses = [],
   onHarnessChange,
   offered,
   previous,
@@ -119,7 +119,9 @@ export function RunOptionsMenu({
   const [query, setQuery] = useState("")
   const optionColumns = columnsFor(offered, session, query, setQuery)
   const columns =
-    harnesses.length > 1 ? [agentColumn(harnesses, session), ...optionColumns] : optionColumns
+    harnesses.length > 1 && onHarnessChange !== undefined
+      ? [agentColumn(harnesses, session), ...optionColumns]
+      : optionColumns
   const choices = (option: RunOption) => () =>
     choicesOf(
       columnsFor(offered, session, "", setQuery).find((column) => column.key === option),
@@ -159,7 +161,7 @@ export function RunOptionsMenu({
       onPick={(column, value) => {
         if (column !== AGENT) return pick(column as RunOption, value)
         setQuery("")
-        if (value !== session.harness) onHarnessChange(value as Session["harness"])
+        if (value !== session.harness) onHarnessChange?.(value as Session["harness"])
       }}
       hint={running ? "" : "Applies to this session from the next message"}
       trigger={

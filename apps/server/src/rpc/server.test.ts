@@ -26,9 +26,18 @@ test("server.getHomeFolder answers with the home folder the server was started w
   })
 })
 
-test("server.listHarnesses answers with each harness the server runs, its run options and the default", async () => {
+test("server.listHarnesses answers with each harness the server runs and the default", async () => {
   expect(await withServer((client) => client["server.listHarnesses"]())).toEqual({
-    harnesses: [{ id: "scripted", program: null, runOptions: scriptedRunOptions }],
+    harnesses: [{ id: "scripted", program: null }],
     default: "scripted",
   })
+})
+
+test("server.getRunOptions answers with a harness's run options, and null for one it does not run", async () => {
+  expect(
+    await withServer((client) => client["server.getRunOptions"]({ harness: "scripted" })),
+  ).toEqual(scriptedRunOptions)
+  expect(
+    await withServer((client) => client["server.getRunOptions"]({ harness: "opencode" })),
+  ).toBeNull()
 })

@@ -13,8 +13,8 @@ import { Pill } from "../../../core/components/pill/pill.tsx"
 import { Select } from "../../../core/components/select/select.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
 import { projectsAtom } from "../../project/atoms/list-projects.ts"
-import { projectDefaultsOf, setProjectDefaultsAtom } from "../../project/atoms/project-defaults.ts"
-import { listHarnessesAtom, offeredRunOptions } from "../../server/atoms/list-harnesses.ts"
+import { projectDefaultsOf, setProjectDefaultsOf } from "../../project/atoms/project-defaults.ts"
+import { isInstalled, listHarnessesAtom, runOptionsOf } from "../../server/atoms/list-harnesses.ts"
 import { setSettingOf, shownSettingOf } from "../../setting/atoms/set-setting.ts"
 import { HARNESSES } from "../rules/harnesses.ts"
 import { columnsFor } from "../rules/run-option-columns.ts"
@@ -51,9 +51,15 @@ const ownDefaults = (offered: HarnessRunOptions): RunOptions =>
     permissionMode: null,
   })
 
-function useOffered() {
+const useRunOptions = (harness: UserHarness) =>
+  AsyncResult.getOrElse(useAtomValue(runOptionsOf(harness)), () => null)
+
+function useInstalled() {
   const list = AsyncResult.getOrElse(useAtomValue(listHarnessesAtom), () => null)
-  return (harness: UserHarness) => offeredRunOptions(list, harness)
+  return (harness: UserHarness) => {
+    const check = list?.harnesses.find(({ id }) => id === harness)
+    return check !== undefined && isInstalled(check)
+  }
 }
 
 function useSettingsRunDefaults(harness: UserHarness) {
@@ -245,7 +251,7 @@ function SettingsAgentRow({
   isDefault: boolean
   disabled: boolean
 }) {
-  const offered = useOffered()(harness)
+  const offered = useRunOptions(harness)
   const { values, save, failed } = useSettingsRunDefaults(harness)
   return (
     <AgentRow
@@ -271,7 +277,7 @@ function SettingsAgentRow({
 }
 
 function SettingsLevel({ disabled }: { disabled: boolean }) {
-  const offered = useOffered()
+  const installed = useInstalled()
   const shown = useAtomValue(shownSettingOf(HARNESS_PATH))
   const save = useAtomSet(setSettingOf(HARNESS_PATH))
   const harness = isUserHarness(shown.value) ? shown.value : UserHarness.literals[0]
@@ -279,7 +285,7 @@ function SettingsLevel({ disabled }: { disabled: boolean }) {
     <>
       <HarnessRow
         harness={harness}
-        installed={(choice) => offered(choice) !== null}
+        installed={installed}
         onChange={save}
         path
         below={shown.failure !== null && <ErrorMessage message={shown.failure} />}
@@ -312,7 +318,7 @@ function ProjectAgentRow({
   save: (values: RunDefaults) => void
   disabled: boolean
 }) {
-  const offered = useOffered()(harness)
+  const offered = useRunOptions(harness)
   const settings = useSettingsRunDefaults(harness)
   return (
     <AgentRow
@@ -344,20 +350,20 @@ function SetFor({ project }: { project: string }) {
 }
 
 function ProjectLevel({ path, name }: { path: string; name: string }) {
-  const offered = useOffered()
+  const installed = useInstalled()
   const settingsHarness = useAtomValue(shownSettingOf(HARNESS_PATH)).value
   const inherited = isUserHarness(settingsHarness) ? settingsHarness : UserHarness.literals[0]
   const defaults = useAtomValue(projectDefaultsOf(path))
-  const setDefaults = useAtomSet(setProjectDefaultsAtom)
-  const saving = useAtomValue(setProjectDefaultsAtom)
+  const setDefaults = useAtomSet(setProjectDefaultsOf(path))
+  const saving = useAtomValue(setProjectDefaultsOf(path))
   if (defaults === null) return null
-  const save = (next: ProjectDefaults) => setDefaults({ path, defaults: next })
+  const save = (next: ProjectDefaults) => setDefaults(next)
   const harness = defaults.harness ?? inherited
   return (
     <>
       <HarnessRow
         harness={harness}
-        installed={(choice) => offered(choice) !== null}
+        installed={installed}
         onChange={(choice) => save({ ...defaults, harness: choice === inherited ? null : choice })}
         below={defaults.harness !== null && <SetFor project={name} />}
         reset={defaults.harness === null ? null : () => save({ ...defaults, harness: null })}

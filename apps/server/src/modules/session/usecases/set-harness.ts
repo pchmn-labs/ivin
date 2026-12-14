@@ -3,6 +3,7 @@ import { SessionAlreadyStarted, SessionNotFound } from "@ivin/contracts/session"
 import { Effect } from "effect"
 import { installedProvider, newSessionRunOptionsOf } from "./session-harness.ts"
 import { SessionFeed } from "./session-feed.ts"
+import { SessionRuns } from "./session-runs.ts"
 import { SessionStore } from "./session-store.ts"
 
 export const setHarness = (sessionId: string, harness: Harness) =>
@@ -14,7 +15,16 @@ export const setHarness = (sessionId: string, harness: Harness) =>
     if (found.started) return yield* new SessionAlreadyStarted({ sessionId })
     const provider = yield* installedProvider({ id: sessionId, harness })
     const options = yield* newSessionRunOptionsOf(found.projectPath, provider)
-    yield* store.setHarness(sessionId, harness, options)
+    // Under the session's lock: a first message sent while the harness answered has started it.
+    yield* (yield* SessionRuns).close(
+      sessionId,
+      Effect.gen(function* () {
+        const current = yield* store.findById(sessionId)
+        if (!current) return yield* new SessionNotFound({ sessionId })
+        if (current.started) return yield* new SessionAlreadyStarted({ sessionId })
+        yield* store.setHarness(sessionId, harness, options)
+      }),
+    )
     yield* (yield* SessionFeed).publish(sessionId)
     return (yield* store.findById(sessionId)) ?? found
   })

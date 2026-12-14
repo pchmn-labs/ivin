@@ -26,15 +26,8 @@ export const HarnessCheck = Schema.Struct({
 })
 export type HarnessCheck = typeof HarnessCheck.Type
 
-// `runOptions`: null while the harness's program is not installed.
-export const HarnessInfo = Schema.Struct({
-  ...HarnessCheck.fields,
-  runOptions: Schema.NullOr(HarnessRunOptions),
-})
-export type HarnessInfo = typeof HarnessInfo.Type
-
 // `default`: the harness a new session takes in no project with its own default.
-export const Harnesses = Schema.Struct({ harnesses: Schema.Array(HarnessInfo), default: Harness })
+export const Harnesses = Schema.Struct({ harnesses: Schema.Array(HarnessCheck), default: Harness })
 export type Harnesses = typeof Harnesses.Type
 
 export const SkillInstall = Schema.Struct({
@@ -61,6 +54,12 @@ export const ServerRpcs = RpcGroup.make(
   Rpc.make("server.getVersion", { success: ServerVersion }),
   // Every harness the server runs, installed or not, each looked up on the PATH again.
   Rpc.make("server.listHarnesses", { success: Harnesses }),
+  // Apart from the list, so a slow harness does not hold up the others' menus. Null when the
+  // harness is not installed or not run by this server.
+  Rpc.make("server.getRunOptions", {
+    payload: { harness: Harness },
+    success: Schema.NullOr(HarnessRunOptions),
+  }),
   Rpc.make("server.doctor", { success: Diagnosis }),
   // The default harness, or else the first one installed; looked up on the PATH again at each call.
   Rpc.make("server.checkHarness", { success: HarnessCheck }),

@@ -24,17 +24,21 @@ export const projectDefaultsOf = Atom.family((path: string) =>
   ),
 )
 
-export const setProjectDefaultsAtom = serverRuntime.fn<{
-  readonly path: string
-  readonly defaults: ProjectDefaults
-}>()(
-  Effect.fnUntraced(function* ({ path, defaults }) {
-    const client = yield* ServerClient
-    const before = yield* Atom.get(chosenDefaultsOf(path))
-    yield* Atom.set(chosenDefaultsOf(path), defaults)
-    const saved = yield* client["project.setDefaults"]({ path, defaults }).pipe(
-      Effect.tapError(() => Atom.set(chosenDefaultsOf(path), before)),
-    )
-    yield* Atom.set(chosenDefaultsOf(path), saved)
-  }),
+// One per project, so a failure shows only on the project it belongs to.
+export const setProjectDefaultsOf = Atom.family((path: string) =>
+  serverRuntime.fn<ProjectDefaults>()(
+    Effect.fnUntraced(function* (defaults) {
+      const client = yield* ServerClient
+      yield* Atom.set(chosenDefaultsOf(path), defaults)
+      const saved = yield* client["project.setDefaults"]({ path, defaults }).pipe(
+        // Back to what the server holds: an earlier pick this one interrupted may not have reached it.
+        Effect.tapError(() =>
+          Atom.set(chosenDefaultsOf(path), null).pipe(
+            Effect.andThen(Atom.refresh(savedDefaultsOf(path))),
+          ),
+        ),
+      )
+      yield* Atom.set(chosenDefaultsOf(path), saved)
+    }),
+  ),
 )

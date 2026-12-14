@@ -28,7 +28,24 @@ export const newSessionRunOptions = (
     const value = defaults.map((set) => set[option]).find((value) => value !== null)
     return value != null && offers(offered, option, value) ? value : offered[option].default
   }
-  return { model: pick("model"), effort: pick("effort"), permissionMode: pick("permissionMode") }
+  const model = pick("model")
+  return {
+    model,
+    effort: usableEffort(offered, model, pick("effort")),
+    permissionMode: pick("permissionMode"),
+  }
+}
+
+// Defaults set apart can pair a model with an effort it does not take: the closest lower one it takes.
+const usableEffort = (offered: HarnessRunOptions, model: string, effort: string) => {
+  const usable = offered.model.values.find((offer) => offer.value === model)?.efforts
+  if (usable === undefined || usable.length === 0 || usable.includes(effort)) return effort
+  const levels = offered.effort.values.map((offer) => offer.value)
+  const lower = levels
+    .slice(0, levels.indexOf(effort))
+    .reverse()
+    .find((level) => usable.includes(level))
+  return lower ?? levels.find((level) => usable.includes(level)) ?? effort
 }
 
 export const newSessionHarness = (

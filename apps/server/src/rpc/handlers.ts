@@ -95,6 +95,7 @@ import { layerSqliteOnboardingStore } from "../modules/onboarding/adapters/sqlit
 import { finishOnboarding } from "../modules/onboarding/usecases/finish-onboarding.ts"
 import { getOnboarding } from "../modules/onboarding/usecases/get-onboarding.ts"
 import { listHarnesses } from "../modules/server/usecases/list-harnesses.ts"
+import { getRunOptions } from "../modules/server/usecases/get-run-options.ts"
 import { getVersion } from "../modules/server/usecases/get-version.ts"
 import { getHomeFolder } from "../modules/server/usecases/get-home-folder.ts"
 import { layerSqliteSessionStore } from "../modules/session/adapters/sqlite-session-store.ts"
@@ -267,6 +268,7 @@ export const handlers = Rpcs.toLayer(
     Rpcs.of({
       "server.getVersion": () => getVersion,
       "server.listHarnesses": () => listHarnesses,
+      "server.getRunOptions": ({ harness }) => getRunOptions(harness),
       "server.getHomeFolder": () => getHomeFolder,
       "server.doctor": () => doctor,
       "server.checkHarness": () => checkHarness,

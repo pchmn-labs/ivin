@@ -23,6 +23,9 @@ test("an invalid setting is named by its key and the type it takes", () => {
   ).toBe(
     "agents.stopWhenIdleMinutes in ~/.ivin/settings.json takes a whole number of minutes, 0 or more.",
   )
+  expect(settingsProblemMessage({ reason: "invalidSetting", setting: "claude.model" })).toBe(
+    "claude.model in ~/.ivin/settings.json takes a string, or null.",
+  )
   expect(settingsProblemMessage({ reason: "invalidSetting", setting: "tabs" })).toBe(
     "tabs in ~/.ivin/settings.json takes an object of settings.",
   )

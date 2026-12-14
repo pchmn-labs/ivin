@@ -1,9 +1,11 @@
 import { Effect } from "effect"
 import type { Harness } from "@ivin/contracts/harness"
+import type { Session } from "@ivin/contracts/session"
+import { optimistic } from "@ivin/state/optimistic"
 import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
 import { sessionsOf } from "./list-sessions.ts"
 
-// Not optimistic: the server also resets the run options to the new harness's defaults.
+// Only the harness is optimistic: the server picks the run options, until then shown as they were.
 export const setHarnessAtom = serverRuntime.fn<{
   readonly projectPath: string
   readonly sessionId: string
@@ -11,9 +13,13 @@ export const setHarnessAtom = serverRuntime.fn<{
 }>()(
   Effect.fnUntraced(function* ({ projectPath, sessionId, harness }) {
     const client = yield* ServerClient
-    const session = yield* client["session.setHarness"]({ sessionId, harness })
-    yield* sessionsOf(projectPath).upsert([session])
-    return session
+    const sessions = sessionsOf(projectPath)
+    const before = yield* sessions.get(sessionId)
+    return yield* optimistic<Session>({
+      apply: before ? sessions.upsert([{ ...before, harness }]) : Effect.void,
+      rollback: before ? sessions.upsert([before]) : Effect.void,
+      reconcile: (session) => sessions.upsert([session]),
+    })(client["session.setHarness"]({ sessionId, harness }))
   }),
   { concurrent: true },
 )

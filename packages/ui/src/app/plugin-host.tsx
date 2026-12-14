@@ -71,7 +71,11 @@ import {
   setRunOptionsFailure,
   setHarnessFailure,
 } from "../modules/session/rules/failure-message.ts"
-import { listHarnessesAtom, offeredRunOptions } from "../modules/server/atoms/list-harnesses.ts"
+import {
+  isInstalled,
+  listHarnessesAtom,
+  runOptionsOf,
+} from "../modules/server/atoms/list-harnesses.ts"
 import { agentCommandsOf } from "../modules/session/atoms/list-agent-commands.ts"
 import { agentCommandsFailure } from "../modules/session/rules/agent-commands.ts"
 import { HARNESSES } from "../modules/session/rules/harnesses.ts"
@@ -432,16 +436,20 @@ const host: UiHost = {
   },
   useOfferedRunOptions: (sessionId) => {
     const harness = useOpenSession(sessionId)?.harness
-    const harnesses = AsyncResult.getOrElse(useAtomValue(listHarnessesAtom), () => null)
-    return harness === undefined ? null : offeredRunOptions(harnesses, harness)
+    // Any harness while the session loads: the hook must read an atom on every render.
+    const offered = AsyncResult.getOrElse(
+      useAtomValue(runOptionsOf(harness ?? "claude")),
+      () => null,
+    )
+    return harness === undefined ? null : offered
   },
   useHarnesses: () => {
     const list = AsyncResult.getOrElse(useAtomValue(listHarnessesAtom), () => null)
     return useMemo(
       () =>
-        (list?.harnesses ?? []).map(({ id, runOptions }) => ({
-          harness: id,
-          installed: runOptions !== null,
+        (list?.harnesses ?? []).map((check) => ({
+          harness: check.id,
+          installed: isInstalled(check),
         })),
       [list],
     )

@@ -2,6 +2,7 @@ import { expect, test } from "vitest"
 import {
   firstTurnOutcome,
   newSessionHarness,
+  newSessionRunOptions,
   runOptionChanges,
   sameRunOptions,
   unofferedChange,
@@ -94,4 +95,29 @@ test("a value the harness no longer offers is not refused while it is left uncha
   const current = { model: "retired", effort: "low", permissionMode: "ask" }
   const changes = runOptionChanges(current, { model: "retired", effort: "high" }, offered)
   expect(unofferedChange(changes, offered)).toBeUndefined()
+})
+
+test("a new session's effort moves down to one its default model takes, when defaults set apart disagree", () => {
+  const withEfforts = {
+    ...offered,
+    model: {
+      values: [
+        { ...offer("a"), efforts: ["low", "high"], older: false },
+        { ...offer("b"), efforts: ["low"], older: false },
+      ],
+      default: "a",
+    },
+  }
+  const unset = { model: null, effort: null, permissionMode: null }
+  expect(
+    newSessionRunOptions(withEfforts, [
+      { ...unset, model: "b" },
+      { ...unset, effort: "high" },
+    ]),
+  ).toEqual({ model: "b", effort: "low", permissionMode: "ask" })
+  expect(newSessionRunOptions(withEfforts, [{ ...unset, effort: "high" }])).toEqual({
+    model: "a",
+    effort: "high",
+    permissionMode: "ask",
+  })
 })
