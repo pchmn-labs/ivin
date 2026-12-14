@@ -109,11 +109,11 @@ export const sendMessageAtom = serverRuntime
           }
 
       yield* Atom.set(sendFailureOf(sessionId), null)
-      yield* Atom.update(draftOf(sessionId), (current) =>
-        current.text === text ? emptyDraft : current,
-      )
-      // The message may come back on Escape; it is then the user's draft, not a recalled one.
-      yield* Atom.set(recallOf(sessionId), null)
+      if ((yield* Atom.get(draftOf(sessionId))).text === text) {
+        yield* Atom.set(draftOf(sessionId), emptyDraft)
+        // The message may come back on Escape; it is then the user's draft, not a recalled one.
+        yield* Atom.set(recallOf(sessionId), null)
+      }
       // Each send records its own failure: a result shared between sends would blame the wrong one.
       yield* optimistic<Session>(update)(
         client["session.sendMessage"]({
