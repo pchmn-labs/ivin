@@ -35,7 +35,7 @@ const workingFolderLabel = (item: WorkingFolderItem) => {
   if (item.cause === "branch_picker") return "Switched to"
   if (item.cause === "new_conversation") return "Continued in a new agent conversation on"
   if (item.cause === "new_conversation_without_history")
-    return "Started a new agent conversation on"
+    return "Started a new agent conversation, without the earlier messages, on"
   if (item.cause === "pick" && !item.inWorktree) return "Moved to the checkout on"
   return item.inWorktree ? "Moved to the worktree on" : "Back in the checkout on"
 }
