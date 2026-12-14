@@ -36,6 +36,8 @@ export class TabStore extends Context.Service<
       workingFolder: string,
     ) => Effect.Effect<void>
     readonly removeSubView: (sessionId: string, subView: SubView) => Effect.Effect<void>
+    // `keys` are `subViewKey`s, the session's sub-views in their new order.
+    readonly setSubViewOrder: (sessionId: string, keys: readonly string[]) => Effect.Effect<void>
     readonly selectSubView: (sessionId: string, subView: SubView | null) => Effect.Effect<void>
     readonly layoutOf: (sessionId: string) => Effect.Effect<TabLayout>
     readonly setLayout: (sessionId: string, layout: TabLayout) => Effect.Effect<void>

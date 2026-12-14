@@ -1,4 +1,4 @@
-import { canonicalJson, tabKey, type SessionTab, type Tab } from "@ivin/contracts/tab"
+import { canonicalJson, subViewKey, tabKey, type SessionTab, type Tab } from "@ivin/contracts/tab"
 import { Effect, Layer } from "effect"
 import { Database } from "../../../shared/adapters/database.ts"
 import type { TabRef } from "../rules/tab-refs.ts"
@@ -181,6 +181,25 @@ export const layerSqliteTabStore = Layer.effect(TabStore)(
             subView.view,
             canonicalJson(subView.params),
           )
+        }),
+      setSubViewOrder: (sessionId, keys) =>
+        Effect.sync(() => {
+          const update = db.prepare(
+            "UPDATE sub_views SET position = ? WHERE session_id = ? AND view = ? AND params = ?",
+          )
+          const stored = db
+            .prepare("SELECT view, params FROM sub_views WHERE session_id = ?")
+            .all(sessionId) as unknown as Pick<SubViewRow, "view" | "params">[]
+          const byKey = new Map(
+            stored.map((row) => [
+              subViewKey({ view: row.view, params: JSON.parse(row.params) }),
+              row,
+            ]),
+          )
+          keys.forEach((key, position) => {
+            const row = byKey.get(key)
+            if (row !== undefined) update.run(position, sessionId, row.view, row.params)
+          })
         }),
       selectSubView: (sessionId, subView) =>
         Effect.sync(() => {

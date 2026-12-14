@@ -139,6 +139,7 @@ import { openTab } from "../modules/tab/usecases/open-tab.ts"
 import { openPage } from "../modules/tab/usecases/open-page.ts"
 import { closePage } from "../modules/tab/usecases/close-page.ts"
 import { reorderTabs } from "../modules/tab/usecases/reorder-tabs.ts"
+import { reorderSubViews } from "../modules/tab/usecases/reorder-sub-views.ts"
 import { selectSessionTab } from "../modules/tab/usecases/select-session-tab.ts"
 import { setFullWidth } from "../modules/tab/usecases/set-full-width.ts"
 import { layerSqliteTranscriptStore } from "../modules/transcript/adapters/sqlite-transcript-store.ts"
@@ -320,6 +321,7 @@ export const handlers = Rpcs.toLayer(
       "tab.listSubViews": ({ sessionId }) => listSubViews(sessionId),
       "tab.openSubView": ({ sessionId, subView }) => openSubView(sessionId, subView),
       "tab.closeSubView": ({ sessionId, subView }) => closeSubView(sessionId, subView),
+      "tab.reorderSubViews": ({ sessionId, keys }) => reorderSubViews(sessionId, keys),
       "tab.setFullWidth": ({ sessionId, fullWidth }) => setFullWidth(sessionId, fullWidth),
       "tab.selectSessionTab": ({ sessionId }) => selectSessionTab(sessionId),
       "session.create": ({ projectPath }) => createSession(projectPath),

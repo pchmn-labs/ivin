@@ -119,6 +119,7 @@ import {
   withSessionTabSelected,
   withSubViewClosed,
   withSubViewOpen,
+  withSubViewsReordered,
 } from "../modules/tab/rules/sub-views.ts"
 import { isSubagentStep } from "../modules/transcript/rules/turns.ts"
 import { messageMarks } from "../modules/transcript/rules/message-marks.ts"
@@ -1861,6 +1862,18 @@ export const makeFakeServer = (
     "tab.closeSubView": ({ sessionId, subView }: { sessionId: string; subView: SubView }) =>
       withSession(sessionId, () => {
         const next = withSubViewClosed(subViewsOf(sessionId), subView)
+        subViews.set(sessionId, next)
+        return next
+      }),
+    "tab.reorderSubViews": ({
+      sessionId,
+      keys,
+    }: {
+      sessionId: string
+      keys: ReadonlyArray<string>
+    }) =>
+      withSession(sessionId, () => {
+        const next = withSubViewsReordered(subViewsOf(sessionId), keys)
         subViews.set(sessionId, next)
         return next
       }),

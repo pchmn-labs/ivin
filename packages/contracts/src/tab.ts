@@ -121,6 +121,12 @@ export const TabRpcs = RpcGroup.make(
     success: TabSubViews,
     error: SessionNotFound,
   }),
+  // `keys` are `subViewKey`s; sub-views missing from them keep their relative order after the named ones.
+  Rpc.make("tab.reorderSubViews", {
+    payload: { sessionId: Schema.String, keys: Schema.Array(Schema.String) },
+    success: TabSubViews,
+    error: SessionNotFound,
+  }),
   Rpc.make("tab.setFullWidth", {
     payload: { sessionId: Schema.String, fullWidth: Schema.Boolean },
     success: TabSubViews,

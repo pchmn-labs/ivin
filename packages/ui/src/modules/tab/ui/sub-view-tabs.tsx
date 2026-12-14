@@ -1,6 +1,8 @@
 import { useAtomSet } from "@effect/atom-react"
 import type { SubView } from "@ivin/contracts/tab"
 import { useState } from "react"
+import type { ReorderItem } from "@ivin/plugin-api/ui"
+import { useDragReorder } from "../../../core/components/drag-reorder/drag-reorder.ts"
 import { HarnessMark, type MarkName } from "../../../core/components/harness-mark/harness-mark.tsx"
 import { ContextMenu } from "../../../core/components/menu/menu.tsx"
 import { Tab, TabList } from "../../../core/components/tab/tab.tsx"
@@ -17,6 +19,8 @@ import { notify } from "../../../core/components/notification/notification-manag
 import { tabMenu, useMoveTo } from "../../view/hooks/use-move-to.ts"
 import { useViewLook } from "../../view/hooks/use-view-look.tsx"
 import { openSubViewAtom } from "../atoms/open-sub-view.ts"
+import { reorderSubViewsAtom } from "../atoms/reorder-sub-views.ts"
+import { moveTab } from "../rules/reorder.ts"
 import { closeScopeOf, type CloseScope } from "../rules/close-scope.ts"
 import {
   editedFileOf,
@@ -33,6 +37,7 @@ function SubViewTab({
   subView,
   selected,
   unsaved,
+  reorder,
   onOpen,
   onClose,
   onCloseMany,
@@ -42,6 +47,7 @@ function SubViewTab({
   subView: SubView
   selected: boolean
   unsaved: boolean
+  reorder: ReorderItem
   onOpen: () => void
   onClose: () => Promise<void>
   onCloseMany: (scope: CloseScope) => void
@@ -90,6 +96,7 @@ function SubViewTab({
   return (
     <ContextMenu items={tabMenu(moveTo, () => void onClose(), startRename, onCloseMany, fileItems)}>
       <Tab
+        {...reorder}
         look="row"
         selected={selected}
         icon={icon}
@@ -154,6 +161,14 @@ export function SubViewTabs({
   showSession: () => Promise<void>
 }) {
   const open = useAtomSet(openSubViewAtom)
+  const reorder = useAtomSet(reorderSubViewsAtom)
+  const keys = subViews.map(subViewKey)
+  const drag = useDragReorder({
+    axis: "x",
+    keys,
+    onMove: (moved, target, placement) =>
+      reorder({ sessionId, workingFolder, keys: moveTab(keys, moved, target, placement) }),
+  })
   return (
     <TabList aria-label="Open files">
       {fullWidth && (
@@ -172,12 +187,13 @@ export function SubViewTabs({
       <div className="iv-sub-view-card__scroll" role="presentation">
         {subViews.map((subView, index) => (
           <SubViewTab
-            key={subViewKey(subView)}
+            key={keys[index]}
             sessionId={sessionId}
             workingFolder={workingFolder}
             subView={subView}
             selected={!onSession && sameSubView(subView, selected)}
             unsaved={isUnsaved(subView)}
+            reorder={drag.item(keys[index]!)}
             onOpen={() => open({ sessionId, workingFolder, subView })}
             onClose={() => closeFile(subView)}
             onCloseMany={(scope) => void closeMany(closeScopeOf(subViews, scope, index))}
