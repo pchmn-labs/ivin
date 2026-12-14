@@ -1,5 +1,5 @@
-import { HarnessProvider } from "@ivin/harness"
 import { Effect } from "effect"
+import { sessionToolKind } from "./session-tool-kind.ts"
 import { ensureItems } from "./ensure-items.ts"
 import { TranscriptStore } from "./transcript-store.ts"
 
@@ -11,7 +11,7 @@ export const getItems = (
 ) =>
   Effect.gen(function* () {
     const store = yield* TranscriptStore
-    const { toolKind } = yield* HarnessProvider
+    const toolKind = yield* sessionToolKind(sessionId)
     yield* ensureItems(sessionId)
     const page = yield* store.itemsPage(sessionId, position, before, after)
     // The harness's tool table may have changed since the item was stored.

@@ -26,9 +26,9 @@ test("server.getHomeFolder answers with the home folder the server was started w
   })
 })
 
-test("server.getHarness answers with the harness of the server's provider and its run options", async () => {
-  expect(await withServer((client) => client["server.getHarness"]())).toEqual({
-    id: "scripted",
-    runOptions: scriptedRunOptions,
+test("server.listHarnesses answers with each harness the server runs, its run options and the default", async () => {
+  expect(await withServer((client) => client["server.listHarnesses"]())).toEqual({
+    harnesses: [{ id: "scripted", program: null, runOptions: scriptedRunOptions }],
+    default: "scripted",
   })
 })

@@ -1,5 +1,6 @@
 import type {
   BackgroundTask,
+  Harness,
   RelaunchFailure,
   RenamedBy,
   RunOptions,
@@ -29,13 +30,9 @@ export class SessionStore extends Context.Service<
     readonly setProviderSessionId: (id: string, providerSessionId: string) => Effect.Effect<void>
     readonly droppedTurn: (id: string) => Effect.Effect<string | null>
     readonly setDroppedTurn: (id: string, messageId: string | null) => Effect.Effect<void>
-    readonly setRunOptions: (
-      id: string,
-      options: RunOptions,
-      at: Session["lastActivityAt"],
-    ) => Effect.Effect<void>
-    // The options last set on any of the project's sessions, at creation or by a change.
-    readonly lastRunOptions: (projectPath: string) => Effect.Effect<RunOptions | null>
+    readonly setRunOptions: (id: string, options: RunOptions) => Effect.Effect<void>
+    // Forgets the agent conversation and the confirmed run options, which belong to the old harness.
+    readonly setHarness: (id: string, harness: Harness, options: RunOptions) => Effect.Effect<void>
     // The options of the last run whose first turn ended without an error.
     readonly confirmedRunOptions: (id: string) => Effect.Effect<RunOptions | null>
     readonly setConfirmedRunOptions: (id: string, options: RunOptions) => Effect.Effect<void>

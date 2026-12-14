@@ -105,10 +105,23 @@ export interface Settings {
     readonly stepLine: "onHover" | "always"
     readonly messageActions: "inline" | "floating"
   }
-  readonly agents: { readonly stopWhenIdleMinutes: number; readonly promptSuggestions: boolean }
+  readonly agents: {
+    readonly stopWhenIdleMinutes: number
+    readonly promptSuggestions: boolean
+    readonly defaultHarness: "claude" | "opencode"
+  }
+  readonly claude: RunDefaults
+  readonly opencode: RunDefaults
   readonly updates: { readonly automaticCheck: boolean; readonly beta: boolean }
   // Each plugin's own settings by plugin id, as its manifest declares them.
   readonly plugins: Readonly<Record<string, Readonly<Record<string, PluginSettingValue>>>>
+}
+
+// Null leaves the choice to the harness's own default.
+export interface RunDefaults {
+  readonly model: string | null
+  readonly effort: string | null
+  readonly permissionMode: string | null
 }
 
 export type PluginSettingValue =

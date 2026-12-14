@@ -86,11 +86,15 @@ import { selectProject } from "../modules/project/usecases/select-project.ts"
 import { getProjectIconImage } from "../modules/project/usecases/get-project-icon-image.ts"
 import { setProjectIcon } from "../modules/project/usecases/set-project-icon.ts"
 import { doctor } from "../modules/server/usecases/doctor.ts"
+import {
+  getProjectDefaults,
+  setProjectDefaults,
+} from "../modules/project/usecases/project-defaults.ts"
 import { checkHarness } from "../modules/server/usecases/check-harness.ts"
 import { layerSqliteOnboardingStore } from "../modules/onboarding/adapters/sqlite-onboarding-store.ts"
 import { finishOnboarding } from "../modules/onboarding/usecases/finish-onboarding.ts"
 import { getOnboarding } from "../modules/onboarding/usecases/get-onboarding.ts"
-import { getHarness } from "../modules/server/usecases/get-harness.ts"
+import { listHarnesses } from "../modules/server/usecases/list-harnesses.ts"
 import { getVersion } from "../modules/server/usecases/get-version.ts"
 import { getHomeFolder } from "../modules/server/usecases/get-home-folder.ts"
 import { layerSqliteSessionStore } from "../modules/session/adapters/sqlite-session-store.ts"
@@ -111,6 +115,7 @@ import { pickWorkingFolder } from "../modules/session/usecases/pick-working-fold
 import { renameSession } from "../modules/session/usecases/rename-session.ts"
 import { fastForward } from "../modules/session/usecases/fast-forward.ts"
 import { switchToDefaultBranch } from "../modules/session/usecases/switch-to-default-branch.ts"
+import { setHarness } from "../modules/session/usecases/set-harness.ts"
 import { setRunOptions } from "../modules/session/usecases/set-run-options.ts"
 import { sendMessage } from "../modules/session/usecases/send-message.ts"
 import { layerSessionFeed } from "../modules/session/usecases/session-feed.ts"
@@ -261,7 +266,7 @@ export const handlers = Rpcs.toLayer(
   logFailures(
     Rpcs.of({
       "server.getVersion": () => getVersion,
-      "server.getHarness": () => getHarness,
+      "server.listHarnesses": () => listHarnesses,
       "server.getHomeFolder": () => getHomeFolder,
       "server.doctor": () => doctor,
       "server.checkHarness": () => checkHarness,
@@ -312,6 +317,8 @@ export const handlers = Rpcs.toLayer(
       "project.list": () => listProjects,
       "project.setIcon": ({ path, change }) => setProjectIcon(path, change),
       "project.getIconImage": ({ path }) => getProjectIconImage(path),
+      "project.getDefaults": ({ path }) => getProjectDefaults(path),
+      "project.setDefaults": ({ path, defaults }) => setProjectDefaults(path, defaults),
       "tab.open": ({ sessionId, after }) => openTab(sessionId, after),
       "tab.close": ({ sessionId }) => closeTab(sessionId),
       "tab.reorder": ({ projectPath, keys }) => reorderTabs(projectPath, keys),
@@ -326,6 +333,7 @@ export const handlers = Rpcs.toLayer(
       "tab.selectSessionTab": ({ sessionId }) => selectSessionTab(sessionId),
       "session.create": ({ projectPath }) => createSession(projectPath),
       "session.setRunOptions": ({ sessionId, options }) => setRunOptions(sessionId, options),
+      "session.setHarness": ({ sessionId, harness }) => setHarness(sessionId, harness),
       "session.list": ({ projectPath }) => listSessions(projectPath),
       "session.listArchived": ({ projectPath }) => listArchivedSessions(projectPath),
       "session.archive": ({ sessionId }) => archiveSession(sessionId),

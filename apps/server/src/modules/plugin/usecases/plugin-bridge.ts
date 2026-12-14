@@ -1,3 +1,4 @@
+import type { Harness } from "@ivin/contracts/harness"
 import { CommandNotFound, type CommandFailed } from "@ivin/contracts/plugin"
 import type { Session } from "@ivin/contracts/session"
 import type { Tab } from "@ivin/plugin-api/server"
@@ -38,7 +39,7 @@ export interface PluginBridgeService {
   readonly events: Queue.Dequeue<PluginEvent>
   readonly watch: (kind: WatchedKind, watched: boolean) => void
   readonly windowVisible: SubscriptionRef.SubscriptionRef<boolean>
-  readonly beforeSpawn: (sessionId: string) => Effect.Effect<SpawnOutcome>
+  readonly beforeSpawn: (sessionId: string, harness: Harness) => Effect.Effect<SpawnOutcome>
   readonly runCommand: (
     command: string,
     args: Schema.Json,
@@ -46,7 +47,7 @@ export interface PluginBridgeService {
   // Set by the run that owns the plugin host while it is up, null when it is down.
   readonly connect: (
     runner: {
-      readonly beforeSpawn: (sessionId: string) => Effect.Effect<SpawnOutcome>
+      readonly beforeSpawn: (sessionId: string, harness: Harness) => Effect.Effect<SpawnOutcome>
       readonly runCommand: (
         command: string,
         args: Schema.Json,
@@ -106,9 +107,11 @@ export const layerPluginBridge = Layer.effect(PluginBridge)(
       events,
       watch: (kind, isWatched) => void (isWatched ? watched.add(kind) : watched.delete(kind)),
       windowVisible,
-      beforeSpawn: (sessionId) =>
+      beforeSpawn: (sessionId, harness) =>
         Effect.suspend(() =>
-          runner === null ? Effect.succeed(NO_SPAWN_CHANGE) : runner.beforeSpawn(sessionId),
+          runner === null
+            ? Effect.succeed(NO_SPAWN_CHANGE)
+            : runner.beforeSpawn(sessionId, harness),
         ),
       runCommand: (command, args) =>
         Effect.suspend(() =>

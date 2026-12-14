@@ -1,7 +1,7 @@
 import { expect, test } from "vitest"
 import {
   firstTurnOutcome,
-  newSessionRunOptions,
+  newSessionHarness,
   runOptionChanges,
   sameRunOptions,
   unofferedChange,
@@ -18,18 +18,13 @@ const offered = {
   permissionMode: { values: [offer("ask"), offer("auto")], default: "ask" },
 }
 
-test("a new session takes the harness's defaults when its project has no last options", () => {
-  expect(newSessionRunOptions(offered, null)).toEqual({
-    model: "a",
-    effort: "low",
-    permissionMode: "ask",
-  })
-})
-
-test("a new session takes each last value the harness still offers", () => {
-  expect(
-    newSessionRunOptions(offered, { model: "gone", effort: "high", permissionMode: "auto" }),
-  ).toEqual({ model: "a", effort: "high", permissionMode: "auto" })
+test("a new session's harness is the preferred one when installed, else the first installed", () => {
+  expect(newSessionHarness(["claude", "opencode"], ["claude", "opencode"], "opencode")).toBe(
+    "opencode",
+  )
+  expect(newSessionHarness(["claude", "opencode"], ["opencode"], "claude")).toBe("opencode")
+  expect(newSessionHarness(["claude", "opencode"], [], "opencode")).toBe("opencode")
+  expect(newSessionHarness(["scripted"], [], "claude")).toBe("scripted")
 })
 
 test("a change lists only the options whose value differs, in a fixed order, with their names", () => {

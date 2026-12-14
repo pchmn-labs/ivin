@@ -11,6 +11,7 @@ export {
   type ToolUse,
   type UserMessage,
 } from "./shared/harness-provider.ts"
+export { Harnesses, harnessesOf, layerHarnesses, type Provider } from "./shared/harnesses.ts"
 export {
   demoAgentCommands,
   demoAnswer,

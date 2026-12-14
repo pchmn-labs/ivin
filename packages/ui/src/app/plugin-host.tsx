@@ -69,7 +69,7 @@ import {
   answerQuestionFailure,
   setRunOptionsFailure,
 } from "../modules/session/rules/failure-message.ts"
-import { getHarnessAtom } from "../modules/server/atoms/get-harness.ts"
+import { listHarnessesAtom, offeredRunOptions } from "../modules/server/atoms/list-harnesses.ts"
 import { agentCommandsOf } from "../modules/session/atoms/list-agent-commands.ts"
 import { agentCommandsFailure } from "../modules/session/rules/agent-commands.ts"
 import { HARNESSES } from "../modules/session/rules/harnesses.ts"
@@ -430,8 +430,8 @@ const host: UiHost = {
   },
   useOfferedRunOptions: (sessionId) => {
     const harness = useOpenSession(sessionId)?.harness
-    const server = AsyncResult.getOrElse(useAtomValue(getHarnessAtom), () => null)
-    return harness !== undefined && server?.id === harness ? server.runOptions : null
+    const harnesses = AsyncResult.getOrElse(useAtomValue(listHarnessesAtom), () => null)
+    return harness === undefined ? null : offeredRunOptions(harnesses, harness)
   },
   useSetRunOptions: (sessionId) => {
     const projectPath = useSessionProjectPath(sessionId)

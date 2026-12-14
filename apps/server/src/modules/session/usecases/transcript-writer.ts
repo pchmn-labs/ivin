@@ -1,6 +1,6 @@
 import type { Session } from "@ivin/contracts/session"
 import type { HarnessDelta, HarnessEvent } from "@ivin/contracts/transcript"
-import { HarnessProvider, type HarnessError, type RequestAnswer } from "@ivin/harness"
+import type { HarnessError, RequestAnswer } from "@ivin/harness"
 import { DateTime, Effect, Semaphore } from "effect"
 import { PluginBridge, type PluginEvent } from "../../plugin/usecases/plugin-bridge.ts"
 import { guarded, logError } from "../../log/usecases/log-error.ts"
@@ -16,6 +16,7 @@ import {
   type StreamedBlock,
 } from "../../transcript/rules/streamed-block.ts"
 import { ensureItems } from "../../transcript/usecases/ensure-items.ts"
+import { sessionToolKind } from "../../transcript/usecases/session-tool-kind.ts"
 import { ItemFeed } from "../../transcript/usecases/item-feed.ts"
 import { TranscriptStore } from "../../transcript/usecases/transcript-store.ts"
 import { SessionFeed } from "./session-feed.ts"
@@ -26,7 +27,7 @@ export type TranscriptWriter = Effect.Success<ReturnType<typeof openTranscriptWr
 
 export const openTranscriptWriter = (session: Session) =>
   Effect.gen(function* () {
-    const provider = yield* HarnessProvider
+    const toolKind = yield* sessionToolKind(session.id)
     const transcript = yield* TranscriptStore
     const feed = yield* ItemFeed
     const sessionFeed = yield* SessionFeed
@@ -61,7 +62,7 @@ export const openTranscriptWriter = (session: Session) =>
           sequence,
           at,
         }
-        const next = applyEvent(itemState, stored, provider.toolKind)
+        const next = applyEvent(itemState, stored, toolKind)
         yield* transcript.append(
           stored,
           {

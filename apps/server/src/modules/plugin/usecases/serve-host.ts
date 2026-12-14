@@ -1,3 +1,4 @@
+import type { Harness } from "@ivin/contracts/harness"
 import { AnnotationTarget } from "@ivin/contracts/annotation"
 import { CommandFailed, CommandNotFound, type HostCall } from "@ivin/contracts/plugin"
 import { Cause, Duration, Effect, Option, Queue, Schema, Stream } from "effect"
@@ -118,12 +119,12 @@ export const serveHost = (
         )
       })
 
-    const beforeSpawn = (sessionId: string) =>
+    const beforeSpawn = (sessionId: string, harness: Harness) =>
       Effect.gen(function* () {
         let env: Record<string, string> = {}
         const warnings: string[] = []
         for (const id of subscribersOf("beforeSpawn")) {
-          const answer = yield* dispatch(id, "beforeSpawn", { sessionId }).pipe(
+          const answer = yield* dispatch(id, "beforeSpawn", { sessionId, harness }).pipe(
             Effect.timeoutOption(BEFORE_SPAWN_LIMIT),
             Effect.map(
               Option.match({

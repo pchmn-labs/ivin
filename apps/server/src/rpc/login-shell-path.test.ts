@@ -1,6 +1,6 @@
 import { ProjectIconFolder } from "../modules/project/usecases/project-icon-files.ts"
 import { Rpcs } from "@ivin/contracts/rpcs"
-import { layerScripted } from "@ivin/harness"
+import { layerHarnesses, layerScripted } from "@ivin/harness"
 import { Deferred, Effect, Fiber, Layer } from "effect"
 import { RpcTest } from "effect/rpc"
 import { execFileSync } from "node:child_process"
@@ -59,9 +59,11 @@ const withServer = <A, E>(
             }),
           ),
           Layer.provide(
-            layerHarnessAfterLoginShellPath(
-              layerScripted([[{ type: "status", status: "idle", raw: null }]]),
-            ),
+            layerHarnesses([
+              layerHarnessAfterLoginShellPath(
+                layerScripted([[{ type: "status", status: "idle", raw: null }]]),
+              ),
+            ]),
           ),
           Layer.provide(loginShellPath),
         ),

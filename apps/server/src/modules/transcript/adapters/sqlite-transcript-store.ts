@@ -1,3 +1,4 @@
+import type { Harness } from "@ivin/contracts/harness"
 import {
   TranscriptEvent,
   TranscriptItem,
@@ -171,6 +172,13 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
               )
           }),
         ),
+      harnessOf: (sessionId) =>
+        Effect.sync(() => {
+          const row = db.prepare("SELECT harness FROM sessions WHERE id = ?").get(sessionId) as
+            | { harness: Harness }
+            | undefined
+          return row?.harness ?? null
+        }),
       lastSequence: (sessionId) =>
         Effect.sync(() => {
           const row = db

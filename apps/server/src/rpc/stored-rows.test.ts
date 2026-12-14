@@ -14,7 +14,6 @@ const insertSession = (db: DatabaseSync, id: string, stored: Record<string, stri
     model: "m",
     effort: "e",
     permission_mode: "p",
-    run_options_at: 1,
     status: "idle",
     status_changed_at: 1,
     created_at: 1,

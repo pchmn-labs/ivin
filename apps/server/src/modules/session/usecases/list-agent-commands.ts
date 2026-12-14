@@ -1,5 +1,5 @@
 import { AgentCommandsNotListed, SessionNotFound } from "@ivin/contracts/session"
-import { HarnessProvider } from "@ivin/harness"
+import { Harnesses } from "@ivin/harness"
 import { Effect } from "effect"
 import { extraDirectoriesOf } from "./extra-directories.ts"
 import { logError } from "../../log/usecases/log-error.ts"
@@ -24,9 +24,11 @@ export const listAgentCommands = (sessionId: string) =>
   Effect.gen(function* () {
     const session = yield* (yield* SessionStore).findById(sessionId)
     if (!session) return yield* new SessionNotFound({ sessionId })
-    const { id, listCommands } = yield* HarnessProvider
-    // A session kept from another harness has nothing this server can list.
-    if (listCommands === null || session.harness !== id) return null
+    const harnesses = yield* Harnesses
+    const provider = harnesses.of(session.harness)
+    const listCommands = provider?.listCommands ?? null
+    if (provider === null || listCommands === null || !(yield* harnesses.installed(provider)))
+      return null
     if (!(yield* sessionFolderTrusted(session)))
       return yield* new AgentCommandsNotListed({ sessionId })
     const { cwd, extraDirectories } = yield* listingFolders(session)

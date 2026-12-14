@@ -1,5 +1,5 @@
 import type { TranscriptItemChange } from "@ivin/contracts/transcript"
-import type { HarnessProvider } from "@ivin/harness"
+import type { Harnesses } from "@ivin/harness"
 import { Effect, Stream } from "effect"
 import { getItems } from "./get-items.ts"
 import { ItemFeed } from "./item-feed.ts"
@@ -24,7 +24,7 @@ export const watchItems = (sessionId: string, before: number) =>
   Stream.unwrap(
     Effect.gen(function* () {
       const current = currentItems(sessionId, before)
-      const context = yield* Effect.context<HarnessProvider | TranscriptStore>()
+      const context = yield* Effect.context<Harnesses | TranscriptStore>()
       const changes = yield* (yield* ItemFeed).watch(sessionId, Effect.provide(current, context))
       return Stream.fromIterable(yield* currentItems(sessionId, before)).pipe(
         Stream.concat(

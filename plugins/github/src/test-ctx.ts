@@ -55,7 +55,10 @@ export const fakeCtx = (start: Start = {}) => {
   const changed: Array<(session: Session, previous: Session) => void> = []
   const transcript: Array<(session: Session, event: TranscriptEvent) => void> = []
   const spawns: Array<
-    (spawn: { sessionId: string }) => SpawnPatch | Promise<SpawnPatch | void> | void
+    (spawn: {
+      sessionId: string
+      harness: "claude"
+    }) => SpawnPatch | Promise<SpawnPatch | void> | void
   > = []
   const commands = new Map<string, (args: Json) => Json | Promise<Json | void> | void>()
   const polls = new Map<string, Poll>()
@@ -222,7 +225,7 @@ export const fakeCtx = (start: Start = {}) => {
     runCommand: async (id: string, args: Json = null) => commands.get(id)!(args),
     beforeSpawn: async (sessionId: string) => {
       const patches = await Promise.all(
-        spawns.map((handler) => Promise.resolve(handler({ sessionId }))),
+        spawns.map((handler) => Promise.resolve(handler({ sessionId, harness: "claude" }))),
       )
       return patches.find((patch): patch is SpawnPatch => patch !== undefined)
     },

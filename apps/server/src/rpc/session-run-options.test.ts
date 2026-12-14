@@ -32,31 +32,6 @@ const untilSaid = (client: Client, sessionId: string, text: string) =>
 const untilIdle = (client: Client, sessionId: string) =>
   until(sessionOf(client, sessionId), (session) => session?.status === "idle")
 
-test("a new session takes the harness's defaults, then the project's last run options", async () => {
-  const sessions = await withServer(newDatabase(), [], (client) =>
-    Effect.gen(function* () {
-      const first = yield* client["session.create"]({ projectPath: "/p" })
-      yield* client["session.setRunOptions"]({
-        sessionId: first.id,
-        options: { model: "scripted-large", permissionMode: "auto" },
-      })
-      return {
-        first,
-        sameProject: yield* client["session.create"]({ projectPath: "/p" }),
-        otherProject: yield* client["session.create"]({ projectPath: "/other" }),
-      }
-    }),
-  )
-
-  expect(sessions.first).toMatchObject(defaults)
-  expect(sessions.sameProject).toMatchObject({
-    model: "scripted-large",
-    effort: "low",
-    permissionMode: "auto",
-  })
-  expect(sessions.otherProject).toMatchObject(defaults)
-})
-
 test("a change while idle starts the next run with the new options and the stored provider session id", async () => {
   const starts: StartInput[] = []
   const closed: string[] = []

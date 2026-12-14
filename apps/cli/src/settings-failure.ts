@@ -17,6 +17,7 @@ const expectedText = ({ expected, allowed, items }: SettingValueInvalid) =>
           boolean: "true or false",
           number: "a number",
           wholeNumber: "a whole number, 0 or more",
+          stringOrNull: "a string, or null",
           string: "a string",
         }[expected]
 

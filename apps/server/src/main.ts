@@ -7,6 +7,7 @@ import {
   demoAgentCommands,
   demoShotScript,
   layerClaude,
+  layerHarnesses,
   layerOpenCode,
   layerScripted,
 } from "@ivin/harness"
@@ -139,8 +140,7 @@ const layerPluginHost =
 const socketPath = process.env["IVIN_SOCKET"]
 if (socketPath === undefined) fail("Missing IVIN_SOCKET, the path of the CLI socket")
 
-const harnessId = process.env["IVIN_HARNESS"] ?? "claude"
-const layerHarnesses = {
+const layerHarnessesById = {
   claude: layerClaude,
   opencode: layerOpenCode,
   scripted: layerScripted(demoScript, { cycle: true }),
@@ -152,16 +152,22 @@ const layerHarnesses = {
     listCommands: () => Effect.succeed(demoAgentCommands),
   }),
 } as const
-if (!(harnessId in layerHarnesses)) {
+// Tests and screenshots name one harness, and the server then runs that one alone.
+const harnessId = process.env["IVIN_HARNESS"]
+if (harnessId !== undefined && !(harnessId in layerHarnessesById)) {
   fail(
-    `Unknown IVIN_HARNESS "${harnessId}": expected ${Object.keys(layerHarnesses)
+    `Unknown IVIN_HARNESS "${harnessId}": expected ${Object.keys(layerHarnessesById)
       .map((id) => `"${id}"`)
       .join(" or ")}.`,
   )
 }
-const layerHarness = layerHarnesses[harnessId as keyof typeof layerHarnesses]
+const harnessLayers =
+  harnessId === undefined
+    ? [layerClaude, layerOpenCode]
+    : [layerHarnessesById[harnessId as keyof typeof layerHarnessesById]]
 // The harnesses that run a program the user installed, found on their login shell's PATH.
-const onLoginShellPath = harnessId === "claude" || harnessId === "opencode"
+const onLoginShellPath =
+  harnessId === undefined || harnessId === "claude" || harnessId === "opencode"
 
 const adoptLoginShellPath = Effect.gen(function* () {
   const shellFolders = yield* readLoginShellPath(loginShell, LOGIN_SHELL_TIMEOUT_MS)
@@ -201,7 +207,11 @@ const startup = Effect.gen(function* () {
           Layer.succeed(ImageFolder)({ path: imageFolder }),
           Layer.succeed(ProjectIconFolder)({ path: join(ivinHome, "project-icons") }),
           Layer.succeed(WorkingFolderRoot)({ path: join(ivinHome, "worktrees") }),
-          layerHarnessAfterLoginShellPath(layerHarness).pipe(Layer.provide(layerLoginShellPath)),
+          layerHarnesses(
+            harnessLayers.map((layer) =>
+              layerHarnessAfterLoginShellPath(layer).pipe(Layer.provide(layerLoginShellPath)),
+            ),
+          ),
           layerLoginShellPath,
           layerLogger,
           layerFsKeybindingsFile(ivinHome),

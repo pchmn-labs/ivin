@@ -18,10 +18,11 @@ const setting = (key: string, extra: Partial<PluginSetting> = {}): PluginSetting
 const keys = (sections: ReturnType<typeof settingsPageSections>, group: "app" | "plugins") =>
   sections.filter((section) => section.group === group).map(({ key }) => key)
 
-test("the app's eight sections come first, Keybindings after Views, then Installed, Trust and one entry per plugin with settings", () => {
+test("the app's nine sections come first, Keybindings after Views, then Installed, Trust and one entry per plugin with settings", () => {
   const sections = settingsPageSections([setting("a"), setting("b")], [])
   expect(keys(sections, "app")).toEqual([
     "sessions",
+    "harnesses",
     "appearance",
     "files",
     "views",

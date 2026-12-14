@@ -17,7 +17,7 @@ test("ivin doctor prints one passing line per check and exits 0 with a healthy a
     "✓ /home/.ivin/settings.json is valid or absent",
     "✓ /home/.ivin/keybindings.json is valid or absent",
     "✓ The scripted harness runs no program",
-    "✓ The scripted harness takes no skills",
+    "✓ No harness takes skills",
   ])
 })
 

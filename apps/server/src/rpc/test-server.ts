@@ -1,6 +1,11 @@
 import { ProjectIconFolder } from "../modules/project/usecases/project-icon-files.ts"
 import { Rpcs } from "@ivin/contracts/rpcs"
-import { layerScripted, type ScriptedElement } from "@ivin/harness"
+import {
+  type HarnessProvider,
+  layerHarnesses,
+  layerScripted,
+  type ScriptedElement,
+} from "@ivin/harness"
 import { Effect, Layer, type Scope } from "effect"
 import { RpcTest } from "effect/rpc"
 import { mkdtempSync } from "node:fs"
@@ -33,6 +38,8 @@ interface ServerOptions {
   readonly db?: DatabaseSync
   readonly turns?: readonly (readonly ScriptedElement[])[]
   readonly scripted?: Parameters<typeof layerScripted>[1]
+  // Replaces the one scripted harness `turns` and `scripted` describe.
+  readonly harnesses?: ReadonlyArray<Layer.Layer<HarnessProvider>>
   readonly settings?: ReadonlyArray<string | null>
   readonly keybindings?: ReadonlyArray<string | null>
   readonly imageFolder?: string
@@ -46,6 +53,7 @@ export const serverLayer = ({
   db = newDatabase(),
   turns = [],
   scripted,
+  harnesses,
   settings = [],
   keybindings = [],
   imageFolder = mkdtempSync(join(tmpdir(), "ivin-images-")),
@@ -62,7 +70,7 @@ export const serverLayer = ({
     Layer.provide(Layer.succeed(WorkingFolderRoot)({ path: workingFolderRoot })),
     Layer.provide(layerKeybindingsFileOf(keybindings)),
     Layer.provideMerge(layerSettingsFileOf(settings)),
-    Layer.provide(layerScripted(turns, scripted)),
+    Layer.provide(layerHarnesses(harnesses ?? [layerScripted(turns, scripted)])),
   )
 
 type ServerServices = Layer.Success<ReturnType<typeof serverLayer>>

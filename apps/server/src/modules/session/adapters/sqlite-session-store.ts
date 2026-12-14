@@ -129,9 +129,8 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
         Effect.sync(() => {
           db.prepare(
             `INSERT INTO sessions (id, project_path, working_folder, in_worktree, branch, title, harness, model,
-               effort, permission_mode, run_options_at, status, status_changed_at, created_at,
-               last_activity_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+               effort, permission_mode, status, status_changed_at, created_at, last_activity_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           ).run(
             session.id,
             session.projectPath,
@@ -143,7 +142,6 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
             session.model,
             session.effort,
             session.permissionMode,
-            DateTime.toEpochMillis(session.createdAt),
             session.status,
             DateTime.toEpochMillis(session.statusChangedAt),
             DateTime.toEpochMillis(session.createdAt),
@@ -227,26 +225,19 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
         Effect.sync(() => {
           db.prepare("UPDATE sessions SET dropped_turn = ? WHERE id = ?").run(messageId, id)
         }),
-      setRunOptions: (id, { model, effort, permissionMode }, at) =>
+      setRunOptions: (id, { model, effort, permissionMode }) =>
         Effect.sync(() => {
           db.prepare(
-            `UPDATE sessions SET model = ?, effort = ?, permission_mode = ?, run_options_at = ?
-             WHERE id = ?`,
-          ).run(model, effort, permissionMode, DateTime.toEpochMillis(at), id)
+            "UPDATE sessions SET model = ?, effort = ?, permission_mode = ? WHERE id = ?",
+          ).run(model, effort, permissionMode, id)
         }),
-      lastRunOptions: (projectPath) =>
+      setHarness: (id, harness, { model, effort, permissionMode }) =>
         Effect.sync(() => {
-          const row = db
-            .prepare(
-              `SELECT model, effort, permission_mode FROM sessions WHERE project_path = ?
-               ORDER BY run_options_at DESC, rowid DESC LIMIT 1`,
-            )
-            .get(projectPath) as
-            | { model: string; effort: string; permission_mode: string }
-            | undefined
-          return row
-            ? { model: row.model, effort: row.effort, permissionMode: row.permission_mode }
-            : null
+          db.prepare(
+            `UPDATE sessions SET harness = ?, model = ?, effort = ?, permission_mode = ?,
+               provider_session_id = NULL, confirmed_run_options = NULL, relaunch_failure = NULL
+             WHERE id = ?`,
+          ).run(harness, model, effort, permissionMode, id)
         }),
       confirmedRunOptions: (id) =>
         decoding((report) => {

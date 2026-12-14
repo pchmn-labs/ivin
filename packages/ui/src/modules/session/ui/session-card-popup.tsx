@@ -5,7 +5,7 @@ import type { Session } from "@ivin/plugin-api/ui"
 import { Slot } from "../../../app/slot-renderer.tsx"
 import { HarnessMark } from "../../../core/components/harness-mark/harness-mark.tsx"
 import { Icon } from "../../../core/components/icon/icon.tsx"
-import { getHarnessAtom } from "../../server/atoms/get-harness.ts"
+import { listHarnessesAtom, offeredRunOptions } from "../../server/atoms/list-harnesses.ts"
 import { openSessionsAtom } from "../atoms/open-sessions.ts"
 import { HARNESSES } from "../rules/harnesses.ts"
 import { homeRelative } from "../rules/home-relative.ts"
@@ -13,8 +13,8 @@ import { shownRunOptions } from "../rules/run-options.ts"
 import type { Place } from "./session-card.tsx"
 
 function Summary({ session }: { session: Session }) {
-  const harness = AsyncResult.getOrElse(useAtomValue(getHarnessAtom), () => null)
-  const offered = harness?.id === session.harness ? harness.runOptions : null
+  const harnesses = AsyncResult.getOrElse(useAtomValue(listHarnessesAtom), () => null)
+  const offered = offeredRunOptions(harnesses, session.harness)
   const folder = homeRelative(session.workingFolder)
   return (
     <div className="iv-session-card__summary">

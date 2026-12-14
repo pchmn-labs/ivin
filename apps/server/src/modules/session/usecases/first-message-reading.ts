@@ -1,5 +1,5 @@
 import type { Session } from "@ivin/contracts/session"
-import { HarnessProvider } from "@ivin/harness"
+import { Harnesses } from "@ivin/harness"
 import { Context, Effect, FiberSet, Layer } from "effect"
 import { addAnnotation } from "../../annotation/usecases/add-annotation.ts"
 import type { AnnotationFeed } from "../../annotation/usecases/annotation-feed.ts"
@@ -21,7 +21,7 @@ export class FirstMessageReading extends Context.Service<
 
 const readFirstMessage = (session: Session, text: string) =>
   Effect.gen(function* () {
-    const { completeText } = yield* HarnessProvider
+    const completeText = (yield* Harnesses).of(session.harness)?.completeText ?? null
     if (completeText === null) return
     const reading = readingOf(yield* completeText(firstMessagePrompt(text)), text)
     const store = yield* SessionStore
@@ -38,7 +38,7 @@ const readFirstMessage = (session: Session, text: string) =>
 export const layerFirstMessageReading = Layer.effect(FirstMessageReading)(
   Effect.gen(function* () {
     const context = yield* Effect.context<
-      HarnessProvider | SessionStore | SessionFeed | AnnotationStore | AnnotationFeed | ProjectStore
+      Harnesses | SessionStore | SessionFeed | AnnotationStore | AnnotationFeed | ProjectStore
     >()
     const fibers = yield* FiberSet.make()
     return {

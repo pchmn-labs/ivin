@@ -4,6 +4,7 @@ import type {
   TranscriptItem,
   TranscriptPage,
 } from "@ivin/contracts/transcript"
+import type { Harness } from "@ivin/contracts/harness"
 import { Context, type DateTime, type Effect } from "effect"
 import type { ItemState } from "../rules/derive-items.ts"
 
@@ -23,6 +24,8 @@ export class TranscriptStore extends Context.Service<
       // Written to the session's last activity in the same transaction.
       touchedAt: DateTime.Utc | null,
     ) => Effect.Effect<void>
+    // Null for a session that no longer exists.
+    readonly harnessOf: (sessionId: string) => Effect.Effect<Harness | null>
     readonly lastSequence: (sessionId: string) => Effect.Effect<number>
     // Returns the position the turn's items started at; null when the session holds no such message.
     readonly dropTurn: (sessionId: string, messageId: string) => Effect.Effect<number | null>

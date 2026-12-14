@@ -10,7 +10,7 @@ import {
 } from "@ivin/contracts/session"
 import type { HarnessEvent } from "@ivin/contracts/transcript"
 import {
-  type HarnessProvider,
+  type Harnesses,
   type ApprovalDecision,
   type QuestionAnswers,
   type RequestAnswer,
@@ -94,7 +94,7 @@ export const layerSessionRunsWith = (
   Layer.effect(SessionRuns)(
     Effect.gen(function* () {
       const context = yield* Effect.context<
-        | HarnessProvider
+        | Harnesses
         | SessionStore
         | SessionFeed
         | TranscriptStore

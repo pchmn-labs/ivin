@@ -1,5 +1,6 @@
 import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
+import { RunDefaults, UserHarness, noRunDefaults } from "./harness.ts"
 
 export const Settings = Schema.Struct({
   tabs: Schema.Struct({
@@ -20,7 +21,10 @@ export const Settings = Schema.Struct({
   agents: Schema.Struct({
     stopWhenIdleMinutes: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
     promptSuggestions: Schema.Boolean,
+    defaultHarness: UserHarness,
   }),
+  claude: RunDefaults,
+  opencode: RunDefaults,
   updates: Schema.Struct({ automaticCheck: Schema.Boolean, beta: Schema.Boolean }),
 })
 export type Settings = typeof Settings.Type
@@ -32,7 +36,9 @@ export const defaultSettings: Settings = {
   window: { layout: "plane" },
   sidebar: { layout: "strip" },
   transcript: { stepLine: "onHover", messageActions: "inline" },
-  agents: { stopWhenIdleMinutes: 10, promptSuggestions: true },
+  agents: { stopWhenIdleMinutes: 10, promptSuggestions: true, defaultHarness: "claude" },
+  claude: noRunDefaults,
+  opencode: noRunDefaults,
   updates: { automaticCheck: true, beta: false },
 }
 
@@ -52,6 +58,7 @@ export type SettingPath = {
 
 export const settingsSectionKeys = [
   "sessions",
+  "harnesses",
   "appearance",
   "files",
   "views",
@@ -129,6 +136,60 @@ export const settingSections: ReadonlyArray<SettingSection> = [
         label: "Remove a merged worktree when its tab closes",
         description:
           "Closing a session's tab deletes its worktree once the branch is merged and nothing in it is left uncommitted. Off, worktrees stay until you remove them.",
+      },
+    ],
+  },
+  {
+    key: "harnesses",
+    title: "Agents",
+    description:
+      "The agent a new session runs on, and the model, effort and permission mode it starts with.",
+    settings: [
+      {
+        path: "agents.defaultHarness",
+        label: "New sessions run on",
+        description:
+          "The agent a new session runs on, until you pick another before its first message. A project's own default wins over it. When this agent is not installed, a new session takes the first one that is.",
+        choices: choicesOf(Settings.fields.agents.fields.defaultHarness, {
+          claude: "Claude Code",
+          opencode: "OpenCode",
+        }),
+      },
+      {
+        path: "claude.model",
+        label: "Claude Code model",
+        description:
+          "The model a new Claude Code session starts with. A project's own default wins over it. Empty, or a model Claude Code no longer offers, takes Claude Code's own default.",
+      },
+      {
+        path: "claude.effort",
+        label: "Claude Code effort",
+        description:
+          "The effort a new Claude Code session starts with. A project's own default wins over it. Empty, or an effort Claude Code no longer offers, takes Claude Code's own default.",
+      },
+      {
+        path: "claude.permissionMode",
+        label: "Claude Code permission mode",
+        description:
+          "The permission mode a new Claude Code session starts with. A project's own default wins over it. Empty, or a mode Claude Code no longer offers, takes Claude Code's own default.",
+      },
+      {
+        path: "opencode.model",
+        label: "OpenCode model",
+        description:
+          "The model a new OpenCode session starts with. A project's own default wins over it. Empty, or a model OpenCode no longer offers, takes OpenCode's own default.",
+      },
+      {
+        path: "opencode.effort",
+        label: "OpenCode effort",
+        description:
+          "The effort a new OpenCode session starts with. A project's own default wins over it. Empty, or an effort OpenCode no longer offers, takes OpenCode's own default.",
+      },
+      {
+        path: "opencode.permissionMode",
+        label: "OpenCode permission mode",
+        description:
+          "The permission mode a new OpenCode session starts with. A project's own default wins over it. Empty, or a mode OpenCode no longer offers, takes OpenCode's own default.",
       },
     ],
   },
@@ -349,7 +410,15 @@ export class SettingValueInvalid extends Schema.TaggedError<SettingValueInvalid>
   "SettingValueInvalid",
   {
     path: Schema.String,
-    expected: Schema.Literals(["boolean", "number", "wholeNumber", "string", "oneOf", "list"]),
+    expected: Schema.Literals([
+      "boolean",
+      "number",
+      "wholeNumber",
+      "string",
+      "stringOrNull",
+      "oneOf",
+      "list",
+    ]),
     allowed: Schema.optional(Schema.Array(Schema.String)),
     items: Schema.optional(Schema.Array(PluginSettingField)),
   },

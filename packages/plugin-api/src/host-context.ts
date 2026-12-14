@@ -272,7 +272,7 @@ export interface UiHost {
     readonly failure: ActionError | null
   }
   // The models, efforts and permission modes the session's harness offers; null until the server
-  // answers, or when the session runs on another harness than the server's.
+  // answers, or while the harness's program is not installed.
   readonly useOfferedRunOptions: (sessionId: string) => HarnessRunOptions | null
   readonly useSetRunOptions: (
     sessionId: string,

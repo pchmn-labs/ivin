@@ -1,10 +1,9 @@
 import type { Session } from "@ivin/contracts/session"
-import { HarnessProvider } from "@ivin/harness"
 import { DateTime, Effect } from "effect"
 import { PluginBridge } from "../../plugin/usecases/plugin-bridge.ts"
-import { newSessionRunOptions } from "../rules/run-options.ts"
 import { isWorkspaceFile } from "../../project/rules/workspace-file.ts"
 import { Git } from "../../worktree/usecases/git.ts"
+import { newSessionProvider, newSessionRunOptionsOf } from "./session-harness.ts"
 import { SessionStore } from "./session-store.ts"
 
 export const defaultTitle = "New session"
@@ -13,7 +12,7 @@ export const createSession = (projectPath: string) =>
   Effect.gen(function* () {
     const store = yield* SessionStore
     const git = yield* Git
-    const { id: harness, runOptions } = yield* HarnessProvider
+    const provider = yield* newSessionProvider(projectPath)
     const now = yield* DateTime.now
     const workspace = isWorkspaceFile(projectPath)
     const session: Session = {
@@ -25,9 +24,9 @@ export const createSession = (projectPath: string) =>
       started: false,
       workingFolderDeleted: false,
       title: defaultTitle,
-      harness,
+      harness: provider.id,
       providerSessionId: null,
-      ...newSessionRunOptions(yield* runOptions, yield* store.lastRunOptions(projectPath)),
+      ...(yield* newSessionRunOptionsOf(projectPath, provider)),
       relaunchFailure: null,
       pendingMessages: [],
       unreadMessages: [],

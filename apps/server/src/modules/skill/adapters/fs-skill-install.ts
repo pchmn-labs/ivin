@@ -1,5 +1,5 @@
 import type { SkillInstall } from "@ivin/contracts/server"
-import { HarnessProvider } from "@ivin/harness"
+import { Harnesses } from "@ivin/harness"
 import { Effect, Layer } from "effect"
 import { createHash } from "node:crypto"
 import {
@@ -114,18 +114,20 @@ export const installSkill = (
 export const layerFsSkillInstallation = (source: string) =>
   Layer.effect(SkillInstallation)(
     Effect.gen(function* () {
-      const { skillsFolder } = yield* HarnessProvider
-      if (skillsFolder === null) return []
+      const { providers } = yield* Harnesses
+      const folders = new Set(providers.flatMap(({ skillsFolder }) => skillsFolder ?? []))
       const installs: SkillInstall[] = []
-      for (const entry of readdirSync(source, { withFileTypes: true })) {
-        if (!entry.isDirectory()) continue
-        const { cause, ...install } = installSkill(join(source, entry.name), skillsFolder)
-        if (install.status === "failed") {
-          yield* logError("skill install", cause)
-        } else {
-          yield* Effect.logInfo(`the ${install.name} skill at ${install.path}: ${install.status}`)
+      for (const skillsFolder of folders) {
+        for (const entry of readdirSync(source, { withFileTypes: true })) {
+          if (!entry.isDirectory()) continue
+          const { cause, ...install } = installSkill(join(source, entry.name), skillsFolder)
+          if (install.status === "failed") {
+            yield* logError("skill install", cause)
+          } else {
+            yield* Effect.logInfo(`the ${install.name} skill at ${install.path}: ${install.status}`)
+          }
+          installs.push(install)
         }
-        installs.push(install)
       }
       return installs
     }),

@@ -17,6 +17,7 @@ import {
   moveToNewWorktree,
   moveToWorkspaceStart,
 } from "./move-working-folder.ts"
+import { installedProvider } from "./session-harness.ts"
 import { SessionRuns } from "./session-runs.ts"
 import { SessionStore } from "./session-store.ts"
 
@@ -33,6 +34,7 @@ export const sendMessage = (
     const git = yield* Git
     const found = yield* store.findById(sessionId)
     if (!found) return yield* new SessionNotFound({ sessionId })
+    yield* installedProvider(found)
     if ((yield* checkWorkingFolder(found)).workingFolderDeleted) {
       return yield* new WorkingFolderDeleted({ sessionId })
     }

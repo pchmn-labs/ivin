@@ -94,8 +94,8 @@ test("an event and the session's activity time are written in one transaction", 
   Effect.runSync(runMigrations(db))
   db.prepare(
     `INSERT INTO sessions (id, project_path, working_folder, title, harness, model, effort,
-       permission_mode, run_options_at, status, status_changed_at, created_at, last_activity_at)
-     VALUES ('s1', '/p', '/p', 't', 'scripted', 'm', 'e', 'p', 1, 'idle', 1, 1, 1)`,
+       permission_mode, status, status_changed_at, created_at, last_activity_at)
+     VALUES ('s1', '/p', '/p', 't', 'scripted', 'm', 'e', 'p', 'idle', 1, 1, 1)`,
   ).run()
   const change = { item: null, openMessageId: null }
   const run = (id: string, sequence: number, touchedAt: DateTime.Utc | null) =>

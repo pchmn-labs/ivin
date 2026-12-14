@@ -1,5 +1,5 @@
 import { ProjectIconFolder } from "../modules/project/usecases/project-icon-files.ts"
-import { layerScripted } from "@ivin/harness"
+import { layerHarnesses, layerScripted } from "@ivin/harness"
 import { MessageChannel } from "node:worker_threads"
 import { Effect, Layer } from "effect"
 import { expect, test } from "vitest"
@@ -48,7 +48,7 @@ test("serves the rpc group over a message port", async () => {
           ),
           Layer.provide(layerKeybindingsFileOf([])),
           Layer.provide(layerSettingsFileOf([])),
-          Layer.provide(layerScripted([])),
+          Layer.provide(layerHarnesses([layerScripted([])])),
         ),
       )
       port2.postMessage(

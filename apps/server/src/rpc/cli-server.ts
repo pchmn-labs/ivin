@@ -1,6 +1,6 @@
 import { ProjectIconFolder } from "../modules/project/usecases/project-icon-files.ts"
 import type { SkillInstall } from "@ivin/contracts/server"
-import { layerScripted } from "@ivin/harness"
+import { layerHarnesses, layerScripted } from "@ivin/harness"
 import { Effect, Layer } from "effect"
 import { execFile, execFileSync } from "node:child_process"
 import { mkdtempSync } from "node:fs"
@@ -80,7 +80,7 @@ const layerCliServer = ({
           path: mkdtempSync(join(tmpdir(), "ivin-project-icons-")),
         }),
         Layer.succeed(WorkingFolderRoot)({ path: mkdtempSync(join(tmpdir(), "ivin-worktrees-")) }),
-        layerScripted([]),
+        layerHarnesses([layerScripted([])]),
         ivinHome === undefined ? layerSettingsFileOf([settings]) : layerFsSettingsFile(ivinHome),
         layerKeybindingsFileOf([keybindings]),
         Layer.succeed(SkillInstallation)(skills),
