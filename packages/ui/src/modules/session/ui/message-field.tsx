@@ -30,7 +30,7 @@ import { readImageFile } from "../adapters/read-image-file.ts"
 import { pathForFile } from "../adapters/path-for-file.ts"
 import { pickFiles } from "../adapters/pick-files.ts"
 import { dropSummary } from "../rules/drop-summary.ts"
-import { attachFilesAtom } from "../atoms/attach-files.ts"
+import { useAttachFiles } from "../hooks/use-attach-files.ts"
 import { type FileRefusal, fileRefusal, fileRefusalMessage } from "../rules/file-refusal.ts"
 import { type AttachedFile, attachedFileBlock } from "@ivin/contracts/attached-file"
 import { completionContributionsAtom } from "../../plugin/atoms/contributions.ts"
@@ -105,7 +105,7 @@ function MessageFieldWithSources({
 }: MessageFieldProps & { readonly sources: ReadonlyArray<CompletionSource> }) {
   const surface = useRef<HTMLDivElement>(null)
   const editor = useRef<MessageEditorHandle>(null)
-  const [dragging, setDragging] = useState(0)
+  const [dragging, setDragging] = useState(false)
   const [draggedTypes, setDraggedTypes] = useState<ReadonlyArray<string>>([])
   const [preview, setPreview] = useState<{ image: DraftImage; anchor: HTMLElement } | null>(null)
   const [agentCommandAnchor, setAgentCommandAnchor] = useState<CardAnchor | null>(null)
@@ -113,7 +113,7 @@ function MessageFieldWithSources({
   const [hotPaste, setHotPaste] = useState<number | null>(null)
   const openPastedText = useOpenPastedText(sessionId)
   const openViewer = useAtomSet(imageViewerAtom)
-  const attachFiles = useAtomSet(attachFilesAtom, { mode: "promise" })
+  const attachFiles = useAttachFiles()
   const openAttachedFile = useOpenAttachedFile(sessionId)
   const session = useAtomValue(openSessionsAtom).find((s) => s.id === sessionId)
   const harness = session && HARNESSES[session.harness]
@@ -325,26 +325,32 @@ function MessageFieldWithSources({
   useEffect(() => {
     const panel = surface.current?.closest<HTMLElement>(".iv-session-view") ?? surface.current
     if (!panel) return
+    // A code editor in the view sheet takes the files dropped on it into its text.
+    const inEditor = (node: EventTarget | null) =>
+      node instanceof Node &&
+      (node instanceof Element ? node : node.parentElement)?.closest(".cm-editor") != null
     const withFiles = (event: DragEvent) =>
-      event.dataTransfer !== null && carriesFiles(event.dataTransfer)
+      event.dataTransfer !== null && carriesFiles(event.dataTransfer) && !inEditor(event.target)
     const enter = (event: DragEvent) => {
       if (!withFiles(event)) return
-      setDragging((n) => n + 1)
+      setDragging(true)
       const items = [...event.dataTransfer!.items].filter((item) => item.kind === "file")
       setDraggedTypes(items.map((item) => item.type))
     }
+    // Left for outside the panel, not for a child: a counter drifts when the transcript removes a row mid-drag.
     const leave = (event: DragEvent) => {
-      if (withFiles(event)) setDragging((n) => Math.max(0, n - 1))
+      const to = event.relatedTarget
+      if (!(to instanceof Node) || !panel.contains(to) || inEditor(to)) setDragging(false)
     }
     const over = (event: DragEvent) => {
       if (withFiles(event)) event.preventDefault()
     }
-    const reset = () => setDragging(0)
+    const reset = () => setDragging(false)
     const drop = (event: DragEvent) => {
       // A native listener runs before React's: the field's own drop handles what lands on it.
       const onField =
         event.target instanceof Element && event.target.closest(".iv-message-editor__field")
-      if (!withFiles(event) || onField) return
+      if (!withFiles(event) || onField || event.defaultPrevented) return
       event.preventDefault()
       dropFiles([...event.dataTransfer!.files])
     }
@@ -404,10 +410,10 @@ function MessageFieldWithSources({
     <div
       ref={surface}
       className="iv-message-field"
-      data-dragging={dragging > 0 || undefined}
+      data-dragging={dragging || undefined}
       data-completion={open || undefined}
     >
-      {dragging > 0 && (
+      {dragging && (
         <div className="iv-drop-sheet" role="status">
           <Icon name="upload" size={14} />
           Drop to attach {dropSummary(draggedTypes)}

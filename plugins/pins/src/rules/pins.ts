@@ -63,6 +63,7 @@ export const partsOf = (pins: ReadonlyArray<Pin>, itemId: string) =>
 export const plainText = (text: string) =>
   text
     .replace(/<pasted-text[^>]*>[\s\S]*?<\/pasted-text>/g, "[Pasted text]")
+    .replace(/<attached-file[^>]*>(?:[^<\n]*[/\\])?([^<\n/\\]*)<\/attached-file>/g, "[$1]")
     .replace(/\[Image #\d+\]/g, "")
     .replace(/^#+\s+/gm, "")
     .replace(/\*\*|__|`/g, "")

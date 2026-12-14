@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 import type { Annotation } from "@ivin/plugin-api/ui"
-import { pinsInOrder, stepPin } from "./pins.ts"
+import { pinsInOrder, plainText, stepPin } from "./pins.ts"
 
 const annotation = (id: string, data: unknown, ns = "pins") =>
   ({ id, ns, kind: "pin", data }) as unknown as Annotation
@@ -32,4 +32,10 @@ test("stepping goes round from the pin jumped to last, and starts at an end", ()
   expect(stepPin(pins, "b", 1)?.id).toBe("a")
   expect(stepPin(pins, "a", -1)?.id).toBe("b")
   expect(stepPin([], undefined, 1)).toBeUndefined()
+})
+
+test("an attached file reads as its name in a pin's text", () => {
+  expect(
+    plainText('read <attached-file bytes="9">/data/files/s1/u/report.pdf</attached-file>'),
+  ).toBe("read [report.pdf]")
 })

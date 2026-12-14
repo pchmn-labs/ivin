@@ -55,6 +55,15 @@ test("an unread message's image that no marker names, or that could not be fetch
   expect(next.images.map((i) => i.number)).toEqual([1])
 })
 
+test("an attached file's path is kept as it is when its unread message's images are renumbered", () => {
+  const block = '<attached-file bytes="9">/data/files/s1/u/shot [Image #1].pdf</attached-file>'
+  const next = withUnreadMessages({ text: "", images: [] }, 4, [
+    { text: `${block} [Image #1]`, images: [fetched(1, "a")] },
+  ])
+
+  expect(next.text).toBe(`${block} [Image #5]`)
+})
+
 test("bytes become base64", () => {
   expect(bytesToBase64(new Uint8Array([104, 105]))).toBe("aGk=")
   expect(bytesToBase64(new Uint8Array(100_000)).length).toBe(133_336)
