@@ -153,15 +153,20 @@ const fromStreamEvent = (line: unknown): HarnessOutput[] => {
   return []
 }
 
+// Markdown would join its lines and drop their indentation.
+const asPlainText = (text: string): string =>
+  text.includes("\n") ? `\`\`\`\`text\n${text}\n\`\`\`\`` : text
+
 const fromAssistant = (line: unknown, parent: string | null): HarnessOutput[] => {
   const under = parent ? { parentToolCallId: parent } : {}
   const decoded = Schema.decodeUnknownSync(AssistantLine)(line)
   // A synthetic API error message; the closing result line reports it.
   if (decoded.error !== undefined) return []
   const requestUsage = decoded.message.usage
-  // A synthetic message's usage is zeros, not the context.
+  // claude writes a synthetic message itself, such as a local command's output; its usage is zeros.
+  const synthetic = decoded.message.model === "<synthetic>"
   const context: HarnessEvent[] =
-    parent || !requestUsage || decoded.message.model === "<synthetic>"
+    parent || !requestUsage || synthetic
       ? []
       : [
           {
@@ -177,7 +182,14 @@ const fromAssistant = (line: unknown, parent: string | null): HarnessOutput[] =>
     if (block.type === "text") {
       return block.text === ""
         ? []
-        : [{ type: "assistant_text", text: block.text, ...under, raw: block }]
+        : [
+            {
+              type: "assistant_text",
+              text: synthetic ? asPlainText(block.text) : block.text,
+              ...under,
+              raw: block,
+            },
+          ]
     }
     if (block.type === "thinking") {
       return block.thinking === ""
