@@ -30,6 +30,26 @@ export function MessageText({ sessionId, text, images }: MessageTextProps) {
   const files = parts.flatMap((part) => (part.type === "file" ? [part.file] : []))
   return (
     <>
+      {pastes.length > 0 && (
+        <div className="iv-message-pastes">
+          {pastes.map((pasted, at) => (
+            <PastedTile
+              key={at}
+              text={pasted}
+              hot={hotPaste === at}
+              onHot={(hot) => setHotPaste(hot ? at : null)}
+              onOpen={() => void openPastedText(pasted)}
+            />
+          ))}
+        </div>
+      )}
+      {files.length > 0 && (
+        <div className="iv-attached-files">
+          {files.map((file, at) => (
+            <AttachedFileChip key={at} file={file} onOpen={() => void openFile(file)} />
+          ))}
+        </div>
+      )}
       <p className="iv-message-text">
         {parts.map((part, index) => {
           if (part.type === "paste") {
@@ -66,26 +86,6 @@ export function MessageText({ sessionId, text, images }: MessageTextProps) {
           )
         })}
       </p>
-      {pastes.length > 0 && (
-        <div className="iv-message-pastes">
-          {pastes.map((pasted, at) => (
-            <PastedTile
-              key={at}
-              text={pasted}
-              hot={hotPaste === at}
-              onHot={(hot) => setHotPaste(hot ? at : null)}
-              onOpen={() => void openPastedText(pasted)}
-            />
-          ))}
-        </div>
-      )}
-      {files.length > 0 && (
-        <div className="iv-attached-files">
-          {files.map((file, at) => (
-            <AttachedFileChip key={at} file={file} onOpen={() => void openFile(file)} />
-          ))}
-        </div>
-      )}
     </>
   )
 }

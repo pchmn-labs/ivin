@@ -97,5 +97,5 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--iv-space-2);
-  margin-top: var(--iv-space-2);
+  margin-bottom: 10px;
 }

@@ -2,7 +2,8 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--iv-space-2);
-  margin-top: var(--iv-space-2);
+  /* Above a sent message's text, as its images are. */
+  margin-bottom: 10px;
 }
 
 .iv-attached-files--draft {
@@ -98,4 +99,10 @@
   .iv-file-chip {
     animation: none;
   }
+}
+
+/* First in the bubble, 12px from its top edge as images are. */
+.iv-attached-files:first-child,
+.iv-message-pastes:first-child {
+  margin-top: var(--iv-space-half);
 }
