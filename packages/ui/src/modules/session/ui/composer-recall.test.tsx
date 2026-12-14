@@ -86,6 +86,24 @@ test("in a draft of several lines, ↑ moves the caret up to the first line befo
   await expect.element(field().getByRole("img", { name: "Image #5" })).toBeVisible()
 })
 
+test("a recalled message comes with the caret at its end, and ↑ and ↓ walk the list from any line of it", async () => {
+  const server = await mount()
+  addSession(server, "s3")
+  server.seedItems("s3", [sent("s3", "m3", 3, "line one\nline two")])
+
+  await userEvent.keyboard("{ArrowUp}")
+  await expect.poll(text).toBe("line one\nline two")
+  await userEvent.keyboard("!")
+  expect(text()).toBe("line one\nline two!")
+
+  await userEvent.keyboard("{Backspace}{ArrowUp}")
+  await expect.element(field().getByRole("img", { name: "Image #5" })).toBeVisible()
+  await userEvent.keyboard("{ArrowDown}")
+  await expect.poll(text).toBe("line one\nline two")
+  await userEvent.keyboard("{ArrowDown}")
+  await expect.poll(text).toBe("")
+})
+
 test("a recalled message the user changes is their draft: ↓ keeps it, and ↑ starts again from the newest", async () => {
   await mount()
   await userEvent.keyboard("{ArrowUp}")

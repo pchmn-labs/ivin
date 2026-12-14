@@ -29,8 +29,6 @@ import { ImagePreview } from "../../transcript/ui/image-preview.tsx"
 import { readImageFile } from "../adapters/read-image-file.ts"
 import { completionContributionsAtom } from "../../plugin/atoms/contributions.ts"
 import { openSessionsAtom } from "../atoms/open-sessions.ts"
-import { recallOf } from "../atoms/recall-message.ts"
-import { isRecalled } from "../rules/recall.ts"
 import { useRepositoryFolders } from "../hooks/use-repository-folders.ts"
 import { chosenWordEnd, completionWord, pickedText, wordKey } from "../rules/completion-word.ts"
 import { base64Bytes, draftImages, draftPastes, nextImageNumber } from "../rules/draft.ts"
@@ -96,10 +94,6 @@ function MessageFieldWithSources({
   const harness = session && HARNESSES[session.harness]
   // The session list may not have loaded yet: a 0 limit would refuse every image.
   const maxImageBytes = harness?.maxImageBytes ?? DEFAULT_MAX_IMAGE_BYTES
-
-  const recall = useAtomValue(recallOf(sessionId))
-  // Stepping back, the caret starts on the first line, so the next ↑ steps back again.
-  const recalledOlder = isRecalled(recall, draft) && recall?.direction === "older"
 
   const listId = useId()
   const [caret, setCaret] = useState<number | null>(null)
@@ -345,7 +339,6 @@ function MessageFieldWithSources({
       />
       <MessageEditor
         ref={editor}
-        fillCaret={recalledOlder ? "start" : "end"}
         label={label}
         placeholder={shownSuggestion ?? placeholder}
         {...(shownSuggestion !== null && {

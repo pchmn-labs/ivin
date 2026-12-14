@@ -11,7 +11,6 @@ export interface Recall {
   readonly saved: Draft
   // The draft the last recall put in the field; once the user changes it, it is theirs.
   readonly shown: Draft
-  readonly direction: RecallDirection
 }
 
 export const sameDraft = (a: Draft, b: Draft) =>
