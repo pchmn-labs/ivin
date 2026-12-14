@@ -699,6 +699,7 @@ test("a list setting is edited, reordered and tried with the keyboard only, and 
   await userEvent.click(page.getByRole("button", { name: "Remove rule 1" }))
   await userEvent.click(page.getByRole("button", { name: "Remove rule 1" }))
   await expect.element(page.getByText("No rules yet.")).toBeVisible()
+  await expect.element(page.getByRole("button", { name: "Add a rule" })).toHaveFocus()
 })
 
 test("a rule whose pattern is not a valid regex says why on its row, and Escape drops an edit", async () => {

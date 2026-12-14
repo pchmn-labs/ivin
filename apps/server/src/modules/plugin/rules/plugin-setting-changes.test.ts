@@ -2,7 +2,7 @@ import type { PluginSetting } from "@ivin/contracts/setting"
 import { expect, test } from "vitest"
 import { settingChanges } from "./plugin-setting-changes.ts"
 
-const setting = (pluginId: string, key: string, value: boolean | number | string) =>
+const setting = (pluginId: string, key: string, value: PluginSetting["value"]) =>
   ({ pluginId, key, value }) as PluginSetting
 
 test("reports the settings whose value differs", () => {
@@ -12,4 +12,11 @@ test("reports the settings whose value differs", () => {
     { pluginId: "p", key: "a", value: 2 },
     { pluginId: "q", key: "c", value: true },
   ])
+})
+
+test("a list read again from the file with the same items is no change", () => {
+  const rules = () => [{ pattern: "figma", openIn: "ivin" }]
+  expect(
+    settingChanges([setting("p", "rules", rules())], [setting("p", "rules", rules())]),
+  ).toEqual([])
 })

@@ -75,3 +75,41 @@ export const replacedItem = (
 
 export const fieldText = (field: PluginSettingField, value: PluginSettingScalar | undefined) =>
   field.type === "boolean" ? (value === true ? "On" : "Off") : String(value ?? "")
+
+// A list saved from the page, shown until the file is read with it, since the file can still report
+// an earlier save and the next edit would build on that.
+export interface PendingList {
+  readonly items: ReadonlyArray<PluginSettingListItem>
+  readonly text: string
+  // The file, as JSON, when the list was saved, and once its write ended.
+  readonly over: string
+  readonly settledOn: string | null
+  // The file was read with another list since the save, so reading this one again is no echo of the old file.
+  readonly changed: boolean
+}
+
+export const pendingList = (
+  items: ReadonlyArray<PluginSettingListItem>,
+  written: string,
+): PendingList => ({
+  items,
+  text: JSON.stringify(items),
+  over: written,
+  settledOn: null,
+  changed: false,
+})
+
+// Null once the file holds the list, or changed after the write ended, as when it failed or was edited meanwhile.
+export const pendingAfter = (
+  pending: PendingList | null,
+  written: string,
+  writing: boolean,
+): PendingList | null => {
+  if (pending === null) return null
+  const changed = pending.changed || written !== pending.over
+  if (pending.text === written && (changed || !writing)) return null
+  const next = changed === pending.changed ? pending : { ...pending, changed }
+  if (writing) return next
+  if (next.settledOn === null) return { ...next, settledOn: written }
+  return written === next.settledOn ? next : null
+}

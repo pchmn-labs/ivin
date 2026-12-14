@@ -5,6 +5,8 @@ import {
   matchingItem,
   movedItem,
   newItem,
+  pendingAfter,
+  pendingList,
   regexProblem,
 } from "./list-setting.ts"
 
@@ -47,4 +49,37 @@ test("a new item takes each field's first value, or an empty one", () => {
       { key: "on", type: "boolean", title: "On" },
     ]),
   ).toEqual({ pattern: "", openIn: "ivin", on: false })
+})
+
+const text = (...patterns: ReadonlyArray<string>) =>
+  JSON.stringify(patterns.map((pattern) => ({ pattern })))
+const saving =
+  (...patterns: ReadonlyArray<string>) =>
+  (over: string) =>
+    pendingList(
+      patterns.map((pattern) => ({ pattern })),
+      over,
+    )
+
+test("a saved list stays while the file reports an earlier one, and goes once the file holds it", () => {
+  const pending = saving("a", "b")(text("a"))
+  const earlier = pendingAfter(pending, text(), true)
+  expect(earlier?.items).toEqual(pending.items)
+  expect(pendingAfter(earlier, text("a", "b"), true)).toBeNull()
+})
+
+test("a move undone before the first one lands stays until the file holds the last list again", () => {
+  const pending = saving("a", "b")(text("a", "b"))
+  expect(pendingAfter(pending, text("a", "b"), true)).toBe(pending)
+  const moved = pendingAfter(pending, text("b", "a"), true)
+  expect(moved?.items).toEqual(pending.items)
+  expect(pendingAfter(moved, text("a", "b"), true)).toBeNull()
+  expect(pendingAfter(pending, text("a", "b"), false)).toBeNull()
+})
+
+test("once the write ended, a later change of the file replaces the saved list", () => {
+  const settled = pendingAfter(saving("a", "b")(text("a")), text("a"), false)
+  expect(settled).not.toBeNull()
+  expect(pendingAfter(settled, text("a"), false)).toBe(settled)
+  expect(pendingAfter(settled, text("c"), false)).toBeNull()
 })

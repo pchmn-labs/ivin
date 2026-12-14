@@ -22,8 +22,11 @@ import {
   matchingItem,
   movedItem,
   newItem,
+  pendingAfter,
+  pendingList,
   regexProblem,
   replacedItem,
+  type PendingList,
 } from "../rules/list-setting.ts"
 import "./list-setting.css"
 
@@ -252,24 +255,26 @@ function ItemLine({
 export function ListSetting({
   setting,
   disabled,
+  writing,
   save: write,
 }: {
   // Its value is the file's, without the page's own pending choice.
   setting: PluginSetting
   disabled: boolean
+  // A save of the setting is running.
+  writing: boolean
   save: (items: Items) => void
 }) {
   const fields = setting.items ?? []
   const written: Items = Array.isArray(setting.value) ? setting.value : []
-  // Shown until the file holds it: the file can still report an earlier save, which the next edit would build on.
-  const [pending, setPending] = useState<Items | null>(null)
+  const [pending, setPending] = useState<PendingList | null>(null)
   const writtenText = JSON.stringify(written)
   useEffect(() => {
-    if (pending !== null && JSON.stringify(pending) === writtenText) setPending(null)
-  }, [pending, writtenText])
-  const items = pending ?? written
+    setPending((current) => pendingAfter(current, writtenText, writing))
+  }, [writtenText, writing])
+  const items = pending?.items ?? written
   const save = (next: Items) => {
-    setPending(next)
+    setPending(pendingList(next, writtenText))
     write(next)
   }
   const noun = setting.itemName ?? "item"
@@ -277,7 +282,7 @@ export function ListSetting({
   const [text, setText] = useState("")
   const [editing, setEditing] = useState<{ index: number; focusKey: string } | null>(null)
   const firstCells = useRef(new Map<number, HTMLButtonElement>())
-  const foot = useRef<HTMLDivElement>(null)
+  const root = useRef<HTMLDivElement>(null)
   const [focusAfter, setFocusAfter] = useState<number | null>(null)
   const keys = itemKeys(items)
   const drag = useDragReorder({
@@ -292,7 +297,10 @@ export function ListSetting({
     if (focusAfter === null) return
     setFocusAfter(null)
     const cell = firstCells.current.get(Math.min(focusAfter, items.length - 1))
-    ;(cell ?? foot.current?.querySelector("button"))?.focus()
+    const add = root.current?.querySelector<HTMLElement>(
+      ".iv-list-setting__foot button, .iv-list-setting__empty button",
+    )
+    ;(cell ?? add)?.focus()
   }, [focusAfter, items.length])
 
   const match =
@@ -328,7 +336,7 @@ export function ListSetting({
   const adding = editing !== null && editing.index === items.length
 
   return (
-    <div className="iv-list-setting">
+    <div ref={root} className="iv-list-setting">
       {tried?.tryLabel !== undefined && items.length > 0 && (
         <div className="iv-list-setting__try">
           <TextField
@@ -401,7 +409,7 @@ export function ListSetting({
               </li>
             )}
           </ol>
-          <div ref={foot} className="iv-list-setting__foot">
+          <div className="iv-list-setting__foot">
             <Button
               size="sm"
               variant="ghost"

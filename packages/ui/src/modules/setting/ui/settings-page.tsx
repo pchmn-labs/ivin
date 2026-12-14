@@ -97,6 +97,7 @@ const numberOf = (draft: string): number | null => {
 function SettingRow({ setting, disabled }: { setting: PageSetting; disabled: boolean }) {
   const shown = useAtomValue(shownSettingOf(setting.path))
   const save = useAtomSet(setSettingOf(setting.path))
+  const writing = useAtomValue(setSettingOf(setting.path)).waiting
   const descriptionId = useId()
   const type = setting.plugin?.type
   const control =
@@ -129,7 +130,12 @@ function SettingRow({ setting, disabled }: { setting: PageSetting; disabled: boo
             </Text>
           )}
           {control === "list" && setting.plugin !== undefined && (
-            <ListSetting setting={setting.plugin} disabled={disabled} save={save} />
+            <ListSetting
+              setting={setting.plugin}
+              disabled={disabled}
+              writing={writing}
+              save={save}
+            />
           )}
           {shown.failure !== null && (
             <ErrorMessage
