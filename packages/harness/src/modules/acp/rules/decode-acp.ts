@@ -37,7 +37,11 @@ const Update = Schema.Union([
     sessionUpdate: Schema.Literals(["tool_call", "tool_call_update"]),
     ...ToolCallFields,
   }),
-  Schema.Struct({ sessionUpdate: Schema.Literal("usage_update"), used: Schema.Number }),
+  Schema.Struct({
+    sessionUpdate: Schema.Literal("usage_update"),
+    used: Schema.Number,
+    size: Schema.optional(Schema.NullOr(Schema.Number)),
+  }),
   Schema.Struct({
     sessionUpdate: Schema.Literal("config_option_update"),
     configOptions: Schema.Array(ConfigOption),
@@ -123,7 +127,7 @@ export const acpDecoder = (): AcpDecoder => {
   const calls = new Map<string, CallState>()
   let block: Block | null = null
   let model: string | null = null
-  let context: number | null = null
+  let contextWindow: number | null = null
   // OpenCode also ends a turn as cancelled when the user rejects a tool call.
   let cancelSent = false
 
@@ -225,7 +229,7 @@ export const acpDecoder = (): AcpDecoder => {
           cacheReadTokens: usage.cachedReadTokens ?? 0,
           cacheWriteTokens: usage.cachedWriteTokens ?? 0,
           costUsd: null,
-          contextSize: context,
+          contextSize: contextWindow,
           model,
           raw: message,
         })
@@ -249,7 +253,7 @@ export const acpDecoder = (): AcpDecoder => {
       case "tool_call_update":
         return toolUpdate(update)
       case "usage_update":
-        context = update.used
+        contextWindow = update.size ?? contextWindow
         return [{ type: "context", tokens: update.used, raw: update }]
       case "config_option_update":
         learnModel(update.configOptions)

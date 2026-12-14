@@ -22,14 +22,14 @@ test("thinking streams as deltas and is stored as one block before the answer", 
   })
 })
 
-test("a turn's usage carries the cache tokens, the context size and the model", () => {
+test("a turn's usage carries the cache tokens, the context window and the model", () => {
   const usage = stored(decodeAcpLines(thinking)).find((o) => o.type === "usage")
 
   expect(usage).toMatchObject({
     inputTokens: expect.any(Number),
     outputTokens: expect.any(Number),
     cacheReadTokens: expect.any(Number),
-    contextSize: expect.any(Number),
+    contextSize: 1_000_000,
     model: "claude-agent/sonnet",
     costUsd: null,
   })
