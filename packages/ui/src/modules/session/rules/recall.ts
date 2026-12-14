@@ -21,6 +21,10 @@ export const sameDraft = (a: Draft, b: Draft) =>
 export const isRecalled = (recall: Recall | null, draft: Draft) =>
   recall !== null && sameDraft(recall.shown, draft)
 
+// An empty list keeps a recall whose `shown` is the user's own draft.
+export const showsRecalledMessage = (recall: Recall | null, draft: Draft) =>
+  isRecalled(recall, draft) && recall!.index >= 0
+
 export const recallListFailure: ActionFailure = {
   text: "Your sent messages could not be loaded.",
   retryable: true,

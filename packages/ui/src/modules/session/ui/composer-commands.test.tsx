@@ -196,6 +196,30 @@ test("the list is asked for again each time the sheet opens, keeping the last on
   await expect.poll(optionNames).toContain("added")
 })
 
+test("a recalled message that is a command opens no sheet, so ↑ goes on to the message before", async () => {
+  const server = await mount()
+  const sent = (id: string, at: number, text: string) => ({
+    id,
+    sessionId: "s1",
+    position: at,
+    at,
+    type: "message" as const,
+    role: "user" as const,
+    text,
+    images: [],
+    steer: false,
+  })
+  server.seedItems("s1", [sent("m1", 1, "first"), sent("m2", 2, "/review")])
+
+  await userEvent.keyboard("{ArrowUp}")
+  await expect.poll(fieldText).toBe("/review")
+  // Time for the sheet to load its commands, had it opened.
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  expect(sheet().query()).toBeNull()
+  await userEvent.keyboard("{ArrowUp}")
+  await expect.poll(fieldText).toBe("first")
+})
+
 test("a harness without commands never opens the sheet", async () => {
   await mount(null)
   await userEvent.keyboard("/")

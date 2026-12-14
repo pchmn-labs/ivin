@@ -104,6 +104,21 @@ test("a recalled message comes with the caret at its end, and ↑ and ↓ walk t
   await expect.poll(text).toBe("")
 })
 
+test("with no message sent in the project, ↑ and ↓ keep moving the caret in the draft", async () => {
+  const server = makeFakeServer()
+  server.openProject("/p")
+  addSession(server, "s1")
+  await render(view(server, "s1"))
+  await expect.element(page.getByRole("button", { name: /^Run options/ })).toBeVisible()
+  await field().click()
+  await userEvent.keyboard("one{Shift>}{Enter}{/Shift}two")
+
+  await userEvent.keyboard("{ArrowUp}{ArrowUp}")
+  await expect.poll(() => server.callsOf("transcript.listSentMessages")).toBe(1)
+  await userEvent.keyboard("{ArrowDown}!")
+  expect(text()).toBe("one\ntwo!")
+})
+
 test("a recalled message the user changes is their draft: ↓ keeps it, and ↑ starts again from the newest", async () => {
   await mount()
   await userEvent.keyboard("{ArrowUp}")

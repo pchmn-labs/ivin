@@ -61,7 +61,7 @@ import {
   recallMessageOf,
   recallOf,
 } from "../modules/session/atoms/recall-message.ts"
-import { isRecalled } from "../modules/session/rules/recall.ts"
+import { showsRecalledMessage } from "../modules/session/rules/recall.ts"
 import { setRunOptionsAtom } from "../modules/session/atoms/set-run-options.ts"
 import { workingFolderChoiceOf } from "../modules/session/atoms/working-folder-choice.ts"
 import {
@@ -363,7 +363,7 @@ const host: UiHost = {
     const session = useOpenSession(sessionId)
     const run = useAtomSet(recallMessageOf(sessionId))
     const draft = useAtomValue(draftOf(sessionId))
-    const recalling = isRecalled(useAtomValue(recallOf(sessionId)), draft)
+    const recalling = showsRecalledMessage(useAtomValue(recallOf(sessionId)), draft)
     const [failure, setFailure] = useAtom(recallFailureOf(sessionId))
     // A failure stays with the draft it was about: a draft the user changes drops it.
     useEffect(() => {
