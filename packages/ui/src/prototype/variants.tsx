@@ -144,8 +144,10 @@ function RuleEditor({
         }
       }}
     >
-      <div className="proto-grid">
-        <span />
+      <div className="proto-grid proto-read-line">
+        <span className="proto-grip">
+          <Handle />
+        </span>
         <TextField
           label="Address pattern"
           className="proto-pattern"
@@ -159,7 +161,9 @@ function RuleEditor({
             if (event.key === "Enter") save()
           }}
         />
-        <span />
+        <span className="proto-arrow">
+          <Icon name="arrow-right" size={12} />
+        </span>
         <Select
           label="Open in"
           value={openIn}
@@ -222,9 +226,7 @@ function ReadRow({
         <span className="proto-arrow">
           <Icon name="arrow-right" size={12} />
         </span>
-        <Text size="sm" tone="muted">
-          {rule.openIn}
-        </Text>
+        <span className="proto-read-place">{rule.openIn}</span>
         <span className="proto-tag-cell">{matches && <MatchTag />}</span>
         <span className="proto-row-action">
           <IconButton

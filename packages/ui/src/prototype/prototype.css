@@ -202,7 +202,6 @@ body {
 }
 
 .proto-read-row[data-editing] {
-  padding: var(--iv-space-1) 0;
   background: var(--iv-bg-raised);
 }
 
@@ -215,10 +214,9 @@ body {
   align-items: center;
   min-width: 0;
   height: var(--iv-control-md);
-  margin-left: calc(-1 * var(--iv-space-1));
-  padding: 0 var(--iv-space-1);
-  border: 0;
-  border-radius: var(--iv-radius-sm);
+  padding: 0 var(--iv-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--iv-radius-md);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -243,18 +241,20 @@ body {
   margin-top: var(--iv-space-1);
 }
 
+/* Lined up with the pattern's first character: the grip column, the gap, the field's border and padding. */
 .proto-row-error {
-  padding: 0 0 var(--iv-space-2) 28px;
+  padding: 0 0 var(--iv-space-2) 37px;
 }
 
-.proto-edit {
+/* The select's own border and padding, so the place does not move when the line turns into fields. */
+.proto-read-place {
   display: flex;
-  flex-direction: column;
-  gap: var(--iv-space-2);
-}
-
-.proto-edit .proto-row-error {
-  padding-bottom: 0;
+  align-items: center;
+  height: var(--iv-control-md);
+  padding: 0 var(--iv-space-2);
+  border: 1px solid transparent;
+  color: var(--iv-text-muted);
+  white-space: nowrap;
 }
 
 .proto-grid .iv-select {
