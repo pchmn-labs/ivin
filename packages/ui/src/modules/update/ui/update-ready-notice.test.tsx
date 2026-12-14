@@ -64,21 +64,21 @@ const show = async (state: UpdateState) => {
 test("a ready update says so once, and its Restart restarts", async () => {
   await show(ready)
 
-  await expect.element(page.getByText("ivin 0.4.0 is ready.")).toBeVisible()
+  await expect.element(page.getByText("ivin 0.4.0 is ready to install.")).toBeVisible()
   registry!.set(updateStateAtom, { ...ready })
   await page.getByRole("button", { name: "Restart" }).click()
 
   await vi.waitFor(() => expect(desktop.restartToUpdate).toHaveBeenCalledOnce())
-  await expect.element(page.getByText("ivin 0.4.0 is ready.")).not.toBeInTheDocument()
+  await expect.element(page.getByText("ivin 0.4.0 is ready to install.")).not.toBeInTheDocument()
 })
 
 test("a newer ready version says so again", async () => {
   await show(ready)
-  await expect.element(page.getByText("ivin 0.4.0 is ready.")).toBeVisible()
+  await expect.element(page.getByText("ivin 0.4.0 is ready to install.")).toBeVisible()
 
   registry!.set(updateStateAtom, { ...ready, version: "0.4.1" })
 
-  await expect.element(page.getByText("ivin 0.4.1 is ready.")).toBeVisible()
+  await expect.element(page.getByText("ivin 0.4.1 is ready to install.")).toBeVisible()
 })
 
 test("an update still downloading says nothing", async () => {

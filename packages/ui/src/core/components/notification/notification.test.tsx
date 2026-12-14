@@ -37,14 +37,14 @@ test("a notification shows its message and goes away on its own", async () => {
 test("a notification shown until closed does not go away on its own", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
   await mount()
-  notifyUntilClosed({ kind: "info", message: "ivin 0.4.0 is ready." })
-  await expect.element(shown("ivin 0.4.0 is ready.")).toBeVisible()
+  notifyUntilClosed({ kind: "info", message: "ivin 0.4.0 is ready to install." })
+  await expect.element(shown("ivin 0.4.0 is ready to install.")).toBeVisible()
 
   await vi.advanceTimersByTimeAsync(SHOWN_FOR * 3)
   vi.useRealTimers()
   // A closing notification stays in the page until its exit animation ends.
   await new Promise((resolve) => setTimeout(resolve, 500))
-  expect(shown("ivin 0.4.0 is ready.").query()).not.toBeNull()
+  expect(shown("ivin 0.4.0 is ready to install.").query()).not.toBeNull()
 })
 
 test("a notification stays while the pointer is on it", async () => {

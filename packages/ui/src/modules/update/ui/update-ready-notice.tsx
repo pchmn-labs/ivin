@@ -19,7 +19,7 @@ export function UpdateReadyNotice() {
     notified.current = readyVersion
     notifyUntilClosed({
       kind: "info",
-      message: `ivin ${readyVersion} is ready.`,
+      message: `ivin ${readyVersion} is ready to install.`,
       action: { label: "Restart", onClick: () => latestRestart.current.request() },
     })
   }, [readyVersion])
