@@ -119,7 +119,7 @@
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 .iv-file-tile__name svg {
