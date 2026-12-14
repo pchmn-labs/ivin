@@ -19,7 +19,7 @@ import { claudeArgs } from "../rules/claude-args.ts"
 import { resumePoint } from "../rules/resume-point.ts"
 import { claudeRunOptions } from "../rules/run-options.ts"
 import { completeTextWithClaude } from "./complete-text.ts"
-import { findOnPath } from "./find-on-path.ts"
+import { findOnPath } from "../../../shared/find-on-path.ts"
 import { listClaudeModels } from "./list-models.ts"
 import {
   agentCommands,

@@ -31,7 +31,7 @@ export const BackgroundTask = Schema.Struct({
 })
 export type BackgroundTask = typeof BackgroundTask.Type
 
-export const Harness = Schema.Literals(["claude", "codex", "acp", "scripted"])
+export const Harness = Schema.Literals(["claude", "codex", "acp", "opencode", "scripted"])
 export type Harness = typeof Harness.Type
 
 // What the user can send as `/name` at the start of a message; the harness runs it.

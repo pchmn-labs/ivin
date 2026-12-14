@@ -203,7 +203,7 @@ export interface Session {
   readonly started: boolean
   readonly workingFolderDeleted: boolean
   readonly title: string
-  readonly harness: "claude" | "codex" | "acp" | "scripted"
+  readonly harness: "claude" | "codex" | "acp" | "opencode" | "scripted"
   readonly providerSessionId: string | null
   readonly model: string
   readonly effort: string
@@ -442,7 +442,14 @@ export interface WorkingFolderItem extends ItemFields {
   readonly path: string
   readonly inWorktree: boolean
   readonly branch: string | null
-  readonly cause: "creation" | "choice" | "adoption" | "branch_picker" | "pick"
+  readonly cause:
+    | "creation"
+    | "choice"
+    | "adoption"
+    | "branch_picker"
+    | "pick"
+    | "new_conversation"
+    | "new_conversation_without_history"
   readonly worktreesIgnored: boolean
 }
 

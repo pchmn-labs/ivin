@@ -1,0 +1,23 @@
+import type { Duration } from "effect"
+import { type AcpAgent, layerAcp } from "../../acp/adapters/acp-provider.ts"
+import { refusesOtherFolder } from "../rules/folder-refusal.ts"
+import { openCodePermissionModes } from "../rules/permission-modes.ts"
+import { OPENCODE_TOOL_KINDS } from "../rules/tool-kinds.ts"
+import { completeTextWithOpenCode } from "./complete-text.ts"
+
+const COMPLETE_TEXT_TIMEOUT: Duration.Input = "30 seconds"
+
+export const openCodeAgent: AcpAgent = {
+  id: "opencode",
+  name: "OpenCode",
+  command: "opencode",
+  args: ["acp"],
+  install: "npm install -g opencode-ai",
+  skillsFolder: null,
+  completeText: (prompt) => completeTextWithOpenCode(prompt, COMPLETE_TEXT_TIMEOUT),
+  permissionModes: openCodePermissionModes,
+  toolKinds: OPENCODE_TOOL_KINDS,
+  refusesOtherFolder,
+}
+
+export const layerOpenCode = layerAcp(openCodeAgent)

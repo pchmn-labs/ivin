@@ -35,3 +35,4 @@ export {
   type ScriptedSend,
 } from "./modules/scripted/adapters/scripted-provider.ts"
 export { layerClaude } from "./modules/claude/adapters/claude-provider.ts"
+export { layerOpenCode } from "./modules/opencode/adapters/opencode-provider.ts"
