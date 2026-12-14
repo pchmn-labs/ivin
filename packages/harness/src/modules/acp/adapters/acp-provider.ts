@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import { existsSync } from "node:fs"
 import { tmpdir } from "node:os"
 import type { AgentCommand, Harness, HarnessRunOptions } from "@ivin/contracts/session"
@@ -26,7 +27,7 @@ import { promptBlocks } from "../rules/prompt-blocks.ts"
 import { acpToolActivity, toolKindOfAcp } from "../rules/tool-kind.ts"
 import { type AgentCommandLine, spawnAgent, stopAgent } from "./agent-process.ts"
 import { askSession } from "./ask-session.ts"
-import { rpcConnection } from "./json-rpc.ts"
+import { RpcError, rpcConnection } from "./json-rpc.ts"
 
 const DEFAULT_KILL_GRACE: Duration.Input = "2 seconds"
 const ASK_TIMEOUT: Duration.Input = "20 seconds"
@@ -89,10 +90,14 @@ export const layerAcp = (
         const listed = commandsByFolders.get(keyOf(cwd, extraDirectories))
         if (listed) return Effect.succeed(listed)
         return ask(cwd, extraDirectories).pipe(
-          Effect.map(({ commands }) => commands ?? []),
-          Effect.tap((commands) =>
-            Effect.sync(() => commandsByFolders.set(keyOf(cwd, extraDirectories), commands)),
-          ),
+          Effect.map(({ commands }) => {
+            const key = keyOf(cwd, extraDirectories)
+            // A run that listed its commands meanwhile knows better; a session that listed none is asked again.
+            const live = commandsByFolders.get(key)
+            if (live) return live
+            if (commands !== null) commandsByFolders.set(key, commands)
+            return commands ?? []
+          }),
         )
       })
 
@@ -123,32 +128,35 @@ export const layerAcp = (
               message: `The working folder does not exist: ${cwd}`,
             })
           }
-          const { mode, env: modeEnv } = agent.permissionModes.apply(options.permissionMode)
+          const { mode, env: modeEnv } = agent.permissionModes.apply(options.permissionMode, {
+            ...process.env,
+            ...env,
+          })
           const queue = yield* Queue.unbounded<HarnessOutput, HarnessError | Cause.Done>()
           let stoppedByIvin = false
-          const process = yield* Effect.acquireRelease(
+          const agentProcess = yield* Effect.acquireRelease(
             Effect.sync(() =>
               spawnAgent(agent, cwd, { ...env, ...modeEnv, IVIN_SESSION_ID: sessionId }),
             ),
-            (process) =>
+            (agentProcess) =>
               Effect.suspend(() => {
                 stoppedByIvin = true
-                return stopAgent(process, killGrace)
+                return stopAgent(agentProcess, killGrace)
               }),
           )
-          const failedToStart = yield* Effect.promise(() => process.started)
+          const failedToStart = yield* Effect.promise(() => agentProcess.started)
           if (failedToStart) {
             return yield* new HarnessError({
               message: describeExit(agent.name, failedToStart, ""),
               cause: failedToStart,
             })
           }
-          void process.exited.then((exit) =>
+          void agentProcess.exited.then((exit) =>
             Queue.failCauseUnsafe(
               queue,
               Cause.fail(
                 new HarnessError({
-                  message: describeExit(agent.name, exit, process.stderr(), { stoppedByIvin }),
+                  message: describeExit(agent.name, exit, agentProcess.stderr(), { stoppedByIvin }),
                   cause: exit,
                 }),
               ),
@@ -158,11 +166,13 @@ export const layerAcp = (
           const emit = (outputs: readonly HarnessOutput[]) => {
             for (const output of outputs) Queue.offerUnsafe(queue, output)
           }
-          const decoder = acpDecoder()
+          // The agent counts its requests from 0 in each process; a stale answer must not reach the next run's request.
+          const requestPrefix = `${randomUUID()}:`
+          const decoder = acpDecoder(requestPrefix)
           const permissions = new Map<string, { id: number | string; params: unknown }>()
           // session/load replays the conversation as updates, which the transcript already holds.
           let replaying = false
-          const rpc = rpcConnection(process.child.stdin, process.child.stdout, {
+          const rpc = rpcConnection(agentProcess.child.stdin, agentProcess.child.stdout, {
             onMessage: (side, message) => {
               if (replaying && side === "agent" && message.method === "session/update") return
               const outputs = decoder[side](message)
@@ -175,9 +185,16 @@ export const layerAcp = (
               const commands = method === "session/update" ? commandsOfUpdate(params) : null
               if (commands) commandsByFolders.set(keyOf(cwd, extraDirectories), commands)
             },
+            onClosed: (cause) =>
+              Queue.failCauseUnsafe(
+                queue,
+                Cause.fail(
+                  new HarnessError({ message: `Could not write to ${agent.name}`, cause }),
+                ),
+              ),
             onRequest: (id, method, params) => {
               if (method === "session/request_permission")
-                permissions.set(String(id), { id, params })
+                permissions.set(`${requestPrefix}${id}`, { id, params })
               else rpc.respondError(id, METHOD_NOT_FOUND, `ivin does not answer ${method}`)
             },
           })
@@ -247,11 +264,15 @@ export const layerAcp = (
                 sessionId: session,
                 prompt: promptBlocks(messages, capabilities.images),
               })
-              // The decoder reports a failed turn from the answer itself; a closed agent ends the events.
-              .catch(() => undefined)
-              .finally(() => {
+              .then(
+                () => true,
+                // An error answer is a failed turn the decoder reports; a closed connection ends the events.
+                (error: unknown) => error instanceof RpcError && error.code !== null,
+              )
+              .then((answered) => {
                 prompting = false
-                if (queued.length > 0) prompt(queued.splice(0))
+                // Queued messages stay pending, so the server gives them back when the run ends.
+                if (answered && queued.length > 0) prompt(queued.splice(0))
               })
           }
 

@@ -182,7 +182,7 @@ test("an approval answered allow lets the call run; one answered deny fails it",
     name: "rm",
   })
   expect(allowed.find((o) => o.type === "approval_request")).toMatchObject({
-    requestId: "7",
+    requestId: expect.stringMatching(/:7$/),
     toolCallId: "t1",
     input: { command: "rm x" },
   })
@@ -214,20 +214,23 @@ test("a message sent during a turn waits for its end, is read, then runs as the 
 })
 
 test("a message withdrawn before the turn ends is never sent", async () => {
+  let idles = 0
   const outputs = await runTurns(
-    1,
+    2,
     (run) => run.send(message("wait")),
-    (run, output) =>
-      output.type === "delta"
-        ? run.send(message("hello", "second")).pipe(
-            Effect.andThen(run.withdraw("second")),
-            Effect.tap((withdrawn) => Effect.sync(() => expect(withdrawn).toBe(true))),
-            Effect.andThen(run.interrupt),
-          )
-        : Effect.void,
+    (run, output) => {
+      if (output.type === "delta" && output.text === "waiting")
+        return run.send(message("gone", "second")).pipe(
+          Effect.andThen(run.withdraw("second")),
+          Effect.tap((withdrawn) => Effect.sync(() => expect(withdrawn).toBe(true))),
+          Effect.andThen(run.interrupt),
+        )
+      return idle(output) && ++idles === 1 ? run.send(message("hello", "third")) : Effect.void
+    },
   )
 
   expect(outputs.some((o) => o.type === "message_read" && o.messageId === "second")).toBe(false)
+  expect(texts(outputs)).toEqual(["waiting", "you said hello"])
 })
 
 test("an approval the user answers after an interrupt cancelled it is ignored, not a failure", async () => {
@@ -242,6 +245,8 @@ test("an approval the user answers after an interrupt cancelled it is ignored, n
         : Effect.void,
   )
 
-  expect(outputs.find((o) => o.type === "request_unanswered")).toMatchObject({ requestId: "7" })
+  expect(outputs.find((o) => o.type === "request_unanswered")).toMatchObject({
+    requestId: expect.stringMatching(/:7$/),
+  })
   expect(outputs.at(-1)).toMatchObject({ type: "status", status: "idle" })
 })

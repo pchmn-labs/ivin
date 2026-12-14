@@ -1,18 +1,24 @@
 import * as Schema from "effect/Schema"
+import { parseInlineConfig, recordAt } from "./inline-config.ts"
 
 const COMPLETE_AGENT = "ivin-complete"
 
 // An agent with no tools, so `opencode run` only answers the prompt.
-export const completeTextConfig = JSON.stringify({
-  agent: {
-    [COMPLETE_AGENT]: {
-      mode: "primary",
-      description: "Answers one prompt for ivin",
-      prompt: "Answer the prompt you are given.",
-      tools: { "*": false },
+export const completeTextConfig = (inherited: string | undefined) => {
+  const config = parseInlineConfig(inherited)
+  return JSON.stringify({
+    ...config,
+    agent: {
+      ...recordAt(config, "agent"),
+      [COMPLETE_AGENT]: {
+        mode: "primary",
+        description: "Answers one prompt for ivin",
+        prompt: "Answer the prompt you are given.",
+        tools: { "*": false },
+      },
     },
-  },
-})
+  })
+}
 
 // --standalone: the background service would not read the agent from the environment.
 export const completeTextArgs = (prompt: string) => [

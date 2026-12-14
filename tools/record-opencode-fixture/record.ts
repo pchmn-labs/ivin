@@ -3,7 +3,10 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
-import { rpcConnection } from "../../packages/harness/src/modules/acp/adapters/json-rpc.ts"
+import {
+  RpcError,
+  rpcConnection,
+} from "../../packages/harness/src/modules/acp/adapters/json-rpc.ts"
 import {
   INITIALIZE_PARAMS,
   capabilitiesOf,
@@ -13,6 +16,7 @@ import {
   type ConfigCategory,
   configChange,
   configOptionsOf,
+  currentValue,
 } from "../../packages/harness/src/modules/acp/rules/config-options.ts"
 import { permissionOutcome } from "../../packages/harness/src/modules/acp/rules/permission-answer.ts"
 import { promptBlocks } from "../../packages/harness/src/modules/acp/rules/prompt-blocks.ts"
@@ -27,7 +31,7 @@ const field = (value: unknown, key: string): unknown =>
 export const record = async (recording: Recording, fixturesDir: string): Promise<Outcome> => {
   const cwd = mkdtempSync(join(tmpdir(), "ivin-record-"))
   writeFileSync(join(cwd, "note.txt"), "hello world\n")
-  const { mode, env } = openCodePermissionModes.apply(recording.permissionMode)
+  const { mode, env } = openCodePermissionModes.apply(recording.permissionMode, process.env)
   const child = spawn("opencode", ["acp"], {
     cwd,
     env: { ...process.env, ...env },
@@ -73,8 +77,9 @@ export const record = async (recording: Recording, fixturesDir: string): Promise
       ["mode", mode],
     ]
     for (const [category, value] of wanted) {
-      const change = value === null ? null : configChange(options, category, value)
-      if (change === null) continue
+      if (value === null || currentValue(options, category) === value) continue
+      const change = configChange(options, category, value)
+      if (change === null) throw new Error(`OpenCode does not offer ${value} as ${category}`)
       options =
         configOptionsOf(await rpc.request("session/set_config_option", { sessionId, ...change })) ??
         options
@@ -85,11 +90,13 @@ export const record = async (recording: Recording, fixturesDir: string): Promise
       if (action.type === "interrupt") rpc.notify("session/cancel", { sessionId })
       else {
         const message = { id: "recorded", text: action.text, images: [] }
-        // A failed turn is part of the fixture.
+        // A failed turn is part of the fixture; a lost connection is not.
         prompts.push(
           rpc
             .request("session/prompt", { sessionId, prompt: promptBlocks([message], false) })
-            .catch(() => undefined),
+            .catch((error: unknown) => {
+              if (!(error instanceof RpcError && error.code !== null)) throw error
+            }),
         )
       }
     }

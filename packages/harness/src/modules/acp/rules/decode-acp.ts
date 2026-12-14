@@ -84,7 +84,7 @@ const textOf = (content: unknown): string => {
   return field(content, "type") === "text" && typeof text === "string" ? text : ""
 }
 
-const outputOf = (call: ToolCall): string => {
+const outputOf = (call: Pick<ToolCall, "content" | "rawOutput">): string => {
   const texts = (call.content ?? []).map((item) =>
     field(item, "type") === "content" ? textOf(field(item, "content")) : "",
   )
@@ -102,6 +102,8 @@ interface CallState {
   readonly toolCallId: string
   readonly name: string
   input: unknown
+  // An agent may send the output in one update and the final status in another.
+  output: Pick<ToolCall, "content" | "rawOutput">
   raw: Record<string, unknown>
   started: boolean
   ended: boolean
@@ -122,7 +124,8 @@ export interface AcpDecoder {
 const keyOf = (id: number | string) => String(id)
 
 // Turns the messages of one agent process, in the order they were written, into harness outputs.
-export const acpDecoder = (): AcpDecoder => {
+// `requestPrefix` makes the agent's request ids, which restart with each process, unique to this run.
+export const acpDecoder = (requestPrefix = ""): AcpDecoder => {
   const prompts = new Set<string>()
   const calls = new Map<string, CallState>()
   let block: Block | null = null
@@ -158,12 +161,17 @@ export const acpDecoder = (): AcpDecoder => {
       toolCallId: update.toolCallId,
       name: update.name ?? update.title ?? "tool",
       input: {},
+      output: {},
       raw: {},
       started: false,
       ended: false,
     }
     calls.set(update.toolCallId, call)
     if (hasInput(update.rawInput)) call.input = update.rawInput
+    if (update.content != null && update.content.length > 0)
+      call.output = { ...call.output, content: update.content }
+    if (update.rawOutput !== undefined)
+      call.output = { ...call.output, rawOutput: update.rawOutput }
     call.raw = { ...call.raw, ...update }
     return call
   }
@@ -193,7 +201,7 @@ export const acpDecoder = (): AcpDecoder => {
       out.push({
         type: "tool_result",
         toolCallId: call.toolCallId,
-        output: outputOf(update),
+        output: outputOf(call.output),
         isError: status === "failed",
         raw: update,
       })
@@ -271,7 +279,7 @@ export const acpDecoder = (): AcpDecoder => {
       ...start(call),
       {
         type: "approval_request",
-        requestId: keyOf(id),
+        requestId: `${requestPrefix}${keyOf(id)}`,
         toolCallId: call.toolCallId,
         name: call.name,
         input: call.input,

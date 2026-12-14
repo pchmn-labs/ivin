@@ -17,6 +17,8 @@ export interface RpcHandlers {
   readonly onMessage?: (side: AcpSide, message: AcpMessage) => void
   readonly onNotification?: (method: string, params: unknown) => void
   readonly onRequest?: (id: Id, method: string, params: unknown) => void
+  // A write failed while the agent may still run: nothing more can reach it.
+  readonly onClosed?: (cause: unknown) => void
 }
 
 export interface RpcConnection {
@@ -74,11 +76,16 @@ export const rpcConnection = (
     if (error !== undefined) waiter.reject(errorOf(error))
     else waiter.resolve(result)
   })
-  lines.on("close", () => {
+  const close = (reason: string) => {
     closed = true
-    for (const waiter of pending.values())
-      waiter.reject(new RpcError("The agent closed its output"))
+    for (const waiter of pending.values()) waiter.reject(new RpcError(reason))
     pending.clear()
+  }
+  lines.on("close", () => close("The agent closed its output"))
+  input.on("error", (error) => {
+    if (closed) return
+    close("The agent closed its input")
+    handlers.onClosed?.(error)
   })
   return {
     request: (method, params) =>

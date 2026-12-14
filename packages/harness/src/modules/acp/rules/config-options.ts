@@ -71,8 +71,11 @@ export interface PermissionModes {
     modes: readonly OfferedValue[],
     current: string | null,
   ) => HarnessRunOptions["permissionMode"]
-  // The agent mode a pick runs in, and what it adds to the agent's environment.
-  readonly apply: (permissionMode: string) => {
+  // The agent mode a pick runs in, and what it adds to `env`, the environment the agent would get.
+  readonly apply: (
+    permissionMode: string,
+    env: Readonly<Record<string, string | undefined>>,
+  ) => {
     readonly mode: string
     readonly env: Readonly<Record<string, string>>
   }

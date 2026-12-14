@@ -2,6 +2,7 @@ import { spawn } from "node:child_process"
 import { tmpdir } from "node:os"
 import { Duration, Effect } from "effect"
 import { HarnessError } from "../../../shared/harness-provider.ts"
+import { CONFIG_VARIABLE } from "../rules/inline-config.ts"
 import { completeTextArgs, completeTextConfig, runResultOf } from "../rules/run-output.ts"
 
 const STDOUT_LIMIT = 1 << 20
@@ -12,7 +13,10 @@ export const completeTextWithOpenCode = (prompt: string, timeout: Duration.Input
     Effect.sync(() =>
       spawn("opencode", completeTextArgs(prompt), {
         cwd: tmpdir(),
-        env: { ...process.env, OPENCODE_CONFIG_CONTENT: completeTextConfig },
+        env: {
+          ...process.env,
+          [CONFIG_VARIABLE]: completeTextConfig(process.env[CONFIG_VARIABLE]),
+        },
         stdio: ["ignore", "pipe", "pipe"],
       }),
     ),

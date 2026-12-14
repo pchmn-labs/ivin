@@ -62,15 +62,34 @@ test("run options list the agent's models, flattened from groups, each with the 
 
 test("OpenCode adds a manual mode, first and by default, that runs build asking before changes", () => {
   const { permissionMode } = acpRunOptions(options, openCodePermissionModes)
-  const manual = openCodePermissionModes.apply("manual")
+  const manual = openCodePermissionModes.apply("manual", {})
 
   expect(permissionMode.default).toBe("manual")
   expect(permissionMode.values.map((value) => value.value)).toEqual(["manual", "plan", "build"])
   expect(manual.mode).toBe("build")
   expect(JSON.parse(manual.env["OPENCODE_CONFIG_CONTENT"]!)).toEqual({
     permission: { edit: "ask", bash: "ask" },
+    agent: { build: { permission: { edit: "ask", bash: "ask" } } },
   })
-  expect(openCodePermissionModes.apply("plan")).toEqual({ mode: "plan", env: {} })
+  expect(openCodePermissionModes.apply("plan", {})).toEqual({ mode: "plan", env: {} })
+})
+
+test("OpenCode's manual mode adds to the inline config it inherits and keeps its denials", () => {
+  const inherited = JSON.stringify({
+    model: "anthropic/claude",
+    permission: "allow",
+    agent: { build: { permission: { bash: "deny", webfetch: "allow" } }, plan: { model: "x" } },
+  })
+  const manual = openCodePermissionModes.apply("manual", { OPENCODE_CONFIG_CONTENT: inherited })
+
+  expect(JSON.parse(manual.env["OPENCODE_CONFIG_CONTENT"]!)).toEqual({
+    model: "anthropic/claude",
+    permission: { "*": "allow", edit: "ask", bash: "ask" },
+    agent: {
+      build: { permission: { bash: "deny", webfetch: "allow", edit: "ask" } },
+      plan: { model: "x" },
+    },
+  })
 })
 
 test("an agent with no config options offers empty run options", () => {
