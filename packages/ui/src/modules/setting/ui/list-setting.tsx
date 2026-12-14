@@ -251,17 +251,27 @@ function ItemLine({
 // A plugin's list setting: one line per item, which a click turns into fields; `save` writes the whole list.
 export function ListSetting({
   setting,
-  value,
   disabled,
-  save,
+  save: write,
 }: {
+  // Its value is the file's, without the page's own pending choice.
   setting: PluginSetting
-  value: unknown
   disabled: boolean
   save: (items: Items) => void
 }) {
   const fields = setting.items ?? []
-  const items: Items = Array.isArray(value) ? (value as Items) : []
+  const written: Items = Array.isArray(setting.value) ? setting.value : []
+  // Shown until the file holds it: the file can still report an earlier save, which the next edit would build on.
+  const [pending, setPending] = useState<Items | null>(null)
+  const writtenText = JSON.stringify(written)
+  useEffect(() => {
+    if (pending !== null && JSON.stringify(pending) === writtenText) setPending(null)
+  }, [pending, writtenText])
+  const items = pending ?? written
+  const save = (next: Items) => {
+    setPending(next)
+    write(next)
+  }
   const noun = setting.itemName ?? "item"
   const tried = fields.find((field) => field.tryLabel !== undefined)
   const [text, setText] = useState("")

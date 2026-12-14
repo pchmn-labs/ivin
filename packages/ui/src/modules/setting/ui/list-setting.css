@@ -22,12 +22,11 @@
 
 .iv-list-setting__item {
   border-radius: var(--iv-radius-md);
-  background: var(--iv-bg-card);
   transition: background-color var(--iv-duration-fast) var(--iv-ease-out);
 }
 
 .iv-list-setting__item[data-match] {
-  background: color-mix(in srgb, var(--iv-accent) 8%, var(--iv-bg-card));
+  background: color-mix(in srgb, var(--iv-accent) 8%, transparent);
 }
 
 .iv-list-setting__item[data-editing] {
@@ -199,4 +198,9 @@
 
 .iv-list-setting__empty .iv-empty-message {
   padding: 0;
+}
+
+.iv-list-setting__item:is([data-reorder="drag"], [data-reorder="settle"]) {
+  background: var(--iv-bg-raised);
+  box-shadow: var(--iv-shadow-raised);
 }

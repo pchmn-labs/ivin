@@ -663,10 +663,11 @@ const linkRules = (value: PluginSetting["value"]): PluginSetting => ({
   ignored: false,
 })
 
-const ruleNames = async () =>
-  (await page.getByRole("button", { name: /^Edit rule/ }).all()).map(
-    (rule) => rule.element().getAttribute("aria-label") ?? "",
-  )
+const ruleNames = () =>
+  page
+    .getByRole("button", { name: /^Edit rule/ })
+    .all()
+    .map((rule) => rule.element().getAttribute("aria-label") ?? "")
 
 test("a list setting is edited, reordered and tried with the keyboard only, and each change is written", async () => {
   const server = await mountApp()
@@ -713,4 +714,33 @@ test("a rule whose pattern is not a valid regex says why on its row, and Escape 
   await userEvent.click(page.getByRole("button", { name: "Edit rule 1: (, ivin" }))
   await userEvent.keyboard("abc{Escape}")
   await expect.element(page.getByRole("button", { name: "Edit rule 1: (, ivin" })).toHaveFocus()
+})
+
+test("a list the file reports from an earlier save does not replace the one being saved, and a later edit of the file shows", async () => {
+  const server = await mountApp()
+  const figma = { pattern: "figma", openIn: "Default browser" }
+  const state = (value: PluginSetting["value"], ignored = false) => ({
+    settings: defaultSettings,
+    problem: null,
+    pluginSettings: [{ ...linkRules(value), ignored }],
+  })
+  server.setUserSettings(state([figma]))
+  await openSection("plugin:links", "Links")
+
+  const write = server.holdNextCall("setting.set")
+  await userEvent.click(page.getByRole("button", { name: "Add a rule" }))
+  await expect.element(page.getByRole("textbox", { name: "Rule 2, Pattern" })).toHaveFocus()
+  await userEvent.keyboard("zoom{Enter}")
+  await expect.poll(ruleNames).toHaveLength(2)
+  // Flagged, so the page shows that this earlier state has landed.
+  server.setUserSettings(state([], true))
+  await expect.element(page.getByText(/^links\.rules in ~\/\.ivin/)).toBeVisible()
+  await expect
+    .poll(ruleNames)
+    .toEqual(["Edit rule 1: figma, Default browser", "Edit rule 2: zoom, ivin"])
+
+  write.release()
+  await expect.element(page.getByText(/^links\.rules in ~\/\.ivin/)).not.toBeInTheDocument()
+  server.setUserSettings(state([figma]))
+  await expect.poll(ruleNames).toEqual(["Edit rule 1: figma, Default browser"])
 })

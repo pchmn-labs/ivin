@@ -440,6 +440,31 @@ try {
   await window.waitForTimeout(300)
   await shoot("settings-keybindings-conflict")
   await sidebarRow.getByRole("button", { name: "Cancel" }).click()
+  await settingsSections.getByRole("button", { name: "Browser" }).click()
+  const addRule = async (pattern: string) => {
+    await window.getByRole("button", { name: /^Add a rule/ }).click()
+    await window.keyboard.type(pattern)
+    await window.keyboard.press("Enter")
+    await window.getByRole("button", { name: "Done" }).waitFor({ state: "detached" })
+  }
+  await addRule("^https://(www\\.)?figma\\.com/")
+  await addRule("^https://(.*\\.)?zoom\\.us/(j|wc/")
+  await addRule("^https://github\\.com/acme/")
+  await window
+    .getByRole("textbox", { name: "Try an address" })
+    .fill("https://github.com/acme/api/pull/12")
+  await window.getByRole("button", { name: /^Edit rule 1/ }).hover()
+  await window.waitForTimeout(300)
+  await shoot("settings-link-rules")
+  await window.getByRole("button", { name: /^Edit rule 2/ }).click()
+  await window.waitForTimeout(300)
+  await shoot("settings-link-rules-edit")
+  await window.keyboard.press("Escape")
+  // The settings file outlives the run: leave it without rules.
+  for (let left = 3; left > 0; left--) {
+    await window.getByRole("button", { name: "Remove rule 1" }).click()
+  }
+  await window.getByText("No rules yet.").waitFor()
   // The later "settings" capture expects the page to open on its first section.
   await settingsSections.getByRole("button", { name: "Sessions", exact: true }).click()
   await window.getByRole("button", { name: "Back to sessions" }).click()

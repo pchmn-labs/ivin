@@ -129,12 +129,7 @@ function SettingRow({ setting, disabled }: { setting: PageSetting; disabled: boo
             </Text>
           )}
           {control === "list" && setting.plugin !== undefined && (
-            <ListSetting
-              setting={setting.plugin}
-              value={shown.value}
-              disabled={disabled}
-              save={save}
-            />
+            <ListSetting setting={setting.plugin} disabled={disabled} save={save} />
           )}
           {shown.failure !== null && (
             <ErrorMessage
