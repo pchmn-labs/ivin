@@ -208,9 +208,10 @@ export const layerAcp = (
                 )) ||
               field(message.result, "stopReason") !== undefined
             if (!took) return
+            // The id first: a crash between the two must not leave a folder line for a switch that was not stored.
             emit([
-              { type: "conversation_restarted", history: handoff.history },
               { type: "provider_session", providerSessionId: handoff.sessionId },
+              { type: "conversation_restarted", history: handoff.history },
             ])
             handoff = null
           }

@@ -280,7 +280,7 @@ test("a conversation the agent refuses to resume in this folder continues in a n
   expect(outputs.filter((o) => o.type === "conversation_restarted")).toEqual([
     { type: "conversation_restarted", history: true },
   ])
-  expect(outputs[restarted + 1]).toEqual({ type: "provider_session", providerSessionId: "fake-1" })
+  expect(outputs[restarted - 1]).toEqual({ type: "provider_session", providerSessionId: "fake-1" })
   expect(outputs.filter((o) => o.type === "provider_session")).toHaveLength(1)
   // Stored once the agent took the prompt carrying the history, not when the session opened.
   expect(restarted).toBeGreaterThan(outputs.findIndex((o) => o.type === "message_read"))
