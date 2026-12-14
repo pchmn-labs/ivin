@@ -154,8 +154,13 @@ const fromStreamEvent = (line: unknown): HarnessOutput[] => {
 }
 
 // Markdown would join its lines and drop their indentation.
-const asPlainText = (text: string): string =>
-  text.includes("\n") ? `\`\`\`\`text\n${text}\n\`\`\`\`` : text
+const asPlainText = (text: string): string => {
+  if (!text.includes("\n")) return text
+  // Longer than any run of backticks in the text, so none of them closes the fence.
+  const longestRun = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length))
+  const fence = "`".repeat(Math.max(3, longestRun + 1))
+  return `${fence}text\n${text}\n${fence}`
+}
 
 const fromAssistant = (line: unknown, parent: string | null): HarnessOutput[] => {
   const under = parent ? { parentToolCallId: parent } : {}

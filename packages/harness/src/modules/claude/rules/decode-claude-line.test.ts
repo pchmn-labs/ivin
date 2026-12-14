@@ -337,12 +337,21 @@ test("a local command's multi-line output keeps its lines, in a plain text block
 
   expect(text).toMatchObject({ type: "assistant_text" })
   const lines = text?.type === "assistant_text" ? text.text.split("\n") : []
-  expect(lines[0]).toBe("````text")
+  expect(lines[0]).toBe("```text")
   expect(lines).toContain("What's contributing to your usage?")
   expect(lines.some((line) => /^ {2}\d+% {2}Start fresh when you switch tasks/.test(line))).toBe(
     true,
   )
-  expect(lines.at(-1)).toBe("````")
+  expect(lines.at(-1)).toBe("```")
+})
+
+test("a local command's output holding a fence is wrapped in a longer one", () => {
+  const line = JSON.stringify({
+    type: "assistant",
+    message: { model: "<synthetic>", content: [{ type: "text", text: "a\n````\nb" }] },
+  })
+
+  expect(decodeClaudeLine(line)[0]).toMatchObject({ text: "`````text\na\n````\nb\n`````" })
 })
 
 const toolCallAndResult = (name: keyof typeof fixtures, tool: string) => {

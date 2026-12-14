@@ -74,6 +74,7 @@ export const messageAt = (fraction: number, count: number) =>
 export const plainText = (text: string) =>
   withoutImageMarkers(text)
     .replace(/^#+\s+/gm, "")
+    .replace(/^`{3,}\w*$/gm, "")
     .replace(/\*\*|__|`/g, "")
     .replace(/\s+/g, " ")
     .trim()
