@@ -11,6 +11,7 @@ import { draftImages, emptyDraft } from "../rules/draft.ts"
 import { sendMessageFailure } from "../rules/failure-message.ts"
 import { draftOf } from "./draft.ts"
 import { sessionsOf } from "./list-sessions.ts"
+import { recallOf } from "./recall-message.ts"
 import { sendFailureOf } from "./send-failure.ts"
 
 export const sendMessageAtom = serverRuntime
@@ -111,6 +112,8 @@ export const sendMessageAtom = serverRuntime
       yield* Atom.update(draftOf(sessionId), (current) =>
         current.text === text ? emptyDraft : current,
       )
+      // The message may come back on Escape; it is then the user's draft, not a recalled one.
+      yield* Atom.set(recallOf(sessionId), null)
       // Each send records its own failure: a result shared between sends would blame the wrong one.
       yield* optimistic<Session>(update)(
         client["session.sendMessage"]({

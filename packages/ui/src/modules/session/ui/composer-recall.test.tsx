@@ -102,6 +102,21 @@ test("a recalled message the user changes is their draft: ↓ keeps it, and ↑ 
   await expect.poll(text).toBe("first edited")
 })
 
+test("a recalled message sent and given back by Escape comes back with the caret at its end", async () => {
+  const server = await mount()
+  server.setStatus("s1", "working")
+  await expect.element(page.getByTestId("composer-session-status")).toHaveTextContent("Working")
+  await userEvent.keyboard("{ArrowUp}{ArrowUp}")
+  await expect.poll(text).toBe("first")
+  await userEvent.keyboard("{Enter}")
+  await expect.poll(text).toBe("")
+
+  await userEvent.keyboard("{Escape}")
+  await expect.poll(text).toBe("first")
+  await userEvent.keyboard("!")
+  expect(text()).toBe("first!")
+})
+
 test("when the sent messages cannot be loaded, the composer says so, keeps the draft, and Retry recalls", async () => {
   const server = await mount()
   server.failNextCall("transcript.listSentMessages")
