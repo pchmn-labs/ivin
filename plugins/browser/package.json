@@ -31,6 +31,12 @@
         "default": "ivin",
         "title": "Open web links in",
         "description": "Where a web link clicked in ivin opens: a pull request on a session's card, a link in an answer or in the terminal. ivin opens it beside the session's chat; ⌘-click opens it in the other place."
+      },
+      "storagePerProject": {
+        "type": "boolean",
+        "default": false,
+        "title": "Separate storage per project",
+        "description": "Gives the web pages of each project their own cookies and site data, so each project starts with none and you sign in to sites again. Turning it off returns to the storage shared by every project, with its earlier sign-ins. A page already open keeps its storage until it is closed or ivin restarts."
       }
     }
   }

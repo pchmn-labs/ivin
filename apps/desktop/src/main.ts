@@ -305,8 +305,8 @@ ipcMain.on(LAUNCH_SETTLED, () => {
 // Only the window's own page drives the pages laid over it.
 const fromWindow = (event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent) =>
   webPages !== null && event.sender === appContents
-ipcMain.on(WEB_PAGE_OPEN, (event, key: unknown, url: unknown) => {
-  if (fromWindow(event)) webPages?.open(key, url)
+ipcMain.on(WEB_PAGE_OPEN, (event, key: unknown, url: unknown, project: unknown) => {
+  if (fromWindow(event)) webPages?.open(key, url, project)
 })
 ipcMain.on(WEB_PAGE_BOUNDS, (event, key: string, bounds: unknown) => {
   if (fromWindow(event)) webPages?.setBounds(key, bounds)

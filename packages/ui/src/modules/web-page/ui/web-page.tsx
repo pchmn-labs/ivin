@@ -12,7 +12,7 @@ import { isWebLink } from "../rules/web-link.ts"
 import { WebPageBar } from "./web-page-bar.tsx"
 import "./web-page.css"
 
-export function WebPage({ url, pageKey, bar, onStateChange, ref }: WebPageProps) {
+export function WebPage({ url, pageKey, project, bar, onStateChange, ref }: WebPageProps) {
   const [ownKey] = useState(() => `page:${crypto.randomUUID()}`)
   const key = pageKey ?? ownKey
   const bridge = webPagesBridge()
@@ -29,11 +29,11 @@ export function WebPage({ url, pageKey, bar, onStateChange, ref }: WebPageProps)
     const last = loaded.current
     if (bridge === null || (last?.key === key && last.url === address)) return
     // The first address creates the page, or finds the kept one as it was; a later one loads.
-    if (last?.key !== key) bridge.open(key, address)
+    if (last?.key !== key) bridge.open(key, address, project)
     else if (isWebLink(address)) bridge.navigate(key, address)
     // A blank address creates nothing, so the first one typed must still open the page.
     if (isWebLink(address)) loaded.current = { key, url: address }
-  }, [bridge, key, address])
+  }, [bridge, key, address, project])
   // After the open above: the desktop app drops the bounds of a page it has not created yet.
   const { image } = useWebPageFrame(key, element, bridge !== null && failure === null && !blank)
 

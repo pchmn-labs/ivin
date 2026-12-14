@@ -2,7 +2,7 @@ import { defaultSettings } from "@ivin/contracts/setting"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import type { DesktopWebPageState } from "../core/desktop-bridge.ts"
-import { makeShopServer, mountApp } from "./test-app.tsx"
+import { makeShopServer, mountApp, shopProject } from "./test-app.tsx"
 
 const prUrl = "https://github.com/acme/shop/pull/7"
 const CAPTURE =
@@ -62,10 +62,23 @@ const answer = (text: string) => ({
   steer: false,
 })
 
-const openLinksIn = (value: "ivin" | "Default browser") => ({
+const storagePerProject = (value: boolean) => ({
+  pluginId: "browser",
+  pluginName: "Browser",
+  key: "storagePerProject",
+  type: "boolean" as const,
+  default: false,
+  title: "Separate storage per project",
+  description: "Each project's own cookies and site data.",
+  value,
+  ignored: false,
+})
+
+const openLinksIn = (value: "ivin" | "Default browser", perProject = false) => ({
   settings: defaultSettings,
   problem: null,
   pluginSettings: [
+    storagePerProject(perProject),
     {
       pluginId: "browser",
       pluginName: "Browser",
@@ -81,13 +94,17 @@ const openLinksIn = (value: "ivin" | "Default browser") => ({
   ],
 })
 
-const setup = async (setting: "ivin" | "Default browser" = "ivin", otherSession = false) => {
+const setup = async (
+  setting: "ivin" | "Default browser" = "ivin",
+  otherSession = false,
+  perProject = false,
+) => {
   const desktop = fakeDesktop()
   const server = makeShopServer()
   if (otherSession) server.openTab("s2")
   server.openTab("s1")
   server.seedItems("s1", [answer(`Opened [the pull request](${prUrl}).`)])
-  server.setUserSettings(openLinksIn(setting))
+  server.setUserSettings(openLinksIn(setting, perProject))
   const screen = await mountApp(server, { height: 800 })
   return { server, desktop, screen }
 }
@@ -118,7 +135,9 @@ test("with the setting on ivin, a web link in an answer opens the page beside th
   await expect
     .poll(() => pageViews(server))
     .toEqual([{ view: "browser/page", params: { url: prUrl, pageId: expect.any(String) } }])
-  await expect.poll(() => desktop.webPages.open.mock.calls).toContainEqual([pageKey, prUrl])
+  await expect
+    .poll(() => desktop.webPages.open.mock.calls)
+    .toContainEqual([pageKey, prUrl, undefined])
   expect(desktop.openExternal).not.toHaveBeenCalled()
 })
 
@@ -142,7 +161,7 @@ test("a link selects the view that still shows its address, and opens another on
   expect(second.params["url"]).toBe(prUrl)
   await expect
     .poll(() => desktop.webPages.open.mock.calls)
-    .toContainEqual([keyOf(second.params), prUrl])
+    .toContainEqual([keyOf(second.params), prUrl, undefined])
 })
 
 test("a link clicked for a session off screen selects that session's view still at its address", async () => {
@@ -262,7 +281,7 @@ test("after a relaunch, the restored view opens its page at the last address it 
   await mountApp(server, { height: 800 })
   await expect
     .poll(() => relaunched.webPages.open.mock.calls)
-    .toEqual([[pageKey, `${prUrl}/files`]])
+    .toEqual([[pageKey, `${prUrl}/files`, undefined]])
 })
 
 test("the bar goes back and forward, reloads, loads a typed address as https, and opens the page in the default browser", async () => {
@@ -333,7 +352,7 @@ test("Browser in the sub-view row's + menu opens a blank page, which the first t
   await userEvent.keyboard("example.com{Enter}")
   await expect
     .poll(() => desktop.webPages.open.mock.calls)
-    .toContainEqual([blankKey, "https://example.com/"])
+    .toContainEqual([blankKey, "https://example.com/", undefined])
   expect(desktop.webPages.navigate).not.toHaveBeenCalled()
 })
 
@@ -346,4 +365,12 @@ test("Changes in the sub-view row's + menu opens the all changes view", async ()
   await expect
     .poll(() => server.subViews.get("s1")?.subViews.map((view) => view.view))
     .toContain("changes/all")
+})
+
+test("with the storage per project setting, a page opens in its session's project's own storage", async () => {
+  const { server, desktop } = await setup("ivin", false, true)
+  const pageKey = await openLink(server)
+  await expect
+    .poll(() => desktop.webPages.open.mock.calls)
+    .toContainEqual([pageKey, prUrl, shopProject])
 })

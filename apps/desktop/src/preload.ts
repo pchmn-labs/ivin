@@ -85,7 +85,8 @@ contextBridge.exposeInMainWorld("ivin", {
     return () => ipcRenderer.removeListener(WEB_LINK, relay)
   },
   webPages: {
-    open: (key: string, url: string): void => ipcRenderer.send(WEB_PAGE_OPEN, key, url),
+    open: (key: string, url: string, project?: string): void =>
+      ipcRenderer.send(WEB_PAGE_OPEN, key, url, project),
     setBounds: (key: string, bounds: unknown): void =>
       ipcRenderer.send(WEB_PAGE_BOUNDS, key, bounds),
     navigate: (key: string, url: string): void => ipcRenderer.send(WEB_PAGE_NAVIGATE, key, url),

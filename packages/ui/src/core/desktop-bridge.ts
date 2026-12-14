@@ -83,7 +83,8 @@ declare global {
       // Web pages the desktop app lays over the window, each held by a key the window picks.
       readonly webPages: {
         // Creates the page at `url` unless one has the key, and reports its state either way.
-        readonly open: (key: string, url: string) => void
+        // With `project`, a page it creates uses that project's own storage.
+        readonly open: (key: string, url: string, project?: string) => void
         // In the window's CSS pixels; null hides the page.
         readonly setBounds: (key: string, bounds: DesktopWebPageBounds | null) => void
         readonly navigate: (key: string, url: string) => void
