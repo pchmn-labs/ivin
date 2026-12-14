@@ -30,12 +30,12 @@ import { readImageFile } from "../adapters/read-image-file.ts"
 import { completionContributionsAtom } from "../../plugin/atoms/contributions.ts"
 import { openSessionsAtom } from "../atoms/open-sessions.ts"
 import { recallOf } from "../atoms/recall-message.ts"
-import { isRecalled } from "../rules/recall.ts"
 import { useRepositoryFolders } from "../hooks/use-repository-folders.ts"
 import { chosenWordEnd, completionWord, pickedText, wordKey } from "../rules/completion-word.ts"
 import { base64Bytes, draftImages, draftPastes, nextImageNumber } from "../rules/draft.ts"
 import { DEFAULT_MAX_IMAGE_BYTES, HARNESSES } from "../rules/harnesses.ts"
 import { type ImageRefusal, imageRefusal, refusalMessage } from "../rules/image-refusal.ts"
+import { showsRecalledMessage } from "../rules/recall.ts"
 import { DraftImages } from "./draft-images.tsx"
 import { DraftPastes } from "./draft-pastes.tsx"
 import { WorkingComets } from "./working-comets.tsx"
@@ -97,16 +97,14 @@ function MessageFieldWithSources({
   // The session list may not have loaded yet: a 0 limit would refuse every image.
   const maxImageBytes = harness?.maxImageBytes ?? DEFAULT_MAX_IMAGE_BYTES
 
-  const recall = useAtomValue(recallOf(sessionId))
-  // Stepping back, the caret starts on the first line, so the next ↑ steps back again.
-  const recalledOlder = isRecalled(recall, draft) && recall?.direction === "older"
-
   const listId = useId()
   const [caret, setCaret] = useState<number | null>(null)
   // The word Escape closed the sheet on, until the word changes.
   const [dismissed, setDismissed] = useState<string | null>(null)
   const [active, setActive] = useState(0)
   const repositoryFolders = useRepositoryFolders(sessionId, session)
+  // A recalled message keeps ↑ and ↓ for the list of sent messages, not for a completion sheet.
+  const recalling = showsRecalledMessage(useAtomValue(recallOf(sessionId)), draft)
   const contributed = sources.map((useSource) =>
     useSource({ sessionId, draftText: draft.text, repositoryFolders }),
   )
@@ -123,6 +121,7 @@ function MessageFieldWithSources({
     : null
   const shownWord = word && wordKey(word.start, draft.text.slice(word.start, word.end))
   const open =
+    !recalling &&
     completion !== undefined &&
     word !== null &&
     shownWord !== dismissed &&
@@ -345,7 +344,6 @@ function MessageFieldWithSources({
       />
       <MessageEditor
         ref={editor}
-        fillCaret={recalledOlder ? "start" : "end"}
         label={label}
         placeholder={shownSuggestion ?? placeholder}
         {...(shownSuggestion !== null && {

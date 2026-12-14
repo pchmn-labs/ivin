@@ -66,8 +66,6 @@ export interface MessageEditorProps {
   readonly onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void
   // The list the field's keys move through, while it shows.
   readonly combobox?: EditorCombobox | null
-  // Where the caret goes when a new value fills the focused field; the end by default.
-  readonly fillCaret?: "start" | "end"
 }
 
 const markerElement = (image: DraftImage) => {
@@ -260,7 +258,6 @@ export function MessageEditor({
   onCaret,
   onKeyDown,
   combobox,
-  fillCaret = "end",
 }: MessageEditorProps) {
   const field = useRef<HTMLDivElement>(null)
   // What the field holds, so a value it emitted itself does not redraw it under the caret.
@@ -275,7 +272,7 @@ export function MessageEditor({
     if (!focused) return
     const edge = document.createRange()
     edge.selectNodeContents(field.current)
-    edge.collapse(fillCaret === "start")
+    edge.collapse(false)
     select(edge)
   }, [value, images])
 

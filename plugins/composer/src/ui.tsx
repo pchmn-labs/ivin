@@ -158,13 +158,10 @@ function Composer({ sessionId }: { sessionId: string }) {
   useCommandHandler(
     "composer.previousMessage",
     () => recall("older"),
-    () => field.current?.caretOnLine("first") === true,
+    // A recalled message keeps the arrows for the list until the user changes it.
+    () => recalling || field.current?.caretOnLine("first") === true,
   )
-  useCommandHandler(
-    "composer.nextMessage",
-    () => recall("newer"),
-    () => recalling && field.current?.caretOnLine("last") === true,
-  )
+  useCommandHandler("composer.nextMessage", () => recall("newer"), recalling)
   const sendHint = useKeyHint("Send", "composer.send")
   const interruptHint = useKeyHint("Interrupt", "session.interrupt")
 

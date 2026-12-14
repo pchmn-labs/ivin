@@ -86,6 +86,39 @@ test("in a draft of several lines, ↑ moves the caret up to the first line befo
   await expect.element(field().getByRole("img", { name: "Image #5" })).toBeVisible()
 })
 
+test("a recalled message comes with the caret at its end, and ↑ and ↓ walk the list from any line of it", async () => {
+  const server = await mount()
+  addSession(server, "s3")
+  server.seedItems("s3", [sent("s3", "m3", 3, "line one\nline two")])
+
+  await userEvent.keyboard("{ArrowUp}")
+  await expect.poll(text).toBe("line one\nline two")
+  await userEvent.keyboard("!")
+  expect(text()).toBe("line one\nline two!")
+
+  await userEvent.keyboard("{Backspace}{ArrowUp}")
+  await expect.element(field().getByRole("img", { name: "Image #5" })).toBeVisible()
+  await userEvent.keyboard("{ArrowDown}")
+  await expect.poll(text).toBe("line one\nline two")
+  await userEvent.keyboard("{ArrowDown}")
+  await expect.poll(text).toBe("")
+})
+
+test("with no message sent in the project, ↑ and ↓ keep moving the caret in the draft", async () => {
+  const server = makeFakeServer()
+  server.openProject("/p")
+  addSession(server, "s1")
+  await render(view(server, "s1"))
+  await expect.element(page.getByRole("button", { name: /^Run options/ })).toBeVisible()
+  await field().click()
+  await userEvent.keyboard("one{Shift>}{Enter}{/Shift}two")
+
+  await userEvent.keyboard("{ArrowUp}{ArrowUp}")
+  await expect.poll(() => server.callsOf("transcript.listSentMessages")).toBe(1)
+  await userEvent.keyboard("{ArrowDown}!")
+  expect(text()).toBe("one\ntwo!")
+})
+
 test("a recalled message the user changes is their draft: ↓ keeps it, and ↑ starts again from the newest", async () => {
   await mount()
   await userEvent.keyboard("{ArrowUp}")
@@ -100,6 +133,21 @@ test("a recalled message the user changes is their draft: ↓ keeps it, and ↑ 
   await expect.element(field().getByRole("img", { name: "Image #5" })).toBeVisible()
   await userEvent.keyboard("{ArrowDown}{ArrowDown}")
   await expect.poll(text).toBe("first edited")
+})
+
+test("a recalled message sent and given back by Escape comes back with the caret at its end", async () => {
+  const server = await mount()
+  server.setStatus("s1", "working")
+  await expect.element(page.getByTestId("composer-session-status")).toHaveTextContent("Working")
+  await userEvent.keyboard("{ArrowUp}{ArrowUp}")
+  await expect.poll(text).toBe("first")
+  await userEvent.keyboard("{Enter}")
+  await expect.poll(text).toBe("")
+
+  await userEvent.keyboard("{Escape}")
+  await expect.poll(text).toBe("first")
+  await userEvent.keyboard("!")
+  expect(text()).toBe("first!")
 })
 
 test("when the sent messages cannot be loaded, the composer says so, keeps the draft, and Retry recalls", async () => {

@@ -46,7 +46,7 @@ const step = Effect.fnUntraced(function* (
     if (messages === null) return yield* Atom.set(failureAtom, recallListFailure)
     if (!sameDraft(draft, yield* Atom.get(draftAtom))) return
     // Kept even empty, so ↑ asks the server again only once the draft changes.
-    recall = { messages, index: -1, saved: draft, shown: draft, direction }
+    recall = { messages, index: -1, saved: draft, shown: draft }
     yield* Atom.set(recallAtom, recall)
   }
   const index = recall.index + (direction === "older" ? 1 : -1)
@@ -70,7 +70,7 @@ const step = Effect.fnUntraced(function* (
   const shown = withUnreadMessages(emptyDraft, firstFree - 1, [{ text: message.text, images }])
   // The user typed while the images were read.
   if (!sameDraft(recall.shown, yield* Atom.get(draftAtom))) return
-  yield* Atom.set(recallAtom, { ...recall, index, direction, shown })
+  yield* Atom.set(recallAtom, { ...recall, index, shown })
   yield* Atom.set(draftAtom, shown)
   const unread = images.filter((image) => image.unread).length
   if (unread > 0) yield* Atom.set(failureAtom, unreadImagesFailure(unread))
