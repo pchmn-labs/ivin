@@ -239,7 +239,8 @@ export interface FakeServer {
   // What `file.readDiff` returns, by absolute path; `unchanged` when missing here.
   readonly diffs: Map<string, FileDiff>
   // What `file.listCommittedChanges` returns, by working folder, or by working folder, a line
-  // break and the base asked for; a `gitMessage` makes it fail. None listed when missing here.
+  // break and the base asked for (`<repository>=<base>` for `bases`, joined by commas); a
+  // `gitMessage` makes it fail. None listed when missing here.
   readonly committedChanges: Map<string, FakeCommittedChangeList | { readonly gitMessage: string }>
   // What `file.listBaseBranches` returns.
   readonly baseBranches: { origin: ReadonlyArray<string>; local: ReadonlyArray<string> }
@@ -1576,11 +1577,25 @@ export const makeFakeServer = (
           diffs.get(`${session.workingFolder}/${path}`) ?? { kind: "unchanged" },
         )
       }),
-    "file.listCommittedChanges": ({ sessionId, base }: { sessionId: string; base?: string }) =>
+    "file.listCommittedChanges": ({
+      sessionId,
+      base,
+      bases,
+    }: {
+      sessionId: string
+      base?: string
+      bases?: Readonly<Record<string, string>>
+    }) =>
       Effect.suspend((): Effect.Effect<CommittedChangeList, SessionNotFound | GitFailed> => {
         const session = sessions.get(sessionId)
         if (session === undefined) return Effect.fail(new SessionNotFound({ sessionId }))
-        const listed = committedChanges.get(`${session.workingFolder}\n${base}`) ??
+        const asked =
+          bases === undefined
+            ? base
+            : Object.entries(bases)
+                .map(([name, picked]) => `${name}=${picked}`)
+                .join(",")
+        const listed = committedChanges.get(`${session.workingFolder}\n${asked}`) ??
           committedChanges.get(session.workingFolder) ?? {
             kind: "listed",
             base: "origin/main",

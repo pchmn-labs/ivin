@@ -599,6 +599,28 @@ test("a failed discard shows git's message under the file's row", async () => {
   await expect.element(row("README.md")).not.toBeInTheDocument()
 })
 
+const repositoryListing = (
+  name: string,
+  branch: string,
+  base: string,
+  changes: ReturnType<typeof change>[],
+  pullRequest?: number,
+) => ({
+  name,
+  branch,
+  listing: {
+    kind: "listed" as const,
+    base,
+    automatic: {
+      base,
+      ...(pullRequest !== undefined && {
+        pullRequest: `https://github.com/acme/${name}/pull/${pullRequest}`,
+      }),
+    },
+    changes,
+  },
+})
+
 test("in a working folder of several repositories, a chip per repository with changes narrows both groups to it", async () => {
   const server = makeServer()
   server.changes.set(project, {
@@ -606,10 +628,16 @@ test("in a working folder of several repositories, a chip per repository with ch
     repositories: ["api", "web", "docs"],
     changes: [change("api/src/app.ts", "modified"), change("web/index.html", "added")],
   })
+  const api = [change("api/src/db.ts", "modified")]
+  const web = [change("web/api.ts", "added")]
   server.committedChanges.set(project, {
     kind: "listed",
     base: "origin/main",
-    changes: [change("api/src/db.ts", "modified"), change("web/api.ts", "added")],
+    changes: [...api, ...web],
+    repositories: [
+      repositoryListing("api", "ivin/s1", "origin/main", api),
+      repositoryListing("web", "ivin/s1", "origin/main", web),
+    ],
   })
   await mount(server)
   await expect.element(changesTab()).toHaveTextContent("Changes4")
@@ -621,11 +649,120 @@ test("in a working folder of several repositories, a chip per repository with ch
 
   await page.getByRole("button", { name: "web 2" }).click()
   await expect.element(row("index.html")).toBeVisible()
-  await expect.element(committedRow("api.ts")).toBeVisible()
+  await expect.element(repositoryRow("web", "api.ts")).toBeVisible()
   await expect.element(row("app.ts")).not.toBeInTheDocument()
-  await expect.element(committedRow("db.ts")).not.toBeInTheDocument()
+  await expect.element(repositoryList("api")).not.toBeInTheDocument()
 
   await page.getByRole("button", { name: "All 4" }).click()
   await expect.element(row("app.ts")).toBeVisible()
-  await expect.element(committedRow("db.ts")).toBeVisible()
+  await expect.element(repositoryRow("api", "db.ts")).toBeVisible()
+})
+
+const repositoryList = (name: string) =>
+  page.getByRole("list", { name: `Committed changes in ${name}` })
+const repositoryRow = (repository: string, name: string) => rowIn(repositoryList(repository), name)
+const repositoryRegion = (name: string) =>
+  page.getByRole("region", { name: `Committed ${name}`, exact: true })
+
+test("each repository with commits gets its own committed group, with its branch, its pull request, and a base picked for it alone", async () => {
+  const server = makeServer()
+  server.changes.set(project, { kind: "listed", repositories: ["api", "web", "docs"], changes: [] })
+  const api = [change("api/src/db.ts", "modified")]
+  const web = [change("web/api.ts", "added"), change("web/form.tsx", "modified")]
+  const repositories = [
+    repositoryListing("api", "feat/orders-index", "origin/main", api, 87),
+    repositoryListing("web", "fix/checkout-form", "origin/master", web, 412),
+    repositoryListing("docs", "ivin/s1", "origin/main", []),
+  ]
+  server.committedChanges.set(project, {
+    kind: "listed",
+    base: "origin/main and origin/master",
+    changes: [...api, ...web],
+    repositories,
+  })
+  server.baseBranches.origin = ["main", "release"]
+  server.committedChanges.set(`${project}\napi=origin/release`, {
+    kind: "listed",
+    base: "origin/release and origin/master",
+    changes: [change("api/src/only.ts", "added"), ...web],
+    repositories: [
+      {
+        ...repositoryListing("api", "feat/orders-index", "origin/release", [
+          change("api/src/only.ts", "added"),
+        ]),
+        listing: {
+          kind: "listed",
+          base: "origin/release",
+          automatic: { base: "origin/main", pullRequest: "https://github.com/acme/api/pull/87" },
+          changes: [change("api/src/only.ts", "added")],
+        },
+      },
+      ...repositories.slice(1),
+    ],
+  })
+  await mount(server)
+  await expect.element(repositoryRegion("api")).toMatchTextContent(/feat\/orders-index.*#87/)
+  await expect.element(repositoryRegion("web")).toMatchTextContent(/fix\/checkout-form.*#412/)
+  await expect
+    .element(repositoryRegion("web").getByTestId("committed-base"))
+    .toHaveAccessibleName(/^Compared with master\./)
+  await expect.element(repositoryRegion("docs")).not.toBeInTheDocument()
+  await expect.element(repositoryRow("web", "form.tsx")).toBeVisible()
+
+  await repositoryRegion("api").getByTestId("committed-base").click()
+  await page.getByRole("option", { name: "release" }).click()
+  await expect.element(repositoryRow("api", "only.ts")).toBeVisible()
+  await expect.element(repositoryRow("api", "db.ts")).not.toBeInTheDocument()
+  await expect
+    .element(repositoryRegion("web").getByTestId("committed-base"))
+    .toHaveAccessibleName(/^Compared with master\./)
+})
+
+test("a base picked while no repository could list its commits stays each repository's own, and goes back there", async () => {
+  const server = makeServer()
+  server.changes.set(project, { kind: "listed", repositories: ["api", "web"], changes: [] })
+  server.baseBranches.origin = []
+  server.baseBranches.local = ["release"]
+  server.committedChanges.set(project, { kind: "no_origin" })
+  const api = [change("api/only.ts", "added")]
+  const web = [change("web/only.ts", "added")]
+  const listedAgainstRelease = (names: ReadonlyArray<string>) => {
+    const repositories = [
+      names.includes("api")
+        ? repositoryListing("api", "feat/a", "release", api)
+        : repositoryListing("api", "feat/a", "main", []),
+      repositoryListing("web", "feat/w", "release", web),
+    ].map((repository) => ({
+      ...repository,
+      listing: { ...repository.listing, automatic: { base: null } },
+    }))
+    return {
+      kind: "listed" as const,
+      base: "release",
+      automatic: { base: null },
+      changes: repositories.flatMap(({ listing }) => listing.changes),
+      repositories,
+    }
+  }
+  server.committedChanges.set(
+    `${project}\nrefs/heads/release`,
+    listedAgainstRelease(["api", "web"]),
+  )
+  server.committedChanges.set(
+    `${project}\napi=refs/heads/release,web=refs/heads/release`,
+    listedAgainstRelease(["api", "web"]),
+  )
+  server.committedChanges.set(`${project}\nweb=refs/heads/release`, listedAgainstRelease(["web"]))
+  await mount(server)
+  await baseField().click()
+  await page.getByRole("option", { name: "release" }).click()
+  await expect
+    .element(repositoryRegion("api").getByTestId("committed-base"))
+    .toHaveAccessibleName(/^Compared with release\./)
+
+  await repositoryRegion("api")
+    .getByRole("button", { name: /^Back to/ })
+    .click()
+  await expect.element(repositoryRow("web", "only.ts")).toBeVisible()
+  await expect.element(repositoryList("api")).not.toBeInTheDocument()
 })

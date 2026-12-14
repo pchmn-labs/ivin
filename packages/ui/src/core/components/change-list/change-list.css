@@ -58,6 +58,16 @@
   }
 }
 
+.iv-change-list__detail {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--iv-text-muted);
+  font-family: var(--iv-font-mono);
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
+  white-space: nowrap;
+}
+
 .iv-change-list__count {
   font-variant-numeric: tabular-nums;
 }

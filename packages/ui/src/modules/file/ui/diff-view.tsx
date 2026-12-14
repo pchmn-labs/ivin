@@ -7,7 +7,8 @@ import { CodeBlock } from "../../../core/components/code-block/code-block.tsx"
 import { CodeView } from "../../../core/components/code-view/code-view.tsx"
 import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
-import { committedBaseOf } from "../atoms/committed-base.ts"
+import { committedBasesOf } from "../atoms/committed-base.ts"
+import { baseOfPath } from "../rules/committed-base.ts"
 import { diffOf } from "../atoms/read-diff.ts"
 import { type DiffKind, diffReading, diffReadingFailure } from "../rules/diff-reading.ts"
 import { diffDocument } from "../rules/diff-document.ts"
@@ -34,7 +35,7 @@ export function DiffView({
     sessionId,
     workingFolder,
     path,
-    useAtomValue(committedBaseOf(sessionId)),
+    baseOfPath(useAtomValue(committedBasesOf(sessionId)), path),
   )
   const retry = useAtomRefresh(atom)
   // A long diff renders in a transition, so the window keeps answering while it opens.
@@ -108,7 +109,7 @@ function CommittedOffer({
   path: string
   onOpen: () => void
 }) {
-  const base = useAtomValue(committedBaseOf(sessionId))
+  const base = baseOfPath(useAtomValue(committedBasesOf(sessionId)), path)
   const result = useAtomValue(diffOf("committed_diff", sessionId, workingFolder, path, base))
   if (!AsyncResult.isSuccess(result) || result.value.kind !== "text") return null
   return (
