@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react"
 import { useEffect, useRef } from "react"
-import { notify } from "../../../core/components/notification/notification-manager.ts"
+import { notifyUntilClosed } from "../../../core/components/notification/notification-manager.ts"
 import { updateStateAtom } from "../atoms/update-state.ts"
 import { useRestartToUpdate } from "../hooks/use-restart-to-update.ts"
 import { RestartDialog } from "./restart-dialog.tsx"
@@ -17,7 +17,7 @@ export function UpdateReadyNotice() {
   useEffect(() => {
     if (readyVersion === null || notified.current === readyVersion) return
     notified.current = readyVersion
-    notify({
+    notifyUntilClosed({
       kind: "info",
       message: `ivin ${readyVersion} is ready.`,
       action: { label: "Restart", onClick: () => latestRestart.current.request() },
