@@ -15,13 +15,14 @@ export function PageView({ sessionId, params }: ViewProps) {
   // Where the page was last; a later change of this prop would load it again.
   const [start] = useState(() => last?.address ?? url)
   const recordPage = useRecordPage(key)
-  const perProject = useSettings().plugins["browser"]?.["storagePerProject"] === true
+  const browserSettings = useSettings().plugins["browser"]
+  const perProject = browserSettings?.["storagePerProject"] === true
   const session = useSession(sessionId)
   const record = (state: WebPageState) => {
     if (state.url !== "") recordPage({ address: state.url, title: state.title })
   }
-  // Until the session is known, the page would be created in the shared storage.
-  if (perProject && session === undefined) return null
+  // Until the settings and the session are known, the page would be created in the shared storage.
+  if (browserSettings === undefined || (perProject && session === undefined)) return null
   return (
     <WebPage
       url={start}
