@@ -1,7 +1,9 @@
-import type {
-  PluginSetting,
-  PluginSettingDeclaration,
-  SettingValueInvalid,
+import {
+  acceptsPluginSetting,
+  type PluginSetting,
+  type PluginSettingDeclaration,
+  type PluginSettingField,
+  type SettingValueInvalid,
 } from "@ivin/contracts/setting"
 import { parseJsonc } from "@ivin/contracts/jsonc"
 
@@ -17,11 +19,6 @@ export const fileObjectOf = (text: string | null, previous: FileObject): FileObj
   return parsed.ok && isObject(parsed.value) ? parsed.value : previous
 }
 
-const accepts = (declaration: PluginSettingDeclaration, value: unknown) =>
-  typeof value === declaration.type &&
-  (declaration.type !== "number" || Number.isFinite(value)) &&
-  (declaration.values === undefined || declaration.values.includes(value as string))
-
 export const resolvePluginSettings = (
   file: FileObject,
   declarations: ReadonlyArray<PluginSettingDeclaration>,
@@ -34,8 +31,8 @@ export const resolvePluginSettings = (
         file[declaration.pluginId],
       )
     if (value === undefined) return { ...declaration, value: declaration.default, ignored: false }
-    return accepts(declaration, value)
-      ? { ...declaration, value: value as PluginSetting["value"], ignored: false }
+    return acceptsPluginSetting(declaration, value)
+      ? { ...declaration, value, ignored: false }
       : { ...declaration, value: declaration.default, ignored: true }
   })
 
@@ -68,12 +65,16 @@ export const checkPluginSetting = (
       readonly reason: "invalidValue"
       readonly expected: SettingValueInvalid["expected"]
       readonly allowed?: ReadonlyArray<string>
+      readonly items?: ReadonlyArray<PluginSettingField>
     }
   | null => {
   const declaration = declarations.find((d) => `${d.pluginId}.${d.key}` === path)
   if (declaration === undefined) return null
-  if (accepts(declaration, value)) return { ok: true }
-  return declaration.values !== undefined
-    ? { ok: false, reason: "invalidValue", expected: "oneOf", allowed: declaration.values }
+  if (acceptsPluginSetting(declaration, value)) return { ok: true }
+  if (declaration.values !== undefined) {
+    return { ok: false, reason: "invalidValue", expected: "oneOf", allowed: declaration.values }
+  }
+  return declaration.type === "list"
+    ? { ok: false, reason: "invalidValue", expected: "list", items: declaration.items ?? [] }
     : { ok: false, reason: "invalidValue", expected: declaration.type }
 }

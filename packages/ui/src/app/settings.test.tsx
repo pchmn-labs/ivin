@@ -639,3 +639,109 @@ test("Installed says so when no plugin is installed, and the sections show no fa
     .element(sections().getByRole("img", { name: "A plugin failed" }))
     .not.toBeInTheDocument()
 })
+
+const linkRules = (value: PluginSetting["value"]): PluginSetting => ({
+  pluginId: "links",
+  pluginName: "Links",
+  key: "rules",
+  type: "list",
+  items: [
+    {
+      key: "pattern",
+      type: "string",
+      title: "Pattern",
+      format: "regex",
+      tryLabel: "Try an address",
+    },
+    { key: "openIn", type: "string", title: "Open in", values: ["ivin", "Default browser"] },
+  ],
+  itemName: "rule",
+  default: [],
+  title: "Rules by address",
+  description: "Where links open.",
+  value,
+  ignored: false,
+})
+
+const ruleNames = () =>
+  page
+    .getByRole("button", { name: /^Edit rule/ })
+    .all()
+    .map((rule) => rule.element().getAttribute("aria-label") ?? "")
+
+test("a list setting is edited, reordered and tried with the keyboard only, and each change is written", async () => {
+  const server = await mountApp()
+  server.setUserSettings({
+    settings: defaultSettings,
+    problem: null,
+    pluginSettings: [linkRules([{ pattern: "figma", openIn: "Default browser" }])],
+  })
+  await openSection("plugin:links", "Links")
+
+  await userEvent.click(page.getByRole("button", { name: "Add a rule" }))
+  await expect.element(page.getByRole("textbox", { name: "Rule 2, Pattern" })).toHaveFocus()
+  await userEvent.keyboard("github{Enter}")
+  await expect
+    .element(page.getByRole("button", { name: "Edit rule 2: github, ivin" }))
+    .toHaveFocus()
+
+  await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}")
+  await expect
+    .poll(ruleNames)
+    .toEqual(["Edit rule 1: github, ivin", "Edit rule 2: figma, Default browser"])
+  await expect
+    .element(page.getByRole("button", { name: "Edit rule 1: github, ivin" }))
+    .toHaveFocus()
+
+  await userEvent.fill(page.getByRole("textbox", { name: "Try an address" }), "https://figma.com")
+  await expect.element(page.getByText("Rule 2 matches.")).toBeVisible()
+
+  await userEvent.click(page.getByRole("button", { name: "Remove rule 1" }))
+  await userEvent.click(page.getByRole("button", { name: "Remove rule 1" }))
+  await expect.element(page.getByText("No rules yet.")).toBeVisible()
+  await expect.element(page.getByRole("button", { name: "Add a rule" })).toHaveFocus()
+})
+
+test("a rule whose pattern is not a valid regex says why on its row, and Escape drops an edit", async () => {
+  const server = await mountApp()
+  server.setUserSettings({
+    settings: defaultSettings,
+    problem: null,
+    pluginSettings: [linkRules([{ pattern: "(", openIn: "ivin" }])],
+  })
+  await openSection("plugin:links", "Links")
+
+  await expect.element(page.getByText("Not a valid regex: unterminated group.")).toBeVisible()
+  await userEvent.click(page.getByRole("button", { name: "Edit rule 1: (, ivin" }))
+  await userEvent.keyboard("abc{Escape}")
+  await expect.element(page.getByRole("button", { name: "Edit rule 1: (, ivin" })).toHaveFocus()
+})
+
+test("a list the file reports from an earlier save does not replace the one being saved, and a later edit of the file shows", async () => {
+  const server = await mountApp()
+  const figma = { pattern: "figma", openIn: "Default browser" }
+  const state = (value: PluginSetting["value"], ignored = false) => ({
+    settings: defaultSettings,
+    problem: null,
+    pluginSettings: [{ ...linkRules(value), ignored }],
+  })
+  server.setUserSettings(state([figma]))
+  await openSection("plugin:links", "Links")
+
+  const write = server.holdNextCall("setting.set")
+  await userEvent.click(page.getByRole("button", { name: "Add a rule" }))
+  await expect.element(page.getByRole("textbox", { name: "Rule 2, Pattern" })).toHaveFocus()
+  await userEvent.keyboard("zoom{Enter}")
+  await expect.poll(ruleNames).toHaveLength(2)
+  // Flagged, so the page shows that this earlier state has landed.
+  server.setUserSettings(state([], true))
+  await expect.element(page.getByText(/^links\.rules in ~\/\.ivin/)).toBeVisible()
+  await expect
+    .poll(ruleNames)
+    .toEqual(["Edit rule 1: figma, Default browser", "Edit rule 2: zoom, ivin"])
+
+  write.release()
+  await expect.element(page.getByText(/^links\.rules in ~\/\.ivin/)).not.toBeInTheDocument()
+  server.setUserSettings(state([figma]))
+  await expect.poll(ruleNames).toEqual(["Edit rule 1: figma, Default browser"])
+})

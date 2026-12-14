@@ -15,9 +15,11 @@ import { liveKey, viewAddressesAtom } from "../../view/atoms/view-lives.ts"
 import {
   BROWSER_PLUGIN,
   BROWSER_VIEW,
+  LINK_RULES,
   OPEN_LINKS_IN,
   linkPlace,
   linkViewParams,
+  type LinkSettings,
   type ShownPage,
 } from "../rules/web-link.ts"
 
@@ -34,12 +36,12 @@ export const openWebLink = async (
   // Null once opened, else why not.
   openInDefaultBrowser: (url: string) => Promise<string | null>,
 ) => {
-  const setting = registry.get(settingsWithPluginsAtom).plugins[BROWSER_PLUGIN]?.[OPEN_LINKS_IN]
+  const place = linkPlace(linkSettings(registry), url, otherPlace)
   const onScreen = registry.get(selectedSessionIdAtom)
   const target = sessionId ?? onScreen
   const browserView = registry.get(declaredViewsAtom).some((view) => view.id === BROWSER_VIEW)
   // With no session to open it beside, or the browser plugin turned off, the link has one place left.
-  if (linkPlace(setting, otherPlace) === "ivin" && target !== null && browserView) {
+  if (place === "ivin" && target !== null && browserView) {
     const failure = await runOpenView(
       registry,
       {
@@ -55,6 +57,23 @@ export const openWebLink = async (
   }
   if ((await openInDefaultBrowser(url)) !== null)
     notify({ message: `Could not open ${url} in the default browser.` })
+}
+
+// A link a page opens in a new window stays in that page unless a rule sends it out.
+export const openPageWindowLink = async (
+  registry: AtomRegistry.AtomRegistry,
+  url: string,
+  stayInPage: () => void,
+  openInDefaultBrowser: (url: string) => Promise<string | null>,
+) => {
+  if (linkPlace(linkSettings(registry), url, false) === "ivin") return stayInPage()
+  if ((await openInDefaultBrowser(url)) !== null)
+    notify({ message: `Could not open ${url} in the default browser.` })
+}
+
+export const linkSettings = (registry: AtomRegistry.AtomRegistry): LinkSettings => {
+  const browser = registry.get(settingsWithPluginsAtom).plugins[BROWSER_PLUGIN]
+  return { openLinksIn: browser?.[OPEN_LINKS_IN], linkRules: browser?.[LINK_RULES] }
 }
 
 const shownPages = (registry: AtomRegistry.AtomRegistry, sessionId: string): Array<ShownPage> => {

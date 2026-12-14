@@ -1,5 +1,6 @@
 import {
   choicesText,
+  listItemsText,
   type SettingPathUnknown,
   type SettingsFileInvalid,
   type SettingsFileUnavailable,
@@ -7,15 +8,17 @@ import {
 } from "@ivin/contracts/setting"
 import { CommandFailed } from "./command.ts"
 
-const expectedText = ({ expected, allowed }: SettingValueInvalid) =>
+const expectedText = ({ expected, allowed, items }: SettingValueInvalid) =>
   expected === "oneOf"
     ? choicesText(allowed ?? [])
-    : {
-        boolean: "true or false",
-        number: "a number",
-        wholeNumber: "a whole number, 0 or more",
-        string: "a string",
-      }[expected]
+    : expected === "list"
+      ? listItemsText(items ?? [])
+      : {
+          boolean: "true or false",
+          number: "a number",
+          wholeNumber: "a whole number, 0 or more",
+          string: "a string",
+        }[expected]
 
 export const settingFailed = (
   error: SettingPathUnknown | SettingValueInvalid | SettingsFileInvalid | SettingsFileUnavailable,

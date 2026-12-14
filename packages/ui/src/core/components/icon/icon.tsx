@@ -196,6 +196,9 @@ const lazyIcons = {
   ),
   keyboard: lazyGlyph(() => import("@phosphor-icons/core/assets/regular/keyboard.svg?raw")),
   github: lazyGlyph(() => import("@phosphor-icons/core/assets/regular/github-logo.svg?raw")),
+  "dots-six-vertical": lazyGlyph(
+    () => import("@phosphor-icons/core/assets/regular/dots-six-vertical.svg?raw"),
+  ),
 } satisfies Partial<Record<IconName, ComponentType<SvgProps>>>
 
 // Fails to compile when a name is in neither map.

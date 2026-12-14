@@ -238,6 +238,12 @@ export const choicesText = (values: ReadonlyArray<string>): string => {
     : `${quoted.slice(0, -1).join(", ")} or ${quoted.at(-1)}`
 }
 
+const fieldText = ({ key, type, values }: PluginSettingField) =>
+  `"${key}" (${values !== undefined ? choicesText(values) : type === "boolean" ? "true or false" : `a ${type}`})`
+
+export const listItemsText = (items: ReadonlyArray<PluginSettingField>): string =>
+  `a list of objects with ${items.length < 2 ? items.map(fieldText).join("") : `${items.slice(0, -1).map(fieldText).join(", ")} and ${fieldText(items.at(-1)!)}`}`
+
 export const SettingsFileProblem = Schema.Struct({
   reason: Schema.Literals(["notJson", "notAnObject", "invalidSetting"]),
   // The dotted path of the invalid setting, such as "tabs.stopAgentOnClose".
@@ -245,22 +251,77 @@ export const SettingsFileProblem = Schema.Struct({
 })
 export type SettingsFileProblem = typeof SettingsFileProblem.Type
 
-export const PluginSettingValue = Schema.Union([Schema.Boolean, Schema.Number, Schema.String])
+export const PluginSettingScalar = Schema.Union([Schema.Boolean, Schema.Number, Schema.String])
+export type PluginSettingScalar = typeof PluginSettingScalar.Type
+
+export const PluginSettingListItem = Schema.Record(Schema.String, PluginSettingScalar)
+export type PluginSettingListItem = typeof PluginSettingListItem.Type
+
+export const PluginSettingValue = Schema.Union([
+  PluginSettingScalar,
+  Schema.Array(PluginSettingListItem),
+])
 export type PluginSettingValue = typeof PluginSettingValue.Type
+
+// A field of each item of a list setting.
+export const PluginSettingField = Schema.Struct({
+  key: Schema.String,
+  type: Schema.Literals(["boolean", "number", "string"]),
+  title: Schema.String,
+  values: Schema.optional(Schema.Array(Schema.String)),
+  // The settings page marks a string that is not a valid JavaScript regex.
+  format: Schema.optional(Schema.Literal("regex")),
+  // Of a regex field: the label of a field above the list that shows which item matches the text typed in it.
+  tryLabel: Schema.optional(Schema.String),
+})
+export type PluginSettingField = typeof PluginSettingField.Type
 
 // A setting a plugin's manifest declares, stored in settings.json as `<pluginId>.<key>`.
 export const PluginSettingDeclaration = Schema.Struct({
   pluginId: Schema.String,
   pluginName: Schema.String,
   key: Schema.String,
-  type: Schema.Literals(["boolean", "number", "string"]),
+  type: Schema.Literals(["boolean", "number", "string", "list"]),
   default: PluginSettingValue,
   title: Schema.String,
   description: Schema.String,
   // The allowed values of a string setting.
   values: Schema.optional(Schema.Array(Schema.String)),
+  // The fields of a list setting's items, in the manifest's order.
+  items: Schema.optional(Schema.Array(PluginSettingField)),
+  // What one item of a list setting is called, in lowercase, such as "rule".
+  itemName: Schema.optional(Schema.String),
 })
 export type PluginSettingDeclaration = typeof PluginSettingDeclaration.Type
+
+const acceptsScalar = (
+  { type, values }: { readonly type: string; readonly values?: ReadonlyArray<string> | undefined },
+  value: unknown,
+) =>
+  typeof value === type &&
+  (type !== "number" || Number.isFinite(value)) &&
+  (values === undefined || values.includes(value as string))
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+
+// A list item holds every declared field and no other.
+export const acceptsPluginSetting = (
+  declaration: Pick<PluginSettingDeclaration, "type" | "values" | "items">,
+  value: unknown,
+): value is PluginSettingValue => {
+  if (declaration.type !== "list") return acceptsScalar(declaration, value)
+  const fields = declaration.items ?? []
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (item) =>
+        isPlainObject(item) &&
+        Object.keys(item).length === fields.length &&
+        fields.every((field) => acceptsScalar(field, item[field.key])),
+    )
+  )
+}
 
 export const PluginSetting = Schema.Struct({
   ...PluginSettingDeclaration.fields,
@@ -288,8 +349,9 @@ export class SettingValueInvalid extends Schema.TaggedError<SettingValueInvalid>
   "SettingValueInvalid",
   {
     path: Schema.String,
-    expected: Schema.Literals(["boolean", "number", "wholeNumber", "string", "oneOf"]),
+    expected: Schema.Literals(["boolean", "number", "wholeNumber", "string", "oneOf", "list"]),
     allowed: Schema.optional(Schema.Array(Schema.String)),
+    items: Schema.optional(Schema.Array(PluginSettingField)),
   },
 ) {}
 

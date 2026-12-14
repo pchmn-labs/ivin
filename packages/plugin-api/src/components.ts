@@ -106,6 +106,7 @@ export type IconName =
   | "shield-check"
   | "keyboard"
   | "github"
+  | "dots-six-vertical"
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger"
 export type ButtonSize = "sm" | "md"

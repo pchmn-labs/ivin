@@ -57,8 +57,68 @@ test("each setting carries its plugin, type, default, title and description", ()
   })
 })
 
+const items = {
+  pattern: { type: "string", title: "Pattern", format: "regex", tryLabel: "Try an address" },
+  openIn: { type: "string", title: "Open in", values: ["ivin", "Default browser"] },
+}
+
+test("a list setting carries its item fields in the manifest's order", () => {
+  const reading = readManifestSettings("browser", "Browser", {
+    linkRules: {
+      type: "list",
+      items,
+      itemName: "rule",
+      default: [{ pattern: "a", openIn: "ivin" }],
+      ...base,
+    },
+  })
+  expect(reading.kind === "valid" && reading.settings[0]).toMatchObject({
+    type: "list",
+    itemName: "rule",
+    default: [{ pattern: "a", openIn: "ivin" }],
+    items: [
+      {
+        key: "pattern",
+        type: "string",
+        title: "Pattern",
+        format: "regex",
+        tryLabel: "Try an address",
+      },
+      { key: "openIn", type: "string", title: "Open in", values: ["ivin", "Default browser"] },
+    ],
+  })
+})
+
 test.each([
   ["not an object", [], "ivin.settings"],
+  ["a list without items", { a: { type: "list", default: [], ...base } }, "ivin.settings.a.items"],
+  [
+    "a list item field of an unknown type",
+    { a: { type: "list", items: { b: { type: "date", title: "B" } }, default: [], ...base } },
+    "ivin.settings.a.items.b.type",
+  ],
+  [
+    "a list default whose item misses a field",
+    { a: { type: "list", items, default: [{ pattern: "a" }], ...base } },
+    "ivin.settings.a.default",
+  ],
+  [
+    "a regex format on a field with values",
+    {
+      a: {
+        type: "list",
+        items: { b: { type: "string", title: "B", values: ["x"], format: "regex" } },
+        default: [],
+        ...base,
+      },
+    },
+    "ivin.settings.a.items.b.format",
+  ],
+  [
+    "items on a string",
+    { a: { type: "string", default: "x", items, ...base } },
+    "ivin.settings.a.items",
+  ],
   ["an unknown type", { a: { type: "date", default: 1, ...base } }, "ivin.settings.a.type"],
   [
     "a default of the wrong type",

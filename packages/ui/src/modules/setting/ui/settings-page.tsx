@@ -1,4 +1,5 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
+import type { PluginSettingValue } from "@ivin/contracts/setting"
 import { useId, useState } from "react"
 import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
 import { Select } from "../../../core/components/select/select.tsx"
@@ -18,6 +19,7 @@ import { KeybindingsSection } from "../../keybinding/ui/keybindings-section.tsx"
 import { InstalledSection } from "../../plugin/ui/installed-section.tsx"
 import { PluginsSection } from "../../plugin/ui/plugins-section.tsx"
 import { CommandLineSection } from "./command-line-section.tsx"
+import { ListSetting } from "./list-setting.tsx"
 import { ImagesSection } from "./images-section.tsx"
 import { SettingsFileProblem } from "./settings-file-problem.tsx"
 import { UpdatesPanel } from "../../update/ui/updates-panel.tsx"
@@ -95,18 +97,21 @@ const numberOf = (draft: string): number | null => {
 function SettingRow({ setting, disabled }: { setting: PageSetting; disabled: boolean }) {
   const shown = useAtomValue(shownSettingOf(setting.path))
   const save = useAtomSet(setSettingOf(setting.path))
+  const writing = useAtomValue(setSettingOf(setting.path)).waiting
   const descriptionId = useId()
   const type = setting.plugin?.type
   const control =
-    setting.count !== undefined
-      ? "count"
-      : setting.choices !== undefined
-        ? "choice"
-        : type === "number"
-          ? "number"
-          : type === "string"
-            ? "text"
-            : "switch"
+    type === "list"
+      ? "list"
+      : setting.count !== undefined
+        ? "count"
+        : setting.choices !== undefined
+          ? "choice"
+          : type === "number"
+            ? "number"
+            : type === "string"
+              ? "text"
+              : "switch"
   return (
     <SettingRowLayout
       title={setting.label}
@@ -124,16 +129,26 @@ function SettingRow({ setting, disabled }: { setting: PageSetting; disabled: boo
               {ignoredPluginSettingMessage(setting.plugin)}
             </Text>
           )}
+          {control === "list" && setting.plugin !== undefined && (
+            <ListSetting
+              setting={setting.plugin}
+              disabled={disabled}
+              writing={writing}
+              save={save}
+            />
+          )}
           {shown.failure !== null && (
             <ErrorMessage
               message={shown.failure}
               onRetry={() =>
                 save(
-                  control === "count" || control === "number"
-                    ? Number(shown.value)
-                    : control === "switch"
-                      ? shown.value === true
-                      : String(shown.value),
+                  control === "list"
+                    ? (shown.value as PluginSettingValue)
+                    : control === "count" || control === "number"
+                      ? Number(shown.value)
+                      : control === "switch"
+                        ? shown.value === true
+                        : String(shown.value),
                 )
               }
             />
@@ -141,7 +156,7 @@ function SettingRow({ setting, disabled }: { setting: PageSetting; disabled: boo
         </>
       }
       control={
-        control === "count" && setting.count !== undefined ? (
+        control === "list" ? null : control === "count" && setting.count !== undefined ? (
           <DraftField
             label={setting.label}
             value={Number(shown.value)}

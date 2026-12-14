@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema"
 interface Expected {
   readonly expected: SettingValueInvalid["expected"]
   readonly allowed?: ReadonlyArray<string>
+  readonly items?: SettingValueInvalid["items"]
 }
 
 interface Leaf extends Expected {

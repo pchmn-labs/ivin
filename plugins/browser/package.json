@@ -32,6 +32,29 @@
         "title": "Open web links in",
         "description": "Where a web link clicked in ivin opens: a pull request on a session's card, a link in an answer or in the terminal. ivin opens it beside the session's chat; ⌘-click opens it in the other place."
       },
+      "linkRules": {
+        "type": "list",
+        "items": {
+          "pattern": {
+            "type": "string",
+            "title": "Address pattern",
+            "format": "regex",
+            "tryLabel": "Try an address"
+          },
+          "openIn": {
+            "type": "string",
+            "title": "Open in",
+            "values": [
+              "ivin",
+              "Default browser"
+            ]
+          }
+        },
+        "itemName": "rule",
+        "default": [],
+        "title": "Rules by address",
+        "description": "Where a web link opens when its full address matches a pattern, a JavaScript regex. The first rule that matches wins, and a link no rule matches follows Open web links in; ⌘-click still opens the other place. A link a page opens in a new window follows them too."
+      },
       "storagePerProject": {
         "type": "boolean",
         "default": false,
