@@ -38,7 +38,8 @@
           "pattern": {
             "type": "string",
             "title": "Address pattern",
-            "format": "regex"
+            "format": "regex",
+            "tryLabel": "Try an address"
           },
           "openIn": {
             "type": "string",
@@ -49,6 +50,7 @@
             ]
           }
         },
+        "itemName": "rule",
         "default": [],
         "title": "Rules by address",
         "description": "Where a web link opens when its full address matches a pattern, a JavaScript regex. The first rule that matches wins, and a link no rule matches follows Open web links in; ⌘-click still opens the other place. A link a page opens in a new window follows them too."

@@ -1,3 +1,4 @@
+import type { PluginSettingValue } from "@ivin/contracts/setting"
 import { Cause, Effect } from "effect"
 import { Atom, AsyncResult } from "effect/reactivity"
 import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
@@ -12,7 +13,7 @@ const choiceOf = Atom.family((_path: string) =>
 
 // One per setting, so a change to one does not interrupt the save of another.
 export const setSettingOf = Atom.family((path: string) =>
-  serverRuntime.fn<boolean | number | string>()((value) =>
+  serverRuntime.fn<PluginSettingValue>()((value) =>
     Effect.gen(function* () {
       const client = yield* ServerClient
       const watched = yield* Atom.get(watchedSettingsAtom)

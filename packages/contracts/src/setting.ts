@@ -271,6 +271,8 @@ export const PluginSettingField = Schema.Struct({
   values: Schema.optional(Schema.Array(Schema.String)),
   // The settings page marks a string that is not a valid JavaScript regex.
   format: Schema.optional(Schema.Literal("regex")),
+  // Of a regex field: the label of a field above the list that shows which item matches the text typed in it.
+  tryLabel: Schema.optional(Schema.String),
 })
 export type PluginSettingField = typeof PluginSettingField.Type
 
@@ -287,6 +289,8 @@ export const PluginSettingDeclaration = Schema.Struct({
   values: Schema.optional(Schema.Array(Schema.String)),
   // The fields of a list setting's items, in the manifest's order.
   items: Schema.optional(Schema.Array(PluginSettingField)),
+  // What one item of a list setting is called, in lowercase, such as "rule".
+  itemName: Schema.optional(Schema.String),
 })
 export type PluginSettingDeclaration = typeof PluginSettingDeclaration.Type
 

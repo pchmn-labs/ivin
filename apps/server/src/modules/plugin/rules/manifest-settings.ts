@@ -44,7 +44,7 @@ const readFields = (
       }
     }
     if (!isRecord(field)) return { ok: false, reason: `${fieldAt} must be an object.` }
-    const { type, title, values, format } = field
+    const { type, title, values, format, tryLabel } = field
     if (!FIELD_TYPES.includes(type as (typeof FIELD_TYPES)[number])) {
       return { ok: false, reason: `${fieldAt}.type must be "boolean", "number" or "string".` }
     }
@@ -59,12 +59,22 @@ const readFields = (
         reason: `${fieldAt}.format can only be "regex", on a string field without values.`,
       }
     }
+    if (
+      tryLabel !== undefined &&
+      (format !== "regex" || typeof tryLabel !== "string" || tryLabel === "")
+    ) {
+      return {
+        ok: false,
+        reason: `${fieldAt}.tryLabel must be a non-empty string, on a regex field.`,
+      }
+    }
     fields.push({
       key,
       type: type as (typeof FIELD_TYPES)[number],
       title,
       ...(allowed.values !== undefined && { values: allowed.values }),
       ...(format === "regex" && { format }),
+      ...(tryLabel !== undefined && { tryLabel }),
     })
   }
   return { ok: true, fields }
@@ -84,7 +94,7 @@ export const readManifestSettings = (
       return invalid(`${at} is not a valid key: use letters, digits, dashes and underscores.`)
     }
     if (!isRecord(setting)) return invalid(`${at} in package.json must be an object.`)
-    const { type, default: value, title, description, values, items } = setting
+    const { type, default: value, title, description, values, items, itemName } = setting
     if (!TYPES.includes(type as (typeof TYPES)[number])) {
       return invalid(`${at}.type must be "boolean", "number", "string" or "list".`)
     }
@@ -101,13 +111,19 @@ export const readManifestSettings = (
       const read = readFields(`${at}.items`, items)
       if (!read.ok) return invalid(read.reason)
       fields = read.fields
-    } else if (items !== undefined) {
-      return invalid(`${at}.items is only for a list setting.`)
+    } else if (items !== undefined || itemName !== undefined) {
+      return invalid(
+        `${at}.${items !== undefined ? "items" : "itemName"} is only for a list setting.`,
+      )
+    }
+    if (itemName !== undefined && (typeof itemName !== "string" || itemName === "")) {
+      return invalid(`${at}.itemName must be a non-empty string.`)
     }
     const declaration = {
       type: type as (typeof TYPES)[number],
       ...(allowed.values !== undefined && { values: allowed.values }),
       ...(fields !== undefined && { items: fields }),
+      ...(typeof itemName === "string" && { itemName }),
     }
     if (!acceptsPluginSetting(declaration, value)) {
       return invalid(

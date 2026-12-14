@@ -58,19 +58,32 @@ test("each setting carries its plugin, type, default, title and description", ()
 })
 
 const items = {
-  pattern: { type: "string", title: "Pattern", format: "regex" },
+  pattern: { type: "string", title: "Pattern", format: "regex", tryLabel: "Try an address" },
   openIn: { type: "string", title: "Open in", values: ["ivin", "Default browser"] },
 }
 
 test("a list setting carries its item fields in the manifest's order", () => {
   const reading = readManifestSettings("browser", "Browser", {
-    linkRules: { type: "list", items, default: [{ pattern: "a", openIn: "ivin" }], ...base },
+    linkRules: {
+      type: "list",
+      items,
+      itemName: "rule",
+      default: [{ pattern: "a", openIn: "ivin" }],
+      ...base,
+    },
   })
   expect(reading.kind === "valid" && reading.settings[0]).toMatchObject({
     type: "list",
+    itemName: "rule",
     default: [{ pattern: "a", openIn: "ivin" }],
     items: [
-      { key: "pattern", type: "string", title: "Pattern", format: "regex" },
+      {
+        key: "pattern",
+        type: "string",
+        title: "Pattern",
+        format: "regex",
+        tryLabel: "Try an address",
+      },
       { key: "openIn", type: "string", title: "Open in", values: ["ivin", "Default browser"] },
     ],
   })

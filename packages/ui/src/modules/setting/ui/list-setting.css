@@ -1,0 +1,202 @@
+.iv-list-setting {
+  margin-top: var(--iv-space-3);
+}
+
+.iv-list-setting__try {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-1);
+  margin-bottom: var(--iv-space-3);
+}
+
+.iv-list-setting__mono {
+  font-family: var(--iv-font-mono);
+  font-size: var(--iv-text-sm);
+}
+
+.iv-list-setting__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.iv-list-setting__item {
+  border-radius: var(--iv-radius-md);
+  background: var(--iv-bg-card);
+  transition: background-color var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-list-setting__item[data-match] {
+  background: color-mix(in srgb, var(--iv-accent) 8%, var(--iv-bg-card));
+}
+
+.iv-list-setting__item[data-editing] {
+  background: var(--iv-bg-raised);
+}
+
+.iv-list-setting__line {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+  min-height: var(--iv-control-md);
+}
+
+.iv-list-setting__grip {
+  display: flex;
+  flex: none;
+  width: 20px;
+  justify-content: center;
+  color: var(--iv-text-faint);
+  cursor: grab;
+}
+
+.iv-list-setting__arrow {
+  display: flex;
+  flex: none;
+  width: 12px;
+  color: var(--iv-text-faint);
+}
+
+.iv-list-setting__field {
+  display: flex;
+}
+
+.iv-list-setting__field[data-kind],
+.iv-list-setting__cell[data-kind] {
+  flex: none;
+  min-width: 0;
+}
+
+.iv-list-setting__field[data-kind="text"],
+.iv-list-setting__cell[data-kind="text"] {
+  flex: 1 1 0;
+}
+
+.iv-list-setting__field[data-kind="choice"],
+.iv-list-setting__cell[data-kind="choice"] {
+  width: 160px;
+}
+
+.iv-list-setting__field[data-kind="boolean"],
+.iv-list-setting__cell[data-kind="boolean"] {
+  width: 48px;
+}
+
+.iv-list-setting__field > .iv-field,
+.iv-list-setting__field > .iv-select {
+  width: 100%;
+}
+
+/* The field's and the select's own border and padding, so the text stays put when the line turns into fields. */
+.iv-list-setting__cell {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: var(--iv-control-md);
+  padding: 0 var(--iv-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--iv-radius-md);
+  background: transparent;
+  color: var(--iv-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.iv-list-setting__cell[data-kind="choice"] {
+  color: var(--iv-text-muted);
+}
+
+.iv-list-setting__cell[data-mono] {
+  font-family: var(--iv-font-mono);
+  font-size: var(--iv-text-sm);
+}
+
+.iv-list-setting__cell[data-invalid] {
+  color: var(--iv-danger);
+}
+
+.iv-list-setting__cell:disabled {
+  cursor: default;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .iv-list-setting__cell:hover:not(:disabled) {
+    background: var(--iv-bg-hover);
+  }
+}
+
+.iv-list-setting__cell:focus-visible {
+  outline: 2px solid var(--iv-focus-ring);
+  outline-offset: -2px;
+}
+
+.iv-list-setting__text {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
+  white-space: nowrap;
+}
+
+.iv-list-setting__tag {
+  display: flex;
+  flex: none;
+  width: 64px;
+  justify-content: flex-end;
+}
+
+.iv-list-setting__tag > * {
+  padding: 0 var(--iv-space-2);
+  border-radius: var(--iv-radius-pill);
+  background: color-mix(in srgb, var(--iv-accent) 14%, transparent);
+}
+
+.iv-list-setting__remove {
+  display: flex;
+  flex: none;
+  width: 28px;
+  opacity: 0;
+  transition: opacity var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-list-setting__item:hover .iv-list-setting__remove,
+.iv-list-setting__item:focus-within .iv-list-setting__remove {
+  opacity: 1;
+}
+
+/* In place of the tag and the remove button, with the gap between them. */
+.iv-list-setting__done {
+  display: flex;
+  flex: none;
+  width: calc(64px + 28px + var(--iv-space-2));
+  justify-content: flex-end;
+}
+
+/* Under the first field's text: the grip column, the gap, the field's border and padding. */
+.iv-list-setting__problem {
+  padding: 0 0 var(--iv-space-2) 37px;
+}
+
+.iv-list-setting__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--iv-space-3);
+  margin-top: var(--iv-space-2);
+}
+
+.iv-list-setting__empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--iv-space-3);
+  padding: var(--iv-space-3);
+  border: 1px dashed var(--iv-border-strong);
+  border-radius: var(--iv-radius-md);
+}
+
+.iv-list-setting__empty .iv-empty-message {
+  padding: 0;
+}
