@@ -16,7 +16,7 @@ test("a recording reads its steps in order, each with the wait before it", () =>
   expect(parseRecording(["no-message", "--interrupt"])).toEqual(expect.any(String))
 })
 
-test("a fixture keeps no home folder, no model but the current one, and no command list", () => {
+test("a fixture keeps no home or recording folder, no model but the current one, and no command list", () => {
   const answer = {
     id: 1,
     result: {
@@ -32,6 +32,7 @@ test("a fixture keeps no home folder, no model but the current one, and no comma
         },
       ],
       cwd: "/Users/someone/project",
+      folder: "/var/t/ivin-record-x/note.txt",
     },
   }
   const commands = {
@@ -39,7 +40,9 @@ test("a fixture keeps no home folder, no model but the current one, and no comma
     params: { update: { sessionUpdate: "available_commands_update", availableCommands: [] } },
   }
 
-  expect(redactMessage(answer, "/Users/someone")).toEqual({
+  expect(
+    redactMessage(answer, { home: "/Users/someone", folders: ["/var/t/ivin-record-x"] }),
+  ).toEqual({
     id: 1,
     result: {
       configOptions: [
@@ -51,7 +54,8 @@ test("a fixture keeps no home folder, no model but the current one, and no comma
         },
       ],
       cwd: "~/project",
+      folder: "/tmp/ivin-record/note.txt",
     },
   })
-  expect(redactMessage(commands, "/Users/someone")).toBeNull()
+  expect(redactMessage(commands, { home: "/Users/someone", folders: [] })).toBeNull()
 })

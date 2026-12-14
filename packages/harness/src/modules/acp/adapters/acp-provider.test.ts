@@ -13,8 +13,8 @@ import { agentModes } from "../rules/config-options.ts"
 import { type AcpAgent, layerAcp } from "./acp-provider.ts"
 
 // Answers by the prompt's text: "hello" replies, "refuse" fails the prompt, "wait" runs until cancelled, "ask" asks to run a command, "who" names the session.
-// Session "elsewhere-1" started in /old: it resumes nowhere else, and loads there with its history.
-// "elsewhere-2" is listed in /broken, where it fails to load; "elsewhere-3" is listed nowhere.
+// Session "elsewhere-1" started in /tmp: it resumes nowhere else, and loads there with its history.
+// "elsewhere-2" is listed in /usr, where it fails to load; "elsewhere-3" is listed nowhere; "elsewhere-4" in a deleted folder.
 const FAKE_AGENT = `
 const readline = require("node:readline")
 const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\\n")
@@ -43,10 +43,10 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
     return write({ id, result: { sessionId: session, configOptions: configOptions() } })
   }
   if (method === "session/list")
-    return write({ id, result: { sessions: [{ sessionId: "elsewhere-1", cwd: "/old" }, { sessionId: "elsewhere-2", cwd: "/broken" }] } })
-  if (method === "session/load" && params.cwd === "/broken")
+    return write({ id, result: { sessions: [{ sessionId: "elsewhere-1", cwd: "/tmp" }, { sessionId: "elsewhere-2", cwd: "/usr" }, { sessionId: "elsewhere-4", cwd: "/no-such-folder" }] } })
+  if (method === "session/load" && params.cwd === "/usr")
     return write({ id, error: { code: -32603, message: "storage is locked" } })
-  if (method === "session/load" && params.sessionId === "elsewhere-1" && params.cwd === "/old") {
+  if (method === "session/load" && params.sessionId === "elsewhere-1" && params.cwd === "/tmp") {
     session = "elsewhere-1"
     update({ sessionUpdate: "user_message_chunk", content: { type: "text", text: "remember kumquat" } })
     update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "OK" } })
@@ -285,7 +285,7 @@ test("a conversation the agent refuses to resume in this folder continues in a n
   // Stored once the agent took the prompt carrying the history, not when the session opened.
   expect(restarted).toBeGreaterThan(outputs.findIndex((o) => o.type === "message_read"))
   const [first, second] = texts(outputs)
-  expect(first).toContain("continues your session elsewhere-1, which ran in /old")
+  expect(first).toContain("continues your session elsewhere-1, which ran in /tmp")
   expect(first).toContain("User: remember kumquat\n\nAgent: OK")
   expect(first).toMatch(/hello$/)
   expect(second).toBe("you said again")
@@ -297,7 +297,7 @@ test("a conversation the agent no longer lists continues in a new one without hi
   })
 
   expect(outputs).toContainEqual({ type: "conversation_restarted", history: false })
-  expect(texts(outputs)[0]).toContain("You no longer have its messages.")
+  expect(texts(outputs)[0]).toContain("Its messages could not be carried over.")
 })
 
 test("a history that fails to load fails the start and keeps the stored conversation", async () => {
@@ -333,4 +333,13 @@ test("a first prompt the agent refuses leaves the new conversation unstored and 
     providerSessionId: "fake-1",
   })
   expect(texts(outputs)[0]).toContain("User: remember kumquat")
+})
+
+test("a conversation whose folder was deleted continues in a new one without history", async () => {
+  const outputs = await runTurns(1, (run) => run.send(message("hello")), undefined, {
+    providerSessionId: "elsewhere-4",
+  })
+
+  expect(outputs).toContainEqual({ type: "conversation_restarted", history: false })
+  expect(outputs).toContainEqual({ type: "provider_session", providerSessionId: "fake-1" })
 })

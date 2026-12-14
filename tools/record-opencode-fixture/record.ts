@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process"
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
@@ -31,6 +31,9 @@ const field = (value: unknown, key: string): unknown =>
 export const record = async (recording: Recording, fixturesDir: string): Promise<Outcome> => {
   const cwd = mkdtempSync(join(tmpdir(), "ivin-record-"))
   writeFileSync(join(cwd, "note.txt"), "hello world\n")
+  // Longest first: the real path holds the one tmpdir() gives.
+  const folders = [...new Set([realpathSync(cwd), cwd])].sort((a, b) => b.length - a.length)
+  const redaction = { home: homedir(), folders }
   const { mode, env } = openCodePermissionModes.apply(recording.permissionMode, process.env)
   const child = spawn("opencode", ["acp"], {
     cwd,
@@ -46,7 +49,7 @@ export const record = async (recording: Recording, fixturesDir: string): Promise
   const waiters = new Set<{ update: string; resolve: () => void }>()
   const rpc = rpcConnection(child.stdin, child.stdout, {
     onMessage: (from, message) => {
-      const redacted = redactMessage(message, homedir())
+      const redacted = redactMessage(message, redaction)
       if (redacted !== null) written.push(JSON.stringify({ from, message: redacted }))
       for (const waiter of waiters)
         if (updateKind(message) === waiter.update) {

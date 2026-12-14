@@ -293,12 +293,12 @@ export const layerAcp = (
             })
           // The text the next prompt starts with, when a new conversation took over from one the agent refused here.
           let continuation: string | null = null
-          // A failed read keeps the stored conversation, so the next message tries again; one the agent no longer lists has no history to read.
+          // A failed read keeps the stored conversation, so the next message tries again; a deleted folder or an unlisted session has no history to read.
           const startOver = (previousSessionId: string) =>
             Effect.gen(function* () {
               const from = capabilities.listSessions ? yield* folderOf(previousSessionId) : null
               const history =
-                from !== null && capabilities.loadSession
+                from !== null && capabilities.loadSession && existsSync(from)
                   ? yield* load(previousSessionId, from).pipe(
                       Effect.map(() => historyText(replayed)),
                     )

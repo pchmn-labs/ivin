@@ -11,7 +11,7 @@ export interface AgentCommandLine {
 }
 
 // A negative pid signals the group the child leads, with the shells and servers it started.
-const signalGroup = (pid: number, signal: NodeJS.Signals) => {
+export const signalGroup = (pid: number, signal: NodeJS.Signals) => {
   try {
     process.kill(-pid, signal)
   } catch {}

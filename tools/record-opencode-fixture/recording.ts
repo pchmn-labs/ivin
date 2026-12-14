@@ -128,20 +128,30 @@ const trimOptions = (value: unknown): unknown => {
   }
 }
 
-const redactValue = (value: unknown, home: string): unknown => {
-  if (typeof value === "string") return value.replaceAll(home, "~")
-  if (Array.isArray(value)) return value.map((item) => redactValue(item, home))
+// The recording folder: under the macOS temp folder, its path names the user.
+export const RECORDED_FOLDER = "/tmp/ivin-record"
+
+export type Redaction = { readonly home: string; readonly folders: readonly string[] }
+
+const redactText = (text: string, { home, folders }: Redaction) =>
+  folders
+    .reduce((redacted, folder) => redacted.replaceAll(folder, RECORDED_FOLDER), text)
+    .replaceAll(home, "~")
+
+const redactValue = (value: unknown, redaction: Redaction): unknown => {
+  if (typeof value === "string") return redactText(value, redaction)
+  if (Array.isArray(value)) return value.map((item) => redactValue(item, redaction))
   if (typeof value !== "object" || value === null) return value
   return Object.fromEntries(
     Object.entries(value).map(([key, item]) => [
       key,
       key === "configOptions" && Array.isArray(item)
-        ? item.map((option) => redactValue(trimOptions(option), home))
-        : redactValue(item, home),
+        ? item.map((option) => redactValue(trimOptions(option), redaction))
+        : redactValue(item, redaction),
     ]),
   )
 }
 
 // Fixtures are public: null drops a message that lists the user's own commands.
-export const redactMessage = (message: unknown, home: string): unknown =>
-  updateKind(message) === "available_commands_update" ? null : redactValue(message, home)
+export const redactMessage = (message: unknown, redaction: Redaction): unknown =>
+  updateKind(message) === "available_commands_update" ? null : redactValue(message, redaction)

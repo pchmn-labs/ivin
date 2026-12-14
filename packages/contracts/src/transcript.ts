@@ -212,7 +212,7 @@ const workingFolderFields = {
   // `adoption`: the agent entered a worktree it made, or left one;
   // `pick`: the folder the user picked after the previous one was deleted;
   // `new_conversation`: the agent would not resume here, so a new conversation took over with the history;
-  // `new_conversation_without_history`: the same, for a conversation the agent no longer had.
+  // `new_conversation_without_history`: the same, with no history the agent could read back.
   cause: Schema.Literals([
     "creation",
     "choice",

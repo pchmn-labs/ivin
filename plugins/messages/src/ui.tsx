@@ -177,8 +177,8 @@ function Message({ item, sessionId }: SlotProps["transcript.message"]) {
             )}
             {item.cause === "new_conversation_without_history" && (
               <Text size="xs" tone="faint">
-                The agent cannot resume a conversation in another folder, and it no longer had the
-                earlier one, so the new conversation starts without its messages.
+                The agent cannot resume a conversation in another folder, and the earlier messages
+                could not be carried over to the new one.
               </Text>
             )}
             <Text size="xs" tone="faint" mono>
