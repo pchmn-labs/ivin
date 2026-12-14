@@ -12,6 +12,7 @@
     "test": "vp test run",
     "test:slow-react": "IVIN_SLOW_REACT=1 vp test run --project ui-browser",
     "record:claude": "node tools/record-claude-fixture/main.ts",
+    "record:opencode": "node tools/record-opencode-fixture/main.ts",
     "build": "vp run --filter './apps/*' --filter './packages/*' build",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck",
     "dev": "vp run --filter @ivin/server --filter @ivin/cli build && vp run --parallel --filter @ivin/ui --filter @ivin/desktop dev",

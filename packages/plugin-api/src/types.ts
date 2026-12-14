@@ -197,7 +197,7 @@ export interface Session {
   readonly started: boolean
   readonly workingFolderDeleted: boolean
   readonly title: string
-  readonly harness: "claude" | "codex" | "acp" | "scripted"
+  readonly harness: "claude" | "codex" | "acp" | "opencode" | "scripted"
   readonly providerSessionId: string | null
   readonly model: string
   readonly effort: string

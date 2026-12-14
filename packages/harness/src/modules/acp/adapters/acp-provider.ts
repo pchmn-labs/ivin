@@ -1,0 +1,292 @@
+import { existsSync } from "node:fs"
+import { tmpdir } from "node:os"
+import type { AgentCommand, Harness, HarnessRunOptions } from "@ivin/contracts/session"
+import type { HarnessOutput, ToolKind } from "@ivin/contracts/transcript"
+import { Cause, type Duration, Effect, Layer, Queue, Stream } from "effect"
+import { findOnPath } from "../../../shared/find-on-path.ts"
+import {
+  HarnessError,
+  HarnessProvider,
+  type HarnessRun,
+  type UserMessage,
+} from "../../../shared/harness-provider.ts"
+import { commandsOfUpdate } from "../rules/agent-commands.ts"
+import { INITIALIZE_PARAMS, capabilitiesOf, sessionParams } from "../rules/capabilities.ts"
+import {
+  type ConfigCategory,
+  type PermissionModes,
+  acpRunOptions,
+  configChange,
+  configOptionsOf,
+} from "../rules/config-options.ts"
+import { acpDecoder } from "../rules/decode-acp.ts"
+import { describeExit } from "../rules/describe-exit.ts"
+import { CANCELLED_OUTCOME, permissionOutcome } from "../rules/permission-answer.ts"
+import { promptBlocks } from "../rules/prompt-blocks.ts"
+import { acpToolActivity, toolKindOfAcp } from "../rules/tool-kind.ts"
+import { type AgentCommandLine, spawnAgent, stopAgent } from "./agent-process.ts"
+import { askSession } from "./ask-session.ts"
+import { rpcConnection } from "./json-rpc.ts"
+
+const DEFAULT_KILL_GRACE: Duration.Input = "2 seconds"
+const ASK_TIMEOUT: Duration.Input = "20 seconds"
+const METHOD_NOT_FOUND = -32601
+
+// What a harness module tells the ACP provider about its agent.
+export interface AcpAgent extends AgentCommandLine {
+  readonly id: Harness
+  // As the user reads it in messages: "OpenCode".
+  readonly name: string
+  readonly install: string
+  readonly skillsFolder: string | null
+  readonly completeText: ((prompt: string) => Effect.Effect<string, HarnessError>) | null
+  readonly permissionModes: PermissionModes
+  // The kind of each tool the agent names, for calls stored before this server saw one run.
+  readonly toolKinds: Readonly<Record<string, ToolKind>>
+}
+
+export interface AcpTimings {
+  readonly killGrace?: Duration.Input
+  readonly askTimeout?: Duration.Input
+}
+
+const field = (value: unknown, key: string): unknown =>
+  typeof value === "object" && value !== null ? (value as Record<string, unknown>)[key] : undefined
+
+const messageOf = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause))
+
+export const layerAcp = (
+  agent: AcpAgent,
+  { killGrace = DEFAULT_KILL_GRACE, askTimeout = ASK_TIMEOUT }: AcpTimings = {},
+) =>
+  Layer.sync(HarnessProvider)(() => {
+    const ask = (cwd: string, extraDirectories: readonly string[]) =>
+      askSession(agent, cwd, extraDirectories, askTimeout, killGrace)
+
+    let offered: HarnessRunOptions | null = null
+    const runOptions = Effect.suspend(() =>
+      offered
+        ? Effect.succeed(offered)
+        : ask(tmpdir(), []).pipe(
+            Effect.map(({ configOptions }) => acpRunOptions(configOptions, agent.permissionModes)),
+            Effect.tap((options) =>
+              Effect.sync(() => {
+                // Keeping an empty answer would leave no model until ivin restarts.
+                if (options.model.values.length > 0) offered = options
+              }),
+            ),
+            Effect.catch(() => Effect.succeed(acpRunOptions([], agent.permissionModes))),
+          ),
+    )
+
+    const commandsByFolders = new Map<string, readonly AgentCommand[]>()
+    const keyOf = (cwd: string, extraDirectories: readonly string[]) =>
+      [cwd, ...extraDirectories].join("\n")
+    const listCommands = (cwd: string, extraDirectories: readonly string[]) =>
+      Effect.suspend(() => {
+        const listed = commandsByFolders.get(keyOf(cwd, extraDirectories))
+        if (listed) return Effect.succeed(listed)
+        return ask(cwd, extraDirectories).pipe(
+          Effect.map(({ commands }) => commands ?? []),
+          Effect.tap((commands) =>
+            Effect.sync(() => commandsByFolders.set(keyOf(cwd, extraDirectories), commands)),
+          ),
+        )
+      })
+
+    const learnedKinds = new Map<string, ToolKind>()
+    const toolKind = (name: string): ToolKind =>
+      agent.toolKinds[name] ?? learnedKinds.get(name) ?? "other"
+
+    return HarnessProvider.of({
+      id: agent.id,
+      runOptions,
+      program: Effect.sync(() => ({
+        name: agent.command,
+        path: findOnPath(agent.command),
+        install: agent.install,
+      })),
+      skillsFolder: agent.skillsFolder,
+      completeText: agent.completeText,
+      listCommands,
+      // ACP reports no background task.
+      readTaskOutput: () => Effect.succeed(""),
+      toolActivity: acpToolActivity(toolKind),
+      toolKind,
+      start: ({ sessionId, cwd, extraDirectories, options, providerSessionId, env = {} }) =>
+        Effect.gen(function* () {
+          // spawn reports a missing cwd as ENOENT, the same as a missing binary.
+          if (!existsSync(cwd)) {
+            return yield* new HarnessError({
+              message: `The working folder does not exist: ${cwd}`,
+            })
+          }
+          const { mode, env: modeEnv } = agent.permissionModes.apply(options.permissionMode)
+          const queue = yield* Queue.unbounded<HarnessOutput, HarnessError | Cause.Done>()
+          let stoppedByIvin = false
+          const process = yield* Effect.acquireRelease(
+            Effect.sync(() =>
+              spawnAgent(agent, cwd, { ...env, ...modeEnv, IVIN_SESSION_ID: sessionId }),
+            ),
+            (process) =>
+              Effect.suspend(() => {
+                stoppedByIvin = true
+                return stopAgent(process, killGrace)
+              }),
+          )
+          const failedToStart = yield* Effect.promise(() => process.started)
+          if (failedToStart) {
+            return yield* new HarnessError({
+              message: describeExit(agent.name, failedToStart, ""),
+              cause: failedToStart,
+            })
+          }
+          void process.exited.then((exit) =>
+            Queue.failCauseUnsafe(
+              queue,
+              Cause.fail(
+                new HarnessError({
+                  message: describeExit(agent.name, exit, process.stderr(), { stoppedByIvin }),
+                  cause: exit,
+                }),
+              ),
+            ),
+          )
+
+          const emit = (outputs: readonly HarnessOutput[]) => {
+            for (const output of outputs) Queue.offerUnsafe(queue, output)
+          }
+          const decoder = acpDecoder()
+          const permissions = new Map<string, { id: number | string; params: unknown }>()
+          // session/load replays the conversation as updates, which the transcript already holds.
+          let replaying = false
+          const rpc = rpcConnection(process.child.stdin, process.child.stdout, {
+            onMessage: (side, message) => {
+              if (replaying && side === "agent" && message.method === "session/update") return
+              const outputs = decoder[side](message)
+              for (const output of outputs)
+                if (output.type === "tool_call" && agent.toolKinds[output.name] === undefined)
+                  learnedKinds.set(output.name, toolKindOfAcp(field(output.raw, "kind") as string))
+              emit(outputs)
+            },
+            onNotification: (method, params) => {
+              const commands = method === "session/update" ? commandsOfUpdate(params) : null
+              if (commands) commandsByFolders.set(keyOf(cwd, extraDirectories), commands)
+            },
+            onRequest: (id, method, params) => {
+              if (method === "session/request_permission")
+                permissions.set(String(id), { id, params })
+              else rpc.respondError(id, METHOD_NOT_FOUND, `ivin does not answer ${method}`)
+            },
+          })
+          const call = (method: string, params: unknown) =>
+            Effect.tryPromise({
+              try: () => rpc.request(method, params),
+              catch: (cause) =>
+                new HarnessError({
+                  message: `${agent.name} refused ${method}: ${messageOf(cause)}`,
+                  cause,
+                }),
+            })
+
+          const capabilities = capabilitiesOf(yield* call("initialize", INITIALIZE_PARAMS))
+          const params = sessionParams(cwd, extraDirectories, capabilities)
+          const opened =
+            providerSessionId !== null && capabilities.resume
+              ? yield* call("session/resume", { ...params, sessionId: providerSessionId })
+              : providerSessionId !== null && capabilities.loadSession
+                ? yield* Effect.acquireUseRelease(
+                    Effect.sync(() => (replaying = true)),
+                    () => call("session/load", { ...params, sessionId: providerSessionId }),
+                    () => Effect.sync(() => (replaying = false)),
+                  )
+                : // An agent that cannot resume starts the conversation over.
+                  yield* call("session/new", params)
+          // session/resume and session/load answer without the id they were given.
+          const openedId = field(opened, "sessionId")
+          const session = typeof openedId === "string" ? openedId : providerSessionId
+          if (session === null) {
+            return yield* new HarnessError({ message: `${agent.name} opened no session` })
+          }
+          emit([{ type: "provider_session", providerSessionId: session }])
+
+          let configOptions = configOptionsOf(opened) ?? []
+          const wanted: [ConfigCategory, string][] = [
+            ["model", options.model],
+            ["thought_level", options.effort],
+            ["mode", mode],
+          ]
+          for (const [category, value] of wanted) {
+            const change = configChange(configOptions, category, value)
+            if (change === null) continue
+            const answer = yield* call("session/set_config_option", {
+              sessionId: session,
+              ...change,
+            })
+            configOptions = configOptionsOf(answer) ?? configOptions
+          }
+
+          let prompting = false
+          const queued: UserMessage[] = []
+          const prompt = (messages: readonly UserMessage[], read: boolean) => {
+            prompting = true
+            if (read)
+              emit(messages.map((message) => ({ type: "message_read", messageId: message.id })))
+            void rpc
+              .request("session/prompt", {
+                sessionId: session,
+                prompt: promptBlocks(messages, capabilities.images),
+              })
+              // The decoder reports a failed turn from the answer itself; a closed agent ends the events.
+              .catch(() => undefined)
+              .finally(() => {
+                prompting = false
+                if (queued.length > 0) prompt(queued.splice(0), true)
+              })
+          }
+
+          const run: HarnessRun = {
+            events: Stream.fromQueue(queue),
+            send: (message) =>
+              Effect.sync(() => {
+                if (prompting) queued.push(message)
+                else prompt([message], false)
+              }),
+            respond: (answer) =>
+              Effect.suspend(() => {
+                const open = permissions.get(answer.requestId)
+                if (!open)
+                  return Effect.fail(
+                    new HarnessError({
+                      message: `No approval request is open for ${answer.requestId}`,
+                    }),
+                  )
+                if (!("allow" in answer))
+                  return Effect.fail(
+                    new HarnessError({ message: `${agent.name} asks no questions` }),
+                  )
+                permissions.delete(answer.requestId)
+                rpc.respond(open.id, permissionOutcome(open.params, answer.allow))
+                return Effect.void
+              }),
+            interrupt: Effect.sync(() => {
+              rpc.notify("session/cancel", { sessionId: session })
+              // ACP asks the client to answer what is still open with a cancelled outcome.
+              for (const [requestId, open] of permissions) {
+                rpc.respond(open.id, CANCELLED_OUTCOME)
+                emit([{ type: "request_unanswered", requestId, raw: null }])
+              }
+              permissions.clear()
+            }),
+            stopTask: () => Effect.void,
+            withdraw: (messageId) =>
+              Effect.sync(() => {
+                const at = queued.findIndex((message) => message.id === messageId)
+                if (at !== -1) queued.splice(at, 1)
+                return at !== -1
+              }),
+          }
+          return run
+        }),
+    })
+  })
