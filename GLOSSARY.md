@@ -31,7 +31,7 @@ One agent conversation, bound to a project, a working folder, a branch, a harnes
 _Avoid_: conversation, chat, thread
 
 **Harness**:
-The agent CLI a session runs on: Claude Code, Codex or an ACP agent.
+The agent CLI a session runs on, such as Claude Code or OpenCode.
 
 **Run options**:
 The model, effort and permission mode a session's agent runs with, among the values its harness offers. A **relaunch failure** is the failure of the first turn after they changed.
