@@ -25,6 +25,7 @@ import {
   WINDOW_LAYOUT,
   OPEN_EXTERNAL,
   WEB_LINK,
+  WEB_PAGE_NEW_WINDOW,
   WEB_PAGE_ACT,
   WEB_PAGE_BOUNDS,
   WEB_PAGE_CAPTURE,
@@ -97,6 +98,11 @@ contextBridge.exposeInMainWorld("ivin", {
       const relay = (_event: unknown, key: string, state: unknown) => listener(key, state)
       ipcRenderer.on(WEB_PAGE_STATE, relay)
       return () => ipcRenderer.removeListener(WEB_PAGE_STATE, relay)
+    },
+    onNewWindow: (listener: (key: string, url: string) => void): (() => void) => {
+      const relay = (_event: unknown, key: string, url: string) => listener(key, url)
+      ipcRenderer.on(WEB_PAGE_NEW_WINDOW, relay)
+      return () => ipcRenderer.removeListener(WEB_PAGE_NEW_WINDOW, relay)
     },
   },
 })

@@ -1,15 +1,45 @@
 import { expect, test } from "vitest"
 import { isWebLink, linkPlace, linkViewParams, wantsOtherPlace } from "./web-link.ts"
 
+const url = "https://www.figma.com/file/1"
+const openLinksIn = (setting: unknown) => ({ openLinksIn: setting, linkRules: [] })
+
 test("a link opens where the setting says, and in the other place with ⌘", () => {
-  expect(linkPlace("ivin", false)).toBe("ivin")
-  expect(linkPlace("ivin", true)).toBe("defaultBrowser")
-  expect(linkPlace("Default browser", false)).toBe("defaultBrowser")
-  expect(linkPlace("Default browser", true)).toBe("ivin")
+  expect(linkPlace(openLinksIn("ivin"), url, false)).toBe("ivin")
+  expect(linkPlace(openLinksIn("ivin"), url, true)).toBe("defaultBrowser")
+  expect(linkPlace(openLinksIn("Default browser"), url, false)).toBe("defaultBrowser")
+  expect(linkPlace(openLinksIn("Default browser"), url, true)).toBe("ivin")
 })
 
 test("with no setting yet, a link opens in ivin", () => {
-  expect(linkPlace(undefined, false)).toBe("ivin")
+  expect(linkPlace({ openLinksIn: undefined, linkRules: undefined }, url, false)).toBe("ivin")
+})
+
+test("the first rule that matches the address picks the place, before ⌘ swaps it", () => {
+  const settings = {
+    openLinksIn: "ivin",
+    linkRules: [
+      { pattern: "^https://(www\\.)?figma\\.com/", openIn: "Default browser" },
+      { pattern: "figma", openIn: "ivin" },
+    ],
+  }
+  expect(linkPlace(settings, url, false)).toBe("defaultBrowser")
+  expect(linkPlace(settings, url, true)).toBe("ivin")
+  expect(linkPlace(settings, "https://github.com/a/b", false)).toBe("ivin")
+  const swapped = { ...settings, linkRules: [...settings.linkRules].reverse() }
+  expect(linkPlace(swapped, url, false)).toBe("ivin")
+})
+
+test("a rule with an invalid or empty pattern is skipped, and the others still apply", () => {
+  const settings = {
+    openLinksIn: "ivin",
+    linkRules: [
+      { pattern: "(", openIn: "ivin" },
+      { pattern: "", openIn: "ivin" },
+      { pattern: "figma", openIn: "Default browser" },
+    ],
+  }
+  expect(linkPlace(settings, url, false)).toBe("defaultBrowser")
 })
 
 test("only an http or https link is a web link", () => {

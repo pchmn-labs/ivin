@@ -1,6 +1,7 @@
 import {
   choicesText,
   defaultSettings,
+  listItemsText,
   settingSections,
   type SettingsFileInvalid,
   type SettingsFileUnavailable,
@@ -60,10 +61,12 @@ export const ignoredPluginSettingMessage = (setting: PluginSetting): string => {
   const takes =
     setting.values !== undefined
       ? choicesText(setting.values)
-      : setting.type === "boolean"
-        ? "true or false"
-        : setting.type === "number"
-          ? "a number"
-          : "a string"
+      : setting.type === "list"
+        ? listItemsText(setting.items ?? [])
+        : setting.type === "boolean"
+          ? "true or false"
+          : setting.type === "number"
+            ? "a number"
+            : "a string"
   return `${setting.pluginId}.${setting.key} in ${SETTINGS_FILE} takes ${takes}. Its default is used until you fix it.`
 }

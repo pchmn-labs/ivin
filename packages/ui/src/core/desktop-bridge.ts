@@ -98,6 +98,8 @@ declare global {
         readonly onState: (
           listener: (key: string, state: DesktopWebPageState) => void,
         ) => () => void
+        // A link the page opens in a new window, which the window loads in that page or sends out.
+        readonly onNewWindow: (listener: (key: string, url: string) => void) => () => void
       }
     }
   }

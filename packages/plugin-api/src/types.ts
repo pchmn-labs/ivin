@@ -108,8 +108,14 @@ export interface Settings {
   readonly agents: { readonly stopWhenIdleMinutes: number; readonly promptSuggestions: boolean }
   readonly updates: { readonly automaticCheck: boolean; readonly beta: boolean }
   // Each plugin's own settings by plugin id, as its manifest declares them.
-  readonly plugins: Readonly<Record<string, Readonly<Record<string, boolean | number | string>>>>
+  readonly plugins: Readonly<Record<string, Readonly<Record<string, PluginSettingValue>>>>
 }
+
+export type PluginSettingValue =
+  | boolean
+  | number
+  | string
+  | ReadonlyArray<Readonly<Record<string, boolean | number | string>>>
 
 export type SessionStatus =
   | "preparing_worktree"

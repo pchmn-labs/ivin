@@ -29,5 +29,6 @@ export const WEB_PAGE_ACT = "ivin:web-page:act"
 export const WEB_PAGE_CAPTURE = "ivin:web-page:capture"
 export const WEB_PAGE_CLOSE = "ivin:web-page:close"
 export const WEB_PAGE_STATE = "ivin:web-page:state"
+export const WEB_PAGE_NEW_WINDOW = "ivin:web-page:new-window"
 
 export const DEV_BUILD_ARGUMENT = "--ivin-dev-build"

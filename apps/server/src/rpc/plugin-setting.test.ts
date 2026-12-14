@@ -207,3 +207,75 @@ test("a user plugin with a built-in plugin's id replaces its settings", async ()
     "usage.layout",
   ])
 })
+
+const homeWithListPlugin = () => {
+  const home = tempDir("home")
+  writePlugin(home, "links", {
+    "package.json": packageJson({
+      id: "links",
+      ui: "src/ui.tsx",
+      settings: {
+        rules: {
+          type: "list",
+          items: {
+            pattern: { type: "string", title: "Pattern", format: "regex" },
+            openIn: { type: "string", title: "Open in", values: ["ivin", "Default browser"] },
+          },
+          default: [],
+          title: "Rules",
+          description: "Where links open.",
+        },
+      },
+    }),
+  })
+  return home
+}
+
+test("a list setting is written in place, keeping the file's comments, and a wrong shape is refused", async () => {
+  const rules = [{ pattern: "figma", openIn: "Default browser" }]
+  const result = await withPlugins(
+    homeWithListPlugin(),
+    '{\n  // Mine.\n  "tabs": { "stopAgentOnClose": true }\n}\n',
+    (client, file) =>
+      Effect.gen(function* () {
+        yield* client["setting.set"]({ path: "links.rules", value: rules })
+        const wrong = yield* client["setting.set"]({
+          path: "links.rules",
+          value: [{ pattern: "figma", openIn: "Safari" }],
+        }).pipe(Effect.flip)
+        return {
+          wrong,
+          value: yield* client["setting.get"]({ path: "links.rules" }),
+          text: yield* file.read,
+        }
+      }),
+  )
+
+  expect(result.value).toEqual(rules)
+  expect(result.text).toContain("// Mine.")
+  expect(result.wrong).toMatchObject({
+    _tag: "SettingValueInvalid",
+    expected: "list",
+    items: [{ key: "pattern" }, { key: "openIn" }],
+  })
+})
+
+test.each([
+  ["a list of rules", [{ pattern: "a", openIn: "ivin" }], false],
+  ["an object", { pattern: "a", openIn: "ivin" }, true],
+  ["an item missing a field", [{ pattern: "a" }], true],
+  ["an item with an unknown field", [{ pattern: "a", openIn: "ivin", flags: "i" }], true],
+])(
+  "%s edited by hand in settings.json is read as a list setting (ignored: %s)",
+  async (_name, value, ignored) => {
+    const settings = await withPlugins(
+      homeWithListPlugin(),
+      JSON.stringify({ links: { rules: value } }),
+      (client) => watchedPluginSettings(client),
+    )
+
+    expect(settings?.map((setting) => [setting.value, setting.ignored])).toEqual([
+      [ignored ? [] : value, ignored],
+    ])
+  },
+)

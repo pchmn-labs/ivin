@@ -1,6 +1,6 @@
 import { app, session as electronSession, WebContentsView, type BrowserWindow } from "electron"
 import { chromeClientHints, chromeUserAgent, takesClientHints } from "./browser-identity.ts"
-import { WEB_PAGE_STATE } from "./channels.ts"
+import { WEB_PAGE_NEW_WINDOW, WEB_PAGE_STATE } from "./channels.ts"
 import { isWebUrl, pageLinkTarget } from "./link-target.ts"
 import { webPagePartition } from "./web-page-partition.ts"
 
@@ -120,7 +120,9 @@ export const createWebPages = (options: {
     const contents = view.webContents
     contents.setWindowOpenHandler(({ url: opened }) => {
       const target = pageLinkTarget(opened, appPage)
-      if (target === "web") load(key, opened)
+      // The window picks between this page and the default browser by the user's link rules.
+      if (target === "web" && !window.isDestroyed())
+        window.webContents.send(WEB_PAGE_NEW_WINDOW, key, opened)
       else if (target === "system") openInSystem(opened)
       return { action: "deny" }
     })
