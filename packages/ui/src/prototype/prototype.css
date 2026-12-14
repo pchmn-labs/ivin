@@ -159,6 +159,7 @@ body {
 }
 
 .iv-message-field[data-sheet] {
+  border-top-color: transparent;
   border-top-left-radius: 0;
   border-top-right-radius: 0;
 }
@@ -219,8 +220,10 @@ body {
   align-items: center;
   gap: var(--iv-space-2);
   padding: var(--iv-space-2) var(--iv-space-3);
+  position: relative;
+  z-index: 1;
+  margin-bottom: -1px;
   border: 1px dashed var(--iv-accent);
-  border-bottom: 0;
   border-radius: var(--iv-radius-lg) var(--iv-radius-lg) 0 0;
   background: color-mix(in srgb, var(--iv-accent) 8%, var(--iv-bg-raised));
   color: var(--iv-accent);
@@ -233,9 +236,55 @@ body {
   font-weight: var(--iv-weight-medium);
 }
 
-.proto-drop-sheet__note {
-  margin-left: auto;
-  color: var(--iv-text-muted);
+.proto-drop-sheet--ghosts {
+  gap: var(--iv-space-3);
+}
+
+.proto-ghosts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--iv-space-2);
+}
+
+.proto-ghost {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 28px;
+  border: 1px dashed color-mix(in srgb, var(--iv-accent) 60%, transparent);
+  border-radius: var(--iv-radius-md);
+  color: var(--iv-accent);
+  animation: proto-ghost-in 180ms var(--iv-ease-out) backwards;
+}
+
+@keyframes proto-ghost-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+.proto-field-zone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--iv-space-2);
+  height: 56px;
+  margin: var(--iv-space-2) var(--iv-space-2) 0;
+  border: 1px dashed var(--iv-accent);
+  border-radius: var(--iv-radius-lg);
+  background: color-mix(in srgb, var(--iv-accent) 8%, transparent);
+  color: var(--iv-accent);
+  font-size: var(--iv-text-sm);
+  font-weight: var(--iv-weight-medium);
+  animation: proto-zone-in 180ms var(--iv-ease-out);
+}
+
+@keyframes proto-zone-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
 }
 
 @keyframes proto-sheet-in {
@@ -247,7 +296,9 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .proto-overlay,
-  .proto-drop-sheet {
+  .proto-drop-sheet,
+  .proto-ghost,
+  .proto-field-zone {
     animation: none;
   }
 }

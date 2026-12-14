@@ -1,6 +1,7 @@
 import paperclip from "@phosphor-icons/core/assets/regular/paperclip.svg?raw"
 import trayArrowUp from "@phosphor-icons/core/assets/regular/tray-arrow-up.svg?raw"
 import { IconButton } from "../core/components/button/button.tsx"
+import { Icon } from "../core/components/icon/icon.tsx"
 import { Menu } from "../core/components/menu/menu.tsx"
 import { Tooltip } from "../core/components/tooltip/tooltip.tsx"
 import { dragSummary } from "./model.ts"
@@ -85,29 +86,59 @@ function DropSheet({ drag }: VariantParts) {
     <div className="proto-drop-sheet" role="status">
       <Svg raw={trayArrowUp} />
       <span className="proto-drop-sheet__title">Drop to attach {dragSummary(drag)}</span>
-      <span className="proto-drop-sheet__note">Other files go as a copy the agent reads</span>
+    </div>
+  )
+}
+
+function GhostSheet({ drag }: VariantParts) {
+  if (!drag.active) return null
+  const kinds = [
+    ...Array.from({ length: drag.images }, () => "image" as const),
+    ...Array.from({ length: drag.files }, () => "file" as const),
+  ]
+  return (
+    <div className="proto-drop-sheet proto-drop-sheet--ghosts" role="status">
+      <span className="proto-drop-sheet__title">Drop to attach</span>
+      <div className="proto-ghosts">
+        {(kinds.length === 0 ? (["file"] as const) : kinds).map((kind, index) => (
+          <span key={index} className="proto-ghost" style={{ animationDelay: `${index * 30}ms` }}>
+            <Icon name={kind} size={16} />
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function InFieldZone({ drag }: VariantParts) {
+  if (!drag.active) return null
+  return (
+    <div className="proto-field-zone" role="status">
+      <Svg raw={trayArrowUp} />
+      Drop to attach {dragSummary(drag)}
     </div>
   )
 }
 
 export const VARIANTS: ReadonlyArray<Variant> = [
   {
-    name: "Quiet",
-    Attach: PlusButton,
-    fieldHighlight: true,
-    placeholder: (drag) => (drag.active ? `Drop to attach ${dragSummary(drag)}` : PLACEHOLDER),
-  },
-  {
-    name: "Overlay",
-    Attach: PlusMenu,
-    PanelLayer: PanelOverlay,
+    name: "Sheet",
+    Attach: AttachChip,
+    Sheet: DropSheet,
     fieldHighlight: false,
     placeholder: () => PLACEHOLDER,
   },
   {
-    name: "Sheet",
+    name: "Ghosts",
     Attach: AttachChip,
-    Sheet: DropSheet,
+    Sheet: GhostSheet,
+    fieldHighlight: false,
+    placeholder: () => PLACEHOLDER,
+  },
+  {
+    name: "Inside",
+    Attach: AttachChip,
+    InField: InFieldZone,
     fieldHighlight: false,
     placeholder: () => PLACEHOLDER,
   },

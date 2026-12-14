@@ -26,6 +26,8 @@ export interface Variant {
   readonly PanelLayer?: ComponentType<VariantParts>
   // Docked on the composer's top edge.
   readonly Sheet?: ComponentType<VariantParts>
+  // Inside the field, where the tiles go.
+  readonly InField?: ComponentType<VariantParts>
   // The composer's own dashed border while files are dragged over the panel.
   readonly fieldHighlight: boolean
   readonly placeholder: (drag: DragState) => string
@@ -68,7 +70,7 @@ export function Stage({ variant }: { variant: Variant }) {
   const draft = useDraft()
   const drag = useDrag(panel, draft.add)
   const parts = { drag, onPick: draft.pick }
-  const { Attach, PanelLayer, Sheet } = variant
+  const { Attach, PanelLayer, Sheet, InField } = variant
   return (
     <div className="proto-window">
       <aside className="proto-sidebar">
@@ -123,6 +125,7 @@ export function Stage({ variant }: { variant: Variant }) {
                 data-dragging={(variant.fieldHighlight && drag.active) || undefined}
                 data-sheet={(Sheet && drag.active) || undefined}
               >
+                {InField && <InField {...parts} />}
                 {draft.items.length > 0 && (
                   <div className="iv-draft-images">
                     {draft.items.map((item) => (
