@@ -1,5 +1,5 @@
 import { MAX_ATTACHED_FILE_BYTES } from "@ivin/contracts/attached-file"
-import { beforeEach, expect, test } from "vitest"
+import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { draftThumbnails, field, mount, paste, png, transfer } from "./test-composer.tsx"
 
@@ -12,6 +12,8 @@ beforeEach(() => {
   })
 })
 
+afterEach(() => vi.restoreAllMocks())
+
 const pdf = (name: string) => new File(["%PDF"], name, { type: "application/pdf" })
 
 // Dropped on the transcript's area, outside the composer.
@@ -20,6 +22,12 @@ const dropOnPanel = (files: ReadonlyArray<File>) => {
   const dataTransfer = transfer(files)
   for (const type of ["dragenter", "dragover", "drop"])
     target.dispatchEvent(new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true }))
+}
+
+const dragOverPanel = (type: "dragenter" | "dragleave", files: ReadonlyArray<File>) => {
+  const target = document.querySelector(".iv-session-view__transcript") ?? document.body
+  const dataTransfer = transfer(files)
+  target.dispatchEvent(new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true }))
 }
 
 const draftFiles = () => page.getByTestId("draft-files").getByRole("button", { name: /^Open / })
@@ -78,4 +86,30 @@ test("a folder, a file too large, and a file with no copy on disk are refused wi
     .element(page.getByTestId("composer-alert"))
     .toHaveTextContent("web.pdf is not a file on this computer. Save it first, then attach it.")
   expect(page.getByTestId("draft-files").query()).toBeNull()
+})
+
+test("while files are dragged over the session's panel, a sheet above the composer says what a drop attaches", async () => {
+  await mount()
+  await expect.element(field()).toBeVisible()
+
+  dragOverPanel("dragenter", [pdf("a.pdf"), pdf("b.pdf"), png("shot.png")])
+  await expect.element(page.getByText("Drop to attach 1 image and 2 files")).toBeVisible()
+
+  dragOverPanel("dragleave", [pdf("a.pdf")])
+  await expect.element(page.getByText(/^Drop to attach/)).not.toBeInTheDocument()
+})
+
+test("the Attach button adds the files picked in the system picker to the draft", async () => {
+  const { server } = await mount()
+  server.attachableFiles.set("/Users/me/spec.pdf", 2048)
+  vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(function (
+    this: HTMLInputElement,
+  ) {
+    this.files = transfer([pdf("spec.pdf")]).files
+    this.dispatchEvent(new Event("change"))
+  })
+
+  await page.getByRole("button", { name: "Attach" }).click()
+
+  await expect.element(draftFiles()).toHaveAccessibleName("Open spec.pdf")
 })

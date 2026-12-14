@@ -13,6 +13,8 @@ import caretDown from "@phosphor-icons/core/assets/regular/caret-down.svg?raw"
 import caretRight from "@phosphor-icons/core/assets/regular/caret-right.svg?raw"
 import dotsThree from "@phosphor-icons/core/assets/regular/dots-three.svg?raw"
 import file from "@phosphor-icons/core/assets/regular/file.svg?raw"
+import paperclip from "@phosphor-icons/core/assets/regular/paperclip.svg?raw"
+import trayArrowUp from "@phosphor-icons/core/assets/regular/tray-arrow-up.svg?raw"
 import pencilSimple from "@phosphor-icons/core/assets/regular/pencil-simple.svg?raw"
 import warningCircle from "@phosphor-icons/core/assets/regular/warning-circle.svg?raw"
 import warningCircleFill from "@phosphor-icons/core/assets/fill/warning-circle-fill.svg?raw"
@@ -107,6 +109,8 @@ const eagerIcons = {
   "chevron-right": caretRight,
   ellipsis: dotsThree,
   file: file,
+  paperclip: paperclip,
+  upload: trayArrowUp,
   pencil: pencilSimple,
   "circle-alert": warningCircle,
   exclamation: warningCircleFill,

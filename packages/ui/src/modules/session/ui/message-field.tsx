@@ -28,6 +28,8 @@ import { AgentCommandPreview } from "../../transcript/ui/agent-command-preview.t
 import { ImagePreview } from "../../transcript/ui/image-preview.tsx"
 import { readImageFile } from "../adapters/read-image-file.ts"
 import { pathForFile } from "../adapters/path-for-file.ts"
+import { pickFiles } from "../adapters/pick-files.ts"
+import { dropSummary } from "../rules/drop-summary.ts"
 import { attachFilesAtom } from "../atoms/attach-files.ts"
 import { type FileRefusal, fileRefusal, fileRefusalMessage } from "../rules/file-refusal.ts"
 import { type AttachedFile, attachedFileBlock } from "@ivin/contracts/attached-file"
@@ -64,6 +66,7 @@ import {
   MessageEditor,
   carriesFiles,
 } from "./message-editor.tsx"
+import { Icon } from "../../../core/components/icon/icon.tsx"
 import "./message-field.css"
 
 // Images still being read, per session; module-level so a read outlives the composer it began in.
@@ -103,6 +106,7 @@ function MessageFieldWithSources({
   const surface = useRef<HTMLDivElement>(null)
   const editor = useRef<MessageEditorHandle>(null)
   const [dragging, setDragging] = useState(0)
+  const [draggedTypes, setDraggedTypes] = useState<ReadonlyArray<string>>([])
   const [preview, setPreview] = useState<{ image: DraftImage; anchor: HTMLElement } | null>(null)
   const [agentCommandAnchor, setAgentCommandAnchor] = useState<CardAnchor | null>(null)
   const [hoveredImage, setHoveredImage] = useAtom(hoveredImageAtom)
@@ -221,15 +225,6 @@ function MessageFieldWithSources({
     }
   }
 
-  useImperativeHandle(ref, () => ({
-    focus: () => editor.current?.focus(),
-    caretOnLine: (line) => editor.current?.caretOnLine(line) ?? false,
-    holds: (target) =>
-      target instanceof Element &&
-      surface.current?.contains(target) === true &&
-      target.closest(".iv-message-editor") !== null,
-  }))
-
   const addFiles = async (files: ReadonlyArray<File>, at: Range | null) => {
     const refusedImages: Array<ImageRefusal> = []
     const images: Array<File> = []
@@ -315,6 +310,16 @@ function MessageFieldWithSources({
     handle?.insertImages(added, at)
   }
 
+  useImperativeHandle(ref, () => ({
+    focus: () => editor.current?.focus(),
+    caretOnLine: (line) => editor.current?.caretOnLine(line) ?? false,
+    holds: (target) =>
+      target instanceof Element &&
+      surface.current?.contains(target) === true &&
+      target.closest(".iv-message-editor") !== null,
+    attachFiles: () => void pickFiles().then((files) => addFiles(files, null)),
+  }))
+
   const dropFiles = useEffectEvent((files: ReadonlyArray<File>) => void addFiles(files, null))
   // Files dropped anywhere on the session's panel join the draft; the field places its own under the pointer.
   useEffect(() => {
@@ -323,7 +328,10 @@ function MessageFieldWithSources({
     const withFiles = (event: DragEvent) =>
       event.dataTransfer !== null && carriesFiles(event.dataTransfer)
     const enter = (event: DragEvent) => {
-      if (withFiles(event)) setDragging((n) => n + 1)
+      if (!withFiles(event)) return
+      setDragging((n) => n + 1)
+      const items = [...event.dataTransfer!.items].filter((item) => item.kind === "file")
+      setDraggedTypes(items.map((item) => item.type))
     }
     const leave = (event: DragEvent) => {
       if (withFiles(event)) setDragging((n) => Math.max(0, n - 1))
@@ -399,6 +407,12 @@ function MessageFieldWithSources({
       data-dragging={dragging > 0 || undefined}
       data-completion={open || undefined}
     >
+      {dragging > 0 && (
+        <div className="iv-drop-sheet" role="status">
+          <Icon name="upload" size={14} />
+          Drop to attach {dropSummary(draggedTypes)}
+        </div>
+      )}
       {completion && (
         <CompletionSheet
           open={open}

@@ -162,6 +162,8 @@ function Composer({ sessionId }: { sessionId: string }) {
     () => recalling || field.current?.caretOnLine("first") === true,
   )
   useCommandHandler("composer.nextMessage", () => recall("newer"), recalling)
+  useCommandHandler("composer.attachFiles", () => field.current?.attachFiles())
+  const attachHint = useKeyHint("Attach files", "composer.attachFiles")
   const sendHint = useKeyHint("Send", "composer.send")
   const interruptHint = useKeyHint("Interrupt", "session.interrupt")
 
@@ -247,7 +249,7 @@ function Composer({ sessionId }: { sessionId: string }) {
         ref={field}
         sessionId={sessionId}
         label="Message"
-        placeholder="Ask the agent, paste an image, /skills, @files"
+        placeholder="Ask the agent, attach files, /skills, @files"
         suggestion={agents.promptSuggestions ? (session?.promptSuggestion ?? null) : null}
         draft={draft}
         onDraftChange={setDraft}
@@ -256,6 +258,16 @@ function Composer({ sessionId }: { sessionId: string }) {
         footer={
           <Stack direction="row" align="end" justify="between" gap={2}>
             <Stack direction="row" align="center" gap={3}>
+              <Tooltip content={attachHint}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon="paperclip"
+                  onClick={() => field.current?.attachFiles()}
+                >
+                  Attach
+                </Button>
+              </Tooltip>
               {session && (
                 <RunOptionsMenu
                   session={session}

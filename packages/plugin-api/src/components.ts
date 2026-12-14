@@ -39,6 +39,8 @@ export type IconName =
   | "ellipsis"
   | "terminal"
   | "file"
+  | "paperclip"
+  | "upload"
   | "pencil"
   | "circle-alert"
   | "triangle-alert"
@@ -860,6 +862,8 @@ export interface MessageFieldHandle {
   readonly caretOnLine: (line: "first" | "last") => boolean
   // Whether the target is inside this field's text.
   readonly holds: (target: EventTarget | null) => boolean
+  // Opens the system file picker; the picked files join the draft as dropped ones do.
+  readonly attachFiles: () => void
 }
 
 // The text of a message with its images: pasted or dropped images are checked against the
