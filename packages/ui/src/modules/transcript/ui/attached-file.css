@@ -6,8 +6,10 @@
 }
 
 .iv-attached-files--draft {
+  gap: var(--iv-space-3);
   margin: 0;
-  padding: 0 var(--iv-space-2);
+  /* Room for each chip's remove button, which overhangs its corner. */
+  padding: var(--iv-space-2) var(--iv-space-2) var(--iv-space-half);
 }
 
 .iv-file-chip {
@@ -45,8 +47,7 @@
   cursor: pointer;
 }
 
-.iv-file-chip__open:focus-visible,
-.iv-file-chip__remove:focus-visible {
+.iv-file-chip__open:focus-visible {
   outline: 2px solid var(--iv-accent);
   outline-offset: -2px;
 }
@@ -64,6 +65,12 @@
   height: var(--iv-tree-icon-size);
 }
 
+.iv-paste-marker .iv-file-chip__icon img,
+.iv-file-marker .iv-file-chip__icon img {
+  width: 14px;
+  height: 14px;
+}
+
 .iv-file-chip__name {
   overflow: hidden;
   max-width: 28ch;
@@ -78,38 +85,6 @@
   color: var(--iv-text-faint);
   font-size: var(--iv-text-xs);
   font-variant-numeric: tabular-nums;
-}
-
-.iv-file-chip__open:has(+ .iv-file-chip__remove) {
-  padding-right: var(--iv-space-1);
-}
-
-.iv-file-chip__remove {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  margin-right: var(--iv-space-1);
-  padding: 0;
-  border: 0;
-  border-radius: var(--iv-radius-sm);
-  background: transparent;
-  color: var(--iv-text-faint);
-  cursor: pointer;
-  transition:
-    background-color var(--iv-duration-fast) ease-out,
-    color var(--iv-duration-fast) ease-out,
-    scale var(--iv-duration-press) var(--iv-ease-out);
-}
-
-.iv-file-chip__remove:hover {
-  background: var(--iv-bg-active);
-  color: var(--iv-text);
-}
-
-.iv-file-chip__remove:active {
-  scale: 0.92;
 }
 
 @keyframes iv-file-chip-in {

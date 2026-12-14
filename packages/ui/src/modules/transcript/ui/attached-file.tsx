@@ -40,19 +40,19 @@ export function AttachedFileMarker({
       aria-label={`Open ${attachedFileName(file.path)}`}
       onClick={onOpen}
     >
-      <Icon name="file" size={12} />
+      <AttachedFileIcon name={attachedFileName(file.path)} size={12} />
       {attachedFileName(file.path)}
     </button>
   )
 }
 
 // The file-icons plugin draws the common types; anything else keeps the plain file glyph.
-function AttachedFileIcon({ name }: { readonly name: string }) {
+function AttachedFileIcon({ name, size }: { readonly name: string; readonly size: 12 | 14 }) {
   const fileIcons = useAtomValue(fileIconsAtom)
   return (
     <span className="iv-file-chip__icon" aria-hidden>
       {fileIconOf(fileIcons, { name, folder: false, open: false }) ?? (
-        <Icon name="file" size={14} />
+        <Icon name="file" size={size} />
       )}
     </span>
   )
@@ -61,11 +61,9 @@ function AttachedFileIcon({ name }: { readonly name: string }) {
 export function AttachedFileChip({
   file,
   onOpen,
-  onRemove,
 }: {
   readonly file: AttachedFile
   readonly onOpen: () => void
-  readonly onRemove?: () => void
 }) {
   const name = attachedFileName(file.path)
   return (
@@ -77,20 +75,10 @@ export function AttachedFileChip({
         title={name}
         onClick={onOpen}
       >
-        <AttachedFileIcon name={name} />
+        <AttachedFileIcon name={name} size={14} />
         <span className="iv-file-chip__name">{name}</span>
         <span className="iv-file-chip__size">{byteSize(file.bytes)}</span>
       </button>
-      {onRemove && (
-        <button
-          type="button"
-          className="iv-file-chip__remove"
-          aria-label={`Remove ${name}`}
-          onClick={onRemove}
-        >
-          <Icon name="x" size={12} />
-        </button>
-      )}
     </span>
   )
 }

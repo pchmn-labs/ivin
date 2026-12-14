@@ -22,7 +22,12 @@ import {
 import { pastedLabel } from "../../transcript/rules/pasted-text.ts"
 import type { DraftImage } from "@ivin/plugin-api/ui"
 import type { ImageMediaType } from "@ivin/contracts/transcript"
+import { useAtomValue } from "@effect/atom-react"
+import { fileIconsAtom } from "../../plugin/atoms/contributions.ts"
+import { fileIconOf } from "../../plugin/rules/file-icon.ts"
+import { staticNode } from "./static-node.ts"
 import "../../transcript/ui/image-marker.css"
+import "../../transcript/ui/attached-file.css"
 import "../../transcript/ui/pasted-text.css"
 import "./message-editor.css"
 
@@ -116,7 +121,9 @@ const fileIcon = () => {
   return icon
 }
 
-const fileMarkerElement = (attached: AttachedFile) => {
+type FileMarkerIcon = (name: string) => Node | null
+
+const fileMarkerElement = (attached: AttachedFile, iconOf: FileMarkerIcon) => {
   const marker = document.createElement("span")
   marker.className = "iv-file-marker"
   marker.contentEditable = "false"
@@ -124,7 +131,11 @@ const fileMarkerElement = (attached: AttachedFile) => {
   marker.dataset.bytes = String(attached.bytes)
   marker.setAttribute("role", "img")
   marker.setAttribute("aria-label", `File ${attachedFileName(attached.path)}`)
-  marker.append(fileIcon(), attachedFileName(attached.path))
+  const name = attachedFileName(attached.path)
+  const icon = document.createElement("span")
+  icon.className = "iv-file-chip__icon"
+  icon.append(iconOf(name) ?? fileIcon())
+  marker.append(icon, name)
   return marker
 }
 
@@ -212,7 +223,12 @@ const pasteMarkerOf = (target: EventTarget | null) =>
 const fileMarkerOf = (target: EventTarget | null) =>
   target instanceof Element ? target.closest<HTMLElement>(".iv-file-marker") : null
 
-const fill = (field: HTMLElement, text: string, images: ReadonlyArray<DraftImage>) => {
+const fill = (
+  field: HTMLElement,
+  text: string,
+  images: ReadonlyArray<DraftImage>,
+  iconOf: FileMarkerIcon,
+) => {
   const content = document.createDocumentFragment()
   for (const part of messageParts(text, images)) {
     if (part.type === "image") {
@@ -224,7 +240,7 @@ const fill = (field: HTMLElement, text: string, images: ReadonlyArray<DraftImage
       continue
     }
     if (part.type === "file") {
-      content.append(fileMarkerElement(part.file))
+      content.append(fileMarkerElement(part.file, iconOf))
       continue
     }
     part.text.split("\n").forEach((line, i) => {
@@ -304,11 +320,22 @@ export function MessageEditor({
   // What the field holds, so a value it emitted itself does not redraw it under the caret.
   const shown = useRef<string | null>(null)
   const hoveringAgentCommand = useRef(false)
+  const fileIcons = useAtomValue(fileIconsAtom)
+  const iconOf = (name: string) =>
+    staticNode(fileIconOf(fileIcons, { name, folder: false, open: false }))
+
+  // The icon theme loads after the first draw: markers drawn before it take their icon now.
+  useEffect(() => {
+    field.current?.querySelectorAll<HTMLElement>(".iv-file-marker").forEach((marker) => {
+      const icon = iconOf(attachedFileName(fileOfMarker(marker).path))
+      if (icon) marker.querySelector(".iv-file-chip__icon")?.replaceChildren(icon)
+    })
+  }, [fileIcons])
 
   useLayoutEffect(() => {
     if (!field.current || value === shown.current) return
     const focused = document.activeElement === field.current
-    fill(field.current, value, images)
+    fill(field.current, value, images, iconOf)
     shown.current = value
     if (!focused) return
     const edge = document.createRange()
@@ -442,13 +469,18 @@ export function MessageEditor({
             : piece.type === "paste"
               ? pasteMarkerElement(piece.text)
               : piece.type === "file"
-                ? fileMarkerElement(piece.file)
+                ? fileMarkerElement(piece.file, iconOf)
                 : piece.text,
         ),
         at,
         false,
       ),
-    insertFiles: (added, at) => insertPieces(added.map(fileMarkerElement), at, true),
+    insertFiles: (added, at) =>
+      insertPieces(
+        added.map((attached) => fileMarkerElement(attached, iconOf)),
+        at,
+        true,
+      ),
     removeFile: (index) => removeMarker(".iv-file-marker", index),
     removePaste: (index) => removeMarker(".iv-paste-marker", index),
     removeImage: (number) => {
