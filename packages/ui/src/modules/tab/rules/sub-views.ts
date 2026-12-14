@@ -1,4 +1,5 @@
-import { sameSubView, type SubView, type TabSubViews } from "@ivin/contracts/tab"
+import { sameSubView, subViewKey, type SubView, type TabSubViews } from "@ivin/contracts/tab"
+import { reorder } from "./reorder.ts"
 
 export { sameSubView, subViewKey } from "@ivin/contracts/tab"
 
@@ -18,6 +19,15 @@ export const withSubViewOpen = (state: TabSubViews, subView: SubView): TabSubVie
   selected: subView,
   sessionTabSelected: false,
 })
+
+// `keys` are `subViewKey`s.
+export const withSubViewsReordered = (
+  state: TabSubViews,
+  keys: ReadonlyArray<string>,
+): TabSubViews => {
+  const byKey = new Map(state.subViews.map((subView) => [subViewKey(subView), subView]))
+  return { ...state, subViews: reorder([...byKey.keys()], keys).map((key) => byKey.get(key)!) }
+}
 
 export const withFullWidth = (state: TabSubViews, fullWidth: boolean): TabSubViews => ({
   ...state,

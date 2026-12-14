@@ -1,4 +1,4 @@
-import type { SubView } from "@ivin/contracts/tab"
+import { subViewKey, type SubView } from "@ivin/contracts/tab"
 import { Effect, Layer } from "effect"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
@@ -115,6 +115,29 @@ test("closing a sub-view that is not the selected one keeps the selection, and a
 
   expect(closed.selected).toEqual(file("b"))
   expect(missing).toEqual(closed)
+})
+
+test("reordered sub-views keep their new order and their selection after a restart, and unnamed ones follow the named", async () => {
+  const db = newDatabase()
+  const { sessionId, reordered } = await withServer(db, (client) =>
+    Effect.gen(function* () {
+      const sessionId = yield* newTab(client)
+      for (const view of [file("a"), diff("b"), file("c")]) {
+        yield* client["tab.openSubView"]({ sessionId, subView: view })
+      }
+      const reordered = yield* client["tab.reorderSubViews"]({
+        sessionId,
+        keys: [subViewKey(file("c")), subViewKey(file("a")), "unknown"],
+      })
+      return { sessionId, reordered }
+    }),
+  )
+  const restored = await withServer(db, (client) => client["tab.listSubViews"]({ sessionId }))
+
+  expect(reordered.subViews).toEqual([file("c"), file("a"), diff("b")])
+  expect(reordered.selected).toEqual(file("c"))
+  expect(restored.subViews).toEqual(reordered.subViews)
+  expect(restored.selected).toEqual(file("c"))
 })
 
 test("a view that declares restore: false is dropped when the server starts, the others stay", async () => {

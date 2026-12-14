@@ -64,7 +64,7 @@ export const pageTabKey = (page: SubView) => `page\n${subViewKey(page)}`
 // One text per tab of a project's bar, for ordering and closing them.
 export const tabKey = (tab: Tab) => (tab.kind === "session" ? tab.sessionId : pageTabKey(tab.page))
 
-// In the order they were opened; `selected` is null only when there are none.
+// In the row's order; `selected` is null only when there are none.
 // `sessionTabSelected` is only true in full width.
 export const TabSubViews = Schema.Struct({
   sessionId: Schema.String,
@@ -118,6 +118,12 @@ export const TabRpcs = RpcGroup.make(
   // Closing the selected sub-view selects its neighbour, as closing a tab does.
   Rpc.make("tab.closeSubView", {
     payload: { sessionId: Schema.String, subView: SubView },
+    success: TabSubViews,
+    error: SessionNotFound,
+  }),
+  // `keys` are `subViewKey`s; sub-views missing from them keep their relative order after the named ones.
+  Rpc.make("tab.reorderSubViews", {
+    payload: { sessionId: Schema.String, keys: Schema.Array(Schema.String) },
     success: TabSubViews,
     error: SessionNotFound,
   }),

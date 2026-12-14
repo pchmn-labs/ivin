@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import type { FakeServer } from "../core/fake-server-client.ts"
+import { firePointer } from "../core/components/drag-reorder/test-pointer.ts"
 import {
   fileView,
   folder,
@@ -80,6 +81,24 @@ test("the arrow keys move between the open files", async () => {
   await userEvent.keyboard("{ArrowLeft}")
   await expect.element(fileTab("README.md")).toHaveAttribute("aria-selected", "true")
   await expect.element(fileTab("README.md")).toHaveFocus()
+})
+
+test("dragging a file's tab moves it in the row, and the server keeps the new order", async () => {
+  const server = makeServer()
+  seedSubViews(server, ["README.md", "logo.png"].map(fileView))
+  await mount(server)
+  await expect.element(fileTab("logo.png")).toHaveAttribute("aria-selected", "true")
+
+  const frame = fileTab("logo.png").element().closest<HTMLElement>("[data-reorder-item]")!
+  const start = frame.getBoundingClientRect().left + 10
+  firePointer(frame, "pointerdown", { clientX: start })
+  firePointer(window, "pointermove", { clientX: start - 400 })
+  firePointer(window, "pointerup", { clientX: start - 400 })
+
+  await vi.waitFor(() =>
+    expect(server.subViews.get("s1")?.subViews).toEqual(["logo.png", "README.md"].map(fileView)),
+  )
+  await expect.element(fileTab("logo.png")).toHaveAttribute("aria-selected", "true")
 })
 
 test("closing a file selects its neighbour, and closing the last one closes the card", async () => {
