@@ -17,6 +17,11 @@
   font-size: var(--iv-text-sm);
 }
 
+/* The field's border shows the focus; without this, base.css's ring wins when it loads later. */
+.iv-search-field__input:focus-visible {
+  outline: none;
+}
+
 .iv-search-field__input::placeholder {
   color: var(--iv-text-faint);
 }

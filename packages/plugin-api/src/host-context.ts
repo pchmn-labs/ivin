@@ -29,6 +29,7 @@ import type {
 import type {
   DragReorderOptions,
   ErrorMessageProps,
+  HarnessChoice,
   HostComponents,
   MenuItem,
   ReorderItem,
@@ -274,6 +275,11 @@ export interface UiHost {
   // The models, efforts and permission modes the session's harness offers; null until the server
   // answers, or while the harness's program is not installed.
   readonly useOfferedRunOptions: (sessionId: string) => HarnessRunOptions | null
+  // Empty until the server answers.
+  readonly useHarnesses: () => ReadonlyArray<HarnessChoice>
+  readonly useSetHarness: (
+    sessionId: string,
+  ) => (harness: Session["harness"]) => Promise<ActionFailure | undefined>
   readonly useSetRunOptions: (
     sessionId: string,
   ) => (options: Partial<RunOptions>) => Promise<ActionFailure | undefined>

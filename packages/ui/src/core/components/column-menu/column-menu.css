@@ -1,7 +1,7 @@
 .iv-column-menu {
   display: flex;
   flex-direction: column;
-  width: 560px;
+  width: max-content;
   max-width: var(--available-width);
   border: 1px solid var(--iv-border-strong);
   border-radius: var(--iv-radius-lg);
@@ -29,16 +29,19 @@
   outline: none;
 }
 
+/* Each column is as wide as its longest name, up to a cap past which names fade out. */
 .iv-column-menu__column {
-  flex: 1 1 0;
+  flex: 0 1 auto;
   min-width: 0;
+  max-width: 280px;
   max-height: min(296px, calc(var(--available-height) - 48px));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
-.iv-column-menu__column[data-wide] {
-  flex-grow: 1.5;
+/* The menu keeps its width while the search narrows the list. */
+.iv-column-menu__column[data-search] {
+  width: 260px;
 }
 
 .iv-column-menu__column + .iv-column-menu__column {
@@ -61,6 +64,16 @@
   top: 0;
   z-index: 1;
   background: var(--iv-bg-raised);
+}
+
+/* Spans an item's highlight, so the magnifier lines up with the names. */
+.iv-column-menu__search {
+  margin: var(--iv-space-1) calc(-1 * var(--iv-space-2)) 0;
+  font-weight: var(--iv-weight-regular);
+}
+
+.iv-column-menu__search .iv-search-field.iv-field {
+  padding-left: calc(var(--iv-space-2) - 1px);
 }
 
 .iv-column-menu__section + .iv-column-menu__section {
@@ -91,6 +104,11 @@
 .iv-column-menu__item:has(.iv-column-menu__description) {
   height: auto;
   padding-block: var(--iv-space-1);
+}
+
+.iv-column-menu__icon {
+  display: flex;
+  flex: none;
 }
 
 .iv-column-menu__text {

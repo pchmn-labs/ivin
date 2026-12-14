@@ -1,4 +1,4 @@
-import { lazy } from "react"
+import { lazy, type ReactNode } from "react"
 import { Icon } from "../icon/icon.tsx"
 import { LazyPopup } from "../lazy-popup/lazy-popup.tsx"
 import "./select.css"
@@ -7,7 +7,7 @@ export interface SelectProps {
   readonly label: string
   readonly value: string
   readonly onChange: (value: string) => void
-  readonly options: ReadonlyArray<{ value: string; label: string }>
+  readonly options: ReadonlyArray<{ value: string; label: string; icon?: ReactNode }>
   readonly disabled?: boolean
   readonly "data-testid"?: string
   readonly "aria-describedby"?: string
@@ -27,6 +27,7 @@ export function Select(props: SelectProps) {
       data-testid={props["data-testid"]}
       disabled={props.disabled}
     >
+      {current?.icon}
       <span className="iv-select__value">{current?.label ?? props.value}</span>
       <span className="iv-select__chevron">
         <Icon name="chevron-down" size={12} />

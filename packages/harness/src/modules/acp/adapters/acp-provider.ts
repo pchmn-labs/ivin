@@ -15,6 +15,7 @@ import { commandsOfUpdate } from "../rules/agent-commands.ts"
 import { INITIALIZE_PARAMS, capabilitiesOf, sessionParams } from "../rules/capabilities.ts"
 import {
   type ConfigCategory,
+  type ModelName,
   type PermissionModes,
   acpRunOptions,
   configChange,
@@ -54,6 +55,7 @@ export interface AcpAgent extends AgentCommandLine {
   readonly skillsFolder: string | null
   readonly completeText: ((prompt: string) => Effect.Effect<string, HarnessError>) | null
   readonly permissionModes: PermissionModes
+  readonly modelName: ModelName
   // The kind of each tool the agent names, for calls stored before this server saw one run.
   readonly toolKinds: Readonly<Record<string, ToolKind>>
   // True for the error the agent answers a resume with when the session started in another folder.
@@ -86,14 +88,18 @@ export const layerAcp = (
       offered
         ? Effect.succeed(offered)
         : ask(tmpdir(), []).pipe(
-            Effect.map(({ configOptions }) => acpRunOptions(configOptions, agent.permissionModes)),
+            Effect.map(({ configOptions }) =>
+              acpRunOptions(configOptions, agent.permissionModes, agent.modelName),
+            ),
             Effect.tap((options) =>
               Effect.sync(() => {
                 // Keeping an empty answer would leave no model until ivin restarts.
                 if (options.model.values.length > 0) offered = options
               }),
             ),
-            Effect.catch(() => Effect.succeed(acpRunOptions([], agent.permissionModes))),
+            Effect.catch(() =>
+              Effect.succeed(acpRunOptions([], agent.permissionModes, agent.modelName)),
+            ),
           ),
     )
 

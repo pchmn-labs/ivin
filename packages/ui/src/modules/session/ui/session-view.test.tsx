@@ -1,5 +1,5 @@
 import { RegistryProvider } from "@effect/atom-react"
-import type { Harness, SessionStatus } from "@ivin/contracts/session"
+import type { Harness, HarnessRunOptions, SessionStatus } from "@ivin/contracts/session"
 import { defaultSettings } from "@ivin/contracts/setting"
 import { statusLabel } from "@ivin/plugin-api/ui"
 import { DateTime } from "effect"
@@ -577,6 +577,95 @@ test("each permission mode shows its description under its name, and models show
     .element(page.getByTestId("run-option-permissionMode-plan"))
     .toHaveAccessibleDescription("Reads and plans, changes nothing")
   await expect.element(page.getByText("For everyday tasks")).not.toBeInTheDocument()
+})
+
+// Twelve models over three providers, enough for the model column to offer a search.
+const openCodeRunOptions: HarnessRunOptions = {
+  model: {
+    values: Array.from({ length: 12 }, (_, index) => ({
+      value: `provider-${index % 3}/model-${index}`,
+      name: `Model ${index}`,
+      description: null,
+      efforts: ["high"],
+      older: false,
+      group: `provider-${index % 3}`,
+    })),
+    default: "provider-0/model-0",
+  },
+  effort: { values: [{ value: "high", name: "High", description: null }], default: "high" },
+  permissionMode: {
+    values: [{ value: "build", name: "Build", description: null }],
+    default: "build",
+  },
+}
+
+const mountWithOpenCode = async (
+  session: { started: boolean },
+  openCode: HarnessRunOptions | null = openCodeRunOptions,
+) => {
+  const server = makeFakeServer({ otherHarnesses: [{ id: "opencode", runOptions: openCode }] })
+  server.openProject("/p")
+  server.sessions.set("s1", makeTestSession({ id: "s1", title: "t", status: "idle", ...session }))
+  await render(
+    <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
+      <PluginsProvider plugins={builtinPlugins}>
+        <SessionView projectPath="/p" sessionId="s1" />
+      </PluginsProvider>
+    </RegistryProvider>,
+  )
+  await runOptions("Sonnet 5.5, High, Manual").click()
+  return server
+}
+
+test("switching the agent before the first message lists the new agent's models, under their providers", async () => {
+  const server = await mountWithOpenCode({ started: false })
+  await page.getByTestId("run-option-harness-opencode").click()
+
+  await vi.waitFor(() =>
+    expect(server.sessions.get("s1")).toMatchObject({
+      harness: "opencode",
+      model: "provider-0/model-0",
+      permissionMode: "build",
+    }),
+  )
+  await expect.element(page.getByTestId("run-option-model-provider-1/model-4")).toBeVisible()
+  await expect.element(page.getByText("provider-2", { exact: true })).toBeVisible()
+  await expect.element(page.getByTestId("run-option-model-claude-opus-4-6")).not.toBeInTheDocument()
+})
+
+test("typing in the menu searches a long model list; Escape clears the search, then closes", async () => {
+  await mountWithOpenCode({ started: false })
+  await page.getByTestId("run-option-harness-opencode").click()
+  await expect.element(page.getByTestId("run-option-model-provider-0/model-0")).toBeVisible()
+
+  await userEvent.keyboard("model 11")
+  await expect.element(page.getByRole("textbox", { name: "Search models" })).toHaveValue("model 11")
+  await expect.element(page.getByTestId("run-option-model-provider-2/model-11")).toBeVisible()
+  await expect
+    .element(page.getByTestId("run-option-model-provider-0/model-0"))
+    .not.toBeInTheDocument()
+
+  await userEvent.keyboard("{Escape}")
+  await expect.element(page.getByTestId("run-option-model-provider-0/model-0")).toBeVisible()
+  await userEvent.keyboard("{Escape}")
+  await expect
+    .element(page.getByTestId("run-option-model-provider-0/model-0"))
+    .not.toBeInTheDocument()
+})
+
+test("a started session keeps its agent, and says so in the agent column", async () => {
+  await mountWithOpenCode({ started: true })
+  await expect
+    .element(page.getByTestId("run-option-harness-opencode"))
+    .toHaveAttribute("aria-disabled", "true")
+  await expect.element(page.getByText("Set when the session started.")).toBeVisible()
+})
+
+test("an agent whose program is not installed cannot be picked, and says why", async () => {
+  await mountWithOpenCode({ started: false }, null)
+  const openCode = page.getByTestId("run-option-harness-opencode")
+  await expect.element(openCode).toHaveAttribute("aria-disabled", "true")
+  await expect.element(openCode).toHaveAccessibleDescription("Not installed")
 })
 
 test("a failed relaunch docks a sheet above the composer, puts the message back and offers the previous model", async () => {

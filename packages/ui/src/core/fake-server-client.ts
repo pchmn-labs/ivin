@@ -280,6 +280,9 @@ export interface FakeServer {
   readonly subViews: Map<string, TabSubViews>
   // Streams the user's settings to `setting.watch`, as after a change to the file.
   readonly setUserSettings: (state: UserSettings) => void
+  readonly userSettings: () => UserSettings["settings"]
+  // By project path, as `project.setDefaults` saved them.
+  readonly projectDefaults: ReadonlyMap<string, ProjectDefaults>
   readonly shell: FakeShell
   readonly onboarding: FakeOnboarding
   readonly terminals: FakeTerminals
@@ -2552,6 +2555,8 @@ export const makeFakeServer = (
       return { release }
     },
     tabOrder: (projectPath) => tabsOf(projectPath).map(tabKey),
+    userSettings: () => userSettings.settings,
+    projectDefaults,
     setUserSettings: (state) => {
       userSettings = state
       Effect.runSync(PubSub.publish(settingChanges, state))

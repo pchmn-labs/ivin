@@ -115,3 +115,47 @@ test("an item's description shows under its label, and the footer keeps the hint
   await userEvent.keyboard("{ArrowUp}")
   expect(foot()).toBe("Pick what goes in")
 })
+
+test("a long column opens on its current value below its heading and search, and typing searches it", async () => {
+  const names = Array.from({ length: 20 }, (_, index) => `fruit ${index}`)
+  const onPick = vi.fn()
+  function Harness() {
+    const [open, setOpen] = useState(false)
+    const [query, setQuery] = useState("")
+    const shown = names.filter((name) => name.includes(query))
+    return (
+      <div style={{ paddingTop: 400, paddingLeft: 24 }}>
+        <ColumnMenu
+          label="Basket"
+          open={open}
+          onOpenChange={setOpen}
+          columns={[
+            {
+              key: "fruit",
+              label: "Fruit",
+              search: { label: "Search fruit", value: query, onChange: setQuery },
+              sections: [
+                { items: shown.map((name) => ({ ...item(name), checked: name === "fruit 19" })) },
+              ],
+            },
+          ]}
+          onPick={onPick}
+          hint="Pick what goes in"
+          trigger={<button type="button">Basket</button>}
+        />
+      </div>
+    )
+  }
+  await render(<Harness />)
+  await page.getByRole("button", { name: "Basket" }).click()
+
+  const search = page.getByRole("textbox", { name: "Search fruit" })
+  await vi.waitFor(() => {
+    const option = page.getByRole("option", { name: "fruit 19" }).element().getBoundingClientRect()
+    expect(option.top).toBeGreaterThanOrEqual(search.element().getBoundingClientRect().bottom)
+  })
+
+  await userEvent.keyboard("t 7{Enter}")
+  await expect.element(search).toHaveValue("t 7")
+  expect(onPick).toHaveBeenCalledWith("fruit", "fruit 7")
+})

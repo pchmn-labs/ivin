@@ -1,27 +1,23 @@
-import type { HarnessRunOptions, Session } from "@ivin/contracts/session"
-import type { CommandChoices, RunOptionsMenuProps } from "@ivin/plugin-api/ui"
+import { useState, type ComponentPropsWithRef, type ReactNode } from "react"
+import type { Session } from "@ivin/contracts/session"
+import type { CommandChoices, HarnessChoice, RunOptionsMenuProps } from "@ivin/plugin-api/ui"
 import type { RunOption } from "@ivin/contracts/transcript"
 import {
   ColumnMenu,
   ColumnMenuNote,
   type ColumnMenuColumn,
-  type ColumnMenuItem,
 } from "../../../core/components/column-menu/column-menu.tsx"
 import { HarnessMark } from "../../../core/components/harness-mark/harness-mark.tsx"
 import { Icon } from "../../../core/components/icon/icon.tsx"
 import { useCommandHandler } from "../../command/hooks/use-command-handler.ts"
 import { contractSession } from "../rules/plugin-session.ts"
 import { HARNESSES } from "../rules/harnesses.ts"
+import { OLDER, columnsFor } from "../rules/run-option-columns.ts"
 import { isRunning } from "../rules/is-running.ts"
-import {
-  RUN_OPTION_LABELS,
-  effortFor,
-  nameOf,
-  offeredValues,
-  shownRunOptions,
-  usableEfforts,
-} from "../rules/run-options.ts"
+import { effortFor, shownRunOptions } from "../rules/run-options.ts"
 import "./run-options-menu.css"
+
+const AGENT = "harness"
 
 const COMMANDS: Record<RunOption, string> = {
   model: "composer.chooseModel",
@@ -45,7 +41,8 @@ const choicesOf = (
     section.items
       .filter((item) => item.disabled !== true)
       .map((item) => {
-        const detail = item.description ?? (section.label === undefined ? null : "Older model")
+        const detail =
+          item.description ?? (section.label === OLDER ? "Older model" : (section.label ?? null))
         return {
           id: item.value,
           label: item.label,
@@ -58,63 +55,60 @@ const choicesOf = (
   return { placeholder: PLACEHOLDERS[option], items: choices, pick: (value) => pick(option, value) }
 }
 
-const items = (
-  offered: HarnessRunOptions | null,
-  option: RunOption,
-  current: string,
-  disabled: (value: string) => boolean = () => false,
-): ColumnMenuItem[] =>
-  offeredValues(offered, option, current).map(({ value, name, description }) => ({
-    value,
-    label: name,
-    description: option === "permissionMode" ? description : null,
-    checked: value === current,
-    disabled: disabled(value),
-    testId: `run-option-${option}-${value}`,
-  }))
+const agentColumn = (
+  harnesses: ReadonlyArray<HarnessChoice>,
+  session: Session,
+): ColumnMenuColumn => ({
+  key: AGENT,
+  label: "Agent",
+  sections: [
+    {
+      items: harnesses.map(({ harness, installed }) => ({
+        value: harness,
+        label: HARNESSES[harness].name,
+        icon: <HarnessMark mark={HARNESSES[harness].mark} size={14} />,
+        description: installed ? null : "Not installed",
+        checked: harness === session.harness,
+        disabled: session.started || !installed,
+        testId: `run-option-harness-${harness}`,
+      })),
+    },
+  ],
+  ...(session.started && { note: "Set when the session started." }),
+})
 
-const columnsFor = (offered: HarnessRunOptions | null, session: Session): ColumnMenuColumn[] => {
-  const models = items(offered, "model", session.model)
-  const older = new Set(offered?.model.values.filter((m) => m.older).map((m) => m.value))
-  const efforts = usableEfforts(offered, session.model)
-  return [
-    {
-      key: "model",
-      label: RUN_OPTION_LABELS.model,
-      sections: [
-        { items: models.filter((item) => !older.has(item.value)) },
-        { label: "Older models", items: models.filter((item) => older.has(item.value)) },
-      ].filter((section) => section.items.length > 0),
-    },
-    {
-      key: "effort",
-      label: RUN_OPTION_LABELS.effort,
-      sections: [
-        {
-          items: items(
-            offered,
-            "effort",
-            session.effort,
-            (value) => offered !== null && !efforts.includes(value),
-          ),
-        },
-      ],
-      ...(offered !== null &&
-        efforts.length === 0 && {
-          note: `${nameOf(offered, "model", session.model)} has no effort setting.`,
-        }),
-    },
-    {
-      key: "permissionMode",
-      label: RUN_OPTION_LABELS.permissionMode,
-      wide: true,
-      sections: [{ items: items(offered, "permissionMode", session.permissionMode) }],
-    },
-  ]
+// Takes the props the menu's popup gives its trigger.
+export function RunOptionsTrigger({
+  shown,
+  mark,
+  changed = () => false,
+  ...button
+}: {
+  shown: ReadonlyArray<{ option: RunOption; name: string }>
+  mark?: ReactNode
+  // Marks the values a failed relaunch changed.
+  changed?: (option: RunOption) => boolean
+} & ComponentPropsWithRef<"button">) {
+  return (
+    <button type="button" className="iv-run-options-menu__trigger" {...button}>
+      {mark}
+      {shown.map(({ option, name }, index) => (
+        <span key={option} className="iv-run-options-menu__part">
+          {index > 0 && <span className="iv-run-options-menu__sep">·</span>}
+          <span className="iv-run-options-menu__value" data-changed={changed(option) || undefined}>
+            {name}
+          </span>
+        </span>
+      ))}
+      <Icon name="chevron-down" size={12} />
+    </button>
+  )
 }
 
 export function RunOptionsMenu({
   session: pluginSession,
+  harnesses,
+  onHarnessChange,
   offered,
   previous,
   state,
@@ -122,10 +116,13 @@ export function RunOptionsMenu({
   onChange,
 }: RunOptionsMenuProps) {
   const session = contractSession(pluginSession)
-  const columns = columnsFor(offered, session)
+  const [query, setQuery] = useState("")
+  const optionColumns = columnsFor(offered, session, query, setQuery)
+  const columns =
+    harnesses.length > 1 ? [agentColumn(harnesses, session), ...optionColumns] : optionColumns
   const choices = (option: RunOption) => () =>
     choicesOf(
-      columns.find((column) => column.key === option),
+      columnsFor(offered, session, "", setQuery).find((column) => column.key === option),
       option,
       pick,
     )
@@ -153,34 +150,26 @@ export function RunOptionsMenu({
     <ColumnMenu
       label="Run options"
       open={state.open}
-      onOpenChange={(open) => onStateChange({ ...state, open })}
+      onOpenChange={(open) => {
+        onStateChange({ ...state, open })
+        if (!open) setQuery("")
+      }}
       startColumn={state.start}
       columns={columns}
-      onPick={(column, value) => pick(column as RunOption, value)}
+      onPick={(column, value) => {
+        if (column !== AGENT) return pick(column as RunOption, value)
+        setQuery("")
+        if (value !== session.harness) onHarnessChange(value as Session["harness"])
+      }}
       hint={running ? "" : "Applies to this session from the next message"}
       trigger={
-        <button
-          type="button"
-          className="iv-run-options-menu__trigger"
+        <RunOptionsTrigger
+          shown={shown}
+          mark={<HarnessMark mark={HARNESSES[session.harness].mark} size={14} />}
+          changed={(option) => previous !== null && previous[option] !== session[option]}
           data-testid="run-options"
           aria-label={`Run options: ${shown.map(({ name }) => name).join(", ")}`}
-        >
-          <HarnessMark mark={HARNESSES[session.harness].mark} size={14} />
-          {shown.map(({ option, name }, index) => (
-            <span key={option} className="iv-run-options-menu__part">
-              {index > 0 && <span className="iv-run-options-menu__sep">·</span>}
-              <span
-                className="iv-run-options-menu__value"
-                data-changed={
-                  (previous !== null && previous[option] !== session[option]) || undefined
-                }
-              >
-                {name}
-              </span>
-            </span>
-          ))}
-          <Icon name="chevron-down" size={12} />
-        </button>
+        />
       }
     >
       {running && <ColumnMenuNote>Applies once the agent finishes this turn.</ColumnMenuNote>}

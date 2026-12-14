@@ -4,6 +4,7 @@ import type {
   CheckoutInUse,
   CheckoutRefused,
   GitRefused,
+  HarnessNotInstalled,
   RunOptionNotOffered,
   SessionAlreadyStarted,
   SessionWorking,
@@ -19,6 +20,7 @@ import type { RunOptions } from "@ivin/contracts/session"
 import { RUN_OPTIONS } from "./run-options.ts"
 import { errorTag } from "../../../shared/rules/error-tag.ts"
 import { folderName } from "./session-location.ts"
+import { HARNESSES } from "./harnesses.ts"
 
 const isTag = <E extends { readonly _tag: string }>(error: unknown, tag: E["_tag"]) =>
   errorTag(error) === tag
@@ -60,7 +62,21 @@ const worktreeFailure = (
   }
 }
 
+const notInstalled = (error: unknown) => {
+  if (!isTag<HarnessNotInstalled>(error, "HarnessNotInstalled")) return null
+  const { harness, program } = error as HarnessNotInstalled
+  const { name } = HARNESSES[harness]
+  return { name, install: program === null ? `Install ${name}` : `Install ${program}` }
+}
+
 export const sendMessageFailure = (error: unknown): ActionFailure => {
+  const missing = notInstalled(error)
+  if (missing !== null) {
+    return {
+      text: `${missing.name} is not installed, so the message was not sent. ${missing.install}, then send it again.`,
+      retryable: true,
+    }
+  }
   if (isTag<SessionNotFound>(error, "SessionNotFound")) {
     return {
       text: "This session no longer exists, so the message was not sent. Start a new session to send it.",
@@ -117,6 +133,13 @@ export const setRunOptionsFailure = (
   if (isTag<SessionNotFound>(error, "SessionNotFound")) {
     return { text: "This session no longer exists.", retryable: false }
   }
+  const missing = notInstalled(error)
+  if (missing !== null) {
+    return {
+      text: `${missing.name} is not installed, so the run options were not changed. ${missing.install}, then retry.`,
+      retryable: true,
+    }
+  }
   if (isTag<RunOptionNotOffered>(error, "RunOptionNotOffered")) {
     const { option, value } = error as RunOptionNotOffered
     return { text: `The ${NOT_CHANGED[option]} "${value}" is not offered.`, retryable: false }
@@ -124,6 +147,23 @@ export const setRunOptionsFailure = (
   const changed = RUN_OPTIONS.filter((option) => options[option] !== undefined)
   const what = changed.length === 1 ? `The ${NOT_CHANGED[changed[0]!]} was` : "The run options were"
   return { text: `${what} not changed.`, retryable: true }
+}
+
+export const setHarnessFailure = (error: unknown): ActionFailure => {
+  if (isTag<SessionNotFound>(error, "SessionNotFound")) {
+    return { text: "This session no longer exists.", retryable: false }
+  }
+  if (isTag<SessionAlreadyStarted>(error, "SessionAlreadyStarted")) {
+    return { text: "The session has started, so it stays on its agent.", retryable: false }
+  }
+  const missing = notInstalled(error)
+  if (missing !== null) {
+    return {
+      text: `${missing.name} is not installed. ${missing.install}, then retry.`,
+      retryable: true,
+    }
+  }
+  return { text: "The agent was not changed.", retryable: true }
 }
 
 export const sendNowFailure = (error: unknown): ActionFailure =>

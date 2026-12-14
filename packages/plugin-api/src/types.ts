@@ -155,6 +155,8 @@ export interface OfferedValue {
 export interface OfferedModel extends OfferedValue {
   readonly efforts: ReadonlyArray<string>
   readonly older: boolean
+  // The heading it is listed under, such as the provider it runs through.
+  readonly group?: string
 }
 
 export interface AgentCommand {

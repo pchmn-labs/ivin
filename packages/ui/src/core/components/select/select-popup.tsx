@@ -37,6 +37,7 @@ export function SelectPopup({
                   label={option.label}
                   className="iv-menu__item"
                 >
+                  {option.icon}
                   <BaseSelect.ItemText className="iv-menu__label">
                     {option.label}
                   </BaseSelect.ItemText>

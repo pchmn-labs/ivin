@@ -1,0 +1,13 @@
+.iv-agents-section__title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+}
+
+.iv-agents-section__control {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--iv-space-1);
+}

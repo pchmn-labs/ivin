@@ -66,6 +66,8 @@ export const OfferedModel = Schema.Struct({
   efforts: Schema.Array(Schema.String),
   // A pinned earlier version, listed after the latest models.
   older: Schema.Boolean,
+  // The heading it is listed under, such as the provider it runs through.
+  group: Schema.optionalKey(Schema.String),
 })
 export type OfferedModel = typeof OfferedModel.Type
 

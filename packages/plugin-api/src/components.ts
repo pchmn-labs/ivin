@@ -844,8 +844,16 @@ export interface RunOptionsMenuState {
   readonly start: RunOption
 }
 
+export interface HarnessChoice {
+  readonly harness: Session["harness"]
+  readonly installed: boolean
+}
+
 export interface RunOptionsMenuProps {
   readonly session: Session
+  // The harnesses this server runs; the session's own can change until its first message.
+  readonly harnesses: ReadonlyArray<HarnessChoice>
+  readonly onHarnessChange: (harness: Session["harness"]) => void
   readonly offered: HarnessRunOptions | null
   // The options that last worked, when the agent failed after a change; marks what changed.
   readonly previous: RunOptions | null

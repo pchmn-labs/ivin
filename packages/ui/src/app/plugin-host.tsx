@@ -63,11 +63,13 @@ import {
 } from "../modules/session/atoms/recall-message.ts"
 import { showsRecalledMessage } from "../modules/session/rules/recall.ts"
 import { setRunOptionsAtom } from "../modules/session/atoms/set-run-options.ts"
+import { setHarnessAtom } from "../modules/session/atoms/set-harness.ts"
 import { workingFolderChoiceOf } from "../modules/session/atoms/working-folder-choice.ts"
 import {
   answerApprovalFailure,
   answerQuestionFailure,
   setRunOptionsFailure,
+  setHarnessFailure,
 } from "../modules/session/rules/failure-message.ts"
 import { listHarnessesAtom, offeredRunOptions } from "../modules/server/atoms/list-harnesses.ts"
 import { agentCommandsOf } from "../modules/session/atoms/list-agent-commands.ts"
@@ -432,6 +434,23 @@ const host: UiHost = {
     const harness = useOpenSession(sessionId)?.harness
     const harnesses = AsyncResult.getOrElse(useAtomValue(listHarnessesAtom), () => null)
     return harness === undefined ? null : offeredRunOptions(harnesses, harness)
+  },
+  useHarnesses: () => {
+    const list = AsyncResult.getOrElse(useAtomValue(listHarnessesAtom), () => null)
+    return useMemo(
+      () =>
+        (list?.harnesses ?? []).map(({ id, runOptions }) => ({
+          harness: id,
+          installed: runOptions !== null,
+        })),
+      [list],
+    )
+  },
+  useSetHarness: (sessionId) => {
+    const projectPath = useSessionProjectPath(sessionId)
+    const set = useAtomSet(setHarnessAtom, { mode: "promiseExit" })
+    return async (harness) =>
+      failureOf(await set({ projectPath, sessionId, harness }), setHarnessFailure)
   },
   useSetRunOptions: (sessionId) => {
     const projectPath = useSessionProjectPath(sessionId)
