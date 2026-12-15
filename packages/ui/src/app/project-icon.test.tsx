@@ -63,28 +63,47 @@ test("Reset is off until the user changes the icon, then brings the name's icon 
   await expect.element(reset).toBeDisabled()
 })
 
-test("Letter shows the name's first letter in place of the creature", async () => {
-  await mount()
+test("the Letter tab only shows the letter, which a second click picks", async () => {
+  const server = await mount()
   const picker = await openPickerFromMenu()
 
   await picker.getByRole("button", { name: "Letter" }).click()
+  const letter = picker.getByRole("radio", { name: "The first letter of ivin" })
+  await expect.element(letter).not.toBeChecked()
+  expect(server.callsOf("project.setIcon")).toBe(0)
 
-  await expect.element(picker.getByText("The first letter of ivin")).toBeVisible()
-  await expect.element(picker.getByRole("radio", { name: "Creature 1" })).not.toBeInTheDocument()
+  await letter.click()
+  await expect.element(letter).toBeChecked()
 })
 
-test("Image asks for a file the first time, and the image comes back without asking after a creature", async () => {
+test("a hue picked on a tab of something not shown only tints its choices", async () => {
+  const server = await mount()
+  const picker = await openPickerFromMenu()
+
+  await picker.getByRole("button", { name: "Letter" }).click()
+  await picker.getByRole("radio", { name: "Teal" }).click()
+
+  await expect.element(picker.getByRole("radio", { name: "Teal" })).toBeChecked()
+  expect(server.callsOf("project.setIcon")).toBe(0)
+})
+
+test("a chosen image is kept, and picked again from the Image tab without asking for a file", async () => {
   await mount()
   const picker = await openPickerFromMenu()
 
   await picker.getByRole("button", { name: "Image" }).click()
-  await expect.element(picker.getByRole("button", { name: "Choose another image…" })).toBeVisible()
+  expect(picks).toBe(0)
+  await picker.getByRole("button", { name: "Choose image…" }).click()
+  await expect.element(picker.getByRole("radio", { name: "Your image" })).toBeChecked()
 
   await picker.getByRole("button", { name: "Creature", exact: true }).click()
+  await picker.getByRole("radio", { name: "Creature 1" }).click()
   await expect.element(picker.getByRole("radio", { name: "Creature 1" })).toBeChecked()
   await picker.getByRole("button", { name: "Image" }).click()
+  await expect.element(picker.getByRole("radio", { name: "Your image" })).not.toBeChecked()
+  await picker.getByRole("radio", { name: "Your image" }).click()
 
-  await expect.element(picker.getByRole("button", { name: "Choose another image…" })).toBeVisible()
+  await expect.element(picker.getByRole("radio", { name: "Your image" })).toBeChecked()
   expect(picks).toBe(1)
 })
 
@@ -94,8 +113,10 @@ test("a refused image shows why inside the picker and keeps the icon", async () 
   server.failNextCall("project.setIcon")
 
   await picker.getByRole("button", { name: "Image" }).click()
+  await picker.getByRole("button", { name: "Choose image…" }).click()
 
   await expect.element(picker.getByRole("alert")).toBeVisible()
+  await picker.getByRole("button", { name: "Creature", exact: true }).click()
   await expect.element(picker.getByRole("radio", { name: "Creature 1" })).toBeChecked()
 })
 

@@ -172,11 +172,6 @@
   flex: 1;
 }
 
-.iv-project-icon-picker__preview {
-  display: flex;
-  align-items: center;
-  gap: var(--iv-space-3);
-  padding: var(--iv-space-2) var(--iv-space-1);
-  color: var(--iv-text-muted);
-  font-size: var(--iv-text-sm);
+.iv-project-icon-picker > .iv-button {
+  align-self: flex-start;
 }

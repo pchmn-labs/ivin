@@ -58,6 +58,11 @@ export function ProjectIconPicker({
   const currentHue = shownCreature(project.name, project.icon).hue
   // The current creature leads; the list stays put while the user picks in it.
   const [seeds, setSeeds] = useState(() => [currentSeed, ...newSeeds(CREATURES - 1)])
+  // A tab only shows its choices; a click on one of them changes the icon.
+  const [tab, setTab] = useState(shown)
+  // On the tab of what is shown a hue applies at once; on another it only tints the choices.
+  const [hue, setHue] = useState(currentHue)
+  const preview = { ...project, icon: { ...project.icon, hue } }
   const [failure, setFailure] = useState<string | null>(null)
   const label = useRef(anchor.getAttribute("aria-label"))
   // A lazy trigger is replaced by a new node once its menu loads, which leaves `anchor` detached.
@@ -104,12 +109,10 @@ export function ProjectIconPicker({
                 { value: "letter", label: "Letter" },
                 { value: "image", label: "Image" },
               ]}
-              value={shown}
-              onChange={(kind) =>
-                void (kind === "image" && image === undefined ? chooseImage() : apply({ kind }))
-              }
+              value={tab}
+              onChange={setTab}
             />
-            {shown === "creature" && (
+            {tab === "creature" && (
               <>
                 <div className="iv-project-icon-picker__caption">
                   <span>Creature</span>
@@ -129,7 +132,7 @@ export function ProjectIconPicker({
                   onKeyDown={(event) => moveFocus(event, GRID_COLUMNS)}
                 >
                   {seeds.map((seed, index) => {
-                    const selected = seed === currentSeed
+                    const selected = shown === "creature" && seed === currentSeed
                     return (
                       <button
                         key={seed}
@@ -139,35 +142,64 @@ export function ProjectIconPicker({
                         className="iv-project-icon-picker__cell"
                         aria-checked={selected}
                         aria-label={`Creature ${index + 1}`}
-                        tabIndex={selected ? 0 : -1}
-                        onClick={() => void apply({ kind: "creature", seed, hue: currentHue })}
+                        tabIndex={selected || (shown !== "creature" && index === 0) ? 0 : -1}
+                        onClick={() => void apply({ kind: "creature", seed, hue })}
                       >
-                        <ProjectCreature
-                          name={project.name}
-                          icon={{ seed, hue: currentHue }}
-                          size={24}
-                        />
+                        <ProjectCreature name={project.name} icon={{ seed, hue }} size={24} />
                       </button>
                     )
                   })}
                 </div>
               </>
             )}
-            {shown === "letter" && (
-              <div className="iv-project-icon-picker__preview">
-                <ProjectLetter project={project} size={24} />
-                <span>The first letter of {project.name}</span>
+            {tab === "letter" && (
+              <div className="iv-project-icon-picker__grid" role="radiogroup" aria-label="Letter">
+                <button
+                  type="button"
+                  role="radio"
+                  className="iv-project-icon-picker__cell"
+                  aria-checked={shown === "letter"}
+                  aria-label={`The first letter of ${project.name}`}
+                  onClick={() => void apply({ kind: "letter", hue })}
+                >
+                  <ProjectLetter project={preview} size={24} />
+                </button>
               </div>
             )}
-            {shown === "image" && (
-              <div className="iv-project-icon-picker__preview">
-                <ProjectMark project={project} size={24} />
-                <Button variant="ghost" size="sm" icon="image" onClick={() => void chooseImage()}>
-                  Choose another image…
+            {tab === "image" && (
+              <>
+                {image !== undefined && (
+                  <div
+                    className="iv-project-icon-picker__grid"
+                    role="radiogroup"
+                    aria-label="Image"
+                  >
+                    <button
+                      type="button"
+                      role="radio"
+                      className="iv-project-icon-picker__cell"
+                      aria-checked={shown === "image"}
+                      aria-label="Your image"
+                      onClick={() => void apply({ kind: "image" })}
+                    >
+                      <ProjectMark
+                        project={{ ...project, icon: { ...project.icon, shown: "image" } }}
+                        size={24}
+                      />
+                    </button>
+                  </div>
+                )}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon="image"
+                  onClick={() => void chooseImage()}
+                >
+                  {image === undefined ? "Choose image…" : "Choose another image…"}
                 </Button>
-              </div>
+              </>
             )}
-            {shown !== "image" && (
+            {tab !== "image" && (
               <>
                 <div className="iv-project-icon-picker__caption">
                   <span>Hue</span>
@@ -178,18 +210,21 @@ export function ProjectIconPicker({
                   aria-label="Hue"
                   onKeyDown={(event) => moveFocus(event, 1)}
                 >
-                  {Array.from({ length: HUE_COUNT }, (_, hue) => (
+                  {Array.from({ length: HUE_COUNT }, (_, each) => (
                     <button
-                      key={hue}
+                      key={each}
                       type="button"
                       role="radio"
                       data-roving
                       className="iv-project-icon-picker__swatch"
-                      data-hue={hue}
-                      aria-checked={hue === currentHue}
-                      aria-label={HUE_NAMES[hue]}
-                      tabIndex={hue === currentHue ? 0 : -1}
-                      onClick={() => void apply({ kind: shown, hue })}
+                      data-hue={each}
+                      aria-checked={each === hue}
+                      aria-label={HUE_NAMES[each]}
+                      tabIndex={each === hue ? 0 : -1}
+                      onClick={() => {
+                        setHue(each)
+                        if (tab === shown) void apply({ kind: tab, hue: each })
+                      }}
                     />
                   ))}
                 </div>
@@ -202,7 +237,11 @@ export function ProjectIconPicker({
                 size="sm"
                 icon="undo"
                 disabled={project.icon === undefined}
-                onClick={() => void apply({ kind: "reset" })}
+                onClick={() => {
+                  setTab("creature")
+                  setHue(shownCreature(project.name).hue)
+                  void apply({ kind: "reset" })
+                }}
               >
                 Reset
               </Button>
