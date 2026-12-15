@@ -25,6 +25,9 @@ const withPastedLabels = (text: string): string => {
   return out + text.slice(at)
 }
 
+// The block format of `@ivin/contracts/attached-file`.
+const ATTACHED_FILE = /<attached-file bytes="\d+">(?:[^\n]*?[/\\])?([^<\n/\\]+)<\/attached-file>/g
+
 export const pendingText = (message: Session["pendingMessages"][number]) =>
-  withPastedLabels(message.text) ||
+  withPastedLabels(message.text).replace(ATTACHED_FILE, "[$1]") ||
   message.images.map((image) => `[Image #${image.number}]`).join(" ")

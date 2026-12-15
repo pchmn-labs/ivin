@@ -392,7 +392,30 @@ try {
   await pasteScreenshot()
   await window.getByTestId("draft-images").waitFor()
   await window.keyboard.type("can you check?")
+  const notes = join(makeTempDir("attach"), "release-notes.md")
+  writeFileSync(notes, "# 2.4\n\n- Orders list\n")
+  const [chooser] = await Promise.all([
+    window.waitForEvent("filechooser"),
+    window.getByRole("button", { name: "Attach files", exact: true }).click(),
+  ])
+  await chooser.setFiles(notes)
+  await window.getByTestId("draft-files").waitFor()
+  await window.waitForTimeout(300)
   await shoot("composer-image")
+  await window.evaluate(() => {
+    const data = new DataTransfer()
+    data.items.add(new File([""], "trace.png", { type: "image/png" }))
+    data.items.add(new File([""], "server.log", { type: "text/plain" }))
+    const panel = document.querySelector(".iv-session-view")!
+    panel.dispatchEvent(new DragEvent("dragenter", { dataTransfer: data, bubbles: true }))
+  })
+  await window.getByText("Drop to attach 1 image and 1 file").waitFor()
+  await window.waitForTimeout(250)
+  await shoot("composer-file-drag")
+  await window.evaluate(() => {
+    const panel = document.querySelector(".iv-session-view")!
+    panel.dispatchEvent(new DragEvent("dragleave", { bubbles: true }))
+  })
   await box.press("Enter")
   await window.getByRole("button", { name: "View image #1" }).first().waitFor()
   await window
@@ -419,7 +442,7 @@ try {
   await window.keyboard.press(process.platform === "darwin" ? "Meta+Comma" : "Control+Comma")
   const settingsSections = window.getByRole("navigation", { name: "Settings sections" })
   await settingsSections.getByRole("button", { name: "Storage" }).click()
-  await window.getByText("1 image", { exact: true }).waitFor()
+  await window.getByText("1 image and 1 file", { exact: true }).waitFor()
   await window.waitForTimeout(300)
   await shoot("settings-images")
   await window.getByRole("button", { name: "Delete all…" }).click()

@@ -14,10 +14,20 @@ import { imageDataUrl } from "../../transcript/rules/image-url.ts"
 import { escapeHtml, imageMarker, messageParts } from "../../transcript/rules/message-parts.ts"
 import { isImageMediaType } from "../rules/image-refusal.ts"
 import { isBigPaste, pastedBlock, splitPastes } from "@ivin/contracts/pasted-text"
+import {
+  type AttachedFile,
+  attachedFileBlock,
+  attachedFileName,
+} from "@ivin/contracts/attached-file"
 import { pastedLabel } from "../../transcript/rules/pasted-text.ts"
 import type { DraftImage } from "@ivin/plugin-api/ui"
 import type { ImageMediaType } from "@ivin/contracts/transcript"
+import { useAtomValue } from "@effect/atom-react"
+import { fileIconsAtom } from "../../plugin/atoms/contributions.ts"
+import { fileIconOf } from "../../plugin/rules/file-icon.ts"
+import { staticNode } from "./static-node.ts"
 import "../../transcript/ui/image-marker.css"
+import "../../transcript/ui/attached-file.css"
 import "../../transcript/ui/pasted-text.css"
 import "./message-editor.css"
 
@@ -28,6 +38,8 @@ export interface MessageEditorHandle {
   readonly insertMessage: (pieces: ReadonlyArray<MessagePiece>, at: Range | null) => void
   readonly removeImage: (number: number) => void
   readonly removePaste: (index: number) => void
+  readonly insertFiles: (files: ReadonlyArray<AttachedFile>, at: Range | null) => void
+  readonly removeFile: (index: number) => void
   readonly focus: () => void
   // Whether the focused field's caret is on its first or last line as drawn, wrapped lines counting.
   readonly caretOnLine: (line: "first" | "last") => boolean
@@ -54,10 +66,12 @@ export interface MessageEditorProps {
   readonly agentCommandEnd: number | null
   readonly onHoverAgentCommand?: (anchor: CardAnchor | null) => void
   readonly onChange: (text: string) => void
-  readonly onImageFiles: (files: ReadonlyArray<File>, at: Range | null) => void
+  // Files pasted or dropped on the field, images or not.
+  readonly onFiles: (files: ReadonlyArray<File>, at: Range | null) => void
   readonly onPasteMessage: (parts: ReadonlyArray<PastedPart>, at: Range | null) => void
   readonly onOpenImage: (imageId: string) => void
   readonly onOpenPaste: (text: string) => void
+  readonly onOpenFile: (file: AttachedFile) => void
   readonly onHoverPaste: (index: number | null) => void
   readonly onHoverImage: (imageId: string | null, anchor: HTMLElement | null) => void
   // Where the caret is in `value`, or null while the field has no focus.
@@ -93,15 +107,42 @@ const pasteMarkerElement = (text: string) => {
   marker.dataset.paste = text
   marker.setAttribute("role", "img")
   marker.setAttribute("aria-label", pastedLabel(text))
+  marker.append(fileIcon(), pastedLabel(text))
+  return marker
+}
+
+const fileIcon = () => {
   const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg")
   icon.setAttribute("viewBox", "0 0 256 256")
   icon.setAttribute("fill", "currentColor")
   icon.setAttribute("width", "12")
   icon.setAttribute("height", "12")
   icon.innerHTML = innerOf(file)
-  marker.append(icon, pastedLabel(text))
+  return icon
+}
+
+type FileMarkerIcon = (name: string) => Node | null
+
+const fileMarkerElement = (attached: AttachedFile, iconOf: FileMarkerIcon) => {
+  const marker = document.createElement("span")
+  marker.className = "iv-file-marker"
+  marker.contentEditable = "false"
+  marker.dataset.file = attached.path
+  marker.dataset.bytes = String(attached.bytes)
+  marker.setAttribute("role", "img")
+  marker.setAttribute("aria-label", `File ${attachedFileName(attached.path)}`)
+  const name = attachedFileName(attached.path)
+  const icon = document.createElement("span")
+  icon.className = "iv-file-chip__icon"
+  icon.append(iconOf(name) ?? fileIcon())
+  marker.append(icon, name)
   return marker
 }
+
+const fileOfMarker = (marker: HTMLElement): AttachedFile => ({
+  path: marker.dataset.file ?? "",
+  bytes: Number(marker.dataset.bytes),
+})
 
 // Highlights style text without touching the DOM, so the caret and the undo stack stay put.
 const agentCommandHighlight = typeof Highlight === "undefined" ? null : new Highlight()
@@ -132,6 +173,7 @@ export type PastedPart =
 export type MessagePiece =
   | { readonly type: "text" | "paste"; readonly text: string }
   | { readonly type: "image"; readonly image: DraftImage }
+  | { readonly type: "file"; readonly file: AttachedFile }
 
 // `copiedHtml` writes each image's marker as its alt text, which the clipboard keeps.
 const COPIED_IMAGE_ALT = /^\[Image #\d+\]$/
@@ -178,7 +220,15 @@ const markerOf = (target: EventTarget | null) =>
 const pasteMarkerOf = (target: EventTarget | null) =>
   target instanceof Element ? target.closest<HTMLElement>(".iv-paste-marker") : null
 
-const fill = (field: HTMLElement, text: string, images: ReadonlyArray<DraftImage>) => {
+const fileMarkerOf = (target: EventTarget | null) =>
+  target instanceof Element ? target.closest<HTMLElement>(".iv-file-marker") : null
+
+const fill = (
+  field: HTMLElement,
+  text: string,
+  images: ReadonlyArray<DraftImage>,
+  iconOf: FileMarkerIcon,
+) => {
   const content = document.createDocumentFragment()
   for (const part of messageParts(text, images)) {
     if (part.type === "image") {
@@ -187,6 +237,10 @@ const fill = (field: HTMLElement, text: string, images: ReadonlyArray<DraftImage
     }
     if (part.type === "paste") {
       content.append(pasteMarkerElement(part.text))
+      continue
+    }
+    if (part.type === "file") {
+      content.append(fileMarkerElement(part.file, iconOf))
       continue
     }
     part.text.split("\n").forEach((line, i) => {
@@ -208,6 +262,8 @@ const serialize = (node: Node, root: Node): string => {
       text += imageMarker(Number(child.dataset.number))
     else if (child instanceof HTMLElement && child.dataset.paste !== undefined)
       text += pastedBlock(child.dataset.paste)
+    else if (child instanceof HTMLElement && child.dataset.file !== undefined)
+      text += attachedFileBlock(fileOfMarker(child))
     else if (child.nodeName === "BR")
       text += node === root && i === node.childNodes.length - 1 ? "" : "\n"
     else if (child.nodeName === "DIV" || child.nodeName === "P")
@@ -249,10 +305,11 @@ export function MessageEditor({
   agentCommandEnd,
   onHoverAgentCommand,
   onChange,
-  onImageFiles,
+  onFiles,
   onPasteMessage,
   onOpenImage,
   onOpenPaste,
+  onOpenFile,
   onHoverPaste,
   onHoverImage,
   onCaret,
@@ -263,11 +320,22 @@ export function MessageEditor({
   // What the field holds, so a value it emitted itself does not redraw it under the caret.
   const shown = useRef<string | null>(null)
   const hoveringAgentCommand = useRef(false)
+  const fileIcons = useAtomValue(fileIconsAtom)
+  const iconOf = (name: string) =>
+    staticNode(fileIconOf(fileIcons, { name, folder: false, open: false }))
+
+  // The icon theme loads after the first draw: markers drawn before it take their icon now.
+  useEffect(() => {
+    field.current?.querySelectorAll<HTMLElement>(".iv-file-marker").forEach((marker) => {
+      const icon = iconOf(attachedFileName(fileOfMarker(marker).path))
+      if (icon) marker.querySelector(".iv-file-chip__icon")?.replaceChildren(icon)
+    })
+  }, [fileIcons])
 
   useLayoutEffect(() => {
     if (!field.current || value === shown.current) return
     const focused = document.activeElement === field.current
-    fill(field.current, value, images)
+    fill(field.current, value, images, iconOf)
     shown.current = value
     if (!focused) return
     const edge = document.createRange()
@@ -376,6 +444,21 @@ export function MessageEditor({
     emit()
   }
 
+  const removeMarker = (selector: string, index: number) => {
+    const element = field.current
+    const marker = element?.querySelectorAll<HTMLElement>(selector)[index]
+    if (!element || !marker) return
+    element.focus()
+    const range = document.createRange()
+    range.selectNode(marker)
+    const next = marker.nextSibling
+    if (next?.nodeType === Node.TEXT_NODE && /^[ \u00a0]/.test(next.nodeValue ?? ""))
+      range.setEnd(next, 1)
+    select(range)
+    document.execCommand("delete")
+    emit()
+  }
+
   useImperativeHandle(ref, () => ({
     insertImages: (added, at) => insertPieces(added.map(markerElement), at, true),
     insertMessage: (pieces, at) =>
@@ -385,25 +468,21 @@ export function MessageEditor({
             ? markerElement(piece.image)
             : piece.type === "paste"
               ? pasteMarkerElement(piece.text)
-              : piece.text,
+              : piece.type === "file"
+                ? fileMarkerElement(piece.file, iconOf)
+                : piece.text,
         ),
         at,
         false,
       ),
-    removePaste: (index) => {
-      const element = field.current
-      const marker = element?.querySelectorAll<HTMLElement>(".iv-paste-marker")[index]
-      if (!element || !marker) return
-      element.focus()
-      const range = document.createRange()
-      range.selectNode(marker)
-      const next = marker.nextSibling
-      if (next?.nodeType === Node.TEXT_NODE && /^[  ]/.test(next.nodeValue ?? ""))
-        range.setEnd(next, 1)
-      select(range)
-      document.execCommand("delete")
-      emit()
-    },
+    insertFiles: (added, at) =>
+      insertPieces(
+        added.map((attached) => fileMarkerElement(attached, iconOf)),
+        at,
+        true,
+      ),
+    removeFile: (index) => removeMarker(".iv-file-marker", index),
+    removePaste: (index) => removeMarker(".iv-paste-marker", index),
     removeImage: (number) => {
       const element = field.current
       if (!element) return
@@ -512,7 +591,7 @@ export function MessageEditor({
         onPaste={(event) => {
           event.preventDefault()
           const files = [...event.clipboardData.files]
-          if (files.length > 0) return onImageFiles(files, caret())
+          if (files.length > 0) return onFiles(files, caret())
           const message = pastedMessage(event.clipboardData.getData("text/html"))
           if (message) return onPasteMessage(message, caret())
           const text = event.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n")
@@ -526,15 +605,17 @@ export function MessageEditor({
           if (!carriesFiles(event.dataTransfer)) return
           event.preventDefault()
           event.stopPropagation()
-          // The image lands where the caret would go under the pointer.
+          // The file lands where the caret would go under the pointer.
           const at = document.caretRangeFromPoint?.(event.clientX, event.clientY) ?? null
-          onImageFiles([...event.dataTransfer.files], at)
+          onFiles([...event.dataTransfer.files], at)
         }}
         onClick={(event) => {
           const marker = markerOf(event.target)
           if (marker?.dataset.imageId) onOpenImage(marker.dataset.imageId)
           const paste = pasteMarkerOf(event.target)
           if (paste?.dataset.paste !== undefined) onOpenPaste(paste.dataset.paste)
+          const attached = fileMarkerOf(event.target)
+          if (attached) onOpenFile(fileOfMarker(attached))
         }}
         onMouseMove={(event) => {
           if (!onHoverAgentCommand) return

@@ -38,14 +38,9 @@ test("dropped images each get a thumbnail and a marker, numbered after the sessi
   await expect.element(field().getByRole("img", { name: "Image #6" })).toBeVisible()
 })
 
-test("a file that is not an image, or is too large, is refused with a message next to the composer", async () => {
+test("an image too large is refused with a message next to the composer", async () => {
   await mount()
   await expect.element(field()).toBeVisible()
-  paste([new File(["%PDF"], "spec.pdf", { type: "application/pdf" })])
-  await expect
-    .element(page.getByTestId("composer-alert"))
-    .toHaveTextContent("spec.pdf is not an image Claude can read. Use PNG, JPEG, GIF or WebP.")
-
   paste([new File([new Uint8Array(6 * 1024 * 1024)], "big.png", { type: "image/png" })])
   await expect
     .element(page.getByTestId("composer-alert"))

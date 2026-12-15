@@ -15,18 +15,41 @@ import { AgentCommandPreview } from "./agent-command-preview.tsx"
 import { ImageMarker } from "./image-marker.tsx"
 import { ReferencedText } from "./text-reference.tsx"
 import { PastedMarker, PastedTile, useOpenPastedText } from "./pasted-text.tsx"
+import { AttachedFileChip, AttachedFileMarker, useOpenAttachedFile } from "./attached-file.tsx"
 import { useOpenSessionImage } from "./message-images.tsx"
 import "./message-images.css"
 
 export function MessageText({ sessionId, text, images }: MessageTextProps) {
   const openImage = useOpenSessionImage(sessionId)
   const openPastedText = useOpenPastedText(sessionId)
+  const openFile = useOpenAttachedFile(sessionId)
   const [hotPaste, setHotPaste] = useState<number | null>(null)
   const deletedIds = useAtomValue(deletedImageIdsAtom)
   const parts = messageParts(text, images)
   const pastes = parts.flatMap((part) => (part.type === "paste" ? [part.text] : []))
+  const files = parts.flatMap((part) => (part.type === "file" ? [part.file] : []))
   return (
     <>
+      {pastes.length > 0 && (
+        <div className="iv-message-pastes">
+          {pastes.map((pasted, at) => (
+            <PastedTile
+              key={at}
+              text={pasted}
+              hot={hotPaste === at}
+              onHot={(hot) => setHotPaste(hot ? at : null)}
+              onOpen={() => void openPastedText(pasted)}
+            />
+          ))}
+        </div>
+      )}
+      {files.length > 0 && (
+        <div className="iv-attached-files">
+          {files.map((file, at) => (
+            <AttachedFileChip key={at} file={file} onOpen={() => void openFile(file)} />
+          ))}
+        </div>
+      )}
       <p className="iv-message-text">
         {parts.map((part, index) => {
           if (part.type === "paste") {
@@ -41,6 +64,14 @@ export function MessageText({ sessionId, text, images }: MessageTextProps) {
               />
             )
           }
+          if (part.type === "file")
+            return (
+              <AttachedFileMarker
+                key={index}
+                file={part.file}
+                onOpen={() => void openFile(part.file)}
+              />
+            )
           return part.type === "text" ? (
             <TextPart key={index} sessionId={sessionId} text={part.text} first={index === 0} />
           ) : (
@@ -55,19 +86,6 @@ export function MessageText({ sessionId, text, images }: MessageTextProps) {
           )
         })}
       </p>
-      {pastes.length > 0 && (
-        <div className="iv-message-pastes">
-          {pastes.map((pasted, at) => (
-            <PastedTile
-              key={at}
-              text={pasted}
-              hot={hotPaste === at}
-              onHot={(hot) => setHotPaste(hot ? at : null)}
-              onOpen={() => void openPastedText(pasted)}
-            />
-          ))}
-        </div>
-      )}
     </>
   )
 }

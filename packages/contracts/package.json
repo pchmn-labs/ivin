@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./annotation": "./src/annotation.ts",
+    "./attached-file": "./src/attached-file.ts",
     "./cli": "./src/cli.ts",
     "./diff": "./src/diff.ts",
     "./file": "./src/file.ts",

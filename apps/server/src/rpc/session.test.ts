@@ -33,6 +33,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { WorkingFolderRoot } from "../modules/project/usecases/working-folder-root.ts"
 import { ImageFolder } from "../modules/transcript/usecases/image-folder.ts"
+import { FileFolder } from "../modules/transcript/usecases/file-folder.ts"
 import { testServerInfo } from "./test-server-info.ts"
 import { calledTool } from "./test-scripts.ts"
 
@@ -786,6 +787,7 @@ test("a run started by one client is seen, interrupted and continued by another,
             Layer.mergeAll(
               Layer.succeed(Database)(db),
               Layer.succeed(ImageFolder)({ path: mkdtempSync(join(tmpdir(), "ivin-images-")) }),
+              Layer.succeed(FileFolder)({ path: mkdtempSync(join(tmpdir(), "ivin-files-")) }),
               Layer.succeed(ProjectIconFolder)({
                 path: mkdtempSync(join(tmpdir(), "ivin-project-icons-")),
               }),

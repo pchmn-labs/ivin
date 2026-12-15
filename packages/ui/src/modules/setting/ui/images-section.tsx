@@ -23,7 +23,7 @@ import {
 } from "../../transcript/rules/image-space.ts"
 import { countOf } from "../rules/count-of.ts"
 
-const EMPTY: ImageSpace = { images: 0, bytes: 0 }
+const EMPTY: ImageSpace = { images: 0, files: 0, bytes: 0 }
 
 // The last space read stays on screen while the server reads it again.
 const spaceIn = (result: AsyncResult.AsyncResult<ImageSpace, unknown>) =>
@@ -111,7 +111,8 @@ export function ImagesSection() {
           <Text weight="medium">Delete old images</Text>
           <div id={oldDescriptionId}>
             <Text size="sm" tone="muted">
-              Deletes the images sent more than this many days ago. Their messages keep their text.
+              Deletes the images sent and the files attached more than this many days ago. Their
+              messages keep their text.
             </Text>
           </div>
           {days === null ? (
@@ -138,7 +139,7 @@ export function ImagesSection() {
             <Text tone="muted">days</Text>
           </div>
           <Button
-            disabled={days === null || older === null || older.images === 0 || busy}
+            disabled={days === null || older === null || older.images + older.files === 0 || busy}
             onClick={() => days !== null && setAsked(days)}
             aria-describedby={oldDescriptionId}
           >
@@ -151,7 +152,7 @@ export function ImagesSection() {
           <Text weight="medium">Delete images of inactive sessions</Text>
           <div id={inactiveDescriptionId}>
             <Text size="sm" tone="muted">
-              Deletes the images of every session with no tab, archived or not.
+              Deletes the images and attached files of every session with no tab, archived or not.
             </Text>
           </div>
           {inactive !== null && (
@@ -162,7 +163,7 @@ export function ImagesSection() {
           {failure("inactive")}
         </div>
         <Button
-          disabled={inactive === null || inactive.images === 0 || busy}
+          disabled={inactive === null || inactive.images + inactive.files === 0 || busy}
           onClick={() => setAsked("inactive")}
           aria-label="Delete the images of inactive sessions…"
           aria-describedby={inactiveDescriptionId}
@@ -175,13 +176,14 @@ export function ImagesSection() {
           <Text weight="medium">Delete all images</Text>
           <div id={allDescriptionId}>
             <Text size="sm" tone="muted">
-              Deletes every image you sent, in every session.
+              Deletes every image you sent and every file you attached, sent or still in a draft, in
+              every session.
             </Text>
           </div>
           {failure("all")}
         </div>
         <Button
-          disabled={total === null || total.images === 0 || busy}
+          disabled={total === null || total.images + total.files === 0 || busy}
           onClick={() => setAsked("all")}
           aria-describedby={allDescriptionId}
         >

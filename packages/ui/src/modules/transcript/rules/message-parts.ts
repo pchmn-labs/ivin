@@ -1,11 +1,17 @@
 import type { ImageRef } from "@ivin/contracts/transcript"
 import { splitPastes } from "@ivin/contracts/pasted-text"
+import {
+  type AttachedFile,
+  splitAttachedFiles,
+  withAttachedFileLabels,
+} from "@ivin/contracts/attached-file"
 import { imageDataUrl } from "./image-url.ts"
 
 export type MessagePart<I extends ImageRef = ImageRef> =
   | { readonly type: "text"; readonly text: string }
   | { readonly type: "image"; readonly image: I }
   | { readonly type: "paste"; readonly text: string }
+  | { readonly type: "file"; readonly file: AttachedFile }
 
 const MARKER = /\[Image #(\d+)\]/g
 
@@ -13,7 +19,9 @@ export const imageMarker = (number: number) => `[Image #${number}]`
 
 export const withoutImageMarkers = (text: string) =>
   splitPastes(text)
-    .map((part) => (part.type === "text" ? part.text.replace(MARKER, "") : ""))
+    .map((part) =>
+      part.type === "text" ? withAttachedFileLabels(part.text).replace(MARKER, "") : "",
+    )
     .join("")
 
 export const messageParts = <I extends ImageRef>(
@@ -21,7 +29,11 @@ export const messageParts = <I extends ImageRef>(
   images: ReadonlyArray<I>,
 ): ReadonlyArray<MessagePart<I>> =>
   splitPastes(text).flatMap((part) =>
-    part.type === "paste" ? [part] : imageParts(part.text, images),
+    part.type === "paste"
+      ? [part]
+      : splitAttachedFiles(part.text).flatMap((piece) =>
+          piece.type === "file" ? [piece] : imageParts(piece.text, images),
+        ),
   )
 
 const imageParts = <I extends ImageRef>(
@@ -40,10 +52,12 @@ const imageParts = <I extends ImageRef>(
   return parts
 }
 
-// What the user reads in a message: its text and its pasted texts, with no image marker.
+// What the user reads in a message: its text, its pasted texts and its files' paths, with no image marker.
 export const copiedText = (text: string, images: ReadonlyArray<ImageRef>): string =>
   messageParts(text, images)
-    .flatMap((part) => (part.type === "image" ? [] : [part.text]))
+    .flatMap((part) =>
+      part.type === "image" ? [] : [part.type === "file" ? part.file.path : part.text],
+    )
     .join("")
     .trim()
 
@@ -60,6 +74,7 @@ export const copiedHtml = (
     .map((part) => {
       if (part.type === "text") return escapeHtml(part.text).replace(/\n/g, "<br>")
       if (part.type === "paste") return `<pre>${escapeHtml(part.text)}</pre>`
+      if (part.type === "file") return escapeHtml(part.file.path)
       const data = base64.get(part.image.id)
       if (data === undefined) return ""
       const src = imageDataUrl({ mediaType: part.image.mediaType, base64: data })

@@ -22,6 +22,7 @@ export const coreKeybindings: ReadonlyArray<DefaultKeybinding> = [
   { key: "escape", command: "session.interrupt", when: null, pluginId: null },
   { key: "enter", command: "composer.send", when: "composer", pluginId: null },
   { key: "mod+alt+enter", command: "session.sendNow", when: "composer", pluginId: null },
+  { key: "mod+u", command: "composer.attachFiles", when: "composer", pluginId: null },
   { key: "arrowup", command: "composer.previousMessage", when: "composer", pluginId: null },
   { key: "arrowdown", command: "composer.nextMessage", when: "composer", pluginId: null },
   { key: "mod+shift+backspace", command: "session.archive", when: null, pluginId: null },

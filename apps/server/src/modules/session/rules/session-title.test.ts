@@ -1,4 +1,5 @@
 import { expect, test } from "vitest"
+import { attachedFileBlock } from "@ivin/contracts/attached-file"
 import { titleFromMessage } from "./session-title.ts"
 
 test("the title is the first non-empty line of the message, trimmed", () => {
@@ -29,4 +30,9 @@ test("a pasted text never makes the title: the title comes from what the user ty
   expect(titleFromMessage('<pasted-text chars="3">\nabc\n</pasted-text>\nwhy does it fail?')).toBe(
     "why does it fail?",
   )
+})
+
+test("an attached file's block is left out of the title", () => {
+  const file = attachedFileBlock({ path: "/files/s1/a/report.pdf", bytes: 10 })
+  expect(titleFromMessage(`${file} Summarize this`)).toBe("Summarize this")
 })

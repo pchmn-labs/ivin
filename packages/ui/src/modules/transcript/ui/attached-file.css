@@ -1,0 +1,108 @@
+.iv-attached-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--iv-space-2);
+  /* Above a sent message's text, as its images are. */
+  margin-bottom: 10px;
+}
+
+.iv-attached-files--draft {
+  gap: var(--iv-space-3);
+  margin: 0;
+  /* Room for each chip's remove button, which overhangs its corner. */
+  padding: var(--iv-space-2) var(--iv-space-2) var(--iv-space-half);
+}
+
+.iv-file-chip {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  height: 28px;
+  border-radius: var(--iv-radius-md);
+  background: var(--iv-bg-subtle);
+  box-shadow: inset 0 0 0 1px var(--iv-border);
+  animation: iv-file-chip-in var(--iv-duration-base) var(--iv-ease-out);
+  transition:
+    background-color var(--iv-duration-fast) ease-out,
+    box-shadow var(--iv-duration-fast) ease-out;
+}
+
+.iv-file-chip:hover {
+  background: var(--iv-bg-hover);
+}
+
+.iv-file-chip__open {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--iv-space-3) 0 var(--iv-space-2);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--iv-text);
+  font: inherit;
+  font-size: var(--iv-text-sm);
+  cursor: pointer;
+}
+
+.iv-file-chip__open:focus-visible {
+  outline: 2px solid var(--iv-accent);
+  outline-offset: -2px;
+}
+
+.iv-file-chip__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  color: var(--iv-text-muted);
+}
+
+.iv-file-chip__icon img {
+  display: block;
+  width: var(--iv-tree-icon-size);
+  height: var(--iv-tree-icon-size);
+}
+
+.iv-paste-marker .iv-file-chip__icon img,
+.iv-file-marker .iv-file-chip__icon img {
+  width: 14px;
+  height: 14px;
+}
+
+.iv-file-chip__name {
+  overflow: hidden;
+  max-width: 28ch;
+  font-weight: var(--iv-weight-medium);
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
+  white-space: nowrap;
+}
+
+.iv-file-chip__size {
+  flex: none;
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes iv-file-chip-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iv-file-chip {
+    animation: none;
+  }
+}
+
+/* First in the bubble, 12px from its top edge as images are. */
+.iv-attached-files:first-child,
+.iv-message-pastes:first-child {
+  margin-top: var(--iv-space-half);
+}

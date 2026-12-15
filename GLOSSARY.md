@@ -53,6 +53,10 @@ _Avoid_: attachment, placeholder
 A long text the user pasted into the composer, which travels inside the message's text, marked so the agent reads it as pasted, and shows as a tile.
 _Avoid_: attachment, snippet
 
+**Attached file**:
+A file that is not an image, added to a message by a drop, a paste or the composer's + button; the agent reads it with its own tools.
+_Avoid_: attachment, upload
+
 **Transcript items**:
 The read model derived from a transcript's events, which the UI and plugins read: a tool call with its result, a subagent with its steps, streamed text assembled.
 

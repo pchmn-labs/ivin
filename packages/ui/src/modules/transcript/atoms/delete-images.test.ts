@@ -15,6 +15,7 @@ test("deleting images refreshes the space and remembers which images went, for t
   await vi.waitFor(() =>
     expect(AsyncResult.getOrElse(registry.get(imageSpaceOf("all")), () => null)).toEqual({
       images: 2,
+      files: 0,
       bytes: 3_000,
     }),
   )
@@ -24,6 +25,7 @@ test("deleting images refreshes the space and remembers which images went, for t
   await vi.waitFor(() =>
     expect(AsyncResult.getOrElse(registry.get(imageSpaceOf("all")), () => null)).toEqual({
       images: 1,
+      files: 0,
       bytes: 1_000,
     }),
   )

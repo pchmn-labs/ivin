@@ -31,3 +31,8 @@ test("a pending message shows a pasted text as a label, even one that holds a cl
     '<pasted-text chars="3">\nab',
   )
 })
+
+test("a pending message shows an attached file by its name", () => {
+  const text = 'read <attached-file bytes="9">/files/s1/a/report.pdf</attached-file> now'
+  expect(pendingText({ id: "m5", text, images: [] })).toBe("read [report.pdf] now")
+})

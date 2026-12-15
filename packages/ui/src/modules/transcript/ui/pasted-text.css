@@ -1,5 +1,6 @@
 /* Also drawn by the composer's editor, which builds the same markup outside React. */
-.iv-paste-marker {
+.iv-paste-marker,
+.iv-file-marker {
   display: inline-flex;
   align-items: center;
   gap: var(--iv-space-1);
@@ -25,12 +26,14 @@
 }
 
 .iv-paste-marker:hover,
+.iv-file-marker:hover,
 .iv-paste-marker[data-hot] {
   background: color-mix(in srgb, var(--iv-accent) 18%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--iv-accent) 40%, transparent);
 }
 
-.iv-paste-marker svg {
+.iv-paste-marker svg,
+.iv-file-marker svg {
   flex: none;
   color: var(--iv-text-muted);
 }
@@ -94,5 +97,5 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--iv-space-2);
-  margin-top: var(--iv-space-2);
+  margin-bottom: 10px;
 }

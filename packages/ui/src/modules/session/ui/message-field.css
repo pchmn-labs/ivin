@@ -17,9 +17,47 @@
 }
 
 .iv-message-field[data-dragging] {
-  border-style: dashed;
-  border-color: var(--iv-accent);
-  background: color-mix(in srgb, var(--iv-accent) 6%, var(--iv-bg-raised));
+  border-top-color: transparent;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.iv-drop-sheet {
+  position: absolute;
+  right: -1px;
+  /* Its dashed bottom edge stands in for the field's top border. */
+  bottom: calc(100% - 1px);
+  left: -1px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+  padding: var(--iv-space-2) var(--iv-space-3);
+  border: 1px dashed var(--iv-accent);
+  border-radius: var(--iv-radius-lg) var(--iv-radius-lg) 0 0;
+  background: color-mix(in srgb, var(--iv-accent) 8%, var(--iv-bg-raised));
+  color: var(--iv-text);
+  font-size: var(--iv-text-sm);
+  font-weight: var(--iv-weight-medium);
+  pointer-events: none;
+  animation: iv-drop-sheet-in 180ms var(--iv-ease-out);
+}
+
+.iv-drop-sheet .iv-icon {
+  color: var(--iv-accent);
+}
+
+@keyframes iv-drop-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iv-drop-sheet {
+    animation: none;
+  }
 }
 
 .iv-message-field[data-completion] {

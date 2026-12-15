@@ -4,6 +4,7 @@ import { PluginBridge } from "../../plugin/usecases/plugin-bridge.ts"
 import { removeTargetAnnotations } from "../../annotation/usecases/remove-target-annotations.ts"
 import { clearReviewComments } from "../../review-comment/usecases/clear-review-comments.ts"
 import { ImageStore } from "../../transcript/usecases/image-store.ts"
+import { AttachedFileStore } from "../../transcript/usecases/attached-file-store.ts"
 import { SessionFeed } from "./session-feed.ts"
 import { SessionRuns } from "./session-runs.ts"
 import { SessionStore } from "./session-store.ts"
@@ -25,6 +26,8 @@ export const deleteSession = (sessionId: string) =>
       tabs.remove(sessionId).pipe(Effect.andThen(store.delete(sessionId))),
     )
     yield* (yield* ImageStore).removeSession(sessionId)
+    // Copies left by a failure here are swept at the next start; the rest of the deletion must run.
+    yield* (yield* AttachedFileStore).removeSession(sessionId).pipe(Effect.ignoreCause)
     yield* removeTargetAnnotations({ _tag: "session", sessionId })
     yield* clearReviewComments(sessionId)
     yield* (yield* SessionFeed).publishRemoved(projectPath, sessionId)

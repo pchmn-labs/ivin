@@ -15,6 +15,7 @@ What the design adds to the [glossary](../../GLOSSARY.md)'s terms in the `transc
 - The session's usage is read apart from the pages, so it does not depend on which pages the window holds. ivin keeps no table of model sizes: the context's size and model come from the harness.
 - Claude sends `compacting` twice for one compaction, so a start while one is open adds nothing.
 - A pasted text is part of its message's `text` ([ADR-0023](../adr/0023-a-long-pasted-text-travels-in-the-message-text-and-opens-as-a-view.md)), so an `[Image #N]` inside it stays text.
+- A file that is not an image is copied beside the database when the user adds it, and the message's `text` names the copy in an `<attached-file>` block ([ADR-0031](../adr/0031-attached-files-are-copies-beside-the-database-named-in-the-message-text.md)). The images' Storage settings count and delete the copies with the images; deleting a session deletes its copies.
 - The composer's history of sent messages reads an index of user messages by session and time, so other projects' events are never read.
 
 ## In the window
