@@ -52,11 +52,11 @@ export function ProjectIconPicker({
   onClose: () => void
 }) {
   const setIcon = useAtomSet(setProjectIconAtom, { mode: "promiseExit" })
-  const hasImage = project.icon?.image !== undefined
+  const image = project.icon?.image
+  const shown = project.icon?.shown ?? "creature"
   const currentSeed = project.icon?.seed ?? nameSeed(project.name)
   const currentHue = shownCreature(project.name, project.icon).hue
-  const letter = project.icon?.letter === true
-  // The current creature leads, selected, unless an image replaces it.
+  // The current creature leads; the list stays put while the user picks in it.
   const [seeds, setSeeds] = useState(() => [currentSeed, ...newSeeds(CREATURES - 1)])
   const [failure, setFailure] = useState<string | null>(null)
   const label = useRef(anchor.getAttribute("aria-label"))
@@ -82,8 +82,6 @@ export function ProjectIconPicker({
     if (file !== null) await apply({ kind: "image", file })
   }
 
-  const creatureCells = hasImage ? seeds.slice(0, CREATURES - 1) : seeds
-
   return (
     <Popover.Root open onOpenChange={(open) => !open && onClose()}>
       <Popover.Portal>
@@ -104,16 +102,14 @@ export function ProjectIconPicker({
               options={[
                 { value: "creature", label: "Creature" },
                 { value: "letter", label: "Letter" },
+                { value: "image", label: "Image" },
               ]}
-              value={letter ? "letter" : "creature"}
-              onChange={(kind) => void apply({ kind })}
+              value={shown}
+              onChange={(kind) =>
+                void (kind === "image" && image === undefined ? chooseImage() : apply({ kind }))
+              }
             />
-            {letter ? (
-              <div className="iv-project-icon-picker__letter">
-                <ProjectLetter project={project} size={24} />
-                <span>The first letter of {project.name}</span>
-              </div>
-            ) : (
+            {shown === "creature" && (
               <>
                 <div className="iv-project-icon-picker__caption">
                   <span>Creature</span>
@@ -132,21 +128,8 @@ export function ProjectIconPicker({
                   aria-label="Creature"
                   onKeyDown={(event) => moveFocus(event, GRID_COLUMNS)}
                 >
-                  {hasImage && (
-                    <button
-                      type="button"
-                      role="radio"
-                      data-roving
-                      className="iv-project-icon-picker__cell"
-                      aria-checked
-                      aria-label="Your image"
-                      tabIndex={0}
-                    >
-                      <ProjectMark project={project} size={24} />
-                    </button>
-                  )}
-                  {creatureCells.map((seed, index) => {
-                    const selected = !hasImage && index === 0
+                  {seeds.map((seed, index) => {
+                    const selected = seed === currentSeed
                     return (
                       <button
                         key={seed}
@@ -170,35 +153,50 @@ export function ProjectIconPicker({
                 </div>
               </>
             )}
-            <div className="iv-project-icon-picker__caption">
-              <span>Hue</span>
-            </div>
-            <div
-              className="iv-project-icon-picker__swatches"
-              role="radiogroup"
-              aria-label="Hue"
-              onKeyDown={(event) => moveFocus(event, 1)}
-            >
-              {Array.from({ length: HUE_COUNT }, (_, hue) => (
-                <button
-                  key={hue}
-                  type="button"
-                  role="radio"
-                  data-roving
-                  className="iv-project-icon-picker__swatch"
-                  data-hue={hue}
-                  aria-checked={hue === currentHue}
-                  aria-label={HUE_NAMES[hue]}
-                  tabIndex={hue === currentHue ? 0 : -1}
-                  onClick={() => void apply({ kind: letter ? "letter" : "creature", hue })}
-                />
-              ))}
-            </div>
+            {shown === "letter" && (
+              <div className="iv-project-icon-picker__preview">
+                <ProjectLetter project={project} size={24} />
+                <span>The first letter of {project.name}</span>
+              </div>
+            )}
+            {shown === "image" && (
+              <div className="iv-project-icon-picker__preview">
+                <ProjectMark project={project} size={24} />
+                <Button variant="ghost" size="sm" icon="image" onClick={() => void chooseImage()}>
+                  Choose another image…
+                </Button>
+              </div>
+            )}
+            {shown !== "image" && (
+              <>
+                <div className="iv-project-icon-picker__caption">
+                  <span>Hue</span>
+                </div>
+                <div
+                  className="iv-project-icon-picker__swatches"
+                  role="radiogroup"
+                  aria-label="Hue"
+                  onKeyDown={(event) => moveFocus(event, 1)}
+                >
+                  {Array.from({ length: HUE_COUNT }, (_, hue) => (
+                    <button
+                      key={hue}
+                      type="button"
+                      role="radio"
+                      data-roving
+                      className="iv-project-icon-picker__swatch"
+                      data-hue={hue}
+                      aria-checked={hue === currentHue}
+                      aria-label={HUE_NAMES[hue]}
+                      tabIndex={hue === currentHue ? 0 : -1}
+                      onClick={() => void apply({ kind: shown, hue })}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
             {failure !== null && <ErrorMessage message={failure} />}
             <div className="iv-project-icon-picker__footer">
-              <Button variant="ghost" size="sm" icon="image" onClick={() => void chooseImage()}>
-                Choose image…
-              </Button>
               <Button
                 variant="ghost"
                 size="sm"

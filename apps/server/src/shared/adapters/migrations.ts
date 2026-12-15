@@ -420,7 +420,8 @@ export const migrations: readonly Migration[] = [
   },
   {
     version: 39,
-    sql: "ALTER TABLE project_icons ADD COLUMN letter INTEGER NOT NULL DEFAULT 0",
+    sql: `ALTER TABLE project_icons ADD COLUMN shown TEXT;
+    UPDATE project_icons SET shown = 'image' WHERE image_media_type IS NOT NULL`,
   },
 ]
 

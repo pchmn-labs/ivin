@@ -1296,13 +1296,13 @@ try {
   await window.waitForTimeout(300)
   await shoot("one-plane-sidebar-hidden")
   await window.getByRole("button", { name: "Toggle sidebar" }).click()
-  // The settings file outlives the run, so the next run starts on Two panels again.
+  // The settings file outlives the run, so the next run starts on Floating cards again.
   await window.keyboard.press(process.platform === "darwin" ? "Meta+Comma" : "Control+Comma")
   await window
     .getByRole("navigation", { name: "Settings sections" })
     .getByRole("button", { name: "Appearance" })
     .click()
-  await choose("Layout", "Two panels")
+  await choose("Layout", "Floating cards")
   await window.getByRole("button", { name: "Back to sessions" }).click()
   await sidebar.getByRole("tab", { name: "Files" }).click()
   await sidebar.getByRole("treeitem", { name: "list.tsx", exact: true }).waitFor()

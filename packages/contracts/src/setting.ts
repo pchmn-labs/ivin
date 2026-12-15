@@ -207,10 +207,10 @@ export const settingSections: ReadonlyArray<SettingSection> = [
         path: "window.layout",
         label: "Layout",
         description:
-          "Two panels lays the session and its files card out as cards on a darker ground, with the sidebar and the tab bar on that ground. One plane joins the sidebar and the session area edge to edge, with the tab bar level with the sidebar's top row.",
+          "Floating cards lays the session and its files card out as cards on a darker ground, with the sidebar and the tab bar on that ground. One plane joins the sidebar and the session area edge to edge, with the tab bar level with the sidebar's top row.",
         choices: choicesOf(Settings.fields.window.fields.layout, {
           plane: "One plane",
-          panels: "Two panels",
+          panels: "Floating cards",
         }),
       },
       {

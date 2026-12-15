@@ -1069,19 +1069,26 @@ export const makeFakeServer = (
         if (index < 0) return Effect.fail(new ProjectNotFound({ path }))
         const project = projects[index]!
         const { icon: current, ...rest } = project
+        const kept = {
+          ...(current?.seed !== undefined && { seed: current.seed }),
+          ...(current?.hue !== undefined && { hue: current.hue }),
+          ...(current?.image !== undefined && { image: current.image }),
+        }
         const icon: ProjectIcon | undefined =
           change.kind === "reset"
             ? undefined
             : change.kind === "image"
               ? {
-                  ...(current?.seed !== undefined && { seed: current.seed }),
-                  ...(current?.hue !== undefined && { hue: current.hue }),
-                  image: { version: 1, mediaType: "image/png" },
+                  ...kept,
+                  image:
+                    change.file === undefined && kept.image !== undefined
+                      ? kept.image
+                      : { version: 1, mediaType: "image/png" },
+                  shown: "image",
                 }
               : {
-                  ...(change.kind === "letter" && { letter: true as const }),
-                  ...(current?.seed !== undefined && { seed: current.seed }),
-                  ...(current?.hue !== undefined && { hue: current.hue }),
+                  ...kept,
+                  ...(change.kind === "letter" && { shown: "letter" as const }),
                   ...(change.kind === "creature" &&
                     change.seed !== undefined && { seed: change.seed }),
                   ...(change.hue !== undefined && { hue: change.hue }),

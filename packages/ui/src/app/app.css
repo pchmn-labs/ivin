@@ -53,7 +53,7 @@
   background: var(--iv-bg);
 }
 
-/* In Two panels only what fills the main area floats; the sidebar and the top rows sit on the ground. */
+/* In Floating cards only what fills the main area floats; the sidebar and the top rows sit on the ground. */
 .iv-app[data-window-layout="panels"] > .iv-app__card {
   background: transparent;
 }

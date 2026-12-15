@@ -32,7 +32,7 @@
   background: var(--iv-bg);
 }
 
-/* Two panels: the sidebar and the top rows sit on the ground, and only the chat floats. */
+/* Floating cards: the sidebar and the top rows sit on the ground, and only the chat floats. */
 .iv-window-miniature[data-window-layout="panels"] .iv-window-miniature__side {
   border-right-color: transparent;
   background: transparent;

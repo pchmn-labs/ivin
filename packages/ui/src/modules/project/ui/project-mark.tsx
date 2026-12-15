@@ -52,7 +52,7 @@ export function ProjectLetter({ project, size }: { project: MarkProject; size: P
 }
 
 function Drawn({ project, size }: { project: MarkProject; size: ProjectMarkSize }) {
-  return project.icon?.letter ? (
+  return project.icon?.shown === "letter" ? (
     <ProjectLetter project={project} size={size} />
   ) : (
     <ProjectCreature name={project.name} icon={project.icon} size={size} />
@@ -66,7 +66,7 @@ export function ProjectMark({
   project: MarkProject
   size?: ProjectMarkSize
 }) {
-  const image = project.icon?.image
+  const image = project.icon?.shown === "image" ? project.icon.image : undefined
   return image === undefined ? (
     <Drawn project={project} size={size} />
   ) : (

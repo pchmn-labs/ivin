@@ -71,14 +71,17 @@ test("an image is copied into the data folder, so it stays when the original is 
     { projectIconFolder: folder },
   )
 
-  expect(open.projects[0]?.icon?.image?.mediaType).toBe("image/png")
+  expect(open.projects[0]?.icon).toMatchObject({
+    shown: "image",
+    image: { mediaType: "image/png" },
+  })
   expect(url).toMatch(/^data:image\/png;base64,/)
   expect(readdirSync(folder)).toHaveLength(1)
 })
 
-test("choosing a creature after an image goes back to the creature and deletes the copied file", async () => {
+test("a creature or a letter chosen after an image keeps the image, which can be shown again", async () => {
   const folder = scratch()
-  const open = await withServer(
+  const { creature, letter, back } = await withServer(
     (client) =>
       Effect.gen(function* () {
         yield* client["project.open"]({ path: "/a/ivin" })
@@ -86,16 +89,45 @@ test("choosing a creature after an image goes back to the creature and deletes t
           path: "/a/ivin",
           change: { kind: "image", file: image("logo.webp") },
         })
-        return yield* client["project.setIcon"]({
+        const creature = yield* client["project.setIcon"]({
           path: "/a/ivin",
           change: { kind: "creature", seed: 5 },
         })
+        const letter = yield* client["project.setIcon"]({
+          path: "/a/ivin",
+          change: { kind: "letter" },
+        })
+        const back = yield* client["project.setIcon"]({
+          path: "/a/ivin",
+          change: { kind: "image" },
+        })
+        return {
+          creature: creature.projects[0]?.icon,
+          letter: letter.projects[0]?.icon,
+          back: back.projects[0]?.icon,
+        }
       }),
     { projectIconFolder: folder },
   )
 
-  expect(open.projects[0]?.icon).toEqual({ seed: 5 })
-  expect(readdirSync(folder)).toEqual([])
+  expect(creature).toMatchObject({ seed: 5, image: { mediaType: "image/webp" } })
+  expect(creature).not.toHaveProperty("shown")
+  expect(letter).toMatchObject({ seed: 5, shown: "letter" })
+  expect(back).toMatchObject({ seed: 5, shown: "image", image: { mediaType: "image/webp" } })
+  expect(readdirSync(folder)).toHaveLength(1)
+})
+
+test("showing the image fails when no image was ever chosen", async () => {
+  const error = await withServer((client) =>
+    Effect.gen(function* () {
+      yield* client["project.open"]({ path: "/a/ivin" })
+      return yield* Effect.flip(
+        client["project.setIcon"]({ path: "/a/ivin", change: { kind: "image" } }),
+      )
+    }),
+  )
+
+  expect(error).toMatchObject({ _tag: "ProjectIconRejected", reason: "unreadable" })
 })
 
 test("reset removes the choice and the copied file", async () => {
@@ -180,6 +212,6 @@ test("a letter chosen for a project keeps its hue and creature, and a creature c
     }),
   )
 
-  expect(letter).toEqual({ seed: 7, hue: 2, letter: true })
+  expect(letter).toEqual({ seed: 7, hue: 2, shown: "letter" })
   expect(creature).toEqual({ seed: 7, hue: 2 })
 })
