@@ -1,9 +1,9 @@
-import type { FileList } from "@ivin/contracts/file"
+import type { FileListed } from "@ivin/contracts/file"
 import { Effect, Stream } from "effect"
 import { Atom } from "effect/reactivity"
 import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
 
-const sameList = (a: FileList, b: FileList) =>
+const sameList = (a: FileListed, b: FileListed) =>
   a.truncated === b.truncated &&
   a.paths.length === b.paths.length &&
   a.paths.every((path, index) => path === b.paths[index])
@@ -15,12 +15,27 @@ const family = Atom.family((key: string) => {
     Stream.unwrap(
       Effect.gen(function* () {
         const client = yield* ServerClient
+        let held: FileListed | null = null
         return Stream.merge(
           Stream.make(undefined),
           client["file.watch"]({ sessionId, folder }),
         ).pipe(
           Stream.buffer({ capacity: 1, strategy: "sliding" }),
-          Stream.mapEffect(() => client["file.listFiles"]({ sessionId, folder })),
+          Stream.mapEffect(() =>
+            client["file.listFiles"]({
+              sessionId,
+              folder,
+              ...(held?.generation !== undefined && { generation: held.generation }),
+            }).pipe(
+              Effect.flatMap((answer) => {
+                if (answer._tag === "listed") return Effect.succeed(answer)
+                return held === null
+                  ? Effect.die("file.listFiles answered unchanged to a call without a generation")
+                  : Effect.succeed(held)
+              }),
+              Effect.tap((answer) => Effect.sync(() => (held = answer))),
+            ),
+          ),
           // Most changes edit a file without adding one; a new list would re-render every answer.
           Stream.changesWith(sameList),
           Stream.map(({ paths, truncated }) => ({ paths: new Set(paths), truncated })),

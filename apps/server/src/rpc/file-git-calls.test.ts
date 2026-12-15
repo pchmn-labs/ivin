@@ -83,7 +83,7 @@ const isIdle = (reader: Reader) => reader.reads === reader.batches + 1
 
 const isCheckIgnore = (call: string) => / check-ignore /.test(` ${call} `)
 
-test("one file change with the change lists and two diffs open runs at most 10 git processes, and no merge-base", async () => {
+test("one file change with the change lists and two diffs open runs at most 7 git processes, and no merge-base", async () => {
   const { calls, batches } = await withServer((client) =>
     Effect.gen(function* () {
       const { id: sessionId } = yield* client["session.create"]({ projectPath: project })
@@ -112,7 +112,7 @@ test("one file change with the change lists and two diffs open runs at most 10 g
     }),
   )
 
-  expect(calls.length).toBeLessThanOrEqual(10 * batches)
+  expect(calls.length).toBeLessThanOrEqual(7 * batches)
   expect(calls.filter((call) => call.includes("merge-base"))).toEqual([])
 })
 
@@ -188,7 +188,7 @@ test("once a folder is known ignored, a change under it queues nothing and runs 
   )
 })
 
-const isFileListing = (call: string) => / ls-files -z --cached /.test(` ${call} `)
+const isFileListing = (call: string) => / ls-files -z --deduplicate --cached /.test(` ${call} `)
 
 interface FilesReader extends Reader {
   paths: ReadonlyArray<string>
@@ -200,6 +200,7 @@ const listedPaths = (reader: FilesReader) => reader.paths
 const readFilesOnChange = (client: Client, sessionId: string) =>
   Effect.gen(function* () {
     const reader: FilesReader = { batches: 0, reads: 0, paths: [], changed: new Set() }
+    let generation: string | undefined
     const batches = client["file.watch"]({ sessionId }).pipe(
       Stream.tap((batch) =>
         Effect.sync(() => {
@@ -210,10 +211,16 @@ const readFilesOnChange = (client: Client, sessionId: string) =>
     )
     yield* Stream.merge(Stream.make(undefined), batches).pipe(
       Stream.mapEffect(() =>
-        client["file.listFiles"]({ sessionId }).pipe(
+        client["file.listFiles"]({
+          sessionId,
+          ...(generation !== undefined && { generation }),
+        }).pipe(
           Effect.tap((list) =>
             Effect.sync(() => {
-              reader.paths = list.paths
+              if (list._tag === "listed") {
+                reader.paths = list.paths
+                generation = list.generation
+              }
               reader.reads++
             }),
           ),
@@ -270,4 +277,34 @@ test("a change to a file's content lists no files, and a created or deleted file
   expect(deleted.seen).toEqual([true, true])
   expect(deleted.listings).toBeGreaterThan(0)
   expect(deleted.listings).toBeLessThanOrEqual(deleted.batches)
+})
+
+test("a file list asked with the generation of the one held is unchanged until a file is created", async () => {
+  const { again, afterEdit, afterCreate } = await withServer((client) =>
+    Effect.gen(function* () {
+      const { id: sessionId } = yield* client["session.create"]({ projectPath: project })
+      const reader = yield* readFilesOnChange(client, sessionId)
+      yield* untilWatched([reader])
+      yield* until(() => isIdle(reader))
+
+      const first = yield* client["file.listFiles"]({ sessionId })
+      const generation = first._tag === "listed" ? first.generation : undefined
+      const ask = client["file.listFiles"]({
+        sessionId,
+        ...(generation !== undefined && { generation }),
+      })
+      const again = yield* ask
+      writeFileSync(join(project, "a.ts"), "a\nedited\n")
+      yield* Effect.sleep("500 millis")
+      const afterEdit = yield* ask
+      writeFileSync(join(project, "new.ts"), "n\n")
+      yield* until(() => reader.changed.has("new.ts"))
+      const afterCreate = yield* ask
+      return { again, afterEdit, afterCreate }
+    }),
+  )
+
+  expect(again._tag).toBe("unchanged")
+  expect(afterEdit._tag).toBe("unchanged")
+  expect(afterCreate._tag).toBe("listed")
 })

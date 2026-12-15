@@ -403,7 +403,8 @@ export const handlers = Rpcs.toLayer(
       "file.readFile": ({ sessionId, path, folder }) => readFile(sessionId, path, folder),
       "file.readOutsideFile": ({ sessionId, path }) => readOutsideFile(sessionId, path),
       "file.listBrowsableFolders": ({ sessionId }) => listBrowsableFolders(sessionId),
-      "file.listFiles": ({ sessionId, folder }) => listFiles(sessionId, folder),
+      "file.listFiles": ({ sessionId, folder, generation }) =>
+        listFiles(sessionId, folder, generation),
       "file.exists": ({ sessionId, paths, folder }) => fileExists(sessionId, paths, folder),
       "file.gitStatus": ({ sessionId, folder }) => readGitStatus(sessionId, folder),
       "file.listChanges": ({ sessionId }) => listChanges(sessionId),

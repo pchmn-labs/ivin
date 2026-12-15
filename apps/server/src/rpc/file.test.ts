@@ -422,7 +422,13 @@ test("git status is empty outside a git repository, and fails for a deleted fold
 })
 
 const filesIn = (projectPath: string) =>
-  callIn(projectPath, (client, sessionId) => client["file.listFiles"]({ sessionId }))
+  callIn(projectPath, (client, sessionId) =>
+    client["file.listFiles"]({ sessionId }).pipe(
+      Effect.map((list) =>
+        list._tag === "listed" ? { paths: list.paths, truncated: list.truncated } : list,
+      ),
+    ),
+  )
 
 test("git status and the file list fail with GitFailed when git cannot read the repository, and stay empty outside one", async () => {
   write(join(project, "a.ts"), "a\n")

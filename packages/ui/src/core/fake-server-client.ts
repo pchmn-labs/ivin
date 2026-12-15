@@ -31,7 +31,8 @@ import {
   FolderNotListed,
   type BrowsableFolder,
   type FileContent,
-  type FileList,
+  type FileListed,
+  type FileListUnchanged,
   type ExistingPath,
   type FolderChange,
   type FolderEntry,
@@ -484,6 +485,7 @@ export const makeFakeServer = (
   const committedDiffs = new Map<string, FileDiff>()
   const discardFailures = new Map<string, string>()
   let fileListings = 0
+  let diskChangeCount = 0
   const diskChanges = Effect.runSync(
     PubSub.unbounded<{ readonly workingFolder: string; readonly change: FolderChange }>(),
   )
@@ -1604,18 +1606,34 @@ export const makeFakeServer = (
           }),
         )
       }),
-    "file.listFiles": ({ sessionId, folder }: { sessionId: string; folder?: string }) =>
-      Effect.suspend((): Effect.Effect<FileList, SessionNotFound | WorkingFolderDeleted> => {
-        const session = sessions.get(sessionId)
-        if (session === undefined) return Effect.fail(new SessionNotFound({ sessionId }))
-        if (!folders.has(rootOf(session, folder)))
-          return Effect.fail(new WorkingFolderDeleted({ sessionId }))
-        fileListings++
-        return Effect.succeed({
-          paths: filesUnder(rootOf(session, folder), ""),
-          truncated: fake.truncatedListing,
-        })
-      }),
+    "file.listFiles": ({
+      sessionId,
+      folder,
+      generation,
+    }: {
+      sessionId: string
+      folder?: string
+      generation?: string
+    }) =>
+      Effect.suspend(
+        (): Effect.Effect<
+          FileListed | FileListUnchanged,
+          SessionNotFound | WorkingFolderDeleted
+        > => {
+          const session = sessions.get(sessionId)
+          if (session === undefined) return Effect.fail(new SessionNotFound({ sessionId }))
+          if (!folders.has(rootOf(session, folder)))
+            return Effect.fail(new WorkingFolderDeleted({ sessionId }))
+          if (generation === String(diskChangeCount)) return Effect.succeed({ _tag: "unchanged" })
+          fileListings++
+          return Effect.succeed({
+            _tag: "listed",
+            paths: filesUnder(rootOf(session, folder), ""),
+            truncated: fake.truncatedListing,
+            generation: String(diskChangeCount),
+          })
+        },
+      ),
     "file.gitStatus": ({ sessionId, folder }: { sessionId: string; folder?: string }) =>
       Effect.suspend(() => {
         const session = sessions.get(sessionId)
@@ -2603,8 +2621,10 @@ export const makeFakeServer = (
     committedDiffs,
     discardFailures,
     fileListings: () => fileListings,
-    changeOnDisk: (workingFolder, paths) =>
-      Effect.runSync(PubSub.publish(diskChanges, { workingFolder, change: { paths } })),
+    changeOnDisk: (workingFolder, paths) => {
+      diskChangeCount++
+      Effect.runSync(PubSub.publish(diskChanges, { workingFolder, change: { paths } }))
+    },
     files,
     unwritable: false,
     browsableFolders: null,
