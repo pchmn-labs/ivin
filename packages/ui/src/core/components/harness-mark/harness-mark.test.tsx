@@ -15,3 +15,9 @@ test("a harness with no mark of its own draws the neutral agent mark", async () 
   await expect.poll(() => container.querySelector(".iv-harness-mark--agent")).not.toBeNull()
   expect(container.querySelector(".iv-harness-mark--claude")).toBeNull()
 })
+
+test("OpenCode draws its own mark", async () => {
+  const { container } = await render(<HarnessMark mark="opencode" />)
+  await expect.poll(() => container.querySelector(".iv-harness-mark--opencode")).not.toBeNull()
+  expect(container.querySelector(".iv-harness-mark--agent")).toBeNull()
+})

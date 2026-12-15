@@ -25,7 +25,7 @@ The palette is green-tinted neutrals, one yew-green accent (`--iv-accent`), an a
 - **Raised ground** (`--iv-bg-raised`) is for controls, the composer, sheets, menus, tooltips and dialogs. A Markdown table body, the "Changed N files" card and the `/usage` card take half of it, because a full raised ground reads as the user's bubble (`--iv-bubble`).
 - **Project hues** identify projects and nothing else. A project's pixel creature takes one, chosen from its name unless the user picked another.
 - **Git status hues** (`--iv-git-*`) and syntax hues (`--iv-syntax-*`) are drawn from the project hues; a pull request's icon takes its colour from the state alone (open, draft, merged, closed), and a failed check shows in the corner dot, never in the icon.
-- **Harness marks** keep their harness's brand colour in every theme. A harness with no mark shows the neutral agent mark.
+- **Harness marks** keep their harness's brand colour in every theme. OpenCode's mark, black or white in its brand, takes the text colour. A harness with no mark shows the neutral agent mark.
 
 ### Named Rules
 
