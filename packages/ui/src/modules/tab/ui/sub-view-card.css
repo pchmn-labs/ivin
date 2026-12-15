@@ -9,7 +9,15 @@
   overflow-clip-margin: border-box;
   isolation: isolate;
   border-left: 1px solid var(--iv-border);
-  background: var(--iv-bg-card);
+  /* The files read on the chat's ground, and what paints the card's ground inside follows it. */
+  --iv-bg-card: var(--iv-bg);
+  --iv-diff-added: color-mix(in srgb, var(--iv-diff-added-hue) var(--iv-diff-tint), var(--iv-bg));
+  --iv-diff-deleted: color-mix(
+    in srgb,
+    var(--iv-diff-deleted-hue) var(--iv-diff-tint),
+    var(--iv-bg)
+  );
+  background: var(--iv-bg);
 }
 
 .iv-sub-view-card > .iv-resize-handle[data-edge="left"]::after {
@@ -25,11 +33,6 @@
   height: var(--iv-tab-row-height);
   padding: 0 calc((var(--iv-tab-row-height) - var(--iv-tab-height)) / 2);
   border-bottom: 1px solid var(--iv-border);
-}
-
-.iv-sub-view-card[data-on-session],
-.iv-sub-view-card:has(> .iv-sub-view-card__body .iv-web-page) {
-  background: var(--iv-bg);
 }
 
 .iv-sub-view-card__scroll {

@@ -82,10 +82,6 @@
     var(--iv-depth-panel);
 }
 
-.iv-app[data-window-layout="panels"] .iv-sub-view-card {
-  --iv-panel-fill: var(--iv-bg-card);
-}
-
 /* A page that scrolls itself keeps its own overflow, which clips to the radius too. */
 .iv-app[data-window-layout="panels"]
   :is(.iv-tab-view__session, .iv-tab-view__page, .iv-tab-view--empty),
