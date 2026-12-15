@@ -1,15 +1,37 @@
 import { noRunDefaults } from "@ivin/contracts/harness"
 import type { HarnessOutput, TranscriptItem } from "@ivin/contracts/transcript"
 import { layerScripted, type StartInput } from "@ivin/harness"
-import { Effect } from "effect"
+import { Deferred, Effect, Fiber } from "effect"
 import { expect, test } from "vitest"
-import { idle, itemsOf, running, said } from "./test-scripts.ts"
+import { idle, itemsOf, running, said, sessionOf } from "./test-scripts.ts"
 import { type Client, newDatabase, withServer } from "./test-server.ts"
 import { until } from "./test-waits.ts"
 
 const answered = (text: string): readonly HarnessOutput[] => [running, said(text), idle]
 
 const opencodeProgram = { name: "opencode", path: "/bin/opencode", install: "install opencode" }
+
+const model = (value: string) => ({
+  value,
+  name: value,
+  description: null,
+  efforts: [],
+  older: false,
+})
+
+const newGate = () => ({
+  reached: Effect.runSync(Deferred.make<void>()),
+  release: Effect.runSync(Deferred.make<void>()),
+})
+
+const held = (gate: ReturnType<typeof newGate>) =>
+  Deferred.succeed(gate.reached, undefined).pipe(Effect.andThen(Deferred.await(gate.release)))
+
+const opencodeOptions = {
+  model: { values: [model("oc-model")], default: "oc-model" },
+  effort: { values: [], default: "oc-effort" },
+  permissionMode: { values: [], default: "manual" },
+}
 
 const answersOf = (items: readonly TranscriptItem[]) =>
   items.flatMap((item) => (item.type === "message" && item.role === "assistant" ? [item.text] : []))
@@ -220,4 +242,90 @@ test("the harness changes only before the first message, and takes that harness'
     permissionMode: "manual",
   })
   expect(result.refused).toMatchObject({ _tag: "SessionAlreadyStarted" })
+})
+
+test("a harness change refused because the first message started meanwhile leaves that message's run going", async () => {
+  const gate = newGate()
+  const closed: string[] = []
+  const result = await withServer(
+    (client) =>
+      Effect.gen(function* () {
+        const session = yield* client["session.create"]({ projectPath: "/p" })
+        const change = yield* Effect.forkChild(
+          client["session.setHarness"]({ sessionId: session.id, harness: "opencode" }).pipe(
+            Effect.flip,
+          ),
+        )
+        yield* Deferred.await(gate.reached)
+        yield* client["session.sendMessage"]({ sessionId: session.id, messageId: "m", text: "go" })
+        yield* untilSaid(client, session.id)
+        yield* Deferred.succeed(gate.release, undefined)
+        const refused = yield* Fiber.join(change)
+        const running = yield* sessionOf(client, session.id)
+        return { refused, running, closed: [...closed] }
+      }),
+    {
+      harnesses: [
+        layerScripted([answered("on claude")], { id: "claude", closed }),
+        layerScripted([], {
+          id: "opencode",
+          program: opencodeProgram,
+          runOptions: opencodeOptions,
+          beforeRunOptions: held(gate),
+        }),
+      ],
+    },
+  )
+
+  expect(result.refused).toMatchObject({ _tag: "SessionAlreadyStarted" })
+  expect(result.running).toMatchObject({ harness: "claude" })
+  expect(result.closed).toEqual([])
+})
+
+test("run options checked against the session's harness are refused when another harness was picked meanwhile", async () => {
+  const gate = newGate()
+  let hold = false
+  const result = await withServer(
+    (client) =>
+      Effect.gen(function* () {
+        const session = yield* client["session.create"]({ projectPath: "/p" })
+        hold = true
+        const change = yield* Effect.forkChild(
+          client["session.setRunOptions"]({
+            sessionId: session.id,
+            options: { model: "c-other" },
+          }).pipe(Effect.flip),
+        )
+        yield* Deferred.await(gate.reached)
+        yield* client["session.setHarness"]({ sessionId: session.id, harness: "opencode" })
+        yield* Deferred.succeed(gate.release, undefined)
+        const refused = yield* Fiber.join(change)
+        const after = yield* sessionOf(client, session.id)
+        return { refused, after }
+      }),
+    {
+      harnesses: [
+        layerScripted([], {
+          id: "claude",
+          runOptions: {
+            model: {
+              values: [model("c-model"), model("c-other")],
+              default: "c-model",
+            },
+            effort: { values: [], default: "c-effort" },
+            permissionMode: { values: [], default: "default" },
+          },
+          beforeRunOptions: Effect.suspend(() => (hold ? held(gate) : Effect.void)),
+        }),
+        layerScripted([], {
+          id: "opencode",
+          program: opencodeProgram,
+          runOptions: opencodeOptions,
+        }),
+      ],
+    },
+  )
+
+  expect(result.refused).toMatchObject({ _tag: "RunOptionNotOffered", option: "model" })
+  expect(result.after).toMatchObject({ harness: "opencode", model: "oc-model" })
 })

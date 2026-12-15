@@ -76,6 +76,11 @@ export class SessionRuns extends Context.Service<
       sessionId: string,
       effect: Effect.Effect<A, E, R>,
     ) => Effect.Effect<A, E, R>
+    // Runs `effect` before any other turn of the session starts, leaving a run going.
+    readonly exclusive: <A, E, R>(
+      sessionId: string,
+      effect: Effect.Effect<A, E, R>,
+    ) => Effect.Effect<A, E, R>
     // The end of a running background command's output, as the agent writes it; null with no such task.
     readonly taskOutput: (sessionId: string, taskId: string) => Effect.Effect<string | null>
     // True from the agent's start until it stops, idle between turns included.
@@ -362,6 +367,7 @@ export const layerSessionRunsWith = (
         stop: (sessionId) => locked(sessionId, stopRun(sessionId)),
         close: (sessionId, effect) =>
           locked(sessionId, stopRun(sessionId).pipe(Effect.andThen(effect))),
+        exclusive: (sessionId, effect) => locked(sessionId, effect),
         taskOutput: (sessionId, taskId) =>
           Effect.suspend(() => runs.get(sessionId)?.taskOutput(taskId) ?? Effect.succeed(null)),
         isRunning: (sessionId) => Effect.sync(() => runs.has(sessionId)),

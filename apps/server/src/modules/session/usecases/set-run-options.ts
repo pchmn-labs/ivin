@@ -29,7 +29,19 @@ export const setRunOptions = (sessionId: string, requested: Partial<RunOptions>)
       return yield* new RunOptionNotOffered({ option: unoffered.option, value: unoffered.to })
     }
     if (changes.length > 0) {
-      yield* store.setRunOptions(sessionId, { ...runOptionsOf(found), ...requested })
+      const written = yield* runs.exclusive(
+        sessionId,
+        Effect.gen(function* () {
+          // The options were checked against this harness: another may have been picked meanwhile.
+          if ((yield* store.findById(sessionId))?.harness !== found.harness) return false
+          yield* store.setRunOptions(sessionId, { ...runOptionsOf(found), ...requested })
+          return true
+        }),
+      )
+      if (!written) {
+        const [first] = changes
+        return yield* new RunOptionNotOffered({ option: first!.option, value: first!.to })
+      }
     }
     if (found.relaunchFailure !== null) yield* store.setRelaunchFailure(sessionId, null)
     const session = (yield* store.findById(sessionId)) ?? found

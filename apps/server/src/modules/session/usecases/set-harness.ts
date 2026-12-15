@@ -16,7 +16,7 @@ export const setHarness = (sessionId: string, harness: Harness) =>
     const provider = yield* installedProvider({ id: sessionId, harness })
     const options = yield* newSessionRunOptionsOf(found.projectPath, provider)
     // Under the session's lock: a first message sent while the harness answered has started it.
-    yield* (yield* SessionRuns).close(
+    yield* (yield* SessionRuns).exclusive(
       sessionId,
       Effect.gen(function* () {
         const current = yield* store.findById(sessionId)

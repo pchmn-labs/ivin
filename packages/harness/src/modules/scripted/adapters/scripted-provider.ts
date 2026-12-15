@@ -93,6 +93,8 @@ export interface ScriptedOptions {
   // Announces a provider session id on start, as an adapter does when it learns one.
   readonly reportSession?: boolean
   readonly runOptions?: HarnessRunOptions
+  // Runs before each answer of runOptions, to hold it while a test does something else.
+  readonly beforeRunOptions?: Effect.Effect<void>
   readonly completeText?: (prompt: string) => Effect.Effect<string, HarnessError>
   readonly listCommands?: (
     cwd: string,
@@ -144,6 +146,7 @@ export const layerScripted = (
     ignoreInterrupt = false,
     reportSession = false,
     runOptions = scriptedRunOptions,
+    beforeRunOptions = Effect.void,
     completeText,
     listCommands,
     taskOutputs = {},
@@ -154,7 +157,7 @@ export const layerScripted = (
     const played = new Map<string, number>()
     return {
       id,
-      runOptions: Effect.succeed(runOptions),
+      runOptions: Effect.as(beforeRunOptions, runOptions),
       program: Effect.succeed(program),
       skillsFolder: null,
       completeText: completeText ?? null,
