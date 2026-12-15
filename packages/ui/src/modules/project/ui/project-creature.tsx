@@ -1,5 +1,6 @@
 import type { ProjectIcon } from "@ivin/contracts/project"
 import { useId } from "react"
+import type { ProjectMarkSize } from "./project-mark.tsx"
 import { shownCreature } from "../rules/creature.ts"
 import "./project-creature.css"
 
@@ -50,7 +51,7 @@ export function ProjectCreature({
 }: {
   name: string
   icon?: ProjectIcon | undefined
-  size?: 10 | 12 | 16 | 20 | 24
+  size?: ProjectMarkSize
 }) {
   const { hue, body, top, eyes } = shownCreature(name, icon)
   // The eyes are holes, so whatever is behind the creature shows through them.

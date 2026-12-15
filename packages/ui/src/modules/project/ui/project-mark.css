@@ -36,6 +36,12 @@
   font-size: 8px;
 }
 
+.iv-project-letter[data-size="14"] {
+  width: 14px;
+  height: 14px;
+  font-size: 9px;
+}
+
 .iv-project-letter[data-size="16"] {
   width: 16px;
   height: 16px;

@@ -17,7 +17,7 @@ export function SessionHeader({ session }: { session: Session }) {
     <header className="iv-session-header">
       {project !== undefined && (
         <span className="iv-session-header__mark">
-          <ProjectMark project={project} size={16} />
+          <ProjectMark project={project} size={14} />
         </span>
       )}
       <h2 className="iv-session-header__title" title={session.title}>

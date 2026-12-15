@@ -11,7 +11,7 @@
 .iv-session-header__mark {
   display: flex;
   flex: none;
-  margin-right: var(--iv-space-1);
+  margin-right: 2px;
 }
 
 .iv-session-header__title {
