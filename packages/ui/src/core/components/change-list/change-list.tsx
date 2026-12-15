@@ -6,13 +6,23 @@ import type {
   ChangeListProps,
   ChangeListRow,
 } from "@ivin/plugin-api/ui"
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react"
+import { PreviewCard } from "@base-ui/react/preview-card"
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
+} from "react"
 import { useCommandKeys, type CommandKey } from "../../../modules/keybinding/hooks/use-key-hint.ts"
 import { fileIconsAtom } from "../../../modules/plugin/atoms/contributions.ts"
 import { fileIconOf } from "../../../modules/plugin/rules/file-icon.ts"
 import { IconButton } from "../button/button.tsx"
 import { Icon } from "../icon/icon.tsx"
 import { KeyHints } from "../key-hints/key-hints.tsx"
+import { Tooltip } from "../tooltip/tooltip.tsx"
 import "./change-list.css"
 
 export type { ChangeGroup, ChangeListItem, ChangeListProps, ChangeListRow }
@@ -137,31 +147,32 @@ export function ChangeList({ label, groups, selected, onOpen, area, onFocusRow }
             }
           >
             <div className="iv-change-list__heading">
-              <button
-                type="button"
-                className="iv-change-list__toggle"
-                aria-expanded={open}
-                title={group.title}
-                tabIndex={key === tabStop ? 0 : -1}
-                aria-keyshortcuts={discardAllKey?.aria}
-                data-nav="heading"
-                data-key={key}
-                data-group={group.id}
-                onFocus={() => {
-                  focusOn(key)
-                  onFocusRow?.(null)
-                }}
-                onClick={() => fold(group, open)}
-              >
-                <span className="iv-change-list__chevron" aria-hidden>
-                  <Icon name="chevron-right" size={12} />
-                </span>
-                {group.heading}{" "}
-                {group.headingDetail !== undefined && (
-                  <span className="iv-change-list__detail">{group.headingDetail}</span>
-                )}{" "}
-                <span className="iv-change-list__count">{group.items.length}</span>
-              </button>
+              <WithTooltip text={group.title}>
+                <button
+                  type="button"
+                  className="iv-change-list__toggle"
+                  aria-expanded={open}
+                  tabIndex={key === tabStop ? 0 : -1}
+                  aria-keyshortcuts={discardAllKey?.aria}
+                  data-nav="heading"
+                  data-key={key}
+                  data-group={group.id}
+                  onFocus={() => {
+                    focusOn(key)
+                    onFocusRow?.(null)
+                  }}
+                  onClick={() => fold(group, open)}
+                >
+                  <span className="iv-change-list__chevron" aria-hidden>
+                    <Icon name="chevron-right" size={12} />
+                  </span>
+                  {group.heading}{" "}
+                  {group.headingDetail !== undefined && (
+                    <span className="iv-change-list__detail">{group.headingDetail}</span>
+                  )}{" "}
+                  <span className="iv-change-list__count">{group.items.length}</span>
+                </button>
+              </WithTooltip>
               {group.discardAll && (
                 <IconButton
                   icon="undo"
@@ -185,65 +196,51 @@ export function ChangeList({ label, groups, selected, onOpen, area, onFocusRow }
                   const isSelected = itemKey === selectedKey
                   return (
                     <li key={item.id} className="iv-change-list__item">
-                      <div
-                        className="iv-change-list__row"
-                        data-status={item.status}
-                        data-selected={isSelected || undefined}
-                      >
-                        <button
-                          type="button"
-                          className="iv-change-list__main"
-                          tabIndex={itemKey === tabStop ? 0 : -1}
-                          aria-current={isSelected ? "true" : undefined}
-                          aria-keyshortcuts={discardKey?.aria}
-                          title={item.title}
-                          data-nav="row"
-                          data-key={itemKey}
-                          data-group={group.id}
-                          onFocus={() => {
+                      <Row
+                        item={item}
+                        selected={isSelected}
+                        fileIcon={
+                          fileIconOf(fileIcons, {
+                            name: item.name,
+                            folder: false,
+                            open: false,
+                          }) ?? <Icon name="file" size={14} />
+                        }
+                        onOpen={() => onOpen({ groupId: group.id, id: item.id })}
+                        button={{
+                          tabIndex: itemKey === tabStop ? 0 : -1,
+                          "aria-current": isSelected ? "true" : undefined,
+                          "aria-keyshortcuts": discardKey?.aria,
+                          "data-nav": "row",
+                          "data-key": itemKey,
+                          "data-group": group.id,
+                          onFocus: () => {
                             focusOn(itemKey)
                             onFocusRow?.({ groupId: group.id, id: item.id })
-                          }}
-                          onClick={() => onOpen({ groupId: group.id, id: item.id })}
-                        >
-                          <span className="iv-change-list__icon" aria-hidden>
-                            {fileIconOf(fileIcons, {
-                              name: item.name,
-                              folder: false,
-                              open: false,
-                            }) ?? <Icon name="file" size={14} />}
-                            <span className="iv-change-list__letter">{LETTERS[item.status]}</span>
-                          </span>
-                          <span className="iv-visually-hidden">{item.status}</span>
-                          <span className="iv-change-list__name">{item.name}</span>
-                          <span className="iv-change-list__folder">{item.folder}</span>
-                          {(item.added !== null || item.deleted !== null) && (
-                            <span className="iv-change-list__counts">
-                              {item.added ? (
-                                <span className="iv-change-list__added">+{item.added}</span>
-                              ) : null}
-                              {item.deleted ? (
-                                <span className="iv-change-list__deleted">−{item.deleted}</span>
-                              ) : null}
-                            </span>
-                          )}
-                        </button>
-                        {group.onDiscard && (
-                          <span className="iv-change-list__action">
-                            <IconButton
-                              icon="undo"
-                              label={`Discard the changes to ${item.name}`}
-                              tooltip={withKey("Discard changes…", discardKey)}
-                              size="sm"
-                              tabIndex={-1}
-                              onClick={() => {
-                                focusOn(itemKey)
-                                group.onDiscard?.(item.id)
-                              }}
-                            />
-                          </span>
-                        )}
-                      </div>
+                          },
+                        }}
+                        discard={
+                          group.onDiscard
+                            ? (tooltip) => (
+                                <span className="iv-change-list__action">
+                                  <IconButton
+                                    icon="undo"
+                                    label={`Discard the changes to ${item.name}`}
+                                    tooltip={
+                                      tooltip ? withKey("Discard changes…", discardKey) : undefined
+                                    }
+                                    size="sm"
+                                    tabIndex={-1}
+                                    onClick={() => {
+                                      focusOn(itemKey)
+                                      group.onDiscard?.(item.id)
+                                    }}
+                                  />
+                                </span>
+                              )
+                            : null
+                        }
+                      />
                       {item.error && <ErrorLines error={item.error} />}
                     </li>
                   )
@@ -254,5 +251,113 @@ export function ChangeList({ label, groups, selected, onOpen, area, onFocusRow }
         )
       })}
     </div>
+  )
+}
+
+const isCut = (element: HTMLElement | null) =>
+  element !== null && element.scrollWidth > element.clientWidth
+
+function Row({
+  item,
+  selected,
+  fileIcon,
+  onOpen,
+  button,
+  discard,
+}: {
+  item: ChangeListItem
+  selected: boolean
+  fileIcon: ReactNode
+  onOpen: () => void
+  button: ComponentProps<"button"> & Record<`data-${string}`, string>
+  discard: ((tooltip: boolean) => ReactNode) | null
+}) {
+  const row = useRef<HTMLDivElement>(null)
+  const name = useRef<HTMLSpanElement>(null)
+  const folder = useRef<HTMLSpanElement>(null)
+  const [widened, setWidened] = useState(false)
+
+  const content = (measured: boolean) => (
+    <>
+      <span className="iv-change-list__icon" aria-hidden>
+        {fileIcon}
+        <span className="iv-change-list__letter">{LETTERS[item.status]}</span>
+      </span>
+      <span className="iv-visually-hidden">{item.status}</span>
+      <span ref={measured ? name : undefined} className="iv-change-list__name">
+        {item.name}
+      </span>
+      <span ref={measured ? folder : undefined} className="iv-change-list__folder">
+        {item.folder}
+      </span>
+      {(item.added !== null || item.deleted !== null) && (
+        <span className="iv-change-list__counts">
+          {item.added ? <span className="iv-change-list__added">+{item.added}</span> : null}
+          {item.deleted ? <span className="iv-change-list__deleted">−{item.deleted}</span> : null}
+        </span>
+      )}
+    </>
+  )
+
+  return (
+    <PreviewCard.Root
+      open={widened}
+      onOpenChange={(next) =>
+        setWidened(
+          next && (item.title !== undefined || isCut(name.current) || isCut(folder.current)),
+        )
+      }
+    >
+      <div
+        ref={row}
+        className="iv-change-list__row"
+        data-status={item.status}
+        data-selected={selected || undefined}
+      >
+        <PreviewCard.Trigger
+          delay={400}
+          closeDelay={0}
+          render={
+            <button type="button" className="iv-change-list__main" {...button} onClick={onOpen} />
+          }
+        >
+          {content(true)}
+        </PreviewCard.Trigger>
+        {discard?.(true)}
+      </div>
+      <PreviewCard.Portal>
+        <PreviewCard.Positioner
+          anchor={row}
+          side="bottom"
+          align="start"
+          sideOffset={({ anchor }) => -anchor.height}
+          collisionAvoidance={{ side: "none", align: "none" }}
+        >
+          {/* A copy of the row for the mouse: the row under it keeps the names and the keys. */}
+          <PreviewCard.Popup className="iv-change-list__widened" aria-hidden>
+            <div
+              className="iv-change-list__row"
+              data-status={item.status}
+              data-selected={selected || undefined}
+            >
+              <span className="iv-change-list__main" onClick={onOpen}>
+                {content(false)}
+              </span>
+              {discard?.(false)}
+            </div>
+            {item.title !== undefined && <p className="iv-change-list__title">{item.title}</p>}
+          </PreviewCard.Popup>
+        </PreviewCard.Positioner>
+      </PreviewCard.Portal>
+    </PreviewCard.Root>
+  )
+}
+
+function WithTooltip({ text, children }: { text: string | undefined; children: ReactElement }) {
+  if (text === undefined) return children
+  return (
+    <Tooltip content={text} side="right">
+      {children}
+    </Tooltip>
   )
 }

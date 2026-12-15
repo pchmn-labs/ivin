@@ -163,3 +163,35 @@ test("the Discard keys shown follow the keybindings", async () => {
   await mount({ groups: groups({ onDiscard: () => {} }) }, discardKeys("delete", "mod+delete"))
   await expect.element(row("a.ts")).toHaveAttribute("aria-keyshortcuts", "Delete")
 })
+
+test("a hover widens a row with a title, and its copy keeps the counts and Discard", async () => {
+  const onDiscard = vi.fn()
+  await mount({
+    groups: [
+      {
+        id: "uncommitted",
+        heading: "Uncommitted",
+        label: "Uncommitted changes",
+        items: [{ ...item("src/rpc/b.ts", "renamed", 3, 1), title: "Renamed from src/a.ts" }],
+        onDiscard,
+        discardCommand: "changes.discard",
+      },
+    ],
+  })
+  await row("b.ts").hover()
+  await expect.element(page.getByText("Renamed from src/a.ts")).toBeVisible()
+  const widened = page
+    .getByText("Renamed from src/a.ts")
+    .element()
+    .closest(".iv-change-list__widened")
+  expect(widened?.textContent).toContain("+3−1")
+  await userEvent.click(widened!.querySelector("button")!)
+  expect(onDiscard).toHaveBeenCalledWith("src/rpc/b.ts")
+})
+
+test("a row whose name and folder fit and that has no title does not widen", async () => {
+  await mount()
+  await row("a.ts").hover()
+  await new Promise((resolve) => setTimeout(resolve, 600))
+  expect(document.querySelector(".iv-change-list__widened")).toBeNull()
+})
