@@ -102,9 +102,9 @@
   border-left: 1px solid var(--iv-border);
 }
 
-/* On the ground, the selected tab takes the fill, highlight and shadow of the card it shows, and a lit edge of its own. */
+/* On the ground, the selected tab takes the shadow and highlight of the card it shows, a lit edge of its own, and in dark a lighter fill so it stands out. */
 .iv-app[data-window-layout="panels"] .iv-main-top-bar .iv-tab[data-look="bar"][data-selected] {
-  background: var(--iv-bg);
+  background: var(--iv-tab-selected-bg);
   box-shadow: var(--iv-depth-panel);
 }
 
