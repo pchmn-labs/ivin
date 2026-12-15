@@ -50,14 +50,19 @@ export const layerFsAttachedFileStore = Layer.effect(AttachedFileStore)(
     })
 
     // A crash between deleting a session's rows and its copies leaves them behind.
-    yield* Effect.sync(() => {
+    // Best effort: a folder that cannot be read or removed must not keep the server from starting.
+    yield* Effect.try(() => {
       mkdirSync(folder, { recursive: true })
       const known = db.prepare("SELECT 1 FROM sessions WHERE id = ?")
       for (const entry of readdirSync(folder, { withFileTypes: true })) {
-        if (entry.isDirectory() && !known.get(entry.name))
+        if (!entry.isDirectory() || known.get(entry.name)) continue
+        try {
           rmSync(join(folder, entry.name), { recursive: true, force: true })
+        } catch {
+          // Tried again at the next start.
+        }
       }
-    })
+    }).pipe(Effect.catch((error) => Effect.logWarning("Attached files were not swept", error)))
 
     return {
       copy: (sessionId, sourcePath) => {

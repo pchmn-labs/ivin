@@ -29,3 +29,12 @@ test("a block reads as its file's name in a label", () => {
   expect(withAttachedFileLabels(`see ${attachedFileBlock(report)}`)).toBe("see [report 1.pdf]")
   expect(attachedFileName("C:\\files\\a.txt")).toBe("a.txt")
 })
+
+test("a block whose folders hold a `<` is still found, with its whole path", () => {
+  const custom = { path: "/tmp/ivin<test/files/s1/a1/report.pdf", bytes: 3 }
+  expect(splitAttachedFiles(`see ${attachedFileBlock(custom)} now`)).toEqual([
+    { type: "text", text: "see " },
+    { type: "file", file: custom },
+    { type: "text", text: " now" },
+  ])
+})

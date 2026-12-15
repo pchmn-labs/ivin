@@ -11,7 +11,8 @@ export type AttachedFilePart =
   | { readonly type: "file"; readonly file: AttachedFile }
 
 // The copy's name holds no `<` or line break, so the block ends at the first `<`.
-const BLOCK = /<attached-file bytes="(\d+)">([^<\n]+)<\/attached-file>/g
+// The folders may hold a `<` (a custom profile path); the copy's own name never does.
+const BLOCK = /<attached-file bytes="(\d+)">([^\n]+?)<\/attached-file>/g
 
 export const attachedFileBlock = ({ path, bytes }: AttachedFile) =>
   `<attached-file bytes="${bytes}">${path}</attached-file>`

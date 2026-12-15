@@ -60,7 +60,7 @@ export const partsOf = (pins: ReadonlyArray<Pin>, itemId: string) =>
   pins.filter((pin) => pin.itemId === itemId && pin.range !== undefined)
 
 // Markdown read as plain text, for a list row.
-const ATTACHED_FILE = /<attached-file[^>]*>(?:[^<\n]*[/\\])?([^<\n/\\]*)<\/attached-file>/
+const ATTACHED_FILE = /<attached-file[^>]*>(?:[^\n]*?[/\\])?([^<\n/\\]*)<\/attached-file>/
 
 const cleaned = (text: string) =>
   text

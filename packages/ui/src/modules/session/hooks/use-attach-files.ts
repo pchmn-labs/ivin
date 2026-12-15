@@ -16,10 +16,9 @@ export const useAttachFiles = () => {
           const exit = await Effect.runPromiseExit(
             AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true }),
           )
-          if (Exit.isFailure(exit)) return { kind: "failed" }
-          if (exit.value.kind === "attached")
-            registry.set(imageSpaceChangedAtom, registry.get(imageSpaceChangedAtom) + 1)
-          return exit.value
+          // Even a failed copy changed the space while its folder existed.
+          registry.set(imageSpaceChangedAtom, registry.get(imageSpaceChangedAtom) + 1)
+          return Exit.isSuccess(exit) ? exit.value : { kind: "failed" }
         }),
       ),
     [registry],
