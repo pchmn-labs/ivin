@@ -899,6 +899,78 @@ test("a folder with no GitHub repository has no references, and a failed gh is a
   })
 })
 
+test("a failed repository lookup is not run again by the sweep for a few minutes, but is when the user asks", async () => {
+  const plugin = await startPlugin({
+    sessions: [makeSession("s1", { branch: "feat/x" })],
+    replies: [["gh repo view", { exitCode: 1, stderr: "error connecting to api.github.com" }]],
+  })
+  const repoViews = () => plugin.calls.filter((c) => c.args[0] === "repo").length
+  await plugin.tick("github:sweep")
+  await plugin.tick("github:sweep")
+  expect(repoViews()).toBe(1)
+  await plugin.runCommand("github.references", { sessionId: "s1" }).catch(() => undefined)
+  expect(repoViews()).toBe(2)
+  later(5 * 60_000)
+  await plugin.tick("github:sweep")
+  expect(repoViews()).toBe(3)
+})
+
+test("the sweep looks up no branch for a session whose working folder is deleted, but still polls its PR from the project's folder", async () => {
+  const plugin = await startPlugin({
+    sessions: [
+      makeSession("s1", {
+        branch: "feat/x",
+        workingFolder: "/shop/wt",
+        workingFolderDeleted: true,
+      }),
+    ],
+    annotations: [
+      { ns: "github", sessionId: "s1", kind: "pr", data: { url: PR, relation: "created" } },
+    ],
+    replies: [REPO, ["gh pr list", listed()], ["gh pr view", view()]],
+  })
+  await plugin.tick("github:sweep")
+  expect(plugin.calls.filter((c) => c.args[0] === "repo" || c.args[1] === "list")).toEqual([])
+  expect(plugin.pollKeys()).toContain(POLL)
+  await plugin.tick(POLL)
+  const viewCall = plugin.calls.find((c) => c.args[1] === "view")
+  expect(viewCall?.options?.cwd).toBe("/shop")
+})
+
+test("a workspace project's deleted worktree polls its PR from the folder holding the workspace file", async () => {
+  const plugin = await startPlugin({
+    sessions: [
+      makeSession("s1", {
+        projectPath: "/shop/shop.code-workspace",
+        workingFolder: "/shop/wt",
+        workingFolderDeleted: true,
+      }),
+    ],
+    annotations: [
+      { ns: "github", sessionId: "s1", kind: "pr", data: { url: PR, relation: "created" } },
+    ],
+    replies: [["gh pr view", view()]],
+  })
+  await plugin.tick("github:sweep")
+  await plugin.tick(POLL)
+  expect(plugin.calls.find((c) => c.args[1] === "view")?.options?.cwd).toBe("/shop")
+})
+
+test("a session whose working folder is deleted still lists the references of the folder the composer names", async () => {
+  const plugin = await startPlugin({
+    sessions: [makeSession("s1", { workingFolder: "/shop/wt", workingFolderDeleted: true })],
+    replies: [REPO, ["gh issue list", "[]"], ["gh pr list", "[]"]],
+  })
+  await plugin.runCommand("github.references", {
+    sessionId: "s1",
+    repositoryFolders: ["/shop/api"],
+  })
+  const listing = plugin.calls.filter(
+    (call) => call.args.includes("list") || call.args.includes("view"),
+  )
+  expect(listing.map((call) => call.options?.cwd)).toEqual(Array(5).fill("/shop/api"))
+})
+
 test("gh lists the references in the folder the composer names", async () => {
   const plugin = await startPlugin({
     sessions: [

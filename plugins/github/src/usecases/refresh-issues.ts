@@ -29,7 +29,7 @@ const fetchIssue = async (github: GithubState, url: string) => {
     const path = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/issues\/(\d+)$/.exec(url)
     if (first === undefined || path === null) return
     const output = await withLookupSlot(github, () =>
-      gh(github, ["api", `repos/${path[1]}/issues/${path[2]}`], first.session),
+      gh(github, ["api", `repos/${path[1]}/issues/${path[2]}`], first.session, { named: true }),
     )
     const issue = readIssueReference(output, path[1]!)
     if (issue === null || issue.kind !== "issue") return

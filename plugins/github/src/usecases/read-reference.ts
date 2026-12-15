@@ -74,7 +74,7 @@ export const readReference = async (github: GithubState, args: Json) => {
   const session = await github.ctx.sessions.get(sessionId)
   if (session === undefined) return null
   if (target === null) {
-    const repo = await repoOf(github, session)
+    const repo = await repoOf(github, session, { retry: true })
     const reference =
       repo === null
         ? null
@@ -83,7 +83,7 @@ export const readReference = async (github: GithubState, args: Json) => {
   }
   const [reference, repo] = await Promise.all([
     readReferenceIn(github, session, target[1]!, Number(target[2])),
-    repoOf(github, session).catch(() => null),
+    repoOf(github, session, { retry: true }).catch(() => null),
   ])
   if (reference === null) return null
   return { ...reference, otherRepository: repo?.nameWithOwner.toLowerCase() !== target[1] }

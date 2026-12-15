@@ -35,6 +35,7 @@ const readStatuses = async (
             `name=${name}`,
           ],
           session,
+          { named: true },
         ),
       ),
     ),

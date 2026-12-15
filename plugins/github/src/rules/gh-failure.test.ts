@@ -23,6 +23,9 @@ test("each failure of gh reads as one plain sentence", () => {
   expect(message({ rejected: "Command timed out after 30000ms" })).toBe(
     "GitHub could not be reached. The status is read again at the next check.",
   )
+  expect(message({ rejected: "Working folder not found: /shop/wt" })).toBe(
+    "The session's working folder no longer exists, so the pull request's status cannot be read.",
+  )
   expect(message({ rejected: "Missing permission: exec: gh" })).toBe(
     "gh failed: Missing permission: exec: gh",
   )

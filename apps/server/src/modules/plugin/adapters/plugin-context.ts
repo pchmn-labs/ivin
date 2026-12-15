@@ -11,6 +11,7 @@ import type {
 import type { PluginFetchResponse } from "@ivin/contracts/plugin-fetch"
 import { decodeFetchResponse, encodeFetchRequest } from "@ivin/state/plugin-fetch-wire"
 import { execFile, type ChildProcess } from "node:child_process"
+import { existsSync } from "node:fs"
 
 const EXEC_TIMEOUT = 30_000
 
@@ -159,7 +160,12 @@ export const makePluginContext = (
             }
             // A string code is the system refusing to start it; a signal or an exit code is its result.
             if (error !== null && typeof error.code === "string") {
-              reject(new Error(error.message))
+              // Node reports a missing cwd as the program missing: `spawn <program> ENOENT`.
+              const folderGone =
+                error.code === "ENOENT" && options.cwd !== undefined && !existsSync(options.cwd)
+              reject(
+                new Error(folderGone ? `Working folder not found: ${options.cwd}` : error.message),
+              )
               return
             }
             resolve({ stdout, stderr, exitCode: child.exitCode })
