@@ -48,7 +48,7 @@ Everything written to the tracker, the code, the commits and the docs is in Engl
 
 The packaged app's end-to-end tests run on a pull request only with the `e2e:linux` or `e2e:macos` label: add it when the change can break what only the packaged app shows, or behaves differently on macOS.
 
-CodeRabbit reviews a PR when it opens or leaves draft, because a workflow comments `@coderabbitai review`. Fix what breaks the ticket's behaviour, answer the rest in its thread and resolve it, and open a ticket for a real problem outside the ticket. Push the fixes together, and ask for one more review only if they changed more than the lines a finding pointed at.
+CodeRabbit reviews a PR when it opens or leaves draft, not on each push. Fix what breaks the ticket's behaviour, answer the rest in its thread and resolve it, and open a ticket for a real problem outside the ticket. Push the fixes together, and ask for one more review only if they changed more than the lines a finding pointed at.
 
 ### Design
 
