@@ -155,9 +155,9 @@ test("with the Back and Forward buttons off, mod+[ and mod+] still walk the sess
   await selected(/Second/)
 })
 
-test("the search button in the top row opens Go to session", async () => {
+test("the search button in the project row opens Go to session", async () => {
   await mountWithSessions()
-  await page.getByTestId("sidebar-top-row").getByRole("button", { name: "Go to session" }).click()
+  await page.getByTestId("project-head").getByRole("button", { name: "Go to session" }).click()
   await expect.element(page.getByRole("dialog")).toBeVisible()
 })
 
@@ -208,7 +208,7 @@ test("picking another project shows its own tabs, and closing a project drops it
   await expect
     .element(page.getByRole("button", { name: "ivin" }))
     .toHaveAttribute("aria-current", "true")
-  await page.getByRole("button", { name: /switch project/ }).click()
+  await page.getByRole("button", { name: "Project actions" }).click()
   await page.getByRole("menuitem", { name: "Close ivin" }).click()
   await expect.element(page.getByTestId("project-name")).toHaveTextContent("other")
   await expect.element(page.getByRole("main").getByText(/No session open/)).toBeVisible()

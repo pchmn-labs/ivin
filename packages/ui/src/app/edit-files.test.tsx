@@ -318,13 +318,13 @@ test("closing a project with unsaved files asks first; Cancel keeps them, confir
   await mount(server)
   await typeAtEnd("README.md", " draft")
 
-  await page.getByRole("button", { name: /switch project/ }).click()
+  await page.getByRole("button", { name: "Project actions" }).click()
   await page.getByRole("menuitem", { name: "Close shop" }).click()
   await expect.element(dialog().getByText("Close “shop”?")).toBeVisible()
   await dialog().getByRole("button", { name: "Cancel" }).click()
   await expect.element(fileTab("README.md")).toHaveAccessibleDescription("Unsaved edits")
 
-  await page.getByRole("button", { name: /switch project/ }).click()
+  await page.getByRole("button", { name: "Project actions" }).click()
   await page.getByRole("menuitem", { name: "Close shop" }).click()
   await dialog().getByRole("button", { name: "Close project and lose edits" }).click()
   await expect.element(page.getByTestId("project-name")).not.toBeInTheDocument()

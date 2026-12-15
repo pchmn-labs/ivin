@@ -561,7 +561,11 @@ try {
   await scrollUpTo(window.getByText(/^Worked for/).last())
   await window.waitForTimeout(300)
   await shoot("turn-folded")
-  await window.evaluate(() => document.documentElement.setAttribute("data-surface", "relief"))
+  // A focused composer draws its focus border, not its relief edge.
+  await window.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    document.documentElement.setAttribute("data-surface", "relief")
+  })
   await window.waitForTimeout(300)
   await shoot("relief")
   await window.evaluate(() => document.documentElement.setAttribute("data-theme", "forest-dark"))

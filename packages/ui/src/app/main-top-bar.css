@@ -13,7 +13,8 @@
 .iv-main-top-bar > .iv-shell-controls {
   flex: 0 1 auto;
   align-self: center;
-  max-width: var(--iv-card-width);
+  /* Back and Forward come on top of what the sidebar's width holds. */
+  max-width: calc(var(--iv-card-width) + 2 * var(--iv-control-sm));
 }
 
 .iv-app[data-window-layout="panels"] .iv-main-top-bar {

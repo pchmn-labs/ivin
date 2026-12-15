@@ -238,6 +238,7 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
                       project={current}
                       sidebarOpen={sidebarOpen}
                       onToggleSidebar={toggleSidebar}
+                      covered={covered}
                     />
                   </div>
                   <div className="iv-app__card-body" data-layout={layout}>

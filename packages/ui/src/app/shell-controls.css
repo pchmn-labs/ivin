@@ -19,9 +19,12 @@
   width: var(--iv-traffic-lights-width);
 }
 
-/* The select's padding and its mark's blank edge would widen its gap by 6px over the icon buttons'. */
+.iv-shell-controls[data-sidebar="open"] > .iv-history-buttons {
+  margin-left: auto;
+}
+
 .iv-shell-controls > .iv-project-select {
-  margin-left: -6px;
+  margin-left: var(--iv-space-1);
 }
 
 .iv-shell-controls__dev {

@@ -60,7 +60,9 @@ function MarkdownCode({ node: _node, ...props }: ComponentProps<"pre"> & ExtraPr
 function MarkdownTable({ node: _node, ...props }: ComponentProps<"table"> & ExtraProps) {
   return (
     <div className="iv-markdown__table">
-      <table {...props} />
+      <div className="iv-markdown__table-scroll">
+        <table {...props} />
+      </div>
     </div>
   )
 }

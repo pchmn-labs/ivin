@@ -6,15 +6,23 @@ import { runCommand } from "../modules/command/atoms/run-command.ts"
 import { useKeyHint } from "../modules/keybinding/hooks/use-key-hint.ts"
 import { ProjectSelect } from "../modules/project/ui/project-select.tsx"
 import { isDevBuild } from "../shared/adapters/dev-build.ts"
+import { HistoryButtons } from "./history-buttons.tsx"
 import "./shell-controls.css"
 
 export interface ShellControlsProps {
   readonly project: Project
   readonly sidebarOpen: boolean
   readonly onToggleSidebar: () => void
+  readonly covered?: boolean
 }
 
-export function ShellControls({ project, sidebarOpen, onToggleSidebar }: ShellControlsProps) {
+// With the sidebar hidden, the row also takes what the sidebar's project row holds.
+export function ShellControls({
+  project,
+  sidebarOpen,
+  onToggleSidebar,
+  covered = false,
+}: ShellControlsProps) {
   const registry = useContext(RegistryContext)
   const toggleHint = useKeyHint("Toggle sidebar", "sidebar.toggle")
   const goToHint = useKeyHint("Go to session", "session.goTo")
@@ -29,18 +37,23 @@ export function ShellControls({ project, sidebarOpen, onToggleSidebar }: ShellCo
         aria-expanded={sidebarOpen}
         onClick={onToggleSidebar}
       />
-      <IconButton
-        icon="search"
-        label="Go to session"
-        tooltip={goToHint}
-        size="sm"
-        onClick={() => runCommand(registry, "session.goTo")}
-      />
-      <ProjectSelect project={project} />
       {isDevBuild() && (
         <span className="iv-shell-controls__dev" data-testid="dev-build">
           Dev build
         </span>
+      )}
+      <HistoryButtons projectPath={project.path} keys={!covered} />
+      {!sidebarOpen && (
+        <>
+          <IconButton
+            icon="search"
+            label="Go to session"
+            tooltip={goToHint}
+            size="sm"
+            onClick={() => runCommand(registry, "session.goTo")}
+          />
+          <ProjectSelect project={project} actions />
+        </>
       )}
     </div>
   )

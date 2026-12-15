@@ -4,3 +4,13 @@
   min-width: 0;
   min-height: 0;
 }
+
+/* As tall as the files card's row of tabs, so the two rows line up side by side. */
+.iv-project-column__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--iv-space-1);
+  height: var(--iv-tab-row-height);
+  padding: 0 var(--iv-space-2);
+}
