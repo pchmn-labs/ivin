@@ -4,3 +4,70 @@
   border-radius: 20%;
   object-fit: cover;
 }
+
+/* The same rounded square as a picked image, tinted with the project's hue. */
+.iv-project-letter {
+  display: grid;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: 20%;
+  background: color-mix(in oklab, var(--iv-project-letter-hue) 22%, transparent);
+  color: var(--iv-project-letter-hue);
+  font-size: 12px;
+  font-weight: var(--iv-weight-semibold);
+  line-height: 1;
+  /* Centres the capital itself, not its line box, which hangs below for descenders. */
+  text-box: trim-both cap alphabetic;
+}
+
+.iv-project-letter[data-size="10"] {
+  width: 10px;
+  height: 10px;
+  border-radius: 25%;
+  font-size: 7px;
+}
+
+.iv-project-letter[data-size="12"] {
+  width: 12px;
+  height: 12px;
+  border-radius: 25%;
+  font-size: 8px;
+}
+
+.iv-project-letter[data-size="16"] {
+  width: 16px;
+  height: 16px;
+  font-size: 10px;
+}
+
+.iv-project-letter[data-size="24"] {
+  width: 24px;
+  height: 24px;
+  font-size: 14px;
+}
+
+.iv-project-letter[data-hue="0"] {
+  --iv-project-letter-hue: var(--iv-project-hue-0);
+}
+
+.iv-project-letter[data-hue="1"] {
+  --iv-project-letter-hue: var(--iv-project-hue-1);
+}
+
+.iv-project-letter[data-hue="2"] {
+  --iv-project-letter-hue: var(--iv-project-hue-2);
+}
+
+.iv-project-letter[data-hue="3"] {
+  --iv-project-letter-hue: var(--iv-project-hue-3);
+}
+
+.iv-project-letter[data-hue="4"] {
+  --iv-project-letter-hue: var(--iv-project-hue-4);
+}
+
+.iv-project-letter[data-hue="5"] {
+  --iv-project-letter-hue: var(--iv-project-hue-5);
+}

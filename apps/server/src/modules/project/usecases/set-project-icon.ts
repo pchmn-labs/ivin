@@ -24,6 +24,13 @@ export const setProjectIcon = (path: string, change: ProjectIconChange) =>
         ...(change.seed !== undefined && { seed: change.seed }),
         ...(change.hue !== undefined && { hue: change.hue }),
       } satisfies ProjectIcon)
+    } else if (change.kind === "letter") {
+      yield* files.remove(path)
+      yield* store.saveIcon(path, {
+        ...kept,
+        ...(change.hue !== undefined && { hue: change.hue }),
+        letter: true,
+      } satisfies ProjectIcon)
     } else {
       const mediaType = yield* files.store(path, change.file)
       const version = yield* Clock.currentTimeMillis

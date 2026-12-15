@@ -52,7 +52,9 @@ export interface ProjectIcon {
   readonly seed?: number
   // An index into the six project hues.
   readonly hue?: number
-  // Replaces the creature; `version` changes with each image.
+  // The name's first letter in place of the creature.
+  readonly letter?: true
+  // Replaces the creature or the letter; `version` changes with each image.
   readonly image?: {
     readonly version: number
     readonly mediaType: "image/png" | "image/jpeg" | "image/webp" | "image/svg+xml"

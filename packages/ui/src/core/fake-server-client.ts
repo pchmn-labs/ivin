@@ -1073,11 +1073,17 @@ export const makeFakeServer = (
           change.kind === "reset"
             ? undefined
             : change.kind === "image"
-              ? { ...current, image: { version: 1, mediaType: "image/png" } }
-              : {
+              ? {
                   ...(current?.seed !== undefined && { seed: current.seed }),
                   ...(current?.hue !== undefined && { hue: current.hue }),
-                  ...(change.seed !== undefined && { seed: change.seed }),
+                  image: { version: 1, mediaType: "image/png" },
+                }
+              : {
+                  ...(change.kind === "letter" && { letter: true as const }),
+                  ...(current?.seed !== undefined && { seed: current.seed }),
+                  ...(current?.hue !== undefined && { hue: current.hue }),
+                  ...(change.kind === "creature" &&
+                    change.seed !== undefined && { seed: change.seed }),
                   ...(change.hue !== undefined && { hue: change.hue }),
                 }
         projects[index] = icon === undefined ? rest : { ...rest, icon }

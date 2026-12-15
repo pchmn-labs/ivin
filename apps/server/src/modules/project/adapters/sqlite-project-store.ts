@@ -15,15 +15,18 @@ interface OpenProjectRow {
   hue: number | null
   image_media_type: ProjectIconMediaType | null
   image_version: number | null
+  letter: number | null
 }
 
 const iconOf = (
   row: Omit<OpenProjectRow, "path" | "name" | "last_opened_at">,
 ): ProjectIcon | null => {
-  if (row.seed === null && row.hue === null && row.image_media_type === null) return null
+  if (row.seed === null && row.hue === null && row.image_media_type === null && !row.letter)
+    return null
   return {
     ...(row.seed !== null && { seed: row.seed }),
     ...(row.hue !== null && { hue: row.hue }),
+    ...(row.letter ? { letter: true as const } : {}),
     ...(row.image_media_type !== null && {
       image: { version: row.image_version ?? 0, mediaType: row.image_media_type },
     }),
@@ -62,7 +65,7 @@ export const layerSqliteProjectStore = Layer.effect(ProjectStore)(
       listOpen: Effect.sync(() => {
         const rows = db
           .prepare(
-            `SELECT p.path, p.name, p.last_opened_at, i.seed, i.hue, i.image_media_type, i.image_version
+            `SELECT p.path, p.name, p.last_opened_at, i.seed, i.hue, i.image_media_type, i.image_version, i.letter
              FROM open_projects o
              JOIN projects p ON p.path = o.path
              LEFT JOIN project_icons i ON i.path = p.path
@@ -109,7 +112,7 @@ export const layerSqliteProjectStore = Layer.effect(ProjectStore)(
         Effect.sync(() => {
           const row = db
             .prepare(
-              "SELECT seed, hue, image_media_type, image_version FROM project_icons WHERE path = ?",
+              "SELECT seed, hue, image_media_type, image_version, letter FROM project_icons WHERE path = ?",
             )
             .get(path) as Parameters<typeof iconOf>[0] | undefined
           return row === undefined ? null : iconOf(row)
@@ -121,16 +124,18 @@ export const layerSqliteProjectStore = Layer.effect(ProjectStore)(
             return
           }
           db.prepare(
-            `INSERT INTO project_icons (path, seed, hue, image_media_type, image_version)
-             VALUES (?, ?, ?, ?, ?)
+            `INSERT INTO project_icons (path, seed, hue, image_media_type, image_version, letter)
+             VALUES (?, ?, ?, ?, ?, ?)
              ON CONFLICT (path) DO UPDATE SET seed = excluded.seed, hue = excluded.hue,
-               image_media_type = excluded.image_media_type, image_version = excluded.image_version`,
+               image_media_type = excluded.image_media_type, image_version = excluded.image_version,
+               letter = excluded.letter`,
           ).run(
             path,
             icon.seed ?? null,
             icon.hue ?? null,
             icon.image?.mediaType ?? null,
             icon.image?.version ?? null,
+            icon.letter ? 1 : 0,
           )
         }),
       defaults: (path) =>

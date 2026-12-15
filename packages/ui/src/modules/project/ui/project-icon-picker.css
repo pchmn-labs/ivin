@@ -163,3 +163,20 @@
     transition: none;
   }
 }
+
+.iv-project-icon-picker .iv-segmented {
+  align-self: stretch;
+}
+
+.iv-project-icon-picker .iv-segmented__option {
+  flex: 1;
+}
+
+.iv-project-icon-picker__letter {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-3);
+  padding: var(--iv-space-2) var(--iv-space-1);
+  color: var(--iv-text-muted);
+  font-size: var(--iv-text-sm);
+}

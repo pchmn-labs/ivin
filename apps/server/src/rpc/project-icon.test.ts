@@ -162,3 +162,24 @@ test("an icon cannot be set on a project never opened", async () => {
 
   expect(error._tag).toBe("ProjectNotFound")
 })
+
+test("a letter chosen for a project keeps its hue and creature, and a creature chosen after it drops the letter", async () => {
+  const { letter, creature } = await withServer((client) =>
+    Effect.gen(function* () {
+      yield* client["project.open"]({ path: "/a/ivin" })
+      yield* client["project.setIcon"]({ path: "/a/ivin", change: { kind: "creature", seed: 7 } })
+      const letter = yield* client["project.setIcon"]({
+        path: "/a/ivin",
+        change: { kind: "letter", hue: 2 },
+      })
+      const creature = yield* client["project.setIcon"]({
+        path: "/a/ivin",
+        change: { kind: "creature" },
+      })
+      return { letter: letter.projects[0]?.icon, creature: creature.projects[0]?.icon }
+    }),
+  )
+
+  expect(letter).toEqual({ seed: 7, hue: 2, letter: true })
+  expect(creature).toEqual({ seed: 7, hue: 2 })
+})

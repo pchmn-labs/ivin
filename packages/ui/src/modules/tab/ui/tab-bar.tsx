@@ -148,6 +148,7 @@ function TabItem({ sessionId, ...props }: TabItemProps & { sessionId: string }) 
                 status={session.status}
                 waitingFor={session.waitingFor}
                 harness={session.harness}
+                projectPath={session.projectPath}
                 tasks={session.backgroundTasks}
               />
             }

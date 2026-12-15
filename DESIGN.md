@@ -23,7 +23,7 @@ The palette is green-tinted neutrals, one yew-green accent (`--iv-accent`), an a
 
 - **Prose** (`--iv-text-prose`) is the transcript's text colour: slightly dimmer than `--iv-text` in dark, to soften long text; image chips and a Markdown table's first column keep `--iv-text`.
 - **Raised ground** (`--iv-bg-raised`) is for controls, the composer, sheets, menus, tooltips and dialogs. A Markdown table body, the "Changed N files" card and the `/usage` card take half of it, because a full raised ground reads as the user's bubble (`--iv-bubble`).
-- **Project hues** identify projects and nothing else. A project's pixel creature takes one, chosen from its name unless the user picked another.
+- **Project hues** identify projects and nothing else. A project's creature or letter takes one, chosen from its name unless the user picked another.
 - **Git status hues** (`--iv-git-*`) and syntax hues (`--iv-syntax-*`) are drawn from the project hues; a pull request's icon takes its colour from the state alone (open, draft, merged, closed), and a failed check shows in the corner dot, never in the icon.
 - **Harness marks** keep their harness's brand colour in every theme. OpenCode's mark, black or white in its brand, takes the text colour. A harness with no mark shows the neutral agent mark.
 
@@ -79,7 +79,7 @@ The `window.surface` setting chooses **Flat**, the default, or **Relief**. In Fl
 
 ## Shapes
 
-Corners come in three sizes (`--iv-radius-sm`, `-md`, `-lg`) plus `--iv-radius-card` for the surfaces that frame the app, and `--iv-radius-notification`. The user's bubble keeps a small corner at the bottom right, toward the user's side. Borders are 1px. Project creatures are 8 by 8 pixel grids drawn with crisp edges; a project's own image takes the creature's square.
+Corners come in three sizes (`--iv-radius-sm`, `-md`, `-lg`) plus `--iv-radius-card` for the surfaces that frame the app, and `--iv-radius-notification`. The user's bubble keeps a small corner at the bottom right, toward the user's side. Borders are 1px. A project creature is a flat shape in the project's hue (a round, square, ghost or bean body, with pointed ears, round ears, an antenna or nothing on top), its eyes cut through. Its letter, picked in the icon picker in place of the creature, is the name's first letter on a tint of the hue in a rounded square; a project's own image takes the same square.
 
 ## Components
 
@@ -135,7 +135,7 @@ Pick by what the user does.
 
 ### Session mark and status
 
-The session mark is the signature of the session list: the harness mark with a small overlay for the status, always with a hidden label for screen readers. Working is a spinner, waiting a disc with "!" (an approval) or "?" (the agent's questions), failed a hollow red ring, in background a breathing grey disc, idle no overlay. The same status shows on the tab. A session waiting on the user takes the waiting row style (dashed amber outline and wash, unless selected).
+The session mark is the signature of the session list: the harness mark with a small overlay for the status, always with a hidden label for screen readers. Working is a spinner, waiting a disc with "!" (an approval) or "?" (the agent's questions), failed a hollow red ring, in background a breathing grey disc, idle no overlay. On a tab and a sidebar session row the project's icon leads instead, so the project reads at a glance: the harness mark sits in a circle at its bottom-right corner while idle, the status takes that corner otherwise, and while it works a spinner rings a smaller icon. The icon is cut around the corner, so nothing shows through it. A tab's icon sits as far from its left edge as from its top and bottom. A session waiting on the user takes the waiting row style (dashed amber outline and wash, unless selected).
 
 ### Message bubble and blocks
 
@@ -201,5 +201,4 @@ On a first launch the onboarding takes the place of the screen with no project, 
 
 Decided but not built, because the data they need does not exist yet.
 
-- **Letter project icons:** lettered project icons in place of the pixel creatures, chosen on the settings page.
 - **"Allow <rule> for this session":** a third approval option, waiting for an approval answer richer than allow or deny.

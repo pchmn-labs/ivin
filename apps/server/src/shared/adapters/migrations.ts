@@ -418,6 +418,10 @@ export const migrations: readonly Migration[] = [
     sql: `CREATE TABLE project_defaults (path TEXT PRIMARY KEY, defaults TEXT NOT NULL);
     ALTER TABLE sessions DROP COLUMN run_options_at`,
   },
+  {
+    version: 39,
+    sql: "ALTER TABLE project_icons ADD COLUMN letter INTEGER NOT NULL DEFAULT 0",
+  },
 ]
 
 const inTransaction = <A, E>(db: DatabaseSync, body: Effect.Effect<A, E>) =>

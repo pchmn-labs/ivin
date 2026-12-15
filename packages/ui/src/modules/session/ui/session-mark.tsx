@@ -1,9 +1,12 @@
+import { useAtomValue } from "@effect/atom-react"
 import { useId } from "react"
 import { Icon } from "../../../core/components/icon/icon.tsx"
 import { Tooltip } from "../../../core/components/tooltip/tooltip.tsx"
 import type { SessionMarkProps } from "@ivin/plugin-api/ui"
 import { HarnessMark } from "../../../core/components/harness-mark/harness-mark.tsx"
 import { HARNESSES } from "../rules/harnesses.ts"
+import { projectsAtom } from "../../project/atoms/list-projects.ts"
+import { ProjectMark } from "../../project/ui/project-mark.tsx"
 import { statusLabel } from "@ivin/plugin-api/ui"
 import "./session-mark.css"
 
@@ -52,30 +55,78 @@ function TaskList({ tasks }: { tasks: NonNullable<SessionMarkProps["tasks"]> }) 
   )
 }
 
-export function SessionMark({ status, harness, waitingFor = null, tasks = [] }: SessionMarkProps) {
-  const asks = status === "waiting" && waitingFor === "question"
-  const mark = (
-    <span
-      className="iv-session-mark"
-      data-status={status}
-      data-waiting-for={status === "waiting" ? (waitingFor ?? undefined) : undefined}
-    >
-      <HarnessMark mark={HARNESSES[harness].mark} />
-      <span
-        className={
-          status === "working" || status === "preparing_worktree"
-            ? "iv-session-mark__overlay iv-spinner"
-            : "iv-session-mark__overlay"
-        }
-        aria-hidden="true"
-      >
-        {status === "waiting" && (asks ? <QuestionDisc /> : <ExclamationDisc />)}
-      </span>
-      <span className="iv-visually-hidden">
-        {asks ? "Waiting for your answer" : statusLabel(status)}
-      </span>
+function SessionProject({ path, working }: { path: string; working: boolean }) {
+  const { projects } = useAtomValue(projectsAtom.value)
+  // A project closed since draws the creature of its folder's name.
+  const project = projects.find((each) => each.path === path) ?? {
+    name: path.split(/[\\/]/).findLast((part) => part !== "") ?? path,
+    path,
+  }
+  return (
+    <span className="iv-session-mark__project">
+      <ProjectMark project={project} size={working ? 10 : 16} />
     </span>
   )
+}
+
+export function SessionMark({
+  status,
+  harness,
+  waitingFor = null,
+  tasks = [],
+  projectPath,
+}: SessionMarkProps) {
+  const asks = status === "waiting" && waitingFor === "question"
+  const working = status === "working" || status === "preparing_worktree"
+  const label = (
+    <span className="iv-visually-hidden">
+      {asks ? "Waiting for your answer" : statusLabel(status)}
+    </span>
+  )
+  const disc = status === "waiting" && (asks ? <QuestionDisc /> : <ExclamationDisc />)
+  const mark =
+    projectPath !== undefined ? (
+      <span
+        className="iv-session-mark"
+        data-project=""
+        data-status={status}
+        data-harness={harness}
+        data-waiting-for={status === "waiting" ? (waitingFor ?? undefined) : undefined}
+      >
+        {working && <span className="iv-session-mark__ring iv-spinner" aria-hidden="true" />}
+        <SessionProject path={projectPath} working={working} />
+        {status === "idle" && (
+          <span className="iv-session-mark__corner" aria-hidden="true">
+            <HarnessMark mark={HARNESSES[harness].mark} />
+          </span>
+        )}
+        {!working && status !== "idle" && (
+          <span className="iv-session-mark__overlay" aria-hidden="true">
+            {disc}
+          </span>
+        )}
+        {label}
+      </span>
+    ) : (
+      <span
+        className="iv-session-mark"
+        data-status={status}
+        data-waiting-for={status === "waiting" ? (waitingFor ?? undefined) : undefined}
+      >
+        <HarnessMark mark={HARNESSES[harness].mark} />
+        <span
+          className={
+            status === "working" || status === "preparing_worktree"
+              ? "iv-session-mark__overlay iv-spinner"
+              : "iv-session-mark__overlay"
+          }
+          aria-hidden="true"
+        >
+          {disc}
+        </span>
+        {label}
+      </span>
+    )
   if (status !== "in_background" || tasks.length === 0) return mark
   return (
     <Tooltip

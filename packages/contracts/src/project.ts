@@ -13,10 +13,12 @@ export type ProjectIconMediaType = typeof ProjectIconMediaType.Type
 const HueIndex = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 5 }))
 
 // What the user chose to show for the project; a field left out keeps the name's creature or hue.
-// `image` replaces the creature, and `version` changes with each image so a client can cache by it.
+// `letter` shows the name's first letter in place of the creature; `image` replaces both, and
+// `version` changes with each image so a client can cache by it.
 export const ProjectIcon = Schema.Struct({
   seed: Schema.optionalKey(Schema.Int),
   hue: Schema.optionalKey(HueIndex),
+  letter: Schema.optionalKey(Schema.Literal(true)),
   image: Schema.optionalKey(
     Schema.Struct({ version: Schema.Int, mediaType: ProjectIconMediaType }),
   ),
@@ -70,12 +72,14 @@ export class ProjectIconRejected extends Schema.TaggedError<ProjectIconRejected>
 
 export const ProjectIconChange = Schema.Union([
   // A creature drawn from `seed` in `hue`; a field left out keeps the project's current one.
-  // Replaces the image if there is one.
+  // Replaces the letter or the image if there is one.
   Schema.Struct({
     kind: Schema.Literal("creature"),
     seed: Schema.optionalKey(Schema.Int),
     hue: Schema.optionalKey(HueIndex),
   }),
+  // The name's first letter in `hue`, or in the current hue; replaces the image if there is one.
+  Schema.Struct({ kind: Schema.Literal("letter"), hue: Schema.optionalKey(HueIndex) }),
   // The image in the file at `file`, copied into ivin's data folder.
   Schema.Struct({ kind: Schema.Literal("image"), file: Schema.String }),
   // The creature and hue the name gives, and no image.

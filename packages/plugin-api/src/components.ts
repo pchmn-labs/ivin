@@ -353,6 +353,8 @@ export interface SessionMarkProps {
   readonly waitingFor?: Session["waitingFor"]
   // Listed in a tooltip over the mark of a session in background.
   readonly tasks?: Session["backgroundTasks"]
+  // Leads with the project's icon, the harness or the status in its corner.
+  readonly projectPath?: Session["projectPath"]
 }
 
 // "now", "5 min", "3 d"…, kept current while shown.
@@ -360,7 +362,7 @@ export interface RelativeTimeProps {
   readonly at: Session["lastActivityAt"]
 }
 
-// The project's icon: its pixel creature in its hue, or the image the user chose.
+// The project's icon: its creature or first letter in its hue, or the image the user chose.
 export interface ProjectMarkProps {
   readonly name: string
   // Tells projects of one name apart; without it the first open project with this name shows.
