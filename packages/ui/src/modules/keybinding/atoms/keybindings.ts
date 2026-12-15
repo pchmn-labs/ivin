@@ -13,6 +13,9 @@ export interface DefaultKeybinding extends Keybinding {
 
 export const coreKeybindings: ReadonlyArray<DefaultKeybinding> = [
   { key: "mod+\\", command: "sidebar.toggle", when: null, pluginId: null },
+  // Before the project keys: where mod is Ctrl both are ctrl+[, and the later binding wins.
+  { key: "mod+[", command: "session.back", when: null, pluginId: null },
+  { key: "mod+]", command: "session.forward", when: null, pluginId: null },
   { key: "mod+shift+1", command: "sidebar.focus", when: null, pluginId: null },
   { key: "mod+shift+2", command: "composer.focus", when: null, pluginId: null },
   { key: "mod+l", command: "composer.focus", when: null, pluginId: null },
@@ -56,8 +59,6 @@ export const coreKeybindings: ReadonlyArray<DefaultKeybinding> = [
   { key: "mod+alt+p", command: "composer.choosePermissionMode", when: "composer", pluginId: null },
   { key: "mod+shift+p", command: "palette.open", when: null, pluginId: null },
   { key: "mod+k", command: "session.goTo", when: null, pluginId: null },
-  { key: "mod+[", command: "session.back", when: null, pluginId: null },
-  { key: "mod+]", command: "session.forward", when: null, pluginId: null },
   { key: "mod+,", command: "settings.open", when: null, pluginId: null },
   { key: "escape", command: "settings.close", when: "settings", pluginId: null },
   { key: "escape", command: "view.closeWindow", when: "windowView", pluginId: null },

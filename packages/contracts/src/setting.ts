@@ -227,7 +227,7 @@ export const settingSections: ReadonlyArray<SettingSection> = [
         path: "window.historyButtons",
         label: "Show Back and Forward buttons",
         description:
-          "Back and Forward, at the start of the tab bar, return to the sessions you opened before, across projects. Off, their keyboard shortcuts still work.",
+          "Back and Forward, at the start of the tab bar, return to the sessions of the project you opened before. Off, their keyboard shortcuts still work.",
       },
       {
         path: "sidebar.layout",

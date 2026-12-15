@@ -15,7 +15,7 @@
   min-width: 0;
   padding: var(--iv-space-1);
   overflow-x: auto;
-  scroll-padding-inline: var(--iv-space-2);
+  scroll-padding-inline: var(--iv-strip-fade);
   scrollbar-width: none;
   --iv-strip-fade: calc(2 * var(--iv-cut-fade-short));
   mask-image: linear-gradient(

@@ -116,6 +116,8 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
     () => {
       setSidebarOpen(true)
       setArchivedOpen(true)
+      // The menu that ran it may be gone with the main bar's controls, taking the focus with it.
+      focusWhenShown(() => firstMatch(document, ARCHIVED_FOCUS_TARGETS))
     },
     projectPath !== null,
   )
@@ -295,6 +297,7 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
               <main className="iv-app__main">
                 <MainTopBar
                   projectPath={projectPath}
+                  covered={covered}
                   controls={
                     sidebarOpen
                       ? null

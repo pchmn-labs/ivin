@@ -8,17 +8,19 @@ export function MainTopBar({
   projectPath,
   controls,
   end,
+  covered = false,
 }: {
   projectPath: string | null
   controls: ShellControlsProps | null
   end?: ReactNode
+  covered?: boolean
 }) {
   return (
     <header className="iv-main-top-bar">
       {controls && <ShellControls {...controls} />}
       {projectPath !== null && (
         <>
-          <HistoryButtons projectPath={projectPath} />
+          <HistoryButtons projectPath={projectPath} keys={!covered} />
           <TabBar projectPath={projectPath} />
         </>
       )}

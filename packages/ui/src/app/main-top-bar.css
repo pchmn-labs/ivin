@@ -11,7 +11,9 @@
 }
 
 .iv-main-top-bar > .iv-shell-controls {
+  flex: 0 1 auto;
   align-self: center;
+  max-width: var(--iv-card-width);
 }
 
 .iv-app[data-window-layout="panels"] .iv-main-top-bar {
