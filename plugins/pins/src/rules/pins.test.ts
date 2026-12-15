@@ -39,3 +39,9 @@ test("an attached file reads as its name in a pin's text", () => {
     plainText('read <attached-file bytes="9">/data/files/s1/u/report.pdf</attached-file>'),
   ).toBe("read [report.pdf]")
 })
+
+test("an attached file's name is kept whole, even with characters the cleanup removes", () => {
+  expect(plainText('<attached-file bytes="9">/f/u/my__report [Image #1].pdf</attached-file>')).toBe(
+    "[my__report [Image #1].pdf]",
+  )
+})

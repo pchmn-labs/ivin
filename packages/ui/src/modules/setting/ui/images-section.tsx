@@ -111,7 +111,7 @@ export function ImagesSection() {
           <Text weight="medium">Delete old images</Text>
           <div id={oldDescriptionId}>
             <Text size="sm" tone="muted">
-              Deletes the images and attached files sent more than this many days ago. Their
+              Deletes the images sent and the files attached more than this many days ago. Their
               messages keep their text.
             </Text>
           </div>

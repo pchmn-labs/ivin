@@ -83,7 +83,13 @@ export const layerFsAttachedFileStore = Layer.effect(AttachedFileStore)(
               rmSync(copyFolder, { recursive: true, force: true })
               throw refused("unreadable")
             })
-            return { path, bytes: info.size }
+            // The source may have grown since it was checked: the copy is what the agent reads.
+            const { size } = await stat(path)
+            if (size > MAX_ATTACHED_FILE_BYTES) {
+              rmSync(copyFolder, { recursive: true, force: true })
+              throw refused("size")
+            }
+            return { path, bytes: size }
           },
           catch: (error) => (error instanceof AttachedFileRefused ? error : refused("unreadable")),
         })

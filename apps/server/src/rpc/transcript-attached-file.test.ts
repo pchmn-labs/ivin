@@ -50,10 +50,26 @@ test("a name with a `<` or a line break is copied under a safe name", async () =
   writeFileSync(source, "x")
 
   const attached = await run(tmp("ivin-files-"), (client) =>
-    client["transcript.attachFile"]({ sessionId: "s1", path: source }),
+    Effect.gen(function* () {
+      const session = yield* client["session.create"]({ projectPath: "/p" })
+      return yield* client["transcript.attachFile"]({ sessionId: session.id, path: source })
+    }),
   )
 
   expect(basename(attached.path)).toBe("a_b_c.txt")
+})
+
+test("a copy made for a session deleted meanwhile is removed and the attach fails", async () => {
+  const fileFolder = tmp("ivin-files-")
+  const source = join(tmp("ivin-source-"), "report.pdf")
+  writeFileSync(source, "x")
+
+  const exit = await run(fileFolder, (client) =>
+    Effect.exit(client["transcript.attachFile"]({ sessionId: "gone", path: source })),
+  )
+
+  expect(Exit.isFailure(exit)).toBe(true)
+  expect(existsSync(join(fileFolder, "gone"))).toBe(false)
 })
 
 test("a folder, a missing path and a file over the limit are refused with their reason", async () => {

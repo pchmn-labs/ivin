@@ -45,7 +45,7 @@ export const deleteImagesTitle = (scope: DeleteScope, space: ImageSpace) =>
       : `Delete all ${storedCount(space)}?`
     : scope === "inactive"
       ? `Delete ${storedCount(space)} of inactive sessions?`
-      : `Delete ${storedCount(space)} sent more than ${count(scope, "day")} ago?`
+      : `Delete ${storedCount(space)} ${space.files > 0 ? "sent or attached" : "sent"} more than ${count(scope, "day")} ago?`
 
 export const deleteImagesDescription = (space: ImageSpace) =>
   `This frees ${byteSize(space.bytes)}. ${

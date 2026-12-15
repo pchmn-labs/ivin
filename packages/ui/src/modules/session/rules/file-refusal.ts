@@ -28,5 +28,5 @@ export const fileRefusalMessage = (refused: ReadonlyArray<FileRefusal>): string 
   const [only] = refused
   if (only === undefined) return null
   if (refused.length === 1) return one(only)
-  return `${refused.length} files were not attached: ${refused.map((r) => r.name).join(", ")}.`
+  return refused.map(one).join(" ")
 }
