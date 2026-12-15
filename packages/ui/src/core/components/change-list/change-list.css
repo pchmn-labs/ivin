@@ -267,3 +267,42 @@
   color: var(--iv-text-faint);
   font-size: var(--iv-text-sm);
 }
+
+/* Same place and size as the row under it, so only the cut end appears to grow. */
+.iv-change-list__widened {
+  min-width: var(--anchor-width);
+  max-width: var(--available-width);
+  border-radius: var(--iv-radius-sm);
+  background: var(--iv-bg-raised);
+  box-shadow:
+    0 0 0 1px var(--iv-border-strong),
+    var(--iv-shadow-overlay);
+  transition: opacity var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-change-list__widened[data-starting-style],
+.iv-change-list__widened[data-ending-style] {
+  opacity: 0;
+}
+
+.iv-change-list__widened .iv-change-list__name {
+  max-width: none;
+  animation: none;
+}
+
+.iv-change-list__widened .iv-change-list__folder {
+  padding-right: var(--iv-space-3);
+}
+
+.iv-change-list__widened .iv-change-list__action {
+  display: inline-flex;
+}
+
+.iv-change-list__title {
+  margin: 0;
+  padding: 0 6px var(--iv-space-1) calc(6px + var(--iv-tree-icon-size) + 6px);
+  color: var(--iv-text-muted);
+  font-size: var(--iv-text-xs);
+  line-height: var(--iv-text-xs-lh);
+  white-space: pre-wrap;
+}

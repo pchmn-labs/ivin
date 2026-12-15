@@ -571,7 +571,7 @@ export interface ChangeListItem {
   readonly status: ChangeStatus
   readonly added: number | null
   readonly deleted: number | null
-  // Shown on hover, such as where a renamed file comes from.
+  // Shown under the row while a hover widens it, such as where a renamed file comes from.
   readonly title?: string
   // Shown under the row, such as why its changes could not be discarded.
   readonly error?: ChangeListError

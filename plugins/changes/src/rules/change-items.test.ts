@@ -1,7 +1,7 @@
 import { expect, test } from "vitest"
 import { changeItems } from "./change-items.ts"
 
-test("splits each path into its name and folder, shows the whole path on hover, and says where a renamed file comes from", () => {
+test("splits each path into its name and folder, and says where a renamed file comes from", () => {
   expect(
     changeItems([
       { path: "README.md", previousPath: null, status: "modified", added: 1, deleted: 0 },
@@ -15,7 +15,6 @@ test("splits each path into its name and folder, shows the whole path on hover, 
       status: "modified",
       added: 1,
       deleted: 0,
-      title: "README.md",
     },
     {
       id: "src/lib/b.ts",
@@ -24,7 +23,7 @@ test("splits each path into its name and folder, shows the whole path on hover, 
       status: "renamed",
       added: 0,
       deleted: 0,
-      title: "src/lib/b.ts\nRenamed from a.ts",
+      title: "Renamed from a.ts",
     },
   ])
 })
