@@ -97,3 +97,18 @@ test("one card moves to another row hovered while it is open", async () => {
   await expect.element(page.getByText("Section of Has one")).not.toBeInTheDocument()
   expect(cards()).toHaveLength(1)
 })
+
+test("Escape closes a hovered card and leaves the key to the shortcuts", async () => {
+  await setup()
+  await page.getByTestId("tab").nth(1).hover()
+  await expect.element(page.getByText("Section of Has two")).toBeVisible()
+  let prevented: boolean | undefined
+  const listen = (event: KeyboardEvent) => {
+    prevented = event.defaultPrevented
+  }
+  window.addEventListener("keydown", listen)
+  await userEvent.keyboard("{Escape}")
+  window.removeEventListener("keydown", listen)
+  await expect.element(page.getByText("Section of Has two")).not.toBeInTheDocument()
+  expect(prevented).toBe(false)
+})
