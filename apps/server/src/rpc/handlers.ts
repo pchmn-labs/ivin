@@ -424,7 +424,9 @@ export const handlers = Rpcs.toLayer(
       "transcript.listSentMessages": ({ projectPath }) => listSentMessages(projectPath),
       "transcript.getImageSpace": (selection) => getImageSpace(selection),
       "transcript.deleteImages": (selection) => deleteImages(selection),
-      "transcript.attachFile": ({ sessionId, path }) => attachFile(sessionId, path),
+      "transcript.attachFile": ({ sessionId, path }) =>
+        // Interrupted mid-copy, the session check after it would not run.
+        Effect.uninterruptible(attachFile(sessionId, path)),
     }),
   ),
 )

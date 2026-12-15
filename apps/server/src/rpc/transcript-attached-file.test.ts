@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   truncateSync,
   utimesSync,
   writeFileSync,
@@ -59,7 +60,7 @@ test("a name with a `<` or a line break is copied under a safe name", async () =
   expect(basename(attached.path)).toBe("a_b_c.txt")
 })
 
-test("a copy made for a session deleted meanwhile is removed and the attach fails", async () => {
+test("a copy made for a session deleted meanwhile is removed, and only that copy, and the attach fails", async () => {
   const fileFolder = tmp("ivin-files-")
   const source = join(tmp("ivin-source-"), "report.pdf")
   writeFileSync(source, "x")
@@ -69,7 +70,8 @@ test("a copy made for a session deleted meanwhile is removed and the attach fail
   )
 
   expect(Exit.isFailure(exit)).toBe(true)
-  expect(existsSync(join(fileFolder, "gone"))).toBe(false)
+  const left = join(fileFolder, "gone")
+  expect(existsSync(left) ? readdirSync(left) : []).toEqual([])
 })
 
 test("a folder, a missing path and a file over the limit are refused with their reason", async () => {

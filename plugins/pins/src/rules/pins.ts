@@ -64,7 +64,6 @@ const ATTACHED_FILE = /<attached-file[^>]*>(?:[^<\n]*[/\\])?([^<\n/\\]*)<\/attac
 
 const cleaned = (text: string) =>
   text
-    .replace(/<pasted-text[^>]*>[\s\S]*?<\/pasted-text>/g, "[Pasted text]")
     .replace(/\[Image #\d+\]/g, "")
     .replace(/^#+\s+/gm, "")
     .replace(/\*\*|__|`/g, "")
@@ -72,6 +71,7 @@ const cleaned = (text: string) =>
 // A file's name is put back after the cleanup, which would strip `__` or `[Image #1]` from it.
 export const plainText = (text: string) =>
   text
+    .replace(/<pasted-text[^>]*>[\s\S]*?<\/pasted-text>/g, "[Pasted text]")
     .split(ATTACHED_FILE)
     .map((piece, i) => (i % 2 === 1 ? `[${piece}]` : cleaned(piece)))
     .join("")

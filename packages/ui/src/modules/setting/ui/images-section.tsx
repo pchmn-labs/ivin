@@ -176,7 +176,8 @@ export function ImagesSection() {
           <Text weight="medium">Delete all images</Text>
           <div id={allDescriptionId}>
             <Text size="sm" tone="muted">
-              Deletes every image and attached file you sent, in every session.
+              Deletes every image you sent and every file you attached, sent or still in a draft, in
+              every session.
             </Text>
           </div>
           {failure("all")}

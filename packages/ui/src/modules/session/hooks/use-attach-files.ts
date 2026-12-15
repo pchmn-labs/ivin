@@ -3,6 +3,7 @@ import { Effect, Exit } from "effect"
 import { AtomRegistry } from "effect/reactivity"
 import { useCallback, useContext } from "react"
 import { type AttachResult, attachFileOf } from "../atoms/attach-files.ts"
+import { imageSpaceChangedAtom } from "../../transcript/atoms/get-image-space.ts"
 
 export const useAttachFiles = () => {
   const registry = useContext(RegistryContext)
@@ -15,7 +16,10 @@ export const useAttachFiles = () => {
           const exit = await Effect.runPromiseExit(
             AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true }),
           )
-          return Exit.isSuccess(exit) ? exit.value : { kind: "failed" }
+          if (Exit.isFailure(exit)) return { kind: "failed" }
+          if (exit.value.kind === "attached")
+            registry.set(imageSpaceChangedAtom, registry.get(imageSpaceChangedAtom) + 1)
+          return exit.value
         }),
       ),
     [registry],

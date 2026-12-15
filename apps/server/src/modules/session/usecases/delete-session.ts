@@ -26,7 +26,8 @@ export const deleteSession = (sessionId: string) =>
       tabs.remove(sessionId).pipe(Effect.andThen(store.delete(sessionId))),
     )
     yield* (yield* ImageStore).removeSession(sessionId)
-    yield* (yield* AttachedFileStore).removeSession(sessionId)
+    // Copies left by a failure here are swept at the next start; the rest of the deletion must run.
+    yield* (yield* AttachedFileStore).removeSession(sessionId).pipe(Effect.ignoreCause)
     yield* removeTargetAnnotations({ _tag: "session", sessionId })
     yield* clearReviewComments(sessionId)
     yield* (yield* SessionFeed).publishRemoved(projectPath, sessionId)

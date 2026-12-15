@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { mkdirSync, readdirSync, rmSync, statSync } from "node:fs"
 import { copyFile, mkdir, stat } from "node:fs/promises"
-import { basename, join } from "node:path"
+import { basename, dirname, join, relative, sep } from "node:path"
 import { MAX_ATTACHED_FILE_BYTES } from "@ivin/contracts/attached-file"
 import { AttachedFileRefused } from "@ivin/contracts/transcript"
 import { Effect, Layer } from "effect"
@@ -77,19 +77,18 @@ export const layerFsAttachedFileStore = Layer.effect(AttachedFileStore)(
             // The block's parser relies on a name with no `<` or line break.
             const name = original.replace(/[<\n\r/\\]/g, "_")
             const copyFolder = join(folder, sessionId, randomUUID())
-            await mkdir(copyFolder, { recursive: true })
             const path = join(copyFolder, name)
-            await copyFile(sourcePath, path).catch(() => {
+            try {
+              await mkdir(copyFolder, { recursive: true })
+              await copyFile(sourcePath, path)
+              // The source may have grown since it was checked: the copy is what the agent reads.
+              const { size } = await stat(path)
+              if (size > MAX_ATTACHED_FILE_BYTES) throw refused("size")
+              return { path, bytes: size }
+            } catch (error) {
               rmSync(copyFolder, { recursive: true, force: true })
-              throw refused("unreadable")
-            })
-            // The source may have grown since it was checked: the copy is what the agent reads.
-            const { size } = await stat(path)
-            if (size > MAX_ATTACHED_FILE_BYTES) {
-              rmSync(copyFolder, { recursive: true, force: true })
-              throw refused("size")
+              throw error
             }
-            return { path, bytes: size }
           },
           catch: (error) => (error instanceof AttachedFileRefused ? error : refused("unreadable")),
         })
@@ -103,6 +102,13 @@ export const layerFsAttachedFileStore = Layer.effect(AttachedFileStore)(
         }),
       removeSession: (sessionId) =>
         Effect.sync(() => rmSync(join(folder, sessionId), { recursive: true, force: true })),
+      discard: (path) =>
+        Effect.sync(() => {
+          const copyFolder = dirname(path)
+          // Only a copy's own `<session>/<uuid>` folder, never more of the tree.
+          if (relative(folder, copyFolder).split(sep).length !== 2) return
+          rmSync(copyFolder, { recursive: true, force: true })
+        }),
     }
   }),
 )

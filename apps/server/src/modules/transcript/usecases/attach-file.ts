@@ -8,7 +8,7 @@ export const attachFile = (sessionId: string, path: string) =>
     const copied = yield* store.copy(sessionId, path)
     // A deletion of the session during the copy would leave the copy behind.
     if ((yield* (yield* SessionStore).findById(sessionId)) === null) {
-      yield* store.removeSession(sessionId)
+      yield* store.discard(copied.path)
       return yield* Effect.die(new Error(`Session ${sessionId} was deleted during the copy`))
     }
     return copied

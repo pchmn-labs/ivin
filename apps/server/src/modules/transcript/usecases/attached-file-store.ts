@@ -19,5 +19,6 @@ export class AttachedFileStore extends Context.Service<
     readonly space: (selection: StoredImageSelection) => Effect.Effect<AttachedFileSpace>
     readonly remove: (selection: StoredImageSelection) => Effect.Effect<AttachedFileSpace>
     readonly removeSession: (sessionId: string) => Effect.Effect<void>
+    readonly discard: (path: string) => Effect.Effect<void>
   }
 >()("ivin/server/AttachedFileStore") {}

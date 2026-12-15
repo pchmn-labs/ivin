@@ -45,3 +45,10 @@ test("an attached file's name is kept whole, even with characters the cleanup re
     "[my__report [Image #1].pdf]",
   )
 })
+
+test("a pasted text that quotes an attached-file block still reads as one pasted text", () => {
+  const block = '<attached-file bytes="9">/tmp/report.pdf</attached-file>'
+  expect(plainText(`see <pasted-text>${block} and more</pasted-text> end`)).toBe(
+    "see [Pasted text] end",
+  )
+})
