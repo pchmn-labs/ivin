@@ -63,6 +63,20 @@ test("Reset is off until the user changes the icon, then brings the name's icon 
   await expect.element(reset).toBeDisabled()
 })
 
+test("after a Reset the Tab key still enters the creatures", async () => {
+  await mount()
+  let picker = await openPickerFromMenu()
+  await picker.getByRole("radio", { name: "Creature 5" }).click()
+  await userEvent.keyboard("{Escape}")
+  picker = await openPickerFromMenu()
+  await picker.getByRole("button", { name: "Reset" }).click()
+  await expect.element(picker.getByRole("button", { name: "Reset" })).toBeDisabled()
+
+  const creatures = picker.getByRole("radiogroup", { name: "Creature" }).getByRole("radio")
+  const tabbable = creatures.elements().filter((cell) => cell.tabIndex === 0)
+  expect(tabbable).toHaveLength(1)
+})
+
 test("the Letter tab only shows the letter, which a second click picks", async () => {
   const server = await mount()
   const picker = await openPickerFromMenu()

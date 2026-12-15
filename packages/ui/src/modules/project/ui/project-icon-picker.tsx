@@ -58,6 +58,8 @@ export function ProjectIconPicker({
   const currentHue = shownCreature(project.name, project.icon).hue
   // The current creature leads; the list stays put while the user picks in it.
   const [seeds, setSeeds] = useState(() => [currentSeed, ...newSeeds(CREATURES - 1)])
+  // After a Reset the name's creature may not be among the seeds: the first one then takes the Tab.
+  const anySelected = shown === "creature" && seeds.includes(currentSeed)
   // A tab only shows its choices; a click on one of them changes the icon.
   const [tab, setTab] = useState(shown)
   // On the tab of what is shown a hue applies at once; on another it only tints the choices.
@@ -142,7 +144,7 @@ export function ProjectIconPicker({
                         className="iv-project-icon-picker__cell"
                         aria-checked={selected}
                         aria-label={`Creature ${index + 1}`}
-                        tabIndex={selected || (shown !== "creature" && index === 0) ? 0 : -1}
+                        tabIndex={selected || (!anySelected && index === 0) ? 0 : -1}
                         onClick={() => void apply({ kind: "creature", seed, hue })}
                       >
                         <ProjectCreature name={project.name} icon={{ seed, hue }} size={24} />
