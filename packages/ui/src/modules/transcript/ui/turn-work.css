@@ -44,22 +44,39 @@
 .iv-turn__live[data-quiet] {
   --iv-live: var(--iv-text-muted);
 
+  position: relative;
   width: 7px;
   height: 7px;
   border: 0;
   background: var(--iv-live);
+}
+
+/* A ring from the dot's size to 4px past it; scale and opacity animate on the compositor, unlike box-shadow. */
+.iv-turn__live[data-quiet]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--iv-live);
   animation: iv-turn-live-ripple var(--iv-duration-pulse) ease-out infinite;
+  pointer-events: none;
+}
+
+:root[data-window-hidden] .iv-turn__live[data-quiet]::after {
+  animation: none;
 }
 
 /* The names of both keyframes are listed in use-synced-pulse.ts. */
 @keyframes iv-turn-live-ripple {
   from {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--iv-live) 45%, transparent);
+    opacity: 0.45;
+    transform: scale(1);
   }
 
   70%,
   to {
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--iv-live) 0%, transparent);
+    opacity: 0;
+    transform: scale(calc(15 / 7));
   }
 }
 
