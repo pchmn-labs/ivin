@@ -6,6 +6,7 @@
   "exports": {
     "./annotation": "./src/annotation.ts",
     "./cli": "./src/cli.ts",
+    "./diff": "./src/diff.ts",
     "./file": "./src/file.ts",
     "./jsonc": "./src/jsonc.ts",
     "./keybinding": "./src/keybinding.ts",
