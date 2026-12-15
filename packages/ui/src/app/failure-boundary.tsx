@@ -38,7 +38,8 @@ function Failed({ scope, onRetry }: { scope: Scope; onRetry: () => void }) {
 }
 
 interface BoundaryProps {
-  scope: Scope
+  // `quiet` draws nothing on a failure: for what renders no UI of its own.
+  scope: Scope | "quiet"
   resetKey?: string | undefined
   onError: (error: unknown) => void
   children: ReactNode
@@ -67,6 +68,7 @@ class Boundary extends Component<BoundaryProps, BoundaryState> {
 
   override render() {
     if (!this.state.failed) return this.props.children
+    if (this.props.scope === "quiet") return null
     return <Failed scope={this.props.scope} onRetry={() => this.setState({ failed: false })} />
   }
 }
@@ -113,4 +115,13 @@ export function MainAreaBoundary({
 }) {
   const selected = selectedTabKey(useAtomValue(tabsOf(projectPath).value))
   return <AreaFailureBoundary resetKey={selected ?? undefined}>{children}</AreaFailureBoundary>
+}
+
+export function QuietFailureBoundary({ children }: { children: ReactNode }) {
+  const onError = useLogRenderError()
+  return (
+    <Boundary scope="quiet" onError={onError}>
+      {children}
+    </Boundary>
+  )
 }

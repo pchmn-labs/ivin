@@ -2,6 +2,7 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react"
 import type { SubView } from "@ivin/contracts/tab"
 import type { ViewLive, ViewParams } from "@ivin/plugin-api/ui"
 import { useContext, useEffect } from "react"
+import { QuietFailureBoundary } from "../../../app/failure-boundary.tsx"
 import { subViewsOf } from "../../tab/atoms/list-sub-views.ts"
 import { subViewKey } from "../../tab/rules/sub-views.ts"
 import { dialogViewOf, sheetViewsOf } from "../atoms/overlay-views.ts"
@@ -58,14 +59,11 @@ export function OwnedViewLives({
   const registered = useAtomValue(registeredViewsAtom)
   return views.map((view) => {
     const useLive = registeredViewOf(registered, view)?.useLive
+    // A plugin's `useLive` that throws loses its own view's live, not the window's or its siblings'.
     return useLive === undefined ? null : (
-      <PublishLive
-        key={subViewKey(view)}
-        owner={owner}
-        sessionId={sessionId}
-        view={view}
-        useLive={useLive}
-      />
+      <QuietFailureBoundary key={subViewKey(view)}>
+        <PublishLive owner={owner} sessionId={sessionId} view={view} useLive={useLive} />
+      </QuietFailureBoundary>
     )
   })
 }

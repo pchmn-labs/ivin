@@ -24,3 +24,46 @@
 .iv-web-page__failure {
   padding: var(--iv-space-4);
 }
+
+.iv-web-page__last-look {
+  position: absolute;
+  inset: 0;
+  background: var(--iv-bg);
+}
+
+.iv-web-page__last-look > .iv-web-page__capture {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.iv-web-page__waking {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+  height: var(--iv-control-md);
+  padding: 0 var(--iv-space-3);
+  border: 1px solid var(--iv-border-strong);
+  border-radius: var(--iv-radius-pill);
+  background: var(--iv-bg-raised);
+  box-shadow: var(--iv-shadow-raised);
+  color: var(--iv-text-muted);
+  font-size: var(--iv-text-sm);
+  transform: translate(-50%, -50%);
+  animation: iv-web-page-waking-in var(--iv-duration-base) var(--iv-ease-out) both;
+}
+
+@keyframes iv-web-page-waking-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iv-web-page__waking {
+    animation: none;
+  }
+}

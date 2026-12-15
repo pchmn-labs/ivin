@@ -113,6 +113,7 @@ export interface Settings {
   readonly claude: RunDefaults
   readonly opencode: RunDefaults
   readonly updates: { readonly automaticCheck: boolean; readonly beta: boolean }
+  readonly webPages: { readonly maxLoaded: number }
   // Each plugin's own settings by plugin id, as its manifest declares them.
   readonly plugins: Readonly<Record<string, Readonly<Record<string, PluginSettingValue>>>>
 }

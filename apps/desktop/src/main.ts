@@ -63,6 +63,7 @@ import { moveDatabaseAside } from "./move-database-aside.ts"
 import { openRefusal } from "./open-refusal.ts"
 import { isWebUrl, linkTarget } from "./link-target.ts"
 import { createWebPages, type WebPages } from "./web-pages.ts"
+import { maxLoadedPagesFrom } from "./web-page-sleep.ts"
 import { IMAGE_SCHEME, imageFile } from "./image-protocol.ts"
 import { PLUGIN_SCHEME, pluginFile } from "./plugin-protocol.ts"
 import { PLUGIN_BUNDLE_SCHEME, pluginBundleFile } from "./plugin-bundle-protocol.ts"
@@ -252,7 +253,12 @@ const createWindow = async () => {
     openOutside(window, url, disposition === "background-tab")
     return { action: "deny" }
   })
-  webPages = createWebPages({ window, appPage, openInSystem })
+  webPages = createWebPages({
+    window,
+    appPage,
+    openInSystem,
+    maxLoaded: () => maxLoadedPagesFrom(readSettings()),
+  })
   appContents = window.webContents
   window.webContents.on("did-start-navigation", (details) => {
     if (!details.isMainFrame || details.isSameDocument) return

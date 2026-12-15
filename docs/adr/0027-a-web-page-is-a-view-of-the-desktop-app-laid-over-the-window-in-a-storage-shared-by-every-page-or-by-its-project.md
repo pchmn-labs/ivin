@@ -20,6 +20,7 @@ ivin shows web pages inside its window, in the `browser` plugin's view and in an
 
 - A key pressed while the focus is in a page goes to the page, not to ivin's keybindings.
 - A page keeps the storage it was created in until it closes, whatever the setting says since.
+- A page stays loaded while its session or tab is open, up to the setting `webPages.maxLoaded`. Past it, the hidden page shown least recently sleeps: its process closes, and it comes back at the same address, with its history, when shown again. While it loads again, the window shows a dimmed capture of the page as it was hidden, under "Waking up".
 - A project's storage stays on disk when the project is removed from ivin.
 - An overlay drawn outside Base UI's portals, such as a popup a plugin positions itself, is not seen and draws under the page.
 

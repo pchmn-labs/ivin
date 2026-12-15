@@ -19,6 +19,8 @@ export interface DesktopWebPageState {
   readonly loading: boolean
   // Chromium's name for why the page did not load, such as `ERR_NAME_NOT_RESOLVED`.
   readonly failure: string | null
+  // Loading again after sleeping: the page's view stays hidden, and `capture` gives its last look.
+  readonly waking: boolean
 }
 
 export interface DesktopWebPageBounds {

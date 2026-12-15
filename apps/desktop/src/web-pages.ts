@@ -3,6 +3,7 @@ import { chromeClientHints, chromeUserAgent, takesClientHints } from "./browser-
 import { WEB_PAGE_NEW_WINDOW, WEB_PAGE_STATE } from "./channels.ts"
 import { isWebUrl, pageLinkTarget } from "./link-target.ts"
 import { webPagePartition } from "./web-page-partition.ts"
+import { pagesToSleep } from "./web-page-sleep.ts"
 
 export interface WebPageBounds {
   readonly x: number
@@ -21,6 +22,33 @@ export interface WebPageState {
   readonly loading: boolean
   // Chromium's error name for the page that failed to load, such as `ERR_NAME_NOT_RESOLVED`.
   readonly failure: string | null
+  // Loading again after sleeping; the view stays hidden until it loads, so the window draws the page's last look.
+  readonly waking: boolean
+}
+
+interface Slept {
+  readonly entries: Electron.NavigationEntry[]
+  readonly index: number
+  readonly project: unknown
+  // A JPEG data URL of the page as it was hidden.
+  readonly look: string | null
+}
+
+interface Page {
+  readonly view: WebContentsView
+  readonly project: unknown
+  failure: string | null
+  visible: boolean
+  shownAt: number
+  look: string | null
+  waking: boolean
+  falling: boolean
+}
+
+// At the page's size in CSS pixels: drawn dimmed under a label, it needs no screen resolution.
+const lookOf = (image: Electron.NativeImage, width: number) => {
+  const scaled = width > 0 && image.getSize().width > width ? image.resize({ width }) : image
+  return `data:image/jpeg;base64,${scaled.toJPEG(70).toString("base64")}`
 }
 
 const isBounds = (value: unknown): value is WebPageBounds => {
@@ -46,9 +74,12 @@ export const createWebPages = (options: {
   readonly window: BrowserWindow
   readonly appPage: string
   readonly openInSystem: (url: string) => void
+  readonly maxLoaded: () => number
 }) => {
-  const { window, appPage, openInSystem } = options
-  const pages = new Map<string, { view: WebContentsView; failure: string | null }>()
+  const { window, appPage, openInSystem, maxLoaded } = options
+  const pages = new Map<string, Page>()
+  const sleeping = new Map<string, Slept>()
+  let clock = 0
 
   presentPagesAsChrome()
   const clientHints = chromeClientHints(process.versions.chrome, process.platform)
@@ -90,6 +121,7 @@ export const createWebPages = (options: {
       canGoForward: contents.navigationHistory.canGoForward(),
       loading: contents.isLoading(),
       failure: page.failure,
+      waking: page.waking,
     }
   }
   const publish = (key: string) => {
@@ -105,7 +137,7 @@ export const createWebPages = (options: {
     void page.view.webContents.loadURL(url).catch(() => undefined)
   }
 
-  const create = (key: string, url: string, project: unknown) => {
+  const create = (key: string, url: string | null, project: unknown, restore?: Slept) => {
     const view = new WebContentsView({
       webPreferences: {
         session: sessionOf(project),
@@ -115,9 +147,19 @@ export const createWebPages = (options: {
       },
     })
     view.setVisible(false)
-    pages.set(key, { view, failure: null })
+    pages.set(key, {
+      view,
+      project,
+      failure: null,
+      visible: false,
+      shownAt: ++clock,
+      look: restore?.look ?? null,
+      waking: restore !== undefined,
+      falling: false,
+    })
     window.contentView.addChildView(view)
     const contents = view.webContents
+    contents.setBackgroundThrottling(true)
     contents.setWindowOpenHandler(({ url: opened }) => {
       const target = pageLinkTarget(opened, appPage)
       // The window picks between this page and the default browser by the user's link rules.
@@ -139,6 +181,7 @@ export const createWebPages = (options: {
       if (!isMainFrame || code === ABORTED) return
       const page = pages.get(key)
       if (page !== undefined) page.failure = description || `ERR_${code}`
+      woken(key)
       publish(key)
     })
     contents.on("did-start-loading", () => {
@@ -154,10 +197,27 @@ export const createWebPages = (options: {
     ] as const) {
       contents.on(event as "did-stop-loading", () => publish(key))
     }
-    load(key, url)
+    if (restore !== undefined) {
+      const { entries, index } = restore
+      const done = () => {
+        woken(key)
+        publish(key)
+      }
+      void contents.navigationHistory.restore({ entries, index }).then(done, done)
+    } else if (url !== null) load(key, url)
+    enforceCap(key)
   }
 
-  const close = (key: string) => {
+  const woken = (key: string) => {
+    const page = pages.get(key)
+    if (page === undefined || !page.waking) return
+    page.waking = false
+    page.look = null
+    page.view.setVisible(page.visible)
+    enforceCap(key)
+  }
+
+  const destroy = (key: string) => {
     const page = pages.get(key)
     if (page === undefined) return
     pages.delete(key)
@@ -165,19 +225,73 @@ export const createWebPages = (options: {
     page.view.webContents.close()
   }
 
+  const close = (key: string) => {
+    sleeping.delete(key)
+    destroy(key)
+  }
+
+  const wake = (key: string, url: string | null) => {
+    const record = sleeping.get(key)
+    if (record === undefined) return false
+    sleeping.delete(key)
+    create(key, url, record.project, record)
+    return true
+  }
+
+  const fallAsleep = async (key: string) => {
+    const page = pages.get(key)
+    if (page === undefined) return
+    page.falling = true
+    // A hidden view still captures its last frame.
+    const image = await page.view.webContents.capturePage().catch(() => null)
+    if (pages.get(key) !== page || page.visible) {
+      page.falling = false
+      // Shown again while capturing: the show counted without this page.
+      if (pages.get(key) === page) enforceCap(key)
+      return
+    }
+    const { navigationHistory } = page.view.webContents
+    const entries = navigationHistory.getAllEntries()
+    // With no history to restore, a closed page could not come back: it stays loaded.
+    if (entries.length === 0) {
+      page.falling = false
+      return
+    }
+    sleeping.set(key, {
+      entries,
+      index: navigationHistory.getActiveIndex(),
+      project: page.project,
+      look: image === null || image.isEmpty() ? null : lookOf(image, page.view.getBounds().width),
+    })
+    destroy(key)
+  }
+
+  const enforceCap = (keep: string) => {
+    const loaded = [...pages]
+      // A waking page has not committed its restored history yet.
+      .filter(([, page]) => !page.falling && !page.waking)
+      .map(([key, page]) => ({ key, visible: page.visible, shownAt: page.shownAt }))
+    for (const key of pagesToSleep(loaded, maxLoaded(), keep)) void fallAsleep(key)
+  }
+
   return {
     // A page already open keeps its storage, whatever `project` says now.
     open: (key: unknown, url: unknown, project: unknown) => {
       if (typeof key !== "string") return
       // A page opened blank finds its kept page, but creates none until it has an address.
-      if (!pages.has(key) && isWebUrl(url)) create(key, url, project)
+      if (!pages.has(key) && !wake(key, isWebUrl(url) ? url : null) && isWebUrl(url))
+        create(key, url, project)
       publish(key)
     },
     // Bounds in the window's CSS pixels; null hides the page.
     setBounds: (key: string, bounds: unknown) => {
+      const shown = isBounds(bounds) && bounds.width > 0 && bounds.height > 0
+      // Hiding a sleeping page leaves it asleep.
+      if (shown && !pages.has(key)) wake(key, null)
       const page = pages.get(key)
       if (page === undefined) return
-      if (!isBounds(bounds) || bounds.width <= 0 || bounds.height <= 0) {
+      if (!shown) {
+        page.visible = false
         page.view.setVisible(false)
         return
       }
@@ -188,10 +302,20 @@ export const createWebPages = (options: {
         width: Math.round(bounds.width * zoom),
         height: Math.round(bounds.height * zoom),
       })
-      page.view.setVisible(true)
+      page.view.setVisible(!page.waking)
+      page.shownAt = ++clock
+      if (!page.visible) {
+        page.visible = true
+        enforceCap(key)
+      }
     },
     navigate: (key: string, url: unknown) => {
-      if (isWebUrl(url)) load(key, url)
+      if (!isWebUrl(url)) return
+      const record = sleeping.get(key)
+      if (pages.has(key) || record === undefined) return load(key, url)
+      // The address replaces the history a sleeping page kept.
+      sleeping.delete(key)
+      create(key, url, record.project)
     },
     act: (key: string, action: unknown) => {
       const contents = pages.get(key)?.view.webContents
@@ -209,12 +333,14 @@ export const createWebPages = (options: {
     capture: async (key: string): Promise<string | null> => {
       const page = pages.get(key)
       if (page === undefined) return null
+      if (page.waking) return page.look
       const image = await page.view.webContents.capturePage().catch(() => null)
       return image === null || image.isEmpty() ? null : image.toDataURL()
     },
     close,
     closeAll: () => {
-      for (const key of pages.keys()) close(key)
+      sleeping.clear()
+      for (const key of pages.keys()) destroy(key)
     },
   }
 }

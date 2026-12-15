@@ -30,15 +30,16 @@ const booleanOf = (
   return value
 }
 
-const minutesOf = (
+const wholeNumberOf = (
   file: Record<string, unknown>,
   section: string,
   key: string,
   fallback: number,
+  min: number,
 ) => {
   const value = sectionOf(file, section)[key]
   if (value === undefined) return fallback
-  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < min) {
     throw new Invalid({ reason: "invalidSetting", setting: `${section}.${key}` })
   }
   return value
@@ -161,11 +162,12 @@ const read = (text: string | null, defaults: Settings): Settings => {
       ),
     },
     agents: {
-      stopWhenIdleMinutes: minutesOf(
+      stopWhenIdleMinutes: wholeNumberOf(
         file,
         "agents",
         "stopWhenIdleMinutes",
         defaults.agents.stopWhenIdleMinutes,
+        0,
       ),
       promptSuggestions: booleanOf(
         file,
@@ -186,6 +188,9 @@ const read = (text: string | null, defaults: Settings): Settings => {
     updates: {
       automaticCheck: booleanOf(file, "updates", "automaticCheck", defaults.updates.automaticCheck),
       beta: booleanOf(file, "updates", "beta", defaults.updates.beta),
+    },
+    webPages: {
+      maxLoaded: wholeNumberOf(file, "webPages", "maxLoaded", defaults.webPages.maxLoaded, 1),
     },
   }
 }

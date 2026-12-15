@@ -31,6 +31,7 @@ import { archivedViewOpenAtom } from "../modules/session/atoms/archived-view.ts"
 import { SessionActionDialog } from "../modules/session/ui/session-action-dialog.tsx"
 import { StartSessionError } from "../modules/session/ui/start-session-error.tsx"
 import { TabView } from "../modules/tab/ui/tab-view.tsx"
+import { OpenSessionLives } from "../modules/tab/ui/session-lives.tsx"
 import { tabTranscriptsAtom } from "../modules/transcript/atoms/tab-transcripts.ts"
 import { AreaFailureBoundary, MainAreaBoundary } from "./failure-boundary.tsx"
 import { StartupNotice } from "../modules/plugin/ui/startup-notice.tsx"
@@ -308,6 +309,7 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
             </AreaFailureBoundary>
           )}
           <CloseConfirmation />
+          <OpenSessionLives />
           <CommandPalette />
           <GoToSession projectPath={projectPath} />
           {onboardingShown && (

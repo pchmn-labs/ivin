@@ -2,6 +2,7 @@ import { defaultSettings } from "@ivin/contracts/setting"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import type { DesktopWebPageState } from "../core/desktop-bridge.ts"
+import { makeTestSession } from "../core/test-session.ts"
 import { makeShopServer, mountApp, shopProject } from "./test-app.tsx"
 
 const prUrl = "https://github.com/acme/shop/pull/7"
@@ -44,6 +45,7 @@ const fakeDesktop = () => {
         canGoForward: false,
         loading: false,
         failure: null,
+        waking: false,
         ...state,
       }),
     unroutedLink: (url: string, otherPlace = false) => linkListener?.({ url, otherPlace }),
@@ -109,6 +111,7 @@ const setup = async (
   return { server, desktop, screen }
 }
 
+const mod = navigator.platform.includes("Mac") ? "Meta" : "Control"
 const link = () => page.getByRole("link", { name: "the pull request", exact: true })
 const otherPlaceClick = { modifiers: ["ControlOrMeta" as const] }
 // The capture has no role: the open menu hides the rest of the window from the accessibility tree.
@@ -183,6 +186,57 @@ test("a link clicked for a session off screen selects that session's view still 
   }
 })
 
+test("a session's page stays open while another session is selected for longer than the grace delay", async () => {
+  const { server, desktop } = await setup("ivin", true)
+  const pageKey = await openLink(server)
+  await expect.poll(() => desktop.webPages.open.mock.calls.length).toBeGreaterThan(0)
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+  try {
+    await page.getByRole("tab", { name: /Fix the cart/ }).click()
+    await expect.element(page.getByRole("tab", { name: "github.com" })).not.toBeInTheDocument()
+    await vi.advanceTimersByTimeAsync(10_000)
+  } finally {
+    vi.useRealTimers()
+  }
+  expect(desktop.webPages.close).not.toHaveBeenCalled()
+  await page.getByRole("tab", { name: /Checkout flow/ }).click()
+  await expect.element(page.getByRole("tab", { name: "github.com" })).toBeVisible()
+  expect(desktop.webPages.close).not.toHaveBeenCalled()
+  expect(desktop.webPages.open.mock.calls.every(([key]) => key === pageKey)).toBe(true)
+})
+
+test("a session's page stays open while another project is shown", async () => {
+  const desktop = fakeDesktop()
+  const server = makeShopServer()
+  server.sessions.set(
+    "o1",
+    makeTestSession({
+      id: "o1",
+      title: "Other work",
+      projectPath: "/dev/other",
+      workingFolder: "/dev/other",
+    }),
+  )
+  server.openProject("/dev/other")
+  server.openTab("o1")
+  server.openProject(shopProject)
+  server.openTab("s1")
+  server.seedItems("s1", [answer(`Opened [the pull request](${prUrl}).`)])
+  server.setUserSettings(openLinksIn("ivin"))
+  await mountApp(server, { height: 800 })
+  await openLink(server)
+  await expect.poll(() => desktop.webPages.open.mock.calls.length).toBeGreaterThan(0)
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+  try {
+    await userEvent.keyboard(`{Control>}{${mod}>}]{/${mod}}{/Control}`)
+    await expect.element(page.getByRole("tab", { name: /Other work/ })).toBeVisible()
+    await vi.advanceTimersByTimeAsync(10_000)
+  } finally {
+    vi.useRealTimers()
+  }
+  expect(desktop.webPages.close).not.toHaveBeenCalled()
+})
+
 test("with the setting on ivin, ⌘-click opens the link in the default browser", async () => {
   const { server, desktop } = await setup("ivin")
   await link().click(otherPlaceClick)
@@ -224,6 +278,18 @@ test("the page sits on the view's box, and a menu over it swaps it for a capture
   await userEvent.keyboard("{Escape}")
   await expect.poll(() => lastBounds()?.[1]).not.toBeNull()
   await expect.poll(() => capture()).toBeNull()
+})
+
+test("a page waking from sleep shows how it looked, under Waking up, until it has loaded", async () => {
+  const { server, desktop } = await setup("ivin")
+  const pageKey = await openLink(server)
+  await expect.poll(() => desktop.webPages.open.mock.calls.length).toBeGreaterThan(0)
+  desktop.report(pageKey, { waking: true, loading: true })
+  await expect.element(page.getByRole("status").getByText("Waking up")).toBeVisible()
+  await expect.poll(() => capture()?.getAttribute("src")).toBe(CAPTURE)
+  desktop.report(pageKey, { waking: false, loading: false })
+  await expect.element(page.getByText("Waking up")).not.toBeInTheDocument()
+  expect(capture()).toBeNull()
 })
 
 test("a page that fails to load says why in its place, and Retry reloads it", async () => {
