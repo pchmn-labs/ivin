@@ -6,13 +6,13 @@ The design the UI follows. Values (colours, sizes, radii, durations) live in `pa
 
 **Creative North Star: "The Quiet Workbench"**
 
-ivin uses the layout every agent app ships: a project and session column, a tab bar, a transcript, a composer. It is finished to the level of Linear, Zed and Raycast, with fewer facts per row than Linear. The look is calm and flat, built for a window that stays open all day. Neutrals are tinted from the app icon's forest greens. Yew green is the one accent. Amber appears only when the user is needed, and the icon's red cursor only when something failed.
+ivin uses the layout every agent app ships: a project and session column, a tab bar, a transcript, a composer. It is finished to the level of Linear, Zed and Raycast, with fewer facts per row than Linear. The look is calm and flat by default, built for a window that stays open all day; the `window.surface` setting can give it a slight relief. Neutrals are tinted from the app icon's forest greens. Yew green is the one accent. Amber appears only when the user is needed, and the icon's red cursor only when something failed.
 
 The design does without dense dashboards, IDE chrome and decoration.
 
 - **Tokens carry everything.** Every colour, size, radius and duration is a `--iv-` custom property, so a theme changes the app by overriding variables. The built-in theme, "forest", has a dark and a light variant and follows the system appearance unless `data-theme` forces one. Reasons: [ADR-0002](docs/adr/0002-design-system-on-base-ui-and-css-custom-properties.md).
 - **Plugins get the same components as the app.** Only through `@ivin/plugin-api`; a plugin imports no UI library and no icon set.
-- **Flat, tinted neutrals.** Depth comes from the ground tones (`--iv-bg-window`, `--iv-bg-subtle`, `--iv-bg`, `--iv-bg-card`, `--iv-bg-raised`) and hairlines, not from shadows.
+- **Flat or slight relief, tinted neutrals.** Depth comes from the ground tones (`--iv-bg-window`, `--iv-bg-subtle`, `--iv-bg`, `--iv-bg-card`, `--iv-bg-raised`) and hairlines; in Relief, also from the `--iv-depth-*` shadows. Reasons: [ADR-0031](docs/adr/0031-flat-and-relief-are-a-setting-whose-tokens-every-control-and-surface-always-uses.md).
 - **One accent, two signals,** each with a single job: amber for "the user must answer", red for "something failed".
 - **Native type.** System UI type with mono for code, commands and paths.
 - **Transcript rows are cheap.** Every loaded row is in the page and the browser draws only those near the view, so a row's look stays a block, text, a disclosure or a code block.
@@ -51,7 +51,7 @@ Weights are 400, 500 and 600 only. Times, counts and costs use tabular figures.
 
 ## Layout
 
-The window is a sidebar and a main area. The `window.layout` setting lays them out in **Two panels** (two floating cards, inset on the window ground, with a hairline and no shadow) or **One plane**, the default (nothing floats; the sidebar and main area meet at a hairline). The sidebar's top row and the tab bar share one height and one hairline in both. Everything else works the same in both layouts.
+The window is a sidebar and a main area. The `window.layout` setting lays them out in **Two panels** (two floating cards, inset on the window ground, with a hairline, and no shadow unless Surfaces is Relief) or **One plane**, the default (nothing floats; the sidebar and main area meet at a hairline). The sidebar's top row and the tab bar share one height and one hairline in both. Everything else works the same in both layouts.
 
 - **Spacing** is a 4px grid (`--iv-space-1` to `--iv-space-10`). Layout gaps go through `Stack`. Screens and plugins carry no inline styles: layout goes through `Stack`, `Block` or a CSS file beside the screen.
 - **Sidebar tabs and panels.** The sidebar body follows `sidebar.layout` (project strip or rail). The `sidebar.bottom` slot is not drawn when no contribution renders.
@@ -65,11 +65,13 @@ The window is a sidebar and a main area. The `window.layout` setting lays them o
 
 ## Elevation & Depth
 
-The app is flat at rest. Depth comes from the ground tones and hairlines.
+The `window.surface` setting chooses **Flat**, the default, or **Relief**. In Flat the app is flat at rest: depth comes from the ground tones and hairlines. In Relief, controls look slightly raised, fields slightly sunken, and the composer and cards sit a little above their ground.
 
 ### Named Rules
 
-**The Overlays-Only Rule.** `--iv-shadow-overlay` means "this floats above the window": menus, tooltips, dialogs and the cards that open from a hover or a click. `--iv-shadow-raised` is the only other shadow, for a small thing on top of the content inside the window: a selected rail button, a notification, the transcript's side pills. Blocks, the cards of Two panels, the composer, the action sheet, rows and buttons never cast one. A zero-blur shadow that stands in for a border is a line, not elevation. A dialog adds `--iv-backdrop` and a strong hairline.
+**The Overlays-Only Rule.** `--iv-shadow-overlay` means "this floats above the window": menus, tooltips, dialogs and the cards that open from a hover or a click. `--iv-shadow-raised` is the only other shadow, for a small thing on top of the content inside the window: a selected rail button, a notification, the transcript's side pills. Blocks, the cards of Two panels, the composer, the action sheet, rows and buttons never cast one of these two. A zero-blur shadow that stands in for a border is a line, not elevation. A dialog adds `--iv-backdrop` and a strong hairline.
+
+**The Relief Tokens Rule.** A secondary button and a select trigger take `--iv-depth-control`, and `--iv-depth-control-press` while pressed; a primary button takes `--iv-depth-primary` and `--iv-depth-primary-press`, whose highlight is tinted by the accent so it draws no pale rim; the selected segment takes `--iv-depth-segment` on `--iv-segment-selected`, which in light Relief is a white thumb rather than `--iv-bg-active`. A field takes `--iv-depth-field`, and a surface that frames content (a `Block`, the composer, the "Changed N files" card, the cards of Two panels) takes `--iv-depth-surface`, in both modes: in Flat they draw nothing. A ghost button, a row, the user's bubble, a plain `Block` and an overlay take none. A rule that adds another shadow lists the token beside it.
 
 ## Shapes
 

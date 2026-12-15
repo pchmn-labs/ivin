@@ -46,6 +46,7 @@
 }
 
 .iv-button--primary {
+  box-shadow: var(--iv-depth-primary);
   background: var(--iv-accent);
   color: var(--iv-accent-contrast);
 }
@@ -54,7 +55,12 @@
   background: var(--iv-accent-hover);
 }
 
+.iv-button--primary:active:not(:disabled) {
+  box-shadow: var(--iv-depth-primary-press);
+}
+
 .iv-button--secondary {
+  box-shadow: var(--iv-depth-control);
   background: var(--iv-bg-raised);
   border-color: var(--iv-border-strong);
   color: var(--iv-text);
@@ -62,6 +68,10 @@
 
 .iv-button--secondary:hover:not(:disabled) {
   background: var(--iv-bg-hover);
+}
+
+.iv-button--secondary:active:not(:disabled) {
+  box-shadow: var(--iv-depth-control-press);
 }
 
 .iv-button--ghost {

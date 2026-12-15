@@ -557,6 +557,16 @@ try {
   await scrollUpTo(window.getByText(/^Worked for/).last())
   await window.waitForTimeout(300)
   await shoot("turn-folded")
+  await window.evaluate(() => document.documentElement.setAttribute("data-surface", "relief"))
+  await window.waitForTimeout(300)
+  await shoot("relief")
+  await window.evaluate(() => document.documentElement.setAttribute("data-theme", "forest-dark"))
+  await window.waitForTimeout(300)
+  await shoot("relief-dark")
+  await window.evaluate(() => {
+    document.documentElement.removeAttribute("data-theme")
+    document.documentElement.setAttribute("data-surface", "flat")
+  })
   await window
     .getByRole("listbox", { name: "Jump to a message" })
     .getByRole("option")

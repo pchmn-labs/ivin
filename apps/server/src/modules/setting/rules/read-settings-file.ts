@@ -127,6 +127,13 @@ const read = (text: string | null, defaults: Settings): Settings => {
         Settings.fields.window.fields.layout.literals,
         defaults.window.layout,
       ),
+      surface: choiceOf(
+        file,
+        "window",
+        "surface",
+        Settings.fields.window.fields.surface.literals,
+        defaults.window.surface,
+      ),
     },
     sidebar: {
       layout: choiceOf(
