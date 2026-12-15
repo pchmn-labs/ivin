@@ -10,6 +10,7 @@ import {
   Stack,
   Text,
   defineUi,
+  useNow,
 } from "@ivin/plugin-api/ui"
 import type {
   CompactionItem,
@@ -17,7 +18,6 @@ import type {
   SlotProps,
   WorkingFolderItem,
 } from "@ivin/plugin-api/ui"
-import { useNow } from "./hooks/use-now.ts"
 import { timeUntilReset } from "./rules/reset-time.ts"
 import { capitalize, parseUsageReport } from "./rules/usage-report.ts"
 import type { UsageGroup, UsageMeter, UsageReport, UsageTable } from "./rules/usage-report.ts"
@@ -116,7 +116,7 @@ const resetDetail = (meter: UsageMeter, now: number) => {
 }
 
 function UsageReportView({ report, sessionId }: { report: UsageReport; sessionId: string }) {
-  const now = useNow()
+  const now = useNow(30_000)
   return (
     <MeterCard
       data-testid="usage-report"

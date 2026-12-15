@@ -1,5 +1,6 @@
 import { useAtom, useAtomValue } from "@effect/atom-react"
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { useNow } from "@ivin/plugin-api/ui"
 import { Slot } from "../../../app/slot-renderer.tsx"
 import { Icon, type IconName } from "../../../core/components/icon/icon.tsx"
 import { ItemSlot } from "./transcript-row.tsx"
@@ -27,11 +28,7 @@ import {
 import "./turn-work.css"
 
 export function ElapsedClock({ since }: { since: number }) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [])
+  const now = useNow(1000)
   return <span data-testid="turn-clock">{duration(now - since)}</span>
 }
 

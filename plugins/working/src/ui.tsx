@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import {
   Button,
   Disclosure,
@@ -16,6 +16,7 @@ import {
   usePendingApproval,
   usePendingQuestion,
   useProjects,
+  useNow,
   useSelectedSessionId,
   useSessions,
   type ActionFailure,
@@ -23,16 +24,6 @@ import {
 } from "@ivin/plugin-api/ui"
 import { elapsed } from "./rules/elapsed.ts"
 import { workingSessions } from "./rules/working-sessions.ts"
-
-// One timer for the whole panel, so the rows tick together.
-function useNow() {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 15_000)
-    return () => clearInterval(timer)
-  }, [])
-  return now
-}
 
 // Lines continued with a backslash are one shell line; past that, only the first line shows.
 const commandLine = (command: string) => command.replace(/\s*\\\n\s*/g, " ").split("\n", 1)[0] ?? ""
@@ -217,7 +208,7 @@ function Panel({
   running: ReadonlyArray<Session>
   projectNames: ReadonlyMap<string, string>
 }) {
-  const now = useNow()
+  const now = useNow(15_000)
   const project = (session: Session) => projectNames.get(session.projectPath) ?? ""
   return (
     <Disclosure
