@@ -1,8 +1,8 @@
 name: Ask CodeRabbit for a review
 
 on:
-  # pull_request_target gives a fork's pull request a token that can comment; no step runs the PR's code.
-  pull_request_target:
+  # A fork's pull request gets a read-only token, so this cannot comment on it: ask by hand there.
+  pull_request:
     types: [opened, ready_for_review]
 
 permissions:
