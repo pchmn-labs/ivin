@@ -8,6 +8,7 @@ import { CommandFailure } from "../../command/rules/command-failure.ts"
 import { copyText } from "../../../shared/adapters/clipboard.ts"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
 import { archiveSessionAtom } from "../atoms/archive-session.ts"
+import { sessionsOf } from "../atoms/list-sessions.ts"
 import { HARNESSES } from "../rules/harnesses.ts"
 import {
   sessionActionFailureOf,
@@ -20,42 +21,53 @@ import { needsConfirmation, type ActionOnAll } from "../rules/session-confirmati
 const copy = (text: string) =>
   copyText(text).catch(() => notify({ message: "The ID could not be copied to the clipboard." }))
 
+// `onSettled` runs once the action has, after the confirmation when one is asked.
 export function useRequestSessionAction() {
   const confirm = useAtomSet(sessionConfirmationAtom)
   const archive = useAtomSet(archiveSessionAtom, { mode: "promiseExit" })
   const registry = useContext(RegistryContext)
   return useCallback(
-    async (action: ConfirmedAction, session: Session): Promise<void> => {
+    async (action: ConfirmedAction, session: Session, onSettled?: () => void): Promise<void> => {
       const unsaved = registry.get(unsavedPathsOf(session.id))
       const confirmation = { action, session, unsaved }
-      if (needsConfirmation(confirmation)) confirm(confirmation)
-      else await archive({ projectPath: session.projectPath, sessionId: session.id })
+      if (needsConfirmation(confirmation)) {
+        confirm(onSettled === undefined ? confirmation : { ...confirmation, onSettled })
+        return
+      }
+      await archive({ projectPath: session.projectPath, sessionId: session.id })
+      onSettled?.()
     },
     [registry, confirm, archive],
   )
 }
 
-// The handler of `session.archive`: its failure shows in a menu that is closed when the key is pressed.
-export function useArchiveFromKey(session: Session | undefined) {
+// For callers that do not draw the failure: it shows as a notification when nothing else shows it.
+function useRequestNotifyingFailure() {
   const registry = useContext(RegistryContext)
   const request = useRequestSessionAction()
+  return useCallback(
+    function attempt(action: ConfirmedAction, session: Session): Promise<void> {
+      const notifyUnshown = () => {
+        const failure = registry.get(sessionActionFailureOf(session.id))
+        if (failure === null || registry.get(sessionActionFailureShownBy(session.id)) > 0) return
+        // Read again: its status decides whether the retry asks first.
+        const retry = () => {
+          const current = registry.get(sessionsOf(session.projectPath).item(session.id))
+          if (current !== undefined) void attempt(action, current)
+        }
+        notifyCommandFailure(new CommandFailure(failure, retry))
+      }
+      return request(action, session, notifyUnshown)
+    },
+    [registry, request],
+  )
+}
+
+export function useArchiveFromKey(session: Session | undefined) {
+  const request = useRequestNotifyingFailure()
   return useCallback(async (): Promise<void> => {
-    if (session === undefined) return
-    const failureOf = sessionActionFailureOf(session.id)
-    const attempt = async (): Promise<void> => {
-      registry.set(failureOf, null)
-      await request("archive", session)
-      const failure = registry.get(failureOf)
-      if (failure === null || registry.get(sessionActionFailureShownBy(session.id)) > 0) return
-      const retry = () =>
-        void attempt().catch((error: unknown) => {
-          if (error instanceof CommandFailure) notifyCommandFailure(error)
-          else throw error
-        })
-      throw new CommandFailure(failure, retry)
-    }
-    await attempt()
-  }, [registry, request, session])
+    if (session !== undefined) await request("archive", session)
+  }, [request, session])
 }
 
 // No items while the session is not loaded.
@@ -68,7 +80,7 @@ export function useSessionActions(
   readonly failure: string | null
 } {
   const registry = useContext(RegistryContext)
-  const request = useRequestSessionAction()
+  const request = useRequestNotifyingFailure()
   const failure = useAtomValue(sessionActionFailureOf(session?.id ?? ""))
   const sessionId = session?.id
   useEffect(() => {

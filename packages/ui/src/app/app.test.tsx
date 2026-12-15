@@ -418,6 +418,66 @@ test("a failed archive from the keyboard shows no notification while the session
     .not.toBeInTheDocument()
 })
 
+const pickFromTabMenu = async (title: string, item: string) => {
+  await openSessions()
+    .getByRole("tab", { name: new RegExp(title) })
+    .click({ button: "right" })
+  await page.getByRole("menuitem", { name: item }).click()
+}
+
+test("with the sidebar closed, a failed archive from a tab's menu shows a notification, and its Retry archives again", async () => {
+  const server = await mountWithSessions()
+  server.failNextCall("session.archive")
+  await expect.element(openSessions().getByRole("tab")).toHaveLength(2)
+  await userEvent.keyboard(`{${mod}>}\\{/${mod}}`)
+  await expect.element(page.getByRole("complementary")).not.toBeInTheDocument()
+
+  await pickFromTabMenu("First", "Archive")
+  const notifications = page.getByRole("region", { name: "Notifications" })
+  await expect.element(notifications.getByText("The session was not archived.")).toBeVisible()
+  expect(server.sessions.get("s1")?.archivedAt).toBeNull()
+
+  await notifications.getByText("Retry").click()
+  await vi.waitFor(() => expect(server.sessions.get("s1")?.archivedAt).not.toBeNull())
+  await expect.element(openSessions().getByRole("tab")).toHaveLength(1)
+})
+
+test("with the sidebar closed, a failed confirmed delete from a tab's menu shows a notification, and its Retry asks again", async () => {
+  const server = await mountWithSessions()
+  await expect.element(openSessions().getByRole("tab")).toHaveLength(2)
+  await userEvent.keyboard(`{${mod}>}\\{/${mod}}`)
+  await expect.element(page.getByRole("complementary")).not.toBeInTheDocument()
+
+  server.failNextCall("session.delete")
+  await pickFromTabMenu("First", "Delete…")
+  const dialog = page.getByRole("dialog")
+  await dialog.getByRole("button", { name: "Delete session" }).click()
+  const notifications = page.getByRole("region", { name: "Notifications" })
+  await expect.element(notifications.getByText("The session was not deleted.")).toBeVisible()
+  expect(server.sessions.has("s1")).toBe(true)
+
+  await notifications.getByText("Retry").click()
+  await dialog.getByRole("button", { name: "Delete session" }).click()
+  await vi.waitFor(() => expect(server.sessions.has("s1")).toBe(false))
+})
+
+test("with the sidebar open, a failed archive or delete from a tab's menu shows under the session's row and no notification", async () => {
+  const server = await mountWithSessions()
+  await expect.element(openSessions().getByRole("tab")).toHaveLength(2)
+  const row = page.getByTestId("session-item").filter({ hasText: "First" })
+  const notifications = page.getByRole("region", { name: "Notifications" })
+
+  server.failNextCall("session.archive")
+  await pickFromTabMenu("First", "Archive")
+  await expect.element(row.getByRole("alert")).toHaveTextContent("The session was not archived.")
+
+  server.failNextCall("session.delete")
+  await pickFromTabMenu("First", "Delete…")
+  await page.getByRole("dialog").getByRole("button", { name: "Delete session" }).click()
+  await expect.element(row.getByRole("alert")).toHaveTextContent("The session was not deleted.")
+  await expect.element(notifications.getByText(/The session was not/)).not.toBeInTheDocument()
+})
+
 test("archiving a working session from its tab asks first, then stops it and closes the tab", async () => {
   const server = await mountWithSessions()
   server.setStatus("s1", "working")

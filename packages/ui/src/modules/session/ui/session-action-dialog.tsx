@@ -13,8 +13,8 @@ const emptyText: ConfirmationText = { title: "", description: "", lists: [], con
 
 export function SessionActionDialog() {
   const [pending, setPending] = useAtom(sessionConfirmationAtom)
-  const archive = useAtomSet(archiveSessionAtom)
-  const remove = useAtomSet(deleteSessionAtom)
+  const archive = useAtomSet(archiveSessionAtom, { mode: "promiseExit" })
+  const remove = useAtomSet(deleteSessionAtom, { mode: "promiseExit" })
   const closeProject = useAtomSet(closeProjectAtom)
   // The dialog keeps its text while it fades out.
   const shown = useRef(pending)
@@ -26,11 +26,12 @@ export function SessionActionDialog() {
     else if (pending.action === "archiveAll" || pending.action === "deleteAll") {
       const run = pending.action === "archiveAll" ? archive : remove
       for (const { session } of pending.sessions)
-        run({ projectPath: session.projectPath, sessionId: session.id })
+        void run({ projectPath: session.projectPath, sessionId: session.id })
     } else {
       const target = { projectPath: pending.session.projectPath, sessionId: pending.session.id }
-      if (pending.action === "archive") archive(target)
-      else remove(target)
+      const run = pending.action === "archive" ? archive : remove
+      const { onSettled } = pending
+      void run(target).then(() => onSettled?.())
     }
     close()
   }
