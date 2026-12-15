@@ -39,6 +39,7 @@ export function TranscriptView({
   sessionGone = false,
   background = [],
   firstWorktree,
+  sideActions = false,
 }: {
   sessionId: string
   live?: boolean
@@ -46,6 +47,8 @@ export function TranscriptView({
   // The tasks the agent rests on; the fold under the last turn lists them.
   background?: ReadonlyArray<BackgroundTask>
   firstWorktree?: FirstWorktree | undefined
+  // The session's actions in the side lane, while the session header is not shown.
+  sideActions?: boolean
 }) {
   const { loaded, failed, hasBefore, prepended, rows, oldestId } = useAtomValue(
     transcriptOf(sessionId).view,
@@ -119,7 +122,7 @@ export function TranscriptView({
             {loaded ? "No messages yet. Write to the agent below." : "Loading the transcript…"}
           </TranscriptEmpty>
         )}
-        <BlankSessionActions sessionId={sessionId} />
+        {sideActions && <BlankSessionActions sessionId={sessionId} />}
       </>
     )
   }
@@ -151,7 +154,7 @@ export function TranscriptView({
         </div>
       </div>
       <TranscriptSide>
-        <SessionActions sessionId={sessionId} />
+        {sideActions && <SessionActions sessionId={sessionId} placement="side" />}
         <TranscriptMarks
           sessionId={sessionId}
           rowIds={rowIds}

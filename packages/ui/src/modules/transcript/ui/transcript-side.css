@@ -23,12 +23,12 @@
   pointer-events: none;
 }
 
-.iv-session-actions,
+.iv-session-actions[data-placement="side"],
 .iv-message-marks__column {
   transition: transform var(--iv-duration-base) var(--iv-ease-out);
 }
 
-.iv-session-actions::before,
+.iv-session-actions[data-placement="side"]::before,
 .iv-message-marks__column::before {
   content: "";
   position: absolute;
@@ -42,7 +42,7 @@
   transition: opacity var(--iv-duration-base) var(--iv-ease-out);
 }
 
-.iv-session-actions::before {
+.iv-session-actions[data-placement="side"]::before {
   inset: calc(-1 * var(--iv-side-pad));
 }
 
@@ -53,7 +53,8 @@
 }
 
 /* In Relief the pills' border is lit from above, as a ring over the translucent fill. */
-:root[data-surface="relief"] :is(.iv-session-actions, .iv-message-marks__column) {
+:root[data-surface="relief"]
+  :is(.iv-session-actions[data-placement="side"], .iv-message-marks__column) {
   &::before {
     border-color: transparent;
   }
@@ -72,7 +73,7 @@
   }
 }
 
-:root[data-surface="relief"] .iv-session-actions::after {
+:root[data-surface="relief"] .iv-session-actions[data-placement="side"]::after {
   inset: calc(-1 * var(--iv-side-pad));
 }
 
@@ -103,13 +104,13 @@
   outline: 2px solid var(--iv-focus-ring);
 }
 
-.iv-session-actions .iv-button > * {
+.iv-session-actions[data-placement="side"] .iv-button > * {
   transition:
     opacity var(--iv-duration-base) var(--iv-ease-out),
     transform var(--iv-duration-base) var(--iv-ease-out);
 }
 
-.iv-session-actions .iv-button::after {
+.iv-session-actions[data-placement="side"] .iv-button::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -125,7 +126,7 @@
     transform var(--iv-duration-base) var(--iv-ease-out);
 }
 
-.iv-session-actions .iv-button[aria-pressed="true"]::after {
+.iv-session-actions[data-placement="side"] .iv-button[aria-pressed="true"]::after {
   background: var(--iv-accent);
 }
 
@@ -135,28 +136,28 @@
   :has(.iv-message-marks__failure),
   :has([aria-expanded="true"])
 ) {
-  & .iv-session-actions,
+  & .iv-session-actions[data-placement="side"],
   & .iv-message-marks__column {
     transform: translateX(var(--iv-side-rest-shift));
   }
 
-  & .iv-session-actions::before,
+  & .iv-session-actions[data-placement="side"]::before,
   & .iv-message-marks__column::before,
-  & .iv-session-actions::after,
+  & .iv-session-actions[data-placement="side"]::after,
   & .iv-message-marks__column::after {
     opacity: 0;
   }
 
-  & .iv-session-actions .iv-button {
+  & .iv-session-actions[data-placement="side"] .iv-button {
     background: transparent;
   }
 
-  & .iv-session-actions .iv-button > * {
+  & .iv-session-actions[data-placement="side"] .iv-button > * {
     opacity: 0;
     transform: scale(0.6);
   }
 
-  & .iv-session-actions .iv-button::after {
+  & .iv-session-actions[data-placement="side"] .iv-button::after {
     opacity: 1;
     transform: none;
   }
@@ -174,13 +175,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .iv-session-actions,
+  .iv-session-actions[data-placement="side"],
   .iv-message-marks__column {
     transition: none;
   }
 
-  .iv-session-actions .iv-button > *,
-  .iv-session-actions .iv-button::after {
+  .iv-session-actions[data-placement="side"] .iv-button > *,
+  .iv-session-actions[data-placement="side"] .iv-button::after {
     transition-property: opacity;
   }
 }

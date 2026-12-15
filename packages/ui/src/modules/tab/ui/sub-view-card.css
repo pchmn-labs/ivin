@@ -32,7 +32,6 @@
   gap: var(--iv-space-1);
   height: var(--iv-tab-row-height);
   padding: 0 calc((var(--iv-tab-row-height) - var(--iv-tab-height)) / 2);
-  border-bottom: 1px solid var(--iv-border);
 }
 
 .iv-sub-view-card__scroll {
@@ -78,4 +77,28 @@
 
 .iv-sub-view-card__rename {
   width: 140px;
+}
+
+/* No hairline under the row: what scrolls in a view fades under it once it has scrolled, and is unmasked while nothing scrolls. */
+@keyframes iv-scrolled-fade {
+  from {
+    mask-image: linear-gradient(to bottom, transparent, var(--iv-bg) var(--iv-space-6));
+    mask-repeat: no-repeat;
+    mask-size: 100% calc(100% + var(--iv-space-6));
+    mask-position: 0 calc(-1 * var(--iv-space-6));
+  }
+
+  to {
+    mask-image: linear-gradient(to bottom, transparent, var(--iv-bg) var(--iv-space-6));
+    mask-repeat: no-repeat;
+    mask-size: 100% calc(100% + var(--iv-space-6));
+    mask-position: 0 0;
+  }
+}
+
+.iv-sub-view-card__body,
+.iv-sub-view-card__body :is(.cm-scroller, .iv-file-view__stage) {
+  animation: iv-scrolled-fade linear both;
+  animation-timeline: scroll(self block);
+  animation-range: 0 var(--iv-space-6);
 }

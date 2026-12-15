@@ -26,10 +26,12 @@ function OpenSession({
   projectPath,
   sessionId,
   notifications,
+  sideActions,
 }: {
   projectPath: string
   sessionId: string
   notifications: boolean
+  sideActions: boolean
 }) {
   const sessions = sessionsOf(projectPath)
   const session = useAtomValue(sessions.item(sessionId))
@@ -70,7 +72,7 @@ function OpenSession({
       {blank && (
         <h1 className="iv-session-view__title">What should we work on in {projectName}?</h1>
       )}
-      {blank && <BlankSessionActions sessionId={sessionId} />}
+      {blank && sideActions && <BlankSessionActions sessionId={sessionId} />}
       {!blank && (
         <div className="iv-session-view__transcript">
           <TranscriptView
@@ -80,6 +82,7 @@ function OpenSession({
             sessionGone={session === undefined && sessionsLoaded}
             background={session?.backgroundTasks ?? []}
             firstWorktree={firstWorktree}
+            sideActions={sideActions}
           />
         </div>
       )}
@@ -117,14 +120,22 @@ export function SessionView({
   projectPath,
   sessionId,
   notifications = true,
+  sideActions = false,
 }: {
   projectPath: string
   sessionId: string
   // False while the chat is hidden under a full-width file, which draws the notifications itself.
   notifications?: boolean
+  // True while a file in full width takes the session header's place.
+  sideActions?: boolean
 }) {
   useAtomMount(sessionsOf(projectPath).ids)
   return (
-    <OpenSession projectPath={projectPath} sessionId={sessionId} notifications={notifications} />
+    <OpenSession
+      projectPath={projectPath}
+      sessionId={sessionId}
+      notifications={notifications}
+      sideActions={sideActions}
+    />
   )
 }

@@ -18,7 +18,16 @@ interface Entry {
   readonly action: SessionAction
 }
 
-export function SessionActions({ sessionId }: { sessionId: string }) {
+// In the session header, or in the transcript's side lane while a file covers the header in full width.
+type Placement = "header" | "side"
+
+export function SessionActions({
+  sessionId,
+  placement,
+}: {
+  sessionId: string
+  placement: Placement
+}) {
   const actions = useAtomValue(sessionActionsAtom)
   const launchers = useAtomValue(viewLaunchersAtom)
   const entries: ReadonlyArray<Entry> = [
@@ -27,19 +36,37 @@ export function SessionActions({ sessionId }: { sessionId: string }) {
   ].sort((a, b) => (a.action.order ?? 0) - (b.action.order ?? 0))
   if (entries.length === 0) return null
   return (
-    <div className="iv-session-actions" role="toolbar" aria-label="Session actions">
+    <div
+      className="iv-session-actions"
+      data-placement={placement}
+      role="toolbar"
+      aria-label="Session actions"
+    >
       {entries.map((entry) => (
-        <ActionSlot key={entry.key} sessionId={sessionId} entry={entry} />
+        <ActionSlot key={entry.key} sessionId={sessionId} entry={entry} placement={placement} />
       ))}
     </div>
   )
 }
 
-function ActionSlot({ sessionId, entry }: { sessionId: string; entry: Entry }) {
+function ActionSlot({
+  sessionId,
+  entry,
+  placement,
+}: {
+  sessionId: string
+  entry: Entry
+  placement: Placement
+}) {
   const onError = useReportPluginError(entry.pluginId, "session action")
   return (
     <ContributionBoundary pluginId={entry.pluginId} quiet onError={onError}>
-      <ActionButton sessionId={sessionId} pluginId={entry.pluginId} action={entry.action} />
+      <ActionButton
+        sessionId={sessionId}
+        pluginId={entry.pluginId}
+        action={entry.action}
+        placement={placement}
+      />
     </ContributionBoundary>
   )
 }
@@ -48,11 +75,14 @@ function ActionButton({
   sessionId,
   pluginId,
   action,
+  placement,
 }: {
   sessionId: string
   pluginId: string
   action: SessionAction
+  placement: Placement
 }) {
+  const side = placement === "side" ? "left" : "bottom"
   const registry = useContext(RegistryContext)
   const tooltip = useKeyHint(action.title, action.command ?? "")
   const pressed = action.usePressed?.(sessionId)
@@ -79,7 +109,7 @@ function ActionButton({
       }
       label={count > 0 ? `${action.title} · ${count}` : action.title}
       tooltip={tooltip}
-      tooltipSide="left"
+      tooltipSide={side}
       size="sm"
       {...(pressed !== undefined && { "aria-pressed": pressed })}
       {...(action.card === undefined &&
@@ -90,7 +120,13 @@ function ActionButton({
   )
   if (action.card === undefined) return button
   return (
-    <ActionCard sessionId={sessionId} pluginId={pluginId} trigger={button} card={action.card} />
+    <ActionCard
+      sessionId={sessionId}
+      pluginId={pluginId}
+      trigger={button}
+      card={action.card}
+      side={side}
+    />
   )
 }
 
@@ -99,11 +135,13 @@ function ActionCard({
   pluginId,
   trigger,
   card: Card,
+  side,
 }: {
   sessionId: string
   pluginId: string
   trigger: ReactElement
   card: ComponentType<{ readonly sessionId: string; readonly close: () => void }>
+  side: "left" | "bottom"
 }) {
   const [open, setOpen] = useState(false)
   const onError = useReportPluginError(pluginId, "session action card")
@@ -111,8 +149,13 @@ function ActionCard({
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger render={trigger} />
       <Popover.Portal>
-        <Popover.Positioner side="left" align="start" sideOffset={12} collisionPadding={8}>
-          <Popover.Popup className="iv-session-actions__card">
+        <Popover.Positioner
+          side={side}
+          align={side === "left" ? "start" : "end"}
+          sideOffset={side === "left" ? 12 : 8}
+          collisionPadding={8}
+        >
+          <Popover.Popup className="iv-session-actions__card" data-side={side}>
             <ContributionBoundary pluginId={pluginId} onError={onError}>
               <Card sessionId={sessionId} close={() => setOpen(false)} />
             </ContributionBoundary>
@@ -128,7 +171,7 @@ export function BlankSessionActions({ sessionId }: { sessionId: string }) {
   return (
     <div className="iv-blank-side">
       <TranscriptSide>
-        <SessionActions sessionId={sessionId} />
+        <SessionActions sessionId={sessionId} placement="side" />
       </TranscriptSide>
     </div>
   )

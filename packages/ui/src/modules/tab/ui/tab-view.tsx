@@ -10,6 +10,7 @@ import { useStartSession } from "../../session/hooks/use-start-session.ts"
 import { sessionsOf } from "../../session/atoms/list-sessions.ts"
 import { HARNESSES } from "../../session/rules/harnesses.ts"
 import { SessionView } from "../../session/ui/session-view.tsx"
+import { SessionHeader } from "../../session/ui/session-header.tsx"
 import { subViewsOf } from "../atoms/list-sub-views.ts"
 import { selectSessionTabAtom } from "../atoms/select-session-tab.ts"
 import { useCommandHandler } from "../../command/hooks/use-command-handler.ts"
@@ -65,10 +66,12 @@ function SessionTab({ projectPath, sessionId }: { projectPath: string; sessionId
           // Kept mounted under a file, so the chat keeps its scroll and its draft.
           inert={(fullWidth && !onSession) || undefined}
         >
+          {!fullWidth && session !== undefined && <SessionHeader session={session} />}
           <SessionView
             projectPath={projectPath}
             sessionId={sessionId}
             notifications={!chatHidden}
+            sideActions={fullWidth}
           />
         </div>
         {session !== undefined && (
