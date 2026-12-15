@@ -112,6 +112,11 @@
   /* A transparent shadow, not `none`, so a rule can list it beside another shadow.
      A surface's relief casts nothing above it, where a sheet docks on the composer. */
   --iv-depth-control: 0 0 #0000;
+  --iv-depth-control-press: 0 0 #0000;
+  --iv-depth-primary: 0 0 #0000;
+  --iv-depth-primary-press: 0 0 #0000;
+  --iv-depth-segment: 0 0 #0000;
+  --iv-segment-selected: var(--iv-bg-active);
   --iv-depth-field: 0 0 #0000;
   --iv-depth-surface: 0 0 #0000;
   --iv-content-width: 928px;
@@ -159,11 +164,18 @@
   --iv-field-focus-border: color-mix(in srgb, var(--iv-focus-ring) 45%, var(--iv-border-strong));
   --iv-backdrop: rgba(5, 10, 8, 0.5);
   --iv-shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
-  --iv-relief-control: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.45);
-  --iv-relief-field: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+  --iv-relief-control: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 1px rgba(0, 0, 0, 0.35);
+  --iv-relief-control-press: inset 0 1px 1px rgba(0, 0, 0, 0.25);
+  --iv-relief-primary:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25), inset 0 -1px 0 rgba(11, 35, 24, 0.14),
+    0 1px 1px rgba(0, 0, 0, 0.4);
+  --iv-relief-primary-press: inset 0 1px 2px rgba(11, 35, 24, 0.3);
+  --iv-relief-segment: var(--iv-relief-control);
+  --iv-relief-segment-bg: var(--iv-bg-active);
+  --iv-relief-field: inset 0 1px 1px rgba(0, 0, 0, 0.3);
   --iv-relief-surface:
-    inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 1px 2px rgba(0, 0, 0, 0.3),
-    0 8px 14px -6px rgba(0, 0, 0, 0.35);
+    inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 1px 1px rgba(0, 0, 0, 0.2),
+    0 6px 10px -6px rgba(0, 0, 0, 0.25);
   --iv-project-hue-0: #8fbf98;
   --iv-project-hue-1: #8fadd6;
   --iv-project-hue-2: #d2b273;
@@ -200,9 +212,18 @@
     --iv-focus-ring: #2f6a3c;
     --iv-backdrop: rgba(11, 35, 24, 0.32);
     --iv-shadow-overlay: 0 8px 24px rgba(11, 35, 24, 0.14), 0 2px 6px rgba(11, 35, 24, 0.08);
-    --iv-relief-control: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 1px 2px rgba(11, 35, 24, 0.14);
-    --iv-relief-field: inset 0 1px 2px rgba(11, 35, 24, 0.09);
-    --iv-relief-surface: 0 1px 2px rgba(11, 35, 24, 0.07), 0 8px 14px -6px rgba(11, 35, 24, 0.12);
+    --iv-relief-control: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 1px 1px rgba(11, 35, 24, 0.09);
+    --iv-relief-control-press: inset 0 1px 1px rgba(11, 35, 24, 0.08);
+    /* A white highlight would draw a pale rim on the accent: the highlight takes its tint. */
+    --iv-relief-primary:
+      inset 0 1px 0 color-mix(in srgb, var(--iv-accent), white 18%),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.12), 0 1px 2px rgba(11, 35, 24, 0.18);
+    --iv-relief-primary-press: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+    /* The selected segment is a light thumb: on the darker bg-active, the highlight drew a rim. */
+    --iv-relief-segment: 0 1px 1px rgba(11, 35, 24, 0.1), 0 0 0 0.5px rgba(11, 35, 24, 0.08);
+    --iv-relief-segment-bg: #fff;
+    --iv-relief-field: inset 0 1px 1px rgba(11, 35, 24, 0.06);
+    --iv-relief-surface: 0 1px 1px rgba(11, 35, 24, 0.04), 0 6px 10px -6px rgba(11, 35, 24, 0.07);
     --iv-project-hue-0: #3f7a4c;
     --iv-project-hue-1: #3d6496;
     --iv-project-hue-2: #87661a;
@@ -237,11 +258,18 @@
   --iv-focus-ring: #a9d9a0;
   --iv-backdrop: rgba(5, 10, 8, 0.5);
   --iv-shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
-  --iv-relief-control: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.45);
-  --iv-relief-field: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+  --iv-relief-control: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 1px rgba(0, 0, 0, 0.35);
+  --iv-relief-control-press: inset 0 1px 1px rgba(0, 0, 0, 0.25);
+  --iv-relief-primary:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25), inset 0 -1px 0 rgba(11, 35, 24, 0.14),
+    0 1px 1px rgba(0, 0, 0, 0.4);
+  --iv-relief-primary-press: inset 0 1px 2px rgba(11, 35, 24, 0.3);
+  --iv-relief-segment: var(--iv-relief-control);
+  --iv-relief-segment-bg: var(--iv-bg-active);
+  --iv-relief-field: inset 0 1px 1px rgba(0, 0, 0, 0.3);
   --iv-relief-surface:
-    inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 1px 2px rgba(0, 0, 0, 0.3),
-    0 8px 14px -6px rgba(0, 0, 0, 0.35);
+    inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 1px 1px rgba(0, 0, 0, 0.2),
+    0 6px 10px -6px rgba(0, 0, 0, 0.25);
   --iv-project-hue-0: #8fbf98;
   --iv-project-hue-1: #8fadd6;
   --iv-project-hue-2: #d2b273;
@@ -277,9 +305,16 @@
   --iv-focus-ring: #2f6a3c;
   --iv-backdrop: rgba(11, 35, 24, 0.32);
   --iv-shadow-overlay: 0 8px 24px rgba(11, 35, 24, 0.14), 0 2px 6px rgba(11, 35, 24, 0.08);
-  --iv-relief-control: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 1px 2px rgba(11, 35, 24, 0.14);
-  --iv-relief-field: inset 0 1px 2px rgba(11, 35, 24, 0.09);
-  --iv-relief-surface: 0 1px 2px rgba(11, 35, 24, 0.07), 0 8px 14px -6px rgba(11, 35, 24, 0.12);
+  --iv-relief-control: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 1px 1px rgba(11, 35, 24, 0.09);
+  --iv-relief-control-press: inset 0 1px 1px rgba(11, 35, 24, 0.08);
+  --iv-relief-primary:
+    inset 0 1px 0 color-mix(in srgb, var(--iv-accent), white 18%),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.12), 0 1px 2px rgba(11, 35, 24, 0.18);
+  --iv-relief-primary-press: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+  --iv-relief-segment: 0 1px 1px rgba(11, 35, 24, 0.1), 0 0 0 0.5px rgba(11, 35, 24, 0.08);
+  --iv-relief-segment-bg: #fff;
+  --iv-relief-field: inset 0 1px 1px rgba(11, 35, 24, 0.06);
+  --iv-relief-surface: 0 1px 1px rgba(11, 35, 24, 0.04), 0 6px 10px -6px rgba(11, 35, 24, 0.07);
   --iv-project-hue-0: #3f7a4c;
   --iv-project-hue-1: #3d6496;
   --iv-project-hue-2: #87661a;
@@ -292,6 +327,11 @@
 
 :root[data-surface="relief"] {
   --iv-depth-control: var(--iv-relief-control);
+  --iv-depth-control-press: var(--iv-relief-control-press);
+  --iv-depth-primary: var(--iv-relief-primary);
+  --iv-depth-primary-press: var(--iv-relief-primary-press);
+  --iv-depth-segment: var(--iv-relief-segment);
+  --iv-segment-selected: var(--iv-relief-segment-bg);
   --iv-depth-field: var(--iv-relief-field);
   --iv-depth-surface: var(--iv-relief-surface);
 }

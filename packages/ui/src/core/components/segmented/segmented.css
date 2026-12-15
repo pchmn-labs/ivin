@@ -27,7 +27,7 @@
 }
 
 .iv-segmented__option[data-pressed] {
-  box-shadow: var(--iv-depth-control);
-  background: var(--iv-bg-active);
+  box-shadow: var(--iv-depth-segment);
+  background: var(--iv-segment-selected);
   color: var(--iv-text);
 }

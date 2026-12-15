@@ -18,6 +18,10 @@
   background: var(--iv-bg-hover);
 }
 
+.iv-select:active:not(:disabled) {
+  box-shadow: var(--iv-depth-control-press);
+}
+
 .iv-select:disabled {
   opacity: var(--iv-opacity-disabled);
 }

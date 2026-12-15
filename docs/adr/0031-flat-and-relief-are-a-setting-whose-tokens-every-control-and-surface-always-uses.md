@@ -1,6 +1,6 @@
 # Flat and relief are a setting, whose tokens every control and surface always uses
 
-ivin was flat: depth came only from ground tones and hairlines. The user wants controls with a slight thickness too, without losing the flat look. So the `window.surface` setting chooses **Flat** (the default) or **Relief**, and the window sets it as `data-surface` on the document root. Buttons, select triggers and the selected segment always use `--iv-depth-control`, fields `--iv-depth-field`, and the composer, cards and the cards of Two panels `--iv-depth-surface`. In Flat these tokens are a transparent shadow; in Relief they take a value per theme. Menus, tooltips and dialogs keep `--iv-shadow-overlay` in both, so they still read as the only things that float.
+ivin was flat: depth came only from ground tones and hairlines. The user wants controls with a slight thickness too, without losing the flat look. So the `window.surface` setting chooses **Flat** (the default) or **Relief**, and the window sets it as `data-surface` on the document root. Secondary buttons and select triggers always use `--iv-depth-control`, primary buttons `--iv-depth-primary`, the selected segment `--iv-depth-segment`, fields `--iv-depth-field`, and the composer, cards and the cards of Two panels `--iv-depth-surface`. In Flat these tokens are a transparent shadow; in Relief they take a value per theme. Menus, tooltips and dialogs keep `--iv-shadow-overlay` in both, so they still read as the only things that float.
 
 ## Considered options
 
