@@ -6,6 +6,7 @@
   flex: none;
   padding: 0 var(--iv-space-2);
   border: 1px solid var(--iv-border-strong);
+  box-shadow: var(--iv-depth-control);
   border-radius: var(--iv-radius-md);
   background: var(--iv-bg-raised);
   color: var(--iv-text);

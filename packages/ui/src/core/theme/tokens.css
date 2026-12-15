@@ -109,6 +109,10 @@
   --iv-dot-size: 6px;
   --iv-list-head-height: 36px;
   --iv-shadow-raised: 0 1px 2px color-mix(in srgb, black 12%, transparent);
+  /* A transparent shadow, not `none`, so a rule can list it beside another shadow. */
+  --iv-depth-control: 0 0 #0000;
+  --iv-depth-field: 0 0 #0000;
+  --iv-depth-surface: 0 0 #0000;
   --iv-content-width: 928px;
   --iv-cut-fade: 40px;
   --iv-cut-fade-short: 16px;
@@ -154,6 +158,11 @@
   --iv-field-focus-border: color-mix(in srgb, var(--iv-focus-ring) 45%, var(--iv-border-strong));
   --iv-backdrop: rgba(5, 10, 8, 0.5);
   --iv-shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --iv-relief-control: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.45);
+  --iv-relief-field: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+  --iv-relief-surface:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 1px 2px rgba(0, 0, 0, 0.3),
+    0 4px 14px rgba(0, 0, 0, 0.22);
   --iv-project-hue-0: #8fbf98;
   --iv-project-hue-1: #8fadd6;
   --iv-project-hue-2: #d2b273;
@@ -190,6 +199,9 @@
     --iv-focus-ring: #2f6a3c;
     --iv-backdrop: rgba(11, 35, 24, 0.32);
     --iv-shadow-overlay: 0 8px 24px rgba(11, 35, 24, 0.14), 0 2px 6px rgba(11, 35, 24, 0.08);
+    --iv-relief-control: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 1px 2px rgba(11, 35, 24, 0.14);
+    --iv-relief-field: inset 0 1px 2px rgba(11, 35, 24, 0.09);
+    --iv-relief-surface: 0 1px 2px rgba(11, 35, 24, 0.07), 0 4px 14px rgba(11, 35, 24, 0.07);
     --iv-project-hue-0: #3f7a4c;
     --iv-project-hue-1: #3d6496;
     --iv-project-hue-2: #87661a;
@@ -224,6 +236,11 @@
   --iv-focus-ring: #a9d9a0;
   --iv-backdrop: rgba(5, 10, 8, 0.5);
   --iv-shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --iv-relief-control: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.45);
+  --iv-relief-field: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+  --iv-relief-surface:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 1px 2px rgba(0, 0, 0, 0.3),
+    0 4px 14px rgba(0, 0, 0, 0.22);
   --iv-project-hue-0: #8fbf98;
   --iv-project-hue-1: #8fadd6;
   --iv-project-hue-2: #d2b273;
@@ -259,6 +276,9 @@
   --iv-focus-ring: #2f6a3c;
   --iv-backdrop: rgba(11, 35, 24, 0.32);
   --iv-shadow-overlay: 0 8px 24px rgba(11, 35, 24, 0.14), 0 2px 6px rgba(11, 35, 24, 0.08);
+  --iv-relief-control: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 1px 2px rgba(11, 35, 24, 0.14);
+  --iv-relief-field: inset 0 1px 2px rgba(11, 35, 24, 0.09);
+  --iv-relief-surface: 0 1px 2px rgba(11, 35, 24, 0.07), 0 4px 14px rgba(11, 35, 24, 0.07);
   --iv-project-hue-0: #3f7a4c;
   --iv-project-hue-1: #3d6496;
   --iv-project-hue-2: #87661a;
@@ -267,4 +287,10 @@
   --iv-project-hue-5: #2f7570;
   --iv-bubble: color-mix(in srgb, var(--iv-accent) 16%, var(--iv-bg-raised));
   color-scheme: light;
+}
+
+:root[data-surface="relief"] {
+  --iv-depth-control: var(--iv-relief-control);
+  --iv-depth-field: var(--iv-relief-field);
+  --iv-depth-surface: var(--iv-relief-surface);
 }

@@ -3,6 +3,7 @@
   min-width: 0;
   border: 1px solid var(--iv-border);
   outline: none;
+  box-shadow: var(--iv-depth-field);
   background: var(--iv-bg-subtle);
   color: var(--iv-text);
   transition: border-color var(--iv-duration-fast) var(--iv-ease-out);

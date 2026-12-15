@@ -4,6 +4,7 @@
   gap: 2px;
   padding: 2px;
   border: 1px solid var(--iv-border);
+  box-shadow: var(--iv-depth-field);
   border-radius: var(--iv-radius-md);
   background: var(--iv-bg-raised);
 }
@@ -27,6 +28,7 @@
 }
 
 .iv-segmented__option[data-pressed] {
+  box-shadow: var(--iv-depth-control);
   background: var(--iv-bg-active);
   color: var(--iv-text);
 }

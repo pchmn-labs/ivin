@@ -17,7 +17,7 @@ test("a setting in the file replaces its default, and one left out falls back to
       tabs: { stopAgentOnClose: false, newTabPosition: "afterCurrent" as const },
       worktrees: { removeOnTabClose: false, newSessionFolder: "checkout" as const },
       files: { folderIcons: false },
-      window: { layout: "plane" as const },
+      window: { layout: "plane" as const, surface: "flat" as const },
       sidebar: { layout: "rail" as const },
       transcript: { stepLine: "onHover" as const, messageActions: "floating" as const },
       agents: { stopWhenIdleMinutes: 0, promptSuggestions: true },
@@ -30,7 +30,7 @@ test("a setting in the file replaces its default, and one left out falls back to
     "tabs": { "stopAgentOnClose": false, "newTabPosition": "afterCurrent" },
     "worktrees": { "newSessionFolder": "newWorktree" },
     "files": { "folderIcons": false },
-    "window": { "layout": "plane" },
+    "window": { "layout": "plane", "surface": "relief" },
     "sidebar": { "layout": "rail" },
     "transcript": { "stepLine": "always", "messageActions": "inline" },
     "agents": { "stopWhenIdleMinutes": 0, "promptSuggestions": false },
@@ -41,7 +41,7 @@ test("a setting in the file replaces its default, and one left out falls back to
       tabs: { stopAgentOnClose: false, newTabPosition: "afterCurrent" as const },
       worktrees: { removeOnTabClose: true, newSessionFolder: "newWorktree" },
       files: { folderIcons: false },
-      window: { layout: "plane" },
+      window: { layout: "plane", surface: "relief" },
       sidebar: { layout: "rail" },
       transcript: { stepLine: "always", messageActions: "inline" },
       agents: { stopWhenIdleMinutes: 0, promptSuggestions: false },
@@ -75,6 +75,10 @@ test("an invalid file keeps the previous settings and names its problem", () => 
   expect(readWithDefaults(previous, `{ "window": { "layout": "floating" } }`).problem).toEqual({
     reason: "invalidSetting",
     setting: "window.layout",
+  })
+  expect(readWithDefaults(previous, `{ "window": { "surface": "glass" } }`).problem).toEqual({
+    reason: "invalidSetting",
+    setting: "window.surface",
   })
   expect(readWithDefaults(previous, `{ "sidebar": { "layout": "column" } }`).problem).toEqual({
     reason: "invalidSetting",

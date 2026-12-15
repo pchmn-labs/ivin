@@ -11,7 +11,10 @@ export const Settings = Schema.Struct({
     newSessionFolder: Schema.Literals(["checkout", "newWorktree"]),
   }),
   files: Schema.Struct({ folderIcons: Schema.Boolean }),
-  window: Schema.Struct({ layout: Schema.Literals(["plane", "panels"]) }),
+  window: Schema.Struct({
+    layout: Schema.Literals(["plane", "panels"]),
+    surface: Schema.Literals(["flat", "relief"]),
+  }),
   sidebar: Schema.Struct({ layout: Schema.Literals(["rail", "strip"]) }),
   transcript: Schema.Struct({
     stepLine: Schema.Literals(["onHover", "always"]),
@@ -29,7 +32,7 @@ export const defaultSettings: Settings = {
   tabs: { stopAgentOnClose: true, newTabPosition: "end" },
   worktrees: { removeOnTabClose: true, newSessionFolder: "checkout" },
   files: { folderIcons: true },
-  window: { layout: "plane" },
+  window: { layout: "plane", surface: "flat" },
   sidebar: { layout: "strip" },
   transcript: { stepLine: "onHover", messageActions: "inline" },
   agents: { stopWhenIdleMinutes: 10, promptSuggestions: true },
@@ -135,7 +138,8 @@ export const settingSections: ReadonlyArray<SettingSection> = [
   {
     key: "appearance",
     title: "Appearance",
-    description: "How the window lays out the sidebar and the session area.",
+    description:
+      "How the window lays out the sidebar and the session area, and how its surfaces look.",
     settings: [
       {
         path: "window.layout",
@@ -145,6 +149,16 @@ export const settingSections: ReadonlyArray<SettingSection> = [
         choices: choicesOf(Settings.fields.window.fields.layout, {
           plane: "One plane",
           panels: "Two panels",
+        }),
+      },
+      {
+        path: "window.surface",
+        label: "Surfaces",
+        description:
+          "Flat draws buttons, fields, the composer and cards level with their ground, apart only by tone and a hairline. Relief raises buttons slightly, sinks fields, and lifts the composer and cards a little above their ground.",
+        choices: choicesOf(Settings.fields.window.fields.surface, {
+          flat: "Flat",
+          relief: "Relief",
         }),
       },
       {

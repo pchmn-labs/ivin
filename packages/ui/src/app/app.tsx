@@ -56,6 +56,7 @@ import { useUpdateCommands } from "../modules/update/hooks/use-update-commands.t
 import { SettingsButton } from "../modules/setting/ui/settings-button.tsx"
 import { SettingsNav } from "../modules/setting/ui/settings-nav.tsx"
 import { settingsAtom } from "../modules/setting/atoms/settings.ts"
+import { useApplySurface } from "../modules/setting/hooks/use-surface.ts"
 import { useApplyWindowLayout } from "../modules/setting/hooks/use-window-layout.ts"
 import "./app.css"
 import { useWebLinks } from "../modules/web-page/hooks/use-web-links.ts"
@@ -93,6 +94,7 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
   const connection = useAtomValue(connectionAtom)
   const { layout } = useAtomValue(settingsAtom).sidebar
   const windowLayout = useApplyWindowLayout()
+  useApplySurface()
   const current = useAtomValue(selectedProjectAtom)
   const [sidebarOpen, setSidebarOpen] = useAtom(sidebarOpenAtom)
   const registry = useContext(RegistryContext)

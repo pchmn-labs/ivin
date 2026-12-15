@@ -184,6 +184,7 @@
   overflow: hidden;
   border: 1px solid var(--iv-border);
   border-radius: var(--iv-radius-md);
+  box-shadow: var(--iv-depth-surface);
   background: color-mix(in srgb, var(--iv-bg-raised) 50%, transparent);
 }
 

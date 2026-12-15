@@ -46,6 +46,7 @@
 }
 
 .iv-button--primary {
+  box-shadow: var(--iv-depth-control);
   background: var(--iv-accent);
   color: var(--iv-accent-contrast);
 }
@@ -55,6 +56,7 @@
 }
 
 .iv-button--secondary {
+  box-shadow: var(--iv-depth-control);
   background: var(--iv-bg-raised);
   border-color: var(--iv-border-strong);
   color: var(--iv-text);

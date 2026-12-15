@@ -47,6 +47,7 @@
 .iv-app[data-window-layout="panels"] > :is(.iv-app__card, .iv-app__main) {
   border: 1px solid var(--iv-border);
   border-radius: var(--iv-radius-card);
+  box-shadow: var(--iv-depth-surface);
 }
 
 .iv-app[data-window-layout="panels"] > .iv-app__main {

@@ -6,6 +6,7 @@
   padding: var(--iv-space-2);
   border: 1px solid var(--iv-border-strong);
   border-radius: var(--iv-radius-lg);
+  box-shadow: var(--iv-depth-surface);
   background: var(--iv-bg-raised);
   transition:
     border-color var(--iv-duration-fast) ease-out,
