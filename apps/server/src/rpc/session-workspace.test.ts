@@ -700,3 +700,25 @@ test("listing above a workspace starts from the parent of its first project fold
   expect(listed.folder).toBe(join(root, "api"))
   expect(listed.entries.map((entry) => entry.name)).toEqual(["app"])
 })
+
+test("before its first message a workspace session lists the agent commands in its first project folder", async () => {
+  const asked: (readonly [string, readonly string[]])[] = []
+  await withTestServer(
+    (client) =>
+      Effect.gen(function* () {
+        yield* openTrusted(client)
+        const created = yield* client["session.create"]({ projectPath: workspace })
+        yield* client["session.listAgentCommands"]({ sessionId: created.id })
+      }),
+    {
+      db: newDatabase({ trusted: false }),
+      workingFolderRoot: worktrees,
+      scripted: {
+        listCommands: (cwd, extraDirectories) =>
+          Effect.sync(() => (asked.push([cwd, extraDirectories]), [])),
+      },
+    },
+  )
+
+  expect(asked).toEqual([[apiApp, [webApp, notes]]])
+})

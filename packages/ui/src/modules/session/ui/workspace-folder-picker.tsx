@@ -39,7 +39,6 @@ interface Place {
   readonly label: string
   readonly mono?: boolean
   readonly description?: string
-  readonly hint?: string | undefined
   readonly checked: boolean
   // Dropped while a search narrows the list.
   readonly heading?: string | undefined
@@ -97,18 +96,22 @@ export function WorkspaceFolderPicker({
     (choice.kind === "new_worktree" ||
       (shown === "all" && !session.inWorktree && sessionProjectFolder(session, folders) === null))
 
-  const existing = worktrees.map((worktree, index): Place => ({
-    key: worktree.path,
-    move: { kind: "existing_worktree", path: worktree.path },
-    icon: "worktree",
-    label: worktree.repositories
-      ? workingFolderBranch(worktree)
-      : (worktree.branch ?? folderName(worktree.path)),
-    mono: true,
-    ...(usedBy(worktree.path) !== undefined && { hint: usedBy(worktree.path) }),
-    checked: here(worktree.path),
-    ...(index === 0 && { heading: "Existing worktrees" }),
-  }))
+  const existing = worktrees.map((worktree, index): Place => {
+    const title = usedBy(worktree.path)
+    return {
+      key: worktree.path,
+      move: { kind: "existing_worktree", path: worktree.path },
+      icon: "worktree",
+      label: worktree.repositories
+        ? workingFolderBranch(worktree)
+        : (worktree.branch ?? folderName(worktree.path)),
+      mono: true,
+      // Under the branch, which a hint beside it would cut in this narrow column.
+      ...(title !== undefined && { description: title }),
+      checked: here(worktree.path),
+      ...(index === 0 && { heading: "Existing worktrees" }),
+    }
+  })
   const places: Place[] =
     shown === "all"
       ? [
@@ -407,9 +410,6 @@ export function WorkspaceFolderPicker({
                               </span>
                             )}
                           </span>
-                          {place.hint !== undefined && (
-                            <span className="iv-composer-menu__hint">{place.hint}</span>
-                          )}
                           <span className="iv-composer-menu__check">
                             {place.checked && <Icon name="check" size={14} label="Chosen" />}
                           </span>

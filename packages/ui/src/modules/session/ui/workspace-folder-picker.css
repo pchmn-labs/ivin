@@ -41,7 +41,10 @@
 }
 
 .iv-workspace-folder-picker__search {
-  padding: var(--iv-space-2) var(--iv-space-2) 0;
+  overflow: hidden;
+  padding: var(--iv-space-2) var(--iv-space-1) 0;
+  /* Same gutter as the list below, so the field lines up with its rows when it scrolls. */
+  scrollbar-gutter: stable;
 }
 
 .iv-workspace-folder-picker__foot {
@@ -55,6 +58,7 @@
 }
 
 .iv-workspace-folder-picker__list {
+  scrollbar-gutter: stable;
   max-height: min(296px, calc(var(--available-height) - 48px));
 }
 
@@ -98,6 +102,10 @@
 }
 
 .iv-workspace-folder-picker__description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   color: var(--iv-text-faint);
   font-family: var(--iv-font-sans);
   font-size: var(--iv-text-xs);
