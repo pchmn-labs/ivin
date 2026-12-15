@@ -8,6 +8,7 @@ import type {
 } from "@ivin/plugin-api/ui"
 import { PreviewCard } from "@base-ui/react/preview-card"
 import {
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -273,6 +274,8 @@ function Row({
   discard: ((tooltip: boolean) => ReactNode) | null
 }) {
   const row = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const titleId = useId()
   const name = useRef<HTMLSpanElement>(null)
   const folder = useRef<HTMLSpanElement>(null)
   const [widened, setWidened] = useState(false)
@@ -302,9 +305,11 @@ function Row({
   return (
     <PreviewCard.Root
       open={widened}
-      onOpenChange={(next) =>
+      onOpenChange={(next, details) =>
         setWidened(
-          next && (item.title !== undefined || isCut(name.current) || isCut(folder.current)),
+          next &&
+            details.reason !== "trigger-focus" &&
+            (item.title !== undefined || isCut(name.current) || isCut(folder.current)),
         )
       }
     >
@@ -318,12 +323,24 @@ function Row({
           delay={400}
           closeDelay={0}
           render={
-            <button type="button" className="iv-change-list__main" {...button} onClick={onOpen} />
+            <button
+              ref={trigger}
+              type="button"
+              className="iv-change-list__main"
+              aria-describedby={item.title === undefined ? undefined : titleId}
+              {...button}
+              onClick={onOpen}
+            />
           }
         >
           {content(true)}
         </PreviewCard.Trigger>
         {discard?.(true)}
+        {item.title !== undefined && (
+          <span id={titleId} className="iv-visually-hidden">
+            {item.title}
+          </span>
+        )}
       </div>
       <PreviewCard.Portal>
         <PreviewCard.Positioner
@@ -340,7 +357,13 @@ function Row({
               data-status={item.status}
               data-selected={selected || undefined}
             >
-              <span className="iv-change-list__main" onClick={onOpen}>
+              <span
+                className="iv-change-list__main"
+                onClick={() => {
+                  trigger.current?.focus()
+                  onOpen()
+                }}
+              >
                 {content(false)}
               </span>
               {discard?.(false)}

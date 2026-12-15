@@ -72,6 +72,7 @@ const row = (name: string) =>
   page.getByRole("button", {
     name: new RegExp(`^(modified|added|deleted|renamed|untracked) ${name}`),
   })
+const widened = () => document.querySelector<HTMLElement>(".iv-change-list__widened")
 const heading = (name: string) => page.getByRole("button", { name: new RegExp(`^${name} \\d`) })
 
 test("one tab stop moves through the headings and rows of every group, and Enter opens a row", async () => {
@@ -179,13 +180,10 @@ test("a hover widens a row with a title, and its copy keeps the counts and Disca
     ],
   })
   await row("b.ts").hover()
-  await expect.element(page.getByText("Renamed from src/a.ts")).toBeVisible()
-  const widened = page
-    .getByText("Renamed from src/a.ts")
-    .element()
-    .closest(".iv-change-list__widened")
-  expect(widened?.textContent).toContain("+3−1")
-  await userEvent.click(widened!.querySelector("button")!)
+  await expect.poll(widened).not.toBeNull()
+  expect(widened()!.textContent).toContain("+3−1")
+  expect(widened()!.textContent).toContain("Renamed from src/a.ts")
+  await userEvent.click(widened()!.querySelector("button")!)
   expect(onDiscard).toHaveBeenCalledWith("src/rpc/b.ts")
 })
 
@@ -193,5 +191,31 @@ test("a row whose name and folder fit and that has no title does not widen", asy
   await mount()
   await row("a.ts").hover()
   await new Promise((resolve) => setTimeout(resolve, 600))
-  expect(document.querySelector(".iv-change-list__widened")).toBeNull()
+  expect(widened()).toBeNull()
+})
+
+test("a row's title describes it, a click on its widened copy focuses it, and keyboard focus does not widen it", async () => {
+  const onOpen = vi.fn()
+  await mount({
+    onOpen,
+    groups: [
+      {
+        id: "uncommitted",
+        heading: "Uncommitted",
+        label: "Uncommitted changes",
+        items: [{ ...item("src/b.ts", "renamed"), title: "Renamed from a.ts" }],
+      },
+    ],
+  })
+  await expect.element(row("b.ts")).toHaveAccessibleDescription("Renamed from a.ts")
+  await userEvent.keyboard("{Tab}{ArrowDown}")
+  await expect.element(row("b.ts")).toHaveFocus()
+  await new Promise((resolve) => setTimeout(resolve, 600))
+  expect(widened()).toBeNull()
+  await userEvent.keyboard("{ArrowUp}")
+  await row("b.ts").hover()
+  await expect.poll(widened).not.toBeNull()
+  await userEvent.click(widened()!.querySelector(".iv-change-list__main")!)
+  await expect.element(row("b.ts")).toHaveFocus()
+  expect(onOpen).toHaveBeenCalledWith({ groupId: "uncommitted", id: "src/b.ts" })
 })

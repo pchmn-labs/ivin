@@ -271,6 +271,7 @@
 /* Same place and size as the row under it, so only the cut end appears to grow. */
 .iv-change-list__widened {
   min-width: var(--anchor-width);
+  max-width: var(--available-width);
   border-radius: var(--iv-radius-sm);
   background: var(--iv-bg-raised);
   box-shadow:
@@ -291,8 +292,6 @@
 
 .iv-change-list__widened .iv-change-list__folder {
   padding-right: var(--iv-space-3);
-  overflow: visible;
-  animation: none;
 }
 
 .iv-change-list__widened .iv-change-list__action {
