@@ -227,7 +227,7 @@ export const settingSections: ReadonlyArray<SettingSection> = [
         path: "window.historyButtons",
         label: "Show Back and Forward buttons",
         description:
-          "Back and Forward, beside the sidebar toggle, return to the sessions of the project you opened before. Off, their keyboard shortcuts still work.",
+          "Back and Forward, beside the sidebar toggle, return to the sessions of the project you opened before. Off, Cmd+[ and Cmd+] still work on macOS; elsewhere Ctrl+[ and Ctrl+] switch projects, so Back and Forward need keys of their own.",
       },
       {
         path: "sidebar.layout",
