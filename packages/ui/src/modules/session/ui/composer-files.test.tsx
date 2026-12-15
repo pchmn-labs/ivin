@@ -99,7 +99,7 @@ test("while files are dragged over the session's panel, a sheet above the compos
   await expect.element(page.getByText(/^Drop to attach/)).not.toBeInTheDocument()
 })
 
-test("the Attach button adds the files picked in the system picker to the draft", async () => {
+test("the + button adds the files picked in the system picker to the draft", async () => {
   const { server } = await mount()
   server.attachableFiles.set("/Users/me/spec.pdf", 2048)
   vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(function (
@@ -109,7 +109,7 @@ test("the Attach button adds the files picked in the system picker to the draft"
     this.dispatchEvent(new Event("change"))
   })
 
-  await page.getByRole("button", { name: "Attach" }).click()
+  await page.getByRole("button", { name: "Attach files" }).click()
 
   await expect.element(draftFiles()).toHaveAccessibleName("Open spec.pdf")
 })

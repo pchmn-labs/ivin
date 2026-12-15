@@ -258,16 +258,13 @@ function Composer({ sessionId }: { sessionId: string }) {
         footer={
           <Stack direction="row" align="end" justify="between" gap={2}>
             <Stack direction="row" align="center" gap={3}>
-              <Tooltip content={attachHint}>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  icon="paperclip"
-                  onClick={() => field.current?.attachFiles()}
-                >
-                  Attach
-                </Button>
-              </Tooltip>
+              <IconButton
+                icon="plus"
+                label="Attach files"
+                tooltip={attachHint}
+                size="sm"
+                onClick={() => field.current?.attachFiles()}
+              />
               {session && (
                 <RunOptionsMenu
                   session={session}

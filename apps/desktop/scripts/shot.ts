@@ -396,7 +396,7 @@ try {
   writeFileSync(notes, "# 2.4\n\n- Orders list\n")
   const [chooser] = await Promise.all([
     window.waitForEvent("filechooser"),
-    window.getByRole("button", { name: "Attach", exact: true }).click(),
+    window.getByRole("button", { name: "Attach files", exact: true }).click(),
   ])
   await chooser.setFiles(notes)
   await window.getByTestId("draft-files").waitFor()
