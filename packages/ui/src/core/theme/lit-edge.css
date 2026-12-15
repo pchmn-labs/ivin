@@ -46,6 +46,7 @@
       .iv-reference-card,
       .iv-change-card,
       .iv-session-actions__card,
+      .iv-message-marks__card,
       .cm-tooltip.cm-tooltip
     ) {
     border-color: transparent;

@@ -147,6 +147,10 @@
   border-right: 1px solid var(--iv-border);
 }
 
+.iv-app[data-window-layout="plane"] .iv-session-header {
+  border-bottom: 1px solid var(--iv-border);
+}
+
 .iv-app__card > .iv-resize-handle[data-edge="right"]::after {
   right: -1px;
   width: 1px;
