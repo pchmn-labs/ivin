@@ -309,6 +309,19 @@ test("a page that fails to load says why in its place, and Retry reloads it", as
   expect(desktop.webPages.act).toHaveBeenCalledWith(pageKey, "reload")
 })
 
+test("the page follows its view's box when the window is resized", async () => {
+  const { server, desktop } = await setup("ivin")
+  const pageKey = await openLink(server)
+  const lastBounds = () => desktop.webPages.setBounds.mock.calls.at(-1)
+  await expect.poll(() => lastBounds()?.[1]).not.toBeNull()
+  const before = lastBounds()![1] as { width: number }
+  await page.viewport(1100, 800)
+  await expect
+    .poll(() => (lastBounds()![1] as { width: number } | null)?.width)
+    .toBeLessThan(before.width)
+  expect(lastBounds()![0]).toBe(pageKey)
+})
+
 test("the view's tab takes the page's title, and closing the view closes its page", async () => {
   const { server, desktop } = await setup("ivin")
   const pageKey = await openLink(server)
