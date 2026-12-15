@@ -1,7 +1,6 @@
 name: Ask CodeRabbit for a review
 
 on:
-  # A fork's pull request gets a read-only token, so this cannot comment on it: ask by hand there.
   pull_request:
     types: [opened, ready_for_review]
 
@@ -10,7 +9,8 @@ permissions:
 
 jobs:
   request-review:
-    if: ${{ !github.event.pull_request.draft }}
+    # A fork's pull request gets a read-only token that cannot comment: ask for its review by hand.
+    if: ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
