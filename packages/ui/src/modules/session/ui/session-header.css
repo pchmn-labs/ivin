@@ -33,3 +33,11 @@
 .iv-session-header__fill {
   flex: 1;
 }
+
+/* Scrolls at the chat's minimum width, so no action slides under the files card beside it. */
+.iv-session-header > .iv-session-actions {
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
