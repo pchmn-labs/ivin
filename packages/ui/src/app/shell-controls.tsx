@@ -14,6 +14,8 @@ export interface ShellControlsProps {
   readonly sidebarOpen: boolean
   readonly onToggleSidebar: () => void
   readonly covered?: boolean
+  // False where Back and Forward lead the tab bar instead.
+  readonly history?: boolean
 }
 
 // With the sidebar hidden, the row also takes what the sidebar's project row holds.
@@ -22,6 +24,7 @@ export function ShellControls({
   sidebarOpen,
   onToggleSidebar,
   covered = false,
+  history = true,
 }: ShellControlsProps) {
   const registry = useContext(RegistryContext)
   const toggleHint = useKeyHint("Toggle sidebar", "sidebar.toggle")
@@ -42,7 +45,7 @@ export function ShellControls({
           Dev build
         </span>
       )}
-      <HistoryButtons projectPath={project.path} keys={!covered} />
+      {history && <HistoryButtons projectPath={project.path} keys={!covered} />}
       {!sidebarOpen && (
         <>
           <IconButton

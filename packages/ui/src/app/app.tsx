@@ -239,6 +239,7 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
                       sidebarOpen={sidebarOpen}
                       onToggleSidebar={toggleSidebar}
                       covered={covered}
+                      history={windowLayout !== "panels"}
                     />
                   </div>
                   <div className="iv-app__card-body" data-layout={layout}>
@@ -299,6 +300,7 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
                 <MainTopBar
                   projectPath={projectPath}
                   covered={covered}
+                  history={sidebarOpen && windowLayout === "panels"}
                   controls={
                     sidebarOpen
                       ? null
