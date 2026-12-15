@@ -20,42 +20,48 @@ import { needsConfirmation, type ActionOnAll } from "../rules/session-confirmati
 const copy = (text: string) =>
   copyText(text).catch(() => notify({ message: "The ID could not be copied to the clipboard." }))
 
+// `onSettled` runs once the action has, after the confirmation when one is asked.
 export function useRequestSessionAction() {
   const confirm = useAtomSet(sessionConfirmationAtom)
   const archive = useAtomSet(archiveSessionAtom, { mode: "promiseExit" })
   const registry = useContext(RegistryContext)
   return useCallback(
-    async (action: ConfirmedAction, session: Session): Promise<void> => {
+    async (action: ConfirmedAction, session: Session, onSettled?: () => void): Promise<void> => {
       const unsaved = registry.get(unsavedPathsOf(session.id))
       const confirmation = { action, session, unsaved }
-      if (needsConfirmation(confirmation)) confirm(confirmation)
-      else await archive({ projectPath: session.projectPath, sessionId: session.id })
+      if (needsConfirmation(confirmation)) {
+        confirm(onSettled === undefined ? confirmation : { ...confirmation, onSettled })
+        return
+      }
+      await archive({ projectPath: session.projectPath, sessionId: session.id })
+      onSettled?.()
     },
     [registry, confirm, archive],
   )
 }
 
-// The handler of `session.archive`: its failure shows in a menu that is closed when the key is pressed.
-export function useArchiveFromKey(session: Session | undefined) {
+// For callers that do not draw the failure: it shows as a notification when nothing else shows it.
+function useRequestNotifyingFailure() {
   const registry = useContext(RegistryContext)
   const request = useRequestSessionAction()
+  return useCallback(
+    function attempt(action: ConfirmedAction, session: Session): Promise<void> {
+      const notifyUnshown = () => {
+        const failure = registry.get(sessionActionFailureOf(session.id))
+        if (failure === null || registry.get(sessionActionFailureShownBy(session.id)) > 0) return
+        notifyCommandFailure(new CommandFailure(failure, () => void attempt(action, session)))
+      }
+      return request(action, session, notifyUnshown)
+    },
+    [registry, request],
+  )
+}
+
+export function useArchiveFromKey(session: Session | undefined) {
+  const request = useRequestNotifyingFailure()
   return useCallback(async (): Promise<void> => {
-    if (session === undefined) return
-    const failureOf = sessionActionFailureOf(session.id)
-    const attempt = async (): Promise<void> => {
-      registry.set(failureOf, null)
-      await request("archive", session)
-      const failure = registry.get(failureOf)
-      if (failure === null || registry.get(sessionActionFailureShownBy(session.id)) > 0) return
-      const retry = () =>
-        void attempt().catch((error: unknown) => {
-          if (error instanceof CommandFailure) notifyCommandFailure(error)
-          else throw error
-        })
-      throw new CommandFailure(failure, retry)
-    }
-    await attempt()
-  }, [registry, request, session])
+    if (session !== undefined) await request("archive", session)
+  }, [request, session])
 }
 
 // No items while the session is not loaded.
@@ -68,7 +74,7 @@ export function useSessionActions(
   readonly failure: string | null
 } {
   const registry = useContext(RegistryContext)
-  const request = useRequestSessionAction()
+  const request = useRequestNotifyingFailure()
   const failure = useAtomValue(sessionActionFailureOf(session?.id ?? ""))
   const sessionId = session?.id
   useEffect(() => {

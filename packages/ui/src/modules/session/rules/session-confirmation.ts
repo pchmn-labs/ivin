@@ -17,6 +17,8 @@ export type Confirmation =
       readonly action: "archive" | "delete"
       readonly session: Session
       readonly unsaved: ReadonlyArray<string>
+      // Called once the confirmed action has run, not when the user cancels.
+      readonly onSettled?: () => void
     }
   | {
       readonly action: "closeProject"
