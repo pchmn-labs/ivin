@@ -22,6 +22,9 @@ const overlayBoxes = (page: Element): Box[] => {
   return boxes
 }
 
+// Base UI portals and the notification toasts, which are not portalled.
+const OVERLAY = "[data-base-ui-portal], .iv-notification"
+
 export interface WebPageFrame {
   // A capture of the page, drawn in its place while an overlay of the window covers it.
   readonly image: string | null
@@ -60,8 +63,7 @@ export function useWebPageFrame(
         requestAnimationFrame(() => mode === "frozen" && send(null))
       })
     }
-    const tick = () => {
-      frame = requestAnimationFrame(tick)
+    const update = () => {
       const target = element.current
       if (target === null) return
       const box = boxOf(target)
@@ -76,10 +78,64 @@ export function useWebPageFrame(
       }
       send({ x: box.left, y: box.top, width: box.right - box.left, height: box.bottom - box.top })
     }
-    tick()
+    const schedule = () => {
+      if (frame === 0)
+        frame = requestAnimationFrame(() => {
+          frame = 0
+          update()
+        })
+    }
+
+    const overlaySizes = new ResizeObserver(schedule)
+    const watchOverlays = (node: Node, observe: boolean) => {
+      if (!(node instanceof Element)) return false
+      const found = [...(node.matches(OVERLAY) ? [node] : []), ...node.querySelectorAll(OVERLAY)]
+      for (const overlay of found)
+        if (observe) overlaySizes.observe(overlay)
+        else overlaySizes.unobserve(overlay)
+      return found.length > 0
+    }
+    for (const overlay of document.querySelectorAll(OVERLAY)) overlaySizes.observe(overlay)
+    const mutations = new MutationObserver((records) => {
+      for (const record of records) {
+        if (record.type === "attributes") {
+          const target = record.target
+          // A popup kept mounted opens or closes by an attribute; an ancestor's may move the host.
+          if (
+            target instanceof Element &&
+            (target.closest(OVERLAY) !== null ||
+              (element.current && target.contains(element.current)))
+          )
+            schedule()
+          continue
+        }
+        let changed = false
+        for (const node of record.addedNodes) changed = watchOverlays(node, true) || changed
+        for (const node of record.removedNodes) changed = watchOverlays(node, false) || changed
+        if (changed) schedule()
+      }
+    })
+    mutations.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["hidden", "data-open", "data-closed", "style", "class"],
+    })
+    const hostSize = new ResizeObserver(schedule)
+    if (element.current !== null) hostSize.observe(element.current)
+    window.addEventListener("resize", schedule)
+    const SIGNALS = ["scroll", "transitionend", "animationend"] as const
+    for (const name of SIGNALS) document.addEventListener(name, schedule, true)
+
+    update()
     return () => {
       disposed = true
       cancelAnimationFrame(frame)
+      hostSize.disconnect()
+      overlaySizes.disconnect()
+      mutations.disconnect()
+      window.removeEventListener("resize", schedule)
+      for (const name of SIGNALS) document.removeEventListener(name, schedule, true)
       bridge.setBounds(key, null)
       setImage(null)
     }

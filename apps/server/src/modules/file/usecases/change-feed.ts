@@ -1,4 +1,4 @@
-import { FILE_LIST_LIMIT, type FolderChange } from "@ivin/contracts/file"
+import { FILE_LIST_LIMIT, type FileList, type FolderChange } from "@ivin/contracts/file"
 import { Context, Effect, Fiber, Layer, type Scope, Stream } from "effect"
 import { type ChangeListing, Git, type GitError } from "../../worktree/usecases/git.ts"
 import { isWithin } from "../../../shared/rules/folder-path.ts"
@@ -12,7 +12,7 @@ const BATCH_SIZE = 50_000
 
 interface Feed {
   batch: number
-  // Counts the batches after which the folder's file list may differ.
+  // Changes after each batch that may have changed the folder's file list; unique across feeds.
   files: number
 }
 
@@ -36,6 +36,8 @@ interface Listed {
   readonly fiber: Fiber.Fiber<ChangeListing | null, GitError>
 }
 
+const MAX_REMEMBERED = 64
+
 const knownFiles = (paths: ReadonlyArray<string>): KnownFiles => {
   const folders = new Set<string>()
   for (const path of paths) {
@@ -58,6 +60,14 @@ export class ChangeFeed extends Context.Service<
     // `Git.listFiles`, run again only after a batch that created or deleted a file or changed an
     // ignore file, and shared by every reader of the batch.
     readonly listFiles: (root: string) => Effect.Effect<ReadonlyArray<string> | null, GitError>
+    // The generation of the file list of `root`; null while no reader keeps its feed open.
+    readonly generationOf: (root: string) => Effect.Effect<number | null>
+    // `compute`'s list, run again only when `generation` differs from the one it last ran under for `key`.
+    readonly remember: <E, R>(
+      key: string,
+      generation: string | null,
+      compute: Effect.Effect<FileList, E, R>,
+    ) => Effect.Effect<FileList, E, R>
   }
 >()("ivin/server/ChangeFeed") {}
 
@@ -69,6 +79,8 @@ export const layerChangeFeed = Layer.effect(ChangeFeed)(
     const scope = yield* Effect.scope
     // Global, so a listing of a closed feed never matches a batch of the one opened after it.
     let lastBatch = 0
+    let lastFiles = 0
+    const remembered = new Map<string, { readonly generation: string; readonly list: FileList }>()
     const feedsByRoot = new Map<string, Feed>()
     const listings = new Map<string, Listed>()
     const fileListings = new Map<string, ListedFiles>()
@@ -92,7 +104,7 @@ export const layerChangeFeed = Layer.effect(ChangeFeed)(
           gitDir === null || isWithin(root, gitDir)
             ? Stream.empty
             : (yield* watchFolderAt(gitDir)).pipe(Stream.map((path) => `.git/${path}`))
-        const feed: Feed = { batch: ++lastBatch, files: 0 }
+        const feed: Feed = { batch: ++lastBatch, files: ++lastFiles }
         feedsByRoot.set(root, feed)
         const end = Effect.sync(() => {
           if (feedsByRoot.get(root) !== feed) return
@@ -149,7 +161,8 @@ export const layerChangeFeed = Layer.effect(ChangeFeed)(
             const paths = [...new Set(batch)]
             if (paths.some(isIgnoreFile)) ignoredFolders.clear()
             const kept = yield* withoutIgnored(paths.filter((path) => !isUnderGit(path)))
-            if (yield* changesFileList([...kept, ...paths.filter(isUnderGit)])) feed.files++
+            if (yield* changesFileList([...kept, ...paths.filter(isUnderGit)]))
+              feed.files = ++lastFiles
             return kept.length > 0 || paths.some(isGitStateChange)
               ? ([{ paths: kept }] satisfies FolderChange[])
               : []
@@ -192,11 +205,27 @@ export const layerChangeFeed = Layer.effect(ChangeFeed)(
           const { fiber } = listed
           return yield* Fiber.join(fiber).pipe(
             Effect.tapError(() =>
-              Effect.sync(
-                () => fileListings.get(root)?.fiber === fiber && fileListings.delete(root),
-              ),
+              Effect.sync(() => {
+                if (fileListings.get(root)?.fiber !== fiber) return
+                fileListings.delete(root)
+                // Changes are not counted without a listing, so a generation held across it is stale.
+                feed.files = ++lastFiles
+              }),
             ),
           )
+        }),
+      generationOf: (root) => Effect.sync(() => feedsByRoot.get(root)?.files ?? null),
+      remember: (key, generation, compute) =>
+        Effect.gen(function* () {
+          const hit = remembered.get(key)
+          if (generation !== null && hit?.generation === generation) return hit.list
+          const list = yield* compute
+          if (generation !== null) {
+            remembered.delete(key)
+            remembered.set(key, { generation, list })
+            if (remembered.size > MAX_REMEMBERED) remembered.delete(remembered.keys().next().value!)
+          }
+          return list
         }),
       listChanges: (root) =>
         Effect.gen(function* () {

@@ -51,3 +51,22 @@ test("items lists the items in order", async () => {
   await run(registry, list.upsert([row("b", 2), row("a", 1)]))
   expect(registry.get(list.items).map((r) => r.id)).toEqual(["a", "b"])
 })
+
+test("removeMany drops several items in one write and ignores unknown ids", async () => {
+  const registry = AtomRegistry.make()
+  const list = make()
+  registry.mount(list.ids)
+  await run(registry, list.upsert([row("a", 1), row("b", 2), row("c", 3), row("d", 4)]))
+  let writes = 0
+  registry.subscribe(list.ids, () => writes++)
+
+  await run(registry, list.removeMany(["b", "d", "missing"]))
+  expect(registry.get(list.ids)).toEqual(["a", "c"])
+  expect(registry.get(list.item("b"))).toBeUndefined()
+  expect(writes).toBe(1)
+
+  const ids = registry.get(list.ids)
+  await run(registry, list.removeMany(["b", "missing"]))
+  expect(registry.get(list.ids)).toBe(ids)
+  expect(writes).toBe(1)
+})

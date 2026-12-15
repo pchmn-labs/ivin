@@ -29,6 +29,7 @@ export const Settings = Schema.Struct({
   claude: RunDefaults,
   opencode: RunDefaults,
   updates: Schema.Struct({ automaticCheck: Schema.Boolean, beta: Schema.Boolean }),
+  webPages: Schema.Struct({ maxLoaded: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)) }),
 })
 export type Settings = typeof Settings.Type
 
@@ -43,6 +44,7 @@ export const defaultSettings: Settings = {
   claude: noRunDefaults,
   opencode: noRunDefaults,
   updates: { automaticCheck: true, beta: false },
+  webPages: { maxLoaded: 8 },
 }
 
 export const defaultSettingsFor = (version: string): Settings => ({
@@ -270,8 +272,17 @@ export const settingSections: ReadonlyArray<SettingSection> = [
   {
     key: "views",
     title: "Views",
-    description: "Where the file view, the diff and the task view open.",
-    settings: [],
+    description:
+      "Where the file view, the diff and the task view open, and how many web pages stay loaded.",
+    settings: [
+      {
+        path: "webPages.maxLoaded",
+        label: "Web pages kept loaded",
+        description:
+          "A web page stays loaded while its session or tab is open, so switching back finds it as it was. Past this many, the page shown least recently is put to sleep and loads again, at the address it was on, when you return to it.",
+        count: { min: 1, unit: "pages" },
+      },
+    ],
   },
   {
     key: "storage",

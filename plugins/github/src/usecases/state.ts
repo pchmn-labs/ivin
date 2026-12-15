@@ -27,6 +27,8 @@ export interface GithubState {
   readonly tokens: Map<string, Cached<string | null>>
   // By working folder; null: the folder has no GitHub repository.
   readonly repos: Map<string, Cached<RepoInfo | null>>
+  // By working folder: a lookup that failed is not run again for a few minutes.
+  readonly repoFailures: Map<string, Cached<unknown>>
   readonly watched: Map<string, Watch>
   readonly finished: Set<string>
   readonly sessionPushedAt: Map<string, number>
@@ -51,6 +53,7 @@ export const newState = (ctx: ServerContext): GithubState => ({
   projectAccounts: new Map(),
   tokens: new Map(),
   repos: new Map(),
+  repoFailures: new Map(),
   watched: new Map(),
   finished: new Set(),
   sessionPushedAt: new Map(),

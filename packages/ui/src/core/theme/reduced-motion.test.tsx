@@ -12,8 +12,8 @@ const reduceMotion = (on: boolean) =>
 
 afterEach(() => reduceMotion(false))
 
-const animation = (element: Element) => {
-  const style = getComputedStyle(element)
+const animation = (element: Element, pseudo?: string) => {
+  const style = getComputedStyle(element, pseudo)
   return { iterations: style.animationIterationCount, duration: style.animationDuration }
 }
 
@@ -40,7 +40,9 @@ test("under reduced motion, the spinners keep turning, and other animations stop
     animation(document.querySelector('[data-status="working"] .iv-session-mark__overlay')!),
   ).toEqual(turning)
   expect(
-    animation(document.querySelector('[data-status="in_background"] .iv-session-mark__overlay')!)
-      .iterations,
+    animation(
+      document.querySelector('[data-status="in_background"] .iv-session-mark__overlay')!,
+      "::after",
+    ).iterations,
   ).toBe("1")
 })

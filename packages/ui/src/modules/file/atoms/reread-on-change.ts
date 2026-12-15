@@ -1,4 +1,4 @@
-import { Effect, Stream } from "effect"
+import { Effect, Equal, Stream } from "effect"
 import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
 
 // Runs `read` once, then again after each batch of changes on disk in `folder`; with
@@ -28,6 +28,8 @@ export const rereadOnChange = <A, E>(
           // A read sees every change before it, so changes during one need a single read after it.
           Stream.buffer({ capacity: 1, strategy: "sliding" }),
           Stream.mapEffect(() => read(client)),
+          // A change that leaves the answer as it was would re-render every reader of it.
+          Stream.changesWith<A>(Equal.equals),
         )
       }),
     ),

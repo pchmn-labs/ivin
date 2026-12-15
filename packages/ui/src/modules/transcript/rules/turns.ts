@@ -123,6 +123,7 @@ export type Outcome = "answered" | "stopped" | "failed" | "silent"
 export interface TurnWork {
   readonly steps: ReadonlyArray<Step>
   readonly calls: number
+  readonly toolCalls: ReadonlyArray<ToolCallItem>
   readonly failed: number
   readonly startAt: number
   readonly endAt: number
@@ -171,6 +172,7 @@ export const turnWork = (
   return {
     steps: built,
     calls: calls.length,
+    toolCalls: calls,
     failed: built.reduce((sum, step) => sum + step.failed, 0),
     startAt: turn[0]?.at ?? 0,
     endAt: Math.max(0, ...turn.map((item) => item.at)),

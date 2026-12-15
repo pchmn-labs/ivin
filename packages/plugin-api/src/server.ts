@@ -100,6 +100,7 @@ export interface ServerContext {
     readonly get: (key: string) => Promise<Json | undefined>
     readonly onChange: (handler: (key: string, value: Json) => void) => void
   }
+  // Rejects with a message that starts with `Working folder not found:` when `cwd` does not exist.
   readonly exec: (
     program: string,
     args: ReadonlyArray<string>,

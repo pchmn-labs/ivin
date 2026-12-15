@@ -82,7 +82,9 @@ const readPrStatus = async (github: GithubState, url: string, pr: Watch) => {
   }
   let output: string
   try {
-    output = await gh(github, ["pr", "view", url, "--json", PR_VIEW_FIELDS], holders[0]!.session)
+    output = await gh(github, ["pr", "view", url, "--json", PR_VIEW_FIELDS], holders[0]!.session, {
+      named: true,
+    })
   } catch (error) {
     await markError(github, holders, url, error)
     return

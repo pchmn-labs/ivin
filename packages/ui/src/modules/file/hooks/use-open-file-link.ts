@@ -1,7 +1,7 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react"
 import { AsyncResult } from "effect/reactivity"
 import { useContext, useState } from "react"
-import { openSessionsAtom } from "../../session/atoms/open-sessions.ts"
+import { openSessionOf } from "../../session/atoms/open-sessions.ts"
 import { runOpenView } from "../../view/atoms/open-view.ts"
 import { openFileFailure } from "../../tab/rules/sub-view-failure.ts"
 import { runCommand } from "../../command/atoms/run-command.ts"
@@ -20,7 +20,7 @@ let lastRequest = 0
 
 // `linkOf` answers `none` for what opens no file, and before the session is known.
 export function useOpenFileLink(sessionId: string) {
-  const session = useAtomValue(openSessionsAtom).find((s) => s.id === sessionId)
+  const session = useAtomValue(openSessionOf(sessionId))
   const registry = useContext(RegistryContext)
   const homeFolder = AsyncResult.getOrElse(useAtomValue(getHomeFolderAtom), () => undefined)
   const [failure, setFailure] = useState<OpenFileLinkFailure | null>(null)

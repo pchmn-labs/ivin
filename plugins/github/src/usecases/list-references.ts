@@ -71,7 +71,7 @@ export const repositoriesOf = async (github: GithubState, args: Json) => {
     (await referencesSessions(github, args)).map(
       async (session): Promise<FolderRepository | null> => {
         try {
-          const repo = await repoOf(github, session)
+          const repo = await repoOf(github, session, { retry: true })
           return repo === null ? null : { session, repo: repo.nameWithOwner }
         } catch (error) {
           if (!(error instanceof GhError)) throw error

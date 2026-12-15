@@ -94,7 +94,16 @@ const setup = async (placement?: "page" | "window") => {
         }),
       })
       ctx.views.register("board", { component: Board, title: () => "Board" })
-      ctx.views.register("aside", { component: () => null })
+      ctx.views.register("aside", {
+        component: () => null,
+        title: ({ broken }) => (broken === true ? "Broken aside" : "Guarded aside"),
+        useLive: ({ params }) => {
+          if (params["broken"] === true) throw new Error("useLive failed")
+          return {
+            closing: { confirmation: { title: "Discard the aside?", confirmLabel: "Discard" } },
+          }
+        },
+      })
     }),
   }
   const server = makeFakeServer({
@@ -258,4 +267,25 @@ test("a page opened while a window view shows closes that view, so the page is i
 
   await expect.element(page.getByText("Note 2 in page")).toBeVisible()
   await expect.element(page.getByText("Note 1 in window")).not.toBeInTheDocument()
+})
+
+test("a view's useLive that throws leaves the window drawn, with its session still reachable", async () => {
+  const { context } = await setup()
+  vi.spyOn(console, "error").mockImplementation(() => {})
+  await context.views.open("s1", "notes/aside", { broken: true })
+  await expect
+    .element(page.getByText("ivin could not draw the window", { exact: false }))
+    .not.toBeInTheDocument()
+  await expect.element(page.getByRole("tab", { name: "Idle Fix the cart" })).toBeVisible()
+})
+
+test("a view's useLive that throws leaves the other views of its session their live", async () => {
+  const { context } = await setup()
+  vi.spyOn(console, "error").mockImplementation(() => {})
+  await context.views.open("s1", "notes/aside", { broken: true })
+  await context.views.open("s1", "notes/aside", { broken: false })
+
+  await page.getByRole("button", { name: "Close Guarded aside", includeHidden: true }).click()
+
+  await expect.element(page.getByRole("button", { name: "Discard" })).toBeVisible()
 })

@@ -310,17 +310,23 @@ const listChanges = (folder: string, given?: CommitRange) =>
       range = { from: found.base }
     } else if ((yield* orNull(git(folder, ["rev-parse", "--show-prefix"]))) === null) return null
     const sides = sidesOf(range)
-    const nameStatus = yield* git(folder, [...DIFF, "--name-status", "-z", ...sides, "--"])
-    const numstat = yield* git(folder, [...DIFF, "--numstat", "-z", ...sides, "--"])
-    const untracked =
-      range.to === undefined
-        ? (yield* streamPaths(
-            folder,
-            ["ls-files", "-z", "--others", "--exclude-standard"],
-            FILE_LIST_LIMIT,
-          )).join("\0")
-        : ""
-    return { range, changes: parseChanges(nameStatus, numstat, untracked) }
+    const [diff, untracked] = yield* Effect.all(
+      [
+        // Twice a lone diff's buffer: it carries what `--name-status` and `--numstat` each did.
+        runGit(folder, [...DIFF, "--raw", "--numstat", "-z", ...sides, "--"], {
+          maxBuffer: 32 << 20,
+        }).pipe(tooLongAsGitError),
+        range.to === undefined
+          ? streamPaths(
+              folder,
+              ["ls-files", "-z", "--others", "--exclude-standard"],
+              FILE_LIST_LIMIT,
+            ).pipe(Effect.map((paths) => paths.join("\0")))
+          : Effect.succeed(""),
+      ],
+      { concurrency: "unbounded" },
+    )
+    return { range, changes: parseChanges(diff, untracked) }
   })
 
 const changedPaths = (change: Change) =>
@@ -534,16 +540,20 @@ const methods: Untrusted = {
     ),
   listFiles: (folder) =>
     Effect.gen(function* () {
-      const deleted = new Set(
-        yield* streamPaths(folder, ["ls-files", "-z", "--deleted"], FILE_LIST_LIMIT),
+      const [deletedPaths, listed] = yield* Effect.all(
+        [
+          streamPaths(folder, ["ls-files", "-z", "--deduplicate", "--deleted"], FILE_LIST_LIMIT),
+          // Room for the deleted paths to drop out and one path past the limit to remain.
+          streamPaths(
+            folder,
+            ["ls-files", "-z", "--deduplicate", "--cached", "--others", "--exclude-standard"],
+            2 * FILE_LIST_LIMIT + 1,
+          ),
+        ],
+        { concurrency: "unbounded" },
       )
-      // One path past the limit, so the caller can tell the list is truncated.
-      return yield* streamPaths(
-        folder,
-        ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-        FILE_LIST_LIMIT + 1,
-        (path) => !deleted.has(path),
-      )
+      const deleted = new Set(deletedPaths)
+      return listed.filter((path) => !deleted.has(path)).slice(0, FILE_LIST_LIMIT + 1)
     }).pipe(Effect.catch(nullOutsideRepository)),
   grep,
   listChanges,

@@ -638,6 +638,7 @@ export const useKeepWebPage = (pageKey: string) => useHost().useKeepWebPage(page
 export { formatToolInput } from "./format-tool-input.ts"
 export { statusLabel } from "./status-label.ts"
 export { useFileList } from "./use-file-list.ts"
+export { useNow } from "./use-now.ts"
 export { useOutsideFolder } from "./use-outside-folder.ts"
 export {
   indexFiles,

@@ -308,6 +308,83 @@ test(
   },
 )
 
+const editedFile = (turn: number, edit: number, version: "old_string" | "new_string") =>
+  Array.from({ length: 60 }, (_, line) =>
+    version === "new_string" && line % 7 === edit
+      ? `  changed(${turn}, ${line})`
+      : `  unchanged(${turn}, ${line})`,
+  ).join("\n")
+
+// Eight items a turn, as `transcript`, but its tool calls edit files, so each turn's end lists changes.
+const editingTranscript = (turns: number) => {
+  const items: TranscriptItem[] = []
+  for (let turn = 0; turn < turns; turn++) {
+    items.push({
+      ...itemFields(`u${turn}`, items.length),
+      type: "message",
+      role: "user",
+      text: `Question ${turn}: change these files`,
+      images: [],
+      steer: false,
+    })
+    for (let edit = 0; edit < 6; edit++) {
+      items.push({
+        ...itemFields(`c${turn}-${edit}`, items.length),
+        type: "tool_call",
+        toolCallId: `c${turn}-${edit}`,
+        name: "Edit",
+        kind: "edit",
+        input: {
+          file_path: `/repo/src/turn-${turn}-file-${edit}.ts`,
+          old_string: editedFile(turn, edit, "old_string"),
+          new_string: editedFile(turn, edit, "new_string"),
+        },
+        status: "done",
+        output: "The file has been updated.",
+      })
+    }
+    items.push({
+      ...itemFields(`a${turn}`, items.length),
+      type: "message",
+      role: "assistant",
+      text: `Done with turn ${turn}.`,
+      images: [],
+      steer: false,
+    })
+  }
+  return items
+}
+
+test(
+  "an item arriving in a transcript of 100 turns with edits shows within a frame budget",
+  { timeout: 120_000 },
+  async ({ annotate }) => {
+    const items = editingTranscript(TURNS)
+    const server = await mount(items)
+    await expect.element(page.getByText(`Done with turn ${TURNS - 1}.`)).toBeVisible()
+    await wait150ms()
+
+    const start = performance.now()
+    server.pushItem({
+      ...itemFields("u-new", items.length),
+      type: "message",
+      role: "user",
+      text: "One more question",
+      images: [],
+      steer: false,
+    })
+    await vi.waitFor(
+      () => expect(page.getByText("One more question", { exact: true }).query()).not.toBeNull(),
+      { timeout: 10_000, interval: 0 },
+    )
+    await nextFrame()
+    const elapsed = performance.now() - start
+
+    await annotate(`an item arriving: ${elapsed.toFixed(0)} ms`)
+    expect(elapsed, `an item took ${elapsed.toFixed(0)} ms to show`).toBeLessThan(1_000)
+  },
+)
+
 const topInView = (text: string) =>
   page.getByText(text, { exact: true }).element().getBoundingClientRect().top -
   scroller().getBoundingClientRect().top

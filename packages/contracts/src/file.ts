@@ -40,6 +40,18 @@ export const FileList = Schema.Struct({
 })
 export type FileList = typeof FileList.Type
 
+// `generation`: what the caller sends back with the next `file.listFiles`; absent when the server
+// cannot tell later whether the files changed.
+export const FileListed = Schema.Struct({
+  _tag: Schema.Literal("listed"),
+  ...FileList.fields,
+  generation: Schema.optionalKey(Schema.String),
+})
+export type FileListed = typeof FileListed.Type
+
+export const FileListUnchanged = Schema.Struct({ _tag: Schema.Literal("unchanged") })
+export type FileListUnchanged = typeof FileListUnchanged.Type
+
 // No paths: only git's own state changed, such as after a commit.
 export const FolderChange = Schema.Struct({ paths: Schema.Array(Schema.String) })
 export type FolderChange = typeof FolderChange.Type
@@ -348,10 +360,15 @@ export const FileRpcs = RpcGroup.make(
     success: FileContent,
     error: Schema.Union([SessionNotFound, FileNotRead]),
   }),
-  // The working folder's files that git does not ignore, as paths in the form of `file.listFolder`.
+  // The working folder's files that git does not ignore, as paths in the form of `file.listFolder`;
+  // "unchanged" when `generation` is the one of the list the caller holds and no file was created or deleted since.
   Rpc.make("file.listFiles", {
-    payload: { folder: Schema.optionalKey(Schema.String), sessionId: Schema.String },
-    success: FileList,
+    payload: {
+      folder: Schema.optionalKey(Schema.String),
+      sessionId: Schema.String,
+      generation: Schema.optionalKey(Schema.String),
+    },
+    success: Schema.Union([FileListed, FileListUnchanged]),
     error: Schema.Union([FolderNotBrowsable, SessionNotFound, WorkingFolderDeleted, GitFailed]),
   }),
   // The `paths` that name a file or folder of the working folder on disk, git-ignored or not, with

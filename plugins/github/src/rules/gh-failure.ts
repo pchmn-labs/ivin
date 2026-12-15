@@ -1,5 +1,6 @@
 export type GhFailureKind =
   | "missing"
+  | "no-folder"
   | "not-logged-in"
   | "rate-limit"
   | "network"
@@ -26,6 +27,8 @@ export const classifyGhFailure = (
 ): GhFailure => {
   if ("rejected" in failure) {
     const detail = firstLine(failure.rejected)
+    if (failure.rejected.startsWith("Working folder not found:"))
+      return { kind: "no-folder", detail }
     if (/ENOENT/.test(failure.rejected)) return { kind: "missing", detail }
     if (/timed? ?out|timeout/i.test(failure.rejected)) return { kind: "network", detail }
     return { kind: "other", detail }
@@ -54,6 +57,8 @@ export const failureMessage = (failure: GhFailure): string => {
   switch (failure.kind) {
     case "missing":
       return "gh is not installed, or not on the PATH ivin reads, so the pull request's status cannot be read."
+    case "no-folder":
+      return "The session's working folder no longer exists, so the pull request's status cannot be read."
     case "not-logged-in":
       return "gh is not logged in. Run gh auth login."
     case "rate-limit":
@@ -75,6 +80,8 @@ export const referencesFailure = (failure: GhFailure): string => {
   switch (failure.kind) {
     case "missing":
       return "gh is not installed, or not on the PATH ivin reads, so issues and pull requests cannot be listed."
+    case "no-folder":
+      return "The session's working folder no longer exists, so issues and pull requests cannot be listed."
     case "not-logged-in":
       return "gh is not logged in. Run gh auth login."
     case "rate-limit":

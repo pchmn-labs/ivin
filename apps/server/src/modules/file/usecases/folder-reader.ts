@@ -9,6 +9,12 @@ export interface FolderName {
   readonly kind: "folder" | "file"
 }
 
+export interface WalkedFiles {
+  readonly files: ReadonlyArray<string>
+  // False when a folder below the root could not be read.
+  readonly complete: boolean
+}
+
 export class FolderReader extends Context.Service<
   FolderReader,
   {
@@ -22,6 +28,6 @@ export class FolderReader extends Context.Service<
     readonly walkFiles: (
       folder: string,
       limit: number,
-    ) => Effect.Effect<ReadonlyArray<string>, FolderUnreadable>
+    ) => Effect.Effect<WalkedFiles, FolderUnreadable>
   }
 >()("ivin/server/FolderReader") {}

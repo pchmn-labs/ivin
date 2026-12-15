@@ -9,30 +9,35 @@ const statusOf = (letter: string): ChangeStatus => {
 
 const countOf = (field: string) => (field === "-" ? null : Number(field))
 
-// From `git diff -z -M` with `--name-status` and with `--numstat`, and `git ls-files --others -z`.
-export const parseChanges = (
-  nameStatus: string,
-  numstat: string,
-  untracked: string,
-): ReadonlyArray<Change> => {
+// From `git diff -z -M --raw --numstat`, which prints its raw records then its numstat ones, and
+// `git ls-files --others -z`.
+export const parseChanges = (diff: string, untracked: string): ReadonlyArray<Change> => {
   const counts = new Map<string, { added: number | null; deleted: number | null }>()
-  const stats = numstat.split("\0")
-  for (let index = 0; index < stats.length; index++) {
-    const [added = "", deleted = "", path = ""] = (stats[index] as string).split("\t")
-    if (added === "") continue
+  const entries: { letter: string; previousPath: string | null; path: string }[] = []
+  const fields = diff.split("\0")
+  for (let index = 0; index < fields.length; index++) {
+    const field = fields[index] as string
+    if (field === "") continue
+    if (field.startsWith(":")) {
+      const letter = field.slice(field.lastIndexOf(" ") + 1).charAt(0)
+      const previousPath = letter === "R" || letter === "C" ? (fields[++index] as string) : null
+      entries.push({ letter, previousPath, path: fields[++index] as string })
+      continue
+    }
+    const first = field.indexOf("\t")
+    const second = field.indexOf("\t", first + 1)
+    const path = field.slice(second + 1)
     // A rename leaves the path empty and carries its old and new paths as the next fields.
-    const key = path === "" ? (stats[(index += 2)] ?? "") : path
-    counts.set(key, { added: countOf(added), deleted: countOf(deleted) })
+    const key = path === "" ? (fields[(index += 2)] ?? "") : path
+    counts.set(key, {
+      added: countOf(field.slice(0, first)),
+      deleted: countOf(field.slice(first + 1, second)),
+    })
   }
 
   const changes: Change[] = []
-  const fields = nameStatus.split("\0")
-  for (let index = 0; index + 1 < fields.length; index++) {
-    const letter = (fields[index] as string).charAt(0)
-    if (letter === "") continue
+  for (const { letter, previousPath, path } of entries) {
     const status = statusOf(letter)
-    const previousPath = status === "renamed" || letter === "C" ? (fields[++index] as string) : null
-    const path = fields[++index] as string
     const { added = null, deleted = null } = counts.get(path) ?? {}
     changes.push({
       path,

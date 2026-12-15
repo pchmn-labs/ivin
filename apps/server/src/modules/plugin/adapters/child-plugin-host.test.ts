@@ -295,6 +295,21 @@ test("a process a server half started with ctx.exec is killed when the plugin is
   expect(lines).toEqual(["exited null"])
 })
 
+test("ctx.exec in a folder that does not exist says so, not that the program is missing", async () => {
+  const lines = await withActivated(
+    "nofolder",
+    `export const activate = (ctx) => {
+  ctx.exec("ls", [], { cwd: "/nonexistent/ivin-folder" }).catch((error) => console.log(error.message))
+}`,
+    (_host, lines) =>
+      Effect.gen(function* () {
+        yield* until(Effect.sync(() => lines.length > 0))
+        return lines
+      }),
+  )
+  expect(lines).toEqual(["Working folder not found: /nonexistent/ivin-folder"])
+})
+
 test("an interval a server half set with ctx.setInterval stops when the plugin is deactivated", async () => {
   const afterDeactivate = await withActivated(
     "ticks",

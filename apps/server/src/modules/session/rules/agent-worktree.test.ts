@@ -5,6 +5,7 @@ import {
   folderAfterTool,
   folderMovedTo,
   needsWorktreeList,
+  canMoveFolder,
 } from "./agent-worktree.ts"
 
 const checkout = "/repo"
@@ -73,6 +74,14 @@ test("git's worktree list is read after a shell command or a folder switch only"
   expect(needsWorktreeList(shell("ls"))).toBe(true)
   expect(needsWorktreeList({ type: "folder_switch", path: switched })).toBe(true)
   expect(needsWorktreeList({ type: "other", text: "{}" })).toBe(false)
+})
+
+test("a tool call that is no shell command or folder switch reads no store and no worktree list until the run made a worktree", () => {
+  const read: ToolActivity = { type: "other", text: "{}" }
+  expect(canMoveFolder(read, { created: 0, adopted: 0 })).toBe(false)
+  expect(canMoveFolder(read, { created: 1, adopted: 0 })).toBe(true)
+  expect(canMoveFolder(read, { created: 0, adopted: 1 })).toBe(true)
+  expect(canMoveFolder(shell("ls"), { created: 0, adopted: 0 })).toBe(true)
 })
 
 describe("folderMovedTo", () => {

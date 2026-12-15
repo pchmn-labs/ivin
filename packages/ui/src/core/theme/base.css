@@ -140,7 +140,8 @@ kbd {
   background-clip: text;
   /* Above the tone a Text sets, and the colour a row's hover gives it. */
   color: transparent !important;
-  animation: iv-shimmer var(--iv-duration-shimmer) linear infinite;
+  /* Stepped: each paint repaints the text, so ~17 a second instead of 60. */
+  animation: iv-shimmer var(--iv-duration-shimmer) steps(30) infinite;
 }
 
 /* A descendant with its own colour would cover the sweep. */
@@ -155,6 +156,11 @@ kbd {
   to {
     background-position: 0% 0;
   }
+}
+
+/* Stopped so a hidden window does not repaint; it restarts when shown, so synced pulses stay in phase. */
+:root[data-window-hidden] .iv-shimmer {
+  animation: none;
 }
 
 /* Run on a scroll timeline, which is inactive while the text fits, so only cut text fades. */

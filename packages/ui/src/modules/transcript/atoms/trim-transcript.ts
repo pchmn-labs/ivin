@@ -10,10 +10,9 @@ export const trimTranscriptAtom = serverRuntime.fn<string>()(
     const items = get.registry.get(list.items)
     const lastDropped = items.filter((item) => !isSubagentStep(item)).at(-PAGE_SIZE - 1)
     if (lastDropped === undefined) return
-    for (const item of items) {
-      if (item.position > lastDropped.position) break
-      yield* list.remove(item.id)
-    }
+    yield* list.removeMany(
+      items.filter((item) => item.position <= lastDropped.position).map((item) => item.id),
+    )
     yield* Atom.update(paging, (w) => ({ ...w, hasBefore: true }))
   }),
 )

@@ -53,22 +53,39 @@
 /* A dot that breathes: the agent rests on tasks, and no turn runs. */
 .iv-session-mark[data-status="in_background"] .iv-session-mark__overlay {
   background: var(--iv-text-muted);
+}
+
+/* Scale and opacity animate on the compositor, unlike a growing box-shadow. */
+.iv-session-mark[data-status="in_background"] .iv-session-mark__overlay::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--iv-text-muted);
   animation: iv-background-pulse var(--iv-duration-pulse) ease-out infinite;
+}
+
+:root[data-window-hidden]
+  .iv-session-mark[data-status="in_background"]
+  .iv-session-mark__overlay::after {
+  animation: none;
 }
 
 @keyframes iv-background-pulse {
   from {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--iv-text-muted) 45%, transparent);
+    opacity: 0.45;
+    transform: scale(1);
   }
 
   70%,
   to {
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--iv-text-muted) 0%, transparent);
+    opacity: 0;
+    transform: scale(calc(15 / 7));
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .iv-session-mark[data-status="in_background"] .iv-session-mark__overlay {
+  .iv-session-mark[data-status="in_background"] .iv-session-mark__overlay::after {
     animation: none;
   }
 }

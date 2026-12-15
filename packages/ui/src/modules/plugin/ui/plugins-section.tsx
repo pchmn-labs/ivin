@@ -9,7 +9,7 @@ import { ErrorMessage } from "../../../core/components/error-message/error-messa
 import { LoadingRows } from "../../../core/components/loading-rows/loading-rows.tsx"
 import { Switch } from "../../../core/components/switch/switch.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
-import { useNow } from "../../../shared/use-now.ts"
+import { useNow } from "@ivin/plugin-api/ui"
 import { relativeTime } from "../../session/rules/relative-time.ts"
 import { markChangesSeenOf } from "../atoms/mark-changes-seen.ts"
 import { projectPluginsAtom } from "../atoms/project-plugins.ts"
@@ -71,7 +71,7 @@ export function WaitingPlugin({ project, plugin }: { project: string; plugin: Pr
 }
 
 function RecentChange({ change }: { change: ProjectPluginChange }) {
-  const now = useNow()
+  const now = useNow(30_000)
   const elapsed = relativeTime(change.at, now)
   return (
     <li>

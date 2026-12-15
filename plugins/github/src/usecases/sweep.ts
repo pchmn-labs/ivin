@@ -12,7 +12,9 @@ const ISSUE_EVERY = 10 * 60_000
 const sweep = async (github: GithubState) => {
   const { ctx } = github
   for (const session of await ctx.sessions.list()) {
-    await lookUpBranchPr(github, session).catch((error) => report("branch lookup", error))
+    // Its branch and citations need its folder; the pull requests it holds do not.
+    if (!session.workingFolderDeleted)
+      await lookUpBranchPr(github, session).catch((error) => report("branch lookup", error))
     const links = await ctx.annotations.listAll(sessionTarget(session.id), "pr")
     for (const link of links) {
       const url = prUrlOf(link)
@@ -23,7 +25,8 @@ const sweep = async (github: GithubState) => {
       if (over) github.finished.add(url)
       else watchPr(github, url)
     }
-    await resolveCitations(github, session).catch((error) => report("citations", error))
+    if (!session.workingFolderDeleted)
+      await resolveCitations(github, session).catch((error) => report("citations", error))
   }
   await refreshIssues(github, await openIssueUrls(github, await ctx.sessions.list()), ISSUE_EVERY)
 }

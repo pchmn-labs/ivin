@@ -13,6 +13,9 @@ export interface EntityWriter<A> {
     options?: { readonly keepExisting?: boolean },
   ) => Effect.Effect<void, never, AtomRegistry.AtomRegistry>
   readonly remove: (id: string) => Effect.Effect<void, never, AtomRegistry.AtomRegistry>
+  readonly removeMany: (
+    ids: ReadonlyArray<string>,
+  ) => Effect.Effect<void, never, AtomRegistry.AtomRegistry>
   readonly get: (id: string) => Effect.Effect<A | undefined, never, AtomRegistry.AtomRegistry>
 }
 
@@ -75,16 +78,20 @@ export const makeEntityList = <A, R = never, E = never, ER = never>(options: {
     return changed ? { ids: reordered ? ids : current.ids, byId } : current
   }
 
+  const removeFrom = (ids: ReadonlyArray<string>) =>
+    Atom.update(state, (s) => {
+      const gone = new Set(ids.filter((id) => s.byId.has(id)))
+      if (gone.size === 0) return s
+      const byId = new Map(s.byId)
+      for (const id of gone) byId.delete(id)
+      return { ids: s.ids.filter((x) => !gone.has(x)), byId }
+    })
+
   const writer: EntityWriter<A> = {
     upsert: (items, upsertOptions) =>
       Atom.update(state, (s) => apply(s, items, upsertOptions?.keepExisting ?? false)),
-    remove: (id) =>
-      Atom.update(state, (s) => {
-        if (!s.byId.has(id)) return s
-        const byId = new Map(s.byId)
-        byId.delete(id)
-        return { ids: s.ids.filter((x) => x !== id), byId }
-      }),
+    remove: (id) => removeFrom([id]),
+    removeMany: (ids) => removeFrom(ids),
     get: (id) =>
       Effect.gen(function* () {
         const registry = yield* AtomRegistry.AtomRegistry

@@ -72,19 +72,27 @@ export const makeWatcherFeed = <Key, Change>(options: {
       ).pipe(
         Effect.map((watcher) =>
           Stream.fromQueue(watcher.queue).pipe(
-            Stream.flatMap((entry) =>
-              entry === Overflowed
-                ? Stream.unwrap(
-                    Effect.gen(function* () {
-                      // Reset first: what is published while `current` reads arrives twice, never lost.
-                      const removed = watcher.removed
-                      watcher.removed = []
-                      watcher.overflowed = false
-                      return Stream.fromIterable([...removed, ...(yield* current)])
-                    }),
-                  )
-                : Stream.succeed(entry),
+            // Chunk by chunk, so the RPC sends one message per burst of changes, not one per change.
+            Stream.mapArrayEffect((entries) =>
+              Effect.gen(function* () {
+                let changes: Change[] = []
+                for (const entry of entries) {
+                  if (entry !== Overflowed) {
+                    changes.push(entry)
+                    continue
+                  }
+                  // Reset first: what is published while `current` reads arrives twice, never lost.
+                  const removed = watcher.removed
+                  watcher.removed = []
+                  watcher.overflowed = false
+                  // Not `push(...)`: a large recovery passes the engine's argument limit.
+                  changes = changes.concat(removed, yield* current)
+                }
+                return [changes] as const
+              }),
             ),
+            Stream.filter((changes) => changes.length > 0),
+            Stream.flattenIterable,
           ),
         ),
       ),

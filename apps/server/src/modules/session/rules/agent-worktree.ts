@@ -3,6 +3,12 @@ import type { ToolActivity } from "@ivin/harness"
 // A shell command can create a worktree, through git or a script that wraps it.
 export const needsWorktreeList = (activity: ToolActivity) => activity.type !== "other"
 
+// Any other tool call moves the session only through a worktree created or adopted earlier in the run.
+export const canMoveFolder = (
+  activity: ToolActivity,
+  run: { readonly created: number; readonly adopted: number },
+) => needsWorktreeList(activity) || run.created > 0 || run.adopted > 0
+
 const PATH_CHAR = /[\w.\-~]/
 const CREATION = /git\s+(?:-C\s+\S+\s+)?worktree\s+add\b[^;&|\n]*/g
 

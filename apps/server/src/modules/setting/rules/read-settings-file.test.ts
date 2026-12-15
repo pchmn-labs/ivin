@@ -28,6 +28,7 @@ test("a setting in the file replaces its default, and one left out falls back to
       claude: defaultSettings.claude,
       opencode: defaultSettings.opencode,
       updates: { automaticCheck: true, beta: false },
+      webPages: { maxLoaded: 8 },
     },
     problem: null,
   }
@@ -41,6 +42,7 @@ test("a setting in the file replaces its default, and one left out falls back to
     "transcript": { "stepLine": "always", "messageActions": "inline" },
     "agents": { "stopWhenIdleMinutes": 0, "promptSuggestions": false, "defaultHarness": "opencode" },
     "opencode": { "model": "anthropic/sonnet", "effort": "" },
+    "webPages": { "maxLoaded": 3 },
     "editor": { "fontSize": 13 },
   }`
   expect(readWithDefaults(off, text)).toEqual({
@@ -55,6 +57,7 @@ test("a setting in the file replaces its default, and one left out falls back to
       claude: defaultSettings.claude,
       opencode: { model: "anthropic/sonnet", effort: null, permissionMode: null },
       updates: { automaticCheck: true, beta: false },
+      webPages: { maxLoaded: 3 },
     },
     problem: null,
   })
@@ -100,6 +103,12 @@ test("an invalid file keeps the previous settings and names its problem", () => 
         `{ "agents": { "stopWhenIdleMinutes": ${JSON.stringify(minutes)} } }`,
       ).problem,
     ).toEqual({ reason: "invalidSetting", setting: "agents.stopWhenIdleMinutes" })
+  }
+  for (const pages of [0, 2.5, "8"]) {
+    expect(
+      readWithDefaults(previous, `{ "webPages": { "maxLoaded": ${JSON.stringify(pages)} } }`)
+        .problem,
+    ).toEqual({ reason: "invalidSetting", setting: "webPages.maxLoaded" })
   }
 })
 

@@ -1,5 +1,5 @@
 import { Effect } from "effect"
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, expect, test } from "vitest"
@@ -25,5 +25,16 @@ test("walking stops once it has found more files than the limit", async () => {
   mkdirSync(join(folder, "nested"))
   for (const name of ["a", "b", "c", "d", "nested/e"]) writeFileSync(join(folder, name), "")
 
-  expect(await walk(3)).toHaveLength(4)
+  expect((await walk(3)).files).toHaveLength(4)
+})
+
+test("a folder below the root that cannot be read leaves the walk incomplete, with the files it found", async () => {
+  mkdirSync(join(folder, "locked"))
+  writeFileSync(join(folder, "a"), "")
+  chmodSync(join(folder, "locked"), 0o000)
+  try {
+    expect(await walk(10)).toEqual({ files: ["a"], complete: false })
+  } finally {
+    chmodSync(join(folder, "locked"), 0o755)
+  }
 })

@@ -107,6 +107,7 @@ test("a view's placement setting shows in Views and leaves its plugin no entry",
   })
   const sections = settingsPageSections([placement], [])
   expect(sections.find(({ key }) => key === "views")?.settings.map((s) => s.path)).toEqual([
+    "webPages.maxLoaded",
     "files.file.placement",
   ])
   expect(keys(sections, "plugins")).toEqual(["installed", "trust"])
