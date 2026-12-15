@@ -35,8 +35,11 @@ function ProjectImage({
   )
 }
 
-// The first character as typed, so a name starting with an emoji or a combined glyph stays whole.
-const firstLetter = (name: string) => Array.from(name)[0]?.toLocaleUpperCase() ?? "?"
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" })
+
+// A whole grapheme, so a name starting with a joined emoji or a combining accent stays whole.
+const firstLetter = (name: string) =>
+  graphemes.segment(name)[Symbol.iterator]().next().value?.segment.toLocaleUpperCase() ?? "?"
 
 export function ProjectLetter({ project, size }: { project: MarkProject; size: ProjectMarkSize }) {
   return (
