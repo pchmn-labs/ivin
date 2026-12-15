@@ -1,5 +1,5 @@
 import { ProjectIconFolder } from "../modules/project/usecases/project-icon-files.ts"
-import { layerScripted } from "@ivin/harness"
+import { layerHarnesses, layerScripted } from "@ivin/harness"
 import { Effect, Layer, Stream } from "effect"
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -50,7 +50,7 @@ test("closing a port ends the streams it opened", async () => {
               Layer.succeed(WorkingFolderRoot)({
                 path: mkdtempSync(join(tmpdir(), "ivin-worktrees-")),
               }),
-              layerScripted([]),
+              layerHarnesses([layerScripted([])]),
               layerKeybindings,
               layerSettingsFileOf([]),
             ),
@@ -119,7 +119,7 @@ test("a handler that dies fails only its own request, and the connection's other
               Layer.succeed(WorkingFolderRoot)({
                 path: mkdtempSync(join(tmpdir(), "ivin-worktrees-")),
               }),
-              layerScripted([]),
+              layerHarnesses([layerScripted([])]),
               layerKeybindings,
               layerBrokenSettings,
             ),

@@ -118,6 +118,7 @@ export interface ServerContext {
     readonly beforeSpawn: (
       handler: (spawn: {
         readonly sessionId: string
+        readonly harness: Session["harness"]
       }) => SpawnPatch | Promise<SpawnPatch | void> | void,
     ) => void
   }

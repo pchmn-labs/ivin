@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import type { AnnotationTarget } from "@ivin/contracts/annotation"
-import { layerScripted } from "@ivin/harness"
+import { layerHarnesses, layerScripted } from "@ivin/harness"
 import { Effect, Layer, Stream } from "effect"
 import { expect, test } from "vitest"
 import { AnnotationFeed } from "../modules/annotation/usecases/annotation-feed.ts"
@@ -40,8 +40,8 @@ const withServices = <A>(use: (db: DatabaseSync) => Effect.Effect<A, unknown, un
   trustEveryFolder(db)
   db.prepare(
     `INSERT INTO sessions (id, project_path, working_folder, title, harness, model, effort,
-       permission_mode, run_options_at, status, status_changed_at, created_at, last_activity_at)
-     VALUES ('s1', '/p', '/p', 't', 'scripted', 'm', 'e', 'p', 1, 'idle', 1, 1, 1)`,
+       permission_mode, status, status_changed_at, created_at, last_activity_at)
+     VALUES ('s1', '/p', '/p', 't', 'scripted', 'm', 'e', 'p', 'idle', 1, 1, 1)`,
   ).run()
   return Effect.runPromise(
     Effect.suspend(() => use(db)).pipe(
@@ -65,7 +65,7 @@ const withServices = <A>(use: (db: DatabaseSync) => Effect.Effect<A, unknown, un
             }),
           ),
           Layer.provide(layerSettingsFileOf([])),
-          Layer.provideMerge(layerScripted([])),
+          Layer.provideMerge(layerHarnesses([layerScripted([])])),
         ),
       ),
       Effect.scoped,

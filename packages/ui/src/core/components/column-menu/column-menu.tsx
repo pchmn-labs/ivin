@@ -4,6 +4,7 @@ import { LazyPopup } from "../lazy-popup/lazy-popup.tsx"
 export interface ColumnMenuItem {
   readonly value: string
   readonly label: string
+  readonly icon?: ReactNode
   readonly description?: string | null
   readonly checked: boolean
   readonly disabled?: boolean
@@ -19,7 +20,12 @@ export interface ColumnMenuColumn {
   readonly key: string
   readonly label: string
   readonly sections: ReadonlyArray<ColumnMenuSection>
-  readonly wide?: boolean
+  // Typing in the menu goes to this field; the caller narrows `sections` to what matches.
+  readonly search?: {
+    readonly label: string
+    readonly value: string
+    readonly onChange: (value: string) => void
+  }
   readonly note?: string
 }
 

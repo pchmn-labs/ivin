@@ -413,6 +413,11 @@ export const migrations: readonly Migration[] = [
     version: 37,
     sql: "CREATE INDEX user_messages_by_session ON transcript_events (session_id, at) WHERE type = 'user_message'",
   },
+  {
+    version: 38,
+    sql: `CREATE TABLE project_defaults (path TEXT PRIMARY KEY, defaults TEXT NOT NULL);
+    ALTER TABLE sessions DROP COLUMN run_options_at`,
+  },
 ]
 
 const inTransaction = <A, E>(db: DatabaseSync, body: Effect.Effect<A, E>) =>

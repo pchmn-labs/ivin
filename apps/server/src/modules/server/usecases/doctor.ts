@@ -1,6 +1,6 @@
 import type { Diagnosis } from "@ivin/contracts/server"
 import { defaultSettings } from "@ivin/contracts/setting"
-import { HarnessProvider } from "@ivin/harness"
+import { Harnesses } from "@ivin/harness"
 import { Effect, Option, Stream } from "effect"
 import { readKeybindingsFile } from "../../keybinding/rules/read-keybindings-file.ts"
 import { KeybindingsFile } from "../../keybinding/usecases/keybindings-file.ts"
@@ -16,10 +16,16 @@ export const doctor = Effect.gen(function* () {
   const { version } = yield* ServerInfo
   const settingsFile = yield* SettingsFile
   const keybindingsFile = yield* KeybindingsFile
-  const harness = yield* HarnessProvider
+  const { providers } = yield* Harnesses
   const skills = yield* SkillInstallation
-  const [settingsText, keybindingsText, program] = yield* Effect.all(
-    [currentText(settingsFile.contents), currentText(keybindingsFile.contents), harness.program],
+  const [settingsText, keybindingsText, harnesses] = yield* Effect.all(
+    [
+      currentText(settingsFile.contents),
+      currentText(keybindingsFile.contents),
+      Effect.forEach(providers, (provider) =>
+        Effect.map(provider.program, (program) => ({ id: provider.id, program })),
+      ),
+    ],
     { concurrency: "unbounded" },
   )
   const diagnosis: Diagnosis = {
@@ -36,7 +42,7 @@ export const doctor = Effect.gen(function* () {
       path: keybindingsFile.path,
       problem: readKeybindingsFile({ keybindings: [], problem: null }, keybindingsText).problem,
     },
-    harness: { id: harness.id, program },
+    harnesses,
     skills,
   }
   return diagnosis

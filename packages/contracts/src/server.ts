@@ -10,9 +10,6 @@ export type ServerVersion = typeof ServerVersion.Type
 export const HomeFolder = Schema.Struct({ path: Schema.String })
 export type HomeFolder = typeof HomeFolder.Type
 
-export const HarnessInfo = Schema.Struct({ id: Harness, runOptions: HarnessRunOptions })
-export type HarnessInfo = typeof HarnessInfo.Type
-
 export const HarnessProgram = Schema.Struct({
   name: Schema.String,
   // Null when the program is not on the PATH the server spawns agents with.
@@ -29,6 +26,10 @@ export const HarnessCheck = Schema.Struct({
 })
 export type HarnessCheck = typeof HarnessCheck.Type
 
+// `default`: the harness a new session takes in no project with its own default.
+export const Harnesses = Schema.Struct({ harnesses: Schema.Array(HarnessCheck), default: Harness })
+export type Harnesses = typeof Harnesses.Type
+
 export const SkillInstall = Schema.Struct({
   name: Schema.String,
   path: Schema.String,
@@ -43,18 +44,24 @@ export const Diagnosis = Schema.Struct({
     path: Schema.String,
     problem: Schema.NullOr(KeybindingsFileProblem),
   }),
-  harness: HarnessCheck,
-  // Empty for a harness that takes no skills.
+  harnesses: Schema.Array(HarnessCheck),
+  // Empty when no harness takes skills.
   skills: Schema.Array(SkillInstall),
 })
 export type Diagnosis = typeof Diagnosis.Type
 
 export const ServerRpcs = RpcGroup.make(
   Rpc.make("server.getVersion", { success: ServerVersion }),
-  // The harness the server runs, which every session it creates runs on.
-  Rpc.make("server.getHarness", { success: HarnessInfo }),
+  // Every harness the server runs, installed or not, each looked up on the PATH again.
+  Rpc.make("server.listHarnesses", { success: Harnesses }),
+  // Apart from the list, so a slow harness does not hold up the others' menus. Null when the
+  // harness is not installed or not run by this server.
+  Rpc.make("server.getRunOptions", {
+    payload: { harness: Harness },
+    success: Schema.NullOr(HarnessRunOptions),
+  }),
   Rpc.make("server.doctor", { success: Diagnosis }),
-  // Looks the harness's program up on the PATH again at each call.
+  // The default harness, or else the first one installed; looked up on the PATH again at each call.
   Rpc.make("server.checkHarness", { success: HarnessCheck }),
   // The folder `~` stands for in a path the agent writes.
   Rpc.make("server.getHomeFolder", { success: HomeFolder }),

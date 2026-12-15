@@ -25,6 +25,8 @@ const takes = (path: string) => {
   if (typeof value === "boolean") return "true or false"
   if (typeof value === "number") return "a number"
   if (typeof value === "string") return "a string"
+  // Only a string setting defaults to null.
+  if (value === null) return "a string, or null"
   return "an object of settings"
 }
 

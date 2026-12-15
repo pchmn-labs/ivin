@@ -25,7 +25,7 @@ The palette is green-tinted neutrals, one yew-green accent (`--iv-accent`), an a
 - **Raised ground** (`--iv-bg-raised`) is for controls, the composer, sheets, menus, tooltips and dialogs. A Markdown table body, the "Changed N files" card and the `/usage` card take half of it, because a full raised ground reads as the user's bubble (`--iv-bubble`).
 - **Project hues** identify projects and nothing else. A project's pixel creature takes one, chosen from its name unless the user picked another.
 - **Git status hues** (`--iv-git-*`) and syntax hues (`--iv-syntax-*`) are drawn from the project hues; a pull request's icon takes its colour from the state alone (open, draft, merged, closed), and a failed check shows in the corner dot, never in the icon.
-- **Harness marks** keep their harness's brand colour in every theme. A harness with no mark shows the neutral agent mark.
+- **Harness marks** keep their harness's brand colour in every theme. OpenCode's mark, black or white in its brand, takes the text colour. A harness with no mark shows the neutral agent mark.
 
 ### Named Rules
 
@@ -141,6 +141,7 @@ Only the user's message is a bubble, and a subagent's prompt at the top of its d
 - While the agent works (not while it waits on the user or rests on background tasks), the border shows the working animation; it stands still under reduced motion.
 - A draft (text, images, pasted texts, attached files) survives a session switch. Text the user removed stays removed when they come back.
 - Run options show by the names the harness gives them, never by what the harness takes. Picking a model whose effort levels leave out the current one moves the effort to the closest lower level.
+- The run options menu starts with the agent, which changes only before the first message. Each column is as wide as its longest name, except a model column that can be searched, which keeps one width while the search filters it. Models are listed under their provider, and from ten models on, typing in the menu searches them.
 - Send is the primary button and is disabled while the field is empty; Stop replaces it while the session works and the field is empty.
 - Messages sent during a turn wait in an action sheet ("Sent to the agent") until the agent reads them; Edit and Interrupt (Esc) take them back into the field, with their images, before what the user typed.
 - A first message after a change of run options that fails gets a danger action sheet: the message comes back in the field, and the user picks another value or goes back to the previous one.

@@ -1,7 +1,7 @@
 import "./harness-mark.css"
 
 type MarkSize = 14 | 16
-export type MarkName = "claude" | "agent"
+export type MarkName = "claude" | "opencode" | "agent"
 
 // The Claude logo from Simple Icons (CC0).
 const CLAUDE_PATH =
@@ -18,6 +18,23 @@ export function ClaudeMark({ size = 16 }: { size?: MarkSize }) {
       aria-hidden="true"
     >
       <path d={CLAUDE_PATH} />
+    </svg>
+  )
+}
+
+// OpenCode's mark from its repository (MIT), packages/identity/mark.svg.
+export function OpenCodeMark({ size = 16 }: { size?: MarkSize }) {
+  return (
+    <svg
+      className="iv-harness-mark iv-harness-mark--opencode"
+      width={size}
+      height={size}
+      viewBox="96 96 320 320"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <path d="M320 224V352H192V224H320Z" opacity="0.4" />
+      <path fillRule="evenodd" d="M384 416H128V96H384V416ZM320 160H192V352H320V160Z" />
     </svg>
   )
 }
@@ -41,6 +58,6 @@ export function AgentMark({ size = 16 }: { size?: MarkSize }) {
 }
 
 export function HarnessMark({ mark, size }: { mark: MarkName; size?: MarkSize }) {
-  const Mark = mark === "claude" ? ClaudeMark : AgentMark
+  const Mark = { claude: ClaudeMark, opencode: OpenCodeMark, agent: AgentMark }[mark]
   return <Mark {...(size && { size })} />
 }

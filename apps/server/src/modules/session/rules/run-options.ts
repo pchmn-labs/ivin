@@ -1,3 +1,4 @@
+import type { Harness, RunDefaults } from "@ivin/contracts/harness"
 import type { HarnessRunOptions, RelaunchFailure, RunOptions } from "@ivin/contracts/session"
 import type { RunOption } from "@ivin/contracts/transcript"
 
@@ -18,16 +19,43 @@ const offers = (offered: HarnessRunOptions, option: RunOption, value: string) =>
 const nameOf = (offered: HarnessRunOptions, option: RunOption, value: string) =>
   offered[option].values.find((offer) => offer.value === value)?.name ?? value
 
+// The first default set, from the most specific; one the harness no longer offers gives way to the harness's own.
 export const newSessionRunOptions = (
   offered: HarnessRunOptions,
-  last: RunOptions | null,
+  defaults: ReadonlyArray<RunDefaults>,
 ): RunOptions => {
   const pick = (option: RunOption) => {
-    const value = last?.[option]
-    return value !== undefined && offers(offered, option, value) ? value : offered[option].default
+    const value = defaults.map((set) => set[option]).find((value) => value !== null)
+    return value != null && offers(offered, option, value) ? value : offered[option].default
   }
-  return { model: pick("model"), effort: pick("effort"), permissionMode: pick("permissionMode") }
+  const model = pick("model")
+  return {
+    model,
+    effort: usableEffort(offered, model, pick("effort")),
+    permissionMode: pick("permissionMode"),
+  }
 }
+
+// Defaults set apart can pair a model with an effort it does not take: the closest lower one it takes.
+const usableEffort = (offered: HarnessRunOptions, model: string, effort: string) => {
+  const usable = offered.model.values.find((offer) => offer.value === model)?.efforts
+  if (usable === undefined || usable.length === 0 || usable.includes(effort)) return effort
+  const levels = offered.effort.values.map((offer) => offer.value)
+  const lower = levels
+    .slice(0, levels.indexOf(effort))
+    .reverse()
+    .find((level) => usable.includes(level))
+  return lower ?? levels.find((level) => usable.includes(level)) ?? effort
+}
+
+export const newSessionHarness = (
+  run: readonly Harness[],
+  installed: readonly Harness[],
+  preferred: Harness,
+): Harness | undefined =>
+  installed.includes(preferred)
+    ? preferred
+    : (installed[0] ?? (run.includes(preferred) ? preferred : run[0]))
 
 export const runOptionChanges = (
   current: RunOptions,

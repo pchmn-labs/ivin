@@ -9,7 +9,7 @@ import {
   type HarnessRun,
   type StartInput,
 } from "../../../shared/harness-provider.ts"
-import { agentModes } from "../rules/config-options.ts"
+import { agentModes, plainModelName } from "../rules/config-options.ts"
 import { type AcpAgent, layerAcp } from "./acp-provider.ts"
 
 // Answers by the prompt's text: "hello" replies, "refuse" fails the prompt, "wait" runs until cancelled, "ask" asks to run a command, "who" names the session.
@@ -99,6 +99,7 @@ const fakeAgent = (): AcpAgent => {
     skillsFolder: null,
     completeText: null,
     permissionModes: agentModes,
+    modelName: plainModelName,
     toolKinds: {},
     refusesOtherFolder: (error) => error.code === -32602,
   }

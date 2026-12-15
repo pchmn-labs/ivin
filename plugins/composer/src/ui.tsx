@@ -28,6 +28,8 @@ import {
   useTakeUnreadMessages,
   useSession,
   useSetRunOptions,
+  useHarnesses,
+  useSetHarness,
   useSettings,
   type ActionFailure,
   type Draft,
@@ -114,6 +116,11 @@ function Composer({ sessionId }: { sessionId: string }) {
   const preparing = session?.status === "preparing_worktree"
   const setRunOptions = useSetRunOptions(sessionId)
   const offered = useOfferedRunOptions(sessionId)
+  const harnesses = useHarnesses()
+  const setHarness = useSetHarness(sessionId)
+  const [harnessFailure, setHarnessFailure] = useState<
+    (ActionFailure & { harness: Session["harness"] }) | null
+  >(null)
   const [optionsFailure, setOptionsFailure] = useState<
     (ActionFailure & { options: Partial<RunOptions> }) | null
   >(null)
@@ -141,6 +148,13 @@ function Composer({ sessionId }: { sessionId: string }) {
     setOptionsFailure(null)
     void setRunOptions(options).then((failed) => {
       if (failed !== undefined) setOptionsFailure({ options, ...failed })
+    })
+  }
+
+  const changeHarness = (harness: Session["harness"]) => {
+    setHarnessFailure(null)
+    void setHarness(harness).then((failed) => {
+      if (failed !== undefined) setHarnessFailure({ harness, ...failed })
     })
   }
 
@@ -176,8 +190,14 @@ function Composer({ sessionId }: { sessionId: string }) {
       onRetry: () => changeRunOptions(optionsFailure.options),
     }),
   }
+  const harnessError: ErrorMessageProps | null = harnessFailure && {
+    message: harnessFailure.text,
+    ...(harnessFailure.retryable && { onRetry: () => changeHarness(harnessFailure.harness) }),
+  }
   const shown: ErrorMessageProps | null =
-    failure ?? recallFailure ?? (refusal !== null ? { message: refusal } : optionsError)
+    failure ??
+    recallFailure ??
+    (refusal !== null ? { message: refusal } : (optionsError ?? harnessError))
   const alert = shown && <ErrorMessage {...shown} />
   const status = <Slot slot="composer.status" props={{ sessionId }} />
   const location = session && <SessionLocationPicker session={session} />
@@ -268,6 +288,8 @@ function Composer({ sessionId }: { sessionId: string }) {
               {session && (
                 <RunOptionsMenu
                   session={session}
+                  harnesses={harnesses}
+                  onHarnessChange={changeHarness}
                   offered={offered}
                   previous={relaunchFailure?.previous ?? null}
                   state={menu}

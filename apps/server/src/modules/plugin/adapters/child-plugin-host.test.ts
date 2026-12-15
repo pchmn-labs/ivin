@@ -601,8 +601,8 @@ test("harness.beforeSpawn merges in load order across the two workers", async ()
     ({ halves, bridge }) =>
       Effect.gen(function* () {
         yield* until(Effect.map(halves.get("user-hook"), (state) => state === "active"))
-        yield* until(Effect.map(bridge.beforeSpawn("s1"), ({ env }) => "USER" in env))
-        return yield* bridge.beforeSpawn("s1")
+        yield* until(Effect.map(bridge.beforeSpawn("s1", "claude"), ({ env }) => "USER" in env))
+        return yield* bridge.beforeSpawn("s1", "claude")
       }),
     { "core-hook": { server: hook("core", { SHARED: "core", CORE: "1" }), permissions } },
   )

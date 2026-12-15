@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { AgentCommand } from "@ivin/contracts/session"
 import { Rpcs } from "@ivin/contracts/rpcs"
-import { HarnessError, layerScripted, type ScriptedOptions } from "@ivin/harness"
+import { HarnessError, layerHarnesses, layerScripted, type ScriptedOptions } from "@ivin/harness"
 import { Effect, Layer } from "effect"
 import { RpcTest } from "effect/rpc"
 import { expect, test } from "vitest"
@@ -65,7 +65,7 @@ const withServer = <A, E>(
               path: mkdtempSync(join(tmpdir(), "ivin-worktrees-")),
             }),
           ),
-          Layer.provide(layerScripted([], options)),
+          Layer.provide(layerHarnesses([layerScripted([], options)])),
         ),
       ),
       Effect.scoped,

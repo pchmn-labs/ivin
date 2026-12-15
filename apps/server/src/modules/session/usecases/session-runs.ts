@@ -10,7 +10,7 @@ import {
 } from "@ivin/contracts/session"
 import type { HarnessEvent } from "@ivin/contracts/transcript"
 import {
-  type HarnessProvider,
+  type Harnesses,
   type ApprovalDecision,
   type QuestionAnswers,
   type RequestAnswer,
@@ -76,6 +76,11 @@ export class SessionRuns extends Context.Service<
       sessionId: string,
       effect: Effect.Effect<A, E, R>,
     ) => Effect.Effect<A, E, R>
+    // Runs `effect` before any other turn of the session starts, leaving a run going.
+    readonly exclusive: <A, E, R>(
+      sessionId: string,
+      effect: Effect.Effect<A, E, R>,
+    ) => Effect.Effect<A, E, R>
     // The end of a running background command's output, as the agent writes it; null with no such task.
     readonly taskOutput: (sessionId: string, taskId: string) => Effect.Effect<string | null>
     // True from the agent's start until it stops, idle between turns included.
@@ -94,7 +99,7 @@ export const layerSessionRunsWith = (
   Layer.effect(SessionRuns)(
     Effect.gen(function* () {
       const context = yield* Effect.context<
-        | HarnessProvider
+        | Harnesses
         | SessionStore
         | SessionFeed
         | TranscriptStore
@@ -168,10 +173,13 @@ export const layerSessionRunsWith = (
       const runOf = (session: Session, message: UserMessage) =>
         Effect.suspend(() => {
           const existing = runs.get(session.id)
+          // A run an interrupted first send left on the harness picked before must not take this message.
+          const sameHarness = existing?.harness === session.harness
           const unchanged =
             existing?.cwd === session.workingFolder &&
             sameRunOptions(existing.options, runOptionsOf(session))
-          if (existing && (unchanged || existing.busy())) return Effect.succeed(existing)
+          if (existing && sameHarness && (unchanged || existing.busy()))
+            return Effect.succeed(existing)
           // The session moved or changed run options since the run started: its next turn resumes with them.
           return (existing?.end ?? Effect.void).pipe(
             Effect.andThen(openWriter(session)),
@@ -362,6 +370,7 @@ export const layerSessionRunsWith = (
         stop: (sessionId) => locked(sessionId, stopRun(sessionId)),
         close: (sessionId, effect) =>
           locked(sessionId, stopRun(sessionId).pipe(Effect.andThen(effect))),
+        exclusive: (sessionId, effect) => locked(sessionId, effect),
         taskOutput: (sessionId, taskId) =>
           Effect.suspend(() => runs.get(sessionId)?.taskOutput(taskId) ?? Effect.succeed(null)),
         isRunning: (sessionId) => Effect.sync(() => runs.has(sessionId)),

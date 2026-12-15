@@ -1,0 +1,29 @@
+import { Schema } from "effect"
+
+export const Harness = Schema.Literals(["claude", "codex", "acp", "opencode", "scripted"])
+export type Harness = typeof Harness.Type
+
+// The harnesses the user can pick and set defaults for.
+export const UserHarness = Schema.Literals(["claude", "opencode"])
+export type UserHarness = typeof UserHarness.Type
+
+// Null leaves the choice to the next level: the settings, then the harness's own default.
+export const RunDefaults = Schema.Struct({
+  model: Schema.NullOr(Schema.String),
+  effort: Schema.NullOr(Schema.String),
+  permissionMode: Schema.NullOr(Schema.String),
+})
+export type RunDefaults = typeof RunDefaults.Type
+
+export const noRunDefaults: RunDefaults = { model: null, effort: null, permissionMode: null }
+
+export const ProjectDefaults = Schema.Struct({
+  harness: Schema.NullOr(UserHarness),
+  runOptions: Schema.Struct({ claude: RunDefaults, opencode: RunDefaults }),
+})
+export type ProjectDefaults = typeof ProjectDefaults.Type
+
+export const noProjectDefaults: ProjectDefaults = {
+  harness: null,
+  runOptions: { claude: noRunDefaults, opencode: noRunDefaults },
+}

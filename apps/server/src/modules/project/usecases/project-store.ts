@@ -1,3 +1,4 @@
+import type { ProjectDefaults } from "@ivin/contracts/harness"
 import type { OpenProjects, Project, ProjectIcon } from "@ivin/contracts/project"
 import { Context, type Effect } from "effect"
 
@@ -19,6 +20,8 @@ export class ProjectStore extends Context.Service<
     readonly icon: (path: string) => Effect.Effect<ProjectIcon | null>
     // No icon removes the choice.
     readonly saveIcon: (path: string, icon: ProjectIcon | null) => Effect.Effect<void>
+    readonly defaults: (path: string) => Effect.Effect<ProjectDefaults>
+    readonly saveDefaults: (path: string, defaults: ProjectDefaults) => Effect.Effect<void>
     readonly trust: (path: string) => Effect.Effect<void>
     readonly trustedProjects: Effect.Effect<ReadonlyArray<string>>
   }

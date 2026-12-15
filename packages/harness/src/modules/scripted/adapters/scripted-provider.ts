@@ -1,4 +1,5 @@
-import type { AgentCommand, HarnessRunOptions } from "@ivin/contracts/session"
+import type { HarnessProgram } from "@ivin/contracts/server"
+import type { AgentCommand, Harness, HarnessRunOptions } from "@ivin/contracts/session"
 import type { HarnessOutput, ImageData } from "@ivin/contracts/transcript"
 import type { Cause } from "effect"
 import { Deferred, type Duration, Effect, Layer, Queue, Stream } from "effect"
@@ -68,6 +69,9 @@ const isPause = (element: ScriptedElement) =>
 const EVENT_BUFFER = 64
 
 export interface ScriptedOptions {
+  readonly id?: Harness
+  // A program whose `path` is null makes the harness not installed.
+  readonly program?: HarnessProgram | null
   readonly sent?: ScriptedSend[]
   readonly interrupted?: string[]
   // Receives `<sessionId>/<taskId>` for each task stopped.
@@ -89,6 +93,8 @@ export interface ScriptedOptions {
   // Announces a provider session id on start, as an adapter does when it learns one.
   readonly reportSession?: boolean
   readonly runOptions?: HarnessRunOptions
+  // Runs before each answer of runOptions, to hold it while a test does something else.
+  readonly beforeRunOptions?: Effect.Effect<void>
   readonly completeText?: (prompt: string) => Effect.Effect<string, HarnessError>
   readonly listCommands?: (
     cwd: string,
@@ -125,6 +131,8 @@ export const scriptedRunOptions: HarnessRunOptions = {
 export const layerScripted = (
   turns: readonly (readonly ScriptedElement[])[],
   {
+    id = "scripted",
+    program = null,
     sent = [],
     interrupted = [],
     stoppedTasks = [],
@@ -138,6 +146,7 @@ export const layerScripted = (
     ignoreInterrupt = false,
     reportSession = false,
     runOptions = scriptedRunOptions,
+    beforeRunOptions = Effect.void,
     completeText,
     listCommands,
     taskOutputs = {},
@@ -147,9 +156,9 @@ export const layerScripted = (
     // Per session, so a session whose run ended carries on with the next turn.
     const played = new Map<string, number>()
     return {
-      id: "scripted",
-      runOptions: Effect.succeed(runOptions),
-      program: Effect.succeed(null),
+      id,
+      runOptions: Effect.as(beforeRunOptions, runOptions),
+      program: Effect.succeed(program),
       skillsFolder: null,
       completeText: completeText ?? null,
       listCommands: listCommands ?? null,

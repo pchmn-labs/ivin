@@ -9,6 +9,7 @@
     "./cli": "./src/cli.ts",
     "./diff": "./src/diff.ts",
     "./file": "./src/file.ts",
+    "./harness": "./src/harness.ts",
     "./jsonc": "./src/jsonc.ts",
     "./keybinding": "./src/keybinding.ts",
     "./log": "./src/log.ts",

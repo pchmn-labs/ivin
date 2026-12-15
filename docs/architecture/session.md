@@ -26,6 +26,8 @@ What the design adds to the [glossary](../../GLOSSARY.md)'s terms in the `sessio
 
 - The user's title always wins over the agent's and the first message's.
 - A run option value the harness stops offering stays stored until changed.
+- A new session takes, for each run option, the project's default, else the settings', else the harness's own; a default the harness no longer offers gives way to the harness's own. Its harness is the project's default, else the settings', else the first one installed, and changes only before the first message.
+- What is tied to a session (a run, its tool kinds, its title, its agent commands) reads the provider of the session's harness; the skills are installed in each harness's skills folder.
 
 ## Archiving, deleting, background tasks
 

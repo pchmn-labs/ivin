@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
 import { ImageData, ImageRef, QuestionAnswer, RunOption, TaskKind } from "./transcript.ts"
+import { Harness } from "./harness.ts"
 import { ProjectNotTrusted } from "./project.ts"
 
 // `waiting`: the agent waits on the user, such as an approval or an answer to its questions.
@@ -31,8 +32,7 @@ export const BackgroundTask = Schema.Struct({
 })
 export type BackgroundTask = typeof BackgroundTask.Type
 
-export const Harness = Schema.Literals(["claude", "codex", "acp", "opencode", "scripted"])
-export type Harness = typeof Harness.Type
+export { Harness } from "./harness.ts"
 
 // What the user can send as `/name` at the start of a message; the harness runs it.
 export const AgentCommand = Schema.Struct({
@@ -66,6 +66,8 @@ export const OfferedModel = Schema.Struct({
   efforts: Schema.Array(Schema.String),
   // A pinned earlier version, listed after the latest models.
   older: Schema.Boolean,
+  // The heading it is listed under, such as the provider it runs through.
+  group: Schema.optionalKey(Schema.String),
 })
 export type OfferedModel = typeof OfferedModel.Type
 
@@ -244,6 +246,12 @@ export class CheckoutRefused extends Schema.TaggedError<CheckoutRefused>()("Chec
   gitMessage: Schema.String,
 }) {}
 
+// `program`: the command the server looks for on the PATH; null when this server runs no such harness.
+export class HarnessNotInstalled extends Schema.TaggedError<HarnessNotInstalled>()(
+  "HarnessNotInstalled",
+  { sessionId: Schema.String, harness: Harness, program: Schema.NullOr(Schema.String) },
+) {}
+
 export class AgentCommandsNotListed extends Schema.TaggedError<AgentCommandsNotListed>()(
   "AgentCommandsNotListed",
   { sessionId: Schema.String },
@@ -304,7 +312,14 @@ export const SessionRpcs = RpcGroup.make(
       WorktreeNotCreated,
       WorkingFolderDeleted,
       ProjectNotTrusted,
+      HarnessNotInstalled,
     ]),
+  }),
+  // Before the first message only; the run options become the new harness's defaults.
+  Rpc.make("session.setHarness", {
+    payload: { sessionId: Schema.String, harness: Harness },
+    success: Session,
+    error: Schema.Union([SessionNotFound, SessionAlreadyStarted, HarnessNotInstalled]),
   }),
   Rpc.make("session.setRunOptions", {
     payload: {
@@ -316,7 +331,7 @@ export const SessionRpcs = RpcGroup.make(
       }),
     },
     success: Session,
-    error: Schema.Union([SessionNotFound, RunOptionNotOffered]),
+    error: Schema.Union([SessionNotFound, RunOptionNotOffered, HarnessNotInstalled]),
   }),
   Rpc.make("session.pickWorkingFolder", {
     payload: { sessionId: Schema.String, workingFolder: WorkingFolderChoice },

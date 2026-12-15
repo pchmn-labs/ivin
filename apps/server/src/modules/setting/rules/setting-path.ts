@@ -22,6 +22,13 @@ const expectedOf = (schema: Schema.Struct.Fields[string], path: string): Expecte
     case "String":
       return { expected: "string" }
     case "Union":
+      if (
+        ast.types.length === 2 &&
+        ast.types.some((type) => type._tag === "String") &&
+        ast.types.some((type) => type._tag === "Null")
+      ) {
+        return { expected: "stringOrNull" }
+      }
       if (ast.types.every((type) => type._tag === "Literal" && typeof type.literal === "string")) {
         return {
           expected: "oneOf",

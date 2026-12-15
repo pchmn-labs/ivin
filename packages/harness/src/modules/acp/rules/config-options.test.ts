@@ -1,4 +1,5 @@
 import { expect, test } from "vitest"
+import { openCodeModelName } from "../../opencode/rules/model-name.ts"
 import { openCodePermissionModes } from "../../opencode/rules/permission-modes.ts"
 import { type ConfigOption, acpRunOptions, agentModes, configChange } from "./config-options.ts"
 
@@ -28,7 +29,7 @@ const options: ConfigOption[] = [
   select("mode", "mode", "plan", ["plan", "build"]),
 ]
 
-test("run options list the agent's models, flattened from groups, each with the listed efforts", () => {
+test("run options list the agent's models, flattened from groups they keep as a heading, each with the listed efforts", () => {
   const offered = acpRunOptions(options, agentModes)
 
   expect(offered.model).toEqual({
@@ -46,6 +47,7 @@ test("run options list the agent's models, flattened from groups, each with the 
         description: "fast",
         efforts: ["low", "high", "default"],
         older: false,
+        group: "B",
       },
     ],
     default: "a/one",
@@ -105,4 +107,25 @@ test("a config change is sent only for an offered value the option does not have
   expect(configChange(options, "model", "a/one")).toBeNull()
   expect(configChange(options, "thought_level", "max")).toBeNull()
   expect(configChange([], "mode", "build")).toBeNull()
+})
+
+test("OpenCode's models take the provider before the slash of their name as their heading", () => {
+  const offered = acpRunOptions(
+    [
+      {
+        ...select("model", "model", "openrouter/openai/gpt", []),
+        options: [
+          { value: "openrouter/openai/gpt", name: "openrouter/GPT-6.3 Astra" },
+          { value: "local", name: "Local" },
+        ],
+      },
+    ],
+    openCodePermissionModes,
+    openCodeModelName,
+  )
+
+  expect(offered.model.values.map(({ name, group }) => ({ name, group }))).toEqual([
+    { name: "GPT-6.3 Astra", group: "openrouter" },
+    { name: "Local", group: undefined },
+  ])
 })

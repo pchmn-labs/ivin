@@ -1,7 +1,9 @@
+import { noProjectDefaults, ProjectDefaults } from "@ivin/contracts/harness"
 import type { ProjectIcon, ProjectIconMediaType } from "@ivin/contracts/project"
 import { DateTime, Effect, Layer } from "effect"
 import { readFileSync } from "node:fs"
 import { Database } from "../../../shared/adapters/database.ts"
+import { makeRowDecoding, parseJson, rowDecoder } from "../../../shared/adapters/row-decoding.ts"
 import { isWorkspaceFile, workspaceFolders } from "../rules/workspace-file.ts"
 import { ProjectStore } from "../usecases/project-store.ts"
 
@@ -37,9 +39,12 @@ const foldersOf = (path: string): readonly string[] | null => {
   }
 }
 
+const decodeDefaults = rowDecoder(ProjectDefaults, "project defaults")
+
 export const layerSqliteProjectStore = Layer.effect(ProjectStore)(
   Effect.gen(function* () {
     const db = yield* Database
+    const decoding = makeRowDecoding()
     return {
       save: (project) =>
         Effect.sync(() => {
@@ -127,6 +132,24 @@ export const layerSqliteProjectStore = Layer.effect(ProjectStore)(
             icon.image?.mediaType ?? null,
             icon.image?.version ?? null,
           )
+        }),
+      defaults: (path) =>
+        decoding((report) => {
+          const row = db
+            .prepare("SELECT defaults FROM project_defaults WHERE path = ?")
+            .get(path) as { defaults: string } | undefined
+          if (row === undefined) return noProjectDefaults
+          const parsed = parseJson(row.defaults, "project defaults", path, report)
+          return parsed === undefined
+            ? noProjectDefaults
+            : (decodeDefaults(parsed, path, report) ?? noProjectDefaults)
+        }),
+      saveDefaults: (path, defaults) =>
+        Effect.sync(() => {
+          db.prepare(
+            `INSERT INTO project_defaults (path, defaults) VALUES (?, ?)
+             ON CONFLICT (path) DO UPDATE SET defaults = excluded.defaults`,
+          ).run(path, JSON.stringify(defaults))
         }),
       trust: (path) =>
         Effect.sync(() => {

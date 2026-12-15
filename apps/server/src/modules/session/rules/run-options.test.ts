@@ -1,6 +1,7 @@
 import { expect, test } from "vitest"
 import {
   firstTurnOutcome,
+  newSessionHarness,
   newSessionRunOptions,
   runOptionChanges,
   sameRunOptions,
@@ -18,18 +19,13 @@ const offered = {
   permissionMode: { values: [offer("ask"), offer("auto")], default: "ask" },
 }
 
-test("a new session takes the harness's defaults when its project has no last options", () => {
-  expect(newSessionRunOptions(offered, null)).toEqual({
-    model: "a",
-    effort: "low",
-    permissionMode: "ask",
-  })
-})
-
-test("a new session takes each last value the harness still offers", () => {
-  expect(
-    newSessionRunOptions(offered, { model: "gone", effort: "high", permissionMode: "auto" }),
-  ).toEqual({ model: "a", effort: "high", permissionMode: "auto" })
+test("a new session's harness is the preferred one when installed, else the first installed", () => {
+  expect(newSessionHarness(["claude", "opencode"], ["claude", "opencode"], "opencode")).toBe(
+    "opencode",
+  )
+  expect(newSessionHarness(["claude", "opencode"], ["opencode"], "claude")).toBe("opencode")
+  expect(newSessionHarness(["claude", "opencode"], [], "opencode")).toBe("opencode")
+  expect(newSessionHarness(["scripted"], [], "claude")).toBe("scripted")
 })
 
 test("a change lists only the options whose value differs, in a fixed order, with their names", () => {
@@ -99,4 +95,29 @@ test("a value the harness no longer offers is not refused while it is left uncha
   const current = { model: "retired", effort: "low", permissionMode: "ask" }
   const changes = runOptionChanges(current, { model: "retired", effort: "high" }, offered)
   expect(unofferedChange(changes, offered)).toBeUndefined()
+})
+
+test("a new session's effort moves down to one its default model takes, when defaults set apart disagree", () => {
+  const withEfforts = {
+    ...offered,
+    model: {
+      values: [
+        { ...offer("a"), efforts: ["low", "high"], older: false },
+        { ...offer("b"), efforts: ["low"], older: false },
+      ],
+      default: "a",
+    },
+  }
+  const unset = { model: null, effort: null, permissionMode: null }
+  expect(
+    newSessionRunOptions(withEfforts, [
+      { ...unset, model: "b" },
+      { ...unset, effort: "high" },
+    ]),
+  ).toEqual({ model: "b", effort: "low", permissionMode: "ask" })
+  expect(newSessionRunOptions(withEfforts, [{ ...unset, effort: "high" }])).toEqual({
+    model: "a",
+    effort: "high",
+    permissionMode: "ask",
+  })
 })

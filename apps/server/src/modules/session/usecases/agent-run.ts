@@ -1,7 +1,7 @@
-import type { PendingMessage, RunOptions, Session } from "@ivin/contracts/session"
+import type { Harness, PendingMessage, RunOptions, Session } from "@ivin/contracts/session"
 import type { HarnessEvent, HarnessOutput } from "@ivin/contracts/transcript"
 import { extraDirectoriesOf } from "./extra-directories.ts"
-import { HarnessError, HarnessProvider, type RequestAnswer } from "@ivin/harness"
+import { HarnessError, Harnesses, type RequestAnswer } from "@ivin/harness"
 import { Cause, Effect, Exit, Fiber, Option, Scope, Stream } from "effect"
 import { PluginBridge } from "../../plugin/usecases/plugin-bridge.ts"
 import { guarded, logError } from "../../log/usecases/log-error.ts"
@@ -14,6 +14,7 @@ import { SessionStore } from "./session-store.ts"
 import type { TranscriptWriter } from "./transcript-writer.ts"
 
 export interface AgentRun {
+  readonly harness: Harness
   readonly cwd: string
   readonly options: RunOptions
   readonly busy: () => boolean
@@ -116,7 +117,10 @@ const buildRun = (
   scope: Scope.Closeable,
 ) =>
   Effect.gen(function* () {
-    const provider = yield* HarnessProvider
+    const provider = (yield* Harnesses).of(session.harness)
+    if (provider === null) {
+      return yield* new HarnessError({ message: `This ivin runs no ${session.harness} harness.` })
+    }
     const sessions = yield* SessionStore
     const context = yield* Effect.context<SessionStore | SessionFeed>()
     const setStatus = (...args: Parameters<typeof setSessionStatus>) =>
@@ -125,7 +129,7 @@ const buildRun = (
     const storedProviderSessionId = yield* sessions.providerSessionId(session.id)
     let droppedTurn = yield* sessions.droppedTurn(session.id)
     const options = runOptionsOf(session)
-    const spawn = yield* (yield* PluginBridge).beforeSpawn(session.id)
+    const spawn = yield* (yield* PluginBridge).beforeSpawn(session.id, session.harness)
     for (const warning of spawn.warnings)
       yield* writer.record({ type: "error", message: warning, raw: null })
     const harness = yield* provider
@@ -212,6 +216,7 @@ const buildRun = (
       }).pipe(Effect.catchTag("HarnessError", fail))
 
     const run: AgentRun = {
+      harness: session.harness,
       cwd: session.workingFolder,
       options,
       busy: () => busy,
@@ -315,7 +320,7 @@ const buildRun = (
         if (output.providerSessionId === providerSessionId) return Effect.void
         providerSessionId = output.providerSessionId
         return sessions
-          .setProviderSessionId(session.id, output.providerSessionId)
+          .setProviderSessionId(session.id, session.harness, output.providerSessionId)
           .pipe(
             Effect.andThen(SessionFeed.use((feed) => feed.publish(session.id))),
             Effect.provideContext(context),

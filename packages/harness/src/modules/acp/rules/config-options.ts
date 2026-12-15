@@ -37,13 +37,32 @@ const optionOf = (options: readonly ConfigOption[], category: ConfigCategory) =>
   options.find((option) => option.type === "select" && option.category === category) ??
   options.find((option) => option.type === "select" && option.id === category)
 
+type SelectValue = typeof SelectValue.Type
+
+const groupedValues = (
+  options: readonly ConfigOption[],
+  category: ConfigCategory,
+): ReadonlyArray<SelectValue & { readonly group: string | null }> =>
+  (optionOf(options, category)?.options ?? []).flatMap((entry) =>
+    "group" in entry
+      ? entry.options.map((value) => ({ ...value, group: entry.name as string | null }))
+      : [{ ...entry, group: null }],
+  )
+
 export const offeredValues = (
   options: readonly ConfigOption[],
   category: ConfigCategory,
 ): OfferedValue[] =>
-  (optionOf(options, category)?.options ?? [])
-    .flatMap((entry) => ("group" in entry ? entry.options : [entry]))
-    .map(({ value, name, description }) => ({ value, name, description: description ?? null }))
+  groupedValues(options, category).map(({ value, name, description }) => ({
+    value,
+    name,
+    description: description ?? null,
+  }))
+
+// How the agent writes a model's name: its group, when the name carries one, and the rest.
+export type ModelName = (name: string) => { readonly group: string | null; readonly name: string }
+
+export const plainModelName: ModelName = (name) => ({ group: null, name })
 
 export const currentValue = (
   options: readonly ConfigOption[],
@@ -89,16 +108,24 @@ export const agentModes: PermissionModes = {
 export const acpRunOptions = (
   options: readonly ConfigOption[],
   permissionModes: PermissionModes,
+  modelName: ModelName = plainModelName,
 ): HarnessRunOptions => {
   const efforts = offeredValues(options, "thought_level")
   return {
     // The agent lists the efforts of its current model only, so every model offers them.
     model: {
-      values: offeredValues(options, "model").map((model) => ({
-        ...model,
-        efforts: efforts.map((effort) => effort.value),
-        older: false,
-      })),
+      values: groupedValues(options, "model").map(({ value, description, ...listed }) => {
+        const { group, name } = modelName(listed.name)
+        const heading = listed.group ?? group
+        return {
+          value,
+          name,
+          description: description ?? null,
+          efforts: efforts.map((effort) => effort.value),
+          older: false,
+          ...(heading !== null && { group: heading }),
+        }
+      }),
       default: currentValue(options, "model") ?? "",
     },
     effort: { values: efforts, default: currentValue(options, "thought_level") ?? "" },

@@ -63,13 +63,19 @@ import {
 } from "../modules/session/atoms/recall-message.ts"
 import { showsRecalledMessage } from "../modules/session/rules/recall.ts"
 import { setRunOptionsAtom } from "../modules/session/atoms/set-run-options.ts"
+import { setHarnessAtom } from "../modules/session/atoms/set-harness.ts"
 import { workingFolderChoiceOf } from "../modules/session/atoms/working-folder-choice.ts"
 import {
   answerApprovalFailure,
   answerQuestionFailure,
   setRunOptionsFailure,
+  setHarnessFailure,
 } from "../modules/session/rules/failure-message.ts"
-import { getHarnessAtom } from "../modules/server/atoms/get-harness.ts"
+import {
+  isInstalled,
+  listHarnessesAtom,
+  runOptionsOf,
+} from "../modules/server/atoms/list-harnesses.ts"
 import { agentCommandsOf } from "../modules/session/atoms/list-agent-commands.ts"
 import { agentCommandsFailure } from "../modules/session/rules/agent-commands.ts"
 import { HARNESSES } from "../modules/session/rules/harnesses.ts"
@@ -430,8 +436,29 @@ const host: UiHost = {
   },
   useOfferedRunOptions: (sessionId) => {
     const harness = useOpenSession(sessionId)?.harness
-    const server = AsyncResult.getOrElse(useAtomValue(getHarnessAtom), () => null)
-    return harness !== undefined && server?.id === harness ? server.runOptions : null
+    // Any harness while the session loads: the hook must read an atom on every render.
+    const offered = AsyncResult.getOrElse(
+      useAtomValue(runOptionsOf(harness ?? "claude")),
+      () => null,
+    )
+    return harness === undefined ? null : offered
+  },
+  useHarnesses: () => {
+    const list = AsyncResult.getOrElse(useAtomValue(listHarnessesAtom), () => null)
+    return useMemo(
+      () =>
+        (list?.harnesses ?? []).map((check) => ({
+          harness: check.id,
+          installed: isInstalled(check),
+        })),
+      [list],
+    )
+  },
+  useSetHarness: (sessionId) => {
+    const projectPath = useSessionProjectPath(sessionId)
+    const set = useAtomSet(setHarnessAtom, { mode: "promiseExit" })
+    return async (harness) =>
+      failureOf(await set({ projectPath, sessionId, harness }), setHarnessFailure)
   },
   useSetRunOptions: (sessionId) => {
     const projectPath = useSessionProjectPath(sessionId)

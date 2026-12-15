@@ -1,3 +1,4 @@
+import type { Harness } from "@ivin/contracts/harness"
 import type {
   ExecResult,
   Json,
@@ -40,7 +41,10 @@ export const makePluginContext = (
   const commands = new Map<string, CommandHandler>()
   const polls = new Map<string, PollFunction>()
   const spawnHandlers: Array<
-    (spawn: { readonly sessionId: string }) => SpawnPatch | Promise<SpawnPatch | void> | void
+    (spawn: {
+      readonly sessionId: string
+      readonly harness: Harness
+    }) => SpawnPatch | Promise<SpawnPatch | void> | void
   > = []
   const children = new Set<ChildProcess>()
   const stoppedWithPlugin = new WeakSet<ChildProcess>()
@@ -249,7 +253,10 @@ export const makePluginContext = (
         case "beforeSpawn": {
           let env: Record<string, string> = {}
           for (const handler of spawnHandlers) {
-            const patch = await handler({ sessionId: data["sessionId"] as string })
+            const patch = await handler({
+              sessionId: data["sessionId"] as string,
+              harness: data["harness"] as Harness,
+            })
             env = { ...env, ...patch?.env }
           }
           return { env }

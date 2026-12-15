@@ -1,6 +1,7 @@
 import type { Duration } from "effect"
 import { type AcpAgent, layerAcp } from "../../acp/adapters/acp-provider.ts"
 import { refusesOtherFolder } from "../rules/folder-refusal.ts"
+import { openCodeModelName } from "../rules/model-name.ts"
 import { openCodePermissionModes } from "../rules/permission-modes.ts"
 import { OPENCODE_TOOL_KINDS } from "../rules/tool-kinds.ts"
 import { completeTextWithOpenCode } from "./complete-text.ts"
@@ -16,6 +17,7 @@ export const openCodeAgent: AcpAgent = {
   skillsFolder: null,
   completeText: (prompt) => completeTextWithOpenCode(prompt, COMPLETE_TEXT_TIMEOUT),
   permissionModes: openCodePermissionModes,
+  modelName: openCodeModelName,
   toolKinds: OPENCODE_TOOL_KINDS,
   refusesOtherFolder,
 }

@@ -17,6 +17,7 @@ import {
   ReviewCommentNotFound,
 } from "@ivin/contracts/review-comment"
 import type { ShellCommandNotOurs, ShellFoldersRefused, ShellInstall } from "@ivin/contracts/cli"
+import { noProjectDefaults, type ProjectDefaults } from "@ivin/contracts/harness"
 import type { HarnessProgram } from "@ivin/contracts/server"
 import {
   EntryNotChanged,
@@ -111,6 +112,8 @@ import {
   GitRefused,
   type LocalChangesChoice,
   SessionNotFound,
+  HarnessNotInstalled,
+  SessionAlreadyStarted,
   WorkingFolderDeleted,
   WorktreeNotCreated,
 } from "@ivin/contracts/session"
@@ -280,6 +283,9 @@ export interface FakeServer {
   readonly subViews: Map<string, TabSubViews>
   // Streams the user's settings to `setting.watch`, as after a change to the file.
   readonly setUserSettings: (state: UserSettings) => void
+  readonly userSettings: () => UserSettings["settings"]
+  // By project path, as `project.setDefaults` saved them.
+  readonly projectDefaults: ReadonlyMap<string, ProjectDefaults>
   readonly shell: FakeShell
   readonly onboarding: FakeOnboarding
   readonly terminals: FakeTerminals
@@ -402,10 +408,17 @@ export const makeFakeServer = (
       Partial<Pick<Project, "folders" | "workspace">>
     readonly harness?: Harness
     readonly runOptions?: HarnessRunOptions
+    // Other harnesses the server runs, after `harness`; a null `runOptions` is one not installed.
+    readonly otherHarnesses?: ReadonlyArray<{
+      readonly id: Harness
+      readonly runOptions: HarnessRunOptions | null
+    }>
   } = {},
 ): FakeServer => {
   const harness = options.harness ?? "claude"
   const runOptions = options.runOptions ?? fakeRunOptions
+  const harnesses = [{ id: harness, runOptions }, ...(options.otherHarnesses ?? [])]
+  const projectDefaults = new Map<string, ProjectDefaults>()
   let projects: Array<Project> = options.project
     ? [{ folders: [options.project.path], workspace: false, ...options.project }]
     : []
@@ -804,14 +817,26 @@ export const makeFakeServer = (
 
   const client = Rpcs.of({
     "server.getVersion": () => Effect.succeed({ version: "0.0.0" }),
-    "server.getHarness": () => Effect.succeed({ id: harness, runOptions }),
+    "server.listHarnesses": () =>
+      Effect.succeed({
+        harnesses: harnesses.map((offered) => ({
+          id: offered.id,
+          program:
+            offered.runOptions === null
+              ? { name: offered.id, path: null, install: `install ${offered.id}` }
+              : null,
+        })),
+        default: harness,
+      }),
+    "server.getRunOptions": ({ harness: asked }: { harness: Harness }) =>
+      Effect.succeed(harnesses.find(({ id }) => id === asked)?.runOptions ?? null),
     "server.getHomeFolder": () => Effect.succeed({ path: "/Users/me" }),
     "server.doctor": () =>
       Effect.sync(() => ({
         version: "0.0.0",
         settings: { path: "~/.ivin/settings.json", problem: userSettings.problem },
         keybindings: { path: "~/.ivin/keybindings.json", problem: userKeybindings.problem },
-        harness: { id: harness, program: null },
+        harnesses: [{ id: harness, program: null }],
         skills: [],
       })),
     "server.checkHarness": () => Effect.sync(() => ({ id: harness, program: onboarding.program })),
@@ -1062,6 +1087,13 @@ export const makeFakeServer = (
       Effect.succeed(
         "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
       ),
+    "project.getDefaults": ({ path }: { path: string }) =>
+      Effect.succeed(projectDefaults.get(path) ?? noProjectDefaults),
+    "project.setDefaults": ({ path, defaults }: { path: string; defaults: ProjectDefaults }) =>
+      Effect.sync(() => {
+        projectDefaults.set(path, defaults)
+        return defaults
+      }),
     "project.select": ({ path }: { path: string }) =>
       projectOr(path, () => {
         selectedPath = path
@@ -1199,6 +1231,30 @@ export const makeFakeServer = (
         }
         return Effect.succeed(saveSession({ ...session, ...requested, relaunchFailure: null }))
       }),
+    "session.setHarness": ({ sessionId, harness: to }: { sessionId: string; harness: Harness }) =>
+      Effect.suspend(
+        (): Effect.Effect<
+          Session,
+          SessionNotFound | SessionAlreadyStarted | HarnessNotInstalled
+        > => {
+          const session = sessions.get(sessionId)
+          if (!session) return Effect.fail(new SessionNotFound({ sessionId }))
+          if (session.started) return Effect.fail(new SessionAlreadyStarted({ sessionId }))
+          const offered = harnesses.find(({ id }) => id === to)?.runOptions ?? null
+          if (offered === null) {
+            return Effect.fail(new HarnessNotInstalled({ sessionId, harness: to, program: to }))
+          }
+          return Effect.succeed(
+            saveSession({
+              ...session,
+              harness: to,
+              model: offered.model.default,
+              effort: offered.effort.default,
+              permissionMode: offered.permissionMode.default,
+            }),
+          )
+        },
+      ),
     "session.watch": ({ projectPath }: { projectPath: string }) =>
       Stream.unwrap(
         Effect.map(PubSub.subscribe(sessionChanges), (subscription) =>
@@ -2513,6 +2569,8 @@ export const makeFakeServer = (
       return { release }
     },
     tabOrder: (projectPath) => tabsOf(projectPath).map(tabKey),
+    userSettings: () => userSettings.settings,
+    projectDefaults,
     setUserSettings: (state) => {
       userSettings = state
       Effect.runSync(PubSub.publish(settingChanges, state))

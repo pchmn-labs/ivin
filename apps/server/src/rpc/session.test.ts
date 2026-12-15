@@ -1,6 +1,7 @@
 import { ProjectIconFolder } from "../modules/project/usecases/project-icon-files.ts"
 import type { HarnessOutput } from "@ivin/contracts/transcript"
 import {
+  layerHarnesses,
   layerScripted,
   scriptedFailure,
   type StartInput,
@@ -796,10 +797,12 @@ test("a run started by one client is seen, interrupted and continued by another,
               }),
               layerKeybindingsFileOf([]),
               layerSettingsFileOf([]),
-              layerScripted([[running, said("Working"), calledTool], [said("Noted")]], {
-                sent,
-                interrupted,
-              }),
+              layerHarnesses([
+                layerScripted([[running, said("Working"), calledTool], [said("Noted")]], {
+                  sent,
+                  interrupted,
+                }),
+              ]),
             ),
           ),
         ),

@@ -7,6 +7,11 @@
   color: #d97757;
 }
 
+/* OpenCode's brand mark is black on light grounds and white on dark ones. */
+.iv-harness-mark--opencode {
+  color: var(--iv-text);
+}
+
 .iv-harness-mark--agent {
   color: var(--iv-text-muted);
 }

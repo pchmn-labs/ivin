@@ -1,9 +1,9 @@
 import type { HarnessCheck } from "@ivin/contracts/server"
-import { HarnessProvider } from "@ivin/harness"
 import { Effect } from "effect"
+import { newSessionProvider } from "../../session/usecases/session-harness.ts"
 
 export const checkHarness = Effect.gen(function* () {
-  const harness = yield* HarnessProvider
-  const check: HarnessCheck = { id: harness.id, program: yield* harness.program }
+  const provider = yield* newSessionProvider(null)
+  const check: HarnessCheck = { id: provider.id, program: yield* provider.program }
   return check
 })

@@ -13,7 +13,7 @@ const choiceOf = Atom.family((_path: string) =>
 
 // One per setting, so a change to one does not interrupt the save of another.
 export const setSettingOf = Atom.family((path: string) =>
-  serverRuntime.fn<PluginSettingValue>()((value) =>
+  serverRuntime.fn<PluginSettingValue | null>()((value) =>
     Effect.gen(function* () {
       const client = yield* ServerClient
       const watched = yield* Atom.get(watchedSettingsAtom)

@@ -13,7 +13,7 @@ import {
   settingsPageOpenAtom,
   settingsSectionAtom,
 } from "../modules/setting/atoms/settings-page.ts"
-import { makeFakeServer } from "../core/fake-server-client.ts"
+import { fakeRunOptions, makeFakeServer } from "../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../core/server-client.ts"
 import { AppState, untilKeybindings } from "../core/test-app-state.tsx"
 import { App } from "./app.tsx"
@@ -34,9 +34,12 @@ function CaptureRegistry() {
   return null
 }
 
-const mountApp = async () => {
+const mountApp = async (
+  options: Pick<NonNullable<Parameters<typeof makeFakeServer>[0]>, "otherHarnesses"> = {},
+) => {
   const server = makeFakeServer({
     project: { path: "/dev/ivin", name: "ivin", lastOpenedAt: DateTime.makeUnsafe(0) },
+    ...options,
   })
   await page.viewport(1280, 800)
   await render(
@@ -99,8 +102,8 @@ test("the keyboard alone reaches each section and changes its setting", async ()
   await expect.element(sections().getByRole("button", { name: "Sessions" })).toHaveFocus()
 
   await userEvent.keyboard("{ArrowDown}")
-  await expect.element(sections().getByRole("button", { name: "Appearance" })).toHaveFocus()
-  await expect.element(page.getByRole("heading", { name: "Appearance" })).toBeVisible()
+  await expect.element(sections().getByRole("button", { name: "Agents" })).toHaveFocus()
+  await expect.element(page.getByRole("heading", { name: "Agents" })).toBeVisible()
 
   await userEvent.keyboard("{ArrowUp}")
   await expect.element(sections().getByRole("button", { name: "Sessions" })).toHaveFocus()
@@ -593,6 +596,7 @@ test("the sections are listed in an App group, then a Plugins group", async () =
       .map((button) => button.textContent)
   expect(names("App")).toEqual([
     "Sessions",
+    "Agents",
     "Appearance",
     "Files",
     "Views",
@@ -744,4 +748,55 @@ test("a list the file reports from an earlier save does not replace the one bein
   await expect.element(page.getByText(/^links\.rules in ~\/\.ivin/)).not.toBeInTheDocument()
   server.setUserSettings(state([figma]))
   await expect.poll(ruleNames).toEqual(["Edit rule 1: figma, Default browser"])
+})
+
+const mountAgents = async () => {
+  const server = await mountApp({
+    otherHarnesses: [{ id: "opencode", runOptions: fakeRunOptions }],
+  })
+  await openSection("harnesses", "Agents")
+  return server
+}
+
+const pickOption = async (select: string, option: string) => {
+  await page.getByRole("combobox", { name: select }).click()
+  await page.getByRole("option", { name: option }).click()
+}
+
+test("Agents sets the agent and the run options of a new session in the settings, and resets them to the agent's own", async () => {
+  const server = await mountAgents()
+
+  await pickOption("New sessions run on", "OpenCode")
+  await vi.waitFor(() => expect(server.userSettings().agents.defaultHarness).toBe("opencode"))
+
+  await page.getByRole("button", { name: "Claude run options" }).click()
+  await page.getByTestId("run-option-model-opus").click()
+  await vi.waitFor(() => expect(server.userSettings().claude.model).toBe("opus"))
+  await expect.element(page.getByText("Sonnet 5.5 (default)")).toBeVisible()
+
+  await page.getByTestId("run-option-model-sonnet").click()
+  await vi.waitFor(() => expect(server.userSettings().claude.model).toBeNull())
+  await page.getByTestId("run-option-effort-low").click()
+  await vi.waitFor(() => expect(server.userSettings().claude.effort).toBe("low"))
+  await userEvent.keyboard("{Escape}")
+
+  await page.getByRole("button", { name: "Use Claude's defaults" }).click()
+  await vi.waitFor(() => expect(server.userSettings().claude.effort).toBeNull())
+})
+
+test("Agents for one project saves its own agent apart from the settings, and Reset gives it back the settings'", async () => {
+  const server = await mountAgents()
+
+  await pickOption("Applies to", "ivin")
+  await expect
+    .element(page.getByRole("combobox", { name: "New sessions run on" }))
+    .toHaveTextContent("Claude")
+  await pickOption("New sessions run on", "OpenCode")
+
+  await vi.waitFor(() => expect(server.projectDefaults.get("/dev/ivin")?.harness).toBe("opencode"))
+  await expect.element(page.getByText("Set for ivin")).toBeVisible()
+  expect(server.userSettings().agents.defaultHarness).toBe("claude")
+
+  await page.getByRole("button", { name: "Reset" }).click()
+  await vi.waitFor(() => expect(server.projectDefaults.get("/dev/ivin")?.harness).toBeNull())
 })

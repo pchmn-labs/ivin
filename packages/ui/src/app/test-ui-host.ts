@@ -35,6 +35,8 @@ export const testUiHost: UiHost = {
   useSendNow: () => ({ sendNow: () => {}, failure: null }),
   useWithdrawMessage: () => ({ withdraw: () => {}, failure: null }),
   useOfferedRunOptions: () => null,
+  useHarnesses: () => [],
+  useSetHarness: () => async () => undefined,
   useSetRunOptions: () => async () => undefined,
   useCommandHandler: () => {},
   useKeyHint: (title) => title,

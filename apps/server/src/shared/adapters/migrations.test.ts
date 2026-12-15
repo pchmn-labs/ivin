@@ -159,7 +159,7 @@ test("a stored session gets claude's default effort and permission mode, confirm
   expect(
     db
       .prepare(
-        `SELECT id, effort, permission_mode, run_options_at, confirmed_run_options, relaunch_failure
+        `SELECT id, effort, permission_mode, confirmed_run_options, relaunch_failure
          FROM sessions ORDER BY id`,
       )
       .all(),
@@ -168,7 +168,6 @@ test("a stored session gets claude's default effort and permission mode, confirm
       id: "fresh",
       effort: "high",
       permission_mode: "manual",
-      run_options_at: 8,
       confirmed_run_options: null,
       relaunch_failure: null,
     },
@@ -176,7 +175,6 @@ test("a stored session gets claude's default effort and permission mode, confirm
       id: "started",
       effort: "high",
       permission_mode: "manual",
-      run_options_at: 7,
       confirmed_run_options: '{"model":"opus","effort":"high","permissionMode":"manual"}',
       relaunch_failure: null,
     },

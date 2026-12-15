@@ -1,5 +1,5 @@
 import type { SessionUsage } from "@ivin/contracts/transcript"
-import type { HarnessProvider } from "@ivin/harness"
+import type { Harnesses } from "@ivin/harness"
 import { Effect, Stream } from "effect"
 import { ensureItems } from "./ensure-items.ts"
 import { getItems } from "./get-items.ts"
@@ -10,7 +10,7 @@ export const watchUsage = (sessionId: string) =>
   Stream.unwrap(
     Effect.gen(function* () {
       const store = yield* TranscriptStore
-      const context = yield* Effect.context<HarnessProvider | TranscriptStore>()
+      const context = yield* Effect.context<Harnesses | TranscriptStore>()
       // A watcher that fell behind gets this page back, and reads the total again.
       const replay = getItems(sessionId, null, Number.MAX_SAFE_INTEGER, 0).pipe(
         Effect.map((page) => [{ type: "page", page }] as const),

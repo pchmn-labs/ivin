@@ -584,6 +584,8 @@ export const useSendNow = (sessionId: string) => useHost().useSendNow(sessionId)
 export const useWithdrawMessage = (sessionId: string) => useHost().useWithdrawMessage(sessionId)
 export const useOfferedRunOptions = (sessionId: string) => useHost().useOfferedRunOptions(sessionId)
 export const useSetRunOptions = (sessionId: string) => useHost().useSetRunOptions(sessionId)
+export const useHarnesses = () => useHost().useHarnesses()
+export const useSetHarness = (sessionId: string) => useHost().useSetHarness(sessionId)
 export const useCommandHandler = (
   commandId: string,
   run: () => void,

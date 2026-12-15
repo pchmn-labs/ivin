@@ -1,5 +1,6 @@
 import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
+import { ProjectDefaults } from "./harness.ts"
 
 export const ProjectIconMediaType = Schema.Literals([
   "image/png",
@@ -111,5 +112,16 @@ export const ProjectRpcs = RpcGroup.make(
     payload: { path: Schema.String },
     success: Schema.String,
     error: Schema.Union([ProjectNotFound, ProjectIconRejected]),
+  }),
+  // The harness and run options a new session of the project takes over the settings' defaults.
+  Rpc.make("project.getDefaults", {
+    payload: { path: Schema.String },
+    success: ProjectDefaults,
+    error: ProjectNotFound,
+  }),
+  Rpc.make("project.setDefaults", {
+    payload: { path: Schema.String, defaults: ProjectDefaults },
+    success: ProjectDefaults,
+    error: ProjectNotFound,
   }),
 )

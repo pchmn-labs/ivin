@@ -47,16 +47,23 @@ const fileCheck = <P>(
         message: `${file.path} ${describe(file.problem)}; ivin uses the last valid ${kept} until it is fixed`,
       }
 
-const harnessCheck = ({ id, program }: Diagnosis["harness"]): Check => {
-  if (program === null)
-    return { check: "harness", ok: true, message: `The ${id} harness runs no program` }
-  return program.path === null
-    ? {
-        check: "harness",
-        ok: false,
-        message: `${program.name} is not on the PATH ivin starts agents with; install it, or add its folder to that PATH`,
-      }
-    : { check: "harness", ok: true, message: `${program.name} found at ${program.path}` }
+const installed = ({ program }: Diagnosis["harnesses"][number]) =>
+  program === null || program.path !== null
+
+// A missing program fails the check only when no harness is left to run sessions on.
+const harnessChecks = ({ harnesses }: Diagnosis): readonly Check[] => {
+  const someInstalled = harnesses.some(installed)
+  return harnesses.map(({ id, program }): Check => {
+    if (program === null)
+      return { check: "harness", ok: true, message: `The ${id} harness runs no program` }
+    return program.path === null
+      ? {
+          check: "harness",
+          ok: someInstalled,
+          message: `${program.name} is not on the PATH ivin starts agents with; install it with \`${program.install}\`, or add its folder to that PATH`,
+        }
+      : { check: "harness", ok: true, message: `${program.name} found at ${program.path}` }
+  })
 }
 
 const skillCheck = (skill: Diagnosis["skills"][number]): Check => {
@@ -89,7 +96,7 @@ const skillChecks = (diagnosis: Diagnosis): readonly Check[] =>
         {
           check: "skill",
           ok: true,
-          message: `The ${diagnosis.harness.id} harness takes no skills`,
+          message: "No harness takes skills",
         },
       ]
     : diagnosis.skills.map(skillCheck)
@@ -99,16 +106,16 @@ export const checksOf = (diagnosis: Diagnosis, socketPath: string): readonly Che
   { check: "socket", ok: true, message: `Answering on ${socketPath}` },
   fileCheck("settings", diagnosis.settings, settingsProblem, "settings"),
   fileCheck("keybindings", diagnosis.keybindings, keybindingsProblem, "keybindings"),
-  harnessCheck(diagnosis.harness),
+  ...harnessChecks(diagnosis),
   ...skillChecks(diagnosis),
 ]
 
 export const doctor: Command = {
   name: "doctor",
-  summary: "Check that ivin, its files and the agent's program are healthy",
+  summary: "Check that ivin, its files and the agents' programs are healthy",
   usage: "ivin doctor [--json]",
   description:
-    "Prints one line per check: the app's version, the socket, settings.json, keybindings.json, the program the agents run and the install of ivin's skills for them. Exits 1 when a check fails.",
+    "Prints one line per check: the app's version, the socket, settings.json, keybindings.json, the program of each agent and the install of ivin's skills for them. Exits 1 when a check fails.",
   options: {},
   maxArguments: 0,
   run: () =>

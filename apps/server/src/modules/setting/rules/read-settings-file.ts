@@ -1,3 +1,4 @@
+import type { RunDefaults } from "@ivin/contracts/harness"
 import { Settings, type SettingsFileProblem, type UserSettings } from "@ivin/contracts/setting"
 import { parseJsonc } from "@ivin/contracts/jsonc"
 
@@ -57,6 +58,31 @@ const choiceOf = <Value extends string>(
   }
   return value as Value
 }
+
+// Null, or an empty string, leaves the choice to the harness.
+const nullableTextOf = (
+  file: Record<string, unknown>,
+  section: string,
+  key: string,
+  fallback: string | null,
+) => {
+  const value = sectionOf(file, section)[key]
+  if (value === undefined) return fallback
+  if (value !== null && typeof value !== "string") {
+    throw new Invalid({ reason: "invalidSetting", setting: `${section}.${key}` })
+  }
+  return value === "" ? null : value
+}
+
+const runDefaultsOf = (
+  file: Record<string, unknown>,
+  section: string,
+  fallback: RunDefaults,
+): RunDefaults => ({
+  model: nullableTextOf(file, section, "model", fallback.model),
+  effort: nullableTextOf(file, section, "effort", fallback.effort),
+  permissionMode: nullableTextOf(file, section, "permissionMode", fallback.permissionMode),
+})
 
 const read = (text: string | null, defaults: Settings): Settings => {
   if (text === null || text.trim() === "") return defaults
@@ -140,7 +166,16 @@ const read = (text: string | null, defaults: Settings): Settings => {
         "promptSuggestions",
         defaults.agents.promptSuggestions,
       ),
+      defaultHarness: choiceOf(
+        file,
+        "agents",
+        "defaultHarness",
+        Settings.fields.agents.fields.defaultHarness.literals,
+        defaults.agents.defaultHarness,
+      ),
     },
+    claude: runDefaultsOf(file, "claude", defaults.claude),
+    opencode: runDefaultsOf(file, "opencode", defaults.opencode),
     updates: {
       automaticCheck: booleanOf(file, "updates", "automaticCheck", defaults.updates.automaticCheck),
       beta: booleanOf(file, "updates", "beta", defaults.updates.beta),
