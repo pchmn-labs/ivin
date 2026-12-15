@@ -1,4 +1,4 @@
-import type { PendingMessage, RunOptions, Session } from "@ivin/contracts/session"
+import type { Harness, PendingMessage, RunOptions, Session } from "@ivin/contracts/session"
 import type { HarnessEvent, HarnessOutput } from "@ivin/contracts/transcript"
 import { extraDirectoriesOf } from "./extra-directories.ts"
 import { HarnessError, Harnesses, type RequestAnswer } from "@ivin/harness"
@@ -14,6 +14,7 @@ import { SessionStore } from "./session-store.ts"
 import type { TranscriptWriter } from "./transcript-writer.ts"
 
 export interface AgentRun {
+  readonly harness: Harness
   readonly cwd: string
   readonly options: RunOptions
   readonly busy: () => boolean
@@ -215,6 +216,7 @@ const buildRun = (
       }).pipe(Effect.catchTag("HarnessError", fail))
 
     const run: AgentRun = {
+      harness: session.harness,
       cwd: session.workingFolder,
       options,
       busy: () => busy,

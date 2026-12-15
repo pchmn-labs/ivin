@@ -6,7 +6,12 @@ import {
 } from "@ivin/contracts/session"
 import { Harnesses } from "@ivin/harness"
 import { Effect } from "effect"
-import { runOptionChanges, runOptionsOf, unofferedChange } from "../rules/run-options.ts"
+import {
+  runOptionChanges,
+  runOptionsOf,
+  sameRunOptions,
+  unofferedChange,
+} from "../rules/run-options.ts"
 import { SessionFeed } from "./session-feed.ts"
 import { SessionRuns } from "./session-runs.ts"
 import { SessionStore } from "./session-store.ts"
@@ -32,8 +37,13 @@ export const setRunOptions = (sessionId: string, requested: Partial<RunOptions>)
       const written = yield* runs.exclusive(
         sessionId,
         Effect.gen(function* () {
-          // The options were checked against this harness: another may have been picked meanwhile.
-          if ((yield* store.findById(sessionId))?.harness !== found.harness) return false
+          // Checked against what the session was: a harness picked meanwhile, even the same one again, reset it.
+          const current = yield* store.findById(sessionId)
+          if (
+            current?.harness !== found.harness ||
+            !sameRunOptions(runOptionsOf(current), runOptionsOf(found))
+          )
+            return false
           yield* store.setRunOptions(sessionId, { ...runOptionsOf(found), ...requested })
           return true
         }),

@@ -329,3 +329,67 @@ test("run options checked against the session's harness are refused when another
   expect(result.refused).toMatchObject({ _tag: "RunOptionNotOffered", option: "model" })
   expect(result.after).toMatchObject({ harness: "opencode", model: "oc-model" })
 })
+
+test("run options checked before the session went to another harness and back are refused", async () => {
+  const gate = newGate()
+  let hold = false
+  const result = await withServer(
+    (client) =>
+      Effect.gen(function* () {
+        const session = yield* client["session.create"]({ projectPath: "/p" })
+        hold = true
+        const change = yield* Effect.forkChild(
+          client["session.setRunOptions"]({
+            sessionId: session.id,
+            options: { model: "c-other" },
+          }).pipe(Effect.flip),
+        )
+        yield* Deferred.await(gate.reached)
+        yield* client["session.setHarness"]({ sessionId: session.id, harness: "opencode" })
+        hold = false
+        yield* client["session.setHarness"]({ sessionId: session.id, harness: "claude" })
+        yield* client["session.setRunOptions"]({
+          sessionId: session.id,
+          options: { permissionMode: "plan" },
+        })
+        yield* Deferred.succeed(gate.release, undefined)
+        const refused = yield* Fiber.join(change)
+        const after = yield* sessionOf(client, session.id)
+        return { refused, after }
+      }),
+    {
+      harnesses: [
+        layerScripted([], {
+          id: "claude",
+          runOptions: {
+            model: {
+              values: [model("c-model"), model("c-other")],
+              default: "c-model",
+            },
+            effort: { values: [], default: "c-effort" },
+            permissionMode: {
+              values: [
+                { value: "default", name: "Default", description: null },
+                { value: "plan", name: "Plan", description: null },
+              ],
+              default: "default",
+            },
+          },
+          beforeRunOptions: Effect.suspend(() => (hold ? held(gate) : Effect.void)),
+        }),
+        layerScripted([], {
+          id: "opencode",
+          program: opencodeProgram,
+          runOptions: opencodeOptions,
+        }),
+      ],
+    },
+  )
+
+  expect(result.refused).toMatchObject({ _tag: "RunOptionNotOffered", option: "model" })
+  expect(result.after).toMatchObject({
+    harness: "claude",
+    model: "c-model",
+    permissionMode: "plan",
+  })
+})

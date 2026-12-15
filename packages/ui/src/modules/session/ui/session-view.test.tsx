@@ -788,3 +788,27 @@ test("unread messages come back before a draft the user typed in the meantime, a
 
   await vi.waitFor(() => expect(composerText()).toBe("also check the logs\n\none more thing"))
 })
+
+test("after switching the agent, the / menu lists that agent's commands", async () => {
+  const server = await mountWithOpenCode({ started: false })
+  await userEvent.keyboard("{Escape}")
+  const message = page.getByRole("textbox", { name: "Message" })
+  await message.click()
+  await userEvent.keyboard("/")
+  await expect.element(page.getByTestId("completion-sheet")).not.toBeInTheDocument()
+  await userEvent.keyboard("{Backspace}")
+
+  server.agentCommands = [
+    { name: "opencode-only", description: "", argumentHint: null, kind: "command", source: null },
+  ]
+  await runOptions("Sonnet 5.5, High, Manual").click()
+  await page.getByTestId("run-option-harness-opencode").click()
+  await vi.waitFor(() => expect(server.sessions.get("s1")).toMatchObject({ harness: "opencode" }))
+  await userEvent.keyboard("{Escape}")
+  await message.click()
+  await userEvent.keyboard("/")
+
+  await expect
+    .element(page.getByTestId("completion-sheet").getByText("/opencode-only"))
+    .toBeVisible()
+})
