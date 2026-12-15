@@ -8,6 +8,7 @@ import { CommandFailure } from "../../command/rules/command-failure.ts"
 import { copyText } from "../../../shared/adapters/clipboard.ts"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
 import { archiveSessionAtom } from "../atoms/archive-session.ts"
+import { sessionsOf } from "../atoms/list-sessions.ts"
 import { HARNESSES } from "../rules/harnesses.ts"
 import {
   sessionActionFailureOf,
@@ -49,7 +50,12 @@ function useRequestNotifyingFailure() {
       const notifyUnshown = () => {
         const failure = registry.get(sessionActionFailureOf(session.id))
         if (failure === null || registry.get(sessionActionFailureShownBy(session.id)) > 0) return
-        notifyCommandFailure(new CommandFailure(failure, () => void attempt(action, session)))
+        // Read again: its status decides whether the retry asks first.
+        const retry = () => {
+          const current = registry.get(sessionsOf(session.projectPath).item(session.id))
+          if (current !== undefined) void attempt(action, current)
+        }
+        notifyCommandFailure(new CommandFailure(failure, retry))
       }
       return request(action, session, notifyUnshown)
     },
