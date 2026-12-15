@@ -51,7 +51,7 @@ Weights are 400, 500 and 600 only. Times, counts and costs use tabular figures.
 
 ## Layout
 
-The window is a sidebar and a main area. The `window.layout` setting lays them out in **Two panels** (two floating cards, inset on the window ground, with a hairline and no shadow) or **One plane**, the default (nothing floats; the sidebar and main area meet at a hairline). The sidebar's top row and the tab bar share one height and one hairline in both. Everything else works the same in both layouts.
+The window is a sidebar and a main area. The `window.layout` setting lays them out in **Two panels** (two floating cards, inset on the window ground, with a hairline, and no shadow unless Surfaces is Relief) or **One plane**, the default (nothing floats; the sidebar and main area meet at a hairline). The sidebar's top row and the tab bar share one height and one hairline in both. Everything else works the same in both layouts.
 
 - **Spacing** is a 4px grid (`--iv-space-1` to `--iv-space-10`). Layout gaps go through `Stack`. Screens and plugins carry no inline styles: layout goes through `Stack`, `Block` or a CSS file beside the screen.
 - **Sidebar tabs and panels.** The sidebar body follows `sidebar.layout` (project strip or rail). The `sidebar.bottom` slot is not drawn when no contribution renders.

@@ -4,7 +4,6 @@
   gap: 2px;
   padding: 2px;
   border: 1px solid var(--iv-border);
-  box-shadow: var(--iv-depth-field);
   border-radius: var(--iv-radius-md);
   background: var(--iv-bg-raised);
 }

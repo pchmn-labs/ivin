@@ -109,7 +109,8 @@
   --iv-dot-size: 6px;
   --iv-list-head-height: 36px;
   --iv-shadow-raised: 0 1px 2px color-mix(in srgb, black 12%, transparent);
-  /* A transparent shadow, not `none`, so a rule can list it beside another shadow. */
+  /* A transparent shadow, not `none`, so a rule can list it beside another shadow.
+     A surface's relief casts nothing above it, where a sheet docks on the composer. */
   --iv-depth-control: 0 0 #0000;
   --iv-depth-field: 0 0 #0000;
   --iv-depth-surface: 0 0 #0000;
@@ -162,7 +163,7 @@
   --iv-relief-field: inset 0 1px 2px rgba(0, 0, 0, 0.4);
   --iv-relief-surface:
     inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 1px 2px rgba(0, 0, 0, 0.3),
-    0 4px 14px rgba(0, 0, 0, 0.22);
+    0 8px 14px -6px rgba(0, 0, 0, 0.35);
   --iv-project-hue-0: #8fbf98;
   --iv-project-hue-1: #8fadd6;
   --iv-project-hue-2: #d2b273;
@@ -201,7 +202,7 @@
     --iv-shadow-overlay: 0 8px 24px rgba(11, 35, 24, 0.14), 0 2px 6px rgba(11, 35, 24, 0.08);
     --iv-relief-control: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 1px 2px rgba(11, 35, 24, 0.14);
     --iv-relief-field: inset 0 1px 2px rgba(11, 35, 24, 0.09);
-    --iv-relief-surface: 0 1px 2px rgba(11, 35, 24, 0.07), 0 4px 14px rgba(11, 35, 24, 0.07);
+    --iv-relief-surface: 0 1px 2px rgba(11, 35, 24, 0.07), 0 8px 14px -6px rgba(11, 35, 24, 0.12);
     --iv-project-hue-0: #3f7a4c;
     --iv-project-hue-1: #3d6496;
     --iv-project-hue-2: #87661a;
@@ -240,7 +241,7 @@
   --iv-relief-field: inset 0 1px 2px rgba(0, 0, 0, 0.4);
   --iv-relief-surface:
     inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 1px 2px rgba(0, 0, 0, 0.3),
-    0 4px 14px rgba(0, 0, 0, 0.22);
+    0 8px 14px -6px rgba(0, 0, 0, 0.35);
   --iv-project-hue-0: #8fbf98;
   --iv-project-hue-1: #8fadd6;
   --iv-project-hue-2: #d2b273;
@@ -278,7 +279,7 @@
   --iv-shadow-overlay: 0 8px 24px rgba(11, 35, 24, 0.14), 0 2px 6px rgba(11, 35, 24, 0.08);
   --iv-relief-control: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 1px 2px rgba(11, 35, 24, 0.14);
   --iv-relief-field: inset 0 1px 2px rgba(11, 35, 24, 0.09);
-  --iv-relief-surface: 0 1px 2px rgba(11, 35, 24, 0.07), 0 4px 14px rgba(11, 35, 24, 0.07);
+  --iv-relief-surface: 0 1px 2px rgba(11, 35, 24, 0.07), 0 8px 14px -6px rgba(11, 35, 24, 0.12);
   --iv-project-hue-0: #3f7a4c;
   --iv-project-hue-1: #3d6496;
   --iv-project-hue-2: #87661a;
