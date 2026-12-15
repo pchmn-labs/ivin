@@ -2,9 +2,12 @@ import type { HarnessOutput } from "@ivin/contracts/transcript"
 import type { RequestAnswer, ScriptedElement, ScriptedOptions } from "@ivin/harness"
 import { Effect } from "effect"
 import type { DatabaseSync } from "node:sqlite"
-import { expect, test } from "vitest"
+import { expect, test, vi } from "vitest"
 import { idle, running, said, itemsOf as items, sessionOf, untilSession } from "./test-scripts.ts"
 import { newDatabase, withServer as withTestServer, type Client } from "./test-server.ts"
+
+// The test server runs git: a 50 ms test took 1.6 s on CI among the whole parallel suite.
+vi.setConfig({ testTimeout: 5000 })
 
 const questions = [
   {

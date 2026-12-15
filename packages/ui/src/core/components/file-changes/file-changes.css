@@ -62,6 +62,18 @@
   color: var(--iv-git-deleted);
 }
 
+.iv-diff-text__change {
+  border-radius: 2px;
+}
+
+.iv-diff-text__line[data-kind="added"] .iv-diff-text__change {
+  background: var(--iv-diff-added-change);
+}
+
+.iv-diff-text__line[data-kind="removed"] .iv-diff-text__change {
+  background: var(--iv-diff-deleted-change);
+}
+
 .iv-change-chip {
   display: inline-flex;
   min-width: 0;

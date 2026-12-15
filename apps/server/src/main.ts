@@ -7,6 +7,7 @@ import {
   demoAgentCommands,
   demoShotScript,
   layerClaude,
+  layerOpenCode,
   layerScripted,
 } from "@ivin/harness"
 import { Cause, Deferred, Effect, Fiber, Layer } from "effect"
@@ -146,6 +147,7 @@ if (socketPath === undefined) fail("Missing IVIN_SOCKET, the path of the CLI soc
 const harnessId = process.env["IVIN_HARNESS"] ?? "claude"
 const layerHarnesses = {
   claude: layerClaude,
+  opencode: layerOpenCode,
   scripted: layerScripted(demoScript, { cycle: true }),
   "scripted-approval": layerScripted(demoApprovalScript),
   "scripted-question": layerScripted(demoQuestionScript),
@@ -163,6 +165,8 @@ if (!(harnessId in layerHarnesses)) {
   )
 }
 const layerHarness = layerHarnesses[harnessId as keyof typeof layerHarnesses]
+// The harnesses that run a program the user installed, found on their login shell's PATH.
+const onLoginShellPath = harnessId === "claude" || harnessId === "opencode"
 
 const adoptLoginShellPath = Effect.gen(function* () {
   const shellFolders = yield* readLoginShellPath(loginShell, LOGIN_SHELL_TIMEOUT_MS)
@@ -192,7 +196,7 @@ parentPort.on("message", ({ data, ports: [port] }) => {
 // Stores, feeds and runs are built once here: every port, and so every window reload, shares them.
 const startup = Effect.gen(function* () {
   // Read in the background: only git and agents wait for it, through `LoginShellPath`.
-  if (harnessId === "claude") yield* Effect.forkScoped(adoptLoginShellPath)
+  if (onLoginShellPath) yield* Effect.forkScoped(adoptLoginShellPath)
   else yield* Deferred.succeed(loginShellFolders, null)
   const context = yield* Layer.build(
     Layer.mergeAll(layerServices, layerFsSkillInstallation(skillsSource)).pipe(

@@ -47,7 +47,7 @@ Weights are 400, 500 and 600 only. Times, counts and costs use tabular figures.
 
 **The Native Type Rule.** Body copy is the app's body size. Hierarchy comes from weight and muted tones, not size jumps. The largest size appears only inside Markdown and on the onboarding's step titles. The transcript is the one place set larger, for long answers; its tokens are scoped to it, so the same `Markdown` and `CodeBlock` keep the smaller sizes elsewhere.
 
-**The Fade Rule.** A single line of text too long for its place is cut with a fade, not an ellipsis, and text that fits does not fade. A path is cut at its start, so it keeps the folder it ends in. Text clamped to several lines ends with an ellipsis. A label cut this way shows in full in a tooltip.
+**The Fade Rule.** A single line of text too long for its place is cut with a fade, not an ellipsis, and text that fits does not fade. A path is cut at its start, so it keeps the folder it ends in. Text clamped to several lines ends with an ellipsis. A label cut this way shows in full in a tooltip, except in a row of the Changes list: a hover widens the row past the sidebar, with its counts and its Discard button at the new end.
 
 ## Layout
 

@@ -65,13 +65,11 @@ import {
 } from "../modules/onboarding/atoms/onboarding.ts"
 import { SkipOnboardingButton } from "../modules/onboarding/ui/skip-onboarding-button.tsx"
 
+// Not lazy: lazy here left the packaged app's first server requests unanswered, now and then.
+import { UpdateReadyNotice } from "../modules/update/ui/update-ready-notice.tsx"
+
 const UpdateButton = lazy(() =>
   import("../modules/update/ui/update-button.tsx").then((m) => ({ default: m.UpdateButton })),
-)
-const UpdateReadyNotice = lazy(() =>
-  import("../modules/update/ui/update-ready-notice.tsx").then((m) => ({
-    default: m.UpdateReadyNotice,
-  })),
 )
 const Onboarding = lazy(() =>
   import("../modules/onboarding/ui/onboarding.tsx").then((m) => ({ default: m.Onboarding })),
@@ -201,9 +199,7 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
 
   return (
     <NotificationProvider>
-      <Suspense fallback={null}>
-        <UpdateReadyNotice />
-      </Suspense>
+      <UpdateReadyNotice />
       <PluginsProvider {...(plugins !== undefined && { plugins })} fallback={serverLost || null}>
         <SessionCards>
           {current === null || projectPath === null ? (

@@ -18,6 +18,7 @@ export const HARNESSES: Record<Harness, HarnessDisplay> = {
   claude: { name: "Claude", providerName: "Claude", mark: "claude", maxImageBytes: FIVE_MB },
   codex: { name: "Codex", providerName: "Codex", mark: "agent", maxImageBytes: FIVE_MB },
   acp: { name: "the agent", providerName: "agent", mark: "agent", maxImageBytes: FIVE_MB },
+  opencode: { name: "OpenCode", providerName: "OpenCode", mark: "agent", maxImageBytes: FIVE_MB },
   scripted: {
     name: "the scripted agent",
     providerName: "scripted agent",

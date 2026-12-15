@@ -10,9 +10,6 @@ export const changeItems = (changes: ReadonlyArray<Change>): ReadonlyArray<Chang
       status: change.status,
       added: change.added,
       deleted: change.deleted,
-      title:
-        change.previousPath === null
-          ? change.path
-          : `${change.path}\nRenamed from ${change.previousPath}`,
+      ...(change.previousPath !== null && { title: `Renamed from ${change.previousPath}` }),
     }
   })

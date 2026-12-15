@@ -225,8 +225,18 @@ const workingFolderFields = {
   branch: Schema.NullOr(Schema.String),
   // `creation`: a new worktree; `choice`: a worktree the user picked before the first message;
   // `adoption`: the agent entered a worktree it made, or left one;
-  // `pick`: the folder the user picked after the previous one was deleted.
-  cause: Schema.Literals(["creation", "choice", "adoption", "branch_picker", "pick"]),
+  // `pick`: the folder the user picked after the previous one was deleted;
+  // `new_conversation`: the agent would not resume here, so a new conversation took over with the history;
+  // `new_conversation_without_history`: the same, with no history the agent could read back.
+  cause: Schema.Literals([
+    "creation",
+    "choice",
+    "adoption",
+    "branch_picker",
+    "pick",
+    "new_conversation",
+    "new_conversation_without_history",
+  ]),
   // False when git does not ignore `.worktrees/`, so the checkout lists it as untracked.
   worktreesIgnored: Schema.Boolean,
 }
@@ -298,6 +308,13 @@ export const HarnessProviderSession = Schema.Struct({
 })
 export type HarnessProviderSession = typeof HarnessProviderSession.Type
 
+// The agent would not resume its conversation in the session's folder and started a new one there. Never stored as an event.
+export const HarnessConversationRestarted = Schema.Struct({
+  type: Schema.Literal("conversation_restarted"),
+  history: Schema.Boolean,
+})
+export type HarnessConversationRestarted = typeof HarnessConversationRestarted.Type
+
 // The agent took in a message sent while it worked. Never stored as an event.
 export const HarnessMessageRead = Schema.Struct({
   type: Schema.Literal("message_read"),
@@ -327,6 +344,7 @@ export const HarnessOutput = Schema.Union([
   HarnessMessageRead,
   HarnessTaskOutputFile,
   HarnessPromptSuggestion,
+  HarnessConversationRestarted,
 ])
 export type HarnessOutput = typeof HarnessOutput.Type
 

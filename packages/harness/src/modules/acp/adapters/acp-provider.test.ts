@@ -1,0 +1,345 @@
+import { mkdtempSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import type { HarnessOutput } from "@ivin/contracts/transcript"
+import { Effect, Stream } from "effect"
+import { expect, test } from "vitest"
+import {
+  HarnessProvider,
+  type HarnessRun,
+  type StartInput,
+} from "../../../shared/harness-provider.ts"
+import { agentModes } from "../rules/config-options.ts"
+import { type AcpAgent, layerAcp } from "./acp-provider.ts"
+
+// Answers by the prompt's text: "hello" replies, "refuse" fails the prompt, "wait" runs until cancelled, "ask" asks to run a command, "who" names the session.
+// Session "elsewhere-1" started in /tmp: it resumes nowhere else, and loads there with its history.
+// "elsewhere-2" is listed in /usr, where it fails to load; "elsewhere-3" is listed nowhere; "elsewhere-4" in a deleted folder.
+const FAKE_AGENT = `
+const readline = require("node:readline")
+const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\\n")
+const config = { model: "m/a", mode: "ask" }
+const configOptions = () => [
+  { id: "model", name: "Model", category: "model", type: "select", currentValue: config.model,
+    options: [{ value: "m/a", name: "A" }, { value: "m/b", name: "B" }] },
+  { id: "mode", name: "Mode", category: "mode", type: "select", currentValue: config.mode,
+    options: [{ value: "ask", name: "Ask" }, { value: "build", name: "Build" }] },
+]
+let session = null
+let running = null
+const update = (update) => write({ method: "session/update", params: { sessionId: session, update } })
+const say = (text) => update({ sessionUpdate: "agent_message_chunk", messageId: "m1", content: { type: "text", text } })
+const end = (id, stopReason) => {
+  running = null
+  write({ id, result: { stopReason, usage: { inputTokens: 1, outputTokens: 2 } } })
+}
+readline.createInterface({ input: process.stdin }).on("line", (line) => {
+  const message = JSON.parse(line)
+  const { id, method, params } = message
+  if (method === "initialize")
+    return write({ id, result: { protocolVersion: 1, agentCapabilities: { loadSession: true, promptCapabilities: { image: true }, sessionCapabilities: { resume: {}, list: {} } } } })
+  if (method === "session/new") {
+    session = "fake-1"
+    return write({ id, result: { sessionId: session, configOptions: configOptions() } })
+  }
+  if (method === "session/list")
+    return write({ id, result: { sessions: [{ sessionId: "elsewhere-1", cwd: "/tmp" }, { sessionId: "elsewhere-2", cwd: "/usr" }, { sessionId: "elsewhere-4", cwd: "/no-such-folder" }] } })
+  if (method === "session/load" && params.cwd === "/usr")
+    return write({ id, error: { code: -32603, message: "storage is locked" } })
+  if (method === "session/load" && params.sessionId === "elsewhere-1" && params.cwd === "/tmp") {
+    session = "elsewhere-1"
+    update({ sessionUpdate: "user_message_chunk", content: { type: "text", text: "remember kumquat" } })
+    update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "OK" } })
+    return write({ id, result: { configOptions: configOptions() } })
+  }
+  if (method === "session/resume" && params.sessionId.startsWith("elsewhere-"))
+    return write({ id, error: { code: -32602, message: "session does not belong to cwd" } })
+  if (method === "session/resume") {
+    session = params.sessionId
+    return write({ id, result: { configOptions: configOptions() } })
+  }
+  if (method === "session/set_config_option") {
+    config[params.configId] = params.value
+    return write({ id, result: { configOptions: configOptions() } })
+  }
+  if (method === "session/cancel") return running && end(running, "cancelled")
+  if (method === "session/prompt") {
+    const text = params.prompt.map((block) => block.text ?? "").join(" ")
+    if (text.endsWith("refuse")) return write({ id, error: { code: -32603, message: "refused" } })
+    if (text === "wait") { running = id; return say("waiting") }
+    if (text === "ask") {
+      running = id
+      update({ sessionUpdate: "tool_call", toolCallId: "t1", title: "rm", kind: "execute", status: "pending", rawInput: { command: "rm x" } })
+      return write({ id: 7, method: "session/request_permission", params: { sessionId: session, toolCall: { toolCallId: "t1" },
+        options: [{ optionId: "yes", kind: "allow_once", name: "Allow" }, { optionId: "no", kind: "reject_once", name: "Reject" }] } })
+    }
+    if (text === "who") say("session " + session + " model " + config.model + " mode " + config.mode + " env " + process.env.IVIN_SESSION_ID)
+    else say("you said " + text)
+    return end(id, "end_turn")
+  }
+  if (id === 7 && running !== null) {
+    const allowed = message.result.outcome.optionId === "yes"
+    update({ sessionUpdate: "tool_call_update", toolCallId: "t1", status: allowed ? "completed" : "failed",
+      content: [{ type: "content", content: { type: "text", text: allowed ? "removed" : "declined" } }] })
+    return end(running, "end_turn")
+  }
+})
+`
+
+const fakeAgent = (): AcpAgent => {
+  const dir = mkdtempSync(join(tmpdir(), "ivin-fake-acp-"))
+  const script = join(dir, "agent.cjs")
+  writeFileSync(script, FAKE_AGENT)
+  return {
+    id: "opencode",
+    name: "Fake agent",
+    command: process.execPath,
+    args: [script],
+    install: "",
+    skillsFolder: null,
+    completeText: null,
+    permissionModes: agentModes,
+    toolKinds: {},
+    refusesOtherFolder: (error) => error.code === -32602,
+  }
+}
+
+const input = (overrides: Partial<StartInput> = {}): StartInput => ({
+  sessionId: "s1",
+  cwd: mkdtempSync(join(tmpdir(), "ivin-acp-")),
+  extraDirectories: [],
+  options: { model: "m/a", effort: "", permissionMode: "ask" },
+  providerSessionId: null,
+  ...overrides,
+})
+
+const idle = (o: HarnessOutput) => o.type === "status" && o.status === "idle"
+
+// Runs `use` on a started run, then collects its events up to the `turns`-th idle.
+const runTurns = (
+  turns: number,
+  use: (run: HarnessRun) => Effect.Effect<void, unknown>,
+  react: (run: HarnessRun, output: HarnessOutput) => Effect.Effect<void, unknown> = () =>
+    Effect.void,
+  overrides: Partial<StartInput> = {},
+) =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const run = yield* (yield* HarnessProvider).start(input(overrides))
+      yield* use(run)
+      const seen: HarnessOutput[] = []
+      let idles = 0
+      yield* Stream.runForEach(
+        Stream.takeUntil(run.events, (o) => idle(o) && ++idles === turns),
+        (output) =>
+          Effect.suspend(() => {
+            seen.push(output)
+            return react(run, output)
+          }),
+      )
+      return seen
+    }).pipe(Effect.provide(layerAcp(fakeAgent(), { killGrace: "200 millis" })), Effect.scoped),
+  )
+
+const message = (text: string, id = text) => ({ id, text, images: [] })
+const texts = (outputs: HarnessOutput[]) =>
+  outputs.flatMap((o) => (o.type === "assistant_text" ? [o.text] : []))
+
+test("a message is answered with streamed text, usage and idle, in a new session", async () => {
+  const outputs = await runTurns(1, (run) => run.send(message("hello")))
+
+  expect(outputs[0]).toEqual({ type: "provider_session", providerSessionId: "fake-1" })
+  expect(outputs.map((o) => o.type)).toEqual([
+    "provider_session",
+    "message_read",
+    "status",
+    "delta",
+    "assistant_text",
+    "usage",
+    "status",
+  ])
+  expect(texts(outputs)).toEqual(["you said hello"])
+})
+
+test("a run resumes the stored conversation with the session's run options and environment", async () => {
+  const outputs = await runTurns(1, (run) => run.send(message("who")), undefined, {
+    providerSessionId: "stored-7",
+    options: { model: "m/b", effort: "", permissionMode: "build" },
+  })
+
+  expect(outputs[0]).toEqual({ type: "provider_session", providerSessionId: "stored-7" })
+  expect(texts(outputs)).toEqual(["session stored-7 model m/b mode build env s1"])
+})
+
+test("an interrupted turn ends with an interruption, then idle", async () => {
+  const outputs = await runTurns(
+    1,
+    (run) => run.send(message("wait")),
+    (run, output) => (output.type === "delta" ? run.interrupt : Effect.void),
+  )
+
+  expect(outputs.slice(-3).map((o) => o.type)).toEqual(["interruption", "usage", "status"])
+})
+
+test("an approval answered allow lets the call run; one answered deny fails it", async () => {
+  const answer = (allow: boolean) =>
+    runTurns(
+      1,
+      (run) => run.send(message("ask")),
+      (run, output) =>
+        output.type === "approval_request"
+          ? run.respond({ requestId: output.requestId, allow })
+          : Effect.void,
+    )
+
+  const allowed = await answer(true)
+  expect(allowed.find((o) => o.type === "tool_call")).toMatchObject({
+    toolCallId: "t1",
+    name: "rm",
+  })
+  expect(allowed.find((o) => o.type === "approval_request")).toMatchObject({
+    requestId: expect.stringMatching(/:7$/),
+    toolCallId: "t1",
+    input: { command: "rm x" },
+  })
+  expect(allowed.find((o) => o.type === "tool_result")).toMatchObject({
+    output: "removed",
+    isError: false,
+  })
+  const denied = await answer(false)
+  expect(denied.find((o) => o.type === "tool_result")).toMatchObject({
+    output: "declined",
+    isError: true,
+  })
+})
+
+test("a message sent during a turn waits for its end, is read, then runs as the next turn", async () => {
+  const outputs = await runTurns(
+    2,
+    (run) => run.send(message("wait")),
+    (run, output) =>
+      output.type === "delta" && output.text === "waiting"
+        ? run.send(message("hello", "second")).pipe(Effect.andThen(run.interrupt))
+        : Effect.void,
+  )
+
+  const read = outputs.findIndex((o) => o.type === "message_read" && o.messageId === "second")
+  expect(outputs[read]).toEqual({ type: "message_read", messageId: "second" })
+  expect(read).toBeGreaterThan(outputs.findIndex(idle))
+  expect(texts(outputs)).toEqual(["waiting", "you said hello"])
+})
+
+test("a message withdrawn before the turn ends is never sent", async () => {
+  let idles = 0
+  const outputs = await runTurns(
+    2,
+    (run) => run.send(message("wait")),
+    (run, output) => {
+      if (output.type === "delta" && output.text === "waiting")
+        return run.send(message("gone", "second")).pipe(
+          Effect.andThen(run.withdraw("second")),
+          Effect.tap((withdrawn) => Effect.sync(() => expect(withdrawn).toBe(true))),
+          Effect.andThen(run.interrupt),
+        )
+      return idle(output) && ++idles === 1 ? run.send(message("hello", "third")) : Effect.void
+    },
+  )
+
+  expect(outputs.some((o) => o.type === "message_read" && o.messageId === "second")).toBe(false)
+  expect(texts(outputs)).toEqual(["waiting", "you said hello"])
+})
+
+test("an approval the user answers after an interrupt cancelled it is ignored, not a failure", async () => {
+  const outputs = await runTurns(
+    1,
+    (run) => run.send(message("ask")),
+    (run, output) =>
+      output.type === "approval_request"
+        ? run.interrupt.pipe(
+            Effect.andThen(run.respond({ requestId: output.requestId, allow: true })),
+          )
+        : Effect.void,
+  )
+
+  expect(outputs.find((o) => o.type === "request_unanswered")).toMatchObject({
+    requestId: expect.stringMatching(/:7$/),
+  })
+  expect(outputs.at(-1)).toMatchObject({ type: "status", status: "idle" })
+})
+
+test("a conversation the agent refuses to resume in this folder continues in a new one that gets its history", async () => {
+  let idles = 0
+  const outputs = await runTurns(
+    2,
+    (run) => run.send(message("hello")),
+    (run, output) => (idle(output) && ++idles === 1 ? run.send(message("again")) : Effect.void),
+    { providerSessionId: "elsewhere-1" },
+  )
+
+  const restarted = outputs.findIndex((o) => o.type === "conversation_restarted")
+  expect(outputs.filter((o) => o.type === "conversation_restarted")).toEqual([
+    { type: "conversation_restarted", history: true },
+  ])
+  expect(outputs[restarted - 1]).toEqual({ type: "provider_session", providerSessionId: "fake-1" })
+  expect(outputs.filter((o) => o.type === "provider_session")).toHaveLength(1)
+  // Stored once the agent took the prompt carrying the history, not when the session opened.
+  expect(restarted).toBeGreaterThan(outputs.findIndex((o) => o.type === "message_read"))
+  const [first, second] = texts(outputs)
+  expect(first).toContain("continues your session elsewhere-1, which ran in /tmp")
+  expect(first).toContain("User: remember kumquat\n\nAgent: OK")
+  expect(first).toMatch(/hello$/)
+  expect(second).toBe("you said again")
+})
+
+test("a conversation the agent no longer lists continues in a new one without history", async () => {
+  const outputs = await runTurns(1, (run) => run.send(message("hello")), undefined, {
+    providerSessionId: "elsewhere-3",
+  })
+
+  expect(outputs).toContainEqual({ type: "conversation_restarted", history: false })
+  expect(texts(outputs)[0]).toContain("Its messages could not be carried over.")
+})
+
+test("a history that fails to load fails the start and keeps the stored conversation", async () => {
+  const outputs: HarnessOutput[] = []
+  const error = await Effect.runPromise(
+    Effect.gen(function* () {
+      const run = yield* (yield* HarnessProvider).start(input({ providerSessionId: "elsewhere-2" }))
+      yield* Stream.runForEach(run.events, (o) => Effect.sync(() => outputs.push(o)))
+    }).pipe(
+      Effect.flip,
+      Effect.provide(layerAcp(fakeAgent(), { killGrace: "200 millis" })),
+      Effect.scoped,
+    ),
+  )
+
+  expect(error.message).toContain("storage is locked")
+  expect(outputs.some((o) => o.type === "provider_session")).toBe(false)
+})
+
+test("a first prompt the agent refuses leaves the new conversation unstored and the history for the next one", async () => {
+  let idles = 0
+  const outputs = await runTurns(
+    2,
+    (run) => run.send(message("refuse")),
+    (run, output) => (idle(output) && ++idles === 1 ? run.send(message("hello")) : Effect.void),
+    { providerSessionId: "elsewhere-1" },
+  )
+
+  const first = outputs.findIndex(idle)
+  expect(outputs.slice(0, first).some((o) => o.type === "provider_session")).toBe(false)
+  expect(outputs.slice(first)).toContainEqual({
+    type: "provider_session",
+    providerSessionId: "fake-1",
+  })
+  expect(texts(outputs)[0]).toContain("User: remember kumquat")
+})
+
+test("a conversation whose folder was deleted continues in a new one without history", async () => {
+  const outputs = await runTurns(1, (run) => run.send(message("hello")), undefined, {
+    providerSessionId: "elsewhere-4",
+  })
+
+  expect(outputs).toContainEqual({ type: "conversation_restarted", history: false })
+  expect(outputs).toContainEqual({ type: "provider_session", providerSessionId: "fake-1" })
+})

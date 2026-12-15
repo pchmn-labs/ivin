@@ -75,8 +75,13 @@ test("a command a server half registers runs through plugin.run and returns its 
   const { sum, failure, unknown } = await withPluginServer(home, (client) =>
     Effect.gen(function* () {
       const sum = yield* runWhenRegistered(client, "calc.add", { a: 2, b: 3 })
-      const failure = yield* client["plugin.run"]({ command: "calc.boom", args: null }).pipe(
-        Effect.flip,
+      // Each command is registered by its own message: calc.boom may come after calc.add.
+      const failure = yield* until(
+        client["plugin.run"]({ command: "calc.boom", args: null }).pipe(
+          Effect.flip,
+          Effect.map((error) => (error._tag === "CommandNotFound" ? null : error)),
+        ),
+        (error) => error !== null,
       )
       const unknown = yield* client["plugin.run"]({ command: "nope", args: null }).pipe(Effect.flip)
       return { sum, failure, unknown }

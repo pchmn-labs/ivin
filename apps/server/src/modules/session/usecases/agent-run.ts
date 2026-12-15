@@ -300,6 +300,17 @@ const buildRun = (
         return writer.record(output).pipe(Effect.andThen(writer.afterTaskStarted(busy)))
       }
       if (output.type === "prompt_suggestion") return suggest(output.text)
+      if (output.type === "conversation_restarted")
+        return writer.record({
+          type: "working_folder",
+          path: session.workingFolder,
+          inWorktree: session.inWorktree,
+          branch: session.branch,
+          cause: output.history ? "new_conversation" : "new_conversation_without_history",
+          // The warning is for the worktrees ivin creates under .worktrees/.
+          worktreesIgnored: true,
+          raw: null,
+        })
       if (output.type === "provider_session") {
         if (output.providerSessionId === providerSessionId) return Effect.void
         providerSessionId = output.providerSessionId

@@ -1,0 +1,434 @@
+import { randomUUID } from "node:crypto"
+import { existsSync } from "node:fs"
+import { tmpdir } from "node:os"
+import type { AgentCommand, Harness, HarnessRunOptions } from "@ivin/contracts/session"
+import type { HarnessOutput, ToolKind } from "@ivin/contracts/transcript"
+import { Cause, type Duration, Effect, Layer, Queue, Stream } from "effect"
+import { findOnPath } from "../../../shared/find-on-path.ts"
+import {
+  HarnessError,
+  HarnessProvider,
+  type HarnessRun,
+  type UserMessage,
+} from "../../../shared/harness-provider.ts"
+import { commandsOfUpdate } from "../rules/agent-commands.ts"
+import { INITIALIZE_PARAMS, capabilitiesOf, sessionParams } from "../rules/capabilities.ts"
+import {
+  type ConfigCategory,
+  type PermissionModes,
+  acpRunOptions,
+  configChange,
+  configOptionsOf,
+} from "../rules/config-options.ts"
+import { continuationText, folderInPage, historyText } from "../rules/continuation.ts"
+import { acpDecoder } from "../rules/decode-acp.ts"
+import { describeExit } from "../rules/describe-exit.ts"
+import { CANCELLED_OUTCOME, permissionOutcome } from "../rules/permission-answer.ts"
+import { promptBlocks } from "../rules/prompt-blocks.ts"
+import { acpToolActivity, toolKindOfAcp } from "../rules/tool-kind.ts"
+import { type AgentCommandLine, spawnAgent, stopAgent } from "./agent-process.ts"
+import { askSession } from "./ask-session.ts"
+import { RpcError, rpcConnection } from "./json-rpc.ts"
+
+const DEFAULT_KILL_GRACE: Duration.Input = "2 seconds"
+const ASK_TIMEOUT: Duration.Input = "20 seconds"
+// Each call before the first message; a stuck agent would otherwise hold the session.
+const START_CALL_TIMEOUT: Duration.Input = "60 seconds"
+const METHOD_NOT_FOUND = -32601
+const LISTED_PAGES = 20
+// The updates that show the agent took a prompt, unlike the commands or options it sends unasked.
+const TURN_UPDATES = new Set([
+  "user_message_chunk",
+  "agent_message_chunk",
+  "agent_thought_chunk",
+  "tool_call",
+  "plan",
+])
+
+// What a harness module tells the ACP provider about its agent.
+export interface AcpAgent extends AgentCommandLine {
+  readonly id: Harness
+  // As the user reads it in messages: "OpenCode".
+  readonly name: string
+  readonly install: string
+  readonly skillsFolder: string | null
+  readonly completeText: ((prompt: string) => Effect.Effect<string, HarnessError>) | null
+  readonly permissionModes: PermissionModes
+  // The kind of each tool the agent names, for calls stored before this server saw one run.
+  readonly toolKinds: Readonly<Record<string, ToolKind>>
+  // True for the error the agent answers a resume with when the session started in another folder.
+  readonly refusesOtherFolder: (error: {
+    readonly code: number | null
+    readonly message: string
+  }) => boolean
+}
+
+export interface AcpTimings {
+  readonly killGrace?: Duration.Input
+  readonly askTimeout?: Duration.Input
+}
+
+const field = (value: unknown, key: string): unknown =>
+  typeof value === "object" && value !== null ? (value as Record<string, unknown>)[key] : undefined
+
+const messageOf = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause))
+
+export const layerAcp = (
+  agent: AcpAgent,
+  { killGrace = DEFAULT_KILL_GRACE, askTimeout = ASK_TIMEOUT }: AcpTimings = {},
+) =>
+  Layer.sync(HarnessProvider)(() => {
+    const ask = (cwd: string, extraDirectories: readonly string[]) =>
+      askSession(agent, cwd, extraDirectories, askTimeout, killGrace)
+
+    let offered: HarnessRunOptions | null = null
+    const runOptions = Effect.suspend(() =>
+      offered
+        ? Effect.succeed(offered)
+        : ask(tmpdir(), []).pipe(
+            Effect.map(({ configOptions }) => acpRunOptions(configOptions, agent.permissionModes)),
+            Effect.tap((options) =>
+              Effect.sync(() => {
+                // Keeping an empty answer would leave no model until ivin restarts.
+                if (options.model.values.length > 0) offered = options
+              }),
+            ),
+            Effect.catch(() => Effect.succeed(acpRunOptions([], agent.permissionModes))),
+          ),
+    )
+
+    const commandsByFolders = new Map<string, readonly AgentCommand[]>()
+    const keyOf = (cwd: string, extraDirectories: readonly string[]) =>
+      [cwd, ...extraDirectories].join("\n")
+    const listCommands = (cwd: string, extraDirectories: readonly string[]) =>
+      Effect.suspend(() => {
+        const listed = commandsByFolders.get(keyOf(cwd, extraDirectories))
+        if (listed) return Effect.succeed(listed)
+        return ask(cwd, extraDirectories).pipe(
+          Effect.map(({ commands }) => {
+            const key = keyOf(cwd, extraDirectories)
+            // A run that listed its commands meanwhile knows better; a session that listed none is asked again.
+            const live = commandsByFolders.get(key)
+            if (live) return live
+            if (commands !== null) commandsByFolders.set(key, commands)
+            return commands ?? []
+          }),
+        )
+      })
+
+    const learnedKinds = new Map<string, ToolKind>()
+    const toolKind = (name: string): ToolKind =>
+      agent.toolKinds[name] ?? learnedKinds.get(name) ?? "other"
+
+    return HarnessProvider.of({
+      id: agent.id,
+      runOptions,
+      program: Effect.sync(() => ({
+        name: agent.command,
+        path: findOnPath(agent.command),
+        install: agent.install,
+      })),
+      skillsFolder: agent.skillsFolder,
+      completeText: agent.completeText,
+      listCommands,
+      // ACP reports no background task.
+      readTaskOutput: () => Effect.succeed(""),
+      toolActivity: acpToolActivity(toolKind),
+      toolKind,
+      start: ({ sessionId, cwd, extraDirectories, options, providerSessionId, env = {} }) =>
+        Effect.gen(function* () {
+          // spawn reports a missing cwd as ENOENT, the same as a missing binary.
+          if (!existsSync(cwd)) {
+            return yield* new HarnessError({
+              message: `The working folder does not exist: ${cwd}`,
+            })
+          }
+          const { mode, env: modeEnv } = agent.permissionModes.apply(options.permissionMode, {
+            ...process.env,
+            ...env,
+          })
+          const queue = yield* Queue.unbounded<HarnessOutput, HarnessError | Cause.Done>()
+          let stoppedByIvin = false
+          const agentProcess = yield* Effect.acquireRelease(
+            Effect.sync(() =>
+              spawnAgent(agent, cwd, { ...env, ...modeEnv, IVIN_SESSION_ID: sessionId }),
+            ),
+            (agentProcess) =>
+              Effect.suspend(() => {
+                stoppedByIvin = true
+                return stopAgent(agentProcess, killGrace)
+              }),
+          )
+          const failedToStart = yield* Effect.promise(() => agentProcess.started)
+          if (failedToStart) {
+            return yield* new HarnessError({
+              message: describeExit(agent.name, failedToStart, ""),
+              cause: failedToStart,
+            })
+          }
+          void agentProcess.exited.then((exit) =>
+            Queue.failCauseUnsafe(
+              queue,
+              Cause.fail(
+                new HarnessError({
+                  message: describeExit(agent.name, exit, agentProcess.stderr(), { stoppedByIvin }),
+                  cause: exit,
+                }),
+              ),
+            ),
+          )
+
+          const emit = (outputs: readonly HarnessOutput[]) => {
+            for (const output of outputs) Queue.offerUnsafe(queue, output)
+          }
+          // The agent counts its requests from 0 in each process; a stale answer must not reach the next run's request.
+          const requestPrefix = `${randomUUID()}:`
+          const decoder = acpDecoder(requestPrefix)
+          const permissions = new Map<string, { id: number | string; params: unknown }>()
+          // session/load replays the conversation as updates, which the transcript already holds.
+          let replaying = false
+          const replayed: unknown[] = []
+          // A new conversation that took over is stored only once the agent took the prompt carrying the history.
+          let handoff: {
+            readonly sessionId: string
+            readonly history: boolean
+            armed: boolean
+          } | null = null
+          const handOver = (message: {
+            readonly method?: string
+            readonly params?: unknown
+            readonly result?: unknown
+          }) => {
+            if (handoff === null || !handoff.armed) return
+            const took =
+              (message.method === "session/update" &&
+                field(message.params, "sessionId") === handoff.sessionId &&
+                TURN_UPDATES.has(
+                  field(field(message.params, "update"), "sessionUpdate") as string,
+                )) ||
+              field(message.result, "stopReason") !== undefined
+            if (!took) return
+            // The id first: a crash between the two must not leave a folder line for a switch that was not stored.
+            emit([
+              { type: "provider_session", providerSessionId: handoff.sessionId },
+              { type: "conversation_restarted", history: handoff.history },
+            ])
+            handoff = null
+          }
+          const rpc = rpcConnection(agentProcess.child.stdin, agentProcess.child.stdout, {
+            onMessage: (side, message) => {
+              if (replaying && side === "agent" && message.method === "session/update") {
+                replayed.push(field(message.params, "update"))
+                return
+              }
+              if (side === "agent") handOver(message)
+              const outputs = decoder[side](message)
+              for (const output of outputs)
+                if (output.type === "tool_call" && agent.toolKinds[output.name] === undefined)
+                  learnedKinds.set(output.name, toolKindOfAcp(field(output.raw, "kind") as string))
+              emit(outputs)
+            },
+            onNotification: (method, params) => {
+              const commands = method === "session/update" ? commandsOfUpdate(params) : null
+              if (commands) commandsByFolders.set(keyOf(cwd, extraDirectories), commands)
+            },
+            onClosed: (cause) =>
+              Queue.failCauseUnsafe(
+                queue,
+                Cause.fail(
+                  new HarnessError({ message: `Could not write to ${agent.name}`, cause }),
+                ),
+              ),
+            onRequest: (id, method, params) => {
+              if (method === "session/request_permission")
+                permissions.set(`${requestPrefix}${id}`, { id, params })
+              else rpc.respondError(id, METHOD_NOT_FOUND, `ivin does not answer ${method}`)
+            },
+          })
+          const call = (method: string, params: unknown) =>
+            Effect.tryPromise({
+              try: () => rpc.request(method, params),
+              catch: (cause) =>
+                new HarnessError({
+                  message: `${agent.name} refused ${method}: ${messageOf(cause)}`,
+                  cause,
+                }),
+            }).pipe(
+              Effect.timeoutOrElse({
+                duration: START_CALL_TIMEOUT,
+                orElse: () =>
+                  Effect.fail(
+                    new HarnessError({ message: `${agent.name} did not answer ${method} in time` }),
+                  ),
+              }),
+            )
+
+          const capabilities = capabilitiesOf(yield* call("initialize", INITIALIZE_PARAMS))
+          const params = sessionParams(cwd, extraDirectories, capabilities)
+          const load = (sessionId: string, folder: string) =>
+            Effect.acquireUseRelease(
+              Effect.sync(() => {
+                replaying = true
+                replayed.length = 0
+              }),
+              () =>
+                call("session/load", {
+                  ...sessionParams(folder, extraDirectories, capabilities),
+                  sessionId,
+                }),
+              () => Effect.sync(() => (replaying = false)),
+            )
+          const folderOf = (sessionId: string) =>
+            Effect.gen(function* () {
+              let cursor: string | null = null
+              for (let page = 0; page < LISTED_PAGES; page++) {
+                const found = folderInPage(
+                  yield* call("session/list", cursor === null ? {} : { cursor }),
+                  sessionId,
+                )
+                if ("folder" in found) return found.folder
+                if (found.next === null) return null
+                cursor = found.next
+              }
+              return null
+            })
+          // The text the next prompt starts with, when a new conversation took over from one the agent refused here.
+          let continuation: string | null = null
+          // A failed read keeps the stored conversation, so the next message tries again; a deleted folder or an unlisted session has no history to read.
+          const startOver = (previousSessionId: string) =>
+            Effect.gen(function* () {
+              const from = capabilities.listSessions ? yield* folderOf(previousSessionId) : null
+              const history =
+                from !== null && capabilities.loadSession && existsSync(from)
+                  ? yield* load(previousSessionId, from).pipe(
+                      Effect.map(() => historyText(replayed)),
+                    )
+                  : ""
+              const opened = yield* call("session/new", params)
+              const openedId = field(opened, "sessionId")
+              if (typeof openedId !== "string")
+                return yield* new HarnessError({ message: `${agent.name} opened no session` })
+              continuation = continuationText({ previousSessionId, from, to: cwd, history })
+              handoff = { sessionId: openedId, history: history !== "", armed: false }
+              return opened
+            })
+          const refusedHere = (error: HarnessError) =>
+            error.cause instanceof RpcError && agent.refusesOtherFolder(error.cause)
+          const opened =
+            providerSessionId !== null && (capabilities.resume || capabilities.loadSession)
+              ? yield* (
+                  capabilities.resume
+                    ? call("session/resume", { ...params, sessionId: providerSessionId })
+                    : load(providerSessionId, cwd)
+                ).pipe(Effect.catchIf(refusedHere, () => startOver(providerSessionId)))
+              : // An agent that cannot resume starts the conversation over.
+                yield* call("session/new", params)
+          // session/resume and session/load answer without the id they were given.
+          const openedId = field(opened, "sessionId")
+          const session = typeof openedId === "string" ? openedId : providerSessionId
+          if (session === null) {
+            return yield* new HarnessError({ message: `${agent.name} opened no session` })
+          }
+          if (handoff === null) emit([{ type: "provider_session", providerSessionId: session }])
+
+          let configOptions = configOptionsOf(opened) ?? []
+          const wanted: [ConfigCategory, string][] = [
+            ["model", options.model],
+            ["thought_level", options.effort],
+            ["mode", mode],
+          ]
+          for (const [category, value] of wanted) {
+            const change = configChange(configOptions, category, value)
+            if (change === null) continue
+            const answer = yield* call("session/set_config_option", {
+              sessionId: session,
+              ...change,
+            })
+            configOptions = configOptionsOf(answer) ?? configOptions
+          }
+
+          let prompting = false
+          const queued: UserMessage[] = []
+          const prompt = (messages: readonly UserMessage[]) => {
+            prompting = true
+            // A message the server already recorded ignores its read; one sent as a turn ended needs it.
+            emit(messages.map((message) => ({ type: "message_read", messageId: message.id })))
+            const carried = continuation
+            continuation = null
+            if (carried !== null && handoff !== null) handoff.armed = true
+            // An agent-only block: a slash command in the user's text still starts the visible text.
+            const lead =
+              carried === null
+                ? []
+                : [{ type: "text", text: carried, annotations: { audience: ["assistant"] } }]
+            void rpc
+              .request("session/prompt", {
+                sessionId: session,
+                prompt: [...lead, ...promptBlocks(messages, capabilities.images)],
+              })
+              .then(
+                () => true,
+                // An error answer is a failed turn the decoder reports; a closed connection ends the events.
+                (error: unknown) => error instanceof RpcError && error.code !== null,
+              )
+              .then((answered) => {
+                prompting = false
+                // The agent never took the history: the next prompt carries it again.
+                if (carried !== null && handoff !== null) {
+                  continuation = carried
+                  handoff.armed = false
+                }
+                // Queued messages stay pending, so the server gives them back when the run ends.
+                if (answered && queued.length > 0) prompt(queued.splice(0))
+              })
+          }
+
+          // Answered as cancelled by an interrupt, which the user may still answer before its unanswered event lands.
+          const cancelled = new Set<string>()
+          const run: HarnessRun = {
+            events: Stream.fromQueue(queue),
+            send: (message) =>
+              Effect.sync(() => {
+                if (prompting) queued.push(message)
+                else prompt([message])
+              }),
+            respond: (answer) =>
+              Effect.suspend(() => {
+                const open = permissions.get(answer.requestId)
+                if (!open && cancelled.has(answer.requestId)) return Effect.void
+                if (!open)
+                  return Effect.fail(
+                    new HarnessError({
+                      message: `No approval request is open for ${answer.requestId}`,
+                    }),
+                  )
+                if (!("allow" in answer))
+                  return Effect.fail(
+                    new HarnessError({ message: `${agent.name} asks no questions` }),
+                  )
+                permissions.delete(answer.requestId)
+                rpc.respond(open.id, permissionOutcome(open.params, answer.allow))
+                return Effect.void
+              }),
+            interrupt: Effect.sync(() => {
+              rpc.notify("session/cancel", { sessionId: session })
+              // ACP asks the client to answer what is still open with a cancelled outcome.
+              for (const [requestId, open] of permissions) {
+                rpc.respond(open.id, CANCELLED_OUTCOME)
+                cancelled.add(requestId)
+                emit([{ type: "request_unanswered", requestId, raw: null }])
+              }
+              permissions.clear()
+            }),
+            stopTask: () => Effect.void,
+            withdraw: (messageId) =>
+              Effect.sync(() => {
+                const at = queued.findIndex((message) => message.id === messageId)
+                if (at !== -1) queued.splice(at, 1)
+                return at !== -1
+              }),
+          }
+          return run
+        }),
+    })
+  })
