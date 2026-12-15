@@ -63,3 +63,21 @@ test("a watcher whose buffer overflowed gets the current state and the removals 
 
   expect(received.map((change) => change.value)).toEqual([1, 6, 100, 7])
 })
+
+test("changes published together reach the stream as one chunk", async () => {
+  const changes = feed()
+
+  const sizes = await Effect.runPromise(
+    Effect.gen(function* () {
+      const stream = yield* changes.watch("a", Effect.succeed([]))
+      for (const value of [1, 2, 3]) yield* changes.publish({ owner: "a", value })
+      return yield* stream.pipe(
+        Stream.mapArray((chunk) => [chunk.length] as const),
+        Stream.take(1),
+        Stream.runCollect,
+      )
+    }).pipe(Effect.scoped),
+  )
+
+  expect(sizes).toEqual([3])
+})

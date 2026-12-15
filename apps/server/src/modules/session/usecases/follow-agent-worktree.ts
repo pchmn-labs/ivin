@@ -8,6 +8,7 @@ import { Git } from "../../worktree/usecases/git.ts"
 import { listCheckoutWorktreesOrNone } from "../../worktree/usecases/list-worktrees.ts"
 import {
   folderAfterRemoval,
+  canMoveFolder,
   folderAfterTool,
   folderMovedTo,
   needsWorktreeList,
@@ -89,6 +90,7 @@ export const followAgentWorktree = (
         calls.delete(output.toolCallId)
         if (!call || output.isError) return
         const activity = toolActivity(call, output)
+        if (!canMoveFolder(activity, { created: created.size, adopted: returnTo.size })) return
         const appeared: string[] = []
         if (needsWorktreeList(activity)) {
           for (const worktree of yield* refreshWorktrees) {
