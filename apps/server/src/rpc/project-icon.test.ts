@@ -130,6 +130,30 @@ test("showing the image fails when no image was ever chosen", async () => {
   expect(error).toMatchObject({ _tag: "ProjectIconRejected", reason: "unreadable" })
 })
 
+test("showing the image fails, and the creature stays, when its copied file is gone", async () => {
+  const folder = scratch()
+  const { error, open } = await withServer(
+    (client) =>
+      Effect.gen(function* () {
+        yield* client["project.open"]({ path: "/a/ivin" })
+        yield* client["project.setIcon"]({
+          path: "/a/ivin",
+          change: { kind: "image", file: image("logo.png") },
+        })
+        yield* client["project.setIcon"]({ path: "/a/ivin", change: { kind: "creature", seed: 3 } })
+        for (const file of readdirSync(folder)) rmSync(join(folder, file))
+        const error = yield* Effect.flip(
+          client["project.setIcon"]({ path: "/a/ivin", change: { kind: "image" } }),
+        )
+        return { error, open: yield* client["project.list"]() }
+      }),
+    { projectIconFolder: folder },
+  )
+
+  expect(error).toMatchObject({ _tag: "ProjectIconRejected", reason: "unreadable" })
+  expect(open.projects[0]?.icon).not.toHaveProperty("shown")
+})
+
 test("reset removes the choice and the copied file", async () => {
   const folder = scratch()
   const open = await withServer(

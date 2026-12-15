@@ -38,6 +38,8 @@ export const setProjectIcon = (path: string, change: ProjectIconChange) =>
       } satisfies ProjectIcon)
     } else if (change.file === undefined) {
       if (kept.image === undefined) return yield* new ProjectIconRejected({ reason: "unreadable" })
+      // A failed replacement may have removed the file its record still points to.
+      yield* files.dataUrl(path, kept.image.mediaType)
       yield* store.saveIcon(path, { ...kept, shown: "image" })
     } else {
       const mediaType = yield* files.store(path, change.file)
