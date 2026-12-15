@@ -5,7 +5,6 @@
   gap: var(--iv-space-half);
   padding: var(--iv-space-1);
   padding-inline-end: var(--iv-space-2);
-  border-top: 1px solid var(--iv-border);
 }
 
 .iv-project-strip__row {
@@ -16,8 +15,55 @@
   min-width: 0;
   padding: var(--iv-space-1);
   overflow-x: auto;
-  scroll-padding-inline: var(--iv-space-2);
+  scroll-padding-inline: var(--iv-strip-fade);
   scrollbar-width: none;
+  --iv-strip-fade: calc(2 * var(--iv-cut-fade-short));
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    var(--iv-bg) var(--iv-strip-fade-start),
+    var(--iv-bg) calc(100% - var(--iv-strip-fade-end)),
+    transparent
+  );
+  animation: iv-strip-fade linear both;
+  animation-timeline: scroll(self inline);
+}
+
+@property --iv-strip-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --iv-strip-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* Fades only the ends with projects beyond them; the timeline is inactive while they all fit. */
+@keyframes iv-strip-fade {
+  0% {
+    --iv-strip-fade-start: 0px;
+    --iv-strip-fade-end: var(--iv-strip-fade);
+  }
+  10%,
+  90% {
+    --iv-strip-fade-start: var(--iv-strip-fade);
+    --iv-strip-fade-end: var(--iv-strip-fade);
+  }
+  100% {
+    --iv-strip-fade-start: var(--iv-strip-fade);
+    --iv-strip-fade-end: 0px;
+  }
+}
+
+.iv-project-strip__separator {
+  flex: none;
+  width: 1px;
+  height: var(--iv-space-4);
+  margin: 0 var(--iv-space-1);
+  background: var(--iv-border);
 }
 
 .iv-project-strip__item {
@@ -69,6 +115,6 @@
   height: var(--iv-dot-size);
   border-radius: var(--iv-radius-pill);
   background: var(--iv-attention);
-  box-shadow: 0 0 0 var(--iv-line-bold) var(--iv-bg-card);
+  box-shadow: 0 0 0 var(--iv-line-bold) var(--iv-sidebar-ground, var(--iv-bg-card));
   pointer-events: none;
 }

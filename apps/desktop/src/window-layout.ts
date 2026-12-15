@@ -7,9 +7,9 @@ const LAYOUTS: ReadonlyArray<unknown> = Settings.fields.window.fields.layout.lit
 
 export const isWindowLayout = (value: unknown): value is WindowLayout => LAYOUTS.includes(value)
 
-// Centred on the top row of the window's layout, 15pt in from the sidebar's left edge.
+// Centred on the window's top row, which both layouts start at the window's edge.
 export const TRAFFIC_LIGHTS = {
-  panels: { x: 21, y: 18 },
+  panels: { x: 15, y: 12 },
   plane: { x: 15, y: 12 },
 } as const
 

@@ -2,6 +2,7 @@ import { expect, test } from "vitest"
 import {
   findCommand,
   findCommands,
+  keyOfCommand,
   resolveKeybindings,
   unreadableKeys,
 } from "./resolve-keybindings.ts"
@@ -92,4 +93,16 @@ test("the commands to try run from the closest area out, the latest keybinding f
     "composer.clear",
     "session.interrupt",
   ])
+})
+
+test("a command whose key a later keybinding takes shows no key", () => {
+  const history = [
+    { key: "mod+[", command: "session.back", when: null },
+    { key: "ctrl+mod+[", command: "project.previous", when: null },
+  ]
+  const on = (platform: { mac: boolean }) =>
+    resolveKeybindings({ defaults: history, user: [], platform }).keybindings
+  expect(keyOfCommand(on({ mac: true }), "session.back")).toBe("mod+[")
+  expect(keyOfCommand(on({ mac: false }), "session.back")).toBeNull()
+  expect(keyOfCommand(on({ mac: false }), "project.previous")).toBe("ctrl+mod+[")
 })

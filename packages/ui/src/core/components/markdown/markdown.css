@@ -99,9 +99,15 @@
 }
 
 .iv-markdown__table {
-  overflow-x: auto;
   border: 1px solid var(--iv-border);
   border-radius: var(--iv-radius-md);
+  box-shadow: var(--iv-depth-surface);
+}
+
+/* Inside the border, so a lit edge drawn over the border is not clipped. */
+.iv-markdown__table-scroll {
+  overflow-x: auto;
+  border-radius: calc(var(--iv-radius-md) - 1px);
 }
 
 .iv-markdown table {

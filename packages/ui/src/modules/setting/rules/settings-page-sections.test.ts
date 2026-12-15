@@ -58,6 +58,7 @@ test("the app's own settings are spread over the sections by subject", () => {
   expect(paths("appearance")).toEqual([
     "window.layout",
     "window.surface",
+    "window.historyButtons",
     "sidebar.layout",
     "transcript.stepLine",
     "transcript.messageActions",

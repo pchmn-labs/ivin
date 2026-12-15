@@ -13,6 +13,9 @@ export interface DefaultKeybinding extends Keybinding {
 
 export const coreKeybindings: ReadonlyArray<DefaultKeybinding> = [
   { key: "mod+\\", command: "sidebar.toggle", when: null, pluginId: null },
+  // Before the project keys: where mod is Ctrl both are ctrl+[, and the later binding wins.
+  { key: "mod+[", command: "session.back", when: null, pluginId: null },
+  { key: "mod+]", command: "session.forward", when: null, pluginId: null },
   { key: "mod+shift+1", command: "sidebar.focus", when: null, pluginId: null },
   { key: "mod+shift+2", command: "composer.focus", when: null, pluginId: null },
   { key: "mod+l", command: "composer.focus", when: null, pluginId: null },

@@ -1,23 +1,13 @@
 .iv-window-miniature {
   display: flex;
-  gap: var(--iv-space-2);
   box-sizing: border-box;
   width: min(100%, 560px);
   aspect-ratio: 16 / 10;
-  padding: var(--iv-space-2);
   overflow: hidden;
   border: 1px solid var(--iv-border);
   border-radius: var(--iv-radius-lg);
-  background: var(--iv-bg-window);
+  background: var(--iv-bg-card);
   box-shadow: var(--iv-shadow-raised);
-  transition:
-    gap var(--iv-duration-base) var(--iv-ease-out),
-    padding var(--iv-duration-base) var(--iv-ease-out);
-}
-
-.iv-window-miniature[data-window-layout="plane"] {
-  gap: 0;
-  padding: 0;
 }
 
 .iv-window-miniature__side,
@@ -25,13 +15,15 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  border: 1px solid var(--iv-border);
-  border-radius: var(--iv-radius-lg);
-  transition: border-radius var(--iv-duration-base) var(--iv-ease-out);
+  transition:
+    background-color var(--iv-duration-base) var(--iv-ease-out),
+    border-color var(--iv-duration-base) var(--iv-ease-out),
+    padding var(--iv-duration-base) var(--iv-ease-out);
 }
 
 .iv-window-miniature__side {
   flex: 0 0 34%;
+  border-right: 1px solid var(--iv-border);
   background: var(--iv-bg-card);
 }
 
@@ -40,14 +32,15 @@
   background: var(--iv-bg);
 }
 
-.iv-window-miniature[data-window-layout="plane"] .iv-window-miniature__side,
-.iv-window-miniature[data-window-layout="plane"] .iv-window-miniature__main {
-  border-width: 0;
-  border-radius: 0;
+/* Floating cards: the sidebar and the top rows sit on the ground, and only the chat floats. */
+.iv-window-miniature[data-window-layout="panels"] .iv-window-miniature__side {
+  border-right-color: transparent;
+  background: transparent;
 }
 
-.iv-window-miniature[data-window-layout="plane"] .iv-window-miniature__side {
-  border-right-width: 1px;
+.iv-window-miniature[data-window-layout="panels"] .iv-window-miniature__main {
+  padding: 0 var(--iv-space-2) var(--iv-space-2) 0;
+  background: transparent;
 }
 
 .iv-window-miniature__top,
@@ -64,10 +57,12 @@
 .iv-window-miniature__top,
 .iv-window-miniature__tabs {
   border-bottom: 1px solid var(--iv-border);
+  transition: border-color var(--iv-duration-base) var(--iv-ease-out);
 }
 
-.iv-window-miniature__strip {
-  border-top: 1px solid var(--iv-border);
+.iv-window-miniature[data-window-layout="panels"]
+  :is(.iv-window-miniature__top, .iv-window-miniature__tabs) {
+  border-bottom-color: transparent;
 }
 
 .iv-window-miniature__lights {
@@ -191,6 +186,16 @@
   flex-direction: column;
   gap: 10px;
   padding: 8% 10% 6%;
+  border: 1px solid transparent;
+  transition:
+    border-color var(--iv-duration-base) var(--iv-ease-out),
+    border-radius var(--iv-duration-base) var(--iv-ease-out);
+}
+
+.iv-window-miniature[data-window-layout="panels"] .iv-window-miniature__chat {
+  border-color: var(--iv-border);
+  border-radius: var(--iv-radius-lg);
+  background: var(--iv-bg);
 }
 
 .iv-window-miniature__bubble {
@@ -218,9 +223,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .iv-window-miniature,
   .iv-window-miniature__side,
   .iv-window-miniature__main,
+  .iv-window-miniature__top,
+  .iv-window-miniature__tabs,
+  .iv-window-miniature__chat,
   .iv-window-miniature__dot {
     transition: none;
   }

@@ -111,6 +111,7 @@ function WaitingRow({ session, project }: { session: Session; project: string })
             status={session.status}
             waitingFor={session.waitingFor}
             harness={session.harness}
+            projectPath={session.projectPath}
           />
         }
         title={session.title}
@@ -180,6 +181,7 @@ function RunningRow({ session, project, now }: { session: Session; project: stri
             status={session.status}
             waitingFor={session.waitingFor}
             harness={session.harness}
+            projectPath={session.projectPath}
             tasks={session.backgroundTasks}
           />
         }

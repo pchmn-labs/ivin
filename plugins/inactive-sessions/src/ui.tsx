@@ -31,6 +31,7 @@ function InactiveSession({ session }: { session: Session }) {
           status={session.status}
           waitingFor={session.waitingFor}
           harness={session.harness}
+          projectPath={session.projectPath}
           tasks={session.backgroundTasks}
         />
       }

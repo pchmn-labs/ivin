@@ -25,6 +25,8 @@ export const coreCommands: ReadonlyArray<Command> = [
   ]),
   ...group("Session", [
     ["session.goTo", "Go to session"],
+    ["session.back", "Back to the previous session"],
+    ["session.forward", "Forward to the next session"],
     ["session.interrupt", "Interrupt"],
     ["session.sendNow", "Send now"],
     ["session.archive", "Archive session"],

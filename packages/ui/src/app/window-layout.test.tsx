@@ -9,7 +9,7 @@ afterEach(() => {
   localStorage.removeItem("ivin.window.layout")
 })
 
-test("choosing Two panels in Settings moves the traffic lights at once", async () => {
+test("choosing Floating cards in Settings moves the traffic lights at once", async () => {
   const told: Array<string> = []
   Object.assign(window, { ivin: { setWindowLayout: (layout: string) => told.push(layout) } })
   const server = makeFakeServer({
@@ -25,7 +25,7 @@ test("choosing Two panels in Settings moves the traffic lights at once", async (
     .getByRole("button", { name: "Appearance" })
     .click()
   await page.getByRole("combobox", { name: "Layout" }).click()
-  await page.getByRole("option", { name: "Two panels" }).click()
+  await page.getByRole("option", { name: "Floating cards" }).click()
   await page.getByRole("button", { name: "Back to sessions" }).click()
 
   await vi.waitFor(() => expect(told.at(-1)).toBe("panels"))

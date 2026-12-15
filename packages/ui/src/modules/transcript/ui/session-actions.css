@@ -2,9 +2,13 @@
   position: relative;
   display: flex;
   flex: none;
+  align-items: center;
+  gap: var(--iv-space-1);
+}
+
+.iv-session-actions[data-placement="side"] {
   flex-direction: column;
   align-self: flex-end;
-  gap: var(--iv-space-1);
   width: var(--iv-control-sm);
   margin: calc(var(--iv-space-2) + var(--iv-space-1)) var(--iv-side-lane) var(--iv-space-1) 0;
   pointer-events: auto;
@@ -54,6 +58,10 @@
 .iv-session-actions__card[data-ending-style] {
   opacity: 0;
   transform: translateX(4px) scale(0.98);
+}
+
+.iv-session-actions__card[data-side="bottom"]:is([data-starting-style], [data-ending-style]) {
+  transform: translateY(-4px) scale(0.98);
 }
 
 .iv-session-actions__card:focus-visible {

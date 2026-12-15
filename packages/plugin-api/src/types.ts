@@ -52,7 +52,9 @@ export interface ProjectIcon {
   readonly seed?: number
   // An index into the six project hues.
   readonly hue?: number
-  // Replaces the creature; `version` changes with each image.
+  // The name's first letter or the image in place of the creature.
+  readonly shown?: "letter" | "image"
+  // Kept while another is shown; `version` changes with each image.
   readonly image?: {
     readonly version: number
     readonly mediaType: "image/png" | "image/jpeg" | "image/webp" | "image/svg+xml"
@@ -99,7 +101,11 @@ export interface Settings {
     readonly newSessionFolder: "checkout" | "newWorktree"
   }
   readonly files: { readonly folderIcons: boolean }
-  readonly window: { readonly layout: "panels" | "plane"; readonly surface: "flat" | "relief" }
+  readonly window: {
+    readonly layout: "panels" | "plane"
+    readonly surface: "flat" | "relief"
+    readonly historyButtons: boolean
+  }
   readonly sidebar: { readonly layout: "rail" | "strip" }
   readonly transcript: {
     readonly stepLine: "onHover" | "always"

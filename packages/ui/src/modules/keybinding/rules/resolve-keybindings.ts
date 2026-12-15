@@ -82,7 +82,13 @@ export const findCommand = (
 export const unreadableKeys = (keybindings: ReadonlyArray<Keybinding>): ReadonlyArray<string> =>
   keybindings.filter((k) => normalizeKey(k.key, { mac: false }) === null).map((k) => k.key)
 
+// Skips a key a later binding takes for another command, as ctrl+[ off a Mac.
 export const keyOfCommand = (
   keybindings: ReadonlyArray<ResolvedKeybinding>,
   command: string,
-): string | null => keybindings.findLast((k) => k.command === command)?.written ?? null
+): string | null =>
+  keybindings.findLast(
+    (k, at) =>
+      k.command === command &&
+      !keybindings.slice(at + 1).some((later) => later.key === k.key && later.when === k.when),
+  )?.written ?? null

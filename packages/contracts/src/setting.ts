@@ -15,6 +15,7 @@ export const Settings = Schema.Struct({
   window: Schema.Struct({
     layout: Schema.Literals(["plane", "panels"]),
     surface: Schema.Literals(["flat", "relief"]),
+    historyButtons: Schema.Boolean,
   }),
   sidebar: Schema.Struct({ layout: Schema.Literals(["rail", "strip"]) }),
   transcript: Schema.Struct({
@@ -37,7 +38,7 @@ export const defaultSettings: Settings = {
   tabs: { stopAgentOnClose: true, newTabPosition: "end" },
   worktrees: { removeOnTabClose: true, newSessionFolder: "checkout" },
   files: { folderIcons: true },
-  window: { layout: "plane", surface: "flat" },
+  window: { layout: "plane", surface: "flat", historyButtons: true },
   sidebar: { layout: "strip" },
   transcript: { stepLine: "onHover", messageActions: "inline" },
   agents: { stopWhenIdleMinutes: 10, promptSuggestions: true, defaultHarness: "claude" },
@@ -208,10 +209,10 @@ export const settingSections: ReadonlyArray<SettingSection> = [
         path: "window.layout",
         label: "Layout",
         description:
-          "Two panels sets the sidebar and the session area apart as two cards on a darker ground. One plane joins them edge to edge, with the tab bar level with the sidebar's top row.",
+          "Floating cards lays the session and its files card out as cards on a darker ground, with the sidebar and the tab bar on that ground. One plane joins the sidebar and the session area edge to edge, with the tab bar level with the sidebar's top row.",
         choices: choicesOf(Settings.fields.window.fields.layout, {
           plane: "One plane",
-          panels: "Two panels",
+          panels: "Floating cards",
         }),
       },
       {
@@ -225,10 +226,16 @@ export const settingSections: ReadonlyArray<SettingSection> = [
         }),
       },
       {
+        path: "window.historyButtons",
+        label: "Show Back and Forward buttons",
+        description:
+          "Back and Forward, beside the sidebar toggle, return to the sessions of the project you opened before. Off, Cmd+[ and Cmd+] still work on macOS; elsewhere Ctrl+[ and Ctrl+] switch projects, so Back and Forward need keys of their own.",
+      },
+      {
         path: "sidebar.layout",
         label: "Projects",
         description:
-          "Rail lists the projects in a column beside the sessions. Strip names the selected project above the sessions and lines up the others at the sidebar's foot.",
+          "Rail lists the projects in a column beside the sessions. Strip lines them up in a row at the sidebar's foot.",
         choices: choicesOf(Settings.fields.sidebar.fields.layout, {
           rail: "Rail",
           strip: "Strip",

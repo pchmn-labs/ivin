@@ -13,10 +13,12 @@ export type ProjectIconMediaType = typeof ProjectIconMediaType.Type
 const HueIndex = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 5 }))
 
 // What the user chose to show for the project; a field left out keeps the name's creature or hue.
-// `image` replaces the creature, and `version` changes with each image so a client can cache by it.
+// `shown` is the name's first letter or the image in place of the creature; the image stays kept
+// while another is shown, and its `version` changes with each image so a client can cache by it.
 export const ProjectIcon = Schema.Struct({
   seed: Schema.optionalKey(Schema.Int),
   hue: Schema.optionalKey(HueIndex),
+  shown: Schema.optionalKey(Schema.Literals(["letter", "image"])),
   image: Schema.optionalKey(
     Schema.Struct({ version: Schema.Int, mediaType: ProjectIconMediaType }),
   ),
@@ -70,14 +72,17 @@ export class ProjectIconRejected extends Schema.TaggedError<ProjectIconRejected>
 
 export const ProjectIconChange = Schema.Union([
   // A creature drawn from `seed` in `hue`; a field left out keeps the project's current one.
-  // Replaces the image if there is one.
+  // Shown in place of the letter or the image, which is kept.
   Schema.Struct({
     kind: Schema.Literal("creature"),
     seed: Schema.optionalKey(Schema.Int),
     hue: Schema.optionalKey(HueIndex),
   }),
-  // The image in the file at `file`, copied into ivin's data folder.
-  Schema.Struct({ kind: Schema.Literal("image"), file: Schema.String }),
+  // The name's first letter in `hue`, or in the current hue, shown in place of the creature or the image.
+  Schema.Struct({ kind: Schema.Literal("letter"), hue: Schema.optionalKey(HueIndex) }),
+  // The image in the file at `file`, copied into ivin's data folder; without `file`, the image
+  // already kept. Fails with ProjectIconRejected "unreadable" when there is none.
+  Schema.Struct({ kind: Schema.Literal("image"), file: Schema.optionalKey(Schema.String) }),
   // The creature and hue the name gives, and no image.
   Schema.Struct({ kind: Schema.Literal("reset") }),
 ])

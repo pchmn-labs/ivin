@@ -1,0 +1,6 @@
+.iv-history-buttons {
+  display: flex;
+  flex: none;
+  gap: var(--iv-space-half);
+  -webkit-app-region: no-drag;
+}

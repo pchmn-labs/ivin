@@ -1,0 +1,43 @@
+/* As tall as the files card's row of tabs, so the two read as one line across the window. */
+.iv-session-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--iv-space-1);
+  height: var(--iv-tab-row-height);
+  padding: 0 calc((var(--iv-tab-row-height) - var(--iv-tab-height)) / 2) 0 var(--iv-space-4);
+}
+
+.iv-session-header__title {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--iv-text);
+  font-size: var(--iv-text-sm);
+  font-weight: var(--iv-weight-medium);
+  line-height: var(--iv-text-sm-lh);
+  white-space: nowrap;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
+}
+
+.iv-session-header__project {
+  color: var(--iv-text-muted);
+}
+
+.iv-session-header__slash {
+  margin: 0 var(--iv-space-1);
+  color: var(--iv-text-faint);
+}
+
+.iv-session-header__fill {
+  flex: 1;
+}
+
+/* Scrolls at the chat's minimum width, so no action slides under the files card beside it. */
+.iv-session-header > .iv-session-actions {
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}

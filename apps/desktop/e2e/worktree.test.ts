@@ -40,8 +40,9 @@ test("a session started in a new worktree shows its branch in the composer and t
     await window.getByRole("dialog").getByRole("button", { name: "Trust and open" }).click()
     await expect(window.getByTestId("project-name")).toHaveText("my-project")
     await window
-      .getByRole("complementary")
+      .getByRole("main")
       .getByRole("button", { name: "New session", exact: true })
+      .first()
       .click()
 
     await window.getByTestId("working-folder-picker").click()

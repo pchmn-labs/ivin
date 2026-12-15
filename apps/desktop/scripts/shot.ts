@@ -251,7 +251,11 @@ try {
   await window.getByTestId("project-name").getByText("my-project").waitFor()
   await window.getByText("No session open", { exact: true }).waitFor()
   await shoot("no-session-open")
-  await window.getByRole("complementary").getByRole("button", { name: "New session" }).click()
+  await window
+    .getByRole("main")
+    .getByRole("button", { name: "New session", exact: true })
+    .first()
+    .click()
 
   // The virtual list draws only the rows near the view, so a row above it is reached by scrolling.
   const scrollUpTo = async (target: Locator) => {
@@ -557,7 +561,11 @@ try {
   await scrollUpTo(window.getByText(/^Worked for/).last())
   await window.waitForTimeout(300)
   await shoot("turn-folded")
-  await window.evaluate(() => document.documentElement.setAttribute("data-surface", "relief"))
+  // A focused composer draws its focus border, not its relief edge.
+  await window.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    document.documentElement.setAttribute("data-surface", "relief")
+  })
   await window.waitForTimeout(300)
   await shoot("relief")
   await window.evaluate(() => document.documentElement.setAttribute("data-theme", "forest-dark"))
@@ -757,8 +765,8 @@ try {
   await window.waitForTimeout(300)
   await shoot("question")
   await window
-    .getByRole("complementary")
-    .getByRole("button", { name: "New session" })
+    .getByRole("main")
+    .getByRole("button", { name: "New session", exact: true })
     .first()
     .click()
   await window.getByTestId("working-question").waitFor()
@@ -850,7 +858,11 @@ try {
   await window.waitForTimeout(300)
   await shoot("turn-live-hover")
   const sidebar = window.getByRole("complementary")
-  await sidebar.getByRole("button", { name: "New session" }).first().click()
+  await window
+    .getByRole("main")
+    .getByRole("button", { name: "New session", exact: true })
+    .first()
+    .click()
   await sidebar.getByTestId("working-session").waitFor()
   await window.waitForTimeout(300)
   await shoot("working-panel")
@@ -971,9 +983,17 @@ try {
   await closeTab("How many files are there?")
   await window.getByRole("button", { name: "Stop and close" }).click()
   await window.getByRole("dialog").waitFor({ state: "detached" })
-  await sidebar.getByRole("button", { name: "New session" }).first().click()
+  await window
+    .getByRole("main")
+    .getByRole("button", { name: "New session", exact: true })
+    .first()
+    .click()
   await closeTab("New session")
-  await sidebar.getByRole("button", { name: "New session" }).first().click()
+  await window
+    .getByRole("main")
+    .getByRole("button", { name: "New session", exact: true })
+    .first()
+    .click()
   await sidebar.getByText(/^Inactive sessions/).click()
   await sidebar.getByTestId("inactive-session").nth(1).waitFor()
   await window.waitForTimeout(300)
@@ -1276,13 +1296,13 @@ try {
   await window.waitForTimeout(300)
   await shoot("one-plane-sidebar-hidden")
   await window.getByRole("button", { name: "Toggle sidebar" }).click()
-  // The settings file outlives the run, so the next run starts on Two panels again.
+  // The settings file outlives the run, so the next run starts on Floating cards again.
   await window.keyboard.press(process.platform === "darwin" ? "Meta+Comma" : "Control+Comma")
   await window
     .getByRole("navigation", { name: "Settings sections" })
     .getByRole("button", { name: "Appearance" })
     .click()
-  await choose("Layout", "Two panels")
+  await choose("Layout", "Floating cards")
   await window.getByRole("button", { name: "Back to sessions" }).click()
   await sidebar.getByRole("tab", { name: "Files" }).click()
   await sidebar.getByRole("treeitem", { name: "list.tsx", exact: true }).waitFor()
@@ -1301,7 +1321,11 @@ try {
   await sidebar.getByRole("treeitem", { name: "src", exact: true }).locator("img").waitFor()
   // A worktree deleted while its agent waits on the user: the picker comes once the turn ends.
   await sidebar.getByRole("tab", { name: /^Sessions/ }).click()
-  await sidebar.getByRole("button", { name: "New session" }).first().click()
+  await window
+    .getByRole("main")
+    .getByRole("button", { name: "New session", exact: true })
+    .first()
+    .click()
   await window.getByTestId("working-folder-picker").click()
   await window.getByRole("option", { name: /docs\/adr/ }).click()
   await sendMessage(window, "Document the order totals")
@@ -1384,7 +1408,11 @@ try {
   await shoot("trust-workspace")
   await window.getByRole("dialog").getByRole("button", { name: "Trust", exact: true }).click()
   await window.getByTestId("project-name").getByText("shop").waitFor()
-  await window.getByRole("complementary").getByRole("button", { name: "New session" }).click()
+  await window
+    .getByRole("main")
+    .getByRole("button", { name: "New session", exact: true })
+    .first()
+    .click()
   // The folder also holds the origins, which Files must not show before the first message.
   await sidebar.getByRole("tab", { name: "Files" }).click()
   await sidebar.getByRole("treeitem", { name: "web" }).waitFor()

@@ -42,6 +42,12 @@ function PlaceRoot({
       handle={handle}
       onOpenChange={(open, details) => {
         if (open && isDragReordering()) details.cancel()
+        // A card opened by hover must not take Escape from the shortcuts, which stop the agent.
+        if (!open && details.reason === "escape-key") {
+          details.cancel()
+          details.allowPropagation()
+          queueMicrotask(() => handle.close())
+        }
       }}
     >
       {({ payload }) =>

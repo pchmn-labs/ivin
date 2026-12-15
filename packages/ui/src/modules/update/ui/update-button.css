@@ -15,6 +15,41 @@
   color: var(--iv-text-faint);
 }
 
+.iv-update-button--pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--iv-space-1);
+  height: var(--iv-control-sm);
+  padding: 0 var(--iv-space-2);
+  border: 0;
+  border-radius: var(--iv-radius-pill);
+  background: color-mix(in srgb, var(--iv-accent) 14%, transparent);
+  font-size: var(--iv-text-sm);
+  line-height: var(--iv-text-sm-lh);
+  font-weight: var(--iv-weight-medium);
+  white-space: nowrap;
+  cursor: default;
+  -webkit-app-region: no-drag;
+  transition:
+    background-color var(--iv-duration-fast) ease-out,
+    transform var(--iv-duration-press) var(--iv-ease-out);
+}
+
+.iv-update-button--pill:active {
+  transform: scale(0.97);
+}
+
+.iv-update-button--pill[data-popup-open] {
+  background: color-mix(in srgb, var(--iv-accent) 22%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .iv-update-button--pill:hover {
+    background: color-mix(in srgb, var(--iv-accent) 22%, transparent);
+  }
+}
+
 .iv-update-button__dot {
   position: absolute;
   right: var(--iv-space-1);
@@ -23,7 +58,7 @@
   height: var(--iv-dot-size);
   border-radius: var(--iv-radius-pill);
   background: var(--iv-accent);
-  box-shadow: 0 0 0 var(--iv-line-bold) var(--iv-bg-card);
+  box-shadow: 0 0 0 var(--iv-line-bold) var(--iv-sidebar-ground, var(--iv-bg-card));
   pointer-events: none;
 }
 
@@ -58,7 +93,7 @@
 .iv-update-card[data-starting-style],
 .iv-update-card[data-ending-style] {
   opacity: 0;
-  transform: translateY(calc(-1 * var(--iv-space-1)));
+  transform: translateY(var(--iv-space-1));
 }
 
 .iv-update-card__title {

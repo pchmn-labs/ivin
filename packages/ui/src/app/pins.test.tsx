@@ -10,6 +10,7 @@ import { ServerClient, serverClientLayerAtom } from "../core/server-client.ts"
 import { builtinPlugins } from "../core/test-builtin-plugins.ts"
 import { transcriptOf } from "../modules/transcript/atoms/get-items.ts"
 import { message, userMessage } from "../modules/transcript/test-items.ts"
+import { SessionActions } from "../modules/transcript/ui/session-actions.tsx"
 import { TranscriptView } from "../modules/transcript/ui/transcript-view.tsx"
 import { PluginsProvider } from "./plugin-host.tsx"
 import { Slot } from "./slot-renderer.tsx"
@@ -58,6 +59,7 @@ const opened = async () => {
       <KeptTranscript />
       <PluginsProvider plugins={builtinPlugins}>
         <Slot slot="window.overlay" props={{}} />
+        <SessionActions sessionId="s1" placement="header" />
         <div style={{ position: "relative", height: 800, width: 1000 }}>
           <TranscriptView sessionId="s1" />
         </div>

@@ -21,6 +21,7 @@ export default defineConfig({
       "./src/core/test-render.tsx",
       "./src/core/test-frame-setup.ts",
       "./src/core/theme/tokens.css",
+      "./src/core/theme/lit-edge.css",
       "./src/core/theme/base.css",
     ],
     include: ["src/**/*.test.tsx", "../../plugins/**/*.test.tsx"],

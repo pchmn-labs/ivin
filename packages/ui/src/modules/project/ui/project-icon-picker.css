@@ -146,7 +146,7 @@
 
 .iv-project-icon-picker__footer {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   margin: var(--iv-space-1) calc(-1 * var(--iv-space-3)) calc(-1 * var(--iv-space-1));
   padding: var(--iv-space-2) var(--iv-space-2) 0;
   border-top: 1px solid var(--iv-border);
@@ -162,4 +162,16 @@
   .iv-project-icon-picker {
     transition: none;
   }
+}
+
+.iv-project-icon-picker .iv-segmented {
+  align-self: stretch;
+}
+
+.iv-project-icon-picker .iv-segmented__option {
+  flex: 1;
+}
+
+.iv-project-icon-picker > .iv-button {
+  align-self: flex-start;
 }

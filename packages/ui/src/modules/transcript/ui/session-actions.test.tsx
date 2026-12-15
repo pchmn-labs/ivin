@@ -9,8 +9,7 @@ import { makeFakeServer } from "../../../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
 import type { UiPluginEntry } from "../../plugin/atoms/activate-plugin.ts"
-import { message, userMessage } from "../test-items.ts"
-import { TranscriptView } from "./transcript-view.tsx"
+import { SessionActions } from "./session-actions.tsx"
 
 let pressed = false
 const listeners = new Set<() => void>()
@@ -57,13 +56,12 @@ const plugin: UiPluginEntry = {
 test("a plugin's buttons come in order, draw a component icon, show the pressed state and run their command", async () => {
   vi.spyOn(console, "error").mockImplementation(() => undefined)
   const server = makeFakeServer()
-  server.seedItems("s1", [userMessage(0), message(1, "answer")])
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
       <div style={{ position: "relative", height: 600, width: 1000 }}>
         <PluginsProvider plugins={[...builtinPlugins, plugin]}>
           <Handler />
-          <TranscriptView sessionId="s1" />
+          <SessionActions sessionId="s1" placement="header" />
         </PluginsProvider>
       </div>
     </RegistryProvider>,
