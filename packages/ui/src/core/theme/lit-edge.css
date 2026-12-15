@@ -34,6 +34,26 @@
     }
   }
 
+  /* Overlays scroll, so their edge is a background under the fill rather than a ring over it. */
+  &
+    :is(
+      .iv-menu,
+      .iv-dialog,
+      .iv-quick-pick,
+      .iv-composer-menu,
+      .iv-column-menu,
+      .iv-completion-sheet__menu,
+      .iv-reference-card,
+      .iv-change-card,
+      .iv-session-actions__card,
+      .cm-tooltip.cm-tooltip
+    ) {
+    border-color: transparent;
+    background:
+      linear-gradient(var(--iv-bg-raised) 0 0) padding-box,
+      var(--iv-border-strong-lit) border-box;
+  }
+
   /* Its overflow would clip the edge, which lies over the border. */
   & .iv-changed-files {
     overflow: clip;

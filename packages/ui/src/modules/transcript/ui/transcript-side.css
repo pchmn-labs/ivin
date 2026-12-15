@@ -52,6 +52,34 @@
   pointer-events: auto;
 }
 
+/* In Relief the pills' border is lit from above, as a ring over the translucent fill. */
+:root[data-surface="relief"] :is(.iv-session-actions, .iv-message-marks__column) {
+  &::before {
+    border-color: transparent;
+  }
+
+  &::after {
+    content: "";
+    position: absolute;
+    padding: 1px;
+    border-radius: var(--iv-radius-lg);
+    background: var(--iv-border-strong-lit);
+    mask-image: linear-gradient(var(--iv-bg) 0 0), linear-gradient(var(--iv-bg) 0 0);
+    mask-clip: content-box, border-box;
+    mask-composite: exclude;
+    pointer-events: none;
+    transition: opacity var(--iv-duration-base) var(--iv-ease-out);
+  }
+}
+
+:root[data-surface="relief"] .iv-session-actions::after {
+  inset: calc(-1 * var(--iv-side-pad));
+}
+
+:root[data-surface="relief"] .iv-message-marks__column::after {
+  inset: calc(-1 * (var(--iv-space-2) + var(--iv-space-half))) calc(-1 * var(--iv-side-pad));
+}
+
 /* A transcript this wide keeps the marks clear of the text, so they need no ground behind them. */
 @container iv-transcript (min-width: 1000px) {
   .iv-message-marks__column::before {
@@ -60,6 +88,10 @@
     box-shadow: none;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+
+  .iv-message-marks__column::after {
+    opacity: 0;
   }
 }
 
@@ -109,7 +141,9 @@
   }
 
   & .iv-session-actions::before,
-  & .iv-message-marks__column::before {
+  & .iv-message-marks__column::before,
+  & .iv-session-actions::after,
+  & .iv-message-marks__column::after {
     opacity: 0;
   }
 
