@@ -207,12 +207,12 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
             .get(id) as { provider_session_id: string | null } | undefined
           return row?.provider_session_id ?? null
         }),
-      setProviderSessionId: (id, providerSessionId) =>
+      setProviderSessionId: (id, harness, providerSessionId) =>
         Effect.sync(() => {
-          db.prepare("UPDATE sessions SET provider_session_id = ? WHERE id = ?").run(
-            providerSessionId,
-            id,
-          )
+          // A run left over from before an agent change must not hand its ID to the new agent.
+          db.prepare(
+            "UPDATE sessions SET provider_session_id = ? WHERE id = ? AND harness = ?",
+          ).run(providerSessionId, id, harness)
         }),
       droppedTurn: (id) =>
         Effect.sync(() => {

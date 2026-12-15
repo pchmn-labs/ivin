@@ -320,7 +320,7 @@ const buildRun = (
         if (output.providerSessionId === providerSessionId) return Effect.void
         providerSessionId = output.providerSessionId
         return sessions
-          .setProviderSessionId(session.id, output.providerSessionId)
+          .setProviderSessionId(session.id, session.harness, output.providerSessionId)
           .pipe(
             Effect.andThen(SessionFeed.use((feed) => feed.publish(session.id))),
             Effect.provideContext(context),

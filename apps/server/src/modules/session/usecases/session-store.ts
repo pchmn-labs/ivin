@@ -27,7 +27,11 @@ export class SessionStore extends Context.Service<
     // False, title unchanged, unless the title is still the first message's.
     readonly replaceMessageTitle: (id: string, title: string) => Effect.Effect<boolean>
     readonly providerSessionId: (id: string) => Effect.Effect<string | null>
-    readonly setProviderSessionId: (id: string, providerSessionId: string) => Effect.Effect<void>
+    readonly setProviderSessionId: (
+      id: string,
+      harness: Harness,
+      providerSessionId: string,
+    ) => Effect.Effect<void>
     readonly droppedTurn: (id: string) => Effect.Effect<string | null>
     readonly setDroppedTurn: (id: string, messageId: string | null) => Effect.Effect<void>
     readonly setRunOptions: (id: string, options: RunOptions) => Effect.Effect<void>

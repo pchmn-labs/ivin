@@ -3,6 +3,7 @@ import type { HarnessOutput, TranscriptItem } from "@ivin/contracts/transcript"
 import { layerScripted, type StartInput } from "@ivin/harness"
 import { Deferred, Effect, Fiber } from "effect"
 import { expect, test } from "vitest"
+import { SessionStore } from "../modules/session/usecases/session-store.ts"
 import { idle, itemsOf, running, said, sessionOf } from "./test-scripts.ts"
 import { type Client, newDatabase, withServer } from "./test-server.ts"
 import { until } from "./test-waits.ts"
@@ -242,6 +243,26 @@ test("the harness changes only before the first message, and takes that harness'
     permissionMode: "manual",
   })
   expect(result.refused).toMatchObject({ _tag: "SessionAlreadyStarted" })
+})
+
+test("a resume ID a run reports after the session moved to another harness is not kept", async () => {
+  const providerSessionId = await withServer(
+    (client) =>
+      Effect.gen(function* () {
+        const session = yield* client["session.create"]({ projectPath: "/p" })
+        yield* client["session.setHarness"]({ sessionId: session.id, harness: "opencode" })
+        yield* (yield* SessionStore).setProviderSessionId(session.id, "claude", "claude-id")
+        return (yield* sessionOf(client, session.id)).providerSessionId
+      }),
+    {
+      harnesses: [
+        layerScripted([], { id: "claude" }),
+        layerScripted([], { id: "opencode", program: opencodeProgram }),
+      ],
+    },
+  )
+
+  expect(providerSessionId).toBeNull()
 })
 
 test("a harness change refused because the first message started meanwhile leaves that message's run going", async () => {
