@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.1.0-beta.3](https://github.com/pchmn-labs/ivin/compare/v0.1.0-beta.2...v0.1.0-beta.3) (2026-12-15)
+
+### Features
+
+* **browser:** choose where a web link opens with ordered regex rules in linkRules ([#699](https://github.com/pchmn-labs/ivin/issues/699)) ([b11d475](https://github.com/pchmn-labs/ivin/commit/b11d4754ee642a44061e02e53b67d2d6e2fd7ca3)), closes [#690](https://github.com/pchmn-labs/ivin/issues/690)
+* **browser:** give each project its own web page storage with the storagePerProject setting ([#694](https://github.com/pchmn-labs/ivin/issues/694)) ([4a2c9f2](https://github.com/pchmn-labs/ivin/commit/4a2c9f2f53beff8b4e5e2f3d02b84b798625ee4f)), closes [#689](https://github.com/pchmn-labs/ivin/issues/689)
+* **changes:** show committed changes by repository, each with its own branch, base and pull request ([#687](https://github.com/pchmn-labs/ivin/issues/687)) ([ecec9dd](https://github.com/pchmn-labs/ivin/commit/ecec9dde70bb3ae17d0eb7debba0d12284916b45)), closes [#686](https://github.com/pchmn-labs/ivin/issues/686)
+* **changes:** widen a cut row of the Changes list on hover, with its counts and Discard ([#708](https://github.com/pchmn-labs/ivin/issues/708)) ([5b03e7e](https://github.com/pchmn-labs/ivin/commit/5b03e7e720799f4bacc9139cdb50186e47ede933))
+* **composer:** attach any file to a message by dropping it on the session or with an Attach button, sent as the path of a copy beside the database ([#704](https://github.com/pchmn-labs/ivin/issues/704)) ([d2bf1e9](https://github.com/pchmn-labs/ivin/commit/d2bf1e9f4182b7f3d1aa663b61382d1884199e79)), closes [#703](https://github.com/pchmn-labs/ivin/issues/703)
+* **harness:** run sessions on OpenCode through a shared ACP provider ([#700](https://github.com/pchmn-labs/ivin/issues/700)) ([8484037](https://github.com/pchmn-labs/ivin/commit/8484037251fe22cbd821df17f16654fe12a5cf01)), closes [#691](https://github.com/pchmn-labs/ivin/issues/691), references [#692](https://github.com/pchmn-labs/ivin/issues/692)
+* run each session on its own harness, with agent defaults in settings and per project ([#705](https://github.com/pchmn-labs/ivin/issues/705)) ([3dea257](https://github.com/pchmn-labs/ivin/commit/3dea2572bdd989ff8c32c057c851f7a4fc483085)), closes [#692](https://github.com/pchmn-labs/ivin/issues/692)
+* **tab:** reorder a tab's sub-views by drag, as the tab bar does ([#688](https://github.com/pchmn-labs/ivin/issues/688)) ([ed14da5](https://github.com/pchmn-labs/ivin/commit/ed14da5e018e14bf8e36ce69e73a78f54dc80a38))
+* **ui:** add a Surfaces setting that gives controls, fields and cards a slight relief ([#711](https://github.com/pchmn-labs/ivin/issues/711)) ([4c54444](https://github.com/pchmn-labs/ivin/commit/4c5444463814c61107e45d77ddddb65cd47e0847)), closes [#710](https://github.com/pchmn-labs/ivin/issues/710)
+* **ui:** reorganise the window's top row, add a session header, and lead tabs with the project's icon ([#713](https://github.com/pchmn-labs/ivin/issues/713)) ([808a7ce](https://github.com/pchmn-labs/ivin/commit/808a7cec4d6046b62133e614338b6dc457fb7b19))
+* **update:** notify once per version when an update is ready, with a Restart action ([#696](https://github.com/pchmn-labs/ivin/issues/696)) ([f4eed64](https://github.com/pchmn-labs/ivin/commit/f4eed6449d6242bfe4ddc08018399905c4933797))
+
+### Bug Fixes
+
+* **composer:** put the caret at the end of a message brought back by ↑ or given back by Escape ([#697](https://github.com/pchmn-labs/ivin/issues/697)) ([0ac3967](https://github.com/pchmn-labs/ivin/commit/0ac3967c73cc54a971d0448edc8501f48f9f1796))
+* **harness:** keep the line breaks of a local command's output, such as /usage, in the transcript ([#695](https://github.com/pchmn-labs/ivin/issues/695)) ([95b5b30](https://github.com/pchmn-labs/ivin/commit/95b5b3047230e136dca2fb5503f954ae0563f1ed))
+* **session:** list a workspace session's skills before its first message, and show worktree names whole in its picker ([#706](https://github.com/pchmn-labs/ivin/issues/706)) ([2f6754e](https://github.com/pchmn-labs/ivin/commit/2f6754e900ca268a4c6f36e76a83899ee6272b90))
+* **session:** notify a failed archive or delete from a tab's menu when no session row shows it ([#717](https://github.com/pchmn-labs/ivin/issues/717)) ([2a02e32](https://github.com/pchmn-labs/ivin/commit/2a02e32b644d3dbeade89611518887755170f874)), closes [#716](https://github.com/pchmn-labs/ivin/issues/716), references [#713](https://github.com/pchmn-labs/ivin/issues/713) [#713](https://github.com/pchmn-labs/ivin/issues/713)
+* **transcript:** draw message highlights over lines of text only, 18px tall ([#685](https://github.com/pchmn-labs/ivin/issues/685)) ([b827ec0](https://github.com/pchmn-labs/ivin/commit/b827ec0253e999ea439b6e6709135119f71a0384))
+* **ui:** highlight the changed part of a line in the change preview, as the diff view does ([#707](https://github.com/pchmn-labs/ivin/issues/707)) ([52bc741](https://github.com/pchmn-labs/ivin/commit/52bc74121cdf1ec4bbddb3f650319cc97e4a2e3d))
+* **ui:** load the update-ready notice with the window, so its first server requests get answers ([#709](https://github.com/pchmn-labs/ivin/issues/709)) ([f51d25c](https://github.com/pchmn-labs/ivin/commit/f51d25c27101b99ccc5132a6164ece8ea62d055c)), references [#696](https://github.com/pchmn-labs/ivin/issues/696) [#696](https://github.com/pchmn-labs/ivin/issues/696)
+
+### Performance Improvements
+
+* keep web pages open across a session switch, and stop per-frame work, repeated listings and per-event server calls ([#714](https://github.com/pchmn-labs/ivin/issues/714)) ([88b5e98](https://github.com/pchmn-labs/ivin/commit/88b5e98f2d052b7f071ed709c43aa02ad643a3c1)), closes [#712](https://github.com/pchmn-labs/ivin/issues/712)
+
 ## [0.1.0-beta.2](https://github.com/pchmn-labs/ivin/compare/v0.1.0-beta.1...v0.1.0-beta.2) (2026-12-11)
 
 ### Features
