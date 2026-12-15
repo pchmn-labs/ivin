@@ -11,6 +11,6 @@
   height: var(--iv-dot-size);
   border-radius: var(--iv-radius-pill);
   background: var(--iv-danger);
-  box-shadow: 0 0 0 var(--iv-line-bold) var(--iv-bg-card);
+  box-shadow: 0 0 0 var(--iv-line-bold) var(--iv-sidebar-ground, var(--iv-bg-card));
   pointer-events: none;
 }

@@ -19,8 +19,9 @@ test("a pull request the agent opens with gh shows its status on the session's t
     await window.getByRole("button", { name: "Open folder…" }).click()
     await window.getByRole("dialog").getByRole("button", { name: "Trust and open" }).click()
     await window
-      .getByRole("complementary")
+      .getByRole("main")
       .getByRole("button", { name: "New session", exact: true })
+      .first()
       .click()
     await sendMessage(window, "Open a pull request for the widget")
 

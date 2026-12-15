@@ -25,8 +25,9 @@ test("a message sent in a new session gets the scripted answer, and both are bac
     await expect(window.getByTestId("project-name")).toHaveText("my-project")
 
     await window
-      .getByRole("complementary")
+      .getByRole("main")
       .getByRole("button", { name: "New session", exact: true })
+      .first()
       .click()
     await window.getByRole("textbox", { name: "Message" }).fill("How many files are there?")
     await window.getByRole("textbox", { name: "Message" }).press("Enter")

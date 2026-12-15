@@ -1,4 +1,5 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
+import type { ReactNode } from "react"
 import type { Project } from "@ivin/contracts/project"
 import { ContextMenu } from "../../../core/components/menu/menu.tsx"
 import { IconButton } from "../../../core/components/button/button.tsx"
@@ -47,7 +48,8 @@ function ProjectButton({ project, selected }: { project: Project; selected: bool
   )
 }
 
-export function ProjectRail() {
+// `end` sits at the rail's foot, under the projects.
+export function ProjectRail({ end }: { end?: ReactNode }) {
   const { projects, selectedPath } = useAtomValue(projectsAtom.value)
   const { openFolder } = useOpenFolder()
 
@@ -61,6 +63,7 @@ export function ProjectRail() {
         />
       ))}
       <IconButton icon="plus" label="Open folder…" size="sm" onClick={openFolder} />
+      {end !== undefined && <div className="iv-project-rail__end">{end}</div>}
     </nav>
   )
 }

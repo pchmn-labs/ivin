@@ -1,58 +1,47 @@
-import type { ReactNode } from "react"
+import { RegistryContext } from "@effect/atom-react"
+import type { Project } from "@ivin/contracts/project"
+import { useContext } from "react"
 import { IconButton } from "../core/components/button/button.tsx"
+import { runCommand } from "../modules/command/atoms/run-command.ts"
 import { useKeyHint } from "../modules/keybinding/hooks/use-key-hint.ts"
-import { useSessionHistory } from "../modules/session/hooks/use-session-history.ts"
+import { ProjectSelect } from "../modules/project/ui/project-select.tsx"
 import { isDevBuild } from "../shared/adapters/dev-build.ts"
 import "./shell-controls.css"
 
 export interface ShellControlsProps {
-  readonly projectPath: string
+  readonly project: Project
   readonly sidebarOpen: boolean
   readonly onToggleSidebar: () => void
-  readonly extra?: ReactNode
 }
 
-export function ShellControls({
-  projectPath,
-  sidebarOpen,
-  onToggleSidebar,
-  extra,
-}: ShellControlsProps) {
-  const history = useSessionHistory(projectPath)
+export function ShellControls({ project, sidebarOpen, onToggleSidebar }: ShellControlsProps) {
+  const registry = useContext(RegistryContext)
   const toggleHint = useKeyHint("Toggle sidebar", "sidebar.toggle")
+  const goToHint = useKeyHint("Go to session", "session.goTo")
   return (
     <div className="iv-shell-controls" data-sidebar={sidebarOpen ? "open" : "closed"}>
       <span className="iv-shell-controls__lights" aria-hidden="true" />
-      <span className="iv-shell-controls__start">
-        <IconButton
-          icon="panel-left"
-          label="Toggle sidebar"
-          tooltip={toggleHint}
-          size="sm"
-          aria-expanded={sidebarOpen}
-          onClick={onToggleSidebar}
-        />
-        {isDevBuild() && (
-          <span className="iv-shell-controls__dev" data-testid="dev-build">
-            Dev build
-          </span>
-        )}
-      </span>
-      {extra}
       <IconButton
-        icon="arrow-left"
-        label="Back"
+        icon="panel-left"
+        label="Toggle sidebar"
+        tooltip={toggleHint}
         size="sm"
-        disabled={!history.canGoBack}
-        onClick={history.goBack}
+        aria-expanded={sidebarOpen}
+        onClick={onToggleSidebar}
       />
       <IconButton
-        icon="arrow-right"
-        label="Forward"
+        icon="search"
+        label="Go to session"
+        tooltip={goToHint}
         size="sm"
-        disabled={!history.canGoForward}
-        onClick={history.goForward}
+        onClick={() => runCommand(registry, "session.goTo")}
       />
+      <ProjectSelect project={project} />
+      {isDevBuild() && (
+        <span className="iv-shell-controls__dev" data-testid="dev-build">
+          Dev build
+        </span>
+      )}
     </div>
   )
 }

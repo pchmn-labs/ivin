@@ -15,6 +15,7 @@ export const Settings = Schema.Struct({
   window: Schema.Struct({
     layout: Schema.Literals(["plane", "panels"]),
     surface: Schema.Literals(["flat", "relief"]),
+    historyButtons: Schema.Boolean,
   }),
   sidebar: Schema.Struct({ layout: Schema.Literals(["rail", "strip"]) }),
   transcript: Schema.Struct({
@@ -36,7 +37,7 @@ export const defaultSettings: Settings = {
   tabs: { stopAgentOnClose: true, newTabPosition: "end" },
   worktrees: { removeOnTabClose: true, newSessionFolder: "checkout" },
   files: { folderIcons: true },
-  window: { layout: "plane", surface: "flat" },
+  window: { layout: "plane", surface: "flat", historyButtons: true },
   sidebar: { layout: "strip" },
   transcript: { stepLine: "onHover", messageActions: "inline" },
   agents: { stopWhenIdleMinutes: 10, promptSuggestions: true, defaultHarness: "claude" },
@@ -206,7 +207,7 @@ export const settingSections: ReadonlyArray<SettingSection> = [
         path: "window.layout",
         label: "Layout",
         description:
-          "Two panels sets the sidebar and the session area apart as two cards on a darker ground. One plane joins them edge to edge, with the tab bar level with the sidebar's top row.",
+          "Two panels lays the session and its files card out as cards on a darker ground, with the sidebar and the tab bar on that ground. One plane joins the sidebar and the session area edge to edge, with the tab bar level with the sidebar's top row.",
         choices: choicesOf(Settings.fields.window.fields.layout, {
           plane: "One plane",
           panels: "Two panels",
@@ -223,10 +224,16 @@ export const settingSections: ReadonlyArray<SettingSection> = [
         }),
       },
       {
+        path: "window.historyButtons",
+        label: "Show Back and Forward buttons",
+        description:
+          "Back and Forward, at the start of the tab bar, return to the sessions you opened before, across projects. Off, their keyboard shortcuts still work.",
+      },
+      {
         path: "sidebar.layout",
         label: "Projects",
         description:
-          "Rail lists the projects in a column beside the sessions. Strip names the selected project above the sessions and lines up the others at the sidebar's foot.",
+          "Rail lists the projects in a column beside the sessions. Strip lines them up in a row at the sidebar's foot.",
         choices: choicesOf(Settings.fields.sidebar.fields.layout, {
           rail: "Rail",
           strip: "Strip",

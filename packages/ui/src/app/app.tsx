@@ -233,22 +233,25 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
                 <aside className="iv-app__card" aria-label="Projects and sessions">
                   <div className="iv-app__card-top" data-testid="sidebar-top-row">
                     <ShellControls
-                      projectPath={projectPath}
+                      project={current}
                       sidebarOpen={sidebarOpen}
                       onToggleSidebar={toggleSidebar}
-                      extra={
-                        <>
-                          <Suspense fallback={null}>
-                            <UpdateButton />
-                          </Suspense>
-                          <SettingsButton />
-                        </>
-                      }
                     />
                   </div>
                   <div className="iv-app__card-body" data-layout={layout}>
-                    {layout === "rail" && <ProjectRail />}
-                    <ProjectColumn project={current} projectMenu={layout === "strip"}>
+                    {layout === "rail" && (
+                      <ProjectRail
+                        end={
+                          <>
+                            <Suspense fallback={null}>
+                              <UpdateButton compact />
+                            </Suspense>
+                            <SettingsButton />
+                          </>
+                        }
+                      />
+                    )}
+                    <ProjectColumn project={current}>
                       <SidebarTabs />
                     </ProjectColumn>
                   </div>
@@ -267,7 +270,18 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
                       <Slot slot="sidebar.bottom" props={{}} />
                     </div>
                   </div>
-                  {layout === "strip" && <ProjectStrip />}
+                  {layout === "strip" && (
+                    <ProjectStrip
+                      end={
+                        <>
+                          <Suspense fallback={null}>
+                            <UpdateButton />
+                          </Suspense>
+                          <SettingsButton />
+                        </>
+                      }
+                    />
+                  )}
                   <ResizeHandle
                     label="Resize the sidebar"
                     edge="right"
@@ -284,7 +298,7 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
                   controls={
                     sidebarOpen
                       ? null
-                      : { projectPath, sidebarOpen, onToggleSidebar: toggleSidebar }
+                      : { project: current, sidebarOpen, onToggleSidebar: toggleSidebar }
                   }
                 />
                 {serverLost}

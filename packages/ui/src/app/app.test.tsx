@@ -131,6 +131,36 @@ test("back and forward walk the sessions opened in this window", async () => {
     .toHaveAttribute("aria-selected", "true")
 })
 
+test("with the Back and Forward buttons off, mod+[ and mod+] still walk the sessions", async () => {
+  const server = await mountWithSessions()
+  server.setUserSettings({
+    settings: { ...defaultSettings, window: { ...defaultSettings.window, historyButtons: false } },
+    problem: null,
+  })
+  await expect.element(page.getByRole("button", { name: "Back" })).not.toBeInTheDocument()
+  const selected = (title: RegExp) =>
+    expect
+      .element(openSessions().getByRole("tab", { name: title }))
+      .toHaveAttribute("aria-selected", "true")
+
+  await openSessions().getByRole("tab", { name: /First/ }).click()
+  await selected(/First/)
+  await openSessions()
+    .getByRole("tab", { name: /Second/ })
+    .click()
+  await selected(/Second/)
+  await userEvent.keyboard(`{${mod}>}[[{/${mod}}`)
+  await selected(/First/)
+  await userEvent.keyboard(`{${mod}>}]{/${mod}}`)
+  await selected(/Second/)
+})
+
+test("the search button in the top row opens Go to session", async () => {
+  await mountWithSessions()
+  await page.getByTestId("sidebar-top-row").getByRole("button", { name: "Go to session" }).click()
+  await expect.element(page.getByRole("dialog")).toBeVisible()
+})
+
 test("the rail's project button badge counts the sessions waiting on the user", async () => {
   const server = await mountWithSessions(undefined, { layout: "rail" })
   // The window draws the strip until the settings arrive.
@@ -178,8 +208,8 @@ test("picking another project shows its own tabs, and closing a project drops it
   await expect
     .element(page.getByRole("button", { name: "ivin" }))
     .toHaveAttribute("aria-current", "true")
-  await page.getByRole("button", { name: "Project actions" }).click()
-  await page.getByRole("menuitem", { name: "Close project" }).click()
+  await page.getByRole("button", { name: /switch project/ }).click()
+  await page.getByRole("menuitem", { name: "Close ivin" }).click()
   await expect.element(page.getByTestId("project-name")).toHaveTextContent("other")
   await expect.element(page.getByRole("main").getByText(/No session open/)).toBeVisible()
 })

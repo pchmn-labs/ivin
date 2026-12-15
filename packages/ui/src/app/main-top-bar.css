@@ -14,11 +14,13 @@
   align-self: center;
 }
 
-/* Over the card's top border, as the sidebar's top row is, so their hairlines line up. */
 .iv-app[data-window-layout="panels"] .iv-main-top-bar {
-  margin-top: -1px;
-  /* Minus that border and the bottom hairline, so the left gap matches the top and bottom ones. */
-  padding-left: calc((var(--iv-tab-row-height) - 1px - 1px - var(--iv-tab-height)) / 2);
+  box-shadow: none;
+}
+
+/* Beside the sidebar, the arrows or the first tab line up with the left edge of the card below. */
+.iv-app[data-window-layout="panels"]:has(> .iv-app__card) .iv-main-top-bar {
+  padding-left: 0;
 }
 
 .iv-app[data-window-layout="plane"] .iv-main-top-bar {

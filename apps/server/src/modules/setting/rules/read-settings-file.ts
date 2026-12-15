@@ -134,6 +134,7 @@ const read = (text: string | null, defaults: Settings): Settings => {
         Settings.fields.window.fields.surface.literals,
         defaults.window.surface,
       ),
+      historyButtons: booleanOf(file, "window", "historyButtons", defaults.window.historyButtons),
     },
     sidebar: {
       layout: choiceOf(

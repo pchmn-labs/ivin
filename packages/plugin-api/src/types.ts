@@ -99,7 +99,11 @@ export interface Settings {
     readonly newSessionFolder: "checkout" | "newWorktree"
   }
   readonly files: { readonly folderIcons: boolean }
-  readonly window: { readonly layout: "panels" | "plane"; readonly surface: "flat" | "relief" }
+  readonly window: {
+    readonly layout: "panels" | "plane"
+    readonly surface: "flat" | "relief"
+    readonly historyButtons: boolean
+  }
   readonly sidebar: { readonly layout: "rail" | "strip" }
   readonly transcript: {
     readonly stepLine: "onHover" | "always"

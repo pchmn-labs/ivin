@@ -93,19 +93,20 @@ test("a project with sessions waiting on the user says how many in the strip and
     .toBeVisible()
 })
 
-test("the gear sits in the sidebar's top row in both layouts and shows when the server is lost", async () => {
+test("with the strip, the gear ends the strip, not the top row, and shows when the server is lost", async () => {
   await mountApp({ layout: "strip", failVersion: true })
   const top = page.getByTestId("sidebar-top-row")
-  await expect.element(top.getByRole("button", { name: "Settings" })).toBeVisible()
-  await expect.element(top.getByTestId("server-lost")).toBeVisible()
+  await expect.element(page.getByRole("button", { name: "Settings" })).toBeVisible()
+  await expect.element(page.getByTestId("server-lost")).toBeVisible()
+  await expect.element(top.getByRole("button", { name: "Settings" })).not.toBeInTheDocument()
 })
 
-test("with the rail, the gear is in the top row and nothing shows while the server answers", async () => {
+test("with the rail, the gear is at the rail's foot and nothing shows while the server answers", async () => {
   await mountApp({ layout: "rail" })
   // The window draws the strip until the settings arrive.
   await expect.element(rail()).toBeVisible()
+  await expect.element(rail().getByRole("button", { name: "Settings" })).toBeVisible()
   const top = page.getByTestId("sidebar-top-row")
-  await expect.element(top.getByRole("button", { name: "Settings" })).toBeVisible()
-  await expect.element(rail().getByRole("button", { name: "Settings" })).not.toBeInTheDocument()
+  await expect.element(top.getByRole("button", { name: "Settings" })).not.toBeInTheDocument()
   await expect.element(page.getByTestId("server-lost")).not.toBeInTheDocument()
 })

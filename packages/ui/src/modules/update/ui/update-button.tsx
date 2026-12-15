@@ -64,7 +64,8 @@ function Card({ state, onRetry }: { state: UpdateState; onRetry: () => void }) {
   )
 }
 
-export function UpdateButton() {
+// `compact` keeps it an icon in the rail; elsewhere a ready update reads "Update".
+export function UpdateButton({ compact = false }: { compact?: boolean }) {
   const state = useAtomValue(updateStateAtom)
   const restart = useRestartToUpdate()
   if (state === null || state.kind === "idle" || state.kind === "unavailable") return null
@@ -74,6 +75,7 @@ export function UpdateButton() {
     if (state.kind === "failed") return retry()
     if (state.kind === "ready") restart.request()
   }
+  const pill = !compact && state.kind === "ready"
   return (
     <>
       <PreviewCard.Root>
@@ -82,20 +84,25 @@ export function UpdateButton() {
           render={
             <button
               type="button"
-              className="iv-button iv-button--icon iv-button--ghost iv-button--sm iv-update-button"
+              className={
+                pill
+                  ? "iv-update-button iv-update-button--pill"
+                  : "iv-button iv-button--icon iv-button--ghost iv-button--sm iv-update-button"
+              }
               data-kind={state.kind}
               aria-label={labelOf(state)}
               onClick={onClick}
             />
           }
         >
-          <Icon name={iconOf(state)} size={14} />
-          {(state.kind === "ready" || state.kind === "failed") && (
+          <Icon name={iconOf(state)} size={pill ? 12 : 14} />
+          {pill && "Update"}
+          {!pill && (state.kind === "ready" || state.kind === "failed") && (
             <span className="iv-update-button__dot" aria-hidden="true" />
           )}
         </PreviewCard.Trigger>
         <PreviewCard.Portal>
-          <PreviewCard.Positioner side="bottom" align="start" sideOffset={6} collisionPadding={8}>
+          <PreviewCard.Positioner side="top" align="start" sideOffset={6} collisionPadding={8}>
             <PreviewCard.Popup className="iv-update-card">
               <Card state={state} onRetry={retry} />
             </PreviewCard.Popup>

@@ -25,12 +25,12 @@ const mount = async (layout: "rail" | "strip" = "strip") => {
 }
 
 const openPickerFromMenu = async () => {
-  await page.getByRole("button", { name: "Project actions" }).click()
+  await page.getByRole("button", { name: /switch project/ }).click()
   await page.getByRole("menuitem", { name: "Change icon…" }).click()
   return page.getByRole("dialog", { name: "Icon of ivin" })
 }
 
-test("the list head's menu opens the picker, and a pick is saved on the project", async () => {
+test("the project menu opens the picker, and a pick is saved on the project", async () => {
   const server = await mount()
   const picker = await openPickerFromMenu()
 
@@ -82,7 +82,7 @@ test("Escape closes the picker and gives the focus back to the menu's button", a
   await userEvent.keyboard("{Escape}")
 
   await expect.element(page.getByRole("dialog", { name: "Icon of ivin" })).not.toBeInTheDocument()
-  await expect.element(page.getByRole("button", { name: "Project actions" })).toHaveFocus()
+  await expect.element(page.getByRole("button", { name: /switch project/ })).toHaveFocus()
 })
 
 test.each(["rail", "strip"] as const)(

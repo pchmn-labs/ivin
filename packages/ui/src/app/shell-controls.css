@@ -2,14 +2,14 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: 2px;
+  gap: var(--iv-space-1);
+  min-width: 0;
 }
 
 .iv-shell-controls > :not(.iv-shell-controls__lights) {
   -webkit-app-region: no-drag;
 }
 
-/* In the sidebar card the toggle follows the traffic lights and the arrows sit at its right edge. */
 .iv-shell-controls[data-sidebar="open"] {
   flex: 1;
 }
@@ -19,17 +19,13 @@
   width: var(--iv-traffic-lights-width);
 }
 
-.iv-shell-controls[data-sidebar="open"] > .iv-shell-controls__lights + * {
-  margin-right: auto;
-}
-
-.iv-shell-controls__start {
-  display: flex;
-  align-items: center;
-  gap: var(--iv-space-2);
+/* The select's padding and its mark's blank edge would widen its gap by 6px over the icon buttons'. */
+.iv-shell-controls > .iv-project-select {
+  margin-left: -6px;
 }
 
 .iv-shell-controls__dev {
+  flex: none;
   padding: 1px var(--iv-space-2);
   border: 1px solid var(--iv-border-strong);
   border-radius: var(--iv-radius-pill);

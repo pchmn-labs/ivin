@@ -1,6 +1,6 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { Project } from "@ivin/contracts/project"
-import { useLayoutEffect, useRef } from "react"
+import { useLayoutEffect, useRef, type ReactNode } from "react"
 import { ContextMenu } from "../../../core/components/menu/menu.tsx"
 import { IconButton } from "../../../core/components/button/button.tsx"
 import { Tooltip } from "../../../core/components/tooltip/tooltip.tsx"
@@ -43,7 +43,8 @@ function StripButton({ project, selected }: { project: Project; selected: boolea
   )
 }
 
-export function ProjectStrip() {
+// `end` stays at the strip's end while the projects scroll.
+export function ProjectStrip({ end }: { end?: ReactNode }) {
   const { projects, selectedPath } = useAtomValue(projectsAtom.value)
   const { openFolder } = useOpenFolder()
   const row = useRef<HTMLDivElement>(null)
@@ -68,6 +69,12 @@ export function ProjectStrip() {
         ))}
       </div>
       <IconButton icon="plus" label="Open folder…" size="sm" onClick={openFolder} />
+      {end !== undefined && (
+        <>
+          <span className="iv-project-strip__separator" aria-hidden="true" />
+          {end}
+        </>
+      )}
     </div>
   )
 }

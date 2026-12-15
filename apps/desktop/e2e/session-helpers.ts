@@ -20,8 +20,9 @@ export const startSession = async (
   await window.getByRole("dialog").getByRole("button", { name: "Trust and open" }).click()
   await expect(window.getByTestId("project-name")).toHaveText("my-project")
   await window
-    .getByRole("complementary")
+    .getByRole("main")
     .getByRole("button", { name: "New session", exact: true })
+    .first()
     .click()
   return window
 }

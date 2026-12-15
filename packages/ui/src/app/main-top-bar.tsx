@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import { TabBar } from "../modules/tab/ui/tab-bar.tsx"
+import { HistoryButtons } from "./history-buttons.tsx"
 import { ShellControls, type ShellControlsProps } from "./shell-controls.tsx"
 import "./main-top-bar.css"
 
@@ -15,7 +16,12 @@ export function MainTopBar({
   return (
     <header className="iv-main-top-bar">
       {controls && <ShellControls {...controls} />}
-      {projectPath !== null && <TabBar projectPath={projectPath} />}
+      {projectPath !== null && (
+        <>
+          <HistoryButtons projectPath={projectPath} />
+          <TabBar projectPath={projectPath} />
+        </>
+      )}
       {end !== undefined && <div className="iv-main-top-bar__end">{end}</div>}
     </header>
   )
