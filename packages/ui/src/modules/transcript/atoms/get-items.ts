@@ -7,7 +7,13 @@ import { strongFamily } from "@ivin/state/strong-family"
 import { foldDeltas } from "../rules/fold-deltas.ts"
 import { stableRows } from "../rules/stable-rows.ts"
 import type { TranscriptPlace } from "../rules/transcript-place.ts"
-import { shownRows, transcriptRows, turnWork, type TranscriptRow } from "../rules/turns.ts"
+import {
+  shownRows,
+  transcriptRows,
+  turnWork,
+  type TranscriptRow,
+  type TurnWork,
+} from "../rules/turns.ts"
 import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
 
 export const PAGE_SIZE = 50
@@ -21,6 +27,9 @@ interface Paging {
   readonly loaded: boolean
   readonly hasBefore: boolean
 }
+
+const sameItems = (a: ReadonlyArray<TranscriptItem>, b: ReadonlyArray<TranscriptItem>) =>
+  a.length === b.length && a.every((item, i) => item === b[i])
 
 const unloaded: Paging = { loaded: false, hasBefore: false }
 
@@ -76,7 +85,7 @@ export const transcriptOf = strongFamily((sessionId: string) => {
                 const gone = registry
                   .get(list.items)
                   .filter((item) => item.position >= change.position)
-                return Effect.forEach(gone, (item) => writer.remove(item.id), { discard: true })
+                return writer.removeMany(gone.map((item) => item.id))
               }
               dropDeltasOf(change.page.items)
               return writer.upsert(change.page.items).pipe(
@@ -118,8 +127,13 @@ export const transcriptOf = strongFamily((sessionId: string) => {
   })
   // `live`: the session's agent is working.
   const work = Atom.family((live: boolean) =>
-    Atom.family((rowId: string) =>
-      Atom.readable((get) => {
+    Atom.family((rowId: string) => {
+      let previous: {
+        items: ReadonlyArray<TranscriptItem>
+        turn: ReadonlyArray<TranscriptItem>
+        work: TurnWork
+      } | null = null
+      return Atom.readable((get) => {
         const row = shownRows(get(rows).rows, live).find((r) => r.id === rowId)
         if (row?.type !== "work") return null
         const items = (ids: ReadonlyArray<string>) =>
@@ -127,9 +141,16 @@ export const transcriptOf = strongFamily((sessionId: string) => {
             const item = get(list.item(id))
             return item ? [item] : []
           })
-        return turnWork(rowId, items(row.itemIds), items(row.turnIds))
-      }),
-    ),
+        const workItems = items(row.itemIds)
+        const turnItems = items(row.turnIds)
+        // A new item elsewhere rebuilds `rows`; the turn's work stays the same object while its items do.
+        if (previous && sameItems(previous.items, workItems) && sameItems(previous.turn, turnItems))
+          return previous.work
+        const built = turnWork(rowId, workItems, turnItems)
+        previous = { items: workItems, turn: turnItems, work: built }
+        return built
+      })
+    }),
   )
   return { list, paging, place, view, work }
 })

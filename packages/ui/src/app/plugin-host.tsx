@@ -39,7 +39,7 @@ import { answerApprovalAtom } from "../modules/session/atoms/answer-approval.ts"
 import { answerQuestionAtom } from "../modules/session/atoms/answer-question.ts"
 import { serverStateAtom } from "../modules/server/atoms/server-state.ts"
 import { sessionsOf } from "../modules/session/atoms/list-sessions.ts"
-import { openSessionsAtom } from "../modules/session/atoms/open-sessions.ts"
+import { openSessionOf, openSessionsAtom } from "../modules/session/atoms/open-sessions.ts"
 import {
   useAllSessionsActions,
   useSessionActions,
@@ -229,8 +229,7 @@ const agentCommandListing = (
 
 let lastShownLines = 0
 
-const useOpenSession = (sessionId: string) =>
-  useAtomValue(openSessionsAtom).find((s) => s.id === sessionId)
+const useOpenSession = (sessionId: string) => useAtomValue(openSessionOf(sessionId))
 
 const useWorkingFolderOf = (sessionId: string) => useOpenSession(sessionId)?.workingFolder ?? ""
 
@@ -240,7 +239,7 @@ const useSessionProjectPath = (sessionId: string) =>
 
 // Runs a desktop action on an entry of the session's working folder; its own message goes to the log.
 const useDesktopEntry = () => {
-  const sessions = useAtomValue(openSessionsAtom)
+  const registry = useContext(RegistryContext)
   const writeError = useAtomSet(writeErrorAtom)
   if (desktopPlatform() === undefined) return null
   return async (
@@ -251,7 +250,7 @@ const useDesktopEntry = () => {
     run: (absolutePath: string) => Promise<string | null>,
     failure: ActionFailure,
   ): Promise<ActionFailure | undefined> => {
-    const root = folder ?? sessions.find((s) => s.id === sessionId)?.workingFolder
+    const root = folder ?? registry.get(openSessionOf(sessionId))?.workingFolder
     if (root === undefined) return failure
     const problem = await run(absoluteFilePath(root, path))
     if (problem === null) return undefined
