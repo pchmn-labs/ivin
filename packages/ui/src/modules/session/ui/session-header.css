@@ -8,6 +8,12 @@
   padding: 0 calc((var(--iv-tab-row-height) - var(--iv-tab-height)) / 2) 0 var(--iv-space-4);
 }
 
+.iv-session-header__mark {
+  display: flex;
+  flex: none;
+  margin-right: var(--iv-space-1);
+}
+
 .iv-session-header__title {
   min-width: 0;
   margin: 0;
