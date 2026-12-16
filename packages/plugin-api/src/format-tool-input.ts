@@ -22,16 +22,24 @@ const MAIN_FIELDS: Readonly<Record<string, readonly string[]>> = {
   websearch: ["query"],
   codesearch: ["query"],
   Task: ["description"],
+  Agent: ["description"],
   task: ["description"],
   subagent: ["description"],
 }
 
+const SKILL_FIELDS: Readonly<Record<string, string>> = { Skill: "skill", skill: "id" }
+
 // The tool argument a person reads first: the command, the path, the pattern.
 export const formatToolInput = (name: string, input: unknown): string => {
   const keys = MAIN_FIELDS[name]
-  if (keys !== undefined && typeof input === "object" && input !== null) {
-    for (const key of keys) {
-      const value = (input as Record<string, unknown>)[key]
+  const skillField = SKILL_FIELDS[name]
+  if (typeof input === "object" && input !== null) {
+    const fields = input as Record<string, unknown>
+    // Older OpenCode names the skill in `name`.
+    const skill = skillField === undefined ? undefined : (fields[skillField] ?? fields["name"])
+    if (typeof skill === "string") return `/${skill.replace(/^\//, "")}`
+    for (const key of keys ?? []) {
+      const value = fields[key]
       if (typeof value === "string") return value
     }
   }
