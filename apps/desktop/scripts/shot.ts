@@ -288,6 +288,11 @@ try {
   await window.getByRole("tab", { name: /^Changes/ }).click()
   await window.getByText(/^No changes since/).waitFor()
   await shoot("no-changes")
+  const changedFiles = Array.from({ length: 14 }, (_, i) => join(projectDir, `change-${i}.txt`))
+  for (const file of changedFiles) writeFileSync(file, "changed\n")
+  await window.getByRole("tab", { name: /^Changes\s*14$/ }).waitFor()
+  await shoot("changes-count")
+  for (const file of changedFiles) rmSync(file)
   await window.getByRole("tab", { name: /^Sessions/ }).click()
   // Only a packaged build checks for updates, so main sends the window the states it would.
   const sendUpdateState = (state: object) =>

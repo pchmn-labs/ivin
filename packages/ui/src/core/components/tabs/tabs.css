@@ -66,19 +66,21 @@
 
 .iv-tabs__corner {
   position: absolute;
-  top: -3px;
-  right: -4px;
+  /* Out on the corner so a two-digit count leaves the 16px icon readable. */
+  top: -5px;
+  right: -7px;
   display: inline-grid;
-  min-width: 14px;
-  height: 14px;
-  padding: 0 3px;
+  min-width: 12px;
+  height: 12px;
+  padding: 0 2px;
   place-items: center;
   border-radius: var(--iv-radius-pill);
   /* Opaque over the icon: the sidebar's ground, under the active fill. */
   background: linear-gradient(var(--iv-bg-active), var(--iv-bg-active)), var(--iv-bg-card);
   box-shadow: 0 0 0 2px var(--iv-bg-card);
   color: var(--iv-text-muted);
-  font-size: var(--iv-text-xs);
+  font-size: 9px;
+  font-weight: var(--iv-weight-semibold);
   font-variant-numeric: tabular-nums;
   line-height: 1;
   white-space: nowrap;
