@@ -1,0 +1,113 @@
+import { writeFileSync } from "node:fs"
+import { join } from "node:path"
+import { makeTempDir } from "../../../e2e/launch-app.ts"
+import { type Scenario, type Shot, openProject, pasteScreenshot, mod } from "../app.ts"
+
+const run = async (shot: Shot) => {
+  const { window, box, sheet, shoot } = shot
+  await openProject(shot)
+  await window.getByTestId("branch-picker").click()
+  await window.getByTestId("branch-row").filter({ hasText: "feat/remote" }).waitFor()
+  await shoot("branch-picker")
+  await window.keyboard.press("Escape")
+  await window.getByTestId("branch-row").first().waitFor({ state: "detached" })
+  await window.getByTestId("working-folder-picker").click()
+  await window.getByRole("option", { name: "New worktree" }).waitFor()
+  await shoot("working-folder-menu")
+  await window.getByRole("option", { name: "New worktree" }).click()
+  await window.getByText(/^New branch from/).waitFor()
+  await shoot("new-worktree")
+  await box.click()
+  await window.keyboard.type("/rev")
+  await window.getByTestId("completion-sheet").getByRole("option").first().waitFor()
+  await shoot("command-menu")
+  await window.keyboard.press("Escape")
+  await window.keyboard.press(`${mod}+A`)
+  await window.keyboard.press("Backspace")
+  await window.keyboard.type("Same crash as #")
+  await sheet.getByRole("option").first().waitFor()
+  await sheet.getByRole("button", { name: /^Closed/ }).click()
+  await sheet.getByRole("option", { name: /^#33/ }).waitFor()
+  await shoot("reference-menu")
+  await window.evaluate(() => document.documentElement.setAttribute("data-theme", "forest-dark"))
+  await shoot("reference-menu-dark")
+  await window.evaluate(() => document.documentElement.removeAttribute("data-theme"))
+  await sheet.getByRole("button", { name: /^Closed/ }).click()
+  await window.keyboard.press("Escape")
+  await window.keyboard.press(`${mod}+A`)
+  await window.keyboard.press("Backspace")
+  // A pasted screenshot: a terminal with a failing test, drawn in the window.
+  await window.keyboard.type("How many files are there? The tests fail here: ")
+  await pasteScreenshot(box)
+  await window.getByTestId("draft-images").waitFor()
+  await window.keyboard.type("can you check?")
+  const notes = join(makeTempDir("attach"), "release-notes.md")
+  writeFileSync(notes, "# 2.4\n\n- Orders list\n")
+  const [chooser] = await Promise.all([
+    window.waitForEvent("filechooser"),
+    window.getByRole("button", { name: "Attach files", exact: true }).click(),
+  ])
+  await chooser.setFiles(notes)
+  await window.getByTestId("draft-files").waitFor()
+  await shoot("composer-image")
+  await window.evaluate(() => {
+    const data = new DataTransfer()
+    data.items.add(new File([""], "trace.png", { type: "image/png" }))
+    data.items.add(new File([""], "server.log", { type: "text/plain" }))
+    const panel = document.querySelector(".iv-session-view")!
+    panel.dispatchEvent(new DragEvent("dragenter", { dataTransfer: data, bubbles: true }))
+  })
+  await window.getByText("Drop to attach 1 image and 1 file").waitFor()
+  await shoot("composer-file-drag")
+  await window.evaluate(() => {
+    const panel = document.querySelector(".iv-session-view")!
+    panel.dispatchEvent(new DragEvent("dragleave", { bubbles: true }))
+  })
+  await box.press("Enter")
+  await window.getByRole("button", { name: "View image #1" }).first().waitFor()
+  await window
+    .getByTestId("composer-status")
+    .getByText(/tokens|\$/)
+    .first()
+    .waitFor()
+  await shoot("message-image")
+  const folderLine = window.getByText("Started in a new worktree on")
+  await folderLine.click()
+  await window
+    .getByTestId("working-folder")
+    .getByText(/\.worktrees\//)
+    .waitFor()
+  await shoot("working-folder-unfolded")
+  await folderLine.click()
+  await window.getByRole("button", { name: "View image #1" }).first().click()
+  await window.getByRole("dialog").waitFor()
+  await shoot("image-viewer")
+  await window.keyboard.press("Escape")
+  await window.getByRole("dialog").waitFor({ state: "detached" })
+  await window.keyboard.press(`${mod}+Comma`)
+  const settingsSections = window.getByRole("navigation", { name: "Settings sections" })
+  await settingsSections.getByRole("button", { name: "Storage" }).click()
+  await window.getByText("1 image and 1 file", { exact: true }).waitFor()
+  await shoot("settings-images")
+  await window.getByRole("button", { name: "Delete all…" }).click()
+  await window.getByRole("dialog").waitFor()
+  await shoot("settings-images-confirm")
+  await window.getByRole("button", { name: "Delete all images" }).click()
+  await window.getByText("No image is stored.").waitFor()
+  await window.getByRole("button", { name: "Back to sessions" }).click()
+  await window.getByRole("button", { name: "Image #1, deleted" }).first().waitFor()
+  await shoot("message-image-deleted")
+  await window
+    .getByTestId("composer-status")
+    .getByText(/tokens|\$/)
+    .first()
+    .waitFor()
+  await shoot("answer")
+  await window.getByTestId("run-options").click()
+  await window.getByRole("listbox", { name: "Permissions" }).waitFor()
+  await shoot("run-options-menu")
+  await window.keyboard.press("Escape")
+  await window.getByRole("listbox", { name: "Permissions" }).waitFor({ state: "detached" })
+}
+
+export const composer: Scenario = { name: "composer", run }
