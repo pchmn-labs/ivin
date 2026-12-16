@@ -3,6 +3,8 @@ import { formatToolInput } from "./format-tool-input.ts"
 
 test.each([
   ["Bash", { command: "ls -la" }, "ls -la"],
+  ["shell", { command: "echo hi", cwd: "/tmp" }, "echo hi"],
+  ["bash", { command: "echo hi" }, "echo hi"],
   ["Read", { file_path: "/a.ts" }, "/a.ts"],
   ["Edit", { file_path: "/a.ts", old_string: "x", new_string: "y" }, "/a.ts"],
   ["Write", { file_path: "/b.ts", content: "z" }, "/b.ts"],

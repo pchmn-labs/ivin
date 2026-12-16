@@ -1,5 +1,8 @@
 const MAIN_ARGUMENT: Readonly<Record<string, string>> = {
   Bash: "command",
+  // OpenCode's shell tool.
+  shell: "command",
+  bash: "command",
   Edit: "file_path",
   Write: "file_path",
   Read: "file_path",
