@@ -257,6 +257,7 @@ function Split({ model, onClose }: VariantParts) {
                           </span>
                         </span>
                       </span>
+                      {w.pull ? <PullTile pull={w.pull} /> : <span />}
                     </label>
                   )
                 })}
