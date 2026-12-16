@@ -8,10 +8,10 @@ import "@xterm/xterm/css/xterm.css"
 import type { TerminalEmulator, TerminalEmulatorOptions } from "../rules/terminal-emulator.ts"
 import { mixHex, searchColors } from "../rules/search-colors.ts"
 
-const token = (name: string) =>
-  getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+const tokenReader = (element: Element) => (name: string) =>
+  getComputedStyle(element).getPropertyValue(name).trim()
 
-const themeFromTokens = (): ITheme => ({
+const themeFromTokens = (token: (name: string) => string): ITheme => ({
   background: token("--iv-bg-card"),
   foreground: token("--iv-text-prose"),
   cursor: token("--iv-accent"),
@@ -39,6 +39,8 @@ export const createXtermEmulator = ({
   routeKey,
   openLink,
 }: TerminalEmulatorOptions): TerminalEmulator => {
+  // Read on the host once open: a container may redefine a token, as the side card does `--iv-bg-card`.
+  let token = tokenReader(document.documentElement)
   const term = new Terminal({
     fontFamily: token("--iv-font-terminal"),
     fontSize: 12,
@@ -47,7 +49,7 @@ export const createXtermEmulator = ({
     allowProposedApi: true,
     macOptionIsMeta: true,
     scrollback: 10_000,
-    theme: themeFromTokens(),
+    theme: themeFromTokens(token),
   })
   const fit = new FitAddon()
   const search = new SearchAddon()
@@ -69,6 +71,8 @@ export const createXtermEmulator = ({
   }
   return {
     open: (element) => {
+      token = tokenReader(element)
+      term.options.theme = themeFromTokens(token)
       term.open(element)
       try {
         webgl = new WebglAddon()
@@ -104,7 +108,7 @@ export const createXtermEmulator = ({
     },
     focus: () => term.focus(),
     refreshTheme: () => {
-      term.options.theme = themeFromTokens()
+      term.options.theme = themeFromTokens(token)
     },
     dispose: () => term.dispose(),
   }
