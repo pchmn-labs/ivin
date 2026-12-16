@@ -88,6 +88,11 @@
   .iv-session-mark[data-status="in_background"] .iv-session-mark__overlay::after {
     animation: none;
   }
+
+  /* The global reduced-motion rule shortens transitions but keeps their delay. */
+  .iv-session-mark__ring {
+    transition-delay: 0s !important;
+  }
 }
 
 .iv-session-mark__tasks {
