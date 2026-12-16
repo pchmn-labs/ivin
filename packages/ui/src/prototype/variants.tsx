@@ -257,8 +257,10 @@ function Split({ model, onClose }: VariantParts) {
                           </span>
                         </span>
                       </span>
-                      {w.pull ? <PullTile pull={w.pull} /> : <span />}
-                      <span className="proto-faint proto-num">{w.activity}</span>
+                      <span className="proto-split__end">
+                        {w.pull && <PullTile pull={w.pull} />}
+                        <span className="proto-faint proto-num proto-split__age">{w.activity}</span>
+                      </span>
                     </label>
                   )
                 })}
