@@ -1,5 +1,5 @@
 import { Duration, Effect, Fiber, Stream } from "effect"
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { expect, test, vi } from "vitest"
 import { watchPluginFolders } from "../modules/plugin/usecases/watch-plugin-folders.ts"
@@ -99,19 +99,21 @@ test("the check keeps the paths a plugin's tsconfig.json inherits, and gives eac
   ])
 })
 
-test("a tsconfig.json with no include checks the plugin's folder, and one that does not parse cannot be checked", async () => {
+test("a tsconfig.json with no include checks the plugin's folder and prints only its errors, and one that does not parse cannot be checked", async () => {
   const home = tempDir("home")
   const result = await withServer(home, (client) =>
     Effect.gen(function* () {
       const folder = yield* client["plugin.create"]({ id: "demo" })
       const config = JSON.parse(readFileSync(join(folder, "tsconfig.json"), "utf8"))
       delete config.include
+      config.compilerOptions.listFiles = true
       writeFileSync(join(folder, "tsconfig.json"), JSON.stringify(config))
       writeFileSync(join(folder, "src", "server.ts"), 'export const answer: number = "42"\n')
       const errors = yield* client["plugin.check"]({ id: "demo" })
       writeFileSync(join(folder, "tsconfig.json"), '{ "compilerOptions": { oops } }')
       const failure = yield* client["plugin.check"]({ id: "demo" }).pipe(Effect.flip)
-      return { errors, failure, left: existsSync(join(folder, ".ivin-check.tsconfig.json")) }
+      const left = readdirSync(folder).filter((name) => name.startsWith(".ivin-check"))
+      return { errors, failure, left }
     }),
   )
 
@@ -120,7 +122,7 @@ test("a tsconfig.json with no include checks the plugin's folder, and one that d
     _tag: "PluginCheckFailed",
     reason: expect.stringContaining("tsconfig.json: "),
   })
-  expect(result.left).toBe(false)
+  expect(result.left).toEqual([])
 })
 
 test("a plugin with no tsconfig.json cannot be checked, and says why", async () => {

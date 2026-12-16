@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process"
+import { randomUUID } from "node:crypto"
 import { existsSync } from "node:fs"
 import { readFile, rm, writeFile } from "node:fs/promises"
 import { createRequire } from "node:module"
@@ -8,8 +9,18 @@ import { pluginTypePaths, tscFile } from "./plugin-types.ts"
 
 type Paths = Record<string, string[]>
 
-// In the plugin's folder, so `${configDir}` and the default `include` still mean that folder; the dot keeps the watcher and the plugin's hash off it.
-const checkedConfig = ".ivin-check.tsconfig.json"
+// The checked config sits in the plugin's folder, so `${configDir}` and the default `include` still mean that folder; the dot keeps the watcher and the plugin's hash off it.
+const checkedName = ".ivin-check.tsconfig.json"
+
+// Options that print more than diagnostics, which the check would return as errors.
+const quiet = {
+  listFiles: false,
+  listEmittedFiles: false,
+  explainFiles: false,
+  diagnostics: false,
+  extendedDiagnostics: false,
+  traceResolution: false,
+}
 
 const extendedFile = (from: string, name: string) => {
   if (name.startsWith(".") || isAbsolute(name)) {
@@ -25,13 +36,13 @@ const extendedFile = (from: string, name: string) => {
   throw new Error(`cannot find ${name}`)
 }
 
-// The `paths` the plugin's config ends up with, made absolute: the checked config's own `paths` replace them.
+// The `paths` the plugin's config ends up with, made absolute, or undefined when none sets them: the checked config's own `paths` replace them.
 const inheritedPaths = async (
   folder: string,
   config: string,
   seen = new Set<string>(),
-): Promise<Paths> => {
-  if (seen.has(config)) return {}
+): Promise<Paths | undefined> => {
+  if (seen.has(config)) return undefined
   seen.add(config)
   const json = parse(await readFile(config, "utf8").catch(() => "")) as {
     extends?: string | string[]
@@ -53,10 +64,10 @@ const inheritedPaths = async (
   for (const parent of parents.toReversed()) {
     try {
       const found = await inheritedPaths(folder, extendedFile(config, parent), seen)
-      if (Object.keys(found).length > 0) return found
+      if (found !== undefined) return found
     } catch {}
   }
-  return {}
+  return undefined
 }
 
 const run = (command: string, args: string[], cwd: string) =>
@@ -68,57 +79,48 @@ const run = (command: string, args: string[], cwd: string) =>
     })
   })
 
-const check = async (folder: string, toolsFolder?: string, tsgoFolder?: string) => {
+export const checkTypes = async (
+  folder: string,
+  toolsFolder: string | undefined,
+  tsgoFolder: string | undefined,
+): Promise<ReadonlyArray<string>> => {
   const config = join(folder, "tsconfig.json")
   const text = await readFile(config, "utf8").catch(() => null)
   if (text === null) throw new Error("The plugin has no tsconfig.json; ivin plugin new writes one.")
   const errors: ParseError[] = []
-  parse(text, errors, { allowTrailingComma: true })
+  const own = parse(text, errors, { allowTrailingComma: true }) as { references?: unknown } | null
   const error = errors[0]
   if (error !== undefined) {
     const line = text.slice(0, error.offset).split("\n").length
     throw new Error(`tsconfig.json: ${printParseErrorCode(error.error)} at line ${line}`)
   }
-  const checked = join(folder, checkedConfig)
+  const name = `.ivin-check-${randomUUID()}.tsconfig.json`
+  const checked = join(folder, name)
+  let created = false
   try {
     const paths = { ...(await inheritedPaths(folder, config)), ...pluginTypePaths(toolsFolder) }
-    // The app's own types win, wherever the app sits now.
+    const compilerOptions = { noEmit: true, paths, ...quiet }
+    // `wx` writes through no link and over no file of the author's. `references` is not inherited by `extends`.
     await writeFile(
       checked,
-      JSON.stringify({ extends: "./tsconfig.json", compilerOptions: { noEmit: true, paths } }),
+      JSON.stringify({ extends: "./tsconfig.json", references: own?.references, compilerOptions }),
+      { flag: "wx" },
     )
+    created = true
     const result = await run(tscFile(tsgoFolder), ["-p", checked, "--pretty", "false"], folder)
     const lines: string[] = []
     for (const line of result.stdout.split("\n")) {
       if (line.trim() === "") continue
       // A message's details come on the lines below it, indented.
       if (/^\s/.test(line) && lines.length > 0) lines[lines.length - 1] += ` ${line.trim()}`
-      else lines.push(line)
+      // The same name each time, so the log of a plugin's errors does not grow with each check.
+      else lines.push(line.replaceAll(name, checkedName))
     }
     if (result.code !== 0 && lines.length === 0) {
       throw new Error(result.stderr.trim() || `the type checker exited with code ${result.code}`)
     }
     return lines
   } finally {
-    await rm(checked, { force: true })
+    if (created) await rm(checked, { force: true })
   }
-}
-
-// Two checks of one plugin share its checked config file: the second waits for the first.
-const running = new Map<string, Promise<unknown>>()
-
-export const checkTypes = (
-  folder: string,
-  toolsFolder: string | undefined,
-  tsgoFolder: string | undefined,
-): Promise<ReadonlyArray<string>> => {
-  const next = (running.get(folder) ?? Promise.resolve())
-    .catch(() => {})
-    .then(() => check(folder, toolsFolder, tsgoFolder))
-  running.set(folder, next)
-  const forget = () => {
-    if (running.get(folder) === next) running.delete(folder)
-  }
-  next.then(forget, forget)
-  return next
 }
