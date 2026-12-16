@@ -52,7 +52,13 @@ function Detail({
       <Text visuallyHidden>{project}</Text>
       <HarnessMark harness={harness} size={12} />
       <Stack as="span" grow>
-        <Text size="xs" tone="muted" mono={mono} truncate {...(testId !== undefined && { "data-testid": testId })}>
+        <Text
+          size="xs"
+          tone="muted"
+          mono={mono}
+          truncate
+          {...(testId !== undefined && { "data-testid": testId })}
+        >
           {text}
         </Text>
       </Stack>
