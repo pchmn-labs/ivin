@@ -16,6 +16,13 @@ test("a recording reads its steps in order, each with the wait before it", () =>
   expect(parseRecording(["no-message", "--interrupt"])).toEqual(expect.any(String))
 })
 
+test("a wait after the last step holds the run open", () => {
+  expect(parseRecording(["late", "--send", "go", "--wait", "agent_message_chunk"])).toMatchObject({
+    steps: [{ wait: null, action: { type: "send", text: "go" } }],
+    after: { update: "agent_message_chunk" },
+  })
+})
+
 test("a fixture keeps no home or recording folder, no model but the current one, and no command list", () => {
   const answer = {
     id: 1,

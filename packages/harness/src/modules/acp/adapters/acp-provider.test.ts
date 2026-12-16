@@ -13,10 +13,12 @@ import { agentModes, plainModelName } from "../rules/config-options.ts"
 import { type AcpAgent, layerAcp } from "./acp-provider.ts"
 
 // Answers by the prompt's text: "hello" replies, "refuse" fails the prompt, "wait" runs until cancelled, "ask" asks to run a command, "who" names the session.
+// "background" leaves a short command running, "background long" a long one, and reports their end in a turn of its own.
 // Session "elsewhere-1" started in /tmp: it resumes nowhere else, and loads there with its history.
 // "elsewhere-2" is listed in /usr, where it fails to load; "elsewhere-3" is listed nowhere; "elsewhere-4" in a deleted folder.
 const FAKE_AGENT = `
 const readline = require("node:readline")
+const { spawn } = require("node:child_process")
 const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\\n")
 const config = { model: "m/a", mode: "ask" }
 const configOptions = () => [
@@ -73,6 +75,14 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
       return write({ id: 7, method: "session/request_permission", params: { sessionId: session, toolCall: { toolCallId: "t1" },
         options: [{ optionId: "yes", kind: "allow_once", name: "Allow" }, { optionId: "no", kind: "reject_once", name: "Reject" }] } })
     }
+    if (text.startsWith("background")) {
+      const child = spawn("sleep", [text === "background" ? "0.3" : "30"], { detached: true, stdio: "ignore" })
+      update({ sessionUpdate: "tool_call", toolCallId: "t2", title: "sleep", kind: "execute", status: "pending", rawInput: { command: "sleep" } })
+      update({ sessionUpdate: "tool_call_update", toolCallId: "t2", status: "completed", content: [],
+        rawOutput: { metadata: { status: "running", shellID: "sh_1", pid: child.pid } } })
+      child.on("exit", () => say("done"))
+      return end(id, "end_turn")
+    }
     if (text === "who") say("session " + session + " model " + config.model + " mode " + config.mode + " env " + process.env.IVIN_SESSION_ID)
     else say("you said " + text)
     return end(id, "end_turn")
@@ -101,6 +111,17 @@ const fakeAgent = (): AcpAgent => {
     permissionModes: agentModes,
     modelName: plainModelName,
     toolKinds: {},
+    tasks: {
+      clientMeta: {},
+      started: ({ rawOutput }) => {
+        const metadata = (rawOutput as { metadata?: { shellID: string; pid: number } } | undefined)
+          ?.metadata
+        if (metadata === undefined) return null
+        const { shellID, pid } = metadata
+        return { taskId: shellID, kind: "command", description: "sleep", outputFile: null, pid }
+      },
+      notice: () => null,
+    },
     refusesOtherFolder: (error) => error.code === -32602,
   }
 }
@@ -139,7 +160,16 @@ const runTurns = (
           }),
       )
       return seen
-    }).pipe(Effect.provide(layerAcp(fakeAgent(), { killGrace: "200 millis" })), Effect.scoped),
+    }).pipe(
+      Effect.provide(
+        layerAcp(fakeAgent(), {
+          killGrace: "200 millis",
+          ownTurnQuietMs: 200,
+          commandPollMs: 50,
+        }),
+      ),
+      Effect.scoped,
+    ),
   )
 
 const message = (text: string, id = text) => ({ id, text, images: [] })
@@ -343,4 +373,38 @@ test("a conversation whose folder was deleted continues in a new one without his
 
   expect(outputs).toContainEqual({ type: "conversation_restarted", history: false })
   expect(outputs).toContainEqual({ type: "provider_session", providerSessionId: "fake-1" })
+})
+
+test("a command left running ends when its process exits, and the turn that reports it ends once quiet", async () => {
+  const outputs = await runTurns(2, (run) => run.send(message("background")))
+
+  expect(outputs.find((o) => o.type === "task_started")).toMatchObject({
+    taskId: "sh_1",
+    toolCallId: "t2",
+    kind: "command",
+  })
+  expect(outputs.find((o) => o.type === "task_ended")).toMatchObject({
+    taskId: "sh_1",
+    outcome: "completed",
+  })
+  const ownTurn = outputs.slice(outputs.findIndex(idle) + 1).filter((o) => o.type !== "task_ended")
+  expect(ownTurn.map((o) => (o.type === "status" ? o.status : o.type))).toEqual([
+    "running",
+    "delta",
+    "assistant_text",
+    "idle",
+  ])
+})
+
+test("a stopped command ends as stopped", async () => {
+  const outputs = await runTurns(
+    2,
+    (run) => run.send(message("background long")),
+    (run, output) => (output.type === "task_started" ? run.stopTask(output.taskId) : Effect.void),
+  )
+
+  expect(outputs.find((o) => o.type === "task_ended")).toMatchObject({
+    taskId: "sh_1",
+    outcome: "stopped",
+  })
 })

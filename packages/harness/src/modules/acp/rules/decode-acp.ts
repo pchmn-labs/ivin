@@ -1,6 +1,7 @@
-import type { HarnessOutput } from "@ivin/contracts/transcript"
+import type { HarnessOutput, TaskKind, TaskOutcome } from "@ivin/contracts/transcript"
 import * as Schema from "effect/Schema"
 import { ConfigOption, configOptionsOf, currentValue } from "./config-options.ts"
+import type { AcpTaskExtension, StartedTask, TaskNotice } from "./task-extension.ts"
 
 // One JSON-RPC message, as either side wrote it.
 export interface AcpMessage {
@@ -116,18 +117,51 @@ interface Block {
   readonly raw: unknown[]
 }
 
+interface TaskState {
+  readonly toolCallId: string
+  readonly kind: TaskKind
+  readonly pid: number | null
+  open: boolean
+  // A subagent's own updates, decoded apart from the session's.
+  readonly child: AcpDecoder | null
+  summary: string
+}
+
 export interface AcpDecoder {
   readonly client: (message: AcpMessage) => HarnessOutput[]
   readonly agent: (message: AcpMessage) => HarnessOutput[]
+  // The text block still being written, as a stored event.
+  readonly flush: () => HarnessOutput[]
+  // True while a turn the agent started itself, with no prompt, runs.
+  readonly ownTurn: () => boolean
+  // Called once that turn's updates stopped: ends it, unless a call of it still runs.
+  readonly endOwnTurn: () => HarnessOutput[]
+  readonly runningCommands: () => ReadonlyArray<{ readonly taskId: string; readonly pid: number }>
+  readonly commandEnded: (taskId: string, outcome: TaskOutcome) => HarnessOutput[]
+  readonly taskKind: (taskId: string) => TaskKind | undefined
 }
+
+// What a subagent's updates add to the transcript, under the call that started it.
+const CHILD_OUTPUTS = new Set(["tool_call", "tool_result", "assistant_text", "thinking"])
+// The updates of a turn under way, unlike the options or the usage the agent sends between turns.
+const OWN_TURN_STARTS = new Set(["agent_message_chunk", "agent_thought_chunk", "tool_call"])
 
 const keyOf = (id: number | string) => String(id)
 
 // Turns the messages of one agent process, in the order they were written, into harness outputs.
 // `requestPrefix` makes the agent's request ids, which restart with each process, unique to this run.
-export const acpDecoder = (requestPrefix = ""): AcpDecoder => {
+export const acpDecoder = (
+  requestPrefix = "",
+  extension: AcpTaskExtension | null = null,
+): AcpDecoder => {
   const prompts = new Set<string>()
   const calls = new Map<string, CallState>()
+  // The calls the current turn started that have not ended.
+  const turnCalls = new Set<string>()
+  let ownTurn = false
+  const tasks = new Map<string, TaskState>()
+  // Each subagent session, and those it started in turn, to the task it belongs to.
+  const taskOfSession = new Map<string, string>()
   let block: Block | null = null
   let model: string | null = null
   let contextWindow: number | null = null
@@ -179,6 +213,7 @@ export const acpDecoder = (requestPrefix = ""): AcpDecoder => {
   const start = (call: CallState): HarnessOutput[] => {
     if (call.started) return []
     call.started = true
+    turnCalls.add(call.toolCallId)
     return [
       {
         type: "tool_call",
@@ -198,6 +233,7 @@ export const acpDecoder = (requestPrefix = ""): AcpDecoder => {
       out.push(...start(call))
     if ((status === "completed" || status === "failed") && !call.ended) {
       call.ended = true
+      turnCalls.delete(call.toolCallId)
       out.push({
         type: "tool_result",
         toolCallId: call.toolCallId,
@@ -205,8 +241,78 @@ export const acpDecoder = (requestPrefix = ""): AcpDecoder => {
         isError: status === "failed",
         raw: update,
       })
+      const started = status === "completed" ? extension?.started(finished(call)) : null
+      if (started) out.push(...taskStarted(call, started))
     }
     return out
+  }
+
+  const finished = (call: CallState) => ({
+    name: call.name,
+    input: call.input,
+    rawOutput: call.output.rawOutput,
+    output: outputOf(call.output),
+  })
+
+  const taskStarted = (call: CallState, task: StartedTask): HarnessOutput[] => {
+    // A subagent the agent sends more work keeps its session, so its task starts again.
+    if (tasks.get(task.taskId)?.open) return []
+    tasks.set(task.taskId, {
+      toolCallId: call.toolCallId,
+      kind: task.kind,
+      pid: task.pid,
+      open: true,
+      child: task.kind === "agent" ? acpDecoder(requestPrefix) : null,
+      summary: "",
+    })
+    if (task.kind === "agent") taskOfSession.set(task.taskId, task.taskId)
+    return [
+      {
+        type: "task_started",
+        taskId: task.taskId,
+        toolCallId: call.toolCallId,
+        kind: task.kind,
+        description: task.description,
+        ...(task.prompt === undefined ? {} : { prompt: task.prompt }),
+        raw: call.raw,
+      },
+      ...(task.outputFile === null
+        ? []
+        : [{ type: "task_output_file", taskId: task.taskId, path: task.outputFile } as const]),
+    ]
+  }
+
+  const underTask = (task: TaskState, outputs: HarnessOutput[]): HarnessOutput[] =>
+    outputs.flatMap((output) => {
+      if (!CHILD_OUTPUTS.has(output.type)) return []
+      if (output.type === "assistant_text") task.summary = output.text
+      return [{ ...output, parentToolCallId: task.toolCallId } as HarnessOutput]
+    })
+
+  const taskNotice = (notice: TaskNotice, raw: unknown): HarnessOutput[] => {
+    const taskId = taskOfSession.get(notice.session) ?? taskOfSession.get(notice.parent)
+    const task = taskId === undefined ? undefined : tasks.get(taskId)
+    if (taskId === undefined || task === undefined || !task.open || task.child === null) return []
+    taskOfSession.set(notice.session, taskId)
+    if (notice.type === "update")
+      return underTask(
+        task,
+        task.child.agent({ method: "session/update", params: { update: notice.update } }),
+      )
+    // A subagent the task's subagent started ends inside it.
+    if (notice.session !== taskId) return []
+    task.open = false
+    return [
+      ...underTask(task, task.child.flush()),
+      {
+        type: "task_ended",
+        taskId,
+        outcome: notice.outcome,
+        summary: notice.error ?? task.summary,
+        output: null,
+        raw,
+      },
+    ]
   }
 
   const learnModel = (options: readonly ConfigOption[] | null) => {
@@ -245,6 +351,8 @@ export const acpDecoder = (requestPrefix = ""): AcpDecoder => {
     }
     out.push({ type: "status", status: "idle", raw: message })
     cancelSent = false
+    // A call left open when its turn ended will not end.
+    turnCalls.clear()
     return out
   }
 
@@ -293,10 +401,22 @@ export const acpDecoder = (requestPrefix = ""): AcpDecoder => {
       if (message.method === "session/cancel" && prompts.size > 0) cancelSent = true
       if (message.method !== "session/prompt" || message.id == null) return []
       prompts.add(keyOf(message.id))
+      // A prompt sent while the agent's own turn runs joins it, and ends with its answer.
+      ownTurn = false
       return [{ type: "status", status: "running", raw: null }]
     },
     agent: (message) => {
-      if (message.method === "session/update") return sessionUpdate(message.params)
+      if (message.method === "session/update") {
+        const outputs = sessionUpdate(message.params)
+        const kind = field(field(message.params, "update"), "sessionUpdate")
+        if (prompts.size > 0 || ownTurn || !OWN_TURN_STARTS.has(kind as string)) return outputs
+        // The agent woke up on its own, such as to report a task that ended.
+        ownTurn = true
+        return [{ type: "status", status: "running", raw: null }, ...outputs]
+      }
+      const notice =
+        message.method === undefined ? null : extension?.notice(message.method, message.params)
+      if (notice) return taskNotice(notice, message.params)
       if (message.method === "session/request_permission" && message.id != null)
         return permission(message, message.id)
       if (message.method !== undefined || message.id == null) return []
@@ -304,17 +424,39 @@ export const acpDecoder = (requestPrefix = ""): AcpDecoder => {
       learnModel(configOptionsOf(message.result))
       return []
     },
+    flush,
+    ownTurn: () => ownTurn,
+    endOwnTurn: () => {
+      if (!ownTurn || turnCalls.size > 0) return []
+      ownTurn = false
+      return [...flush(), { type: "status", status: "idle", raw: null }]
+    },
+    runningCommands: () =>
+      [...tasks.entries()].flatMap(([taskId, task]) =>
+        task.open && task.pid !== null ? [{ taskId, pid: task.pid }] : [],
+      ),
+    commandEnded: (taskId, outcome) => {
+      const task = tasks.get(taskId)
+      if (task === undefined || !task.open) return []
+      task.open = false
+      return [{ type: "task_ended", taskId, outcome, summary: "", output: null, raw: null }]
+    },
+    taskKind: (taskId) => tasks.get(taskId)?.kind,
   }
 }
 
-// Each JSON-RPC message of a recorded fixture line, with the side that wrote it.
-export const decodeAcpLines = (text: string): HarnessOutput[] => {
-  const decoder = acpDecoder()
-  return text
+// Each JSON-RPC message of a recorded fixture line, with the side that wrote it, then the quiet after the last.
+export const decodeAcpLines = (
+  text: string,
+  extension: AcpTaskExtension | null = null,
+): HarnessOutput[] => {
+  const decoder = acpDecoder("", extension)
+  const outputs = text
     .split("\n")
     .filter((line) => line.trim() !== "")
     .flatMap((line) => {
       const { from, message } = JSON.parse(line) as { from: AcpSide; message: AcpMessage }
       return decoder[from](message)
     })
+  return [...outputs, ...decoder.endOwnTurn()]
 }

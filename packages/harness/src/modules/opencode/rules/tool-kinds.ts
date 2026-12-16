@@ -13,5 +13,6 @@ export const OPENCODE_TOOL_KINDS: Readonly<Record<string, ToolKind>> = {
   glob: "search",
   list: "search",
   task: "agent",
+  subagent: "agent",
   skill: "skill",
 }

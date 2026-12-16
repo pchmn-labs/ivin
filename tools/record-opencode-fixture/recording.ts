@@ -6,6 +6,8 @@ export type Step = { wait: Wait | null; action: Action }
 export type Recording = {
   name: string
   steps: Step[]
+  // A wait after the last step: what the agent writes once every turn has ended.
+  after: Wait | null
   allow: string[]
   model: string | null
   effort: string | null
@@ -24,7 +26,8 @@ Steps, sent in order:
   --send <text>          a user message, as one prompt
   --interrupt            a session/cancel
   --wait <trigger>       before the next step: <n>ms, or the sessionUpdate of an update
-                         to see after the previous step (tool_call, agent_message_chunk…)
+                         to see after the previous step (tool_call, agent_message_chunk…);
+                         after the last step, before the run ends
 
 Options:
   --allow <tool>         allow the tool when OpenCode asks (repeatable); every other ask is rejected
@@ -57,6 +60,7 @@ export const parseRecording = (argv: readonly string[]): Recording | string => {
   const recording: Recording = {
     name,
     steps: [],
+    after: null,
     allow: [],
     model: null,
     effort: null,
@@ -104,6 +108,7 @@ export const parseRecording = (argv: readonly string[]): Recording | string => {
       }
     }
   }
+  recording.after = pendingWait
   if (!recording.steps.some((step) => step.action.type === "send"))
     return `A recording sends at least one message.\n\n${USAGE}`
   return recording

@@ -5,6 +5,7 @@ import type { AgentCommand, Harness, HarnessRunOptions } from "@ivin/contracts/s
 import type { HarnessOutput, ToolKind } from "@ivin/contracts/transcript"
 import { Cause, type Duration, Effect, Layer, Queue, Stream } from "effect"
 import { findOnPath } from "../../../shared/find-on-path.ts"
+import { readTail } from "../../../shared/read-tail.ts"
 import {
   HarnessError,
   HarnessProvider,
@@ -12,7 +13,7 @@ import {
   type UserMessage,
 } from "../../../shared/harness-provider.ts"
 import { commandsOfUpdate } from "../rules/agent-commands.ts"
-import { INITIALIZE_PARAMS, capabilitiesOf, sessionParams } from "../rules/capabilities.ts"
+import { capabilitiesOf, initializeParams, sessionParams } from "../rules/capabilities.ts"
 import {
   type ConfigCategory,
   type ModelName,
@@ -26,6 +27,7 @@ import { acpDecoder } from "../rules/decode-acp.ts"
 import { describeExit } from "../rules/describe-exit.ts"
 import { CANCELLED_OUTCOME, permissionOutcome } from "../rules/permission-answer.ts"
 import { promptBlocks } from "../rules/prompt-blocks.ts"
+import type { AcpTaskExtension } from "../rules/task-extension.ts"
 import { acpToolActivity, toolKindOfAcp } from "../rules/tool-kind.ts"
 import { type AgentCommandLine, spawnAgent, stopAgent } from "./agent-process.ts"
 import { askSession } from "./ask-session.ts"
@@ -36,6 +38,9 @@ const ASK_TIMEOUT: Duration.Input = "20 seconds"
 // Each call before the first message; a stuck agent would otherwise hold the session.
 const START_CALL_TIMEOUT: Duration.Input = "60 seconds"
 const METHOD_NOT_FOUND = -32601
+// ACP marks no end to a turn the agent starts itself: it ends once its updates stop this long.
+const OWN_TURN_QUIET_MS = 10_000
+const COMMAND_POLL_MS = 1_000
 const LISTED_PAGES = 20
 // The updates that show the agent took a prompt, unlike the commands or options it sends unasked.
 const TURN_UPDATES = new Set([
@@ -58,6 +63,7 @@ export interface AcpAgent extends AgentCommandLine {
   readonly modelName: ModelName
   // The kind of each tool the agent names, for calls stored before this server saw one run.
   readonly toolKinds: Readonly<Record<string, ToolKind>>
+  readonly tasks: AcpTaskExtension | null
   // True for the error the agent answers a resume with when the session started in another folder.
   readonly refusesOtherFolder: (error: {
     readonly code: number | null
@@ -68,6 +74,8 @@ export interface AcpAgent extends AgentCommandLine {
 export interface AcpTimings {
   readonly killGrace?: Duration.Input
   readonly askTimeout?: Duration.Input
+  readonly ownTurnQuietMs?: number
+  readonly commandPollMs?: number
 }
 
 const field = (value: unknown, key: string): unknown =>
@@ -75,9 +83,34 @@ const field = (value: unknown, key: string): unknown =>
 
 const messageOf = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause))
 
+// EPERM: the process runs under another user, so it is alive.
+const isAlive = (pid: number) => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM"
+  }
+}
+
+// The group first, with the processes the command started; the command alone when it leads none.
+const signalCommand = (pid: number) => {
+  for (const target of [-pid, pid]) {
+    try {
+      process.kill(target, "SIGTERM")
+      return
+    } catch {}
+  }
+}
+
 export const layerAcp = (
   agent: AcpAgent,
-  { killGrace = DEFAULT_KILL_GRACE, askTimeout = ASK_TIMEOUT }: AcpTimings = {},
+  {
+    killGrace = DEFAULT_KILL_GRACE,
+    askTimeout = ASK_TIMEOUT,
+    ownTurnQuietMs = OWN_TURN_QUIET_MS,
+    commandPollMs = COMMAND_POLL_MS,
+  }: AcpTimings = {},
 ) =>
   Layer.sync(HarnessProvider)(() => {
     const ask = (cwd: string, extraDirectories: readonly string[]) =>
@@ -137,8 +170,7 @@ export const layerAcp = (
       skillsFolder: agent.skillsFolder,
       completeText: agent.completeText,
       listCommands,
-      // ACP reports no background task.
-      readTaskOutput: () => Effect.succeed(""),
+      readTaskOutput: (path) => Effect.promise(() => readTail(path).catch(() => "")),
       toolActivity: acpToolActivity(toolKind),
       toolKind,
       start: ({ sessionId, cwd, extraDirectories, options, providerSessionId, env = {} }) =>
@@ -189,7 +221,33 @@ export const layerAcp = (
           }
           // The agent counts its requests from 0 in each process; a stale answer must not reach the next run's request.
           const requestPrefix = `${randomUUID()}:`
-          const decoder = acpDecoder(requestPrefix)
+          const decoder = acpDecoder(requestPrefix, agent.tasks)
+          let quietTimer: NodeJS.Timeout | undefined
+          const settleOwnTurn = () => {
+            clearTimeout(quietTimer)
+            if (!decoder.ownTurn()) return
+            quietTimer = setTimeout(() => {
+              emit(decoder.endOwnTurn())
+              settleOwnTurn()
+            }, ownTurnQuietMs)
+          }
+          const stoppedCommands = new Set<string>()
+          const commandPoll = setInterval(() => {
+            for (const { taskId, pid } of decoder.runningCommands())
+              if (!isAlive(pid))
+                emit(
+                  decoder.commandEnded(
+                    taskId,
+                    stoppedCommands.has(taskId) ? "stopped" : "completed",
+                  ),
+                )
+          }, commandPollMs)
+          yield* Effect.addFinalizer(() =>
+            Effect.sync(() => {
+              clearTimeout(quietTimer)
+              clearInterval(commandPoll)
+            }),
+          )
           const permissions = new Map<string, { id: number | string; params: unknown }>()
           // session/load replays the conversation as updates, which the transcript already holds.
           let replaying = false
@@ -233,6 +291,8 @@ export const layerAcp = (
                 if (output.type === "tool_call" && agent.toolKinds[output.name] === undefined)
                   learnedKinds.set(output.name, toolKindOfAcp(field(output.raw, "kind") as string))
               emit(outputs)
+              // A subagent's updates say nothing of the session's own turn.
+              if (side === "agent" && message.method === "session/update") settleOwnTurn()
             },
             onNotification: (method, params) => {
               const commands = method === "session/update" ? commandsOfUpdate(params) : null
@@ -269,7 +329,9 @@ export const layerAcp = (
               }),
             )
 
-          const capabilities = capabilitiesOf(yield* call("initialize", INITIALIZE_PARAMS))
+          const capabilities = capabilitiesOf(
+            yield* call("initialize", initializeParams(agent.tasks?.clientMeta)),
+          )
           const params = sessionParams(cwd, extraDirectories, capabilities)
           const load = (sessionId: string, folder: string) =>
             Effect.acquireUseRelease(
@@ -426,7 +488,18 @@ export const layerAcp = (
               }
               permissions.clear()
             }),
-            stopTask: () => Effect.void,
+            stopTask: (taskId) =>
+              Effect.sync(() => {
+                const command = decoder.runningCommands().find((task) => task.taskId === taskId)
+                if (command !== undefined) {
+                  stoppedCommands.add(taskId)
+                  signalCommand(command.pid)
+                  return
+                }
+                // Closing a subagent's session interrupts it; the agent then reports its end.
+                if (decoder.taskKind(taskId) === "agent" && capabilities.closeSession)
+                  void rpc.request("session/close", { sessionId: taskId }).catch(() => {})
+              }),
             withdraw: (messageId) =>
               Effect.sync(() => {
                 const at = queued.findIndex((message) => message.id === messageId)
