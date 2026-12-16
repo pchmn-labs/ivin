@@ -1,5 +1,5 @@
 import { Duration, Effect, Fiber, Stream } from "effect"
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { expect, test, vi } from "vitest"
 import { watchPluginFolders } from "../modules/plugin/usecases/watch-plugin-folders.ts"
@@ -97,6 +97,30 @@ test("the check keeps the paths a plugin's tsconfig.json inherits, and gives eac
   expect(errors).toEqual([
     expect.stringMatching(/^src\/server\.ts\(2,\d+\): error TS2322: .* Types of parameters/),
   ])
+})
+
+test("a tsconfig.json with no include checks the plugin's folder, and one that does not parse cannot be checked", async () => {
+  const home = tempDir("home")
+  const result = await withServer(home, (client) =>
+    Effect.gen(function* () {
+      const folder = yield* client["plugin.create"]({ id: "demo" })
+      const config = JSON.parse(readFileSync(join(folder, "tsconfig.json"), "utf8"))
+      delete config.include
+      writeFileSync(join(folder, "tsconfig.json"), JSON.stringify(config))
+      writeFileSync(join(folder, "src", "server.ts"), 'export const answer: number = "42"\n')
+      const errors = yield* client["plugin.check"]({ id: "demo" })
+      writeFileSync(join(folder, "tsconfig.json"), '{ "compilerOptions": { oops } }')
+      const failure = yield* client["plugin.check"]({ id: "demo" }).pipe(Effect.flip)
+      return { errors, failure, left: existsSync(join(folder, ".ivin-check.tsconfig.json")) }
+    }),
+  )
+
+  expect(result.errors).toEqual([expect.stringMatching(/^src\/server\.ts\(1,\d+\): error TS2322/)])
+  expect(result.failure).toMatchObject({
+    _tag: "PluginCheckFailed",
+    reason: expect.stringContaining("tsconfig.json: "),
+  })
+  expect(result.left).toBe(false)
 })
 
 test("a plugin with no tsconfig.json cannot be checked, and says why", async () => {
