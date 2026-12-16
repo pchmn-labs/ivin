@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react"
+import { useCallback } from "react"
 import { keybindingsOf } from "../atoms/keybindings.ts"
 import { isMac } from "../adapters/platform.ts"
 import { ariaKey, formatKey } from "../rules/key.ts"
@@ -24,8 +25,11 @@ export interface CommandKey {
 export function useCommandKeys(): (commandId: string | undefined) => CommandKey | null {
   const mac = isMac()
   const keybindings = useAtomValue(keybindingsOf(mac))
-  return (commandId) => {
-    const key = commandId === undefined ? null : keyOfCommand(keybindings, commandId)
-    return key === null ? null : { label: formatKey(key, { mac }), aria: ariaKey(key, { mac }) }
-  }
+  return useCallback(
+    (commandId) => {
+      const key = commandId === undefined ? null : keyOfCommand(keybindings, commandId)
+      return key === null ? null : { label: formatKey(key, { mac }), aria: ariaKey(key, { mac }) }
+    },
+    [keybindings, mac],
+  )
 }

@@ -11,6 +11,8 @@ const newestActivityFirst = (a: Session, b: Session) =>
 export const sessionsOf = strongFamily((projectPath: string) => {
   // Being archived: a change published while the agent stops must not list it again.
   const archiving = Atom.make<ReadonlyArray<string>>([]).pipe(Atom.keepAlive)
+  // The watch feed never completes, and an empty project emits no chunk.
+  const loaded = Atom.make(false).pipe(Atom.keepAlive)
   const list = makeEntityList({
     id: (session: Session) => session.id,
     compare: newestActivityFirst,
@@ -19,10 +21,12 @@ export const sessionsOf = strongFamily((projectPath: string) => {
       run: (writer) =>
         Effect.gen(function* () {
           const client = yield* ServerClient
-          yield* client["session.watch"]({ projectPath }).pipe(
+          yield* Atom.set(loaded, false)
+          const watch = client["session.watch"]({ projectPath }).pipe(
             // A chunk at a time: one write per session would re-sort the whole list for each.
             Stream.runForEachArray((changes) =>
               Effect.gen(function* () {
+                yield* Atom.set(loaded, true)
                 const ids = yield* Atom.get(archiving)
                 let changed: Array<Session> = []
                 for (const change of changes) {
@@ -38,8 +42,15 @@ export const sessionsOf = strongFamily((projectPath: string) => {
               }),
             ),
           )
+          // Only spots an empty project: the watch feed sends every other project's sessions.
+          const emptyCheck = client["session.list"]({ projectPath }).pipe(
+            Effect.map((sessions) => sessions.every((session) => session.archivedAt !== null)),
+            Effect.catchCause(() => Effect.succeed(true)),
+            Effect.flatMap((empty) => (empty ? Atom.set(loaded, true) : Effect.void)),
+          )
+          yield* Effect.all([watch, emptyCheck], { concurrency: "unbounded" })
         }),
     },
   })
-  return { ...list, archiving }
+  return { ...list, archiving, loaded }
 })

@@ -522,7 +522,7 @@ try {
   const modKey = process.platform === "darwin" ? "Meta" : "Control"
   await window.getByRole("textbox", { name: "Message" }).click()
   await window.keyboard.press(`${modKey}+Shift+P`)
-  const palette = window.getByRole("combobox", { name: "Command palette" })
+  const palette = window.getByRole("combobox", { name: "Search sessions and commands" })
   await palette.waitFor()
   await window.waitForTimeout(300)
   await shoot("command-palette")
@@ -537,7 +537,7 @@ try {
   await window.keyboard.press("Escape")
   await palette.waitFor({ state: "detached" })
   await window.keyboard.press(`${modKey}+K`)
-  const goToSession = window.getByRole("combobox", { name: "Go to session" })
+  const goToSession = window.getByRole("combobox", { name: "Search sessions and commands" })
   await goToSession.waitFor()
   await window.waitForTimeout(300)
   await shoot("go-to-session")

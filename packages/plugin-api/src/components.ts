@@ -707,7 +707,7 @@ export interface QuickPickItem {
   readonly status?: GitFileStatus
 }
 
-// A search field over a list of choices, in a popup at the top of the window; ↑ ↓ move, Enter picks, Escape closes.
+// A search field over a list of choices, centred in the window over a dimmed backdrop; ↑ ↓ move, Enter picks, Escape closes.
 export interface QuickPickProps {
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
