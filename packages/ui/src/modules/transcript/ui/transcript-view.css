@@ -67,6 +67,19 @@
   margin-left: auto;
 }
 
+.iv-transcript__item[data-type="working_folder"] > .iv-stack {
+  align-items: safe flex-end;
+  text-align: end;
+
+  .iv-disclosure__summary {
+    justify-content: safe flex-end;
+  }
+
+  .iv-disclosure--row > .iv-disclosure__body {
+    padding-left: 0;
+  }
+}
+
 /* The row of actions below already spaces it from the next row. */
 .iv-transcript__item:has(> .iv-message-actions) {
   padding-bottom: 0;
