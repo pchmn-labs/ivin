@@ -1,12 +1,14 @@
 import type { WorkingFolderChoice } from "@ivin/contracts/session"
 import type { HarnessOutput } from "@ivin/contracts/transcript"
-import { Effect, Stream } from "effect"
+import { Effect, Fiber, Stream } from "effect"
 import { existsSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import type { DatabaseSync } from "node:sqlite"
 import { beforeEach, expect, test, vi } from "vitest"
+import { SessionRuns } from "../modules/session/usecases/session-runs.ts"
 import { WorktreeCleanup } from "../modules/session/usecases/worktree-cleanup.ts"
 import { commit, git, useClonedProject } from "./git-fixture.ts"
-import { withServer as withTestServer, type Client } from "./test-server.ts"
+import { newDatabase, withServer as withTestServer, type Client } from "./test-server.ts"
 
 // Each test runs up to forty git commands, 0.6 s alone but 10x slower while the whole suite runs.
 vi.setConfig({ testTimeout: 10_000 })
@@ -41,9 +43,13 @@ const mergeOnOrigin = (branch: string, how: "merge" | "squash") => {
 }
 
 const withServer = <A, E>(
-  use: (client: Client) => Effect.Effect<A, E, WorktreeCleanup>,
-  { settings = [], turns = [turn] }: { settings?: string[]; turns?: (typeof turn)[] } = {},
-) => withTestServer(use, { settings, turns })
+  use: (client: Client) => Effect.Effect<A, E, WorktreeCleanup | SessionRuns>,
+  {
+    settings = [],
+    turns = [turn],
+    db,
+  }: { settings?: string[]; turns?: (typeof turn)[]; db?: DatabaseSync } = {},
+) => withTestServer(use, { settings, turns, ...(db && { db }) })
 
 // A session with an open tab, started in `workingFolder`.
 const startSession = (client: Client, workingFolder: WorkingFolderChoice) =>
@@ -212,4 +218,143 @@ test("closing a tab sweeps the merged worktrees agents made under .worktrees/, a
   expect(existsSync(empty)).toBe(true)
   expect(existsSync(project)).toBe(true)
   expect(closed.workingFolderDeleted).toBe(false)
+})
+
+// A session whose first message made a worktree, and that never had a tab.
+const startSessionWithoutTab = (client: Client) =>
+  Effect.gen(function* () {
+    const created = yield* client["session.create"]({ projectPath: project })
+    return yield* client["session.sendMessage"]({
+      sessionId: created.id,
+      messageId: crypto.randomUUID(),
+      text: "go",
+      workingFolder: { kind: "new_worktree" },
+    })
+  })
+
+const checkAllProjects = Effect.flatMap(WorktreeCleanup, (cleanup) => cleanup.checkAllProjects(0))
+
+test("the background check removes a squash-merged worktree whose tab closed before the merge", async () => {
+  const worktree = await withServer((client) =>
+    Effect.gen(function* () {
+      yield* client["project.open"]({ path: project })
+      const session = yield* startSession(client, { kind: "new_worktree" })
+      commitAndPush(session.workingFolder, session.branch!)
+      yield* closeTab(client, session.id)
+      if (!existsSync(session.workingFolder)) throw new Error("removed before its merge")
+      mergeOnOrigin(session.branch!, "squash")
+      yield* checkAllProjects
+      return session.workingFolder
+    }),
+  )
+
+  expect(existsSync(worktree)).toBe(false)
+})
+
+test("after a restart, the background check removes a session's worktree with no commit and no tab", async () => {
+  const db = newDatabase()
+  const { withoutTab, withTab } = await withServer(
+    (client) =>
+      Effect.gen(function* () {
+        yield* client["project.open"]({ path: project })
+        const withoutTab = yield* startSessionWithoutTab(client)
+        const withTab = yield* startSession(client, { kind: "new_worktree" })
+        return { withoutTab: withoutTab.workingFolder, withTab: withTab.workingFolder }
+      }),
+    { turns: [turn, turn], db },
+  )
+  // The agents stopped with the first server; the second has none running.
+  await withServer(() => checkAllProjects, { db })
+
+  expect(existsSync(withoutTab)).toBe(false)
+  expect(existsSync(withTab)).toBe(true)
+})
+
+test("the background check keeps a session's worktree with no commit while a message to it is being sent", async () => {
+  const db = newDatabase()
+  const session = await withServer(
+    (client) =>
+      Effect.gen(function* () {
+        yield* client["project.open"]({ path: project })
+        return yield* startSessionWithoutTab(client)
+      }),
+    { db },
+  )
+  const kept = await withServer(
+    () =>
+      Effect.gen(function* () {
+        const runs = yield* SessionRuns
+        yield* runs.starting(session.id, checkAllProjects)
+        return existsSync(session.workingFolder)
+      }),
+    { db },
+  )
+
+  expect(kept).toBe(true)
+})
+
+test("the background check keeps a worktree with no commit that no session works in", async () => {
+  const empty = join(project, ".worktrees", "empty")
+  git(project, "worktree", "add", "--quiet", "-b", "empty", empty, "origin/main")
+
+  await withServer((client) =>
+    Effect.gen(function* () {
+      yield* client["project.open"]({ path: project })
+      yield* checkAllProjects
+    }),
+  )
+
+  expect(existsSync(empty)).toBe(true)
+})
+
+test("the background check does nothing when settings.json turns removal off", async () => {
+  const worktree = await withServer(
+    (client) =>
+      Effect.gen(function* () {
+        yield* client["project.open"]({ path: project })
+        yield* settingsRead(client)
+        const session = yield* startSessionWithoutTab(client)
+        yield* checkAllProjects
+        return session.workingFolder
+      }),
+    { settings: [`{ "worktrees": { "removeOnTabClose": false } }`] },
+  )
+
+  expect(existsSync(worktree)).toBe(true)
+})
+
+test("the background check runs again at each interval", async () => {
+  // Each pass fetches origin: give the polling room under a loaded suite.
+  const goneWithin = (path: string) =>
+    Effect.gen(function* () {
+      for (let i = 0; i < 200 && existsSync(path); i++) yield* Effect.sleep("25 millis")
+      return !existsSync(path)
+    })
+  const agentWorktree = (name: string) => {
+    const path = join(project, ".worktrees", name)
+    git(project, "worktree", "add", "--quiet", "-b", name, path, "origin/main")
+    commitAndPush(path, name, `${name}.txt`)
+    return path
+  }
+  const first = agentWorktree("one")
+  const second = agentWorktree("two")
+  mergeOnOrigin("one", "merge")
+
+  const gone = await withServer((client) =>
+    Effect.gen(function* () {
+      yield* client["project.open"]({ path: project })
+      const cleanup = yield* WorktreeCleanup
+      const fiber = yield* Effect.forkChild(
+        cleanup.checkRegularly({ firstAfter: "0 millis", every: "20 millis" }),
+      )
+      const firstGone = yield* goneWithin(first)
+      const secondKept = existsSync(second)
+      mergeOnOrigin("two", "merge")
+      const secondGone = yield* goneWithin(second)
+      yield* Fiber.interrupt(fiber)
+      return { firstGone, secondKept, secondGone }
+    }),
+  )
+
+  expect(gone).toEqual({ firstGone: true, secondKept: true, secondGone: true })
 })

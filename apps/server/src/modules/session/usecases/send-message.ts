@@ -28,6 +28,18 @@ export const sendMessage = (
   images: readonly ImageData[],
   workingFolder?: WorkingFolderChoice,
 ) =>
+  Effect.flatMap(SessionRuns, (runs) =>
+    // The worktree made below is kept by the cleanup until the agent's run is registered.
+    runs.starting(sessionId, send(sessionId, messageId, text, images, workingFolder)),
+  )
+
+const send = (
+  sessionId: string,
+  messageId: string,
+  text: string,
+  images: readonly ImageData[],
+  workingFolder?: WorkingFolderChoice,
+) =>
   Effect.gen(function* () {
     const store = yield* SessionStore
     const runs = yield* SessionRuns

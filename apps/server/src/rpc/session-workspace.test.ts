@@ -686,6 +686,26 @@ test("closing the tab removes the merged worktree of one project folder, and lea
   expect(existsSync(other)).toBe(true)
 }, 20_000)
 
+test("the background check of a workspace's project folder, opened alone too, keeps the merged worktree a workspace tab is open on", async () => {
+  withOrigins()
+  const { session } = await withServer([], (client) =>
+    Effect.gen(function* () {
+      yield* openTrusted(client)
+      yield* client["project.open"]({ path: webApp, trust: true })
+      const created = yield* client["session.create"]({ projectPath: workspace })
+      yield* client["tab.open"]({ sessionId: created.id })
+      const session = yield* sendFirst(client, created.id, { kind: "new_worktree", folder: webApp })
+      commit(session.workingFolder, "web.txt")
+      git(webApp, "merge", "--quiet", "--no-ff", "-m", "merge", session.branch!)
+      git(webApp, "push", "--quiet", "origin", "main")
+      yield* (yield* WorktreeCleanup).checkAllProjects(0)
+      return { session }
+    }),
+  )
+
+  expect(existsSync(session.workingFolder)).toBe(true)
+}, 20_000)
+
 const folderName = (path: string) => path.slice(path.lastIndexOf("/") + 1)
 
 test("listing above a workspace starts from the parent of its first project folder", async () => {
