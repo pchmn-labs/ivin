@@ -1,6 +1,6 @@
 import "./harness-mark.css"
 
-type MarkSize = 14 | 16
+type MarkSize = 12 | 14 | 16
 export type MarkName = "claude" | "opencode" | "agent"
 
 // The Claude logo from Simple Icons (CC0).

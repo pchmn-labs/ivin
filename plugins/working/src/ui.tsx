@@ -5,7 +5,7 @@ import {
   ErrorMessage,
   ListRow,
   ListSection,
-  ProjectMark,
+  HarnessMark,
   SessionMark,
   Stack,
   Text,
@@ -35,24 +35,20 @@ const backgroundLine = (tasks: Session["backgroundTasks"]) =>
     : `[bg] ${tasks[0]!.description}${tasks.length > 1 ? ` +${tasks.length - 1}` : ""}`
 
 function Detail({
+  harness,
   project,
-  projectPath,
   question,
   background,
 }: {
+  harness: Session["harness"]
   project: string
-  projectPath: string
   question?: string
   background?: string
 }) {
   return (
     <Stack as="span" direction="row" gap={1} align="center">
-      <Stack as="span" direction="row" gap={1.5} align="center">
-        <ProjectMark name={project} path={projectPath} size={12} />
-        <Text size="xs" tone="faint" truncate>
-          {project}
-        </Text>
-      </Stack>
+      <Text visuallyHidden>{project}</Text>
+      <HarnessMark harness={harness} size={12} />
       {question === undefined ? null : (
         <>
           <Text size="xs" tone="faint">
@@ -119,8 +115,8 @@ function WaitingRow({ session, project }: { session: Session; project: string })
           ? {
               subtitle: (
                 <Detail
+                  harness={session.harness}
                   project={project}
-                  projectPath={session.projectPath}
                   {...(question !== undefined && { question })}
                 />
               ),
@@ -134,7 +130,7 @@ function WaitingRow({ session, project }: { session: Session; project: string })
               </Text>
               <Stack direction="row" gap={1} align="center">
                 <Stack as="span" grow>
-                  <Detail project={project} projectPath={session.projectPath} />
+                  <Detail harness={session.harness} project={project} />
                 </Stack>
                 <Button
                   size="sm"
@@ -188,8 +184,8 @@ function RunningRow({ session, project, now }: { session: Session; project: stri
         title={session.title}
         subtitle={
           <Detail
+            harness={session.harness}
             project={project}
-            projectPath={session.projectPath}
             {...(session.status === "in_background" && {
               background: backgroundLine(session.backgroundTasks) ?? "In background",
             })}

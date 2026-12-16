@@ -110,6 +110,7 @@ Pick by what the user does.
 | sees that a command run from a key failed and its target is hidden, that an update is ready to install, or that a plugin has something to say that no screen shows | `notify`, which draws a `Notification` in the corner of the session's chat | an `ErrorMessage`, which needs the screen the failure belongs to |
 | reads code or a command's output | `CodeBlock`, inside a `Disclosure` when it is secondary, as tool output is | `Markdown`, which is for the agent's answer |
 | sees a session's status | `SessionMark` | `StatusMark`, which shows no harness |
+| sees which agent runs a session whose mark is already on the row (a Working panel row's detail) | `HarnessMark` | a second `SessionMark` or `ProjectMark`, which repeats the project's icon |
 | turns a setting on or off, applied at once | `Switch` | a checkbox, which reads as a choice to submit later |
 | switches one view between two or three ways of showing the same thing (an SVG's image and source) | `Segmented` | `Tabs`, which head a panel of their own |
 | narrows a list to one of several groups of its rows, each with its count (a repository's changes) | `Chips` above it | `Segmented`, a bordered box that does not wrap and has no counts |
@@ -135,7 +136,7 @@ Pick by what the user does.
 
 ### Session mark and status
 
-The session mark is the signature of the session list: the harness mark with a small overlay for the status, always with a hidden label for screen readers. Working is a spinner, waiting a disc with "!" (an approval) or "?" (the agent's questions), failed a hollow red ring, in background a breathing grey disc, idle no overlay. On a tab and a sidebar session row the project's icon leads instead, so the project reads at a glance: the harness mark sits in a circle at its bottom-right corner while idle, the status takes that corner otherwise, and while it works a spinner rings a smaller icon. The icon is cut around the corner, so nothing shows through it. A tab's icon sits as far from its left edge as from its top and bottom. A session waiting on the user takes the waiting row style (dashed amber outline and wash, unless selected).
+The session mark is the signature of the session list: the harness mark with a small overlay for the status, always with a hidden label for screen readers. Working is a spinner, waiting a disc with "!" (an approval) or "?" (the agent's questions), failed a hollow red ring, in background a breathing grey disc, idle no overlay. On a tab and a sidebar session row the project's icon leads instead, so the project reads at a glance: the harness mark sits in a circle at its bottom-right corner while idle, the status takes that corner otherwise, every corner centred on the same point whatever its size, and while it works a spinner as large as the idle icon rings a smaller one. The icon is cut around the corner, so nothing shows through it. A tab's icon sits as far from its left edge as from its top and bottom. A session waiting on the user takes the waiting row style (dashed amber outline and wash, unless selected).
 
 ### Message bubble and blocks
 

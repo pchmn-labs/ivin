@@ -120,16 +120,16 @@
 }
 
 /*
- * Led by the project: the corner (the overlay's size and overhang) sits over a 16px slot, and the
- * project's icon is cut --iv-mark-gap wider around it.
+ * Led by the project: every corner, whatever its size, is centred on one point of the 16px slot,
+ * and the project's icon is cut --iv-mark-gap wider around it.
  */
 .iv-session-mark[data-project] {
   --iv-mark-overlay-size: 11px;
-  --iv-mark-overlay-overhang: 3.5px;
-  --iv-mark-gap: 1px;
-  --iv-mark-corner-center: calc(
-    16px + var(--iv-mark-overlay-overhang) - var(--iv-mark-overlay-size) / 2
+  --iv-mark-corner-center: 14px;
+  --iv-mark-overlay-overhang: calc(
+    var(--iv-mark-corner-center) + var(--iv-mark-overlay-size) / 2 - 16px
   );
+  --iv-mark-gap: 1px;
   --iv-mark-cut: radial-gradient(
     circle at var(--iv-mark-corner-center) var(--iv-mark-corner-center),
     transparent calc(var(--iv-mark-overlay-size) / 2 + var(--iv-mark-gap)),
@@ -219,11 +219,17 @@
   height: calc(var(--iv-mark-overlay-size) * 0.78);
 }
 
-/* While it works, a ring around a smaller icon, and no corner. */
+/* While it works, a ring as large as the idle icon around a smaller one, and no corner. */
 .iv-session-mark__ring {
   --iv-spinner-stroke: 1.5px;
 
   position: absolute;
-  inset: -2px;
+  inset: 0;
   color: var(--iv-status-working);
+}
+
+/* A square's corners reach farther out than a creature, so it shrinks to clear the ring. */
+.iv-session-mark__ring + .iv-session-mark__project > :is(.iv-project-letter, .iv-project-image) {
+  width: 8px;
+  height: 8px;
 }

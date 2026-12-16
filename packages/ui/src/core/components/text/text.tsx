@@ -15,6 +15,7 @@ export function Text({
   truncate = false,
   lines,
   shimmer = false,
+  visuallyHidden = false,
   children,
   ...rest
 }: TextProps) {
@@ -30,6 +31,7 @@ export function Text({
     truncate && "iv-text--truncate",
     lines !== undefined && `iv-text--lines-${lines}`,
     shimmer && "iv-shimmer",
+    visuallyHidden && "iv-visually-hidden",
   ]
     .filter(Boolean)
     .join(" ")
