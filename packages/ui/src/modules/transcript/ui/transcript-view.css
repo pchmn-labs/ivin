@@ -21,7 +21,7 @@
   mask-image: linear-gradient(
     to bottom,
     transparent,
-    var(--iv-bg) var(--iv-space-6),
+    var(--iv-bg) var(--iv-space-2),
     var(--iv-bg) calc(100% - var(--iv-space-2)),
     transparent
   );
@@ -31,11 +31,6 @@
   max-width: var(--iv-content-width);
   margin: 0 auto;
   padding: 0 var(--iv-space-6);
-}
-
-/* Same top gap with or without the worktree placeholder, so the list does not jump when the folder line replaces it. */
-.iv-transcript__header {
-  padding-top: var(--iv-space-6);
 }
 
 .iv-transcript__footer {
