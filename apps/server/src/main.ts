@@ -227,7 +227,10 @@ const startup = Effect.gen(function* () {
             ivinHome,
             pnpmFolder,
             typeof pluginToolsPath === "string" ? pluginToolsPath : undefined,
-            { safe: safeMode === true },
+            {
+              safe: safeMode === true,
+              ...(typeof tsgoPath === "string" ? { tsgoFolder: tsgoPath } : {}),
+            },
           ),
           typeof builtinPluginsPath === "string"
             ? layerFsBuiltinPlugins(builtinPluginsPath)

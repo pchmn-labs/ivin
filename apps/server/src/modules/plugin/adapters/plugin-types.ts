@@ -41,16 +41,11 @@ export const pluginTypePaths = (toolsFolder: string | undefined): TypePaths => {
   return paths
 }
 
-export const typescriptFile = (toolsFolder: string | undefined) => {
-  const shipped = shippedIn(toolsFolder)
-  return shipped === null
-    ? createRequire(import.meta.url).resolve("typescript-compiler-api")
-    : join(shipped, "typescript", "typescript.cjs")
-}
-
-export const checkWorkerFile = (toolsFolder: string | undefined) => {
-  const shipped = shippedIn(toolsFolder)
-  return shipped === null
-    ? join(import.meta.dirname, "ts-check-worker.ts")
-    : join(shipped, "ts-check-worker.js")
+export const tscFile = (tsgoFolder: string | undefined) => {
+  if (tsgoFolder !== undefined) return join(tsgoFolder, "lib", "tsc")
+  const fromTypescript = createRequire(
+    createRequire(import.meta.url).resolve("typescript/package.json"),
+  )
+  const native = `@typescript/typescript-${process.platform}-${process.arch}/package.json`
+  return join(dirname(fromTypescript.resolve(native)), "lib", "tsc")
 }
