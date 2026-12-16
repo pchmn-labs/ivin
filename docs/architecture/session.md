@@ -34,6 +34,8 @@ What the design adds to the [glossary](../../GLOSSARY.md)'s terms in the `sessio
 - Archiving and deleting end the agent's process whatever `tabs.stopAgentOnClose` says, then run the [worktree cleanup](worktree.md).
 - A turn that ends while a task runs sets `in_background`, not `idle`; such a session counts as busy for checking out a branch.
 - Every way a run ends stops each open task, so a task never outlives its run.
+- OpenCode reports a subagent's end but not a background command's: the ACP provider ends a command's task when its process exits, and stops it by signalling that process.
+- ACP marks no end to a turn the agent starts itself, such as to report a task: the provider ends it once its updates stop for a few seconds with no call running, so the session can show a report as working then idle.
 
 ## Agent commands
 

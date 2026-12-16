@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process"
 import { existsSync } from "node:fs"
-import { open, readFile, readdir } from "node:fs/promises"
+import { readFile, readdir } from "node:fs/promises"
 import { homedir } from "node:os"
 import { randomUUID } from "node:crypto"
 import { createInterface } from "node:readline"
@@ -20,6 +20,7 @@ import { resumePoint } from "../rules/resume-point.ts"
 import { claudeRunOptions } from "../rules/run-options.ts"
 import { completeTextWithClaude } from "./complete-text.ts"
 import { findOnPath } from "../../../shared/find-on-path.ts"
+import { readTail } from "../../../shared/read-tail.ts"
 import { listClaudeModels } from "./list-models.ts"
 import {
   agentCommands,
@@ -55,22 +56,6 @@ const signalGroup = (pid: number, signal: NodeJS.Signals) => {
   try {
     process.kill(-pid, signal)
   } catch {}
-}
-
-const TASK_OUTPUT_LIMIT = 65_536
-
-// The last bytes of the file; a command that prints more than the limit shows its end.
-const readTail = async (path: string): Promise<string> => {
-  const file = await open(path, "r")
-  try {
-    const { size } = await file.stat()
-    const length = Math.min(size, TASK_OUTPUT_LIMIT)
-    const buffer = Buffer.alloc(length)
-    await file.read(buffer, 0, length, size - length)
-    return buffer.toString("utf8")
-  } finally {
-    await file.close()
-  }
 }
 
 // Searched in every project folder: the session may have moved since Claude Code wrote it.

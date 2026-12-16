@@ -1,6 +1,9 @@
 import type { HarnessOutput } from "@ivin/contracts/transcript"
 import { expect, test } from "vitest"
-import { decodeAcpLines } from "../../acp/rules/decode-acp.ts"
+import { acpDecoder, decodeAcpLines, type AcpMessage } from "../../acp/rules/decode-acp.ts"
+import { openCodeTasks } from "./background-tasks.ts"
+import backgroundShell from "./fixtures/background-shell.jsonl?raw"
+import backgroundSubagent from "./fixtures/background-subagent.jsonl?raw"
 import failedTurn from "./fixtures/failed-turn.jsonl?raw"
 import interruption from "./fixtures/interruption.jsonl?raw"
 import permissionDeny from "./fixtures/permission-deny.jsonl?raw"
@@ -99,4 +102,76 @@ test("a turn the agent fails becomes an error, then idle", () => {
     { type: "error", message: expect.stringContaining("model is not supported") },
     { type: "status", status: "idle" },
   ])
+})
+
+const statuses = (outputs: HarnessOutput[]) =>
+  outputs.flatMap((o) => (o.type === "status" ? [o.status] : []))
+
+test("a background subagent is a task from its call to its end, its work under that call", () => {
+  const outputs = stored(decodeAcpLines(backgroundSubagent, openCodeTasks))
+  const call = outputs.find((o) => o.type === "tool_call" && o.name === "subagent")!
+  const toolCallId = call.type === "tool_call" ? call.toolCallId : ""
+
+  expect(outputs.find((o) => o.type === "task_started")).toMatchObject({
+    taskId: "ses_d80817281ffeCuXYlxSq665OYk",
+    toolCallId,
+    kind: "agent",
+    description: "Read note.txt first word",
+    prompt: expect.stringContaining("note.txt"),
+  })
+  expect(
+    outputs.filter((o) => "parentToolCallId" in o && o.parentToolCallId === toolCallId),
+  ).toMatchObject([
+    { type: "tool_call", name: "read" },
+    { type: "tool_result", output: expect.stringContaining("hello world") },
+    { type: "assistant_text", text: "hello" },
+  ])
+  expect(outputs.find((o) => o.type === "task_ended")).toMatchObject({
+    taskId: "ses_d80817281ffeCuXYlxSq665OYk",
+    outcome: "completed",
+    summary: "hello",
+  })
+})
+
+test("the turn the agent starts to report a task runs from its first update to the quiet after it", () => {
+  const outputs = stored(decodeAcpLines(backgroundSubagent, openCodeTasks))
+  const ended = outputs.findIndex((o) => o.type === "task_ended")
+
+  expect(statuses(outputs)).toEqual(["running", "idle", "running", "idle"])
+  expect(outputs.slice(ended + 1).map((o) => o.type)).toEqual([
+    "status",
+    "assistant_text",
+    "status",
+  ])
+})
+
+test("a command moved to the background is a task, with its output file and its process", () => {
+  const decoder = acpDecoder("", openCodeTasks)
+  const outputs = backgroundShell
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .flatMap((line) => {
+      const { from, message } = JSON.parse(line) as {
+        from: "client" | "agent"
+        message: AcpMessage
+      }
+      return decoder[from](message)
+    })
+
+  expect(outputs.find((o) => o.type === "task_started")).toMatchObject({
+    taskId: "sh_27f7d79e6001r0vGfssH6xSofO",
+    kind: "command",
+    description: "sleep 15; echo done",
+  })
+  expect(outputs.find((o) => o.type === "task_output_file")).toMatchObject({
+    taskId: "sh_27f7d79e6001r0vGfssH6xSofO",
+    path: expect.stringMatching(/sh_27f7d79e6001r0vGfssH6xSofO\.out$/),
+  })
+  expect(decoder.runningCommands()).toEqual([
+    { taskId: "sh_27f7d79e6001r0vGfssH6xSofO", pid: 63819 },
+  ])
+  expect(decoder.commandEnded("sh_27f7d79e6001r0vGfssH6xSofO", "completed")).toMatchObject([
+    { type: "task_ended", outcome: "completed" },
+  ])
+  expect(decoder.runningCommands()).toEqual([])
 })
