@@ -122,6 +122,7 @@ kbd {
   transform: translateX(-50%);
 }
 
+/* Its name is listed in core/theme/sync-loops.ts. */
 @keyframes iv-spin {
   to {
     transform: rotate(360deg);

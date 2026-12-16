@@ -48,6 +48,7 @@
   font-size: var(--iv-text-sm);
 }
 
+/* Its name is listed in core/theme/sync-loops.ts. */
 @keyframes iv-pulse {
   50% {
     opacity: 0.4;

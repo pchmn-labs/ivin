@@ -19,7 +19,12 @@ test("spinners mounted at different times turn in phase", async () => {
   style.textContent = ".iv-spinner { animation-duration: 900ms !important; }"
   document.head.append(style)
   syncLoops()
-  const screen = await render(<SessionMark status="working" harness="claude" />)
+  // A fragment from the start, so the first mark stays mounted when the others join it.
+  const screen = await render(
+    <>
+      <SessionMark status="working" harness="claude" />
+    </>,
+  )
   await new Promise((resolve) => setTimeout(resolve, 50))
   await screen.rerender(
     <>
