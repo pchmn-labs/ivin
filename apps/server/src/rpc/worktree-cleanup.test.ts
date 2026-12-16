@@ -5,6 +5,7 @@ import { existsSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import type { DatabaseSync } from "node:sqlite"
 import { beforeEach, expect, test, vi } from "vitest"
+import { SessionRuns } from "../modules/session/usecases/session-runs.ts"
 import { WorktreeCleanup } from "../modules/session/usecases/worktree-cleanup.ts"
 import { commit, git, useClonedProject } from "./git-fixture.ts"
 import { newDatabase, withServer as withTestServer, type Client } from "./test-server.ts"
@@ -42,7 +43,7 @@ const mergeOnOrigin = (branch: string, how: "merge" | "squash") => {
 }
 
 const withServer = <A, E>(
-  use: (client: Client) => Effect.Effect<A, E, WorktreeCleanup>,
+  use: (client: Client) => Effect.Effect<A, E, WorktreeCleanup | SessionRuns>,
   {
     settings = [],
     turns = [turn],
@@ -267,6 +268,29 @@ test("after a restart, the background check removes a session's worktree with no
 
   expect(existsSync(withoutTab)).toBe(false)
   expect(existsSync(withTab)).toBe(true)
+})
+
+test("the background check keeps a session's worktree with no commit while a message to it is being sent", async () => {
+  const db = newDatabase()
+  const session = await withServer(
+    (client) =>
+      Effect.gen(function* () {
+        yield* client["project.open"]({ path: project })
+        return yield* startSessionWithoutTab(client)
+      }),
+    { db },
+  )
+  const kept = await withServer(
+    () =>
+      Effect.gen(function* () {
+        const runs = yield* SessionRuns
+        yield* runs.starting(session.id, checkAllProjects)
+        return existsSync(session.workingFolder)
+      }),
+    { db },
+  )
+
+  expect(kept).toBe(true)
 })
 
 test("the background check keeps a worktree with no commit that no session works in", async () => {

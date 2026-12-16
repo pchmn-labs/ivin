@@ -83,7 +83,12 @@ export class SessionRuns extends Context.Service<
     ) => Effect.Effect<A, E, R>
     // The end of a running background command's output, as the agent writes it; null with no such task.
     readonly taskOutput: (sessionId: string, taskId: string) => Effect.Effect<string | null>
-    // True from the agent's start until it stops, idle between turns included.
+    // Counts as running while `effect` runs: a message being sent before the agent starts.
+    readonly starting: <A, E, R>(
+      sessionId: string,
+      effect: Effect.Effect<A, E, R>,
+    ) => Effect.Effect<A, E, R>
+    // True while starting, then until the agent stops, idle between turns included.
     readonly isRunning: (sessionId: string) => Effect.Effect<boolean>
     // Appends to the transcript with or without a run.
     readonly record: (session: Session, event: HarnessEvent) => Effect.Effect<void>
@@ -115,6 +120,13 @@ export const layerSessionRunsWith = (
       const transcript = yield* TranscriptStore
       const itemFeed = yield* ItemFeed
       const runs = new Map<string, AgentRun>()
+      const startingCount = new Map<string, number>()
+      const addStarting = (sessionId: string, by: number) =>
+        Effect.sync(() => {
+          const count = (startingCount.get(sessionId) ?? 0) + by
+          if (count === 0) startingCount.delete(sessionId)
+          else startingCount.set(sessionId, count)
+        })
       const layerScope = yield* Effect.scope
       const locks = new Map<string, Semaphore.Semaphore>()
       const locked = <A, E, R>(sessionId: string, effect: Effect.Effect<A, E, R>) =>
@@ -373,7 +385,14 @@ export const layerSessionRunsWith = (
         exclusive: (sessionId, effect) => locked(sessionId, effect),
         taskOutput: (sessionId, taskId) =>
           Effect.suspend(() => runs.get(sessionId)?.taskOutput(taskId) ?? Effect.succeed(null)),
-        isRunning: (sessionId) => Effect.sync(() => runs.has(sessionId)),
+        starting: (sessionId, effect) =>
+          Effect.acquireUseRelease(
+            addStarting(sessionId, 1),
+            () => effect,
+            () => addStarting(sessionId, -1),
+          ),
+        isRunning: (sessionId) =>
+          Effect.sync(() => runs.has(sessionId) || startingCount.has(sessionId)),
         record: (session, event) =>
           locked(
             session.id,
