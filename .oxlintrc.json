@@ -16,7 +16,18 @@
     "typescript/no-unnecessary-type-assertion": "error",
     "typescript/no-misused-spread": "error",
     "typescript/prefer-promise-reject-errors": "error",
-    "typescript/consistent-type-imports": "error"
+    "typescript/consistent-type-imports": "error",
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "jsonc-parser",
+            "message": "Import jsonc-parser/lib/esm/main.js: the package's default UMD build fails at runtime once bundled."
+          }
+        ]
+      }
+    ]
   },
   "ignorePatterns": [
     ".agents/**",
@@ -38,6 +49,10 @@
               {
                 "name": "electron",
                 "message": "Imports of electron are not allowed in this layer, see docs/adr/0001-code-grouped-by-subject-and-layered-by-test.md"
+              },
+              {
+                "name": "jsonc-parser",
+                "message": "Import jsonc-parser/lib/esm/main.js: the package's default UMD build fails at runtime once bundled."
               },
               {
                 "name": "react",
@@ -83,6 +98,10 @@
           "error",
           {
             "paths": [
+              {
+                "name": "jsonc-parser",
+                "message": "Import jsonc-parser/lib/esm/main.js: the package's default UMD build fails at runtime once bundled."
+              },
               {
                 "name": "electron",
                 "message": "Imports of electron are not allowed in this layer, see docs/adr/0001-code-grouped-by-subject-and-layered-by-test.md"
