@@ -198,6 +198,20 @@
   border-top: 1px solid var(--iv-border);
 }
 
+.iv-app[data-window-layout="panels"] .iv-app__bottom {
+  border-top-color: transparent;
+}
+
+/* Nothing else on the sidebar's ground runs to its edges in Floating cards. */
+.iv-app[data-window-layout="panels"] .iv-app__bottom::before {
+  position: absolute;
+  top: -1px;
+  inset-inline: var(--iv-space-2);
+  height: 1px;
+  background: var(--iv-border);
+  content: "";
+}
+
 .iv-app__bottom:has(.iv-app__bottom-scroll:empty) {
   display: none;
 }

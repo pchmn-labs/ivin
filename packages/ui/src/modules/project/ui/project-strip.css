@@ -4,6 +4,10 @@
   align-items: center;
   gap: var(--iv-space-half);
   padding: var(--iv-space-1);
+  /* Puts the marks in the column of the session rows' icons, 16px from the sidebar's edge. */
+  padding-inline-start: calc(
+    var(--iv-space-4) - var(--iv-space-1) - (var(--iv-strip-button-size) - 16px) / 2
+  );
   padding-inline-end: var(--iv-space-2);
 }
 
@@ -76,6 +80,7 @@
   width: var(--iv-strip-button-size);
   height: var(--iv-strip-button-size);
   place-items: center;
+  padding: 0;
   border: 0;
   border-radius: var(--iv-radius-md);
   background: transparent;
