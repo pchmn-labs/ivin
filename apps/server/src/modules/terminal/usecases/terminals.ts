@@ -298,6 +298,7 @@ export const layerTerminals = Layer.effect(Terminals)(
           }
           entries.set(entry.id, entry)
           entry.foreground = shellName(launchOf(input.sessionId).command)
+          changed(entry)
           yield* startWhenSized(entry).pipe(Effect.forkIn(scope))
           return viewOf(entry)
         }),
