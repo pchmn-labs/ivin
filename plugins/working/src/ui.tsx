@@ -208,6 +208,8 @@ function FinishedRow({ session, project }: { session: Session; project: string }
             waitingFor={session.waitingFor}
             harness={session.harness}
             projectPath={session.projectPath}
+            sessionId={session.id}
+            unseen={session.unseen}
           />
         }
         title={session.title}

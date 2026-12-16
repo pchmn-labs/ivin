@@ -8,6 +8,8 @@ import { HARNESSES } from "../rules/harnesses.ts"
 import { projectsAtom } from "../../project/atoms/list-projects.ts"
 import { ProjectMark } from "../../project/ui/project-mark.tsx"
 import { statusLabel } from "@ivin/plugin-api/ui"
+import { selectedSessionIdAtom } from "../../tab/atoms/selected-session-id.ts"
+import { useWindowFocused } from "../../../core/window/use-window-focused.ts"
 import "./session-mark.css"
 
 function ExclamationDisc() {
@@ -36,6 +38,26 @@ function QuestionDisc() {
           strokeLinecap="round"
         />
         <circle cx="6" cy="9.05" r=".9" fill="black" />
+      </mask>
+      <circle cx="6" cy="6" r="6" fill="currentColor" mask={`url(#${cut})`} />
+    </svg>
+  )
+}
+
+function CheckDisc() {
+  const cut = useId()
+  return (
+    <svg viewBox="0 0 12 12">
+      <mask id={cut}>
+        <rect width="12" height="12" fill="white" />
+        <path
+          d="M3.6 6.2l1.7 1.7l3.1-3.5"
+          fill="none"
+          stroke="black"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       </mask>
       <circle cx="6" cy="6" r="6" fill="currentColor" mask={`url(#${cut})`} />
     </svg>
@@ -75,15 +97,22 @@ export function SessionMark({
   waitingFor = null,
   tasks = [],
   projectPath,
+  sessionId,
+  unseen = false,
 }: SessionMarkProps) {
   const asks = status === "waiting" && waitingFor === "question"
   const working = status === "working" || status === "preparing_worktree"
+  // The session on screen is marked seen at once: hiding its check here keeps it from flashing.
+  const selected = useAtomValue(selectedSessionIdAtom) === sessionId
+  const onScreen = useWindowFocused() && selected
+  const done = status === "idle" && unseen && !onScreen
   const label = (
     <span className="iv-visually-hidden">
-      {asks ? "Waiting for your answer" : statusLabel(status)}
+      {asks ? "Waiting for your answer" : done ? "Finished, not seen" : statusLabel(status)}
     </span>
   )
-  const disc = status === "waiting" && (asks ? <QuestionDisc /> : <ExclamationDisc />)
+  const disc =
+    status === "waiting" ? asks ? <QuestionDisc /> : <ExclamationDisc /> : done && <CheckDisc />
   // Set after the first paint, so a mark animates its status changes but not its mounting.
   const [settled, setSettled] = useState(false)
   useEffect(() => setSettled(true), [])
@@ -96,6 +125,7 @@ export function SessionMark({
         data-status={status}
         data-harness={harness}
         data-waiting-for={status === "waiting" ? (waitingFor ?? undefined) : undefined}
+        data-done={done || undefined}
       >
         {working && <span className="iv-session-mark__ring iv-spinner" aria-hidden="true" />}
         <SessionProject path={projectPath} />
@@ -103,7 +133,7 @@ export function SessionMark({
         <span className="iv-session-mark__corner" aria-hidden="true">
           <HarnessMark mark={HARNESSES[harness].mark} />
         </span>
-        {!working && status !== "idle" && (
+        {!working && (status !== "idle" || done) && (
           <span className="iv-session-mark__overlay" aria-hidden="true">
             {disc}
           </span>
@@ -116,6 +146,7 @@ export function SessionMark({
         data-settled={settled || undefined}
         data-status={status}
         data-waiting-for={status === "waiting" ? (waitingFor ?? undefined) : undefined}
+        data-done={done || undefined}
       >
         <HarnessMark mark={HARNESSES[harness].mark} />
         <span

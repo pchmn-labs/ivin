@@ -29,9 +29,9 @@ The palette is green-tinted neutrals, one yew-green accent (`--iv-accent`), an a
 
 ### Named Rules
 
-**The One Accent Rule.** Yew green marks focus, selection, the primary action and "working". It never decorates. Inside the transcript, a running turn's ring takes the faint text colour of its line.
+**The One Accent Rule.** Yew green marks focus, selection, the primary action, "working" and an unseen session's check (`--iv-status-done`). It never decorates. Inside the transcript, a running turn's ring takes the faint text colour of its line.
 
-**The Amber Asks, Red Fails Rule.** Amber marks only what needs the user (waiting, an approval, an outdated draft); cursor red marks only what went wrong (error, failure, a destructive item). A status colour goes through `--iv-status-working`, `--iv-status-waiting`, `--iv-status-idle` or `--iv-status-failed`, never a raw colour. An approval is a question, not a fault, so it never takes red. The context ring and usage text stay muted at every share.
+**The Amber Asks, Red Fails Rule.** Amber marks only what needs the user (waiting, an approval, an outdated draft); cursor red marks only what went wrong (error, failure, a destructive item). A status colour goes through `--iv-status-working`, `--iv-status-waiting`, `--iv-status-idle`, `--iv-status-done` or `--iv-status-failed`, never a raw colour. An approval is a question, not a fault, so it never takes red. The context ring and usage text stay muted at every share.
 
 **The Token-Only Rule.** No colour, font or size outside the `--iv-` tokens. A derived tint is a `color-mix()` on a token. The only literal colours are a harness mark's brand colour and a file icon theme's icons.
 
@@ -136,7 +136,7 @@ Pick by what the user does.
 
 ### Session mark and status
 
-The session mark is the signature of the session list: the harness mark with a small overlay for the status, always with a hidden label for screen readers. Working is a spinner, waiting a disc with "!" (an approval) or "?" (the agent's questions), failed a hollow red ring, in background a breathing grey disc, idle no overlay. On a tab and a sidebar session row the project's icon leads instead, so the project reads at a glance: the harness mark sits in a circle at its bottom-right corner while idle, the status takes that corner otherwise, every corner centred on the same point whatever its size, and while it works a spinner as large as the idle icon rings a smaller one. The icon is cut around the corner, so nothing shows through it. A tab's icon sits as far from its left edge as from its top and bottom. A session waiting on the user takes the waiting row style (dashed amber outline and wash, unless selected).
+The session mark is the signature of the session list: the harness mark with a small overlay for the status, always with a hidden label for screen readers. Working is a spinner, waiting a disc with "!" (an approval) or "?" (the agent's questions), failed a hollow red ring, in background a breathing grey disc, an unseen idle session a green disc with a check cut out (popping in from half size, and never on the session on screen in a focused window), idle no overlay. On a tab and a sidebar session row the project's icon leads instead, so the project reads at a glance: the harness mark sits in a circle at its bottom-right corner while idle, the status takes that corner otherwise, every corner centred on the same point whatever its size, and while it works a spinner as large as the idle icon rings a smaller one. The icon is cut around the corner, so nothing shows through it. A tab's icon sits as far from its left edge as from its top and bottom. A session waiting on the user takes the waiting row style (dashed amber outline and wash, unless selected).
 
 ### Message bubble and blocks
 

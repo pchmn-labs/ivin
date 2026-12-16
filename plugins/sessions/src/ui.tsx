@@ -98,6 +98,8 @@ function SessionRow({
                 waitingFor={session.waitingFor}
                 harness={session.harness}
                 projectPath={session.projectPath}
+                sessionId={session.id}
+                unseen={session.unseen}
                 tasks={session.backgroundTasks}
               />
             </span>

@@ -10,11 +10,11 @@
   place-items: center;
 }
 
-.iv-session-mark[data-status="waiting"] {
+.iv-session-mark:is([data-status="waiting"], [data-done]) {
   --iv-mark-overlay-size: 10px;
 }
 
-.iv-session-mark:not([data-status="idle"]) > .iv-harness-mark {
+.iv-session-mark:is(:not([data-status="idle"]), [data-done]) > .iv-harness-mark {
   /* Only alpha counts in a mask. */
   mask-image: radial-gradient(
     circle at calc(100% + var(--iv-mark-overlay-overhang) - var(--iv-mark-overlay-size) / 2)
@@ -35,7 +35,7 @@
   line-height: 0;
 }
 
-.iv-session-mark:not([data-status="idle"]) .iv-session-mark__overlay {
+.iv-session-mark:is(:not([data-status="idle"]), [data-done]) .iv-session-mark__overlay {
   display: block;
 }
 
@@ -115,6 +115,10 @@
   color: var(--iv-status-waiting);
 }
 
+.iv-session-mark[data-done] .iv-session-mark__overlay {
+  color: var(--iv-status-done);
+}
+
 .iv-session-mark[data-status="failed"] .iv-session-mark__overlay {
   border: 1.5px solid var(--iv-status-failed);
 }
@@ -145,7 +149,7 @@
   display: block;
 }
 
-.iv-session-mark[data-project][data-status="waiting"] {
+.iv-session-mark[data-project]:is([data-status="waiting"], [data-done]) {
   --iv-mark-overlay-size: 10px;
 }
 
@@ -279,7 +283,7 @@
     scale var(--iv-duration-press) var(--iv-ease-out);
 }
 
-.iv-session-mark:not([data-status="idle"]) > .iv-session-mark__corner {
+.iv-session-mark:is(:not([data-status="idle"]), [data-done]) > .iv-session-mark__corner {
   opacity: 0;
   scale: 0.9;
 }
@@ -292,5 +296,17 @@
   @starting-style {
     opacity: 0;
     scale: 0.9;
+  }
+}
+
+/* The check pops from half size, so a turn that ends off screen catches the eye once. */
+.iv-session-mark[data-settled][data-done] .iv-session-mark__overlay {
+  transition:
+    opacity var(--iv-duration-fast) var(--iv-ease-out),
+    scale 220ms var(--iv-ease-out);
+
+  @starting-style {
+    opacity: 0;
+    scale: 0.5;
   }
 }
