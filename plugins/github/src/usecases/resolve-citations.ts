@@ -9,7 +9,12 @@ import { report, type GithubState } from "./state.ts"
 import { adoptPr } from "./adopt-pr.ts"
 
 // Citations resolved before roles existed were stored as `referenced`, which reads as related.
-const backfillRole = async (github: GithubState, session: Session, number: number) => {
+const backfillRoles = async (
+  github: GithubState,
+  session: Session,
+  numbers: ReadonlySet<number>,
+) => {
+  if (numbers.size === 0 || github.rolesBackfilled.has(session.id)) return
   const repo = await repoOf(github, session)
   if (repo === null) return
   const tail = `/${repo.nameWithOwner.toLowerCase()}/`
@@ -21,7 +26,7 @@ const backfillRole = async (github: GithubState, session: Session, number: numbe
         data.relation === "referenced" &&
         data.role === undefined &&
         data.url.toLowerCase().includes(tail) &&
-        data.url.endsWith(`/${number}`)
+        numbers.has(Number(data.url.slice(data.url.lastIndexOf("/") + 1)))
       ) {
         await github.ctx.annotations.add(sessionTarget(session.id), {
           kind,
@@ -30,22 +35,21 @@ const backfillRole = async (github: GithubState, session: Session, number: numbe
       }
     }
   }
+  github.rolesBackfilled.add(session.id)
 }
 
 // Turns each issue number the session cites into the issue or pull request it names.
 export const resolveCitations = async (github: GithubState, session: Session) => {
   const { ctx } = github
   const citations = await ctx.annotations.listAll(sessionTarget(session.id), "citation")
-  const numbers = citations.map(readCitation).filter((number) => number !== null)
+  const numbers = [...new Set(citations.map(readCitation).filter((number) => number !== null))]
   if (numbers.length === 0) return
   const key = `citations:${session.id}`
   const stored = await ctx.storage.get(key)
   const done = new Set(Array.isArray(stored) ? stored : [])
+  await backfillRoles(github, session, new Set(numbers.filter((number) => done.has(number))))
   for (const number of numbers) {
-    if (done.has(number)) {
-      await backfillRole(github, session, number)
-      continue
-    }
+    if (done.has(number)) continue
     try {
       const repo = await repoOf(github, session)
       if (repo !== null) {

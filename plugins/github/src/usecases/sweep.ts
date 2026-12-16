@@ -31,19 +31,11 @@ const sweep = async (github: GithubState) => {
   await refreshIssues(github, await openIssueUrls(github, await ctx.sessions.list()), ISSUE_EVERY)
 }
 
-// A sweep asked for while one runs runs once more after it.
+// A sweep asked for while one runs joins it: the poll's first tick comes while the start's sweep runs.
 export const sweepOnce = (github: GithubState): Promise<void> => {
   const state = github.sweep
-  if (state.running !== null) {
-    state.again = true
-    return state.running
-  }
-  state.running = (async () => {
-    do {
-      state.again = false
-      await sweep(github)
-    } while (state.again)
-  })()
+  if (state.running !== null) return state.running
+  state.running = sweep(github)
     .catch((error) => report("sweep", error))
     .finally(() => {
       state.running = null

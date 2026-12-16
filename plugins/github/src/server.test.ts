@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import type { Json } from "@ivin/plugin-api/server"
 import { POLL_EVERY, POLL_EVERY_WHILE_PENDING, POLL_TICK } from "./rules/pr-status.ts"
-import { makeSession, startPlugin, type Start } from "./test-ctx.ts"
+import { activate } from "./server.ts"
+import { fakeCtx, makeSession, startPlugin, type Start } from "./test-ctx.ts"
 
 const fixture = (name: string) =>
   readFileSync(new URL(`./rules/fixtures/${name}`, import.meta.url), "utf8")
@@ -647,6 +648,59 @@ test("a citation resolved before roles existed becomes a subject", async () => {
   })
   await plugin.tick("github:sweep")
   expect(issueData(plugin)[0]).toMatchObject({ role: "subject", title: "Show issues" })
+})
+
+// Starts the plugin with its annotation reads spied on, before its first sweep.
+const spyingReads = async (start: Start) => {
+  const fake = fakeCtx(start)
+  const list = vi.spyOn(fake.ctx.annotations, "list")
+  const listAll = vi.spyOn(fake.ctx.annotations, "listAll")
+  await activate(fake.ctx)
+  const ofKind = (spy: typeof list, kind: string) =>
+    spy.mock.calls.filter(([, called]) => called === kind).length
+  return {
+    ...fake,
+    list: (kind: string) => ofKind(list, kind),
+    listAll: (kind: string) => ofKind(listAll, kind),
+  }
+}
+
+test("the poll's first tick, coming while the start's sweep runs, starts no second sweep", async () => {
+  const plugin = await spyingReads({
+    sessions: [makeSession("s1")],
+    storage: { "branch:s1": { branch: null, branches: true } },
+  })
+  await plugin.tick("github:sweep")
+  expect(plugin.listAll("pr")).toBe(1)
+})
+
+test("the roles of citations resolved before roles existed are given once, however often the number is cited", async () => {
+  const citation = {
+    ns: "ivin",
+    sessionId: "s1",
+    kind: "citation",
+    data: { kind: "issue", number: 12 },
+  }
+  const plugin = await spyingReads({
+    sessions: [makeSession("s1")],
+    storage: { "branch:s1": { branch: null, branches: true }, "citations:s1": [12] },
+    annotations: [
+      citation,
+      citation,
+      {
+        ns: "github",
+        sessionId: "s1",
+        kind: "issue",
+        data: { url: ISSUE, relation: "referenced" },
+      },
+    ],
+    replies: [REPO, ["gh api repos/pchmn-labs/ivin/issues/12", issueReply()]],
+  })
+  await plugin.tick("github:sweep")
+  await plugin.tick("github:sweep")
+  await plugin.tick("github:sweep")
+  expect(issueData(plugin)[0]).toMatchObject({ role: "subject" })
+  expect(plugin.list("pr")).toBe(1)
 })
 
 test("an issue linked from elsewhere keeps its relation and a related role when its status is read", async () => {
