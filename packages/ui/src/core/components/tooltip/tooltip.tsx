@@ -6,9 +6,16 @@ export type { TooltipProps }
 
 export const TooltipProvider = BaseTooltip.Provider
 
-export function Tooltip({ content, label, mono = false, children, side = "top" }: TooltipProps) {
+export function Tooltip({
+  content,
+  label,
+  mono = false,
+  children,
+  side = "top",
+  disabled = false,
+}: TooltipProps & { readonly disabled?: boolean }) {
   return (
-    <BaseTooltip.Root>
+    <BaseTooltip.Root disabled={disabled}>
       <BaseTooltip.Trigger delay={400} render={children} />
       <BaseTooltip.Portal>
         <BaseTooltip.Positioner side={side} sideOffset={6} collisionPadding={8}>

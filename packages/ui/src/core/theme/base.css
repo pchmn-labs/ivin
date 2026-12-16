@@ -159,7 +159,7 @@ kbd {
 }
 
 /* Stopped so a hidden window does not repaint; it restarts when shown, so synced pulses stay in phase. */
-:root[data-window-hidden] .iv-shimmer {
+:root[data-window-hidden] :is(.iv-shimmer, .iv-spinner) {
   animation: none;
 }
 

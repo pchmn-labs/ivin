@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react"
-import { useId } from "react"
+import { useEffect, useId, useState } from "react"
 import { Icon } from "../../../core/components/icon/icon.tsx"
 import { Tooltip } from "../../../core/components/tooltip/tooltip.tsx"
 import type { SessionMarkProps } from "@ivin/plugin-api/ui"
@@ -55,7 +55,7 @@ function TaskList({ tasks }: { tasks: NonNullable<SessionMarkProps["tasks"]> }) 
   )
 }
 
-function SessionProject({ path, working }: { path: string; working: boolean }) {
+function SessionProject({ path }: { path: string }) {
   const { projects } = useAtomValue(projectsAtom.value)
   // A project closed since draws the creature of its folder's name.
   const project = projects.find((each) => each.path === path) ?? {
@@ -64,7 +64,7 @@ function SessionProject({ path, working }: { path: string; working: boolean }) {
   }
   return (
     <span className="iv-session-mark__project">
-      <ProjectMark project={project} size={working ? 10 : 16} />
+      <ProjectMark project={project} size={16} />
     </span>
   )
 }
@@ -84,17 +84,21 @@ export function SessionMark({
     </span>
   )
   const disc = status === "waiting" && (asks ? <QuestionDisc /> : <ExclamationDisc />)
+  // Set after the first paint, so a mark animates its status changes but not its mounting.
+  const [settled, setSettled] = useState(false)
+  useEffect(() => setSettled(true), [])
   const mark =
     projectPath !== undefined ? (
       <span
         className="iv-session-mark"
         data-project=""
+        data-settled={settled || undefined}
         data-status={status}
         data-harness={harness}
         data-waiting-for={status === "waiting" ? (waitingFor ?? undefined) : undefined}
       >
         {working && <span className="iv-session-mark__ring iv-spinner" aria-hidden="true" />}
-        <SessionProject path={projectPath} working={working} />
+        <SessionProject path={projectPath} />
         {status === "idle" && (
           <span className="iv-session-mark__corner" aria-hidden="true">
             <HarnessMark mark={HARNESSES[harness].mark} />
@@ -110,6 +114,7 @@ export function SessionMark({
     ) : (
       <span
         className="iv-session-mark"
+        data-settled={settled || undefined}
         data-status={status}
         data-waiting-for={status === "waiting" ? (waitingFor ?? undefined) : undefined}
       >
@@ -127,9 +132,10 @@ export function SessionMark({
         {label}
       </span>
     )
-  if (status !== "in_background" || tasks.length === 0) return mark
+  // Always mounted: wrapping the mark only in the background would remount it and cut its transitions.
   return (
     <Tooltip
+      disabled={status !== "in_background" || tasks.length === 0}
       side="bottom"
       label={tasks.length === 1 ? "1 task in background" : `${tasks.length} tasks in background`}
       content={<TaskList tasks={tasks} />}

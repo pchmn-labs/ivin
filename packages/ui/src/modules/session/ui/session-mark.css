@@ -228,8 +228,48 @@
   color: var(--iv-status-working);
 }
 
-/* A square's corners reach farther out than a creature, so it shrinks to clear the ring. */
-.iv-session-mark__ring + .iv-session-mark__project > :is(.iv-project-letter, .iv-project-image) {
-  width: 8px;
-  height: 8px;
+.iv-session-mark[data-settled] .iv-session-mark__ring {
+  transition: opacity var(--iv-duration-press) var(--iv-ease-out);
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+/* Drawn at 16px and scaled, so the size change between statuses can be animated. */
+.iv-session-mark__project > *,
+.iv-session-mark__project > .iv-project-letter::before {
+  transition: scale var(--iv-duration-press) var(--iv-ease-out);
+}
+
+.iv-session-mark:is([data-status="working"], [data-status="preparing_worktree"])
+  > .iv-session-mark__project {
+  > .iv-project-creature {
+    scale: 0.625;
+  }
+
+  /* A square's corners reach farther out than a creature, so it shrinks to 8px to clear the ring. */
+  > .iv-project-image {
+    scale: 0.5;
+  }
+
+  /* The glyph goes to 7px and its square to 8px: at 0.5, the letter would be unreadable. */
+  > .iv-project-letter {
+    scale: 0.78;
+  }
+
+  > .iv-project-letter::before {
+    scale: 0.64;
+  }
+}
+
+.iv-session-mark[data-settled] :is(.iv-session-mark__overlay, .iv-session-mark__corner) {
+  transition:
+    opacity var(--iv-duration-press) var(--iv-ease-out),
+    scale var(--iv-duration-press) var(--iv-ease-out);
+
+  @starting-style {
+    opacity: 0;
+    scale: 0.9;
+  }
 }
