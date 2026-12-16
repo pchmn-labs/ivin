@@ -10,6 +10,8 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  /* Opaque, or on macOS Chromium draws a block of the scrolling list in another shade. */
+  background: var(--iv-bg-card);
 }
 
 .iv-tree__rows {
