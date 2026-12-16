@@ -14,13 +14,13 @@ test("a session whose turn ends in another tab is marked seen once its tab is sh
   server.setStatus("s2", "working")
   server.setStatus("s2", "idle")
   await expect.element(page.getByTestId("working-panel").getByText("Fix the cart")).toBeVisible()
-  await expect.element(tab("Fix the cart").getByText("Finished, not seen")).toBeInTheDocument()
+  await expect.element(tab("Fix the cart").getByText("Idle, not seen")).toBeInTheDocument()
   expect(server.markedSeen).toEqual([])
 
   await tab("Fix the cart").click()
   await vi.waitFor(() => expect(server.markedSeen).toEqual(["s2"]))
   await expect.element(page.getByTestId("working-panel")).not.toBeInTheDocument()
-  await expect.element(tab("Fix the cart").getByText("Finished, not seen")).not.toBeInTheDocument()
+  await expect.element(tab("Fix the cart").getByText("Idle, not seen")).not.toBeInTheDocument()
 })
 
 test("the session on screen never shows the check when its turn ends", async () => {

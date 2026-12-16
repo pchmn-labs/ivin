@@ -106,7 +106,7 @@ export function SessionMark({
   const done = status === "idle" && unseen && !onScreen
   const label = (
     <span className="iv-visually-hidden">
-      {asks ? "Waiting for your answer" : done ? "Finished, not seen" : statusLabel(status)}
+      {asks ? "Waiting for your answer" : done ? "Idle, not seen" : statusLabel(status)}
     </span>
   )
   const disc =

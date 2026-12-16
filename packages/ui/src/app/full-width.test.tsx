@@ -249,15 +249,13 @@ test("a turn that ends while a full-width file hides the chat stays unseen until
 
   server.setStatus("s1", "working")
   server.setStatus("s1", "idle")
-  await expect
-    .element(sessionTab("Checkout flow").getByText("Finished, not seen"))
-    .toBeInTheDocument()
+  await expect.element(sessionTab("Checkout flow").getByText("Idle, not seen")).toBeInTheDocument()
   expect(server.markedSeen).toEqual([])
 
   await rowTab("Session").click()
   await expect.element(composer()).toBeVisible()
   await expect
-    .element(sessionTab("Checkout flow").getByText("Finished, not seen"))
+    .element(sessionTab("Checkout flow").getByText("Idle, not seen"))
     .not.toBeInTheDocument()
   expect(server.markedSeen).toEqual(["s1"])
 })
