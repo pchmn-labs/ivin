@@ -1,7 +1,8 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react"
-import { useContext, useEffect, useRef } from "react"
+import { useContext, useEffect, useRef, type ReactNode } from "react"
 import { Tabs } from "../core/components/tabs/tabs.tsx"
 import { firstMatch, focusWhenShown } from "../shared/adapters/focus-when-shown.ts"
+import { useCommandKeys } from "../modules/keybinding/hooks/use-key-hint.ts"
 import { contributionsAtom } from "../modules/plugin/atoms/contributions.ts"
 import { shownPanel } from "../modules/plugin/rules/shown-panel.ts"
 import { visibleContributions } from "../modules/plugin/rules/visible-contributions.ts"
@@ -12,13 +13,15 @@ import "./sidebar-tabs.css"
 // In this order: the selected session row, a tree, then what the panel offers first.
 const FOCUS_TARGETS = ['[aria-current="true"]', '[role="tree"]', 'button, input, [tabindex="0"]']
 
-export function SidebarTabs() {
+// `start` and `end` share the row of icon tabs, such as the project select and the project's actions.
+export function SidebarTabs({ start, end }: { start?: ReactNode; end?: ReactNode }) {
   const registry = useContext(RegistryContext)
   const contributions = useAtomValue(contributionsAtom)
   const panels = visibleContributions(contributions, "sidebar.panel")
   const all = contributions.filter((contribution) => contribution.slot === "sidebar.panel")
   const panel = shownPanel(all, panels, useAtomValue(sidebarTabAtom))
   const focusRequest = useAtomValue(panelFocusRequestAtom)
+  const keyOf = useCommandKeys()
   const content = useRef<HTMLDivElement>(null)
   const stopFocus = useRef(() => {})
   useEffect(() => {
@@ -34,11 +37,22 @@ export function SidebarTabs() {
   return (
     <Tabs
       aria-label="Sidebar"
-      tabs={panels.map((c) => ({
-        value: c.id,
-        label: c.title ?? c.pluginId,
-        ...(c.badge !== undefined && { badge: <ContributionBadge contribution={c} /> }),
-      }))}
+      variant="icon"
+      className="iv-sidebar-tabs"
+      start={start}
+      end={end}
+      data-testid="project-head"
+      tabs={panels.map((c) => {
+        const label = c.title ?? c.pluginId
+        const key = keyOf(c.command)?.label
+        return {
+          value: c.id,
+          label,
+          ...(c.icon !== undefined && { icon: c.icon }),
+          ...(key !== undefined && { tooltip: `${label} (${key})` }),
+          ...(c.badge !== undefined && { badge: <ContributionBadge contribution={c} /> }),
+        }
+      })}
       value={panel?.id ?? ""}
       onValueChange={(tab) => showSidebarTab(registry, tab)}
     >

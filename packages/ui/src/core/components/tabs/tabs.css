@@ -6,11 +6,19 @@
   min-height: 0;
 }
 
+.iv-tabs__row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--iv-space-1);
+  min-width: 0;
+  padding: var(--iv-space-1) var(--iv-space-2);
+}
+
 .iv-tabs__list {
   display: flex;
   flex: none;
   gap: var(--iv-space-half);
-  padding: var(--iv-space-1) var(--iv-space-2);
 }
 
 .iv-tabs__tab {
@@ -47,6 +55,38 @@
 .iv-tabs__tab:focus-visible {
   outline: 2px solid var(--iv-focus-ring);
   outline-offset: -2px;
+}
+
+.iv-tabs__tab--icon {
+  position: relative;
+  justify-content: center;
+  width: var(--iv-control-sm);
+  padding: 0;
+}
+
+.iv-tabs__corner {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  display: inline-grid;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  place-items: center;
+  border-radius: var(--iv-radius-pill);
+  /* Opaque over the icon: the sidebar's ground, under the active fill. */
+  background: linear-gradient(var(--iv-bg-active), var(--iv-bg-active)), var(--iv-bg-card);
+  box-shadow: 0 0 0 2px var(--iv-bg-card);
+  color: var(--iv-text-muted);
+  font-size: var(--iv-text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.iv-tabs__corner:empty {
+  display: none;
 }
 
 .iv-tabs__name {

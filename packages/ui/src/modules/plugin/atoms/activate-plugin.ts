@@ -103,6 +103,8 @@ export const activatePlugin = (
             title: options?.title,
             description: options?.description,
             badge: options?.badge,
+            icon: options?.icon,
+            command: options?.command,
           },
         ])
       },

@@ -30,6 +30,8 @@ export const activate = defineUi((ctx) => {
     title: "Files",
     // Before Changes, and both before the panels of plugins that set no order.
     order: -2,
+    icon: "folder",
+    command: "files.show",
   })
   ctx.slots.add("window.overlay", () => <GoToFileHost state={state} />, { name: "goToFile" })
   ctx.commands.register("files.show", {

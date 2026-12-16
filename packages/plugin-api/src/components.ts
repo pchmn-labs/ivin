@@ -343,6 +343,8 @@ export interface ListSectionProps {
   readonly hideLabel?: boolean
   // Placeholder rows replace the children.
   readonly loading?: boolean
+  // Buttons at the end of the label's line, such as small `IconButton`s.
+  readonly actions?: ReactNode
   readonly "data-testid"?: string
   readonly children?: ReactNode
 }
@@ -609,6 +611,8 @@ export interface ChangeGroup {
   readonly onDiscard?: (id: string) => void
   // The command that discards the focused row, whose key the row and the button's tooltip show.
   readonly discardCommand?: string
+  // Buttons on the heading, before Discard all, such as small `IconButton`s.
+  readonly actions?: ReactNode
   // The heading's button, always shown.
   readonly discardAll?: {
     readonly label: string

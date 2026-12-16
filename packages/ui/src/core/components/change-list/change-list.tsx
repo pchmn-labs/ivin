@@ -174,6 +174,7 @@ export function ChangeList({ label, groups, selected, onOpen, area, onFocusRow }
                   <span className="iv-change-list__count">{group.items.length}</span>
                 </button>
               </WithTooltip>
+              {group.actions}
               {group.discardAll && (
                 <IconButton
                   icon="undo"

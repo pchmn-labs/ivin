@@ -35,6 +35,8 @@ export const activate = defineUi((ctx) => {
     title: "Changes",
     badge: ChangesBadge,
     order: -1,
+    icon: "diff",
+    command: "changes.show",
   })
   ctx.commands.register("changes.show", {
     title: "Show changes",

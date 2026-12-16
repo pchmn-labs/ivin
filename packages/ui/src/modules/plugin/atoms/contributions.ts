@@ -3,6 +3,7 @@ import type {
   CompletionSource,
   EditorExtension,
   FileIcon,
+  IconName,
   Highlights,
   MessageMarks,
   SessionAction,
@@ -22,6 +23,8 @@ export interface Contribution {
   readonly title: string | undefined
   readonly description: string | undefined
   readonly badge: unknown
+  readonly icon: IconName | undefined
+  readonly command: string | undefined
 }
 
 export const contributionsAtom = Atom.make<ReadonlyArray<Contribution>>([]).pipe(Atom.keepAlive)

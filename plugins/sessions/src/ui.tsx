@@ -17,7 +17,9 @@ import {
   useMoveTab,
   useOpenTab,
   useProjects,
+  useKeyHint,
   useRenameSession,
+  useRunCommand,
   useSelectedSessionId,
   useSessionActions,
   useSessionLocation,
@@ -130,6 +132,8 @@ function SessionsPanel() {
   const inProject = sessions.filter((session) => session.projectPath === selectedPath)
   const open = openSessions(inProject, tabs)
   const moveTab = useMoveTab()
+  const runCommand = useRunCommand()
+  const goToHint = useKeyHint("Go to session", "session.goTo")
   const reorder = useDragReorder({
     axis: "y",
     keys: open.map((session) => session.id),
@@ -154,7 +158,19 @@ function SessionsPanel() {
         <ListSection label="Sessions" loading />
       )}
       {open.length > 0 && (
-        <ListSection label="Sessions" count={open.length}>
+        <ListSection
+          label="Sessions"
+          count={open.length}
+          actions={
+            <IconButton
+              icon="search"
+              label="Go to session"
+              tooltip={goToHint}
+              size="sm"
+              onClick={() => runCommand("session.goTo")}
+            />
+          }
+        >
           {open.map((session) => (
             <SessionRow
               key={session.id}
@@ -171,5 +187,11 @@ function SessionsPanel() {
 }
 
 export const activate = defineUi((ctx) => {
-  ctx.slots.add("sidebar.panel", SessionsPanel, { name: "panel", title: "Sessions", order: -3 })
+  ctx.slots.add("sidebar.panel", SessionsPanel, {
+    name: "panel",
+    title: "Sessions",
+    order: -3,
+    icon: "chats",
+    command: "sidebar.showSessions",
+  })
 })

@@ -1135,6 +1135,8 @@ try {
   await shoot("discard-all-dialog")
   await window.keyboard.press("Escape")
   await window.getByRole("dialog").waitFor({ state: "detached" })
+  // The focus comes back to Discard all, whose tooltip covers the panel tabs.
+  await window.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   await sidebar.getByRole("tab", { name: "Files" }).click()
   await sidebar.getByRole("treeitem", { name: "list.tsx", exact: true }).click()
   await sidebar.getByRole("treeitem", { name: "total.ts", exact: true }).click()

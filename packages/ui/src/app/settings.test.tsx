@@ -478,6 +478,8 @@ test("a plugin's own settings.section replaces the generated one", async () => {
       title: undefined,
       description: undefined,
       badge: undefined,
+      icon: undefined,
+      command: undefined,
     },
   ])
   showSection("plugin:prs")
