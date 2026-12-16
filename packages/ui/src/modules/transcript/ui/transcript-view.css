@@ -65,10 +65,10 @@
   padding: var(--iv-space-2) 0;
 }
 
-/* Hugs its text and sits on the user's side, never wider than the column less an answer's row of actions (three buttons and the time). */
+/* Hugs its text and sits on the user's side, short of an answer's row of actions (three buttons and the time); a narrow column keeps three quarters. */
 .iv-transcript__item[data-role="user"] .iv-block--bubble {
   width: fit-content;
-  max-width: calc(100% - 3 * var(--iv-control-xs) - 4 * var(--iv-space-half) - 76px);
+  max-width: max(calc(100% - 3 * var(--iv-control-xs) - 4 * var(--iv-space-half) - 76px), 75%);
   margin-left: auto;
 }
 

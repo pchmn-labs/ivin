@@ -139,7 +139,7 @@ The session mark is the signature of the session list: the harness mark with a s
 
 ### Message bubble and blocks
 
-Only the user's message is a bubble, and a subagent's prompt at the top of its detail. In the transcript the user's bubble is as wide as its text, and sits on the right; it stops short of the room an answer's row of actions takes, so it never reaches under it. The agent's answer is plain Markdown with no speaker label and no bubble. A `Block` is the box for a transcript item: plain, subtle (the default), accent, danger (for errors), or bubble.
+Only the user's message is a bubble, and a subagent's prompt at the top of its detail. A user message that starts a turn is a bubble as wide as its text, on the right; it stops short of the room an answer's row of actions takes, except in a narrow column, where it keeps three quarters of it. A message sent while the agent works stays on the left, in the turn's steps. The agent's answer is plain Markdown with no speaker label and no bubble. A `Block` is the box for a transcript item: plain, subtle (the default), accent, danger (for errors), or bubble.
 
 ### Composer
 
