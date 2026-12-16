@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vitest"
 import { makeTestRegistry } from "../../../core/test-registry.ts"
+import { makeTestSession, testDateTime } from "../../../core/test-session.ts"
 import { createSessionAtom } from "./create-session.ts"
 import { sessionsOf } from "./list-sessions.ts"
 import { renameSessionAtom } from "./rename-session.ts"
@@ -46,4 +47,23 @@ test("a rename shows at once and is kept once the server answers", async () => {
   registry.set(renameSessionAtom, { projectPath: project, sessionId: id, title: "Plan" })
   await vi.waitFor(() => expect(server.sessions.get(id)?.title).toBe("Plan"))
   expect(registry.get(sessions.item(id))?.title).toBe("Plan")
+})
+
+test("the sessions a project already has reach the list a chunk at a time, newest activity first", async () => {
+  const { registry, server } = makeTestRegistry()
+  for (let i = 0; i < 50; i++) {
+    const id = `s${i}`
+    server.sessions.set(
+      id,
+      makeTestSession({ id, title: id, projectPath: project, lastActivityAt: testDateTime(i) }),
+    )
+  }
+  const sessions = sessionsOf(project)
+  const updates: Array<ReadonlyArray<string>> = []
+  registry.subscribe(sessions.ids, (ids) => updates.push(ids), { immediate: true })
+
+  await vi.waitFor(() => expect(registry.get(sessions.ids)).toHaveLength(50))
+  // The stream hands them over in chunks, never one session per update.
+  expect(updates.filter((ids) => ids.length > 0).length).toBeLessThan(10)
+  expect(registry.get(sessions.ids)[0]).toBe("s49")
 })
