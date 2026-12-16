@@ -2,7 +2,7 @@
   display: flex;
   gap: var(--iv-space-half);
   height: var(--iv-control-xs);
-  margin-top: var(--iv-space-half);
+  margin-top: var(--iv-space-1);
   opacity: 0;
   transition: opacity var(--iv-duration-fast) var(--iv-ease-out);
 }
@@ -19,6 +19,8 @@
 
 .iv-message-actions[data-role="user"] {
   justify-content: flex-end;
+  /* The bubble's edge is hard, where an answer's last line already carries its leading. */
+  margin-top: var(--iv-space-2);
 }
 
 .iv-transcript__item:hover > .iv-message-actions,

@@ -65,6 +65,13 @@
   padding: var(--iv-space-2) 0;
 }
 
+/* Hugs its text and sits on the user's side, never wider than the column less an answer's row of actions (three buttons and the time). */
+.iv-transcript__item[data-role="user"] .iv-block--bubble {
+  width: fit-content;
+  max-width: calc(100% - 3 * var(--iv-control-xs) - 4 * var(--iv-space-half) - 76px);
+  margin-left: auto;
+}
+
 /* The row of actions below already spaces it from the next row. */
 .iv-transcript__item:has(> .iv-message-actions) {
   padding-bottom: 0;
@@ -161,7 +168,7 @@
 
 /* Holds the room the answer's row of actions takes once the turn ends, so the answer does not move up then. */
 .iv-transcript__item--turn[data-live] {
-  padding-bottom: calc(var(--iv-control-xs) + var(--iv-space-half) - var(--iv-space-1));
+  padding-bottom: var(--iv-control-xs);
 }
 
 .iv-transcript__item:empty {

@@ -104,5 +104,5 @@
 /* First in the bubble, 12px from its top edge as images are. */
 .iv-attached-files:first-child,
 .iv-message-pastes:first-child {
-  margin-top: var(--iv-space-half);
+  margin-top: var(--iv-space-1);
 }

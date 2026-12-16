@@ -242,7 +242,7 @@
   --iv-project-hue-3: #bc98cc;
   --iv-project-hue-4: #cf9d80;
   --iv-project-hue-5: #7fc0ba;
-  --iv-bubble: color-mix(in srgb, var(--iv-accent) 14%, var(--iv-bg-raised));
+  --iv-bubble: color-mix(in srgb, var(--iv-accent) 9%, var(--iv-bg-raised));
   color-scheme: dark;
 }
 
@@ -384,7 +384,7 @@
   --iv-project-hue-3: #bc98cc;
   --iv-project-hue-4: #cf9d80;
   --iv-project-hue-5: #7fc0ba;
-  --iv-bubble: color-mix(in srgb, var(--iv-accent) 14%, var(--iv-bg-raised));
+  --iv-bubble: color-mix(in srgb, var(--iv-accent) 9%, var(--iv-bg-raised));
   color-scheme: dark;
 }
 

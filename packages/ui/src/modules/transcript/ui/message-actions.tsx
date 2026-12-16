@@ -18,7 +18,7 @@ import "./message-actions.css"
 
 type MessageItem = Extract<TranscriptItem, { type: "message" }>
 
-const MAX_BUTTONS = 4
+const MAX_CONTROLS = 3
 const COPIED_MS = 1500
 const TIME_FORMAT = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" })
 
@@ -122,8 +122,10 @@ function MessageActionsRow({
       ]
     }),
   ]
-  const shown = buttons.slice(0, MAX_BUTTONS)
-  const rest = buttons.slice(MAX_BUTTONS)
+  // The menu button takes the last of the controls, so a fourth action moves into it with the third.
+  const fits = buttons.length <= MAX_CONTROLS
+  const shown = fits ? buttons : buttons.slice(0, MAX_CONTROLS - 1)
+  const rest = fits ? [] : buttons.slice(MAX_CONTROLS - 1)
   const stops = shown.length + (rest.length > 0 ? 1 : 0)
   const tabIndex = (index: number) => (index === Math.min(active, stops - 1) ? 0 : -1)
 
