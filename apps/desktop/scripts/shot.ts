@@ -293,6 +293,7 @@ try {
   await window.getByRole("tab", { name: /^Changes\s*14$/ }).waitFor()
   await shoot("changes-count")
   for (const file of changedFiles) rmSync(file)
+  await window.getByRole("tab", { name: /^Changes$/ }).waitFor()
   await window.getByRole("tab", { name: /^Sessions/ }).click()
   // Only a packaged build checks for updates, so main sends the window the states it would.
   const sendUpdateState = (state: object) =>

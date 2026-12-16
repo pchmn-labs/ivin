@@ -68,7 +68,7 @@
   position: absolute;
   /* Out on the corner so a two-digit count leaves the 16px icon readable. */
   top: -5px;
-  right: -7px;
+  right: -5px;
   display: inline-grid;
   min-width: 12px;
   height: 12px;
