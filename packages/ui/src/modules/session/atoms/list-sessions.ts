@@ -20,12 +20,22 @@ export const sessionsOf = strongFamily((projectPath: string) => {
         Effect.gen(function* () {
           const client = yield* ServerClient
           yield* client["session.watch"]({ projectPath }).pipe(
-            Stream.runForEach((change) =>
-              change._tag === "changed"
-                ? Effect.flatMap(Atom.get(archiving), (ids) =>
-                    ids.includes(change.session.id) ? Effect.void : writer.upsert([change.session]),
-                  )
-                : writer.remove(change.sessionId),
+            // A chunk at a time: one write per session would re-sort the whole list for each.
+            Stream.runForEachArray((changes) =>
+              Effect.gen(function* () {
+                const ids = yield* Atom.get(archiving)
+                let changed: Array<Session> = []
+                for (const change of changes) {
+                  if (change._tag === "changed") {
+                    if (!ids.includes(change.session.id)) changed.push(change.session)
+                    continue
+                  }
+                  if (changed.length > 0) yield* writer.upsert(changed)
+                  changed = []
+                  yield* writer.remove(change.sessionId)
+                }
+                if (changed.length > 0) yield* writer.upsert(changed)
+              }),
             ),
           )
         }),
