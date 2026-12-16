@@ -79,6 +79,8 @@
     background:
       linear-gradient(var(--iv-bg-raised) 0 0) padding-box,
       var(--iv-border-strong-lit) border-box;
+    /* The edge is translucent: without this ground, the content behind shows through it. */
+    background-color: var(--iv-bg-raised);
   }
 
   /* Its overflow would clip the edge, which lies over the border. */

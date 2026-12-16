@@ -43,6 +43,38 @@
   user-select: none;
 }
 
+/* Overflow clips a ring drawn over the border, so the lit edge is a background under the fill. */
+:root[data-surface="relief"] .iv-notification {
+  /* A lighter tint than in Flat: at 32% the opaque kind colour flattens the lit gradient. */
+  --iv-notification-edge-tint: 16%;
+
+  border-color: transparent;
+  background:
+    linear-gradient(var(--iv-bg-raised) 0 0) padding-box,
+    linear-gradient(
+        color-mix(
+          in srgb,
+          var(--iv-notification-kind) var(--iv-notification-edge-tint),
+          var(--iv-relief-border-strong-lit-top)
+        ),
+        color-mix(
+            in srgb,
+            var(--iv-notification-kind) var(--iv-notification-edge-tint),
+            var(--iv-relief-border-strong-lit-side)
+          )
+          12px,
+        color-mix(
+          in srgb,
+          var(--iv-notification-kind) var(--iv-notification-edge-tint),
+          var(--iv-relief-border-strong-lit-bottom)
+        )
+      )
+      border-box;
+  /* The edge is translucent: without this ground, the content behind shows through it. */
+  background-color: var(--iv-bg-raised);
+  box-shadow: var(--iv-depth-surface);
+}
+
 .iv-notification[data-type="error"] {
   --iv-notification-kind: var(--iv-danger);
 }
