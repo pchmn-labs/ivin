@@ -213,7 +213,13 @@ function FinishedRow({ session, project }: { session: Session; project: string }
           />
         }
         title={session.title}
-        subtitle={<Detail harness={session.harness} project={project} />}
+        subtitle={
+          <Detail
+            harness={session.harness}
+            project={project}
+            text={session.status === "failed" ? "Failed" : "Finished"}
+          />
+        }
       />
     </Stack>
   )
