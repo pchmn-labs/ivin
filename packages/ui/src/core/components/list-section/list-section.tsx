@@ -10,9 +10,24 @@ export function ListSection({
   attention = false,
   hideLabel = false,
   loading = false,
+  actions,
   "data-testid": testId,
   children,
 }: ListSectionProps) {
+  const heading = (
+    <h2
+      className={hideLabel ? "iv-visually-hidden" : "iv-list-section__label"}
+      data-attention={attention || undefined}
+    >
+      {label}
+      {count === undefined ? null : (
+        <>
+          {hideLabel && " "}
+          <span className="iv-list-section__count">{count}</span>
+        </>
+      )}
+    </h2>
+  )
   return (
     <section
       className="iv-list-section"
@@ -20,18 +35,14 @@ export function ListSection({
       aria-busy={loading || undefined}
       data-testid={testId}
     >
-      <h2
-        className={hideLabel ? "iv-visually-hidden" : "iv-list-section__label"}
-        data-attention={attention || undefined}
-      >
-        {label}
-        {count === undefined ? null : (
-          <>
-            {hideLabel && " "}
-            <span className="iv-list-section__count">{count}</span>
-          </>
-        )}
-      </h2>
+      {actions === undefined ? (
+        heading
+      ) : (
+        <div className="iv-list-section__head">
+          {heading}
+          <div className="iv-list-section__actions">{actions}</div>
+        </div>
+      )}
       {loading ? <LoadingRows /> : <ul className="iv-list-section__rows">{children}</ul>}
     </section>
   )

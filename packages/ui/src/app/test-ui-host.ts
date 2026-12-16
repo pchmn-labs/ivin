@@ -40,6 +40,7 @@ export const testUiHost: UiHost = {
   useSetRunOptions: () => async () => undefined,
   useCommandHandler: () => {},
   useKeyHint: (title) => title,
+  useRunCommand: () => () => {},
   useListFolder: () => async () => ({ kind: "listed", entries: [] }),
   useOpenView: () => async () => undefined,
   useOpenFile: () => async () => undefined,

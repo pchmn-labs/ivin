@@ -292,6 +292,8 @@ export interface UiHost {
   ) => void
   // `title` followed by the command's key, as a tooltip shows it: "Send (↵)".
   readonly useKeyHint: (title: string, commandId: string) => string
+  // Runs a command of the window, the host's or a plugin's, as its key would.
+  readonly useRunCommand: () => (commandId: string) => void
   // Archive and Delete for the session's menu, and the last of them that failed.
   readonly useSessionActions: (session: Session) => {
     readonly items: ReadonlyArray<MenuItem>

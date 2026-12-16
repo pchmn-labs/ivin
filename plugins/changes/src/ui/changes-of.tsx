@@ -13,8 +13,7 @@ import {
   useOpenDiff,
   useOpenView,
   useKeyHint,
-  Button,
-  Tooltip,
+  IconButton,
   type ActionFailure,
   type ChangeGroup,
   type ChangeListRow,
@@ -103,7 +102,7 @@ export function ChangesOf({ session, onScreen }: { session: Session; onScreen: O
     }
   })
 
-  const groups: ReadonlyArray<ChangeGroup> = [
+  const listedGroups: ReadonlyArray<ChangeGroup> = [
     ...(changes.length > 0
       ? [
           {
@@ -148,6 +147,22 @@ export function ChangesOf({ session, onScreen }: { session: Session; onScreen: O
       items: changeItems(blockChanges),
     })),
   ]
+
+  const viewAll = (
+    <IconButton
+      icon="diff"
+      label="View all changes"
+      tooltip={viewAllHint}
+      size="sm"
+      // Out of the tab order, like Discard all: the list's keys still act on its last focused row.
+      tabIndex={-1}
+      onClick={() => void openView(session.id, "changes/all", {})}
+    />
+  )
+  const groups =
+    changes.length > 0 || committedChanges.length > 0
+      ? listedGroups.map((group, index) => (index === 0 ? { ...group, actions: viewAll } : group))
+      : listedGroups
 
   const run = async (path: string, kind: ChangeKind) => {
     setOpenFailure(null)
@@ -200,18 +215,6 @@ export function ChangesOf({ session, onScreen }: { session: Session; onScreen: O
               value={picked}
               onChange={setPickedRepository}
             />
-          )}
-          {(changes.length > 0 || committedChanges.length > 0) && (
-            <Tooltip content={viewAllHint}>
-              <Button
-                variant="secondary"
-                size="sm"
-                icon="diff"
-                onClick={() => void openView(session.id, "changes/all", {})}
-              >
-                View all changes
-              </Button>
-            </Tooltip>
           )}
           {empty.uncommitted !== null && <EmptyMessage>{empty.uncommitted}</EmptyMessage>}
           {groups.length > 0 && (

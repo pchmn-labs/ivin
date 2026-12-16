@@ -92,7 +92,12 @@ test("the gear in the sidebar's top row opens the page, and the back arrow close
   await expect.element(page.getByRole("heading", { name: "Sessions" })).toBeVisible()
 
   await page.getByRole("button", { name: "Back to sessions" }).click()
-  await expect.element(page.getByRole("heading", { name: "Sessions" })).not.toBeInTheDocument()
+  await expect
+    .element(page.getByRole("region", { name: "Sessions" }).getByRole("heading"))
+    .toBeVisible()
+  await expect
+    .element(page.getByRole("button", { name: "Back to sessions" }))
+    .not.toBeInTheDocument()
   await expect.element(gear).toHaveFocus()
 })
 
@@ -478,6 +483,8 @@ test("a plugin's own settings.section replaces the generated one", async () => {
       title: undefined,
       description: undefined,
       badge: undefined,
+      icon: undefined,
+      command: undefined,
     },
   ])
   showSection("plugin:prs")

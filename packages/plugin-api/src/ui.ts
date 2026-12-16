@@ -181,7 +181,7 @@ export interface SlotProps {
   "sidebar.section": Record<string, never>
   // A panel across the bottom of the sidebar card, under the projects and the sessions.
   "sidebar.bottom": Record<string, never>
-  // A tab of the sidebar's list column, beside Sessions, named by the contribution's `title`.
+  // A tab of the sidebar, an icon in the project row after the project select, named by the contribution's `title`.
   "sidebar.panel": Record<string, never>
   // Mounted once in the window while a project is open, for a popup such as a quick pick.
   "window.overlay": Record<string, never>
@@ -208,8 +208,12 @@ export interface SlotOptions {
   readonly title?: string
   // The line under an `onboarding.step`'s title.
   readonly description?: string
-  // Shown after a `sidebar.panel` tab's name, such as a count; it renders nothing to show none.
+  // Shown on the corner of a `sidebar.panel` tab's icon, such as a count; it renders nothing to show none.
   readonly badge?: ComponentType
+  // A `sidebar.panel` tab's icon; `puzzle-piece` when left out.
+  readonly icon?: IconName
+  // The command that shows a `sidebar.panel`, whose key the tab's tooltip gives.
+  readonly command?: string
 }
 
 export interface CommandOptions {
@@ -593,6 +597,7 @@ export const useCommandHandler = (
 ) => useHost().useCommandHandler(commandId, run, enabled)
 export const useKeyHint = (title: string, commandId: string) =>
   useHost().useKeyHint(title, commandId)
+export const useRunCommand = () => useHost().useRunCommand()
 export const useListFolder = () => useHost().useListFolder()
 export const useOpenView = () => useHost().useOpenView()
 export const useOpenFile = () => useHost().useOpenFile()

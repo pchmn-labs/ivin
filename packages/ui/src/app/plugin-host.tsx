@@ -80,6 +80,7 @@ import { agentCommandsOf } from "../modules/session/atoms/list-agent-commands.ts
 import { agentCommandsFailure } from "../modules/session/rules/agent-commands.ts"
 import { HARNESSES } from "../modules/session/rules/harnesses.ts"
 import { useCommandHandler } from "../modules/command/hooks/use-command-handler.ts"
+import { runCommand } from "../modules/command/atoms/run-command.ts"
 import { useKeyHint } from "../modules/keybinding/hooks/use-key-hint.ts"
 import { tabsOf } from "../modules/tab/atoms/list-tabs.ts"
 import { useJumpToItem } from "../modules/transcript/hooks/use-jump-to-item.ts"
@@ -469,6 +470,10 @@ const host: UiHost = {
   },
   useCommandHandler,
   useKeyHint,
+  useRunCommand: () => {
+    const registry = useContext(RegistryContext)
+    return useCallback((commandId: string) => runCommand(registry, commandId), [registry])
+  },
   useListFolder: () => {
     const registry = useContext(RegistryContext)
     return useCallback(

@@ -257,7 +257,7 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
                       />
                     )}
                     <ProjectColumn project={current}>
-                      <SidebarTabs />
+                      {(head) => <SidebarTabs start={head.start} end={head.end} />}
                     </ProjectColumn>
                   </div>
                   <div className="iv-app__bottom">

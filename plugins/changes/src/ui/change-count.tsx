@@ -8,5 +8,6 @@ export function ChangeCount({ session }: { session: Session }) {
       listing.kind === "listed" ? listing.changes.map((change) => change.path) : [],
     ),
   )
-  return paths.size > 0 ? paths.size : null
+  // Capped so the count fits on the corner of the tab's icon.
+  return paths.size > 99 ? "99+" : paths.size > 0 ? paths.size : null
 }

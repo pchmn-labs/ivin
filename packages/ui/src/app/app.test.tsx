@@ -162,9 +162,12 @@ test.skipIf(!mac)(
   },
 )
 
-test("the search button in the project row opens Go to session", async () => {
+test("the search button on the Sessions heading opens Go to session", async () => {
   await mountWithSessions()
-  await page.getByTestId("project-head").getByRole("button", { name: "Go to session" }).click()
+  await page
+    .getByRole("region", { name: "Sessions" })
+    .getByRole("button", { name: "Go to session" })
+    .click()
   await expect.element(page.getByRole("dialog")).toBeVisible()
 })
 

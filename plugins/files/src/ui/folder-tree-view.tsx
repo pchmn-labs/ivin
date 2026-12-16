@@ -221,13 +221,6 @@ export function FolderTreeView({
           <>
             <FolderRow session={session} folder={folder} onShow={onShow} />
             <IconButton
-              icon="search"
-              label="Search in files"
-              tooltip={searchHint}
-              size="sm"
-              onClick={showSearch}
-            />
-            <IconButton
               icon="funnel"
               label="Filter files"
               size="sm"
@@ -235,6 +228,13 @@ export function FolderTreeView({
                 setOpenedByClick(true)
                 setSearching(true)
               }}
+            />
+            <IconButton
+              icon="search"
+              label="Search in files"
+              tooltip={searchHint}
+              size="sm"
+              onClick={showSearch}
             />
           </>
         )}
