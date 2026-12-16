@@ -1,6 +1,6 @@
 import { Tabs as BaseTabs } from "@base-ui/react/tabs"
 import type { ReactNode } from "react"
-import { Icon, type IconName } from "../icon/icon.tsx"
+import { Icon, isIconName, type IconName } from "../icon/icon.tsx"
 import { Tooltip } from "../tooltip/tooltip.tsx"
 import "./tabs.css"
 
@@ -51,12 +51,16 @@ export function Tabs({
           {tabs.map((tab) =>
             variant === "icon" ? (
               <Tooltip key={tab.value} content={tab.tooltip ?? tab.label}>
-                <BaseTabs.Tab
-                  value={tab.value}
-                  className="iv-tabs__tab iv-tabs__tab--icon"
-                  aria-label={tab.label}
-                >
-                  <Icon name={tab.icon ?? "puzzle-piece"} size={16} />
+                <BaseTabs.Tab value={tab.value} className="iv-tabs__tab iv-tabs__tab--icon">
+                  {/* A plugin's untyped name would otherwise throw in the host's tree. */}
+                  <Icon
+                    name={
+                      tab.icon !== undefined && isIconName(tab.icon) ? tab.icon : "puzzle-piece"
+                    }
+                    size={16}
+                  />
+                  {/* In the content rather than aria-label, so the badge stays in the tab's name. */}
+                  <span className="iv-visually-hidden">{tab.label}</span>
                   {tab.badge === undefined ? null : (
                     <span className="iv-tabs__corner">{tab.badge}</span>
                   )}

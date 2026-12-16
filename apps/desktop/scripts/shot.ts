@@ -1298,12 +1298,32 @@ try {
   await window.waitForTimeout(300)
   await shoot("one-plane-sidebar-hidden")
   await window.getByRole("button", { name: "Toggle sidebar" }).click()
+  await window.keyboard.press(process.platform === "darwin" ? "Meta+Comma" : "Control+Comma")
+  await window
+    .getByRole("navigation", { name: "Settings sections" })
+    .getByRole("button", { name: "Appearance" })
+    .click()
+  await choose("Projects", "Rail")
+  await window.getByRole("button", { name: "Back to sessions" }).click()
+  // The narrowest sidebar, where the project row must still hold its tabs and Project actions.
+  await window.evaluate(() =>
+    document
+      .querySelector<HTMLElement>(".iv-app__card")
+      ?.style.setProperty("--iv-card-width", "240px"),
+  )
+  await sidebar.getByRole("tab", { name: /^Changes/ }).click()
+  await window.waitForTimeout(300)
+  await shoot("narrowest-sidebar-rail")
+  await window.evaluate(() =>
+    document.querySelector<HTMLElement>(".iv-app__card")?.style.removeProperty("--iv-card-width"),
+  )
   // The settings file outlives the run, so the next run starts on Floating cards again.
   await window.keyboard.press(process.platform === "darwin" ? "Meta+Comma" : "Control+Comma")
   await window
     .getByRole("navigation", { name: "Settings sections" })
     .getByRole("button", { name: "Appearance" })
     .click()
+  await choose("Projects", "Strip")
   await choose("Layout", "Floating cards")
   await window.getByRole("button", { name: "Back to sessions" }).click()
   await sidebar.getByRole("tab", { name: "Files" }).click()

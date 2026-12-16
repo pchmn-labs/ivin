@@ -154,13 +154,12 @@ function SessionsPanel() {
           onRetry={retry}
         />
       )}
-      {!failed && (!tabsLoaded || (tabs.length > 0 && open.length === 0)) && (
-        <ListSection label="Sessions" loading />
-      )}
-      {open.length > 0 && (
+      {/* Shown with no open session too, as its heading holds Go to session. */}
+      {(open.length > 0 || !failed) && (
         <ListSection
           label="Sessions"
-          count={open.length}
+          {...(open.length > 0 && { count: open.length })}
+          loading={open.length === 0 && (!tabsLoaded || tabs.length > 0)}
           actions={
             <IconButton
               icon="search"

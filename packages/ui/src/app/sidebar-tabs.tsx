@@ -11,7 +11,13 @@ import { ContributionBadge, SlotContribution } from "./slot-renderer.tsx"
 import "./sidebar-tabs.css"
 
 // In this order: the selected session row, a tree, then what the panel offers first.
-const FOCUS_TARGETS = ['[aria-current="true"]', '[role="tree"]', 'button, input, [tabindex="0"]']
+// A section heading's buttons, such as Go to session, come after the rows.
+const FOCUS_TARGETS = [
+  '[aria-current="true"]',
+  '[role="tree"]',
+  'button:not(.iv-list-section__actions *), input, [tabindex="0"]',
+  "button",
+]
 
 // `start` and `end` share the row of icon tabs, such as the project select and the project's actions.
 export function SidebarTabs({ start, end }: { start?: ReactNode; end?: ReactNode }) {

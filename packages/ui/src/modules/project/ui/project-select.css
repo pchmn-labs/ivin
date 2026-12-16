@@ -6,6 +6,8 @@
   min-width: 0;
   height: var(--iv-control-md);
   margin-right: auto;
+  /* At the narrowest sidebar the row's tabs keep their place; the select is cut instead. */
+  overflow: hidden;
   padding: 0 var(--iv-space-2);
   border: 0;
   border-radius: var(--iv-radius-md);

@@ -65,6 +65,21 @@ test("tabs that arrive before their sessions show placeholder rows, not an empty
     .toHaveAttribute("aria-busy", "true")
 })
 
+test("with no open session, the Sessions heading still runs Go to session", async () => {
+  const runCommand = vi.fn()
+  const Panel = activatePlugin(activate, "sessions")("sidebar.panel")
+  await render(
+    <UiHostProvider host={{ ...testUiHost, useRunCommand: () => runCommand }}>
+      <Panel />
+    </UiHostProvider>,
+  )
+  await page
+    .getByRole("region", { name: "Sessions" })
+    .getByRole("button", { name: "Go to session" })
+    .click()
+  expect(runCommand).toHaveBeenCalledWith("session.goTo")
+})
+
 test("dragging a session's row above another moves its tab before that one", async () => {
   const Panel = activatePlugin(activate, "sessions")("sidebar.panel")
   const moves: Array<[string, string, string]> = []

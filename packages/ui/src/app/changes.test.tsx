@@ -155,7 +155,7 @@ test("the Changes tab lists the uncommitted changes with their status, and its l
   server.committedChanges.delete(project)
   await mountApp(server, { height: 800 })
   await userEvent.keyboard("{Control>}3{/Control}")
-  await expect.element(changesTab()).toHaveTextContent("3")
+  await expect.element(changesTab()).toHaveTextContent("Changes3")
   await expect.element(row("README.md")).toMatchTextContent(/\+2−1$/)
   await expect.element(row("cart.ts")).toMatchTextContent(/cart\.tssrc\+3$/)
   await expect.element(row("old.ts")).toMatchTextContent(/deleted/)
@@ -163,7 +163,7 @@ test("the Changes tab lists the uncommitted changes with their status, and its l
   server.changes.set(project, { kind: "listed", changes: [change("README.md", "modified")] })
   server.changeOnDisk(project, ["src/cart.ts", "old.ts"])
   await expect.element(row("cart.ts")).not.toBeInTheDocument()
-  await expect.element(changesTab()).toHaveTextContent("1")
+  await expect.element(changesTab()).toHaveTextContent("Changes1")
 })
 
 test("the Changes tab follows the session on screen", async () => {
@@ -172,7 +172,7 @@ test("the Changes tab follows the session on screen", async () => {
   await sessionTab("Fix the cart").getByRole("tab").click()
   await expect.element(row("notes.md")).toBeVisible()
   await expect.element(row("README.md")).not.toBeInTheDocument()
-  await expect.element(changesTab()).toHaveTextContent("1")
+  await expect.element(changesTab()).toHaveTextContent("Changes1")
 })
 
 test("the Changes tab follows the session into the worktree its agent moves to", async () => {
@@ -184,7 +184,7 @@ test("the Changes tab follows the session into the worktree its agent moves to",
   server.changes.set(worktree, { kind: "listed", changes: [change("cart.ts", "modified")] })
   server.changeOnDisk(worktree, ["cart.ts"])
   await expect.element(row("cart.ts")).toBeVisible()
-  await expect.element(changesTab()).toHaveTextContent("1")
+  await expect.element(changesTab()).toHaveTextContent("Changes1")
 })
 
 test("a click on a change opens its diff beside the chat, and Open file opens the file", async () => {
@@ -279,7 +279,7 @@ test("an open diff is back at launch, from the server", async () => {
 
 test("the Changes tab lists what the branch's commits changed under the uncommitted changes, and its label counts each changed file once", async () => {
   const server = await mount(makeServer())
-  await expect.element(changesTab()).toHaveTextContent("5")
+  await expect.element(changesTab()).toHaveTextContent("Changes5")
   await expect.element(heading("Uncommitted")).toHaveTextContent("Uncommitted 3")
   await expect.element(heading("Committed")).toHaveTextContent("Committed 3")
   await expect.element(baseField()).toHaveAccessibleName(/^Compared with main\./)
@@ -292,7 +292,7 @@ test("the Changes tab lists what the branch's commits changed under the uncommit
 
   server.changes.set(project, { kind: "listed", changes: [] })
   server.changeOnDisk(project, ["README.md"])
-  await expect.element(changesTab()).toHaveTextContent("3")
+  await expect.element(changesTab()).toHaveTextContent("Changes3")
   await expect.element(page.getByText("No uncommitted changes.", { exact: false })).toBeVisible()
   await expect.element(committedRow("plan.md")).toBeVisible()
 })
@@ -455,7 +455,7 @@ test("the committed list says when the repository has no origin, or git does not
     )
     .toBeVisible()
   await expect.element(row("README.md")).toBeVisible()
-  await expect.element(changesTab()).toHaveTextContent("3")
+  await expect.element(changesTab()).toHaveTextContent("Changes3")
 
   await sessionTab("Fix the cart").getByRole("tab").click()
   await expect
@@ -492,7 +492,7 @@ test("Backspace on a change asks first, naming the file, then restores it", asyn
   await userEvent.keyboard("{Enter}")
   await expect.element(discardDialog()).not.toBeInTheDocument()
   await expect.element(row("README.md")).not.toBeInTheDocument()
-  await expect.element(changesTab()).toHaveTextContent("5")
+  await expect.element(changesTab()).toHaveTextContent("Changes5")
 })
 
 test("Discard all asks with what goes back and what is deleted, and discards only the changes it showed", async () => {
@@ -640,7 +640,7 @@ test("in a working folder of several repositories, a chip per repository with ch
     ],
   })
   await mount(server)
-  await expect.element(changesTab()).toHaveTextContent("4")
+  await expect.element(changesTab()).toHaveTextContent("Changes4")
   await expect.element(page.getByRole("button", { name: "api 2" })).toBeVisible()
   await expect.element(page.getByRole("button", { name: "web 2" })).toBeVisible()
   await expect.element(page.getByRole("button", { name: /^docs/ })).not.toBeInTheDocument()

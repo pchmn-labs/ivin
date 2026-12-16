@@ -154,6 +154,8 @@ export function ChangesOf({ session, onScreen }: { session: Session; onScreen: O
       label="View all changes"
       tooltip={viewAllHint}
       size="sm"
+      // Out of the tab order, like Discard all: the list's keys still act on its last focused row.
+      tabIndex={-1}
       onClick={() => void openView(session.id, "changes/all", {})}
     />
   )
