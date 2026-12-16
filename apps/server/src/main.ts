@@ -279,7 +279,7 @@ const startup = Effect.gen(function* () {
   // Fetching origin for every project is slow, so it starts once the window has had time to show.
   yield* Effect.forkScoped(
     Effect.flatMap(WorktreeCleanup, (cleanup) =>
-      cleanup.checkRegularly({ firstAfter: "1 minute", every: "30 minutes" }),
+      cleanup.checkRegularly({ firstAfter: "1 minute", every: "6 hours" }),
     ).pipe(
       Effect.provide(context),
       Effect.catchCause((cause) => Effect.logError("the worktree cleanup stopped", cause)),
