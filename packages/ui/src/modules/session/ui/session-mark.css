@@ -71,6 +71,7 @@
   animation: none;
 }
 
+/* Its name is listed in core/theme/sync-loops.ts. */
 @keyframes iv-background-pulse {
   from {
     opacity: 0.45;
