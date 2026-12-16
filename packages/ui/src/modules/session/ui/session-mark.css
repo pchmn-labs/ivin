@@ -229,17 +229,21 @@
 }
 
 .iv-session-mark[data-settled] .iv-session-mark__ring {
-  transition: opacity var(--iv-duration-press) var(--iv-ease-out);
+  /* Waits for the icon to shrink, or both changes read as one cut. */
+  transition:
+    opacity var(--iv-duration-base) var(--iv-ease-out) 80ms,
+    scale var(--iv-duration-base) var(--iv-ease-out) 80ms;
 
   @starting-style {
     opacity: 0;
+    scale: 0.9;
   }
 }
 
 /* Drawn at 16px and scaled, so the size change between statuses can be animated. */
 .iv-session-mark__project > *,
 .iv-session-mark__project > .iv-project-letter::before {
-  transition: scale var(--iv-duration-press) var(--iv-ease-out);
+  transition: scale 240ms var(--iv-ease-in-out);
 }
 
 .iv-session-mark:is([data-status="working"], [data-status="preparing_worktree"])
@@ -263,7 +267,18 @@
   }
 }
 
-.iv-session-mark[data-settled] :is(.iv-session-mark__overlay, .iv-session-mark__corner) {
+.iv-session-mark__corner {
+  transition:
+    opacity var(--iv-duration-press) var(--iv-ease-out),
+    scale var(--iv-duration-press) var(--iv-ease-out);
+}
+
+.iv-session-mark:not([data-status="idle"]) > .iv-session-mark__corner {
+  opacity: 0;
+  scale: 0.9;
+}
+
+.iv-session-mark[data-settled] .iv-session-mark__overlay {
   transition:
     opacity var(--iv-duration-press) var(--iv-ease-out),
     scale var(--iv-duration-press) var(--iv-ease-out);

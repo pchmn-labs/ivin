@@ -99,11 +99,10 @@ export function SessionMark({
       >
         {working && <span className="iv-session-mark__ring iv-spinner" aria-hidden="true" />}
         <SessionProject path={projectPath} />
-        {status === "idle" && (
-          <span className="iv-session-mark__corner" aria-hidden="true">
-            <HarnessMark mark={HARNESSES[harness].mark} />
-          </span>
-        )}
+        {/* Always mounted, so it fades out when a turn starts. */}
+        <span className="iv-session-mark__corner" aria-hidden="true">
+          <HarnessMark mark={HARNESSES[harness].mark} />
+        </span>
         {!working && status !== "idle" && (
           <span className="iv-session-mark__overlay" aria-hidden="true">
             {disc}
