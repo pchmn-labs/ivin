@@ -280,7 +280,10 @@ const startup = Effect.gen(function* () {
   yield* Effect.forkScoped(
     Effect.flatMap(WorktreeCleanup, (cleanup) =>
       cleanup.checkRegularly({ firstAfter: "1 minute", every: "30 minutes" }),
-    ).pipe(Effect.provide(context)),
+    ).pipe(
+      Effect.provide(context),
+      Effect.catchCause((cause) => Effect.logError("the worktree cleanup stopped", cause)),
+    ),
   )
   // Without the socket the window still works; only `ivin` commands fail.
   yield* serveOverSocket(socketPath as string, serverInfo).pipe(

@@ -40,6 +40,10 @@ test("the worktree of a stored session not in use is a session candidate, whenev
       session("/repo/.worktrees/feat-b", { inUse: true }),
     ]),
   ).toEqual([{ path: "/repo/.worktrees/feat-a", origin: "closedSession" }])
+  expect(removalCandidates("/repo", worktrees, [session("/elsewhere/feat-c")])).toEqual([
+    { path: "/repo/.worktrees/feat-a", origin: "sweep" },
+    { path: "/repo/.worktrees/feat-b", origin: "sweep" },
+  ])
 })
 
 test("a worktree on a detached HEAD is never a candidate", () => {

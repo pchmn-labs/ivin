@@ -45,6 +45,8 @@ export const removalCandidates = (
   for (const session of sessions) {
     const path = session.workingFolder
     if (!session.inWorktree || session.workingFolderDeleted) continue
+    // Long after its tab closed, a session's worktree outside `.worktrees/` may be the user's own.
+    if (!session.tabJustClosed && !isInside(path, `${projectPath}/.worktrees`)) continue
     if (removable.has(path)) candidates.set(path, { path, origin: "closedSession" })
   }
   for (const path of removable) {

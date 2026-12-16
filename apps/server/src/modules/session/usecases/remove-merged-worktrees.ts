@@ -52,17 +52,20 @@ const sessionUses = (
   deletedSessions: readonly Session[],
 ) =>
   Effect.gen(function* () {
-    const sessions = [
-      ...(yield* (yield* SessionStore).listByProject(projectPath)),
-      ...deletedSessions,
-    ]
-    const open = new Set(yield* (yield* SessionTabs).openSessionIds(projectPath))
+    // Another project's session, a workspace's one included, may work in this project's worktrees:
+    // it keeps them while in use, but is never judged here.
+    const sessions = [...(yield* (yield* SessionStore).listAll), ...deletedSessions]
+    const tabs = yield* SessionTabs
+    const open = new Set<string>()
+    for (const path of new Set(sessions.map((session) => session.projectPath)))
+      for (const id of yield* tabs.openSessionIds(path)) open.add(id)
     const runs = yield* SessionRuns
     const closed = new Set(closedSessionIds)
     return yield* Effect.forEach(sessions, (session) =>
       runs.isRunning(session.id).pipe(
         Effect.map((running) => ({
           ...session,
+          inWorktree: session.inWorktree && session.projectPath === projectPath,
           tabJustClosed: closed.has(session.id),
           inUse: running || open.has(session.id),
         })),
@@ -89,7 +92,7 @@ export const removeMergedWorktrees = (
     const deleted = new Set(deletedSessions.map((session) => session.id))
     yield* checkWorkingFolders(
       projectPath,
-      sessions.filter((session) => !deleted.has(session.id)),
+      sessions.filter((session) => session.projectPath === projectPath && !deleted.has(session.id)),
     )
   })
 
@@ -104,8 +107,16 @@ const removeMergedCheckoutWorktrees = (
   Effect.gen(function* () {
     const git = yield* Git
     // A folder that is no longer a git repository has nothing to remove.
-    if (!(yield* git.hasRemote(projectPath, "origin").pipe(Effect.orElseSucceed(() => false))))
-      return null
+    const hasOrigin = yield* git
+      .hasRemote(projectPath, "origin")
+      .pipe(
+        Effect.catch((error) =>
+          Effect.logDebug(`could not list the remotes of ${projectPath}`, error).pipe(
+            Effect.as(false),
+          ),
+        ),
+      )
+    if (!hasOrigin) return null
     yield* fetchOrigin(projectPath, scope)
     const target = yield* newWorktreeBase(projectPath)
     if (target === null) return null
@@ -145,7 +156,10 @@ const removeMergedWorkspaceWorktrees = (
 ) =>
   Effect.gen(function* () {
     const judged = (yield* uses).filter(
-      (s) => s.inWorktree && (scope.kind === "everySession" ? !s.inUse : s.tabJustClosed),
+      (s) =>
+        s.inWorktree &&
+        !s.workingFolderDeleted &&
+        (scope.kind === "everySession" ? !s.inUse : s.tabJustClosed),
     )
     const folders = new Set<string>()
     for (const session of judged) {
