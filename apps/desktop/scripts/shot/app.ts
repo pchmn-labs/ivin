@@ -126,12 +126,6 @@ export const askHowManyFiles = async (window: Page) => {
     .waitFor()
 }
 
-export const shootDark = async ({ window, shoot }: Shot, name: string) => {
-  await window.evaluate(() => document.documentElement.setAttribute("data-theme", "forest-dark"))
-  await shoot(name)
-  await window.evaluate(() => document.documentElement.removeAttribute("data-theme"))
-}
-
 export const closeTab = async (window: Page, title: string) => {
   const tab = window.getByTestId("tab").filter({ hasText: title }).first()
   await tab.hover()

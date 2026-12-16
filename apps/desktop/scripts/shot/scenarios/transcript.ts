@@ -12,10 +12,10 @@ import {
 const run = async (shot: Shot) => {
   const { window, shoot } = shot
   await openProject(shot)
-  await askHowManyFiles(window)
-  // The answer shows this picture.
+  // The answer shows this picture, an empty session standing for the empty order list.
   mkdirSync("/tmp/ivin-shot", { recursive: true })
   await window.screenshot({ path: "/tmp/ivin-shot/empty-orders.png" })
+  await askHowManyFiles(window)
   await sendMessage(
     window,
     "The order list crashes on an empty page (#49), can you fix it? https://github.com/acme/checkout-kit/pull/12 did it for their lists.",

@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process"
-import { mkdirSync, readdirSync, rmSync } from "node:fs"
-import { availableParallelism } from "node:os"
+import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs"
+import { availableParallelism, tmpdir } from "node:os"
 import { basename, join, relative } from "node:path"
+import type { ElectronApplication } from "@playwright/test"
 import { type Scenario, launch, outDir } from "./shot/app.ts"
 import { approvals } from "./shot/scenarios/approvals.ts"
 import { background } from "./shot/scenarios/background.ts"
@@ -68,8 +69,25 @@ for (const dir of [outDir, smallDir])
     if (chosen.some((scenario) => file.startsWith(`${scenario.name}-`))) rmSync(join(dir, file))
 
 // Each scenario launches its own app, so several run at once.
-const jobs =
-  Number(process.env["SHOT_JOBS"]) || Math.max(1, Math.min(4, availableParallelism() / 2))
+const asked = Math.floor(Number(process.env["SHOT_JOBS"]))
+const jobs = asked >= 1 ? asked : Math.max(1, Math.min(4, Math.floor(availableParallelism() / 2)))
+
+// The apps, repositories and their data of one run, removed once it ends.
+const runDir = mkdtempSync(join(tmpdir(), "ivin-shot-"))
+process.env["TMPDIR"] = runDir
+
+const close = async (app: ElectronApplication) => {
+  let timer: NodeJS.Timeout | undefined
+  const timedOut = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(true), 10_000)
+  })
+  const closed = app.close().then(
+    () => false,
+    () => true,
+  )
+  if (await Promise.race([closed, timedOut])) app.process().kill("SIGKILL")
+  clearTimeout(timer)
+}
 
 const written: string[] = []
 const failures: { name: string; error: unknown }[] = []
@@ -86,7 +104,7 @@ const play = async (scenario: Scenario) => {
       .catch(() => undefined)
     console.log(`✗ ${scenario.name}`)
   } finally {
-    await shot.app.close()
+    await close(shot.app)
   }
 }
 
@@ -117,4 +135,5 @@ for (const { name, error } of failures) {
   )
   console.error(error instanceof Error ? (error.stack ?? error.message) : error)
 }
+rmSync(runDir, { recursive: true, force: true })
 if (failures.length > 0) process.exit(1)
