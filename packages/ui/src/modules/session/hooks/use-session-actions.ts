@@ -97,19 +97,17 @@ export function useSessionActions(
       : [
           {
             label: `Copy ${HARNESSES[session.harness].providerName} session ID`,
-            icon: "copy",
             onSelect: () => void copy(providerSessionId),
           },
         ]
   return {
     items: [
-      { label: "Copy session ID", icon: "copy", onSelect: () => void copy(session.id) },
+      { label: "Copy session ID", onSelect: () => void copy(session.id) },
       ...copyProviderId,
       "separator",
-      { label: "Archive", icon: "archive", onSelect: () => void request("archive", session) },
+      { label: "Archive", onSelect: () => void request("archive", session) },
       {
         label: "Delete…",
-        icon: "trash",
         danger: true,
         onSelect: () => void request("delete", session),
       },
@@ -133,9 +131,9 @@ export function useAllSessionsActions(sessions: ReadonlyArray<Session>): {
     })
   return {
     items: [
-      { label: "Archive all", icon: "archive", onSelect: () => request("archiveAll") },
+      { label: "Archive all", onSelect: () => request("archiveAll") },
       "separator",
-      { label: "Delete all…", icon: "trash", danger: true, onSelect: () => request("deleteAll") },
+      { label: "Delete all…", danger: true, onSelect: () => request("deleteAll") },
     ],
   }
 }

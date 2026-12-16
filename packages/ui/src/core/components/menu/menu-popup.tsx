@@ -6,8 +6,7 @@ import { useOpenFromKeyboard, type OpenedBy } from "../lazy-popup/lazy-popup.tsx
 import type { CoreMenuAction, CoreMenuItem, CoreMenuProps } from "./menu.tsx"
 import "./menu.css"
 
-const leadingOf = (item: CoreMenuAction) =>
-  item.leading ?? (item.icon === undefined ? null : <Icon name={item.icon} size={14} />)
+const leadingOf = (item: CoreMenuAction) => item.leading ?? null
 
 function ItemContent({
   item,

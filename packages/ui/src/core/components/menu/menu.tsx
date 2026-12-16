@@ -13,7 +13,7 @@ import { LazyPopup } from "../lazy-popup/lazy-popup.tsx"
 export type { MenuProps }
 
 export type CoreMenuAction = Exclude<MenuItem, "separator" | { readonly heading: string }> & {
-  // In place of the icon.
+  // What the item names, such as a project's mark; never an icon for the action.
   readonly leading?: ReactNode
   readonly trailing?: ReactNode
   readonly "aria-label"?: string

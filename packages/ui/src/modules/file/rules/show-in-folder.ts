@@ -23,9 +23,9 @@ export const fileOpeningItems = (
     ? []
     : [
         ...(isSafeToOpenWithSystem(path)
-          ? [{ label: "Open with default app", icon: "external-link" as const, onSelect: open }]
+          ? [{ label: "Open with default app", onSelect: open }]
           : []),
-        { label: showInFolderLabel(platform), icon: "folder-open", onSelect: show },
+        { label: showInFolderLabel(platform), onSelect: show },
       ]
 
 export const trashName = (platform: string): string =>

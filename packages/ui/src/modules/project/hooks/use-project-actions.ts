@@ -19,7 +19,6 @@ export function useProjectActions(project: Project) {
     items: [
       {
         label: "Archived sessions",
-        icon: "archive" as const,
         ...(archivedKey !== null && { hint: archivedKey }),
         // The command also opens a closed sidebar, where the list shows.
         onSelect: () => runCommand(registry, "session.showArchived"),
@@ -28,7 +27,6 @@ export function useProjectActions(project: Project) {
       "separator" as const,
       {
         label: `Close ${project.name}`,
-        icon: "x" as const,
         onSelect: () => requestClose(project),
       },
     ],

@@ -62,7 +62,7 @@ export function ProjectSelect({
             }
           }),
           "separator" as const,
-          { label: "Open folder…", icon: "plus" as const, onSelect: openFolder },
+          { label: "Open folder…", onSelect: openFolder },
           ...(actions ? projectActions.items : []),
         ]}
       />
