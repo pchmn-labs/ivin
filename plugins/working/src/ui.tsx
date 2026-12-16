@@ -22,7 +22,7 @@ import {
   type ActionFailure,
   type Session,
 } from "@ivin/plugin-api/ui"
-import { elapsed } from "./rules/elapsed.ts"
+import { workingFor } from "./rules/working-for.ts"
 import { workingSessions } from "./rules/working-sessions.ts"
 
 // Lines continued with a backslash are one shell line; past that, only the first line shows.
@@ -37,42 +37,31 @@ const backgroundLine = (tasks: Session["backgroundTasks"]) =>
 function Detail({
   harness,
   project,
-  question,
-  background,
+  text,
+  testId,
+  mono = false,
 }: {
   harness: Session["harness"]
   project: string
-  question?: string
-  background?: string
+  text: string
+  testId?: string
+  mono?: boolean
 }) {
   return (
     <Stack as="span" direction="row" gap={1} align="center">
       <Text visuallyHidden>{project}</Text>
       <HarnessMark harness={harness} size={12} />
-      {question === undefined ? null : (
-        <>
-          <Text size="xs" tone="faint">
-            ·
-          </Text>
-          <Stack as="span" grow>
-            <Text size="xs" tone="muted" truncate data-testid="working-question">
-              {question}
-            </Text>
-          </Stack>
-        </>
-      )}
-      {background === undefined ? null : (
-        <>
-          <Text size="xs" tone="faint">
-            ·
-          </Text>
-          <Stack as="span" grow>
-            <Text size="xs" tone="muted" truncate data-testid="working-background">
-              {background}
-            </Text>
-          </Stack>
-        </>
-      )}
+      <Stack as="span" grow>
+        <Text
+          size="xs"
+          tone="muted"
+          mono={mono}
+          truncate
+          {...(testId !== undefined && { "data-testid": testId })}
+        >
+          {text}
+        </Text>
+      </Stack>
     </Stack>
   )
 }
@@ -111,27 +100,30 @@ function WaitingRow({ session, project }: { session: Session; project: string })
           />
         }
         title={session.title}
-        {...(command === undefined
-          ? {
-              subtitle: (
-                <Detail
-                  harness={session.harness}
-                  project={project}
-                  {...(question !== undefined && { question })}
-                />
-              ),
-            }
-          : { tooltip: { text: command, label: "Approval needed", mono: true } })}
+        subtitle={
+          command === undefined ? (
+            <Detail
+              harness={session.harness}
+              project={project}
+              text={question ?? "Needs you"}
+              {...(question !== undefined && { testId: "working-question" })}
+            />
+          ) : (
+            <Detail
+              harness={session.harness}
+              project={project}
+              text={commandLine(command)}
+              testId="working-command"
+              mono
+            />
+          )
+        }
         {...(command !== undefined && {
+          tooltip: { text: command, label: "Approval needed", mono: true },
           below: (
             <Stack direction="column" gap={2} grow>
-              <Text size="xs" code truncate data-testid="working-command">
-                {commandLine(command)}
-              </Text>
               <Stack direction="row" gap={1} align="center">
-                <Stack as="span" grow>
-                  <Detail harness={session.harness} project={project} />
-                </Stack>
+                <Stack as="span" grow />
                 <Button
                   size="sm"
                   variant="secondary"
@@ -183,15 +175,21 @@ function RunningRow({ session, project, now }: { session: Session; project: stri
         }
         title={session.title}
         subtitle={
-          <Detail
-            harness={session.harness}
-            project={project}
-            {...(session.status === "in_background" && {
-              background: backgroundLine(session.backgroundTasks) ?? "In background",
-            })}
-          />
+          session.status === "in_background" ? (
+            <Detail
+              harness={session.harness}
+              project={project}
+              text={backgroundLine(session.backgroundTasks) ?? "In background"}
+              testId="working-background"
+            />
+          ) : (
+            <Detail
+              harness={session.harness}
+              project={project}
+              text={workingFor(session.statusChangedAt.epochMilliseconds, now)}
+            />
+          )
         }
-        meta={elapsed(session.statusChangedAt.epochMilliseconds, now)}
       />
     </Stack>
   )
