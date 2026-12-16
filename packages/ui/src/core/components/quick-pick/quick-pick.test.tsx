@@ -3,7 +3,7 @@ import { expect, test, vi } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import type { QuickPickItem } from "@ivin/plugin-api/ui"
-import { QuickPick } from "./quick-pick.tsx"
+import { QuickPick, type CoreQuickPickItem } from "./quick-pick.tsx"
 
 const items: ReadonlyArray<QuickPickItem> = [
   { id: "src/config.ts", label: "config.ts", detail: "src", match: [0, 1] },
@@ -81,4 +81,47 @@ test("a message takes the list's place", async () => {
   await render(<Harness onPick={() => undefined} message="No file matches “zz”." />)
   await expect.element(page.getByText("No file matches “zz”.")).toBeVisible()
   await expect.element(page.getByRole("listbox")).not.toBeInTheDocument()
+})
+
+function Controlled({
+  items,
+  query,
+  onPick,
+}: {
+  items: ReadonlyArray<CoreQuickPickItem>
+  query: string
+  onPick: (id: string) => void
+}) {
+  return (
+    <QuickPick
+      open
+      onOpenChange={() => undefined}
+      label="Go to file"
+      placeholder="Go to a file"
+      query={query}
+      onQueryChange={() => undefined}
+      items={items}
+      onPick={onPick}
+    />
+  )
+}
+
+test("items that arrive for a new query highlight the new best match, not the old row", async () => {
+  const oldItems = [
+    { id: "old-first", label: "old first" },
+    { id: "old-second", label: "old second" },
+  ]
+  const newItems = [
+    { id: "new-first", label: "new first" },
+    { id: "old-first", label: "old first" },
+  ]
+  const screen = await render(<Controlled items={oldItems} query="" onPick={() => undefined} />)
+  await expect.element(field()).toHaveFocus()
+  await userEvent.keyboard("{ArrowDown}")
+  await expect.element(option("old second")).toHaveAttribute("aria-selected", "true")
+
+  await screen.rerender(<Controlled items={oldItems} query="x" onPick={() => undefined} />)
+  await screen.rerender(<Controlled items={newItems} query="x" onPick={() => undefined} />)
+  await expect.element(option("new first")).toHaveAttribute("aria-selected", "true")
+  await expect.element(option("old first")).toHaveAttribute("aria-selected", "false")
 })

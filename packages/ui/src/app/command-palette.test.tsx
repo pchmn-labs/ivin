@@ -12,6 +12,7 @@ import { App } from "./app.tsx"
 import { fileView, folder, seedSubViews } from "./test-app.tsx"
 
 const project = "/dev/shop"
+const other = "/dev/other"
 const mod = navigator.platform.includes("Mac") ? "Meta" : "Control"
 
 const ran: Array<string> = []
@@ -28,10 +29,7 @@ const demo = {
   }),
 }
 
-const makeServer = () => {
-  const server = makeFakeServer({
-    project: { path: project, name: "shop", lastOpenedAt: DateTime.makeUnsafe(0) },
-  })
+const seedShopSessions = (server: FakeServer) => {
   for (const [id, title, at, archived] of [
     ["s1", "Checkout flow", 1000, false],
     ["s2", "Fix the cart", 3000, false],
@@ -56,6 +54,29 @@ const makeServer = () => {
   return server
 }
 
+const makeServer = () =>
+  seedShopSessions(
+    makeFakeServer({
+      project: { path: project, name: "shop", lastOpenedAt: DateTime.makeUnsafe(0) },
+    }),
+  )
+
+const addOtherProject = (server: FakeServer) => {
+  server.sessions.set(
+    "o1",
+    makeTestSession({
+      id: "o1",
+      title: "Other work",
+      projectPath: other,
+      workingFolder: other,
+      lastActivityAt: DateTime.makeUnsafe(5000),
+    }),
+  )
+  server.openProject(other)
+  server.openProject(project)
+  return server
+}
+
 const mount = async (server: FakeServer) => {
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
@@ -67,23 +88,30 @@ const mount = async (server: FakeServer) => {
 }
 
 const composer = () => page.getByRole("textbox", { name: "Message" })
-const palette = () => page.getByRole("combobox", { name: "Command palette" })
-const goTo = () => page.getByRole("combobox", { name: "Go to session" })
+const field = () => page.getByRole("combobox", { name: "Search sessions and commands" })
 const option = (name: string | RegExp) => page.getByRole("option", { name })
 const options = () =>
   [...document.querySelectorAll('[role="option"]')].map((row) => row.textContent ?? "")
 const captions = () =>
   [...document.querySelectorAll(".iv-quick-pick__caption")].map((row) => row.textContent ?? "")
+const chips = () =>
+  [...document.querySelectorAll(".iv-command-palette__chip")].map((chip) => chip.textContent ?? "")
 const pickTyped = async (text: string, row: RegExp) => {
   await userEvent.keyboard(text)
   await expect.element(option(row)).toHaveAttribute("aria-selected", "true")
   await userEvent.keyboard("{Enter}")
 }
-const placeholder = (text: string) => expect.element(palette()).toHaveAttribute("placeholder", text)
+const placeholder = (text: string) => expect.element(field()).toHaveAttribute("placeholder", text)
 const openPalette = async () => {
   await userEvent.keyboard(`{${mod}>}{Shift>}p{/Shift}{/${mod}}`)
-  await expect.element(palette()).toHaveFocus()
+  await expect.element(field()).toHaveFocus()
 }
+const openSessions = async () => {
+  await userEvent.keyboard(`{${mod}>}k{/${mod}}`)
+  await expect.element(field()).toHaveFocus()
+}
+const rowTitles = () =>
+  options().map((row) => row.replace(/^Idle/, "").replace(/(now|\d+ (min|h|d))$/, ""))
 
 beforeEach(async () => {
   ran.length = 0
@@ -98,7 +126,7 @@ test("from the composer, the palette lists the Composer group first and Escape g
 
   expect(captions()[0]).toBe("Composerwhere the focus was")
   await userEvent.keyboard("{Escape}")
-  await expect.element(palette()).not.toBeInTheDocument()
+  await expect.element(field()).not.toBeInTheDocument()
   await expect.element(composer()).toHaveFocus()
 })
 
@@ -124,7 +152,7 @@ test("the palette lists only the commands that can run and are not hidden; a plu
     .toBeVisible()
   expect(options().some((row) => row.includes("Hidden demo"))).toBe(false)
   expect(options().some((row) => row.includes("Unhandled demo"))).toBe(false)
-  await palette().fill("tree")
+  await field().fill("tree")
   await expect.element(page.getByText("No command matches “tree”.")).toBeVisible()
   await expect.poll(() => options().some((row) => /tree/i.test(row))).toBe(false)
 })
@@ -135,7 +163,7 @@ test("a command runs from the palette, then shows under Recently used and in its
   await openPalette()
   await pickTyped("shown demo", /Shown demo/)
 
-  await expect.element(palette()).not.toBeInTheDocument()
+  await expect.element(field()).not.toBeInTheDocument()
   expect(ran).toEqual(["shown"])
   await expect.element(composer()).toHaveFocus()
   await openPalette()
@@ -156,7 +184,7 @@ test("Choose the model lists its choices with the current one checked; Escape go
   await expect.element(option(/Sonnet 5\.5/).getByRole("img", { name: "Current" })).toBeVisible()
   await userEvent.keyboard("{Escape}")
   await expect.element(option(/Choose the model/)).toHaveAttribute("aria-selected", "true")
-  await expect.element(palette()).toHaveValue("")
+  await expect.element(field()).toHaveValue("")
   await userEvent.keyboard("{Enter}")
   await placeholder("Pick a model")
   await pickTyped("opus 5", /Opus 5\.5/)
@@ -169,7 +197,7 @@ test("Choose the model lists its choices with the current one checked; Escape go
   await userEvent.keyboard("{Escape}")
   await placeholder("Run a command")
   await userEvent.keyboard("{Escape}")
-  await expect.element(palette()).not.toBeInTheDocument()
+  await expect.element(field()).not.toBeInTheDocument()
 })
 
 test("a command bound to the editor runs on the view that had the focus, which gets it back", async () => {
@@ -186,14 +214,180 @@ test("a command bound to the editor runs on the view that had the focus, which g
   await expect.element(code).toHaveFocus()
 })
 
+test("⇧⌘P opens on Commands, and Backspace widens it to sessions and commands", async () => {
+  await mount(makeServer())
+  await composer().click()
+  await openPalette()
+
+  expect(chips()).toEqual(["Commands"])
+  await placeholder("Run a command")
+  expect(options().some((row) => row.includes("Open settings"))).toBe(true)
+  expect(options().some((row) => row.includes("Open the command palette"))).toBe(false)
+
+  await userEvent.keyboard("{Backspace}")
+  expect(chips()).toEqual([])
+  expect(captions()[0]).toBe("Recent sessions")
+  expect(options()[0]).toContain("Checkout flow")
+})
+
+test("⌘K opens with Sessions and the selected project, and Backspace widens it one chip at a time", async () => {
+  await mount(addOtherProject(makeServer()))
+  await composer().click()
+  await openSessions()
+
+  expect(chips()).toEqual(["Sessions", "shop"])
+  await placeholder("Go to a session")
+  await expect.poll(rowTitles).toEqual(["Fix the cart", "Write the docs", "Checkout flow"])
+
+  await userEvent.keyboard("{Backspace}")
+  expect(chips()).toEqual(["Sessions"])
+  await expect
+    .poll(rowTitles)
+    .toEqual(["Other work", "Fix the cart", "Write the docs", "Checkout flow"])
+
+  await userEvent.keyboard("{Backspace}")
+  expect(chips()).toEqual([])
+  await placeholder("Search sessions and commands")
+  expect(captions()[0]).toBe("Recent sessions")
+  expect(options()[0]).toContain("Checkout flow")
+  expect(options().some((row) => row.includes("Open settings"))).toBe(true)
+})
+
+test("picking a session of another project selects that project and opens its tab", async () => {
+  await mount(addOtherProject(makeServer()))
+  await composer().click()
+  await openSessions()
+  await userEvent.keyboard("{Backspace}")
+  await expect.element(option(/Other work/)).toBeVisible()
+  await pickTyped("other", /Other work/)
+
+  await expect.element(field()).not.toBeInTheDocument()
+  await expect.element(page.getByTestId("project-name")).toHaveTextContent("other")
+  await expect
+    .element(
+      page.getByRole("tablist", { name: "Open tabs" }).getByRole("tab", { name: /Other work/ }),
+    )
+    .toHaveAttribute("aria-selected", "true")
+})
+
+test("typing > first sets Commands and strips it from the query", async () => {
+  await mount(makeServer())
+  await composer().click()
+  await openSessions()
+  expect(chips()).toEqual(["Sessions", "shop"])
+
+  await userEvent.keyboard(">")
+  expect(chips()).toEqual(["Commands"])
+  await placeholder("Run a command")
+  await expect.element(field()).toHaveValue("")
+  await userEvent.keyboard("open settings")
+  await expect.element(option(/Open settings/)).toHaveAttribute("aria-selected", "true")
+})
+
+test("a query with no chip groups sessions first, then commands, each with its best few matches", async () => {
+  const server = makeServer()
+  for (let index = 0; index < 7; index++)
+    server.sessions.set(
+      `n${index}`,
+      makeTestSession({
+        id: `n${index}`,
+        title: `Session note ${index}`,
+        projectPath: project,
+        workingFolder: project,
+        lastActivityAt: DateTime.makeUnsafe(6000 + index),
+      }),
+    )
+  await mount(server)
+  await composer().click()
+  await openSessions()
+  await userEvent.keyboard("{Backspace}{Backspace}")
+  await userEvent.keyboard("session")
+
+  const sessionGroup = page.getByRole("group", { name: "Sessions" })
+  const commandGroup = page.getByRole("group", { name: "Commands" })
+  await expect.element(sessionGroup.getByRole("option")).toHaveLength(5)
+  await expect.poll(() => commandGroup.getByRole("option").elements().length).toBeGreaterThan(0)
+  expect(commandGroup.getByRole("option").elements().length).toBeLessThanOrEqual(5)
+  expect(
+    sessionGroup
+      .getByRole("option")
+      .elements()
+      .some((row) => row.querySelector("mark")),
+  ).toBe(true)
+})
+
+test("a project whose sessions failed shows its error with Retry while the rest stay searchable", async () => {
+  const server = addOtherProject(makeServer())
+  server.failSessionsOf(other)
+  await mount(server)
+  await composer().click()
+  await openSessions()
+  await userEvent.keyboard("{Backspace}")
+
+  await expect
+    .element(page.getByRole("alert").getByText(/The sessions of other could not be listed\./))
+    .toBeVisible()
+  await expect.poll(rowTitles).toEqual(["Fix the cart", "Write the docs", "Checkout flow"])
+  await pickTyped("cart", /Fix the cart/)
+  await expect.element(field()).not.toBeInTheDocument()
+
+  await openSessions()
+  await userEvent.keyboard("{Backspace}")
+  await expect.element(page.getByRole("alert")).toBeVisible()
+  server.recoverSessionsOf(other)
+  await page.getByRole("button", { name: "Retry" }).click()
+  await expect.element(field()).toHaveFocus()
+  await expect.element(option(/Other work/)).toBeVisible()
+})
+
+test("the foot switches between Open and Run, and Runs on shows while a command is highlighted", async () => {
+  await mount(makeServer())
+  await composer().click()
+  await openSessions()
+  await userEvent.keyboard("{Backspace}{Backspace}")
+  await expect.element(option(/Checkout flow/)).toHaveAttribute("aria-selected", "true")
+  await expect.element(page.getByText("Open", { exact: true })).toBeVisible()
+  expect(page.getByText(/Runs on/).query()).toBeNull()
+
+  await userEvent.keyboard("{ArrowDown}")
+  await expect.element(page.getByText("Run", { exact: true })).toBeVisible()
+  await expect.element(page.getByText(/Runs on/)).toBeVisible()
+  expect(document.querySelector(".iv-command-palette__session")?.textContent).toBe("Checkout flow")
+
+  await userEvent.keyboard("{ArrowUp}")
+  await expect.element(page.getByText("Open", { exact: true })).toBeVisible()
+  expect(page.getByText(/Runs on/).query()).toBeNull()
+})
+
+test("picking Go to session from the palette switches it to the project's sessions without closing", async () => {
+  await mount(makeServer())
+  await composer().click()
+  await openPalette()
+  await pickTyped("go to session", /Go to session/)
+
+  await expect.element(field()).toHaveFocus()
+  expect(chips()).toEqual(["Sessions", "shop"])
+  await expect.poll(rowTitles).toEqual(["Fix the cart", "Write the docs", "Checkout flow"])
+})
+
+test("a session update keeps the highlighted row", async () => {
+  const server = makeServer()
+  await mount(server)
+  await composer().click()
+  await openSessions()
+  await userEvent.keyboard("{ArrowDown}")
+  await expect.element(option(/Write the docs/)).toHaveAttribute("aria-selected", "true")
+
+  server.setStatus("s2", "working")
+  await expect.element(option(/Write the docs/)).toHaveAttribute("aria-selected", "true")
+})
+
 test("mod+k lists the project's sessions that are not archived, most recently active first, and opens the one picked", async () => {
   await mount(makeServer())
   await composer().click()
-  await userEvent.keyboard(`{${mod}>}k{/${mod}}`)
-  await expect.element(goTo()).toHaveFocus()
+  await openSessions()
 
-  const titles = () => options().map((row) => row.replace(/^Idle/, ""))
-  await expect.poll(titles).toEqual(["Fix the cart", "Write the docs", "Checkout flow"])
+  await expect.poll(rowTitles).toEqual(["Fix the cart", "Write the docs", "Checkout flow"])
   await pickTyped("docs", /Write the docs/)
   await expect
     .element(
@@ -202,14 +396,92 @@ test("mod+k lists the project's sessions that are not archived, most recently ac
     .toHaveAttribute("aria-selected", "true")
 })
 
-test("Escape closes Go to session and gives the focus back", async () => {
+test("a project whose sessions failed shows its error alone, without an empty-list message", async () => {
+  const server = makeFakeServer({
+    project: { path: project, name: "shop", lastOpenedAt: DateTime.makeUnsafe(0) },
+  })
+  server.failSessionsOf(project)
+  await render(
+    <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
+      <App plugins={[...builtinPlugins, demo]} />
+    </RegistryProvider>,
+  )
+  await expect.element(page.getByTestId("project-name")).toHaveTextContent("shop")
+  await openSessions()
+  await expect
+    .element(page.getByRole("alert").getByText(/The sessions of shop could not be listed\./))
+    .toBeVisible()
+  expect(page.getByText("No session in this project yet.").query()).toBeNull()
+  await userEvent.keyboard("zz")
+  expect(page.getByText(/No session matches/).query()).toBeNull()
+})
+
+test("sessions still listing shows while a project's list has not answered", async () => {
+  const server = makeFakeServer({
+    project: { path: other, name: "other", lastOpenedAt: DateTime.makeUnsafe(0) },
+  })
+  server.openProject(project)
+  seedShopSessions(server)
+  const held = server.holdNextCall("session.list")
+  await mount(server)
+  await composer().click()
+  await openSessions()
+  await userEvent.keyboard("{Backspace}")
+
+  await expect.element(page.getByText("Listing sessions…")).toBeVisible()
+  await expect.element(option(/Fix the cart/)).toBeVisible()
+  held.release()
+  await expect.poll(() => page.getByText("Listing sessions…").query()).toBeNull()
+})
+
+test("hundreds of sessions list and search, including a long title", async () => {
+  const server = makeServer()
+  const longTitle =
+    "A session whose title is long enough to run past the row on narrow windows and keep going"
+  for (let index = 0; index < 200; index++)
+    server.sessions.set(
+      `s-${index}`,
+      makeTestSession({
+        id: `s-${index}`,
+        title: `Session ${index}`,
+        projectPath: project,
+        workingFolder: project,
+        lastActivityAt: DateTime.makeUnsafe(10_000 + index),
+      }),
+    )
+  server.sessions.set(
+    "long",
+    makeTestSession({
+      id: "long",
+      title: longTitle,
+      projectPath: project,
+      workingFolder: project,
+      lastActivityAt: DateTime.makeUnsafe(20_000),
+    }),
+  )
+  await mount(server)
+  await composer().click()
+  await openSessions()
+
+  await expect.poll(() => options().length).toBe(204)
+  await expect.element(option(new RegExp(longTitle)).first()).toBeVisible()
+  await pickTyped("long enough", new RegExp(longTitle))
+  await expect
+    .element(
+      page
+        .getByRole("tablist", { name: "Open tabs" })
+        .getByRole("tab", { name: new RegExp(longTitle) }),
+    )
+    .toHaveAttribute("aria-selected", "true")
+})
+
+test("Escape closes the palette and gives the focus back", async () => {
   await mount(makeServer())
   await composer().click()
-  await userEvent.keyboard(`{${mod}>}k{/${mod}}`)
-  await expect.element(goTo()).toHaveFocus()
+  await openSessions()
   await userEvent.keyboard("zz")
   await expect.element(page.getByText("No session matches “zz”.")).toBeVisible()
   await userEvent.keyboard("{Escape}")
-  await expect.element(goTo()).not.toBeInTheDocument()
+  await expect.element(field()).not.toBeInTheDocument()
   await expect.element(composer()).toHaveFocus()
 })

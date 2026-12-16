@@ -11,6 +11,8 @@ const newestActivityFirst = (a: Session, b: Session) =>
 export const sessionsOf = strongFamily((projectPath: string) => {
   // Being archived: a change published while the agent stops must not list it again.
   const archiving = Atom.make<ReadonlyArray<string>>([]).pipe(Atom.keepAlive)
+  // The watch feed never completes, and an empty project emits no chunk, so the list reply also marks it loaded.
+  const loaded = Atom.make(false).pipe(Atom.keepAlive)
   const list = makeEntityList({
     id: (session: Session) => session.id,
     compare: newestActivityFirst,
@@ -19,10 +21,12 @@ export const sessionsOf = strongFamily((projectPath: string) => {
       run: (writer) =>
         Effect.gen(function* () {
           const client = yield* ServerClient
-          yield* client["session.watch"]({ projectPath }).pipe(
+          yield* Atom.set(loaded, false)
+          const watch = client["session.watch"]({ projectPath }).pipe(
             // A chunk at a time: one write per session would re-sort the whole list for each.
             Stream.runForEachArray((changes) =>
               Effect.gen(function* () {
+                yield* Atom.set(loaded, true)
                 const ids = yield* Atom.get(archiving)
                 let changed: Array<Session> = []
                 for (const change of changes) {
@@ -38,8 +42,21 @@ export const sessionsOf = strongFamily((projectPath: string) => {
               }),
             ),
           )
+          // An empty project emits no watch chunk; its first list reply both marks it loaded and seeds it.
+          const seed = client["session.list"]({ projectPath }).pipe(
+            Effect.flatMap((sessions) =>
+              writer
+                .upsert(
+                  sessions.filter((session) => session.archivedAt === null),
+                  { keepExisting: true },
+                )
+                .pipe(Effect.andThen(Atom.set(loaded, true))),
+            ),
+            Effect.catch(() => Effect.void),
+          )
+          yield* Effect.all([watch, seed], { concurrency: "unbounded" })
         }),
     },
   })
-  return { ...list, archiving }
+  return { ...list, archiving, loaded }
 })

@@ -229,6 +229,9 @@ export interface FakeServer {
   // Makes every call of this RPC die, until `recoverCalls`: a feed that rebuilds fails again.
   readonly failCalls: (rpc: string) => void
   readonly recoverCalls: (rpc: string) => void
+  // Makes listing the sessions of this project fail, until `recoverSessionsOf`.
+  readonly failSessionsOf: (projectPath: string) => void
+  readonly recoverSessionsOf: (projectPath: string) => void
   readonly callsOf: (rpc: string) => number
   // Makes the next call of this RPC wait until `release` is called, or die as `failNextCall`.
   readonly holdNextCall: (rpc: string) => {
@@ -664,6 +667,7 @@ export const makeFakeServer = (
   })
   const failing = new Set<string>()
   const failingUntilRecovered = new Set<string>()
+  const failingSessionsFor = new Set<string>()
   const untrustedProjects = new Set<string>()
   const workspaceFolders = new Map<string, ReadonlyArray<string>>()
   const holding = new Map<string, Promise<boolean>>()
@@ -2474,8 +2478,14 @@ export const makeFakeServer = (
       rpc,
       (...args: Array<unknown>) => {
         calls.set(rpc, (calls.get(rpc) ?? 0) + 1)
+        const projectPath =
+          rpc === "session.watch" || rpc === "session.list"
+            ? (args[0] as { readonly projectPath?: string } | undefined)?.projectPath
+            : undefined
         const run = () =>
-          failing.delete(rpc) || failingUntilRecovered.has(rpc)
+          failing.delete(rpc) ||
+          failingUntilRecovered.has(rpc) ||
+          (projectPath !== undefined && failingSessionsFor.has(projectPath))
             ? /\.watch|searchText/.test(rpc)
               ? Stream.die(new Error(`${rpc} failed`))
               : Effect.die(new Error(`${rpc} failed`))
@@ -2614,6 +2624,8 @@ export const makeFakeServer = (
     failNextCall: (rpc) => void failing.add(rpc),
     failCalls: (rpc) => void failingUntilRecovered.add(rpc),
     recoverCalls: (rpc) => void failingUntilRecovered.delete(rpc),
+    failSessionsOf: (projectPath) => void failingSessionsFor.add(projectPath),
+    recoverSessionsOf: (projectPath) => void failingSessionsFor.delete(projectPath),
     untrustedProjects,
     workspaceFolders,
     callsOf: (rpc) => calls.get(rpc) ?? 0,
