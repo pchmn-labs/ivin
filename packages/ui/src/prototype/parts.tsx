@@ -2,7 +2,13 @@ import { Button } from "../core/components/button/button.tsx"
 import { Dialog } from "../core/components/dialog/dialog.tsx"
 import { Icon } from "../core/components/icon/icon.tsx"
 import { StatusTile } from "../core/components/status-tile/status-tile.tsx"
-import type { IconName, Tone } from "@ivin/plugin-api/ui"
+import { PreviewCard } from "@base-ui/react/preview-card"
+import type { IconName, ReferenceCard, Tone } from "@ivin/plugin-api/ui"
+import { DateTime } from "effect"
+import type { ReactNode } from "react"
+import { ReferenceCardPopup } from "../core/components/reference-chip/reference-card-popup.tsx"
+import { ReferenceSummary } from "../core/components/reference-chip/reference-summary.tsx"
+import "../core/components/reference-chip/reference-chip.css"
 import { lossOf, plural, type PullState, type Worktree } from "./model.ts"
 
 const PULL_LOOK: Record<PullState, { icon: IconName; tone: Tone; label: string }> = {
@@ -40,7 +46,110 @@ export function IssueLabel({ issue }: { issue: NonNullable<Worktree["issue"]> })
   )
 }
 
-export const nameOf = (w: Worktree) => w.branch ?? `${w.folder} (detached)`
+const ago = (hours: number) => DateTime.makeUnsafe(Date.now() - hours * 3_600_000)
+
+const pullCard = (pull: NonNullable<Worktree["pull"]>): ReferenceCard => ({
+  source: `pchmn-labs/ivin · #${pull.number}`,
+  state: PULL_LOOK[pull.state].label,
+  title: pull.title,
+  ...(pull.excerpt !== undefined && { excerpt: pull.excerpt }),
+  author: pull.author,
+  updatedAt: ago(pull.hoursAgo),
+})
+
+const issueLook = (issue: NonNullable<Worktree["issue"]>) =>
+  issue.open
+    ? { icon: "issue-open" as const, tone: "hue-0" as const, label: "Open" }
+    : { icon: "circle-check" as const, tone: "hue-3" as const, label: "Closed" }
+
+// The card the GitHub plugin shows on a reference chip, opened after a hover on `children`.
+function Hover({
+  href,
+  card,
+  icon,
+  tone,
+  children,
+}: {
+  href: string
+  card: ReferenceCard
+  icon: IconName
+  tone: Tone
+  children: ReactNode
+}) {
+  return (
+    <PreviewCard.Root>
+      <PreviewCard.Trigger
+        delay={300}
+        closeDelay={150}
+        href={href}
+        className="proto-hover"
+        onClick={(event) => event.preventDefault()}
+      >
+        {children}
+      </PreviewCard.Trigger>
+      <ReferenceCardPopup card={card} icon={icon} tone={tone} />
+    </PreviewCard.Root>
+  )
+}
+
+export function PullHover({
+  pull,
+  children,
+}: {
+  pull: NonNullable<Worktree["pull"]>
+  children: ReactNode
+}) {
+  const look = PULL_LOOK[pull.state]
+  return (
+    <Hover
+      href={`https://github.com/pchmn-labs/ivin/pull/${pull.number}`}
+      card={pullCard(pull)}
+      icon={look.icon}
+      tone={look.tone}
+    >
+      {children}
+    </Hover>
+  )
+}
+
+export function IssueHover({
+  issue,
+  children,
+}: {
+  issue: NonNullable<Worktree["issue"]>
+  children: ReactNode
+}) {
+  const look = issueLook(issue)
+  return (
+    <Hover
+      href={`https://github.com/pchmn-labs/ivin/issues/${issue.number}`}
+      card={{ source: `pchmn-labs/ivin · #${issue.number}`, state: look.label, title: issue.title }}
+      icon={look.icon}
+      tone={look.tone}
+    >
+      {children}
+    </Hover>
+  )
+}
+
+export function PullSummary({ pull }: { pull: NonNullable<Worktree["pull"]> }) {
+  const look = PULL_LOOK[pull.state]
+  return <ReferenceSummary icon={look.icon} tone={look.tone} card={pullCard(pull)} compact />
+}
+
+export function IssueSummary({ issue }: { issue: NonNullable<Worktree["issue"]> }) {
+  const look = issueLook(issue)
+  return (
+    <ReferenceSummary
+      icon={look.icon}
+      tone={look.tone}
+      card={{ source: `pchmn-labs/ivin · #${issue.number}`, state: look.label, title: issue.title }}
+      compact
+    />
+  )
+}
+
+export const nameOf =(w: Worktree) => w.branch ?? `${w.folder} (detached)`
 
 // Deleting asks first only when something is lost.
 export function ConfirmDelete({

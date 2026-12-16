@@ -17,8 +17,15 @@ export interface Worktree {
   readonly ahead: number
   // Commits that no other branch holds, local or on origin.
   readonly unpushed: number
-  readonly pull: { readonly number: number; readonly state: PullState } | null
-  readonly issue: { readonly number: number; readonly open: boolean } | null
+  readonly pull: {
+    readonly number: number
+    readonly state: PullState
+    readonly title: string
+    readonly author: string
+    readonly excerpt?: string
+    readonly hoursAgo: number
+  } | null
+  readonly issue: { readonly number: number; readonly open: boolean; readonly title: string } | null
   readonly terminal: boolean
   readonly activity: string
 }
@@ -35,7 +42,7 @@ export const WORKTREES: readonly Worktree[] = [
     ahead: 2,
     unpushed: 2,
     pull: null,
-    issue: { number: 730, open: true },
+    issue: { number: 730, open: true, title: "Remove clean, merged worktrees in the background after ivin starts and at regular intervals" },
     terminal: false,
     activity: "now",
   },
@@ -47,7 +54,7 @@ export const WORKTREES: readonly Worktree[] = [
     uncommitted: 0,
     ahead: 1,
     unpushed: 0,
-    pull: { number: 731, state: "open" },
+    pull: { number: 731, state: "open", title: "fix(sessions): write the sessions a project already has to its list a chunk at a time", author: "pchmn", excerpt: "Opening a project with 2,000 sessions froze the sidebar for 4 s: the list is now written 200 rows at a time.", hoursAgo: 0.2 },
     issue: null,
     terminal: false,
     activity: "12 min",
@@ -60,7 +67,7 @@ export const WORKTREES: readonly Worktree[] = [
     uncommitted: 0,
     ahead: 2,
     unpushed: 0,
-    pull: { number: 726, state: "merged" },
+    pull: { number: 726, state: "merged", title: "perf(build): minify the Node bundles and cache their compilation across launches", author: "pchmn", hoursAgo: 3 },
     issue: null,
     terminal: false,
     activity: "3 h",
@@ -73,8 +80,8 @@ export const WORKTREES: readonly Worktree[] = [
     uncommitted: 0,
     ahead: 8,
     unpushed: 0,
-    pull: { number: 626, state: "merged" },
-    issue: { number: 622, open: false },
+    pull: { number: 626, state: "merged", title: "feat(transcript): pin a message or a part of one in a session's transcript", author: "pchmn", excerpt: "A pinned part stays in a strip above the transcript; Unpin from its menu or the strip.", hoursAgo: 190 },
+    issue: { number: 622, open: false, title: "Pin a message or a part of one in a session's transcript" },
     terminal: false,
     activity: "8 d",
   },
@@ -112,7 +119,7 @@ export const WORKTREES: readonly Worktree[] = [
     uncommitted: 0,
     ahead: 2,
     unpushed: 0,
-    pull: { number: 22, state: "open" },
+    pull: { number: 22, state: "open", title: "ci: run the macOS end-to-end tests on Avrea, on main and on PRs labelled e2e:macos", author: "pchmn", excerpt: "Waiting on Avrea's runner quota before it can run on every PR.", hoursAgo: 640 },
     issue: null,
     terminal: false,
     activity: "4 w",
@@ -126,7 +133,7 @@ export const WORKTREES: readonly Worktree[] = [
     ahead: 0,
     unpushed: 0,
     pull: null,
-    issue: { number: 113, open: false },
+    issue: { number: 113, open: false, title: "Add the ivin command for agents and the user" },
     terminal: false,
     activity: "4 w",
   },
@@ -152,7 +159,7 @@ export const WORKTREES: readonly Worktree[] = [
     ahead: 1,
     unpushed: 1,
     pull: null,
-    issue: { number: 146, open: false },
+    issue: { number: 146, open: false, title: "Pick a tree library for the Files tab" },
     terminal: false,
     activity: "3 w",
   },
@@ -165,7 +172,7 @@ export const WORKTREES: readonly Worktree[] = [
     ahead: 2,
     unpushed: 2,
     pull: null,
-    issue: { number: 411, open: false },
+    issue: { number: 411, open: false, title: "Group the settings page into App and Plugins" },
     terminal: true,
     activity: "2 w",
   },
