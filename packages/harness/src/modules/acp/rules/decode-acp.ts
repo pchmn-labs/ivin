@@ -134,8 +134,8 @@ export interface AcpDecoder {
   readonly flush: () => HarnessOutput[]
   // True while a turn the agent started itself, with no prompt, runs.
   readonly ownTurn: () => boolean
-  // Ends that turn once its updates stopped, unless a call of it still runs.
-  readonly quiet: () => HarnessOutput[]
+  // Called once that turn's updates stopped: ends it, unless a call of it still runs.
+  readonly endOwnTurn: () => HarnessOutput[]
   readonly runningCommands: () => ReadonlyArray<{ readonly taskId: string; readonly pid: number }>
   readonly commandEnded: (taskId: string, outcome: TaskOutcome) => HarnessOutput[]
   readonly taskKind: (taskId: string) => TaskKind | undefined
@@ -144,7 +144,7 @@ export interface AcpDecoder {
 // What a subagent's updates add to the transcript, under the call that started it.
 const CHILD_OUTPUTS = new Set(["tool_call", "tool_result", "assistant_text", "thinking"])
 // The updates of a turn under way, unlike the options or the usage the agent sends between turns.
-const TURN_UPDATES = new Set(["agent_message_chunk", "agent_thought_chunk", "tool_call"])
+const OWN_TURN_STARTS = new Set(["agent_message_chunk", "agent_thought_chunk", "tool_call"])
 
 const keyOf = (id: number | string) => String(id)
 
@@ -409,7 +409,7 @@ export const acpDecoder = (
       if (message.method === "session/update") {
         const outputs = sessionUpdate(message.params)
         const kind = field(field(message.params, "update"), "sessionUpdate")
-        if (prompts.size > 0 || ownTurn || !TURN_UPDATES.has(kind as string)) return outputs
+        if (prompts.size > 0 || ownTurn || !OWN_TURN_STARTS.has(kind as string)) return outputs
         // The agent woke up on its own, such as to report a task that ended.
         ownTurn = true
         return [{ type: "status", status: "running", raw: null }, ...outputs]
@@ -426,7 +426,7 @@ export const acpDecoder = (
     },
     flush,
     ownTurn: () => ownTurn,
-    quiet: () => {
+    endOwnTurn: () => {
       if (!ownTurn || turnCalls.size > 0) return []
       ownTurn = false
       return [...flush(), { type: "status", status: "idle", raw: null }]
@@ -458,5 +458,5 @@ export const decodeAcpLines = (
       const { from, message } = JSON.parse(line) as { from: AcpSide; message: AcpMessage }
       return decoder[from](message)
     })
-  return [...outputs, ...decoder.quiet()]
+  return [...outputs, ...decoder.endOwnTurn()]
 }

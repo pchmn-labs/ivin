@@ -39,7 +39,7 @@ const ASK_TIMEOUT: Duration.Input = "20 seconds"
 const START_CALL_TIMEOUT: Duration.Input = "60 seconds"
 const METHOD_NOT_FOUND = -32601
 // ACP marks no end to a turn the agent starts itself: it ends once its updates stop this long.
-const OWN_TURN_QUIET_MS = 5_000
+const OWN_TURN_QUIET_MS = 10_000
 const COMMAND_POLL_MS = 1_000
 const LISTED_PAGES = 20
 // The updates that show the agent took a prompt, unlike the commands or options it sends unasked.
@@ -93,7 +93,7 @@ const isAlive = (pid: number) => {
   }
 }
 
-// A negative pid signals the group the command leads, with the processes it started.
+// The group first, with the processes the command started; the command alone when it leads none.
 const signalCommand = (pid: number) => {
   for (const target of [-pid, pid]) {
     try {
@@ -227,11 +227,10 @@ export const layerAcp = (
             clearTimeout(quietTimer)
             if (!decoder.ownTurn()) return
             quietTimer = setTimeout(() => {
-              emit(decoder.quiet())
+              emit(decoder.endOwnTurn())
               settleOwnTurn()
             }, ownTurnQuietMs)
           }
-          // The commands ivin stopped, so their end reads as stopped.
           const stoppedCommands = new Set<string>()
           const commandPoll = setInterval(() => {
             for (const { taskId, pid } of decoder.runningCommands())
@@ -292,7 +291,8 @@ export const layerAcp = (
                 if (output.type === "tool_call" && agent.toolKinds[output.name] === undefined)
                   learnedKinds.set(output.name, toolKindOfAcp(field(output.raw, "kind") as string))
               emit(outputs)
-              if (side === "agent") settleOwnTurn()
+              // A subagent's updates say nothing of the session's own turn.
+              if (side === "agent" && message.method === "session/update") settleOwnTurn()
             },
             onNotification: (method, params) => {
               const commands = method === "session/update" ? commandsOfUpdate(params) : null

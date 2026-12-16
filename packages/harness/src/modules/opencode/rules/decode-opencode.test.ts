@@ -175,3 +175,10 @@ test("a command moved to the background is a task, with its output file and its 
   ])
   expect(decoder.runningCommands()).toEqual([])
 })
+
+test("the turn the agent starts once a background command ends shows its report", () => {
+  const outputs = stored(decodeAcpLines(backgroundShell, openCodeTasks))
+
+  expect(statuses(outputs)).toEqual(["running", "idle", "running", "idle"])
+  expect(outputs.at(-2)).toMatchObject({ type: "assistant_text", text: "done" })
+})
