@@ -11,7 +11,7 @@ const newestActivityFirst = (a: Session, b: Session) =>
 export const sessionsOf = strongFamily((projectPath: string) => {
   // Being archived: a change published while the agent stops must not list it again.
   const archiving = Atom.make<ReadonlyArray<string>>([]).pipe(Atom.keepAlive)
-  // The watch feed never completes, and an empty project emits no chunk, so the list reply also marks it loaded.
+  // The watch feed never completes, and an empty project emits no chunk.
   const loaded = Atom.make(false).pipe(Atom.keepAlive)
   const list = makeEntityList({
     id: (session: Session) => session.id,
@@ -42,19 +42,13 @@ export const sessionsOf = strongFamily((projectPath: string) => {
               }),
             ),
           )
-          // An empty project emits no watch chunk; its first list reply both marks it loaded and seeds it.
-          const seed = client["session.list"]({ projectPath }).pipe(
-            Effect.flatMap((sessions) =>
-              writer
-                .upsert(
-                  sessions.filter((session) => session.archivedAt === null),
-                  { keepExisting: true },
-                )
-                .pipe(Effect.andThen(Atom.set(loaded, true))),
-            ),
-            Effect.catch(() => Effect.void),
+          // Only spots an empty project: the watch feed sends every other project's sessions.
+          const emptyCheck = client["session.list"]({ projectPath }).pipe(
+            Effect.map((sessions) => sessions.every((session) => session.archivedAt !== null)),
+            Effect.catchCause(() => Effect.succeed(true)),
+            Effect.flatMap((empty) => (empty ? Atom.set(loaded, true) : Effect.void)),
           )
-          yield* Effect.all([watch, seed], { concurrency: "unbounded" })
+          yield* Effect.all([watch, emptyCheck], { concurrency: "unbounded" })
         }),
     },
   })

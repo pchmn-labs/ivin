@@ -33,3 +33,11 @@ test("a project with no sessions is still marked loaded", async () => {
   await vi.waitFor(() => expect(registry.get(openSessionListsAtom)[0]?.loaded).toBe(true))
   expect(registry.get(openSessionsAtom)).toEqual([])
 })
+
+test("a project with no sessions is marked loaded even when listing its sessions fails", async () => {
+  const { registry, server } = makeTestRegistry({ project: "/empty" })
+  server.failCalls("session.list")
+  registry.mount(openSessionsAtom)
+  registry.mount(openProjectAtom)
+  await vi.waitFor(() => expect(registry.get(openSessionListsAtom)[0]?.loaded).toBe(true))
+})
