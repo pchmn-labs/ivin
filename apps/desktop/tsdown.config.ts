@@ -2,7 +2,9 @@ import type { PackUserConfig } from "vite-plus/pack"
 
 const shared = {
   platform: "node",
-  target: "node22",
+  target: "node24",
+  // Unmangled, so a stack trace in a log still names its functions.
+  minify: { mangle: false },
   outDir: "dist",
   deps: { neverBundle: ["electron"] },
 } satisfies PackUserConfig

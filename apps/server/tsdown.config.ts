@@ -65,15 +65,21 @@ const nodePtyFolder = dirname(createRequire(import.meta.url).resolve("node-pty/p
 const nodePtyNative =
   process.platform === "linux" ? "build/Release" : `prebuilds/${process.platform}-${process.arch}`
 
+// Unmangled, so a stack trace in a log still names its functions.
+const minify = { mangle: false }
+
 const server = {
+  // Each process starts from a file of `src/start/`, which loads the process's real bundle.
   entry: {
-    main: "src/main.ts",
+    main: "src/start/server.ts",
+    "server-main": "src/main.ts",
     "webp-worker": "src/modules/transcript/adapters/webp-worker.ts",
     "ts-check-worker": "src/modules/plugin/adapters/ts-check-worker.ts",
   },
   format: "esm",
   platform: "node",
-  target: "node22",
+  target: "node24",
+  minify,
   outDir: "dist",
   clean: true,
   fixedExtension: false,
@@ -131,10 +137,11 @@ const server = {
 
 // Alone in its build, so the file shares no chunk with the server and can sit outside the asar.
 const pluginHost = {
-  entry: { "plugin-host": "src/plugin-host.ts" },
+  entry: { "plugin-host": "src/start/plugin-host.ts", "plugin-host-main": "src/plugin-host.ts" },
   format: "esm",
   platform: "node",
-  target: "node22",
+  target: "node24",
+  minify,
   outDir: "dist",
   fixedExtension: false,
   deps: { alwaysBundle: [/^effect/, /^@ivin\//], onlyBundle: false },
@@ -143,7 +150,10 @@ const pluginHost = {
 // The plugin host starts it by name, from its own folder.
 const pluginWorker = {
   ...pluginHost,
-  entry: { "plugin-worker": "src/plugin-worker.ts" },
+  entry: {
+    "plugin-worker": "src/start/plugin-worker.ts",
+    "plugin-worker-main": "src/plugin-worker.ts",
+  },
 } satisfies PackUserConfig
 
 export default [server, pluginHost, pluginWorker] satisfies PackUserConfig[]
