@@ -316,9 +316,10 @@ try {
   await window.waitForTimeout(300)
   await shoot("update-ready-notification")
   await window.evaluate(() => document.documentElement.setAttribute("data-surface", "relief"))
+  await window.waitForTimeout(300)
   await shoot("update-ready-notification-relief")
   await window.evaluate(() => document.documentElement.setAttribute("data-theme", "forest-dark"))
-  await window.waitForTimeout(100)
+  await window.waitForTimeout(300)
   await shoot("update-ready-notification-relief-dark")
   await window.evaluate(() => {
     document.documentElement.removeAttribute("data-theme")
