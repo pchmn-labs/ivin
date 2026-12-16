@@ -27,7 +27,9 @@ export interface UsageReport {
   readonly groups: ReadonlyArray<UsageGroup>
 }
 
-const METER = /^Current (.+?): (\d+)% used(?: · (resets .+?))?(?: \(([^)]*)\))?$/
+// Newer Claude Code puts the time spent in the period before the reset: "· day 3 of 7 · resets …".
+const METER =
+  /^Current (.+?): (\d+)% used(?: · (?!resets )[^·]+?)*(?: · (resets .+?))?(?: \(([^)]*)\))?$/
 const GROUP_TITLE = /^Last \S+ · /
 const TIP = /^(\d+)%\s+(.+)$/
 const TABLE = /^Top (.+?): (.+)$/

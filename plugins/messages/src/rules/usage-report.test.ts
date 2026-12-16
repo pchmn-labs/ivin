@@ -84,3 +84,23 @@ test("a meter with no reset time still parses, and one meter alone is not a repo
   ])
   expect(parseUsageReport("Current session: 40% used")).toBeNull()
 })
+
+test("a meter that gives the time spent in its period still parses, without that time", () => {
+  const report =
+    parseUsageReport(`Current session: 21% used · 1h 35m of 5h · resets Dec 16 at 2:30pm (Europe/Paris)
+Current week (all models): 42% used · day 3 of 7 · resets Dec 20 at 10pm (Europe/Paris)`)
+  expect(report?.meters).toEqual([
+    {
+      label: "Current session",
+      percent: 21,
+      reset: "resets Dec 16 at 2:30pm",
+      timeZone: "Europe/Paris",
+    },
+    {
+      label: "Current week · all models",
+      percent: 42,
+      reset: "resets Dec 20 at 10pm",
+      timeZone: "Europe/Paris",
+    },
+  ])
+})
