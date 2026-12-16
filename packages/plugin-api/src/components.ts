@@ -201,6 +201,8 @@ export interface TextProps {
   readonly lines?: 2 | 3
   // Set while the call or work the text names is running.
   readonly shimmer?: boolean
+  // Read by screen readers only, for what the screen already shows another way, such as by an icon.
+  readonly visuallyHidden?: boolean
   readonly title?: string
   readonly role?: string
   readonly "data-testid"?: string

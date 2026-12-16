@@ -36,15 +36,18 @@ const backgroundLine = (tasks: Session["backgroundTasks"]) =>
 
 function Detail({
   harness,
+  project,
   question,
   background,
 }: {
   harness: Session["harness"]
+  project: string
   question?: string
   background?: string
 }) {
   return (
     <Stack as="span" direction="row" gap={1} align="center">
+      <Text visuallyHidden>{project}</Text>
       <HarnessMark harness={harness} size={12} />
       {question === undefined ? null : (
         <>
@@ -74,7 +77,7 @@ function Detail({
   )
 }
 
-function WaitingRow({ session }: { session: Session }) {
+function WaitingRow({ session, project }: { session: Session; project: string }) {
   const openTab = useOpenTab()
   const answer = useAnswerApproval(session.id)
   const pending = usePendingApproval(session.id)
@@ -111,7 +114,11 @@ function WaitingRow({ session }: { session: Session }) {
         {...(command === undefined
           ? {
               subtitle: (
-                <Detail harness={session.harness} {...(question !== undefined && { question })} />
+                <Detail
+                  harness={session.harness}
+                  project={project}
+                  {...(question !== undefined && { question })}
+                />
               ),
             }
           : { tooltip: { text: command, label: "Approval needed", mono: true } })}
@@ -123,7 +130,7 @@ function WaitingRow({ session }: { session: Session }) {
               </Text>
               <Stack direction="row" gap={1} align="center">
                 <Stack as="span" grow>
-                  <Detail harness={session.harness} />
+                  <Detail harness={session.harness} project={project} />
                 </Stack>
                 <Button
                   size="sm"
@@ -158,7 +165,7 @@ function WaitingRow({ session }: { session: Session }) {
   )
 }
 
-function RunningRow({ session, now }: { session: Session; now: number }) {
+function RunningRow({ session, project, now }: { session: Session; project: string; now: number }) {
   const openTab = useOpenTab()
   return (
     <Stack as="li">
@@ -178,6 +185,7 @@ function RunningRow({ session, now }: { session: Session; now: number }) {
         subtitle={
           <Detail
             harness={session.harness}
+            project={project}
             {...(session.status === "in_background" && {
               background: backgroundLine(session.backgroundTasks) ?? "In background",
             })}
@@ -192,11 +200,14 @@ function RunningRow({ session, now }: { session: Session; now: number }) {
 function Panel({
   needsYou,
   running,
+  projectNames,
 }: {
   needsYou: ReadonlyArray<Session>
   running: ReadonlyArray<Session>
+  projectNames: ReadonlyMap<string, string>
 }) {
   const now = useNow(15_000)
+  const project = (session: Session) => projectNames.get(session.projectPath) ?? ""
   return (
     <Disclosure
       data-testid="working-panel"
@@ -217,14 +228,14 @@ function Panel({
       {needsYou.length > 0 && (
         <ListSection label="Needs you" count={needsYou.length} attention hideLabel>
           {needsYou.map((session) => (
-            <WaitingRow key={session.id} session={session} />
+            <WaitingRow key={session.id} session={session} project={project(session)} />
           ))}
         </ListSection>
       )}
       {running.length > 0 && (
         <ListSection label="Running" count={running.length} hideLabel>
           {running.map((session) => (
-            <RunningRow key={session.id} session={session} now={now} />
+            <RunningRow key={session.id} session={session} project={project(session)} now={now} />
           ))}
         </ListSection>
       )}
@@ -236,7 +247,8 @@ function WorkingPanel() {
   const { projects } = useProjects()
   const { needsYou, running } = workingSessions(useSessions(), projects, useSelectedSessionId())
   if (needsYou.length + running.length === 0) return null
-  return <Panel needsYou={needsYou} running={running} />
+  const projectNames = new Map(projects.map((project) => [project.path, project.name]))
+  return <Panel needsYou={needsYou} running={running} projectNames={projectNames} />
 }
 
 export const activate = defineUi((ctx) => {

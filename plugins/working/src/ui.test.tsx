@@ -97,7 +97,7 @@ test("a waiting session shows under Needs you with its harness, and only a runni
   const needsYou = group("Needs you")
   await expect.element(needsYou.getByText("Write the post")).toBeVisible()
   expect(needsYou.getByText("Claude").elements()).toHaveLength(1)
-  expect(needsYou.getByText("blog").query()).toBeNull()
+  await expect.element(needsYou.getByText("blog")).toHaveClass("iv-visually-hidden")
   expect(needsYou.getByText("12 min").query()).toBeNull()
   await expect.element(needsYou.getByText("Waiting for you")).toBeVisible()
   await expect.element(group("Running").getByText("Add search")).toBeVisible()
