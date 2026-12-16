@@ -12,6 +12,7 @@ export class ProjectStore extends Context.Service<
     readonly folders: (path: string) => Effect.Effect<readonly string[] | null>
     readonly isKnown: (path: string) => Effect.Effect<boolean>
     readonly anyKnown: Effect.Effect<boolean>
+    readonly listKnown: Effect.Effect<readonly string[]>
     readonly listOpen: Effect.Effect<OpenProjects>
     // Appends at the end of the list; no-op if already open.
     readonly addOpen: (path: string) => Effect.Effect<void>

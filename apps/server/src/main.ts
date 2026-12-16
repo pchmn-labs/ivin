@@ -11,6 +11,7 @@ import {
   layerOpenCode,
   layerScripted,
 } from "@ivin/harness"
+import { WorktreeCleanup } from "./modules/session/usecases/worktree-cleanup.ts"
 import { Cause, Deferred, Effect, Fiber, Layer } from "effect"
 import { homedir } from "node:os"
 import { join } from "node:path"
@@ -275,6 +276,12 @@ const startup = Effect.gen(function* () {
   waiting.splice(0).forEach(serve)
   // Main restarts a server that stops, and waits for this before it says the window may connect.
   parentPort.postMessage({ type: "ready" })
+  // Fetching origin for every project is slow, so it starts once the window has had time to show.
+  yield* Effect.forkScoped(
+    Effect.flatMap(WorktreeCleanup, (cleanup) =>
+      cleanup.checkRegularly({ firstAfter: "1 minute", every: "30 minutes" }),
+    ).pipe(Effect.provide(context)),
+  )
   // Without the socket the window still works; only `ivin` commands fail.
   yield* serveOverSocket(socketPath as string, serverInfo).pipe(
     Effect.provide(context),

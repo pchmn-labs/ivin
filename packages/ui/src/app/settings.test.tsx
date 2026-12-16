@@ -20,8 +20,7 @@ import { App } from "./app.tsx"
 
 const mod = navigator.platform.includes("Mac") ? "Meta" : "Control"
 const stopAgent = () => page.getByRole("switch", { name: "Stop the agent when its tab closes" })
-const removeWorktree = () =>
-  page.getByRole("switch", { name: "Remove a merged worktree when its tab closes" })
+const removeWorktree = () => page.getByRole("switch", { name: "Remove merged worktrees" })
 const idleLimit = () => page.getByRole("textbox", { name: "Stop an idle agent after" })
 const sections = () => page.getByRole("navigation", { name: "Settings sections" })
 
