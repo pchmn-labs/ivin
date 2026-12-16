@@ -258,6 +258,7 @@ function Split({ model, onClose }: VariantParts) {
                         </span>
                       </span>
                       {w.pull ? <PullTile pull={w.pull} /> : <span />}
+                      <span className="proto-faint proto-num">{w.activity}</span>
                     </label>
                   )
                 })}
