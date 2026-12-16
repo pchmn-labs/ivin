@@ -72,8 +72,11 @@ export class SessionStore extends Context.Service<
       at: Session["statusChangedAt"],
       waitingFor?: WaitingFor,
     ) => Effect.Effect<void>
-    // False when the session was not unseen.
-    readonly markSeen: (id: string, at: Session["statusChangedAt"]) => Effect.Effect<boolean>
+    // False unless the session is unseen since the status change at `statusChangedAt`.
+    readonly markSeen: (
+      id: string,
+      statusChangedAt: Session["statusChangedAt"],
+    ) => Effect.Effect<boolean>
     readonly setBackgroundTasks: (
       id: string,
       tasks: readonly BackgroundTask[],

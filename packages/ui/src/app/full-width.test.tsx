@@ -239,3 +239,25 @@ test("the file tab list holds only tabs: its close buttons and separator are hid
     if (element.tagName === "BUTTON") expect(element.getAttribute("tabindex")).toBe("-1")
   }
 })
+
+test("a turn that ends while a full-width file hides the chat stays unseen until the Session tab shows it", async () => {
+  const server = makeServer()
+  await mount(server)
+  await openTwoFiles()
+  await fullWidthButton().click()
+  await expect.element(composer()).not.toBeInTheDocument()
+
+  server.setStatus("s1", "working")
+  server.setStatus("s1", "idle")
+  await expect
+    .element(sessionTab("Checkout flow").getByText("Finished, not seen"))
+    .toBeInTheDocument()
+  expect(server.markedSeen).toEqual([])
+
+  await rowTab("Session").click()
+  await expect.element(composer()).toBeVisible()
+  await expect
+    .element(sessionTab("Checkout flow").getByText("Finished, not seen"))
+    .not.toBeInTheDocument()
+  expect(server.markedSeen).toEqual(["s1"])
+})

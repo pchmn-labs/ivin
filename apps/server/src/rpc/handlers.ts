@@ -346,7 +346,7 @@ export const handlers = Rpcs.toLayer(
       "session.restore": ({ sessionId }) => restoreSession(sessionId),
       "session.delete": ({ sessionId }) => deleteSession(sessionId),
       "session.rename": ({ sessionId, title, by }) => renameSession(sessionId, title, by),
-      "session.markSeen": ({ sessionId }) => markSeen(sessionId),
+      "session.markSeen": ({ sessionId, statusChangedAt }) => markSeen(sessionId, statusChangedAt),
       "session.sendMessage": ({ sessionId, messageId, text, images = [], workingFolder }) =>
         // A message the server accepted is sent even when the client stops waiting.
         Effect.uninterruptible(sendMessage(sessionId, messageId, text, images, workingFolder)),

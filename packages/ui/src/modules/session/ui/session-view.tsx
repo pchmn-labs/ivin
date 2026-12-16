@@ -45,7 +45,8 @@ function OpenSession({
   )?.name
   const workingFolder = session?.workingFolder
   useCloseViewsOnMove(sessionId, workingFolder)
-  useMarkSeen(sessionId, session?.unseen === true)
+  // `notifications` is false while a full-width file hides the chat.
+  useMarkSeen(session, notifications)
   const sheetViews = useAtomValue(sheetViewsOf(sessionId, workingFolder ?? ""))
   const sheetOpen = sheetViews.selected !== null
   const interrupt = useAtomSet(interruptSessionAtom)

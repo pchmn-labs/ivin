@@ -288,8 +288,9 @@ export const SessionRpcs = RpcGroup.make(
     payload: { sessionId: Schema.String },
     error: SessionNotFound,
   }),
+  // `statusChangedAt` is the session's as the client saw it unseen.
   Rpc.make("session.markSeen", {
-    payload: { sessionId: Schema.String },
+    payload: { sessionId: Schema.String, statusChangedAt: Schema.DateTimeUtcFromMillis },
     error: SessionNotFound,
   }),
   Rpc.make("session.rename", {

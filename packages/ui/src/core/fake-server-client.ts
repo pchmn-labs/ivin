@@ -757,7 +757,12 @@ export const makeFakeServer = (
         ? {
             ...changed,
             statusChangedAt: tick(),
-            unseen: changed.status === "idle" || changed.status === "failed",
+            unseen:
+              (changed.status === "idle" || changed.status === "failed") &&
+              (before.unseen ||
+                before.status === "working" ||
+                before.status === "waiting" ||
+                before.status === "in_background"),
           }
         : changed
     sessions.set(session.id, session)
@@ -1393,11 +1398,16 @@ export const makeFakeServer = (
       }),
     "session.list": ({ projectPath }: { projectPath: string }) =>
       Effect.sync(() => [...sessions.values()].filter((s) => s.projectPath === projectPath)),
-    "session.markSeen": ({ sessionId }: { sessionId: string }) =>
+    "session.markSeen": ({ sessionId, statusChangedAt }) =>
       Effect.sync(() => {
         markedSeen.push(sessionId)
         const session = sessions.get(sessionId)
-        if (session?.unseen) saveSession({ ...session, unseen: false })
+        if (
+          session?.unseen &&
+          session.statusChangedAt.epochMilliseconds === statusChangedAt.epochMilliseconds
+        ) {
+          saveSession({ ...session, unseen: false })
+        }
       }),
     "session.rename": ({ sessionId, title }: { sessionId: string; title: string }) =>
       Effect.sync(() => {

@@ -25,7 +25,10 @@ test("a session whose turn ends is unseen until marked seen, and stays so across
     (client) =>
       Effect.gen(function* () {
         const afterRestart = yield* sessionOf(client, created.id)
-        yield* client["session.markSeen"]({ sessionId: created.id })
+        yield* client["session.markSeen"]({
+          sessionId: created.id,
+          statusChangedAt: afterRestart.statusChangedAt,
+        })
         return {
           afterRestart: afterRestart.unseen,
           marked: (yield* sessionOf(client, created.id)).unseen,
@@ -66,4 +69,36 @@ test("a session left working when the server stops is not unseen after the resta
 
   const after = await withServer((client) => sessionOf(client, id), { db })
   expect({ status: after.status, unseen: after.unseen }).toEqual({ status: "idle", unseen: false })
+})
+
+test("marking seen a turn that is no longer the last leaves the later turn unseen", async () => {
+  const unseen = await withServer(
+    (client) =>
+      Effect.gen(function* () {
+        const session = yield* client["session.create"]({ projectPath: "/p" })
+        yield* send(client, session.id, "m1")
+        const first = yield* untilSession(
+          client,
+          session.id,
+          (s) => s.status === "idle" && s.unseen,
+        )
+        // A later millisecond, so the second turn's end differs from the first's.
+        yield* Effect.sleep("5 millis")
+        yield* send(client, session.id, "m2")
+        yield* untilSession(
+          client,
+          session.id,
+          (s) =>
+            s.status === "idle" &&
+            s.statusChangedAt.epochMilliseconds > first.statusChangedAt.epochMilliseconds,
+        )
+        yield* client["session.markSeen"]({
+          sessionId: session.id,
+          statusChangedAt: first.statusChangedAt,
+        })
+        return (yield* sessionOf(client, session.id)).unseen
+      }),
+    { turns: [turn, turn], scripted: { reportSession: true } },
+  )
+  expect(unseen).toBe(true)
 })

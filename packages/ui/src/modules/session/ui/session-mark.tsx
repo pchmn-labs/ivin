@@ -8,8 +8,7 @@ import { HARNESSES } from "../rules/harnesses.ts"
 import { projectsAtom } from "../../project/atoms/list-projects.ts"
 import { ProjectMark } from "../../project/ui/project-mark.tsx"
 import { statusLabel } from "@ivin/plugin-api/ui"
-import { selectedSessionIdAtom } from "../../tab/atoms/selected-session-id.ts"
-import { useWindowFocused } from "../../../core/window/use-window-focused.ts"
+import { shownSessionIdAtom } from "../atoms/shown-session.ts"
 import "./session-mark.css"
 
 function ExclamationDisc() {
@@ -103,8 +102,7 @@ export function SessionMark({
   const asks = status === "waiting" && waitingFor === "question"
   const working = status === "working" || status === "preparing_worktree"
   // The session on screen is marked seen at once: hiding its check here keeps it from flashing.
-  const selected = useAtomValue(selectedSessionIdAtom) === sessionId
-  const onScreen = useWindowFocused() && selected
+  const onScreen = useAtomValue(shownSessionIdAtom) === sessionId
   const done = status === "idle" && unseen && !onScreen
   const label = (
     <span className="iv-visually-hidden">

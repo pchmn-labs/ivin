@@ -667,13 +667,14 @@ test("picking a folder that is not one of the project's worktrees keeps the sess
   expect(session?.workingFolderDeleted).toBe(true)
 })
 
-test("a session whose own new worktree was deleted gets another new worktree, on a branch of its own", async () => {
+test("a session whose own new worktree was deleted gets another new worktree, on a branch of its own, and preparing it ends no turn", async () => {
   const starts: StartInput[] = []
   const { sessionId, picked, status, items } = await withServer(starts, (client) =>
     Effect.gen(function* () {
       yield* client["project.open"]({ path: project })
       const created = yield* client["session.create"]({ projectPath: project })
       const first = yield* sendFirst(client, created.id, { kind: "new_worktree" })
+      yield* until(sessionOf(client, created.id), (s) => s.status === "idle" && s.unseen)
       rmSync(first.workingFolder, { recursive: true, force: true })
       yield* client["tab.open"]({ sessionId: created.id })
       const picked = yield* client["session.pickWorkingFolder"]({
@@ -690,7 +691,12 @@ test("a session whose own new worktree was deleted gets another new worktree, on
   )
 
   const branch = `ivin/${sessionId.slice(0, 8)}-2`
-  expect(picked).toMatchObject({ branch, inWorktree: true, workingFolderDeleted: false })
+  expect(picked).toMatchObject({
+    branch,
+    inWorktree: true,
+    workingFolderDeleted: false,
+    unseen: false,
+  })
   expect(existsSync(join(picked.workingFolder, "ahead.txt"))).toBe(true)
   expect(items.filter((i) => i.type === "working_folder").at(-1)).toMatchObject({
     path: picked.workingFolder,

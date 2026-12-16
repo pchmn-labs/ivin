@@ -101,11 +101,9 @@ const toSession = (row: SessionRow, report: Report): Session => ({
   lastImageNumber: row.last_image_number,
 })
 
-const unseen = "status IN ('idle', 'failed') AND status_changed_at > seen_at"
-
 const columns = `id, project_path, working_folder, in_worktree, working_folder_deleted, branch, title, harness, provider_session_id, model,
   effort, permission_mode, relaunch_failure, pending_messages, unread_messages, prompt_suggestion, status,
-  waiting_for, background_tasks, status_changed_at, (${unseen}) AS unseen, created_at, last_activity_at, archived_at, EXISTS (
+  waiting_for, background_tasks, status_changed_at, unseen, created_at, last_activity_at, archived_at, EXISTS (
     SELECT 1 FROM transcript_events e WHERE e.session_id = sessions.id AND e.type = 'user_message'
   ) AS started,
   (SELECT COALESCE(MAX(number), 0) FROM images i WHERE i.session_id = sessions.id) AS last_image_number`
@@ -133,8 +131,8 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
         Effect.sync(() => {
           db.prepare(
             `INSERT INTO sessions (id, project_path, working_folder, in_worktree, branch, title, harness, model,
-               effort, permission_mode, status, status_changed_at, seen_at, created_at, last_activity_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+               effort, permission_mode, status, status_changed_at, created_at, last_activity_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           ).run(
             session.id,
             session.projectPath,
@@ -147,7 +145,6 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
             session.effort,
             session.permissionMode,
             session.status,
-            DateTime.toEpochMillis(session.statusChangedAt),
             DateTime.toEpochMillis(session.statusChangedAt),
             DateTime.toEpochMillis(session.createdAt),
             DateTime.toEpochMillis(session.lastActivityAt),
@@ -334,26 +331,28 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
       setStatus: (id, status, at, waitingFor = null) =>
         Effect.sync(() => {
           const waiting = status === "waiting" ? waitingFor : null
-          db.prepare(`UPDATE sessions SET status_changed_at = ? WHERE id = ? AND status <> ?`).run(
-            DateTime.toEpochMillis(at),
-            id,
-            status,
-          )
+          // A worktree being prepared runs no turn, so its end leaves the session as seen as it was.
+          db.prepare(
+            `UPDATE sessions SET status_changed_at = ?1, unseen = CASE
+               WHEN ?3 NOT IN ('idle', 'failed') THEN 0
+               WHEN status IN ('working', 'waiting', 'in_background') THEN 1
+               ELSE unseen END
+             WHERE id = ?2 AND status <> ?3`,
+          ).run(DateTime.toEpochMillis(at), id, status)
           db.prepare(`UPDATE sessions SET status = ?, waiting_for = ? WHERE id = ?`).run(
             status,
             waiting,
             id,
           )
         }),
-      markSeen: (id, at) =>
+      markSeen: (id, statusChangedAt) =>
         Effect.sync(
           () =>
             db
               .prepare(
-                // A turn that ends after `at` was read, before this update, must still count as seen.
-                `UPDATE sessions SET seen_at = MAX(?, status_changed_at) WHERE id = ? AND ${unseen}`,
+                "UPDATE sessions SET unseen = 0 WHERE id = ? AND unseen = 1 AND status_changed_at = ?",
               )
-              .run(DateTime.toEpochMillis(at), id).changes > 0,
+              .run(id, DateTime.toEpochMillis(statusChangedAt)).changes > 0,
         ),
       setBackgroundTasks: (id, tasks) =>
         Effect.sync(() => {
@@ -366,7 +365,7 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
         const reset = db
           .prepare(
             `UPDATE sessions SET status = 'idle', waiting_for = NULL, background_tasks = '[]',
-               status_changed_at = last_activity_at, seen_at = MAX(seen_at, last_activity_at)
+               status_changed_at = last_activity_at, unseen = 0
              WHERE status NOT IN ('idle', 'failed') RETURNING id`,
           )
           .all() as { id: string }[]

@@ -425,8 +425,7 @@ export const migrations: readonly Migration[] = [
   },
   {
     version: 40,
-    sql: `ALTER TABLE sessions ADD COLUMN seen_at INTEGER NOT NULL DEFAULT 0;
-    UPDATE sessions SET seen_at = status_changed_at`,
+    sql: "ALTER TABLE sessions ADD COLUMN unseen INTEGER NOT NULL DEFAULT 0",
   },
 ]
 
