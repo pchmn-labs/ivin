@@ -83,7 +83,7 @@ const session = (
 const panel = () => page.getByTestId("working-panel")
 const group = (label: string) => page.getByRole("region", { name: label })
 
-test("a waiting session shows under Needs you with its project, and only a running one with its elapsed time", async () => {
+test("a waiting session shows under Needs you with its harness, and only a running one with its elapsed time", async () => {
   await mountPanel(
     [
       session("on-screen", "Fix the cart", "/shop", "working"),
@@ -96,7 +96,8 @@ test("a waiting session shows under Needs you with its project, and only a runni
 
   const needsYou = group("Needs you")
   await expect.element(needsYou.getByText("Write the post")).toBeVisible()
-  await expect.element(needsYou.getByText("blog")).toBeVisible()
+  expect(needsYou.getByText("Claude").elements()).toHaveLength(1)
+  expect(needsYou.getByText("blog").query()).toBeNull()
   expect(needsYou.getByText("12 min").query()).toBeNull()
   await expect.element(needsYou.getByText("Waiting for you")).toBeVisible()
   await expect.element(group("Running").getByText("Add search")).toBeVisible()
@@ -222,7 +223,7 @@ test("a session waiting on questions shows a question mark and the first questio
   expect(page.getByRole("button", { name: /^Allow/ }).query()).toBeNull()
 })
 
-test("a long question truncates before the project name does", async () => {
+test("a long question truncates inside its row", async () => {
   await page.viewport(280, 600)
   const question: TranscriptItem = {
     id: "waits-question",
@@ -252,9 +253,7 @@ test("a long question truncates before the project name does", async () => {
   )
 
   await expect.element(page.getByTestId("working-question")).toBeVisible()
-  const project = page.getByText("blog", { exact: true }).element() as HTMLElement
   const shown = page.getByTestId("working-question").element() as HTMLElement
-  expect(project.scrollWidth).toBeLessThanOrEqual(project.clientWidth)
   expect(shown.scrollWidth).toBeGreaterThan(shown.clientWidth)
 })
 

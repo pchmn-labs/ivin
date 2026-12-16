@@ -43,6 +43,7 @@ import { ReferenceLine } from "../core/components/reference-chip/reference-line.
 import { ReferenceSummary } from "../core/components/reference-chip/reference-summary.tsx"
 import { PluginProjectMark } from "../modules/project/ui/plugin-project-mark.tsx"
 import { RelativeTime } from "../modules/session/ui/relative-time.tsx"
+import { PluginHarnessMark } from "../modules/session/ui/plugin-harness-mark.tsx"
 import { SessionMark } from "../modules/session/ui/session-mark.tsx"
 import { ComposerFrame } from "../modules/session/ui/composer-frame.tsx"
 import { MessageField } from "../modules/session/ui/message-field.tsx"
@@ -95,6 +96,7 @@ export const hostComponents = {
   ListRow,
   ListSection,
   SessionMark,
+  HarnessMark: PluginHarnessMark,
   RelativeTime,
   ProjectMark: PluginProjectMark,
   MessageImages,

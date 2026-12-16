@@ -5,7 +5,7 @@ import {
   ErrorMessage,
   ListRow,
   ListSection,
-  ProjectMark,
+  HarnessMark,
   SessionMark,
   Stack,
   Text,
@@ -35,24 +35,17 @@ const backgroundLine = (tasks: Session["backgroundTasks"]) =>
     : `[bg] ${tasks[0]!.description}${tasks.length > 1 ? ` +${tasks.length - 1}` : ""}`
 
 function Detail({
-  project,
-  projectPath,
+  harness,
   question,
   background,
 }: {
-  project: string
-  projectPath: string
+  harness: Session["harness"]
   question?: string
   background?: string
 }) {
   return (
     <Stack as="span" direction="row" gap={1} align="center">
-      <Stack as="span" direction="row" gap={1.5} align="center">
-        <ProjectMark name={project} path={projectPath} size={12} />
-        <Text size="xs" tone="faint" truncate>
-          {project}
-        </Text>
-      </Stack>
+      <HarnessMark harness={harness} size={12} />
       {question === undefined ? null : (
         <>
           <Text size="xs" tone="faint">
@@ -81,7 +74,7 @@ function Detail({
   )
 }
 
-function WaitingRow({ session, project }: { session: Session; project: string }) {
+function WaitingRow({ session }: { session: Session }) {
   const openTab = useOpenTab()
   const answer = useAnswerApproval(session.id)
   const pending = usePendingApproval(session.id)
@@ -118,11 +111,7 @@ function WaitingRow({ session, project }: { session: Session; project: string })
         {...(command === undefined
           ? {
               subtitle: (
-                <Detail
-                  project={project}
-                  projectPath={session.projectPath}
-                  {...(question !== undefined && { question })}
-                />
+                <Detail harness={session.harness} {...(question !== undefined && { question })} />
               ),
             }
           : { tooltip: { text: command, label: "Approval needed", mono: true } })}
@@ -134,7 +123,7 @@ function WaitingRow({ session, project }: { session: Session; project: string })
               </Text>
               <Stack direction="row" gap={1} align="center">
                 <Stack as="span" grow>
-                  <Detail project={project} projectPath={session.projectPath} />
+                  <Detail harness={session.harness} />
                 </Stack>
                 <Button
                   size="sm"
@@ -169,7 +158,7 @@ function WaitingRow({ session, project }: { session: Session; project: string })
   )
 }
 
-function RunningRow({ session, project, now }: { session: Session; project: string; now: number }) {
+function RunningRow({ session, now }: { session: Session; now: number }) {
   const openTab = useOpenTab()
   return (
     <Stack as="li">
@@ -188,8 +177,7 @@ function RunningRow({ session, project, now }: { session: Session; project: stri
         title={session.title}
         subtitle={
           <Detail
-            project={project}
-            projectPath={session.projectPath}
+            harness={session.harness}
             {...(session.status === "in_background" && {
               background: backgroundLine(session.backgroundTasks) ?? "In background",
             })}
@@ -204,14 +192,11 @@ function RunningRow({ session, project, now }: { session: Session; project: stri
 function Panel({
   needsYou,
   running,
-  projectNames,
 }: {
   needsYou: ReadonlyArray<Session>
   running: ReadonlyArray<Session>
-  projectNames: ReadonlyMap<string, string>
 }) {
   const now = useNow(15_000)
-  const project = (session: Session) => projectNames.get(session.projectPath) ?? ""
   return (
     <Disclosure
       data-testid="working-panel"
@@ -232,14 +217,14 @@ function Panel({
       {needsYou.length > 0 && (
         <ListSection label="Needs you" count={needsYou.length} attention hideLabel>
           {needsYou.map((session) => (
-            <WaitingRow key={session.id} session={session} project={project(session)} />
+            <WaitingRow key={session.id} session={session} />
           ))}
         </ListSection>
       )}
       {running.length > 0 && (
         <ListSection label="Running" count={running.length} hideLabel>
           {running.map((session) => (
-            <RunningRow key={session.id} session={session} project={project(session)} now={now} />
+            <RunningRow key={session.id} session={session} now={now} />
           ))}
         </ListSection>
       )}
@@ -251,8 +236,7 @@ function WorkingPanel() {
   const { projects } = useProjects()
   const { needsYou, running } = workingSessions(useSessions(), projects, useSelectedSessionId())
   if (needsYou.length + running.length === 0) return null
-  const projectNames = new Map(projects.map((project) => [project.path, project.name]))
-  return <Panel needsYou={needsYou} running={running} projectNames={projectNames} />
+  return <Panel needsYou={needsYou} running={running} />
 }
 
 export const activate = defineUi((ctx) => {

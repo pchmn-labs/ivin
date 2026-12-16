@@ -357,6 +357,12 @@ export interface SessionMarkProps {
   readonly projectPath?: Session["projectPath"]
 }
 
+// The harness's own mark, in its brand colour, named for screen readers.
+export interface HarnessMarkProps {
+  readonly harness: Session["harness"]
+  readonly size?: 12 | 14 | 16
+}
+
 // "now", "5 min", "3 d"…, kept current while shown.
 export interface RelativeTimeProps {
   readonly at: Session["lastActivityAt"]
@@ -1147,6 +1153,7 @@ export interface HostComponents {
   readonly ListRow: ComponentType<ListRowProps>
   readonly ListSection: ComponentType<ListSectionProps>
   readonly SessionMark: ComponentType<SessionMarkProps>
+  readonly HarnessMark: ComponentType<HarnessMarkProps>
   readonly RelativeTime: ComponentType<RelativeTimeProps>
   readonly ProjectMark: ComponentType<ProjectMarkProps>
   readonly MessageImages: ComponentType<MessageImagesProps>
@@ -1220,6 +1227,7 @@ export const ListRow = hostComponent((c) => c.ListRow)
 export const ChangeList = hostComponent((c) => c.ChangeList)
 export const ListSection = hostComponent((c) => c.ListSection)
 export const SessionMark = hostComponent((c) => c.SessionMark)
+export const HarnessMark = hostComponent((c) => c.HarnessMark)
 export const RelativeTime = hostComponent((c) => c.RelativeTime)
 export const MessageImages = hostComponent((c) => c.MessageImages)
 export const MessageText = hostComponent((c) => c.MessageText)
