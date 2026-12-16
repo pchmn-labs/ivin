@@ -15,6 +15,7 @@ test.each([
   ["webfetch", { url: "https://a.dev", format: "markdown" }, "https://a.dev"],
   ["websearch", { query: "effect schema" }, "effect schema"],
   ["task", { description: "Find it", prompt: "long" }, "Find it"],
+  ["subagent", { agent: "general", description: "Review it", prompt: "long" }, "Review it"],
   ["skill", { name: "implement" }, "/implement"],
   ["skill", { id: "implement" }, "/implement"],
   ["edit", { path: "src/a.ts", oldString: "x", newString: "y" }, "src/a.ts"],

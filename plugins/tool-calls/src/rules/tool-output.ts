@@ -19,6 +19,7 @@ const MAIN_FIELDS: Readonly<Record<string, readonly string[]>> = {
   Task: ["description"],
   Agent: ["description"],
   task: ["description"],
+  subagent: ["description"],
 }
 
 const skillArgument = (skill: unknown, args: unknown): string | null => {

@@ -23,6 +23,7 @@ const MAIN_FIELDS: Readonly<Record<string, readonly string[]>> = {
   codesearch: ["query"],
   Task: ["description"],
   task: ["description"],
+  subagent: ["description"],
 }
 
 // The tool argument a person reads first: the command, the path, the pattern.
