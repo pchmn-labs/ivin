@@ -17,7 +17,6 @@ files:
         "!plugin-worker*.js",
         "!plugin-tools/**",
         "!tsgo/**",
-        "!ts-check-worker.js",
         "!builtin-plugins/**",
       ]
   - from: ../../packages/ui/dist
@@ -38,8 +37,6 @@ extraResources:
     to: skills
   - from: ../server/dist/plugin-tools
     to: plugin-tools
-  - from: ../server/dist/ts-check-worker.js
-    to: plugin-tools/ts-check-worker.js
   - from: ../server/dist/tsgo
     to: tsgo
   - from: ../server/dist/pnpm

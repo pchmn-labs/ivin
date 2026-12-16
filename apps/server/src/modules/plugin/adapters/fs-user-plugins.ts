@@ -83,13 +83,13 @@ const readTree = async (path: string) => {
 
 const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === "ENOENT"
 
-// `pnpmFolder` is the pnpm and `toolsFolder` the type checker and types the desktop app ships; the tests run the ones in node_modules.
+// `pnpmFolder` is the pnpm, `toolsFolder` the plugin types and `tsgoFolder` the type checker the desktop app ships; the tests run the ones in node_modules.
 // `safe` loads no user or project plugin and ignores the list of disabled plugins.
 export const layerFsUserPlugins = (
   ivinHome: string,
   pnpmFolder?: string,
   toolsFolder?: string,
-  { safe = false }: { readonly safe?: boolean } = {},
+  { safe = false, tsgoFolder }: { readonly safe?: boolean; readonly tsgoFolder?: string } = {},
 ) => {
   const trustFolder = join(ivinHome, "cache", "plugin-trust")
   const isKept = async (target: string, hash: string) =>
@@ -144,7 +144,7 @@ export const layerFsUserPlugins = (
       Effect.promise(() => rm(join(dataRoot, id), { recursive: true, force: true })),
     check: (path) =>
       Effect.tryPromise({
-        try: async () => checkTypes(await realpath(path), toolsFolder),
+        try: async () => checkTypes(await realpath(path), toolsFolder, tsgoFolder),
         catch: (error) => new PluginNotChecked({ reason: messageOf(error) }),
       }),
     create: (id) =>

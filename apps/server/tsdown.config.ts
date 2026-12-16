@@ -21,12 +21,6 @@ const tsgoFolder = dirname(
   ),
 )
 
-// The TypeScript compiler `ivin plugin check` runs, and the default libraries it reads beside it.
-const typescriptFolder = dirname(createRequire(import.meta.url).resolve("typescript-compiler-api"))
-const typescriptLibraries = readdirSync(typescriptFolder)
-  .filter((name) => /^lib\..*\.d\.ts$/.test(name))
-  .map((name) => join(typescriptFolder, name))
-
 // The types a plugin sees: the plugin API's sources and every package they import, each in a folder of its own.
 const apiFolder = dirname(createRequire(import.meta.url).resolve("@ivin/plugin-api/server"))
 const fromApi = createRequire(join(apiFolder, "x.ts"))
@@ -74,7 +68,6 @@ const server = {
     main: "src/start/server.ts",
     "server-main": "src/main.ts",
     "webp-worker": "src/modules/transcript/adapters/webp-worker.ts",
-    "ts-check-worker": "src/modules/plugin/adapters/ts-check-worker.ts",
   },
   format: "esm",
   platform: "node",
@@ -96,7 +89,7 @@ const server = {
     neverBundle: [/^@rolldown\/binding-/, /^node-pty/],
     onlyBundle: false,
   },
-  // `webp-codec.ts` reads these from `dist/wasm`, `fs-user-plugins.ts` the binding from `dist/native`, `node-pty.ts` the shell library from `dist/node-pty`, the desktop app pnpm from `dist/pnpm`, the desktop app the compiler and the plugin types from `dist/plugin-tools`, and the desktop app TypeScript 7's native package from `dist/tsgo`.
+  // `webp-codec.ts` reads these from `dist/wasm`, `fs-user-plugins.ts` the binding from `dist/native`, `node-pty.ts` the shell library from `dist/node-pty`, the desktop app pnpm from `dist/pnpm`, the desktop app the plugin types from `dist/plugin-tools`, and the desktop app TypeScript 7's native package from `dist/tsgo`.
   copy: [
     { from: rolldownBinding, to: "dist/native", rename: "rolldown-binding.node" },
     { from: pnpmFolder, to: "dist" },
@@ -108,13 +101,6 @@ const server = {
       from: join(nodePtyFolder, nodePtyNative),
       to: `dist/node-pty/${dirname(nodePtyNative)}`,
     },
-    // `.cjs`, because the server's package is an ES module package and the compiler is CommonJS.
-    {
-      from: join(typescriptFolder, "typescript.js"),
-      to: "dist/plugin-tools/typescript",
-      rename: "typescript.cjs",
-    },
-    { from: typescriptLibraries, to: "dist/plugin-tools/typescript", flatten: true },
     {
       from: readdirSync(apiFolder)
         .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
