@@ -162,15 +162,25 @@ test("an action limited to a role shows only under that role's messages", async 
   await expect.element(rowOf("question 0").getByRole("button", { name: "Pin" })).toBeInTheDocument()
 })
 
-test("five actions show four buttons and a menu that holds the fifth", async () => {
-  const plugins = ["A", "B", "C", "D"].map((title) => messagePlugin(title, title))
+test("three actions show three buttons", async () => {
+  const plugins = ["A", "B"].map((title) => messagePlugin(title, title))
   await show([userMessage(0)], plugins)
 
   const row = rows()
-  await expect.element(row.getByRole("button")).toHaveLength(5)
-  await expect.element(row.getByRole("button", { name: "D" })).not.toBeInTheDocument()
+  await expect.element(row.getByRole("button")).toHaveLength(3)
+  await expect.element(row.getByRole("button", { name: "More actions" })).not.toBeInTheDocument()
+})
+
+test("four actions show two buttons and a menu that holds the other two", async () => {
+  const plugins = ["A", "B", "C"].map((title) => messagePlugin(title, title))
+  await show([userMessage(0)], plugins)
+
+  const row = rows()
+  await expect.element(row.getByRole("button")).toHaveLength(3)
+  await expect.element(row.getByRole("button", { name: "B" })).not.toBeInTheDocument()
   await row.getByRole("button", { name: "More actions" }).click()
-  await expect.element(page.getByRole("menuitem", { name: "D" })).toBeVisible()
+  await expect.element(page.getByRole("menuitem", { name: "B" })).toBeVisible()
+  await expect.element(page.getByRole("menuitem", { name: "C" })).toBeVisible()
 })
 
 test("an action that throws is written to its plugin's log", async () => {

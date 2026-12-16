@@ -35,6 +35,31 @@
     }
   }
 
+  /* No border to sit on, so the edge is drawn inside; the neutral edge reads grey on the tinted ground. */
+  & .iv-block.iv-block--bubble {
+    /* Even all round in light, as the other edges: the dark accent would darken the top instead. */
+    --iv-bubble-edge-light: color-mix(in srgb, var(--iv-accent) 14%, var(--iv-bubble));
+    --iv-lit-edge: linear-gradient(
+      light-dark(
+        var(--iv-bubble-edge-light),
+        color-mix(in srgb, var(--iv-accent) 32%, var(--iv-bubble))
+      ),
+      light-dark(
+          var(--iv-bubble-edge-light),
+          color-mix(in srgb, var(--iv-accent) 18%, var(--iv-bubble))
+        )
+        16px,
+      light-dark(
+        var(--iv-bubble-edge-light),
+        color-mix(in srgb, var(--iv-accent) 12%, var(--iv-bubble))
+      )
+    );
+
+    &::before {
+      inset: 0;
+    }
+  }
+
   /* Overlays scroll, so their edge is a background under the fill rather than a ring over it. */
   &
     :is(
