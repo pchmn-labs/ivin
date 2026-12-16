@@ -45,7 +45,9 @@ export interface GithubState {
   readonly lookups: { count: number; readonly waiting: Array<() => void> }
   readonly references: Map<string, Cached<ReadonlyArray<Reference>>>
   readonly statuses: Map<string, Cached<ReadonlyArray<PrStatus>>>
-  readonly sweep: { running: Promise<void> | null; again: boolean }
+  readonly sweep: { running: Promise<void> | null }
+  // Sessions whose citations resolved before roles existed were given theirs since the plugin started.
+  readonly rolesBackfilled: Set<string>
 }
 
 export const newState = (ctx: ServerContext): GithubState => ({
@@ -69,7 +71,8 @@ export const newState = (ctx: ServerContext): GithubState => ({
   lookups: { count: 0, waiting: [] },
   references: new Map(),
   statuses: new Map(),
-  sweep: { running: null, again: false },
+  sweep: { running: null },
+  rolesBackfilled: new Set(),
 })
 
 export const fresh = <T>(
