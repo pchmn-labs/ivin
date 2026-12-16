@@ -4,7 +4,7 @@ import { existsSync } from "node:fs"
 import { readFile, rm, writeFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 import { dirname, isAbsolute, join, resolve } from "node:path"
-import { parse, printParseErrorCode, type ParseError } from "jsonc-parser"
+import { parse, printParseErrorCode, type ParseError } from "jsonc-parser/lib/esm/main.js"
 import { pluginTypePaths, tscFile } from "./plugin-types.ts"
 
 type Paths = Record<string, string[]>
