@@ -42,6 +42,7 @@ interface SessionRow {
   waiting_for: WaitingFor
   background_tasks: string
   status_changed_at: number
+  unseen: number
   created_at: number
   last_activity_at: number
   archived_at: number | null
@@ -93,15 +94,18 @@ const toSession = (row: SessionRow, report: Report): Session => ({
   waitingFor: row.waiting_for,
   backgroundTasks: backgroundTasksOf(row, report),
   statusChangedAt: DateTime.makeUnsafe(row.status_changed_at),
+  unseen: row.unseen === 1,
   createdAt: DateTime.makeUnsafe(row.created_at),
   lastActivityAt: DateTime.makeUnsafe(row.last_activity_at),
   archivedAt: row.archived_at === null ? null : DateTime.makeUnsafe(row.archived_at),
   lastImageNumber: row.last_image_number,
 })
 
+const unseen = "status IN ('idle', 'failed') AND status_changed_at > seen_at"
+
 const columns = `id, project_path, working_folder, in_worktree, working_folder_deleted, branch, title, harness, provider_session_id, model,
   effort, permission_mode, relaunch_failure, pending_messages, unread_messages, prompt_suggestion, status,
-  waiting_for, background_tasks, status_changed_at, created_at, last_activity_at, archived_at, EXISTS (
+  waiting_for, background_tasks, status_changed_at, (${unseen}) AS unseen, created_at, last_activity_at, archived_at, EXISTS (
     SELECT 1 FROM transcript_events e WHERE e.session_id = sessions.id AND e.type = 'user_message'
   ) AS started,
   (SELECT COALESCE(MAX(number), 0) FROM images i WHERE i.session_id = sessions.id) AS last_image_number`
@@ -129,8 +133,8 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
         Effect.sync(() => {
           db.prepare(
             `INSERT INTO sessions (id, project_path, working_folder, in_worktree, branch, title, harness, model,
-               effort, permission_mode, status, status_changed_at, created_at, last_activity_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+               effort, permission_mode, status, status_changed_at, seen_at, created_at, last_activity_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           ).run(
             session.id,
             session.projectPath,
@@ -143,6 +147,7 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
             session.effort,
             session.permissionMode,
             session.status,
+            DateTime.toEpochMillis(session.statusChangedAt),
             DateTime.toEpochMillis(session.statusChangedAt),
             DateTime.toEpochMillis(session.createdAt),
             DateTime.toEpochMillis(session.lastActivityAt),
@@ -340,6 +345,16 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
             id,
           )
         }),
+      markSeen: (id, at) =>
+        Effect.sync(
+          () =>
+            db
+              .prepare(
+                // A turn ending in the same millisecond as `at` must still count as seen.
+                `UPDATE sessions SET seen_at = MAX(?, status_changed_at) WHERE id = ? AND ${unseen}`,
+              )
+              .run(DateTime.toEpochMillis(at), id).changes > 0,
+        ),
       setBackgroundTasks: (id, tasks) =>
         Effect.sync(() => {
           db.prepare("UPDATE sessions SET background_tasks = ? WHERE id = ?").run(

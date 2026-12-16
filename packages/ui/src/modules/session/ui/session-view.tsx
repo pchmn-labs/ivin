@@ -8,6 +8,7 @@ import { NotificationViewport } from "../../../core/components/notification/noti
 import { sessionsOf } from "../atoms/list-sessions.ts"
 import { useCommandHandler } from "../../command/hooks/use-command-handler.ts"
 import { useArchiveFromKey } from "../hooks/use-session-actions.ts"
+import { useMarkSeen } from "../hooks/use-mark-seen.ts"
 import { interruptSessionAtom } from "../atoms/interrupt-session.ts"
 import { isAgentBusy, isRunning } from "../rules/is-running.ts"
 import { Icon } from "../../../core/components/icon/icon.tsx"
@@ -44,6 +45,7 @@ function OpenSession({
   )?.name
   const workingFolder = session?.workingFolder
   useCloseViewsOnMove(sessionId, workingFolder)
+  useMarkSeen(sessionId, session?.unseen === true)
   const sheetViews = useAtomValue(sheetViewsOf(sessionId, workingFolder ?? ""))
   const sheetOpen = sheetViews.selected !== null
   const interrupt = useAtomSet(interruptSessionAtom)

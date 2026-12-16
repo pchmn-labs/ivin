@@ -1,6 +1,6 @@
 import type { Session } from "@ivin/plugin-api/ui"
 
-type WorkingSession = Pick<Session, "id" | "projectPath" | "status"> & {
+type WorkingSession = Pick<Session, "id" | "projectPath" | "status" | "unseen"> & {
   readonly statusChangedAt: { readonly epochMilliseconds: number }
 }
 
@@ -20,5 +20,6 @@ export const workingSessions = <S extends WorkingSession>(
   return {
     needsYou: listed.filter((s) => s.status === "waiting"),
     running: listed.filter((s) => s.status === "working" || s.status === "in_background"),
+    finished: listed.filter((s) => s.unseen),
   }
 }

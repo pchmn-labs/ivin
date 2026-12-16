@@ -11,6 +11,7 @@ What the design adds to the [glossary](../../GLOSSARY.md)'s terms in the `sessio
 - A run ends one way whatever the cause (`endRun`): every step is attempted even when the one before it failed, so a failed step cannot leave the session busy.
 - A session `in_background` is never stopped for being idle, since its tasks run in the agent.
 - A prompt suggestion is never a transcript event, and a stored one must not outlive the turn it followed.
+- The server knows nothing of screens or focus: every session whose status changes to idle or failed after the time it was last seen is unseen, and the UI marks the session on screen in a focused window as seen.
 
 ## Working folder and branch
 

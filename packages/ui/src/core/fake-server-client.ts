@@ -191,6 +191,7 @@ export interface FakeServer {
     readonly workingFolder?: WorkingFolderChoice | undefined
   }>
   readonly pickedFolders: ReadonlyArray<WorkingFolderChoice>
+  readonly markedSeen: ReadonlyArray<string>
   // What `worktree.list` returns, for every project.
   readonly worktrees: Array<Worktree>
   // The project checkout as `worktree.checkoutStatus` reports it; switching and pulling change it.
@@ -672,6 +673,7 @@ export const makeFakeServer = (
   const workspaceFolders = new Map<string, ReadonlyArray<string>>()
   const holding = new Map<string, Promise<boolean>>()
   const sentMessages: Array<FakeServer["sentMessages"][number]> = []
+  const markedSeen: string[] = []
   const pickedFolders: Array<WorkingFolderChoice> = []
   let worktreeFailure: string | null = null
   let listingFailure: string | null = null
@@ -751,7 +753,13 @@ export const makeFakeServer = (
   const saveSession = (changed: Session) => {
     const before = sessions.get(changed.id)
     const session =
-      before && before.status !== changed.status ? { ...changed, statusChangedAt: tick() } : changed
+      before && before.status !== changed.status
+        ? {
+            ...changed,
+            statusChangedAt: tick(),
+            unseen: changed.status === "idle" || changed.status === "failed",
+          }
+        : changed
     sessions.set(session.id, session)
     const change: SessionChange =
       session.archivedAt === null
@@ -1212,6 +1220,7 @@ export const makeFakeServer = (
           title: "New session",
           status: "idle",
           statusChangedAt: at,
+          unseen: false,
           createdAt: at,
           lastActivityAt: at,
           archivedAt: null,
@@ -1384,6 +1393,12 @@ export const makeFakeServer = (
       }),
     "session.list": ({ projectPath }: { projectPath: string }) =>
       Effect.sync(() => [...sessions.values()].filter((s) => s.projectPath === projectPath)),
+    "session.markSeen": ({ sessionId }: { sessionId: string }) =>
+      Effect.sync(() => {
+        markedSeen.push(sessionId)
+        const session = sessions.get(sessionId)
+        if (session?.unseen) saveSession({ ...session, unseen: false })
+      }),
     "session.rename": ({ sessionId, title }: { sessionId: string; title: string }) =>
       Effect.sync(() => {
         const renamed = { ...sessions.get(sessionId)!, title }
@@ -2551,6 +2566,7 @@ export const makeFakeServer = (
     pluginTrusts,
     pluginEnabled,
     sentMessages,
+    markedSeen,
     pickedFolders,
     worktrees,
     checkout,

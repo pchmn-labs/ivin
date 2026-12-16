@@ -1,0 +1,52 @@
+import type { ScriptedElement } from "@ivin/harness"
+import { Effect } from "effect"
+import { expect, test } from "vitest"
+import { calledTool, idle, running, said, send, sessionOf, untilSession } from "./test-scripts.ts"
+import { newDatabase, withServer } from "./test-server.ts"
+
+const turn: ScriptedElement[] = [running, said("done"), idle]
+const working: ScriptedElement[] = [running, said("working"), calledTool]
+
+test("a session whose turn ends is unseen until marked seen, and stays so across a restart", async () => {
+  const db = newDatabase()
+  const created = await withServer(
+    (client) =>
+      Effect.gen(function* () {
+        const session = yield* client["session.create"]({ projectPath: "/p" })
+        yield* send(client, session.id, "m1")
+        yield* untilSession(client, session.id, (s) => s.status === "idle" && s.unseen)
+        return session
+      }),
+    { db, turns: [turn], scripted: { reportSession: true } },
+  )
+  expect(created.unseen).toBe(false)
+
+  const seen = await withServer(
+    (client) =>
+      Effect.gen(function* () {
+        const afterRestart = yield* sessionOf(client, created.id)
+        yield* client["session.markSeen"]({ sessionId: created.id })
+        return {
+          afterRestart: afterRestart.unseen,
+          marked: (yield* sessionOf(client, created.id)).unseen,
+        }
+      }),
+    { db },
+  )
+  expect(seen).toEqual({ afterRestart: true, marked: false })
+})
+
+test("a session that starts a new turn is no longer unseen", async () => {
+  const unseen = await withServer(
+    (client) =>
+      Effect.gen(function* () {
+        const session = yield* client["session.create"]({ projectPath: "/p" })
+        yield* send(client, session.id, "m1")
+        yield* untilSession(client, session.id, (s) => s.status === "idle" && s.unseen)
+        yield* send(client, session.id, "m2")
+        return (yield* untilSession(client, session.id, (s) => s.status === "working")).unseen
+      }),
+    { turns: [turn, working], scripted: { reportSession: true } },
+  )
+  expect(unseen).toBe(false)
+})

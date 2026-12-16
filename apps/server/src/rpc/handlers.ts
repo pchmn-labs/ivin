@@ -114,6 +114,7 @@ import { listSessions } from "../modules/session/usecases/list-sessions.ts"
 import { pickBranch } from "../modules/session/usecases/pick-branch.ts"
 import { pickWorkingFolder } from "../modules/session/usecases/pick-working-folder.ts"
 import { renameSession } from "../modules/session/usecases/rename-session.ts"
+import { markSeen } from "../modules/session/usecases/mark-seen.ts"
 import { fastForward } from "../modules/session/usecases/fast-forward.ts"
 import { switchToDefaultBranch } from "../modules/session/usecases/switch-to-default-branch.ts"
 import { setHarness } from "../modules/session/usecases/set-harness.ts"
@@ -345,6 +346,7 @@ export const handlers = Rpcs.toLayer(
       "session.restore": ({ sessionId }) => restoreSession(sessionId),
       "session.delete": ({ sessionId }) => deleteSession(sessionId),
       "session.rename": ({ sessionId, title, by }) => renameSession(sessionId, title, by),
+      "session.markSeen": ({ sessionId }) => markSeen(sessionId),
       "session.sendMessage": ({ sessionId, messageId, text, images = [], workingFolder }) =>
         // A message the server accepted is sent even when the client stops waiting.
         Effect.uninterruptible(sendMessage(sessionId, messageId, text, images, workingFolder)),
