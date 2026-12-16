@@ -41,6 +41,8 @@ import {
   TRASH_PATH,
   UPDATE_STATE,
   WINDOW_LAYOUT,
+  WINDOW_FOCUS,
+  GET_WINDOW_FOCUS,
   OPEN_EXTERNAL,
   WEB_LINK,
   WEB_PAGE_ACT,
@@ -268,6 +270,8 @@ const createWindow = async () => {
     activity = []
   })
   window.on("unresponsive", () => reloadWithout(window))
+  window.on("focus", () => window.webContents.send(WINDOW_FOCUS, true))
+  window.on("blur", () => window.webContents.send(WINDOW_FOCUS, false))
   window.webContents.on("will-navigate", (event) => {
     if (linkTarget(event.url, appPage) === "app") return
     event.preventDefault()
@@ -304,6 +308,10 @@ ipcMain.on(WINDOW_LAYOUT, (event, layout: unknown) => {
   if (process.platform !== "darwin" || !isWindowLayout(layout)) return
   BrowserWindow.fromWebContents(event.sender)?.setWindowButtonPosition(TRAFFIC_LIGHTS[layout])
 })
+ipcMain.handle(
+  GET_WINDOW_FOCUS,
+  (event) => BrowserWindow.fromWebContents(event.sender)?.isFocused() ?? false,
+)
 ipcMain.on(LAUNCH_SETTLED, () => {
   if (!launchRecord.settled) saveLaunchRecord({ settled: true })
 })

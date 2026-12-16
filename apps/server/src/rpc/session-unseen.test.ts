@@ -50,3 +50,20 @@ test("a session that starts a new turn is no longer unseen", async () => {
   )
   expect(unseen).toBe(false)
 })
+
+test("a session left working when the server stops is not unseen after the restart", async () => {
+  const db = newDatabase()
+  const id = await withServer(
+    (client) =>
+      Effect.gen(function* () {
+        const session = yield* client["session.create"]({ projectPath: "/p" })
+        yield* send(client, session.id, "m1")
+        yield* untilSession(client, session.id, (s) => s.status === "working")
+        return session.id
+      }),
+    { db, turns: [working], scripted: { reportSession: true } },
+  )
+
+  const after = await withServer((client) => sessionOf(client, id), { db })
+  expect({ status: after.status, unseen: after.unseen }).toEqual({ status: "idle", unseen: false })
+})

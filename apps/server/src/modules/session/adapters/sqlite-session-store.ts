@@ -350,7 +350,7 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
           () =>
             db
               .prepare(
-                // A turn ending in the same millisecond as `at` must still count as seen.
+                // A turn that ends after `at` was read, before this update, must still count as seen.
                 `UPDATE sessions SET seen_at = MAX(?, status_changed_at) WHERE id = ? AND ${unseen}`,
               )
               .run(DateTime.toEpochMillis(at), id).changes > 0,
@@ -366,7 +366,7 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
         const reset = db
           .prepare(
             `UPDATE sessions SET status = 'idle', waiting_for = NULL, background_tasks = '[]',
-               status_changed_at = last_activity_at
+               status_changed_at = last_activity_at, seen_at = MAX(seen_at, last_activity_at)
              WHERE status NOT IN ('idle', 'failed') RETURNING id`,
           )
           .all() as { id: string }[]

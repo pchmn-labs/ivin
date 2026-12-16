@@ -1,3 +1,4 @@
+import { AppCovered } from "../core/window/app-covered.ts"
 import type { UiPluginEntry } from "../modules/plugin/atoms/activate-plugin.ts"
 import { useReportWindowVisible } from "../modules/plugin/hooks/use-report-window-visible.ts"
 import { CloseConfirmation } from "../modules/view/ui/close-confirmation.tsx"
@@ -206,86 +207,155 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
       <UpdateReadyNotice />
       <PluginsProvider {...(plugins !== undefined && { plugins })} fallback={serverLost || null}>
         <SessionCards>
-          {current === null || projectPath === null ? (
-            <div
-              className="iv-app iv-app--empty"
-              data-window-layout={windowLayout}
-              hidden={covered}
-              onFocus={rememberFocus}
-            >
-              <main className="iv-app__main">
-                <MainTopBar projectPath={null} controls={null} />
-                {serverLost}
-                <StartupNotice />
-                <OpenFolderError />
-                <TrustProjectDialog />
-                <KeybindingsFileProblem />
-                <NoProject />
-              </main>
-            </div>
-          ) : (
-            <div
-              className="iv-app"
-              data-window-layout={windowLayout}
-              data-sidebar={sidebarOpen ? "open" : "closed"}
-              hidden={covered}
-              onFocus={rememberFocus}
-            >
-              {sidebarOpen && (
-                <aside className="iv-app__card" aria-label="Projects and sessions">
-                  <div className="iv-app__card-top" data-testid="sidebar-top-row">
-                    <ShellControls
-                      project={current}
-                      sidebarOpen={sidebarOpen}
-                      onToggleSidebar={toggleSidebar}
-                      covered={covered}
-                      history={windowLayout !== "panels"}
-                    />
-                  </div>
-                  <div className="iv-app__card-body" data-layout={layout}>
-                    {layout === "rail" && (
-                      <ProjectRail
+          <AppCovered value={covered}>
+            {current === null || projectPath === null ? (
+              <div
+                className="iv-app iv-app--empty"
+                data-window-layout={windowLayout}
+                hidden={covered}
+                onFocus={rememberFocus}
+              >
+                <main className="iv-app__main">
+                  <MainTopBar projectPath={null} controls={null} />
+                  {serverLost}
+                  <StartupNotice />
+                  <OpenFolderError />
+                  <TrustProjectDialog />
+                  <KeybindingsFileProblem />
+                  <NoProject />
+                </main>
+              </div>
+            ) : (
+              <div
+                className="iv-app"
+                data-window-layout={windowLayout}
+                data-sidebar={sidebarOpen ? "open" : "closed"}
+                hidden={covered}
+                onFocus={rememberFocus}
+              >
+                {sidebarOpen && (
+                  <aside className="iv-app__card" aria-label="Projects and sessions">
+                    <div className="iv-app__card-top" data-testid="sidebar-top-row">
+                      <ShellControls
+                        project={current}
+                        sidebarOpen={sidebarOpen}
+                        onToggleSidebar={toggleSidebar}
+                        covered={covered}
+                        history={windowLayout !== "panels"}
+                      />
+                    </div>
+                    <div className="iv-app__card-body" data-layout={layout}>
+                      {layout === "rail" && (
+                        <ProjectRail
+                          end={
+                            <>
+                              <Suspense fallback={null}>
+                                <UpdateButton compact />
+                              </Suspense>
+                              <SettingsButton />
+                            </>
+                          }
+                        />
+                      )}
+                      <ProjectColumn project={current}>
+                        {(head) => <SidebarTabs start={head.start} end={head.end} />}
+                      </ProjectColumn>
+                    </div>
+                    <div className="iv-app__bottom">
+                      <ResizeHandle
+                        label="Resize the bottom panel"
+                        edge="top"
+                        property="--iv-sidebar-bottom-height"
+                        name="sidebar-bottom"
+                        min={BOTTOM_MIN}
+                        max={(element) =>
+                          (element.parentElement?.clientHeight ?? 0) * BOTTOM_MAX_SHARE
+                        }
+                      />
+                      <div className="iv-app__bottom-scroll">
+                        <Slot slot="sidebar.bottom" props={{}} />
+                      </div>
+                    </div>
+                    {layout === "strip" && (
+                      <ProjectStrip
                         end={
                           <>
                             <Suspense fallback={null}>
-                              <UpdateButton compact />
+                              <UpdateButton />
                             </Suspense>
                             <SettingsButton />
                           </>
                         }
                       />
                     )}
-                    <ProjectColumn project={current}>
-                      {(head) => <SidebarTabs start={head.start} end={head.end} />}
-                    </ProjectColumn>
-                  </div>
-                  <div className="iv-app__bottom">
                     <ResizeHandle
-                      label="Resize the bottom panel"
-                      edge="top"
-                      property="--iv-sidebar-bottom-height"
-                      name="sidebar-bottom"
-                      min={BOTTOM_MIN}
-                      max={(element) =>
-                        (element.parentElement?.clientHeight ?? 0) * BOTTOM_MAX_SHARE
-                      }
+                      label="Resize the sidebar"
+                      edge="right"
+                      property="--iv-card-width"
+                      name="sidebar"
+                      min={CARD_MIN}
+                      max={() => CARD_MAX}
                     />
-                    <div className="iv-app__bottom-scroll">
-                      <Slot slot="sidebar.bottom" props={{}} />
-                    </div>
-                  </div>
-                  {layout === "strip" && (
-                    <ProjectStrip
-                      end={
-                        <>
-                          <Suspense fallback={null}>
-                            <UpdateButton />
-                          </Suspense>
-                          <SettingsButton />
-                        </>
-                      }
-                    />
-                  )}
+                  </aside>
+                )}
+                <main className="iv-app__main">
+                  <MainTopBar
+                    projectPath={projectPath}
+                    covered={covered}
+                    history={sidebarOpen && windowLayout === "panels"}
+                    controls={
+                      sidebarOpen
+                        ? null
+                        : { project: current, sidebarOpen, onToggleSidebar: toggleSidebar }
+                    }
+                  />
+                  {serverLost}
+                  <StartupNotice />
+                  <OpenFolderError />
+                  <TrustProjectDialog />
+                  <StartSessionError projectPath={projectPath} />
+                  <KeybindingsFileProblem />
+                  <MainAreaBoundary projectPath={projectPath}>
+                    <TabView projectPath={projectPath} />
+                  </MainAreaBoundary>
+                </main>
+                <SessionActionDialog />
+                <Announcements projectPath={projectPath} />
+                <Slot slot="window.overlay" props={{}} />
+              </div>
+            )}
+            {windowView !== null && !settingsOpen && !onboardingShown && (
+              <AreaFailureBoundary>
+                <WindowViewFrame view={windowView} windowLayout={windowLayout} />
+              </AreaFailureBoundary>
+            )}
+            <CloseConfirmation />
+            <OpenSessionLives />
+            <CommandPalette />
+            {onboardingShown && (
+              <div className="iv-app iv-app--empty" data-window-layout={windowLayout}>
+                <main className="iv-app__main">
+                  <MainTopBar projectPath={null} controls={null} end={<SkipOnboardingButton />} />
+                  {serverLost}
+                  <AreaFailureBoundary>
+                    <Suspense fallback={<LoadingRows label="Loading" />}>
+                      <Onboarding />
+                    </Suspense>
+                  </AreaFailureBoundary>
+                </main>
+              </div>
+            )}
+            {settingsOpen && (
+              // Focusable, so a click on the page keeps the keyboard in its area.
+              <div
+                className="iv-app"
+                data-window-layout={windowLayout}
+                data-keybinding-area="settings"
+                tabIndex={-1}
+              >
+                <aside className="iv-app__card" aria-label="Settings">
+                  <div className="iv-app__card-top" />
+                  <SettingsNav onClose={closeSettings} />
                   <ResizeHandle
                     label="Resize the sidebar"
                     edge="right"
@@ -295,85 +365,18 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
                     max={() => CARD_MAX}
                   />
                 </aside>
-              )}
-              <main className="iv-app__main">
-                <MainTopBar
-                  projectPath={projectPath}
-                  covered={covered}
-                  history={sidebarOpen && windowLayout === "panels"}
-                  controls={
-                    sidebarOpen
-                      ? null
-                      : { project: current, sidebarOpen, onToggleSidebar: toggleSidebar }
-                  }
-                />
-                {serverLost}
-                <StartupNotice />
-                <OpenFolderError />
-                <TrustProjectDialog />
-                <StartSessionError projectPath={projectPath} />
-                <KeybindingsFileProblem />
-                <MainAreaBoundary projectPath={projectPath}>
-                  <TabView projectPath={projectPath} />
-                </MainAreaBoundary>
-              </main>
-              <SessionActionDialog />
-              <Announcements projectPath={projectPath} />
-              <Slot slot="window.overlay" props={{}} />
-            </div>
-          )}
-          {windowView !== null && !settingsOpen && !onboardingShown && (
-            <AreaFailureBoundary>
-              <WindowViewFrame view={windowView} windowLayout={windowLayout} />
-            </AreaFailureBoundary>
-          )}
-          <CloseConfirmation />
-          <OpenSessionLives />
-          <CommandPalette />
-          {onboardingShown && (
-            <div className="iv-app iv-app--empty" data-window-layout={windowLayout}>
-              <main className="iv-app__main">
-                <MainTopBar projectPath={null} controls={null} end={<SkipOnboardingButton />} />
-                {serverLost}
-                <AreaFailureBoundary>
-                  <Suspense fallback={<LoadingRows label="Loading" />}>
-                    <Onboarding />
-                  </Suspense>
-                </AreaFailureBoundary>
-              </main>
-            </div>
-          )}
-          {settingsOpen && (
-            // Focusable, so a click on the page keeps the keyboard in its area.
-            <div
-              className="iv-app"
-              data-window-layout={windowLayout}
-              data-keybinding-area="settings"
-              tabIndex={-1}
-            >
-              <aside className="iv-app__card" aria-label="Settings">
-                <div className="iv-app__card-top" />
-                <SettingsNav onClose={closeSettings} />
-                <ResizeHandle
-                  label="Resize the sidebar"
-                  edge="right"
-                  property="--iv-card-width"
-                  name="sidebar"
-                  min={CARD_MIN}
-                  max={() => CARD_MAX}
-                />
-              </aside>
-              <main className="iv-app__main">
-                <MainTopBar projectPath={null} controls={null} />
-                {serverLost}
-                <AreaFailureBoundary>
-                  <Suspense fallback={<LoadingRows label="Loading" />}>
-                    <SettingsPage />
-                  </Suspense>
-                </AreaFailureBoundary>
-              </main>
-            </div>
-          )}
+                <main className="iv-app__main">
+                  <MainTopBar projectPath={null} controls={null} />
+                  {serverLost}
+                  <AreaFailureBoundary>
+                    <Suspense fallback={<LoadingRows label="Loading" />}>
+                      <SettingsPage />
+                    </Suspense>
+                  </AreaFailureBoundary>
+                </main>
+              </div>
+            )}
+          </AppCovered>
         </SessionCards>
       </PluginsProvider>
     </NotificationProvider>
