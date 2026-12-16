@@ -3,6 +3,22 @@ import { filePathArgument, mainArgument, prettyInput } from "./tool-output.ts"
 
 test.each([
   ["Bash", { command: "ls -la" }, "ls -la"],
+  ["shell", { command: "echo hi", cwd: "/tmp" }, "echo hi"],
+  ["bash", { command: "echo hi" }, "echo hi"],
+  ["read", { filePath: "/a.ts", offset: 1 }, "/a.ts"],
+  ["read", { path: "note.txt" }, "note.txt"],
+  ["edit", { filePath: "/a.ts", oldString: "x", newString: "y" }, "/a.ts"],
+  ["write", { filePath: "/b.ts", content: "z" }, "/b.ts"],
+  ["grep", { pattern: "foo", include: "*.ts" }, "foo"],
+  ["glob", { pattern: "**/*.ts" }, "**/*.ts"],
+  ["list", { path: "src" }, "src"],
+  ["webfetch", { url: "https://a.dev", format: "markdown" }, "https://a.dev"],
+  ["websearch", { query: "effect schema" }, "effect schema"],
+  ["task", { description: "Find it", prompt: "long" }, "Find it"],
+  ["subagent", { agent: "general", description: "Review it", prompt: "long" }, "Review it"],
+  ["skill", { name: "implement" }, "/implement"],
+  ["skill", { id: "implement" }, "/implement"],
+  ["edit", { path: "src/a.ts", oldString: "x", newString: "y" }, "src/a.ts"],
   ["Read", { file_path: "/a.ts" }, "/a.ts"],
   ["Edit", { file_path: "/a.ts", old_string: "x", new_string: "y" }, "/a.ts"],
   ["MultiEdit", { file_path: "/c.ts", edits: [] }, "/c.ts"],
@@ -37,4 +53,6 @@ test("a tool that reads or writes a file names it as a path, any other tool does
   expect(filePathArgument("MultiEdit", { file_path: "/c.ts" })).toBe("/c.ts")
   expect(filePathArgument("Bash", { command: "cat a.ts" })).toBeNull()
   expect(filePathArgument("Read", {})).toBeNull()
+  expect(filePathArgument("read", { filePath: "/a.ts" })).toBe("/a.ts")
+  expect(filePathArgument("list", { path: "src" })).toBeNull()
 })
