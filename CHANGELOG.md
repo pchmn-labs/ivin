@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.1.0-beta.4](https://github.com/pchmn-labs/ivin/compare/v0.1.0-beta.3...v0.1.0-beta.4) (2026-12-16)
+
+### Features
+
+* **server:** remove merged worktrees in the background after startup and every 30 minutes ([#739](https://github.com/pchmn-labs/ivin/issues/739)) ([5919c6d](https://github.com/pchmn-labs/ivin/commit/5919c6dfa3d68032bff82e1c5d4211ab7e439bf7)), closes [#730](https://github.com/pchmn-labs/ivin/issues/730)
+* **transcript:** fit the user's bubble to its text on the right, and cap a message's actions at three controls ([#718](https://github.com/pchmn-labs/ivin/issues/718)) ([36bf4f9](https://github.com/pchmn-labs/ivin/commit/36bf4f9bd5f0b207625a8a5b56fae56197a298cb))
+* **ui:** animate a session mark's status changes on tabs and session rows ([#720](https://github.com/pchmn-labs/ivin/issues/720)) ([8e63121](https://github.com/pchmn-labs/ivin/commit/8e6312105f0323f49168967febb21e93ad3a7d24))
+* **ui:** merge Go to session and the command palette into one palette ([#736](https://github.com/pchmn-labs/ivin/issues/736)) ([77bb0ef](https://github.com/pchmn-labs/ivin/commit/77bb0ef1173185c234be245dd2e79a10e864c09d)), closes [#731](https://github.com/pchmn-labs/ivin/issues/731)
+* **ui:** show the sidebar's panels as icons in the project row, and put each panel's actions on its first heading ([#727](https://github.com/pchmn-labs/ivin/issues/727)) ([2d9b610](https://github.com/pchmn-labs/ivin/commit/2d9b61098607108e7cd5da543424a040b2563c8b)), closes [#723](https://github.com/pchmn-labs/ivin/issues/723)
+* **ui:** size a working session's ring like its idle icon, and show the harness in the Working panel ([#719](https://github.com/pchmn-labs/ivin/issues/719)) ([28648b4](https://github.com/pchmn-labs/ivin/commit/28648b449db88bad801ebdee02e680b792a53e3c))
+* **ui:** turn every spinner and pulse in phase ([#725](https://github.com/pchmn-labs/ivin/issues/725)) ([38270b9](https://github.com/pchmn-labs/ivin/commit/38270b978ee0d890443b2313b68e0bf2114bf972))
+
+### Bug Fixes
+
+* **github:** sweep the sessions once at startup and give old citations their role once ([#729](https://github.com/pchmn-labs/ivin/issues/729)) ([62862b6](https://github.com/pchmn-labs/ivin/commit/62862b6d8b1a0efe5a2cdee919e4371f19fe1b7f))
+* **harness:** track OpenCode's background subagents and shell commands as tasks ([#740](https://github.com/pchmn-labs/ivin/issues/740)) ([5b967f1](https://github.com/pchmn-labs/ivin/commit/5b967f1c4c86bbcae27d336dadd628724a29558c)), closes [#738](https://github.com/pchmn-labs/ivin/issues/738)
+* **messages:** draw /usage as a card again when its meters give the time spent in the period ([#721](https://github.com/pchmn-labs/ivin/issues/721)) ([c8b872d](https://github.com/pchmn-labs/ivin/commit/c8b872d956ff0f7b4ad6af33bfdd2830afd431f8))
+* **sessions:** write the sessions a project already has to its list a chunk at a time ([#728](https://github.com/pchmn-labs/ivin/issues/728)) ([9d39c15](https://github.com/pchmn-labs/ivin/commit/9d39c1573fbca0f183d09a2e7378d5e50382a931))
+* **terminal:** start a new terminal's shell without a 1 s wait, and paint it with the side card's background ([#734](https://github.com/pchmn-labs/ivin/issues/734)) ([10a4d04](https://github.com/pchmn-labs/ivin/commit/10a4d04c177d25b83ed0117c228999677a3b3fe9))
+* **tool-calls:** show the main argument of OpenCode's tools on their rows and in approvals ([#737](https://github.com/pchmn-labs/ivin/issues/737)) ([c41e2d6](https://github.com/pchmn-labs/ivin/commit/c41e2d6bb53892cb1785c43d6bbbb721d998961e))
+* **transcript:** drop the top gap the session header now replaces ([#722](https://github.com/pchmn-labs/ivin/issues/722)) ([1c38e6a](https://github.com/pchmn-labs/ivin/commit/1c38e6ab344a35e5e36aae6708b894fcc8f50b0c))
+* **ui:** give every tab menu the same order and draw no icon in menus ([#724](https://github.com/pchmn-labs/ivin/issues/724)) ([6ae146e](https://github.com/pchmn-labs/ivin/commit/6ae146e104310ed909f3738cca657de0277fe2f4))
+* **ui:** let the window fetch sent images, so copying or recalling a message keeps them ([#735](https://github.com/pchmn-labs/ivin/issues/735)) ([b53412b](https://github.com/pchmn-labs/ivin/commit/b53412b1b0f06a9cd32e92cd1a698e697f726dd2))
+
+### Performance Improvements
+
+* **build:** minify the Node bundles and cache their compilation across launches ([#726](https://github.com/pchmn-labs/ivin/issues/726)) ([054f16e](https://github.com/pchmn-labs/ivin/commit/054f16ed111f3bda4611e338ad92aa84f8b843ae))
+
 ## [0.1.0-beta.3](https://github.com/pchmn-labs/ivin/compare/v0.1.0-beta.2...v0.1.0-beta.3) (2026-12-15)
 
 ### Features
