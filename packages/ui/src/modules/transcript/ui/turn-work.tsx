@@ -10,7 +10,6 @@ import { stopAskedAtOf } from "../../session/atoms/stop-asked-at.ts"
 import { foldsOf } from "../atoms/folds.ts"
 import { useFollowEnd } from "../hooks/use-follow-end.ts"
 import { useLeavingIds } from "../hooks/use-leaving-ids.ts"
-import { useSyncedPulse } from "../hooks/use-synced-pulse.ts"
 import {
   SHOWN_CALLS_WHILE_LIVE,
   callPhrases,
@@ -33,11 +32,8 @@ export function ElapsedClock({ since }: { since: number }) {
 }
 
 export function LiveDot({ quiet = false }: { quiet?: boolean }) {
-  const ref = useRef<HTMLSpanElement>(null)
-  useSyncedPulse(ref)
   return (
     <span
-      ref={ref}
       className={quiet ? "iv-turn__live" : "iv-turn__live iv-spinner"}
       data-quiet={quiet || undefined}
       aria-hidden="true"
@@ -73,11 +69,8 @@ export function StepView({
   const shown = step.calls.length === 0 || open ? step.children : pinnedCalls(step)
   const scrolls = live && open && shown.length > SHOWN_CALLS_WHILE_LIVE
   const follow = useFollowEnd<HTMLDivElement>(scrolls ? shown : null)
-  const stepRef = useRef<HTMLDivElement>(null)
-  useSyncedPulse(stepRef)
   return (
     <div
-      ref={stepRef}
       className="iv-turn__step"
       data-testid="turn-step"
       data-failed={step.failed > 0 || undefined}

@@ -5,6 +5,7 @@ import "../core/theme/tokens.css"
 import "../core/theme/lit-edge.css"
 import "../core/theme/base.css"
 import { trackWindowHidden } from "../core/window/window-hidden.ts"
+import { syncLoops } from "../core/theme/sync-loops.ts"
 import { TooltipProvider } from "../core/components/tooltip/tooltip.tsx"
 import { useUpdateStateBridge } from "../modules/update/hooks/use-update-state-bridge.ts"
 import { useServerStateBridge } from "../modules/server/hooks/use-server-state-bridge.ts"
@@ -26,6 +27,7 @@ function DesktopApp() {
 }
 
 trackWindowHidden()
+syncLoops()
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
