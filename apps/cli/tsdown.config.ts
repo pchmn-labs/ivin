@@ -4,7 +4,9 @@ export default {
   entry: { ivin: "src/main.ts" },
   format: "esm",
   platform: "node",
-  target: "node22",
+  target: "node24",
+  // Unmangled, so a stack trace in a log still names its functions.
+  minify: { mangle: false },
   outDir: "dist",
   clean: true,
   fixedExtension: false,

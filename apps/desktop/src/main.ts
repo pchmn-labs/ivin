@@ -588,7 +588,8 @@ void app.whenReady().then(() => {
     })
   })
   const cliFolder = join(app.getPath("userData"), "bin")
-  const cliCommand = writeCliCommand(cliFolder, process.execPath, cliEntry)
+  const compileCache = join(app.getPath("userData"), "node-compile-cache")
+  const cliCommand = writeCliCommand(cliFolder, process.execPath, cliEntry, compileCache)
   launchMode = launchModeFrom(
     parseLaunchRecord(readFileOrNull(launchFile())),
     process.argv.slice(1),
@@ -633,6 +634,8 @@ void app.whenReady().then(() => {
       env: {
         ...process.env,
         IVIN_SOCKET: join(ivinHome, "run", "ivin.sock"),
+        // Not NODE_COMPILE_CACHE, which every agent and shell the server starts would inherit.
+        IVIN_COMPILE_CACHE: compileCache,
         PATH: [cliFolder, process.env["PATH"]].filter(Boolean).join(delimiter),
       },
     })
