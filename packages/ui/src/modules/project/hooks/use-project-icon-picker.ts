@@ -23,7 +23,6 @@ export function useProjectIconPicker() {
     },
     changeIcon: {
       label: "Change icon…",
-      icon: "image" as const,
       onSelect: () => setAnchor(live(trigger.current)),
     },
   }

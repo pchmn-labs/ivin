@@ -46,7 +46,7 @@ function SessionRow({
   const actions = useSessionActions(session)
 
   const menu: ReadonlyArray<MenuItem> = [
-    { label: "Rename", icon: "pencil", onSelect: () => setDraft(session.title) },
+    { label: "Rename", onSelect: () => setDraft(session.title) },
     "separator",
     ...actions.items,
   ]

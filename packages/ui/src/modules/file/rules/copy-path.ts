@@ -8,10 +8,8 @@ export const copyPathItems = (
 ): ReadonlyArray<CoreMenuItem> => {
   const absolutePath = absoluteFilePath(folder, path)
   return [
-    { label: "Copy Path", icon: "copy", onSelect: () => copy(absolutePath) },
+    { label: "Copy Path", onSelect: () => copy(absolutePath) },
     // A file opened from outside the folder carries its absolute path, so it has no relative one.
-    ...(absolutePath === path
-      ? []
-      : [{ label: "Copy Relative Path", icon: "copy" as const, onSelect: () => copy(path) }]),
+    ...(absolutePath === path ? [] : [{ label: "Copy Relative Path", onSelect: () => copy(path) }]),
   ]
 }

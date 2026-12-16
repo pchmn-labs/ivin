@@ -26,7 +26,6 @@ export function FolderRow({
   const branchOf = (path: string) => folders?.find((found) => found.path === path)?.branch ?? null
   const itemOf = (path: string, branch: string | null): MenuItem => ({
     label: labelOf(path),
-    icon: path === session.projectPath ? "folder" : "worktree",
     checked: path === shown,
     ...(branch !== null && { hint: branch }),
     onSelect: () => onShow(path),

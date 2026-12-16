@@ -30,7 +30,7 @@ function SheetTab({
   const { title, detail, label, icon } = useViewLook(sessionId, view)
   const moveTo = useMoveTo(sessionId, workingFolder, view, "sheet")
   return (
-    <ContextMenu items={tabMenu(moveTo, onClose)}>
+    <ContextMenu items={tabMenu({ moveTo, close: onClose })}>
       <Tab
         look="row"
         selected={selected}

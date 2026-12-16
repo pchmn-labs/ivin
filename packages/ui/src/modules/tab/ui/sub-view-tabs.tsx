@@ -94,7 +94,16 @@ function SubViewTab({
         )),
   ]
   return (
-    <ContextMenu items={tabMenu(moveTo, () => void onClose(), startRename, onCloseMany, fileItems)}>
+    <ContextMenu
+      items={tabMenu({
+        rename: startRename,
+        items: fileItems,
+        moveTo,
+        close: () => void onClose(),
+        closeMany: onCloseMany,
+        noun: "files",
+      })}
+    >
       <Tab
         {...reorder}
         look="row"

@@ -20,7 +20,6 @@ export function ViewLauncherMenu() {
         const key = keyOf(launcher.command)
         return {
           label: launcher.title,
-          icon: launcher.icon,
           onSelect: () => void runCommand(registry, launcher.command),
           ...(key !== null && { hint: key.label }),
         }

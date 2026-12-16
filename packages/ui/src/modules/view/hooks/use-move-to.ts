@@ -8,7 +8,7 @@ import { notify } from "../../../core/components/notification/notification-manag
 import type { CloseScope } from "../../tab/rules/close-scope.ts"
 import { moveOutsideSessionAtom, moveViewAtom } from "../atoms/move-view.ts"
 import { declaredViewsAtom } from "../atoms/registered-views.ts"
-import { moveTargets, placementIcons, placementNames } from "../rules/placement.ts"
+import { moveTargets, placementNames } from "../rules/placement.ts"
 import { declaredViewOf } from "../rules/view-title.ts"
 import { focusViewTab, registerViewMoves } from "../adapters/view-tabs.ts"
 
@@ -46,7 +46,6 @@ export function useMoveTo(
     { heading: "Move to" },
     ...targets.map((to) => ({
       label: placementNames[to],
-      icon: placementIcons[to],
       onSelect: () => void moveTo(to),
     })),
   ]
@@ -71,37 +70,48 @@ export function useMoveOutsideSessionTo(
     { heading: "Move to" },
     ...targets.map((to) => ({
       label: placementNames[to],
-      icon: placementIcons[to],
       onSelect: () => void moveTo(),
     })),
   ]
 }
 
-export const closeManyItems = (
-  closeMany: (scope: CloseScope) => void,
+const closeItems = (
+  close: () => void,
+  closeMany: ((scope: CloseScope) => void) | undefined,
   noun: "tabs" | "files",
 ): ReadonlyArray<CoreMenuItem> => [
-  { label: `Close other ${noun}`, onSelect: () => closeMany("others") },
-  { label: `Close ${noun} to the left`, onSelect: () => closeMany("left") },
-  { label: `Close ${noun} to the right`, onSelect: () => closeMany("right") },
-  { label: `Close all ${noun}`, onSelect: () => closeMany("all") },
+  { label: "Close", onSelect: close },
+  ...(closeMany === undefined
+    ? []
+    : [
+        { label: `Close other ${noun}`, onSelect: () => closeMany("others") },
+        { label: `Close ${noun} to the left`, onSelect: () => closeMany("left") },
+        { label: `Close ${noun} to the right`, onSelect: () => closeMany("right") },
+        { label: `Close all ${noun}`, onSelect: () => closeMany("all") },
+      ]),
 ]
 
-// A tab's right-click menu: Rename when the view has it, the file's open actions, its "Move to" section, then Close.
-export const tabMenu = (
-  moveTo: ReadonlyArray<CoreMenuItem>,
-  close: () => void,
-  rename?: () => void,
-  closeMany?: (scope: CloseScope) => void,
-  fileItems: ReadonlyArray<CoreMenuItem> = [],
-): ReadonlyArray<CoreMenuItem> => [
-  ...(rename
-    ? [{ label: "Rename", icon: "pencil" as const, onSelect: rename }, "separator" as const]
-    : []),
-  ...fileItems,
-  ...(fileItems.length > 0 ? ["separator" as const] : []),
-  ...moveTo,
-  ...(moveTo.length > 0 ? ["separator" as const] : []),
-  { label: "Close", onSelect: close },
-  ...(closeMany ? closeManyItems(closeMany, "files") : []),
-]
+// Every tab menu, whatever the tab: Rename, the tab's own actions, "Move to", then Close.
+export const tabMenu = ({
+  rename,
+  items = [],
+  moveTo = [],
+  close,
+  closeMany,
+  noun = "tabs",
+}: {
+  rename?: (() => void) | undefined
+  items?: ReadonlyArray<CoreMenuItem>
+  moveTo?: ReadonlyArray<CoreMenuItem>
+  close: () => void
+  closeMany?: (scope: CloseScope) => void
+  noun?: "tabs" | "files"
+}): ReadonlyArray<CoreMenuItem> =>
+  [
+    rename ? [{ label: "Rename", onSelect: rename }] : [],
+    items,
+    moveTo,
+    closeItems(close, closeMany, noun),
+  ]
+    .filter((section) => section.length > 0)
+    .flatMap((section, index) => (index === 0 ? section : ["separator" as const, ...section]))

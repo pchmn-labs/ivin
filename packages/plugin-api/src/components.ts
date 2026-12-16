@@ -150,7 +150,6 @@ export interface IconProps {
 export type MenuItem =
   | {
       readonly label: string
-      readonly icon?: IconName
       readonly onSelect: () => void
       readonly danger?: boolean
       readonly disabled?: boolean

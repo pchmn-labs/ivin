@@ -25,7 +25,7 @@ import { closeTabAtom } from "../atoms/close-tab.ts"
 import { tabsOf } from "../atoms/list-tabs.ts"
 import { openTabAtom } from "../atoms/open-tab.ts"
 import { reorderTabsAtom } from "../atoms/reorder-tabs.ts"
-import { closeManyItems, tabMenu, useMoveOutsideSessionTo } from "../../view/hooks/use-move-to.ts"
+import { tabMenu, useMoveOutsideSessionTo } from "../../view/hooks/use-move-to.ts"
 import { closingOf } from "../../view/atoms/confirm-closing.ts"
 import { useClosePage } from "../hooks/use-close-page.ts"
 import { pageOwner } from "../../view/atoms/view-lives.ts"
@@ -80,7 +80,7 @@ function PageTabItem({ page, ...props }: TabItemProps & { page: SubView }) {
   const requestClose = () => void closePage(page)
   useCommandHandler("tab.close", requestClose, selected)
   return (
-    <ContextMenu items={[...tabMenu(moveTo, requestClose), ...closeManyItems(onCloseMany, "tabs")]}>
+    <ContextMenu items={tabMenu({ moveTo, close: requestClose, closeMany: onCloseMany })}>
       <Tab
         {...props.reorder}
         data-testid="tab"
@@ -130,12 +130,11 @@ function TabItem({ sessionId, ...props }: TabItemProps & { sessionId: string }) 
     <>
       <SessionCardTrigger session={session} place="tab">
         <ContextMenu
-          items={[
-            { label: "Close", onSelect: () => void requestClose() },
-            ...closeManyItems(onCloseMany, "tabs"),
-            "separator",
-            ...actions.items,
-          ]}
+          items={tabMenu({
+            items: actions.items,
+            close: () => void requestClose(),
+            closeMany: onCloseMany,
+          })}
         >
           <Tab
             {...props.reorder}
