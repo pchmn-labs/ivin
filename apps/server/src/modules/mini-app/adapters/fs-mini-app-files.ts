@@ -1,7 +1,8 @@
 import { Effect, Layer, Queue, Stream } from "effect"
+import { execFile } from "node:child_process"
 import { createHash } from "node:crypto"
 import { watch } from "node:fs"
-import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises"
+import { lstat, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { pluginFolderChanges } from "../../plugin/adapters/plugin-folder-changes.ts"
 import {
@@ -14,6 +15,7 @@ const MARKER = join("node_modules", ".ivin-install")
 const NO_LOCK = "no-lockfile"
 const SETTLE_MS = 100
 const TOP_EXCLUDED = new Set(["node_modules", "dist"])
+const GIT_LIST_TIMEOUT_MS = 10_000
 
 const readText = (path: string) => readFile(path, "utf8").catch(() => null)
 const isFolder = (path: string) =>
@@ -25,7 +27,10 @@ const isFolder = (path: string) =>
 const isExcluded = (path: string) =>
   path
     .split(/[/\\]/)
-    .some((part, index) => part === ".git" || (index === 0 && TOP_EXCLUDED.has(part)))
+    .some(
+      (part, index) =>
+        part === ".git" || part === ".DS_Store" || (index === 0 && TOP_EXCLUDED.has(part)),
+    )
 
 const filesOf = async (folder: string) => {
   const found: string[] = []
@@ -43,8 +48,34 @@ const filesOf = async (folder: string) => {
   return (await walk(folder, "")) ? found.sort() : null
 }
 
+// The regular files among `names`, relative to the folder; a link could read outside it.
+const regularFiles = async (folder: string, names: Iterable<string>) => {
+  const kept: string[] = []
+  for (const path of names) {
+    if (isExcluded(path)) continue
+    const info = await lstat(join(folder, path)).catch(() => null)
+    if (info?.isFile()) kept.push(path)
+  }
+  return kept.sort()
+}
+
+// The files git lists for the folder, null outside a repository or when it lists none.
+const listedByGit = async (folder: string) => {
+  const stdout = await new Promise<string | null>((resolve) => {
+    execFile(
+      "git",
+      ["-C", folder, "ls-files", "-co", "--exclude-standard", "-z"],
+      { timeout: GIT_LIST_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024 },
+      (error, out) => resolve(error === null ? out : null),
+    )
+  })
+  if (stdout === null) return null
+  const listed = await regularFiles(folder, new Set(stdout.split("\0").filter(Boolean)))
+  return listed.length === 0 ? null : listed
+}
+
 const hashOf = async (folder: string) => {
-  const files = await filesOf(folder)
+  const files = (await listedByGit(folder)) ?? (await filesOf(folder))
   if (files === null) return null
   const hash = createHash("sha256")
   for (const file of files) {
@@ -86,6 +117,22 @@ const manifestChanges = (folder: string) =>
     ).pipe(Effect.catch(() => Effect.void)),
   )
 
+// A change to a file the hash leaves out (a git-ignored one) is not announced: the folder's hash is compared.
+const changesOf = (root: string, onReady?: () => void) =>
+  Stream.suspend(() => {
+    const seen = new Map<string, string | null>()
+    return pluginFolderChanges(root, false, undefined, isExcluded, onReady).pipe(
+      Stream.filterEffect((name) =>
+        Effect.promise(async () => {
+          const hash = await hashOf(join(root, name))
+          const changed = !seen.has(name) || seen.get(name) !== hash
+          seen.set(name, hash)
+          return changed
+        }),
+      ),
+    )
+  })
+
 export const layerFsMiniAppFiles = (ivinHome: string) =>
   Layer.succeed(MiniAppFiles)({
     userRoot: join(ivinHome, "apps"),
@@ -94,7 +141,7 @@ export const layerFsMiniAppFiles = (ivinHome: string) =>
     isFolder: (folder) => Effect.promise(() => isFolder(folder)),
     hash: (folder) => Effect.promise(() => hashOf(folder)),
     // A project's folder is never made: it is looked for until it exists.
-    changes: (root, onReady) => pluginFolderChanges(root, false, undefined, isExcluded, onReady),
+    changes: (root, onReady) => changesOf(root, onReady),
     manifestChanges,
     installState: (folder) =>
       Effect.promise(async () => {

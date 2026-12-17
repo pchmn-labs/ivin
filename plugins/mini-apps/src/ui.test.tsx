@@ -144,7 +144,7 @@ test("the trust sheet trusts the hash it shows, and holds no run until then", as
 
   expect(fn.trust).toHaveBeenCalledWith(appId, "hash-1")
   expect(fn.trustProject).not.toHaveBeenCalled()
-  expect(held).toHaveBeenCalledWith(appId, undefined, false)
+  expect(held).toHaveBeenCalledWith(appId, undefined, false, expect.any(String))
 })
 
 test("Trust all changes trusts the version and then the whole project, unless the permissions changed", async () => {
@@ -187,7 +187,7 @@ test("a mini-app view holds its run, from the edit-mode folder once there is one
     </UiHostProvider>,
   )
 
-  expect(held).toHaveBeenCalledWith(appId, "/work/ivin-worktrees/restart", true)
+  expect(held).toHaveBeenCalledWith(appId, "/work/ivin-worktrees/restart", true, expect.any(String))
 })
 
 test("a stopped mini-app's tab offers Start, centred, and starts it", async () => {
@@ -247,4 +247,28 @@ test("an attach refused for a copy that differs from the trusted version says so
   await expect
     .element(page.getByText("This copy differs from the version you trusted."))
     .toBeVisible()
+})
+
+test("a mini-app view retries a refused attach when its listing changes", async () => {
+  const fn = calls()
+  const retryOn: Array<string | undefined> = []
+  const view = (app: MiniApp) => (
+    <UiHostProvider
+      host={hostOf([app], fn, {
+        useMiniAppRun: (_appId, _folder, _enabled, retry) => {
+          retryOn.push(retry)
+          return { run: undefined, failure: undefined }
+        },
+      })}
+    >
+      <MiniAppView {...viewProps} />
+    </UiHostProvider>
+  )
+  const screen = await render(view(miniApp()))
+  await screen.rerender(view(miniApp()))
+  const same = new Set(retryOn)
+  await screen.rerender(view(miniApp({ hash: "hash-2" })))
+
+  expect(same.size).toBe(1)
+  await vi.waitFor(() => expect(new Set(retryOn).size).toBe(2))
 })

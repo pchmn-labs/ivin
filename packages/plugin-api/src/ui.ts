@@ -666,8 +666,12 @@ export const useRestartTerminal = () => useHost().useRestartTerminal()
 export const useRenameTerminal = () => useHost().useRenameTerminal()
 export const useCloseTerminal = () => useHost().useCloseTerminal()
 export const useMiniApps = (projectPath: string | null) => useHost().useMiniApps(projectPath)
-export const useMiniAppRun = (appId: string, folder?: string, enabled?: boolean) =>
-  useHost().useMiniAppRun(appId, folder, enabled)
+export const useMiniAppRun = (
+  appId: string,
+  folder?: string,
+  enabled?: boolean,
+  retryOn?: string,
+) => useHost().useMiniAppRun(appId, folder, enabled, retryOn)
 export const useMiniAppOutput = (appId: string, folder?: string) =>
   useHost().useMiniAppOutput(appId, folder)
 export const useStartMiniApp = () => useHost().useStartMiniApp()

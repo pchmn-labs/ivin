@@ -1,5 +1,5 @@
 import type { MiniApp, MiniApps, MiniAppOutput, MiniAppRun } from "@ivin/contracts/mini-app"
-import { Effect, Fiber, Layer, type Scope, Stream } from "effect"
+import { Deferred, Effect, Fiber, Layer, type Scope, Stream } from "effect"
 import { TestClock } from "effect/testing"
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -38,6 +38,8 @@ const newLauncher = () => {
     installHangs: false,
     installKilled: false,
     spawnError: null as string | null,
+    killGate: null as Deferred.Deferred<void> | null,
+    killDelayMs: 0,
   }
   const service: MiniAppLauncherService = {
     spawn: (command, cwd, port, listeners) =>
@@ -47,7 +49,15 @@ const newLauncher = () => {
         }
         const process: FakeProcess = { command, cwd, port, listeners, killed: false }
         spawns.push(process)
-        return Effect.succeed({ kill: Effect.sync(() => void (process.killed = true)) })
+        return Effect.succeed({
+          kill: Effect.gen(function* () {
+            if (state.killGate !== null) yield* Deferred.await(state.killGate)
+            if (state.killDelayMs > 0) {
+              yield* Effect.promise(() => new Promise((r) => setTimeout(r, state.killDelayMs)))
+            }
+            process.killed = true
+          }),
+        })
       }),
     freePort: Effect.sync(() => state.nextPort++),
     portAccepts: (port) => Effect.sync(() => open.has(port)),
@@ -1112,4 +1122,149 @@ test("archiving a session stops its edit-mode runs", async () => {
   )
 
   expect(world.launcher.spawns[0]!.killed).toBe(true)
+})
+
+const editRunWithChangedPermissions = (
+  client: Client,
+  world: World,
+  project: string,
+  id: string,
+  copy: string,
+  sessionId: string,
+) =>
+  Effect.gen(function* () {
+    yield* client["miniApp.startEdit"]({ appId: id, sessionId })
+    yield* spawned(world, 1)
+    yield* realSleep(100)
+    writeFileSync(
+      join(copy, "app.json"),
+      JSON.stringify({
+        name: "Demo",
+        start: "node demo.js",
+        edit: "vite",
+        permissions: ["notify"],
+      }),
+    )
+    yield* eventually(stateOf(client, project, id, copy), (value) => value?._tag === "failed")
+  })
+
+test("start and attach refuse an edit run whose permissions changed, and launch nothing", async () => {
+  const { world, project, id } = projectWorld()
+  const worktree = realFolder("ivin-apps-worktree-")
+  const copy = copyApp(id, join(worktree, ".ivin", "apps"))
+  const result = await withApps(
+    (client) =>
+      Effect.gen(function* () {
+        yield* openProject(client, project)
+        const sessionId = yield* worktreeSession(client, project, worktree)
+        yield* editRunWithChangedPermissions(client, world, project, id, copy, sessionId)
+        const started = yield* Effect.flip(client["miniApp.start"]({ appId: id, folder: copy }))
+        const attached = yield* Effect.flip(
+          client["miniApp.attach"]({ appId: id, folder: copy }).pipe(Stream.runDrain),
+        )
+        yield* realSleep(100)
+        return { started, attached, spawns: world.launcher.spawns.length }
+      }),
+    world,
+  )
+
+  expect(result.started).toMatchObject({ _tag: "MiniAppNotTrusted" })
+  expect(result.attached).toMatchObject({ _tag: "MiniAppNotTrusted" })
+  expect(result.spawns).toBe(1)
+})
+
+test("output of a stopped run never reaches the next run's readers", async () => {
+  const world = newWorld()
+  const id = userApp(world)
+  const events = await withApps(
+    (client) =>
+      Effect.gen(function* () {
+        yield* client["miniApp.start"]({ appId: id })
+        yield* spawned(world, 1)
+        yield* client["miniApp.stop"]({ appId: id })
+        yield* client["miniApp.start"]({ appId: id })
+        yield* spawned(world, 2)
+        const seen: MiniAppOutput[] = []
+        yield* client["miniApp.output"]({ appId: id }).pipe(
+          Stream.runForEach((event) => Effect.sync(() => void seen.push(event))),
+          Effect.forkChild,
+        )
+        yield* eventually(
+          Effect.sync(() => seen.length),
+          (count) => count >= 1,
+        )
+        world.launcher.spawns[0]!.listeners.onData("old\n")
+        world.launcher.spawns[1]!.listeners.onData("new\n")
+        yield* eventually(
+          Effect.sync(() => seen.map((event) => event.data).join("")),
+          (text) => text.includes("new"),
+        )
+        return seen
+      }),
+    world,
+  )
+
+  expect(events.map((event) => event.data).join("")).not.toContain("old")
+})
+
+test("a restart waits for the previous process to be killed before it spawns", async () => {
+  const world = newWorld()
+  const id = userApp(world)
+  world.launcher.state.killGate = Effect.runSync(Deferred.make<void>())
+  const result = await withApps(
+    (client) =>
+      Effect.gen(function* () {
+        yield* client["miniApp.start"]({ appId: id })
+        yield* spawned(world, 1)
+        yield* client["miniApp.restart"]({ appId: id })
+        yield* realSleep(150)
+        const whileKilling = world.launcher.spawns.length
+        yield* Deferred.succeed(world.launcher.state.killGate!, undefined)
+        yield* spawned(world, 2)
+        return { whileKilling, killedFirst: world.launcher.spawns[0]!.killed }
+      }),
+    world,
+  )
+
+  expect(result.whileKilling).toBe(1)
+  expect(result.killedFirst).toBe(true)
+})
+
+test("the server's shutdown waits for the kills before it returns", async () => {
+  const world = newWorld()
+  const id = userApp(world)
+  world.launcher.state.killDelayMs = 150
+  await withApps(
+    (client) =>
+      Effect.gen(function* () {
+        yield* client["miniApp.start"]({ appId: id })
+        yield* spawned(world, 1)
+      }),
+    world,
+  )
+
+  expect(world.launcher.spawns[0]!.killed).toBe(true)
+})
+
+test("a tab attached before a stop holds the run another tab starts after it", async () => {
+  const world = newWorld()
+  const id = userApp(world)
+  const killed = await withApps(
+    (client) =>
+      Effect.gen(function* () {
+        yield* collectAttach(client, id)
+        yield* spawned(world, 1)
+        yield* client["miniApp.stop"]({ appId: id })
+        yield* eventually(runsOf(client, id, id), (list) => list.length === 0)
+        const second = yield* collectAttach(client, id)
+        yield* spawned(world, 2)
+        yield* Fiber.interrupt(second.fiber)
+        yield* TestClock.adjust("10 seconds")
+        yield* realSleep(50)
+        return world.launcher.spawns[1]!.killed
+      }),
+    world,
+  )
+
+  expect(killed).toBe(false)
 })

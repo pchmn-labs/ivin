@@ -203,11 +203,12 @@ export const layerServicesWith = (sessionRuns: typeof layerSessionRuns) =>
     layerProjectPluginLock,
     layerUiHalfPermissions,
     layerLanguageServers,
-    layerMiniAppsWithSessionPort,
   ).pipe(
     Layer.provideMerge(Layer.mergeAll(layerWorktreeCleanup, layerImageCompression)),
     Layer.provideMerge(Layer.mergeAll(layerSessionTabs, layerSessionsWithTab)),
     Layer.provideMerge(sessionRuns),
+    // Below the session runs, which read its session port when an agent moves into a worktree.
+    Layer.provideMerge(layerMiniAppsWithSessionPort),
     Layer.provideMerge(layerCurrentSettings),
     Layer.provideMerge(layerPluginSettingDeclarations),
     Layer.provideMerge(layerPluginProjects),

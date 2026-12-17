@@ -14,6 +14,7 @@ import {
   type Cause,
   Clock,
   Context,
+  Deferred,
   Effect,
   Fiber,
   Layer,
@@ -65,7 +66,6 @@ interface Run {
   restarts: number
   exits: number[]
   output: string
-  holders: number
   pinned: boolean
   driver: Fiber.Fiber<void> | null
   grace: Fiber.Fiber<void> | null
@@ -153,6 +153,8 @@ export const layerMiniApps = Layer.effect(MiniApps)(
     const lock = Semaphore.makeUnsafe(1)
     const outputs = new Map<string, Set<Queue.Queue<MiniAppOutput, Cause.Done>>>()
     const userStopped = new Set<string>()
+    const attached = new Map<string, number>()
+    const pendingKills = new Map<string, Set<Deferred.Deferred<void>>>()
     const hashes = new Map<string, string | null>()
     const watchedRoots = new Set<string>()
     const readyRoots = new Set<string>()
@@ -167,7 +169,8 @@ export const layerMiniApps = Layer.effect(MiniApps)(
       })
 
     const append = (run: Run, text: string) => {
-      if (text === "") return
+      // A stopped run's process and install keep writing until their kill lands.
+      if (text === "" || runs.get(keyOf(run.appId, run.folder)) !== run) return
       const joined = run.output + text
       run.output = appendScrollback(run.output, text, OUTPUT_LIMIT)
       const event: MiniAppOutput =
@@ -353,8 +356,36 @@ export const layerMiniApps = Layer.effect(MiniApps)(
       })
 
     // The kill waits for its grace in the background, so a stop never holds the lock for it.
-    const killInBackground = (process: { readonly kill: Effect.Effect<void> }) =>
-      process.kill.pipe(Effect.forkDetach({ startImmediately: true }), Effect.asVoid)
+    const killInBackground = (run: Run, process: { readonly kill: Effect.Effect<void> }) =>
+      Effect.gen(function* () {
+        const key = keyOf(run.appId, run.folder)
+        const done = yield* Deferred.make<void>()
+        const kills = pendingKills.get(key) ?? new Set()
+        kills.add(done)
+        pendingKills.set(key, kills)
+        yield* process.kill.pipe(
+          Effect.ensuring(
+            Effect.suspend(() => {
+              kills.delete(done)
+              if (kills.size === 0 && pendingKills.get(key) === kills) pendingKills.delete(key)
+              return Deferred.succeed(done, undefined)
+            }),
+          ),
+          Effect.forkDetach({ startImmediately: true }),
+        )
+      })
+
+    // A new process of a key never overlaps the previous one: it waits for the kills, off the lock.
+    const previousKilled = (run: Run) =>
+      Effect.suspend(() =>
+        Effect.forEach(
+          [...(pendingKills.get(keyOf(run.appId, run.folder)) ?? [])],
+          Deferred.await,
+          {
+            discard: true,
+          },
+        ),
+      )
 
     const ensureInstalled = (run: Run) =>
       Effect.gen(function* () {
@@ -362,10 +393,11 @@ export const layerMiniApps = Layer.effect(MiniApps)(
         if (state === null || state.installed === state.lock) return true
         yield* setState(run, { _tag: "installing" })
         note(run, "pnpm install")
+        yield* previousKilled(run)
         const ok = yield* Effect.gen(function* () {
           const install = yield* Effect.acquireRelease(
             launcher!.install(run.folder, (text) => append(run, text)),
-            killInBackground,
+            (started) => killInBackground(run, started),
           )
           return yield* install.done
         }).pipe(Effect.scoped)
@@ -380,6 +412,7 @@ export const layerMiniApps = Layer.effect(MiniApps)(
     const attempt = (run: Run, command: string) =>
       Effect.gen(function* () {
         const exits = yield* Queue.unbounded<number | null>()
+        yield* previousKilled(run)
         const port = yield* launcher!.freePort
         const spawned = yield* Effect.acquireRelease(
           launcher!
@@ -388,7 +421,8 @@ export const layerMiniApps = Layer.effect(MiniApps)(
               onExit: (code) => void Queue.offerUnsafe(exits, code),
             })
             .pipe(Effect.result),
-          (result) => (result._tag === "Success" ? killInBackground(result.success) : Effect.void),
+          (result) =>
+            result._tag === "Success" ? killInBackground(run, result.success) : Effect.void,
         )
         if (spawned._tag === "Failure") {
           return { _tag: "failed", reason: spawned.failure.message } satisfies Attempt
@@ -521,7 +555,6 @@ export const layerMiniApps = Layer.effect(MiniApps)(
         restarts: 0,
         exits: [],
         output: "",
-        holders: 0,
         pinned: false,
         driver: null,
         grace: null,
@@ -538,21 +571,24 @@ export const layerMiniApps = Layer.effect(MiniApps)(
     const stopRun = (run: Run) =>
       Effect.gen(function* () {
         if (runs.get(keyOf(run.appId, run.folder)) !== run) return
+        note(run, "stopped")
         runs.delete(keyOf(run.appId, run.folder))
         yield* halt(run)
-        note(run, "stopped")
         yield* notify
       })
 
+    // Holders follow the key: a tab attached before a stop holds the run started after it.
+    const holdersOf = (run: Run) => attached.get(keyOf(run.appId, run.folder)) ?? 0
+
     const scheduleGrace = (run: Run) =>
       Effect.gen(function* () {
-        if (run.holders > 0 || run.pinned || run.grace !== null) return
+        if (holdersOf(run) > 0 || run.pinned || run.grace !== null) return
         if (runs.get(keyOf(run.appId, run.folder)) !== run) return
         run.grace = yield* Effect.sleep(DETACH_GRACE).pipe(
           Effect.andThen(
             Effect.suspend(() => {
               run.grace = null
-              return run.holders === 0 && !run.pinned ? stopRun(run) : Effect.void
+              return holdersOf(run) === 0 && !run.pinned ? stopRun(run) : Effect.void
             }),
           ),
           Effect.forkIn(scope),
@@ -567,7 +603,9 @@ export const layerMiniApps = Layer.effect(MiniApps)(
           const found = yield* runFolder(target, folder)
           const key = keyOf(appId, found.folder)
           const existing = runs.get(key)
-          if (!(existing?.edit ?? false)) {
+          if (existing?.edit === true) {
+            if (existing.permissionsChanged) return yield* new MiniAppNotTrusted({ appId })
+          } else {
             yield* requireTrusted(target, found.folder, found.manifest)
           }
           let run = existing
@@ -618,7 +656,17 @@ export const layerMiniApps = Layer.effect(MiniApps)(
 
     if (files !== null && launcher !== null) {
       yield* Effect.addFinalizer(() =>
-        Effect.forEach([...runs.values()], halt, { concurrency: "unbounded", discard: true }),
+        Effect.forEach([...runs.values()], halt, { concurrency: "unbounded", discard: true }).pipe(
+          Effect.andThen(
+            Effect.suspend(() =>
+              Effect.forEach(
+                [...pendingKills.values()].flatMap((kills) => [...kills]),
+                Deferred.await,
+                { concurrency: "unbounded", discard: true },
+              ),
+            ),
+          ),
+        ),
       )
       yield* startBackground.pipe(
         Effect.catchCause((cause) => Effect.logWarning("background mini-apps stopped", cause)),
@@ -687,12 +735,18 @@ export const layerMiniApps = Layer.effect(MiniApps)(
         Stream.unwrap(
           Effect.gen(function* () {
             const run = yield* acquire(appId, folder, "attach")
-            run.holders++
+            const key = keyOf(run.appId, run.folder)
+            attached.set(key, (attached.get(key) ?? 0) + 1)
             yield* Effect.addFinalizer(() =>
-              Effect.sync(() => void run.holders--).pipe(Effect.andThen(scheduleGrace(run))),
+              Effect.suspend(() => {
+                const left = (attached.get(key) ?? 1) - 1
+                if (left === 0) attached.delete(key)
+                else attached.set(key, left)
+                const now = runs.get(key)
+                return now === undefined ? Effect.void : scheduleGrace(now)
+              }),
             )
             const subscription = yield* PubSub.subscribe(updates)
-            const key = keyOf(run.appId, run.folder)
             const current = Effect.sync(() => {
               const now = runs.get(key)
               return now === undefined ? stoppedRun(run.folder) : snapshotRun(now)

@@ -3,6 +3,23 @@ import { appNameOf, resolveApp } from "./app-find.ts"
 import { CommandFailed, type Command, UsageError } from "./command.ts"
 import { Server } from "./connection.ts"
 
+const KEPT = 64 * 1024
+const MATCHED = 4 * 1024
+
+// A terminal cannot replace what it printed: a `reset` prints what follows the printed tail, or a new run.
+export const followed = (
+  printed: string | null,
+  event: { readonly _tag: "data" | "reset"; readonly data: string },
+) => {
+  if (event._tag === "data" || printed === null || printed === "") {
+    return { write: event.data, printed: (printed ?? "").concat(event.data).slice(-KEPT) }
+  }
+  const tail = printed.slice(-MATCHED)
+  const at = event.data.lastIndexOf(tail)
+  const write = at === -1 ? `\n--- new run ---\n${event.data}` : event.data.slice(at + tail.length)
+  return { write, printed: event.data.slice(-KEPT) }
+}
+
 export const appLogs: Command = {
   name: "app logs",
   summary: "Print the output of a mini-app's process",
@@ -46,17 +63,9 @@ export const appLogs: Command = {
         yield* output.pipe(
           Stream.runForEach((event) =>
             Effect.sync(() => {
-              // A terminal cannot replace what it printed: a `reset` prints only its new tail, or a new run.
-              if (event._tag === "data" || printed === null) {
-                process.stdout.write(event.data)
-                printed = (printed ?? "") + event.data
-              } else if (event.data.startsWith(printed)) {
-                process.stdout.write(event.data.slice(printed.length))
-                printed = event.data
-              } else {
-                process.stdout.write(`\n--- new run ---\n${event.data}`)
-                printed = event.data
-              }
+              const next = followed(printed, event)
+              process.stdout.write(next.write)
+              printed = next.printed
             }),
           ),
         )

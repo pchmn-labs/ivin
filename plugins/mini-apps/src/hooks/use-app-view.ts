@@ -12,6 +12,9 @@ export function useAppView(params: ViewParams) {
     appId,
     runFolder,
     app !== undefined && !waitsForTrust(app),
+    app === undefined
+      ? undefined
+      : JSON.stringify([app.hash, app.trust, app.permissionsChanged, app.runs]),
   )
   const run =
     attached ??

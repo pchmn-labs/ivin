@@ -19,7 +19,8 @@ export interface MiniAppFilesService {
   readonly appsIn: (root: string) => Effect.Effect<ReadonlyArray<AppFolder>>
   readonly manifestOf: (folder: string) => Effect.Effect<string | null>
   readonly isFolder: (folder: string) => Effect.Effect<boolean>
-  // Hash of the files but the top-level `node_modules/` and `dist/` and `.git`; null when the folder is gone.
+  // Hash of the files git lists for the folder (tracked, and untracked but not ignored), or of all its files outside git,
+  // less the top-level `node_modules/` and `dist/`; null when the folder is gone.
   readonly hash: (folder: string) => Effect.Effect<string | null>
   // The names of the mini-app folders under `root` that changed, once per burst.
   // `onReady` is called once the watcher is open: a change before it is not announced.

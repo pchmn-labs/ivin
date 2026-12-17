@@ -790,8 +790,14 @@ const host: UiHost = {
     const result = useAtomValue(miniAppsOf(projectPath))
     return AsyncResult.isSuccess(result) ? result.value : undefined
   },
-  useMiniAppRun: (appId, folder, enabled = true) => {
-    const result = useAtomValue(attachedRunOf(enabled ? runKey(appId, folder) : ""))
+  useMiniAppRun: (appId, folder, enabled = true, retryOn) => {
+    const attached = attachedRunOf(enabled ? runKey(appId, folder) : "")
+    const result = useAtomValue(attached)
+    const retry = useAtomRefresh(attached)
+    const retryIfFailed = useEffectEvent(() => {
+      if (AsyncResult.isFailure(result)) retry()
+    })
+    useEffect(() => retryIfFailed(), [retryOn])
     return useMemo(
       () => ({
         run: enabled && AsyncResult.isSuccess(result) ? result.value : undefined,
