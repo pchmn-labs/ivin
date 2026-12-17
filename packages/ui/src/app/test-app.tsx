@@ -7,6 +7,7 @@ import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { makeFakeServer, type FakeServer } from "../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../core/server-client.ts"
+import { AppState } from "../core/test-app-state.tsx"
 import { makeTestSession } from "../core/test-session.ts"
 import { builtinPlugins } from "../core/test-builtin-plugins.ts"
 import { App } from "./app.tsx"
@@ -70,6 +71,7 @@ export const mountApp = (
 ) =>
   render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
+      <AppState />
       {height === undefined ? (
         <App plugins={builtinPlugins} />
       ) : (
