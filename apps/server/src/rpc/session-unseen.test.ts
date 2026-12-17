@@ -102,3 +102,37 @@ test("marking seen a turn that is no longer the last leaves the later turn unsee
   )
   expect(unseen).toBe(true)
 })
+
+test("closing the tab of an unseen session marks it seen", async () => {
+  const unseen = await withServer(
+    (client) =>
+      Effect.gen(function* () {
+        yield* client["project.open"]({ path: "/p" })
+        const session = yield* client["session.create"]({ projectPath: "/p" })
+        yield* client["tab.open"]({ sessionId: session.id })
+        yield* send(client, session.id, "m1")
+        yield* untilSession(client, session.id, (s) => s.status === "idle" && s.unseen)
+        yield* client["tab.close"]({ sessionId: session.id })
+        return (yield* sessionOf(client, session.id)).unseen
+      }),
+    { turns: [turn], scripted: { reportSession: true } },
+  )
+  expect(unseen).toBe(false)
+})
+
+test("closing the tab of a working session stops it without marking it unseen", async () => {
+  const after = await withServer(
+    (client) =>
+      Effect.gen(function* () {
+        yield* client["project.open"]({ path: "/p" })
+        const session = yield* client["session.create"]({ projectPath: "/p" })
+        yield* client["tab.open"]({ sessionId: session.id })
+        yield* send(client, session.id, "m1")
+        yield* untilSession(client, session.id, (s) => s.status === "working")
+        yield* client["tab.close"]({ sessionId: session.id })
+        return yield* sessionOf(client, session.id)
+      }),
+    { turns: [working], scripted: { reportSession: true } },
+  )
+  expect({ status: after.status, unseen: after.unseen }).toEqual({ status: "idle", unseen: false })
+})
