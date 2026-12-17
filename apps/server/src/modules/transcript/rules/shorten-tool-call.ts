@@ -15,21 +15,35 @@ const clip = (text: string): string =>
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
+const stringLengths = (value: unknown, found: number[] = []): number[] => {
+  if (typeof value === "string") found.push(value.length)
+  else if (Array.isArray(value)) for (const entry of value) stringLengths(entry, found)
+  else if (isRecord(value)) for (const entry of Object.values(value)) stringLengths(entry, found)
+  return found
+}
+
+// Shortest strings are kept first, so a path or a command survives a long content field before it.
+const keptLengths = (lengths: readonly number[]): number[] => {
+  const kept = lengths.map(() => 0)
+  let left = SHORT_TEXT_LIMIT
+  for (const index of Array.from(lengths.keys()).sort((x, y) => lengths[x]! - lengths[y]!)) {
+    kept[index] = Math.min(lengths[index]!, left)
+    left -= kept[index]
+  }
+  return kept
+}
+
 const shortenValue = (
   value: unknown,
   path: string,
   fields: ShortenedInputField[],
-  remaining: { left: number },
+  kept: { readonly lengths: readonly number[]; next: number },
 ): unknown => {
   if (typeof value === "string") {
-    if (value.length <= remaining.left) {
-      remaining.left -= value.length
-      return value
-    }
+    const length = kept.lengths[kept.next++]!
+    if (length === value.length) return value
     fields.push({ path, size: value.length })
-    const kept = value.slice(0, Math.max(0, remaining.left))
-    remaining.left -= kept.length
-    return kept
+    return value.slice(0, length)
   }
   if (Array.isArray(value)) {
     let changed = false
@@ -38,7 +52,7 @@ const shortenValue = (
         entry,
         path === "" ? String(index) : `${path}.${index}`,
         fields,
-        remaining,
+        kept,
       )
       if (shortened !== entry) changed = true
       return shortened
@@ -49,7 +63,7 @@ const shortenValue = (
     let changed = false
     const next: Record<string, unknown> = {}
     for (const [key, entry] of Object.entries(value)) {
-      const shortened = shortenValue(entry, path === "" ? key : `${path}.${key}`, fields, remaining)
+      const shortened = shortenValue(entry, path === "" ? key : `${path}.${key}`, fields, kept)
       next[key] = shortened
       if (shortened !== entry) changed = true
     }
@@ -60,10 +74,8 @@ const shortenValue = (
 
 const shortenInput = (input: unknown) => {
   const fields: ShortenedInputField[] = []
-  return {
-    input: shortenValue(input, "", fields, { left: SHORT_TEXT_LIMIT }),
-    inputSizes: fields,
-  }
+  const kept = { lengths: keptLengths(stringLengths(input)), next: 0 }
+  return { input: shortenValue(input, "", fields, kept), inputSizes: fields }
 }
 
 const shortenToolCall = (item: ToolCallItem): ToolCallItem => {

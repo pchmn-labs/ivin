@@ -45,6 +45,21 @@ test("one input budget covers every field and array entry, and each cut field sa
   expect(stringsOf(item.input).reduce((sum, text) => sum + text.length, 0)).toBe(400_005)
 })
 
+test("a short field after a long one is kept whole", () => {
+  const item: ToolCallItem = {
+    ...base,
+    name: "write",
+    status: "done",
+    input: { content: "x".repeat(10_000), filePath: "/w/a.ts" },
+  }
+  const short = shortenItem(item) as ToolCallItem
+  expect(short.input).toEqual({
+    content: "x".repeat(SHORT_TEXT_LIMIT - "/w/a.ts".length),
+    filePath: "/w/a.ts",
+  })
+  expect(short.inputSizes).toEqual([{ path: "content", size: 10_000 }])
+})
+
 test("a running tool call keeps its whole input", () => {
   const item: ToolCallItem = {
     ...base,

@@ -119,16 +119,29 @@ describe("fileChangeOf", () => {
     expect([change.added, change.removed]).toEqual([1, 1])
   })
 
-  it("skips the counts of a MultiEdit whose edits exceed the batch text cap", () => {
-    const edit = { old_string: "a".repeat(2000), new_string: "b".repeat(2000) }
-    expect(
-      fileChangeOf(
-        call("MultiEdit", {
-          file_path: "a",
-          edits: Array.from({ length: 300 }, () => edit),
-        }),
-      ),
-    ).toBeNull()
+  it("counts a MultiEdit past the batch text cap as whole replacements, like its hunks", () => {
+    const edit = { old_string: "a\na", new_string: "a\nb".repeat(300_000) }
+    const multi = call("MultiEdit", { file_path: "a", edits: [edit] })
+    const lines = fileChangeHunksOf(multi)!.flat()
+    expect(fileChangeOf(multi)).toMatchObject({
+      added: lines.filter((line) => line.kind === "added").length,
+      removed: lines.filter((line) => line.kind === "removed").length,
+    })
+  })
+
+  it("counts the same lines as the hunks of a MultiEdit whose edits together exceed the batch comparison cap", () => {
+    const before = Array.from({ length: 900 }, (_, i) => `line ${i}`)
+    const after = before.map((line, i) => (i % 2 === 0 ? `changed ${i}` : line))
+    const edit = { old_string: before.join("\n"), new_string: after.join("\n") }
+    const multi = call("MultiEdit", {
+      file_path: "a",
+      edits: Array.from({ length: 5 }, () => edit),
+    })
+    const lines = fileChangeHunksOf(multi)!.flat()
+    expect(fileChangeOf(multi)).toMatchObject({
+      added: lines.filter((line) => line.kind === "added").length,
+      removed: lines.filter((line) => line.kind === "removed").length,
+    })
   })
 
   it("counts the same added and removed lines as the hunks it builds, for Edit, MultiEdit and Write", () => {

@@ -14,7 +14,7 @@ type Hunk = DiffHunks[number]
 const CONTEXT_LINES = 3
 // Above this many cell comparisons the diff shows the whole old text removed, then the new one added.
 const MAX_CELLS = 1_000_000
-// A MultiEdit's edits share these caps, so a large batch cannot stall the server.
+// A MultiEdit's edits share these caps, so a large batch cannot stall the server; past them, edits diff as whole replacements.
 const MAX_BATCH_TEXT = 1_000_000
 const MAX_BATCH_CELLS = 4_000_000
 
@@ -56,26 +56,33 @@ const lcsLength = (a: readonly string[], b: readonly string[]): number => {
   return lcs[0]!
 }
 
+const fitsBudget = (a: readonly string[], b: readonly string[], cellsLeft: number) =>
+  (a.length + 1) * (b.length + 1) <= cellsLeft
+
 const editCounts = (oldString: string, newString: string, cellsLeft = MAX_CELLS) => {
   const before = linesOf(oldString)
   const after = linesOf(newString)
   const { start, endBefore, endAfter } = trimCommon(before, after)
   const a = before.slice(start, endBefore)
   const b = after.slice(start, endAfter)
-  const cells = (a.length + 1) * (b.length + 1)
-  if (cells > cellsLeft) return { added: b.length, removed: a.length, cellsLeft }
+  if (!fitsBudget(a, b, cellsLeft)) return { added: b.length, removed: a.length, cellsLeft }
   const common = lcsLength(a, b)
-  return { added: b.length - common, removed: a.length - common, cellsLeft: cellsLeft - cells }
+  return {
+    added: b.length - common,
+    removed: a.length - common,
+    cellsLeft: cellsLeft - (a.length + 1) * (b.length + 1),
+  }
 }
 
-const lineDiff = (before: string[], after: string[]): DiffLine[] => {
+const lineDiff = (before: string[], after: string[], cellsLeft = MAX_CELLS) => {
   const { start, endBefore, endAfter } = trimCommon(before, after)
   const head = before.slice(Math.max(0, start - CONTEXT_LINES), start)
   const tail = before.slice(endBefore, endBefore + CONTEXT_LINES)
   const a = before.slice(start, endBefore)
   const b = after.slice(start, endAfter)
   const middle: DiffLine[] = []
-  if ((a.length + 1) * (b.length + 1) > MAX_CELLS) {
+  const fits = fitsBudget(a, b, cellsLeft)
+  if (!fits) {
     for (const text of a) middle.push({ kind: "removed", text })
     for (const text of b) middle.push({ kind: "added", text })
   } else {
@@ -107,15 +114,16 @@ const lineDiff = (before: string[], after: string[]): DiffLine[] => {
       }
     }
   }
-  return [
+  const hunk: Hunk = [
     ...head.map((text): DiffLine => ({ kind: "context", text })),
     ...middle,
     ...tail.map((text): DiffLine => ({ kind: "context", text })),
   ]
+  return { hunk, cellsLeft: fits ? cellsLeft - (a.length + 1) * (b.length + 1) : cellsLeft }
 }
 
-const editHunk = (oldString: string, newString: string): Hunk =>
-  lineDiff(linesOf(oldString), linesOf(newString))
+const editHunk = (oldString: string, newString: string, cellsLeft = MAX_CELLS) =>
+  lineDiff(linesOf(oldString), linesOf(newString), cellsLeft)
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null
@@ -132,6 +140,13 @@ const editsOf = (input: Record<string, unknown>): ReadonlyArray<[string, string]
   return pairs
 }
 
+// Counts and hunks must spend the same budget in the same order, or a closed row's counts differ from its diff.
+const batchCells = (edits: ReadonlyArray<[string, string]>): number => {
+  let text = 0
+  for (const [oldString, newString] of edits) text += oldString.length + newString.length
+  return text > MAX_BATCH_TEXT ? 0 : MAX_BATCH_CELLS
+}
+
 const countsOf = (
   name: string,
   input: Record<string, unknown>,
@@ -145,12 +160,7 @@ const countsOf = (
   if (name === "MultiEdit") {
     const edits = editsOf(input)
     if (edits === null) return null
-    let text = 0
-    for (const [oldString, newString] of edits) {
-      text += oldString.length + newString.length
-      if (text > MAX_BATCH_TEXT) return null
-    }
-    let cells = MAX_BATCH_CELLS
+    let cells = batchCells(edits)
     let added = 0
     let removed = 0
     for (const [oldString, newString] of edits) {
@@ -172,14 +182,18 @@ const hunksOf = (name: string, input: Record<string, unknown>): DiffHunks | null
   if (name === "Edit") {
     const { old_string, new_string } = input
     return typeof old_string === "string" && typeof new_string === "string"
-      ? [editHunk(old_string, new_string)]
+      ? [editHunk(old_string, new_string).hunk]
       : null
   }
   if (name === "MultiEdit") {
     const edits = editsOf(input)
-    return edits === null
-      ? null
-      : edits.map(([oldString, newString]) => editHunk(oldString, newString))
+    if (edits === null) return null
+    let cells = batchCells(edits)
+    return edits.map(([oldString, newString]) => {
+      const diff = editHunk(oldString, newString, cells)
+      cells = diff.cellsLeft
+      return diff.hunk
+    })
   }
   if (name === "Write") {
     const { content } = input
