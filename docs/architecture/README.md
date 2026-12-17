@@ -47,7 +47,7 @@ Vite+ (`vp`) is in beta: each tool keeps its own config, and `vp lint` and `vp f
 
 ## Modules
 
-One module per term of the domain model, named the same in `contracts`, `server` and `ui` ([ADR-0001](../adr/0001-code-grouped-by-subject-and-layered-by-test.md), [ADR-0012](../adr/0012-server-modules-import-each-other-in-one-order.md)). What the design adds to the glossary, per module: [session](session.md), [worktree](worktree.md), [transcript](transcript.md), [annotation](annotation.md), [review comment](review-comment.md), [project](project.md), [tab](tab.md), [terminal](terminal.md), [file](file.md).
+One module per term of the domain model, named the same in `contracts`, `server` and `ui` ([ADR-0001](../adr/0001-code-grouped-by-subject-and-layered-by-test.md), [ADR-0012](../adr/0012-server-modules-import-each-other-in-one-order.md)). What the design adds to the glossary, per module: [session](session.md), [worktree](worktree.md), [transcript](transcript.md), [annotation](annotation.md), [review comment](review-comment.md), [project](project.md), [tab](tab.md), [terminal](terminal.md), [file](file.md), [mini-app](mini-app.md).
 
 Transcript events are written to SQLite as they stream, never re-read from the provider's files. Token deltas are not events: they are never stored, and the finished block is stored once under the id its streamed copy had. No test spawns a real agent.
 

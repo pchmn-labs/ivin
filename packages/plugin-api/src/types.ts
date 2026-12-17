@@ -36,6 +36,71 @@ export type TerminalState =
   | { readonly _tag: "exited"; readonly code: number | null }
   | { readonly _tag: "failed"; readonly shell: string }
 
+export type MiniAppDisplay = "page" | "window" | "background"
+
+export type MiniAppPermission = "notify" | "composer.propose" | "sessions.list"
+
+export type MiniAppRunState =
+  // No process, after a stop or before a start.
+  | { readonly _tag: "stopped" }
+  | { readonly _tag: "installing" }
+  // `restarts` counts the restarts after exits in the restart limit's window.
+  | { readonly _tag: "starting"; readonly restarts: number }
+  | { readonly _tag: "running"; readonly port: number }
+  | { readonly _tag: "failed"; readonly reason: string; readonly restarts: number }
+
+// A mini-app's process from one folder; `sessionId` is set in edit mode, the run of that session's working folder.
+export interface MiniAppRun {
+  readonly folder: string
+  readonly sessionId: string | null
+  readonly state: MiniAppRunState
+}
+
+// Why `useMiniAppRun` has no run to follow: `notTrusted` is a copy that differs from the trusted version,
+// `notFound` a mini-app or folder that is gone. `text` is written for the user.
+export interface MiniAppRunFailure {
+  readonly kind: "notTrusted" | "notFound" | "other"
+  readonly text: string
+}
+
+// `run` is undefined until the server answers; `failure` is set when it refused to attach.
+export interface MiniAppRunView {
+  readonly run: MiniAppRun | undefined
+  readonly failure: MiniAppRunFailure | undefined
+}
+
+// `new` and `changed` wait for the user's trust; a user mini-app is always `trusted`.
+export type MiniAppTrust = "trusted" | "new" | "changed"
+
+// `id` is the mini-app's folder; `hash` is what `useTrustMiniApp` trusts. `icon` is the manifest's, an icon name or not.
+export interface MiniApp {
+  readonly id: string
+  readonly scope: "project" | "user"
+  readonly projectPath: string | null
+  readonly name: string
+  readonly description: string
+  readonly icon: string
+  readonly display: MiniAppDisplay
+  readonly permissions: ReadonlyArray<MiniAppPermission>
+  readonly commands: ReadonlyArray<{ readonly id: string; readonly title: string }>
+  readonly hasEdit: boolean
+  readonly trust: MiniAppTrust
+  readonly permissionsChanged: boolean
+  readonly hash: string
+  readonly runs: ReadonlyArray<MiniAppRun>
+}
+
+// A folder under `.ivin/apps/` whose `app.json` is missing or breaks a rule; `message` says which.
+export interface InvalidMiniApp {
+  readonly folder: string
+  readonly message: string
+}
+
+export interface MiniApps {
+  readonly apps: ReadonlyArray<MiniApp>
+  readonly invalid: ReadonlyArray<InvalidMiniApp>
+}
+
 // `title` is the user's name for the terminal, else the foreground process. `busy`: a process other
 // than the shell runs in the foreground.
 export interface Terminal {

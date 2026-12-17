@@ -1,11 +1,14 @@
 import type { WorkingFolderChoice } from "@ivin/contracts/session"
 import type { HarnessOutput } from "@ivin/contracts/transcript"
 import type { ScriptedElement, StartInput } from "@ivin/harness"
-import { Effect, Fiber, Stream } from "effect"
+import { Effect, Fiber, Layer, Stream } from "effect"
 import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { beforeEach, expect, test, vi } from "vitest"
+import { layerFsMiniAppFiles } from "../modules/mini-app/adapters/fs-mini-app-files.ts"
+import { MiniAppLauncher } from "../modules/mini-app/usecases/mini-app-launcher.ts"
+import { layerServices } from "./handlers.ts"
 import { git, commit, useClonedProject } from "./git-fixture.ts"
 import { withServer as withTestServer, type Client } from "./test-server.ts"
 import { forkWatch, until } from "./test-waits.ts"
@@ -863,4 +866,54 @@ test("picking a working folder while the agent works is refused, and the run goe
   expect(closedDuringTurn).toEqual([])
   expect(session).toMatchObject({ workingFolder: path })
   expect(items.at(-1)).toMatchObject({ type: "message", role: "assistant" })
+})
+
+test("an edit-mode run from the checkout stops when the agent follows into a worktree", async () => {
+  const path = addWorktree("follow")
+  const app = join(project, ".ivin", "apps", "demo")
+  writeIn(app, "app.json", JSON.stringify({ name: "Demo", start: "node a.js", edit: "vite" }))
+  const killed: string[] = []
+  const launcher = Layer.succeed(MiniAppLauncher)({
+    spawn: (command) => Effect.succeed({ kill: Effect.sync(() => void killed.push(command)) }),
+    freePort: Effect.succeed(41_000),
+    portAccepts: () => Effect.succeed(false),
+    install: () => Effect.succeed({ done: Effect.succeed(true), kill: Effect.void }),
+  })
+
+  const result = await withTestServer(
+    (client) =>
+      Effect.gen(function* () {
+        yield* client["project.open"]({ path: project })
+        const created = yield* client["session.create"]({ projectPath: project })
+        yield* sendFirst(client, created.id, { kind: "checkout" })
+        yield* untilStatus(client, created.id, "idle")
+        yield* client["miniApp.startEdit"]({ appId: app, sessionId: created.id })
+        yield* client["session.sendMessage"]({
+          sessionId: created.id,
+          messageId: "m2",
+          text: "move",
+        })
+        yield* untilStatus(client, created.id, "waiting")
+        yield* client["session.answerApproval"]({
+          sessionId: created.id,
+          requestId: "r1",
+          allow: true,
+        })
+        yield* untilStatus(client, created.id, "idle")
+        return {
+          session: yield* sessionOf(client, created.id),
+          killed: yield* until(Effect.succeed(killed), (list) => list.length > 0),
+        }
+      }),
+    {
+      turns: [turn, approvalTurn("cd .worktrees/follow", [])],
+      scripted: { starts: [], closed: [], reportSession: true },
+      services: layerServices.pipe(
+        Layer.provideMerge(Layer.mergeAll(launcher, layerFsMiniAppFiles(join(root, "home")))),
+      ),
+    },
+  )
+
+  expect(result.session).toMatchObject({ workingFolder: path })
+  expect(result.killed).toEqual(["vite"])
 })

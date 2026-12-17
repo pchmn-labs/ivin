@@ -1053,6 +1053,49 @@ export interface StatusTileProps {
   readonly label: string
 }
 
+// A tile in a grid that opens on a click, such as a mini-app: `footer` is a line under it, `actions` a menu in its corner.
+// `attention` draws the dashed amber edge of "the user must answer"; `danger` a red one.
+export interface CardProps {
+  readonly tone?: "plain" | "attention" | "danger"
+  readonly leading?: ReactNode
+  readonly title: string
+  // Cut after two lines.
+  readonly description?: string
+  readonly footer?: ReactNode
+  readonly actions?: ReactNode
+  readonly onSelect: () => void
+  readonly "data-testid"?: string
+}
+
+// A labelled group of `Card`s, as many to a row as fit.
+export interface CardGridProps {
+  readonly label: string
+  readonly children?: ReactNode
+}
+
+// A small dot that says a state; `busy` pulses, `attention` is the dashed amber outline, `ring` marks a variant such as edit mode.
+export interface StatusDotProps {
+  readonly tone: "accent" | "busy" | "danger" | "attention" | "muted"
+  readonly ring?: boolean
+  readonly label: string
+}
+
+// A letter on a hue of the project palette, for a thing with no icon of its own.
+export interface LetterTileProps {
+  readonly letter: string
+  // Drawn in place of the letter, on the same tile.
+  readonly icon?: IconName
+  readonly hue: 0 | 1 | 2 | 3 | 4 | 5
+  readonly size?: 16 | 20 | 32
+}
+
+// The body of a page view that is a list: padded, and scrolls on its own, as a page does not.
+export interface PageBodyProps {
+  // Puts what it holds in the middle of the page, at the width of a sheet.
+  readonly centered?: boolean
+  readonly children?: ReactNode
+}
+
 // A short status on a tinted pill, such as "2 failing · 5 passed".
 export interface PillProps {
   readonly tone: Tone
@@ -1196,6 +1239,11 @@ export interface HostComponents {
   readonly WebPage: ComponentType<WebPageProps>
   readonly StatusTile: ComponentType<StatusTileProps>
   readonly Pill: ComponentType<PillProps>
+  readonly Card: ComponentType<CardProps>
+  readonly CardGrid: ComponentType<CardGridProps>
+  readonly StatusDot: ComponentType<StatusDotProps>
+  readonly LetterTile: ComponentType<LetterTileProps>
+  readonly PageBody: ComponentType<PageBodyProps>
   readonly SessionCardTrigger: ComponentType<SessionCardTriggerProps>
   readonly ReferenceChip: ComponentType<ReferenceChipProps>
   readonly ReferenceSummary: ComponentType<ReferenceSummaryProps>
@@ -1268,6 +1316,11 @@ export const TerminalScreen = hostComponent((c) => c.TerminalScreen)
 export const WebPage = hostComponent((c) => c.WebPage)
 export const StatusTile = hostComponent((c) => c.StatusTile)
 export const Pill = hostComponent((c) => c.Pill)
+export const Card = hostComponent((c) => c.Card)
+export const CardGrid = hostComponent((c) => c.CardGrid)
+export const StatusDot = hostComponent((c) => c.StatusDot)
+export const LetterTile = hostComponent((c) => c.LetterTile)
+export const PageBody = hostComponent((c) => c.PageBody)
 export const SessionCardTrigger = hostComponent((c) => c.SessionCardTrigger)
 export const ReferenceChip = hostComponent((c) => c.ReferenceChip)
 export const ReferenceSummary = hostComponent((c) => c.ReferenceSummary)

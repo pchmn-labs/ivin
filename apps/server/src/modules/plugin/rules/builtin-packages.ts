@@ -6,6 +6,7 @@ import fileIcons from "../../../../../../plugins/file-icons/package.json" with {
 import github from "../../../../../../plugins/github/package.json" with { type: "json" }
 import files from "../../../../../../plugins/files/package.json" with { type: "json" }
 import inactiveSessions from "../../../../../../plugins/inactive-sessions/package.json" with { type: "json" }
+import miniApps from "../../../../../../plugins/mini-apps/package.json" with { type: "json" }
 import messages from "../../../../../../plugins/messages/package.json" with { type: "json" }
 import pins from "../../../../../../plugins/pins/package.json" with { type: "json" }
 import workItems from "../../../../../../plugins/work-items/package.json" with { type: "json" }
@@ -27,6 +28,7 @@ export const builtinPackages: ReadonlyArray<string> = [
   JSON.stringify(github),
   JSON.stringify(inactiveSessions),
   JSON.stringify(messages),
+  JSON.stringify(miniApps),
   JSON.stringify(pins),
   JSON.stringify(workItems),
   JSON.stringify(questions),

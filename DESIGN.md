@@ -189,6 +189,11 @@ Two things are announced through live regions with nothing drawn: the start of t
 - A project's plugin that is new or changed asks for trust in an attention action sheet above the composer, one plugin at a time; until it is trusted, ivin keeps running the version trusted before. "Trust all changes" is full trust for the project and is not offered for a plugin whose declared permissions changed. Changes that ran under full trust are shown as a neutral sheet that never blocks the composer.
 - A window that started with plugins off says why once, in a strip that stays until dismissed; it is not a notification.
 
+### Mini-apps
+
+- The Mini-apps page is a tab, opened from Project actions and the palette ("Mini-apps"); "Open mini-app…" in the palette opens one directly. It shows a card per mini-app, the project's first, then the user's (`~/.ivin/apps/`): icon, name, two lines of description, and a footer with the state and how it displays. A failed card takes a danger outline and an Output button; one waiting for trust a dashed `--iv-attention-outline` border. A card opens its mini-app on a click; its ⋯ menu starts, stops, restarts, shows the output in a panel docked at the bottom of the page, and for a project's mini-app lists the project's sessions for edit mode.
+- A mini-app opens in its own tab, titled with its name, with its state as the tab's icon. Its page shows in the tab when it runs; while it waits for trust, the tab shows the attention sheet in its place, listing what it may ask of ivin; when it failed, the error with Retry and its output.
+
 ### Settings page
 
 The settings take the whole window and the sidebar becomes the list of sections: the App group, then the Plugins group (a plugin with settings adds a section with the icon its manifest names). A control applies its value at once and is disabled until `settings.json` has been read; a failed write shows an `ErrorMessage` with Retry and the control keeps the user's choice. A file ivin cannot read puts a danger block above the title and disables the controls until the file is valid. Nothing is deleted from Storage without the user asking.

@@ -133,6 +133,10 @@ _Avoid_: webview, browser tab
 A folder with a manifest and up to two halves, a server half and a UI half, that adds a feature to ivin through the plugin API. ivin's own features are plugins too.
 _Avoid_: extension, add-on
 
+**Mini-app**:
+A web app with its own backend process, described by an `app.json` in a project's `.ivin/apps/` or in `~/.ivin/apps/`, that ivin starts and shows in a tab and that also runs without ivin. It is not a plugin and not a view; "app" alone means ivin.
+_Avoid_: app, widget, tool
+
 **Quarantine**:
 The state of a user or project plugin whose server half runs alone in a worker of its own, so that a plugin that blocks stalls no other.
 

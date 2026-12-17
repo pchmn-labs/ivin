@@ -90,6 +90,13 @@ import {
   LanguageServerNotFound,
   type LanguageServerResolution,
 } from "@ivin/contracts/language-server"
+import {
+  MiniAppNotFound,
+  MiniAppNotTrusted,
+  type MiniAppOutput,
+  type MiniApps,
+  type MiniAppRun,
+} from "@ivin/contracts/mini-app"
 import { TerminalNotFound, type Terminal, type TerminalOutput } from "@ivin/contracts/terminal"
 import {
   AttachedFileRefused,
@@ -298,6 +305,7 @@ export interface FakeServer {
   // What `server.listHarnesses` finds for a harness, in place of what its `runOptions` imply.
   readonly programs: Map<Harness, HarnessProgram | null>
   readonly terminals: FakeTerminals
+  readonly miniApps: FakeMiniApps
   readonly languageServer: FakeLanguageServer
 }
 
@@ -339,6 +347,24 @@ export interface FakeTerminals {
   readonly restarted: Array<string>
   // Makes `terminal.open` fail with this tag, until null.
   failOpenWith: "WorkingFolderDeleted" | "ProjectNotTrusted" | null
+}
+
+type AttachedRuns = Stream.Stream<MiniAppRun, MiniAppNotFound | MiniAppNotTrusted>
+
+export interface FakeMiniApps {
+  // What `miniApp.watch` streams; setting it streams the change.
+  set: (listing: MiniApps) => void
+  // What `miniApp.attach` holds now, by "<appId>\0<folder>".
+  readonly held: Map<string, number>
+  // Streams output to the run's watchers and keeps it for the next one's snapshot.
+  readonly output: (appId: string, data: string, folder?: string) => void
+  readonly calls: Array<{
+    readonly call: "start" | "stop" | "restart" | "trust" | "startEdit"
+    readonly appId: string
+    readonly folder?: string
+    readonly hash?: string
+    readonly sessionId?: string
+  }>
 }
 
 export type FakeFile =
@@ -637,6 +663,31 @@ export const makeFakeServer = (
     closed: [],
     restarted: [],
     failOpenWith: null,
+  }
+  let miniAppListing: MiniApps = { apps: [], invalid: [] }
+  const miniAppChanges = Effect.runSync(PubSub.unbounded<void>())
+  const miniAppOutputs = new Map<string, string>()
+  const miniAppOutputEvents = Effect.runSync(
+    PubSub.unbounded<{ key: string; event: MiniAppOutput }>(),
+  )
+  const miniAppKey = (appId: string, folder: string | undefined) => `${appId}\0${folder ?? ""}`
+  const miniAppRunOf = (appId: string, folder: string | undefined): MiniAppRun | undefined =>
+    miniAppListing.apps
+      .find((app) => app.id === appId)
+      ?.runs.find((run) => folder === undefined || run.folder === folder)
+  const miniApps: FakeMiniApps = {
+    set: (listing) => {
+      miniAppListing = listing
+      Effect.runSync(PubSub.publish(miniAppChanges, undefined))
+    },
+    held: new Map(),
+    output: (appId, data, folder) => {
+      const key = miniAppKey(appId, folder)
+      miniAppOutputs.set(key, (miniAppOutputs.get(key) ?? "") + data)
+      const event: MiniAppOutput = { _tag: "data", data }
+      Effect.runSync(PubSub.publish(miniAppOutputEvents, { key, event }))
+    },
+    calls: [],
   }
   const subViews = new Map<string, TabSubViews>()
   const subViewsOf = (sessionId: string): TabSubViews =>
@@ -2114,6 +2165,85 @@ export const makeFakeServer = (
             : Stream.fail(new TerminalNotFound({ terminalId })),
         ),
       ),
+    "miniApp.watch": () =>
+      Stream.unwrap(
+        Effect.map(PubSub.subscribe(miniAppChanges), (subscription) =>
+          Stream.suspend(() => Stream.make(miniAppListing)).pipe(
+            Stream.concat(
+              Stream.fromSubscription(subscription).pipe(Stream.map(() => miniAppListing)),
+            ),
+          ),
+        ),
+      ),
+    "miniApp.list": () => Effect.succeed(miniAppListing),
+    "miniApp.start": ({ appId, folder }: { appId: string; folder?: string }) =>
+      Effect.suspend(() => {
+        miniApps.calls.push({ call: "start", appId, ...(folder !== undefined && { folder }) })
+        const run = miniAppRunOf(appId, folder)
+        return run === undefined ? Effect.fail(new MiniAppNotFound({ appId })) : Effect.succeed(run)
+      }),
+    "miniApp.stop": ({ appId, folder }: { appId: string; folder?: string }) =>
+      Effect.sync(() => {
+        miniApps.calls.push({ call: "stop", appId, ...(folder !== undefined && { folder }) })
+      }),
+    "miniApp.restart": ({ appId, folder }: { appId: string; folder?: string }) =>
+      Effect.suspend(() => {
+        miniApps.calls.push({ call: "restart", appId, ...(folder !== undefined && { folder }) })
+        const run = miniAppRunOf(appId, folder)
+        return run === undefined ? Effect.fail(new MiniAppNotFound({ appId })) : Effect.succeed(run)
+      }),
+    "miniApp.attach": ({ appId, folder }: { appId: string; folder?: string }) =>
+      Stream.unwrap(
+        Effect.map(PubSub.subscribe(miniAppChanges), (subscription): AttachedRuns => {
+          const app = miniAppListing.apps.find((candidate) => candidate.id === appId)
+          if (app === undefined) return Stream.fail(new MiniAppNotFound({ appId }))
+          if (app.trust !== "trusted") return Stream.fail(new MiniAppNotTrusted({ appId }))
+          const key = miniAppKey(appId, folder)
+          const runs = Stream.suspend(() => {
+            const run = miniAppRunOf(appId, folder)
+            return Stream.make(
+              run ?? {
+                folder: folder ?? appId,
+                sessionId: null,
+                state: { _tag: "stopped" as const },
+              },
+            )
+          })
+          return runs.pipe(
+            Stream.concat(Stream.fromSubscription(subscription).pipe(Stream.flatMap(() => runs))),
+            Stream.ensuring(
+              Effect.sync(() => void miniApps.held.set(key, (miniApps.held.get(key) ?? 1) - 1)),
+            ),
+            Stream.onStart(
+              Effect.sync(() => void miniApps.held.set(key, (miniApps.held.get(key) ?? 0) + 1)),
+            ),
+          )
+        }),
+      ),
+    "miniApp.output": ({ appId, folder }: { appId: string; folder?: string }) =>
+      Stream.unwrap(
+        Effect.map(PubSub.subscribe(miniAppOutputEvents), (subscription) => {
+          const key = miniAppKey(appId, folder)
+          return Stream.suspend(() =>
+            Stream.make({ _tag: "reset" as const, data: miniAppOutputs.get(key) ?? "" }),
+          ).pipe(
+            Stream.concat(
+              Stream.fromSubscription(subscription).pipe(
+                Stream.filter((entry) => entry.key === key),
+                Stream.map(({ event }) => event),
+              ),
+            ),
+          )
+        }),
+      ),
+    "miniApp.trust": ({ appId, hash }: { appId: string; hash: string }) =>
+      Effect.sync(() => void miniApps.calls.push({ call: "trust", appId, hash })),
+    "miniApp.startEdit": ({ appId, sessionId }: { appId: string; sessionId: string }) =>
+      Effect.suspend(() => {
+        miniApps.calls.push({ call: "startEdit", appId, sessionId })
+        const run = miniAppRunOf(appId, undefined)
+        return run === undefined ? Effect.fail(new MiniAppNotFound({ appId })) : Effect.succeed(run)
+      }),
     "languageServer.resolve": ({ path }: { path: string }) =>
       Effect.succeed(
         languageServer.resolutions.get(path) ?? {
@@ -2707,6 +2837,7 @@ export const makeFakeServer = (
     },
     subViews,
     terminals,
+    miniApps,
     languageServer,
   }
   return fake

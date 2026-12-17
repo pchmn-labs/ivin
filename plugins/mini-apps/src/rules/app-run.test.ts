@@ -1,0 +1,54 @@
+import type { MiniApp, MiniAppRun } from "@ivin/plugin-api/ui"
+import { expect, test } from "vitest"
+import { shownRun } from "./app-run.ts"
+import { groupApps } from "./group-apps.ts"
+
+const base = {
+  projectPath: null,
+  description: "",
+  icon: "",
+  display: "page",
+  permissions: [],
+  commands: [],
+  hasEdit: true,
+  trust: "trusted",
+  permissionsChanged: false,
+  hash: "h",
+} as const
+
+const app = (
+  id: string,
+  scope: MiniApp["scope"],
+  runs: ReadonlyArray<MiniAppRun> = [],
+): MiniApp => ({
+  ...base,
+  id,
+  scope,
+  name: id,
+  runs,
+})
+
+const running = (folder: string, sessionId: string | null): MiniAppRun => ({
+  folder,
+  sessionId,
+  state: { _tag: "running", port: 4000 },
+})
+
+test("the shown run is the edit-mode one when there is one", () => {
+  const checkout = running("/p", null)
+  const edit = running("/w", "s1")
+  expect(shownRun(app("a", "project", [checkout, edit]))).toBe(edit)
+  expect(shownRun(app("a", "project", [checkout]))).toBe(checkout)
+  expect(shownRun(app("a", "project"))).toBeUndefined()
+})
+
+test("mini-apps are grouped by where they live, and an empty group is left out", () => {
+  const apps = [app("a", "user"), app("b", "project"), app("c", "user")]
+  expect(groupApps(apps).map((group) => [group.label, group.apps.map((one) => one.id)])).toEqual([
+    ["This project", ["b"]],
+    ["Yours · ~/.ivin/apps", ["a", "c"]],
+  ])
+  expect(groupApps([app("a", "user")]).map((group) => group.label)).toEqual([
+    "Yours · ~/.ivin/apps",
+  ])
+})

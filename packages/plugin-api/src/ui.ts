@@ -36,6 +36,16 @@ import type {
   RunOptionItem,
   TaskItem,
   TaskStopItem,
+  MiniApp,
+  MiniAppDisplay,
+  MiniAppPermission,
+  MiniAppRun,
+  MiniAppRunState,
+  MiniAppRunFailure,
+  MiniAppRunView,
+  MiniAppTrust,
+  MiniApps,
+  InvalidMiniApp,
   Terminal,
   TerminalState,
   RunOptions,
@@ -126,6 +136,16 @@ export type {
   RunOptionItem,
   TaskItem,
   TaskStopItem,
+  MiniApp,
+  MiniAppDisplay,
+  MiniAppPermission,
+  MiniAppRun,
+  MiniAppRunState,
+  MiniAppRunFailure,
+  MiniAppRunView,
+  MiniAppTrust,
+  MiniApps,
+  InvalidMiniApp,
   Terminal,
   TerminalState,
   RunOptions,
@@ -346,7 +366,11 @@ export interface MessageMarks {
 
 export interface HighlightedRange extends TextRange {
   // Shown over the range's first line while the pointer is on the range.
-  readonly action?: { readonly title: string; readonly icon: IconName; readonly run: () => unknown }
+  readonly action?: {
+    readonly title: string
+    readonly icon: IconName
+    readonly run: () => unknown
+  }
 }
 
 export interface Highlights {
@@ -649,7 +673,23 @@ export const useOpenTerminal = () => useHost().useOpenTerminal()
 export const useRestartTerminal = () => useHost().useRestartTerminal()
 export const useRenameTerminal = () => useHost().useRenameTerminal()
 export const useCloseTerminal = () => useHost().useCloseTerminal()
+export const useMiniApps = (projectPath: string | null) => useHost().useMiniApps(projectPath)
+export const useMiniAppRun = (
+  appId: string,
+  folder?: string,
+  enabled?: boolean,
+  retryOn?: string,
+) => useHost().useMiniAppRun(appId, folder, enabled, retryOn)
+export const useMiniAppOutput = (appId: string, folder?: string) =>
+  useHost().useMiniAppOutput(appId, folder)
+export const useStartMiniApp = () => useHost().useStartMiniApp()
+export const useStopMiniApp = () => useHost().useStopMiniApp()
+export const useRestartMiniApp = () => useHost().useRestartMiniApp()
+export const useTrustMiniApp = () => useHost().useTrustMiniApp()
+export const useTrustProjectFully = () => useHost().useTrustProjectFully()
+export const useStartMiniAppEdit = () => useHost().useStartMiniAppEdit()
 export const useKeepWebPage = (pageKey: string) => useHost().useKeepWebPage(pageKey)
+export { isIconName } from "./is-icon-name.ts"
 export { formatToolInput } from "./format-tool-input.ts"
 export { statusLabel } from "./status-label.ts"
 export { useFileList } from "./use-file-list.ts"

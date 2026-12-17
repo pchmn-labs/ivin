@@ -27,6 +27,10 @@ import { SearchField } from "../core/components/search-field/search-field.tsx"
 import { LabeledSwitch } from "../core/components/switch/labeled-switch.tsx"
 import { ListRow } from "../core/components/list-row/list-row.tsx"
 import { Pill } from "../core/components/pill/pill.tsx"
+import { Card, CardGrid } from "../core/components/card/card.tsx"
+import { LetterTile } from "../core/components/letter-tile/letter-tile.tsx"
+import { PageBody } from "../core/components/page-body/page-body.tsx"
+import { StatusDot } from "../core/components/status-dot/status-dot.tsx"
 import { Select } from "../core/components/select/select.tsx"
 import { StatusTile } from "../core/components/status-tile/status-tile.tsx"
 import { ListSection } from "../core/components/list-section/list-section.tsx"
@@ -126,6 +130,11 @@ export const hostComponents = {
   WebPage,
   StatusTile,
   Pill,
+  Card,
+  CardGrid,
+  StatusDot,
+  LetterTile,
+  PageBody,
   SessionCardTrigger,
   ReferenceChip,
   ReferenceSummary,

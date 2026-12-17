@@ -10,6 +10,8 @@ import type {
   HarnessRunOptions,
   ImageData,
   Json,
+  MiniAppRunView,
+  MiniApps,
   OpenProjects,
   QuestionAnswer,
   QuestionItem,
@@ -479,6 +481,45 @@ export interface UiHost {
     title: string | null,
   ) => Promise<ActionFailure | undefined>
   readonly useCloseTerminal: () => (terminalId: string) => Promise<ActionFailure | undefined>
+  // The mini-apps of the project (none when null) and of `~/.ivin/apps/`, with their runs; undefined until the first list arrives.
+  readonly useMiniApps: (projectPath: string | null) => MiniApps | undefined
+  // The run of the mini-app from `folder` (its own folder when absent). While mounted and `enabled`
+  // it holds the run and starts it: a `page` mini-app stops a few seconds after its last holder unmounts.
+  // `run` is undefined until the server answers, and while not enabled; `failure` when it refuses.
+  // A refused attach is tried again whenever `retryOn` changes.
+  readonly useMiniAppRun: (
+    appId: string,
+    folder?: string,
+    enabled?: boolean,
+    retryOn?: string,
+  ) => MiniAppRunView
+  // The run's output so far, kept up to date while mounted; empty when the run does not exist.
+  readonly useMiniAppOutput: (appId: string, folder?: string) => string
+  readonly useStartMiniApp: () => (
+    appId: string,
+    folder?: string,
+  ) => Promise<ActionFailure | undefined>
+  // Without `folder`, stops every run of the mini-app.
+  readonly useStopMiniApp: () => (
+    appId: string,
+    folder?: string,
+  ) => Promise<ActionFailure | undefined>
+  readonly useRestartMiniApp: () => (
+    appId: string,
+    folder?: string,
+  ) => Promise<ActionFailure | undefined>
+  // Trusts the content `hash` names, the one the user was shown.
+  readonly useTrustMiniApp: () => (
+    appId: string,
+    hash: string,
+  ) => Promise<ActionFailure | undefined>
+  // Turns on full trust for the project: its later changes to plugins and mini-apps run without a question.
+  readonly useTrustProjectFully: () => (projectPath: string) => Promise<ActionFailure | undefined>
+  // Runs the mini-app's `edit` command from the session's working folder, which this trusts for the run.
+  readonly useStartMiniAppEdit: () => (
+    appId: string,
+    sessionId: string,
+  ) => Promise<ActionFailure | undefined>
   // Keeps the page of the `WebPage` with this `pageKey` while the calling component is mounted, shown or not.
   readonly useKeepWebPage: (pageKey: string) => void
   readonly components: HostComponents

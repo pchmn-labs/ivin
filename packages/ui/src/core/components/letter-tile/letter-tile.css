@@ -1,0 +1,50 @@
+.iv-letter-tile {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  border-radius: var(--iv-radius-sm);
+  color: var(--iv-bg);
+  font-size: var(--iv-text-xs);
+  font-weight: var(--iv-weight-semibold);
+  text-transform: uppercase;
+}
+
+.iv-letter-tile[data-size="16"] {
+  width: 16px;
+  height: 16px;
+}
+
+.iv-letter-tile[data-size="20"] {
+  width: 20px;
+  height: 20px;
+}
+
+.iv-letter-tile[data-size="32"] {
+  width: 32px;
+  height: 32px;
+  font-size: var(--iv-text-md);
+}
+
+.iv-letter-tile[data-hue="0"] {
+  background: var(--iv-project-hue-0);
+}
+
+.iv-letter-tile[data-hue="1"] {
+  background: var(--iv-project-hue-1);
+}
+
+.iv-letter-tile[data-hue="2"] {
+  background: var(--iv-project-hue-2);
+}
+
+.iv-letter-tile[data-hue="3"] {
+  background: var(--iv-project-hue-3);
+}
+
+.iv-letter-tile[data-hue="4"] {
+  background: var(--iv-project-hue-4);
+}
+
+.iv-letter-tile[data-hue="5"] {
+  background: var(--iv-project-hue-5);
+}

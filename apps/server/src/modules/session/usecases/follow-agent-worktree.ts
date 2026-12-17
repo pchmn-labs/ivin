@@ -14,6 +14,7 @@ import {
   needsWorktreeList,
 } from "../rules/agent-worktree.ts"
 import { SessionStore } from "./session-store.ts"
+import { SessionMiniApps } from "./session-mini-apps.ts"
 import { SessionTerminals } from "./session-terminals.ts"
 
 export const followAgentWorktree = (
@@ -55,6 +56,7 @@ export const followAgentWorktree = (
         created.delete(path)
         yield* store.setWorkingFolder(session.id, path, branch)
         yield* terminals.closeOutside(session.id, path)
+        yield* (yield* SessionMiniApps).stopEditsOutside(session.id, path)
         yield* record({
           type: "working_folder",
           path,
