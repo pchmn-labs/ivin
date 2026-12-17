@@ -1,7 +1,7 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import { Cause } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react"
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from "react"
 import { createPortal } from "react-dom"
 import { EditorView } from "@codemirror/view"
 import type { ReviewComment } from "@ivin/contracts/review-comment"
@@ -44,8 +44,6 @@ export interface FileAnchors {
 }
 
 export interface ReviewActions {
-  readonly composing: Composing | null
-  readonly editing: string | null
   readonly compose: (composing: Composing) => void
   readonly edit: (id: string) => void
   readonly cancel: () => void
@@ -64,12 +62,14 @@ export const composingOf = (
 
 const NO_DRAFTS: ReadonlyArray<ReviewComment> = []
 
-export function ChangedFileDiff({
+export const ChangedFileDiff = memo(function ChangedFileDiff({
   sessionId,
   workingFolder,
   kind,
   path,
   comments,
+  composing,
+  editing,
   actions,
   onOpenFile,
 }: {
@@ -78,8 +78,11 @@ export function ChangedFileDiff({
   kind: ChangeKind
   path: string
   comments: ReadonlyArray<ReviewComment>
+  // Only this file's: another file's composing or editing leaves this one's props as they were.
+  composing: Composing | null
+  editing: string | null
   actions: ReviewActions
-  onOpenFile: () => void
+  onOpenFile: (path: string) => void
 }) {
   const diffKind = kind === "committed" ? "committed_diff" : "diff"
   const atom = diffOf(
@@ -125,7 +128,6 @@ export function ChangedFileDiff({
     })
   }, [])
 
-  const composing = actions.composing?.path === path ? actions.composing : null
   const placed = mine.flatMap((comment) => {
     const range = anchored.get(comment.id)
     return range == null ? [] : [{ comment, range }]
@@ -173,7 +175,7 @@ export function ChangedFileDiff({
     })
 
   const draftCard = (comment: ReviewComment, isOutdated: boolean) =>
-    actions.editing === comment.id ? (
+    editing === comment.id ? (
       <DraftEditor
         label={`${fileName(path)} · ${labelOf(comment)}`}
         initial={comment.text}
@@ -205,7 +207,7 @@ export function ChangedFileDiff({
           </span>
         )}
         {diff?.status !== "deleted" && (
-          <Button variant="ghost" size="sm" icon="file" onClick={onOpenFile}>
+          <Button variant="ghost" size="sm" icon="file" onClick={() => onOpenFile(path)}>
             Open file
           </Button>
         )}
@@ -261,4 +263,4 @@ export function ChangedFileDiff({
       ) : null}
     </section>
   )
-}
+})

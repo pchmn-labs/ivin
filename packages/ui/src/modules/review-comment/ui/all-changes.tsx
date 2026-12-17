@@ -39,7 +39,13 @@ import {
 import { DraftCard } from "./draft-card.tsx"
 import { DraftEditor } from "./draft-editor.tsx"
 import { fileName } from "../../file/rules/file-name.ts"
+import type { ReviewComment } from "@ivin/contracts/review-comment"
 import "./all-changes.css"
+
+const NO_DRAFTS: ReadonlyArray<ReviewComment> = []
+// How far past the view, in view heights, a file's diff is drawn before it scrolls in.
+const AHEAD = "100%"
+const drawKey = (kind: string, path: string) => `${kind}\n${path}`
 
 export function AllChanges({
   sessionId,
@@ -98,6 +104,44 @@ export function AllChanges({
   }, [])
 
   const shown = useMemo(() => comments.filter((comment) => comment.kind === kind), [comments, kind])
+  const shownByPath = useMemo(() => {
+    const byPath = new Map<string, ReviewComment[]>()
+    for (const comment of shown)
+      byPath.set(comment.path, [...(byPath.get(comment.path) ?? []), comment])
+    return byPath
+  }, [shown])
+  const [drawn, setDrawn] = useState<ReadonlySet<string>>(() => new Set())
+  const draw = useCallback(
+    (keys: ReadonlyArray<string>) =>
+      setDrawn((current) =>
+        keys.every((key) => current.has(key)) ? current : new Set([...current, ...keys]),
+      ),
+    [],
+  )
+  // A file with drafts is drawn at once: Send review needs where each draft sits in its diff.
+  const isDrawn = (path: string) => drawn.has(drawKey(kind, path)) || shownByPath.has(path)
+  // Kept drawn once its last draft goes, so its view and caret stay.
+  useEffect(() => {
+    draw([...shownByPath.keys()].map((path) => drawKey(kind, path)))
+  }, [shownByPath, kind, draw])
+  const near = useRef<IntersectionObserver | null>(null)
+  const watchUndrawn = useCallback(
+    (element: HTMLElement) => {
+      near.current ??= new IntersectionObserver(
+        (entries) => {
+          const keys = entries
+            .filter((entry) => entry.isIntersecting)
+            .map((entry) => (entry.target as HTMLElement).dataset["drawKey"]!)
+          if (keys.length > 0) draw(keys)
+        },
+        { root: element.closest(".iv-all-changes__scroll"), rootMargin: `${AHEAD} 0px` },
+      )
+      near.current.observe(element)
+      return () => near.current?.unobserve(element)
+    },
+    [draw],
+  )
+  const editingPath = editing === null ? null : (shown.find((c) => c.id === editing)?.path ?? null)
   const inList = useMemo(() => new Set(paths), [paths])
   const gone = useMemo(
     () => [...new Set(shown.filter((c) => !inList.has(c.path)).map((c) => c.path))],
@@ -111,52 +155,59 @@ export function AllChanges({
   }
   const outdatedCount = shown.filter(isOutdated).length
 
-  const actions: ReviewActions = {
-    composing,
-    editing,
-    compose: (next) => {
-      returnTo.current = null
-      setEditing(null)
-      setComposing(next)
-    },
-    edit: (id) => {
-      returnTo.current = null
-      setComposing(null)
-      setEditing(id)
-    },
-    cancel: () => {
-      setComposing(null)
-      setEditing(null)
-    },
-    add: async (target, text) => {
-      const exit = await add({
-        sessionId,
-        path: target.path,
-        kind,
-        quote: target.quote,
-        start: target.start,
-        text,
-      })
-      if (Exit.isFailure(exit)) return addReviewCommentFailure(Cause.squash(exit.cause))
-      setComposing(null)
-      return null
-    },
-    update: async (id, text) => {
-      const exit = await update({ sessionId, id, text })
-      if (Exit.isFailure(exit)) return updateReviewCommentFailure(Cause.squash(exit.cause))
-      setEditing(null)
-      return null
-    },
-    remove: (id) => {
+  const live = useRef({ sessionId, kind, add, update, remove, onOpenFile })
+  useEffect(() => {
+    live.current = { sessionId, kind, add, update, remove, onOpenFile }
+  })
+  const openFile = useCallback((path: string) => live.current.onOpenFile(path), [])
+  // Stable across renders, so a file whose own props did not change skips its render.
+  const actions = useMemo((): ReviewActions => {
+    const removeDraft = (id: string) => {
       setProblem(null)
-      void remove({ sessionId, id }).then((exit) => {
+      void live.current.remove({ sessionId: live.current.sessionId, id }).then((exit) => {
         if (Exit.isFailure(exit))
-          setProblem({ failure: removeReviewCommentFailure(), retry: () => actions.remove(id) })
+          setProblem({ failure: removeReviewCommentFailure(), retry: () => removeDraft(id) })
       })
-    },
-    report,
-    reportView,
-  }
+    }
+    return {
+      compose: (next) => {
+        returnTo.current = null
+        setEditing(null)
+        setComposing(next)
+      },
+      edit: (id) => {
+        returnTo.current = null
+        setComposing(null)
+        setEditing(id)
+      },
+      cancel: () => {
+        setComposing(null)
+        setEditing(null)
+      },
+      add: async (target, text) => {
+        const exit = await live.current.add({
+          sessionId: live.current.sessionId,
+          path: target.path,
+          kind: live.current.kind,
+          quote: target.quote,
+          start: target.start,
+          text,
+        })
+        if (Exit.isFailure(exit)) return addReviewCommentFailure(Cause.squash(exit.cause))
+        setComposing(null)
+        return null
+      },
+      update: async (id, text) => {
+        const exit = await live.current.update({ sessionId: live.current.sessionId, id, text })
+        if (Exit.isFailure(exit)) return updateReviewCommentFailure(Cause.squash(exit.cause))
+        setEditing(null)
+        return null
+      },
+      remove: removeDraft,
+      report,
+      reportView,
+    }
+  }, [report, reportView])
 
   const draftsOf = (): ReviewDraft[] =>
     comments.map((comment) => {
@@ -198,14 +249,32 @@ export function AllChanges({
     }
     return null
   }
+  const caretTo = useRef<string | null>(null)
   const moveToFile = (step: 1 | -1) => {
     const at = focusedDiff()
     if (at === null) return
-    const shownFiles = paths.filter((path) => views.current.has(path) && anchors.has(path))
+    // A file not drawn yet may still show a diff; a drawn one without a view shows a message.
+    const shownFiles = paths.filter(
+      (path) => !isDrawn(path) || (views.current.has(path) && anchors.has(path)),
+    )
     const next = adjacentFile(shownFiles, at.path, step)
-    if (next !== null)
+    caretTo.current = null
+    if (next === null) return
+    if (isDrawn(next))
       placeCaretOnRow(views.current.get(next)!, firstChangedRow(anchors.get(next)!.rows))
+    else {
+      caretTo.current = next
+      draw([drawKey(kind, next)])
+    }
   }
+  useEffect(() => {
+    const path = caretTo.current
+    const view = path === null ? undefined : views.current.get(path)
+    const rows = path === null ? undefined : anchors.get(path)?.rows
+    if (view === undefined || rows === undefined) return
+    caretTo.current = null
+    placeCaretOnRow(view, firstChangedRow(rows))
+  }, [anchors])
   useCommandHandlers(
     {
       "allChanges.comment": () => {
@@ -284,18 +353,36 @@ export function AllChanges({
       )}
       <div className="iv-all-changes__scroll">
         {paths.length === 0 && empty !== undefined && <EmptyMessage>{empty}</EmptyMessage>}
-        {paths.map((path) => (
-          <ChangedFileDiff
-            key={`${kind}\n${path}`}
-            sessionId={sessionId}
-            workingFolder={workingFolder}
-            kind={kind}
-            path={path}
-            comments={shown.filter((comment) => comment.path === path)}
-            actions={actions}
-            onOpenFile={() => onOpenFile(path)}
-          />
-        ))}
+        {paths.map((path) =>
+          isDrawn(path) ? (
+            <ChangedFileDiff
+              key={`${kind}\n${path}`}
+              sessionId={sessionId}
+              workingFolder={workingFolder}
+              kind={kind}
+              path={path}
+              comments={shownByPath.get(path) ?? NO_DRAFTS}
+              composing={composing?.path === path ? composing : null}
+              editing={editingPath === path ? editing : null}
+              actions={actions}
+              onOpenFile={openFile}
+            />
+          ) : (
+            <section
+              key={`${kind}\n${path}`}
+              ref={watchUndrawn}
+              data-draw-key={drawKey(kind, path)}
+              className="iv-all-changes__file iv-all-changes__file--undrawn"
+              aria-label={path}
+            >
+              <header className="iv-all-changes__file-head">
+                <span className="iv-all-changes__path" title={path}>
+                  {path}
+                </span>
+              </header>
+            </section>
+          ),
+        )}
         {gone.map((path) => (
           <section key={path} className="iv-all-changes__file" aria-label={path}>
             <header className="iv-all-changes__file-head">
@@ -304,28 +391,26 @@ export function AllChanges({
               </span>
               <span className="iv-all-changes__counts">no longer changed</span>
             </header>
-            {shown
-              .filter((comment) => comment.path === path)
-              .map((comment) => (
-                <div key={comment.id} className="iv-all-changes__outdated">
-                  {editing === comment.id ? (
-                    <DraftEditor
-                      label={fileName(path)}
-                      initial={comment.text}
-                      onSave={(text) => actions.update(comment.id, text)}
-                      onCancel={actions.cancel}
-                    />
-                  ) : (
-                    <DraftCard
-                      comment={comment}
-                      where="its file no longer has changes"
-                      outdated
-                      onEdit={() => actions.edit(comment.id)}
-                      onRemove={() => actions.remove(comment.id)}
-                    />
-                  )}
-                </div>
-              ))}
+            {(shownByPath.get(path) ?? NO_DRAFTS).map((comment) => (
+              <div key={comment.id} className="iv-all-changes__outdated">
+                {editing === comment.id ? (
+                  <DraftEditor
+                    label={fileName(path)}
+                    initial={comment.text}
+                    onSave={(text) => actions.update(comment.id, text)}
+                    onCancel={actions.cancel}
+                  />
+                ) : (
+                  <DraftCard
+                    comment={comment}
+                    where="its file no longer has changes"
+                    outdated
+                    onEdit={() => actions.edit(comment.id)}
+                    onRemove={() => actions.remove(comment.id)}
+                  />
+                )}
+              </div>
+            ))}
           </section>
         ))}
       </div>

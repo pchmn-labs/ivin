@@ -8,6 +8,7 @@ import { userEvent } from "vitest/browser"
 import { makeFakeServer } from "../../../core/fake-server-client.ts"
 import { ServerClient, serverClientLayerAtom } from "../../../core/server-client.ts"
 import { useKeyboardHandler } from "../../keybinding/hooks/use-keyboard-handler.ts"
+import { bigHunks } from "../../file/ui/test-big-diff.ts"
 import { AllChanges } from "./all-changes.tsx"
 import { AppState, untilOpenSessions } from "../../../core/test-app-state.tsx"
 
@@ -190,4 +191,50 @@ test("the keyboard comments on the caret's line, moves between files and sends t
   await vi.waitFor(() => expect(server.sentMessages).toHaveLength(1))
   expect(server.sentMessages[0]!.text).toContain("const b = 2")
   expect(server.sentMessages[0]!.text).toContain("Rename it.")
+})
+
+test("the next-file key reaches a file below the view, whose diff was not drawn yet", async () => {
+  const server = makeFakeServer()
+  server.openProject("/p")
+  const session = await Effect.runPromise(
+    Effect.gen(function* () {
+      return yield* (yield* ServerClient)["session.create"]({ projectPath: "/p" })
+    }).pipe(Effect.provide(server.layer)),
+  )
+  const paths = Array.from({ length: 20 }, (_, n) => `f${n}.ts`)
+  for (const path of paths)
+    server.diffs.set(`${session.workingFolder}/${path}`, {
+      kind: "text",
+      status: "modified",
+      added: 20,
+      deleted: 10,
+      hunks: bigHunks.slice(0, 10),
+    })
+  await render(
+    <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
+      <KeyboardHandler />
+      <div style={{ display: "flex", height: 400 }}>
+        <AllChanges
+          sessionId={session.id}
+          workingFolder={session.workingFolder}
+          kind="working"
+          paths={paths}
+          kinds={[{ value: "working", label: "Uncommitted", count: paths.length }]}
+          onKindChange={() => {}}
+          onOpenFile={() => {}}
+        />
+      </div>
+    </RegistryProvider>,
+  )
+  await vi.waitFor(() => expect(caret()?.path).toBe("f0.ts"))
+  const last = paths.findLast(
+    (path) => document.querySelector(`section[aria-label="${path}"] .cm-editor`) !== null,
+  )!
+  expect(last).not.toBe(paths.at(-1))
+  viewOf(last).focus()
+
+  await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}")
+
+  const next = paths[paths.indexOf(last) + 1]
+  await vi.waitFor(() => expect(caret()).toEqual({ path: next, row: 3 }))
 })
