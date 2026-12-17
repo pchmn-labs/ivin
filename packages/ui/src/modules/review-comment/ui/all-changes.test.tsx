@@ -85,6 +85,42 @@ test("a draft whose lines left the diff shows as outdated, and Send review still
   await expect.element(page.getByText("No drafts")).toBeVisible()
 })
 
+// DEBUG(ci): state of the page when a wait fails.
+const dump = async (label: string) => {
+  const frame = await Promise.race([
+    new Promise((resolve) => requestAnimationFrame(() => resolve("raf ok"))),
+    new Promise((resolve) => setTimeout(() => resolve("raf stuck"), 500)),
+  ])
+  const scroller = document.querySelector<HTMLElement>(".iv-all-changes__scroll")
+  console.log(
+    "DEBUG",
+    label,
+    JSON.stringify({
+      hasFocus: document.hasFocus(),
+      visibility: document.visibilityState,
+      frame,
+      active:
+        document.activeElement?.closest("section")?.getAttribute("aria-label") ??
+        document.activeElement?.tagName,
+      caret: caret(),
+      scrollTop: scroller?.scrollTop,
+      clientHeight: scroller?.clientHeight,
+      sections: [...document.querySelectorAll("section")].map(
+        (s) =>
+          `${s.getAttribute("aria-label")}:${Math.round(s.getBoundingClientRect().height)}${s.querySelector(".cm-editor") ? "D" : ""}`,
+      ),
+    }),
+  )
+}
+const debugWait = async (label: string, check: () => void, timeout = 2000) => {
+  try {
+    await vi.waitFor(check, { timeout })
+  } catch (error) {
+    await dump(label)
+    throw error
+  }
+}
+
 function KeyboardHandler() {
   useKeyboardHandler()
   return null
@@ -226,7 +262,7 @@ test("the next-file key reaches a file below the view, whose diff was not drawn 
       </div>
     </RegistryProvider>,
   )
-  await vi.waitFor(() => expect(caret()?.path).toBe("f0.ts"))
+  await debugWait("A caret f0", () => expect(caret()?.path).toBe("f0.ts"))
   const last = paths.findLast(
     (path) => document.querySelector(`section[aria-label="${path}"] .cm-editor`) !== null,
   )!
@@ -237,7 +273,7 @@ test("the next-file key reaches a file below the view, whose diff was not drawn 
 
   const next = paths[paths.indexOf(last) + 1]
   // The file is drawn, read and highlighted first, which a loaded machine takes over a second to do.
-  await vi.waitFor(() => expect(caret()).toEqual({ path: next, row: 3 }), { timeout: 5000 })
+  await debugWait("A caret next", () => expect(caret()).toEqual({ path: next, row: 3 }), 3000)
 })
 
 test("the next-file key skips a file that shows a message in place of a diff", async () => {
@@ -273,12 +309,12 @@ test("the next-file key skips a file that shows a message in place of a diff", a
       </div>
     </RegistryProvider>,
   )
-  await vi.waitFor(() => expect(caret()?.path).toBe("a.ts"))
+  await debugWait("B caret a", () => expect(caret()?.path).toBe("a.ts"))
   await expect.element(page.getByText("Binary file", { exact: false })).toBeVisible()
 
   await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}")
 
-  await vi.waitFor(() => expect(caret()).toEqual({ path: "c.ts", row: 3 }))
+  await debugWait("B caret c", () => expect(caret()).toEqual({ path: "c.ts", row: 3 }))
 })
 
 test(
@@ -318,18 +354,24 @@ test(
     )
     const section = (path: string) =>
       document.querySelector<HTMLElement>(`section[aria-label="${path}"]`)!
-    await vi.waitFor(() => expect(section("f0.ts").querySelector(".cm-editor")).not.toBeNull())
-    await vi.waitFor(() => expect(caret()?.path).toBe("f0.ts"))
+    await debugWait("C f0 drawn", () =>
+      expect(section("f0.ts").querySelector(".cm-editor")).not.toBeNull(),
+    )
+    await debugWait("C caret f0", () => expect(caret()?.path).toBe("f0.ts"))
     // The file with the caret stays drawn wherever it scrolls.
     viewOf("f0.ts").contentDOM.blur()
     const height = section("f0.ts").getBoundingClientRect().height
     const scroller = document.querySelector<HTMLElement>(".iv-all-changes__scroll")!
 
     // At the end, f0 is far past the drawn files whatever their heights are once read.
-    await vi.waitFor(() => {
-      scroller.scrollTop = scroller.scrollHeight
-      expect(section("f0.ts").querySelector(".cm-editor")).toBeNull()
-    }, 10_000)
+    await debugWait(
+      "C f0 undrawn",
+      () => {
+        scroller.scrollTop = scroller.scrollHeight
+        expect(section("f0.ts").querySelector(".cm-editor")).toBeNull()
+      },
+      3000,
+    )
     const top = scroller.scrollTop
 
     expect(section("f0.ts").getBoundingClientRect().height).toBe(height)
