@@ -358,6 +358,9 @@ export interface SessionMarkProps {
   readonly tasks?: Session["backgroundTasks"]
   // Leads with the project's icon, the harness or the status in its corner.
   readonly projectPath?: Session["projectPath"]
+  // An unseen idle session draws a green check in its corner, except while it is on screen in a focused window.
+  readonly sessionId?: Session["id"]
+  readonly unseen?: Session["unseen"]
 }
 
 // The harness's own mark, in its brand colour, named for screen readers.

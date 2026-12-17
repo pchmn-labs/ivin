@@ -42,6 +42,7 @@ interface SessionRow {
   waiting_for: WaitingFor
   background_tasks: string
   status_changed_at: number
+  unseen: number
   created_at: number
   last_activity_at: number
   archived_at: number | null
@@ -93,6 +94,7 @@ const toSession = (row: SessionRow, report: Report): Session => ({
   waitingFor: row.waiting_for,
   backgroundTasks: backgroundTasksOf(row, report),
   statusChangedAt: DateTime.makeUnsafe(row.status_changed_at),
+  unseen: row.unseen === 1,
   createdAt: DateTime.makeUnsafe(row.created_at),
   lastActivityAt: DateTime.makeUnsafe(row.last_activity_at),
   archivedAt: row.archived_at === null ? null : DateTime.makeUnsafe(row.archived_at),
@@ -101,7 +103,7 @@ const toSession = (row: SessionRow, report: Report): Session => ({
 
 const columns = `id, project_path, working_folder, in_worktree, working_folder_deleted, branch, title, harness, provider_session_id, model,
   effort, permission_mode, relaunch_failure, pending_messages, unread_messages, prompt_suggestion, status,
-  waiting_for, background_tasks, status_changed_at, created_at, last_activity_at, archived_at, EXISTS (
+  waiting_for, background_tasks, status_changed_at, unseen, created_at, last_activity_at, archived_at, EXISTS (
     SELECT 1 FROM transcript_events e WHERE e.session_id = sessions.id AND e.type = 'user_message'
   ) AS started,
   (SELECT COALESCE(MAX(number), 0) FROM images i WHERE i.session_id = sessions.id) AS last_image_number`
@@ -329,17 +331,29 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
       setStatus: (id, status, at, waitingFor = null) =>
         Effect.sync(() => {
           const waiting = status === "waiting" ? waitingFor : null
-          db.prepare(`UPDATE sessions SET status_changed_at = ? WHERE id = ? AND status <> ?`).run(
-            DateTime.toEpochMillis(at),
-            id,
-            status,
-          )
+          // A worktree being prepared runs no turn, so its end leaves the session as seen as it was.
+          db.prepare(
+            `UPDATE sessions SET status_changed_at = ?1, unseen = CASE
+               WHEN ?3 NOT IN ('idle', 'failed') THEN 0
+               WHEN status IN ('working', 'waiting', 'in_background') THEN 1
+               ELSE unseen END
+             WHERE id = ?2 AND status <> ?3`,
+          ).run(DateTime.toEpochMillis(at), id, status)
           db.prepare(`UPDATE sessions SET status = ?, waiting_for = ? WHERE id = ?`).run(
             status,
             waiting,
             id,
           )
         }),
+      markSeen: (id, statusChangedAt) =>
+        Effect.sync(
+          () =>
+            db
+              .prepare(
+                "UPDATE sessions SET unseen = 0 WHERE id = ? AND unseen = 1 AND status_changed_at = ?",
+              )
+              .run(id, DateTime.toEpochMillis(statusChangedAt)).changes > 0,
+        ),
       setBackgroundTasks: (id, tasks) =>
         Effect.sync(() => {
           db.prepare("UPDATE sessions SET background_tasks = ? WHERE id = ?").run(
@@ -351,7 +365,7 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
         const reset = db
           .prepare(
             `UPDATE sessions SET status = 'idle', waiting_for = NULL, background_tasks = '[]',
-               status_changed_at = last_activity_at
+               status_changed_at = last_activity_at, unseen = 0
              WHERE status NOT IN ('idle', 'failed') RETURNING id`,
           )
           .all() as { id: string }[]

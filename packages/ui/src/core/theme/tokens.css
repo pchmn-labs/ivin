@@ -2,6 +2,7 @@
   --iv-status-working: var(--iv-accent);
   --iv-status-waiting: var(--iv-attention);
   --iv-status-idle: var(--iv-text-faint);
+  --iv-status-done: var(--iv-accent);
   --iv-status-failed: var(--iv-danger);
   --iv-attention-outline: color-mix(in srgb, var(--iv-attention) 60%, transparent);
   --iv-attention-subtle: color-mix(in srgb, var(--iv-attention) 8%, transparent);

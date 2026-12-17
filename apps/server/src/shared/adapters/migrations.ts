@@ -423,6 +423,10 @@ export const migrations: readonly Migration[] = [
     sql: `ALTER TABLE project_icons ADD COLUMN shown TEXT;
     UPDATE project_icons SET shown = 'image' WHERE image_media_type IS NOT NULL`,
   },
+  {
+    version: 40,
+    sql: "ALTER TABLE sessions ADD COLUMN unseen INTEGER NOT NULL DEFAULT 0",
+  },
 ]
 
 const inTransaction = <A, E>(db: DatabaseSync, body: Effect.Effect<A, E>) =>

@@ -195,13 +195,45 @@ function RunningRow({ session, project, now }: { session: Session; project: stri
   )
 }
 
+function FinishedRow({ session, project }: { session: Session; project: string }) {
+  const openTab = useOpenTab()
+  return (
+    <Stack as="li">
+      <ListRow
+        data-testid="working-session"
+        onSelect={() => openTab(session.id)}
+        leading={
+          <SessionMark
+            status={session.status}
+            waitingFor={session.waitingFor}
+            harness={session.harness}
+            projectPath={session.projectPath}
+            sessionId={session.id}
+            unseen={session.unseen}
+          />
+        }
+        title={session.title}
+        subtitle={
+          <Detail
+            harness={session.harness}
+            project={project}
+            text={session.status === "failed" ? "Failed" : "Finished"}
+          />
+        }
+      />
+    </Stack>
+  )
+}
+
 function Panel({
   needsYou,
   running,
+  finished,
   projectNames,
 }: {
   needsYou: ReadonlyArray<Session>
   running: ReadonlyArray<Session>
+  finished: ReadonlyArray<Session>
   projectNames: ReadonlyMap<string, string>
 }) {
   const now = useNow(15_000)
@@ -213,7 +245,7 @@ function Panel({
       defaultOpen
       summary={(open) => (
         <span>
-          Working · <span>{needsYou.length + running.length}</span>
+          Working · <span>{needsYou.length + running.length + finished.length}</span>
           {!open && needsYou.length > 0 && (
             <Text size="xs" tone="attention">
               {" "}
@@ -237,16 +269,29 @@ function Panel({
           ))}
         </ListSection>
       )}
+      {finished.length > 0 && (
+        <ListSection label="Finished" count={finished.length} hideLabel>
+          {finished.map((session) => (
+            <FinishedRow key={session.id} session={session} project={project(session)} />
+          ))}
+        </ListSection>
+      )}
     </Disclosure>
   )
 }
 
 function WorkingPanel() {
   const { projects } = useProjects()
-  const { needsYou, running } = workingSessions(useSessions(), projects, useSelectedSessionId())
-  if (needsYou.length + running.length === 0) return null
+  const { needsYou, running, finished } = workingSessions(
+    useSessions(),
+    projects,
+    useSelectedSessionId(),
+  )
+  if (needsYou.length + running.length + finished.length === 0) return null
   const projectNames = new Map(projects.map((project) => [project.path, project.name]))
-  return <Panel needsYou={needsYou} running={running} projectNames={projectNames} />
+  return (
+    <Panel needsYou={needsYou} running={running} finished={finished} projectNames={projectNames} />
+  )
 }
 
 export const activate = defineUi((ctx) => {

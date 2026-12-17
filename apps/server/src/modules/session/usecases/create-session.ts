@@ -35,6 +35,7 @@ export const createSession = (projectPath: string) =>
       status: "idle",
       waitingFor: null,
       statusChangedAt: now,
+      unseen: false,
       createdAt: now,
       lastActivityAt: now,
       archivedAt: null,

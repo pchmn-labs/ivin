@@ -121,6 +121,7 @@ export const Session = Schema.Struct({
   // In the order they started; empty once the agent stops.
   backgroundTasks: Schema.Array(BackgroundTask),
   statusChangedAt: Schema.DateTimeUtcFromMillis,
+  unseen: Schema.Boolean,
   createdAt: Schema.DateTimeUtcFromMillis,
   lastActivityAt: Schema.DateTimeUtcFromMillis,
   archivedAt: Schema.NullOr(Schema.DateTimeUtcFromMillis),
@@ -285,6 +286,11 @@ export const SessionRpcs = RpcGroup.make(
   // Stops the agent, closes the session's tab and erases the session with its transcript.
   Rpc.make("session.delete", {
     payload: { sessionId: Schema.String },
+    error: SessionNotFound,
+  }),
+  // `statusChangedAt` is the session's as the client saw it unseen.
+  Rpc.make("session.markSeen", {
+    payload: { sessionId: Schema.String, statusChangedAt: Schema.DateTimeUtcFromMillis },
     error: SessionNotFound,
   }),
   Rpc.make("session.rename", {

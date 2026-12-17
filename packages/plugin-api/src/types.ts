@@ -238,6 +238,7 @@ export interface Session {
   readonly waitingFor: "approval" | "question" | null
   readonly backgroundTasks: ReadonlyArray<BackgroundTask>
   readonly statusChangedAt: UtcDateTime
+  readonly unseen: boolean
   readonly createdAt: UtcDateTime
   readonly lastActivityAt: UtcDateTime
   readonly archivedAt: UtcDateTime | null

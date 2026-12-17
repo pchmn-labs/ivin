@@ -78,6 +78,9 @@ declare global {
       readonly reportSettled: () => void
       // Moves the macOS traffic lights onto the layout's top row.
       readonly setWindowLayout: (layout: "panels" | "plane") => void
+      // Whether the OS window has the focus, a web page view inside it included.
+      readonly getWindowFocused: () => Promise<boolean>
+      readonly onWindowFocus: (listener: (focused: boolean) => void) => () => void
       // Opens an http or https address in the system's default browser. Null once opened, else why not.
       readonly openExternal: (url: string) => Promise<string | null>
       // A web link the window did not route itself, such as a plugin's `window.open`; `otherPlace` when ⌘ was held.

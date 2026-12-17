@@ -78,7 +78,16 @@ const session = (
   projectPath: string,
   status: Session["status"],
   minutes = 0,
-) => makeTestSession({ id, title, projectPath, status, statusChangedAt: minutesAgo(minutes) })
+  unseen = false,
+) =>
+  makeTestSession({
+    id,
+    title,
+    projectPath,
+    status,
+    unseen,
+    statusChangedAt: minutesAgo(minutes),
+  })
 
 const panel = () => page.getByTestId("working-panel")
 const group = (label: string) => page.getByRole("region", { name: label })
@@ -145,10 +154,28 @@ test("the groups' labels are for screen readers only", async () => {
   expect(label.getBoundingClientRect().width).toBeLessThanOrEqual(1)
 })
 
-test("the panel is absent when no session outside the one on screen runs or waits", async () => {
+test("an unseen idle or failed session shows under Finished, and opens its tab when clicked", async () => {
+  const { opened } = await mountPanel(
+    [
+      session("done", "Write the post", "/blog", "idle", 5, true),
+      session("broke", "Add search", "/shop", "failed", 2, true),
+    ],
+    null,
+  )
+
+  const finished = group("Finished")
+  await expect.element(finished.getByText("Write the post")).toBeVisible()
+  await expect.element(finished.getByText("Add search")).toBeVisible()
+  await expect.element(page.getByText(/^Working · 2/)).toBeVisible()
+
+  await finished.getByText("Write the post").click()
+  expect(opened).toEqual(["done"])
+})
+
+test("the panel is absent when no session outside the one on screen runs, waits or is unseen", async () => {
   await mountPanel(
     [
-      session("on-screen", "Fix the cart", "/shop", "waiting"),
+      session("on-screen", "Fix the cart", "/shop", "idle", 0, true),
       session("rests", "Idle", "/blog", "idle"),
     ],
     "on-screen",

@@ -25,6 +25,7 @@ export const makeTestSession = (
   backgroundTasks: [],
   status: "idle",
   statusChangedAt: DateTime.makeUnsafe(0),
+  unseen: false,
   createdAt: DateTime.makeUnsafe(0),
   lastActivityAt: DateTime.makeUnsafe(0),
   archivedAt: null,
