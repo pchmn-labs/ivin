@@ -8,6 +8,7 @@ import { PluginCallFailed, PluginServices } from "../modules/plugin/usecases/plu
 import { SessionStore } from "../modules/session/usecases/session-store.ts"
 import { CurrentSettings } from "../modules/setting/usecases/current-settings.ts"
 import { AnnotationFeed } from "../modules/annotation/usecases/annotation-feed.ts"
+import { TranscriptStore } from "../modules/transcript/usecases/transcript-store.ts"
 
 const reason = (error: { readonly _tag: string }) => `${error._tag}`
 
@@ -17,6 +18,7 @@ export const layerPluginServices = Layer.effect(PluginServices)(
     yield* AnnotationFeed
     const sessions = yield* SessionStore
     const settings = yield* CurrentSettings
+    const transcript = yield* TranscriptStore
     const context = yield* Effect.context<AnnotationStore | AnnotationFeed>()
     const failing = <A, E extends { readonly _tag: string }>(
       effect: Effect.Effect<A, E, AnnotationStore | AnnotationFeed>,
@@ -55,6 +57,10 @@ export const layerPluginServices = Layer.effect(PluginServices)(
               session === null || session.archivedAt !== null ? null : apiValues(session),
             ),
           ),
+      getTranscriptEvent: (eventId) =>
+        transcript
+          .event(eventId)
+          .pipe(Effect.map((event) => (event === undefined ? null : apiValues(event)))),
       pluginSettings: settings.pluginSettings,
       pluginSettingChanges: settings.changes.pipe(Stream.map((user) => user.pluginSettings ?? [])),
     }

@@ -19,6 +19,7 @@ import { ensureItems } from "../../transcript/usecases/ensure-items.ts"
 import { sessionToolKind } from "../../transcript/usecases/session-tool-kind.ts"
 import { ItemFeed } from "../../transcript/usecases/item-feed.ts"
 import { TranscriptStore } from "../../transcript/usecases/transcript-store.ts"
+import { shortenEvent, shortenItem } from "../../transcript/rules/shorten-tool-call.ts"
 import { SessionFeed } from "./session-feed.ts"
 import { setSessionStatus } from "./session-status.ts"
 import { SessionStore } from "./session-store.ts"
@@ -72,7 +73,7 @@ export const openTranscriptWriter = (session: Session) =>
           touch ? at : null,
         )
         itemState = next.state
-        if (next.item) yield* feed.publish({ type: "upsert", item: next.item })
+        if (next.item) yield* feed.publish({ type: "upsert", item: shortenItem(next.item) })
         else if (event.type === "context")
           yield* feed.publish({ type: "context", sessionId: session.id })
         yield* sessionFeed.publish(session.id)
@@ -82,7 +83,7 @@ export const openTranscriptWriter = (session: Session) =>
             Effect.map((current): PluginEvent => ({
               kind: "transcript",
               session: current ?? session,
-              event: stored,
+              event: shortenEvent(stored),
             })),
           ),
         )

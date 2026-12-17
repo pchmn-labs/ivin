@@ -59,6 +59,9 @@ export const testUiHost: UiHost = {
   useFileOnScreen: () => null,
   useBrowsableFolders: () => ({ folders: null, failure: null, retry: () => {} }),
   useFolderToReveal: () => null,
+  useReadToolCall: () => async () => ({
+    failure: { text: "The tool call could not be loaded. Try again.", retryable: true },
+  }),
   useTask: () => undefined,
   useTranscriptItems: () => [],
   useTaskOutput: () => "",

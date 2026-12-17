@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { fileChangeOf, turnChanges } from "./file-changes.ts"
+import { fileChangeHunksOf, fileChangeOf, turnChanges } from "./file-changes.ts"
 
 const call = (
   name: string,
@@ -21,7 +21,11 @@ describe("fileChangeOf", () => {
       call("Edit", { file_path: "/x/a.ts", old_string: before, new_string: after }),
     )
     expect(change).toMatchObject({ path: "/x/a.ts", added: 1, removed: 1 })
-    expect(change!.hunks[0]!.map((l) => `${l.kind}:${l.text}`)).toEqual([
+    expect(
+      fileChangeHunksOf(
+        call("Edit", { file_path: "/x/a.ts", old_string: before, new_string: after }),
+      )![0]!.map((l) => `${l.kind}:${l.text}`),
+    ).toEqual([
       "context:a",
       "context:b",
       "context:c",
@@ -36,13 +40,13 @@ describe("fileChangeOf", () => {
   it("drops context beyond three lines of the changed ones", () => {
     const lines = Array.from({ length: 20 }, (_, i) => `l${i}`)
     const changed = lines.with(10, "changed")
-    const [hunk] = fileChangeOf(
+    const [hunk] = fileChangeHunksOf(
       call("Edit", {
         file_path: "a",
         old_string: lines.join("\n"),
         new_string: changed.join("\n"),
       }),
-    )!.hunks
+    )!
     expect(hunk).toHaveLength(8)
   })
 
@@ -73,7 +77,17 @@ describe("fileChangeOf", () => {
         ],
       }),
     )!
-    expect(change.hunks).toHaveLength(2)
+    expect(
+      fileChangeHunksOf(
+        call("MultiEdit", {
+          file_path: "a",
+          edits: [
+            { old_string: "a", new_string: "b" },
+            { old_string: "c", new_string: "d\ne" },
+          ],
+        }),
+      )!,
+    ).toHaveLength(2)
     expect([change.added, change.removed]).toEqual([3, 2])
   })
 
@@ -105,11 +119,37 @@ describe("fileChangeOf", () => {
     expect([change.added, change.removed]).toEqual([1, 1])
   })
 
+  it("counts the same added and removed lines as the hunks it builds, for Edit, MultiEdit and Write", () => {
+    const before = Array.from({ length: 500 }, (_, i) => `line ${i}`)
+    const after = before.with(250, "changed")
+    const calls = [
+      call("Edit", {
+        file_path: "a",
+        old_string: before.join("\n"),
+        new_string: after.join("\n"),
+      }),
+      call("MultiEdit", {
+        file_path: "b",
+        edits: [
+          { old_string: "a\nb", new_string: "x" },
+          { old_string: "c", new_string: "d\ne\nf" },
+        ],
+      }),
+      call("Write", { file_path: "c", content: "one\ntwo\nthree\n" }),
+    ]
+    for (const current of calls) {
+      const summary = fileChangeOf(current)!
+      const lines = fileChangeHunksOf(current)!.flat()
+      expect(summary.added).toBe(lines.filter((line) => line.kind === "added").length)
+      expect(summary.removed).toBe(lines.filter((line) => line.kind === "removed").length)
+    }
+  })
+
   it("keeps non-ASCII text as it is", () => {
-    const change = fileChangeOf(
+    const hunks = fileChangeHunksOf(
       call("Edit", { file_path: "é.ts", old_string: "héllo 👋", new_string: "日本語" }),
     )!
-    expect(change.hunks[0]!.map((l) => l.text)).toEqual(["héllo 👋", "日本語"])
+    expect(hunks[0]!.map((l) => l.text)).toEqual(["héllo 👋", "日本語"])
   })
 })
 
@@ -121,9 +161,9 @@ describe("turnChanges", () => {
       call("Edit", { file_path: "b", old_string: "3", new_string: "4\n5" }),
       call("Bash", { command: "sed" }),
     ])
-    expect(changes.map((c) => [c.path, c.added, c.removed, c.hunks.length])).toEqual([
-      ["b", 3, 2, 2],
-      ["a", 2, 0, 1],
+    expect(changes.map((c) => [c.path, c.added, c.removed])).toEqual([
+      ["b", 3, 2],
+      ["a", 2, 0],
     ])
   })
 

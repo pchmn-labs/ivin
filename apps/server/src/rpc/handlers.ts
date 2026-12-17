@@ -155,6 +155,7 @@ import { attachFile } from "../modules/transcript/usecases/attach-file.ts"
 import { getItems } from "../modules/transcript/usecases/get-items.ts"
 import { getItemPosition } from "../modules/transcript/usecases/get-item-position.ts"
 import { getTaskItems } from "../modules/transcript/usecases/get-task-items.ts"
+import { getToolCall } from "../modules/transcript/usecases/get-tool-call.ts"
 import { deleteImages } from "../modules/transcript/usecases/delete-images.ts"
 import { getImageSpace } from "../modules/transcript/usecases/get-image-space.ts"
 import { listImages } from "../modules/transcript/usecases/list-images.ts"
@@ -430,6 +431,7 @@ export const handlers = Rpcs.toLayer(
       "transcript.watchItems": ({ sessionId, before }) => watchItems(sessionId, before),
       "transcript.watchUsage": ({ sessionId }) => watchUsage(sessionId),
       "transcript.getTaskItems": ({ sessionId, toolCallId }) => getTaskItems(sessionId, toolCallId),
+      "transcript.getToolCall": ({ sessionId, itemId }) => getToolCall(sessionId, itemId),
       "transcript.listImages": ({ sessionId }) => listImages(sessionId),
       "transcript.listUserMessages": ({ sessionId }) => listUserMessages(sessionId),
       "transcript.listSentMessages": ({ projectPath }) => listSentMessages(projectPath),

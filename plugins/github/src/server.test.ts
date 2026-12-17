@@ -278,6 +278,64 @@ test("a PR the GitHub MCP tool creates is attached too", async () => {
   await expect.poll(() => plugin.prAnnotations("s1").length).toBe(1)
 })
 
+test("a shortened tool call still adopts the PR its command creates after the cut", async () => {
+  const plugin = await startPlugin()
+  const session = plugin.addSession("s1")
+  const command = `echo ${"x".repeat(5000)} && git push && gh pr create --fill`
+  const output = `${"y".repeat(5000)}\n${PR}\n`
+  plugin.emit(
+    session,
+    {
+      type: "tool_call",
+      toolCallId: "p1",
+      name: "Bash",
+      input: { command: command.slice(0, 4096) },
+      inputSizes: [{ path: "command", size: command.length }],
+    },
+    { type: "tool_call", toolCallId: "p1", name: "Bash", input: { command } },
+  )
+  plugin.emit(
+    session,
+    {
+      type: "tool_result",
+      toolCallId: "p1",
+      output: output.slice(0, 4096),
+      outputSize: output.length,
+      isError: false,
+    },
+    { type: "tool_result", toolCallId: "p1", output, isError: false },
+  )
+  await expect.poll(() => plugin.prAnnotations("s1").length).toBe(1)
+  expect(plugin.prAnnotations("s1")[0]).toMatchObject({ url: PR, relation: "created" })
+})
+
+test("a push in a shortened command still speeds up the session's PR poll", async () => {
+  const plugin = await withCreatedPr({ replies: [[`gh pr view ${PR}`, view()]] })
+  await plugin.tick(POLL)
+  const command = `echo ${"x".repeat(5000)} && git push origin feat/x`
+  plugin.emit(
+    makeSession("s1", { branch: "feat/x" }),
+    {
+      type: "tool_call",
+      toolCallId: "p2",
+      name: "Bash",
+      input: { command: command.slice(0, 4096) },
+      inputSizes: [{ path: "command", size: command.length }],
+    },
+    { type: "tool_call", toolCallId: "p2", name: "Bash", input: { command } },
+  )
+  plugin.emit(makeSession("s1", { branch: "feat/x" }), {
+    type: "tool_result",
+    toolCallId: "p2",
+    output: "",
+    isError: false,
+  })
+  await settle()
+  plugin.reply(`gh pr view ${PR}`, view({ statusCheckRollup: [] }))
+  await tickFor(plugin, POLL_TICK)
+  expect(fetches(plugin)).toBe(2)
+})
+
 test("PRs the agent only reads, and a failed creation, are ignored", async () => {
   const plugin = await startPlugin()
   const session = plugin.addSession("s1")

@@ -86,17 +86,27 @@ const ThinkingBody = Schema.Struct({
   text: Schema.String,
   ...parentToolCallId,
 })
+// A field of a tool call's input whose long text was cut to its start; `size` counts its characters.
+export const ShortenedInputField = Schema.Struct({
+  // Dotted path from the input, such as `old_string` or `edits.0.new_string`.
+  path: Schema.String,
+  size: Schema.Int,
+})
+export type ShortenedInputField = typeof ShortenedInputField.Type
+
 const ToolCallBody = Schema.Struct({
   type: Schema.Literal("tool_call"),
   toolCallId: Schema.String,
   name: Schema.String,
   input: Schema.Unknown,
+  inputSizes: Schema.optional(Schema.Array(ShortenedInputField)),
   ...parentToolCallId,
 })
 const ToolResultBody = Schema.Struct({
   type: Schema.Literal("tool_result"),
   toolCallId: Schema.String,
   output: Schema.String,
+  outputSize: Schema.optional(Schema.Int),
   isError: Schema.Boolean,
   ...parentToolCallId,
 })
@@ -409,17 +419,34 @@ export const ThinkingItem = Schema.Struct({
   text: Schema.String,
   ...parentToolCallId,
 })
+// The file an Edit, MultiEdit or Write call changed, with the counts a closed row shows.
+export const ToolCallFileChange = Schema.Struct({
+  path: Schema.String,
+  added: Schema.Int,
+  removed: Schema.Int,
+  created: Schema.NullOr(Schema.Boolean),
+})
+export type ToolCallFileChange = typeof ToolCallFileChange.Type
+
 export const ToolCallItem = Schema.Struct({
   ...itemFields,
   type: Schema.Literal("tool_call"),
   toolCallId: Schema.String,
   name: Schema.String,
   kind: ToolKind,
+  // Long strings in the input are cut to their start, their lengths listed in `inputSizes`.
   input: Schema.Unknown,
+  inputSizes: Schema.optional(Schema.Array(ShortenedInputField)),
   status: Schema.Literals(["running", "done", "error"]),
+  // The start of the output when it was shortened; the whole output otherwise.
   output: Schema.NullOr(Schema.String),
+  // Characters in the whole output; absent on an item sent before this field existed.
+  outputSize: Schema.optional(Schema.Int),
+  // Null when the call changed no file; absent on an item sent before this field existed.
+  fileChange: Schema.optional(Schema.NullOr(ToolCallFileChange)),
   ...parentToolCallId,
 })
+export type ToolCallItem = typeof ToolCallItem.Type
 
 export const ApprovalItem = Schema.Struct({
   ...itemFields,
@@ -617,6 +644,12 @@ export const TranscriptRpcs = RpcGroup.make(
   Rpc.make("transcript.getTaskItems", {
     payload: { sessionId: Schema.String, toolCallId: Schema.String },
     success: Schema.Array(TranscriptItem),
+  }),
+  // The tool call as stored, with its whole output and input.
+  Rpc.make("transcript.getToolCall", {
+    payload: { sessionId: Schema.String, itemId: Schema.String },
+    success: ToolCallItem,
+    error: TranscriptItemNotFound,
   }),
   // Every image the user sent in the session, in transcript order.
   Rpc.make("transcript.listImages", {

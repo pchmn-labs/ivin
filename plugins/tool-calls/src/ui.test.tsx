@@ -1,9 +1,10 @@
-import { expect, test } from "vitest"
+import { expect, test, vi } from "vitest"
 import { page } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { activatePlugin, testUiHost } from "@ivin/ui/plugin-testing"
 import { UiHostProvider } from "@ivin/plugin-api/ui"
 import type { TaskItem, ToolCallItem, UiHost } from "@ivin/plugin-api/ui"
+import { fileChangeHunksOf, fileChangeOf } from "./rules/file-changes.ts"
 import { activate } from "./ui.tsx"
 
 const mount = async (item: ToolCallItem, overrides: Partial<UiHost> = {}) => {
@@ -220,4 +221,99 @@ test("a changed file outside the working folder opens the call's own diff, not g
 test("a turn that changed no file shows no card", async () => {
   await mountTurnEnd([tool("done", "x"), edit("error")], () => async () => undefined)
   await expect.element(page.getByText(/changed/)).not.toBeInTheDocument()
+})
+
+const shortened = (item: ToolCallItem, overrides: Partial<ToolCallItem> = {}): ToolCallItem => {
+  const output = item.output ?? ""
+  return {
+    ...item,
+    output: output.slice(0, 12),
+    outputSize: output.length,
+    ...overrides,
+  }
+}
+
+test("a shortened tool call loads its whole output only when its row opens, and Copy copies it", async () => {
+  const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue()
+  const fullOutput = `start\n${"x".repeat(20_000)}\nend`
+  const full = { ...tool("done", fullOutput), id: "big" }
+  let reads = 0
+  await mount(shortened(full), {
+    useReadToolCall: () => async () => {
+      reads++
+      return { item: full }
+    },
+  })
+  expect(reads).toBe(0)
+  expect(document.body.textContent).not.toContain("end")
+  await page.getByText("Read").click()
+  await expect.poll(() => reads).toBe(1)
+  await expect
+    .poll(() => document.querySelector(".iv-code-block__text")?.textContent)
+    .toBe(fullOutput)
+  await page.elementLocator(document.querySelector(".iv-code-block")!).hover()
+  await page.getByRole("button", { name: "Copy" }).click()
+  expect(writeText).toHaveBeenCalledWith(fullOutput)
+})
+
+test("a shortened Edit and Write show the same counts closed as their opened diffs", async () => {
+  const editFull: ToolCallItem = {
+    ...edit("done"),
+    id: "e-big",
+    input: {
+      file_path: "/w/a.ts",
+      old_string: Array.from({ length: 50 }, (_, i) => `line ${i}`).join("\n"),
+      new_string: Array.from({ length: 50 }, (_, i) => (i === 20 ? "changed" : `line ${i}`)).join(
+        "\n",
+      ),
+    },
+  }
+  const editSummary = fileChangeOf(editFull)!
+  const editHunks = fileChangeHunksOf(editFull)!
+  expect(editSummary).toMatchObject({
+    added: editHunks.flat().filter((line) => line.kind === "added").length,
+    removed: editHunks.flat().filter((line) => line.kind === "removed").length,
+  })
+  const editShort = shortened(editFull, {
+    input: {
+      file_path: "/w/a.ts",
+      old_string: "line 0\nline 1",
+      new_string: "line 0\nline 1",
+    },
+    inputSizes: [
+      { path: "old_string", size: 500 },
+      { path: "new_string", size: 500 },
+    ],
+    fileChange: editSummary,
+  })
+  await mount(editShort, {
+    useReadToolCall: () => async () => ({ item: editFull }),
+  })
+  await expect.element(page.getByText("chip /w/a.ts +1 -1")).toBeVisible()
+  expect(document.body.textContent).not.toContain("diff of")
+  await page.getByText("Edit").click()
+  await expect.element(page.getByText("diff of 1 hunk")).toBeVisible()
+
+  const writeFull: ToolCallItem = {
+    ...tool("done", "File created successfully at: /w/b.ts"),
+    id: "w-big",
+    name: "Write",
+    kind: "edit",
+    input: { file_path: "/w/b.ts", content: "a\nb\nc\n" },
+  }
+  const writeSummary = fileChangeOf(writeFull)!
+  const writeHunks = fileChangeHunksOf(writeFull)!
+  expect(writeSummary).toMatchObject({
+    added: writeHunks.flat().filter((line) => line.kind === "added").length,
+    removed: writeHunks.flat().filter((line) => line.kind === "removed").length,
+  })
+  await mount(
+    shortened(writeFull, {
+      input: { file_path: "/w/b.ts", content: "a\nb" },
+      inputSizes: [{ path: "content", size: 6 }],
+      fileChange: writeSummary,
+    }),
+    { useReadToolCall: () => async () => ({ item: writeFull }) },
+  )
+  await expect.element(page.getByText("chip /w/b.ts +3 -0")).toBeVisible()
 })

@@ -164,6 +164,11 @@
   margin-left: auto;
 }
 
+.iv-change-card__state {
+  padding: var(--iv-space-2) var(--iv-space-3);
+  background: var(--iv-bg-subtle);
+}
+
 .iv-change-card__name {
   min-width: 0;
   overflow: hidden;

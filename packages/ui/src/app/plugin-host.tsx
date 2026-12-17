@@ -165,6 +165,8 @@ import {
   restartTerminalFailure,
 } from "../modules/terminal/rules/failure-message.ts"
 import { taskOf } from "../modules/transcript/atoms/background-tasks.ts"
+import { readToolCallOf } from "../modules/transcript/atoms/read-tool-call.ts"
+import { toolCallFailure } from "../modules/transcript/rules/tool-call-failure.ts"
 import { useTaskOutput } from "../modules/transcript/hooks/use-task-output.ts"
 import { useKeepWebPage } from "../modules/web-page/hooks/use-keep-web-page.ts"
 
@@ -727,6 +729,22 @@ const host: UiHost = {
       (kind === "working" || kind === "committed")
       ? { path, kind }
       : null
+  },
+  useReadToolCall: () => {
+    const registry = useContext(RegistryContext)
+    return useCallback(
+      async (sessionId, itemId) => {
+        const atom = readToolCallOf(`${sessionId}\n${itemId}`)
+        registry.set(atom, { sessionId, itemId })
+        const exit = await Effect.runPromiseExit(
+          AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true }),
+        )
+        return Exit.isSuccess(exit)
+          ? { item: exit.value }
+          : { failure: toolCallFailure(Cause.squash(exit.cause)) }
+      },
+      [registry],
+    )
   },
   useTask: (sessionId, taskId) => useAtomValue(taskOf(sessionId)(taskId)),
   useTranscriptItems: (sessionId, itemIds) => useAtomValue(transcriptItemsOf(sessionId, itemIds)),

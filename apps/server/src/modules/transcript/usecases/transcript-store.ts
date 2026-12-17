@@ -56,6 +56,8 @@ export class TranscriptStore extends Context.Service<
       sessionId: string,
       toolCallId: string,
     ) => Effect.Effect<readonly TranscriptItem[]>
+    readonly item: (sessionId: string, itemId: string) => Effect.Effect<TranscriptItem | undefined>
+    readonly event: (eventId: string) => Effect.Effect<TranscriptEvent | undefined>
     readonly usageTotal: (sessionId: string) => Effect.Effect<SessionUsage>
     readonly itemState: (sessionId: string) => Effect.Effect<ItemState>
   }
