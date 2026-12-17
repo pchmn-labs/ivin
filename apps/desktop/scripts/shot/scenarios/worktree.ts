@@ -19,6 +19,9 @@ const run = async (shot: Shot) => {
     .getByTestId("transcript")
     .getByText(/^Worked for .* tool calls/)
     .waitFor()
+  // The window opens in the background, unfocused, so a turn that ends leaves its check.
+  await window.locator("[data-done]").first().waitFor()
+  await shoot("unseen-session")
   await sendMessage(window, "Add tests for the order totals")
   await window.getByTestId("question-sheet").waitFor()
   execFileSync("git", ["worktree", "remove", "--force", join(repo, ".worktrees", "docs-adr")], {

@@ -124,7 +124,7 @@ await Promise.all(
 )
 
 for (const path of written.toSorted()) {
-  // Only macOS has sips; elsewhere, as in CI, no agent reads the captures.
+  // Only macOS has sips, and only an agent on macOS reads the reduced copies.
   if (process.platform !== "darwin") {
     console.log(relative(process.cwd(), path))
     continue
