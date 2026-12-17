@@ -65,7 +65,7 @@ const run = async (shot: Shot) => {
   await window.getByRole("tab", { name: "Mini-apps" }).click()
   await window.getByText("Deploy log").click()
   await window.getByRole("button", { name: "Trust this version" }).click()
-  await window.getByText(/ivin stopped restarting it/).waitFor({ timeout: 30_000 })
+  await window.getByText(/was restarted 3 times/).first().waitFor({ timeout: 30_000 })
   await shoot("failed")
   await window.getByRole("tab", { name: "Mini-apps" }).click()
   await window.getByText(/Failed after/).waitFor()
