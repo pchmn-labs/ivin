@@ -1,6 +1,6 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import { useLayoutEffect, useRef } from "react"
-import { jumpTargetOf, lightOf, type JumpTarget } from "../atoms/jump-to-item.ts"
+import { jumpTargetOf, lightOf, type JumpTarget } from "../atoms/jump-target.ts"
 import { rowHolding, type TranscriptRow } from "../rules/turns.ts"
 import { rowAt, scrollRowTo } from "../adapters/transcript-rows.ts"
 import { drawnRange, drawnText } from "../adapters/drawn-text.ts"

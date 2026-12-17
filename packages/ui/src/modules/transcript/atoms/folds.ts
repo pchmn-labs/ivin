@@ -1,7 +1,6 @@
-import { Atom } from "effect/reactivity"
-import { strongFamily } from "@ivin/state/strong-family"
+import { makeKeyedValues } from "@ivin/state/keyed-values"
 
 // What the user folded or unfolded, by turn and by step; absent keys take their default.
-export const foldsOf = strongFamily((_sessionId: string) =>
-  Atom.keepAlive(Atom.make<ReadonlyMap<string, boolean>>(new Map())),
-)
+export const folds = makeKeyedValues<ReadonlyMap<string, boolean>>(new Map())
+
+export const foldsOf = folds.of

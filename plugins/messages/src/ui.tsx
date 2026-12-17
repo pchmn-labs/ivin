@@ -236,7 +236,7 @@ function Message({ item, sessionId }: SlotProps["transcript.message"]) {
     return (
       <Block tone="bubble">
         <MessageImages sessionId={sessionId} images={item.images} />
-        <MessageText sessionId={sessionId} text={item.text} images={item.images} />
+        <MessageText sessionId={sessionId} itemId={item.id} text={item.text} images={item.images} />
       </Block>
     )
   }

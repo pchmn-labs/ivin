@@ -6,6 +6,7 @@ import { makeEntityList, type EntityList, type EntityWriter } from "@ivin/state/
 import { strongFamily } from "@ivin/state/strong-family"
 import { foldDeltas } from "../rules/fold-deltas.ts"
 import { stableRows } from "../rules/stable-rows.ts"
+import { keptOffScreen } from "../rules/off-screen.ts"
 import type { TranscriptPlace } from "../rules/transcript-place.ts"
 import {
   shownRows,
@@ -15,6 +16,7 @@ import {
   type TurnWork,
 } from "../rules/turns.ts"
 import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { jumpTargetOf } from "./jump-target.ts"
 
 export const PAGE_SIZE = 50
 
@@ -46,6 +48,21 @@ export const transcriptOf = strongFamily((sessionId: string) => {
   // Kept alive: the feed writes it before anything reads it, and an unread node is dropped.
   const paging = Atom.keepAlive(Atom.make<Paging>(unloaded))
   const place = Atom.keepAlive(Atom.make<TranscriptPlace | null>(null))
+  const trim = Effect.gen(function* () {
+    const registry = yield* AtomRegistry.AtomRegistry
+    // A jump has loaded the pages up to its target, which the view has yet to scroll to.
+    if (registry.get(jumpTargetOf(sessionId)) !== null) return
+    const kept = keptOffScreen(registry.get(list.items), registry.get(place), PAGE_SIZE)
+    if (!kept.placeKept) registry.set(place, null)
+    if (kept.dropped.length === 0) return
+    yield* list.removeMany(kept.dropped)
+    yield* Atom.update(paging, (w) => ({ ...w, hasBefore: true }))
+  })
+  // The view on screen is never trimmed: rows above the viewport would move under the reader.
+  const trimOffScreen = Effect.gen(function* () {
+    const registry = yield* AtomRegistry.AtomRegistry
+    if (!registry.getNodes().has(view)) yield* trim
+  })
   const list: EntityList<TranscriptItem> = makeEntityList({
     id: (item: TranscriptItem) => item.id,
     compare: (a, b) => a.position - b.position,
@@ -60,6 +77,7 @@ export const transcriptOf = strongFamily((sessionId: string) => {
             flush: (batch) =>
               Effect.runFork(
                 applyDeltas(writer, batch).pipe(
+                  Effect.andThen(trimOffScreen),
                   Effect.provideService(AtomRegistry.AtomRegistry, registry),
                 ),
               ),
@@ -78,7 +96,7 @@ export const transcriptOf = strongFamily((sessionId: string) => {
               }
               if (change.type === "upsert") {
                 dropDeltasOf([change.item])
-                return writer.upsert([change.item])
+                return writer.upsert([change.item]).pipe(Effect.andThen(trimOffScreen))
               }
               if (change.type === "truncate") {
                 deltas.drop((delta) => delta.position >= change.position)
@@ -152,5 +170,5 @@ export const transcriptOf = strongFamily((sessionId: string) => {
       })
     }),
   )
-  return { list, paging, place, view, work }
+  return { list, paging, place, view, work, trim }
 })

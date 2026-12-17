@@ -212,15 +212,7 @@ test("a changed file outside the working folder opens the call's own diff, not g
   expect(views).toEqual([
     {
       view: "tool-calls/outside-diff",
-      params: {
-        path: "/other/b.ts",
-        hunks: [
-          [
-            { kind: "removed", text: "a" },
-            { kind: "added", text: "b" },
-          ],
-        ],
-      },
+      params: { path: "/other/b.ts", itemIds: [outside.id] },
     },
   ])
 })

@@ -18,3 +18,6 @@ const family = strongFamily((key: string) => {
 
 export const subViewsOf = (sessionId: string, workingFolder: string) =>
   family(`${sessionId}\n${workingFolder}`)
+
+export const dropSubViewsOf = (sessionId: string) =>
+  family.drop((key) => key.startsWith(`${sessionId}\n`))

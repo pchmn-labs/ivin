@@ -1,4 +1,4 @@
-import { strongFamily } from "@ivin/state/strong-family"
+import { makeKeyedValues } from "@ivin/state/keyed-values"
 import { Cause, Effect } from "effect"
 import { Atom } from "effect/reactivity"
 import type { Session } from "@ivin/contracts/session"
@@ -8,9 +8,11 @@ import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
 import { renameFailure } from "../rules/failure-message.ts"
 import { sessionsOf } from "./list-sessions.ts"
 
-export const renameFailureOf = strongFamily((_sessionId: string) =>
-  Atom.make<(ActionFailure & { readonly title: string }) | null>(null).pipe(Atom.keepAlive),
+export const renameFailures = makeKeyedValues<(ActionFailure & { readonly title: string }) | null>(
+  null,
 )
+
+export const renameFailureOf = renameFailures.of
 
 export const renameSessionAtom = serverRuntime
   .fn<{

@@ -207,3 +207,17 @@ test("closing two tabs at once drops the edits of the one that closed, not of th
   await vi.waitFor(() => expect(ids()).toContain("session-1"))
   expect(registry.get(unsavedPathsOf("session-1"))).toEqual(["a.md"])
 })
+
+test("closing a tab drops the text of its files, but not an unsaved edit", async () => {
+  const { registry, server } = await setup()
+  const folder = server.sessions.get("session-1")!.workingFolder
+  const read = fileEditOf("session-1", folder, "read.md")
+  const edited = fileEditOf("session-1", folder, "edited.md")
+  registry.set(read, { ...noEdit, base: { text: "a", version: "1" } })
+  registry.set(edited, { ...noEdit, base: { text: "a", version: "1" }, draft: "b" })
+
+  registry.set(closeTabAtom, { projectPath: project, sessionId: "session-1" })
+
+  await vi.waitFor(() => expect(registry.get(read)).toBe(noEdit))
+  expect(registry.get(edited).draft).toBe("b")
+})

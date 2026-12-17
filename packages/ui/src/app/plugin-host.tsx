@@ -83,6 +83,7 @@ import { useCommandHandler } from "../modules/command/hooks/use-command-handler.
 import { runCommand } from "../modules/command/atoms/run-command.ts"
 import { useKeyHint } from "../modules/keybinding/hooks/use-key-hint.ts"
 import { tabsOf } from "../modules/tab/atoms/list-tabs.ts"
+import { transcriptItemsOf } from "../modules/transcript/atoms/get-items-by-id.ts"
 import { useJumpToItem } from "../modules/transcript/hooks/use-jump-to-item.ts"
 import { openTabAtom } from "../modules/tab/atoms/open-tab.ts"
 import { useMoveTab } from "../modules/tab/hooks/use-move-tab.ts"
@@ -728,6 +729,7 @@ const host: UiHost = {
       : null
   },
   useTask: (sessionId, taskId) => useAtomValue(taskOf(sessionId)(taskId)),
+  useTranscriptItems: (sessionId, itemIds) => useAtomValue(transcriptItemsOf(sessionId, itemIds)),
   useTaskOutput,
   useSettings: () => useAtomValue(settingsWithPluginsAtom),
   useDiscardChanges: () => {

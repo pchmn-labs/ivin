@@ -628,6 +628,8 @@ export const useChanges = <K extends ChangeKind>(sessionId: string, kind: K) =>
 export const useOpenDiff = () => useHost().useOpenDiff()
 export const useDiffOnScreen = (sessionId: string) => useHost().useDiffOnScreen(sessionId)
 export const useTask = (sessionId: string, taskId: string) => useHost().useTask(sessionId, taskId)
+export const useTranscriptItems = (sessionId: string, itemIds: ReadonlyArray<string>) =>
+  useHost().useTranscriptItems(sessionId, itemIds)
 export const useTaskOutput = (sessionId: string, taskId: string) =>
   useHost().useTaskOutput(sessionId, taskId)
 export const useSettings = () => useHost().useSettings()
