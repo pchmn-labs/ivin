@@ -5,6 +5,7 @@ import { AsyncResult } from "effect/reactivity"
 import { Fragment, useEffect, useRef } from "react"
 import { IconButton } from "../../../core/components/button/button.tsx"
 import { Icon } from "../../../core/components/icon/icon.tsx"
+import { ImageContextMenu } from "../../file/ui/image-context-menu.tsx"
 import { draftOf } from "../../session/atoms/draft.ts"
 import { draftImages } from "../../session/rules/draft.ts"
 import { deletedImageIdsAtom } from "../atoms/delete-images.ts"
@@ -93,6 +94,8 @@ function Viewer({ state, onStep }: { state: ImageViewerState; onStep: (id: strin
   stepRef.current = step
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      // The image's open context menu moves through its items with the arrows.
+      if (event.target instanceof Element && event.target.closest('[role="menu"]')) return
       if (event.key === "ArrowLeft") stepRef.current(-1)
       else if (event.key === "ArrowRight") stepRef.current(1)
       else return
@@ -129,7 +132,9 @@ function Viewer({ state, onStep }: { state: ImageViewerState; onStep: (id: strin
           </div>
         ) : (
           current && (
-            <img key={current.id} className="iv-image-viewer__image" src={current.src} alt="" />
+            <ImageContextMenu key={current.id} src={current.src}>
+              <img className="iv-image-viewer__image" src={current.src} alt="" />
+            </ImageContextMenu>
           )
         )}
         {!single && (

@@ -35,6 +35,7 @@ import {
 } from "../rules/file-reading.ts"
 import { showInFolderLabel } from "../rules/show-in-folder.ts"
 import { byteSize } from "../../../shared/rules/byte-size.ts"
+import { ImageContextMenu } from "./image-context-menu.tsx"
 import "./file-view.css"
 
 export function FileView({
@@ -275,15 +276,17 @@ function ImageView({
         {controls}
       </FileHead>
       <div className="iv-file-view__stage" data-actual-size={actualSize || undefined}>
-        <img
-          className="iv-file-view__image"
-          src={src}
-          alt={fileName(path)}
-          onLoad={(event) =>
-            setSize(`${event.currentTarget.naturalWidth} × ${event.currentTarget.naturalHeight}`)
-          }
-          onError={() => setFailed(true)}
-        />
+        <ImageContextMenu src={src}>
+          <img
+            className="iv-file-view__image"
+            src={src}
+            alt={fileName(path)}
+            onLoad={(event) =>
+              setSize(`${event.currentTarget.naturalWidth} × ${event.currentTarget.naturalHeight}`)
+            }
+            onError={() => setFailed(true)}
+          />
+        </ImageContextMenu>
       </div>
     </>
   )
