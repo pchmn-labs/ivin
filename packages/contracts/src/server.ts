@@ -61,8 +61,6 @@ export const ServerRpcs = RpcGroup.make(
     success: Schema.NullOr(HarnessRunOptions),
   }),
   Rpc.make("server.doctor", { success: Diagnosis }),
-  // The default harness, or else the first one installed; looked up on the PATH again at each call.
-  Rpc.make("server.checkHarness", { success: HarnessCheck }),
   // The folder `~` stands for in a path the agent writes.
   Rpc.make("server.getHomeFolder", { success: HomeFolder }),
 )

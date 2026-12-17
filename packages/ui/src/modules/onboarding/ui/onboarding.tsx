@@ -1,6 +1,8 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
+import { UserHarness } from "@ivin/contracts/harness"
 import type { SettingPath } from "@ivin/contracts/setting"
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { Schema } from "effect"
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react"
 import { Button } from "../../../core/components/button/button.tsx"
 import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
 import { HarnessMark } from "../../../core/components/harness-mark/harness-mark.tsx"
@@ -15,27 +17,54 @@ import { SlotContribution } from "../../../app/slot-renderer.tsx"
 import { isMac } from "../../keybinding/adapters/platform.ts"
 import { contributionsAtom, type Contribution } from "../../plugin/atoms/contributions.ts"
 import { visibleContributions } from "../../plugin/rules/visible-contributions.ts"
+import { HARNESSES } from "../../session/rules/harnesses.ts"
 import { useOpenFolder } from "../../project/hooks/use-open-folder.ts"
 import { setSettingOf, shownSettingOf } from "../../setting/atoms/set-setting.ts"
 import { useFinishOnboarding } from "../hooks/use-finish-onboarding.ts"
-import { useAgentCheck } from "../hooks/use-agent-check.ts"
+import { useAgentChecks } from "../hooks/use-agent-checks.ts"
 import { settingChoices } from "../rules/setting-choices.ts"
 import { WindowMiniature } from "./window-miniature.tsx"
 import "./onboarding.css"
+
+const isUserHarness = Schema.is(UserHarness)
 
 type Step =
   | { readonly key: "agent" | "settings" | "open"; readonly title: string; readonly lede: string }
   | { readonly key: string; readonly contribution: Contribution }
 
 function AgentStep() {
-  const { harness, check, refresh } = useAgentCheck()
+  const { agents, state, refresh } = useAgentChecks()
+  const report = useContext(SetupCheckReport)
+  useEffect(() => report?.(state), [report, state])
+  const choosable = agents.filter(
+    ({ harness, check }) => isUserHarness(harness) && check.state === "ready",
+  ).length
   return (
-    <SetupCheck
-      name={harness?.name ?? "The agent"}
-      mark={<HarnessMark mark={harness?.mark ?? "agent"} />}
-      {...check}
-      onCheck={refresh}
-    />
+    <div className="iv-onboarding__fields">
+      {/* One state for the step, not one per agent: Continue offers to skip only when none is installed. */}
+      <SetupCheckReport.Provider value={null}>
+        {agents.length === 0 ? (
+          <SetupCheck
+            name="The agent"
+            mark={<HarnessMark mark="agent" />}
+            state={state}
+            detail={state === "failed" ? "ivin could not look for the agents." : ""}
+            onCheck={refresh}
+          />
+        ) : (
+          agents.map(({ harness, check }) => (
+            <SetupCheck
+              key={harness}
+              name={HARNESSES[harness].name}
+              mark={<HarnessMark mark={HARNESSES[harness].mark} />}
+              {...check}
+              onCheck={refresh}
+            />
+          ))
+        )}
+      </SetupCheckReport.Provider>
+      {choosable > 1 && <SettingChoice path="agents.defaultHarness" label="New sessions run on" />}
+    </div>
   )
 }
 
@@ -63,13 +92,14 @@ function SettingsStep() {
     <div className="iv-onboarding__fields">
       <SettingChoice path="worktrees.newSessionFolder" label="A new session starts in" />
       <SettingChoice path="window.layout" label="Window layout" />
+      <SettingChoice path="window.surface" label="Surfaces" />
       <SettingChoice path="sidebar.layout" label="Projects in the sidebar" />
     </div>
   )
 }
 
 function Miniature({ step }: { step: string }) {
-  const { check } = useAgentCheck()
+  const { state } = useAgentChecks()
   const windowLayout = useAtomValue(shownSettingOf("window.layout")).value
   const sidebarLayout = useAtomValue(shownSettingOf("sidebar.layout")).value
   const folder = useAtomValue(shownSettingOf("worktrees.newSessionFolder")).value
@@ -78,7 +108,7 @@ function Miniature({ step }: { step: string }) {
       <WindowMiniature
         windowLayout={windowLayout === "panels" ? "panels" : "plane"}
         sidebarLayout={sidebarLayout === "rail" ? "rail" : "strip"}
-        agentReady={check.state === "ready"}
+        agentReady={state === "ready"}
         worktree={folder === "newWorktree"}
       />
     </section>

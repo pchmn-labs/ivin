@@ -90,7 +90,6 @@ import {
   getProjectDefaults,
   setProjectDefaults,
 } from "../modules/project/usecases/project-defaults.ts"
-import { checkHarness } from "../modules/server/usecases/check-harness.ts"
 import { layerSqliteOnboardingStore } from "../modules/onboarding/adapters/sqlite-onboarding-store.ts"
 import { finishOnboarding } from "../modules/onboarding/usecases/finish-onboarding.ts"
 import { getOnboarding } from "../modules/onboarding/usecases/get-onboarding.ts"
@@ -275,7 +274,6 @@ export const handlers = Rpcs.toLayer(
       "server.getRunOptions": ({ harness }) => getRunOptions(harness),
       "server.getHomeFolder": () => getHomeFolder,
       "server.doctor": () => doctor,
-      "server.checkHarness": () => checkHarness,
       "onboarding.get": () => getOnboarding,
       "onboarding.finish": () => finishOnboarding,
       "annotation.add": ({ target, ns, kind, data }) => addAnnotation(target, ns, kind, data),
