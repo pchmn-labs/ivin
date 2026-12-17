@@ -6,6 +6,7 @@ import { render } from "vitest-browser-react"
 import { defineUi } from "@ivin/plugin-api/ui"
 import { makeFakeServer } from "../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../core/server-client.ts"
+import { makeTestSession } from "../core/test-session.ts"
 import { PluginsProvider } from "./plugin-host.tsx"
 import type { UiPluginEntry } from "../modules/plugin/atoms/activate-plugin.ts"
 import { Slot } from "./slot-renderer.tsx"
@@ -142,6 +143,39 @@ test("a slot whose code is still loading shows the loading indicator, then its c
   arrive({ default: () => <span>Heavy panel</span> })
   await expect.element(page.getByText("Heavy panel")).toBeVisible()
   expect(page.getByRole("status", { name: "Loading" }).elements()).toHaveLength(0)
+})
+
+test("a session header contribution shows nothing while its code loads", async () => {
+  type Module = { default: () => React.ReactNode }
+  let arrive: ((module: Module) => void) | undefined
+  const header: UiPluginEntry = {
+    manifest: { id: "heavy" },
+    activate: defineUi((ctx) => {
+      ctx.slots.add(
+        "session.header",
+        lazy(() => new Promise<Module>((resolve) => (arrive = resolve))),
+        {
+          name: "header",
+        },
+      )
+    }),
+  }
+  await render(
+    <RegistryProvider initialValues={[[serverClientLayerAtom, makeFakeServer().layer]]}>
+      <PluginsProvider plugins={[header]}>
+        <Slot
+          slot="session.header"
+          props={{ session: makeTestSession({ id: "s1", title: "Session" }) }}
+        />
+      </PluginsProvider>
+    </RegistryProvider>,
+  )
+  await vi.waitFor(() => expect(arrive).toBeDefined())
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  expect(page.getByRole("status", { name: "Loading" }).elements()).toHaveLength(0)
+
+  arrive!({ default: () => <span>Header part</span> })
+  await expect.element(page.getByText("Header part")).toBeVisible()
 })
 
 test("a slot whose code fails to load shows the slot's failure and reports it", async () => {

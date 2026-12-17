@@ -215,6 +215,8 @@ export interface SlotProps {
   "settings.section": Record<string, never>
   // After the session's title, on its sidebar row and on its tab.
   "session.badge": { readonly session: Session }
+  // The session header's free space, between the session menu and the actions; hidden while a file covers the header in full width.
+  "session.header": { readonly session: Session }
   // A section of the card that opens after a hover on the session's row or tab, under the session's summary.
   "session.card": { readonly session: Session }
   // Under the question's bubble in the card of a turn's mark; while one renders, the card drops the start of the answer.
