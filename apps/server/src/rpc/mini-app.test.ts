@@ -1,10 +1,10 @@
-import type { MiniApp, MiniApps, MiniAppRun } from "@ivin/contracts/mini-app"
+import type { MiniApp, MiniApps, MiniAppOutput, MiniAppRun } from "@ivin/contracts/mini-app"
 import { Effect, Fiber, Layer, type Scope, Stream } from "effect"
 import { TestClock } from "effect/testing"
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { expect, test, vi } from "vitest"
+import { afterAll, expect, test, vi } from "vitest"
 import { layerFsMiniAppFiles } from "../modules/mini-app/adapters/fs-mini-app-files.ts"
 import {
   MiniAppLauncher,
@@ -12,6 +12,7 @@ import {
   type MiniAppLauncherService,
   type MiniAppListeners,
 } from "../modules/mini-app/usecases/mini-app-launcher.ts"
+import { PluginSwitches } from "../modules/plugin/usecases/plugin-switches.ts"
 import { SessionStore } from "../modules/session/usecases/session-store.ts"
 import { layerServices } from "./handlers.ts"
 import { makeClient, newDatabase, serverLayer, type Client } from "./test-server.ts"
@@ -31,7 +32,13 @@ const newLauncher = () => {
   const spawns: FakeProcess[] = []
   const open = new Set<number>()
   const installs: string[] = []
-  const state = { nextPort: 41_000, installOk: true, spawnError: null as string | null }
+  const state = {
+    nextPort: 41_000,
+    installOk: true,
+    installHangs: false,
+    installKilled: false,
+    spawnError: null as string | null,
+  }
   const service: MiniAppLauncherService = {
     spawn: (command, cwd, port, listeners) =>
       Effect.suspend(() => {
@@ -48,14 +55,25 @@ const newLauncher = () => {
       Effect.sync(() => {
         installs.push(folder)
         onOutput("installed\n")
-        return state.installOk
+        return {
+          done: state.installHangs ? Effect.never : Effect.succeed(state.installOk),
+          kill: Effect.sync(() => void (state.installKilled = true)),
+        }
       }),
   }
   return { service, spawns, open, installs, state }
 }
 type Launcher = ReturnType<typeof newLauncher>
 
-const realFolder = (prefix: string) => realpathSync(mkdtempSync(join(tmpdir(), prefix)))
+const madeFolders: string[] = []
+afterAll(() => {
+  for (const made of madeFolders) rmSync(made, { recursive: true, force: true })
+})
+const realFolder = (prefix: string) => {
+  const made = realpathSync(mkdtempSync(join(tmpdir(), prefix)))
+  madeFolders.push(made)
+  return made
+}
 
 const writeApp = (
   apps: string,
@@ -95,7 +113,11 @@ type Use<A, E> = (
   world: World,
 ) => Effect.Effect<A, E, Scope.Scope | TestClock.TestClock | SessionStore>
 
-const withApps = <A, E>(use: Use<A, E>, world = newWorld()) =>
+const withApps = <A, E>(
+  use: Use<A, E>,
+  world = newWorld(),
+  extra: Layer.Layer<never> = Layer.empty,
+) =>
   Effect.runPromise(
     makeClient().pipe(
       Effect.flatMap((client) => use(client, world)),
@@ -107,6 +129,7 @@ const withApps = <A, E>(use: Use<A, E>, world = newWorld()) =>
               Layer.mergeAll(
                 Layer.succeed(MiniAppLauncher)(world.launcher.service),
                 layerFsMiniAppFiles(world.home),
+                extra,
               ),
             ),
           ),
@@ -169,6 +192,12 @@ const outputOf = (client: Client, appId: string, folder?: string) =>
     Stream.take(1),
     Stream.runCollect,
     Effect.map((events) => events[0]!.data),
+  )
+
+const hashAfterChange = (client: Client, folder: string, id: string, before: string) =>
+  eventually(
+    listIn(client, folder).pipe(Effect.map((snapshot) => appOf(snapshot, id))),
+    (app) => app.hash !== before,
   )
 
 const userApp = (world: World, manifest: object = {}, extra: Record<string, string> = {}) =>
@@ -463,7 +492,7 @@ test("a project mini-app whose content is not trusted does not run until the use
         const trusted = appOf(yield* listIn(client, project), id)
         const started = yield* client["miniApp.start"]({ appId: id })
         writeFileSync(join(id, "a.js"), "2")
-        const changed = appOf(yield* listIn(client, project), id)
+        const changed = yield* hashAfterChange(client, project, id, shown.hash)
         const refusedAgain = yield* Effect.flip(client["miniApp.start"]({ appId: id }))
         return { shown, refused, trusted, started, changed, refusedAgain }
       }),
@@ -505,12 +534,12 @@ test("full trust adopts a change that keeps the permissions, and asks about one 
         yield* openProject(client, project)
         const first = appOf(yield* listIn(client, project), id)
         writeFileSync(join(id, "a.js"), "2")
-        const edited = appOf(yield* listIn(client, project), id)
+        const edited = yield* hashAfterChange(client, project, id, first.hash)
         writeFileSync(
           join(id, "app.json"),
           JSON.stringify({ name: "Demo", start: "x", permissions: ["notify"] }),
         )
-        const widened = appOf(yield* listIn(client, project), id)
+        const widened = yield* hashAfterChange(client, project, id, edited.hash)
         return { first, edited, widened }
       }),
     world,
@@ -876,4 +905,211 @@ test("watch sends a new snapshot when a mini-app appears and when trust changes"
   )
 
   expect(snapshots[0]!.apps.map((app) => app.name)).toEqual(["Demo"])
+})
+
+test("edit mode from the project's own checkout adopts each edit as the trusted version", async () => {
+  const { world, project, id } = projectWorld()
+  const result = await withApps(
+    (client) =>
+      Effect.gen(function* () {
+        yield* openProject(client, project)
+        const shown = appOf(yield* listIn(client, project), id)
+        yield* client["miniApp.trust"]({ appId: id, hash: shown.hash })
+        const { id: sessionId } = yield* client["session.create"]({ projectPath: project })
+        yield* client["miniApp.startEdit"]({ appId: id, sessionId })
+        yield* spawned(world, 1)
+        writeFileSync(join(id, "a.js"), "edited")
+        const edited = yield* hashAfterChange(client, project, id, shown.hash)
+        return { edited }
+      }),
+    world,
+  )
+
+  expect(result.edited).toMatchObject({ trust: "trusted", permissionsChanged: false })
+})
+
+test("attach follows the run across a stop and a later start, and output sends a reset for the new run", async () => {
+  const world = newWorld()
+  const id = userApp(world)
+  const result = await withApps(
+    (client) =>
+      Effect.gen(function* () {
+        const attached = yield* collectAttach(client, id)
+        yield* spawned(world, 1)
+        world.launcher.spawns[0]!.listeners.onData("first\n")
+        const events: MiniAppOutput[] = []
+        yield* client["miniApp.output"]({ appId: id }).pipe(
+          Stream.runForEach((event) => Effect.sync(() => void events.push(event))),
+          Effect.forkChild,
+        )
+        yield* eventually(
+          Effect.sync(() => events.length),
+          (count) => count >= 1,
+        )
+        yield* client["miniApp.stop"]({ appId: id })
+        yield* eventually(
+          Effect.sync(() => attached.states.at(-1)?.state._tag),
+          (tag) => tag === "stopped",
+        )
+        yield* realSleep(50)
+        const restartedByAttach = world.launcher.spawns.length
+        yield* client["miniApp.start"]({ appId: id })
+        yield* spawned(world, 2)
+        yield* eventually(
+          Effect.sync(() => attached.states.at(-1)?.state._tag),
+          (tag) => tag === "starting",
+        )
+        yield* eventually(
+          Effect.sync(() => events.filter((event) => event._tag === "reset").length),
+          (count) => count >= 2,
+        )
+        return { restartedByAttach, tags: attached.states.map((run) => run.state._tag), events }
+      }),
+    world,
+  )
+
+  expect(result.restartedByAttach).toBe(1)
+  expect(result.tags).toEqual(["starting", "stopped", "starting"])
+  expect(result.events.at(-1)).toEqual({ _tag: "reset", data: "" })
+})
+
+test("a permission change in edit mode is not restarted by restart, only by startEdit", async () => {
+  const { world, project, id } = projectWorld()
+  const worktree = realFolder("ivin-apps-worktree-")
+  const copy = copyApp(id, join(worktree, ".ivin", "apps"))
+  const result = await withApps(
+    (client) =>
+      Effect.gen(function* () {
+        yield* openProject(client, project)
+        const sessionId = yield* worktreeSession(client, project, worktree)
+        yield* client["miniApp.startEdit"]({ appId: id, sessionId })
+        yield* spawned(world, 1)
+        yield* realSleep(100)
+        writeFileSync(
+          join(copy, "app.json"),
+          JSON.stringify({
+            name: "Demo",
+            start: "node demo.js",
+            edit: "vite",
+            permissions: ["notify"],
+          }),
+        )
+        yield* eventually(stateOf(client, project, id, copy), (value) => value?._tag === "failed")
+        const refused = yield* Effect.flip(client["miniApp.restart"]({ appId: id, folder: copy }))
+        const spawnsAfterRefusal = world.launcher.spawns.length
+        yield* client["miniApp.startEdit"]({ appId: id, sessionId })
+        yield* spawned(world, 2)
+        return { refused, spawnsAfterRefusal }
+      }),
+    world,
+  )
+
+  expect(result.refused).toMatchObject({ _tag: "MiniAppNotTrusted" })
+  expect(result.spawnsAfterRefusal).toBe(1)
+})
+
+test("restarts counts the exits within the window and never goes past the limit", async () => {
+  const world = newWorld()
+  const id = userApp(world)
+  const states = await withApps(
+    (client) =>
+      Effect.gen(function* () {
+        yield* client["miniApp.start"]({ appId: id })
+        for (let round = 1; round <= 3; round++) {
+          yield* spawned(world, round)
+          world.launcher.spawns[round - 1]!.listeners.onExit(1)
+          yield* spawned(world, round + 1, "1 second")
+        }
+        world.launcher.spawns[3]!.listeners.onExit(1)
+        return yield* eventually(
+          stateOf(client, id, id),
+          (value) => value?._tag === "failed",
+          "1 second",
+        )
+      }),
+    world,
+  )
+
+  expect(states).toMatchObject({ _tag: "failed", restarts: 3 })
+})
+
+test("in safe mode full trust adopts nothing and a trusted background mini-app does not start", async () => {
+  const { world, project, apps } = projectWorld()
+  world.db.prepare("INSERT INTO project_plugin_full_trust (project) VALUES (?)").run(project)
+  writeApp(apps, "bg", { name: "Bg", start: "node bg.js", display: "background" })
+  const safe = Layer.succeed(PluginSwitches)({
+    safe: true,
+    disabled: Effect.succeed(new Set<string>()),
+    setEnabled: () => Effect.void,
+  })
+  const snapshot = await withApps(
+    (client) =>
+      Effect.gen(function* () {
+        yield* openProject(client, project)
+        yield* realSleep(100)
+        return yield* listIn(client, project)
+      }),
+    world,
+    safe,
+  )
+
+  expect(snapshot.apps.map((app) => app.trust)).toEqual(["new", "new"])
+  expect(world.launcher.spawns).toHaveLength(0)
+})
+
+test("a trusted background mini-app starts when its project opens, unless the user stopped it", async () => {
+  const { world, project, apps } = projectWorld()
+  const id = writeApp(apps, "bg", { name: "Bg", start: "node bg.js", display: "background" })
+  world.db.prepare("INSERT INTO project_plugin_full_trust (project) VALUES (?)").run(project)
+  await withApps(
+    (client) =>
+      Effect.gen(function* () {
+        yield* spawned(world, 0)
+        yield* openProject(client, project)
+        yield* spawned(world, 1, "3 seconds")
+        yield* client["miniApp.stop"]({ appId: id })
+        yield* TestClock.adjust("10 seconds")
+        yield* realSleep(100)
+      }),
+    world,
+  )
+
+  expect(world.launcher.spawns.map((spawn) => spawn.cwd)).toEqual([id])
+})
+
+test("stop during the install kills it", async () => {
+  const world = newWorld()
+  const id = userApp(world, {}, { "package.json": "{}" })
+  world.launcher.state.installHangs = true
+  await withApps(
+    (client) =>
+      Effect.gen(function* () {
+        yield* client["miniApp.start"]({ appId: id })
+        yield* eventually(stateOf(client, id, id), (value) => value?._tag === "installing")
+        yield* client["miniApp.stop"]({ appId: id })
+      }),
+    world,
+  )
+
+  expect(world.launcher.state.installKilled).toBe(true)
+  expect(world.launcher.spawns).toHaveLength(0)
+})
+
+test("archiving a session stops its edit-mode runs", async () => {
+  const { world, project, id } = projectWorld()
+  const worktree = realFolder("ivin-apps-worktree-")
+  copyApp(id, join(worktree, ".ivin", "apps"))
+  await withApps(
+    (client) =>
+      Effect.gen(function* () {
+        yield* openProject(client, project)
+        const sessionId = yield* worktreeSession(client, project, worktree)
+        yield* client["miniApp.startEdit"]({ appId: id, sessionId })
+        yield* spawned(world, 1)
+        yield* client["session.archive"]({ sessionId })
+      }),
+    world,
+  )
+
+  expect(world.launcher.spawns[0]!.killed).toBe(true)
 })

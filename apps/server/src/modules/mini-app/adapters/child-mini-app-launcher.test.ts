@@ -1,15 +1,23 @@
 import { Effect } from "effect"
-import { mkdtempSync, realpathSync } from "node:fs"
+import { mkdtempSync, realpathSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { expect, test, vi } from "vitest"
+import { afterAll, expect, test, vi } from "vitest"
 import { MiniAppLauncher } from "../usecases/mini-app-launcher.ts"
 import { layerChildMiniAppLauncher } from "./child-mini-app-launcher.ts"
 
 // Real processes: about a second alone, more when the suite runs beside it.
 vi.setConfig({ testTimeout: 30_000 })
 
-const folder = () => realpathSync(mkdtempSync(join(tmpdir(), "ivin-launcher-")))
+const madeFolders: string[] = []
+afterAll(() => {
+  for (const made of madeFolders) rmSync(made, { recursive: true, force: true })
+})
+const folder = () => {
+  const made = realpathSync(mkdtempSync(join(tmpdir(), "ivin-launcher-")))
+  madeFolders.push(made)
+  return made
+}
 
 const until = async (check: () => Promise<boolean>) => {
   for (let attempt = 0; attempt < 600; attempt++) {
@@ -37,6 +45,8 @@ test("the launcher runs a command from a folder with PORT set, through ivin's no
       const opened = yield* Effect.promise(() =>
         until(() => Effect.runPromise(launcher!.portAccepts(port))),
       )
+      // The port can accept before the line printed on listening has crossed the pipe.
+      yield* Effect.promise(() => until(async () => output.join("").includes("listening in")))
       yield* process.kill
       const closed = yield* Effect.promise(() =>
         until(async () => !(await Effect.runPromise(launcher!.portAccepts(port)))),

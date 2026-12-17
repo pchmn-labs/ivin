@@ -74,7 +74,7 @@ export const testUiHost: UiHost = {
   useRenameTerminal: () => async () => undefined,
   useCloseTerminal: () => async () => undefined,
   useMiniApps: () => undefined,
-  useMiniAppRun: () => undefined,
+  useMiniAppRun: () => ({ run: undefined, failure: undefined }),
   useMiniAppOutput: () => "",
   useStartMiniApp: () => async () => undefined,
   useStopMiniApp: () => async () => undefined,

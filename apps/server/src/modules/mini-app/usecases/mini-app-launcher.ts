@@ -15,6 +15,10 @@ export interface MiniAppProcess {
   readonly kill: Effect.Effect<void>
 }
 
+export interface MiniAppInstall extends MiniAppProcess {
+  readonly done: Effect.Effect<boolean>
+}
+
 export interface MiniAppLauncherService {
   readonly spawn: (
     command: string,
@@ -24,8 +28,11 @@ export interface MiniAppLauncherService {
   ) => Effect.Effect<MiniAppProcess, MiniAppSpawnFailed>
   readonly freePort: Effect.Effect<number>
   readonly portAccepts: (port: number) => Effect.Effect<boolean>
-  // Runs `pnpm install` in the folder; false when it failed.
-  readonly install: (folder: string, onOutput: (text: string) => void) => Effect.Effect<boolean>
+  // Starts `pnpm install` in the folder: `done` is false when it failed, `kill` stops it.
+  readonly install: (
+    folder: string,
+    onOutput: (text: string) => void,
+  ) => Effect.Effect<MiniAppInstall>
 }
 
 // Null when the server runs no mini-app process.

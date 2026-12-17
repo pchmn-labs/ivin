@@ -8,10 +8,15 @@ export const stateLine = (app: MiniApp, run: MiniAppRun | undefined): string => 
     return app.trust === "changed" ? "Changed since you trusted it" : "Not trusted yet"
   if (run === undefined) return "Stopped"
   const { state } = run
+  if (state._tag === "stopped") return "Stopped"
   if (state._tag === "failed") return `Failed after ${state.restarts} restarts`
   if (state._tag === "installing") return "Installing"
   if (state._tag === "starting")
-    return state.restarts > 0 ? `Restarting, ${state.restarts} of ${RESTART_LIMIT}` : "Starting"
+    return state.restarts > 0 && state.restarts <= RESTART_LIMIT
+      ? `Restarting, ${state.restarts} of ${RESTART_LIMIT}`
+      : state.restarts > 0
+        ? "Restarting"
+        : "Starting"
   return run.sessionId === null ? `Running on :${state.port}` : `Editing on :${state.port}`
 }
 
@@ -27,6 +32,8 @@ export const dotTone = (app: MiniApp, run: MiniAppRun | undefined): DotTone => {
       return "danger"
     case "running":
       return "accent"
+    case "stopped":
+      return "muted"
     default:
       return "busy"
   }

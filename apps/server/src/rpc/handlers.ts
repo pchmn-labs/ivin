@@ -181,7 +181,7 @@ import {
 } from "../modules/language-server/usecases/language-servers.ts"
 import { layerLanguageServerFiles } from "./language-server-files.ts"
 import { layerSqliteMiniAppTrust } from "../modules/mini-app/adapters/sqlite-mini-app-trust.ts"
-import { layerMiniApps, MiniApps } from "../modules/mini-app/usecases/mini-apps.ts"
+import { layerMiniAppsWithSessionPort, MiniApps } from "../modules/mini-app/usecases/mini-apps.ts"
 import { layerGitCli } from "../modules/worktree/adapters/git-cli.ts"
 import { layerFirstMessageReading } from "../modules/session/usecases/first-message-reading.ts"
 import { layerOriginFetch } from "../modules/worktree/usecases/origin-fetch.ts"
@@ -203,7 +203,7 @@ export const layerServicesWith = (sessionRuns: typeof layerSessionRuns) =>
     layerProjectPluginLock,
     layerUiHalfPermissions,
     layerLanguageServers,
-    layerMiniApps,
+    layerMiniAppsWithSessionPort,
   ).pipe(
     Layer.provideMerge(Layer.mergeAll(layerWorktreeCleanup, layerImageCompression)),
     Layer.provideMerge(Layer.mergeAll(layerSessionTabs, layerSessionsWithTab)),

@@ -12,8 +12,10 @@ export type MiniAppPermission = typeof MiniAppPermission.Type
 export const MiniAppCommand = Schema.Struct({ id: Schema.String, title: Schema.String })
 export type MiniAppCommand = typeof MiniAppCommand.Type
 
-// `starting.restarts` counts the restarts after exits since the user last started it.
+// `starting.restarts` counts the restarts after exits in the restart limit's window. `stopped`: no
+// process, after a stop or before a start; only `miniApp.attach` sends it.
 export const MiniAppRunState = Schema.Union([
+  Schema.TaggedStruct("stopped", {}),
   Schema.TaggedStruct("installing", {}),
   Schema.TaggedStruct("starting", { restarts: Schema.Int }),
   Schema.TaggedStruct("running", { port: Schema.Int }),
@@ -118,14 +120,16 @@ export const MiniAppRpcs = RpcGroup.make(
     success: MiniAppRun,
     error: Schema.Union([MiniAppNotFound, MiniAppNotTrusted, MiniAppRunNotFound]),
   }),
-  // Holds the run while subscribed, starting it if needed: a `page` or `window` mini-app stops
-  // a moment after its last holder ends, unless `miniApp.start` started it.
+  // Holds the run while subscribed, starting it when subscribed: a `page` or `window` mini-app stops
+  // a moment after its last holder ends, unless `miniApp.start` started it. Follows the run until
+  // unsubscribed: a stop sends `stopped` without ending the stream, and a later start is followed.
   Rpc.make("miniApp.attach", {
     payload: RunRef,
     success: MiniAppRun,
     error: Schema.Union([MiniAppNotFound, MiniAppNotTrusted, MiniAppRunNotFound]),
     stream: true,
   }),
+  // Follows the run's folder across stops and starts, with a `reset` for each new run.
   Rpc.make("miniApp.output", {
     payload: RunRef,
     success: MiniAppOutput,

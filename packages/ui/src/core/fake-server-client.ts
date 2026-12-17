@@ -2197,7 +2197,13 @@ export const makeFakeServer = (
           const key = miniAppKey(appId, folder)
           const runs = Stream.suspend(() => {
             const run = miniAppRunOf(appId, folder)
-            return run === undefined ? Stream.empty : Stream.make(run)
+            return Stream.make(
+              run ?? {
+                folder: folder ?? appId,
+                sessionId: null,
+                state: { _tag: "stopped" as const },
+              },
+            )
           })
           return runs.pipe(
             Stream.concat(Stream.fromSubscription(subscription).pipe(Stream.flatMap(() => runs))),

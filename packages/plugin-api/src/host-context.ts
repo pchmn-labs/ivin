@@ -10,7 +10,7 @@ import type {
   HarnessRunOptions,
   ImageData,
   Json,
-  MiniAppRun,
+  MiniAppRunView,
   MiniApps,
   OpenProjects,
   QuestionAnswer,
@@ -480,12 +480,8 @@ export interface UiHost {
   readonly useMiniApps: (projectPath: string | null) => MiniApps | undefined
   // The run of the mini-app from `folder` (its own folder when absent). While mounted and `enabled`
   // it holds the run and starts it: a `page` mini-app stops a few seconds after its last holder unmounts.
-  // Undefined until the server answers, and while not enabled.
-  readonly useMiniAppRun: (
-    appId: string,
-    folder?: string,
-    enabled?: boolean,
-  ) => MiniAppRun | undefined
+  // `run` is undefined until the server answers, and while not enabled; `failure` when it refuses.
+  readonly useMiniAppRun: (appId: string, folder?: string, enabled?: boolean) => MiniAppRunView
   // The run's output so far, kept up to date while mounted; empty when the run does not exist.
   readonly useMiniAppOutput: (appId: string, folder?: string) => string
   readonly useStartMiniApp: () => (

@@ -25,7 +25,7 @@ export const appStart: Command = {
       const name = appNameOf(input, "start")
       if (name instanceof UsageError) return yield* name
       const { client } = yield* Server
-      const { ref } = yield* resolveApp(name, process.cwd())
+      const { ref, isWorktreeCopy } = yield* resolveApp(name, process.cwd())
       const run = yield* client["miniApp.start"](ref).pipe(
         Effect.catchTags({
           MiniAppNotFound: () =>
@@ -35,7 +35,7 @@ export const appStart: Command = {
                 message: `No mini-app is named ${name}.`,
               }),
             ),
-          MiniAppNotTrusted: () => Effect.fail(notTrusted(name)),
+          MiniAppNotTrusted: () => Effect.fail(notTrusted(name, isWorktreeCopy)),
           MiniAppRunNotFound: ({ folder }) =>
             Effect.fail(
               new CommandFailed({
@@ -54,7 +54,7 @@ export const appStop: Command = {
   summary: "Stop a mini-app",
   usage: "ivin app stop <name>",
   description:
-    "Stops the run of the mini-app with this name. From a git worktree, it stops the worktree's own copy of a project mini-app.",
+    "Stops the runs of the mini-app with this name, from the project's checkout or from a worktree.",
   options: {},
   maxArguments: 1,
   check: check("stop"),

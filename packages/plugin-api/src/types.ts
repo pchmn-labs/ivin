@@ -41,8 +41,10 @@ export type MiniAppDisplay = "page" | "window" | "background"
 export type MiniAppPermission = "notify" | "composer.propose" | "sessions.list"
 
 export type MiniAppRunState =
+  // No process, after a stop or before a start.
+  | { readonly _tag: "stopped" }
   | { readonly _tag: "installing" }
-  // `restarts` counts the restarts after exits since the user last started it.
+  // `restarts` counts the restarts after exits in the restart limit's window.
   | { readonly _tag: "starting"; readonly restarts: number }
   | { readonly _tag: "running"; readonly port: number }
   | { readonly _tag: "failed"; readonly reason: string; readonly restarts: number }
@@ -52,6 +54,19 @@ export interface MiniAppRun {
   readonly folder: string
   readonly sessionId: string | null
   readonly state: MiniAppRunState
+}
+
+// Why `useMiniAppRun` has no run to follow: `notTrusted` is a copy that differs from the trusted version,
+// `notFound` a mini-app or folder that is gone. `text` is written for the user.
+export interface MiniAppRunFailure {
+  readonly kind: "notTrusted" | "notFound" | "other"
+  readonly text: string
+}
+
+// `run` is undefined until the server answers; `failure` is set when it refused to attach.
+export interface MiniAppRunView {
+  readonly run: MiniAppRun | undefined
+  readonly failure: MiniAppRunFailure | undefined
 }
 
 // `new` and `changed` wait for the user's trust; a user mini-app is always `trusted`.

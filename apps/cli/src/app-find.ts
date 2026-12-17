@@ -15,6 +15,8 @@ export const appNameOf = (input: Input, command: string) => {
 
 export const stateText = (state: MiniAppRunState) => {
   switch (state._tag) {
+    case "stopped":
+      return "stopped"
     case "installing":
       return "installing"
     case "starting":
@@ -60,11 +62,17 @@ export const resolveApp = (name: string, cwd: string) =>
         message: `${checkoutOf(cwd)} has no copy of mini-app ${name}: it is not committed there.`,
       })
     }
-    return { app, ref: folder === null ? { appId: app.id } : { appId: app.id, folder } }
+    return {
+      app,
+      ref: { appId: app.id, folder: folder ?? app.id },
+      isWorktreeCopy: folder !== null,
+    }
   })
 
-export const notTrusted = (name: string) =>
+export const notTrusted = (name: string, isWorktreeCopy: boolean) =>
   new CommandFailed({
     reason: "notTrusted",
-    message: `Mini-app ${name} is not trusted: the user must trust it in ivin, from its mini-apps page, then run the command again.`,
+    message: isWorktreeCopy
+      ? `This copy of mini-app ${name} differs from the version the user trusted: the user runs it in edit mode from this session in ivin.`
+      : `Mini-app ${name} is not trusted: the user must trust it in ivin, from its mini-apps page, then run the command again.`,
   })

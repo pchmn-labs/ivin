@@ -1,13 +1,23 @@
 import { execFileSync, spawn } from "node:child_process"
-import { mkdtempSync } from "node:fs"
+import { mkdtempSync, rmSync } from "node:fs"
 import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { expect, test, vi } from "vitest"
+import { afterAll, expect, test, vi } from "vitest"
 import { appNameError, createMiniApp } from "./app-create.ts"
 
 // Installs from the pnpm store, and from the npm registry for what the store lacks.
 vi.setConfig({ testTimeout: 120_000 })
+
+const madeFolders: string[] = []
+afterAll(() => {
+  for (const made of madeFolders) rmSync(made, { recursive: true, force: true })
+})
+const homeFolder = () => {
+  const made = mkdtempSync(join(tmpdir(), "ivin-home-"))
+  madeFolders.push(made)
+  return made
+}
 
 const freePort = () =>
   new Promise<number>((resolve) => {
@@ -19,7 +29,7 @@ const freePort = () =>
   })
 
 test("a mini-app made from the template installs, builds and serves its page and its API", async () => {
-  const ivinHome = mkdtempSync(join(tmpdir(), "ivin-home-"))
+  const ivinHome = homeFolder()
   const folder = createMiniApp("demo", true, process.cwd(), { IVIN_HOME: ivinHome })
   execFileSync("pnpm", ["install", "--frozen-lockfile", "--prefer-offline"], {
     cwd: folder,
@@ -57,7 +67,7 @@ test("a mini-app name must be a folder-safe slug", () => {
 })
 
 test("creating a mini-app over an existing folder fails and keeps the folder", () => {
-  const ivinHome = mkdtempSync(join(tmpdir(), "ivin-home-"))
+  const ivinHome = homeFolder()
   createMiniApp("demo", true, process.cwd(), { IVIN_HOME: ivinHome })
   expect(() => createMiniApp("demo", true, process.cwd(), { IVIN_HOME: ivinHome })).toThrow(
     "already exists",

@@ -169,6 +169,7 @@ import { trustProjectFullyAtom } from "../modules/mini-app/atoms/trust-project-f
 import { miniAppsOf } from "../modules/mini-app/atoms/watch-mini-apps.ts"
 import {
   startMiniAppEditFailure,
+  attachMiniAppFailure,
   startMiniAppFailure,
   stopMiniAppFailure,
   trustMiniAppFailure,
@@ -791,7 +792,16 @@ const host: UiHost = {
   },
   useMiniAppRun: (appId, folder, enabled = true) => {
     const result = useAtomValue(attachedRunOf(enabled ? runKey(appId, folder) : ""))
-    return enabled && AsyncResult.isSuccess(result) ? result.value : undefined
+    return useMemo(
+      () => ({
+        run: enabled && AsyncResult.isSuccess(result) ? result.value : undefined,
+        failure:
+          enabled && AsyncResult.isFailure(result)
+            ? attachMiniAppFailure(Cause.squash(result.cause))
+            : undefined,
+      }),
+      [enabled, result],
+    )
   },
   useMiniAppOutput: (appId, folder) => {
     const result = useAtomValue(miniAppOutputOf(runKey(appId, folder)))

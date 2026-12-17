@@ -9,6 +9,7 @@ import {
   WebPage,
   useRestartMiniApp,
   useStartMiniApp,
+  useStartMiniAppEdit,
   type ActionFailure,
   type OutsideSessionViewProps,
 } from "@ivin/plugin-api/ui"
@@ -20,12 +21,13 @@ import { OutputText } from "./output-panel.tsx"
 import { TrustSheet } from "./trust-sheet.tsx"
 
 export function MiniAppView({ params }: OutsideSessionViewProps) {
-  const { app, run, runFolder, appId, project, loaded } = useAppView(params)
+  const { app, run, failure: attachFailure, runFolder, appId, project, loaded } = useAppView(params)
   const restart = useRestartMiniApp()
+  const startEdit = useStartMiniAppEdit()
   const start = useStartMiniApp()
   const [failure, setFailure] = useState<ActionFailure | null>(null)
   if (!loaded) return null
-  if (app === undefined)
+  if (app === undefined || attachFailure?.kind === "notFound")
     return (
       <PageBody centered>
         <EmptyMessage>This mini-app no longer exists.</EmptyMessage>
@@ -37,6 +39,12 @@ export function MiniAppView({ params }: OutsideSessionViewProps) {
         <TrustSheet app={app} project={project} />
       </PageBody>
     )
+  if (attachFailure !== undefined)
+    return (
+      <PageBody centered>
+        <ErrorMessage message={attachFailure.text} />
+      </PageBody>
+    )
   const state = run?.state
   if (state?._tag === "running")
     return <WebPage url={`http://127.0.0.1:${state.port}/`} pageKey={pageKeyOf(appId, runFolder)} />
@@ -44,13 +52,40 @@ export function MiniAppView({ params }: OutsideSessionViewProps) {
     return (
       <PageBody>
         <ErrorMessage
-          message={`It exited ${state.restarts} times in a row, so ivin stopped restarting it.`}
-          onRetry={() =>
-            void restart(app.id, run?.folder).then((problem) => setFailure(problem ?? null))
-          }
+          message={state.reason}
+          {...(run?.sessionId != null
+            ? {
+                action: {
+                  label: "Start edit mode again",
+                  onSelect: () =>
+                    void startEdit(app.id, run.sessionId as string).then((problem) =>
+                      setFailure(problem ?? null),
+                    ),
+                },
+              }
+            : {
+                onRetry: () =>
+                  void restart(app.id, run?.folder).then((problem) => setFailure(problem ?? null)),
+              })}
         />
         {failure !== null && <ErrorMessage message={failure.text} />}
         <OutputText app={app} run={run} />
+      </PageBody>
+    )
+  if (state?._tag === "stopped")
+    return (
+      <PageBody centered>
+        <Stack gap={3} align="center">
+          <Button
+            variant="primary"
+            onClick={() =>
+              void start(app.id, runFolder).then((problem) => setFailure(problem ?? null))
+            }
+          >
+            Start {app.name}
+          </Button>
+          {failure !== null && <ErrorMessage message={failure.text} />}
+        </Stack>
       </PageBody>
     )
   return (

@@ -8,9 +8,13 @@ export function useAppView(params: ViewParams) {
   const listing = useMiniApps(project === "" ? null : project)
   const app = listing?.apps.find((candidate) => candidate.id === appId)
   const runFolder = folder ?? app?.runs.find((run) => run.sessionId !== null)?.folder
-  const attached = useMiniAppRun(appId, runFolder, app !== undefined && !waitsForTrust(app))
+  const { run: attached, failure } = useMiniAppRun(
+    appId,
+    runFolder,
+    app !== undefined && !waitsForTrust(app),
+  )
   const run =
     attached ??
     app?.runs.find((candidate) => runFolder === undefined || candidate.folder === runFolder)
-  return { app, run, runFolder, appId, project, loaded: listing !== undefined }
+  return { app, run, failure, runFolder, appId, project, loaded: listing !== undefined }
 }

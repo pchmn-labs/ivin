@@ -44,3 +44,6 @@ export const isRunFolderOf = (
       owner === project && trimmed(folder) === `${projectAppsRoot(root)}/${dir}`,
   )
 }
+
+export const parentFolderOf = (folder: string) =>
+  trimmed(folder).slice(0, trimmed(folder).lastIndexOf("/"))

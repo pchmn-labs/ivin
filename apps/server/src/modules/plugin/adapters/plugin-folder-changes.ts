@@ -5,7 +5,7 @@ import { join } from "node:path"
 
 const SETTLE_MS = 100
 
-const isIgnored = (path: string) =>
+const isPluginPathIgnored = (path: string) =>
   path.split(/[/\\]/).some((part) => part.startsWith(".") || part === "node_modules")
 
 const isFolder = (path: string) =>
@@ -21,11 +21,13 @@ export const pluginFolderChanges = (
   pluginsFolder: string,
   create = true,
   lookEvery: Duration.Duration = Duration.seconds(3),
+  isIgnored: (path: string) => boolean = isPluginPathIgnored,
+  onReady: () => void = () => {},
 ): Stream.Stream<string> =>
   Stream.unwrap(
     Effect.gen(function* () {
       if (create || (yield* Effect.promise(() => isFolder(pluginsFolder)))) {
-        return watchChanges(pluginsFolder, create)
+        return watchChanges(pluginsFolder, create, isIgnored, onReady)
       }
       while (!(yield* Effect.promise(() => isFolder(pluginsFolder)))) {
         yield* Effect.sleep(lookEvery)
@@ -34,11 +36,18 @@ export const pluginFolderChanges = (
         const found = await readdir(pluginsFolder).catch(() => [])
         return found.filter((name) => !name.startsWith("."))
       })
-      return Stream.fromIterable(names).pipe(Stream.concat(watchChanges(pluginsFolder, create)))
+      return Stream.fromIterable(names).pipe(
+        Stream.concat(watchChanges(pluginsFolder, create, isIgnored, onReady)),
+      )
     }),
   )
 
-const watchChanges = (pluginsFolder: string, create: boolean): Stream.Stream<string> =>
+const watchChanges = (
+  pluginsFolder: string,
+  create: boolean,
+  isIgnored: (path: string) => boolean,
+  onReady: () => void,
+): Stream.Stream<string> =>
   Stream.callback<string>((queue) =>
     Effect.gen(function* () {
       const watchers = new Map<string, FSWatcher>()
@@ -115,6 +124,7 @@ const watchChanges = (pluginsFolder: string, create: boolean): Stream.Stream<str
             for (const timer of timers.values()) clearTimeout(timer)
           }),
       )
+      onReady()
     }).pipe(
       Effect.catch((error) => Effect.logWarning("could not watch the plugins folder", error)),
     ),

@@ -38,6 +38,8 @@ test("each state of a run has its words", () => {
   expect(stateLine(app(), run({ _tag: "installing" }))).toBe("Installing")
   expect(stateLine(app(), run({ _tag: "starting", restarts: 0 }))).toBe("Starting")
   expect(stateLine(app(), run({ _tag: "starting", restarts: 2 }))).toBe("Restarting, 2 of 3")
+  expect(stateLine(app(), run({ _tag: "starting", restarts: 5 }))).toBe("Restarting")
+  expect(stateLine(app(), run({ _tag: "stopped" }))).toBe("Stopped")
   expect(stateLine(app(), run({ _tag: "running", port: 4100 }))).toBe("Running on :4100")
   expect(stateLine(app(), run({ _tag: "failed", reason: "x", restarts: 3 }))).toBe(
     "Failed after 3 restarts",

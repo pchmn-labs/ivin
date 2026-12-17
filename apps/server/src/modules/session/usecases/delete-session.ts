@@ -8,6 +8,7 @@ import { AttachedFileStore } from "../../transcript/usecases/attached-file-store
 import { SessionFeed } from "./session-feed.ts"
 import { SessionRuns } from "./session-runs.ts"
 import { SessionStore } from "./session-store.ts"
+import { SessionMiniApps } from "./session-mini-apps.ts"
 import { SessionTerminals } from "./session-terminals.ts"
 import { SessionTabs } from "./session-tabs.ts"
 import { WorktreeCleanup } from "./worktree-cleanup.ts"
@@ -19,6 +20,7 @@ export const deleteSession = (sessionId: string) =>
     if (!session) return yield* new SessionNotFound({ sessionId })
     const { projectPath } = session
     yield* (yield* SessionTerminals).closeAll(sessionId)
+    yield* (yield* SessionMiniApps).stopEdits(sessionId)
     const tabs = yield* SessionTabs
     // Before the delete, which erases the tab the next selection is read from.
     yield* (yield* SessionRuns).close(

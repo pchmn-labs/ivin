@@ -42,9 +42,23 @@ export const appLogs: Command = {
         }),
       )
       if (follow) {
-        // `reset` replaces the buffer, which a terminal cannot do: print what follows.
+        let printed: string | null = null
         yield* output.pipe(
-          Stream.runForEach((event) => Effect.sync(() => void process.stdout.write(event.data))),
+          Stream.runForEach((event) =>
+            Effect.sync(() => {
+              // A terminal cannot replace what it printed: a `reset` prints only its new tail, or a new run.
+              if (event._tag === "data" || printed === null) {
+                process.stdout.write(event.data)
+                printed = (printed ?? "") + event.data
+              } else if (event.data.startsWith(printed)) {
+                process.stdout.write(event.data.slice(printed.length))
+                printed = event.data
+              } else {
+                process.stdout.write(`\n--- new run ---\n${event.data}`)
+                printed = event.data
+              }
+            }),
+          ),
         )
         return { ok: true, text: "", json: { name } }
       }

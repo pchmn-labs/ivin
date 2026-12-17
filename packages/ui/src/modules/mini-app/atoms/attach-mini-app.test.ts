@@ -68,3 +68,22 @@ test("the output is rebuilt from a reset and grows with each chunk", async () =>
 
   await vi.waitFor(() => expect(output()).toBe("building\nlistening\n"))
 })
+
+test("the attached run follows a stop and a later start without ending", async () => {
+  const { registry, server } = makeTestRegistry()
+  server.miniApps.set({ apps: [app], invalid: [] })
+  const key = runKey(app.id, undefined)
+  registry.mount(attachedRunOf(key))
+  const tag = () => {
+    const result = registry.get(attachedRunOf(key))
+    return AsyncResult.isSuccess(result) ? result.value.state._tag : null
+  }
+  await vi.waitFor(() => expect(tag()).toBe("running"))
+
+  server.miniApps.set({ apps: [{ ...app, runs: [] }], invalid: [] })
+  await vi.waitFor(() => expect(tag()).toBe("stopped"))
+
+  server.miniApps.set({ apps: [app], invalid: [] })
+  await vi.waitFor(() => expect(tag()).toBe("running"))
+  expect(server.miniApps.held.get(key)).toBe(1)
+})

@@ -103,10 +103,10 @@ test("a failed mini-app shows why it stopped, with its output, and Retry restart
   const failed: MiniAppRun = {
     folder: project,
     sessionId: null,
-    state: { _tag: "failed", reason: "exited", restarts: 3 },
+    state: { _tag: "failed", reason: "Exited 3 times in 60 seconds.", restarts: 3 },
   }
   const host = hostOf([miniApp({ runs: [failed] })], fn, {
-    useMiniAppRun: () => failed,
+    useMiniAppRun: () => ({ run: failed, failure: undefined }),
     useMiniAppOutput: () => "TypeError: Cannot read properties of undefined (reading 'token')",
   })
   await render(
@@ -115,7 +115,7 @@ test("a failed mini-app shows why it stopped, with its output, and Retry restart
     </UiHostProvider>,
   )
 
-  await expect.element(page.getByText("It exited 3 times in a row", { exact: false })).toBeVisible()
+  await expect.element(page.getByText("Exited 3 times in 60 seconds.")).toBeVisible()
   await expect
     .element(page.getByText("Cannot read properties of undefined", { exact: false }))
     .toBeVisible()
@@ -130,7 +130,7 @@ test("the trust sheet trusts the hash it shows, and holds no run until then", as
   const host = hostOf([miniApp({ trust: "new" })], fn, {
     useMiniAppRun: (...args) => {
       held(...args)
-      return undefined
+      return { run: undefined, failure: undefined }
     },
   })
   await render(
@@ -178,7 +178,7 @@ test("a mini-app view holds its run, from the edit-mode folder once there is one
   const host = hostOf([miniApp({ runs: [editRun] })], fn, {
     useMiniAppRun: (...args) => {
       held(...args)
-      return editRun
+      return { run: editRun, failure: undefined }
     },
   })
   await render(
@@ -188,4 +188,63 @@ test("a mini-app view holds its run, from the edit-mode folder once there is one
   )
 
   expect(held).toHaveBeenCalledWith(appId, "/work/ivin-worktrees/restart", true)
+})
+
+test("a stopped mini-app's tab offers Start, centred, and starts it", async () => {
+  const fn = calls()
+  const stopped: MiniAppRun = { folder: project, sessionId: null, state: { _tag: "stopped" } }
+  const host = hostOf([miniApp()], fn, {
+    useMiniAppRun: () => ({ run: stopped, failure: undefined }),
+  })
+  await render(
+    <UiHostProvider host={host}>
+      <MiniAppView {...viewProps} />
+    </UiHostProvider>,
+  )
+
+  await expect.element(page.getByText("Starting", { exact: false })).not.toBeInTheDocument()
+  await page.getByRole("button", { name: "Start Cluster pods" }).click()
+
+  expect(fn.start).toHaveBeenCalledWith(appId, undefined)
+})
+
+test("a failed edit-mode run offers to start edit mode again, not a restart", async () => {
+  const fn = calls()
+  const failed: MiniAppRun = {
+    folder: "/work/ivin-worktrees/restart",
+    sessionId: "s1",
+    state: { _tag: "failed", reason: "Exited 3 times in 60 seconds.", restarts: 3 },
+  }
+  const host = hostOf([miniApp({ runs: [failed] })], fn, {
+    useMiniAppRun: () => ({ run: failed, failure: undefined }),
+  })
+  await render(
+    <UiHostProvider host={host}>
+      <MiniAppView {...viewProps} />
+    </UiHostProvider>,
+  )
+
+  await page.getByRole("button", { name: "Start edit mode again" }).click()
+
+  expect(fn.startEdit).toHaveBeenCalledWith(appId, "s1")
+  expect(fn.restart).not.toHaveBeenCalled()
+})
+
+test("an attach refused for a copy that differs from the trusted version says so", async () => {
+  const fn = calls()
+  const host = hostOf([miniApp()], fn, {
+    useMiniAppRun: () => ({
+      run: undefined,
+      failure: { kind: "notTrusted", text: "This copy differs from the version you trusted." },
+    }),
+  })
+  await render(
+    <UiHostProvider host={host}>
+      <MiniAppView {...viewProps} />
+    </UiHostProvider>,
+  )
+
+  await expect
+    .element(page.getByText("This copy differs from the version you trusted."))
+    .toBeVisible()
 })

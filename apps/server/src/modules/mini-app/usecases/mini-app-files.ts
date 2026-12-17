@@ -19,10 +19,11 @@ export interface MiniAppFilesService {
   readonly appsIn: (root: string) => Effect.Effect<ReadonlyArray<AppFolder>>
   readonly manifestOf: (folder: string) => Effect.Effect<string | null>
   readonly isFolder: (folder: string) => Effect.Effect<boolean>
-  // Hash of the files but `node_modules/`, `dist/` and dot-folders; null when the folder is gone.
+  // Hash of the files but the top-level `node_modules/` and `dist/` and `.git`; null when the folder is gone.
   readonly hash: (folder: string) => Effect.Effect<string | null>
   // The names of the mini-app folders under `root` that changed, once per burst.
-  readonly changes: (root: string) => Stream.Stream<string>
+  // `onReady` is called once the watcher is open: a change before it is not announced.
+  readonly changes: (root: string, onReady?: () => void) => Stream.Stream<string>
   readonly manifestChanges: (folder: string) => Stream.Stream<void>
   // Null when the folder has no package.json.
   readonly installState: (folder: string) => Effect.Effect<InstallState | null>

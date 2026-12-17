@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process"
+import { type ChildProcess, spawn } from "node:child_process"
 import { chmod, mkdir, writeFile } from "node:fs/promises"
 import { createServer, connect } from "node:net"
 import { join } from "node:path"
@@ -19,6 +19,11 @@ const killGroup = (pid: number, signal: NodeJS.Signals) => {
 // Backstop for a server that exits without closing its scopes.
 process.on("exit", () => {
   for (const pid of alive) killGroup(pid, "SIGKILL")
+})
+
+const installs = new Set<ChildProcess>()
+process.on("exit", () => {
+  for (const child of installs) child.kill("SIGKILL")
 })
 
 const shell = (script: string) => `#!/bin/sh\n${script}\n`
@@ -132,10 +137,31 @@ export const layerChildMiniAppLauncher = (ivinHome: string, pnpmFolder: string) 
           }),
       ),
     install: (folder, onOutput) =>
-      Effect.promise(async () => {
-        const { ok, output } = await runPnpm(pnpmFolder, ivinHome, folder, ["install"])
-        onOutput(output.trim() === "" ? "" : `${output.trim()}\n`)
-        return ok
+      Effect.sync(() => {
+        let child: ChildProcess | null = null
+        const done = runPnpm(pnpmFolder, ivinHome, folder, ["install", "--ignore-pnpmfile"], {
+          onSpawn: (started) => {
+            child = started
+            installs.add(started)
+            started.once("exit", () => installs.delete(started))
+          },
+        }).then(({ ok, output }) => {
+          onOutput(output.trim() === "" ? "" : `${output.trim()}\n`)
+          return ok
+        })
+        return {
+          done: Effect.promise(() => done),
+          kill: Effect.gen(function* () {
+            const started = child
+            if (started === null || started.exitCode !== null || started.signalCode !== null) return
+            started.kill("SIGTERM")
+            yield* Effect.race(
+              Effect.promise(() => done),
+              Effect.sleep(KILL_GRACE),
+            )
+            started.kill("SIGKILL")
+          }),
+        }
       }),
   })
 }

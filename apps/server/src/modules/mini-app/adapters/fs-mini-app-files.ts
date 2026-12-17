@@ -2,7 +2,7 @@ import { Effect, Layer, Queue, Stream } from "effect"
 import { createHash } from "node:crypto"
 import { watch } from "node:fs"
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises"
-import { join, relative, sep } from "node:path"
+import { join } from "node:path"
 import { pluginFolderChanges } from "../../plugin/adapters/plugin-folder-changes.ts"
 import {
   MiniAppFiles,
@@ -13,6 +13,7 @@ import {
 const MARKER = join("node_modules", ".ivin-install")
 const NO_LOCK = "no-lockfile"
 const SETTLE_MS = 100
+const TOP_EXCLUDED = new Set(["node_modules", "dist"])
 
 const readText = (path: string) => readFile(path, "utf8").catch(() => null)
 const isFolder = (path: string) =>
@@ -23,20 +24,23 @@ const isFolder = (path: string) =>
 
 const isExcluded = (path: string) =>
   path
-    .split(sep)
-    .some(
-      (part, index) =>
-        part.startsWith(".") || part === "node_modules" || (index === 0 && part === "dist"),
-    )
+    .split(/[/\\]/)
+    .some((part, index) => part === ".git" || (index === 0 && TOP_EXCLUDED.has(part)))
 
 const filesOf = async (folder: string) => {
-  const entries = await readdir(folder, { withFileTypes: true, recursive: true }).catch(() => null)
-  if (entries === null) return null
-  return entries
-    .filter((entry) => entry.isFile())
-    .map((entry) => relative(folder, join(entry.parentPath, entry.name)))
-    .filter((path) => !isExcluded(path))
-    .sort()
+  const found: string[] = []
+  const walk = async (dir: string, prefix: string): Promise<boolean> => {
+    const entries = await readdir(dir, { withFileTypes: true }).catch(() => null)
+    if (entries === null) return false
+    for (const entry of entries) {
+      const path = prefix === "" ? entry.name : `${prefix}/${entry.name}`
+      if (isExcluded(path)) continue
+      if (entry.isDirectory()) await walk(join(dir, entry.name), path)
+      else if (entry.isFile()) found.push(path)
+    }
+    return true
+  }
+  return (await walk(folder, "")) ? found.sort() : null
 }
 
 const hashOf = async (folder: string) => {
@@ -90,7 +94,7 @@ export const layerFsMiniAppFiles = (ivinHome: string) =>
     isFolder: (folder) => Effect.promise(() => isFolder(folder)),
     hash: (folder) => Effect.promise(() => hashOf(folder)),
     // A project's folder is never made: it is looked for until it exists.
-    changes: (root) => pluginFolderChanges(root, false),
+    changes: (root, onReady) => pluginFolderChanges(root, false, undefined, isExcluded, onReady),
     manifestChanges,
     installState: (folder) =>
       Effect.promise(async () => {
