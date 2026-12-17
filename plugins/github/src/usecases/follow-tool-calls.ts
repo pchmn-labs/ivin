@@ -15,8 +15,47 @@ const shortened = (event: TranscriptEvent): boolean =>
       typeof event.outputSize === "number" &&
       event.outputSize > event.output.length
 
-const wholeEvent = async (github: GithubState, event: TranscriptEvent) =>
-  shortened(event) ? ((await github.ctx.transcript.getEvent(event.id)) ?? event) : event
+const READ_RETRY_FIRST = 50
+const READ_RETRY_MAX = 2_000
+
+const wait = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    if (signal.aborted) return resolve()
+    const stop = () => {
+      clearTimeout(timer)
+      resolve()
+    }
+    let timer: ReturnType<typeof setTimeout>
+    timer = setTimeout(() => {
+      signal.removeEventListener("abort", stop)
+      resolve()
+    }, ms)
+    signal.addEventListener("abort", stop, { once: true })
+  })
+
+// Null when the stored event is gone; a read that fails is tried again while the plugin runs.
+const wholeEvent = async (
+  github: GithubState,
+  event: TranscriptEvent,
+): Promise<TranscriptEvent | null> => {
+  if (!shortened(event)) return event
+  let delay = READ_RETRY_FIRST
+  let reported = false
+  for (;;) {
+    try {
+      return (await github.ctx.transcript.getEvent(event.id)) ?? null
+    } catch (error) {
+      if (github.ctx.signal.aborted) return null
+      if (!reported) {
+        report("whole event", error)
+        reported = true
+      }
+      await wait(delay, github.ctx.signal)
+      if (github.ctx.signal.aborted) return null
+      delay = Math.min(delay * 2, READ_RETRY_MAX)
+    }
+  }
+}
 
 const handle = async (github: GithubState, session: Session, event: TranscriptEvent) => {
   const { creating, pushing } = github
@@ -24,6 +63,7 @@ const handle = async (github: GithubState, session: Session, event: TranscriptEv
   if (typeof toolCallId !== "string") return
   if (event.type === "tool_call") {
     const whole = await wholeEvent(github, event)
+    if (whole === null) return
     if (typeof whole.name === "string" && createsPullRequest(whole.name, whole.input)) {
       track(creating, session.id, toolCallId)
     }
@@ -40,7 +80,7 @@ const handle = async (github: GithubState, session: Session, event: TranscriptEv
     }
     const whole = await wholeEvent(github, event)
     calls.delete(toolCallId)
-    if (whole.isError === true || typeof whole.output !== "string") return
+    if (whole === null || whole.isError === true || typeof whole.output !== "string") return
     for (const url of createdPrUrls(whole.output)) {
       adoptPr(github, session, url, "created").catch((error) =>
         report("created pull request", error),

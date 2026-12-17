@@ -15,11 +15,21 @@ const clip = (text: string): string =>
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
-const shortenValue = (value: unknown, path: string, fields: ShortenedInputField[]): unknown => {
+const shortenValue = (
+  value: unknown,
+  path: string,
+  fields: ShortenedInputField[],
+  remaining: { left: number },
+): unknown => {
   if (typeof value === "string") {
-    if (value.length <= SHORT_TEXT_LIMIT) return value
+    if (value.length <= remaining.left) {
+      remaining.left -= value.length
+      return value
+    }
     fields.push({ path, size: value.length })
-    return value.slice(0, SHORT_TEXT_LIMIT)
+    const kept = value.slice(0, Math.max(0, remaining.left))
+    remaining.left -= kept.length
+    return kept
   }
   if (Array.isArray(value)) {
     let changed = false
@@ -28,6 +38,7 @@ const shortenValue = (value: unknown, path: string, fields: ShortenedInputField[
         entry,
         path === "" ? String(index) : `${path}.${index}`,
         fields,
+        remaining,
       )
       if (shortened !== entry) changed = true
       return shortened
@@ -38,7 +49,7 @@ const shortenValue = (value: unknown, path: string, fields: ShortenedInputField[
     let changed = false
     const next: Record<string, unknown> = {}
     for (const [key, entry] of Object.entries(value)) {
-      const shortened = shortenValue(entry, path === "" ? key : `${path}.${key}`, fields)
+      const shortened = shortenValue(entry, path === "" ? key : `${path}.${key}`, fields, remaining)
       next[key] = shortened
       if (shortened !== entry) changed = true
     }
@@ -47,15 +58,22 @@ const shortenValue = (value: unknown, path: string, fields: ShortenedInputField[
   return value
 }
 
+const shortenInput = (input: unknown) => {
+  const fields: ShortenedInputField[] = []
+  return {
+    input: shortenValue(input, "", fields, { left: SHORT_TEXT_LIMIT }),
+    inputSizes: fields,
+  }
+}
+
 const shortenToolCall = (item: ToolCallItem): ToolCallItem => {
+  // A running call's row cannot reload its input, so it keeps it whole until its result arrives.
+  if (item.status === "running") return item
   // Items derived since the counts were stored already carry them, so a page read builds no diff.
   const change = item.fileChange !== undefined ? item.fileChange : fileChangeOf(item)
-  const fields: ShortenedInputField[] = []
-  const input = shortenValue(item.input, "", fields)
   return {
     ...item,
-    input,
-    inputSizes: fields,
+    ...shortenInput(item.input),
     output: item.output === null ? null : clip(item.output),
     outputSize: item.output?.length ?? 0,
     fileChange: change,
@@ -68,9 +86,7 @@ export const shortenItem = (item: TranscriptItem): TranscriptItem =>
 // The event as a plugin's `transcript.onEvent` sees it: stored whole, shortened on the way out.
 export const shortenEvent = (event: TranscriptEvent): TranscriptEvent => {
   if (event.type === "tool_call") {
-    const fields: ShortenedInputField[] = []
-    const input = shortenValue(event.input, "", fields)
-    return { ...event, input, inputSizes: fields }
+    return { ...event, ...shortenInput(event.input) }
   }
   if (event.type === "tool_result") {
     return { ...event, output: clip(event.output), outputSize: event.output.length }

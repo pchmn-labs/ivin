@@ -119,6 +119,18 @@ describe("fileChangeOf", () => {
     expect([change.added, change.removed]).toEqual([1, 1])
   })
 
+  it("skips the counts of a MultiEdit whose edits exceed the batch text cap", () => {
+    const edit = { old_string: "a".repeat(2000), new_string: "b".repeat(2000) }
+    expect(
+      fileChangeOf(
+        call("MultiEdit", {
+          file_path: "a",
+          edits: Array.from({ length: 300 }, () => edit),
+        }),
+      ),
+    ).toBeNull()
+  })
+
   it("counts the same added and removed lines as the hunks it builds, for Edit, MultiEdit and Write", () => {
     const before = Array.from({ length: 500 }, (_, i) => `line ${i}`)
     const after = before.with(250, "changed")

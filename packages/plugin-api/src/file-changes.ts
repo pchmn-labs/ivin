@@ -14,12 +14,22 @@ type Hunk = DiffHunks[number]
 const CONTEXT_LINES = 3
 // Above this many cell comparisons the diff shows the whole old text removed, then the new one added.
 const MAX_CELLS = 1_000_000
+// A MultiEdit's edits share these caps, so a large batch cannot stall the server.
+const MAX_BATCH_TEXT = 1_000_000
+const MAX_BATCH_CELLS = 4_000_000
 
 const linesOf = (text: string): string[] => {
   if (text === "") return []
   const lines = text.split("\n")
   if (lines.at(-1) === "") lines.pop()
   return lines
+}
+
+const lineCount = (text: string): number => {
+  if (text === "") return 0
+  let lines = 1
+  for (let at = text.indexOf("\n"); at !== -1; at = text.indexOf("\n", at + 1)) lines++
+  return text.endsWith("\n") ? lines - 1 : lines
 }
 
 const trimCommon = (before: string[], after: string[]) => {
@@ -46,15 +56,16 @@ const lcsLength = (a: readonly string[], b: readonly string[]): number => {
   return lcs[0]!
 }
 
-const editCounts = (oldString: string, newString: string) => {
+const editCounts = (oldString: string, newString: string, cellsLeft = MAX_CELLS) => {
   const before = linesOf(oldString)
   const after = linesOf(newString)
   const { start, endBefore, endAfter } = trimCommon(before, after)
   const a = before.slice(start, endBefore)
   const b = after.slice(start, endAfter)
-  if ((a.length + 1) * (b.length + 1) > MAX_CELLS) return { added: b.length, removed: a.length }
+  const cells = (a.length + 1) * (b.length + 1)
+  if (cells > cellsLeft) return { added: b.length, removed: a.length, cellsLeft }
   const common = lcsLength(a, b)
-  return { added: b.length - common, removed: a.length - common }
+  return { added: b.length - common, removed: a.length - common, cellsLeft: cellsLeft - cells }
 }
 
 const lineDiff = (before: string[], after: string[]): DiffLine[] => {
@@ -134,17 +145,25 @@ const countsOf = (
   if (name === "MultiEdit") {
     const edits = editsOf(input)
     if (edits === null) return null
-    return edits.reduce(
-      (sum, [oldString, newString]) => {
-        const counts = editCounts(oldString, newString)
-        return { added: sum.added + counts.added, removed: sum.removed + counts.removed }
-      },
-      { added: 0, removed: 0 },
-    )
+    let text = 0
+    for (const [oldString, newString] of edits) {
+      text += oldString.length + newString.length
+      if (text > MAX_BATCH_TEXT) return null
+    }
+    let cells = MAX_BATCH_CELLS
+    let added = 0
+    let removed = 0
+    for (const [oldString, newString] of edits) {
+      const counts = editCounts(oldString, newString, cells)
+      cells = counts.cellsLeft
+      added += counts.added
+      removed += counts.removed
+    }
+    return { added, removed }
   }
   if (name === "Write") {
     const { content } = input
-    return typeof content === "string" ? { added: linesOf(content).length, removed: 0 } : null
+    return typeof content === "string" ? { added: lineCount(content), removed: 0 } : null
   }
   return null
 }

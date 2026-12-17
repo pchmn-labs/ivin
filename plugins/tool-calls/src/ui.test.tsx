@@ -186,6 +186,48 @@ const mountTurnEnd = async (
   )
 }
 
+test("a running Bash command keeps its whole text", async () => {
+  const command = `echo ${"x".repeat(5000)} && echo end`
+  await mount({
+    ...tool("running", null),
+    id: "b-running",
+    name: "Bash",
+    kind: "command",
+    input: { command },
+  })
+  expect(document.body.textContent).toContain(command)
+})
+
+test("a shortened completed Bash command reads whole when its row opens", async () => {
+  const command = `echo ${"y".repeat(5000)} && echo end`
+  const full = {
+    ...tool("done", "out"),
+    id: "b-big",
+    name: "Bash",
+    kind: "command" as const,
+    input: { command },
+  }
+  let reads = 0
+  await mount(
+    {
+      ...full,
+      input: { command: command.slice(0, 4096) },
+      inputSizes: [{ path: "command", size: command.length }],
+    },
+    {
+      useReadToolCall: () => async () => {
+        reads++
+        return { item: full }
+      },
+    },
+  )
+  expect(reads).toBe(0)
+  expect(document.body.textContent).not.toContain("echo end")
+  await page.getByText("Bash").click()
+  await expect.poll(() => reads).toBe(1)
+  await expect.poll(() => document.body.textContent).toContain(command)
+})
+
 test("the turn's changed files open their diff by path from the working folder", async () => {
   const opened: string[] = []
   await mountTurnEnd([edit("done"), edit("done"), tool("done", "x")], () => async (_, path) => {

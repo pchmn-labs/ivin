@@ -121,7 +121,7 @@ test("a server half gets a tool call's long input and output shortened on the wa
   expect(seen).toMatchObject([
     {
       type: "call",
-      contentLength: SHORT_TEXT_LIMIT,
+      contentLength: SHORT_TEXT_LIMIT - "/w/big.ts".length,
       contentSizes: [{ path: "content", size: content.length }],
     },
     { type: "result", outputLength: SHORT_TEXT_LIMIT, outputSize: output.length },

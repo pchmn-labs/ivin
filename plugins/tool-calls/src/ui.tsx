@@ -164,11 +164,13 @@ function PlainToolCallBody({ item, sessionId }: { item: ToolCallItem; sessionId:
     )
   const hunks = fileChangeHunksOf(full)
   const main = mainArgument(full.name, full.input)
+  const shortenedMain = main !== null && mainArgument(item.name, item.input) !== main ? main : null
   const showInput = main === null && full.input !== undefined
   return (
     <>
       {hunks !== null && <DiffText hunks={hunks} />}
       {showInput && <CodeBlock text={prettyInput(full.input)} />}
+      {shortenedMain !== null && <CodeBlock text={shortenedMain} />}
       {full.output !== null && <CodeBlock text={full.output} />}
     </>
   )
