@@ -1,5 +1,7 @@
 import { type ComponentType, useState } from "react"
+import { IconButton } from "../core/components/button/button.tsx"
 import { Icon } from "../core/components/icon/icon.tsx"
+import { Menu } from "../core/components/menu/menu.tsx"
 import { QuickPick } from "../core/components/quick-pick/quick-pick.tsx"
 import { Tab, TabList } from "../core/components/tab/tab.tsx"
 import "../core/components/block/block.css"
@@ -70,6 +72,18 @@ export function Stage({ variant }: { variant: Variant }) {
             <span className="proto-creature" aria-hidden="true" />
             ivin
           </span>
+          <span className="proto-grow" />
+          <Menu
+            align="end"
+            trigger={<IconButton icon="ellipsis" label="Project actions" size="sm" />}
+            items={[
+              { label: "Archived sessions", onSelect: () => {} },
+              { label: "Mini-apps", onSelect: () => showTab("list") },
+              "separator",
+              { label: "Change icon", onSelect: () => {} },
+              { label: "Close project", onSelect: () => {} },
+            ]}
+          />
         </div>
         <p className="proto-group">Sessions</p>
         {SESSIONS.map((session) => (
@@ -135,14 +149,6 @@ export function Stage({ variant }: { variant: Variant }) {
               )
             })}
           </TabList>
-          <button
-            type="button"
-            className="proto-tab-plus"
-            aria-label="Mini-apps"
-            onClick={() => showTab("list")}
-          >
-            <Icon name="app-window" size={14} />
-          </button>
         </div>
         <div className="proto-card">
           {selected === "session" && <SessionPage />}
