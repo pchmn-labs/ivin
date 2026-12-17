@@ -1,7 +1,7 @@
 import { useAtom } from "@effect/atom-react"
 import { useRef } from "react"
 import { Icon } from "../../../core/components/icon/icon.tsx"
-import { useInView } from "../hooks/use-in-view.ts"
+import { useNearView } from "../hooks/use-near-view.ts"
 import { hoveredImageAtom } from "../atoms/image-viewer.ts"
 import "./image-thumbnail.css"
 
@@ -30,7 +30,7 @@ export function ImageThumbnail({
 }: ImageThumbnailProps) {
   const [hovered, setHovered] = useAtom(hoveredImageAtom)
   const button = useRef<HTMLButtonElement>(null)
-  const visible = useInView(button, lazy)
+  const near = useNearView(button, lazy)
   return (
     <button
       ref={button}
@@ -52,7 +52,7 @@ export function ImageThumbnail({
           {size === "lg" && "Deleted"}
         </span>
       ) : (
-        visible && <img src={src} alt="" decoding="async" />
+        near && <img src={src} alt="" decoding="async" />
       )}
       {showNumber && <span className="iv-image-thumbnail__number">#{number}</span>}
     </button>

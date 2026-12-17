@@ -6,7 +6,7 @@ import { openSessionsAtom } from "../../session/atoms/open-sessions.ts"
 import { projectsAtom } from "../../project/atoms/list-projects.ts"
 import { agentCommandsOf } from "../../session/atoms/list-agent-commands.ts"
 import { deletedImageIdsAtom } from "../atoms/delete-images.ts"
-import { imageSrc } from "../atoms/sent-images.ts"
+import { imageSrc, thumbnailSrc } from "../atoms/sent-images.ts"
 import { agentCommandTag } from "../rules/agent-command-tag.ts"
 import { isImageDeleted } from "../rules/image-deleted.ts"
 import { leadingAgentCommand } from "../rules/leading-agent-command.ts"
@@ -82,6 +82,7 @@ export function MessageText({ sessionId, itemId, text, images }: MessageTextProp
               imageId={part.image.id}
               number={part.image.number}
               src={imageSrc(sessionId, part.image)}
+              thumbnail={thumbnailSrc(sessionId, part.image)}
               deleted={isImageDeleted(part.image, deletedIds)}
               onOpen={() => openImage(part.image.id)}
             />

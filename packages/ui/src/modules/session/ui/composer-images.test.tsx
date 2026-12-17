@@ -114,6 +114,27 @@ test("a sent image opens full screen; the arrows move through the session's imag
   await expect.element(page.getByRole("button", { name: "View image #2" }).first()).toHaveFocus()
 })
 
+test("the thumbnails of a sent image load its thumbnail file, the full-screen view the image itself", async () => {
+  const server = makeFakeServer()
+  server.openProject("/p")
+  addSession(server, "s1", 3)
+  seedTranscript(server)
+  await render(view(server, "s1"))
+  const thumbnail = "ivin-image://s1/img-1.png?thumbnail"
+  const sources = (selector: string) =>
+    [...document.querySelectorAll(`${selector} img`)].map((image) => image.getAttribute("src"))
+
+  await expect.poll(() => sources(".iv-message-images")).toContain(thumbnail)
+  await expect.poll(() => sources(".iv-image-marker")).toContain(thumbnail)
+  await page.getByRole("button", { name: "View image #1" }).first().click()
+
+  const viewer = page.getByRole("dialog").element()
+  await expect
+    .poll(() => viewer.querySelector(".iv-image-viewer__image")?.getAttribute("src"))
+    .toBe("ivin-image://s1/img-1.png")
+  await expect.poll(() => sources(".iv-image-viewer__strip")).toContain(thumbnail)
+})
+
 test("an image in an agent's answer opens alone full screen, and Escape returns to it", async () => {
   const server = makeFakeServer()
   server.openProject("/p")
@@ -145,7 +166,7 @@ test("an image in an agent's answer opens alone full screen, and Escape returns 
   await expect.element(image).toHaveFocus()
 })
 
-test("the full-screen view draws the images of its strip only as they scroll into view", async () => {
+test("the full-screen view draws the images of its strip only near its view, and takes out those far from it", async () => {
   const server = makeFakeServer()
   server.openProject("/p")
   addSession(server, "s1", 80)
@@ -171,9 +192,14 @@ test("the full-screen view draws the images of its strip only as they scroll int
     .toHaveTextContent("Image #1 · 1 of 80")
 
   const strip = page.getByRole("dialog").element().querySelector(".iv-image-viewer__strip")!
-  await vi.waitFor(() => expect(strip.querySelectorAll("img").length).toBeGreaterThan(0))
+  const drawn = (id: string) => strip.querySelector(`[data-image-id="${id}"] img`) !== null
+  await vi.waitFor(() => expect(drawn("img-1")).toBe(true))
   expect(strip.querySelectorAll("button")).toHaveLength(80)
   expect(strip.querySelectorAll("img").length).toBeLessThan(40)
+
+  strip.scrollLeft = strip.scrollWidth
+  await vi.waitFor(() => expect(drawn("img-80")).toBe(true))
+  await vi.waitFor(() => expect(drawn("img-1")).toBe(false))
 })
 
 test("a deleted image keeps its place in the message and says it was deleted in the full-screen view", async () => {

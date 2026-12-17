@@ -17,6 +17,7 @@ import { watchReviewComments } from "../modules/review-comment/usecases/watch-re
 import { getShellInstall } from "../modules/cli/usecases/get-shell-install.ts"
 import { installInShell } from "../modules/cli/usecases/install-in-shell.ts"
 import { layerFsFileReader } from "../modules/file/adapters/fs-file-reader.ts"
+import { layerSignedFileUrls } from "../modules/file/adapters/signed-file-urls.ts"
 import { layerFsFileEntries } from "../modules/file/adapters/fs-file-entries.ts"
 import { layerFsFileWriter } from "../modules/file/adapters/fs-file-writer.ts"
 import { layerFsFolderReader } from "../modules/file/adapters/fs-folder-reader.ts"
@@ -225,6 +226,7 @@ export const layerServicesWith = (sessionRuns: typeof layerSessionRuns) =>
         layerFsFolderReader,
         layerFsFolderWatcher,
         layerFsFileReader,
+        layerSignedFileUrls,
         layerFsFileWriter,
         layerFsFileEntries,
         layerSqliteSessionStore,

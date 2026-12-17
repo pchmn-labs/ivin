@@ -9,6 +9,7 @@ export class FileReader extends Context.Service<
   {
     // A folder reads as `missing`, like nothing at all.
     readonly size: (path: string) => Effect.Effect<number, FileUnreadable>
+    readonly modifiedAt: (path: string) => Effect.Effect<number, FileUnreadable>
     readonly read: (path: string) => Effect.Effect<Uint8Array, FileUnreadable>
   }
 >()("ivin/server/FileReader") {}

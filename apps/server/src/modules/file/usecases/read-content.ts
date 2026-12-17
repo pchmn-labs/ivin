@@ -5,11 +5,11 @@ import {
   IMAGE_SIZE_LIMIT,
 } from "@ivin/contracts/file"
 import { Effect } from "effect"
-import { Base64 } from "effect/encoding"
 import { isBinary } from "../rules/binary-content.ts"
 import { imageMimeType } from "../rules/image-type.ts"
 import { contentVersion } from "./content-version.ts"
 import { FileReader } from "./file-reader.ts"
+import { FileUrls } from "./file-urls.ts"
 
 export const readContent = (sessionId: string, requestedPath: string, resolvedPath: string) =>
   Effect.gen(function* () {
@@ -20,15 +20,18 @@ export const readContent = (sessionId: string, requestedPath: string, resolvedPa
     const limit = mimeType === null ? FILE_SIZE_LIMIT : IMAGE_SIZE_LIMIT
     const size = yield* reader.size(resolvedPath).pipe(Effect.mapError(toError))
     if (size > limit) return { kind: "too_large", size, limit } satisfies FileContent
-    const bytes = yield* reader.read(resolvedPath).pipe(Effect.mapError(toError))
     if (mimeType !== null) {
+      const modifiedAt = yield* reader.modifiedAt(resolvedPath).pipe(Effect.mapError(toError))
+      const version = `${size}-${modifiedAt}`
       return {
         kind: "image",
         mimeType,
-        data: Base64.encode(bytes),
-        version: yield* contentVersion(bytes),
+        url: (yield* FileUrls).sign(resolvedPath, version),
+        size,
+        version,
       } satisfies FileContent
     }
+    const bytes = yield* reader.read(resolvedPath).pipe(Effect.mapError(toError))
     if (isBinary(bytes)) return { kind: "binary" } satisfies FileContent
     return {
       kind: "text",
