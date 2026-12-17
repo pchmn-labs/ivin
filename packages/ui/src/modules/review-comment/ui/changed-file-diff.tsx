@@ -1,7 +1,7 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import { Cause } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react"
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from "react"
 import { createPortal } from "react-dom"
 import { EditorView } from "@codemirror/view"
 import type { ReviewComment } from "@ivin/contracts/review-comment"
@@ -44,8 +44,6 @@ export interface FileAnchors {
 }
 
 export interface ReviewActions {
-  readonly composing: Composing | null
-  readonly editing: string | null
   readonly compose: (composing: Composing) => void
   readonly edit: (id: string) => void
   readonly cancel: () => void
@@ -53,6 +51,8 @@ export interface ReviewActions {
   readonly update: (id: string, text: string) => Promise<ActionFailure | null>
   readonly remove: (id: string) => void
   readonly report: (path: string, anchors: FileAnchors | null) => void
+  // True while the file shows a message in place of a diff, which has no view to put a caret in.
+  readonly reportNoDiff: (path: string, noDiff: boolean) => void
   readonly reportView: (path: string, view: EditorView | null) => void
 }
 
@@ -64,12 +64,14 @@ export const composingOf = (
 
 const NO_DRAFTS: ReadonlyArray<ReviewComment> = []
 
-export function ChangedFileDiff({
+export const ChangedFileDiff = memo(function ChangedFileDiff({
   sessionId,
   workingFolder,
   kind,
   path,
   comments,
+  composing,
+  editing,
   actions,
   onOpenFile,
 }: {
@@ -78,8 +80,11 @@ export function ChangedFileDiff({
   kind: ChangeKind
   path: string
   comments: ReadonlyArray<ReviewComment>
+  // Only this file's: another file's composing or editing leaves this one's props as they were.
+  composing: Composing | null
+  editing: string | null
   actions: ReviewActions
-  onOpenFile: () => void
+  onOpenFile: (path: string) => void
 }) {
   const diffKind = kind === "committed" ? "committed_diff" : "diff"
   const atom = diffOf(
@@ -108,12 +113,17 @@ export function ChangedFileDiff({
       ),
     [mine, rows],
   )
-  const { report, reportView } = actions
+  const { report, reportView, reportNoDiff } = actions
   const tracker = useMemo(() => trackView((view) => reportView(path, view)), [reportView, path])
   useEffect(() => {
     report(path, rows === null ? null : { rows, anchors: anchored })
     return () => report(path, null)
   }, [report, path, rows, anchored])
+  const noDiff = reading?.kind === "message"
+  useEffect(() => {
+    reportNoDiff(path, noDiff)
+    return () => reportNoDiff(path, false)
+  }, [reportNoDiff, path, noDiff])
 
   const [hosts, setHosts] = useState<ReadonlyMap<string, HTMLElement>>(new Map())
   const onSlot = useCallback((key: string, element: HTMLElement | null) => {
@@ -125,7 +135,6 @@ export function ChangedFileDiff({
     })
   }, [])
 
-  const composing = actions.composing?.path === path ? actions.composing : null
   const placed = mine.flatMap((comment) => {
     const range = anchored.get(comment.id)
     return range == null ? [] : [{ comment, range }]
@@ -173,7 +182,7 @@ export function ChangedFileDiff({
     })
 
   const draftCard = (comment: ReviewComment, isOutdated: boolean) =>
-    actions.editing === comment.id ? (
+    editing === comment.id ? (
       <DraftEditor
         label={`${fileName(path)} · ${labelOf(comment)}`}
         initial={comment.text}
@@ -193,7 +202,14 @@ export function ChangedFileDiff({
   const added = diff?.added ?? 0
   const deleted = diff?.deleted ?? 0
   return (
-    <section className="iv-all-changes__file" aria-label={path}>
+    <section
+      className={
+        reading === null
+          ? "iv-all-changes__file iv-all-changes__file--undrawn"
+          : "iv-all-changes__file"
+      }
+      aria-label={path}
+    >
       <header className="iv-all-changes__file-head">
         <span className="iv-all-changes__path" title={path}>
           {path}
@@ -205,7 +221,7 @@ export function ChangedFileDiff({
           </span>
         )}
         {diff?.status !== "deleted" && (
-          <Button variant="ghost" size="sm" icon="file" onClick={onOpenFile}>
+          <Button variant="ghost" size="sm" icon="file" onClick={() => onOpenFile(path)}>
             Open file
           </Button>
         )}
@@ -261,4 +277,4 @@ export function ChangedFileDiff({
       ) : null}
     </section>
   )
-}
+})

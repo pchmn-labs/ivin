@@ -8,6 +8,7 @@ import { userEvent } from "vitest/browser"
 import { makeFakeServer } from "../../../core/fake-server-client.ts"
 import { ServerClient, serverClientLayerAtom } from "../../../core/server-client.ts"
 import { useKeyboardHandler } from "../../keybinding/hooks/use-keyboard-handler.ts"
+import { bigHunks } from "../../file/ui/test-big-diff.ts"
 import { AllChanges } from "./all-changes.tsx"
 import { AppState, untilOpenSessions } from "../../../core/test-app-state.tsx"
 
@@ -83,6 +84,42 @@ test("a draft whose lines left the diff shows as outdated, and Send review still
   expect(text).toContain("Remove this.")
   await expect.element(page.getByText("No drafts")).toBeVisible()
 })
+
+// DEBUG(ci): state of the page when a wait fails.
+const dump = async (label: string) => {
+  const frame = await Promise.race([
+    new Promise((resolve) => requestAnimationFrame(() => resolve("raf ok"))),
+    new Promise((resolve) => setTimeout(() => resolve("raf stuck"), 500)),
+  ])
+  const scroller = document.querySelector<HTMLElement>(".iv-all-changes__scroll")
+  console.log(
+    "DEBUG",
+    label,
+    JSON.stringify({
+      hasFocus: document.hasFocus(),
+      visibility: document.visibilityState,
+      frame,
+      active:
+        document.activeElement?.closest("section")?.getAttribute("aria-label") ??
+        document.activeElement?.tagName,
+      caret: caret(),
+      scrollTop: scroller?.scrollTop,
+      clientHeight: scroller?.clientHeight,
+      sections: [...document.querySelectorAll("section")].map(
+        (s) =>
+          `${s.getAttribute("aria-label")}:${Math.round(s.getBoundingClientRect().height)}${s.querySelector(".cm-editor") ? "D" : ""}`,
+      ),
+    }),
+  )
+}
+const debugWait = async (label: string, check: () => void, timeout = 2000) => {
+  try {
+    await vi.waitFor(check, { timeout })
+  } catch (error) {
+    await dump(label)
+    throw error
+  }
+}
 
 function KeyboardHandler() {
   useKeyboardHandler()
@@ -191,3 +228,154 @@ test("the keyboard comments on the caret's line, moves between files and sends t
   expect(server.sentMessages[0]!.text).toContain("const b = 2")
   expect(server.sentMessages[0]!.text).toContain("Rename it.")
 })
+
+test("the next-file key reaches a file below the view, whose diff was not drawn yet", async () => {
+  const server = makeFakeServer()
+  server.openProject("/p")
+  const session = await Effect.runPromise(
+    Effect.gen(function* () {
+      return yield* (yield* ServerClient)["session.create"]({ projectPath: "/p" })
+    }).pipe(Effect.provide(server.layer)),
+  )
+  const paths = Array.from({ length: 20 }, (_, n) => `f${n}.ts`)
+  for (const path of paths)
+    server.diffs.set(`${session.workingFolder}/${path}`, {
+      kind: "text",
+      status: "modified",
+      added: 20,
+      deleted: 10,
+      hunks: bigHunks.slice(0, 10),
+    })
+  await render(
+    <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
+      <KeyboardHandler />
+      <div style={{ display: "flex", height: 400 }}>
+        <AllChanges
+          sessionId={session.id}
+          workingFolder={session.workingFolder}
+          kind="working"
+          paths={paths}
+          kinds={[{ value: "working", label: "Uncommitted", count: paths.length }]}
+          onKindChange={() => {}}
+          onOpenFile={() => {}}
+        />
+      </div>
+    </RegistryProvider>,
+  )
+  await debugWait("A caret f0", () => expect(caret()?.path).toBe("f0.ts"))
+  const last = paths.findLast(
+    (path) => document.querySelector(`section[aria-label="${path}"] .cm-editor`) !== null,
+  )!
+  expect(last).not.toBe(paths.at(-1))
+  viewOf(last).focus()
+
+  await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}")
+
+  const next = paths[paths.indexOf(last) + 1]
+  // The file is drawn, read and highlighted first, which a loaded machine takes over a second to do.
+  await debugWait("A caret next", () => expect(caret()).toEqual({ path: next, row: 3 }), 3000)
+})
+
+test("the next-file key skips a file that shows a message in place of a diff", async () => {
+  const server = makeFakeServer()
+  server.openProject("/p")
+  const session = await Effect.runPromise(
+    Effect.gen(function* () {
+      return yield* (yield* ServerClient)["session.create"]({ projectPath: "/p" })
+    }).pipe(Effect.provide(server.layer)),
+  )
+  for (const path of ["a.ts", "c.ts"])
+    server.diffs.set(`${session.workingFolder}/${path}`, {
+      kind: "text",
+      status: "modified",
+      added: 20,
+      deleted: 10,
+      hunks: bigHunks.slice(0, 1),
+    })
+  server.diffs.set(`${session.workingFolder}/b.png`, { kind: "binary" })
+  await render(
+    <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
+      <KeyboardHandler />
+      <div style={{ display: "flex", height: 400 }}>
+        <AllChanges
+          sessionId={session.id}
+          workingFolder={session.workingFolder}
+          kind="working"
+          paths={["a.ts", "b.png", "c.ts"]}
+          kinds={[{ value: "working", label: "Uncommitted", count: 3 }]}
+          onKindChange={() => {}}
+          onOpenFile={() => {}}
+        />
+      </div>
+    </RegistryProvider>,
+  )
+  await debugWait("B caret a", () => expect(caret()?.path).toBe("a.ts"))
+  await expect.element(page.getByText("Binary file", { exact: false })).toBeVisible()
+
+  await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}")
+
+  await debugWait("B caret c", () => expect(caret()).toEqual({ path: "c.ts", row: 3 }))
+})
+
+test(
+  "a file scrolled far away goes back to a placeholder of the same height, with no jump",
+  { timeout: 20_000 },
+  async () => {
+    const server = makeFakeServer()
+    server.openProject("/p")
+    const session = await Effect.runPromise(
+      Effect.gen(function* () {
+        return yield* (yield* ServerClient)["session.create"]({ projectPath: "/p" })
+      }).pipe(Effect.provide(server.layer)),
+    )
+    const paths = Array.from({ length: 12 }, (_, n) => `f${n}.ts`)
+    for (const path of paths)
+      server.diffs.set(`${session.workingFolder}/${path}`, {
+        kind: "text",
+        status: "modified",
+        added: 20,
+        deleted: 10,
+        hunks: bigHunks.slice(0, 10),
+      })
+    await render(
+      <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
+        <div style={{ display: "flex", height: 400 }}>
+          <AllChanges
+            sessionId={session.id}
+            workingFolder={session.workingFolder}
+            kind="working"
+            paths={paths}
+            kinds={[{ value: "working", label: "Uncommitted", count: paths.length }]}
+            onKindChange={() => {}}
+            onOpenFile={() => {}}
+          />
+        </div>
+      </RegistryProvider>,
+    )
+    const section = (path: string) =>
+      document.querySelector<HTMLElement>(`section[aria-label="${path}"]`)!
+    await debugWait("C f0 drawn", () =>
+      expect(section("f0.ts").querySelector(".cm-editor")).not.toBeNull(),
+    )
+    await debugWait("C caret f0", () => expect(caret()?.path).toBe("f0.ts"))
+    // The file with the caret stays drawn wherever it scrolls.
+    viewOf("f0.ts").contentDOM.blur()
+    const height = section("f0.ts").getBoundingClientRect().height
+    const scroller = document.querySelector<HTMLElement>(".iv-all-changes__scroll")!
+
+    // At the end, f0 is far past the drawn files whatever their heights are once read.
+    await debugWait(
+      "C f0 undrawn",
+      () => {
+        scroller.scrollTop = scroller.scrollHeight
+        expect(section("f0.ts").querySelector(".cm-editor")).toBeNull()
+      },
+      3000,
+    )
+    const top = scroller.scrollTop
+
+    expect(section("f0.ts").getBoundingClientRect().height).toBe(height)
+    expect(scroller.scrollTop).toBe(top)
+    expect(document.querySelectorAll(".cm-editor").length).toBeLessThan(paths.length)
+  },
+)
