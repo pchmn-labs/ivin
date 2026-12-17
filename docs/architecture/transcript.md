@@ -20,7 +20,7 @@ What the design adds to the [glossary](../../GLOSSARY.md)'s terms in the `transc
 
 ## In the window
 
-- A tab's transcript stays fed while the tab is open. When its view closes with the transcript left at its end, only the last page is kept; one left scrolled back keeps every page. The view on screen is never trimmed: rows above the viewport would move under the reader.
+- A tab's transcript stays fed while the tab is open. With no view on screen it keeps only its last page, when its view closes and each time an item arrives, whether the tab was shown or not. One left scrolled back keeps one page above the place the user left and everything below it, until more than four pages arrive after its view closed: it then reopens at its end with its last page. A jump to an item keeps the pages it loaded until the view has scrolled to it. The view on screen is never trimmed: rows above the viewport would move under the reader.
 - `TranscriptView` draws every loaded row in a plain list ([ADR-0026](../adr/0026-the-transcript-draws-every-loaded-row-and-the-browser-skips-those-away-from-the-view.md)). A row the user folds, or that a jump brought to the top, is held in place until the user scrolls.
 - The column of message marks is read from the server at open, so it never depends on which pages are loaded.
 - A jump loads every item from the target's page to the oldest loaded one, so the window still holds one run of items.

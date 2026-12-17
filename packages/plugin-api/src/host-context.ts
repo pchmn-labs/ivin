@@ -21,6 +21,7 @@ import type {
   TaskItem,
   Terminal,
   TextSearchFile,
+  TranscriptItem,
   TextRange,
   TextSearchQuery,
   ViewParams,
@@ -437,6 +438,12 @@ export interface UiHost {
   // A background task of the session, running or ended, or a subagent the turn waits for, whose
   // taskId is its call's toolCallId; undefined once the session no longer knows it.
   readonly useTask: (sessionId: string, taskId: string) => TaskItem | undefined
+  // The session's items with these ids, read from the server when the transcript has not loaded
+  // them; undefined while they are read, and an item the session no longer has is left out.
+  readonly useTranscriptItems: (
+    sessionId: string,
+    itemIds: ReadonlyArray<string>,
+  ) => ReadonlyArray<TranscriptItem> | undefined
   // A command task's output so far, read again every second while it runs.
   readonly useTaskOutput: (sessionId: string, taskId: string) => string
   // The user's ~/.ivin/settings.json over the defaults, kept up to date with the file.

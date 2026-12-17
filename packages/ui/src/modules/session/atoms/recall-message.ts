@@ -1,3 +1,4 @@
+import { makeKeyedValues } from "@ivin/state/keyed-values"
 import { strongFamily } from "@ivin/state/strong-family"
 import { Effect, Semaphore } from "effect"
 import { Atom } from "effect/reactivity"
@@ -15,13 +16,13 @@ import {
 } from "../rules/recall.ts"
 import { draftOf } from "./draft.ts"
 
-export const recallOf = strongFamily((_sessionId: string) =>
-  Atom.make<Recall | null>(null).pipe(Atom.keepAlive),
-)
+export const recalls = makeKeyedValues<Recall | null>(null)
 
-export const recallFailureOf = strongFamily((_sessionId: string) =>
-  Atom.make<ActionFailure | null>(null).pipe(Atom.keepAlive),
-)
+export const recallOf = recalls.of
+
+export const recallFailures = makeKeyedValues<ActionFailure | null>(null)
+
+export const recallFailureOf = recallFailures.of
 
 const step = Effect.fnUntraced(function* (
   sessionId: string,

@@ -1,9 +1,8 @@
-import { Atom } from "effect/reactivity"
+import { makeKeyedValues } from "@ivin/state/keyed-values"
+import { fileKey } from "../rules/file-key.ts"
 import type { CodeScroll } from "../../../core/components/code-view/code-view.tsx"
 
-const family = Atom.family((_key: string) =>
-  Atom.make<CodeScroll | undefined>(undefined).pipe(Atom.keepAlive),
-)
+export const fileScrolls = makeKeyedValues<CodeScroll | undefined>(undefined)
 
 export const fileScrollOf = (sessionId: string, workingFolder: string, path: string) =>
-  family(`${sessionId}\n${workingFolder}\n${path}`)
+  fileScrolls.of(fileKey(sessionId, workingFolder, path))

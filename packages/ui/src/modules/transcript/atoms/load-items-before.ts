@@ -17,6 +17,8 @@ export const loadItemsBeforeAtom = serverRuntime.fn<string>()(
       before: PAGE_SIZE,
       after: 0,
     })
+    // Trimmed meanwhile: the page would sit above a gap.
+    if (get.registry.get(list.ids)[0] !== firstId) return
     yield* list.upsert(page.items, { keepExisting: true })
     yield* Atom.update(paging, (w) => ({ ...w, hasBefore: page.hasBefore }))
   }),

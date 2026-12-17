@@ -1,8 +1,8 @@
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
-import type { ProjectTabs } from "@ivin/contracts/tab"
+import { tabKey, type ProjectTabs } from "@ivin/contracts/tab"
 import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
-import { discardSessionEditsAtom } from "../../file/atoms/file-edit.ts"
+import { forgetSessionAtom } from "../../session/atoms/forget-session.ts"
 import { tabsOf } from "./list-tabs.ts"
 
 // Hides the tab named by `key` (a `tabKey`) until `run` answers with the bar the server keeps.
@@ -37,7 +37,16 @@ export const closeTabAtom = serverRuntime
         projectPath,
         sessionId,
       )(client["tab.close"]({ sessionId })).pipe(
-        Effect.andThen(discardEdits ? Atom.set(discardSessionEditsAtom, sessionId) : Effect.void),
+        // A tab opened again before the close was answered keeps what it has.
+        Effect.andThen((tabs) =>
+          tabs.tabs.some((tab) => tabKey(tab) === sessionId)
+            ? Effect.void
+            : Atom.set(forgetSessionAtom, {
+                sessionId,
+                keepDraft: true,
+                keepUnsaved: !discardEdits,
+              }),
+        ),
         Effect.catchCause(() => Effect.void),
       )
     }),

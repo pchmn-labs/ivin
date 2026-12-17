@@ -27,7 +27,8 @@ const family = Atom.family((key: string) => {
           query: JSON.parse(query) as TextSearchQuery,
         }).pipe(
           Stream.scan(
-            (): TextSearchState => NOTHING_YET,
+            // One array per search, grown in place: copying it for each batch of results is quadratic.
+            (): TextSearchState => ({ ...NOTHING_YET, files: [] }),
             (found, progress): TextSearchState => {
               if (progress.kind === "done")
                 return { ...found, limited: progress.limited, done: true }
@@ -35,11 +36,9 @@ const family = Atom.family((key: string) => {
                 (sum, file) => sum + file.lines.reduce((lines, line) => lines + matchesOn(line), 0),
                 0,
               )
-              return {
-                ...found,
-                files: [...found.files, ...progress.files],
-                count: found.count + count,
-              }
+              const files = found.files as Array<TextSearchFile>
+              for (const file of progress.files) files.push(file)
+              return { ...found, count: found.count + count }
             },
           ),
         )

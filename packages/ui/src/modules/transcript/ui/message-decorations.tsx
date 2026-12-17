@@ -7,7 +7,7 @@ import { notify } from "../../../core/components/notification/notification-manag
 import { highlightsAtom, messageMarksAtom } from "../../plugin/atoms/contributions.ts"
 import { reportPluginFailureAtom } from "../../plugin/atoms/report-plugin-failure.ts"
 import { drawnRange, drawnText, textRects } from "../adapters/drawn-text.ts"
-import { lightOf, type JumpTarget } from "../atoms/jump-to-item.ts"
+import { lightOf, type JumpTarget } from "../atoms/jump-target.ts"
 import { gapBetween, lineBoxes, locateRange, type Box } from "../rules/highlight-lines.ts"
 import "./message-decorations.css"
 

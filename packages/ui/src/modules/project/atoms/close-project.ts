@@ -1,7 +1,7 @@
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
-import { discardSessionEditsAtom } from "../../file/atoms/file-edit.ts"
+import { forgetSessionAtom } from "../../session/atoms/forget-session.ts"
 import { sessionsOf } from "../../session/atoms/list-sessions.ts"
 import { tabsOf } from "../../tab/atoms/list-tabs.ts"
 import { projectsAtom } from "./list-projects.ts"
@@ -18,7 +18,8 @@ export const closeProjectAtom = serverRuntime.fn<string>()(
       selectedSessionId: null,
       selectedPage: null,
     })
-    for (const sessionId of sessionIds) yield* Atom.set(discardSessionEditsAtom, sessionId)
+    for (const sessionId of sessionIds)
+      yield* Atom.set(forgetSessionAtom, { sessionId, keepDraft: true, keepUnsaved: false })
     return open
   }),
 )

@@ -1,28 +1,11 @@
 import { TranscriptItemNotFound } from "@ivin/contracts/transcript"
-import type { TextRange } from "@ivin/plugin-api/ui"
 import { strongFamily } from "@ivin/state/strong-family"
 import { Data, Effect, Option, Stream } from "effect"
 import { Atom } from "effect/reactivity"
 import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
 import { rowHolding } from "../rules/turns.ts"
 import { transcriptOf } from "./get-items.ts"
-
-export type JumpLight = "message" | TextRange
-
-export interface JumpTarget {
-  readonly itemId: string
-  readonly light?: JumpLight
-}
-
-// What lights once a jump has brought it on screen; a new object for each jump.
-export const lightOf = strongFamily((_sessionId: string) =>
-  Atom.keepAlive(Atom.make<JumpTarget | null>(null)),
-)
-
-// Kept alive: a jump can be asked before the session's transcript is on screen.
-export const jumpTargetOf = strongFamily((_sessionId: string) =>
-  Atom.keepAlive(Atom.make<JumpTarget | null>(null)),
-)
+import { jumpTargetOf, type JumpLight } from "./jump-target.ts"
 
 class TranscriptNotLoaded extends Data.TaggedError("TranscriptNotLoaded") {}
 

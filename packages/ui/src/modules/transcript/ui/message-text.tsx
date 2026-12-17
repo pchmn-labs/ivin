@@ -19,9 +19,11 @@ import { AttachedFileChip, AttachedFileMarker, useOpenAttachedFile } from "./att
 import { useOpenSessionImage } from "./message-images.tsx"
 import "./message-images.css"
 
-export function MessageText({ sessionId, text, images }: MessageTextProps) {
+export function MessageText({ sessionId, itemId, text, images }: MessageTextProps) {
   const openImage = useOpenSessionImage(sessionId)
-  const openPastedText = useOpenPastedText(sessionId)
+  const openPaste = useOpenPastedText(sessionId)
+  const openPastedText = (pasted: string, index: number) =>
+    openPaste(pasted, itemId === undefined ? undefined : { itemId, index })
   const openFile = useOpenAttachedFile(sessionId)
   const [hotPaste, setHotPaste] = useState<number | null>(null)
   const deletedIds = useAtomValue(deletedImageIdsAtom)
@@ -38,7 +40,7 @@ export function MessageText({ sessionId, text, images }: MessageTextProps) {
               text={pasted}
               hot={hotPaste === at}
               onHot={(hot) => setHotPaste(hot ? at : null)}
-              onOpen={() => void openPastedText(pasted)}
+              onOpen={() => void openPastedText(pasted, at)}
             />
           ))}
         </div>
@@ -60,7 +62,7 @@ export function MessageText({ sessionId, text, images }: MessageTextProps) {
                 text={part.text}
                 hot={hotPaste === at}
                 onHot={(hot) => setHotPaste(hot ? at : null)}
-                onOpen={() => void openPastedText(part.text)}
+                onOpen={() => void openPastedText(part.text, at)}
               />
             )
           }

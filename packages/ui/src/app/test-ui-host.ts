@@ -60,6 +60,7 @@ export const testUiHost: UiHost = {
   useBrowsableFolders: () => ({ folders: null, failure: null, retry: () => {} }),
   useFolderToReveal: () => null,
   useTask: () => undefined,
+  useTranscriptItems: () => [],
   useTaskOutput: () => "",
   useChanges: () => ({ listing: { kind: "loading" }, retry: () => {} }),
   useOpenDiff: () => async () => undefined,

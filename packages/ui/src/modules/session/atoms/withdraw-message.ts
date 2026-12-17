@@ -1,4 +1,4 @@
-import { strongFamily } from "@ivin/state/strong-family"
+import { makeKeyedValues } from "@ivin/state/keyed-values"
 import { Cause, Effect } from "effect"
 import { Atom } from "effect/reactivity"
 import type { ActionFailure } from "@ivin/plugin-api/ui"
@@ -6,9 +6,11 @@ import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
 import { withdrawMessageFailure } from "../rules/failure-message.ts"
 import { sessionsOf } from "./list-sessions.ts"
 
-export const withdrawMessageFailureOf = strongFamily((_sessionId: string) =>
-  Atom.make<(ActionFailure & { readonly messageId: string }) | null>(null).pipe(Atom.keepAlive),
-)
+export const withdrawMessageFailures = makeKeyedValues<
+  (ActionFailure & { readonly messageId: string }) | null
+>(null)
+
+export const withdrawMessageFailureOf = withdrawMessageFailures.of
 
 export const withdrawMessageAtom = serverRuntime
   .fn<{

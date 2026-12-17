@@ -5,6 +5,7 @@ import type { TranscriptItem } from "@ivin/contracts/transcript"
 import { makeTestRegistry } from "../../../core/test-registry.ts"
 import { sessionsOf } from "../../session/atoms/list-sessions.ts"
 import { PAGE_SIZE, transcriptOf } from "./get-items.ts"
+import { jumpTargetOf } from "./jump-target.ts"
 import { loadItemsBeforeAtom } from "./load-items-before.ts"
 import { trimTranscriptAtom } from "./trim-transcript.ts"
 
@@ -79,4 +80,84 @@ test("trimming keeps the last page of the main agent's items, however many subag
   registry.set(trimTranscriptAtom, "s1")
   await vi.waitFor(() => expect(ids()).toHaveLength(PAGE_SIZE * 2))
   expect(ids()[0]).toBe(`m${PAGE_SIZE}`)
+})
+
+// Fed while its tab is open, as `tabTranscriptsAtom` does, with no view on screen.
+const setupHidden = async (count: number) => {
+  const { registry, server } = makeTestRegistry()
+  registry.mount(sessionsOf("/p").ids)
+  server.seedItems(
+    "s1",
+    Array.from({ length: count }, (_, i) => message(i)),
+  )
+  const transcript = transcriptOf("s1")
+  registry.mount(transcript.list.ids)
+  registry.mount(trimTranscriptAtom)
+  await vi.waitFor(() => expect(registry.get(transcript.paging).loaded).toBe(true))
+  const ids = () => registry.get(transcript.list.ids)
+  const add = (from: number, count: number) => {
+    for (let i = from; i < from + count; i++)
+      server.pushChange({ type: "upsert", item: message(i) })
+  }
+  return { registry, transcript, ids, add }
+}
+
+test("a transcript with no view on screen holds its last page, however many items arrive", async () => {
+  const { registry, transcript, ids, add } = await setupHidden(PAGE_SIZE)
+  add(PAGE_SIZE, PAGE_SIZE + 10)
+  await vi.waitFor(() => expect(ids().at(-1)).toBe(`m${PAGE_SIZE * 2 + 9}`))
+  expect(ids()).toHaveLength(PAGE_SIZE)
+  expect(registry.get(transcript.paging).hasBefore).toBe(true)
+})
+
+test("a transcript on screen keeps every item that arrives", async () => {
+  const { registry, transcript, ids, add } = await setupHidden(PAGE_SIZE)
+  registry.mount(transcript.view)
+  add(PAGE_SIZE, 10)
+  await vi.waitFor(() => expect(ids()).toHaveLength(PAGE_SIZE + 10))
+})
+
+test("a transcript with a jump under way keeps the pages the jump loaded", async () => {
+  const { registry, ids, add } = await setupHidden(PAGE_SIZE)
+  registry.set(jumpTargetOf("s1"), { itemId: "m0" })
+  add(PAGE_SIZE, 10)
+  await vi.waitFor(() => expect(ids()).toHaveLength(PAGE_SIZE + 10))
+})
+
+const scrolledBackTo = (rowId: string) =>
+  ({ firstIndex: 0, atEnd: false, rowId, offset: 0 }) as const
+
+test("a transcript left scrolled back keeps one page above the place", async () => {
+  const { registry, transcript, ids } = await setup(PAGE_SIZE * 4)
+  for (let page = 2; page <= 4; page++) {
+    registry.set(loadItemsBeforeAtom, "s1")
+    await vi.waitFor(() => expect(ids()).toHaveLength(PAGE_SIZE * page))
+  }
+  registry.set(transcript.place, scrolledBackTo(`m${PAGE_SIZE * 2}`))
+
+  registry.set(trimTranscriptAtom, "s1")
+  await vi.waitFor(() => expect(ids()[0]).toBe(`m${PAGE_SIZE}`))
+  expect(registry.get(transcript.place)).not.toBeNull()
+})
+
+test("a transcript left scrolled back further than the bound reopens at its end", async () => {
+  const { registry, transcript, ids, add } = await setupHidden(PAGE_SIZE)
+  registry.set(transcript.place, scrolledBackTo("m0"))
+  add(PAGE_SIZE, PAGE_SIZE * 4)
+  await vi.waitFor(() => expect(ids().at(-1)).toBe(`m${PAGE_SIZE * 5 - 1}`))
+  expect(ids()).toHaveLength(PAGE_SIZE)
+  expect(registry.get(transcript.place)).toBeNull()
+})
+
+test("a transcript left scrolled back far keeps its place until more pages arrive", async () => {
+  const { registry, transcript, ids } = await setup(PAGE_SIZE * 7)
+  for (let page = 2; page <= 7; page++) {
+    registry.set(loadItemsBeforeAtom, "s1")
+    await vi.waitFor(() => expect(ids()).toHaveLength(PAGE_SIZE * page))
+  }
+  registry.set(transcript.place, scrolledBackTo(`m${PAGE_SIZE * 2}`))
+
+  registry.set(trimTranscriptAtom, "s1")
+  await vi.waitFor(() => expect(ids()[0]).toBe(`m${PAGE_SIZE}`))
+  expect(registry.get(transcript.place)).not.toBeNull()
 })

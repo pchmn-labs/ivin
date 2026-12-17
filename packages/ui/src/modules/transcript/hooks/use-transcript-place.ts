@@ -92,8 +92,7 @@ export function useReadingPlace({
         offset: reading.current[0]?.offset ?? 0,
       }
       registry.set(transcriptOf(sessionId).place, place)
-      // Reopening at the end needs only the last page; a place scrolled back keeps what it has.
-      if (place.atEnd) registry.set(trimTranscriptAtom, sessionId)
+      registry.set(trimTranscriptAtom, sessionId)
     },
     [registry, sessionId, following],
   )

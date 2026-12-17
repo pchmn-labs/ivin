@@ -526,6 +526,8 @@ export interface MessageTextProps {
   readonly sessionId: string
   readonly text: string
   readonly images: ReadonlyArray<ImageRef>
+  // The transcript item that holds the text: its pasted texts then open without a copy of their text.
+  readonly itemId?: string
 }
 
 export type TreeRowStatus = GitFileStatus | "ignored"

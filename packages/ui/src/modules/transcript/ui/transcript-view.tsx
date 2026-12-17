@@ -79,10 +79,18 @@ export function TranscriptView({
   if (folderLineAwaited && (folderLineCame || firstWorktree === "none")) setFolderLineAwaited(false)
   const folderLineDue = (firstWorktree === "pending" || folderLineAwaited) && !folderLineCame
   const liveId = live ? liveWorkRow(shown)?.id : undefined
-  const firstIndex = FIRST_ITEM_INDEX - prepended + (lifted ? 1 : 0)
-  const restored = useRestoredPlace({ sessionId, loaded, firstIndex })
+  // Without the folder line: trimming the transcript off screen brings it back as a row.
+  const placeIndex = FIRST_ITEM_INDEX - prepended
+  const firstIndex = placeIndex + (lifted ? 1 : 0)
+  const restored = useRestoredPlace({ sessionId, loaded, firstIndex: placeIndex })
   const following = useRef(restored === undefined)
-  const readingRef = useReadingPlace({ sessionId, firstIndex, rows: shown, following, restored })
+  const readingRef = useReadingPlace({
+    sessionId,
+    firstIndex: placeIndex,
+    rows: shown,
+    following,
+    restored,
+  })
   const { scrollerRef, scroller, pin } = useFollowTranscript({ rows, live, following })
   const shownRange = useShownRangeStore()
   const watchShownRange = useWatchShownRange(shownRange)
