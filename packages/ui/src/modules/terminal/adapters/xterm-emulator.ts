@@ -48,7 +48,7 @@ export const createXtermEmulator = ({
     cursorBlink: true,
     allowProposedApi: true,
     macOptionIsMeta: true,
-    scrollback: 10_000,
+    scrollback: 5_000,
     theme: themeFromTokens(token),
   })
   const fit = new FitAddon()
