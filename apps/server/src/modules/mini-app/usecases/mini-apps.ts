@@ -30,7 +30,7 @@ import { ProjectTrust } from "../../project/usecases/project-trust.ts"
 import { ProjectStore } from "../../project/usecases/project-store.ts"
 import { SessionMiniApps } from "../../session/usecases/session-mini-apps.ts"
 import { SessionStore } from "../../session/usecases/session-store.ts"
-import { appendScrollback } from "../../terminal/rules/scrollback.ts"
+import { trimScrollback } from "../../terminal/rules/scrollback.ts"
 import {
   type Checkout,
   checkoutOf,
@@ -172,7 +172,7 @@ export const layerMiniApps = Layer.effect(MiniApps)(
       // A stopped run's process and install keep writing until their kill lands.
       if (text === "" || runs.get(keyOf(run.appId, run.folder)) !== run) return
       const joined = run.output + text
-      run.output = appendScrollback(run.output, text, OUTPUT_LIMIT)
+      run.output = trimScrollback(joined, OUTPUT_LIMIT)
       const event: MiniAppOutput =
         run.output.length === joined.length
           ? { _tag: "data", data: text }
