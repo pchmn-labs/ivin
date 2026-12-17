@@ -46,6 +46,8 @@
 }
 
 .iv-app__main {
+  /* The last track, so it still fills the window once the sidebar is closed. */
+  grid-column: -2;
   display: flex;
   flex-direction: column;
   min-width: 0;

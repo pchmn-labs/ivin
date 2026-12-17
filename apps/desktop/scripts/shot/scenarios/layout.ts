@@ -10,6 +10,13 @@ const run = async (shot: Shot) => {
     await window.getByRole("option", { name: option }).click()
     await window.getByRole("listbox").waitFor({ state: "detached" })
   }
+  await choose("Layout", "Floating cards")
+  await window.getByRole("button", { name: "Back to sessions" }).click()
+  await window.getByRole("button", { name: "Toggle sidebar" }).click()
+  await shoot("panels-sidebar-hidden")
+  await window.getByRole("button", { name: "Toggle sidebar" }).click()
+  await window.keyboard.press(`${mod}+Comma`)
+  await settingsSections.getByRole("button", { name: "Appearance" }).click()
   await choose("Projects", "Strip")
   await window.getByRole("combobox", { name: "Layout" }).click()
   await window.getByRole("listbox").waitFor()
