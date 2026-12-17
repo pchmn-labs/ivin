@@ -13,7 +13,8 @@ import {
   useOpenDiff,
   useOpenView,
   useKeyHint,
-  IconButton,
+  Button,
+  Tooltip,
   type ActionFailure,
   type ChangeGroup,
   type ChangeListRow,
@@ -102,7 +103,7 @@ export function ChangesOf({ session, onScreen }: { session: Session; onScreen: O
     }
   })
 
-  const listedGroups: ReadonlyArray<ChangeGroup> = [
+  const groups: ReadonlyArray<ChangeGroup> = [
     ...(changes.length > 0
       ? [
           {
@@ -148,26 +149,17 @@ export function ChangesOf({ session, onScreen }: { session: Session; onScreen: O
     })),
   ]
 
-  const viewAll = (
-    <IconButton
-      icon="diff"
-      label="View all changes"
-      tooltip={viewAllHint}
-      size="sm"
-      // Out of the tab order, like Discard all: the list's keys still act on its last focused row.
-      tabIndex={-1}
-      onClick={() => void openView(session.id, "changes/all", {})}
-    />
-  )
-  const groups =
-    changes.length > 0 || committedChanges.length > 0
-      ? listedGroups.map((group, index) => (index === 0 ? { ...group, actions: viewAll } : group))
-      : listedGroups
+  const hasChanges = changes.length > 0 || committedChanges.length > 0
 
   const run = async (path: string, kind: ChangeKind) => {
     setOpenFailure(null)
     const failure = await openDiff(session.id, path, kind)
     if (failure !== undefined) setOpenFailure({ ...failure, retry: () => void run(path, kind) })
+  }
+  const openAll = async () => {
+    setOpenFailure(null)
+    const failure = await openView(session.id, "changes/all", {})
+    if (failure !== undefined) setOpenFailure({ ...failure, retry: () => void openAll() })
   }
   const confirm = async (target: Discarding) => {
     setDiscarding(null)
@@ -207,6 +199,13 @@ export function ChangesOf({ session, onScreen }: { session: Session; onScreen: O
               message={openFailure.text}
               {...(openFailure.retryable && { onRetry: openFailure.retry })}
             />
+          )}
+          {hasChanges && (
+            <Tooltip content={viewAllHint}>
+              <Button variant="ghost" size="sm" icon="diff" onClick={() => void openAll()}>
+                View all changes
+              </Button>
+            </Tooltip>
           )}
           {chips.length > 0 && (
             <Chips
