@@ -46,7 +46,7 @@ export const defaultSettings: Settings = {
   claude: { ...noRunDefaults, showThinking: true },
   opencode: noRunDefaults,
   updates: { automaticCheck: true, beta: false },
-  webPages: { maxLoaded: 8 },
+  webPages: { maxLoaded: 4 },
 }
 
 export const defaultSettingsFor = (version: string): Settings => ({
