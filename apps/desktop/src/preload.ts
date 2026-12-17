@@ -23,6 +23,7 @@ import {
   TRASH_PATH,
   UPDATE_STATE,
   WINDOW_LAYOUT,
+  COLOR_SCHEME,
   OPEN_EXTERNAL,
   WEB_LINK,
   WEB_PAGE_NEW_WINDOW,
@@ -74,6 +75,8 @@ contextBridge.exposeInMainWorld("ivin", {
     ipcRenderer.send(PLUGIN_ACTIVITY, event),
   reportSettled: (): void => ipcRenderer.send(LAUNCH_SETTLED),
   setWindowLayout: (layout: "panels" | "plane"): void => ipcRenderer.send(WINDOW_LAYOUT, layout),
+  setColorScheme: (scheme: "system" | "light" | "dark"): void =>
+    ipcRenderer.send(COLOR_SCHEME, scheme),
   getWindowFocused: (): Promise<boolean> => ipcRenderer.invoke(GET_WINDOW_FOCUS),
   onWindowFocus: (listener: (focused: boolean) => void): (() => void) => {
     const relay = (_event: unknown, focused: boolean) => listener(focused)

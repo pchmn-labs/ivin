@@ -263,15 +263,24 @@ test("the next-file key reaches a file below the view, whose diff was not drawn 
     </RegistryProvider>,
   )
   await debugWait("A caret f0", () => expect(caret()?.path).toBe("f0.ts"))
+  // Files drawn while f0 was a placeholder are put back once it grows; one focused before that lands loses the focus.
+  await debugWait("Drawn files kept", () => {
+    const view = document.querySelector(".iv-all-changes__scroll")!.getBoundingClientRect()
+    for (const editor of document.querySelectorAll("section .cm-editor")) {
+      const { top, bottom } = editor.closest("section")!.getBoundingClientRect()
+      expect(top < view.bottom + 3 * view.height && bottom > view.top - 3 * view.height).toBe(true)
+    }
+  })
   const last = paths.findLast(
     (path) => document.querySelector(`section[aria-label="${path}"] .cm-editor`) !== null,
   )!
   expect(last).not.toBe(paths.at(-1))
+  const next = paths[paths.indexOf(last) + 1]!
+  expect(document.querySelector(`section[aria-label="${next}"] .cm-editor`)).toBeNull()
   viewOf(last).focus()
 
   await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}")
 
-  const next = paths[paths.indexOf(last) + 1]
   // The file is drawn, read and highlighted first, which a loaded machine takes over a second to do.
   await debugWait("A caret next", () => expect(caret()).toEqual({ path: next, row: 3 }), 3000)
 })

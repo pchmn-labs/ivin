@@ -15,6 +15,7 @@ export const Settings = Schema.Struct({
   window: Schema.Struct({
     layout: Schema.Literals(["plane", "panels"]),
     surface: Schema.Literals(["flat", "relief"]),
+    colorScheme: Schema.Literals(["system", "light", "dark"]),
     historyButtons: Schema.Boolean,
   }),
   sidebar: Schema.Struct({ layout: Schema.Literals(["rail", "strip"]) }),
@@ -38,7 +39,7 @@ export const defaultSettings: Settings = {
   tabs: { stopAgentOnClose: true, newTabPosition: "end" },
   worktrees: { removeOnTabClose: true, newSessionFolder: "checkout" },
   files: { folderIcons: true },
-  window: { layout: "plane", surface: "flat", historyButtons: true },
+  window: { layout: "plane", surface: "flat", colorScheme: "system", historyButtons: true },
   sidebar: { layout: "strip" },
   transcript: { stepLine: "onHover", messageActions: "inline" },
   agents: { stopWhenIdleMinutes: 10, promptSuggestions: true, defaultHarness: "claude" },
@@ -203,8 +204,19 @@ export const settingSections: ReadonlyArray<SettingSection> = [
     key: "appearance",
     title: "Appearance",
     description:
-      "How the window lays out the sidebar and the session area, and how its surfaces look.",
+      "Light or dark, how the window lays out the sidebar and the session area, and how its surfaces look.",
     settings: [
+      {
+        path: "window.colorScheme",
+        label: "Light or dark",
+        description:
+          "System follows the light or dark appearance of your operating system, and changes with it. Light and Dark keep ivin in that one, web pages and the terminal included.",
+        choices: choicesOf(Settings.fields.window.fields.colorScheme, {
+          system: "System",
+          light: "Light",
+          dark: "Dark",
+        }),
+      },
       {
         path: "window.layout",
         label: "Layout",

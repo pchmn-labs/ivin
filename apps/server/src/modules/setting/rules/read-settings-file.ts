@@ -135,6 +135,13 @@ const read = (text: string | null, defaults: Settings): Settings => {
         Settings.fields.window.fields.surface.literals,
         defaults.window.surface,
       ),
+      colorScheme: choiceOf(
+        file,
+        "window",
+        "colorScheme",
+        Settings.fields.window.fields.colorScheme.literals,
+        defaults.window.colorScheme,
+      ),
       historyButtons: booleanOf(file, "window", "historyButtons", defaults.window.historyButtons),
     },
     sidebar: {

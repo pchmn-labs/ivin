@@ -5,6 +5,25 @@ const run = async (shot: Shot) => {
   await openProject(shot)
   const settingsSections = await openSettings(window)
   await shoot("settings")
+  await settingsSections.getByRole("button", { name: "Appearance" }).click()
+  const colorScheme = window.getByRole("combobox", { name: "Light or dark" })
+  const pickColorScheme = async (name: string) => {
+    await colorScheme.click()
+    await window.getByRole("option", { name, exact: true }).click()
+    await window.waitForFunction(
+      (dark) => matchMedia("(prefers-color-scheme: dark)").matches === dark,
+      name === "Dark",
+    )
+  }
+  // Playwright emulates a light scheme, which would hide the one the setting gives the window.
+  await window.emulateMedia({ colorScheme: null })
+  await pickColorScheme("Light")
+  await shoot("settings-appearance-light")
+  await pickColorScheme("Dark")
+  await shoot("settings-appearance-dark")
+  await colorScheme.click()
+  await window.getByRole("option", { name: "System", exact: true }).click()
+  await window.emulateMedia({ colorScheme: "light" })
   await settingsSections.getByRole("button", { name: "Installed" }).click()
   await window.getByText(/^Running · /).waitFor()
   await shoot("settings-installed")

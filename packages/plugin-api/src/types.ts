@@ -104,6 +104,7 @@ export interface Settings {
   readonly window: {
     readonly layout: "panels" | "plane"
     readonly surface: "flat" | "relief"
+    readonly colorScheme: "system" | "light" | "dark"
     readonly historyButtons: boolean
   }
   readonly sidebar: { readonly layout: "rail" | "strip" }
