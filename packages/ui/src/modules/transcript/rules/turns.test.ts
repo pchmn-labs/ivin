@@ -254,11 +254,11 @@ test("a turn's work reaches its last thinking with text, so the answer after it 
   expect(rows[1]).toMatchObject({ itemIds: ["k1", "c1", "k2"], answerIds: ["a1", "empty"] })
 })
 
-test("a folded thinking row shows its first line without Markdown marks", () => {
+test("a folded thinking row shows its text as one paragraph, without Markdown marks", () => {
   expect(thinkingPreview("\n**Reading the `turns` rules**\n\nThen more")).toBe(
-    "Reading the turns rules",
+    "Reading the turns rules Then more",
   )
-  expect(thinkingPreview("## Plan")).toBe("Plan")
+  expect(thinkingPreview("## Plan\n## Steps")).toBe("Plan Steps")
 })
 
 test("the turn is timed from its first item to its last", () => {

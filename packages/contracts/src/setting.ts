@@ -182,7 +182,7 @@ export const settingSections: ReadonlyArray<SettingSection> = [
       },
       {
         path: "claude.showThinking",
-        label: "Show Claude Code's thinking",
+        label: "Show thinking",
         description:
           "Claude Code sends the text of its thinking, which shows folded among a turn's steps. Off, Claude Code is not asked for it, so its thinking does not show. A change applies to the Claude Code sessions started or relaunched after it.",
       },

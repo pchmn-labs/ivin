@@ -467,6 +467,43 @@
   pointer-events: none;
 }
 
+/* Thinking is the agent's voice, not one of the step's actions: its icon takes the dash's place. */
+.iv-turn__call[data-thinking] {
+  padding-left: 0;
+}
+
+/* Its lead is as wide as the step summary's, so its text starts where the summary's does. */
+.iv-turn__call[data-thinking] .iv-disclosure__lead {
+  color: var(--iv-text-faint);
+  transition: color var(--iv-duration-fast) ease-out;
+}
+
+.iv-turn__call[data-thinking] .iv-disclosure__summary:hover .iv-disclosure__lead,
+.iv-turn__call[data-thinking] .iv-disclosure[open] .iv-disclosure__lead {
+  color: var(--iv-text-muted);
+}
+
+/* Two lines at most: the icon stays on the first, and one line keeps a call row's height. */
+.iv-turn__call[data-thinking] .iv-disclosure__summary {
+  align-items: flex-start;
+  /* A call row's 24px, around one line. */
+  padding-block: max(0px, calc((24px - var(--iv-text-sm-lh)) / 2));
+}
+
+/* As tall as the text's line, so the icon centres on the first one. */
+.iv-turn__call[data-thinking] .iv-disclosure__lead {
+  height: var(--iv-text-sm-lh);
+}
+
+/* The whole text lines up with the folded line's. */
+.iv-turn__call[data-thinking] .iv-disclosure--row > .iv-disclosure__body {
+  padding-left: calc(14px + var(--iv-space-1));
+}
+
+.iv-turn__call[data-thinking]::before {
+  content: none;
+}
+
 .iv-turn__call[data-running]::before {
   background: var(--iv-text-muted);
   animation: iv-turn-dash-blink var(--iv-duration-pulse) ease-in-out infinite;

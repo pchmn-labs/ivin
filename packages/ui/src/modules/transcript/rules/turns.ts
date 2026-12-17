@@ -183,9 +183,12 @@ export const turnWork = (
   }
 }
 
-// Its first line, without the Markdown marks a folded row would show as they are.
+// One paragraph, without the Markdown marks a folded row would show as they are.
 export const thinkingPreview = (text: string) =>
-  (text.trim().split("\n", 1)[0] ?? "").replace(/^#+\s*|\*\*|`/g, "")
+  text
+    .replace(/^#+\s*|\*\*|`/gm, "")
+    .replace(/\s+/g, " ")
+    .trim()
 
 export const stepOpenByDefault = (work: TurnWork, index: number, live: boolean) =>
   live && index === work.steps.length - 1

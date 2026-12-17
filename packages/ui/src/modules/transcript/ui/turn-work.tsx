@@ -75,14 +75,16 @@ function ThinkingRow({
       data-testid="thinking"
       open={folds.get(item.id) ?? false}
       onOpenChange={(open) => setFolds(new Map(folds).set(item.id, open))}
+      lead={<Icon name="brain" size={12} />}
       summary={
-        <Stack as="span" direction="row" gap={2} align="center" grow>
-          <Icon name="brain" size={12} />
-          <Text tone="faint" shimmer={streaming}>
-            {streaming ? "Thinking" : "Thought"}
-          </Text>
+        <Stack as="span" direction="row" gap={2} align="start" grow>
+          {streaming && (
+            <Text tone="faint" shimmer>
+              Thinking
+            </Text>
+          )}
           <Stack as="span" grow>
-            <Text size="sm" tone="faint" truncate>
+            <Text size="sm" tone="muted" italic lines={2}>
               {thinkingPreview(item.text)}
             </Text>
           </Stack>
@@ -168,6 +170,7 @@ export function StepView({
               className="iv-turn__call"
               data-item-id={item.id}
               data-running={(item.type === "tool_call" && item.status === "running") || undefined}
+              data-thinking={item.type === "thinking" || undefined}
             >
               {item.type === "thinking" ? (
                 <ThinkingRow

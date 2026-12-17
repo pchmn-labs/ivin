@@ -3,7 +3,7 @@ import { UserHarness, type ProjectDefaults, type RunDefaults } from "@ivin/contr
 import type { HarnessRunOptions, RunOptions } from "@ivin/contracts/session"
 import type { RunOption } from "@ivin/contracts/transcript"
 import { AsyncResult } from "effect/reactivity"
-import { useState, type ReactNode } from "react"
+import { Fragment, useState, type ReactNode } from "react"
 import { Button } from "../../../core/components/button/button.tsx"
 import { ColumnMenu } from "../../../core/components/column-menu/column-menu.tsx"
 import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
@@ -279,7 +279,13 @@ function SettingsAgentRow({
   )
 }
 
-function SettingsLevel({ disabled }: { disabled: boolean }) {
+function SettingsLevel({
+  disabled,
+  agentSettings,
+}: {
+  disabled: boolean
+  agentSettings: (harness: UserHarness) => ReactNode
+}) {
   const installed = useInstalled()
   const shown = useAtomValue(shownSettingOf(HARNESS_PATH))
   const save = useAtomSet(setSettingOf(HARNESS_PATH))
@@ -295,12 +301,10 @@ function SettingsLevel({ disabled }: { disabled: boolean }) {
         disabled={disabled}
       />
       {UserHarness.literals.map((choice) => (
-        <SettingsAgentRow
-          key={choice}
-          harness={choice}
-          isDefault={choice === harness}
-          disabled={disabled}
-        />
+        <Fragment key={choice}>
+          <SettingsAgentRow harness={choice} isDefault={choice === harness} disabled={disabled} />
+          {agentSettings(choice)}
+        </Fragment>
       ))}
     </>
   )
@@ -394,8 +398,14 @@ function ProjectLevel({ path, name }: { path: string; name: string }) {
   )
 }
 
-// `below`: the section's app-wide settings, which a project cannot set.
-export function AgentsSection({ disabled, below }: { disabled: boolean; below: ReactNode }) {
+// `agentSettings`: an agent's app-wide settings other than its run options, which a project cannot set.
+export function AgentsSection({
+  disabled,
+  agentSettings,
+}: {
+  disabled: boolean
+  agentSettings: (harness: UserHarness) => ReactNode
+}) {
   const [scope, setScope] = useState(ALL_PROJECTS)
   const { projects } = useAtomValue(projectsAtom.value)
   const project = projects.find(({ path }) => path === scope)
@@ -425,10 +435,7 @@ export function AgentsSection({ disabled, below }: { disabled: boolean; below: R
         />
       </li>
       {project === undefined ? (
-        <>
-          <SettingsLevel disabled={disabled} />
-          {below}
-        </>
+        <SettingsLevel disabled={disabled} agentSettings={agentSettings} />
       ) : (
         <ProjectLevel key={project.path} path={project.path} name={project.name} />
       )}
