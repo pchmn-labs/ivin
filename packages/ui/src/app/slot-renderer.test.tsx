@@ -178,6 +178,35 @@ test("a session header contribution shows nothing while its code loads", async (
   await expect.element(page.getByText("Header part")).toBeVisible()
 })
 
+test("a failing session header contribution renders nothing and reports it", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {})
+  const server = makeFakeServer()
+  const broken: UiPluginEntry = {
+    manifest: { id: "broken" },
+    activate: defineUi((ctx) => {
+      ctx.slots.add(
+        "session.header",
+        () => {
+          throw new Error("boom")
+        },
+        { name: "header" },
+      )
+    }),
+  }
+  await render(
+    <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
+      <PluginsProvider plugins={[broken]}>
+        <Slot
+          slot="session.header"
+          props={{ session: makeTestSession({ id: "s1", title: "Session" }) }}
+        />
+      </PluginsProvider>
+    </RegistryProvider>,
+  )
+  await vi.waitFor(() => expect(server.pluginFailures[0]?.id).toBe("broken"))
+  expect(page.getByRole("alert").elements()).toHaveLength(0)
+})
+
 test("a slot whose code fails to load shows the slot's failure and reports it", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {})
   const server = makeFakeServer()
