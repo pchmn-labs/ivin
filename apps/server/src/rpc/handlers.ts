@@ -180,6 +180,8 @@ import {
   LanguageServers,
 } from "../modules/language-server/usecases/language-servers.ts"
 import { layerLanguageServerFiles } from "./language-server-files.ts"
+import { layerSqliteMiniAppTrust } from "../modules/mini-app/adapters/sqlite-mini-app-trust.ts"
+import { layerMiniApps, MiniApps } from "../modules/mini-app/usecases/mini-apps.ts"
 import { layerGitCli } from "../modules/worktree/adapters/git-cli.ts"
 import { layerFirstMessageReading } from "../modules/session/usecases/first-message-reading.ts"
 import { layerOriginFetch } from "../modules/worktree/usecases/origin-fetch.ts"
@@ -201,6 +203,7 @@ export const layerServicesWith = (sessionRuns: typeof layerSessionRuns) =>
     layerProjectPluginLock,
     layerUiHalfPermissions,
     layerLanguageServers,
+    layerMiniApps,
   ).pipe(
     Layer.provideMerge(Layer.mergeAll(layerWorktreeCleanup, layerImageCompression)),
     Layer.provideMerge(Layer.mergeAll(layerSessionTabs, layerSessionsWithTab)),
@@ -239,6 +242,7 @@ export const layerServicesWith = (sessionRuns: typeof layerSessionRuns) =>
         layerPluginBridge,
         layerSqlitePluginStorage,
         layerSqliteProjectPluginTrust,
+        layerSqliteMiniAppTrust,
       ),
     ),
     Layer.provideMerge(layerFsProjectTrust),
@@ -398,6 +402,23 @@ export const handlers = Rpcs.toLayer(
         Effect.flatMap(LanguageServers, (servers) => servers.send(serverId, data)),
       "languageServer.show": ({ serverId, viewId, shown }) =>
         Effect.flatMap(LanguageServers, (servers) => servers.show(serverId, viewId, shown)),
+      "miniApp.watch": ({ projectPath }) =>
+        Stream.unwrap(Effect.map(MiniApps, (apps) => apps.watch(projectPath))),
+      "miniApp.list": ({ folder }) => Effect.flatMap(MiniApps, (apps) => apps.list(folder)),
+      "miniApp.start": ({ appId, folder }) =>
+        Effect.flatMap(MiniApps, (apps) => apps.start(appId, folder)),
+      "miniApp.stop": ({ appId, folder }) =>
+        Effect.flatMap(MiniApps, (apps) => apps.stop(appId, folder)),
+      "miniApp.restart": ({ appId, folder }) =>
+        Effect.flatMap(MiniApps, (apps) => apps.restart(appId, folder)),
+      "miniApp.attach": ({ appId, folder }) =>
+        Stream.unwrap(Effect.map(MiniApps, (apps) => apps.attach(appId, folder))),
+      "miniApp.output": ({ appId, folder }) =>
+        Stream.unwrap(Effect.map(MiniApps, (apps) => apps.output(appId, folder))),
+      "miniApp.trust": ({ appId, hash }) =>
+        Effect.flatMap(MiniApps, (apps) => apps.trust(appId, hash)),
+      "miniApp.startEdit": ({ appId, sessionId }) =>
+        Effect.flatMap(MiniApps, (apps) => apps.startEdit(appId, sessionId)),
       "file.listFolder": ({ sessionId, path, folder }) => listFolder(sessionId, path, folder),
       "file.listOutsideFolder": ({ sessionId, path }) => listOutsideFolder(sessionId, path),
       "file.readFile": ({ sessionId, path, folder }) => readFile(sessionId, path, folder),

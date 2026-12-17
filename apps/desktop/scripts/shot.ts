@@ -13,6 +13,7 @@ import { editor } from "./shot/scenarios/editor.ts"
 import { files } from "./shot/scenarios/files.ts"
 import { gitFailure } from "./shot/scenarios/git-failure.ts"
 import { layout } from "./shot/scenarios/layout.ts"
+import { miniApps } from "./shot/scenarios/mini-apps.ts"
 import { onboarding } from "./shot/scenarios/onboarding.ts"
 import { palette } from "./shot/scenarios/palette.ts"
 import { questions } from "./shot/scenarios/questions.ts"
@@ -46,6 +47,7 @@ const scenarios: readonly Scenario[] = [
   workspace,
   terminal,
   browser,
+  miniApps,
   editor,
   server,
 ]

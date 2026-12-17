@@ -1,0 +1,10 @@
+# mini-apps
+
+The mini-apps of the selected project and of `~/.ivin/apps/`, as two `page` views. The server runs the processes ([architecture](../../docs/architecture/mini-app.md)); this plugin lists them and shows a running one.
+
+- `mini-apps/apps` (no parameters): a card per mini-app, grouped "This project" and "Yours · ~/.ivin/apps", with the state of its shown run (the edit-mode run when there is one, `rules/app-run.ts`), a menu (open, start, stop, restart, output, edit mode from a session's folder) and, under the cards, the folders whose `app.json` is invalid. Opened by the command `mini-apps.show` ("Mini-apps"), which the project's actions menu also runs; the menu item shows only while this plugin is enabled.
+- `mini-apps/app` (`{ appId, project, folder? }`, not restored after a relaunch): one mini-app. Its tab title is the mini-app's name, its icon a dot for the state. The view says what the state is: the trust question (`ActionSheet`) for a project mini-app that is new or changed, a loader while it installs or starts, an `ErrorMessage` with its output when it failed, and the app's own `WebPage` at `http://127.0.0.1:<port>/` while it runs. `folder` names another run of the same mini-app, such as a worktree's; absent, the view follows the mini-app's edit-mode run when one starts.
+- `useAppLive` is mounted for every open tab of the view, selected or not, and calls `useMiniAppRun`, which holds the run: closing the last tab stops a `page` mini-app a few seconds later. It also keeps the `WebPage` (`useKeepWebPage`) so the app keeps its state while another tab is on screen.
+- "Trust all changes" trusts the version on screen, then turns on full trust for the project (`useTrustProjectFully`); it is not offered when the declared permissions changed.
+- The command `mini-apps.open` ("Open mini-app…") is handled by a `window.overlay` contribution that shows a `QuickPick` of the project's mini-apps. It mounts the picker, and its watch of the mini-apps, only while open.
+- A view outside a session opens only through `ctx.views.openOutsideSession`, so `ui.tsx` hands it to the views with `OpenAppContext`.

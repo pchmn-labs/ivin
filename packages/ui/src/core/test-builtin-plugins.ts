@@ -16,6 +16,8 @@ import inactiveSessionsPackage from "../../../../plugins/inactive-sessions/packa
 import * as inactiveSessions from "../../../../plugins/inactive-sessions/src/ui.tsx"
 import messagesPackage from "../../../../plugins/messages/package.json"
 import * as messages from "../../../../plugins/messages/src/ui.tsx"
+import miniAppsPackage from "../../../../plugins/mini-apps/package.json"
+import * as miniApps from "../../../../plugins/mini-apps/src/ui.tsx"
 import pinsPackage from "../../../../plugins/pins/package.json"
 import * as pins from "../../../../plugins/pins/src/ui.tsx"
 import sessionsPackage from "../../../../plugins/sessions/package.json"
@@ -57,6 +59,10 @@ export const builtinPlugins: ReadonlyArray<UiPluginEntry> = [
   {
     manifest: { ...messagesPackage.ivin, views: builtinViews(messagesPackage.ivin.views) },
     activate: messages.activate,
+  },
+  {
+    manifest: { ...miniAppsPackage.ivin, views: builtinViews(miniAppsPackage.ivin.views) },
+    activate: miniApps.activate,
   },
   { manifest: pinsPackage.ivin, activate: pins.activate },
   { manifest: questionsPackage.ivin, activate: questions.activate },

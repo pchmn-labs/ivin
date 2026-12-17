@@ -1,0 +1,34 @@
+import { Effect } from "effect"
+import { basename } from "node:path"
+import { runText } from "./app-find.ts"
+import type { Command } from "./command.ts"
+import { Server } from "./connection.ts"
+
+export const appList: Command = {
+  name: "app list",
+  summary: "List the mini-apps of the project and of ~/.ivin/apps, with their runs",
+  usage: "ivin app list",
+  description:
+    "Prints one line per mini-app: its name, its scope (project or user), and whether it is stopped or the state of each of its runs with the folder it runs from. A project mini-app the user has not trusted says so. Folders under .ivin/apps whose app.json is invalid are listed after, with what is wrong.",
+  options: {},
+  maxArguments: 0,
+  run: () =>
+    Effect.gen(function* () {
+      const { client } = yield* Server
+      const { apps, invalid } = yield* client["miniApp.list"]({ folder: process.cwd() })
+      const width = Math.max(0, ...apps.map((app) => basename(app.id).length))
+      const lines = [
+        ...apps.map((app) => {
+          const trust = app.trust === "trusted" ? "" : "  not trusted"
+          const runs = app.runs.length === 0 ? "stopped" : app.runs.map(runText).join("; ")
+          return `${basename(app.id).padEnd(width)}  ${app.scope.padEnd(7)}  ${runs}${trust}`
+        }),
+        ...invalid.map(({ folder, message }) => `invalid  ${folder}: ${message}`),
+      ]
+      return {
+        ok: true,
+        text: lines.length === 0 ? "No mini-app." : lines.join("\n"),
+        json: { apps, invalid },
+      }
+    }).pipe(Effect.catchTag("RpcClientError", Effect.die)),
+}

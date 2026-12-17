@@ -427,6 +427,16 @@ export const migrations: readonly Migration[] = [
     version: 40,
     sql: "ALTER TABLE sessions ADD COLUMN unseen INTEGER NOT NULL DEFAULT 0",
   },
+  {
+    version: 41,
+    sql: `CREATE TABLE mini_app_trust (
+      project TEXT NOT NULL,
+      app TEXT NOT NULL,
+      hash TEXT NOT NULL,
+      permissions TEXT NOT NULL,
+      PRIMARY KEY (project, app)
+    )`,
+  },
 ]
 
 const inTransaction = <A, E>(db: DatabaseSync, body: Effect.Effect<A, E>) =>

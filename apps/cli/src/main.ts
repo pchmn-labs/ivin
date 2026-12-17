@@ -1,14 +1,21 @@
 import { Cause, Effect, Exit, Option } from "effect"
 import { parseArgs } from "node:util"
 import {
+  type CommandFailed,
   type Command,
   commandHelp,
   type Input,
   exitCode,
   mainHelp,
+  type Result,
   sharedOptions,
+  type UsageError,
 } from "./command.ts"
 import { socketPathOf, withServer } from "./connection.ts"
+import { appCreate } from "./app-create.ts"
+import { appList } from "./app-list.ts"
+import { appLogs } from "./app-logs.ts"
+import { appStart, appStop } from "./app-run.ts"
 import { doctor } from "./doctor.ts"
 import { link } from "./link.ts"
 import { pluginCheck } from "./plugin-check.ts"
@@ -30,6 +37,11 @@ const commands: readonly Command[] = [
   sessionAnnotate,
   sessionRename,
   link,
+  appCreate,
+  appList,
+  appStart,
+  appStop,
+  appLogs,
   pluginList,
   pluginLock,
   pluginLogs,
@@ -125,6 +137,9 @@ const runCommand = async (
   const invalid = command.check?.(input) ?? null
   if (invalid !== null) return usageError(invalid.message, commandHelp(command))
 
+  if (command.local === true)
+    return localOutcome(await Effect.runPromiseExit(localRun(command, input)))
+
   const socketPath = socketPathOf(process.env)
   if (socketPath === null) {
     return failure(
@@ -136,10 +151,7 @@ const runCommand = async (
   const exit = await Effect.runPromiseExit(
     withServer(socketPath, command.run(input), command.timeLimitSeconds),
   )
-  if (Exit.isSuccess(exit)) {
-    const { ok, text, json } = exit.value
-    return { code: ok ? exitCode.ok : exitCode.failed, text, json: { ok, ...json } }
-  }
+  if (Exit.isSuccess(exit)) return resultOutcome(exit.value)
   const error = Option.getOrUndefined(Cause.findErrorOption(exit.cause))
   if (error?._tag === "NotRunning") {
     return failure(
@@ -161,6 +173,24 @@ const runCommand = async (
     "failed",
     "ivin could not answer the command. If the app failed, its error is in ~/.ivin/logs/ivin.log.",
   )
+}
+
+const resultOutcome = ({ ok, text, json }: Result): Outcome => ({
+  code: ok ? exitCode.ok : exitCode.failed,
+  text,
+  json: { ok, ...json },
+})
+
+// A local command never reads `Server`.
+const localRun = (command: Command, input: Input) =>
+  command.run(input) as Effect.Effect<Result, UsageError | CommandFailed>
+
+const localOutcome = (exit: Exit.Exit<Result, UsageError | CommandFailed>): Outcome => {
+  if (Exit.isSuccess(exit)) return resultOutcome(exit.value)
+  const error = Option.getOrUndefined(Cause.findErrorOption(exit.cause))
+  if (error?._tag === "UsageError") return failure(exitCode.usage, "usage", error.message)
+  if (error?._tag === "CommandFailed") return failure(exitCode.failed, error.reason, error.message)
+  return failure(exitCode.failed, "failed", "The command failed.")
 }
 
 const args = process.argv.slice(2)

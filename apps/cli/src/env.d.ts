@@ -1,0 +1,11 @@
+interface ImportMeta {
+  glob(
+    pattern: string,
+    options: {
+      readonly query: string
+      readonly import: string
+      readonly eager: true
+      readonly exhaustive?: boolean
+    },
+  ): Record<string, string>
+}

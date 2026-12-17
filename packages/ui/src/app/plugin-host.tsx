@@ -158,6 +158,23 @@ import { openTerminalAtom } from "../modules/terminal/atoms/open-terminal.ts"
 import { restartTerminalAtom } from "../modules/terminal/atoms/restart-terminal.ts"
 import { renameTerminalAtom } from "../modules/terminal/atoms/rename-terminal.ts"
 import { closeTerminalAtom } from "../modules/terminal/atoms/close-terminal.ts"
+import { attachedRunOf } from "../modules/mini-app/atoms/attach-mini-app.ts"
+import { miniAppOutputOf } from "../modules/mini-app/atoms/mini-app-output.ts"
+import { restartMiniAppAtom } from "../modules/mini-app/atoms/restart-mini-app.ts"
+import { startMiniAppAtom } from "../modules/mini-app/atoms/start-mini-app.ts"
+import { startMiniAppEditAtom } from "../modules/mini-app/atoms/start-mini-app-edit.ts"
+import { stopMiniAppAtom } from "../modules/mini-app/atoms/stop-mini-app.ts"
+import { trustMiniAppAtom } from "../modules/mini-app/atoms/trust-mini-app.ts"
+import { trustProjectFullyAtom } from "../modules/mini-app/atoms/trust-project-fully.ts"
+import { miniAppsOf } from "../modules/mini-app/atoms/watch-mini-apps.ts"
+import {
+  startMiniAppEditFailure,
+  startMiniAppFailure,
+  stopMiniAppFailure,
+  trustMiniAppFailure,
+  trustProjectFullyFailure,
+} from "../modules/mini-app/rules/failure-message.ts"
+import { runKey } from "../modules/mini-app/rules/run-key.ts"
 import {
   closeTerminalFailure,
   openTerminalFailure,
@@ -767,6 +784,53 @@ const host: UiHost = {
   useCloseTerminal: () => {
     const close = useAtomSet(closeTerminalAtom, { mode: "promiseExit" })
     return async (terminalId) => failureOf(await close({ terminalId }), () => closeTerminalFailure)
+  },
+  useMiniApps: (projectPath) => {
+    const result = useAtomValue(miniAppsOf(projectPath))
+    return AsyncResult.isSuccess(result) ? result.value : undefined
+  },
+  useMiniAppRun: (appId, folder, enabled = true) => {
+    const result = useAtomValue(attachedRunOf(enabled ? runKey(appId, folder) : ""))
+    return enabled && AsyncResult.isSuccess(result) ? result.value : undefined
+  },
+  useMiniAppOutput: (appId, folder) => {
+    const result = useAtomValue(miniAppOutputOf(runKey(appId, folder)))
+    return AsyncResult.isSuccess(result) ? result.value : ""
+  },
+  useStartMiniApp: () => {
+    const start = useAtomSet(startMiniAppAtom, { mode: "promiseExit" })
+    return async (appId, folder) =>
+      failureOf(
+        await start({ appId, ...(folder !== undefined && { folder }) }),
+        startMiniAppFailure,
+      )
+  },
+  useStopMiniApp: () => {
+    const stop = useAtomSet(stopMiniAppAtom, { mode: "promiseExit" })
+    return async (appId, folder) =>
+      failureOf(await stop({ appId, ...(folder !== undefined && { folder }) }), stopMiniAppFailure)
+  },
+  useRestartMiniApp: () => {
+    const restart = useAtomSet(restartMiniAppAtom, { mode: "promiseExit" })
+    return async (appId, folder) =>
+      failureOf(
+        await restart({ appId, ...(folder !== undefined && { folder }) }),
+        startMiniAppFailure,
+      )
+  },
+  useTrustMiniApp: () => {
+    const trust = useAtomSet(trustMiniAppAtom, { mode: "promiseExit" })
+    return async (appId, hash) => failureOf(await trust({ appId, hash }), trustMiniAppFailure)
+  },
+  useTrustProjectFully: () => {
+    const trust = useAtomSet(trustProjectFullyAtom, { mode: "promiseExit" })
+    return async (projectPath) =>
+      failureOf(await trust(projectPath), () => trustProjectFullyFailure)
+  },
+  useStartMiniAppEdit: () => {
+    const startEdit = useAtomSet(startMiniAppEditAtom, { mode: "promiseExit" })
+    return async (appId, sessionId) =>
+      failureOf(await startEdit({ appId, sessionId }), startMiniAppEditFailure)
   },
   useKeepWebPage,
   components: hostComponents,

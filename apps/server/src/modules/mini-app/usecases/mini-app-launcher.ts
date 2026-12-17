@@ -1,0 +1,35 @@
+import { Context, Data, type Effect } from "effect"
+
+export class MiniAppSpawnFailed extends Data.TaggedError("MiniAppSpawnFailed")<{
+  readonly message: string
+}> {}
+
+export interface MiniAppListeners {
+  readonly onData: (text: string) => void
+  // Called once, whether the process died, was killed or failed after starting.
+  readonly onExit: (code: number | null) => void
+}
+
+export interface MiniAppProcess {
+  // Stops the process and its children: SIGTERM, then SIGKILL after a grace.
+  readonly kill: Effect.Effect<void>
+}
+
+export interface MiniAppLauncherService {
+  readonly spawn: (
+    command: string,
+    cwd: string,
+    port: number,
+    listeners: MiniAppListeners,
+  ) => Effect.Effect<MiniAppProcess, MiniAppSpawnFailed>
+  readonly freePort: Effect.Effect<number>
+  readonly portAccepts: (port: number) => Effect.Effect<boolean>
+  // Runs `pnpm install` in the folder; false when it failed.
+  readonly install: (folder: string, onOutput: (text: string) => void) => Effect.Effect<boolean>
+}
+
+// Null when the server runs no mini-app process.
+export const MiniAppLauncher = Context.Reference<MiniAppLauncherService | null>(
+  "ivin/server/MiniAppLauncher",
+  { defaultValue: () => null },
+)

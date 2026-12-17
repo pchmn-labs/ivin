@@ -1,0 +1,355 @@
+:root {
+  --iv-status-working: var(--iv-accent);
+  --iv-status-waiting: var(--iv-attention);
+  --iv-status-idle: var(--iv-text-faint);
+  --iv-status-done: var(--iv-accent);
+  --iv-status-failed: var(--iv-danger);
+  --iv-attention-outline: color-mix(in srgb, var(--iv-attention) 60%, transparent);
+  --iv-attention-subtle: color-mix(in srgb, var(--iv-attention) 8%, transparent);
+  --iv-attention-hover: color-mix(in srgb, var(--iv-attention) 13%, transparent);
+
+  --iv-syntax-keyword: var(--iv-project-hue-3);
+  --iv-syntax-string: var(--iv-project-hue-0);
+  --iv-syntax-comment: var(--iv-text-faint);
+  --iv-syntax-number: var(--iv-project-hue-4);
+  --iv-syntax-type: var(--iv-project-hue-5);
+  --iv-syntax-function: var(--iv-project-hue-1);
+  --iv-syntax-tag: var(--iv-project-hue-2);
+  --iv-syntax-property: var(--iv-text);
+
+  --iv-git-modified: var(--iv-project-hue-2);
+  --iv-git-added: var(--iv-project-hue-0);
+  --iv-git-untracked: var(--iv-project-hue-5);
+  --iv-git-deleted: var(--iv-project-hue-4);
+  --iv-git-conflicted: var(--iv-danger);
+  --iv-git-ignored: color-mix(in srgb, var(--iv-text-faint) 70%, transparent);
+
+  /* Opaque, so a diff's gutter keeps its line's colour while the lines scroll sideways under it. */
+  --iv-diff-added: color-mix(
+    in srgb,
+    var(--iv-diff-added-hue) var(--iv-diff-tint),
+    var(--iv-bg-card)
+  );
+  --iv-diff-deleted: color-mix(
+    in srgb,
+    var(--iv-diff-deleted-hue) var(--iv-diff-tint),
+    var(--iv-bg-card)
+  );
+  --iv-diff-added-line: color-mix(
+    in srgb,
+    var(--iv-diff-added-hue) var(--iv-diff-tint),
+    transparent
+  );
+  --iv-diff-deleted-line: color-mix(
+    in srgb,
+    var(--iv-diff-deleted-hue) var(--iv-diff-tint),
+    transparent
+  );
+  --iv-diff-added-change: color-mix(
+    in srgb,
+    var(--iv-diff-added-hue) var(--iv-diff-tint-change),
+    transparent
+  );
+  --iv-diff-deleted-change: color-mix(
+    in srgb,
+    var(--iv-diff-deleted-hue) var(--iv-diff-tint-change),
+    transparent
+  );
+
+  --iv-font-sans:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", sans-serif;
+  --iv-font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  /* The Nerd Fonts give shell prompts their icons, which the mono fonts lack; each is used only if installed. */
+  --iv-font-terminal:
+    ui-monospace, "SF Mono", Menlo, "Symbols Nerd Font Mono", "JetBrainsMono Nerd Font",
+    "JetBrainsMonoNL Nerd Font", "MesloLGS NF", "MesloLGS Nerd Font", "Hack Nerd Font",
+    "FiraCode Nerd Font", "Iosevka Nerd Font", "CaskaydiaCove Nerd Font", monospace;
+
+  --iv-text-xs: 11px;
+  --iv-text-xs-lh: 16px;
+  --iv-text-sm: 12px;
+  --iv-text-sm-lh: 16px;
+  --iv-text-md: 13px;
+  --iv-text-md-lh: 20px;
+  --iv-text-lg: 14px;
+  --iv-text-lg-lh: 20px;
+  --iv-text-xl: 16px;
+  --iv-text-xl-lh: 24px;
+  --iv-text-2xl: 20px;
+  --iv-text-2xl-lh: 28px;
+  --iv-text-mono: 12px;
+  --iv-text-mono-lh: 20px;
+
+  --iv-weight-regular: 400;
+  --iv-weight-medium: 500;
+  --iv-weight-semibold: 600;
+
+  --iv-space-1: 4px;
+  --iv-space-2: 8px;
+  --iv-space-3: 12px;
+  --iv-space-4: 16px;
+  --iv-space-5: 20px;
+  --iv-space-6: 24px;
+  --iv-space-7: 28px;
+  --iv-space-8: 32px;
+  --iv-space-9: 36px;
+  --iv-space-10: 40px;
+  --iv-space-half: 2px;
+
+  --iv-radius-sm: 4px;
+  --iv-radius-md: 6px;
+  --iv-radius-lg: 10px;
+  --iv-radius-card: 10px;
+  --iv-radius-tab: 6px;
+  --iv-radius-rail-button: 8px;
+  --iv-line-bold: 2px;
+  --iv-radius-pill: 999px;
+  --iv-radius-notification: 22px;
+
+  --iv-traffic-lights-width: 78px;
+  --iv-control-xs: 20px;
+  --iv-control-sm: 24px;
+  --iv-control-md: 28px;
+  --iv-row-height: 30px;
+  --iv-status-tile-size: 18px;
+  --iv-completion-row: 48px;
+  --iv-tree-row-height: 24px;
+  --iv-sub-view-card-min-width: 280px;
+  --iv-chat-min-width: 320px;
+  --iv-sub-view-name-max-width: 200px;
+  --iv-tree-indent: 12px;
+  --iv-tree-icon-size: 16px;
+  --iv-tab-height: 28px;
+  --iv-tab-row-height: 40px;
+  --iv-window-gap: 6px;
+  --iv-tab-width: 240px;
+  --iv-tab-min-width: 180px;
+  --iv-tab-padding: 10px;
+  --iv-tab-close-size: 18px;
+  --iv-badge-size: 16px;
+  --iv-card-width: 300px;
+  --iv-rail-width: 44px;
+  --iv-rail-button-size: 32px;
+  --iv-strip-button-size: 26px;
+  --iv-dot-size: 6px;
+  --iv-list-head-height: 36px;
+  --iv-shadow-raised: 0 1px 2px color-mix(in srgb, black 12%, transparent);
+  /* A transparent shadow, not `none`, so a rule can list it beside another shadow.
+     A surface's relief casts nothing above it, where a sheet docks on the composer. */
+  --iv-depth-control: 0 0 #0000;
+  --iv-depth-control-press: 0 0 #0000;
+  --iv-depth-primary: 0 0 #0000;
+  --iv-depth-primary-press: 0 0 #0000;
+  --iv-depth-segment: 0 0 #0000;
+  --iv-segment-selected: var(--iv-bg-active);
+  --iv-depth-field: 0 0 #0000;
+  --iv-depth-surface: 0 0 #0000;
+  --iv-depth-panel: 0 0 #0000;
+  --iv-depth-switch-track: 0 0 #0000;
+  --iv-depth-switch-thumb: 0 0 #0000;
+  --iv-switch-thumb: var(--iv-text-muted);
+  --iv-switch-thumb-checked: var(--iv-accent-contrast);
+  --iv-panel-highlight: #0000;
+  --iv-panel-edge-top: var(--iv-border);
+  --iv-panel-edge-side: var(--iv-border);
+  --iv-panel-edge-bottom: var(--iv-border);
+  --iv-tab-edge-top: var(--iv-border);
+  --iv-tab-edge-side: var(--iv-border);
+  --iv-tab-edge-bottom: var(--iv-border);
+  --iv-content-width: 928px;
+  --iv-cut-fade: 40px;
+  --iv-cut-fade-short: 16px;
+
+  --iv-opacity-disabled: 0.45;
+
+  /* Over an image, whatever the theme. */
+  --iv-image-label-bg: rgba(5, 10, 8, 0.72);
+  --iv-image-label-text: #ffffff;
+
+  --iv-duration-fast: 120ms;
+  --iv-duration-base: 180ms;
+  --iv-duration-slow: 350ms;
+  --iv-duration-press: 160ms;
+  --iv-duration-spin: 900ms;
+  --iv-duration-pulse: 1600ms;
+  --iv-duration-shimmer: 1800ms;
+  --iv-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --iv-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+
+  --iv-bg: #161e1a;
+  --iv-bg-subtle: #0b110e;
+  --iv-bg-raised: #1e2823;
+  --iv-bg-card: #0b110e;
+  --iv-bg-window: #050806;
+  --iv-bg-hover: rgba(169, 217, 160, 0.06);
+  --iv-bg-active: rgba(169, 217, 160, 0.11);
+  --iv-border: rgba(214, 235, 220, 0.08);
+  --iv-border-strong: rgba(214, 235, 220, 0.15);
+  --iv-text: #e4ebe6;
+  --iv-text-prose: #cbd2ce;
+  --iv-text-muted: #9daba2;
+  --iv-text-faint: #788a7e;
+  --iv-shimmer-base: var(--iv-text-faint);
+  --iv-shimmer-light: var(--iv-text);
+  --iv-accent: #a9d9a0;
+  --iv-accent-hover: #bde5b5;
+  --iv-accent-contrast: #0b2318;
+  --iv-attention: #e2b04f;
+  --iv-danger: #f0644a;
+  --iv-danger-subtle: rgba(229, 83, 59, 0.14);
+  --iv-focus-ring: #a9d9a0;
+  --iv-field-focus-border: color-mix(in srgb, var(--iv-focus-ring) 45%, var(--iv-border-strong));
+  --iv-backdrop: rgba(5, 10, 8, 0.5);
+  --iv-backdrop-blur: 2px;
+  --iv-shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
+  /* Diffs get their own red and green: the git hues are too muted to tell apart, and green also colours strings. */
+  --iv-diff-added-hue: #5fb874;
+  --iv-diff-deleted-hue: #f0644a;
+  --iv-diff-tint: 18%;
+  --iv-diff-tint-change: 36%;
+  /* No inset highlight: the lit edge draws the top. */
+  --iv-relief-control: 0 1px 1px rgba(0, 0, 0, 0.35);
+  --iv-relief-control-press: inset 0 1px 1px rgba(0, 0, 0, 0.25);
+  --iv-relief-primary:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25), inset 0 -1px 0 rgba(11, 35, 24, 0.14),
+    0 1px 1px rgba(0, 0, 0, 0.4);
+  --iv-relief-primary-press: inset 0 1px 2px rgba(11, 35, 24, 0.3);
+  --iv-relief-segment: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 1px rgba(0, 0, 0, 0.35);
+  --iv-relief-segment-bg: var(--iv-bg-active);
+  --iv-relief-field: inset 0 1px 1px rgba(0, 0, 0, 0.3);
+  --iv-relief-surface:
+    inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 1px 1px rgba(0, 0, 0, 0.2),
+    0 6px 10px -6px rgba(0, 0, 0, 0.25);
+  --iv-relief-panel: 0 1px 2px rgba(0, 0, 0, 0.2), 0 12px 32px -12px rgba(0, 0, 0, 0.5);
+  --iv-relief-panel-highlight: #0000;
+  --iv-relief-edge-top: rgba(214, 235, 220, 0.18);
+  --iv-relief-edge-side: rgba(214, 235, 220, 0.11);
+  --iv-relief-edge-bottom: rgba(214, 235, 220, 0.07);
+  --iv-relief-tab-edge-top: rgba(214, 235, 220, 0.14);
+  --iv-relief-tab-edge-side: rgba(214, 235, 220, 0.07);
+  --iv-relief-tab-edge-bottom: rgba(214, 235, 220, 0.03);
+  --iv-tab-selected-bg: color-mix(in srgb, var(--iv-text) 6%, var(--iv-bg));
+  --iv-relief-border-lit-top: rgba(214, 235, 220, 0.16);
+  --iv-relief-border-lit-side: rgba(214, 235, 220, 0.09);
+  --iv-relief-border-lit-bottom: rgba(214, 235, 220, 0.05);
+  --iv-relief-border-strong-lit-top: rgba(214, 235, 220, 0.18);
+  --iv-relief-border-strong-lit-side: rgba(214, 235, 220, 0.12);
+  --iv-relief-border-strong-lit-bottom: rgba(214, 235, 220, 0.08);
+  --iv-relief-switch-track: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+  --iv-relief-switch-thumb: 0 1px 2px rgba(0, 0, 0, 0.45), 0 0 0 0.5px rgba(0, 0, 0, 0.3);
+  --iv-relief-switch-thumb-bg: #e9f0ea;
+  --iv-project-hue-0: #8fbf98;
+  --iv-project-hue-1: #8fadd6;
+  --iv-project-hue-2: #d2b273;
+  --iv-project-hue-3: #bc98cc;
+  --iv-project-hue-4: #cf9d80;
+  --iv-project-hue-5: #7fc0ba;
+  --iv-bubble: color-mix(in srgb, var(--iv-accent) 9%, var(--iv-bg-raised));
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    --iv-bg: #eeede2;
+    --iv-bg-subtle: #e9e8db;
+    --iv-bg-raised: #f7f6ee;
+    --iv-bg-card: #e4e4d5;
+    --iv-bg-window: #d4d4c1;
+    --iv-bg-hover: rgba(42, 56, 28, 0.05);
+    --iv-bg-active: rgba(42, 56, 28, 0.09);
+    --iv-border: rgba(42, 56, 28, 0.12);
+    --iv-border-strong: rgba(42, 56, 28, 0.2);
+    --iv-text: #1c2a1f;
+    --iv-text-prose: var(--iv-text);
+    --iv-text-muted: #4f5a49;
+    --iv-text-faint: #5b6555;
+    --iv-shimmer-base: var(--iv-text-faint);
+    --iv-shimmer-light: color-mix(in srgb, var(--iv-text-faint) 40%, var(--iv-bg));
+    --iv-accent: #2f6a3c;
+    --iv-accent-hover: #265833;
+    --iv-accent-contrast: #ffffff;
+    --iv-attention: #8f6411;
+    --iv-danger: #b8432b;
+    --iv-danger-subtle: rgba(184, 67, 43, 0.1);
+    --iv-focus-ring: #2f6a3c;
+    --iv-backdrop: rgba(11, 35, 24, 0.32);
+    --iv-shadow-overlay: 0 8px 24px rgba(11, 35, 24, 0.14), 0 2px 6px rgba(11, 35, 24, 0.08);
+    --iv-diff-added-hue: #2f9a4c;
+    --iv-diff-deleted-hue: #d1453b;
+    --iv-diff-tint: 15%;
+    --iv-diff-tint-change: 26%;
+    --iv-relief-control: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 1px 1px rgba(11, 35, 24, 0.09);
+    --iv-relief-control-press: inset 0 1px 1px rgba(11, 35, 24, 0.08);
+    /* A white highlight would draw a pale rim on the accent: the highlight takes its tint. */
+    --iv-relief-primary:
+      inset 0 1px 0 color-mix(in srgb, var(--iv-accent), white 18%),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.12), 0 1px 2px rgba(11, 35, 24, 0.18);
+    --iv-relief-primary-press: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+    /* The selected segment is a light thumb: on the darker bg-active, the highlight drew a rim. */
+    --iv-relief-segment: 0 1px 1px rgba(11, 35, 24, 0.1), 0 0 0 0.5px rgba(11, 35, 24, 0.08);
+    --iv-relief-segment-bg: #fff;
+    --iv-relief-field: inset 0 1px 1px rgba(11, 35, 24, 0.06);
+    --iv-relief-surface:
+      inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 1px 1px rgba(11, 35, 24, 0.04),
+      0 6px 10px -6px rgba(11, 35, 24, 0.07);
+    --iv-relief-panel: 0 1px 0 rgba(11, 35, 24, 0.1), 0 6px 14px -8px rgba(11, 35, 24, 0.14);
+    --iv-relief-panel-highlight: rgba(255, 255, 255, 0.7);
+    --iv-relief-edge-top: var(--iv-border);
+    --iv-relief-edge-side: var(--iv-border);
+    --iv-relief-edge-bottom: var(--iv-border);
+    --iv-relief-tab-edge-top: var(--iv-border);
+    --iv-relief-tab-edge-side: var(--iv-border);
+    --iv-relief-tab-edge-bottom: var(--iv-border);
+    --iv-tab-selected-bg: var(--iv-bg);
+    --iv-relief-border-lit-top: var(--iv-border);
+    --iv-relief-border-lit-side: var(--iv-border);
+    --iv-relief-border-lit-bottom: var(--iv-border);
+    --iv-relief-border-strong-lit-top: var(--iv-border-strong);
+    --iv-relief-border-strong-lit-side: var(--iv-border-strong);
+    --iv-relief-border-strong-lit-bottom: var(--iv-border-strong);
+    --iv-relief-switch-track: inset 0 1px 2px rgba(11, 35, 24, 0.16);
+    --iv-relief-switch-thumb: 0 1px 2px rgba(11, 35, 24, 0.25), 0 0 0 0.5px rgba(11, 35, 24, 0.14);
+    --iv-relief-switch-thumb-bg: #fff;
+    --iv-project-hue-0: #3f7a4c;
+    --iv-project-hue-1: #3d6496;
+    --iv-project-hue-2: #87661a;
+    --iv-project-hue-3: #76508e;
+    --iv-project-hue-4: #93593a;
+    --iv-project-hue-5: #2f7570;
+    --iv-bubble: color-mix(in srgb, var(--iv-accent) 16%, var(--iv-bg-raised));
+    color-scheme: light;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--iv-font-sans);
+  font-size: var(--iv-text-md);
+  line-height: var(--iv-text-md-lh);
+  color: var(--iv-text);
+  background: var(--iv-bg);
+}
+
+.page {
+  max-width: var(--iv-content-width);
+  margin: 0 auto;
+  padding: var(--iv-space-6);
+}
+
+h1 {
+  margin: 0 0 var(--iv-space-2);
+  font-size: var(--iv-text-2xl);
+  line-height: var(--iv-text-2xl-lh);
+  font-weight: var(--iv-weight-semibold);
+}
+
+p {
+  margin: 0;
+  color: var(--iv-text-muted);
+}
