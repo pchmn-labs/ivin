@@ -84,6 +84,8 @@ export const makePluginContext = (
         subscribeOnce(transcriptHandlers, "transcript.subscribe")
         transcriptHandlers.push(handler)
       },
+      getEvent: (eventId) =>
+        optional("transcript.getEvent", { eventId }) as Promise<TranscriptEvent | undefined>,
     },
     sessions: {
       onCreated: (handler) => {

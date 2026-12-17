@@ -504,3 +504,33 @@ test("the worktree placeholder goes when the first message makes no worktree aft
   await screen.rerender(view(undefined))
   await expect.element(page.getByTestId("preparing-worktree")).not.toBeInTheDocument()
 })
+
+test("a changed file's preview builds its diff when it opens", async () => {
+  const server = makeFakeServer()
+  server.seedItems("s1", editedTurn("answer"))
+  server.sessions.set("s1", makeTestSession({ id: "s1", started: false, title: "New session" }))
+
+  await render(
+    <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
+      <div style={{ height: 400 }}>
+        <PluginsProvider plugins={builtinPlugins}>
+          <TranscriptView sessionId="s1" />
+        </PluginsProvider>
+      </div>
+    </RegistryProvider>,
+  )
+
+  await expect.element(page.getByText("Changed 1 file", { exact: true })).toBeVisible()
+  expect(page.getByLabelText("Change preview").query()).toBeNull()
+  await page.getByRole("button", { name: /a\.ts/ }).hover()
+  await expect.element(page.getByLabelText("Change preview")).toBeVisible()
+  await expect
+    .poll(
+      () =>
+        page
+          .getByLabelText("Change preview")
+          .element()
+          .querySelector('.iv-diff-text__line[data-kind="added"]')?.textContent,
+    )
+    .toContain("b")
+})

@@ -1,10 +1,11 @@
 import { RegistryProvider } from "@effect/atom-react"
+import { useState } from "react"
 import { Effect } from "effect"
 import { expect, test } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { keymap } from "@ivin/plugin-api/editor"
-import { defineUi, useAnnotations } from "@ivin/plugin-api/ui"
+import { defineUi, useAnnotations, useReadToolCall } from "@ivin/plugin-api/ui"
 import { makeFakeServer } from "../core/fake-server-client.ts"
 import { ServerClient, serverClientLayerAtom } from "../core/server-client.ts"
 import { FileView } from "../modules/file/ui/file-view.tsx"
@@ -100,4 +101,70 @@ test("an editorExtensions contribution takes effect in the editor of an open fil
   await editor.click()
   await userEvent.keyboard("{Alt>}u{/Alt}")
   await expect.element(editor).toHaveTextContent("HELLO")
+})
+
+function ReadCall({ sessionId, itemId }: { sessionId: string; itemId: string }) {
+  const read = useReadToolCall()
+  const [text, setText] = useState("")
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() =>
+          void read(sessionId, itemId).then((result) =>
+            setText(
+              "item" in result ? (result.item.output ?? "null") : `failed:${result.failure.text}`,
+            ),
+          )
+        }
+      >
+        Read call
+      </button>
+      <span>{text}</span>
+    </>
+  )
+}
+
+test("useReadToolCall reads a shortened tool call whole from the server", async () => {
+  const server = makeFakeServer()
+  const session = await Effect.runPromise(
+    Effect.gen(function* () {
+      return yield* (yield* ServerClient)["session.create"]({ projectPath: "/p" })
+    }).pipe(Effect.provide(server.layer)),
+  )
+  const full = {
+    id: "i1",
+    sessionId: session.id,
+    position: 0,
+    at: 0,
+    type: "tool_call" as const,
+    toolCallId: "t1",
+    name: "Bash",
+    kind: "command" as const,
+    input: { command: "cat" },
+    status: "done" as const,
+    output: "whole output",
+  }
+  server.seedItems(session.id, [
+    { ...full, output: "wh", outputSize: full.output.length, inputSizes: [] },
+  ])
+  server.seedFullToolCall(session.id, full)
+  const plugin: UiPluginEntry = {
+    manifest: { id: "reader" },
+    activate: defineUi((ctx) =>
+      ctx.slots.add("composer.status", ({ sessionId }) => (
+        <ReadCall sessionId={sessionId} itemId="i1" />
+      )),
+    ),
+  }
+  await render(
+    <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
+      <PluginsProvider plugins={[plugin]}>
+        <Slot slot="composer.status" props={{ sessionId: session.id }} />
+      </PluginsProvider>
+    </RegistryProvider>,
+  )
+  await page.getByRole("button", { name: "Read call" }).click()
+  await expect.element(page.getByText("whole output")).toBeVisible()
+  expect(server.callsOf("transcript.getToolCall")).toBe(1)
 })

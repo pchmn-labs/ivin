@@ -40,6 +40,8 @@ export interface GithubState {
   // Tool call ids by session.
   readonly creating: Map<string, Set<string>>
   readonly pushing: Map<string, Set<string>>
+  // The last transcript event handled by session, so events keep their order while one reads a full event.
+  readonly following: Map<string, Promise<void>>
   readonly issueReferences: Map<string, Cached<IssueReference | null>>
   readonly readingReferences: Map<string, Promise<IssueReference | null>>
   readonly lookups: { count: number; readonly waiting: Array<() => void> }
@@ -66,6 +68,7 @@ export const newState = (ctx: ServerContext): GithubState => ({
   readingIssues: new Set(),
   creating: new Map(),
   pushing: new Map(),
+  following: new Map(),
   issueReferences: new Map(),
   readingReferences: new Map(),
   lookups: { count: 0, waiting: [] },

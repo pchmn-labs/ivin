@@ -403,6 +403,9 @@ export interface DiffLineData {
 // One diff per edited string, drawn in order with a separator between them.
 export type DiffHunks = ReadonlyArray<ReadonlyArray<DiffLineData>>
 
+// A change's hunks, or a function the preview card calls when it opens, so a closed row builds no diff.
+export type ChangeHunks = DiffHunks | (() => DiffHunks | Promise<DiffHunks>)
+
 export interface DiffTextProps {
   readonly hunks: DiffHunks
 }
@@ -412,7 +415,7 @@ export interface ChangeChipProps {
   readonly path: string
   readonly added: number
   readonly removed: number
-  readonly hunks: DiffHunks
+  readonly hunks: ChangeHunks
   // Shows "New file" in the card's head; null when it is not known.
   readonly created: boolean | null
 }

@@ -232,6 +232,11 @@ export const serveHost = (
               session === null ? { missing: true } : { value: session as Json },
             ),
           )
+        case "transcript.getEvent":
+          return stringArg(args, "eventId").pipe(
+            Effect.flatMap((eventId) => services.getTranscriptEvent(eventId)),
+            Effect.map((event) => (event === null ? { missing: true } : { value: event as Json })),
+          )
         case "storage.get":
           return stringArg(args, "key").pipe(
             Effect.flatMap((key) => storage.get(id, key)),

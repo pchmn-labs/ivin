@@ -17,6 +17,7 @@ What the design adds to the [glossary](../../GLOSSARY.md)'s terms in the `transc
 - A pasted text is part of its message's `text` ([ADR-0023](../adr/0023-a-long-pasted-text-travels-in-the-message-text-and-opens-as-a-view.md)), so an `[Image #N]` inside it stays text.
 - A file that is not an image is copied beside the database when the user adds it, and the message's `text` names the copy in an `<attached-file>` block ([ADR-0031](../adr/0031-attached-files-are-copies-beside-the-database-named-in-the-message-text.md)). The images' Storage settings count and delete the copies with the images; deleting a session deletes its copies.
 - The composer's history of sent messages reads an index of user messages by session and time, so other projects' events are never read.
+- A tool call leaves the server shortened: its `output` is the start of the output with `outputSize`, long strings in `input` share one `SHORT_TEXT_LIMIT` budget and keep their start with their sizes in `inputSizes`, and a completed Edit, MultiEdit or Write carries its file's counts in `fileChange`, counted when its item is derived. A running call keeps its input whole until its result arrives. The stored event stays whole. The transcript events sent to the plugin host carry the same shortened payloads; the plugin API passes the shortened tool call to slots, and `useReadToolCall` and a server half's `ctx.transcript.getEvent` read the whole one through `transcript.getToolCall` and the stored event.
 
 ## In the window
 
@@ -28,4 +29,5 @@ What the design adds to the [glossary](../../GLOSSARY.md)'s terms in the `transc
 - Neither the row of actions under a message appearing nor a turn ending moves the list: both reserve their height.
 - Copying a message with images also puts HTML on the clipboard, so pasting it into the composer brings the images back.
 - Transcript rows stay cheap: a row reads no view state but whether its task's view is the one shown.
+- A closed tool call row holds only the shortened item, with its counts for an Edit or Write. Opening the row or its change preview reads the whole call with `transcript.getToolCall` and builds its diff then; the end-of-turn list reads its changed files' whole calls when a preview or outside diff opens. Text past the cut of a closed row is not in the page until the row opens, so searching the page finds only the text the row shows.
 - A changed file outside the working folder is not diffed by the server: its diff is computed from the tool calls and its file opens read-only ([ADR-0015](../adr/0015-the-file-view-reads-a-file-outside-the-working-folder-read-only-when-the-user-opens-it.md)).

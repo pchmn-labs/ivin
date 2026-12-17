@@ -419,6 +419,18 @@ export interface ThinkingItem extends ItemFields {
   readonly text: string
 }
 
+export interface ShortenedInputField {
+  readonly path: string
+  readonly size: number
+}
+
+export interface ToolCallFileChange {
+  readonly path: string
+  readonly added: number
+  readonly removed: number
+  readonly created: boolean | null
+}
+
 export interface ToolCallItem extends ItemFields {
   readonly type: "tool_call"
   readonly parentToolCallId?: string | undefined
@@ -426,8 +438,11 @@ export interface ToolCallItem extends ItemFields {
   readonly name: string
   readonly kind: "command" | "read" | "edit" | "search" | "skill" | "agent" | "other"
   readonly input: unknown
+  readonly inputSizes?: ReadonlyArray<ShortenedInputField> | undefined
   readonly status: "running" | "done" | "error"
   readonly output: string | null
+  readonly outputSize?: number | undefined
+  readonly fileChange?: ToolCallFileChange | null | undefined
 }
 
 export interface ApprovalItem extends ItemFields {

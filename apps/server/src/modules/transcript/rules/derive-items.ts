@@ -1,3 +1,4 @@
+import { fileChangeOf } from "@ivin/plugin-api/file-changes"
 import type {
   HarnessEvent,
   ToolKind,
@@ -13,7 +14,7 @@ type TaskItem = Extract<TranscriptItem, { type: "task" }>
 type CompactionItem = Extract<TranscriptItem, { type: "compaction" }>
 
 // Bump when a change to these rules alters items already stored, so they are derived again.
-export const ITEMS_VERSION = 2
+export const ITEMS_VERSION = 3
 
 export interface ItemState {
   readonly openMessage: MessageItem | null
@@ -124,10 +125,18 @@ export const applyEvent = (
     case "tool_result": {
       const call = state.openToolCalls.get(event.toolCallId)
       if (!call) return { state, item: null }
+      const status = event.isError ? "error" : "done"
+      const change = fileChangeOf({
+        name: call.name,
+        input: call.input,
+        status,
+        output: event.output,
+      })
       const item: ToolCallItem = {
         ...call,
-        status: event.isError ? "error" : "done",
+        status,
         output: event.output,
+        ...(change === null ? {} : { fileChange: change }),
       }
       const openToolCalls = new Map(state.openToolCalls)
       openToolCalls.delete(event.toolCallId)
