@@ -293,6 +293,8 @@ export interface FakeServer {
   readonly projectDefaults: ReadonlyMap<string, ProjectDefaults>
   readonly shell: FakeShell
   readonly onboarding: FakeOnboarding
+  // What `server.listHarnesses` finds for a harness, in place of what its `runOptions` imply.
+  readonly programs: Map<Harness, HarnessProgram | null>
   readonly terminals: FakeTerminals
   readonly languageServer: FakeLanguageServer
 }
@@ -346,8 +348,6 @@ export interface FakeOnboarding {
   // What `onboarding.get` answers; false by default, so a test sees the app as after its first launch.
   due: boolean
   finishCalls: number
-  // What `server.checkHarness` finds.
-  program: HarnessProgram | null
 }
 
 export interface FakeShell {
@@ -424,6 +424,7 @@ export const makeFakeServer = (
   const runOptions = options.runOptions ?? fakeRunOptions
   const harnesses = [{ id: harness, runOptions }, ...(options.otherHarnesses ?? [])]
   const projectDefaults = new Map<string, ProjectDefaults>()
+  const programs = new Map<Harness, HarnessProgram | null>()
   let projects: Array<Project> = options.project
     ? [{ folders: [options.project.path], workspace: false, ...options.project }]
     : []
@@ -449,7 +450,6 @@ export const makeFakeServer = (
   const onboarding: FakeOnboarding = {
     due: false,
     finishCalls: 0,
-    program: { name: "claude", path: "/usr/local/bin/claude", install: "npm i -g claude" },
   }
   const shell: FakeShell = {
     installed: null,
@@ -837,16 +837,17 @@ export const makeFakeServer = (
   const client = Rpcs.of({
     "server.getVersion": () => Effect.succeed({ version: "0.0.0" }),
     "server.listHarnesses": () =>
-      Effect.succeed({
+      Effect.sync(() => ({
         harnesses: harnesses.map((offered) => ({
           id: offered.id,
-          program:
-            offered.runOptions === null
+          program: programs.has(offered.id)
+            ? (programs.get(offered.id) ?? null)
+            : offered.runOptions === null
               ? { name: offered.id, path: null, install: `install ${offered.id}` }
               : null,
         })),
         default: harness,
-      }),
+      })),
     "server.getRunOptions": ({ harness: asked }: { harness: Harness }) =>
       Effect.succeed(harnesses.find(({ id }) => id === asked)?.runOptions ?? null),
     "server.getHomeFolder": () => Effect.succeed({ path: "/Users/me" }),
@@ -858,7 +859,6 @@ export const makeFakeServer = (
         harnesses: [{ id: harness, program: null }],
         skills: [],
       })),
-    "server.checkHarness": () => Effect.sync(() => ({ id: harness, program: onboarding.program })),
     "onboarding.get": () => Effect.sync(() => ({ due: onboarding.due })),
     "onboarding.finish": () =>
       Effect.sync(() => {
@@ -2662,6 +2662,7 @@ export const makeFakeServer = (
     },
     shell,
     onboarding,
+    programs,
     folders,
     listedFolders,
     gitStatus,

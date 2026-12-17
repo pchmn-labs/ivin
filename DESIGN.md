@@ -196,7 +196,7 @@ A plugin's list setting shows one line per item, its fields joined by arrows. A 
 
 ### Onboarding
 
-On a first launch the onboarding takes the place of the screen with no project, with a miniature of the window that follows the user's choices. Each step is a `SetupCheck` or settings written as the settings page writes them; a missing program turns Continue into "Continue without it".
+On a first launch the onboarding takes the place of the screen with no project, with a miniature of the window that follows the user's choices. Each step is a `SetupCheck` or settings written as the settings page writes them; the agent step lists every agent and offers the default one when two are installed, and Continue becomes "Continue without it" when a step's program is missing, or when no agent is installed.
 
 ## Pending designs
 
