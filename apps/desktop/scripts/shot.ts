@@ -66,7 +66,13 @@ mkdirSync(smallDir, { recursive: true })
 // A run keeps the captures of the scenarios it does not play.
 for (const dir of [outDir, smallDir])
   for (const file of readdirSync(dir))
-    if (chosen.some((scenario) => file.startsWith(`${scenario.name}-`))) rmSync(join(dir, file))
+    if (
+      chosen.some(
+        (scenario) =>
+          file.startsWith(`${scenario.name}-`) || file === `${scenario.name}.failed.png`,
+      )
+    )
+      rmSync(join(dir, file))
 
 // Each scenario launches its own app, so several run at once.
 const asked = Math.floor(Number(process.env["SHOT_JOBS"]))
@@ -100,7 +106,7 @@ const play = async (scenario: Scenario) => {
   } catch (error) {
     failures.push({ name: scenario.name, error })
     await shot.window
-      .screenshot({ path: join(outDir, `${scenario.name}-failed.png`) })
+      .screenshot({ path: join(outDir, `${scenario.name}.failed.png`) })
       .catch(() => undefined)
     console.log(`✗ ${scenario.name}`)
   } finally {
@@ -131,7 +137,7 @@ for (const path of written.toSorted()) {
 
 for (const { name, error } of failures) {
   console.error(
-    `\n✗ ${name}, its window when it failed: ${relative(process.cwd(), join(outDir, `${name}-failed.png`))}`,
+    `\n✗ ${name}, its window when it failed: ${relative(process.cwd(), join(outDir, `${name}.failed.png`))}`,
   )
   console.error(error instanceof Error ? (error.stack ?? error.message) : error)
 }

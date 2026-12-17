@@ -1,4 +1,4 @@
-import { type Scenario, type Shot, openProject, mod } from "../app.ts"
+import { type Scenario, type Shot, openProject } from "../app.ts"
 
 const run = async (shot: Shot) => {
   const { window, shoot } = shot
@@ -14,7 +14,8 @@ const run = async (shot: Shot) => {
   // The terminal draws on a canvas, so its output has no text to wait for.
   await window.waitForTimeout(1200)
   await shoot("terminal-output")
-  await window.keyboard.press(`${mod}+F`)
+  // Off macOS, Ctrl+F goes to the shell.
+  await window.keyboard.press(process.platform === "darwin" ? "Meta+F" : "Control+Shift+F")
   await window.keyboard.type("src")
   await shoot("terminal-find")
   await window.keyboard.press("Escape")

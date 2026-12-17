@@ -15,7 +15,7 @@ To try a session by hand, open `ivin-playground`, a folder beside the main check
 
 Run `pnpm --filter @ivin/desktop shot <scenario>...` with the scenarios of the area you changed (5 to 20 s each). Each scenario, one file in `apps/desktop/scripts/shot/scenarios/`, launches its own app on a session of a trusted project and writes one window-only PNG per step in `apps/desktop/shots/`, at full resolution, named `<scenario>-<step>-<name>.png`. It prints the path of each one's reduced copy, in `apps/desktop/shots/small/` under the same name. An unknown name prints the list of scenarios. With no name, `shot` plays them all, in about 45 s.
 
-A failed scenario leaves the others' captures, prints its error and its window as `<scenario>-failed.png`, and `shot` exits non-zero.
+A failed scenario leaves the others' captures, prints its error and its window as `<scenario>.failed.png`, and `shot` exits non-zero.
 
 Read the reduced copies, one at a time.
 
