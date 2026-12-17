@@ -1,11 +1,11 @@
 import { sep } from "node:path"
-import { Deferred, Effect } from "effect"
+import { Deferred, Effect, type Scope } from "effect"
 
 const isWithin = (folder: string, path: string) =>
   path === folder || path.startsWith(folder.endsWith(sep) ? folder : folder + sep)
 
 // What a harness learned about a working folder with its extra directories, until one of them goes.
-export const folderCache = <A, E>() => {
+export const folderCache = <A, E>(scope: Scope.Scope) => {
   const kept = new Map<string, A>()
   const asking = new Map<string, Deferred.Deferred<A, E>>()
   return {
@@ -21,17 +21,16 @@ export const folderCache = <A, E>() => {
         if (running) return Deferred.await(running)
         const deferred = Deferred.makeUnsafe<A, E>()
         asking.set(key, deferred)
-        Effect.runFork(
-          ask.pipe(
-            Effect.onExit((exit) =>
-              Effect.sync(() => {
-                asking.delete(key)
-                Deferred.doneUnsafe(deferred, exit)
-              }),
-            ),
+        return ask.pipe(
+          Effect.onExit((exit) =>
+            Effect.sync(() => {
+              asking.delete(key)
+              Deferred.doneUnsafe(deferred, exit)
+            }),
           ),
+          Effect.forkIn(scope),
+          Effect.andThen(Deferred.await(deferred)),
         )
-        return Deferred.await(deferred)
       }),
     forgetFolder: (folder: string) =>
       Effect.sync(() => {
