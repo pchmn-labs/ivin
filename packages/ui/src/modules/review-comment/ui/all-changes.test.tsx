@@ -238,3 +238,44 @@ test("the next-file key reaches a file below the view, whose diff was not drawn 
   const next = paths[paths.indexOf(last) + 1]
   await vi.waitFor(() => expect(caret()).toEqual({ path: next, row: 3 }))
 })
+
+test("the next-file key skips a file that shows a message in place of a diff", async () => {
+  const server = makeFakeServer()
+  server.openProject("/p")
+  const session = await Effect.runPromise(
+    Effect.gen(function* () {
+      return yield* (yield* ServerClient)["session.create"]({ projectPath: "/p" })
+    }).pipe(Effect.provide(server.layer)),
+  )
+  for (const path of ["a.ts", "c.ts"])
+    server.diffs.set(`${session.workingFolder}/${path}`, {
+      kind: "text",
+      status: "modified",
+      added: 20,
+      deleted: 10,
+      hunks: bigHunks.slice(0, 1),
+    })
+  server.diffs.set(`${session.workingFolder}/b.png`, { kind: "binary" })
+  await render(
+    <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
+      <KeyboardHandler />
+      <div style={{ display: "flex", height: 400 }}>
+        <AllChanges
+          sessionId={session.id}
+          workingFolder={session.workingFolder}
+          kind="working"
+          paths={["a.ts", "b.png", "c.ts"]}
+          kinds={[{ value: "working", label: "Uncommitted", count: 3 }]}
+          onKindChange={() => {}}
+          onOpenFile={() => {}}
+        />
+      </div>
+    </RegistryProvider>,
+  )
+  await vi.waitFor(() => expect(caret()?.path).toBe("a.ts"))
+  await expect.element(page.getByText("Binary file", { exact: false })).toBeVisible()
+
+  await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}")
+
+  await vi.waitFor(() => expect(caret()).toEqual({ path: "c.ts", row: 3 }))
+})

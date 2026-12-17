@@ -93,6 +93,16 @@ export function AllChanges({
   // The caret's place before a comment the keyboard started, where it goes back once it closes.
   const returnTo = useRef<{ readonly path: string; readonly pos: number } | null>(null)
 
+  const [noDiff, setNoDiff] = useState<ReadonlySet<string>>(() => new Set())
+  const reportNoDiff = useCallback((path: string, shown: boolean) => {
+    setNoDiff((current) => {
+      if (current.has(path) === shown) return current
+      const next = new Set(current)
+      if (shown) next.add(path)
+      else next.delete(path)
+      return next
+    })
+  }, [])
   const report = useCallback((path: string, entry: FileAnchors | null) => {
     setAnchors((current) => {
       if (entry === null ? !current.has(path) : current.get(path) === entry) return current
@@ -206,8 +216,9 @@ export function AllChanges({
       remove: removeDraft,
       report,
       reportView,
+      reportNoDiff,
     }
-  }, [report, reportView])
+  }, [report, reportView, reportNoDiff])
 
   const draftsOf = (): ReviewDraft[] =>
     comments.map((comment) => {
@@ -249,32 +260,34 @@ export function AllChanges({
     }
     return null
   }
-  const caretTo = useRef<string | null>(null)
+  // A file the keyboard moved to before its diff was read, which gets the caret once it is.
+  const caretTo = useRef<{ readonly kind: string; readonly path: string } | null>(null)
   const moveToFile = (step: 1 | -1) => {
     const at = focusedDiff()
     if (at === null) return
-    // A file not drawn yet may still show a diff; a drawn one without a view shows a message.
-    const shownFiles = paths.filter(
-      (path) => !isDrawn(path) || (views.current.has(path) && anchors.has(path)),
+    const next = adjacentFile(
+      paths.filter((path) => !noDiff.has(path)),
+      at.path,
+      step,
     )
-    const next = adjacentFile(shownFiles, at.path, step)
-    caretTo.current = null
-    if (next === null) return
-    if (isDrawn(next))
-      placeCaretOnRow(views.current.get(next)!, firstChangedRow(anchors.get(next)!.rows))
-    else {
-      caretTo.current = next
-      draw([drawKey(kind, next)])
-    }
+    caretTo.current = next === null ? null : { kind, path: next }
+    if (next !== null) draw([drawKey(kind, next)])
+    placePendingCaret()
   }
-  useEffect(() => {
-    const path = caretTo.current
-    const view = path === null ? undefined : views.current.get(path)
-    const rows = path === null ? undefined : anchors.get(path)?.rows
+  const placePendingCaret = () => {
+    const target = caretTo.current
+    if (target === null) return
+    if (target.kind !== kind || noDiff.has(target.path)) {
+      caretTo.current = null
+      return
+    }
+    const view = views.current.get(target.path)
+    const rows = anchors.get(target.path)?.rows
     if (view === undefined || rows === undefined) return
     caretTo.current = null
     placeCaretOnRow(view, firstChangedRow(rows))
-  }, [anchors])
+  }
+  useEffect(placePendingCaret, [anchors, noDiff, kind])
   useCommandHandlers(
     {
       "allChanges.comment": () => {

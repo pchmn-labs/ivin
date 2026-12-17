@@ -51,6 +51,8 @@ export interface ReviewActions {
   readonly update: (id: string, text: string) => Promise<ActionFailure | null>
   readonly remove: (id: string) => void
   readonly report: (path: string, anchors: FileAnchors | null) => void
+  // True while the file shows a message in place of a diff, which has no view to put a caret in.
+  readonly reportNoDiff: (path: string, noDiff: boolean) => void
   readonly reportView: (path: string, view: EditorView | null) => void
 }
 
@@ -111,12 +113,17 @@ export const ChangedFileDiff = memo(function ChangedFileDiff({
       ),
     [mine, rows],
   )
-  const { report, reportView } = actions
+  const { report, reportView, reportNoDiff } = actions
   const tracker = useMemo(() => trackView((view) => reportView(path, view)), [reportView, path])
   useEffect(() => {
     report(path, rows === null ? null : { rows, anchors: anchored })
     return () => report(path, null)
   }, [report, path, rows, anchored])
+  const noDiff = reading?.kind === "message"
+  useEffect(() => {
+    reportNoDiff(path, noDiff)
+    return () => reportNoDiff(path, false)
+  }, [reportNoDiff, path, noDiff])
 
   const [hosts, setHosts] = useState<ReadonlyMap<string, HTMLElement>>(new Map())
   const onSlot = useCallback((key: string, element: HTMLElement | null) => {
@@ -195,7 +202,14 @@ export const ChangedFileDiff = memo(function ChangedFileDiff({
   const added = diff?.added ?? 0
   const deleted = diff?.deleted ?? 0
   return (
-    <section className="iv-all-changes__file" aria-label={path}>
+    <section
+      className={
+        reading === null
+          ? "iv-all-changes__file iv-all-changes__file--undrawn"
+          : "iv-all-changes__file"
+      }
+      aria-label={path}
+    >
       <header className="iv-all-changes__file-head">
         <span className="iv-all-changes__path" title={path}>
           {path}
