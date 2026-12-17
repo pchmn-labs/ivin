@@ -159,10 +159,11 @@
   }
 }
 
-/* As tall as the folded working folder line it stands for. */
+/* As tall as the folded working folder line it stands for, and on the same side. */
 .iv-transcript__folder-due {
   display: flex;
   align-items: center;
+  justify-content: safe flex-end;
   gap: var(--iv-space-1);
   min-height: 24px;
 }
