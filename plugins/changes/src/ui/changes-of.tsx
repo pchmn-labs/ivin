@@ -156,6 +156,11 @@ export function ChangesOf({ session, onScreen }: { session: Session; onScreen: O
     const failure = await openDiff(session.id, path, kind)
     if (failure !== undefined) setOpenFailure({ ...failure, retry: () => void run(path, kind) })
   }
+  const openAll = async () => {
+    setOpenFailure(null)
+    const failure = await openView(session.id, "changes/all", {})
+    if (failure !== undefined) setOpenFailure({ ...failure, retry: () => void openAll() })
+  }
   const confirm = async (target: Discarding) => {
     setDiscarding(null)
     const paths = target.changes.map((change) => change.path)
@@ -197,12 +202,7 @@ export function ChangesOf({ session, onScreen }: { session: Session; onScreen: O
           )}
           {hasChanges && (
             <Tooltip content={viewAllHint}>
-              <Button
-                variant="ghost"
-                size="sm"
-                icon="diff"
-                onClick={() => void openView(session.id, "changes/all", {})}
-              >
+              <Button variant="ghost" size="sm" icon="diff" onClick={() => void openAll()}>
                 View all changes
               </Button>
             </Tooltip>
