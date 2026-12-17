@@ -20,5 +20,9 @@ export const layerFsFileReader = Layer.succeed(FileReader)({
           : Effect.fail(new FileUnreadable({ reason: "missing" })),
       ),
     ),
+  modifiedAt: (path) =>
+    Effect.tryPromise({ try: () => stat(path), catch: unreadable }).pipe(
+      Effect.map((info) => info.mtimeMs),
+    ),
   read: (path) => Effect.tryPromise({ try: () => readFile(path), catch: unreadable }),
 })

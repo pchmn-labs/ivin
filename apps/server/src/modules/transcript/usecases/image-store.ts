@@ -23,6 +23,11 @@ export class ImageStore extends Context.Service<
       sessionId: string,
       imageId: string,
     ) => Effect.Effect<void, Cause.UnknownError>
+    // Made from the image when it has none; false for an image with no thumbnail, such as a GIF.
+    readonly thumbnail: (
+      sessionId: string,
+      imageId: string,
+    ) => Effect.Effect<boolean, Cause.UnknownError>
     readonly space: (selection: StoredImageSelection) => Effect.Effect<StoredImageSpace>
     readonly remove: (
       selection: StoredImageSelection,

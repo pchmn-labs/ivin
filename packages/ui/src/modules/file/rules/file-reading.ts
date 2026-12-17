@@ -15,9 +15,6 @@ const message = (text: string, retryable = false): FileReading => ({
 
 const megabytes = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1).replace(/\.0$/, "")} MB`
 
-const base64Bytes = (data: string) =>
-  (data.length * 3) / 4 - (data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0)
-
 export const isSvgPath = (path: string): boolean => /\.svg$/i.test(path)
 
 export const svgSource = (text: string): string =>
@@ -32,11 +29,7 @@ export const fileReading = (content: FileContent, path: string): FileReading => 
     case "text":
       return content
     case "image":
-      return {
-        kind: "image",
-        src: `data:${content.mimeType};base64,${content.data}`,
-        bytes: base64Bytes(content.data),
-      }
+      return { kind: "image", src: content.url, bytes: content.size }
     case "too_large":
       return message(
         `${name} is ${megabytes(content.size)}, over the ${megabytes(content.limit)} ivin shows, so it is not shown.`,

@@ -1,12 +1,25 @@
-import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs"
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs"
 import { join, relative, sep } from "node:path"
-import { Clock, Effect, Layer } from "effect"
+import { Clock, Effect, FiberSet, Layer } from "effect"
 import { Database } from "../../../shared/adapters/database.ts"
-import type { ImageMediaType } from "@ivin/contracts/transcript"
-import { imageFileName } from "../rules/image-file-name.ts"
+import type { ImageData, ImageMediaType } from "@ivin/contracts/transcript"
+import { imageFileName, thumbnailFileName } from "../rules/image-file-name.ts"
 import { ImageFolder } from "../usecases/image-folder.ts"
 import { ImageStore, type StoredImageSelection } from "../usecases/image-store.ts"
-import { isDecodable, toWebpOffThread } from "./webp-encoder.ts"
+import {
+  isDecodable,
+  isThumbnailSource,
+  toThumbnailOffThread,
+  toWebpOffThread,
+} from "./webp-encoder.ts"
 
 type StoredRow = {
   id: string
@@ -26,6 +39,52 @@ export const layerFsImageStore = Layer.effect(ImageStore)(
         sessionFolder(row.session_id),
         imageFileName(row.id, row.compressed_media_type ?? row.media_type),
       )
+    const thumbnailFile = (sessionId: string, imageId: string) =>
+      join(sessionFolder(sessionId), thumbnailFileName(imageId))
+    const isDeleted = (imageId: string) =>
+      db.prepare("SELECT 1 FROM images WHERE id = ? AND deleted_at IS NOT NULL").get(imageId) !==
+      undefined
+    // One encoding per image, however many ask for its thumbnail at once.
+    const making = new Map<string, Promise<boolean>>()
+    const makeThumbnail = async (sessionId: string, imageId: string) => {
+      const file = thumbnailFile(sessionId, imageId)
+      if (existsSync(file)) return true
+      const row = db
+        .prepare(
+          `SELECT id, session_id, media_type, compressed_media_type FROM images
+           WHERE id = ? AND session_id = ? AND deleted_at IS NULL`,
+        )
+        .get(imageId, sessionId) as StoredRow | undefined
+      const mediaType = row && (row.compressed_media_type ?? row.media_type)
+      if (!row || !mediaType || !isThumbnailSource(mediaType)) return false
+      const thumbnail = await toThumbnailOffThread(readFileSync(storedFile(row)), mediaType)
+      if (isDeleted(imageId)) return false
+      writeFileSync(file, thumbnail)
+      return true
+    }
+    const thumbnail = (sessionId: string, imageId: string) =>
+      Effect.tryPromise(() => {
+        const started =
+          making.get(imageId) ??
+          makeThumbnail(sessionId, imageId).finally(() => making.delete(imageId))
+        making.set(imageId, started)
+        return started
+      })
+    const thumbnails = yield* FiberSet.make()
+    const saveFiles = (sessionId: string, sentAt: number, images: readonly ImageData[]) => {
+      if (images.length === 0) return
+      mkdirSync(sessionFolder(sessionId), { recursive: true })
+      const insert = db.prepare(
+        "INSERT INTO images (id, session_id, number, media_type, sent_at) VALUES (?, ?, ?, ?, ?)",
+      )
+      for (const { id, number, mediaType, base64 } of images) {
+        const file = join(sessionFolder(sessionId), imageFileName(id, mediaType))
+        if (relative(sessionFolder(sessionId), file).includes(sep))
+          throw new Error(`Image id ${JSON.stringify(id)} leaves the session's folder`)
+        writeFileSync(file, Buffer.from(base64, "base64"))
+        insert.run(id, sessionId, number, mediaType, sentAt)
+      }
+    }
     const selected = ({ sentBefore, exceptSessions }: StoredImageSelection) => {
       const except = exceptSessions === null ? null : JSON.stringify(exceptSessions)
       return db
@@ -39,7 +98,10 @@ export const layerFsImageStore = Layer.effect(ImageStore)(
     const spaceOf = (rows: readonly StoredRow[]) => ({
       images: rows.length,
       bytes: rows.reduce(
-        (sum, row) => sum + (statSync(storedFile(row), { throwIfNoEntry: false })?.size ?? 0),
+        (sum, row) =>
+          sum +
+          (statSync(storedFile(row), { throwIfNoEntry: false })?.size ?? 0) +
+          (statSync(thumbnailFile(row.session_id, row.id), { throwIfNoEntry: false })?.size ?? 0),
         0,
       ),
     })
@@ -56,19 +118,18 @@ export const layerFsImageStore = Layer.effect(ImageStore)(
 
     return {
       save: (sessionId, sentAt, images) =>
-        Effect.sync(() => {
-          if (images.length === 0) return
-          mkdirSync(sessionFolder(sessionId), { recursive: true })
-          const insert = db.prepare(
-            "INSERT INTO images (id, session_id, number, media_type, sent_at) VALUES (?, ?, ?, ?, ?)",
-          )
-          for (const { id, number, mediaType, base64 } of images) {
-            const file = join(sessionFolder(sessionId), imageFileName(id, mediaType))
-            if (relative(sessionFolder(sessionId), file).includes(sep))
-              throw new Error(`Image id ${JSON.stringify(id)} leaves the session's folder`)
-            writeFileSync(file, Buffer.from(base64, "base64"))
-            insert.run(id, sessionId, number, mediaType, sentAt)
-          }
+        Effect.gen(function* () {
+          yield* Effect.sync(() => saveFiles(sessionId, sentAt, images))
+          // Returns at once: the message is sent while its thumbnails are made.
+          for (const { id } of images)
+            yield* FiberSet.run(
+              thumbnails,
+              thumbnail(sessionId, id).pipe(
+                Effect.catchCause((cause) =>
+                  Effect.logWarning("could not make a thumbnail", cause),
+                ),
+              ),
+            )
         }),
       uncompressed: (sessionId) =>
         Effect.sync(() =>
@@ -94,10 +155,7 @@ export const layerFsImageStore = Layer.effect(ImageStore)(
           const original = join(sessionFolder(sessionId), imageFileName(imageId, mediaType))
           const bytes = readFileSync(original)
           const webp = await toWebpOffThread(bytes, mediaType)
-          const deleted = db
-            .prepare("SELECT 1 FROM images WHERE id = ? AND deleted_at IS NOT NULL")
-            .get(imageId)
-          if (deleted) return
+          if (isDeleted(imageId)) return
           const markCompressed = db.prepare(
             "UPDATE images SET compressed_media_type = ? WHERE id = ?",
           )
@@ -108,6 +166,7 @@ export const layerFsImageStore = Layer.effect(ImageStore)(
           markCompressed.run("image/webp", imageId)
           rmSync(original, { force: true })
         }),
+      thumbnail,
       space: (selection) => Effect.sync(() => spaceOf(selected(selection))),
       remove: (selection) =>
         Effect.gen(function* () {
@@ -119,6 +178,7 @@ export const layerFsImageStore = Layer.effect(ImageStore)(
             for (const row of rows) {
               markDeleted.run(now, row.id)
               rmSync(storedFile(row), { force: true })
+              rmSync(thumbnailFile(row.session_id, row.id), { force: true })
             }
             return { ...freed, imageIds: rows.map((row) => row.id) }
           })

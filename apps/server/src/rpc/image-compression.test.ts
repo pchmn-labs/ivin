@@ -4,47 +4,15 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { DatabaseSync } from "node:sqlite"
-import { crc32, deflateSync } from "node:zlib"
 import { expect, test } from "vitest"
 import { type Client, newDatabase, withServer as serve } from "./test-server.ts"
+import { photoLikePng } from "./test-png.ts"
 import { ImageCompression } from "../modules/tab/usecases/image-compression.ts"
 
 const turn: readonly HarnessOutput[] = [
   { type: "status", status: "running", raw: null },
   { type: "status", status: "idle", raw: null },
 ]
-
-const chunk = (type: string, data: Buffer) => {
-  const body = Buffer.concat([Buffer.from(type, "ascii"), data])
-  const length = Buffer.alloc(4)
-  length.writeUInt32BE(data.length)
-  const crc = Buffer.alloc(4)
-  crc.writeUInt32BE(crc32(body))
-  return Buffer.concat([length, body, crc])
-}
-
-// An RGB gradient with grain, which PNG stores at nearly its raw size.
-const photoLikePng = (width: number, height: number) => {
-  const header = Buffer.alloc(13)
-  header.writeUInt32BE(width, 0)
-  header.writeUInt32BE(height, 4)
-  header.set([8, 2, 0, 0, 0], 8)
-  const rows = Buffer.alloc((width * 3 + 1) * height)
-  let seed = 1
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      seed = (seed * 1103515245 + 12345) & 0x7fffffff
-      const at = y * (width * 3 + 1) + 1 + x * 3
-      rows.set([x & 0xff, y & 0xff, (x + y + (seed % 32)) & 0xff], at)
-    }
-  }
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk("IHDR", header),
-    chunk("IDAT", deflateSync(rows)),
-    chunk("IEND", Buffer.alloc(0)),
-  ])
-}
 
 const png = photoLikePng(256, 256)
 const screenshot: ImageData = {
@@ -114,7 +82,8 @@ test(
 
     expect(image).toMatchObject({ id: "i1", mediaType: "image/webp" })
     expect(listed[0]?.mediaType).toBe("image/webp")
-    expect(readdirSync(join(folder, sessionId))).toEqual(["i1.webp"])
+    expect(readdirSync(join(folder, sessionId))).toContain("i1.webp")
+    expect(existsSync(join(folder, sessionId, "i1.png"))).toBe(false)
     const stored = readFileSync(join(folder, sessionId, "i1.webp"))
     expect(stored.subarray(0, 4).toString("ascii")).toBe("RIFF")
     expect(stored.subarray(8, 12).toString("ascii")).toBe("WEBP")

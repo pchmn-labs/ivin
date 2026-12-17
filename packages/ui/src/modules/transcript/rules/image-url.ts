@@ -11,5 +11,9 @@ const EXTENSIONS: Record<ImageMediaType, string> = {
 export const storedImageUrl = (sessionId: string, image: Pick<ImageRef, "id" | "mediaType">) =>
   `ivin-image://${sessionId}/${image.id}.${EXTENSIONS[image.mediaType]}`
 
+// The desktop app serves a small file made from the image, or the image while it has none.
+export const storedThumbnailUrl = (sessionId: string, image: Pick<ImageRef, "id" | "mediaType">) =>
+  `${storedImageUrl(sessionId, image)}?thumbnail`
+
 export const imageDataUrl = ({ mediaType, base64 }: Pick<ImageData, "mediaType" | "base64">) =>
   `data:${mediaType};base64,${base64}`

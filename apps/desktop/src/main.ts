@@ -12,8 +12,9 @@ import {
   utilityProcess,
   type UtilityProcess,
 } from "electron"
+import { randomBytes } from "node:crypto"
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
-import { lstat, mkdir, stat, writeFile } from "node:fs/promises"
+import { access, lstat, mkdir, stat, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { delimiter, dirname, isAbsolute, join } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -68,7 +69,8 @@ import { openRefusal } from "./open-refusal.ts"
 import { isWebUrl, linkTarget } from "./link-target.ts"
 import { createWebPages, type WebPages } from "./web-pages.ts"
 import { maxLoadedPagesFrom } from "./web-page-sleep.ts"
-import { IMAGE_SCHEME, imageFile } from "./image-protocol.ts"
+import { IMAGE_SCHEME, imageRequest } from "./image-protocol.ts"
+import { FILE_SCHEME, signedFilePath } from "@ivin/contracts/file-url"
 import { PLUGIN_SCHEME, pluginFile } from "./plugin-protocol.ts"
 import { PLUGIN_BUNDLE_SCHEME, pluginBundleFile } from "./plugin-bundle-protocol.ts"
 import { mergeDisabledPlugins, pluginsToBlame, type PluginActivity } from "./plugin-blame.ts"
@@ -132,6 +134,11 @@ process.on("uncaughtException", (error) => {
   process.exit(1)
 })
 
+type ServerMessage =
+  | ({ readonly type: "database-failed" } & DatabaseFailure)
+  | { readonly type: "thumbnail-made"; readonly id: number; readonly made: boolean }
+  | { readonly type: "ready" }
+
 type ServerState =
   | { readonly kind: "running" }
   | { readonly kind: "restarting" }
@@ -142,6 +149,39 @@ type ServerState =
     }
 
 let server: UtilityProcess | null = null
+// The server signs the paths of the files the window may show with it (`file-url.ts`).
+const fileUrlKey = randomBytes(32).toString("hex")
+
+const THUMBNAIL_WAIT_MS = 10_000
+let nextThumbnailRequest = 0
+const thumbnailRequests = new Map<number, (made: boolean) => void>()
+
+// False when the server is not running, takes too long, or the image has no thumbnail.
+const askThumbnail = (sessionId: string, imageId: string) =>
+  new Promise<boolean>((resolve) => {
+    if (!server) return resolve(false)
+    const id = nextThumbnailRequest++
+    const timer = setTimeout(() => answer(false), THUMBNAIL_WAIT_MS)
+    const answer = (made: boolean) => {
+      clearTimeout(timer)
+      thumbnailRequests.delete(id)
+      resolve(made)
+    }
+    thumbnailRequests.set(id, answer)
+    server.postMessage({ type: "make-thumbnail", id, sessionId, imageId })
+  })
+
+const servedFile = async (file: string) => {
+  const response = await net.fetch(pathToFileURL(file).toString())
+  return new Response(response.body, {
+    status: response.status,
+    headers: {
+      "content-type": response.headers.get("content-type") ?? "",
+      "access-control-allow-origin": "*",
+      "x-content-type-options": "nosniff",
+    },
+  })
+}
 let serverState: ServerState = { kind: "running" }
 let databaseFailure: DatabaseFailure | null = null
 let startServer: (options?: { readonly manual: boolean }) => void = () => {}
@@ -152,6 +192,11 @@ protocol.registerSchemesAsPrivileged([
   {
     scheme: IMAGE_SCHEME,
     privileges: { standard: true, secure: true, corsEnabled: true, supportFetchAPI: true },
+  },
+  // Corsed, so the image's context menu can read its pixels to copy it.
+  {
+    scheme: FILE_SCHEME,
+    privileges: { standard: true, secure: true, corsEnabled: true },
   },
   { scheme: PLUGIN_SCHEME, privileges: { standard: true, secure: true } },
   // A module script is fetched with CORS, from the window's own origin.
@@ -577,16 +622,21 @@ void app.whenReady().then(() => {
   const imageFolder = join(app.getPath("userData"), "images")
   const fileFolder = join(app.getPath("userData"), "files")
   protocol.handle(IMAGE_SCHEME, async (request) => {
-    const file = imageFile(imageFolder, request.url)
-    if (!file) return new Response(null, { status: 404 })
-    const response = await net.fetch(pathToFileURL(file).toString())
-    return new Response(response.body, {
-      status: response.status,
-      headers: {
-        "content-type": response.headers.get("content-type") ?? "",
-        "access-control-allow-origin": "*",
-      },
-    })
+    const image = imageRequest(imageFolder, request.url)
+    if (!image) return new Response(null, { status: 404 })
+    const { thumbnail } = image
+    if (thumbnail === null) return servedFile(image.file)
+    const exists = await access(thumbnail).then(
+      () => true,
+      () => false,
+    )
+    // An image sent before thumbnails were made shows whole until the server makes one.
+    if (exists || (await askThumbnail(image.sessionId, image.imageId))) return servedFile(thumbnail)
+    return servedFile(image.file)
+  })
+  protocol.handle(FILE_SCHEME, (request) => {
+    const path = signedFilePath(fileUrlKey, request.url)
+    return path === null ? new Response(null, { status: 404 }) : servedFile(path)
   })
   protocol.handle(PLUGIN_SCHEME, async (request) => {
     const file = await pluginFile(pluginsFolder, request.url)
@@ -651,14 +701,19 @@ void app.whenReady().then(() => {
         IVIN_SOCKET: join(ivinHome, "run", "ivin.sock"),
         // Not NODE_COMPILE_CACHE, which every agent and shell the server starts would inherit.
         IVIN_COMPILE_CACHE: compileCache,
+        IVIN_FILE_URL_KEY: fileUrlKey,
         PATH: [cliFolder, process.env["PATH"]].filter(Boolean).join(delimiter),
       },
     })
     server = started
     let answered = false
-    started.on("message", (message: { type?: string } & Partial<DatabaseFailure>) => {
+    started.on("message", (message: ServerMessage) => {
+      if (message.type === "thumbnail-made") {
+        thumbnailRequests.get(message.id)?.(message.made)
+        return
+      }
       if (message.type === "database-failed") {
-        databaseFailure = { kind: message.kind!, detail: String(message.detail) }
+        databaseFailure = { kind: message.kind, detail: String(message.detail) }
         return
       }
       if (message.type !== "ready") return
