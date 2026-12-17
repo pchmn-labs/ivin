@@ -5,6 +5,7 @@ import type { AgentCommand, Harness, HarnessRunOptions } from "@ivin/contracts/s
 import type { HarnessOutput, ToolKind } from "@ivin/contracts/transcript"
 import { Cause, type Duration, Effect, Layer, Queue, Stream } from "effect"
 import { findOnPath } from "../../../shared/find-on-path.ts"
+import { folderCache } from "../../../shared/folder-cache.ts"
 import { readTail } from "../../../shared/read-tail.ts"
 import {
   HarnessError,
@@ -27,6 +28,7 @@ import { acpDecoder } from "../rules/decode-acp.ts"
 import { describeExit } from "../rules/describe-exit.ts"
 import { CANCELLED_OUTCOME, permissionOutcome } from "../rules/permission-answer.ts"
 import { promptBlocks } from "../rules/prompt-blocks.ts"
+import { replayLog } from "../rules/replay-log.ts"
 import type { AcpTaskExtension } from "../rules/task-extension.ts"
 import { acpToolActivity, toolKindOfAcp } from "../rules/tool-kind.ts"
 import { type AgentCommandLine, spawnAgent, stopAgent } from "./agent-process.ts"
@@ -136,22 +138,23 @@ export const layerAcp = (
           ),
     )
 
-    const commandsByFolders = new Map<string, readonly AgentCommand[]>()
-    const keyOf = (cwd: string, extraDirectories: readonly string[]) =>
-      [cwd, ...extraDirectories].join("\n")
+    const commandsByFolders = folderCache<readonly AgentCommand[], HarnessError>()
     const listCommands = (cwd: string, extraDirectories: readonly string[]) =>
       Effect.suspend(() => {
-        const listed = commandsByFolders.get(keyOf(cwd, extraDirectories))
+        const key = commandsByFolders.keyOf(cwd, extraDirectories)
+        const listed = commandsByFolders.get(key)
         if (listed) return Effect.succeed(listed)
-        return ask(cwd, extraDirectories).pipe(
-          Effect.map(({ commands }) => {
-            const key = keyOf(cwd, extraDirectories)
-            // A run that listed its commands meanwhile knows better; a session that listed none is asked again.
-            const live = commandsByFolders.get(key)
-            if (live) return live
-            if (commands !== null) commandsByFolders.set(key, commands)
-            return commands ?? []
-          }),
+        return commandsByFolders.once(
+          key,
+          ask(cwd, extraDirectories).pipe(
+            Effect.map(({ commands }) => {
+              // A run that listed its commands meanwhile knows better; a session that listed none is asked again.
+              const live = commandsByFolders.get(key)
+              if (live) return live
+              if (commands !== null) commandsByFolders.set(key, commands)
+              return commands ?? []
+            }),
+          ),
         )
       })
 
@@ -170,6 +173,7 @@ export const layerAcp = (
       skillsFolder: agent.skillsFolder,
       completeText: agent.completeText,
       listCommands,
+      forgetFolder: commandsByFolders.forgetFolder,
       readTaskOutput: (path) => Effect.promise(() => readTail(path).catch(() => "")),
       toolActivity: acpToolActivity(toolKind),
       toolKind,
@@ -251,7 +255,7 @@ export const layerAcp = (
           const permissions = new Map<string, { id: number | string; params: unknown }>()
           // session/load replays the conversation as updates, which the transcript already holds.
           let replaying = false
-          const replayed: unknown[] = []
+          const replayed = replayLog()
           // A new conversation that took over is stored only once the agent took the prompt carrying the history.
           let handoff: {
             readonly sessionId: string
@@ -282,7 +286,7 @@ export const layerAcp = (
           const rpc = rpcConnection(agentProcess.child.stdin, agentProcess.child.stdout, {
             onMessage: (side, message) => {
               if (replaying && side === "agent" && message.method === "session/update") {
-                replayed.push(field(message.params, "update"))
+                replayed.record(field(message.params, "update"))
                 return
               }
               if (side === "agent") handOver(message)
@@ -296,7 +300,8 @@ export const layerAcp = (
             },
             onNotification: (method, params) => {
               const commands = method === "session/update" ? commandsOfUpdate(params) : null
-              if (commands) commandsByFolders.set(keyOf(cwd, extraDirectories), commands)
+              if (commands)
+                commandsByFolders.set(commandsByFolders.keyOf(cwd, extraDirectories), commands)
             },
             onClosed: (cause) =>
               Queue.failCauseUnsafe(
@@ -333,11 +338,11 @@ export const layerAcp = (
             yield* call("initialize", initializeParams(agent.tasks?.clientMeta)),
           )
           const params = sessionParams(cwd, extraDirectories, capabilities)
-          const load = (sessionId: string, folder: string) =>
+          const load = (sessionId: string, folder: string, keep: boolean) =>
             Effect.acquireUseRelease(
               Effect.sync(() => {
                 replaying = true
-                replayed.length = 0
+                replayed.open(keep)
               }),
               () =>
                 call("session/load", {
@@ -368,8 +373,8 @@ export const layerAcp = (
               const from = capabilities.listSessions ? yield* folderOf(previousSessionId) : null
               const history =
                 from !== null && capabilities.loadSession && existsSync(from)
-                  ? yield* load(previousSessionId, from).pipe(
-                      Effect.map(() => historyText(replayed)),
+                  ? yield* load(previousSessionId, from, true).pipe(
+                      Effect.map(() => historyText(replayed.take())),
                     )
                   : ""
               const opened = yield* call("session/new", params)
@@ -387,7 +392,7 @@ export const layerAcp = (
               ? yield* (
                   capabilities.resume
                     ? call("session/resume", { ...params, sessionId: providerSessionId })
-                    : load(providerSessionId, cwd)
+                    : load(providerSessionId, cwd, false)
                 ).pipe(Effect.catchIf(refusedHere, () => startOver(providerSessionId)))
               : // An agent that cannot resume starts the conversation over.
                 yield* call("session/new", params)

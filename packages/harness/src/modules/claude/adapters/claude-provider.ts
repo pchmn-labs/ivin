@@ -35,6 +35,7 @@ import {
   decodeParsedLine,
   parseClaudeLine,
 } from "../rules/decode-claude-line.ts"
+import { folderCache } from "../../../shared/folder-cache.ts"
 import { askInitialize } from "./ask-initialize.ts"
 import { describeExit, type ProcessExit } from "../rules/describe-exit.ts"
 import { claudeConfigFolder } from "../rules/config-folder.ts"
@@ -154,31 +155,33 @@ const listedRunOptions = (timeout: Duration.Input) => {
 
 const listedCommands = (timeout: Duration.Input) => {
   let facts = initialFacts
-  const entriesByFolders = new Map<string, readonly CommandEntry[]>()
-  const keyOf = (cwd: string, extraDirectories: readonly string[]) =>
-    [cwd, ...extraDirectories].join("\n")
+  const entriesByFolders = folderCache<readonly CommandEntry[], HarnessError>()
   const list = (
     cwd: string,
     extraDirectories: readonly string[],
   ): Effect.Effect<readonly AgentCommand[], HarnessError> =>
     Effect.suspend(() => {
-      const key = keyOf(cwd, extraDirectories)
+      const key = entriesByFolders.keyOf(cwd, extraDirectories)
       const entries = entriesByFolders.get(key)
       if (entries) return Effect.succeed(agentCommands(entries, facts))
-      return askInitialize(cwd, commandEntriesFromInitialize, timeout, extraDirectories).pipe(
-        Effect.tap((listed) => Effect.sync(() => entriesByFolders.set(key, listed))),
-        Effect.map((listed) => agentCommands(listed, facts)),
-      )
+      return entriesByFolders
+        .once(
+          key,
+          askInitialize(cwd, commandEntriesFromInitialize, timeout, extraDirectories).pipe(
+            Effect.tap((listed) => Effect.sync(() => entriesByFolders.set(key, listed))),
+          ),
+        )
+        .pipe(Effect.map((listed) => agentCommands(listed, facts)))
     })
   const learnFromRun = (cwd: string, extraDirectories: readonly string[], line: unknown) => {
     const run = commandsOfRun(line)
     if (!run) return
     facts = run.facts
-    const key = keyOf(cwd, extraDirectories)
+    const key = entriesByFolders.keyOf(cwd, extraDirectories)
     const entries = entriesByFolders.get(key)
     if (entries && !runListsSameNames(entries, run)) entriesByFolders.delete(key)
   }
-  return { list, learnFromRun }
+  return { list, learnFromRun, forgetFolder: entriesByFolders.forgetFolder }
 }
 
 export const layerClaudeWith = (
@@ -198,6 +201,7 @@ export const layerClaudeWith = (
       skillsFolder: claudeSkillsFolder(process.env, homedir()),
       completeText: (prompt) => completeTextWithClaude(prompt, COMPLETE_TEXT_TIMEOUT),
       listCommands: commands.list,
+      forgetFolder: commands.forgetFolder,
       readTaskOutput: (path) => Effect.promise(() => readTail(path).catch(() => "")),
       toolActivity,
       toolKind,

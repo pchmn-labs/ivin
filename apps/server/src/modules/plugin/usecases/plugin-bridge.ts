@@ -98,6 +98,7 @@ export const layerPluginBridge = Layer.effect(PluginBridge)(
       publishLife: (event) =>
         Effect.suspend(() => {
           if (event.kind === "sessionDeleted") lastGiven.delete(event.sessionId)
+          else if (event.kind === "sessionArchived") lastGiven.delete(event.session.id)
           else lastGiven.set(event.session.id, event.session)
           return publish(event.kind, Effect.succeed(event))
         }),
