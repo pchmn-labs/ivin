@@ -94,6 +94,8 @@ function Viewer({ state, onStep }: { state: ImageViewerState; onStep: (id: strin
   stepRef.current = step
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      // The image's open context menu moves through its items with the arrows.
+      if (event.target instanceof Element && event.target.closest('[role="menu"]')) return
       if (event.key === "ArrowLeft") stepRef.current(-1)
       else if (event.key === "ArrowRight") stepRef.current(1)
       else return
