@@ -164,6 +164,7 @@
   display: flex;
   align-items: center;
   justify-content: safe flex-end;
+  text-align: end;
   gap: var(--iv-space-1);
   min-height: 24px;
 }
