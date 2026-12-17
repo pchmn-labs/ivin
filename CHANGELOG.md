@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.1.0-beta.5](https://github.com/pchmn-labs/ivin/compare/v0.1.0-beta.4...v0.1.0-beta.5) (2026-12-17)
+
+### Features
+
+* **onboarding:** check every agent, pick the default one, and choose Surfaces ([#756](https://github.com/pchmn-labs/ivin/issues/756)) ([0958337](https://github.com/pchmn-labs/ivin/commit/0958337728c94b67b144b1810b26be42fbd0c89c))
+* **session:** mark a session unseen when its turn ends off screen, with a green check and a Finished section in the working panel ([#749](https://github.com/pchmn-labs/ivin/issues/749)) ([474f018](https://github.com/pchmn-labs/ivin/commit/474f018ad1b871d98b4f54e1e53381e2a402650f)), closes [#744](https://github.com/pchmn-labs/ivin/issues/744)
+* **ui:** copy an image from the full-screen view or an image file's sub-view with a right click ([#758](https://github.com/pchmn-labs/ivin/issues/758)) ([f1634dc](https://github.com/pchmn-labs/ivin/commit/f1634dc6fe787abc065a33b175b97ff9acb78835))
+* **ui:** put the working folder line on the user's side of the transcript ([#746](https://github.com/pchmn-labs/ivin/issues/746)) ([d5f3262](https://github.com/pchmn-labs/ivin/commit/d5f326253e8e30e3252111cda89fce8290904fe4))
+
+### Bug Fixes
+
+* **changes:** show View all changes as a labelled button above both change lists ([#755](https://github.com/pchmn-labs/ivin/issues/755)) ([af57070](https://github.com/pchmn-labs/ivin/commit/af570705b2f053293117dde173d24d3c32deff30))
+* **server:** import jsonc-parser's ESM build in the plugin type check, so the packaged server starts ([#742](https://github.com/pchmn-labs/ivin/issues/742)) ([2970eb2](https://github.com/pchmn-labs/ivin/commit/2970eb2bb6310508c2449c12d7afba3767e8b978)), references [#732](https://github.com/pchmn-labs/ivin/issues/732)
+* **ui:** draw notifications in relief like the composer, and stop content showing through overlay edges ([#745](https://github.com/pchmn-labs/ivin/issues/745)) ([03b53ac](https://github.com/pchmn-labs/ivin/commit/03b53acc658b095102b09c546485ac739408d4b0))
+* **ui:** fill the window with the main area when the sidebar is closed ([#757](https://github.com/pchmn-labs/ivin/issues/757)) ([63f5d59](https://github.com/pchmn-labs/ivin/commit/63f5d5930d1ec6e2ca7cd81ae0b15af4cbf8346f))
+* **ui:** give the file tree's scrolling list an opaque background so no block of it shows in another shade on macOS ([#751](https://github.com/pchmn-labs/ivin/issues/751)) ([8e96479](https://github.com/pchmn-labs/ivin/commit/8e964796871a64d8715ec269176e83c8904dc65b))
+* **ui:** highlight a JSON file's lines in text search results instead of crashing the Files panel ([#759](https://github.com/pchmn-labs/ivin/issues/759)) ([42fce14](https://github.com/pchmn-labs/ivin/commit/42fce145b7cf3b1d69cf8913d0c1eef13cbbe9e3)), references [#634](https://github.com/pchmn-labs/ivin/issues/634)
+* **working:** start a Working panel row's second line with the harness, followed by what the agent does ([#747](https://github.com/pchmn-labs/ivin/issues/747)) ([6898fd0](https://github.com/pchmn-labs/ivin/commit/6898fd0c672ec037e724b1de2ebbc9555cab37db))
+
+### Performance Improvements
+
+* **ui:** draw an All changes file's diff only once it nears the view ([#754](https://github.com/pchmn-labs/ivin/issues/754)) ([774165a](https://github.com/pchmn-labs/ivin/commit/774165ab17d4b770b0eea95786eb28f221d9cac3))
+
 ## [0.1.0-beta.4](https://github.com/pchmn-labs/ivin/compare/v0.1.0-beta.3...v0.1.0-beta.4) (2026-12-16)
 
 ### Features
