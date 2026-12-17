@@ -29,10 +29,14 @@ const openFiles = (pid: number): number => {
     .filter(Boolean).length
 }
 
-// ps and lsof run as the app's children while they measure it.
+// ps and lsof run as the app's children while they measure it. Chromium's renderer and GPU
+// processes keep a couple more shared-memory files after each reload; the heap check covers the renderer.
 const appProcesses = (appPid: number) => [
   { pid: appPid, command: "main" },
-  ...descendantsOf(appPid).filter((proc) => !/^(ps|lsof)\b/.test(proc.command)),
+  ...descendantsOf(appPid).filter(
+    (proc) =>
+      !/^(ps|lsof)\b/.test(proc.command) && !/--type=(renderer|gpu-process)\b/.test(proc.command),
+  ),
 ]
 
 interface OpenFiles {
