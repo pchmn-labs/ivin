@@ -1,13 +1,8 @@
 import { useState } from "react"
 import { ActionSheet } from "../core/components/action-sheet/action-sheet.tsx"
 import { Button, IconButton } from "../core/components/button/button.tsx"
-import { Dialog } from "../core/components/dialog/dialog.tsx"
 import { ErrorMessage } from "../core/components/error-message/error-message.tsx"
-import { Icon } from "../core/components/icon/icon.tsx"
-import { ListRow } from "../core/components/list-row/list-row.tsx"
-import { ListSection } from "../core/components/list-section/list-section.tsx"
 import { type CoreMenuItem, Menu } from "../core/components/menu/menu.tsx"
-import { QuickPick } from "../core/components/quick-pick/quick-pick.tsx"
 import { Text } from "../core/components/text/text.tsx"
 import { type MiniApp, type Model, SESSIONS, isBusy, isUp, stateLine } from "./model.ts"
 import {
@@ -19,7 +14,6 @@ import {
   TrustBody,
   displayWords,
   editWords,
-  scopeWords,
 } from "./parts.tsx"
 import type { Ctx, Variant } from "./stage.tsx"
 
@@ -83,143 +77,57 @@ function sessionItems(model: Model, app: MiniApp): ReadonlyArray<CoreMenuItem> {
   ]
 }
 
-function EditPick({
-  app,
-  model,
-  open,
-  onOpenChange,
-}: {
-  app: MiniApp
-  model: Model
-  open: boolean
-  onOpenChange: (open: boolean) => void
-}) {
-  const [query, setQuery] = useState("")
-  return (
-    <QuickPick
-      open={open}
-      onOpenChange={onOpenChange}
-      label={`Run ${app.name} in edit mode`}
-      placeholder={`Run “${app.name}” in edit mode from a session's folder…`}
-      query={query}
-      onQueryChange={setQuery}
-      items={SESSIONS.filter((s) => s.title.toLowerCase().includes(query.toLowerCase())).map((s) => ({
-        id: s.id,
-        label: s.title,
-        detail: s.folder,
-        leading: <span className="proto-dot" data-state={s.status === "working" ? "busy" : s.status === "waiting" ? "untrusted" : "stopped"} />,
-      }))}
-      onPick={(id) => {
-        onOpenChange(false)
-        model.stop(app.id)
-        setTimeout(() => model.start(app.id, id), 120)
-      }}
-    />
-  )
-}
 
-/* ---------- Ledger: one list, a detail pane beside it ---------- */
-
-function LedgerList(ctx: Ctx) {
+function appMenu(ctx: Ctx, app: MiniApp, showOutput: () => void): ReadonlyArray<CoreMenuItem> {
   const { model } = ctx
-  const [chosen, setChosen] = useState("deploys")
-  const [picking, setPicking] = useState(false)
-  const app = model.get(chosen)
-  const groups = [
-    { label: "This project", apps: model.apps.filter((a) => a.scope === "project") },
-    { label: "Yours", apps: model.apps.filter((a) => a.scope === "user") },
+  const trusted = app.state !== "untrusted"
+  return [
+    { label: "Open", onSelect: () => ctx.openApp(app.id) },
+    { label: "Open in its own window", onSelect: () => ctx.openApp(app.id), disabled: !trusted },
+    "separator",
+    isUp(app)
+      ? { label: "Stop", onSelect: () => model.stop(app.id) }
+      : { label: "Start", onSelect: () => model.start(app.id), disabled: !trusted },
+    { label: "Restart", onSelect: () => model.restart(app.id), disabled: !isUp(app) && app.state !== "failed" },
+    { label: "Show output", onSelect: showOutput },
+    ...(app.scope === "project" && trusted ? ["separator" as const, ...sessionItems(model, app)] : []),
   ]
+}
+
+function groupsOf(model: Model) {
+  return [
+    { label: "This project", apps: model.apps.filter((a) => a.scope === "project") },
+    { label: "Yours · ~/.ivin/apps", apps: model.apps.filter((a) => a.scope === "user") },
+  ]
+}
+
+function OutputPanel({ app, onClose, onRestart }: { app: MiniApp; onClose: () => void; onRestart: () => void }) {
   return (
-    <div className="proto-ledger">
-      <div className="proto-ledger__list">
-        {groups.map((group) => (
-          <ListSection key={group.label} label={group.label} count={group.apps.length}>
-            {group.apps.map((each) => (
-              <ListRow
-                key={each.id}
-                leading={<AppIcon app={each} />}
-                title={each.name}
-                subtitle={
-                  <span className="proto-inline" data-tone={each.state}>
-                    <StateDot app={each} />
-                    {stateLine(each)}
-                  </span>
-                }
-                meta={<Text size="xs" tone="faint">{displayWords(each)}</Text>}
-                selected={each.id === chosen}
-                attention={each.state === "untrusted"}
-                onSelect={() => setChosen(each.id)}
-              />
-            ))}
-          </ListSection>
-        ))}
-      </div>
-      <section className="proto-ledger__detail" aria-label={app.name}>
-        <header className="proto-detail-head">
-          <AppIcon app={app} size={32} />
-          <div className="proto-grow">
-            <Text size="lg" weight="semibold">
-              {app.name}
-            </Text>
-            <Text size="sm" tone="muted">
-              {app.description}
-            </Text>
-            <Text size="xs" tone="faint" mono>
-              {scopeWords(app)}/{app.id} · {displayWords(app)}
-            </Text>
-          </div>
-        </header>
-        {app.state === "untrusted" ? (
-          <TrustSheet app={app} ctx={ctx} />
-        ) : (
-          <>
-            <div className="proto-actions">
-              <Button variant="primary" icon="arrow-right" onClick={() => ctx.openApp(app.id)}>
-                Open
-              </Button>
-              {isUp(app) ? (
-                <Button variant="secondary" icon="stop" onClick={() => model.stop(app.id)}>
-                  Stop
-                </Button>
-              ) : (
-                <Button variant="secondary" onClick={() => model.start(app.id)}>
-                  Start
-                </Button>
-              )}
-              <Button variant="secondary" icon="restart" disabled={!isUp(app) && app.state !== "failed"} onClick={() => model.restart(app.id)}>
-                Restart
-              </Button>
-              {app.scope === "project" && (
-                <Button variant="ghost" icon="pencil" onClick={() => setPicking(true)}>
-                  Edit mode…
-                </Button>
-              )}
-            </div>
-            <div className="proto-inline proto-state-line" data-tone={app.state}>
-              <StateDot app={app} />
-              <Text size="sm">{stateLine(app)}</Text>
-              {editWords(app) && (
-                <Text size="sm" tone="muted">
-                  · {editWords(app)}
-                </Text>
-              )}
-            </div>
-            {app.state === "failed" && (
-              <ErrorMessage message={lastError(app)} onRetry={() => model.restart(app.id)} />
-            )}
-            <Text size="xs" tone="faint" weight="medium">
-              Output
-            </Text>
-            <Output app={app} grow />
-          </>
+    <section className="proto-output-panel" aria-label={`${app.name} output`}>
+      <header>
+        <AppIcon app={app} size={16} />
+        <Text size="sm" weight="medium">
+          {app.name}
+        </Text>
+        <span className="proto-inline" data-tone={app.state}>
+          <StateDot app={app} />
+          <Text size="xs" tone={app.state === "failed" ? "danger" : "muted"}>
+            {stateLine(app)}
+          </Text>
+        </span>
+        <span className="proto-grow" />
+        {(isUp(app) || app.state === "failed") && (
+          <IconButton icon="restart" label="Restart" size="sm" onClick={onRestart} />
         )}
-      </section>
-      <EditPick app={app} model={model} open={picking} onOpenChange={setPicking} />
-    </div>
+        <IconButton icon="x" label="Close output" size="sm" onClick={onClose} />
+      </header>
+      <Output app={app} grow />
+    </section>
   )
 }
 
-function LedgerApp({ app, ...ctx }: Ctx & { app: MiniApp }) {
+// The mini-app's tab, shared by the three takes: the question and the failure show where the page would.
+function AppTab({ app, ...ctx }: Ctx & { app: MiniApp }) {
   if (app.state === "untrusted")
     return (
       <div className="proto-center">
@@ -231,17 +139,18 @@ function LedgerApp({ app, ...ctx }: Ctx & { app: MiniApp }) {
   if (isBusy(app)) return <Starting app={app} />
   if (app.state === "failed")
     return (
-      <div className="proto-center">
-        <div className="proto-center__sheet proto-stack">
-          <ErrorMessage message={`${app.name} failed after ${app.restarts} restarts.`} onRetry={() => ctx.model.restart(app.id)} />
-          <Output app={app} />
-        </div>
+      <div className="proto-failed">
+        <ErrorMessage
+          message={`It exited ${app.restarts} times in a row, so ivin stopped restarting it.`}
+          onRetry={() => ctx.model.restart(app.id)}
+        />
+        <Output app={app} grow />
       </div>
     )
   if (app.state === "stopped")
     return (
       <div className="proto-center">
-        <Button variant="primary" icon="send" onClick={() => ctx.model.start(app.id)}>
+        <Button variant="primary" onClick={() => ctx.model.start(app.id)}>
           Start {app.name}
         </Button>
       </div>
@@ -249,269 +158,255 @@ function LedgerApp({ app, ...ctx }: Ctx & { app: MiniApp }) {
   return <FakePage app={app} />
 }
 
-/* ---------- Launcher: a grid of cards, questions in dialogs ---------- */
+function useOutput(ctx: Ctx) {
+  const [shown, setShown] = useState<string | null>(null)
+  const panel = shown === null ? null : (
+    <OutputPanel
+      app={ctx.model.get(shown)}
+      onClose={() => setShown(null)}
+      onRestart={() => ctx.model.restart(shown)}
+    />
+  )
+  return { show: setShown, panel }
+}
 
-function LauncherList(ctx: Ctx) {
-  const { model } = ctx
-  const [outputOf, setOutputOf] = useState<string | null>(null)
-  const shown = outputOf === null ? null : model.get(outputOf)
-  const groups = [
-    { label: "This project", apps: model.apps.filter((a) => a.scope === "project") },
-    { label: "Yours · ~/.ivin/apps", apps: model.apps.filter((a) => a.scope === "user") },
-  ]
+function Status({ app }: { app: MiniApp }) {
   return (
-    <div className="proto-launcher">
-      {groups.map((group) => (
-        <section key={group.label}>
-          <Text as="p" size="xs" tone="faint" weight="medium">
-            {group.label}
-          </Text>
-          <div className="proto-grid">
-            {group.apps.map((app) => (
-              <article key={app.id} className="proto-tile" data-state={app.state}>
-                <button type="button" className="proto-tile__open" onClick={() => ctx.openApp(app.id)}>
-                  <AppIcon app={app} size={32} />
-                  <Text weight="semibold">{app.name}</Text>
-                  <Text size="sm" tone="muted" lines={2}>
-                    {app.description}
-                  </Text>
-                </button>
-                <footer className="proto-tile__foot">
-                  <span className="proto-inline" data-tone={app.state}>
-                    <StateDot app={app} />
-                    <Text size="xs" tone={app.state === "failed" ? "danger" : "muted"}>
-                      {app.editFrom ? "Edit mode" : stateLine(app)}
+    <span className="proto-inline" data-tone={app.state}>
+      <StateDot app={app} />
+      <Text
+        size="xs"
+        tone={app.state === "failed" ? "danger" : app.state === "untrusted" ? "attention" : "muted"}
+      >
+        {app.editFrom ? (editWords(app) ?? "") : stateLine(app)}
+      </Text>
+    </span>
+  )
+}
+
+/* ---------- Cards: the launcher's grid, its questions and failures in the tab ---------- */
+
+function CardsList(ctx: Ctx) {
+  const output = useOutput(ctx)
+  return (
+    <div className="proto-with-panel">
+      <div className="proto-launcher">
+        {groupsOf(ctx.model).map((group) => (
+          <section key={group.label}>
+            <Text as="p" size="xs" tone="faint" weight="medium">
+              {group.label}
+            </Text>
+            <div className="proto-grid">
+              {group.apps.map((app) => (
+                <article key={app.id} className="proto-tile" data-state={app.state}>
+                  <button type="button" className="proto-tile__open" onClick={() => ctx.openApp(app.id)}>
+                    <AppIcon app={app} size={32} />
+                    <Text weight="semibold">{app.name}</Text>
+                    <Text size="sm" tone="muted" lines={2}>
+                      {app.description}
                     </Text>
+                  </button>
+                  <footer className="proto-tile__foot">
+                    <Status app={app} />
+                    {app.state === "failed" ? (
+                      <Button size="sm" variant="ghost" onClick={() => output.show(app.id)}>
+                        Output
+                      </Button>
+                    ) : (
+                      <Text size="xs" tone="faint">
+                        {displayWords(app)}
+                      </Text>
+                    )}
+                  </footer>
+                  <span className="proto-tile__menu">
+                    <Menu
+                      align="end"
+                      trigger={<IconButton icon="ellipsis" label={`${app.name} actions`} size="sm" />}
+                      items={appMenu(ctx, app, () => output.show(app.id))}
+                    />
                   </span>
-                  {app.state === "failed" ? (
-                    <Button size="sm" variant="ghost" onClick={() => setOutputOf(app.id)}>
-                      Output
-                    </Button>
-                  ) : (
-                    <Text size="xs" tone="faint">
-                      {displayWords(app)}
-                    </Text>
-                  )}
-                </footer>
-                <span className="proto-tile__menu">
-                  <Menu
-                    align="end"
-                    trigger={<IconButton icon="ellipsis" label={`${app.name} actions`} size="sm" />}
-                    items={[
-                      { label: "Open", onSelect: () => ctx.openApp(app.id) },
-                      { label: "Open in its own window", onSelect: () => ctx.openApp(app.id), disabled: app.state === "untrusted" },
-                      "separator",
-                      isUp(app)
-                        ? { label: "Stop", onSelect: () => model.stop(app.id) }
-                        : { label: "Start", onSelect: () => model.start(app.id), disabled: app.state === "untrusted" },
-                      { label: "Restart", onSelect: () => model.restart(app.id), disabled: !isUp(app) && app.state !== "failed" },
-                      { label: "Show output", onSelect: () => setOutputOf(app.id) },
-                      ...(app.scope === "project" && app.state !== "untrusted"
-                        ? ["separator" as const, ...sessionItems(model, app)]
-                        : []),
-                    ]}
-                  />
-                </span>
-              </article>
-            ))}
-          </div>
-        </section>
-      ))}
-      {shown && (
-        <Dialog
-          open
-          onOpenChange={(open) => !open && setOutputOf(null)}
-          title={`${shown.name} output`}
-          description={stateLine(shown)}
-          actions={
-            <>
-              <Button variant="ghost" onClick={() => setOutputOf(null)}>
-                Close
-              </Button>
-              <Button variant="primary" icon="restart" onClick={() => model.restart(shown.id)}>
-                Restart
-              </Button>
-            </>
-          }
-        >
-          <Output app={shown} />
-        </Dialog>
-      )}
+                </article>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+      {output.panel}
     </div>
   )
 }
 
-function LauncherTrust({ app, onDone, ...ctx }: Ctx & { app: MiniApp; onDone: () => void }) {
-  const trust = () => {
-    ctx.model.trust(app.id)
-    onDone()
-    ctx.openApp(app.id)
-  }
+/* ---------- Shelf: big icons, the state as a badge on each ---------- */
+
+function ShelfList(ctx: Ctx) {
+  const output = useOutput(ctx)
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => !open && onDone()}
-      title={app.changed ? `“${app.name}” changed in this project` : `Run “${app.name}” from this project?`}
-      actions={
-        <>
-          <Button variant="ghost" onClick={onDone}>
-            Not now
-          </Button>
-          <Button variant="secondary" onClick={trust}>
-            Trust this version
-          </Button>
-          <Button variant="primary" onClick={trust}>
-            Trust all changes
-          </Button>
-        </>
-      }
-    >
-      <TrustBody app={app} />
-      <Text as="p" size="xs" tone="faint">
-        {FULL_TRUST_HINT}
-      </Text>
-    </Dialog>
+    <div className="proto-with-panel">
+      <div className="proto-shelf">
+        {groupsOf(ctx.model).map((group) => (
+          <section key={group.label}>
+            <Text as="p" size="xs" tone="faint" weight="medium">
+              {group.label}
+            </Text>
+            <div className="proto-shelf__row">
+              {group.apps.map((app) => (
+                <div key={app.id} className="proto-shelf__item" data-state={app.state}>
+                  <button
+                    type="button"
+                    className="proto-shelf__open"
+                    title={app.description}
+                    onClick={() => ctx.openApp(app.id)}
+                  >
+                    <span className="proto-shelf__icon">
+                      <AppIcon app={app} size={56} />
+                      <span className="proto-shelf__badge">
+                        <StateDot app={app} />
+                      </span>
+                    </span>
+                    <Text size="sm" weight="medium" truncate>
+                      {app.name}
+                    </Text>
+                    <Text
+                      size="xs"
+                      tone={app.state === "failed" ? "danger" : app.state === "untrusted" ? "attention" : "faint"}
+                      truncate
+                    >
+                      {app.editFrom
+                        ? "Edit mode"
+                        : app.state === "running"
+                          ? `:${app.port}`
+                          : app.state === "failed"
+                            ? "Failed"
+                            : app.state === "untrusted"
+                              ? "Needs trust"
+                              : stateLine(app)}
+                    </Text>
+                  </button>
+                  <span className="proto-shelf__menu">
+                    <Menu
+                      align="end"
+                      trigger={<IconButton icon="ellipsis" label={`${app.name} actions`} size="sm" />}
+                      items={appMenu(ctx, app, () => output.show(app.id))}
+                    />
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+      {output.panel}
+    </div>
   )
 }
 
-function LauncherApp({ app, ...ctx }: Ctx & { app: MiniApp }) {
+/* ---------- Preview: each card shows what the mini-app shows ---------- */
+
+function PreviewBody({ app, ctx }: { app: MiniApp; ctx: Ctx }) {
+  if (app.state === "running")
+    return (
+      <button type="button" className="proto-thumb" aria-label={`Open ${app.name}`} onClick={() => ctx.openApp(app.id)}>
+        <span className="proto-thumb__page" aria-hidden="true">
+          <FakePage app={app} />
+        </span>
+      </button>
+    )
   if (isBusy(app)) return <Starting app={app} />
   if (app.state === "failed")
     return (
-      <div className="proto-center">
-        <div className="proto-center__sheet proto-stack">
-          <ErrorMessage message={`${app.name} failed after ${app.restarts} restarts: ${lastError(app)}`} onRetry={() => ctx.model.restart(app.id)} />
+      <div className="proto-preview-failed">
+        <div className="proto-tail">
+          {app.output.filter((line) => !/^\s/.test(line)).slice(-3).map((line, index) => (
+            <div key={index} data-error={/Error|exited/.test(line) || undefined}>
+              {line}
+            </div>
+          ))}
         </div>
-      </div>
-    )
-  if (app.state !== "running")
-    return (
-      <div className="proto-center">
-        <Button variant="primary" icon="send" onClick={() => ctx.model.start(app.id)}>
-          Start {app.name}
+        <Button size="sm" variant="secondary" icon="restart" onClick={() => ctx.model.restart(app.id)}>
+          Restart
         </Button>
       </div>
     )
-  return <FakePage app={app} />
-}
-
-/* ---------- In place: the mini-app's tab carries its controls and its output ---------- */
-
-function InPlaceList(ctx: Ctx) {
-  const groups = [
-    { label: "This project", apps: ctx.model.apps.filter((a) => a.scope === "project") },
-    { label: "Yours", apps: ctx.model.apps.filter((a) => a.scope === "user") },
-  ]
+  if (app.state === "untrusted") {
+    const trust = () => {
+      ctx.model.trust(app.id)
+      ctx.openApp(app.id)
+    }
+    return (
+      <div className="proto-preview-trust">
+        <Text size="sm" weight="medium" tone="attention">
+          {app.changed ? "Changed since you trusted it" : "Not trusted yet"}
+        </Text>
+        <Text size="xs" tone="muted">
+          May ask ivin to {app.permissions.join(", ") || "nothing"}. Its process reads
+          your files and the network like any program.
+        </Text>
+        <span className="proto-actions">
+          <Button size="sm" variant="ghost" onClick={() => ctx.openApp(app.id)}>
+            Review
+          </Button>
+          <Button size="sm" variant="secondary" onClick={trust}>
+            Trust this version
+          </Button>
+        </span>
+      </div>
+    )
+  }
   return (
-    <div className="proto-plain-list">
-      {groups.map((group) => (
-        <ListSection key={group.label} label={group.label} count={group.apps.length}>
-          {group.apps.map((app) => (
-            <ListRow
-              key={app.id}
-              leading={<AppIcon app={app} />}
-              title={app.name}
-              subtitle={app.description}
-              meta={
-                <span className="proto-inline" data-tone={app.state}>
-                  <StateDot app={app} />
-                  <Text size="xs" tone={app.state === "failed" ? "danger" : "muted"}>
-                    {stateLine(app)}
-                  </Text>
-                </span>
-              }
-              attention={app.state === "untrusted"}
-              onSelect={() => ctx.openApp(app.id)}
-            />
-          ))}
-        </ListSection>
-      ))}
+    <div className="proto-preview-stopped">
+      <Text size="sm" tone="faint">
+        {app.display === "window" ? "Opens in its own window" : "Stopped"}
+      </Text>
+      <Button size="sm" variant="secondary" onClick={() => ctx.openApp(app.id)}>
+        Open
+      </Button>
     </div>
   )
 }
 
-function InPlaceApp({ app, ...ctx }: Ctx & { app: MiniApp }) {
-  const { model } = ctx
-  const [output, setOutput] = useState(false)
-  const failed = app.state === "failed"
+function PreviewList(ctx: Ctx) {
+  const output = useOutput(ctx)
   return (
-    <div className="proto-inplace">
-      <div className="proto-toolbar">
-        <span className="proto-inline" data-tone={app.state}>
-          <StateDot app={app} />
-          <Text size="sm">{stateLine(app)}</Text>
-        </span>
-        {app.editFrom !== null && (
-          <span className="proto-chip">
-            <Icon name="pencil" size={12} />
-            {SESSIONS.find((s) => s.id === app.editFrom)!.folder}
-          </span>
-        )}
-        <span className="proto-grow" />
-        {app.state !== "untrusted" && (
-          <>
-            {isUp(app) ? (
-              <IconButton icon="stop" label="Stop" size="sm" onClick={() => model.stop(app.id)} />
-            ) : (
-              <IconButton icon="send" label="Start" size="sm" onClick={() => model.start(app.id)} />
-            )}
-            <IconButton icon="restart" label="Restart" size="sm" onClick={() => model.restart(app.id)} />
-            {!failed && (
-              <IconButton
-                icon="panel-bottom"
-                label="Output"
-                size="sm"
-                aria-pressed={output}
-                onClick={() => setOutput(!output)}
-              />
-            )}
-            <Menu
-              align="end"
-              trigger={<IconButton icon="ellipsis" label="More" size="sm" />}
-              items={[
-                { label: "Open in its own window", onSelect: () => {} },
-                ...(app.scope === "project" ? ["separator" as const, ...sessionItems(model, app)] : []),
-              ]}
-            />
-          </>
-        )}
-      </div>
-      <div className="proto-inplace__body">
-        {app.state === "untrusted" && (
-          <>
-            <div className="proto-ghost-page" aria-hidden="true" />
-            <div className="proto-docked">
-              <TrustSheet app={app} ctx={ctx} />
-            </div>
-          </>
-        )}
-        {isBusy(app) && <Starting app={app} />}
-        {app.state === "running" && <FakePage app={app} />}
-        {app.state === "stopped" && (
-          <div className="proto-center">
-            <Text size="sm" tone="muted">
-              Stopped. Start it from the bar above.
+    <div className="proto-with-panel">
+      <div className="proto-launcher">
+        {groupsOf(ctx.model).map((group) => (
+          <section key={group.label}>
+            <Text as="p" size="xs" tone="faint" weight="medium">
+              {group.label}
             </Text>
-          </div>
-        )}
-        {failed && (
-          <div className="proto-failed">
-            <ErrorMessage message={`It exited ${app.restarts} times in a row, so ivin stopped restarting it.`} onRetry={() => model.restart(app.id)} />
-            <Output app={app} grow />
-          </div>
-        )}
+            <div className="proto-grid proto-grid--wide">
+              {group.apps.map((app) => (
+                <article key={app.id} className="proto-tile proto-preview" data-state={app.state}>
+                  <div className="proto-preview__body">
+                    <PreviewBody app={app} ctx={ctx} />
+                  </div>
+                  <footer className="proto-preview__foot">
+                    <AppIcon app={app} size={20} />
+                    <span className="proto-preview__name">
+                      <Text size="sm" weight="semibold" truncate>
+                        {app.name}
+                      </Text>
+                      <Status app={app} />
+                    </span>
+                    <Menu
+                      align="end"
+                      trigger={<IconButton icon="ellipsis" label={`${app.name} actions`} size="sm" />}
+                      items={appMenu(ctx, app, () => output.show(app.id))}
+                    />
+                  </footer>
+                </article>
+              ))}
+            </div>
+          </section>
+        ))}
       </div>
-      {output && !failed && app.state !== "untrusted" && (
-        <div className="proto-drawer">
-          <Output app={app} grow />
-        </div>
-      )}
+      {output.panel}
     </div>
   )
 }
 
 export const VARIANTS: ReadonlyArray<Variant> = [
-  { name: "Ledger", ListPage: LedgerList, AppPage: LedgerApp },
-  { name: "Launcher", ListPage: LauncherList, AppPage: LauncherApp, TrustDialog: LauncherTrust },
-  { name: "In place", ListPage: InPlaceList, AppPage: InPlaceApp },
+  { name: "Cards", ListPage: CardsList, AppPage: AppTab },
+  { name: "Shelf", ListPage: ShelfList, AppPage: AppTab },
+  { name: "Preview", ListPage: PreviewList, AppPage: AppTab },
 ]

@@ -69,7 +69,6 @@ function Prototype() {
         ref={picker}
         className="proto-picker"
         aria-label="Prototype variants"
-        {...(VARIANTS[current]!.name === "In place" && { "data-position": "top" })}
         {...(ready && { "data-ready": "" })}
       >
         <span ref={highlight} className="proto-picker-highlight" aria-hidden="true" />
