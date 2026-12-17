@@ -49,6 +49,7 @@ import {
 import { layerDatabase } from "./shared/adapters/database.ts"
 import { WorkingFolderRoot } from "./modules/project/usecases/working-folder-root.ts"
 import { ImageFolder } from "./modules/transcript/usecases/image-folder.ts"
+import { ImageStore } from "./modules/transcript/usecases/image-store.ts"
 import { FileFolder } from "./modules/transcript/usecases/file-folder.ts"
 
 interface MainPort {
@@ -193,12 +194,25 @@ const adoptLoginShellPath = Effect.gen(function* () {
 
 // Ports main posts before the database is ready wait here.
 let serve: ((port: MainPort) => void) | undefined
+let makeThumbnail: ((sessionId: string, imageId: string) => Promise<boolean>) | undefined
 const waiting: MainPort[] = []
 const launched = new Set<Fiber.Fiber<unknown, unknown>>()
+
+// The desktop app asks for the thumbnail of an image sent before thumbnails were made.
+const isThumbnailRequest = (
+  data: unknown,
+): data is { type: "make-thumbnail"; id: number; sessionId: string; imageId: string } =>
+  (data as { type?: unknown } | null)?.type === "make-thumbnail"
 
 // Each port main hands over is one client; a window reload brings a new one.
 parentPort.on("message", ({ data, ports: [port] }) => {
   if ((data as { type?: unknown } | null)?.type === "shutdown") return shutdown()
+  if (isThumbnailRequest(data)) {
+    const { id, sessionId, imageId } = data
+    const made = makeThumbnail ? makeThumbnail(sessionId, imageId) : Promise.resolve(false)
+    void made.then((done) => parentPort.postMessage({ type: "thumbnail-made", id, made: done }))
+    return
+  }
   if (!port) return
   if (serve) serve(port)
   else waiting.push(port)
@@ -280,6 +294,15 @@ const startup = Effect.gen(function* () {
     port.start()
   }
   waiting.splice(0).forEach(serve)
+  makeThumbnail = (sessionId, imageId) =>
+    Effect.runPromise(
+      Effect.flatMap(ImageStore, (store) => store.thumbnail(sessionId, imageId)).pipe(
+        Effect.catchCause((cause) =>
+          Effect.as(Effect.logWarning("could not make a thumbnail", cause), false),
+        ),
+        Effect.provide(context),
+      ),
+    )
   // Main restarts a server that stops, and waits for this before it says the window may connect.
   parentPort.postMessage({ type: "ready" })
   // Fetching origin for every project is slow, so it starts once the window has had time to show.

@@ -23,7 +23,7 @@ import { ListSetting } from "./list-setting.tsx"
 import { ImagesSection } from "./images-section.tsx"
 import { SettingsFileProblem } from "./settings-file-problem.tsx"
 import { UpdatesPanel } from "../../update/ui/updates-panel.tsx"
-import { AgentsSection } from "../../session/ui/agents-section.tsx"
+import { AgentsSection, isAgentRowPath } from "../../session/ui/agents-section.tsx"
 import "./settings-page.css"
 
 function DraftField<Value extends number | string>({
@@ -95,7 +95,15 @@ const numberOf = (draft: string): number | null => {
   return trimmed !== "" && Number.isFinite(Number(trimmed)) ? Number(trimmed) : null
 }
 
-function SettingRow({ setting, disabled }: { setting: PageSetting; disabled: boolean }) {
+function SettingRow({
+  setting,
+  disabled,
+  nested,
+}: {
+  setting: PageSetting
+  disabled: boolean
+  nested?: boolean
+}) {
   const shown = useAtomValue(shownSettingOf(setting.path))
   const save = useAtomSet(setSettingOf(setting.path))
   const writing = useAtomValue(setSettingOf(setting.path)).waiting
@@ -115,6 +123,7 @@ function SettingRow({ setting, disabled }: { setting: PageSetting; disabled: boo
               : "switch"
   return (
     <SettingRowLayout
+      nested={nested}
       title={setting.label}
       description={setting.description}
       descriptionId={descriptionId}
@@ -228,13 +237,24 @@ export function SettingsPage() {
         : section.pluginIds.includes(c.pluginId)),
   )
   const ownsPage = section.pluginId !== undefined && sectionContributions.length > 0
-  // The Agents section draws its settings as one row per agent, set from a run options menu.
   const settingRows =
     section.key === "harnesses"
       ? null
       : section.settings.map((setting) => (
           <SettingRow key={setting.path} setting={setting} disabled={problem !== null || !loaded} />
         ))
+  // The Agents section draws its run options as one row per agent, and an agent's other settings under its row.
+  const agentSettings = (harness: string) =>
+    section.settings
+      .filter((setting) => setting.path.startsWith(`${harness}.`) && !isAgentRowPath(setting.path))
+      .map((setting) => (
+        <SettingRow
+          key={setting.path}
+          setting={setting}
+          disabled={problem !== null || !loaded}
+          nested
+        />
+      ))
   const rows = (
     <ul className="iv-settings-page__list">
       {section.key === "commandLine" ? (
@@ -244,7 +264,7 @@ export function SettingsPage() {
       ) : section.key === "trust" ? (
         <PluginsSection />
       ) : section.key === "harnesses" ? (
-        <AgentsSection disabled={problem !== null || !loaded} />
+        <AgentsSection disabled={problem !== null || !loaded} agentSettings={agentSettings} />
       ) : null}
       {settingRows}
     </ul>

@@ -2,6 +2,7 @@ import { DateTime } from "effect"
 import { afterEach, beforeEach, expect, test } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { makeFakeServer, type FakeServer } from "../core/fake-server-client.ts"
+import { untilKeybinding } from "../core/test-app-state.tsx"
 import { makeTestSession } from "../core/test-session.ts"
 import { folder, mountApp, showFilesByKeybinding } from "./test-app.tsx"
 
@@ -87,6 +88,8 @@ test("a key of the tree can be bound to another key in keybindings.json", async 
     problem: null,
   })
   await focusTree(server)
+  // Nothing on screen shows when keybindings.json has arrived.
+  await untilKeybinding("ctrl+n", "tree.focusNext")
   await userEvent.keyboard("{Control>}n{/Control}")
   await expect.poll(active).toBe("docs")
   await userEvent.keyboard("{ArrowDown}")

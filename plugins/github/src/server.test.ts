@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
-import type { Json } from "@ivin/plugin-api/server"
+import type { Json, TranscriptEvent } from "@ivin/plugin-api/server"
 import { POLL_EVERY, POLL_EVERY_WHILE_PENDING, POLL_TICK } from "./rules/pr-status.ts"
 import { activate } from "./server.ts"
 import { fakeCtx, makeSession, startPlugin, type Start } from "./test-ctx.ts"
@@ -276,6 +276,132 @@ test("a PR the GitHub MCP tool creates is attached too", async () => {
     isError: false,
   })
   await expect.poll(() => plugin.prAnnotations("s1").length).toBe(1)
+})
+
+test("a shortened tool call still adopts the PR its command creates after the cut", async () => {
+  const plugin = await startPlugin()
+  const session = plugin.addSession("s1")
+  const command = `echo ${"x".repeat(5000)} && git push && gh pr create --fill`
+  const output = `${"y".repeat(5000)}\n${PR}\n`
+  plugin.emit(
+    session,
+    {
+      type: "tool_call",
+      toolCallId: "p1",
+      name: "Bash",
+      input: { command: command.slice(0, 4096) },
+      inputSizes: [{ path: "command", size: command.length }],
+    },
+    { type: "tool_call", toolCallId: "p1", name: "Bash", input: { command } },
+  )
+  plugin.emit(
+    session,
+    {
+      type: "tool_result",
+      toolCallId: "p1",
+      output: output.slice(0, 4096),
+      outputSize: output.length,
+      isError: false,
+    },
+    { type: "tool_result", toolCallId: "p1", output, isError: false },
+  )
+  await expect.poll(() => plugin.prAnnotations("s1").length).toBe(1)
+  expect(plugin.prAnnotations("s1")[0]).toMatchObject({ url: PR, relation: "created" })
+})
+
+test("a failed stored-event read is retried before the created PR is adopted", async () => {
+  const plugin = await startPlugin()
+  const session = plugin.addSession("s1")
+  const read = plugin.ctx.transcript.getEvent
+  let failures = 1
+  ;(plugin.ctx.transcript as { getEvent: typeof read }).getEvent = async (id) => {
+    if (failures > 0) {
+      failures--
+      throw new Error("offline")
+    }
+    return read(id)
+  }
+  const command = `echo ${"x".repeat(5000)} && gh pr create --fill`
+  const output = `${"y".repeat(5000)}\n${PR}\n`
+  plugin.emit(
+    session,
+    {
+      type: "tool_call",
+      toolCallId: "p-retry",
+      name: "Bash",
+      input: { command: command.slice(0, 4096) },
+      inputSizes: [{ path: "command", size: command.length }],
+    },
+    { type: "tool_call", toolCallId: "p-retry", name: "Bash", input: { command } },
+  )
+  plugin.emit(
+    session,
+    {
+      type: "tool_result",
+      toolCallId: "p-retry",
+      output: output.slice(0, 4096),
+      outputSize: output.length,
+      isError: false,
+    },
+    { type: "tool_result", toolCallId: "p-retry", output, isError: false },
+  )
+  await expect.poll(() => plugin.prAnnotations("s1").length, { timeout: 2000 }).toBe(1)
+  expect(plugin.prAnnotations("s1")[0]).toMatchObject({ url: PR, relation: "created" })
+})
+
+test("a missing stored event is not taken for the shortened preview", async () => {
+  const plugin = await startPlugin()
+  const session = plugin.addSession("s1")
+  ;(
+    plugin.ctx.transcript as {
+      getEvent: (eventId: string) => Promise<TranscriptEvent | undefined>
+    }
+  ).getEvent = async () => undefined
+  const command = `gh pr create --fill && echo ${"x".repeat(5000)}`
+  const output = `${PR}\n${"y".repeat(5000)}`
+  plugin.emit(session, {
+    type: "tool_call",
+    toolCallId: "p-gone",
+    name: "Bash",
+    input: { command: command.slice(0, 4096) },
+    inputSizes: [{ path: "command", size: command.length }],
+  })
+  plugin.emit(session, {
+    type: "tool_result",
+    toolCallId: "p-gone",
+    output: output.slice(0, 4096),
+    outputSize: output.length,
+    isError: false,
+  })
+  await settle()
+  expect(plugin.prAnnotations("s1")).toHaveLength(0)
+})
+
+test("a push in a shortened command still speeds up the session's PR poll", async () => {
+  const plugin = await withCreatedPr({ replies: [[`gh pr view ${PR}`, view()]] })
+  await plugin.tick(POLL)
+  const command = `echo ${"x".repeat(5000)} && git push origin feat/x`
+  plugin.emit(
+    makeSession("s1", { branch: "feat/x" }),
+    {
+      type: "tool_call",
+      toolCallId: "p2",
+      name: "Bash",
+      input: { command: command.slice(0, 4096) },
+      inputSizes: [{ path: "command", size: command.length }],
+    },
+    { type: "tool_call", toolCallId: "p2", name: "Bash", input: { command } },
+  )
+  plugin.emit(makeSession("s1", { branch: "feat/x" }), {
+    type: "tool_result",
+    toolCallId: "p2",
+    output: "",
+    isError: false,
+  })
+  await settle()
+  plugin.reply(`gh pr view ${PR}`, view({ statusCheckRollup: [] }))
+  await tickFor(plugin, POLL_TICK)
+  expect(fetches(plugin)).toBe(2)
 })
 
 test("PRs the agent only reads, and a failed creation, are ignored", async () => {

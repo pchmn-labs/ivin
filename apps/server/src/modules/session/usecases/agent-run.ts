@@ -47,6 +47,7 @@ export interface AgentRun {
 
 export interface AgentRunHooks {
   readonly promptSuggestions: Effect.Effect<boolean>
+  readonly thinkingText: Effect.Effect<boolean>
   readonly turnEnded: (run: AgentRun) => Effect.Effect<void>
   // Runs first when the run ends, whatever ends it.
   readonly ended: (run: AgentRun) => Effect.Effect<void>
@@ -142,6 +143,7 @@ const buildRun = (
         dropTurn: droppedTurn,
         env: spawn.env,
         promptSuggestions: yield* hooks.promptSuggestions,
+        thinkingText: yield* hooks.thinkingText,
       })
       .pipe(Scope.provide(scope))
 

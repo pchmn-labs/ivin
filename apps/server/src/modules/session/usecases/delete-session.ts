@@ -12,6 +12,7 @@ import { SessionMiniApps } from "./session-mini-apps.ts"
 import { SessionTerminals } from "./session-terminals.ts"
 import { SessionTabs } from "./session-tabs.ts"
 import { WorktreeCleanup } from "./worktree-cleanup.ts"
+import { SessionFileLists } from "./session-file-lists.ts"
 
 export const deleteSession = (sessionId: string) =>
   Effect.gen(function* () {
@@ -32,6 +33,7 @@ export const deleteSession = (sessionId: string) =>
     yield* (yield* AttachedFileStore).removeSession(sessionId).pipe(Effect.ignoreCause)
     yield* removeTargetAnnotations({ _tag: "session", sessionId })
     yield* clearReviewComments(sessionId)
+    yield* (yield* SessionFileLists).forget(sessionId)
     yield* (yield* SessionFeed).publishRemoved(projectPath, sessionId)
     yield* (yield* PluginBridge).publishLife({ kind: "sessionDeleted", sessionId })
     yield* (yield* WorktreeCleanup).afterTabsClosed(projectPath, [sessionId], [session])

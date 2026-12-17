@@ -1,4 +1,5 @@
 import type { Session } from "@ivin/contracts/session"
+import type { Harnesses } from "@ivin/harness"
 import { Context, Duration, Effect, FiberSet, Layer, Schedule, Semaphore } from "effect"
 import { logFailure } from "../../log/usecases/log-error.ts"
 import { ProjectStore } from "../../project/usecases/project-store.ts"
@@ -40,6 +41,7 @@ export const layerWorktreeCleanup = Layer.effect(WorktreeCleanup)(
     const context = yield* Effect.context<
       | CurrentSettings
       | Git
+      | Harnesses
       | ProjectStore
       | WorkingFolderRoot
       | WorkingFolders

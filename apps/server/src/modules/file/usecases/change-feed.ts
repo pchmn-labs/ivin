@@ -2,6 +2,8 @@ import { FILE_LIST_LIMIT, type FileList, type FolderChange } from "@ivin/contrac
 import { Context, Effect, Fiber, Layer, type Scope, Stream } from "effect"
 import { type ChangeListing, Git, type GitError } from "../../worktree/usecases/git.ts"
 import { isWithin } from "../../../shared/rules/folder-path.ts"
+import { isSortedUnique } from "../rules/file-list.ts"
+import { rememberedLists } from "../rules/remembered-lists.ts"
 import { ancestorsOf, isGitStateChange, isIgnoreFile, isUnderGit } from "../rules/watched-paths.ts"
 import { FolderReader } from "./folder-reader.ts"
 import { SharedFolderWatch } from "./shared-folder-watch.ts"
@@ -19,13 +21,8 @@ interface Feed {
 interface ListedFiles {
   readonly generation: number
   readonly fiber: Fiber.Fiber<ReadonlyArray<string> | null, GitError>
-  // Null while the listing runs, and outside a repository.
-  readonly known: { current: KnownFiles | null }
-}
-
-interface KnownFiles {
-  readonly files: ReadonlySet<string>
-  readonly folders: ReadonlySet<string>
+  // Sorted; null while the listing runs, and outside a repository.
+  readonly known: { current: ReadonlyArray<string> | null }
 }
 
 // Above this, checking each path on disk costs more than listing again.
@@ -36,16 +33,21 @@ interface Listed {
   readonly fiber: Fiber.Fiber<ChangeListing | null, GitError>
 }
 
-const MAX_REMEMBERED = 64
-
-const knownFiles = (paths: ReadonlyArray<string>): KnownFiles => {
-  const folders = new Set<string>()
-  for (const path of paths) {
-    for (let at = path.indexOf("/"); at !== -1; at = path.indexOf("/", at + 1))
-      folders.add(path.slice(0, at))
+const firstAtOrAfter = (sorted: ReadonlyArray<string>, path: string) => {
+  let low = 0
+  let high = sorted.length
+  while (low < high) {
+    const middle = (low + high) >>> 1
+    if (sorted[middle]! < path) low = middle + 1
+    else high = middle
   }
-  return { files: new Set(paths), folders }
+  return low
 }
+
+// A listed file, or a folder holding one.
+const isListed = (sorted: ReadonlyArray<string>, path: string) =>
+  sorted[firstAtOrAfter(sorted, path)] === path ||
+  (sorted[firstAtOrAfter(sorted, `${path}/`)]?.startsWith(`${path}/`) ?? false)
 
 export class ChangeFeed extends Context.Service<
   ChangeFeed,
@@ -62,12 +64,15 @@ export class ChangeFeed extends Context.Service<
     readonly listFiles: (root: string) => Effect.Effect<ReadonlyArray<string> | null, GitError>
     // The generation of the file list of `root`; null while no reader keeps its feed open.
     readonly generationOf: (root: string) => Effect.Effect<number | null>
-    // `compute`'s list, run again only when `generation` differs from the one it last ran under for `key`.
+    // `compute`'s list, run again only when `generation` differs from the one it last ran under for `key`;
+    // kept until the feed of one of `roots` closes.
     readonly remember: <E, R>(
       key: string,
       generation: string | null,
+      roots: ReadonlyArray<string>,
       compute: Effect.Effect<FileList, E, R>,
     ) => Effect.Effect<FileList, E, R>
+    readonly forgetSession: (sessionId: string) => Effect.Effect<void>
   }
 >()("ivin/server/ChangeFeed") {}
 
@@ -80,7 +85,7 @@ export const layerChangeFeed = Layer.effect(ChangeFeed)(
     // Global, so a listing of a closed feed never matches a batch of the one opened after it.
     let lastBatch = 0
     let lastFiles = 0
-    const remembered = new Map<string, { readonly generation: string; readonly list: FileList }>()
+    const remembered = rememberedLists()
     const feedsByRoot = new Map<string, Feed>()
     const listings = new Map<string, Listed>()
     const fileListings = new Map<string, ListedFiles>()
@@ -111,6 +116,7 @@ export const layerChangeFeed = Layer.effect(ChangeFeed)(
           feedsByRoot.delete(root)
           listings.delete(root)
           fileListings.delete(root)
+          remembered.closed(root)
         })
         yield* Effect.addFinalizer(() => end)
 
@@ -144,10 +150,9 @@ export const layerChangeFeed = Layer.effect(ChangeFeed)(
                 reader.realPath(`${root}/${path}`).pipe(
                   Effect.map((found) => {
                     const listedBefore =
-                      known.files.has(path) ||
-                      known.folders.has(path) ||
+                      isListed(known, path) ||
                       // Past the limit a path is unknown, not absent: only a known one can have moved.
-                      known.files.size > FILE_LIST_LIMIT
+                      known.length > FILE_LIST_LIMIT
                     return listedBefore !== (found !== null)
                   }),
                 ),
@@ -193,7 +198,8 @@ export const layerChangeFeed = Layer.effect(ChangeFeed)(
             const fiber = yield* git.listFiles(root).pipe(
               Effect.tap((paths) =>
                 Effect.sync(() => {
-                  if (paths !== null) known.current = knownFiles(paths)
+                  if (paths !== null)
+                    known.current = isSortedUnique(paths) ? paths : [...paths].sort()
                 }),
               ),
               // Forked, so a reader that leaves does not interrupt the others waiting on it.
@@ -215,18 +221,17 @@ export const layerChangeFeed = Layer.effect(ChangeFeed)(
           )
         }),
       generationOf: (root) => Effect.sync(() => feedsByRoot.get(root)?.files ?? null),
-      remember: (key, generation, compute) =>
+      remember: (key, generation, roots, compute) =>
         Effect.gen(function* () {
-          const hit = remembered.get(key)
-          if (generation !== null && hit?.generation === generation) return hit.list
+          const hit = generation === null ? undefined : remembered.get(key, generation)
+          if (hit !== undefined) return hit
           const list = yield* compute
-          if (generation !== null) {
-            remembered.delete(key)
-            remembered.set(key, { generation, list })
-            if (remembered.size > MAX_REMEMBERED) remembered.delete(remembered.keys().next().value!)
-          }
+          // A feed may have closed while the list was computed.
+          if (generation !== null && roots.every((root) => feedsByRoot.has(root)))
+            remembered.set(key, generation, roots, list)
           return list
         }),
+      forgetSession: (sessionId) => Effect.sync(() => remembered.forgetSession(sessionId)),
       listChanges: (root) =>
         Effect.gen(function* () {
           const batch = feedsByRoot.get(root)?.batch

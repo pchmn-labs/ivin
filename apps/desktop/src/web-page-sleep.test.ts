@@ -23,8 +23,8 @@ test("a visible page and the page being opened never sleep", () => {
 
 test("the cap comes from the file, else the default", () => {
   expect(maxLoadedPagesFrom('{ "webPages": { "maxLoaded": 3 } }')).toBe(3)
-  expect(maxLoadedPagesFrom(null)).toBe(8)
-  expect(maxLoadedPagesFrom("{ nope")).toBe(8)
-  expect(maxLoadedPagesFrom('{ "webPages": { "maxLoaded": 0 } }')).toBe(8)
-  expect(maxLoadedPagesFrom('{ "webPages": { "maxLoaded": "3" } }')).toBe(8)
+  expect(maxLoadedPagesFrom(null)).toBe(4)
+  expect(maxLoadedPagesFrom("{ nope")).toBe(4)
+  expect(maxLoadedPagesFrom('{ "webPages": { "maxLoaded": 0 } }')).toBe(4)
+  expect(maxLoadedPagesFrom('{ "webPages": { "maxLoaded": "3" } }')).toBe(4)
 })

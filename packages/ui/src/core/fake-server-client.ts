@@ -170,6 +170,8 @@ export interface FakeServer {
   // Marks the first turn after a change of run options as failed, as the server would.
   readonly failRelaunch: (sessionId: string, failure: RelaunchFailure) => void
   readonly seedItems: (sessionId: string, items: ReadonlyArray<TranscriptItem>) => void
+  // The whole tool call `transcript.getToolCall` returns for a shortened item seeded by `seedItems`.
+  readonly seedFullToolCall: (sessionId: string, item: TranscriptItem) => void
   // Stored images, as `transcript.getImageSpace` and `transcript.deleteImages` see them.
   readonly seedStoredImages: (
     images: ReadonlyArray<{ id: string; sessionId: string; bytes: number; sentAt: number }>,
@@ -782,6 +784,7 @@ export const makeFakeServer = (
     transcripts.set(sessionId, items)
     return items
   }
+  const fullToolCalls = new Map<string, TranscriptItem>()
   const publish = (item: TranscriptItem) => {
     itemsOf(item.sessionId).push(item)
     Effect.runSync(PubSub.publish(pubsub, { type: "upsert", item }))
@@ -1216,12 +1219,13 @@ export const makeFakeServer = (
       Effect.suspend(() => {
         const session = sessions.get(sessionId)
         if (!session) return Effect.fail(new SessionNotFound({ sessionId }))
-        if (
-          removeTab(session) &&
-          userSettings.settings.tabs.stopAgentOnClose &&
-          (session.status === "working" || session.status === "waiting")
-        ) {
-          saveSession({ ...session, status: "idle" })
+        if (removeTab(session)) {
+          const stopped =
+            userSettings.settings.tabs.stopAgentOnClose &&
+            (session.status === "working" || session.status === "waiting")
+          if (stopped) saveSession({ ...session, status: "idle" })
+          const after = sessions.get(sessionId)!
+          if (after.unseen) saveSession({ ...after, unseen: false })
         }
         return Effect.succeed(projectTabs(session.projectPath))
       }),
@@ -2408,6 +2412,14 @@ export const makeFakeServer = (
           (item) => "parentToolCallId" in item && item.parentToolCallId === toolCallId,
         ),
       ),
+    "transcript.getToolCall": ({ sessionId, itemId }: { sessionId: string; itemId: string }) => {
+      const item =
+        fullToolCalls.get(`${sessionId}\n${itemId}`) ??
+        itemsOf(sessionId).find((candidate) => candidate.id === itemId)
+      return item?.type === "tool_call"
+        ? Effect.succeed(item)
+        : Effect.fail(new TranscriptItemNotFound({ sessionId, itemId }))
+    },
     "session.stopTask": ({ sessionId, taskId }: { sessionId: string; taskId: string }) =>
       Effect.sync(() => void stoppedTasks.push(`${sessionId}/${taskId}`)),
     "session.listAgentCommands": ({ sessionId }: { sessionId: string }) =>
@@ -2736,6 +2748,7 @@ export const makeFakeServer = (
     failRelaunch: (sessionId, failure) =>
       void saveSession({ ...sessions.get(sessionId)!, relaunchFailure: failure }),
     seedItems: (sessionId, items) => itemsOf(sessionId).push(...items),
+    seedFullToolCall: (sessionId, item) => void fullToolCalls.set(`${sessionId}\n${item.id}`, item),
     seedStoredImages: (images) => {
       for (const image of images) storedImages.set(image.id, { ...image, deleted: false })
     },

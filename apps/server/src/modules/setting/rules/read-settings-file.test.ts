@@ -33,7 +33,7 @@ test("a setting in the file replaces its default, and one left out falls back to
       claude: defaultSettings.claude,
       opencode: defaultSettings.opencode,
       updates: { automaticCheck: true, beta: false },
-      webPages: { maxLoaded: 8 },
+      webPages: { maxLoaded: 4 },
     },
     problem: null,
   }

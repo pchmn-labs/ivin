@@ -701,6 +701,27 @@ test("with prompt suggestions turned off, the agent is not asked for one and a s
   expect(listed[0]?.promptSuggestion).toBeNull()
 })
 
+test("with Claude's thinking turned off, a run starts without asking for its thinking text", async () => {
+  const starts: StartInput[] = []
+  await withTestServer(
+    (client) =>
+      Effect.gen(function* () {
+        yield* until(client["setting.get"]({ path: "claude.showThinking" }), (on) => !on)
+        const session = yield* client["session.create"]({ projectPath: "/p" })
+        yield* client["session.sendMessage"]({ sessionId: session.id, messageId: "m1", text: "go" })
+        yield* untilItems(client, session.id, 4)
+      }),
+    {
+      db: newDatabase(),
+      turns: [turn],
+      scripted: scriptedOptions([], { starts }),
+      settings: ['{ "claude": { "showThinking": false } }'],
+    },
+  )
+
+  expect(starts.map((s) => s.thinkingText)).toEqual([false])
+})
+
 test("watching a project's sessions streams each status and title change, and a status keeps the time it changed until it changes again", async () => {
   const changes = await withServer(newDatabase(), [turn], [], (client) =>
     Effect.gen(function* () {

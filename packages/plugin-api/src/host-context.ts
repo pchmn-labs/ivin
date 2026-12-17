@@ -22,6 +22,7 @@ import type {
   Tab,
   TaskItem,
   Terminal,
+  ToolCallItem,
   TextSearchFile,
   TranscriptItem,
   TextRange,
@@ -48,6 +49,8 @@ export interface ActionFailure {
 
 // What a failed action shows in place: its message, with Retry when running it again can help.
 export type ActionError = Pick<ErrorMessageProps, "message" | "onRetry">
+
+export type ToolCallReading = { readonly item: ToolCallItem } | { readonly failure: ActionFailure }
 
 // `none`: the session's harness takes no agent commands.
 export type AgentCommandListing =
@@ -437,6 +440,8 @@ export interface UiHost {
     itemId: string,
     options?: { readonly light?: "message" | TextRange },
   ) => Promise<ActionFailure | undefined>
+  // Reads a shortened tool call with its whole output and input from the server.
+  readonly useReadToolCall: () => (sessionId: string, itemId: string) => Promise<ToolCallReading>
   // A background task of the session, running or ended, or a subagent the turn waits for, whose
   // taskId is its call's toolCallId; undefined once the session no longer knows it.
   readonly useTask: (sessionId: string, taskId: string) => TaskItem | undefined

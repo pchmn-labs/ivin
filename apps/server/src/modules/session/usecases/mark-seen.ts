@@ -14,3 +14,20 @@ export const markSeen = (sessionId: string, statusChangedAt: Session["statusChan
       yield* (yield* SessionFeed).publish(sessionId)
     }
   })
+
+export const markClosedTabsSeen = (sessionIds: readonly string[]) =>
+  Effect.gen(function* () {
+    const store = yield* SessionStore
+    const feed = yield* SessionFeed
+    yield* Effect.forEach(
+      sessionIds,
+      (sessionId) =>
+        Effect.gen(function* () {
+          const session = yield* store.findById(sessionId)
+          if (session?.unseen && (yield* store.markSeen(sessionId, session.statusChangedAt))) {
+            yield* feed.publish(sessionId)
+          }
+        }),
+      { discard: true },
+    )
+  })

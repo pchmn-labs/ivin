@@ -2,7 +2,7 @@
 
 The images a user sends are files beside the database, with a row each in SQLite that keeps the image's session and number. The desktop app serves the files to the window through a protocol of its own, so an `<img>` loads its file directly and the window decodes and caches it.
 
-Once a session has no tab, its images are re-encoded as WebP when that is smaller. Images are deleted only when the user asks; the rows stay, marked deleted, so a message keeps its image's marker and number.
+Each image has a small WebP thumbnail file beside it, which every thumbnail in the window loads; an image stored without one gets it the first time the window asks. Once a session has no tab, its images are re-encoded as WebP when that is smaller. Images are deleted only when the user asks; the rows stay, marked deleted, so a message keeps its image's marker and number.
 
 ## Considered options
 

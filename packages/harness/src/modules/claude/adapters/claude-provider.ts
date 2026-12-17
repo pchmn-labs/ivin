@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto"
 import { createInterface } from "node:readline"
 import type { AgentCommand, HarnessRunOptions, RunOptions } from "@ivin/contracts/session"
 import type { HarnessOutput } from "@ivin/contracts/transcript"
-import type { Duration } from "effect"
+import type { Duration, Scope } from "effect"
 import { Effect, Layer, Stream } from "effect"
 import { HarnessError, HarnessProvider, type HarnessRun } from "../../../shared/harness-provider.ts"
 import {
@@ -35,6 +35,7 @@ import {
   decodeParsedLine,
   parseClaudeLine,
 } from "../rules/decode-claude-line.ts"
+import { folderCache } from "../../../shared/folder-cache.ts"
 import { askInitialize } from "./ask-initialize.ts"
 import { describeExit, type ProcessExit } from "../rules/describe-exit.ts"
 import { claudeConfigFolder } from "../rules/config-folder.ts"
@@ -94,8 +95,16 @@ const spawnClaude = (
   extraDirectories: readonly string[],
   env: Readonly<Record<string, string>>,
   promptSuggestions: boolean,
+  thinkingText: boolean,
 ) => {
-  const args = claudeArgs(options, providerSessionId, extraDirectories, at, promptSuggestions)
+  const args = claudeArgs(
+    options,
+    providerSessionId,
+    extraDirectories,
+    at,
+    promptSuggestions,
+    thinkingText,
+  )
   const child = spawn("claude", args, {
     cwd,
     env: { ...process.env, ...env, IVIN_SESSION_ID: sessionId },
@@ -144,196 +153,176 @@ const listedRunOptions = (timeout: Duration.Input) => {
   )
 }
 
-const listedCommands = (timeout: Duration.Input) => {
+const listedCommands = (timeout: Duration.Input, scope: Scope.Scope) => {
   let facts = initialFacts
-  const entriesByFolders = new Map<string, readonly CommandEntry[]>()
-  const keyOf = (cwd: string, extraDirectories: readonly string[]) =>
-    [cwd, ...extraDirectories].join("\n")
+  const entriesByFolders = folderCache<readonly CommandEntry[], HarnessError>(scope)
   const list = (
     cwd: string,
     extraDirectories: readonly string[],
   ): Effect.Effect<readonly AgentCommand[], HarnessError> =>
     Effect.suspend(() => {
-      const key = keyOf(cwd, extraDirectories)
+      const key = entriesByFolders.keyOf(cwd, extraDirectories)
       const entries = entriesByFolders.get(key)
       if (entries) return Effect.succeed(agentCommands(entries, facts))
-      return askInitialize(cwd, commandEntriesFromInitialize, timeout, extraDirectories).pipe(
-        Effect.tap((listed) => Effect.sync(() => entriesByFolders.set(key, listed))),
-        Effect.map((listed) => agentCommands(listed, facts)),
-      )
+      return entriesByFolders
+        .once(
+          key,
+          askInitialize(cwd, commandEntriesFromInitialize, timeout, extraDirectories).pipe(
+            Effect.tap((listed) => Effect.sync(() => entriesByFolders.set(key, listed))),
+          ),
+        )
+        .pipe(Effect.map((listed) => agentCommands(listed, facts)))
     })
   const learnFromRun = (cwd: string, extraDirectories: readonly string[], line: unknown) => {
     const run = commandsOfRun(line)
     if (!run) return
     facts = run.facts
-    const key = keyOf(cwd, extraDirectories)
+    const key = entriesByFolders.keyOf(cwd, extraDirectories)
     const entries = entriesByFolders.get(key)
     if (entries && !runListsSameNames(entries, run)) entriesByFolders.delete(key)
   }
-  return { list, learnFromRun }
+  return { list, learnFromRun, forgetFolder: entriesByFolders.forgetFolder }
 }
 
 export const layerClaudeWith = (
   killGrace: Duration.Input,
   listTimeout: Duration.Input = LIST_MODELS_TIMEOUT,
 ) =>
-  Layer.sync(HarnessProvider)(() => {
-    const commands = listedCommands(LIST_COMMANDS_TIMEOUT)
-    return HarnessProvider.of({
-      id: "claude",
-      runOptions: listedRunOptions(listTimeout),
-      program: Effect.sync(() => ({
-        name: "claude",
-        path: findOnPath("claude"),
-        install: "npm install -g @anthropic-ai/claude-code",
-      })),
-      skillsFolder: claudeSkillsFolder(process.env, homedir()),
-      completeText: (prompt) => completeTextWithClaude(prompt, COMPLETE_TEXT_TIMEOUT),
-      listCommands: commands.list,
-      readTaskOutput: (path) => Effect.promise(() => readTail(path).catch(() => "")),
-      toolActivity,
-      toolKind,
-      start: ({
-        sessionId,
-        cwd,
-        extraDirectories,
-        options,
-        providerSessionId,
-        dropTurn = null,
-        env = {},
-        promptSuggestions = true,
-      }) =>
-        Effect.gen(function* () {
-          // spawn reports a missing cwd as ENOENT, the same as a missing binary.
-          if (!existsSync(cwd)) {
-            return yield* new HarnessError({
-              message: `The working folder does not exist: ${cwd}`,
-            })
-          }
-          const resume =
-            providerSessionId === null || dropTurn === null
-              ? { providerSessionId, at: null }
-              : yield* Effect.promise(() => resumeWithout(providerSessionId, dropTurn))
-          let stoppedByIvin = false
-          const { child, lines, exited, started, stderr } = yield* Effect.acquireRelease(
-            Effect.sync(() =>
-              spawnClaude(
-                sessionId,
-                cwd,
-                options,
-                resume,
-                extraDirectories,
-                env,
-                promptSuggestions,
-              ),
-            ),
-            ({ child, exited }) =>
-              Effect.gen(function* () {
-                stoppedByIvin = true
-                child.stdin.destroy()
-                // Without a pid, signalling -pid would hit this whole process group.
-                const pid = child.pid
-                if (pid === undefined) return
-                signalGroup(pid, "SIGTERM")
-                // A process that ignores SIGTERM must not hold the finalizer or outlive the app.
-                yield* Effect.promise(() => exited).pipe(Effect.timeout(killGrace), Effect.ignore)
-                // Children that outlived the leader, or ignored SIGTERM, die here.
-                signalGroup(pid, "SIGKILL")
-              }),
-          )
-
-          const failedToStart = yield* Effect.promise(() => started)
-          if (failedToStart) {
-            return yield* new HarnessError({
-              message: describeExit(failedToStart, ""),
-              cause: failedToStart,
-            })
-          }
-
-          const ended = Stream.fromEffect(
-            Effect.promise(() => exited).pipe(
-              Effect.flatMap((exit) =>
-                Effect.fail(
-                  new HarnessError({
-                    message: describeExit(exit, stderr(), { stoppedByIvin }),
-                    cause: exit,
-                  }),
+  Layer.effect(HarnessProvider)(
+    Effect.gen(function* () {
+      const commands = listedCommands(LIST_COMMANDS_TIMEOUT, yield* Effect.scope)
+      return HarnessProvider.of({
+        id: "claude",
+        runOptions: listedRunOptions(listTimeout),
+        program: Effect.sync(() => ({
+          name: "claude",
+          path: findOnPath("claude"),
+          install: "npm install -g @anthropic-ai/claude-code",
+        })),
+        skillsFolder: claudeSkillsFolder(process.env, homedir()),
+        completeText: (prompt) => completeTextWithClaude(prompt, COMPLETE_TEXT_TIMEOUT),
+        listCommands: commands.list,
+        forgetFolder: commands.forgetFolder,
+        readTaskOutput: (path) => Effect.promise(() => readTail(path).catch(() => "")),
+        toolActivity,
+        toolKind,
+        start: ({
+          sessionId,
+          cwd,
+          extraDirectories,
+          options,
+          providerSessionId,
+          dropTurn = null,
+          env = {},
+          promptSuggestions = true,
+          thinkingText = true,
+        }) =>
+          Effect.gen(function* () {
+            // spawn reports a missing cwd as ENOENT, the same as a missing binary.
+            if (!existsSync(cwd)) {
+              return yield* new HarnessError({
+                message: `The working folder does not exist: ${cwd}`,
+              })
+            }
+            const resume =
+              providerSessionId === null || dropTurn === null
+                ? { providerSessionId, at: null }
+                : yield* Effect.promise(() => resumeWithout(providerSessionId, dropTurn))
+            let stoppedByIvin = false
+            const { child, lines, exited, started, stderr } = yield* Effect.acquireRelease(
+              Effect.sync(() =>
+                spawnClaude(
+                  sessionId,
+                  cwd,
+                  options,
+                  resume,
+                  extraDirectories,
+                  env,
+                  promptSuggestions,
+                  thinkingText,
                 ),
               ),
-            ),
-          )
-          const openRequests = new Map<string, unknown>()
-          const withdrawals = new Map<string, (result: boolean | string) => void>()
-          const events = Stream.unwrap(
-            Effect.sync(() => {
-              let lastStatus: string | undefined
-              return Stream.fromAsyncIterable(
-                lines,
-                (cause) => new HarnessError({ message: "Could not read claude's output", cause }),
-              ).pipe(
-                Stream.map(parseClaudeLine),
-                Stream.tap((line) =>
-                  Effect.sync(() => {
-                    commands.learnFromRun(cwd, extraDirectories, line)
-                    const answer = withdrawResponse(line)
-                    if (answer) withdrawals.get(answer.requestId)?.(answer.result)
-                  }),
-                ),
-                Stream.map(decodeParsedLine),
-                Stream.flattenIterable,
-                Stream.tap((output: HarnessOutput) =>
-                  Effect.sync(() => {
-                    if (output.type === "approval_request")
-                      openRequests.set(output.requestId, output.input)
-                    if (output.type === "question_request")
-                      openRequests.set(output.requestId, controlRequestInput(output.raw))
-                  }),
-                ),
-                Stream.filter((output: HarnessOutput) => {
-                  // A turn like /compact ends in an idle with no running before it.
-                  if (output.type === "message_read") lastStatus = undefined
-                  if (output.type !== "status") return true
-                  const repeated = output.status === lastStatus
-                  lastStatus = output.status
-                  return !repeated
+              ({ child, exited }) =>
+                Effect.gen(function* () {
+                  stoppedByIvin = true
+                  child.stdin.destroy()
+                  // Without a pid, signalling -pid would hit this whole process group.
+                  const pid = child.pid
+                  if (pid === undefined) return
+                  signalGroup(pid, "SIGTERM")
+                  // A process that ignores SIGTERM must not hold the finalizer or outlive the app.
+                  yield* Effect.promise(() => exited).pipe(Effect.timeout(killGrace), Effect.ignore)
+                  // Children that outlived the leader, or ignored SIGTERM, die here.
+                  signalGroup(pid, "SIGKILL")
                 }),
-                Stream.concat(ended),
-                Stream.buffer({ capacity: EVENT_BUFFER }),
-              )
-            }),
-          )
+            )
 
-          const run: HarnessRun = {
-            events,
-            send: (message) =>
-              Effect.callback<void, HarnessError>((resume) => {
-                child.stdin.write(`${userMessageLine(message)}\n`, (error) =>
-                  resume(
-                    error
-                      ? Effect.fail(
-                          new HarnessError({
-                            message: "Could not write to claude",
-                            cause: error,
-                          }),
-                        )
-                      : Effect.void,
+            const failedToStart = yield* Effect.promise(() => started)
+            if (failedToStart) {
+              return yield* new HarnessError({
+                message: describeExit(failedToStart, ""),
+                cause: failedToStart,
+              })
+            }
+
+            const ended = Stream.fromEffect(
+              Effect.promise(() => exited).pipe(
+                Effect.flatMap((exit) =>
+                  Effect.fail(
+                    new HarnessError({
+                      message: describeExit(exit, stderr(), { stoppedByIvin }),
+                      cause: exit,
+                    }),
                   ),
+                ),
+              ),
+            )
+            const openRequests = new Map<string, unknown>()
+            const withdrawals = new Map<string, (result: boolean | string) => void>()
+            const events = Stream.unwrap(
+              Effect.sync(() => {
+                let lastStatus: string | undefined
+                return Stream.fromAsyncIterable(
+                  lines,
+                  (cause) => new HarnessError({ message: "Could not read claude's output", cause }),
+                ).pipe(
+                  Stream.map(parseClaudeLine),
+                  Stream.tap((line) =>
+                    Effect.sync(() => {
+                      commands.learnFromRun(cwd, extraDirectories, line)
+                      const answer = withdrawResponse(line)
+                      if (answer) withdrawals.get(answer.requestId)?.(answer.result)
+                    }),
+                  ),
+                  Stream.map(decodeParsedLine),
+                  Stream.flattenIterable,
+                  Stream.tap((output: HarnessOutput) =>
+                    Effect.sync(() => {
+                      if (output.type === "approval_request")
+                        openRequests.set(output.requestId, output.input)
+                      if (output.type === "question_request")
+                        openRequests.set(output.requestId, controlRequestInput(output.raw))
+                    }),
+                  ),
+                  Stream.filter((output: HarnessOutput) => {
+                    // A turn like /compact ends in an idle with no running before it.
+                    if (output.type === "message_read") lastStatus = undefined
+                    if (output.type !== "status") return true
+                    const repeated = output.status === lastStatus
+                    lastStatus = output.status
+                    return !repeated
+                  }),
+                  Stream.concat(ended),
+                  Stream.buffer({ capacity: EVENT_BUFFER }),
                 )
               }),
-            respond: (answer) =>
-              Effect.suspend(() => {
-                const { requestId } = answer
-                if (!openRequests.has(requestId))
-                  return Effect.fail(
-                    new HarnessError({ message: `No approval request is open for ${requestId}` }),
-                  )
-                const input = openRequests.get(requestId)
-                const line =
-                  "allow" in answer
-                    ? approvalResponseLine(requestId, answer.allow, input)
-                    : questionResponseLine(requestId, input, answer.answers)
-                return Effect.callback<void, HarnessError>((resume) => {
-                  child.stdin.write(`${line}\n`, (error) =>
+            )
+
+            const run: HarnessRun = {
+              events,
+              send: (message) =>
+                Effect.callback<void, HarnessError>((resume) => {
+                  child.stdin.write(`${userMessageLine(message)}\n`, (error) =>
                     resume(
                       error
                         ? Effect.fail(
@@ -342,54 +331,81 @@ export const layerClaudeWith = (
                               cause: error,
                             }),
                           )
-                        : Effect.sync(() => void openRequests.delete(requestId)),
+                        : Effect.void,
                     ),
                   )
-                })
-              }),
-            interrupt: Effect.sync(() => {
-              const request = {
-                type: "control_request",
-                request_id: randomUUID(),
-                request: { subtype: "interrupt" },
-              }
-              child.stdin.write(`${JSON.stringify(request)}\n`)
-            }),
-            stopTask: (taskId) =>
-              Effect.sync(() => {
+                }),
+              respond: (answer) =>
+                Effect.suspend(() => {
+                  const { requestId } = answer
+                  if (!openRequests.has(requestId))
+                    return Effect.fail(
+                      new HarnessError({ message: `No approval request is open for ${requestId}` }),
+                    )
+                  const input = openRequests.get(requestId)
+                  const line =
+                    "allow" in answer
+                      ? approvalResponseLine(requestId, answer.allow, input)
+                      : questionResponseLine(requestId, input, answer.answers)
+                  return Effect.callback<void, HarnessError>((resume) => {
+                    child.stdin.write(`${line}\n`, (error) =>
+                      resume(
+                        error
+                          ? Effect.fail(
+                              new HarnessError({
+                                message: "Could not write to claude",
+                                cause: error,
+                              }),
+                            )
+                          : Effect.sync(() => void openRequests.delete(requestId)),
+                      ),
+                    )
+                  })
+                }),
+              interrupt: Effect.sync(() => {
                 const request = {
                   type: "control_request",
                   request_id: randomUUID(),
-                  request: { subtype: "stop_task", task_id: taskId },
+                  request: { subtype: "interrupt" },
                 }
                 child.stdin.write(`${JSON.stringify(request)}\n`)
               }),
-            withdraw: (messageId) =>
-              Effect.callback<boolean, HarnessError>((resume) => {
-                const requestId = randomUUID()
-                withdrawals.set(requestId, (result) => {
-                  withdrawals.delete(requestId)
-                  resume(
-                    typeof result === "boolean"
-                      ? Effect.succeed(result)
-                      : Effect.fail(new HarnessError({ message: result })),
-                  )
-                })
-                child.stdin.write(`${withdrawRequestLine(requestId, messageId)}\n`)
-                return Effect.sync(() => void withdrawals.delete(requestId))
-              }).pipe(
-                Effect.timeoutOrElse({
-                  duration: WITHDRAW_TIMEOUT,
-                  orElse: () =>
-                    Effect.fail(
-                      new HarnessError({ message: "Claude Code did not answer in time" }),
-                    ),
+              stopTask: (taskId) =>
+                Effect.sync(() => {
+                  const request = {
+                    type: "control_request",
+                    request_id: randomUUID(),
+                    request: { subtype: "stop_task", task_id: taskId },
+                  }
+                  child.stdin.write(`${JSON.stringify(request)}\n`)
                 }),
-              ),
-          }
-          return run
-        }),
-    })
-  })
+              withdraw: (messageId) =>
+                Effect.callback<boolean, HarnessError>((resume) => {
+                  const requestId = randomUUID()
+                  withdrawals.set(requestId, (result) => {
+                    withdrawals.delete(requestId)
+                    resume(
+                      typeof result === "boolean"
+                        ? Effect.succeed(result)
+                        : Effect.fail(new HarnessError({ message: result })),
+                    )
+                  })
+                  child.stdin.write(`${withdrawRequestLine(requestId, messageId)}\n`)
+                  return Effect.sync(() => void withdrawals.delete(requestId))
+                }).pipe(
+                  Effect.timeoutOrElse({
+                    duration: WITHDRAW_TIMEOUT,
+                    orElse: () =>
+                      Effect.fail(
+                        new HarnessError({ message: "Claude Code did not answer in time" }),
+                      ),
+                  }),
+                ),
+            }
+            return run
+          }),
+      })
+    }),
+  )
 
 export const layerClaude = layerClaudeWith(DEFAULT_KILL_GRACE)

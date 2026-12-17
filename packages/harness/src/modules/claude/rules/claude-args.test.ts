@@ -58,3 +58,8 @@ test("claude is asked for prompt suggestions unless they are turned off", () => 
   expect(claudeArgs(options, null)).toContain("--prompt-suggestions")
   expect(claudeArgs(options, null, [], null, false)).not.toContain("--prompt-suggestions")
 })
+
+test("claude is asked for its thinking text unless it is turned off", () => {
+  expect(claudeArgs(options, null)).toContain("--thinking-display")
+  expect(claudeArgs(options, null, [], null, true, false)).not.toContain("--thinking-display")
+})

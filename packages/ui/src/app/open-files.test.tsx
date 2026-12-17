@@ -468,34 +468,31 @@ const jpeg = () => {
 const SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4"/></svg>\n'
 const image = (name: string) => card().getByRole("img", { name })
+// Served from a URL like the desktop app's, never as a data URL.
+const imageContent = (mimeType: string, base64: string, version: string) => {
+  const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))
+  return {
+    kind: "image" as const,
+    mimeType,
+    url: URL.createObjectURL(new Blob([bytes], { type: mimeType })),
+    size: bytes.byteLength,
+    version,
+  }
+}
 
 test("a png, a jpg, a gif and an svg open as images, each with its size", async () => {
   const server = makeServer()
   server.folders.set(project, folder("logo.png", "photo.jpg", "spin.gif", "mark.svg"))
-  server.files.set(`${project}/logo.png`, {
-    kind: "image",
-    mimeType: "image/png",
-    data: PNG,
-    version: "1",
-  })
-  server.files.set(`${project}/photo.jpg`, {
-    kind: "image",
-    mimeType: "image/jpeg",
-    data: jpeg(),
-    version: "1",
-  })
-  server.files.set(`${project}/spin.gif`, {
-    kind: "image",
-    mimeType: "image/gif",
-    data: GIF,
-    version: "1",
-  })
+  server.files.set(`${project}/logo.png`, imageContent("image/png", PNG, "1"))
+  server.files.set(`${project}/photo.jpg`, imageContent("image/jpeg", jpeg(), "1"))
+  server.files.set(`${project}/spin.gif`, imageContent("image/gif", GIF, "1"))
   server.files.set(`${project}/mark.svg`, { kind: "text", text: SVG })
   seedSubViews(server, ["logo.png", "photo.jpg", "spin.gif", "mark.svg"].map(fileView), {
     selected: fileView("logo.png"),
   })
   await mount(server)
   await expect.element(image("logo.png")).toBeVisible()
+  expect(image("logo.png").element().getAttribute("src")).toMatch(/^blob:/)
   await expect.element(card().getByText(/^1 × 1 · \d+ B$/)).toBeVisible()
   await fileTab("photo.jpg").click()
   await expect.element(card().getByText(/^3 × 2 · /)).toBeVisible()
@@ -529,12 +526,7 @@ test("an image over the limit, and one that does not decode, say so in place of 
     size: 48 * 1024 * 1024,
     limit: 10 * 1024 * 1024,
   })
-  server.files.set(`${project}/broken.png`, {
-    kind: "image",
-    mimeType: "image/png",
-    data: btoa("not a png"),
-    version: "1",
-  })
+  server.files.set(`${project}/broken.png`, imageContent("image/png", btoa("not a png"), "1"))
   seedSubViews(server, ["demo.gif", "broken.png"].map(fileView), { selected: fileView("demo.gif") })
   await mount(server)
   await expect
@@ -554,21 +546,11 @@ test("an image over the limit, and one that does not decode, say so in place of 
 test("an image changed on disk shows again", async () => {
   const server = makeServer()
   server.folders.set(project, folder("logo.png"))
-  server.files.set(`${project}/logo.png`, {
-    kind: "image",
-    mimeType: "image/png",
-    data: PNG,
-    version: "1",
-  })
+  server.files.set(`${project}/logo.png`, imageContent("image/png", PNG, "1"))
   seedSubViews(server, [fileView("logo.png")])
   await mount(server)
   await expect.element(card().getByText(/^1 × 1 · /)).toBeVisible()
-  server.files.set(`${project}/logo.png`, {
-    kind: "image",
-    mimeType: "image/jpeg",
-    data: jpeg(),
-    version: "2",
-  })
+  server.files.set(`${project}/logo.png`, imageContent("image/jpeg", jpeg(), "2"))
   server.changeOnDisk(project, ["logo.png"])
   await expect.element(card().getByText(/^3 × 2 · /)).toBeVisible()
 })
@@ -640,12 +622,7 @@ test("a right click on an image file copies it to the clipboard as a PNG", async
   const write = vi.spyOn(navigator.clipboard, "write").mockResolvedValue()
   const server = makeServer()
   server.folders.set(project, folder("photo.jpg"))
-  server.files.set(`${project}/photo.jpg`, {
-    kind: "image",
-    mimeType: "image/jpeg",
-    data: jpeg(),
-    version: "1",
-  })
+  server.files.set(`${project}/photo.jpg`, imageContent("image/jpeg", jpeg(), "1"))
   seedSubViews(server, [fileView("photo.jpg")])
   await mount(server)
   await image("photo.jpg").click({ button: "right" })

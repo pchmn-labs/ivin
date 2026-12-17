@@ -111,6 +111,25 @@ test("a tool call and its result are one item with its kind, the output and a do
   ])
 })
 
+test("a completed Edit stores its file counts on the item", () => {
+  expect(
+    derive(
+      events(
+        {
+          type: "tool_call",
+          toolCallId: "t1",
+          name: "Edit",
+          input: { file_path: "/w/a.ts", old_string: "a\nb", new_string: "a\nc\nd" },
+        },
+        { type: "tool_result", toolCallId: "t1", output: "ok", isError: false },
+      ),
+    )[0],
+  ).toMatchObject({
+    type: "tool_call",
+    fileChange: { path: "/w/a.ts", added: 2, removed: 1, created: null },
+  })
+})
+
 test("a tool call without a result is running, and a failed result makes it an error", () => {
   expect(derive(events(call("t1")))[0]).toMatchObject({ status: "running", output: null })
   expect(derive(events(call("t1"), result("t1", true)))[0]).toMatchObject({ status: "error" })

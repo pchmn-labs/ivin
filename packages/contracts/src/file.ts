@@ -94,13 +94,14 @@ export const FILE_SIZE_LIMIT = 2 * 1024 * 1024
 export const IMAGE_SIZE_LIMIT = 10 * 1024 * 1024
 
 // `version` identifies the bytes read, for `file.writeFile` to tell whether the file changed since.
-// `image`: a raster image, told by its extension, in base64; an SVG reads as text.
+// `image`: a raster image, told by its extension, at a URL the desktop app serves; an SVG reads as text.
 export const FileContent = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("text"), text: Schema.String, version: Schema.String }),
   Schema.Struct({
     kind: Schema.Literal("image"),
     mimeType: Schema.String,
-    data: Schema.String,
+    url: Schema.String,
+    size: Schema.Number,
     version: Schema.String,
   }),
   Schema.Struct({ kind: Schema.Literal("too_large"), size: Schema.Number, limit: Schema.Number }),

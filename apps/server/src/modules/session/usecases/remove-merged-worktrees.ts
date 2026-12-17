@@ -1,4 +1,5 @@
 import type { Session } from "@ivin/contracts/session"
+import { Harnesses } from "@ivin/harness"
 import { Effect } from "effect"
 import { CurrentSettings } from "../../setting/usecases/current-settings.ts"
 import { isWorkspaceFile, workspaceName } from "../../project/rules/workspace-file.ts"
@@ -73,6 +74,14 @@ const sessionUses = (
     )
   })
 
+const forgetFolder = (folder: string) =>
+  Effect.gen(function* () {
+    const { providers } = yield* Harnesses
+    yield* Effect.forEach(providers, (provider) => provider.forgetFolder(folder), {
+      discard: true,
+    })
+  })
+
 // Run once the closed sessions' agents have stopped: a running agent keeps its worktree.
 // `deletedSessions` are gone from the store, yet their worktrees count as just closed.
 export const removeMergedWorktrees = (
@@ -138,6 +147,7 @@ const removeMergedCheckoutWorktrees = (
         // A tab may have reopened, an agent started or a terminal opened while git answered.
         if (isInUse(path, yield* uses) || (yield* terminalOpenIn(path))) return
         yield* git.removeWorktree(projectPath, path)
+        yield* forgetFolder(path)
       }).pipe(
         Effect.catch((error) =>
           Effect.logWarning(`could not clean up the worktree ${path}`, error),
@@ -234,6 +244,7 @@ const removeMergedWorkingFolders = (workspace: string, uses: SessionUses, scope:
         for (const worktree of folder.worktrees)
           yield* git.removeWorktree(worktree.repository, worktree.path)
         yield* files.remove(path)
+        yield* forgetFolder(path)
       }).pipe(
         Effect.catch((error) =>
           Effect.logWarning(`could not clean up the working folder ${path}`, error),

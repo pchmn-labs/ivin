@@ -31,6 +31,7 @@ export class PluginServices extends Context.Service<
     // The sessions of every project, archived ones left out.
     readonly listSessions: Effect.Effect<ReadonlyArray<unknown>>
     readonly getSession: (sessionId: string) => Effect.Effect<unknown>
+    readonly getTranscriptEvent: (eventId: string) => Effect.Effect<unknown>
     readonly pluginSettings: Effect.Effect<ReadonlyArray<PluginSetting>>
     // The current settings first, then each change.
     readonly pluginSettingChanges: Stream.Stream<ReadonlyArray<PluginSetting>>

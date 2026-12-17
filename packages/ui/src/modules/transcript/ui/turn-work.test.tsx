@@ -52,6 +52,11 @@ const items = (origin = 0) => {
       output: status === "running" ? null : `output ${id}`,
     }),
     interruption: (id: string): TranscriptItem => ({ ...base(id), type: "interruption" }),
+    thinking: (id: string, text: string): TranscriptItem => ({
+      ...base(id),
+      type: "thinking",
+      text,
+    }),
   }
 }
 
@@ -327,6 +332,32 @@ test("unfolded earlier steps stay unfolded after a session switch", async () => 
 
   await expect.element(earlierLine()).toHaveAttribute("aria-expanded", "true")
   expect(page.getByTestId("turn-step").all()).toHaveLength(13)
+})
+
+test("a thinking row reads Thinking while it streams, only its text once done, and stays unfolded after a session switch", async () => {
+  const { user, call, thinking } = items(Date.now())
+  const server = makeFakeServer()
+  server.seedItems("s1", [
+    user("u1"),
+    call("c1"),
+    thinking("k1", "Looking for the **rules**\nSecond line"),
+  ])
+  server.seedItems("s2", [items().user("other", "Another session")])
+  const screen = await render(view(server, { live: true }))
+  const rowText = () => page.getByTestId("thinking").element().textContent
+  const unfolded = () => page.getByTestId("thinking").element().querySelector(".iv-turn__thought")
+  await vi.waitFor(() => expect(rowText()).toBe("ThinkingLooking for the rules Second line"))
+
+  server.pushItem(call("c2"))
+  await vi.waitFor(() => expect(rowText()).toBe("Looking for the rules Second line"))
+  expect(unfolded()).toBeNull()
+  await page.getByTestId("thinking").getByText("Looking for the rules Second line").click()
+  await vi.waitFor(() => expect(unfolded()).not.toBeNull())
+
+  await screen.rerender(view(server, { sessionId: "s2", live: true }))
+  await expect.element(page.getByText("Another session")).toBeVisible()
+  await screen.rerender(view(server, { live: true }))
+  await vi.waitFor(() => expect(unfolded()).not.toBeNull())
 })
 
 test("while the turn runs, a step that leaves the last 3 goes, and the earlier line counts it", async () => {

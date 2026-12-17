@@ -1,6 +1,8 @@
 import { Effect, Layer } from "effect"
 import { ProjectTabs } from "../../project/usecases/project-tabs.ts"
+import type { SessionFeed } from "../../session/usecases/session-feed.ts"
 import type { SessionRuns } from "../../session/usecases/session-runs.ts"
+import type { SessionStore } from "../../session/usecases/session-store.ts"
 import type { SessionTerminals } from "../../session/usecases/session-terminals.ts"
 import type { WorktreeCleanup } from "../../session/usecases/worktree-cleanup.ts"
 import type { CurrentSettings } from "../../setting/usecases/current-settings.ts"
@@ -16,7 +18,9 @@ export const layerProjectTabs = Layer.effect(ProjectTabs)(
       | CurrentSettings
       | ImageCompression
       | PluginBridge
+      | SessionFeed
       | SessionRuns
+      | SessionStore
       | SessionTerminals
       | TabStore
       | WorktreeCleanup

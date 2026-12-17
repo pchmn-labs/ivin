@@ -54,6 +54,8 @@ export const fakeCtx = (start: Start = {}) => {
   const created: Array<(session: Session) => void> = []
   const changed: Array<(session: Session, previous: Session) => void> = []
   const transcript: Array<(session: Session, event: TranscriptEvent) => void> = []
+  const fullEvents = new Map<string, TranscriptEvent>()
+  let nextEvent = 1
   const spawns: Array<
     (spawn: {
       sessionId: string
@@ -72,7 +74,10 @@ export const fakeCtx = (start: Start = {}) => {
     signal: new AbortController().signal,
     dataDir: "/tmp/ivin-test-plugin-data",
     fetch: () => Promise.reject(new Error("The github plugin reads GitHub through gh, not fetch.")),
-    transcript: { onEvent: (handler) => void transcript.push(handler) },
+    transcript: {
+      onEvent: (handler) => void transcript.push(handler),
+      getEvent: async (eventId) => fullEvents.get(eventId),
+    },
     sessions: {
       onCreated: (handler) => void created.push(handler),
       onStarted: () => undefined,
@@ -209,9 +214,12 @@ export const fakeCtx = (start: Start = {}) => {
         kind,
         data,
       } as Annotation),
-    emit: (session: Session, event: Record<string, Json>) => {
-      const full = { id: "e", sessionId: session.id, sequence: 0, at: 0, ...event }
-      for (const handler of transcript) handler(session, full as unknown as TranscriptEvent)
+    emit: (session: Session, event: Record<string, Json>, full?: Record<string, Json>) => {
+      const id = `e${nextEvent++}`
+      const base = { id, sessionId: session.id, sequence: 0, at: 0 }
+      const shown = { ...base, ...event }
+      fullEvents.set(id, { ...base, ...(full ?? event) } as unknown as TranscriptEvent)
+      for (const handler of transcript) handler(session, shown as unknown as TranscriptEvent)
     },
     pollKeys: () => [...polls.entries()].filter(([, p]) => !p.stopped).map(([key]) => key),
     pollStopped: (key: string) => polls.get(key)?.stopped ?? true,

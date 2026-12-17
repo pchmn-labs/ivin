@@ -17,6 +17,7 @@ import { watchReviewComments } from "../modules/review-comment/usecases/watch-re
 import { getShellInstall } from "../modules/cli/usecases/get-shell-install.ts"
 import { installInShell } from "../modules/cli/usecases/install-in-shell.ts"
 import { layerFsFileReader } from "../modules/file/adapters/fs-file-reader.ts"
+import { layerSignedFileUrls } from "../modules/file/adapters/signed-file-urls.ts"
 import { layerFsFileEntries } from "../modules/file/adapters/fs-file-entries.ts"
 import { layerFsFileWriter } from "../modules/file/adapters/fs-file-writer.ts"
 import { layerFsFolderReader } from "../modules/file/adapters/fs-folder-reader.ts"
@@ -27,6 +28,7 @@ import { listFiles } from "../modules/file/usecases/list-files.ts"
 import { readGitStatus } from "../modules/file/usecases/read-git-status.ts"
 import { layerSharedFolderWatch } from "../modules/file/usecases/shared-folder-watch.ts"
 import { layerChangeFeed } from "../modules/file/usecases/change-feed.ts"
+import { layerFileListPorts } from "../modules/file/usecases/file-list-ports.ts"
 import { watchFolder } from "../modules/file/usecases/watch-folder.ts"
 import { searchText } from "../modules/file/usecases/search-text.ts"
 import { listFolder } from "../modules/file/usecases/list-folder.ts"
@@ -155,6 +157,7 @@ import { attachFile } from "../modules/transcript/usecases/attach-file.ts"
 import { getItems } from "../modules/transcript/usecases/get-items.ts"
 import { getItemPosition } from "../modules/transcript/usecases/get-item-position.ts"
 import { getTaskItems } from "../modules/transcript/usecases/get-task-items.ts"
+import { getToolCall } from "../modules/transcript/usecases/get-tool-call.ts"
 import { deleteImages } from "../modules/transcript/usecases/delete-images.ts"
 import { getImageSpace } from "../modules/transcript/usecases/get-image-space.ts"
 import { listImages } from "../modules/transcript/usecases/list-images.ts"
@@ -217,6 +220,7 @@ export const layerServicesWith = (sessionRuns: typeof layerSessionRuns) =>
     Layer.provideMerge(
       Layer.mergeAll(layerLanguageServerFiles, layerFsTsgoFinder, layerChildProcessLauncher),
     ),
+    Layer.provideMerge(layerFileListPorts),
     Layer.provideMerge(Layer.mergeAll(layerChangeFeed, layerCommittedListings)),
     Layer.provideMerge(layerSharedFolderWatch),
     Layer.provideMerge(layerTerminalPorts),
@@ -228,6 +232,7 @@ export const layerServicesWith = (sessionRuns: typeof layerSessionRuns) =>
         layerFsFolderReader,
         layerFsFolderWatcher,
         layerFsFileReader,
+        layerSignedFileUrls,
         layerFsFileWriter,
         layerFsFileEntries,
         layerSqliteSessionStore,
@@ -452,6 +457,7 @@ export const handlers = Rpcs.toLayer(
       "transcript.watchItems": ({ sessionId, before }) => watchItems(sessionId, before),
       "transcript.watchUsage": ({ sessionId }) => watchUsage(sessionId),
       "transcript.getTaskItems": ({ sessionId, toolCallId }) => getTaskItems(sessionId, toolCallId),
+      "transcript.getToolCall": ({ sessionId, itemId }) => getToolCall(sessionId, itemId),
       "transcript.listImages": ({ sessionId }) => listImages(sessionId),
       "transcript.listUserMessages": ({ sessionId }) => listUserMessages(sessionId),
       "transcript.listSentMessages": ({ projectPath }) => listSentMessages(projectPath),

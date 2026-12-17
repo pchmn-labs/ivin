@@ -35,13 +35,12 @@ test("a text file shows its text; a large or binary file shows why it is not sho
   })
 })
 
-test("an image shows from its bytes, with their size", () => {
+test("an image shows from the URL the desktop app serves it at, with its size", () => {
+  const url = "ivin-file://image/sig/L2EucG5n?v=6-1"
+
   expect(
-    fileReading({ kind: "image", mimeType: "image/png", data: "iVBORw0K", version: "1" }, "a.png"),
-  ).toEqual({ kind: "image", src: "data:image/png;base64,iVBORw0K", bytes: 6 })
-  expect(
-    fileReading({ kind: "image", mimeType: "image/gif", data: "R0lGOA==", version: "1" }, "a.gif"),
-  ).toMatchObject({ bytes: 4 })
+    fileReading({ kind: "image", mimeType: "image/png", url, size: 6, version: "1" }, "a.png"),
+  ).toEqual({ kind: "image", src: url, bytes: 6 })
 })
 
 test("an SVG's text shows as an image, never as markup in the page", () => {

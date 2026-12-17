@@ -100,6 +100,7 @@ export const layerSessionRunsWith = (
   interruptDeadline: Duration.Input,
   idleLimit: Effect.Effect<Duration.Input> = Effect.succeed(0),
   promptSuggestions: Effect.Effect<boolean> = Effect.succeed(true),
+  thinkingText: Effect.Effect<boolean> = Effect.succeed(true),
 ) =>
   Layer.effect(SessionRuns)(
     Effect.gen(function* () {
@@ -128,12 +129,22 @@ export const layerSessionRunsWith = (
           else startingCount.set(sessionId, count)
         })
       const layerScope = yield* Effect.scope
-      const locks = new Map<string, Semaphore.Semaphore>()
+      // Dropped once no caller holds or waits for it, so a session that went keeps none.
+      const locks = new Map<string, { readonly lock: Semaphore.Semaphore; users: number }>()
       const locked = <A, E, R>(sessionId: string, effect: Effect.Effect<A, E, R>) =>
         Effect.suspend(() => {
-          const lock = locks.get(sessionId) ?? Semaphore.makeUnsafe(1)
-          locks.set(sessionId, lock)
-          return lock.withPermits(1)(effect)
+          const entry = locks.get(sessionId) ?? { lock: Semaphore.makeUnsafe(1), users: 0 }
+          entry.users++
+          locks.set(sessionId, entry)
+          return entry.lock
+            .withPermits(1)(effect)
+            .pipe(
+              Effect.ensuring(
+                Effect.sync(() => {
+                  if (--entry.users === 0) locks.delete(sessionId)
+                }),
+              ),
+            )
         })
 
       const openWriter = (session: Session) =>
@@ -171,6 +182,7 @@ export const layerSessionRunsWith = (
       const startRun = (session: Session, writer: TranscriptWriter) =>
         startAgentRun(session, writer, {
           promptSuggestions,
+          thinkingText,
           turnEnded: (run) => idleStop.start(session.id, run, writer),
           ended: (run) =>
             Effect.suspend(() => {
@@ -413,6 +425,7 @@ export const layerSessionRuns = Layer.unwrap(
       "10 seconds",
       settings.get.pipe(Effect.map(({ agents }) => Duration.minutes(agents.stopWhenIdleMinutes))),
       settings.get.pipe(Effect.map(({ agents }) => agents.promptSuggestions)),
+      settings.get.pipe(Effect.map(({ claude }) => claude.showThinking)),
     )
   }),
 )

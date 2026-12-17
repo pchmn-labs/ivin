@@ -1,6 +1,6 @@
-import { mkdtempSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import type { HarnessOutput } from "@ivin/contracts/transcript"
 import { Effect, Stream } from "effect"
 import { expect, test } from "vitest"
@@ -17,6 +17,7 @@ import { type AcpAgent, layerAcp } from "./acp-provider.ts"
 // Session "elsewhere-1" started in /tmp: it resumes nowhere else, and loads there with its history.
 // "elsewhere-2" is listed in /usr, where it fails to load; "elsewhere-3" is listed nowhere; "elsewhere-4" in a deleted folder.
 const FAKE_AGENT = `
+require("node:fs").appendFileSync(require("node:path").join(__dirname, "spawns"), "x")
 const readline = require("node:readline")
 const { spawn } = require("node:child_process")
 const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\\n")
@@ -408,3 +409,19 @@ test("a stopped command ends as stopped", async () => {
     outcome: "stopped",
   })
 })
+
+test("two listings of one folder's commands at the same time start one agent process", async () => {
+  const agent = fakeAgent()
+  const cwd = mkdtempSync(join(tmpdir(), "ivin-acp-"))
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const { listCommands } = yield* HarnessProvider
+      yield* Effect.all([listCommands!(cwd, []), listCommands!(cwd, [])], {
+        concurrency: "unbounded",
+      })
+    }).pipe(Effect.provide(layerAcp(agent, { killGrace: "200 millis" }))),
+  )
+
+  expect(readFileSync(join(dirname(agent.args[0]!), "spawns"), "utf8")).toBe("x")
+  // The fake agent lists no commands, so each listing waits out the agent's quiet.
+}, 5_000)

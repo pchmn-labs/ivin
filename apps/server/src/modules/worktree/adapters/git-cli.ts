@@ -553,7 +553,11 @@ const methods: Untrusted = {
         { concurrency: "unbounded" },
       )
       const deleted = new Set(deletedPaths)
-      return listed.filter((path) => !deleted.has(path)).slice(0, FILE_LIST_LIMIT + 1)
+      // Sorted as the file list is, so the list is kept as it is instead of copied sorted.
+      return listed
+        .filter((path) => !deleted.has(path))
+        .sort()
+        .slice(0, FILE_LIST_LIMIT + 1)
     }).pipe(Effect.catch(nullOutsideRepository)),
   grep,
   listChanges,

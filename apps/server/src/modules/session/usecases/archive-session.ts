@@ -8,6 +8,7 @@ import { SessionMiniApps } from "./session-mini-apps.ts"
 import { SessionTerminals } from "./session-terminals.ts"
 import { SessionTabs } from "./session-tabs.ts"
 import { WorktreeCleanup } from "./worktree-cleanup.ts"
+import { SessionFileLists } from "./session-file-lists.ts"
 
 export const archiveSession = (sessionId: string) =>
   Effect.gen(function* () {
@@ -19,6 +20,7 @@ export const archiveSession = (sessionId: string) =>
     yield* (yield* SessionTerminals).closeAll(sessionId)
     yield* (yield* SessionMiniApps).stopEdits(sessionId)
     yield* (yield* SessionTabs).remove(sessionId)
+    yield* (yield* SessionFileLists).forget(sessionId)
     yield* (yield* SessionFeed).publish(sessionId)
     const archived = yield* store.findById(sessionId)
     if (archived)

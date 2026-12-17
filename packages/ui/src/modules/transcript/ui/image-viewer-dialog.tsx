@@ -11,7 +11,7 @@ import { draftImages } from "../../session/rules/draft.ts"
 import { deletedImageIdsAtom } from "../atoms/delete-images.ts"
 import { type ImageViewerState, imageViewerAtom, shownImageId } from "../atoms/image-viewer.ts"
 import { sessionImagesOf } from "../atoms/list-images.ts"
-import { imageSrc } from "../atoms/sent-images.ts"
+import { imageSrc, thumbnailSrc } from "../atoms/sent-images.ts"
 import { isImageDeleted } from "../rules/image-deleted.ts"
 import { imageDataUrl } from "../rules/image-url.ts"
 import { withoutImageMarkers } from "../rules/message-parts.ts"
@@ -25,6 +25,7 @@ interface Entry {
   readonly group: string
   readonly caption: string
   readonly src: string
+  readonly thumbnail: string
   readonly deleted: boolean
 }
 
@@ -49,6 +50,7 @@ function useEntries(state: ImageViewerState): ReadonlyArray<Entry> {
         group: "markdown",
         caption: state.alt,
         src: state.src,
+        thumbnail: state.src,
         deleted: false,
       },
     ]
@@ -60,6 +62,7 @@ function useEntries(state: ImageViewerState): ReadonlyArray<Entry> {
       group: "draft",
       caption: `${image.name} · Not sent yet`,
       src: imageDataUrl(image),
+      thumbnail: imageDataUrl(image),
       deleted: false,
     }))
   }
@@ -69,6 +72,7 @@ function useEntries(state: ImageViewerState): ReadonlyArray<Entry> {
     group: image.messageId,
     caption: quote(image.messageText),
     src: imageSrc(sessionId, image),
+    thumbnail: thumbnailSrc(sessionId, image),
     deleted: isImageDeleted(image, deletedIds),
   }))
 }
@@ -174,7 +178,7 @@ function Viewer({ state, onStep }: { state: ImageViewerState; onStep: (id: strin
                 current={entry.id === shownId}
                 deleted={entry.deleted}
                 lazy
-                src={entry.src}
+                src={entry.thumbnail}
                 onOpen={() => onStep(entry.id)}
               />
             </Fragment>

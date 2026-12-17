@@ -197,24 +197,28 @@ test("a file above the size limit is reported with its size, and one at the limi
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])
 
-test("a raster image is returned in base64 with its MIME type, an svg as text", async () => {
+// The path a signed file URL names; the desktop app checks its signature.
+const pathOfUrl = (url: string) =>
+  url.startsWith("ivin-file://image/")
+    ? Buffer.from(new URL(url).pathname.split("/")[2] ?? "", "base64url").toString()
+    : null
+
+const imageAt = (path: string, mimeType = "image/png") => ({
+  kind: "image",
+  mimeType,
+  url: expect.toSatisfy((url: string) => pathOfUrl(url) === path),
+  size: PNG.byteLength,
+  version: expect.any(String),
+})
+
+test("a raster image is returned as a URL with its MIME type, an svg as text", async () => {
   writeFileSync(join(project, "shot.png"), PNG)
   writeFileSync(join(project, "UP.JPG"), PNG)
   write(join(project, "logo.svg"), "<svg/>")
 
   expect(await readIn(project, "shot.png", "UP.JPG", "logo.svg")).toEqual([
-    {
-      kind: "image",
-      mimeType: "image/png",
-      data: PNG.toString("base64"),
-      version: expect.any(String),
-    },
-    {
-      kind: "image",
-      mimeType: "image/jpeg",
-      data: PNG.toString("base64"),
-      version: expect.any(String),
-    },
+    imageAt(join(project, "shot.png")),
+    imageAt(join(project, "UP.JPG"), "image/jpeg"),
     { kind: "text", text: "<svg/>", version: expect.any(String) },
   ])
 })
@@ -337,12 +341,7 @@ test("reads a text file and an image outside the working folder", async () => {
     ),
   ).toEqual([
     { kind: "text", text: "hello\n", version: expect.any(String) },
-    {
-      kind: "image",
-      mimeType: "image/png",
-      data: PNG.toString("base64"),
-      version: expect.any(String),
-    },
+    imageAt(join(root, "elsewhere/shot.png")),
     { kind: "too_large", size: IMAGE_SIZE_LIMIT + 1, limit: IMAGE_SIZE_LIMIT },
     { kind: "binary" },
   ])

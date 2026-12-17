@@ -59,7 +59,7 @@ test("the transcript stays put when scrolled up and follows when at the bottom",
   await expect.element(page.getByText("message 41", { exact: true })).toBeVisible()
 })
 
-test("a transcript of 200 images loads only the images of the rows on screen", async () => {
+test("a transcript of 200 images loads only the images of the rows near the screen, and takes out those far from it", async () => {
   const server = makeFakeServer()
   server.seedItems(
     "s1",
@@ -87,7 +87,8 @@ test("a transcript of 200 images loads only the images of the rows on screen", a
   )
 
   await expect.element(page.getByText("shot 199", { exact: false })).toBeVisible()
-  await vi.waitFor(() => expect(loadedImages()).toContain("ivin-image://s1/img-200.png"))
+  const last = "ivin-image://s1/img-200.png?thumbnail"
+  await vi.waitFor(() => expect(loadedImages()).toContain(last))
   const onScreen = new Set(loadedImages())
   expect(onScreen.size).toBeLessThan(20)
 
@@ -96,6 +97,10 @@ test("a transcript of 200 images loads only the images of the rows on screen", a
     expect(loadedImages().some((src) => !onScreen.has(src))).toBe(true)
   })
   expect(new Set(loadedImages()).size).toBeLessThan(200)
+  await vi.waitFor(() => {
+    scroller().scrollTop = 0
+    expect(loadedImages()).not.toContain(last)
+  })
 })
 
 const longAnswer = (position: number, lines = 30) =>
@@ -503,4 +508,34 @@ test("the worktree placeholder goes when the first message makes no worktree aft
   await expect.element(page.getByTestId("preparing-worktree")).not.toBeInTheDocument()
   await screen.rerender(view(undefined))
   await expect.element(page.getByTestId("preparing-worktree")).not.toBeInTheDocument()
+})
+
+test("a changed file's preview builds its diff when it opens", async () => {
+  const server = makeFakeServer()
+  server.seedItems("s1", editedTurn("answer"))
+  server.sessions.set("s1", makeTestSession({ id: "s1", started: false, title: "New session" }))
+
+  await render(
+    <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
+      <div style={{ height: 400 }}>
+        <PluginsProvider plugins={builtinPlugins}>
+          <TranscriptView sessionId="s1" />
+        </PluginsProvider>
+      </div>
+    </RegistryProvider>,
+  )
+
+  await expect.element(page.getByText("Changed 1 file", { exact: true })).toBeVisible()
+  expect(page.getByLabelText("Change preview").query()).toBeNull()
+  await page.getByRole("button", { name: /a\.ts/ }).hover()
+  await expect.element(page.getByLabelText("Change preview")).toBeVisible()
+  await expect
+    .poll(
+      () =>
+        page
+          .getByLabelText("Change preview")
+          .element()
+          .querySelector('.iv-diff-text__line[data-kind="added"]')?.textContent,
+    )
+    .toContain("b")
 })

@@ -46,6 +46,8 @@ export interface ServerContext {
   readonly signal: AbortSignal
   readonly transcript: {
     readonly onEvent: (handler: (session: Session, event: TranscriptEvent) => void) => void
+    // The event as stored, with its whole output and input; undefined when the transcript no longer holds it.
+    readonly getEvent: (eventId: string) => Promise<TranscriptEvent | undefined>
   }
   readonly sessions: {
     readonly onCreated: (handler: (session: Session) => void) => void

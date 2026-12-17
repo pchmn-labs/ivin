@@ -55,8 +55,10 @@ import type {
   PageTab,
   SessionTab,
   Settings,
+  ShortenedInputField,
   Tab,
   ThinkingItem,
+  ToolCallFileChange,
   ToolCallItem,
   TranscriptItem,
   UtcDateTime,
@@ -95,6 +97,7 @@ import type {
   TerminalSize,
   TextSearchFound,
   TextSearchResult,
+  ToolCallReading,
   UiHost,
 } from "./host-context.ts"
 
@@ -152,8 +155,10 @@ export type {
   PageTab,
   SessionTab,
   Settings,
+  ShortenedInputField,
   Tab,
   ThinkingItem,
+  ToolCallFileChange,
   ToolCallItem,
   TranscriptItem,
   UtcDateTime,
@@ -169,6 +174,7 @@ export type {
   TextRange,
   TranscriptTurn,
   MarkedItem,
+  ToolCallReading,
 }
 export type AnnotationOf<K extends string> = Omit<Annotation, "data"> & {
   readonly data: AnnotationDataOf<K>
@@ -566,6 +572,7 @@ export type {
   UiHost,
 }
 export * from "./components.ts"
+export { fileChangeHunksOf, fileChangeOf, type FileChangeCall } from "./file-changes.ts"
 export { entryNameProblem, freeCopyName, pasteName, type EntryNameProblem } from "./file-name.ts"
 export { roleOf, type AnnotationRole } from "./annotation-role.ts"
 export { prStatusPills, type PrStatus, type StatusPill } from "./pr-status-pills.ts"
@@ -656,6 +663,7 @@ export const useTranscriptItems = (sessionId: string, itemIds: ReadonlyArray<str
   useHost().useTranscriptItems(sessionId, itemIds)
 export const useTaskOutput = (sessionId: string, taskId: string) =>
   useHost().useTaskOutput(sessionId, taskId)
+export const useReadToolCall = () => useHost().useReadToolCall()
 export const useSettings = () => useHost().useSettings()
 export const useDiscardChanges = () => useHost().useDiscardChanges()
 export const useTerminals = (sessionId: string) => useHost().useTerminals(sessionId)
