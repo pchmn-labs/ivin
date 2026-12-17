@@ -1168,12 +1168,13 @@ export const makeFakeServer = (
       Effect.suspend(() => {
         const session = sessions.get(sessionId)
         if (!session) return Effect.fail(new SessionNotFound({ sessionId }))
-        if (
-          removeTab(session) &&
-          userSettings.settings.tabs.stopAgentOnClose &&
-          (session.status === "working" || session.status === "waiting")
-        ) {
-          saveSession({ ...session, status: "idle" })
+        if (removeTab(session)) {
+          const stopped =
+            userSettings.settings.tabs.stopAgentOnClose &&
+            (session.status === "working" || session.status === "waiting")
+          if (stopped) saveSession({ ...session, status: "idle" })
+          const after = sessions.get(sessionId)!
+          if (after.unseen) saveSession({ ...after, unseen: false })
         }
         return Effect.succeed(projectTabs(session.projectPath))
       }),
