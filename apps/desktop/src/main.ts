@@ -171,7 +171,7 @@ const askThumbnail = (sessionId: string, imageId: string) =>
     server.postMessage({ type: "make-thumbnail", id, sessionId, imageId })
   })
 
-const servedFile = async (file: string) => {
+const servedFile = async (file: string, cached = true) => {
   const response = await net.fetch(pathToFileURL(file).toString())
   return new Response(response.body, {
     status: response.status,
@@ -179,6 +179,7 @@ const servedFile = async (file: string) => {
       "content-type": response.headers.get("content-type") ?? "",
       "access-control-allow-origin": "*",
       "x-content-type-options": "nosniff",
+      ...(!cached && { "cache-control": "no-store" }),
     },
   })
 }
@@ -632,7 +633,8 @@ void app.whenReady().then(() => {
     )
     // An image sent before thumbnails were made shows whole until the server makes one.
     if (exists || (await askThumbnail(image.sessionId, image.imageId))) return servedFile(thumbnail)
-    return servedFile(image.file)
+    // Not kept under the thumbnail's URL, so the thumbnail shows once it is made.
+    return servedFile(image.file, false)
   })
   protocol.handle(FILE_SCHEME, (request) => {
     const path = signedFilePath(fileUrlKey, request.url)

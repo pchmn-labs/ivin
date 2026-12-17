@@ -59,7 +59,7 @@ export const toWebp = async (bytes: Uint8Array, mediaType: DecodableMediaType) =
 export const toThumbnail = async (bytes: Uint8Array, mediaType: ThumbnailSourceType) => {
   await loadCodecs()
   const image = await thumbnailDecoders[mediaType](bytes)
-  const { width, height } = thumbnailSize(image.width, image.height)
-  const small = downscale(image, width, height)
+  const { crop, width, height } = thumbnailSize(image.width, image.height)
+  const small = downscale(image, crop, width, height)
   return new Uint8Array(await encodeWebp(small as typeof image, { quality: 80, use_sharp_yuv: 1 }))
 }

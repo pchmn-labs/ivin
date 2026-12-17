@@ -6,31 +6,38 @@ export interface Pixels {
 
 // Twice the largest thumbnail the window draws (72 px, covered), for a Retina screen.
 const SHORT_EDGE = 144
-// A panorama is cropped to its start anyway: past this, the bytes are never seen.
-const LONG_EDGE = 576
+// The window crops a long image to its top left corner: past this ratio, its pixels are never seen.
+const MAX_RATIO = 4
 
+// The top left part of the image the thumbnail keeps, and the thumbnail's size.
 export const thumbnailSize = (width: number, height: number) => {
-  const scale = Math.min(
-    1,
-    SHORT_EDGE / Math.min(width, height),
-    LONG_EDGE / Math.max(width, height),
-  )
+  const crop = {
+    width: Math.min(width, height * MAX_RATIO),
+    height: Math.min(height, width * MAX_RATIO),
+  }
+  const scale = Math.min(1, SHORT_EDGE / Math.min(crop.width, crop.height))
   return {
-    width: Math.max(1, Math.round(width * scale)),
-    height: Math.max(1, Math.round(height * scale)),
+    crop,
+    width: Math.max(1, Math.round(crop.width * scale)),
+    height: Math.max(1, Math.round(crop.height * scale)),
   }
 }
 
-// Each pixel of the result averages the source pixels it covers.
-export const downscale = (source: Pixels, width: number, height: number): Pixels => {
+// Each pixel of the result averages the pixels it covers in the source's top left `crop`.
+export const downscale = (
+  source: Pixels,
+  crop: { readonly width: number; readonly height: number },
+  width: number,
+  height: number,
+): Pixels => {
   if (width === source.width && height === source.height) return source
   const data = new Uint8ClampedArray(width * height * 4)
   const xBounds = Array.from({ length: width + 1 }, (_, x) =>
-    Math.min(source.width, Math.floor((x * source.width) / width)),
+    Math.min(crop.width, Math.floor((x * crop.width) / width)),
   )
   for (let y = 0; y < height; y++) {
-    const top = Math.floor((y * source.height) / height)
-    const bottom = Math.max(top + 1, Math.floor(((y + 1) * source.height) / height))
+    const top = Math.floor((y * crop.height) / height)
+    const bottom = Math.max(top + 1, Math.floor(((y + 1) * crop.height) / height))
     for (let x = 0; x < width; x++) {
       const left = xBounds[x]!
       const right = Math.max(left + 1, xBounds[x + 1]!)
