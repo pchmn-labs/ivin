@@ -419,6 +419,22 @@ export const demoShotScript: readonly (readonly ScriptedElement[])[] = [
   demoSubagentTurn,
 ]
 
+// The shot scenarios start each turn in a fresh session, by the message that asks for it.
+const demoShotTurns: ReadonlyArray<readonly [RegExp, readonly ScriptedElement[]]> = [
+  [/^(How many files are there|Document the order totals)/, demoTurn],
+  [/^(The order list crashes|Fix the empty order page)/, demoWorkTurn],
+  [/^Add tests for the order totals/, demoQuestionTurn],
+  [/^Does the orders folder type check/, demoTypecheckTurn],
+  [/^Run the tests/, demoSteerTurn],
+  [/^Start the dev server/, demoBackgroundTurn],
+  [/^Review the branch/, demoSubagentTurn],
+]
+
+export const demoShotTurnFor = (text: string): number | undefined => {
+  const turn = demoShotTurns.find(([pattern]) => pattern.test(text))?.[1]
+  return turn === undefined ? undefined : demoShotScript.indexOf(turn)
+}
+
 const skill = (
   name: string,
   description: string,

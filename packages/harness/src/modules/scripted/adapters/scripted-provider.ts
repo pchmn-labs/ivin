@@ -79,6 +79,8 @@ export interface ScriptedOptions {
   // Receives the sessionId when a run's scope closes, which is when its agent process would stop.
   readonly closed?: string[]
   readonly cycle?: boolean
+  // The turn a message plays, by its text; undefined plays the session's next turn.
+  readonly turnFor?: (text: string) => number | undefined
   readonly closeDelay?: Duration.Input
   readonly startFailure?: string
   // `start` completes `reached` once its process exists, then waits for `release`.
@@ -140,6 +142,7 @@ export const layerScripted = (
     starts = [],
     responded = [],
     cycle = false,
+    turnFor,
     closeDelay = 0,
     startFailure,
     startGate,
@@ -195,24 +198,32 @@ export const layerScripted = (
           // Between a scripted running status or compaction start and the idle status; a turn with neither never opens.
           let open = false
           const waiting: string[] = []
-          const readWaiting = Effect.suspend(() =>
-            Queue.offerAll(
+          const waitingText = new Map<string, string>()
+          const readWaiting = Effect.suspend(() => {
+            waitingText.clear()
+            return Queue.offerAll(
               queue,
               waiting.splice(0).map((messageId) => ({ type: "message_read" as const, messageId })),
-            ),
-          )
-          const nextTurn: Effect.Effect<void, HarnessError> = Effect.suspend(() => {
-            const next = played.get(sessionId) ?? 0
-            played.set(sessionId, next + 1)
-            const turn = turns[cycle ? next % turns.length : next]
-            return turn
-              ? play(turn)
-              : Effect.fail(new HarnessError({ message: "The scripted harness has no turn left" }))
+            )
           })
+          const nextTurn = (text?: string): Effect.Effect<void, HarnessError> =>
+            Effect.suspend(() => {
+              const picked = text === undefined ? undefined : turnFor?.(text)
+              const next = picked ?? played.get(sessionId) ?? 0
+              played.set(sessionId, next + 1)
+              const turn = turns[cycle ? next % turns.length : next]
+              return turn
+                ? play(turn)
+                : Effect.fail(
+                    new HarnessError({ message: "The scripted harness has no turn left" }),
+                  )
+            })
           // Claude Code starts the messages still queued at a turn's end as the next turn.
           const turnEnded = Effect.suspend(() => {
             open = false
-            return waiting.length === 0 ? Effect.void : readWaiting.pipe(Effect.andThen(nextTurn))
+            if (waiting.length === 0) return Effect.void
+            const text = waitingText.get(waiting[0]!)
+            return readWaiting.pipe(Effect.andThen(nextTurn(text)))
           })
           const offer = (element: ScriptedElement): Effect.Effect<void, HarnessError> => {
             if (isFailure(element))
@@ -246,8 +257,9 @@ export const layerScripted = (
             send: ({ id, text, images }) =>
               Effect.suspend(() => {
                 sent.push({ sessionId, id, text, images })
-                if (!open) return nextTurn
+                if (!open) return nextTurn(text)
                 waiting.push(id)
+                waitingText.set(id, text)
                 return Effect.void
               }),
             respond: (answer) =>

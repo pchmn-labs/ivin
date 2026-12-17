@@ -78,6 +78,26 @@ test("with cycle, the turns start over once they are used up", async () => {
   expect(events).toHaveLength(2)
 })
 
+test("with turnFor, a message plays the turn its text names, and the next carries on after it", async () => {
+  const events = await Effect.runPromise(
+    Effect.gen(function* () {
+      const harness = yield* startS1(yield* HarnessProvider)
+      yield* harness.send({ id: "m1", text: "second please", images: [] })
+      yield* harness.send({ id: "m2", text: "anything", images: [] })
+      return yield* Stream.runCollect(Stream.take(harness.events, 2))
+    }).pipe(
+      Effect.provide(
+        layerScripted([[text("one")], [text("two")], [text("three")]], {
+          turnFor: (sent) => (sent.startsWith("second") ? 1 : undefined),
+        }),
+      ),
+      Effect.scoped,
+    ),
+  )
+
+  expect(events.map((e) => (e.type === "assistant_text" ? e.text : null))).toEqual(["two", "three"])
+})
+
 const approval = (requestId: string): HarnessOutput => ({
   type: "approval_request",
   requestId,

@@ -6,6 +6,7 @@ import {
   demoScript,
   demoAgentCommands,
   demoShotScript,
+  demoShotTurnFor,
   layerClaude,
   layerHarnesses,
   layerOpenCode,
@@ -154,6 +155,7 @@ const layerHarnessesById = {
   "scripted-question": layerScripted(demoQuestionScript),
   "scripted-pr": layerScripted(demoPrScript),
   "scripted-shot": layerScripted(demoShotScript, {
+    turnFor: demoShotTurnFor,
     reportSession: true,
     listCommands: () => Effect.succeed(demoAgentCommands),
   }),

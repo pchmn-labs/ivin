@@ -20,6 +20,7 @@ export {
   demoPrUrl,
   demoQuestionScript,
   demoShotScript,
+  demoShotTurnFor,
   demoScript,
   demoUsage,
 } from "./modules/scripted/adapters/demo-script.ts"

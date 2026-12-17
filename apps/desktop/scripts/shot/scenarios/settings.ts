@@ -1,0 +1,64 @@
+import { type Scenario, type Shot, openProject, openSettings } from "../app.ts"
+
+const run = async (shot: Shot) => {
+  const { window, sidebar, shoot } = shot
+  await openProject(shot)
+  const settingsSections = await openSettings(window)
+  await shoot("settings")
+  await settingsSections.getByRole("button", { name: "Installed" }).click()
+  await window.getByText(/^Running · /).waitFor()
+  await shoot("settings-installed")
+  await settingsSections.getByRole("button", { name: "Command line" }).click()
+  await window.getByRole("heading", { name: "Command line" }).waitFor()
+  await shoot("settings-command-line")
+  await settingsSections.getByRole("button", { name: "Sessions", exact: true }).click()
+  await window.getByText("New tab opens").waitFor()
+  await shoot("settings-tabs")
+  await settingsSections.getByRole("button", { name: "Keybindings" }).click()
+  const sidebarRow = window
+    .getByRole("listitem")
+    .filter({ has: window.getByText("Toggle sidebar", { exact: true }) })
+  await sidebarRow.waitFor()
+  await shoot("settings-keybindings")
+  const recordMod = process.platform === "darwin" ? "Meta" : "Control"
+  await sidebarRow.getByRole("button", { name: "Add a key" }).click()
+  await window.keyboard.down(recordMod)
+  await window.keyboard.down("Shift")
+  await shoot("settings-keybindings-held")
+  await window.keyboard.up("Shift")
+  await window.keyboard.press("t")
+  await window.keyboard.up(recordMod)
+  await sidebarRow.getByRole("button", { name: "Replace" }).waitFor()
+  await sidebarRow.hover()
+  await shoot("settings-keybindings-conflict")
+  await sidebarRow.getByRole("button", { name: "Cancel" }).click()
+  await settingsSections.getByRole("button", { name: "Browser" }).click()
+  const addRule = async (pattern: string) => {
+    await window.getByRole("button", { name: /^Add a rule/ }).click()
+    await window.keyboard.type(pattern)
+    await window.keyboard.press("Enter")
+    await window.getByRole("button", { name: "Done" }).waitFor({ state: "detached" })
+  }
+  await addRule("^https://(www\\.)?figma\\.com/")
+  await addRule("^https://(.*\\.)?zoom\\.us/(j|wc/")
+  await addRule("^https://github\\.com/acme/")
+  await window
+    .getByRole("textbox", { name: "Try an address" })
+    .fill("https://github.com/acme/api/pull/12")
+  await window.getByRole("button", { name: /^Edit rule 1/ }).hover()
+  await shoot("settings-link-rules")
+  await window.getByRole("button", { name: /^Edit rule 2/ }).click()
+  await shoot("settings-link-rules-edit")
+  await window.keyboard.press("Escape")
+  await settingsSections.getByRole("button", { name: "Files" }).first().click()
+  await window.getByRole("switch", { name: "Show folder icons" }).click()
+  await shoot("settings-files")
+  await window.getByRole("button", { name: "Back to sessions" }).click()
+  await sidebar.getByRole("tab", { name: "Files" }).click()
+  await sidebar.getByRole("treeitem", { name: "src", exact: true }).click()
+  await sidebar.getByRole("treeitem", { name: "orders", exact: true }).click()
+  await sidebar.getByRole("treeitem", { name: "list.tsx", exact: true }).waitFor()
+  await shoot("files-tab-no-folder-icons")
+}
+
+export const settings: Scenario = { name: "settings", run }
