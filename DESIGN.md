@@ -10,7 +10,7 @@ ivin uses the layout every agent app ships: a project and session column, a tab 
 
 The design does without dense dashboards, IDE chrome and decoration.
 
-- **Tokens carry everything.** Every colour, size, radius and duration is a `--iv-` custom property, so a theme changes the app by overriding variables. The built-in theme, "forest", has a dark and a light variant and follows the system appearance unless `data-theme` forces one. Reasons: [ADR-0002](docs/adr/0002-design-system-on-base-ui-and-css-custom-properties.md).
+- **Tokens carry everything.** Every colour, size, radius and duration is a `--iv-` custom property, so a theme changes the app by overriding variables. The built-in theme, "forest", has a dark and a light variant and follows `prefers-color-scheme`, which the `window.colorScheme` setting keeps on the system appearance or forces to light or dark; `data-theme` also forces one. Reasons: [ADR-0002](docs/adr/0002-design-system-on-base-ui-and-css-custom-properties.md).
 - **Plugins get the same components as the app.** Only through `@ivin/plugin-api`; a plugin imports no UI library and no icon set.
 - **Flat or slight relief, tinted neutrals.** Depth comes from the ground tones (`--iv-bg-window`, `--iv-bg-subtle`, `--iv-bg`, `--iv-bg-card`, `--iv-bg-raised`) and hairlines; in Relief, also from the `--iv-depth-*` shadows. Reasons: [ADR-0031](docs/adr/0031-flat-and-relief-are-a-setting-whose-tokens-every-control-and-surface-always-uses.md).
 - **One accent, two signals,** each with a single job: amber for "the user must answer", red for "something failed".

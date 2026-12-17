@@ -56,6 +56,7 @@ test("the app's own settings are spread over the sections by subject", () => {
     "worktrees.removeOnTabClose",
   ])
   expect(paths("appearance")).toEqual([
+    "window.colorScheme",
     "window.layout",
     "window.surface",
     "window.historyButtons",

@@ -78,6 +78,8 @@ declare global {
       readonly reportSettled: () => void
       // Moves the macOS traffic lights onto the layout's top row.
       readonly setWindowLayout: (layout: "panels" | "plane") => void
+      // Sets the light or dark appearance every page of the app follows through `prefers-color-scheme`.
+      readonly setColorScheme: (scheme: "system" | "light" | "dark") => void
       // Whether the OS window has the focus, a web page view inside it included.
       readonly getWindowFocused: () => Promise<boolean>
       readonly onWindowFocus: (listener: (focused: boolean) => void) => () => void

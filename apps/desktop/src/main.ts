@@ -5,6 +5,7 @@ import {
   ipcMain,
   Menu,
   MessageChannelMain,
+  nativeTheme,
   net,
   protocol,
   shell,
@@ -41,6 +42,7 @@ import {
   TRASH_PATH,
   UPDATE_STATE,
   WINDOW_LAYOUT,
+  COLOR_SCHEME,
   WINDOW_FOCUS,
   GET_WINDOW_FOCUS,
   OPEN_EXTERNAL,
@@ -73,6 +75,7 @@ import { mergeDisabledPlugins, pluginsToBlame, type PluginActivity } from "./plu
 import { createRestartPolicy } from "./restart-policy.ts"
 import { automaticCheckFrom, betaFrom } from "./update-settings.ts"
 import { TRAFFIC_LIGHTS, isWindowLayout, windowLayoutFrom } from "./window-layout.ts"
+import { colorSchemeFrom, isColorScheme } from "./color-scheme.ts"
 import { createUpdater, startSwap } from "./updater.ts"
 import type { UpdateState } from "@ivin/contracts/update"
 
@@ -232,6 +235,7 @@ const reloadWithout = (window: BrowserWindow) => {
 }
 
 const createWindow = async () => {
+  nativeTheme.themeSource = colorSchemeFrom(readSettings())
   const window = new BrowserWindow({
     width: 960,
     height: 640,
@@ -307,6 +311,9 @@ ipcMain.on(PLUGIN_ACTIVITY, (_event, value: { id?: unknown; phase?: unknown }) =
 ipcMain.on(WINDOW_LAYOUT, (event, layout: unknown) => {
   if (process.platform !== "darwin" || !isWindowLayout(layout)) return
   BrowserWindow.fromWebContents(event.sender)?.setWindowButtonPosition(TRAFFIC_LIGHTS[layout])
+})
+ipcMain.on(COLOR_SCHEME, (_event, scheme: unknown) => {
+  if (isColorScheme(scheme)) nativeTheme.themeSource = scheme
 })
 ipcMain.handle(
   GET_WINDOW_FOCUS,

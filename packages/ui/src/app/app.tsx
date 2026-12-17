@@ -57,6 +57,7 @@ import { useUpdateCommands } from "../modules/update/hooks/use-update-commands.t
 import { SettingsButton } from "../modules/setting/ui/settings-button.tsx"
 import { SettingsNav } from "../modules/setting/ui/settings-nav.tsx"
 import { settingsAtom } from "../modules/setting/atoms/settings.ts"
+import { useApplyColorScheme } from "../modules/setting/hooks/use-color-scheme.ts"
 import { useApplySurface } from "../modules/setting/hooks/use-surface.ts"
 import { useApplyWindowLayout } from "../modules/setting/hooks/use-window-layout.ts"
 import "./app.css"
@@ -96,6 +97,7 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
   const { layout } = useAtomValue(settingsAtom).sidebar
   const windowLayout = useApplyWindowLayout()
   useApplySurface()
+  useApplyColorScheme()
   const current = useAtomValue(selectedProjectAtom)
   const [sidebarOpen, setSidebarOpen] = useAtom(sidebarOpenAtom)
   const registry = useContext(RegistryContext)
