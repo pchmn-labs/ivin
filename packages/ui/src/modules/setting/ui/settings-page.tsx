@@ -23,7 +23,7 @@ import { ListSetting } from "./list-setting.tsx"
 import { ImagesSection } from "./images-section.tsx"
 import { SettingsFileProblem } from "./settings-file-problem.tsx"
 import { UpdatesPanel } from "../../update/ui/updates-panel.tsx"
-import { AgentsSection } from "../../session/ui/agents-section.tsx"
+import { AgentsSection, isAgentRowPath } from "../../session/ui/agents-section.tsx"
 import "./settings-page.css"
 
 function DraftField<Value extends number | string>({
@@ -228,13 +228,12 @@ export function SettingsPage() {
         : section.pluginIds.includes(c.pluginId)),
   )
   const ownsPage = section.pluginId !== undefined && sectionContributions.length > 0
-  // The Agents section draws its settings as one row per agent, set from a run options menu.
-  const settingRows =
-    section.key === "harnesses"
-      ? null
-      : section.settings.map((setting) => (
-          <SettingRow key={setting.path} setting={setting} disabled={problem !== null || !loaded} />
-        ))
+  // The Agents section draws its run options as one row per agent, set from a run options menu.
+  const settingRows = section.settings
+    .filter((setting) => section.key !== "harnesses" || !isAgentRowPath(setting.path))
+    .map((setting) => (
+      <SettingRow key={setting.path} setting={setting} disabled={problem !== null || !loaded} />
+    ))
   const rows = (
     <ul className="iv-settings-page__list">
       {section.key === "commandLine" ? (
@@ -244,9 +243,9 @@ export function SettingsPage() {
       ) : section.key === "trust" ? (
         <PluginsSection />
       ) : section.key === "harnesses" ? (
-        <AgentsSection disabled={problem !== null || !loaded} />
+        <AgentsSection disabled={problem !== null || !loaded} below={settingRows} />
       ) : null}
-      {settingRows}
+      {section.key !== "harnesses" && settingRows}
     </ul>
   )
   return (

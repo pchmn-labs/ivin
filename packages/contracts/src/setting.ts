@@ -28,7 +28,7 @@ export const Settings = Schema.Struct({
     promptSuggestions: Schema.Boolean,
     defaultHarness: UserHarness,
   }),
-  claude: RunDefaults,
+  claude: Schema.Struct({ ...RunDefaults.fields, showThinking: Schema.Boolean }),
   opencode: RunDefaults,
   updates: Schema.Struct({ automaticCheck: Schema.Boolean, beta: Schema.Boolean }),
   webPages: Schema.Struct({ maxLoaded: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)) }),
@@ -43,7 +43,7 @@ export const defaultSettings: Settings = {
   sidebar: { layout: "strip" },
   transcript: { stepLine: "onHover", messageActions: "inline" },
   agents: { stopWhenIdleMinutes: 10, promptSuggestions: true, defaultHarness: "claude" },
-  claude: noRunDefaults,
+  claude: { ...noRunDefaults, showThinking: true },
   opencode: noRunDefaults,
   updates: { automaticCheck: true, beta: false },
   webPages: { maxLoaded: 8 },
@@ -179,6 +179,12 @@ export const settingSections: ReadonlyArray<SettingSection> = [
         label: "Claude Code permission mode",
         description:
           "The permission mode a new Claude Code session starts with. A project's own default wins over it. Empty, or a mode Claude Code no longer offers, takes Claude Code's own default.",
+      },
+      {
+        path: "claude.showThinking",
+        label: "Show Claude Code's thinking",
+        description:
+          "Claude Code sends the text of its thinking, which shows folded among a turn's steps. Off, Claude Code is not asked for it, so its thinking does not show. A change applies to the Claude Code sessions started or relaunched after it.",
       },
       {
         path: "opencode.model",

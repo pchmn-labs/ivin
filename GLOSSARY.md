@@ -65,10 +65,10 @@ A subagent or a command the agent runs in the background: it outlives the turn t
 _Avoid_: job, background job, process
 
 **Turn**:
-A user message that the agent reads while idle, and everything the agent does in answer to it, up to the next such message. The steers it reads on its way belong to it. Its **work** runs from its first item to its last tool call; its **answer** is the agent's text after that call, once the turn has ended.
+A user message that the agent reads while idle, and everything the agent does in answer to it, up to the next such message. The steers it reads on its way belong to it. Its **work** runs from its first item to its last tool call or thinking with text; its **answer** is the agent's text after that, once the turn has ended.
 
 **Step**:
-One sentence the agent writes in a turn's work and the tool calls that follow it, up to its next sentence. A steer heads a step too.
+One sentence the agent writes in a turn's work and the tool calls and thinking that follow it, up to its next sentence. A steer heads a step too; thinking never does.
 
 **Steer**:
 A user message the agent reads while a turn runs, when a tool call ends: it joins that turn instead of starting one. Until the agent reads it, it is **pending**.

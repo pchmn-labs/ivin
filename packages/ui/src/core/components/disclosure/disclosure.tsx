@@ -5,6 +5,7 @@ import "./disclosure.css"
 
 export type { DisclosureProps }
 
+// `open` and `onOpenChange` keep the state outside, for a fold that outlives the component.
 export function Disclosure({
   summary,
   children,
@@ -12,9 +13,17 @@ export function Disclosure({
   variant = "default",
   actions,
   lead,
+  open: shownOpen,
+  onOpenChange,
   "data-testid": testId,
-}: DisclosureProps) {
-  const [open, setOpen] = useState(defaultOpen)
+}: DisclosureProps & { open?: boolean; onOpenChange?: (open: boolean) => void }) {
+  const [ownOpen, setOwnOpen] = useState(defaultOpen)
+  const open = shownOpen ?? ownOpen
+  const setOpen = (next: boolean) => {
+    if (next === open) return
+    setOwnOpen(next)
+    onOpenChange?.(next)
+  }
   const details = (
     <details
       className={

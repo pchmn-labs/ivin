@@ -31,6 +31,9 @@ const markOf = (harness: UserHarness) => <HarnessMark mark={HARNESSES[harness].m
 const isUserHarness = (value: unknown): value is UserHarness =>
   (UserHarness.literals as ReadonlyArray<unknown>).includes(value)
 
+export const isAgentRowPath = (path: string) =>
+  path === HARNESS_PATH || RUN_OPTIONS.some((option) => path.endsWith(`.${option}`))
+
 const isSet = (values: RunDefaults) => RUN_OPTIONS.some((option) => values[option] !== null)
 
 // A value the harness no longer offers falls back to its own default, as the server does.
@@ -391,7 +394,8 @@ function ProjectLevel({ path, name }: { path: string; name: string }) {
   )
 }
 
-export function AgentsSection({ disabled }: { disabled: boolean }) {
+// `below`: the section's app-wide settings, which a project cannot set.
+export function AgentsSection({ disabled, below }: { disabled: boolean; below: ReactNode }) {
   const [scope, setScope] = useState(ALL_PROJECTS)
   const { projects } = useAtomValue(projectsAtom.value)
   const project = projects.find(({ path }) => path === scope)
@@ -421,7 +425,10 @@ export function AgentsSection({ disabled }: { disabled: boolean }) {
         />
       </li>
       {project === undefined ? (
-        <SettingsLevel disabled={disabled} />
+        <>
+          <SettingsLevel disabled={disabled} />
+          {below}
+        </>
       ) : (
         <ProjectLevel key={project.path} path={project.path} name={project.name} />
       )}

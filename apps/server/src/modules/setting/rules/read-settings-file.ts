@@ -191,7 +191,10 @@ const read = (text: string | null, defaults: Settings): Settings => {
         defaults.agents.defaultHarness,
       ),
     },
-    claude: runDefaultsOf(file, "claude", defaults.claude),
+    claude: {
+      ...runDefaultsOf(file, "claude", defaults.claude),
+      showThinking: booleanOf(file, "claude", "showThinking", defaults.claude.showThinking),
+    },
     opencode: runDefaultsOf(file, "opencode", defaults.opencode),
     updates: {
       automaticCheck: booleanOf(file, "updates", "automaticCheck", defaults.updates.automaticCheck),

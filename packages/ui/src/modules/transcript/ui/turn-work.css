@@ -446,6 +446,10 @@
   padding-left: 0;
 }
 
+.iv-turn__thought {
+  color: var(--iv-text-muted);
+}
+
 /* A pending approval renders nothing here: it waits on the composer. */
 .iv-turn__call:empty {
   display: none;

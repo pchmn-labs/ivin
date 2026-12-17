@@ -8,6 +8,7 @@ import {
   shownRows,
   earlierSteps,
   stepOpenByDefault,
+  thinkingPreview,
   transcriptRows,
   turnWork,
 } from "./turns.ts"
@@ -220,13 +221,44 @@ test("each sentence starts a step, and calls before any sentence form a first st
   expect(work).toMatchObject({ calls: 3, failed: 1, outcome: "silent" })
 })
 
-test("a thinking or usage item alone does not open a step", () => {
-  const thinking: TranscriptItem = { ...base("k"), type: "thinking", text: "hm" }
-  const work = turnWork("w", [thinking, usage("x"), call("c")], [])
+const thinking = (id: string, thought = id): TranscriptItem => ({
+  ...base(id),
+  type: "thinking",
+  text: thought,
+})
+
+test("thinking with text is a step's child between its calls, and never heads a step", () => {
+  const work = turnWork(
+    "w",
+    [thinking("k1"), call("c1"), thinking("k2"), usage("x"), call("c2"), thinking("empty", "")],
+    [],
+  )
 
   expect(work.steps.map((step) => step.id)).toEqual(["w:start"])
-  expect(work.steps[0]!.calls).toHaveLength(1)
-  expect(turnWork("w", [thinking, usage("x")], []).steps).toEqual([])
+  expect(work.steps[0]!.children.map((item) => item.id)).toEqual(["k1", "c1", "k2", "c2"])
+  expect(work.steps[0]!.calls).toHaveLength(2)
+  expect(work.calls).toBe(2)
+  expect(turnWork("w", [thinking("e", ""), usage("x")], []).steps).toEqual([])
+})
+
+test("a turn's work reaches its last thinking with text, so the answer after it stays the answer", () => {
+  const rows = transcriptRows([
+    user("u1"),
+    thinking("k1"),
+    call("c1"),
+    thinking("k2"),
+    text("a1"),
+    thinking("empty", ""),
+  ])
+
+  expect(rows[1]).toMatchObject({ itemIds: ["k1", "c1", "k2"], answerIds: ["a1", "empty"] })
+})
+
+test("a folded thinking row shows its first line without Markdown marks", () => {
+  expect(thinkingPreview("\n**Reading the `turns` rules**\n\nThen more")).toBe(
+    "Reading the turns rules",
+  )
+  expect(thinkingPreview("## Plan")).toBe("Plan")
 })
 
 test("the turn is timed from its first item to its last", () => {

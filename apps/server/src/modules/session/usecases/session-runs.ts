@@ -100,6 +100,7 @@ export const layerSessionRunsWith = (
   interruptDeadline: Duration.Input,
   idleLimit: Effect.Effect<Duration.Input> = Effect.succeed(0),
   promptSuggestions: Effect.Effect<boolean> = Effect.succeed(true),
+  thinkingText: Effect.Effect<boolean> = Effect.succeed(true),
 ) =>
   Layer.effect(SessionRuns)(
     Effect.gen(function* () {
@@ -171,6 +172,7 @@ export const layerSessionRunsWith = (
       const startRun = (session: Session, writer: TranscriptWriter) =>
         startAgentRun(session, writer, {
           promptSuggestions,
+          thinkingText,
           turnEnded: (run) => idleStop.start(session.id, run, writer),
           ended: (run) =>
             Effect.suspend(() => {
@@ -413,6 +415,7 @@ export const layerSessionRuns = Layer.unwrap(
       "10 seconds",
       settings.get.pipe(Effect.map(({ agents }) => Duration.minutes(agents.stopWhenIdleMinutes))),
       settings.get.pipe(Effect.map(({ agents }) => agents.promptSuggestions)),
+      settings.get.pipe(Effect.map(({ claude }) => claude.showThinking)),
     )
   }),
 )
