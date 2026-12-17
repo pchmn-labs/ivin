@@ -165,6 +165,7 @@ export const layerScripted = (
       skillsFolder: null,
       completeText: completeText ?? null,
       listCommands: listCommands ?? null,
+      forgetFolder: () => Effect.void,
       readTaskOutput: (path) => Effect.succeed(taskOutputs[path] ?? ""),
       // Scripts replay recorded Claude output.
       toolActivity,

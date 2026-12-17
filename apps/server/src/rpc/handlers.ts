@@ -28,6 +28,7 @@ import { listFiles } from "../modules/file/usecases/list-files.ts"
 import { readGitStatus } from "../modules/file/usecases/read-git-status.ts"
 import { layerSharedFolderWatch } from "../modules/file/usecases/shared-folder-watch.ts"
 import { layerChangeFeed } from "../modules/file/usecases/change-feed.ts"
+import { layerFileListPorts } from "../modules/file/usecases/file-list-ports.ts"
 import { watchFolder } from "../modules/file/usecases/watch-folder.ts"
 import { searchText } from "../modules/file/usecases/search-text.ts"
 import { listFolder } from "../modules/file/usecases/list-folder.ts"
@@ -215,6 +216,7 @@ export const layerServicesWith = (sessionRuns: typeof layerSessionRuns) =>
     Layer.provideMerge(
       Layer.mergeAll(layerLanguageServerFiles, layerFsTsgoFinder, layerChildProcessLauncher),
     ),
+    Layer.provideMerge(layerFileListPorts),
     Layer.provideMerge(Layer.mergeAll(layerChangeFeed, layerCommittedListings)),
     Layer.provideMerge(layerSharedFolderWatch),
     Layer.provideMerge(layerTerminalPorts),

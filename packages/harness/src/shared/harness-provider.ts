@@ -87,6 +87,8 @@ export class HarnessProvider extends Context.Service<
           extraDirectories: readonly string[],
         ) => Effect.Effect<readonly AgentCommand[], HarnessError>)
       | null
+    // Drops what `listCommands` kept for a folder within `folder`, which is gone.
+    readonly forgetFolder: (folder: string) => Effect.Effect<void>
     readonly start: (input: StartInput) => Effect.Effect<HarnessRun, HarnessError, Scope.Scope>
     // The end of a file the agent writes a background task's output to; empty when it cannot be read.
     readonly readTaskOutput: (path: string) => Effect.Effect<string>

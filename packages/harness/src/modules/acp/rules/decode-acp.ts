@@ -107,7 +107,6 @@ interface CallState {
   output: Pick<ToolCall, "content" | "rawOutput">
   raw: Record<string, unknown>
   started: boolean
-  ended: boolean
 }
 
 interface Block {
@@ -139,6 +138,8 @@ export interface AcpDecoder {
   readonly runningCommands: () => ReadonlyArray<{ readonly taskId: string; readonly pid: number }>
   readonly commandEnded: (taskId: string, outcome: TaskOutcome) => HarnessOutput[]
   readonly taskKind: (taskId: string) => TaskKind | undefined
+  // How many tool calls it keeps the input and output of.
+  readonly heldCalls: () => number
 }
 
 // What a subagent's updates add to the transcript, under the call that started it.
@@ -156,6 +157,8 @@ export const acpDecoder = (
 ): AcpDecoder => {
   const prompts = new Set<string>()
   const calls = new Map<string, CallState>()
+  // Only the id of an ended call is kept, so a late update for it is still recognised.
+  const endedCalls = new Set<string>()
   // The calls the current turn started that have not ended.
   const turnCalls = new Set<string>()
   let ownTurn = false
@@ -198,7 +201,6 @@ export const acpDecoder = (
       output: {},
       raw: {},
       started: false,
-      ended: false,
     }
     calls.set(update.toolCallId, call)
     if (hasInput(update.rawInput)) call.input = update.rawInput
@@ -226,13 +228,15 @@ export const acpDecoder = (
   }
 
   const toolUpdate = (update: ToolCall): HarnessOutput[] => {
-    const call = callOf(update)
     const out = flush()
+    if (endedCalls.has(update.toolCallId)) return out
+    const call = callOf(update)
     const { status } = update
     if (status === "in_progress" || status === "completed" || status === "failed")
       out.push(...start(call))
-    if ((status === "completed" || status === "failed") && !call.ended) {
-      call.ended = true
+    if (status === "completed" || status === "failed") {
+      calls.delete(call.toolCallId)
+      endedCalls.add(call.toolCallId)
       turnCalls.delete(call.toolCallId)
       out.push({
         type: "tool_result",
@@ -380,17 +384,18 @@ export const acpDecoder = (
   const permission = (message: AcpMessage, id: number | string): HarnessOutput[] => {
     const decoded = decodePermission(message.params)
     if (decoded._tag === "None") return []
-    const call = callOf(decoded.value.toolCall)
+    const { toolCall } = decoded.value
+    const call = endedCalls.has(toolCall.toolCallId) ? null : callOf(toolCall)
     return [
       ...flush(),
       // An agent may ask before it reports the call as running.
-      ...start(call),
+      ...(call === null ? [] : start(call)),
       {
         type: "approval_request",
         requestId: `${requestPrefix}${keyOf(id)}`,
-        toolCallId: call.toolCallId,
-        name: call.name,
-        input: call.input,
+        toolCallId: toolCall.toolCallId,
+        name: call?.name ?? toolCall.name ?? toolCall.title ?? "tool",
+        input: call?.input ?? toolCall.rawInput ?? {},
         raw: message,
       },
     ]
@@ -442,6 +447,7 @@ export const acpDecoder = (
       return [{ type: "task_ended", taskId, outcome, summary: "", output: null, raw: null }]
     },
     taskKind: (taskId) => tasks.get(taskId)?.kind,
+    heldCalls: () => calls.size,
   }
 }
 

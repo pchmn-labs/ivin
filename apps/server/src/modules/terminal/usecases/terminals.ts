@@ -17,7 +17,7 @@ import {
   Scope,
   Stream,
 } from "effect"
-import { appendScrollback } from "../rules/scrollback.ts"
+import { type Scrollback, scrollback } from "../rules/scrollback.ts"
 import { isBusy, isInsideFolder, shellName } from "../rules/terminal-launch.ts"
 import { Pty, type PtyProcess } from "./pty.ts"
 import { TerminalLaunchOf } from "./terminal-launch.ts"
@@ -62,7 +62,7 @@ interface Entry {
   heard: boolean
   run: Scope.Closeable | null
   process: PtyProcess | null
-  buffer: string
+  buffer: Scrollback
   readonly subscribers: Set<Subscriber>
   // Until the first shell starts: the size its screen sends, and what is typed before.
   readonly sized: Deferred.Deferred<{ readonly cols: number; readonly rows: number }>
@@ -129,13 +129,13 @@ export const layerTerminals = Layer.effect(Terminals)(
     const publishData = (entry: Entry, data: string) =>
       Effect.gen(function* () {
         entry.heard = true
-        entry.buffer = appendScrollback(entry.buffer, data, SCROLLBACK_LIMIT)
+        entry.buffer.append(data)
         for (const subscriber of entry.subscribers) {
           if (subscriber.queued + data.length > BEHIND_LIMIT) {
             yield* Queue.clear(subscriber.queue)
             subscriber.queued = 0
             Queue.offerUnsafe(subscriber.queue, {
-              event: { _tag: "reset", data: entry.buffer },
+              event: { _tag: "reset", data: entry.buffer.read() },
               size: 0,
             })
           } else {
@@ -290,7 +290,7 @@ export const layerTerminals = Layer.effect(Terminals)(
             heard: false,
             run: null,
             process: null,
-            buffer: "",
+            buffer: scrollback(SCROLLBACK_LIMIT),
             subscribers: new Set(),
             sized: yield* Deferred.make<{ readonly cols: number; readonly rows: number }>(),
             started: false,
@@ -308,7 +308,7 @@ export const layerTerminals = Layer.effect(Terminals)(
           if (entry.state._tag === "running") return viewOf(entry)
           if (entry.run !== null) yield* Scope.close(entry.run, Exit.void)
           entry.run = null
-          entry.buffer = ""
+          entry.buffer.clear()
           yield* resetSubscribers(entry, "")
           yield* startRun(entry, cols, rows)
           return viewOf(entry)
@@ -370,7 +370,7 @@ export const layerTerminals = Layer.effect(Terminals)(
               queued: 0,
             }
             Queue.offerUnsafe(subscriber.queue, {
-              event: { _tag: "reset", data: entry.buffer },
+              event: { _tag: "reset", data: entry.buffer.read() },
               size: 0,
             })
             entry.subscribers.add(subscriber)
