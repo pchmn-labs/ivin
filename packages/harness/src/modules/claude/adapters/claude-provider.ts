@@ -94,8 +94,16 @@ const spawnClaude = (
   extraDirectories: readonly string[],
   env: Readonly<Record<string, string>>,
   promptSuggestions: boolean,
+  thinkingText: boolean,
 ) => {
-  const args = claudeArgs(options, providerSessionId, extraDirectories, at, promptSuggestions)
+  const args = claudeArgs(
+    options,
+    providerSessionId,
+    extraDirectories,
+    at,
+    promptSuggestions,
+    thinkingText,
+  )
   const child = spawn("claude", args, {
     cwd,
     env: { ...process.env, ...env, IVIN_SESSION_ID: sessionId },
@@ -202,6 +210,7 @@ export const layerClaudeWith = (
         dropTurn = null,
         env = {},
         promptSuggestions = true,
+        thinkingText = true,
       }) =>
         Effect.gen(function* () {
           // spawn reports a missing cwd as ENOENT, the same as a missing binary.
@@ -225,6 +234,7 @@ export const layerClaudeWith = (
                 extraDirectories,
                 env,
                 promptSuggestions,
+                thinkingText,
               ),
             ),
             ({ child, exited }) =>

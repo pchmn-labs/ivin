@@ -2,7 +2,12 @@ import { useAtom, useAtomValue } from "@effect/atom-react"
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { useNow } from "@ivin/plugin-api/ui"
 import { Slot } from "../../../app/slot-renderer.tsx"
+import type { TranscriptItem } from "@ivin/contracts/transcript"
+import { Disclosure } from "../../../core/components/disclosure/disclosure.tsx"
 import { Icon, type IconName } from "../../../core/components/icon/icon.tsx"
+import { Stack } from "../../../core/components/stack/stack.tsx"
+import { Text } from "../../../core/components/text/text.tsx"
+import { SessionMarkdown } from "../../file/ui/session-markdown.tsx"
 import { ItemSlot } from "./transcript-row.tsx"
 import { transcriptOf } from "../atoms/get-items.ts"
 import { settingsAtom } from "../../setting/atoms/settings.ts"
@@ -18,6 +23,7 @@ import {
   earlierStepsKey,
   pinnedCalls,
   stepOpenByDefault,
+  thinkingPreview,
   turnOpenByDefault,
   turnVerb,
   type Outcome,
@@ -48,6 +54,47 @@ export function Failed({ count }: { count: number }) {
       <span className="iv-turn__dot"> · </span>
       <span className="iv-turn__failed">{count} failed</span>
     </>
+  )
+}
+
+type ThinkingItem = Extract<TranscriptItem, { type: "thinking" }>
+
+function ThinkingRow({
+  item,
+  sessionId,
+  streaming,
+}: {
+  item: ThinkingItem
+  sessionId: string
+  streaming: boolean
+}) {
+  const [folds, setFolds] = useAtom(foldsOf(sessionId))
+  return (
+    <Disclosure
+      variant="row"
+      data-testid="thinking"
+      open={folds.get(item.id) ?? false}
+      onOpenChange={(open) => setFolds(new Map(folds).set(item.id, open))}
+      lead={<Icon name="brain" size={12} />}
+      summary={
+        <Stack as="span" direction="row" gap={2} align="start" grow>
+          {streaming && (
+            <Text tone="faint" shimmer>
+              Thinking
+            </Text>
+          )}
+          <Stack as="span" grow>
+            <Text size="sm" tone="muted" italic lines={2}>
+              {thinkingPreview(item.text)}
+            </Text>
+          </Stack>
+        </Stack>
+      }
+    >
+      <div className="iv-turn__thought">
+        <SessionMarkdown text={item.text} sessionId={sessionId} />
+      </div>
+    </Disclosure>
   )
 }
 
@@ -123,8 +170,17 @@ export function StepView({
               className="iv-turn__call"
               data-item-id={item.id}
               data-running={(item.type === "tool_call" && item.status === "running") || undefined}
+              data-thinking={item.type === "thinking" || undefined}
             >
-              <ItemSlot item={item} sessionId={sessionId} />
+              {item.type === "thinking" ? (
+                <ThinkingRow
+                  item={item}
+                  sessionId={sessionId}
+                  streaming={current && item === step.children.at(-1)}
+                />
+              ) : (
+                <ItemSlot item={item} sessionId={sessionId} />
+              )}
             </div>
           ))}
         </div>

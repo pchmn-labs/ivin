@@ -140,7 +140,7 @@ function UsageReportView({ report, sessionId }: { report: UsageReport; sessionId
 }
 
 function Message({ item, sessionId }: SlotProps["transcript.message"]) {
-  // Thinking stays in the transcript data but is not shown, as in the agent CLIs.
+  // A turn's steps draw thinking themselves.
   if (item.type === "thinking") return null
   if (item.type === "interruption") {
     return (

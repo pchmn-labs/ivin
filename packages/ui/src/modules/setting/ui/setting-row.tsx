@@ -11,9 +11,10 @@ export function SettingRow({
   descriptionId,
   control,
   below,
-}: SettingRowProps & { readonly descriptionId?: string }) {
+  nested,
+}: SettingRowProps & { readonly descriptionId?: string; readonly nested?: boolean | undefined }) {
   return (
-    <li className="iv-settings-page__setting">
+    <li className="iv-settings-page__setting" data-nested={nested || undefined}>
       <div className="iv-settings-page__setting-text">
         <Text weight="medium">{title}</Text>
         {description === undefined ? null : (

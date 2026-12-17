@@ -21,6 +21,8 @@ export interface StartInput {
   readonly env?: Readonly<Record<string, string>>
   // Left out means true.
   readonly promptSuggestions?: boolean
+  // False stops asking the agent for its thinking text. Left out means true.
+  readonly thinkingText?: boolean
 }
 
 export interface UserMessage {

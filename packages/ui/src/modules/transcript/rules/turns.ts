@@ -25,8 +25,11 @@ const isAssistantText = (item: TranscriptItem): item is MessageItem =>
   item.type === "message" && item.role === "assistant"
 const isSteer = (item: TranscriptItem) =>
   item.type === "message" && item.role === "user" && item.steer
+// An agent asked not to send its thinking text sends thinking items with none.
+export const isShownThinking = (item: TranscriptItem) =>
+  item.type === "thinking" && item.text.trim() !== ""
 const isWork = (item: TranscriptItem) =>
-  item.type === "tool_call" || item.type === "approval" || isSteer(item)
+  item.type === "tool_call" || item.type === "approval" || isSteer(item) || isShownThinking(item)
 const isUserMessage = (item: TranscriptItem) =>
   item.type === "message" && item.role === "user" && !item.steer
 const isCompactCommand = (item: TranscriptItem) =>
@@ -149,7 +152,7 @@ export const turnWork = (
       last.sentence = item
     else if (isAssistantText(item))
       steps.push({ id: item.id, steer: null, sentence: item, children: [] })
-    else if (item.type !== "thinking" && item.type !== "usage") {
+    else if ((item.type !== "thinking" || isShownThinking(item)) && item.type !== "usage") {
       if (steps.length === 0)
         steps.push({ id: `${id}:start`, steer: null, sentence: null, children: [] })
       steps.at(-1)!.children.push(item)
@@ -179,6 +182,13 @@ export const turnWork = (
     outcome,
   }
 }
+
+// One paragraph, without the Markdown marks a folded row would show as they are.
+export const thinkingPreview = (text: string) =>
+  text
+    .replace(/^#+\s*|\*\*|`/gm, "")
+    .replace(/\s+/g, " ")
+    .trim()
 
 export const stepOpenByDefault = (work: TurnWork, index: number, live: boolean) =>
   live && index === work.steps.length - 1

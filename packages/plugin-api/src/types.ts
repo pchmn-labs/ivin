@@ -117,7 +117,12 @@ export interface Settings {
     readonly promptSuggestions: boolean
     readonly defaultHarness: "claude" | "opencode"
   }
-  readonly claude: RunDefaults
+  readonly claude: {
+    readonly model: string | null
+    readonly effort: string | null
+    readonly permissionMode: string | null
+    readonly showThinking: boolean
+  }
   readonly opencode: RunDefaults
   readonly updates: { readonly automaticCheck: boolean; readonly beta: boolean }
   readonly webPages: { readonly maxLoaded: number }
