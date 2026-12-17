@@ -237,3 +237,22 @@ test("an image deleted from the settings while its transcript is loaded shows as
     .toBeVisible()
   await expect.element(page.getByRole("button", { name: "View image #3" }).first()).toBeVisible()
 })
+
+test("a right click on the full-screen image copies it to the clipboard as a PNG", async () => {
+  const write = vi.spyOn(navigator.clipboard, "write").mockResolvedValue()
+  await mount()
+  await expect.element(field()).toBeVisible()
+  paste([png("a.png")])
+  await draftThumbnails().first().click()
+  await expect.element(page.getByRole("dialog")).toBeVisible()
+  const image = page.getByRole("dialog").element().querySelector(".iv-image-viewer__image")!
+  image.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
+  await page.getByRole("menuitem", { name: "Copy image" }).click()
+
+  await expect.poll(() => write.mock.calls.length).toBe(1)
+  const [item] = write.mock.calls[0]![0]
+  const blob = await item!.getType("image/png")
+  expect(blob.type).toBe("image/png")
+  expect(blob.size).toBeGreaterThan(0)
+  write.mockRestore()
+})

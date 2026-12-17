@@ -635,3 +635,24 @@ test("a selected file's tab scrolls into view in a row of tabs too long for the 
     })
     .toBe(true)
 })
+
+test("a right click on an image file copies it to the clipboard as a PNG", async () => {
+  const write = vi.spyOn(navigator.clipboard, "write").mockResolvedValue()
+  const server = makeServer()
+  server.folders.set(project, folder("photo.jpg"))
+  server.files.set(`${project}/photo.jpg`, {
+    kind: "image",
+    mimeType: "image/jpeg",
+    data: jpeg(),
+    version: "1",
+  })
+  seedSubViews(server, [fileView("photo.jpg")])
+  await mount(server)
+  await image("photo.jpg").click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Copy image" }).click()
+
+  await expect.poll(() => write.mock.calls.length).toBe(1)
+  const [item] = write.mock.calls[0]![0]
+  expect((await item!.getType("image/png")).type).toBe("image/png")
+  write.mockRestore()
+})
