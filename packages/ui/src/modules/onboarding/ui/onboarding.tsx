@@ -36,6 +36,8 @@ function AgentStep() {
   const { agents, state, refresh } = useAgentChecks()
   const report = useContext(SetupCheckReport)
   useEffect(() => report?.(state), [report, state])
+  // The list is kept alive: a reopened onboarding would show the PATH as it was at launch.
+  useEffect(() => refresh(), [refresh])
   const choosable = agents.filter(
     ({ harness, check }) => isUserHarness(harness) && check.state === "ready",
   ).length
