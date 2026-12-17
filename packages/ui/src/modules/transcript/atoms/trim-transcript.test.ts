@@ -148,3 +148,16 @@ test("a transcript left scrolled back further than the bound reopens at its end"
   expect(ids()).toHaveLength(PAGE_SIZE)
   expect(registry.get(transcript.place)).toBeNull()
 })
+
+test("a transcript left scrolled back far keeps its place until more pages arrive", async () => {
+  const { registry, transcript, ids } = await setup(PAGE_SIZE * 7)
+  for (let page = 2; page <= 7; page++) {
+    registry.set(loadItemsBeforeAtom, "s1")
+    await vi.waitFor(() => expect(ids()).toHaveLength(PAGE_SIZE * page))
+  }
+  registry.set(transcript.place, scrolledBackTo(`m${PAGE_SIZE * 2}`))
+
+  registry.set(trimTranscriptAtom, "s1")
+  await vi.waitFor(() => expect(ids()[0]).toBe(`m${PAGE_SIZE}`))
+  expect(registry.get(transcript.place)).not.toBeNull()
+})

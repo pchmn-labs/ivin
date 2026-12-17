@@ -48,15 +48,26 @@ export const transcriptOf = strongFamily((sessionId: string) => {
   // Kept alive: the feed writes it before anything reads it, and an unread node is dropped.
   const paging = Atom.keepAlive(Atom.make<Paging>(unloaded))
   const place = Atom.keepAlive(Atom.make<TranscriptPlace | null>(null))
+  const leftAt = Atom.keepAlive(Atom.make<number | null>(null))
   const trim = Effect.gen(function* () {
     const registry = yield* AtomRegistry.AtomRegistry
     // A jump has loaded the pages up to its target, which the view has yet to scroll to.
     if (registry.get(jumpTargetOf(sessionId)) !== null) return
-    const kept = keptOffScreen(registry.get(list.items), registry.get(place), PAGE_SIZE)
+    const kept = keptOffScreen(
+      registry.get(list.items),
+      registry.get(place),
+      PAGE_SIZE,
+      registry.get(leftAt),
+    )
     if (!kept.placeKept) registry.set(place, null)
     if (kept.dropped.length === 0) return
     yield* list.removeMany(kept.dropped)
     yield* Atom.update(paging, (w) => ({ ...w, hasBefore: true }))
+  })
+  const leave = Effect.gen(function* () {
+    const registry = yield* AtomRegistry.AtomRegistry
+    registry.set(leftAt, registry.get(list.items).at(-1)?.position ?? null)
+    yield* trim
   })
   // The view on screen is never trimmed: rows above the viewport would move under the reader.
   const trimOffScreen = Effect.gen(function* () {
@@ -118,7 +129,10 @@ export const transcriptOf = strongFamily((sessionId: string) => {
             }),
             // The list is dropped with the feed, so a page loaded before no longer describes it.
             Effect.onInterrupt(() =>
-              Atom.set(paging, unloaded).pipe(Effect.andThen(Atom.set(place, null))),
+              Atom.set(paging, unloaded).pipe(
+                Effect.andThen(Atom.set(place, null)),
+                Effect.andThen(Atom.set(leftAt, null)),
+              ),
             ),
           )
         }),
@@ -170,5 +184,5 @@ export const transcriptOf = strongFamily((sessionId: string) => {
       })
     }),
   )
-  return { list, paging, place, view, work, trim }
+  return { list, paging, place, view, work, leave }
 })

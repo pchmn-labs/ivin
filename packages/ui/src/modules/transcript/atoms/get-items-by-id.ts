@@ -26,7 +26,9 @@ const storedItems = Atom.family((key: string) => {
               client["transcript.getItems"]({ sessionId, position, before: 0, after: 1 }),
             ),
             Effect.map((page) => page.items.filter((item) => item.id === itemId)),
-            Effect.orElseSucceed((): ReadonlyArray<TranscriptItem> => []),
+            Effect.catchTag("TranscriptItemNotFound", () =>
+              Effect.succeed<ReadonlyArray<TranscriptItem>>([]),
+            ),
           ),
         { concurrency: 4 },
       ).pipe(Effect.map((found) => found.flat()))

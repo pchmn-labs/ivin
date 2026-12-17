@@ -4,6 +4,6 @@ import { transcriptOf } from "./get-items.ts"
 
 export const trimTranscriptAtom = serverRuntime.fn<string>()(
   Effect.fnUntraced(function* (sessionId) {
-    yield* transcriptOf(sessionId).trim
+    yield* transcriptOf(sessionId).leave
   }),
 )

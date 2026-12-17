@@ -18,6 +18,7 @@ import { sendNowFailures } from "./send-now.ts"
 import { takenUnread } from "./take-unread-messages.ts"
 import { withdrawMessageFailures } from "./withdraw-message.ts"
 import { workingFolderChoices } from "./working-folder-choice.ts"
+import { dialogViews, sheetViews } from "../../view/atoms/overlay-views.ts"
 
 // Frees what the window holds for a session whose tab closed (`keepDraft`) or that is gone.
 export const forgetSessionAtom = Atom.fnSync(
@@ -40,13 +41,14 @@ export const forgetSessionAtom = Atom.fnSync(
       get.set(drafts.drop, ofSession)
       // Or reopening the tab would put the unread messages in the draft a second time.
       get.set(takenUnread.drop, ofSession)
+      // A recall holds the draft typed before it, which ↓ brings back.
+      get.set(recalls.drop, ofSession)
     }
     for (const values of [
       sendFailures,
       sendNowFailures,
       renameFailures,
       withdrawMessageFailures,
-      recalls,
       recallFailures,
       workingFolderChoices,
       folds,
@@ -55,7 +57,7 @@ export const forgetSessionAtom = Atom.fnSync(
       committedBases,
     ])
       get.set(values.drop, ofSession)
-    for (const values of [fileScrolls, shownLines])
+    for (const values of [fileScrolls, shownLines, sheetViews, dialogViews])
       get.set(values.drop, (key) => isKeyOfSession(key, sessionId))
     get.set(dropSessionEditsAtom, { sessionId, keepUnsaved })
     sessionAnnotationsOf.drop(ofSession)
