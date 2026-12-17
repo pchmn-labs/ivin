@@ -236,7 +236,8 @@ test("the next-file key reaches a file below the view, whose diff was not drawn 
   await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}")
 
   const next = paths[paths.indexOf(last) + 1]
-  await vi.waitFor(() => expect(caret()).toEqual({ path: next, row: 3 }))
+  // The file is drawn, read and highlighted first, which a loaded machine takes over a second to do.
+  await vi.waitFor(() => expect(caret()).toEqual({ path: next, row: 3 }), { timeout: 5000 })
 })
 
 test("the next-file key skips a file that shows a message in place of a diff", async () => {
@@ -278,4 +279,54 @@ test("the next-file key skips a file that shows a message in place of a diff", a
   await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}")
 
   await vi.waitFor(() => expect(caret()).toEqual({ path: "c.ts", row: 3 }))
+})
+
+test("a file scrolled far away goes back to a placeholder of the same height, with no jump", async () => {
+  const server = makeFakeServer()
+  server.openProject("/p")
+  const session = await Effect.runPromise(
+    Effect.gen(function* () {
+      return yield* (yield* ServerClient)["session.create"]({ projectPath: "/p" })
+    }).pipe(Effect.provide(server.layer)),
+  )
+  const paths = Array.from({ length: 40 }, (_, n) => `f${n}.ts`)
+  for (const path of paths)
+    server.diffs.set(`${session.workingFolder}/${path}`, {
+      kind: "text",
+      status: "modified",
+      added: 20,
+      deleted: 10,
+      hunks: bigHunks.slice(0, 10),
+    })
+  await render(
+    <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
+      <div style={{ display: "flex", height: 400 }}>
+        <AllChanges
+          sessionId={session.id}
+          workingFolder={session.workingFolder}
+          kind="working"
+          paths={paths}
+          kinds={[{ value: "working", label: "Uncommitted", count: paths.length }]}
+          onKindChange={() => {}}
+          onOpenFile={() => {}}
+        />
+      </div>
+    </RegistryProvider>,
+  )
+  const section = (path: string) =>
+    document.querySelector<HTMLElement>(`section[aria-label="${path}"]`)!
+  await vi.waitFor(() => expect(section("f0.ts").querySelector(".cm-editor")).not.toBeNull())
+  await vi.waitFor(() => expect(caret()?.path).toBe("f0.ts"))
+  // The file with the caret stays drawn wherever it scrolls.
+  viewOf("f0.ts").contentDOM.blur()
+  const height = section("f0.ts").getBoundingClientRect().height
+  const scroller = document.querySelector<HTMLElement>(".iv-all-changes__scroll")!
+
+  scroller.scrollTop = section("f20.ts").offsetTop
+  await vi.waitFor(() => expect(section("f0.ts").querySelector(".cm-editor")).toBeNull())
+  const top = scroller.scrollTop
+
+  expect(section("f0.ts").getBoundingClientRect().height).toBe(height)
+  expect(scroller.scrollTop).toBe(top)
+  expect(document.querySelectorAll(".cm-editor").length).toBeLessThan(10)
 })

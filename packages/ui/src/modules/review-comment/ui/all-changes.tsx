@@ -45,6 +45,8 @@ import "./all-changes.css"
 const NO_DRAFTS: ReadonlyArray<ReviewComment> = []
 // How far past the view, in view heights, a file's diff is drawn before it scrolls in.
 const AHEAD = "100%"
+// Further than AHEAD, so a file scrolled back and forth near the edge is not drawn again and again.
+const KEEP = "300%"
 const drawKey = (kind: string, path: string) => `${kind}\n${path}`
 
 export function AllChanges({
@@ -134,9 +136,47 @@ export function AllChanges({
   useEffect(() => {
     draw([...shownByPath.keys()].map((path) => drawKey(kind, path)))
   }, [shownByPath, kind, draw])
+  // The height a file had when it went back to a placeholder, which keeps it so nothing below moves.
+  const heights = useRef(new Map<string, number>())
+  const keepDrawn = useRef<(path: string) => boolean>(() => true)
+  const undraw = useCallback((away: ReadonlyMap<string, number>) => {
+    for (const [key, height] of away) heights.current.set(key, height)
+    setDrawn((current) => new Set([...current].filter((key) => !away.has(key))))
+  }, [])
+  // A file drawn again inherits it while its diff loads.
+  const keepHeight = (element: HTMLElement) => {
+    const height = heights.current.get(element.dataset["drawKey"]!)
+    if (height !== undefined)
+      element.style.setProperty("--iv-all-changes-file-height", `${height}px`)
+  }
+  const far = useRef<IntersectionObserver | null>(null)
+  const watchDrawn = useCallback(
+    (element: HTMLElement | null) => {
+      if (element === null) return
+      keepHeight(element)
+      far.current ??= new IntersectionObserver(
+        (entries) => {
+          const away = new Map<string, number>()
+          for (const entry of entries) {
+            const target = entry.target as HTMLElement
+            if (entry.isIntersecting || target.contains(document.activeElement)) continue
+            if (keepDrawn.current(target.dataset["path"]!)) continue
+            away.set(target.dataset["drawKey"]!, entry.boundingClientRect.height)
+          }
+          if (away.size > 0) undraw(away)
+        },
+        { root: element.closest(".iv-all-changes__scroll"), rootMargin: `${KEEP} 0px` },
+      )
+      far.current.observe(element)
+      return () => far.current?.unobserve(element)
+    },
+    [undraw],
+  )
   const near = useRef<IntersectionObserver | null>(null)
   const watchUndrawn = useCallback(
-    (element: HTMLElement) => {
+    (element: HTMLElement | null) => {
+      if (element === null) return
+      keepHeight(element)
       near.current ??= new IntersectionObserver(
         (entries) => {
           const keys = entries
@@ -288,6 +328,13 @@ export function AllChanges({
     placeCaretOnRow(view, firstChangedRow(rows))
   }
   useEffect(placePendingCaret, [anchors, noDiff, kind])
+  useEffect(() => {
+    keepDrawn.current = (path) =>
+      shownByPath.has(path) ||
+      composing?.path === path ||
+      editingPath === path ||
+      caretTo.current?.path === path
+  })
   useCommandHandlers(
     {
       "allChanges.comment": () => {
@@ -368,18 +415,24 @@ export function AllChanges({
         {paths.length === 0 && empty !== undefined && <EmptyMessage>{empty}</EmptyMessage>}
         {paths.map((path) =>
           isDrawn(path) ? (
-            <ChangedFileDiff
+            <div
               key={`${kind}\n${path}`}
-              sessionId={sessionId}
-              workingFolder={workingFolder}
-              kind={kind}
-              path={path}
-              comments={shownByPath.get(path) ?? NO_DRAFTS}
-              composing={composing?.path === path ? composing : null}
-              editing={editingPath === path ? editing : null}
-              actions={actions}
-              onOpenFile={openFile}
-            />
+              ref={watchDrawn}
+              data-draw-key={drawKey(kind, path)}
+              data-path={path}
+            >
+              <ChangedFileDiff
+                sessionId={sessionId}
+                workingFolder={workingFolder}
+                kind={kind}
+                path={path}
+                comments={shownByPath.get(path) ?? NO_DRAFTS}
+                composing={composing?.path === path ? composing : null}
+                editing={editingPath === path ? editing : null}
+                actions={actions}
+                onOpenFile={openFile}
+              />
+            </div>
           ) : (
             <section
               key={`${kind}\n${path}`}
