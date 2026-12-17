@@ -105,9 +105,24 @@ test("a jump asked while the transcript is not on screen shows the item once it 
   await expect.poll(rowAtTop).toContain("answer 5")
 })
 
+const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+
+// Rows are still measured after the last one shows, and the transcript keeps to the bottom meanwhile.
+const settledScrollTop = async () => {
+  let last = -1
+  let frames = 0
+  while (frames < 5) {
+    await nextFrame()
+    const top = scroller().scrollTop
+    frames = top === last ? frames + 1 : 0
+    last = top
+  }
+  return last
+}
+
 test("a plugin gets a failure for an id the transcript does not hold, and the transcript stays where it was", async () => {
   await opened()
-  const before = scroller().scrollTop
+  const before = await settledScrollTop()
 
   await page.getByRole("button", { name: "nowhere" }).click()
 
