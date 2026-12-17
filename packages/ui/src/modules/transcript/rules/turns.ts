@@ -27,7 +27,7 @@ const isSteer = (item: TranscriptItem) =>
   item.type === "message" && item.role === "user" && item.steer
 // An agent asked not to send its thinking text sends thinking items with none.
 export const isShownThinking = (item: TranscriptItem) =>
-  item.type === "thinking" && item.text !== ""
+  item.type === "thinking" && item.text.trim() !== ""
 const isWork = (item: TranscriptItem) =>
   item.type === "tool_call" || item.type === "approval" || isSteer(item) || isShownThinking(item)
 const isUserMessage = (item: TranscriptItem) =>

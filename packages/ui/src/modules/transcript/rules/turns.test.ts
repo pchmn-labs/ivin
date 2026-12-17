@@ -230,7 +230,7 @@ const thinking = (id: string, thought = id): TranscriptItem => ({
 test("thinking with text is a step's child between its calls, and never heads a step", () => {
   const work = turnWork(
     "w",
-    [thinking("k1"), call("c1"), thinking("k2"), usage("x"), call("c2"), thinking("empty", "")],
+    [thinking("k1"), call("c1"), thinking("k2"), usage("x"), call("c2"), thinking("empty", "\n ")],
     [],
   )
 

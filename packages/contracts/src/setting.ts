@@ -150,7 +150,7 @@ export const settingSections: ReadonlyArray<SettingSection> = [
     key: "harnesses",
     title: "Agents",
     description:
-      "The agent a new session runs on, and the model, effort and permission mode it starts with.",
+      "The agent a new session runs on, the model, effort and permission mode it starts with, and whether Claude Code sends its thinking.",
     settings: [
       {
         path: "agents.defaultHarness",
