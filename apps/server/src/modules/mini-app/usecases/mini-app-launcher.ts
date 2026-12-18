@@ -25,6 +25,8 @@ export interface MiniAppLauncherService {
     cwd: string,
     port: number,
     listeners: MiniAppListeners,
+    // Added to the process's environment, such as the channel's socket and token.
+    env: Readonly<Record<string, string>>,
   ) => Effect.Effect<MiniAppProcess, MiniAppSpawnFailed>
   readonly freePort: Effect.Effect<number>
   readonly portAccepts: (port: number) => Effect.Effect<boolean>

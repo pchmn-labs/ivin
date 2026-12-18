@@ -2184,6 +2184,11 @@ export const makeFakeServer = (
         ),
       ),
     "miniApp.list": () => Effect.succeed(miniAppListing),
+    "miniApp.commands": () => Stream.never,
+    "miniApp.windowRequests": () => Stream.never,
+    "miniApp.runCommand": ({ command }: { command: string }) =>
+      Effect.fail(new CommandNotFound({ command })),
+    "miniApp.setTheme": () => Effect.void,
     "miniApp.start": ({ appId, folder }: { appId: string; folder?: string }) =>
       Effect.suspend(() => {
         miniApps.calls.push({ call: "start", appId, ...(folder !== undefined && { folder }) })

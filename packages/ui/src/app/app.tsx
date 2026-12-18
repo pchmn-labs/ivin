@@ -59,6 +59,7 @@ import { SettingsButton } from "../modules/setting/ui/settings-button.tsx"
 import { SettingsNav } from "../modules/setting/ui/settings-nav.tsx"
 import { settingsAtom } from "../modules/setting/atoms/settings.ts"
 import { useApplyColorScheme } from "../modules/setting/hooks/use-color-scheme.ts"
+import { useMiniAppChannel } from "../modules/mini-app/hooks/use-mini-app-channel.ts"
 import { useApplySurface } from "../modules/setting/hooks/use-surface.ts"
 import { useApplyWindowLayout } from "../modules/setting/hooks/use-window-layout.ts"
 import "./app.css"
@@ -99,6 +100,7 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
   const windowLayout = useApplyWindowLayout()
   useApplySurface()
   useApplyColorScheme()
+  useMiniAppChannel()
   const current = useAtomValue(selectedProjectAtom)
   const [sidebarOpen, setSidebarOpen] = useAtom(sidebarOpenAtom)
   const registry = useContext(RegistryContext)
