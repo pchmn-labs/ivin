@@ -39,11 +39,13 @@ const workAreas = (): Rect[] => {
 export const createMiniAppWindows = (options: {
   readonly appPage: string
   readonly openInSystem: (url: string) => void
+  // Never shown, for e2e and `shot`, which still capture it.
+  readonly background: boolean
   readonly readBounds: () => string | null
   readonly writeBounds: (text: string) => void
   readonly onChange: (entries: ReadonlyArray<MiniAppWindowEntry>) => void
 }) => {
-  const { appPage, openInSystem, readBounds, writeBounds, onChange } = options
+  const { appPage, openInSystem, background, readBounds, writeBounds, onChange } = options
   const windows = new Map<string, Open>()
   let stored: Record<string, Rect> | null = null
   const boundsOf = (appId: string) => (stored ??= parseStoredBounds(readBounds()))[appId]
@@ -68,6 +70,7 @@ export const createMiniAppWindows = (options: {
         sandbox: true,
         contextIsolation: true,
         nodeIntegration: false,
+        backgroundThrottling: !background,
       },
     })
     window.contentView.addChildView(view)
@@ -98,7 +101,7 @@ export const createMiniAppWindows = (options: {
       onChange(entries())
     })
     windows.set(entry.key, { entry, window, view, shown: null })
-    window.show()
+    if (!background) window.show()
     onChange(entries())
   }
 
@@ -116,6 +119,7 @@ export const createMiniAppWindows = (options: {
       if (entry === null) return
       const open = windows.get(entry.key)
       if (open === undefined) return create(entry)
+      if (background) return
       if (open.window.isMinimized()) open.window.restore()
       open.window.show()
       open.window.focus()

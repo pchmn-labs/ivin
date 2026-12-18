@@ -323,6 +323,7 @@ const createWindow = async () => {
   miniAppWindows ??= createMiniAppWindows({
     appPage,
     openInSystem,
+    background: openInBackground,
     readBounds: () => readFileOrNull(miniAppWindowsFile()),
     writeBounds: (text) => writeAtomically(miniAppWindowsFile(), text),
     onChange: (entries) => {
