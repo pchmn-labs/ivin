@@ -308,6 +308,58 @@
   color: var(--iv-text-prose);
 }
 
+.iv-turn__heading {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--iv-space-1);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--iv-text-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.iv-turn__brain,
+.iv-turn__heading-chevron {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  /* One line tall, so the icons centre on a wrapped title's first line. */
+  height: 1lh;
+  color: var(--iv-text-faint);
+}
+
+.iv-turn__title {
+  min-width: 0;
+}
+
+.iv-turn__heading-chevron {
+  opacity: 0;
+  transition:
+    opacity var(--iv-duration-fast) ease-out,
+    rotate var(--iv-duration-fast) ease-out;
+}
+
+.iv-turn__heading:is(:hover, :focus-visible) .iv-turn__heading-chevron,
+.iv-turn__heading[aria-expanded="true"] .iv-turn__heading-chevron {
+  opacity: 1;
+}
+
+.iv-turn__heading[aria-expanded="true"] .iv-turn__heading-chevron {
+  rotate: 90deg;
+}
+
+/* Starts where the title does, after the brain and its gap. */
+.iv-turn__thought--heading {
+  margin: var(--iv-space-1) 0 var(--iv-space-2);
+  padding-left: calc(14px + var(--iv-space-1));
+  font-size: var(--iv-text-sm);
+  line-height: var(--iv-text-sm-lh);
+}
+
 .iv-turn__steer {
   display: flex;
   margin-bottom: var(--iv-space-1);

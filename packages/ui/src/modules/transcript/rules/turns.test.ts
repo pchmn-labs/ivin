@@ -9,6 +9,7 @@ import {
   shownRows,
   earlierSteps,
   stepOpenByDefault,
+  thinkingBody,
   thinkingPreview,
   transcriptRows,
   turnWork,
@@ -228,7 +229,7 @@ const thinking = (id: string, thought = id): TranscriptItem => ({
   text: thought,
 })
 
-test("thinking with text is a step's child between its calls, and never heads a step", () => {
+test("thinking with text and no title is a step's child between its calls", () => {
   const work = turnWork(
     "w",
     [thinking("k1"), call("c1"), thinking("k2"), usage("x"), call("c2"), thinking("empty", "\n ")],
@@ -240,6 +241,37 @@ test("thinking with text is a step's child between its calls, and never heads a 
   expect(work.steps[0]!.calls).toHaveLength(2)
   expect(work.calls).toBe(2)
   expect(turnWork("w", [thinking("e", ""), usage("x")], []).steps).toEqual([])
+})
+
+test("thinking that opens on a title heads a step, even before the title is closed", () => {
+  const items = [
+    user("u"),
+    call("c0"),
+    thinking("k1", "**Reading the rules**\n\nFirst the turns"),
+    call("c1"),
+    thinking("k2", "plain thought"),
+    thinking("k3", "## Plan"),
+    steer("s1"),
+    thinking("k4", "**Still stream"),
+    call("c2"),
+  ]
+  const work = turnWork("w", items.slice(1), items)
+
+  expect(
+    work.steps.map((step) => [step.id, step.thought?.id ?? null, step.children.map((c) => c.id)]),
+  ).toEqual([
+    ["w:start", null, ["c0"]],
+    ["k1", "k1", ["c1", "k2"]],
+    ["k3", "k3", []],
+    ["s1", "k4", ["c2"]],
+  ])
+})
+
+test("a titled thinking's body is its text without the title the heading shows", () => {
+  expect(thinkingBody("**Reading**\r\n\nFirst the turns")).toBe("First the turns")
+  expect(thinkingBody("## Plan")).toBe("")
+  expect(thinkingBody("**Bold** opening")).toBe("**Bold** opening")
+  expect(thinkingBody("** **\n\nbody")).toBe("** **\n\nbody")
 })
 
 test("a turn's work reaches its last thinking with text, so the answer after it stays the answer", () => {

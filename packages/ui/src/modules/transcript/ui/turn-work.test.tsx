@@ -362,6 +362,27 @@ test("a thinking row shimmers its text while it streams, stops once done, and st
   await vi.waitFor(() => expect(unfolded()).not.toBeNull())
 })
 
+test("thinking that opens on a title heads its step, and unfolds the rest of its text", async () => {
+  const { user, call, thinking, text } = items()
+  await mount([
+    user("u1"),
+    thinking("k1", "**Reading the rules**\n\nThe turns come first"),
+    call("c1"),
+    text("a1", "Done"),
+  ])
+  await turnLine().click()
+  const heading = page.getByTestId("thought-heading")
+  await expect.element(heading).toHaveTextContent("Reading the rules")
+  expect(page.getByTestId("turn-step").all()).toHaveLength(1)
+  expect(page.getByTestId("thinking").query()).toBeNull()
+  await expect.element(page.getByText("The turns come first")).not.toBeInTheDocument()
+
+  await heading.click()
+  await expect.element(heading).toHaveAttribute("aria-expanded", "true")
+  await expect.element(page.getByText("The turns come first")).toBeVisible()
+  expect(document.querySelector(".iv-turn__thought")?.textContent).not.toContain("Reading")
+})
+
 test("while the turn runs, a step that leaves the last 3 goes, and the earlier line counts it", async () => {
   const { user, text, call } = items(Date.now())
   const server = await mount(

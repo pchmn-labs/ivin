@@ -2,6 +2,7 @@ import type { ToolKind, TranscriptItem } from "@ivin/contracts/transcript"
 
 type MessageItem = Extract<TranscriptItem, { type: "message" }>
 type ToolCallItem = Extract<TranscriptItem, { type: "tool_call" }>
+type ThinkingItem = Extract<TranscriptItem, { type: "thinking" }>
 
 export type TranscriptRow =
   | { readonly type: "item"; readonly id: string; readonly opensTurn?: true }
@@ -28,6 +29,9 @@ const isSteer = (item: TranscriptItem) =>
 // An agent asked not to send its thinking text sends thinking items with none.
 export const isShownThinking = (item: TranscriptItem) =>
   item.type === "thinking" && item.text.trim() !== ""
+// Decided on the opening marks, so a title still streaming already heads its step.
+const isTitledThinking = (item: TranscriptItem): item is ThinkingItem =>
+  item.type === "thinking" && /^\s*(?:\*\*|#+[ \t])/.test(item.text) && isShownThinking(item)
 const isWork = (item: TranscriptItem) =>
   item.type === "tool_call" || item.type === "approval" || isSteer(item) || isShownThinking(item)
 const isUserMessage = (item: TranscriptItem) =>
@@ -123,6 +127,8 @@ export interface Step {
   readonly steer: MessageItem | null
   // Null for the calls made before the agent wrote anything.
   readonly sentence: MessageItem | null
+  // Thinking that opens on a title heads a step in place of a sentence.
+  readonly thought: ThinkingItem | null
   readonly children: ReadonlyArray<TranscriptItem>
   readonly calls: ReadonlyArray<ToolCallItem>
   readonly failed: number
@@ -149,19 +155,24 @@ export const turnWork = (
     id: string
     steer: MessageItem | null
     sentence: MessageItem | null
+    thought: ThinkingItem | null
     children: TranscriptItem[]
   }> = []
   for (const item of work) {
     const last = steps.at(-1)
+    const headless =
+      last?.steer && !last.sentence && !last.thought && last.children.length === 0 ? last : null
     if (item.type === "message" && isSteer(item))
-      steps.push({ id: item.id, steer: item, sentence: null, children: [] })
-    else if (isAssistantText(item) && last?.steer && !last.sentence && last.children.length === 0)
-      last.sentence = item
+      steps.push({ id: item.id, steer: item, sentence: null, thought: null, children: [] })
+    else if (isAssistantText(item) && headless) headless.sentence = item
     else if (isAssistantText(item))
-      steps.push({ id: item.id, steer: null, sentence: item, children: [] })
+      steps.push({ id: item.id, steer: null, sentence: item, thought: null, children: [] })
+    else if (isTitledThinking(item) && headless) headless.thought = item
+    else if (isTitledThinking(item))
+      steps.push({ id: item.id, steer: null, sentence: null, thought: item, children: [] })
     else if ((item.type !== "thinking" || isShownThinking(item)) && item.type !== "usage") {
       if (steps.length === 0)
-        steps.push({ id: `${id}:start`, steer: null, sentence: null, children: [] })
+        steps.push({ id: `${id}:start`, steer: null, sentence: null, thought: null, children: [] })
       steps.at(-1)!.children.push(item)
     }
   }
@@ -204,6 +215,16 @@ export const thinkingPreview = (text: string) => {
   const title = withoutMarks(match?.[1] ?? match?.[2] ?? "")
   return title === "" ? withoutMarks(text) : title
 }
+
+// The text under the title a step's heading already shows.
+export const thinkingBody = (text: string) => {
+  const match = THINKING_TITLE.exec(text)
+  return match && withoutMarks(match[1] ?? match[2] ?? "") !== ""
+    ? text.slice(match[0].length).trim()
+    : text
+}
+
+export const thoughtKey = (itemId: string) => `${itemId}:thought`
 
 export const stepOpenByDefault = (work: TurnWork, index: number, live: boolean) =>
   live && index === work.steps.length - 1

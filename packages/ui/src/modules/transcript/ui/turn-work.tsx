@@ -22,7 +22,9 @@ import {
   earlierStepsKey,
   pinnedCalls,
   stepOpenByDefault,
+  thinkingBody,
   thinkingPreview,
+  thoughtKey,
   turnOpenByDefault,
   turnVerb,
   type Outcome,
@@ -76,7 +78,7 @@ function ThinkingRow({
       onOpenChange={(open) => setFolds(new Map(folds).set(item.id, open))}
       lead={<Icon name="brain" size={12} />}
       summary={
-        <Text size="sm" tone="muted" italic lines={2} shimmer={streaming}>
+        <Text size="sm" tone="muted" lines={2} shimmer={streaming}>
           {thinkingPreview(item.text)}
         </Text>
       }
@@ -85,6 +87,48 @@ function ThinkingRow({
         <SessionMarkdown text={item.text} sessionId={sessionId} />
       </div>
     </Disclosure>
+  )
+}
+
+// The brain says the step's heading is the agent's thinking, not what it wrote.
+function ThoughtHeading({
+  item,
+  sessionId,
+  streaming,
+}: {
+  item: ThinkingItem
+  sessionId: string
+  streaming: boolean
+}) {
+  const [folds, setFolds] = useAtom(foldsOf(sessionId))
+  const key = thoughtKey(item.id)
+  const open = folds.get(key) ?? false
+  return (
+    <>
+      <button
+        type="button"
+        className="iv-turn__sentence iv-turn__heading"
+        aria-expanded={open}
+        data-testid="thought-heading"
+        data-item-id={item.id}
+        onClick={() => setFolds(new Map(folds).set(key, !open))}
+      >
+        <span className="iv-turn__brain">
+          <Icon name="brain" size={14} />
+        </span>
+        <span className={streaming ? "iv-turn__title iv-shimmer" : "iv-turn__title"}>
+          {thinkingPreview(item.text)}
+        </span>
+        <span className="iv-turn__heading-chevron">
+          <Icon name="chevron-right" size={12} />
+        </span>
+      </button>
+      {open && (
+        <div className="iv-turn__thought iv-turn__thought--heading">
+          <SessionMarkdown text={thinkingBody(item.text)} sessionId={sessionId} />
+        </div>
+      )}
+    </>
   )
 }
 
@@ -121,6 +165,13 @@ export function StepView({
         <div className="iv-turn__sentence" data-item-id={step.sentence.id}>
           <Slot slot="transcript.message" props={{ item: step.sentence, sessionId }} />
         </div>
+      )}
+      {step.thought && (
+        <ThoughtHeading
+          item={step.thought}
+          sessionId={sessionId}
+          streaming={current && step.children.length === 0}
+        />
       )}
       {step.calls.length > 0 && (
         <button
