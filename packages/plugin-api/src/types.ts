@@ -289,6 +289,7 @@ export interface BackgroundTask {
 
 export interface Session {
   readonly id: string
+  // A workspace project's is the path of its `.code-workspace` file, not a folder.
   readonly projectPath: string
   readonly workingFolder: string
   readonly inWorktree: boolean

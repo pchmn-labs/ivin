@@ -51,8 +51,8 @@ test("a server command id with no dot is registered and run under the plugin's i
   ctx.commands.register("copilot.refresh", () => "full")
 
   expect(announced).toEqual([
-    { method: "commands.register", args: { command: "copilot.status" } },
-    { method: "commands.register", args: { command: "copilot.refresh" } },
+    { method: "commands.register", args: { command: "copilot.status", description: null } },
+    { method: "commands.register", args: { command: "copilot.refresh", description: null } },
   ])
   expect(await dispatch("command", { command: "copilot.status", args: null })).toBe("short")
   expect(await dispatch("command", { command: "copilot.refresh", args: null })).toBe("full")

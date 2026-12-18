@@ -168,6 +168,14 @@ export const PluginStatus = Schema.Struct({
 })
 export type PluginStatus = typeof PluginStatus.Type
 
+export const PluginCommand = Schema.Struct({
+  command: Schema.String,
+  plugin: Schema.String,
+  // What the command takes and returns, as its plugin wrote it; null when it gave none.
+  description: Schema.NullOr(Schema.String),
+})
+export type PluginCommand = typeof PluginCommand.Type
+
 export const HostLog = Schema.Struct({ id: Schema.String, line: Schema.String })
 export type HostLog = typeof HostLog.Type
 
@@ -222,6 +230,8 @@ export const PluginRpcs = RpcGroup.make(
     payload: { id: Schema.String },
     error: Schema.Union([PluginNotFound, PluginNotLocked]),
   }),
+  // The server halves' commands, sorted by id: what `ivin run` and `ctx.commands.run` can call.
+  Rpc.make("plugin.commands", { success: Schema.Array(PluginCommand) }),
   // `ivin run`: any plugin's command, with its result.
   Rpc.make("plugin.run", {
     payload: { command: Schema.String, args: Schema.Json },

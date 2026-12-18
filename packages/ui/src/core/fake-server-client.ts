@@ -938,6 +938,14 @@ export const makeFakeServer = (
     "plugin.readLog": ({ id }: { id: string }) =>
       Effect.sync(() => pluginFailures.filter((f) => f.id === id).map((f) => f.reason)),
     "plugin.status": () => Effect.sync(() => [...pluginStatuses]),
+    "plugin.commands": () =>
+      Effect.sync(() =>
+        [...pluginCommands.keys()].toSorted().map((command) => ({
+          command,
+          plugin: command.split(".")[0] ?? command,
+          description: null,
+        })),
+      ),
     "plugin.run": ({ command, args }: { command: string; args: Schema.Json }) => {
       const handler = pluginCommands.get(command)
       return handler === undefined

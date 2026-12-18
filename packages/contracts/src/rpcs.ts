@@ -48,6 +48,7 @@ const cliSocketTags = [
   "miniApp.start",
   "miniApp.stop",
   "plugin.check",
+  "plugin.commands",
   "plugin.create",
   "plugin.lock",
   "plugin.readLog",

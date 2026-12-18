@@ -1,5 +1,5 @@
 import type { Harness } from "@ivin/contracts/harness"
-import { CommandNotFound, type CommandFailed } from "@ivin/contracts/plugin"
+import { CommandNotFound, type CommandFailed, type PluginCommand } from "@ivin/contracts/plugin"
 import type { Session } from "@ivin/contracts/session"
 import type { Tab } from "@ivin/plugin-api/server"
 import { Context, Effect, Layer, Queue, type Schema, SubscriptionRef } from "effect"
@@ -44,6 +44,8 @@ export interface PluginBridgeService {
     command: string,
     args: Schema.Json,
   ) => Effect.Effect<Schema.Json, CommandNotFound | CommandFailed>
+  // Empty while the plugin host is down.
+  readonly listCommands: Effect.Effect<ReadonlyArray<PluginCommand>>
   // Set by the run that owns the plugin host while it is up, null when it is down.
   readonly connect: (
     runner: {
@@ -52,6 +54,7 @@ export interface PluginBridgeService {
         command: string,
         args: Schema.Json,
       ) => Effect.Effect<Schema.Json, CommandNotFound | CommandFailed>
+      readonly listCommands: Effect.Effect<ReadonlyArray<PluginCommand>>
     } | null,
   ) => void
 }
@@ -120,6 +123,9 @@ export const layerPluginBridge = Layer.effect(PluginBridge)(
             ? Effect.fail(new CommandNotFound({ command }))
             : runner.runCommand(command, args),
         ),
+      listCommands: Effect.suspend(() =>
+        runner === null ? Effect.succeed([]) : runner.listCommands,
+      ),
       connect: (next) => void (runner = next),
     }
   }),
