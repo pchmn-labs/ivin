@@ -334,7 +334,7 @@ test("unfolded earlier steps stay unfolded after a session switch", async () => 
   expect(page.getByTestId("turn-step").all()).toHaveLength(13)
 })
 
-test("a thinking row reads Thinking while it streams, only its text once done, and stays unfolded after a session switch", async () => {
+test("a thinking row shimmers its text while it streams, stops once done, and stays unfolded after a session switch", async () => {
   const { user, call, thinking } = items(Date.now())
   const server = makeFakeServer()
   server.seedItems("s1", [
@@ -346,12 +346,14 @@ test("a thinking row reads Thinking while it streams, only its text once done, a
   const screen = await render(view(server, { live: true }))
   const rowText = () => page.getByTestId("thinking").element().textContent
   const unfolded = () => page.getByTestId("thinking").element().querySelector(".iv-turn__thought")
-  await vi.waitFor(() => expect(rowText()).toBe("ThinkingLooking for the rules Second line"))
+  const preview = page.getByTestId("thinking").getByText("Looking for the rules Second line")
+  await expect.element(preview).toHaveClass(/iv-shimmer/)
+  expect(rowText()).toBe("Looking for the rules Second line")
 
   server.pushItem(call("c2"))
-  await vi.waitFor(() => expect(rowText()).toBe("Looking for the rules Second line"))
+  await expect.element(preview).not.toHaveClass(/iv-shimmer/)
   expect(unfolded()).toBeNull()
-  await page.getByTestId("thinking").getByText("Looking for the rules Second line").click()
+  await preview.click()
   await vi.waitFor(() => expect(unfolded()).not.toBeNull())
 
   await screen.rerender(view(server, { sessionId: "s2", live: true }))

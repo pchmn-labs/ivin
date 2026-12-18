@@ -21,6 +21,7 @@ import { server } from "./shot/scenarios/server.ts"
 import { sessions } from "./shot/scenarios/sessions.ts"
 import { settings } from "./shot/scenarios/settings.ts"
 import { terminal } from "./shot/scenarios/terminal.ts"
+import { thinking } from "./shot/scenarios/thinking.ts"
 import { transcript } from "./shot/scenarios/transcript.ts"
 import { updates } from "./shot/scenarios/updates.ts"
 import { workingPanel } from "./shot/scenarios/working-panel.ts"
@@ -32,6 +33,7 @@ const scenarios: readonly Scenario[] = [
   composer,
   palette,
   transcript,
+  thinking,
   questions,
   approvals,
   workingPanel,

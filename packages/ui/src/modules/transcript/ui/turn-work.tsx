@@ -5,7 +5,6 @@ import { Slot } from "../../../app/slot-renderer.tsx"
 import type { TranscriptItem } from "@ivin/contracts/transcript"
 import { Disclosure } from "../../../core/components/disclosure/disclosure.tsx"
 import { Icon, type IconName } from "../../../core/components/icon/icon.tsx"
-import { Stack } from "../../../core/components/stack/stack.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
 import { SessionMarkdown } from "../../file/ui/session-markdown.tsx"
 import { ItemSlot } from "./transcript-row.tsx"
@@ -77,18 +76,9 @@ function ThinkingRow({
       onOpenChange={(open) => setFolds(new Map(folds).set(item.id, open))}
       lead={<Icon name="brain" size={12} />}
       summary={
-        <Stack as="span" direction="row" gap={2} align="start" grow>
-          {streaming && (
-            <Text tone="faint" shimmer>
-              Thinking
-            </Text>
-          )}
-          <Stack as="span" grow>
-            <Text size="sm" tone="muted" italic lines={2}>
-              {thinkingPreview(item.text)}
-            </Text>
-          </Stack>
-        </Stack>
+        <Text size="sm" tone="muted" italic lines={2} shimmer={streaming}>
+          {thinkingPreview(item.text)}
+        </Text>
       }
     >
       <div className="iv-turn__thought">
