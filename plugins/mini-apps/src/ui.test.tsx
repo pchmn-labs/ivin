@@ -19,6 +19,7 @@ const miniApp = (change: Partial<MiniApp> = {}): MiniApp => ({
   description: "The staging cluster's pods.",
   icon: "pods",
   display: "page",
+  accent: null,
   permissions: ["composer.propose"],
   commands: [],
   hasEdit: true,

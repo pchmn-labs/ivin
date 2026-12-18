@@ -244,6 +244,18 @@
   --iv-project-hue-3: #bc98cc;
   --iv-project-hue-4: #cf9d80;
   --iv-project-hue-5: #7fc0ba;
+  --iv-project-hue-0-hover: #abcfb2;
+  --iv-project-hue-0-contrast: #151d17;
+  --iv-project-hue-1-hover: #abc2e0;
+  --iv-project-hue-1-contrast: #151a20;
+  --iv-project-hue-2-hover: #ddc596;
+  --iv-project-hue-2-contrast: #201b11;
+  --iv-project-hue-3-hover: #cdb2d9;
+  --iv-project-hue-3-contrast: #1c171f;
+  --iv-project-hue-4-hover: #dbb6a0;
+  --iv-project-hue-4-contrast: #1f1813;
+  --iv-project-hue-5-hover: #9fd0cb;
+  --iv-project-hue-5-contrast: #131d1c;
   --iv-bubble: color-mix(in srgb, var(--iv-accent) 9%, var(--iv-bg-raised));
   color-scheme: dark;
 }
@@ -316,6 +328,18 @@
     --iv-project-hue-3: #76508e;
     --iv-project-hue-4: #93593a;
     --iv-project-hue-5: #2f7570;
+    --iv-project-hue-0-hover: #34643e;
+    --iv-project-hue-0-contrast: #ffffff;
+    --iv-project-hue-1-hover: #32527b;
+    --iv-project-hue-1-contrast: #ffffff;
+    --iv-project-hue-2-hover: #6f5415;
+    --iv-project-hue-2-contrast: #ffffff;
+    --iv-project-hue-3-hover: #614274;
+    --iv-project-hue-3-contrast: #ffffff;
+    --iv-project-hue-4-hover: #794930;
+    --iv-project-hue-4-contrast: #ffffff;
+    --iv-project-hue-5-hover: #27605c;
+    --iv-project-hue-5-contrast: #ffffff;
     --iv-bubble: color-mix(in srgb, var(--iv-accent) 16%, var(--iv-bg-raised));
     color-scheme: light;
   }
@@ -386,6 +410,18 @@
   --iv-project-hue-3: #bc98cc;
   --iv-project-hue-4: #cf9d80;
   --iv-project-hue-5: #7fc0ba;
+  --iv-project-hue-0-hover: #abcfb2;
+  --iv-project-hue-0-contrast: #151d17;
+  --iv-project-hue-1-hover: #abc2e0;
+  --iv-project-hue-1-contrast: #151a20;
+  --iv-project-hue-2-hover: #ddc596;
+  --iv-project-hue-2-contrast: #201b11;
+  --iv-project-hue-3-hover: #cdb2d9;
+  --iv-project-hue-3-contrast: #1c171f;
+  --iv-project-hue-4-hover: #dbb6a0;
+  --iv-project-hue-4-contrast: #1f1813;
+  --iv-project-hue-5-hover: #9fd0cb;
+  --iv-project-hue-5-contrast: #131d1c;
   --iv-bubble: color-mix(in srgb, var(--iv-accent) 9%, var(--iv-bg-raised));
   color-scheme: dark;
 }
@@ -455,6 +491,18 @@
   --iv-project-hue-3: #76508e;
   --iv-project-hue-4: #93593a;
   --iv-project-hue-5: #2f7570;
+  --iv-project-hue-0-hover: #34643e;
+  --iv-project-hue-0-contrast: #ffffff;
+  --iv-project-hue-1-hover: #32527b;
+  --iv-project-hue-1-contrast: #ffffff;
+  --iv-project-hue-2-hover: #6f5415;
+  --iv-project-hue-2-contrast: #ffffff;
+  --iv-project-hue-3-hover: #614274;
+  --iv-project-hue-3-contrast: #ffffff;
+  --iv-project-hue-4-hover: #794930;
+  --iv-project-hue-4-contrast: #ffffff;
+  --iv-project-hue-5-hover: #27605c;
+  --iv-project-hue-5-contrast: #ffffff;
   --iv-bubble: color-mix(in srgb, var(--iv-accent) 16%, var(--iv-bg-raised));
   color-scheme: light;
 }

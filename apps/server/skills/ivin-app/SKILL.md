@@ -38,6 +38,7 @@ README.md             how to change the mini-app, for the next agent
   "icon": "layout-dashboard",
   "description": "What it does.",
   "display": "page",
+  "accent": "hue-1",
   "start": "node scripts/start.mjs",
   "edit": "node scripts/edit.mjs",
   "permissions": ["notify", "composer.propose"],
@@ -46,6 +47,7 @@ README.md             how to change the mini-app, for the next agent
 ```
 
 - `display`: `page` (a tab, held while open), `window` (its own window) or `background` (no page, runs until stopped).
+- `accent` (optional): one of the six project hues, `hue-0` to `hue-5`. The page takes it as its accent in place of yew green, and the mini-app's tile (card, tab, window) takes the same hue. Without it, the page keeps yew green and the tile takes a hue chosen from the folder. A change applies while the mini-app runs.
 - `start` and `edit`: the commands that run the mini-app, in its folder. ivin sets `PORT` to a free port and opens `http://127.0.0.1:$PORT`.
 - `permissions` and `commands`: see "The channel".
 

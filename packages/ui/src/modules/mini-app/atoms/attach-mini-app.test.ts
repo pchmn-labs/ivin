@@ -14,6 +14,7 @@ const app: MiniApp = {
   description: "",
   icon: "pods",
   display: "page",
+  accent: null,
   permissions: [],
   commands: [],
   hasEdit: true,

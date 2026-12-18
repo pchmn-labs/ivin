@@ -8,6 +8,7 @@ const base = {
   description: "",
   icon: "",
   display: "page",
+  accent: null,
   permissions: [],
   commands: [],
   hasEdit: true,

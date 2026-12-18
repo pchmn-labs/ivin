@@ -10,6 +10,7 @@ const stopped = {
   description: "The staging cluster's pods.",
   icon: "pods",
   display: "page",
+  accent: null,
   permissions: [],
   commands: [],
   hasEdit: true,

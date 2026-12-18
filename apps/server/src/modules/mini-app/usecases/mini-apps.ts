@@ -314,6 +314,7 @@ export const layerMiniApps = Layer.effect(MiniApps)(
               description: manifest.description,
               icon: manifest.icon,
               display: manifest.display,
+              accent: manifest.accent,
               permissions: manifest.permissions,
               commands: manifest.commands,
               hasEdit: manifest.edit !== null,
@@ -536,12 +537,25 @@ export const layerMiniApps = Layer.effect(MiniApps)(
         if (run.channel !== null) return yield* run.channel.update(manifest)
         const scope = yield* Scope.make()
         run.channelScope = scope
-        run.channel = yield* channels
+        const channel = yield* channels
           .open(
             { appId: run.appId, folder: run.folder, project: run.project, dir: run.dir },
             manifest,
           )
           .pipe(Scope.provide(scope))
+        run.channel = channel
+        if (channel === null) return
+        // A new accent reaches the running page; every other field waits for the next launch.
+        yield* files!.manifestChanges(run.folder).pipe(
+          Stream.runForEach(() =>
+            Effect.gen(function* () {
+              const reading = yield* readManifest(run.folder)
+              if (reading.kind === "valid") yield* channel.setAccent(reading.manifest.accent)
+            }),
+          ),
+          Effect.ignore,
+          Effect.forkIn(scope),
+        )
       })
 
     const closeChannel = (run: Run) =>

@@ -23,6 +23,7 @@ const app = {
   description: "",
   icon: "pods",
   display: "page",
+  accent: null,
   permissions: [],
   commands: [],
   hasEdit: false,

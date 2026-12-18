@@ -38,6 +38,9 @@ export type TerminalState =
 
 export type MiniAppDisplay = "page" | "window" | "background"
 
+// One of the six project hues, by `--iv-project-hue-<n>`.
+export type MiniAppAccent = "hue-0" | "hue-1" | "hue-2" | "hue-3" | "hue-4" | "hue-5"
+
 export type MiniAppPermission = "notify" | "composer.propose" | "sessions.list"
 
 export type MiniAppRunState =
@@ -81,6 +84,7 @@ export interface MiniApp {
   readonly description: string
   readonly icon: string
   readonly display: MiniAppDisplay
+  readonly accent: MiniAppAccent | null
   readonly permissions: ReadonlyArray<MiniAppPermission>
   readonly commands: ReadonlyArray<{ readonly id: string; readonly title: string }>
   readonly hasEdit: boolean

@@ -45,7 +45,7 @@ function MiniAppWindowHolder({ window: entry }: { window: DesktopMiniAppWindow }
   })
   const dark = useColorScheme()
   const name = app?.name ?? "Mini-app"
-  const { letter, hue } = miniAppTile({ id: entry.appId, name })
+  const { letter, hue } = miniAppTile({ id: entry.appId, name, accent: app?.accent })
   useEffect(() => {
     const { colors, font } = themeColors(hue)
     miniAppWindowsBridge()?.show(entry.key, {

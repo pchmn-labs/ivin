@@ -43,6 +43,7 @@ const bundle = {
   description: "The size of each chunk.",
   icon: "bundle",
   display: "window",
+  accent: null,
   permissions: [],
   commands: [],
   hasEdit: false,
