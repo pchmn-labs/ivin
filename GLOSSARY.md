@@ -83,7 +83,7 @@ The message the harness predicts the user will send next, offered in the empty c
 _Avoid_: ghost text, autocomplete
 
 **Approval**:
-An agent's request to run a tool that the user allows or denies, together with that decision. One still open when its turn ends stays unanswered.
+A request the user allows or denies in a session, together with that decision: the agent's, to run a tool, or a plugin's, such as an **allowed site**. One still open when its turn ends stays unanswered.
 _Avoid_: permission, permission prompt
 
 **Question**:
@@ -129,6 +129,10 @@ An http or https address the user clicks in ivin, opened in a web page or in the
 A page of the web shown inside ivin's window, with no access to ivin.
 _Avoid_: webview, browser tab
 
+**Allowed site**:
+A host name on which the user lets the agent read and act on **web pages**, for one session or always.
+_Avoid_: site permission, whitelist
+
 **Plugin**:
 A folder with a manifest and up to two halves, a server half and a UI half, that adds a feature to ivin through the plugin API. ivin's own features are plugins too.
 _Avoid_: extension, add-on
@@ -152,6 +156,10 @@ One thing a plugin adds to ivin: a component in a slot, a command, a keybinding,
 
 **Command**:
 An action with an id and a title that the user, a keybinding, the CLI or a plugin can run.
+
+**Agent tool**:
+A **command** of a plugin's server half that the agent can call, through the MCP server ivin gives every agent.
+_Avoid_: MCP tool (which also names the harness's own), agent command (which is the harness's)
 
 **Log**:
 The file where ivin writes the raw errors of the server and the UI, for the agent debugging ivin.
