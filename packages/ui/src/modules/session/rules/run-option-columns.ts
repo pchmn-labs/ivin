@@ -68,13 +68,28 @@ const modelSections = (
   }))
 }
 
+export type RunOptionsLoading = "offered" | "switching" | false
+
 export const columnsFor = (
   offered: HarnessRunOptions | null,
   current: RunOptions,
   query: string,
   onQueryChange: (query: string) => void,
   marked: MarkedRunOptions | null = null,
+  loading: RunOptionsLoading = false,
 ): ColumnMenuColumn[] => {
+  if (loading === "switching") {
+    return [
+      {
+        key: "model",
+        label: RUN_OPTION_LABELS.model,
+        sections: [],
+        loading: "Loading models…",
+      },
+      { key: "effort", label: RUN_OPTION_LABELS.effort, sections: [] },
+      { key: "permissionMode", label: RUN_OPTION_LABELS.permissionMode, sections: [] },
+    ]
+  }
   const efforts = usableEfforts(offered, current.model)
   return [
     {
@@ -84,6 +99,7 @@ export const columnsFor = (
       ...((offered?.model.values.length ?? 0) >= SEARCH_FROM && {
         search: { label: "Search models", value: query, onChange: onQueryChange },
       }),
+      ...(loading === "offered" && { loading: "Loading models…" }),
     },
     {
       key: "effort",

@@ -20,6 +20,7 @@ const ask = async (
   process: ReturnType<typeof spawnAgent>,
   cwd: string,
   extraDirectories: readonly string[],
+  waitForCommands: boolean,
 ): Promise<SessionFacts> => {
   let commands: AgentCommand[] | null = null
   let listed = () => {}
@@ -36,7 +37,7 @@ const ask = async (
     "session/new",
     sessionParams(cwd, extraDirectories, capabilities),
   )
-  await Promise.race([commandsListed, sleep(COMMANDS_WAIT_MS)])
+  if (waitForCommands) await Promise.race([commandsListed, sleep(COMMANDS_WAIT_MS)])
   const sessionId = (session as { sessionId?: unknown } | null)?.sessionId
   // Asking leaves no conversation in the agent's history.
   if (capabilities.deleteSession && typeof sessionId === "string")
@@ -51,12 +52,13 @@ export const askSession = (
   extraDirectories: readonly string[],
   timeout: Duration.Input,
   killGrace: Duration.Input,
+  waitForCommands = true,
 ) =>
   Effect.acquireUseRelease(
     Effect.sync(() => spawnAgent(agent, cwd, {})),
     (process) =>
       Effect.tryPromise({
-        try: () => ask(process, cwd, extraDirectories),
+        try: () => ask(process, cwd, extraDirectories, waitForCommands),
         catch: (cause) =>
           new HarnessError({
             message: `${agent.name} did not open a session: ${cause instanceof Error ? cause.message : String(cause)}`,

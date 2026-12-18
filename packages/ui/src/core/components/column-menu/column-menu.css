@@ -31,6 +31,7 @@
 
 /* Each column is as wide as its longest name, up to a cap past which names fade out. */
 .iv-column-menu__column {
+  position: relative;
   flex: 0 1 auto;
   min-width: 0;
   max-width: 280px;
@@ -138,6 +139,17 @@
   width: 14px;
   flex: none;
   color: var(--iv-accent);
+}
+
+.iv-column-menu__loading {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-1);
+  padding: var(--iv-space-1) var(--iv-space-2);
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+  line-height: var(--iv-text-xs-lh);
+  white-space: nowrap;
 }
 
 .iv-column-menu__note {

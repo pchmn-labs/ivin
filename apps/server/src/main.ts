@@ -1,5 +1,6 @@
 import { ProjectIconFolder } from "./modules/project/usecases/project-icon-files.ts"
 import {
+  Harnesses,
   demoApprovalScript,
   demoPrScript,
   demoQuestionScript,
@@ -307,6 +308,20 @@ const startup = Effect.gen(function* () {
     )
   // Main restarts a server that stops, and waits for this before it says the window may connect.
   parentPort.postMessage({ type: "ready" })
+  // Listing an agent's models starts its CLI; warming in the background keeps the first switch fast.
+  yield* Effect.forkScoped(
+    Effect.gen(function* () {
+      const harnesses = yield* Harnesses
+      yield* Effect.forEach(
+        harnesses.providers,
+        (provider) =>
+          Effect.gen(function* () {
+            if (yield* harnesses.installed(provider)) yield* provider.runOptions
+          }).pipe(Effect.ignore),
+        { concurrency: "unbounded" },
+      )
+    }).pipe(Effect.provide(context)),
+  )
   // Fetching origin for every project is slow, so it starts once the window has had time to show.
   yield* Effect.forkScoped(
     Effect.flatMap(WorktreeCleanup, (cleanup) =>

@@ -425,3 +425,20 @@ test("two listings of one folder's commands at the same time start one agent pro
   expect(readFileSync(join(dirname(agent.args[0]!), "spawns"), "utf8")).toBe("x")
   // The fake agent lists no commands, so each listing waits out the agent's quiet.
 }, 5_000)
+
+test("two reads of runOptions at the same time start one agent process and do not wait for commands", async () => {
+  const agent = fakeAgent()
+  const start = Date.now()
+  const [first, second] = await Effect.runPromise(
+    Effect.gen(function* () {
+      const { runOptions } = yield* HarnessProvider
+      return yield* Effect.all([runOptions, runOptions], { concurrency: "unbounded" })
+    }).pipe(Effect.provide(layerAcp(agent, { killGrace: "200 millis" }))),
+  )
+
+  expect(first.model.values.map((m) => m.value)).toEqual(["m/a", "m/b"])
+  expect(second).toEqual(first)
+  expect(readFileSync(join(dirname(agent.args[0]!), "spawns"), "utf8")).toBe("x")
+  // ask-session waits 1.5s for commands; runOptions must skip that wait.
+  expect(Date.now() - start).toBeLessThan(1_200)
+}, 5_000)

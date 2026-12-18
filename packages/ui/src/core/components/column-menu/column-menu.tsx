@@ -26,6 +26,7 @@ export interface ColumnMenuColumn {
     readonly value: string
     readonly onChange: (value: string) => void
   }
+  readonly loading?: string
   readonly note?: string
 }
 

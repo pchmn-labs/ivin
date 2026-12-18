@@ -151,11 +151,76 @@ test("a long column opens on its current value below its heading and search, and
 
   const search = page.getByRole("textbox", { name: "Search fruit" })
   await vi.waitFor(() => {
+    const column = document.querySelector(".iv-column-menu__column")!.getBoundingClientRect()
     const option = page.getByRole("option", { name: "fruit 19" }).element().getBoundingClientRect()
     expect(option.top).toBeGreaterThanOrEqual(search.element().getBoundingClientRect().bottom)
+    expect(option.bottom).toBeLessThanOrEqual(column.bottom)
   })
 
   await userEvent.keyboard("t 7{Enter}")
   await expect.element(search).toHaveValue("t 7")
   expect(onPick).toHaveBeenCalledWith("fruit", "fruit 7")
+})
+
+test("a column reveals its checked item even far down a long list when scaled, and after items finish loading", async () => {
+  const names = Array.from({ length: 100 }, (_, index) => `model ${index}`)
+  let finishLoading!: () => void
+  function Harness() {
+    const [open, setOpen] = useState(false)
+    const [loaded, setLoaded] = useState(false)
+    finishLoading = () => setLoaded(true)
+    return (
+      <div style={{ paddingTop: 400, paddingLeft: 24 }}>
+        <ColumnMenu
+          label="Run options"
+          open={open}
+          onOpenChange={setOpen}
+          startColumn="agent"
+          columns={[
+            {
+              key: "agent",
+              label: "Agent",
+              sections: [{ items: [{ ...item("OpenCode"), checked: true }] }],
+            },
+            {
+              key: "model",
+              label: "Model",
+              ...(loaded
+                ? {
+                    search: { label: "Search models", value: "", onChange: () => {} },
+                    sections: [
+                      {
+                        items: names.map((name) => ({
+                          ...item(name),
+                          checked: name === "model 75",
+                        })),
+                      },
+                    ],
+                  }
+                : { sections: [], loading: "Loading models…" }),
+            },
+          ]}
+          onPick={() => {}}
+          hint="Pick a model"
+          trigger={<button type="button">Options</button>}
+        />
+      </div>
+    )
+  }
+  await render(<Harness />)
+  await page.getByRole("button", { name: "Options" }).click()
+  await expect.element(page.getByText("Loading models…")).toBeVisible()
+
+  document.querySelector<HTMLElement>(".iv-column-menu")!.style.transform = "scale(0.97)"
+  finishLoading()
+
+  await expect.element(page.getByText("Loading models…")).not.toBeInTheDocument()
+  const search = page.getByRole("textbox", { name: "Search models" })
+  await vi.waitFor(() => {
+    const columns = document.querySelectorAll(".iv-column-menu__column")
+    const view = columns[1]!.getBoundingClientRect()
+    const option = page.getByRole("option", { name: "model 75" }).element().getBoundingClientRect()
+    expect(option.top).toBeGreaterThanOrEqual(search.element().getBoundingClientRect().bottom)
+    expect(option.bottom).toBeLessThanOrEqual(view.bottom)
+  })
 })
