@@ -25,6 +25,7 @@ export interface Installed {
 }
 
 const LOCKFILE = "pnpm-lock.yaml"
+const NO_PEERS = "--config.auto-install-peers=false"
 
 class OutdatedLockfile extends Error {}
 
@@ -68,7 +69,11 @@ export const makePluginDependencies = (ivinHome: string, pnpmFolder: string) => 
     try {
       await writeFile(join(scratch, "package.json"), installManifest(dependencies))
       await writeFile(join(scratch, LOCKFILE), lockfile)
-      const run = await runPnpm(pnpmFolder, ivinHome, scratch, ["install", "--frozen-lockfile"])
+      const run = await runPnpm(pnpmFolder, ivinHome, scratch, [
+        "install",
+        "--frozen-lockfile",
+        NO_PEERS,
+      ])
       if (!run.ok) {
         const { code, message } = pnpmError(run.output)
         if (code === "ERR_PNPM_OUTDATED_LOCKFILE") throw new OutdatedLockfile()
@@ -126,7 +131,11 @@ export const makePluginDependencies = (ivinHome: string, pnpmFolder: string) => 
       try {
         await writeFile(join(scratch, "package.json"), installManifest(dependencies))
         await copyFile(join(pluginFolder, LOCKFILE), join(scratch, LOCKFILE)).catch(() => undefined)
-        const run = await runPnpm(pnpmFolder, ivinHome, scratch, ["install", "--lockfile-only"])
+        const run = await runPnpm(pnpmFolder, ivinHome, scratch, [
+          "install",
+          "--lockfile-only",
+          NO_PEERS,
+        ])
         if (!run.ok) throw new Error(pnpmError(run.output).message)
         await copyFile(join(scratch, LOCKFILE), join(pluginFolder, LOCKFILE))
       } finally {

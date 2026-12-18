@@ -1,8 +1,9 @@
 import { Effect } from "effect"
-import { mkdtempSync, realpathSync, rmSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, expect, test, vi } from "vitest"
+import { installedPnpmFolder } from "../../plugin/adapters/pnpm.ts"
 import { MiniAppLauncher } from "../usecases/mini-app-launcher.ts"
 import { layerChildMiniAppLauncher } from "./child-mini-app-launcher.ts"
 
@@ -60,4 +61,58 @@ test("the launcher runs a command from a folder with PORT set, through ivin's no
   expect(result).toEqual({ opened: true, closed: true, exited: true })
   expect(output.join("")).toContain(`listening in ${cwd}`)
   expect(exits).toHaveLength(1)
+})
+
+// Written by pnpm's defaults, as an author's own `pnpm install` writes it.
+const LOCKFILE = `lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      dep:
+        specifier: link:./dep
+        version: link:dep
+`
+
+const miniAppWithLockfile = (dependencies: Record<string, string>) => {
+  const made = folder()
+  mkdirSync(join(made, "dep"))
+  writeFileSync(
+    join(made, "dep", "package.json"),
+    JSON.stringify({ name: "dep", version: "1.0.0" }),
+  )
+  writeFileSync(
+    join(made, "package.json"),
+    JSON.stringify({ name: "demo", private: true, dependencies }),
+  )
+  writeFileSync(join(made, "pnpm-lock.yaml"), LOCKFILE)
+  return made
+}
+
+const install = (cwd: string) =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const launcher = yield* MiniAppLauncher
+      const started = yield* launcher!.install(cwd, () => {})
+      return yield* started.done
+    }).pipe(Effect.provide(layerChildMiniAppLauncher(folder(), installedPnpmFolder()))),
+  )
+
+test("an install leaves the mini-app's lockfile as it is, so its hash does not change", async () => {
+  const cwd = miniAppWithLockfile({ dep: "link:./dep" })
+
+  expect(await install(cwd)).toBe(true)
+  expect(readFileSync(join(cwd, "pnpm-lock.yaml"), "utf8")).toBe(LOCKFILE)
+})
+
+test("an install fails on a lockfile that package.json outgrew, and does not rewrite it", async () => {
+  const cwd = miniAppWithLockfile({ dep: "link:./dep", other: "link:./dep" })
+
+  expect(await install(cwd)).toBe(false)
+  expect(readFileSync(join(cwd, "pnpm-lock.yaml"), "utf8")).toBe(LOCKFILE)
 })

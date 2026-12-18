@@ -14,7 +14,7 @@ A mini-app is a folder with `app.json`, a page and a backend. ivin starts it, fi
 3. `ivin app logs <name>` prints the process's output (`--follow` keeps reading). Read it after each start that fails.
 4. `ivin app list` shows the mini-apps of the project and of `~/.ivin/apps/`, with their runs.
 
-Every command takes `--json`. ivin runs `pnpm install` before a start when `pnpm-lock.yaml` changed: after editing `package.json`, run `pnpm install` in the folder to regenerate it.
+Every command takes `--json`. ivin runs `pnpm install --frozen-lockfile` before a start when `pnpm-lock.yaml` changed, so it never rewrites the lockfile: after editing `package.json`, run `pnpm install` in the folder to regenerate it, or the start fails.
 
 ## The files
 

@@ -140,7 +140,9 @@ export const layerChildMiniAppLauncher = (ivinHome: string, pnpmFolder: string) 
     install: (folder, onOutput) =>
       Effect.sync(() => {
         let child: ChildProcess | null = null
-        const done = runPnpm(pnpmFolder, ivinHome, folder, ["install", "--ignore-pnpmfile"], {
+        // The lockfile is part of the trusted content: an install that rewrote it would ask for trust again.
+        const args = ["install", "--frozen-lockfile", "--ignore-pnpmfile"]
+        const done = runPnpm(pnpmFolder, ivinHome, folder, args, {
           onSpawn: (started) => {
             child = started
             installs.add(started)

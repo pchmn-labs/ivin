@@ -14,7 +14,7 @@ ivin sets `PORT` to a free port and opens `http://127.0.0.1:$PORT`. Outside ivin
 - ivin runs the scripts with Electron's Node (`ELECTRON_RUN_AS_NODE=1`). A native Node module built for another Node does not load: do not add one. For a database use `node:sqlite`.
 - The page draws with `@ivin/kit` (copied in `lib/ivin-kit/`, linked from `package.json`): ivin's own components (`Button`, `Select`, `Menu`, `Dialog`, `ListRow`…) and its `--iv-*` tokens, from `@ivin/kit/styles.css`. `src/styles.css` holds only the page's layout, in tokens. The `ivin-app` skill says which component to use for what.
 - `lib/ivin-kit/` is a copy of ivin's kit: change the page's look in `src/`, not there.
-- Backend routes go in `server/app.ts` under `/api`. `pnpm install` runs when `pnpm-lock.yaml` changes: after editing `package.json`, regenerate the lockfile with `pnpm install`.
+- Backend routes go in `server/app.ts` under `/api`. ivin runs `pnpm install --frozen-lockfile` when `pnpm-lock.yaml` changes, so it never rewrites the lockfile: after editing `package.json`, regenerate it with `pnpm install`, or the start fails.
 - `app.json` fields: `display` is `page`, `window` or `background`; `permissions` and `commands` list what the mini-app asks of ivin. A change to `permissions` asks the user again.
 - Check types with `pnpm typecheck`.
 
