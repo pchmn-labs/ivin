@@ -312,6 +312,7 @@ export const handlers = Rpcs.toLayer(
       "plugin.setFullTrust": ({ project, enabled }) => setProjectFullTrust(project, enabled),
       "plugin.markChangesSeen": ({ project }) => markProjectChangesSeen(project),
       "plugin.lock": ({ id }) => lockPlugin(id),
+      "plugin.commands": () => Effect.flatMap(PluginBridge, (bridge) => bridge.listCommands),
       "plugin.run": ({ command, args }) =>
         Effect.flatMap(PluginBridge, (bridge) => bridge.runCommand(command, args)),
       "plugin.fetch": ({ id, request }) => fetchForUiHalf(id, request),

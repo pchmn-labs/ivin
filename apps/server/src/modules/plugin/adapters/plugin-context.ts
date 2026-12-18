@@ -131,10 +131,13 @@ export const makePluginContext = (
       set: async (key, value) => void (await callServer("storage.set", { key, value })),
     },
     commands: {
-      register: (id, handler) => {
+      register: (id, handler, options = {}) => {
         const command = commandId(pluginId, id)
         commands.set(command, handler)
-        void announce("commands.register", { command })
+        void announce("commands.register", {
+          command,
+          description: options.description ?? null,
+        })
       },
       run: (id, args = null) =>
         callServer("commands.run", { command: commandId(pluginId, id), args }) as Promise<never>,

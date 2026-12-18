@@ -91,9 +91,11 @@ export interface ServerContext {
   readonly dataDir: string
   readonly commands: {
     // An id with no dot is registered as `<plugin id>.<id>`, the id another plugin, the UI half and `ivin run` run it by.
+    // `description` says what it takes and returns, for `ivin plugin commands`.
     readonly register: (
       id: string,
       handler: (args: Json) => Json | Promise<Json | void> | void,
+      options?: { readonly description?: string },
     ) => void
     // A command with its result; an id with no dot is this plugin's own. `R` is what the caller expects, not checked.
     readonly run: <R = Json>(id: string, args?: Json) => Promise<R>

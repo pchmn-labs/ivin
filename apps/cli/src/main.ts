@@ -19,6 +19,7 @@ import { appStart, appStop } from "./app-run.ts"
 import { doctor } from "./doctor.ts"
 import { link } from "./link.ts"
 import { pluginCheck } from "./plugin-check.ts"
+import { pluginCommands } from "./plugin-commands.ts"
 import { pluginDisable, pluginEnable } from "./plugin-set-enabled.ts"
 import { pluginList } from "./plugin-list.ts"
 import { pluginLock } from "./plugin-lock.ts"
@@ -43,6 +44,7 @@ const commands: readonly Command[] = [
   appStop,
   appLogs,
   pluginList,
+  pluginCommands,
   pluginLock,
   pluginLogs,
   pluginReload,

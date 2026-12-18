@@ -73,7 +73,10 @@ export const serveHost = (
     const services = yield* PluginServices
     const storage = yield* PluginStorage
     const subscribers = new Map<WatchedKind | "settingChanged" | "beforeSpawn", Set<string>>()
-    const commands = new Map<string, string>()
+    const commands = new Map<
+      string,
+      { readonly owner: string; readonly description: string | null }
+    >()
 
     const timeLimitReason = `It took more than ${Duration.toSeconds(Duration.fromInputUnsafe(plugins.callLimit))} s.`
 
@@ -106,7 +109,7 @@ export const serveHost = (
 
     const runCommand = (command: string, args: Json) =>
       Effect.gen(function* () {
-        const owner = commands.get(command)
+        const owner = commands.get(command)?.owner
         if (owner === undefined) return yield* new CommandNotFound({ command })
         return yield* dispatch(owner, "command", { command, args }).pipe(
           Effect.timeoutOrElse({
@@ -158,7 +161,13 @@ export const serveHost = (
         return { env, warnings } satisfies SpawnOutcome
       })
 
-    bridge.connect({ beforeSpawn, runCommand })
+    const listCommands = Effect.sync(() =>
+      [...commands]
+        .map(([command, { owner, description }]) => ({ command, plugin: owner, description }))
+        .toSorted((a, b) => a.command.localeCompare(b.command)),
+    )
+
+    bridge.connect({ beforeSpawn, runCommand, listCommands })
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
         bridge.connect(null)
@@ -262,7 +271,11 @@ export const serveHost = (
         case "commands.register":
           return stringArg(args, "command").pipe(
             Effect.map((command) => {
-              commands.set(command, id)
+              const description = args["description"]
+              commands.set(command, {
+                owner: id,
+                description: typeof description === "string" ? description : null,
+              })
               return null
             }),
           )
@@ -381,7 +394,7 @@ export const serveHost = (
       forget: (id: string) =>
         Effect.suspend(() => {
           for (const set of subscribers.values()) set.delete(id)
-          for (const [command, owner] of commands) if (owner === id) commands.delete(command)
+          for (const [command, { owner }] of commands) if (owner === id) commands.delete(command)
           return scheduler.stopPlugin(id)
         }),
     }
