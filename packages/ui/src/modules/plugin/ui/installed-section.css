@@ -94,6 +94,7 @@
   background: none;
   color: var(--iv-text);
   font: inherit;
+  white-space: nowrap;
   cursor: default;
 }
 
@@ -130,6 +131,9 @@
 }
 
 .iv-installed__tag {
+  /* Above the row-wide click target, so its title still shows on hover. */
+  position: relative;
+  z-index: 1;
   margin-left: var(--iv-space-2);
   padding: 0 var(--iv-space-2);
   border: 1px solid var(--iv-attention-outline);
