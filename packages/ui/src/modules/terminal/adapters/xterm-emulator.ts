@@ -6,6 +6,7 @@ import { WebLinksAddon } from "@xterm/addon-web-links"
 import { WebglAddon } from "@xterm/addon-webgl"
 import "@xterm/xterm/css/xterm.css"
 import type { TerminalEmulator, TerminalEmulatorOptions } from "../rules/terminal-emulator.ts"
+import { blinkUntilQuiet } from "../rules/cursor-blink.ts"
 import { mixHex, searchColors } from "../rules/search-colors.ts"
 
 const tokenReader = (element: Element) => (name: string) =>
@@ -64,6 +65,10 @@ export const createXtermEmulator = ({
     if (route === "handled") event.preventDefault()
     return route === "terminal"
   })
+  const cursor = blinkUntilQuiet((blink) => {
+    if (term.options.cursorBlink !== blink) term.options.cursorBlink = blink
+  })
+  term.onData(cursor.wake)
   let webgl: WebglAddon | null = null
   const dropWebgl = () => {
     webgl?.dispose()
@@ -74,6 +79,8 @@ export const createXtermEmulator = ({
       token = tokenReader(element)
       term.options.theme = themeFromTokens(token)
       term.open(element)
+      term.textarea?.addEventListener("focus", cursor.wake)
+      cursor.wake()
       try {
         webgl = new WebglAddon()
         // The DOM renderer takes over when the context is lost.
@@ -83,7 +90,10 @@ export const createXtermEmulator = ({
         dropWebgl()
       }
     },
-    write: (data, done) => term.write(data, done),
+    write: (data, done) => {
+      cursor.wake()
+      term.write(data, done)
+    },
     reset: () => term.reset(),
     fit: () => {
       fit.fit()
@@ -110,6 +120,9 @@ export const createXtermEmulator = ({
     refreshTheme: () => {
       term.options.theme = themeFromTokens(token)
     },
-    dispose: () => term.dispose(),
+    dispose: () => {
+      cursor.stop()
+      term.dispose()
+    },
   }
 }
