@@ -192,7 +192,8 @@ export type MessageSlotItem =
 export interface SlotProps {
   "transcript.message": { readonly item: MessageSlotItem; readonly sessionId: string }
   "transcript.toolCall": { readonly item: ToolCallItem; readonly sessionId: string }
-  // Under the answer of a turn that ended with tool calls. `turnId` is its user message's id, as `TranscriptTurn.id`; `isLast` is false once another turn starts.
+  // Under the answer of a turn that ended with tool calls. `turnId` is its user message's id, as `TranscriptTurn.id`, or its first loaded item's while paging cuts the turn.
+  // `isLast` is false once another turn starts, a `/compact` included.
   "transcript.turnEnd": {
     readonly sessionId: string
     readonly turnId: string

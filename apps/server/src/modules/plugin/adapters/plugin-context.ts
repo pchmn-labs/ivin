@@ -136,10 +136,11 @@ export const makePluginContext = (
         commands.set(command, handler)
         void announce("commands.register", { command })
       },
-      run: (id, args = null) => callServer("commands.run", { command: id, args }) as Promise<never>,
+      run: (id, args = null) =>
+        callServer("commands.run", { command: commandId(pluginId, id), args }) as Promise<never>,
     },
     settings: {
-      get: (key) => optional("settings.get", { key }),
+      get: (key) => optional("settings.get", { key }) as Promise<never>,
       onChange: (handler) => {
         subscribeOnce(settingHandlers, "settings.subscribe")
         settingHandlers.push(handler)

@@ -12,11 +12,14 @@ export const logReload = (folder: PluginFolder, id: string) =>
   Effect.gen(function* () {
     const plugins = yield* UserPlugins
     if (plugins === null) return
-    const errors = yield* plugins.check(folder.path).pipe(
-      // A plugin with no tsconfig.json has opted out of the check.
-      Effect.catchTag("PluginNotChecked", () => Effect.succeed(null)),
+    const checked = yield* plugins.check(folder.path).pipe(
+      Effect.map((found) => ({ found })),
+      Effect.catchTag("PluginNotChecked", ({ reason }) => Effect.succeed({ reason })),
     )
-    if (errors === null) return yield* reportPluginFailure(id, "reload: not type-checked")
+    if ("reason" in checked) {
+      return yield* reportPluginFailure(id, `reload: not type-checked, ${checked.reason}`)
+    }
+    const errors = checked.found
     const written = errors.join("\n")
     const unchanged = lastErrors.get(folder.path) === written
     lastErrors.set(folder.path, written)
