@@ -124,7 +124,7 @@ export interface Step {
   readonly steer: MessageItem | null
   // Null for the calls made before the agent wrote anything.
   readonly sentence: MessageItem | null
-  // Thinking that opens on a title heads a step in place of a sentence.
+  // Thinking heads its own step, in place of a sentence.
   readonly thought: ThinkingItem | null
   readonly children: ReadonlyArray<TranscriptItem>
   readonly calls: ReadonlyArray<ToolCallItem>
@@ -157,7 +157,7 @@ export const turnWork = (
   }> = []
   for (const item of work) {
     const last = steps.at(-1)
-    const titled = item.type === "thinking" && opensOnTitle(item.text) ? item : null
+    const thought = item.type === "thinking" && item.text.trim() !== "" ? item : null
     const headless =
       last?.steer && !last.sentence && !last.thought && last.children.length === 0 ? last : null
     if (item.type === "message" && isSteer(item))
@@ -165,10 +165,10 @@ export const turnWork = (
     else if (isAssistantText(item) && headless) headless.sentence = item
     else if (isAssistantText(item))
       steps.push({ id: item.id, steer: null, sentence: item, thought: null, children: [] })
-    else if (titled && headless) headless.thought = titled
-    else if (titled)
-      steps.push({ id: item.id, steer: null, sentence: null, thought: titled, children: [] })
-    else if ((item.type !== "thinking" || isShownThinking(item)) && item.type !== "usage") {
+    else if (thought && headless) headless.thought = thought
+    else if (thought)
+      steps.push({ id: item.id, steer: null, sentence: null, thought, children: [] })
+    else if (item.type !== "thinking" && item.type !== "usage") {
       if (steps.length === 0)
         steps.push({ id: `${id}:start`, steer: null, sentence: null, thought: null, children: [] })
       steps.at(-1)!.children.push(item)
@@ -213,12 +213,9 @@ const titleOf = (text: string) => {
   return title === "" ? null : { title, length: match![0].length }
 }
 
-// A bold opening still streaming counts, so the title heads its step from its first words.
-const UNCLOSED_TITLE = /^\s*\*\*[^*\n]*[^*\s][^*\n]*$/
-const opensOnTitle = (text: string) => titleOf(text) !== null || UNCLOSED_TITLE.test(text)
-
-// One paragraph, without the Markdown marks a folded row would show as they are.
-export const thinkingPreview = (text: string) => titleOf(text)?.title ?? withoutMarks(text)
+// Without a title, the text's start; the heading cuts it to one line.
+export const thinkingTitle = (text: string) =>
+  titleOf(text)?.title ?? (withoutMarks(text) || "Thought")
 
 // The text under the title a step's heading already shows.
 export const thinkingBody = (text: string) => {

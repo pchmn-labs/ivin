@@ -10,7 +10,7 @@ import {
   earlierSteps,
   stepOpenByDefault,
   thinkingBody,
-  thinkingPreview,
+  thinkingTitle,
   transcriptRows,
   turnWork,
 } from "./turns.ts"
@@ -229,33 +229,18 @@ const thinking = (id: string, thought = id): TranscriptItem => ({
   text: thought,
 })
 
-test("thinking with text and no title is a step's child between its calls", () => {
-  const work = turnWork(
-    "w",
-    [thinking("k1"), call("c1"), thinking("k2"), usage("x"), call("c2"), thinking("empty", "\n ")],
-    [],
-  )
-
-  expect(work.steps.map((step) => step.id)).toEqual(["w:start"])
-  expect(work.steps[0]!.children.map((item) => item.id)).toEqual(["k1", "c1", "k2", "c2"])
-  expect(work.steps[0]!.calls).toHaveLength(2)
-  expect(work.calls).toBe(2)
-  expect(turnWork("w", [thinking("e", ""), usage("x")], []).steps).toEqual([])
-})
-
-test("thinking that opens on a title heads a step, even before the title is closed", () => {
+test("thinking with text heads its own step, and thinking without text is left out", () => {
   const items = [
     user("u"),
     call("c0"),
     thinking("k1", "**Reading the rules**\n\nFirst the turns"),
     call("c1"),
     thinking("k2", "plain thought"),
-    thinking("k3", "## Plan"),
+    usage("x"),
     steer("s1"),
-    thinking("k4", "**Still stream"),
+    thinking("k3", "**Still stream"),
     call("c2"),
-    thinking("k5", "**Note:** a thought, not a title"),
-    thinking("k6", "**"),
+    thinking("empty", "\n "),
   ]
   const work = turnWork("w", items.slice(1), items)
 
@@ -263,13 +248,31 @@ test("thinking that opens on a title heads a step, even before the title is clos
     work.steps.map((step) => [step.id, step.thought?.id ?? null, step.children.map((c) => c.id)]),
   ).toEqual([
     ["w:start", null, ["c0"]],
-    ["k1", "k1", ["c1", "k2"]],
-    ["k3", "k3", []],
-    ["s1", "k4", ["c2", "k5", "k6"]],
+    ["k1", "k1", ["c1"]],
+    ["k2", "k2", []],
+    ["s1", "k3", ["c2"]],
   ])
+  expect(work.calls).toBe(3)
+  expect(turnWork("w", [thinking("e", ""), usage("x")], []).steps).toEqual([])
 })
 
-test("a titled thinking's body is its text without the title the heading shows", () => {
+test("a thought's heading is the title its text opens on, or else its text's start", () => {
+  expect(thinkingTitle("\n**Reading the `turns` rules**\n\nThen more\n\n**Next**")).toBe(
+    "Reading the turns rules",
+  )
+  expect(thinkingTitle("## Plan\n## Steps")).toBe("Plan")
+  expect(thinkingTitle("**Title**\r\n\r\nbody")).toBe("Title")
+  expect(thinkingTitle("**Streaming title")).toBe("Streaming title")
+  expect(thinkingTitle("I read **the** `turns`\nrules first")).toBe("I read the turns rules first")
+  expect(thinkingTitle("**Bold** opening, then the sentence")).toBe(
+    "Bold opening, then the sentence",
+  )
+  expect(thinkingTitle("#795 needs a fix\nThen the ADR")).toBe("795 needs a fix Then the ADR")
+  expect(thinkingTitle("** **\n\nbody")).toBe("body")
+  expect(thinkingTitle("**")).toBe("Thought")
+})
+
+test("a thought's body is its text without the title its heading shows", () => {
   expect(thinkingBody("**Reading**\r\n\nFirst the turns")).toBe("First the turns")
   expect(thinkingBody("## Plan")).toBe("")
   expect(thinkingBody("**Bold** opening")).toBe("**Bold** opening")
@@ -287,26 +290,6 @@ test("a turn's work reaches its last thinking with text, so the answer after it 
   ])
 
   expect(rows[1]).toMatchObject({ itemIds: ["k1", "c1", "k2"], answerIds: ["a1", "empty"] })
-})
-
-test("a folded thinking row that opens on a title shows only the title", () => {
-  expect(thinkingPreview("\n**Reading the `turns` rules**\n\nThen more\n\n**Next**")).toBe(
-    "Reading the turns rules",
-  )
-  expect(thinkingPreview("## Plan\n## Steps")).toBe("Plan")
-  expect(thinkingPreview("**Streaming title")).toBe("Streaming title")
-  expect(thinkingPreview("**Title**\r\n\r\nbody")).toBe("Title")
-})
-
-test("a folded thinking row without a title shows its text as one paragraph, without Markdown marks", () => {
-  expect(thinkingPreview("I read **the** `turns`\nrules first")).toBe(
-    "I read the turns rules first",
-  )
-  expect(thinkingPreview("**Bold** opening, then the sentence")).toBe(
-    "Bold opening, then the sentence",
-  )
-  expect(thinkingPreview("#795 needs a fix\nThen the ADR")).toBe("795 needs a fix Then the ADR")
-  expect(thinkingPreview("** **\n\nbody")).toBe("body")
 })
 
 test("the turn is timed from its first item to its last", () => {

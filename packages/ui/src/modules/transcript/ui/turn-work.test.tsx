@@ -334,53 +334,52 @@ test("unfolded earlier steps stay unfolded after a session switch", async () => 
   expect(page.getByTestId("turn-step").all()).toHaveLength(13)
 })
 
-test("a thinking row shimmers its text while it streams, stops once done, and stays unfolded after a session switch", async () => {
+test("a thought heads its step: its title shimmers while it streams, and its text stays unfolded after a session switch", async () => {
   const { user, call, thinking } = items(Date.now())
   const server = makeFakeServer()
   server.seedItems("s1", [
     user("u1"),
     call("c1"),
-    thinking("k1", "Looking for the **rules**\nSecond line"),
+    thinking("k1", "**Reading the rules**\n\nThe turns come first"),
   ])
   server.seedItems("s2", [items().user("other", "Another session")])
   const screen = await render(view(server, { live: true }))
-  const rowText = () => page.getByTestId("thinking").element().textContent
-  const unfolded = () => page.getByTestId("thinking").element().querySelector(".iv-turn__thought")
-  const preview = page.getByTestId("thinking").getByText("Looking for the rules Second line")
-  await expect.element(preview).toHaveClass(/iv-shimmer/)
-  expect(rowText()).toBe("Looking for the rules Second line")
+  const heading = page.getByTestId("thought-heading")
+  const title = heading.getByText("Reading the rules")
+  const body = () => document.querySelector(".iv-turn__thought")
+  await expect.element(title).toHaveClass(/iv-shimmer/)
+  expect(page.getByTestId("turn-step").all()).toHaveLength(2)
 
   server.pushItem(call("c2"))
-  await expect.element(preview).not.toHaveClass(/iv-shimmer/)
-  expect(unfolded()).toBeNull()
-  await preview.click()
-  await vi.waitFor(() => expect(unfolded()).not.toBeNull())
+  await expect.element(title).not.toHaveClass(/iv-shimmer/)
+  expect(body()).toBeNull()
+  await heading.click()
+  await vi.waitFor(() => expect(body()?.textContent).toBe("The turns come first"))
 
   await screen.rerender(view(server, { sessionId: "s2", live: true }))
   await expect.element(page.getByText("Another session")).toBeVisible()
   await screen.rerender(view(server, { live: true }))
-  await vi.waitFor(() => expect(unfolded()).not.toBeNull())
+  await vi.waitFor(() => expect(body()).not.toBeNull())
 })
 
-test("thinking that opens on a title heads its step, and unfolds the rest of its text", async () => {
+test("a thought without a title heads its step with its text's start, and unfolds the whole text", async () => {
   const { user, call, thinking, text } = items()
   await mount([
     user("u1"),
-    thinking("k1", "**Reading the rules**\n\nThe turns come first"),
+    thinking("k1", "Looking for the **rules**\nSecond line"),
     call("c1"),
     text("a1", "Done"),
   ])
   await turnLine().click()
   const heading = page.getByTestId("thought-heading")
-  await expect.element(heading).toHaveTextContent("Reading the rules")
+  await expect.element(heading).toHaveTextContent("Looking for the rules Second line")
   expect(page.getByTestId("turn-step").all()).toHaveLength(1)
-  expect(page.getByTestId("thinking").query()).toBeNull()
-  await expect.element(page.getByText("The turns come first")).not.toBeInTheDocument()
 
   await heading.click()
   await expect.element(heading).toHaveAttribute("aria-expanded", "true")
-  await expect.element(page.getByText("The turns come first")).toBeVisible()
-  expect(document.querySelector(".iv-turn__thought")?.textContent).not.toContain("Reading")
+  await vi.waitFor(() =>
+    expect(document.querySelector(".iv-turn__thought")?.textContent).toContain("Second line"),
+  )
 })
 
 test("while the turn runs, a step that leaves the last 3 goes, and the earlier line counts it", async () => {
