@@ -30,8 +30,7 @@ const isSteer = (item: TranscriptItem) =>
 export const isShownThinking = (item: TranscriptItem) =>
   item.type === "thinking" && item.text.trim() !== ""
 // Decided on the opening marks, so a title still streaming already heads its step.
-const isTitledThinking = (item: TranscriptItem): item is ThinkingItem =>
-  item.type === "thinking" && /^\s*(?:\*\*|#+[ \t])/.test(item.text) && isShownThinking(item)
+const opensOnTitle = (text: string) => /^\s*(?:\*\*|#+[ \t])/.test(text) && text.trim() !== ""
 const isWork = (item: TranscriptItem) =>
   item.type === "tool_call" || item.type === "approval" || isSteer(item) || isShownThinking(item)
 const isUserMessage = (item: TranscriptItem) =>
@@ -160,6 +159,7 @@ export const turnWork = (
   }> = []
   for (const item of work) {
     const last = steps.at(-1)
+    const titled = item.type === "thinking" && opensOnTitle(item.text) ? item : null
     const headless =
       last?.steer && !last.sentence && !last.thought && last.children.length === 0 ? last : null
     if (item.type === "message" && isSteer(item))
@@ -167,9 +167,9 @@ export const turnWork = (
     else if (isAssistantText(item) && headless) headless.sentence = item
     else if (isAssistantText(item))
       steps.push({ id: item.id, steer: null, sentence: item, thought: null, children: [] })
-    else if (isTitledThinking(item) && headless) headless.thought = item
-    else if (isTitledThinking(item))
-      steps.push({ id: item.id, steer: null, sentence: null, thought: item, children: [] })
+    else if (titled && headless) headless.thought = titled
+    else if (titled)
+      steps.push({ id: item.id, steer: null, sentence: null, thought: titled, children: [] })
     else if ((item.type !== "thinking" || isShownThinking(item)) && item.type !== "usage") {
       if (steps.length === 0)
         steps.push({ id: `${id}:start`, steer: null, sentence: null, thought: null, children: [] })
