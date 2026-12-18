@@ -22,9 +22,11 @@ const channel = (holder.__ivinChannel ??= (() => {
     created.theme = theme
     for (const listener of created.listeners) listener(theme)
   })
-  created.ivin.onCommand("greet", () => created.ivin.notify("Hello from __NAME__."))
   return created
 })())
+
+// Registered on each load, so an edit of a handler replaces the previous one.
+channel.ivin.onCommand("greet", () => channel.ivin.notify("Hello from __NAME__."))
 
 export const app = new Hono()
 

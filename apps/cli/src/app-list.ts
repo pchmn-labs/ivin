@@ -9,7 +9,7 @@ export const appList: Command = {
   summary: "List the mini-apps of the project and of ~/.ivin/apps, with their runs",
   usage: "ivin app list",
   description:
-    "Prints one line per mini-app: its name, its scope (project or user), and whether it is stopped or the state of each of its runs with the folder it runs from. A project mini-app the user has not trusted says so. Folders under .ivin/apps whose app.json is invalid are listed after, with what is wrong.",
+    "Prints one line per mini-app: its name, its scope (project or user), and whether it is stopped or the state of each of its runs with the folder it runs from. A project mini-app the user has not trusted says so. Under each mini-app, the ivin commands it declares, which `ivin run` runs while it is connected. Folders under .ivin/apps whose app.json is invalid are listed after, with what is wrong.",
   options: {},
   maxArguments: 0,
   run: () =>
@@ -21,7 +21,11 @@ export const appList: Command = {
         ...apps.map((app) => {
           const trust = app.trust === "trusted" ? "" : "  not trusted"
           const runs = app.runs.length === 0 ? "stopped" : app.runs.map(runText).join("; ")
-          return `${basename(app.id).padEnd(width)}  ${app.scope.padEnd(7)}  ${runs}${trust}`
+          const line = `${basename(app.id).padEnd(width)}  ${app.scope.padEnd(7)}  ${runs}${trust}`
+          const commands = app.commands.map(
+            ({ id, title }) => `\n  app.${basename(app.id)}.${id}  ${title}`,
+          )
+          return line + commands.join("")
         }),
         ...invalid.map(({ folder, message }) => `invalid  ${folder}: ${message}`),
       ]

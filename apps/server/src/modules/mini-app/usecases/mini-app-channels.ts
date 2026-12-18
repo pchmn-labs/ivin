@@ -112,6 +112,8 @@ export class MiniAppChannels extends Context.Service<
     readonly runCommand: (
       command: string,
       args: Json,
+      // The project the user or agent acts in, when known.
+      projectPath?: string,
     ) => Effect.Effect<Json, CommandNotFound | CommandFailed>
     readonly windowRequests: Stream.Stream<MiniAppWindowRequest>
     readonly setTheme: (theme: MiniAppTheme) => Effect.Effect<void>
@@ -383,16 +385,21 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
       return [...byId.values()].toSorted((a, b) => a.id.localeCompare(b.id))
     })
 
-    // The copy in the mini-app's own folder first, then the one connected last.
-    const channelFor = (command: string) =>
+    // Two projects' mini-apps may share a folder name: `projectPath` keeps that project's and the
+    // user's. Then the project's before the user's, the own folder's copy, the one connected last.
+    const channelFor = (command: string, projectPath: string | undefined) =>
       [...channels]
         .filter(
           (state) =>
             state.connection !== null &&
+            (projectPath === undefined ||
+              state.owner.project === null ||
+              state.owner.project === projectPath) &&
             state.manifest.commands.some(({ id }) => appCommandId(state.owner.dir, id) === command),
         )
         .toSorted(
           (a, b) =>
+            Number(b.owner.project !== null) - Number(a.owner.project !== null) ||
             Number(b.owner.folder === b.owner.appId) - Number(a.owner.folder === a.owner.appId) ||
             b.connectedAt - a.connectedAt,
         )[0]
@@ -448,9 +455,9 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
           )
         }),
       ),
-      runCommand: (command, args) =>
+      runCommand: (command, args, projectPath) =>
         Effect.gen(function* () {
-          const state = channelFor(command)
+          const state = channelFor(command, projectPath)
           const connection = state?.connection ?? null
           if (state === undefined || connection === null) {
             return yield* new CommandNotFound({ command })

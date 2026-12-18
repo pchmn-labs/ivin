@@ -11,6 +11,7 @@ import { commandsAtom } from "../../command/atoms/commands.ts"
 import { addCommandHandler } from "../../command/atoms/run-command.ts"
 import { openSessionOf } from "../../session/atoms/open-sessions.ts"
 import { draftOf } from "../../session/atoms/draft.ts"
+import { selectedProjectAtom } from "../../project/atoms/selected-project.ts"
 import { openTabAtom } from "../../tab/atoms/open-tab.ts"
 import { syncCommands } from "../rules/command-sync.ts"
 import { miniAppCommandFailure } from "../rules/command-failure.ts"
@@ -59,15 +60,24 @@ export const miniAppCommandsAtom = serverRuntime.atom(
 
     const run = (id: string) => {
       const title = () => listed.find((entry) => entry.id === id)?.title ?? id
+      const projectPath = registry.get(selectedProjectAtom)?.path
       void Effect.runPromise(
-        client["miniApp.runCommand"]({ command: id, args: null }).pipe(
+        client["miniApp.runCommand"]({
+          command: id,
+          args: null,
+          ...(projectPath !== undefined && { projectPath }),
+        }).pipe(
           Effect.catchTags({
             CommandFailed: (error) =>
               Effect.sync(() => notify({ message: miniAppCommandFailure(title(), error) })),
             CommandNotFound: (error) =>
               Effect.sync(() => notify({ message: miniAppCommandFailure(title(), error) })),
           }),
-          Effect.catchCause(() => Effect.void),
+          Effect.catchCause(() =>
+            Effect.sync(() =>
+              notify({ message: `${title()} failed: ivin's server did not answer.` }),
+            ),
+          ),
         ),
       )
     }

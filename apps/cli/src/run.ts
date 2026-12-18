@@ -41,7 +41,7 @@ export const runPluginCommand: Command = {
             Effect.fail(
               new CommandFailed({
                 reason: "commandNotFound",
-                message: `No plugin registered the command ${command}.`,
+                message: `No plugin registered the command ${command}, and no running mini-app declares it.`,
               }),
             ),
           CommandFailed: ({ reason }) =>

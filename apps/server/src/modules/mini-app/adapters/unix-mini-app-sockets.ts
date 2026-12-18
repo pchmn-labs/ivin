@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto"
+import { readdirSync, rmSync } from "node:fs"
 import { chmod, mkdir, unlink } from "node:fs/promises"
 import { createServer, type Socket } from "node:net"
 import { tmpdir, userInfo } from "node:os"
@@ -49,6 +50,14 @@ export const layerUnixMiniAppSockets = (ivinHome: string) => {
     join(tmpdir(), `ivin-apps-${uid}`),
     `/tmp/ivin-apps-${uid}`,
   ]
+  // Left by a server that crashed; only this ivin home's server uses its folder.
+  try {
+    for (const name of readdirSync(candidates[0]!)) {
+      if (name.endsWith(".sock")) rmSync(join(candidates[0]!, name), { force: true })
+    }
+  } catch {
+    // No folder yet.
+  }
   return Layer.succeed(MiniAppSockets)({
     listen: (serve) =>
       Effect.gen(function* () {
@@ -78,6 +87,8 @@ export const layerUnixMiniAppSockets = (ivinHome: string) => {
                 server.once("error", reject)
                 server.listen(path, () => {
                   server.off("error", reject)
+                  // An accept that fails, such as with no file descriptor left, must not crash the server.
+                  server.on("error", () => undefined)
                   resolve()
                 })
               })

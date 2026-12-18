@@ -274,3 +274,39 @@ test("the theme goes to a channel when it connects and again when the window cha
   )
   expect(themes).toEqual([light, dark])
 })
+
+test("a command two mini-apps declare under one id runs in the mini-app of the project it is run for", async () => {
+  const world = newWorld({ commands: [{ id: "which", title: "Which" }] })
+  const project = realFolder("ivin-ch-project-")
+  mkdirSync(join(project, ".git"))
+  const projectApp = join(project, ".ivin", "apps", "demo")
+  mkdirSync(projectApp, { recursive: true })
+  writeFileSync(
+    join(projectApp, "app.json"),
+    JSON.stringify({ name: "Demo", start: "x", commands: [{ id: "which", title: "Which" }] }),
+  )
+  const answers = await withChannel(world, (client, userEnv) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* client["project.open"]({ path: project })
+        const listed = yield* client["miniApp.list"]({ folder: project })
+        const hash = listed.apps.find((app) => app.id === projectApp)!.hash
+        yield* client["miniApp.trust"]({ appId: projectApp, hash })
+        yield* client["miniApp.start"]({ appId: projectApp })
+        const projectEnv = yield* promise(() => until(() => world.launcher.envs[1]))
+        yield* connected(userEnv, async (app) => void app.onCommand("which", () => "user"))
+        yield* connected(projectEnv, async (app) => void app.onCommand("which", () => "project"))
+        const run = (projectPath: string) =>
+          client["miniApp.runCommand"]({ command: "app.demo.which", args: null, projectPath })
+        // The project's copy answers once its connection is accepted.
+        let inProject: unknown = null
+        for (let attempt = 0; attempt < 250 && inProject !== "project"; attempt++) {
+          inProject = yield* run(project).pipe(Effect.orElseSucceed(() => null))
+          if (inProject !== "project") yield* Effect.sleep("20 millis")
+        }
+        return { inProject, elsewhere: yield* run("/somewhere/else") }
+      }),
+    ),
+  )
+  expect(answers).toEqual({ inProject: "project", elsewhere: "user" })
+})

@@ -74,7 +74,7 @@ await ivin.notify("Done.")
 - A command `{ id, title }` in `commands` becomes the ivin command `app.<folder name>.<id>` while the mini-app is connected: the palette lists it and `ivin run app.<folder>.<id> [--args '<json>']` runs it. Answer it with `onCommand(id, handler)`; ivin fails it after 10 seconds without an answer.
 - Outside ivin `insideIvin` is false, no handler is called and each call rejects with an `IvinError` of code `-32010`: the mini-app still runs under `node scripts/start.mjs`.
 - `IvinError.code`: `-32003` a permission `app.json` does not list, `-32001` a wrong token.
-- Edit mode reloads `server/app.ts` on each request: keep the `connectToIvin()` result on `globalThis`, as the template does, so a reload never opens a second connection.
+- Edit mode reloads `server/app.ts` on each request: keep the `connectToIvin()` result on `globalThis`, as the template does, so a reload never opens a second connection, and call `onCommand` at each load, outside that guard, so an edited handler replaces the old one. In edit mode the connection opens with the first `/api` request, so the commands show once the page has loaded.
 
 ## Native modules
 

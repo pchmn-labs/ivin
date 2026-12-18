@@ -186,8 +186,13 @@ export const MiniAppRpcs = RpcGroup.make(
     stream: true,
   }),
   // Sends `command.run` on the mini-app's channel; fails after a timeout when it does not answer.
+  // `projectPath` picks that project's mini-app when two projects' mini-apps give the same id.
   Rpc.make("miniApp.runCommand", {
-    payload: { command: Schema.String, args: Schema.Json },
+    payload: {
+      command: Schema.String,
+      args: Schema.Json,
+      projectPath: Schema.optionalKey(Schema.String),
+    },
     success: Schema.Json,
     error: Schema.Union([CommandNotFound, CommandFailed]),
   }),

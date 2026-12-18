@@ -436,8 +436,10 @@ export const handlers = Rpcs.toLayer(
         Effect.flatMap(MiniApps, (apps) => apps.startEdit(appId, sessionId)),
       "miniApp.commands": () =>
         Stream.unwrap(Effect.map(MiniAppChannels, (channels) => channels.commands)),
-      "miniApp.runCommand": ({ command, args }) =>
-        Effect.flatMap(MiniAppChannels, (channels) => channels.runCommand(command, args)),
+      "miniApp.runCommand": ({ command, args, projectPath }) =>
+        Effect.flatMap(MiniAppChannels, (channels) =>
+          channels.runCommand(command, args, projectPath),
+        ),
       "miniApp.windowRequests": () =>
         Stream.unwrap(Effect.map(MiniAppChannels, (channels) => channels.windowRequests)),
       "miniApp.setTheme": ({ theme }) =>

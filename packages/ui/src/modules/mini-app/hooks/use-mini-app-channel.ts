@@ -3,6 +3,7 @@ import type { MiniAppTheme } from "@ivin/contracts/mini-app"
 import { defaultSettings } from "@ivin/contracts/setting"
 import { AsyncResult } from "effect/reactivity"
 import { useEffect, useRef, useSyncExternalStore } from "react"
+import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { readStoredSurface } from "../../setting/adapters/surface.ts"
 import { watchedSettingsAtom } from "../../setting/atoms/settings.ts"
 import { readTheme } from "../adapters/theme.ts"
@@ -34,12 +35,14 @@ export function useMiniAppChannel() {
     setting === "system" ? (osDark ? "dark" : "light") : setting
 
   const setTheme = useAtomSet(setMiniAppThemeAtom)
-  const last = useRef("")
+  // A restarted server comes with a new client layer and knows no theme yet.
+  const client = useAtomValue(serverClientLayerAtom)
+  const last = useRef<{ key: string; client: unknown } | null>(null)
   useEffect(() => {
     const theme = readTheme(surface, colorScheme)
     const key = JSON.stringify(theme)
-    if (key === last.current) return
-    last.current = key
+    if (last.current?.key === key && last.current.client === client) return
+    last.current = { key, client }
     setTheme(theme)
-  }, [surface, colorScheme, osDark, setTheme])
+  }, [surface, colorScheme, osDark, setTheme, client])
 }

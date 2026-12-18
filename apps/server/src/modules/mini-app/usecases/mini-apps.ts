@@ -77,6 +77,8 @@ interface Run {
   // One socket and token for the run, kept across its process's restarts.
   channel: Channel | null
   channelScope: Scope.Closeable | null
+  // The permissions the user accepted by starting edit mode; null until its first launch.
+  editPermissions: ReadonlyArray<string> | null
 }
 
 interface Target {
@@ -559,6 +561,19 @@ export const layerMiniApps = Layer.effect(MiniApps)(
           return
         }
         const { manifest } = reading
+        if (run.edit) {
+          const declared = permissionList(manifest)
+          // A restart must not accept permissions the watcher had not yet seen change.
+          if (run.editPermissions !== null && !sameJson(declared, run.editPermissions)) {
+            run.permissionsChanged = true
+            yield* fail(
+              run,
+              "Its declared permissions changed: start edit mode again to accept them.",
+            )
+            return
+          }
+          run.editPermissions = declared
+        }
         yield* openChannel(run, manifest)
         run.permissionsChanged = false
         yield* setState(run, { _tag: "starting", restarts: run.restarts })
@@ -597,6 +612,7 @@ export const layerMiniApps = Layer.effect(MiniApps)(
         permissionsChanged: false,
         channel: null,
         channelScope: null,
+        editPermissions: null,
       }
       runs.set(keyOf(target.id, folder), run)
       for (const queue of outputs.get(keyOf(target.id, folder)) ?? []) {
@@ -876,6 +892,7 @@ export const layerMiniApps = Layer.effect(MiniApps)(
             userStopped.delete(keyOf(appId, folder))
             const run = existing ?? create(target, folder, sessionId, true)
             run.edit = true
+            run.editPermissions = null
             run.sessionId = sessionId
             run.pinned = true
             if (existing === undefined) yield* launch(run)
