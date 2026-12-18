@@ -266,6 +266,10 @@ test("a folded thinking row shows its first sentence, without Markdown marks", (
   expect(thinkingPreview("The test waits 6.5s for the toast")).toBe(
     "The test waits 6.5s for the toast",
   )
+  expect(thinkingPreview("1. Read the file\n2. Fix it")).toBe("Read the file")
+  expect(thinkingPreview("I'll use e.g. the API. More")).toBe("I'll use e.g. the API.")
+  expect(thinkingPreview("Hmm... let me think. Then")).toBe("Hmm... let me think.")
+  expect(thinkingPreview("这是第一句。第二句。")).toBe("这是第一句。")
 })
 
 test("the turn is timed from its first item to its last", () => {

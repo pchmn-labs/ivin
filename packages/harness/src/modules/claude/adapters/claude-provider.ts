@@ -52,10 +52,10 @@ const COMPLETE_TEXT_TIMEOUT: Duration.Input = "30 seconds"
 const LIST_COMMANDS_TIMEOUT: Duration.Input = "20 seconds"
 const WITHDRAW_TIMEOUT: Duration.Input = "10 seconds"
 
-// A negative pid signals the group the child leads, with the shells and servers it started.
 const isThinking = (output: HarnessOutput) =>
   output.type === "thinking" || (output.type === "delta" && output.kind === "thinking")
 
+// A negative pid signals the group the child leads, with the shells and servers it started.
 const signalGroup = (pid: number, signal: NodeJS.Signals) => {
   try {
     process.kill(-pid, signal)
