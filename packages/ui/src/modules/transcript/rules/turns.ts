@@ -191,11 +191,18 @@ export const turnWork = (
 }
 
 // One paragraph, without the Markdown marks a folded row would show as they are.
-export const thinkingPreview = (text: string) =>
-  text
-    .replace(/^#+\s*|\*\*|`/gm, "")
-    .replace(/\s+/g, " ")
-    .trim()
+// Two letters or digits before the stop, so "e.g." and "Hmm..." do not end the sentence.
+const SENTENCE = /^.*?(?:[\p{L}\p{N}]{2}[.!?…](?=\s|$)|[。！？])/u
+
+export const thinkingPreview = (text: string) => {
+  const firstLine = (
+    text
+      .replace(/^#+\s*|\*\*|`/gm, "")
+      .split("\n")
+      .find((line) => line.trim() !== "") ?? ""
+  ).replace(/^\s*(?:\d+[.)]|[-*+])\s+/, "")
+  return (firstLine.match(SENTENCE)?.[0] ?? firstLine).replace(/\s+/g, " ").trim()
+}
 
 export const stepOpenByDefault = (work: TurnWork, index: number, live: boolean) =>
   live && index === work.steps.length - 1

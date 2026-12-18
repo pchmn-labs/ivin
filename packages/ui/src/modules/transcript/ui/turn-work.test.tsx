@@ -346,9 +346,9 @@ test("a thinking row shimmers its text while it streams, stops once done, and st
   const screen = await render(view(server, { live: true }))
   const rowText = () => page.getByTestId("thinking").element().textContent
   const unfolded = () => page.getByTestId("thinking").element().querySelector(".iv-turn__thought")
-  const preview = page.getByTestId("thinking").getByText("Looking for the rules Second line")
+  const preview = page.getByTestId("thinking").getByText("Looking for the rules", { exact: true })
   await expect.element(preview).toHaveClass(/iv-shimmer/)
-  expect(rowText()).toBe("Looking for the rules Second line")
+  expect(rowText()).toBe("Looking for the rules")
 
   server.pushItem(call("c2"))
   await expect.element(preview).not.toHaveClass(/iv-shimmer/)
