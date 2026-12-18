@@ -104,13 +104,12 @@ function ThoughtHeading({
   const key = thoughtKey(item.id)
   const open = folds.get(key) ?? false
   return (
-    <>
+    <div data-item-id={item.id}>
       <button
         type="button"
         className="iv-turn__sentence iv-turn__heading"
         aria-expanded={open}
         data-testid="thought-heading"
-        data-item-id={item.id}
         onClick={() => setFolds(new Map(folds).set(key, !open))}
       >
         <span className="iv-turn__brain">
@@ -128,7 +127,7 @@ function ThoughtHeading({
           <SessionMarkdown text={thinkingBody(item.text)} sessionId={sessionId} />
         </div>
       )}
-    </>
+    </div>
   )
 }
 

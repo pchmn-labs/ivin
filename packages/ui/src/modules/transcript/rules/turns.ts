@@ -29,8 +29,6 @@ const isSteer = (item: TranscriptItem) =>
 // An agent asked not to send its thinking text sends thinking items with none.
 export const isShownThinking = (item: TranscriptItem) =>
   item.type === "thinking" && item.text.trim() !== ""
-// Decided on the opening marks, so a title still streaming already heads its step.
-const opensOnTitle = (text: string) => /^\s*(?:\*\*|#+[ \t])/.test(text) && text.trim() !== ""
 const isWork = (item: TranscriptItem) =>
   item.type === "tool_call" || item.type === "approval" || isSteer(item) || isShownThinking(item)
 const isUserMessage = (item: TranscriptItem) =>
@@ -209,19 +207,23 @@ const withoutMarks = (text: string) =>
     .replace(/\s+/g, " ")
     .trim()
 
-// One paragraph, without the Markdown marks a folded row would show as they are.
-export const thinkingPreview = (text: string) => {
+const titleOf = (text: string) => {
   const match = THINKING_TITLE.exec(text)
   const title = withoutMarks(match?.[1] ?? match?.[2] ?? "")
-  return title === "" ? withoutMarks(text) : title
+  return title === "" ? null : { title, length: match![0].length }
 }
+
+// A bold opening still streaming counts, so the title heads its step from its first words.
+const UNCLOSED_TITLE = /^\s*\*\*[^*\n]*[^*\s][^*\n]*$/
+const opensOnTitle = (text: string) => titleOf(text) !== null || UNCLOSED_TITLE.test(text)
+
+// One paragraph, without the Markdown marks a folded row would show as they are.
+export const thinkingPreview = (text: string) => titleOf(text)?.title ?? withoutMarks(text)
 
 // The text under the title a step's heading already shows.
 export const thinkingBody = (text: string) => {
-  const match = THINKING_TITLE.exec(text)
-  return match && withoutMarks(match[1] ?? match[2] ?? "") !== ""
-    ? text.slice(match[0].length).trim()
-    : text
+  const title = titleOf(text)
+  return title ? text.slice(title.length).trim() : text
 }
 
 export const thoughtKey = (itemId: string) => `${itemId}:thought`

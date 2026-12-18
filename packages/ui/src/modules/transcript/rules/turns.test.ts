@@ -254,6 +254,8 @@ test("thinking that opens on a title heads a step, even before the title is clos
     steer("s1"),
     thinking("k4", "**Still stream"),
     call("c2"),
+    thinking("k5", "**Note:** a thought, not a title"),
+    thinking("k6", "**"),
   ]
   const work = turnWork("w", items.slice(1), items)
 
@@ -263,7 +265,7 @@ test("thinking that opens on a title heads a step, even before the title is clos
     ["w:start", null, ["c0"]],
     ["k1", "k1", ["c1", "k2"]],
     ["k3", "k3", []],
-    ["s1", "k4", ["c2"]],
+    ["s1", "k4", ["c2", "k5", "k6"]],
   ])
 })
 
