@@ -1,11 +1,12 @@
 import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
+import { CommandFailed, CommandNotFound } from "./plugin.ts"
 import { SessionNotFound, WorkingFolderDeleted } from "./session.ts"
 
 export const MiniAppDisplay = Schema.Literals(["page", "window", "background"])
 export type MiniAppDisplay = typeof MiniAppDisplay.Type
 
-// The channel calls a mini-app may make; the channel itself comes later, the trust question lists them now.
+// The channel calls a mini-app may make.
 export const MiniAppPermission = Schema.Literals(["notify", "composer.propose", "sessions.list"])
 export type MiniAppPermission = typeof MiniAppPermission.Type
 
@@ -88,6 +89,33 @@ export class MiniAppRunNotFound extends Schema.TaggedError<MiniAppRunNotFound>()
   { appId: Schema.String, folder: Schema.String },
 ) {}
 
+// What the window shows a mini-app's page: every `--iv-*` token as the window computes it.
+export const MiniAppTheme = Schema.Struct({
+  tokens: Schema.Record(Schema.String, Schema.String),
+  surface: Schema.Literals(["flat", "relief"]),
+  colorScheme: Schema.Literals(["light", "dark"]),
+})
+export type MiniAppTheme = typeof MiniAppTheme.Type
+
+// A declared command of a running mini-app, as an ivin command: `id` is `app.<folder name>.<command id>`.
+export const MiniAppCommandEntry = Schema.Struct({
+  id: Schema.String,
+  title: Schema.String,
+  appName: Schema.String,
+})
+export type MiniAppCommandEntry = typeof MiniAppCommandEntry.Type
+
+// What a mini-app's channel asks of the window, its permission already checked.
+export const MiniAppWindowRequest = Schema.Union([
+  Schema.TaggedStruct("notify", { appName: Schema.String, message: Schema.String }),
+  Schema.TaggedStruct("propose", {
+    appName: Schema.String,
+    sessionId: Schema.String,
+    text: Schema.String,
+  }),
+])
+export type MiniAppWindowRequest = typeof MiniAppWindowRequest.Type
+
 // `folder` absent means the mini-app's own folder (the project's checkout, or `~/.ivin/apps/`).
 const RunRef = { appId: Schema.String, folder: Schema.optionalKey(Schema.String) }
 
@@ -152,4 +180,19 @@ export const MiniAppRpcs = RpcGroup.make(
       WorkingFolderDeleted,
     ]),
   }),
+  // The declared commands of the running mini-apps, again on each change.
+  Rpc.make("miniApp.commands", {
+    success: Schema.Array(MiniAppCommandEntry),
+    stream: true,
+  }),
+  // Sends `command.run` on the mini-app's channel; fails after a timeout when it does not answer.
+  Rpc.make("miniApp.runCommand", {
+    payload: { command: Schema.String, args: Schema.Json },
+    success: Schema.Json,
+    error: Schema.Union([CommandNotFound, CommandFailed]),
+  }),
+  // For the window: what the mini-apps ask it to show, while subscribed.
+  Rpc.make("miniApp.windowRequests", { success: MiniAppWindowRequest, stream: true }),
+  // The window's theme, sent to every channel now and to each one that opens later.
+  Rpc.make("miniApp.setTheme", { payload: { theme: MiniAppTheme } }),
 )

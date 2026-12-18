@@ -185,6 +185,7 @@ import {
 import { layerLanguageServerFiles } from "./language-server-files.ts"
 import { layerSqliteMiniAppTrust } from "../modules/mini-app/adapters/sqlite-mini-app-trust.ts"
 import { layerMiniAppsWithSessionPort, MiniApps } from "../modules/mini-app/usecases/mini-apps.ts"
+import { MiniAppChannels } from "../modules/mini-app/usecases/mini-app-channels.ts"
 import { layerGitCli } from "../modules/worktree/adapters/git-cli.ts"
 import { layerFirstMessageReading } from "../modules/session/usecases/first-message-reading.ts"
 import { layerOriginFetch } from "../modules/worktree/usecases/origin-fetch.ts"
@@ -313,8 +314,15 @@ export const handlers = Rpcs.toLayer(
       "plugin.markChangesSeen": ({ project }) => markProjectChangesSeen(project),
       "plugin.lock": ({ id }) => lockPlugin(id),
       "plugin.commands": () => Effect.flatMap(PluginBridge, (bridge) => bridge.listCommands),
+      // A mini-app's command when no plugin registered one with that id.
       "plugin.run": ({ command, args }) =>
-        Effect.flatMap(PluginBridge, (bridge) => bridge.runCommand(command, args)),
+        Effect.flatMap(PluginBridge, (bridge) => bridge.runCommand(command, args)).pipe(
+          Effect.catchTag("CommandNotFound", (notFound) =>
+            Effect.flatMap(MiniAppChannels, (channels) => channels.runCommand(command, args)).pipe(
+              Effect.catchTag("CommandNotFound", () => Effect.fail(notFound)),
+            ),
+          ),
+        ),
       "plugin.fetch": ({ id, request }) => fetchForUiHalf(id, request),
       "plugin.setWindowVisible": ({ visible }) =>
         Effect.flatMap(PluginBridge, (bridge) =>
@@ -426,6 +434,14 @@ export const handlers = Rpcs.toLayer(
         Effect.flatMap(MiniApps, (apps) => apps.trust(appId, hash)),
       "miniApp.startEdit": ({ appId, sessionId }) =>
         Effect.flatMap(MiniApps, (apps) => apps.startEdit(appId, sessionId)),
+      "miniApp.commands": () =>
+        Stream.unwrap(Effect.map(MiniAppChannels, (channels) => channels.commands)),
+      "miniApp.runCommand": ({ command, args }) =>
+        Effect.flatMap(MiniAppChannels, (channels) => channels.runCommand(command, args)),
+      "miniApp.windowRequests": () =>
+        Stream.unwrap(Effect.map(MiniAppChannels, (channels) => channels.windowRequests)),
+      "miniApp.setTheme": ({ theme }) =>
+        Effect.flatMap(MiniAppChannels, (channels) => channels.setTheme(theme)),
       "file.listFolder": ({ sessionId, path, folder }) => listFolder(sessionId, path, folder),
       "file.listOutsideFolder": ({ sessionId, path }) => listOutsideFolder(sessionId, path),
       "file.readFile": ({ sessionId, path, folder }) => readFile(sessionId, path, folder),

@@ -36,6 +36,7 @@ import { layerFsBuiltinPlugins } from "./modules/plugin/adapters/fs-builtin-plug
 import { layerFsUserPlugins } from "./modules/plugin/adapters/fs-user-plugins.ts"
 import { layerChildMiniAppLauncher } from "./modules/mini-app/adapters/child-mini-app-launcher.ts"
 import { layerFsMiniAppFiles } from "./modules/mini-app/adapters/fs-mini-app-files.ts"
+import { layerUnixMiniAppSockets } from "./modules/mini-app/adapters/unix-mini-app-sockets.ts"
 import { layerFsSettingsFile } from "./modules/setting/adapters/fs-settings-file.ts"
 import { SettingDefaults } from "./modules/setting/usecases/setting-defaults.ts"
 import { layerFsSkillInstallation } from "./modules/skill/adapters/fs-skill-install.ts"
@@ -259,6 +260,7 @@ const startup = Effect.gen(function* () {
           layerPluginHost,
           layerFsMiniAppFiles(ivinHome),
           layerChildMiniAppLauncher(ivinHome, pnpmFolder),
+          layerUnixMiniAppSockets(ivinHome),
         ),
       ),
     ),

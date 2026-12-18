@@ -46,7 +46,7 @@ export const layerChildMiniAppLauncher = (ivinHome: string, pnpmFolder: string) 
   const shimFolder = join(ivinHome, "cache", "mini-app-bin")
   let shims: Promise<void> | null = null
   return Layer.succeed(MiniAppLauncher)({
-    spawn: (command, cwd, port, { onData, onExit }) =>
+    spawn: (command, cwd, port, { onData, onExit }, extraEnv) =>
       Effect.gen(function* () {
         shims ??= writeShims(shimFolder, pnpmFolder)
         yield* Effect.tryPromise({
@@ -71,6 +71,7 @@ export const layerChildMiniAppLauncher = (ivinHome: string, pnpmFolder: string) 
             stdio: ["ignore", "pipe", "pipe"],
             env: {
               ...process.env,
+              ...extraEnv,
               PORT: String(port),
               ELECTRON_RUN_AS_NODE: "1",
               PATH: `${shimFolder}:${process.env["PATH"] ?? ""}`,

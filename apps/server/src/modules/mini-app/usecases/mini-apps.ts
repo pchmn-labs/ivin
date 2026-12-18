@@ -16,10 +16,12 @@ import {
   Context,
   Deferred,
   Effect,
+  Exit,
   Fiber,
   Layer,
   PubSub,
   Queue,
+  Scope,
   Semaphore,
   Stream,
 } from "effect"
@@ -42,6 +44,7 @@ import {
 } from "../rules/app-folders.ts"
 import { type MiniAppManifest, permissionList, readMiniAppManifest } from "../rules/manifest.ts"
 import { hasGivenUp, recentExits } from "../rules/restart-limit.ts"
+import { type Channel, MiniAppChannels, layerMiniAppChannels } from "./mini-app-channels.ts"
 import { MiniAppFiles } from "./mini-app-files.ts"
 import { MiniAppLauncher } from "./mini-app-launcher.ts"
 import { MiniAppTrustStore } from "./mini-app-trust-store.ts"
@@ -71,6 +74,9 @@ interface Run {
   grace: Fiber.Fiber<void> | null
   editWatch: Fiber.Fiber<void> | null
   permissionsChanged: boolean
+  // One socket and token for the run, kept across its process's restarts.
+  channel: Channel | null
+  channelScope: Scope.Closeable | null
 }
 
 interface Target {
@@ -145,6 +151,7 @@ export const layerMiniApps = Layer.effect(MiniApps)(
     const projects = yield* ProjectStore
     const projectTrust = yield* ProjectTrust
     const sessions = yield* SessionStore
+    const channels = yield* MiniAppChannels
     const switches = yield* PluginSwitches
     const safe = switches?.safe === true
     const scope = yield* Effect.scope
@@ -416,10 +423,16 @@ export const layerMiniApps = Layer.effect(MiniApps)(
         const port = yield* launcher!.freePort
         const spawned = yield* Effect.acquireRelease(
           launcher!
-            .spawn(command, run.folder, port, {
-              onData: (text) => append(run, text),
-              onExit: (code) => void Queue.offerUnsafe(exits, code),
-            })
+            .spawn(
+              command,
+              run.folder,
+              port,
+              {
+                onData: (text) => append(run, text),
+                onExit: (code) => void Queue.offerUnsafe(exits, code),
+              },
+              run.channel?.env ?? {},
+            )
             .pipe(Effect.result),
           (result) =>
             result._tag === "Success" ? killInBackground(run, result.success) : Effect.void,
@@ -516,6 +529,27 @@ export const layerMiniApps = Layer.effect(MiniApps)(
         Effect.forkIn(scope),
       )
 
+    const openChannel = (run: Run, manifest: MiniAppManifest) =>
+      Effect.gen(function* () {
+        if (run.channel !== null) return run.channel.update(manifest)
+        const scope = yield* Scope.make()
+        run.channelScope = scope
+        run.channel = yield* channels
+          .open(
+            { appId: run.appId, folder: run.folder, project: run.project, dir: run.dir },
+            manifest,
+          )
+          .pipe(Scope.provide(scope))
+      })
+
+    const closeChannel = (run: Run) =>
+      Effect.gen(function* () {
+        const scope = run.channelScope
+        run.channelScope = null
+        run.channel = null
+        if (scope !== null) yield* Scope.close(scope, Exit.void)
+      })
+
     // Reads the command now, so a change to app.json between two starts is honoured.
     const launch = (run: Run) =>
       Effect.gen(function* () {
@@ -525,6 +559,7 @@ export const layerMiniApps = Layer.effect(MiniApps)(
           return
         }
         const { manifest } = reading
+        yield* openChannel(run, manifest)
         run.permissionsChanged = false
         yield* setState(run, { _tag: "starting", restarts: run.restarts })
         if (run.edit && run.editWatch === null) {
@@ -560,6 +595,8 @@ export const layerMiniApps = Layer.effect(MiniApps)(
         grace: null,
         editWatch: null,
         permissionsChanged: false,
+        channel: null,
+        channelScope: null,
       }
       runs.set(keyOf(target.id, folder), run)
       for (const queue of outputs.get(keyOf(target.id, folder)) ?? []) {
@@ -574,6 +611,7 @@ export const layerMiniApps = Layer.effect(MiniApps)(
         note(run, "stopped")
         runs.delete(keyOf(run.appId, run.folder))
         yield* halt(run)
+        yield* closeChannel(run)
         yield* notify
       })
 
@@ -656,7 +694,10 @@ export const layerMiniApps = Layer.effect(MiniApps)(
 
     if (files !== null && launcher !== null) {
       yield* Effect.addFinalizer(() =>
-        Effect.forEach([...runs.values()], halt, { concurrency: "unbounded", discard: true }).pipe(
+        Effect.forEach([...runs.values()], (run) => Effect.andThen(halt(run), closeChannel(run)), {
+          concurrency: "unbounded",
+          discard: true,
+        }).pipe(
           Effect.andThen(
             Effect.suspend(() =>
               Effect.forEach(
@@ -856,4 +897,5 @@ export const layerSessionMiniApps = Layer.effect(SessionMiniApps)(
 
 export const layerMiniAppsWithSessionPort = layerSessionMiniApps.pipe(
   Layer.provideMerge(layerMiniApps),
+  Layer.provideMerge(layerMiniAppChannels),
 )

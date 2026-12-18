@@ -41,6 +41,7 @@ test("the launcher runs a command from a folder with PORT set, through ivin's no
         cwd,
         port,
         { onData: (text) => void output.push(text), onExit: (code) => void exits.push(code) },
+        {},
       )
       const opened = yield* Effect.promise(() =>
         until(() => Effect.runPromise(launcher!.portAccepts(port))),
