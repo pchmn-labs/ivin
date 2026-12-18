@@ -19,7 +19,7 @@ function Picker({ onClose }: { onClose: () => void }) {
     .map((app) => ({
       id: app.id,
       label: app.name,
-      detail: app.scope === "user" ? "~/.ivin/apps" : ".ivin/apps",
+      detail: `${app.scope === "user" ? "~/.ivin/apps" : ".ivin/apps"}${app.display === "window" ? " · Opens in a window" : ""}`,
     }))
   return (
     <QuickPick
@@ -31,7 +31,8 @@ function Picker({ onClose }: { onClose: () => void }) {
       onQueryChange={setQuery}
       items={items}
       onPick={(id) => {
-        openApp(id, selectedPath ?? "")
+        const app = listing?.apps.find((candidate) => candidate.id === id)
+        if (app !== undefined) openApp(app, selectedPath ?? "")
         onClose()
       }}
       {...(items.length === 0 && {

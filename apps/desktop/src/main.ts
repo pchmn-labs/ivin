@@ -54,6 +54,11 @@ import {
   WEB_PAGE_CLOSE,
   WEB_PAGE_NAVIGATE,
   WEB_PAGE_OPEN,
+  MINI_APP_WINDOW_OPEN,
+  MINI_APP_WINDOW_SHOW,
+  MINI_APP_WINDOW_CLOSE,
+  MINI_APP_WINDOWS_GET,
+  MINI_APP_WINDOWS,
 } from "./channels.ts"
 import { writeCliCommand } from "./cli-command.ts"
 import {
@@ -68,6 +73,7 @@ import { moveDatabaseAside } from "./move-database-aside.ts"
 import { openRefusal } from "./open-refusal.ts"
 import { isWebUrl, linkTarget } from "./link-target.ts"
 import { createWebPages, type WebPages } from "./web-pages.ts"
+import { createMiniAppWindows, type MiniAppWindows } from "./mini-app-windows.ts"
 import { maxLoadedPagesFrom } from "./web-page-sleep.ts"
 import { IMAGE_SCHEME, imageRequest } from "./image-protocol.ts"
 import { FILE_SCHEME, signedFilePath } from "@ivin/contracts/file-url"
@@ -217,6 +223,7 @@ const openOutside = (window: BrowserWindow, url: string, otherPlace: boolean) =>
 }
 
 let webPages: WebPages | null = null
+let miniAppWindows: MiniAppWindows | null = null
 let appContents: Electron.WebContents | null = null
 
 type StartupNotice =
@@ -234,6 +241,7 @@ const unresponsiveReloads = createRestartPolicy()
 
 const launchFile = () => join(ivinHome, "launch.json")
 const disabledPluginsFile = () => join(ivinHome, "disabled-plugins.json")
+const miniAppWindowsFile = () => join(ivinHome, "mini-app-windows.json")
 
 const readFileOrNull = (file: string) => {
   try {
@@ -312,6 +320,18 @@ const createWindow = async () => {
     maxLoaded: () => maxLoadedPagesFrom(readSettings()),
   })
   appContents = window.webContents
+  miniAppWindows ??= createMiniAppWindows({
+    appPage,
+    openInSystem,
+    readBounds: () => readFileOrNull(miniAppWindowsFile()),
+    writeBounds: (text) => writeAtomically(miniAppWindowsFile(), text),
+    onChange: (entries) => {
+      if (appContents !== null && !appContents.isDestroyed())
+        appContents.send(MINI_APP_WINDOWS, entries)
+    },
+  })
+  // A mini-app's window lives on the runs the window holds.
+  window.on("closed", () => miniAppWindows?.closeAll())
   window.webContents.on("did-start-navigation", (details) => {
     if (!details.isMainFrame || details.isSameDocument) return
     webPages?.closeAll()
@@ -389,6 +409,18 @@ ipcMain.on(WEB_PAGE_CLOSE, (event, key: string) => {
 })
 ipcMain.handle(WEB_PAGE_CAPTURE, (event, key: string) =>
   fromWindow(event) ? (webPages?.capture(key) ?? null) : null,
+)
+ipcMain.on(MINI_APP_WINDOW_OPEN, (event, entry: unknown) => {
+  if (fromWindow(event)) miniAppWindows?.open(entry)
+})
+ipcMain.on(MINI_APP_WINDOW_SHOW, (event, key: unknown, content: unknown) => {
+  if (fromWindow(event)) miniAppWindows?.show(key, content)
+})
+ipcMain.on(MINI_APP_WINDOW_CLOSE, (event, key: unknown) => {
+  if (fromWindow(event)) miniAppWindows?.close(key)
+})
+ipcMain.handle(MINI_APP_WINDOWS_GET, (event) =>
+  fromWindow(event) ? (miniAppWindows?.list() ?? []) : [],
 )
 ipcMain.handle(OPEN_EXTERNAL, async (event, url: unknown) => {
   if (!fromWindow(event) || !isWebUrl(url))

@@ -520,6 +520,14 @@ export interface UiHost {
     appId: string,
     sessionId: string,
   ) => Promise<ActionFailure | undefined>
+  // Opens the run of the mini-app from `folder` (its own folder when absent) in a window of its own,
+  // or brings that window forward; the window holds the run until it closes. Desktop app only.
+  readonly useOpenMiniAppWindow: () => (
+    appId: string,
+    project: string | null,
+    folder?: string,
+  ) => ActionFailure | undefined
+  readonly useCloseMiniAppWindow: () => (appId: string, folder?: string) => void
   // Keeps the page of the `WebPage` with this `pageKey` while the calling component is mounted, shown or not.
   readonly useKeepWebPage: (pageKey: string) => void
   readonly components: HostComponents

@@ -85,6 +85,8 @@ export const testUiHost: UiHost = {
   useTrustMiniApp: () => async () => undefined,
   useTrustProjectFully: () => async () => undefined,
   useStartMiniAppEdit: () => async () => undefined,
+  useOpenMiniAppWindow: () => () => undefined,
+  useCloseMiniAppWindow: () => () => {},
   useKeepWebPage: () => {},
   components: hostComponents,
 }

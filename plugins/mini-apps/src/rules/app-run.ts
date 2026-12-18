@@ -7,6 +7,10 @@ export const RESTART_LIMIT = 3
 export const shownRun = (app: MiniApp): MiniAppRun | undefined =>
   app.runs.find((run) => run.sessionId !== null) ?? app.runs[0]
 
+// The folder of the edit-mode run, when there is one.
+export const editRunFolder = (app: MiniApp): string | undefined =>
+  app.runs.find((run) => run.sessionId !== null)?.folder
+
 export const waitsForTrust = (app: MiniApp): boolean => app.trust !== "trusted"
 
 export const isBusy = (run: MiniAppRun | undefined): boolean =>

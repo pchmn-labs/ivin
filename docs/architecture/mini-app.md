@@ -12,3 +12,5 @@ What the design adds to the [glossary](../../GLOSSARY.md)'s terms in the `mini-a
 - `pnpm install` runs before a start only when `pnpm-lock.yaml` changed since the last install, which a marker file in `node_modules/` records.
 - Each run's output is kept in a bounded buffer; a reader gets a `reset` when lines were dropped, as a terminal does.
 - Every process runs in its own process group, killed with the run, so a command's children stop with it; the server also kills them when it exits.
+- A mini-app's window of its own is held from the main window, like a page: the desktop app keeps the list of open windows, and the main window holds the run of each one, so a reload of the main window holds them again. Until the run answers, the desktop app shows a page of its own in the window, with the state the main window sends it.
+- The desktop app keeps each mini-app window's last bounds in `~/.ivin/mini-app-windows.json`, by the mini-app's id, and opens it again on a screen that is still there.
