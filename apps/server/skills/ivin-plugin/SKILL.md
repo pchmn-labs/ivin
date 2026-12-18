@@ -58,9 +58,18 @@ export const activate = defineUi((ctx) => {
 - `ctx.commands.register(id, { title, run?, hideInPalette?, choices? })`: the command palette (⇧⌘P) lists it under the plugin's name while it has a handler, unless `hideInPalette` is true. Without `run`, a component runs it with `useCommandHandler`. `choices` returns `{ placeholder, items: [{ id, label, detail?, current? }], pick(id) }`, or null to leave it out of the palette, which then lists the items in place of running it.
 - `ctx.keybindings.add({ key, command, when? })`, `ctx.notify({ kind?, message, action? })`, `ctx.fileIcons.add(row => node | null)`, `ctx.editorExtensions.add(extension)` (build it from `@ivin/plugin-api/editor`), `ctx.fileUrl(path)` for an `<img>` of a file of the plugin's folder.
 - Hooks, imported from `@ivin/plugin-api/ui` and called in components: `useSession`, `useSessions`, `useProjects`, `useTabs`, `useAnnotations`, `useUsage`, `useDraft`, `useSendMessage`, `useOpenFile`, `useOpenView`, `useRunServerCommand` (runs a server half's command) and the others its types list. Read the declarations rather than guessing a name: they are in the folder the plugin's `tsconfig.json` maps `@ivin/plugin-api/*` to, where `ui.ts` lists what a UI half imports, `host-context.ts` says what each hook does, `components.ts` holds the components and `types.ts` `Session` and the other shapes.
-- Components such as `Button` and `Slot` also come from `@ivin/plugin-api/ui`: use them so the plugin looks like the app.
+- Components such as `Button` and `Slot` also come from `@ivin/plugin-api/ui`; `HostComponents` in `components.ts` lists them all.
 
 A throw while rendering is contained to the plugin's slot; an error in an event handler goes to `ivin plugin logs <id>`.
+
+## Looking like ivin
+
+By default, a plugin looks like the rest of ivin. This is a recommendation: when the user asks for a look of their own, follow the user.
+
+- Build the UI from the components of `@ivin/plugin-api/ui`, and lay it out with `Stack` and `Block`. They already carry ivin's colours, spacing and type, and they follow the user's theme.
+- Pick the component by what the user sees: a list of items to open or act on is `ListRow` in a `ListSection`; a short status is `Pill`; a pull request's or issue's state is `StatusTile`; steps in order are `Steps`; a choice is `ChoiceList` or `OptionList`; an empty list is `EmptyMessage`; a failure is `ErrorMessage`; secondary detail is a `Disclosure`; code or output is `CodeBlock`.
+- Colour means something in ivin: green marks focus, selection and the primary action; amber marks only what waits on the user; red marks only what failed. Give status a colour through `StatusMark` or `Pill`, and keep everything else in the neutral tones.
+- A style the components do not cover uses the `--iv-` CSS variables (`var(--iv-text-muted)`, `var(--iv-space-2)`), so it still follows the theme.
 
 ## Views
 

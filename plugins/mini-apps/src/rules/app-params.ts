@@ -19,14 +19,6 @@ export const appViewParams = (appId: string, project: string, folder?: string): 
   ...(folder !== undefined && { folder }),
 })
 
-export const letterOf = (name: string): string => name.trim().charAt(0)
-
-export const hueOf = (id: string): 0 | 1 | 2 | 3 | 4 | 5 => {
-  let sum = 0
-  for (const char of id) sum = (sum + char.charCodeAt(0)) % 6
-  return sum as 0 | 1 | 2 | 3 | 4 | 5
-}
-
 // The key of the app's `WebPage`; the page view and its `useLive` must agree on it.
 export const pageKeyOf = (appId: string, folder: string | undefined): string =>
   `mini-app:${appId}\n${folder ?? ""}`

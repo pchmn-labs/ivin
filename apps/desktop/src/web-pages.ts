@@ -67,6 +67,36 @@ const presentPagesAsChrome = () => {
   app.userAgentFallback = chrome
 }
 
+const setUp = new Set<string>()
+
+// Every web page and mini-app window of a storage shares its session and the headers it sends.
+export const webPageSession = (project: unknown) => {
+  const partition = webPagePartition(project)
+  const browserSession = electronSession.fromPartition(partition)
+  if (setUp.has(partition)) return browserSession
+  setUp.add(partition)
+  const clientHints = chromeClientHints(process.versions.chrome, process.platform)
+  browserSession.webRequest.onBeforeSendHeaders(
+    { urls: ["http://*/*", "https://*/*"] },
+    ({ url, resourceType, requestHeaders }, callback) => {
+      const navigation = resourceType === "mainFrame" || resourceType === "subFrame"
+      const hasHints = Object.keys(requestHeaders).some(
+        (name) => name.toLowerCase() === "sec-ch-ua",
+      )
+      // Electron sends client hints on subresources only, and some sites refuse a navigation without them.
+      callback(
+        navigation && !hasHints && takesClientHints(url)
+          ? { requestHeaders: { ...requestHeaders, ...clientHints } }
+          : {},
+      )
+    },
+  )
+  browserSession.setPermissionRequestHandler((_contents, permission, grant) =>
+    grant(permission === "clipboard-sanitized-write"),
+  )
+  return browserSession
+}
+
 // Chromium reports a navigation the page replaced or the user stopped as aborted; it is no failure.
 const ABORTED = -3
 
@@ -82,33 +112,6 @@ export const createWebPages = (options: {
   let clock = 0
 
   presentPagesAsChrome()
-  const clientHints = chromeClientHints(process.versions.chrome, process.platform)
-  const setUp = new Set<string>()
-  const sessionOf = (project: unknown) => {
-    const partition = webPagePartition(project)
-    const browserSession = electronSession.fromPartition(partition)
-    if (setUp.has(partition)) return browserSession
-    setUp.add(partition)
-    browserSession.webRequest.onBeforeSendHeaders(
-      { urls: ["http://*/*", "https://*/*"] },
-      ({ url, resourceType, requestHeaders }, callback) => {
-        const navigation = resourceType === "mainFrame" || resourceType === "subFrame"
-        const hasHints = Object.keys(requestHeaders).some(
-          (name) => name.toLowerCase() === "sec-ch-ua",
-        )
-        // Electron sends client hints on subresources only, and some sites refuse a navigation without them.
-        callback(
-          navigation && !hasHints && takesClientHints(url)
-            ? { requestHeaders: { ...requestHeaders, ...clientHints } }
-            : {},
-        )
-      },
-    )
-    browserSession.setPermissionRequestHandler((_contents, permission, grant) =>
-      grant(permission === "clipboard-sanitized-write"),
-    )
-    return browserSession
-  }
 
   const stateOf = (key: string): WebPageState | null => {
     const page = pages.get(key)
@@ -140,7 +143,7 @@ export const createWebPages = (options: {
   const create = (key: string, url: string | null, project: unknown, restore?: Slept) => {
     const view = new WebContentsView({
       webPreferences: {
-        session: sessionOf(project),
+        session: webPageSession(project),
         sandbox: true,
         contextIsolation: true,
         nodeIntegration: false,

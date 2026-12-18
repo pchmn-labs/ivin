@@ -34,6 +34,11 @@ import {
   WEB_PAGE_NAVIGATE,
   WEB_PAGE_OPEN,
   WEB_PAGE_STATE,
+  MINI_APP_WINDOW_OPEN,
+  MINI_APP_WINDOW_SHOW,
+  MINI_APP_WINDOW_CLOSE,
+  MINI_APP_WINDOWS_GET,
+  MINI_APP_WINDOWS,
   WINDOW_FOCUS,
   GET_WINDOW_FOCUS,
 } from "./channels.ts"
@@ -115,6 +120,18 @@ contextBridge.exposeInMainWorld("ivin", {
       const relay = (_event: unknown, key: string, url: string) => listener(key, url)
       ipcRenderer.on(WEB_PAGE_NEW_WINDOW, relay)
       return () => ipcRenderer.removeListener(WEB_PAGE_NEW_WINDOW, relay)
+    },
+  },
+  miniAppWindows: {
+    open: (entry: unknown): void => ipcRenderer.send(MINI_APP_WINDOW_OPEN, entry),
+    show: (key: string, content: unknown): void =>
+      ipcRenderer.send(MINI_APP_WINDOW_SHOW, key, content),
+    close: (key: string): void => ipcRenderer.send(MINI_APP_WINDOW_CLOSE, key),
+    list: (): Promise<unknown> => ipcRenderer.invoke(MINI_APP_WINDOWS_GET),
+    onChange: (listener: (entries: unknown) => void): (() => void) => {
+      const relay = (_event: unknown, entries: unknown) => listener(entries)
+      ipcRenderer.on(MINI_APP_WINDOWS, relay)
+      return () => ipcRenderer.removeListener(MINI_APP_WINDOWS, relay)
     },
   },
 })

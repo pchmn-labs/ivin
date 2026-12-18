@@ -26,13 +26,20 @@ export function useAppMenu(
   return (
     app: MiniApp,
     run: MiniAppRun | undefined,
-    actions: { readonly open: () => void; readonly showOutput: () => void },
+    actions: {
+      readonly open: () => void
+      readonly openIn: (where: "tab" | "window") => void
+      readonly showOutput: () => void
+    },
   ): ReadonlyArray<MenuItem> => {
     const waiting = waitsForTrust(app)
     const report = (call: Promise<ActionFailure | undefined>) => void call.then(onFailure)
     const leaveEdit = async () => (await stop(app.id, run?.folder)) ?? (await start(app.id))
     return [
       { label: "Open", onSelect: actions.open },
+      app.display === "window"
+        ? { label: "Open in a tab", onSelect: () => actions.openIn("tab") }
+        : { label: "Open in a window", onSelect: () => actions.openIn("window") },
       "separator",
       isUp(run)
         ? { label: "Stop", onSelect: () => report(stop(app.id, run?.folder)) }

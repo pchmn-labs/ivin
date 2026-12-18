@@ -10,7 +10,7 @@ ivin shows web pages inside its window, in the `browser` plugin's view and in an
 ## Considered options
 
 - **The `<webview>` tag**: rejected because Electron discourages it, and it needs `webviewTag` on ivin's window, which any code in the window could then use.
-- **A separate Electron window**: rejected because it takes the user out of ivin's window.
+- **A separate Electron window**: rejected because it takes the user out of ivin's window. A mini-app opens in one only when the user asks for it, in the same sandbox and the shared storage.
 - **A storage per provider**: rejected because a page cannot change storage as it navigates from one site to another.
 - **A choice of storage per project, in the project's `.ivin/`**: rejected because the user wants one switch.
 - **Copying the cookies between storages when the setting changes**: rejected; turning the setting off finds the shared storage as it was.

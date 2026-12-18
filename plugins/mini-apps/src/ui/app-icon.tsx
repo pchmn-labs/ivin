@@ -1,11 +1,11 @@
-import { LetterTile, isIconName, type MiniApp } from "@ivin/plugin-api/ui"
-import { hueOf, letterOf } from "../rules/app-params.ts"
+import { LetterTile, isIconName, miniAppTile, type MiniApp } from "@ivin/plugin-api/ui"
 
 export function AppIcon({ app, size }: { app: MiniApp; size: 16 | 20 | 32 }) {
+  const { letter, hue } = miniAppTile(app)
   return (
     <LetterTile
-      letter={letterOf(app.name)}
-      hue={hueOf(app.id)}
+      letter={letter}
+      hue={hue}
       size={size}
       {...(isIconName(app.icon) && { icon: app.icon })}
     />

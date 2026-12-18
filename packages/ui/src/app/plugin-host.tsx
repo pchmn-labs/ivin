@@ -158,7 +158,11 @@ import { openTerminalAtom } from "../modules/terminal/atoms/open-terminal.ts"
 import { restartTerminalAtom } from "../modules/terminal/atoms/restart-terminal.ts"
 import { renameTerminalAtom } from "../modules/terminal/atoms/rename-terminal.ts"
 import { closeTerminalAtom } from "../modules/terminal/atoms/close-terminal.ts"
-import { attachedRunOf } from "../modules/mini-app/atoms/attach-mini-app.ts"
+import { useMiniAppRun } from "../modules/mini-app/hooks/use-mini-app-run.ts"
+import {
+  closeMiniAppWindow,
+  openMiniAppWindow,
+} from "../modules/mini-app/adapters/mini-app-windows.ts"
 import { miniAppOutputOf } from "../modules/mini-app/atoms/mini-app-output.ts"
 import { restartMiniAppAtom } from "../modules/mini-app/atoms/restart-mini-app.ts"
 import { startMiniAppAtom } from "../modules/mini-app/atoms/start-mini-app.ts"
@@ -169,7 +173,6 @@ import { trustProjectFullyAtom } from "../modules/mini-app/atoms/trust-project-f
 import { miniAppsOf } from "../modules/mini-app/atoms/watch-mini-apps.ts"
 import {
   startMiniAppEditFailure,
-  attachMiniAppFailure,
   startMiniAppFailure,
   stopMiniAppFailure,
   trustMiniAppFailure,
@@ -808,25 +811,7 @@ const host: UiHost = {
     const result = useAtomValue(miniAppsOf(projectPath))
     return AsyncResult.isSuccess(result) ? result.value : undefined
   },
-  useMiniAppRun: (appId, folder, enabled = true, retryOn) => {
-    const attached = attachedRunOf(enabled ? runKey(appId, folder) : "")
-    const result = useAtomValue(attached)
-    const retry = useAtomRefresh(attached)
-    const retryIfFailed = useEffectEvent(() => {
-      if (AsyncResult.isFailure(result)) retry()
-    })
-    useEffect(() => retryIfFailed(), [retryOn])
-    return useMemo(
-      () => ({
-        run: enabled && AsyncResult.isSuccess(result) ? result.value : undefined,
-        failure:
-          enabled && AsyncResult.isFailure(result)
-            ? attachMiniAppFailure(Cause.squash(result.cause))
-            : undefined,
-      }),
-      [enabled, result],
-    )
-  },
+  useMiniAppRun,
   useMiniAppOutput: (appId, folder) => {
     const result = useAtomValue(miniAppOutputOf(runKey(appId, folder)))
     return AsyncResult.isSuccess(result) ? result.value : ""
@@ -866,6 +851,8 @@ const host: UiHost = {
     return async (appId, sessionId) =>
       failureOf(await startEdit({ appId, sessionId }), startMiniAppEditFailure)
   },
+  useOpenMiniAppWindow: () => openMiniAppWindow,
+  useCloseMiniAppWindow: () => closeMiniAppWindow,
   useKeepWebPage,
   components: hostComponents,
 }
