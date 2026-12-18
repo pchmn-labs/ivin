@@ -82,8 +82,6 @@ body,
 
 .proto-narration__body {
   margin: var(--iv-space-1) 0 var(--iv-space-2);
-  padding-left: var(--iv-space-3);
-  border-left: 1px solid var(--iv-border);
   font-size: var(--iv-text-sm);
   line-height: var(--iv-text-sm-lh);
 }
@@ -133,4 +131,9 @@ body,
 
 .proto-narrated[data-size="sm"][data-mark="gutter"] .proto-narration__brain {
   top: 3px;
+}
+
+/* The text starts where the title does, after the brain and its gap. */
+.proto-narrated[data-mark="inline"] .proto-narration__body {
+  padding-left: calc(14px + var(--iv-space-1));
 }
