@@ -1,4 +1,8 @@
 import { Effect, Layer, Stream } from "effect"
+import { ProjectStore } from "../modules/project/usecases/project-store.ts"
+import { createSession } from "../modules/session/usecases/create-session.ts"
+import { sendMessage } from "../modules/session/usecases/send-message.ts"
+import { addTab } from "../modules/tab/usecases/add-tab.ts"
 import { addAnnotation } from "../modules/annotation/usecases/add-annotation.ts"
 import { AnnotationStore } from "../modules/annotation/usecases/annotation-store.ts"
 import { listAnnotations } from "../modules/annotation/usecases/list-annotations.ts"
@@ -22,6 +26,16 @@ export const layerPluginServices = Layer.effect(PluginServices)(
     const transcript = yield* TranscriptStore
     const runs = yield* SessionRuns
     const context = yield* Effect.context<AnnotationStore | AnnotationFeed>()
+    const sessionContext = yield* Effect.context<
+      | Effect.Services<ReturnType<typeof sendMessage>>
+      | Effect.Services<ReturnType<typeof createSession>>
+      | Effect.Services<ReturnType<typeof addTab>>
+      | ProjectStore
+    >()
+    const scope = yield* Effect.scope
+    const send = (sessionId: string, text: string) =>
+      // Accepted, a message is sent even when the caller stops waiting.
+      Effect.uninterruptible(sendMessage(sessionId, crypto.randomUUID(), text, [], undefined))
     const failing = <A, E extends { readonly _tag: string }>(
       effect: Effect.Effect<A, E, AnnotationStore | AnnotationFeed>,
     ) =>
@@ -64,6 +78,39 @@ export const layerPluginServices = Layer.effect(PluginServices)(
           .event(eventId)
           .pipe(Effect.map((event) => (event === undefined ? null : apiValues(event)))),
       askApproval: runs.ask,
+      sendMessage: (sessionId, text) =>
+        send(sessionId, text).pipe(
+          Effect.provideContext(sessionContext),
+          Effect.map(apiValues),
+          Effect.mapError((error) => new PluginCallFailed({ reason: reason(error) })),
+        ),
+      createSession: ({ projectPath, text, workingFolder }) =>
+        Effect.gen(function* () {
+          const open = yield* (yield* ProjectStore).listOpen
+          if (!open.projects.some((project) => project.path === projectPath)) {
+            return yield* new PluginCallFailed({
+              reason: `The project ${projectPath} is not open.`,
+            })
+          }
+          const session = yield* createSession(projectPath)
+          yield* addTab(session.id, projectPath)
+          if (text !== null) {
+            yield* sendMessage(session.id, crypto.randomUUID(), text, [], workingFolder).pipe(
+              Effect.catchCause((cause) =>
+                Effect.logWarning("a plugin's or mini-app's first message failed", cause),
+              ),
+              Effect.forkIn(scope),
+            )
+          }
+          return apiValues(session)
+        }).pipe(
+          Effect.provideContext(sessionContext),
+          Effect.mapError((error) =>
+            error._tag === "PluginCallFailed"
+              ? error
+              : new PluginCallFailed({ reason: reason(error) }),
+          ),
+        ),
       pluginSettings: settings.pluginSettings,
       pluginSettingChanges: settings.changes.pipe(Stream.map((user) => user.pluginSettings ?? [])),
     }

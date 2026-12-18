@@ -15,6 +15,7 @@ export function useAppView(params: ViewParams) {
     app === undefined
       ? undefined
       : JSON.stringify([app.hash, app.trust, app.permissionsChanged, app.runs]),
+    project === "" ? undefined : project,
   )
   const run =
     attached ??

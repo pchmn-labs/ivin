@@ -689,9 +689,10 @@ export const useMiniAppRun = (
   folder?: string,
   enabled?: boolean,
   retryOn?: string,
-) => useHost().useMiniAppRun(appId, folder, enabled, retryOn)
-export const useMiniAppOutput = (appId: string, folder?: string) =>
-  useHost().useMiniAppOutput(appId, folder)
+  projectPath?: string,
+) => useHost().useMiniAppRun(appId, folder, enabled, retryOn, projectPath)
+export const useMiniAppOutput = (appId: string, folder?: string, projectPath?: string) =>
+  useHost().useMiniAppOutput(appId, folder, projectPath)
 export const useStartMiniApp = () => useHost().useStartMiniApp()
 export const useStopMiniApp = () => useHost().useStopMiniApp()
 export const useRestartMiniApp = () => useHost().useRestartMiniApp()

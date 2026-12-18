@@ -33,7 +33,7 @@ test("Mini-apps in the project actions opens the list, and a card opens the mini
     .click()
 
   await expect.element(page.getByRole("tab", { name: /Cluster pods/ })).toBeVisible()
-  await expect.poll(() => server.miniApps.held.get(`${stopped.id}\0`)).toBe(1)
+  await expect.poll(() => server.miniApps.held.get(`${stopped.id}\0\0${shopProject}`)).toBe(1)
 })
 
 test("a mini-app with no run opens on a Start button, and Start keeps the same tab and attach", async () => {
@@ -50,6 +50,6 @@ test("a mini-app with no run opens on a Start button, and Start keeps the same t
   await page.getByRole("button", { name: "Start Cluster pods" }).click()
 
   await expect.poll(() => server.miniApps.calls.some((call) => call.call === "start")).toBe(true)
-  expect(server.miniApps.held.get(`${stopped.id}\0`)).toBe(1)
+  expect(server.miniApps.held.get(`${stopped.id}\0\0${shopProject}`)).toBe(1)
   await expect.element(page.getByRole("tab", { name: /Cluster pods/ })).toBeVisible()
 })

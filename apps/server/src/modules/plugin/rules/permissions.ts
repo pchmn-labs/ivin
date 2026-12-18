@@ -10,14 +10,17 @@ export type PluginCall =
   | { readonly member: "harness.beforeSpawn" }
   | { readonly member: "exec"; readonly binary: string }
   | { readonly member: "fetch"; readonly url: string }
+  | { readonly member: "sessions.send" }
+  | { readonly member: "sessions.create" }
 
 export type Verdict =
   | { readonly allowed: true }
   | { readonly allowed: false; readonly missing: string }
 
-export const NO_PERMISSIONS: Permissions = { harness: [], exec: [], fetch: [] }
+export const NO_PERMISSIONS: Permissions = { harness: [], exec: [], fetch: [], sessions: [] }
 
 const HARNESS_HOOKS = ["beforeSpawn"]
+const SESSION_CALLS = ["send", "create"]
 const HOST = /^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/i
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -45,6 +48,9 @@ const readList = (
 const acceptsHook = (entry: string) =>
   HARNESS_HOOKS.includes(entry) ? null : `"${entry}" is not a hook (${HARNESS_HOOKS.join(", ")}).`
 
+const acceptsSessionCall = (entry: string) =>
+  SESSION_CALLS.includes(entry) ? null : `"${entry}" is not a call (${SESSION_CALLS.join(", ")}).`
+
 const acceptsBinary = (entry: string) =>
   entry === "*" || !/[\s*]/.test(entry) ? null : `"${entry}" is not a program name or "*".`
 
@@ -58,18 +64,21 @@ export const readPermissions = (value: unknown): PermissionsReading => {
   if (!isRecord(value)) return invalid("ivin.permissions in package.json must be an object.")
   for (const key of Object.keys(value)) {
     if (!Object.hasOwn(NO_PERMISSIONS, key)) {
-      return invalid(`ivin.permissions.${key} is not a permission (harness, exec, fetch).`)
+      return invalid(
+        `ivin.permissions.${key} is not a permission (harness, exec, fetch, sessions).`,
+      )
     }
   }
   const harness = readList("harness", value["harness"], acceptsHook)
   const exec = readList("exec", value["exec"], acceptsBinary)
   const fetch = readList("fetch", value["fetch"], acceptsHost)
-  for (const list of [harness, exec, fetch]) {
+  const sessions = readList("sessions", value["sessions"], acceptsSessionCall)
+  for (const list of [harness, exec, fetch, sessions]) {
     if (typeof list === "string") return invalid(list)
   }
   return {
     kind: "valid",
-    permissions: { harness, exec, fetch } as Permissions,
+    permissions: { harness, exec, fetch, sessions } as Permissions,
   }
 }
 
@@ -91,6 +100,14 @@ const checks: {
     permissions.harness.includes("beforeSpawn")
       ? { allowed: true }
       : { allowed: false, missing: "harness: beforeSpawn" },
+  "sessions.send": (permissions) =>
+    permissions.sessions.includes("send")
+      ? { allowed: true }
+      : { allowed: false, missing: "sessions: send" },
+  "sessions.create": (permissions) =>
+    permissions.sessions.includes("create")
+      ? { allowed: true }
+      : { allowed: false, missing: "sessions: create" },
   exec: (permissions, { binary }) =>
     permissions.exec.includes("*") || permissions.exec.includes(binary)
       ? { allowed: true }

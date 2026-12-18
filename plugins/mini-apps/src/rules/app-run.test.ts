@@ -31,6 +31,7 @@ const app = (
 
 const running = (folder: string, sessionId: string | null): MiniAppRun => ({
   folder,
+  projectPath: null,
   sessionId,
   state: { _tag: "running", port: 4000 },
 })

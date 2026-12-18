@@ -15,7 +15,7 @@ const plugin = (state: ProjectPlugin["state"], hash: string): ProjectPlugin => (
   files: [{ path: "server.ts", status: "M" }],
   diff: "",
   permissionsChanged: false,
-  permissions: { harness: [], exec: [], fetch: [] },
+  permissions: { harness: [], exec: [], fetch: [], sessions: [] },
   hasServer: false,
 })
 

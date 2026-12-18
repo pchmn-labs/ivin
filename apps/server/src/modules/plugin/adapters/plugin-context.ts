@@ -106,6 +106,18 @@ export const makePluginContext = (
       },
       list: () => callServer("sessions.list", null) as Promise<never>,
       get: (sessionId) => optional("sessions.get", { sessionId }) as Promise<never>,
+      send: async (sessionId, text) => {
+        await permit({ member: "sessions.send" })
+        return (await callServer("sessions.send", { sessionId, text })) as never
+      },
+      create: async ({ projectPath, text, workingFolder }) => {
+        await permit({ member: "sessions.create" })
+        return (await callServer("sessions.create", {
+          projectPath,
+          text: text ?? null,
+          ...(workingFolder === undefined ? {} : { workingFolder }),
+        })) as never
+      },
     },
     tabs: {
       onOpened: on("tabOpened", tabOf),

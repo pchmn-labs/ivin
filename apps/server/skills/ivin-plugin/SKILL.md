@@ -42,13 +42,16 @@ Imports: relative files, `react`, `react-dom`, `@ivin/plugin-api/ui`, `@ivin/plu
 ## The UI half
 
 ```tsx
-import { defineUi } from "@ivin/plugin-api/ui"
+import { defineUi } from "@ivin/plugin-api/ui";
 
 export const activate = defineUi((ctx) => {
-  ctx.slots.add("sidebar.bottom", Hello)
-  ctx.commands.register("demo.hello", { title: "Say hello", run: () => ctx.notify({ kind: "info", message: "Hello" }) })
-  ctx.keybindings.add({ key: "mod+shift+h", command: "demo.hello" })
-})
+  ctx.slots.add("sidebar.bottom", Hello);
+  ctx.commands.register("demo.hello", {
+    title: "Say hello",
+    run: () => ctx.notify({ kind: "info", message: "Hello" }),
+  });
+  ctx.keybindings.add({ key: "mod+shift+h", command: "demo.hello" });
+});
 ```
 
 `activate(ctx)` registers everything the plugin adds, right away. A reload removes what the old version registered before the new one registers its own. Heavy code (a panel, an overlay) goes in another file loaded with `import()` from the slot's component.
@@ -88,10 +91,10 @@ A view that belongs to no session, such as notes, declares `page` (a tab of the 
 ```
 
 ```tsx
-import { defineUi, WindowViewLayout, type OutsideSessionViewProps } from "@ivin/plugin-api/ui"
+import { defineUi, WindowViewLayout, type OutsideSessionViewProps } from "@ivin/plugin-api/ui";
 
 function Notes({ params, placement }: OutsideSessionViewProps) {
-  const body = <p>Note {String(params["id"])}</p>
+  const body = <p>Note {String(params["id"])}</p>;
   // In the whole window, a resizable left column beside the main area; its width is kept per view.
   return placement === "window" ? (
     <WindowViewLayout sidebar={<NoteList />} sidebarLabel="Notes">
@@ -99,16 +102,16 @@ function Notes({ params, placement }: OutsideSessionViewProps) {
     </WindowViewLayout>
   ) : (
     body
-  )
+  );
 }
 
 export const activate = defineUi((ctx) => {
-  ctx.views.register("notes", { component: Notes, title: ({ id }) => `Note ${String(id)}` })
+  ctx.views.register("notes", { component: Notes, title: ({ id }) => `Note ${String(id)}` });
   ctx.commands.register("open", {
     title: "Open notes",
     run: () => void ctx.views.openOutsideSession("<id>/notes", { id: 1 }, { placement: "page" }),
-  })
-})
+  });
+});
 ```
 
 `ctx.views.open` refuses such a view, and `ctx.views.openOutsideSession` a session's view, with a message that names the other. A `page` tab is stored with the project's tabs and comes back after a relaunch unless the view declares `restore: false`; a `window` view never does. The user moves a view between the two from its "Move to" menu.
@@ -116,12 +119,12 @@ export const activate = defineUi((ctx) => {
 ## The server half
 
 ```ts
-import { defineServer } from "@ivin/plugin-api/server"
+import { defineServer } from "@ivin/plugin-api/server";
 
 export const activate = defineServer((ctx) => {
-  console.log("started")
-  ctx.signal.addEventListener("abort", () => console.log("stopped"))
-})
+  console.log("started");
+  ctx.signal.addEventListener("abort", () => console.log("stopped"));
+});
 ```
 
 It runs in the plugin host, a process of its own: a plugin that loops or crashes takes the host down, not ivin, and ivin restarts the host without it (`ivin plugin list` shows it as `disabled`). `console` output and errors go to `ivin plugin logs <id>`. `ctx.commands.register("status", handler)` registers `<id>.status`, the id the UI half passes to `useRunServerCommand()` and `ivin run` takes; an id with a dot is kept as given. `ctx.signal` aborts when the plugin is deactivated, which a reload does before the new version's `activate` runs: anything started outside `ctx` (a timer, a socket) keeps running until you stop it on `abort`. Read the declarations in `@ivin/plugin-api/server` for the rest of `ctx`.
@@ -135,39 +138,41 @@ ctx.commands.register(
   "lookup",
   async (args, { sessionId }) => {
     // `input` tells the agent the shape, but `args` is still any JSON.
-    const query = typeof args === "object" && args !== null && "query" in args ? args.query : null
-    if (typeof query !== "string" || sessionId === null) return "Give a query."
+    const query = typeof args === "object" && args !== null && "query" in args ? args.query : null;
+    if (typeof query !== "string" || sessionId === null) return "Give a query.";
     const choice = await ctx.approvals.request(sessionId, {
       title: `Look up ${query}?`,
       choices: [
         { id: "once", label: "Allow" },
         { id: "deny", label: "Deny", deny: true },
       ],
-    })
-    return choice === "once" ? `Results for ${query}` : "The user denied it."
+    });
+    return choice === "once" ? `Results for ${query}` : "The user denied it.";
   },
   {
     description: "Looks a word up. { query }.",
     input: { type: "object", properties: { query: { type: "string" } }, required: ["query"] },
   },
-)
+);
 ```
 
 `ctx.approvals.request(sessionId, { title, detail?, choices })` asks the user in the session's transcript while its agent's turn or a background task runs, and resolves with the `id` of the choice picked; Escape picks the one marked `deny`, and Allow in the Working list the first one not marked `deny`, so put the narrowest first. It resolves with null when neither runs, or when the turn ends before the user answers.
 
 A session's `projectPath` is the project's folder, or the path of its `.code-workspace` file for a workspace project; `workingFolder` is where its agent works. To keep data per session, clean it up in `ctx.sessions.onDeleted(sessionId)`; `onArchived` and `onRestored` tell the rest of a session's life, `onStarted` its first message, and `onChanged(session, previous)` each change of a session that exists, with the state given before. To run something beside a session's tab, start and stop it in `ctx.tabs.onOpened(tab)` and `ctx.tabs.onClosed(tab)`: they fire once per tab however it opens or closes, and a tab is `{ projectPath, sessionId }` for a session's or `{ projectPath, view, params }` for a page's.
 
+`ctx.sessions.send(sessionId, text)` sends a message to a session as the composer does, so it waits behind a running turn, and `ctx.sessions.create({ projectPath, text?, workingFolder? })` creates a session of an open project, opens its tab at the end of the project's bar without selecting it, and resolves once the session exists, before its worktree is ready; `text` is its first message. Both resolve with the session.
+
 Keep small values in `ctx.storage` (`get`, `set`: JSON, kept per plugin). Keep anything bigger, such as Markdown files or your own SQLite database, in `ctx.dataDir`: the absolute path of a folder that is yours, `<ivin home>/data/<id>/`. It exists before `activate` runs, only the user can read it, it survives a reload, an update and a relaunch, and ivin deletes it when the user removes the plugin. Open a database with `node:sqlite` under it. A synchronous query runs on the plugin host's worker, and one that holds it past 5 seconds gets the plugin disabled for blocking, so keep queries short.
 
 ## Permissions
 
-`ctx.exec` and `ctx.harness.beforeSpawn` in the server half, and `ctx.fetch` in either half, fail unless `ivin.permissions` declares the call, with the missing permission in `ivin plugin logs <id>`:
+`ctx.exec`, `ctx.harness.beforeSpawn`, `ctx.sessions.send` and `ctx.sessions.create` in the server half, and `ctx.fetch` in either half, fail unless `ivin.permissions` declares the call, with the missing permission in `ivin plugin logs <id>`:
 
 ```json
-"permissions": { "harness": ["beforeSpawn"], "exec": ["gh", "git"], "fetch": ["api.github.com", "*.example.com"] }
+"permissions": { "harness": ["beforeSpawn"], "exec": ["gh", "git"], "fetch": ["api.github.com", "*.example.com"], "sessions": ["send", "create"] }
 ```
 
-`exec` names a program as passed to `ctx.exec` (a path matches only itself), `fetch` a host, both take `"*"` for any. The UI half reaches no other origin with the window's own `fetch`: use `ctx.fetch`. The user sees the permissions when asked to trust a project plugin, and is asked again when they change.
+`exec` names a program as passed to `ctx.exec` (a path matches only itself), `fetch` a host, both take `"*"` for any. `sessions` lists `send` and `create`. The UI half reaches no other origin with the window's own `fetch`: use `ctx.fetch`. The user sees the permissions when asked to trust a project plugin, and is asked again when they change.
 
 ## When something fails
 

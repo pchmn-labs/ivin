@@ -16,7 +16,7 @@ export interface TrustDecision {
 
 // The permissions as one sorted list of `kind: entry`, to compare two manifests.
 export const permissionList = (permissions: Permissions): ReadonlyArray<string> =>
-  (["harness", "exec", "fetch"] as const)
+  (["harness", "exec", "fetch", "sessions"] as const)
     .flatMap((kind) => permissions[kind].map((entry) => `${kind}: ${entry}`))
     .toSorted()
 

@@ -1,12 +1,13 @@
 # A plugin declares the harness, exec and fetch calls it makes, and ivin refuses the others
 
-A plugin can change how agents are spawned, run a program and reach a host through its `ctx`. Nothing told the user what a project plugin does when they trust it, and nothing stopped a plugin from calling what it never meant to. So a plugin lists in its manifest's `permissions` the hooks, programs and hosts it uses, and its `ctx` refuses every other call:
+A plugin can change how agents are spawned, run a program, reach a host and send a message to a session or create one through its `ctx`. Nothing told the user what a project plugin does when they trust it, and nothing stopped a plugin from calling what it never meant to. So a plugin lists in its manifest's `permissions` the hooks, programs, hosts and session calls it uses, and its `ctx` refuses every other call:
 
 ```json
 "permissions": {
   "harness": ["beforeSpawn"],
   "exec": ["gh", "git"],
-  "fetch": ["api.github.com"]
+  "fetch": ["api.github.com"],
+  "sessions": ["send", "create"]
 }
 ```
 

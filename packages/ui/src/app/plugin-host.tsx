@@ -818,28 +818,43 @@ const host: UiHost = {
     return AsyncResult.isSuccess(result) ? result.value : undefined
   },
   useMiniAppRun,
-  useMiniAppOutput: (appId, folder) => {
-    const result = useAtomValue(miniAppOutputOf(runKey(appId, folder)))
+  useMiniAppOutput: (appId, folder, projectPath) => {
+    const result = useAtomValue(miniAppOutputOf(runKey(appId, folder, projectPath)))
     return AsyncResult.isSuccess(result) ? result.value : ""
   },
   useStartMiniApp: () => {
     const start = useAtomSet(startMiniAppAtom, { mode: "promiseExit" })
-    return async (appId, folder) =>
+    return async (appId, folder, projectPath) =>
       failureOf(
-        await start({ appId, ...(folder !== undefined && { folder }) }),
+        await start({
+          appId,
+          ...(folder !== undefined && { folder }),
+          ...(projectPath !== undefined && { projectPath }),
+        }),
         startMiniAppFailure,
       )
   },
   useStopMiniApp: () => {
     const stop = useAtomSet(stopMiniAppAtom, { mode: "promiseExit" })
-    return async (appId, folder) =>
-      failureOf(await stop({ appId, ...(folder !== undefined && { folder }) }), stopMiniAppFailure)
+    return async (appId, folder, projectPath) =>
+      failureOf(
+        await stop({
+          appId,
+          ...(folder !== undefined && { folder }),
+          ...(projectPath !== undefined && { projectPath }),
+        }),
+        stopMiniAppFailure,
+      )
   },
   useRestartMiniApp: () => {
     const restart = useAtomSet(restartMiniAppAtom, { mode: "promiseExit" })
-    return async (appId, folder) =>
+    return async (appId, folder, projectPath) =>
       failureOf(
-        await restart({ appId, ...(folder !== undefined && { folder }) }),
+        await restart({
+          appId,
+          ...(folder !== undefined && { folder }),
+          ...(projectPath !== undefined && { projectPath }),
+        }),
         startMiniAppFailure,
       )
   },

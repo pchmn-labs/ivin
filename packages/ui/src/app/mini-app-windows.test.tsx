@@ -57,7 +57,8 @@ test("a window mini-app opens in a window that holds its run until the window cl
   const server = makeShopServer()
   server.miniApps.set({ apps: [bundle], invalid: [] })
   await mountApp(server)
-  const key = `${bundle.id}\0`
+  const key = `${bundle.id}\0\0`
+  const held = `${key}${shopProject}`
 
   await page.getByRole("button", { name: "Project actions" }).click()
   await page.getByRole("menuitem", { name: "Mini-apps" }).click()
@@ -66,11 +67,11 @@ test("a window mini-app opens in a window that holds its run until the window cl
     .first()
     .click()
 
-  await expect.poll(() => server.miniApps.held.get(key)).toBe(1)
+  await expect.poll(() => server.miniApps.held.get(held)).toBe(1)
   expect(desktop.windows).toEqual([{ key, appId: bundle.id, folder: null, project: shopProject }])
   await expect.element(page.getByRole("tab", { name: /Bundle size/ })).not.toBeInTheDocument()
   await expect.poll(() => desktop.shown.get(key)?.status.name).toBe("Bundle size")
 
   window.ivin.miniAppWindows.close(key)
-  await expect.poll(() => server.miniApps.held.get(key) ?? 0).toBe(0)
+  await expect.poll(() => server.miniApps.held.get(held) ?? 0).toBe(0)
 })

@@ -82,7 +82,7 @@ test("Start in a card's menu starts that mini-app", async () => {
   await page.getByRole("button", { name: "Cluster pods actions" }).click()
   await page.getByRole("menuitem", { name: "Start" }).click()
 
-  expect(fn.start).toHaveBeenCalledWith(appId)
+  expect(fn.start).toHaveBeenCalledWith(appId, undefined, project)
 })
 
 test("a session picked in the menu starts edit mode from it", async () => {
@@ -103,6 +103,7 @@ test("a failed mini-app shows why it stopped, with its output, and Retry restart
   const fn = calls()
   const failed: MiniAppRun = {
     folder: project,
+    projectPath: null,
     sessionId: null,
     state: { _tag: "failed", reason: "Exited 3 times in 60 seconds.", restarts: 3 },
   }
@@ -122,7 +123,7 @@ test("a failed mini-app shows why it stopped, with its output, and Retry restart
     .toBeVisible()
   await page.getByRole("button", { name: "Retry" }).click()
 
-  expect(fn.restart).toHaveBeenCalledWith(appId, project)
+  expect(fn.restart).toHaveBeenCalledWith(appId, project, project)
 })
 
 test("the trust sheet trusts the hash it shows, and holds no run until then", async () => {
@@ -145,7 +146,7 @@ test("the trust sheet trusts the hash it shows, and holds no run until then", as
 
   expect(fn.trust).toHaveBeenCalledWith(appId, "hash-1")
   expect(fn.trustProject).not.toHaveBeenCalled()
-  expect(held).toHaveBeenCalledWith(appId, undefined, false, expect.any(String))
+  expect(held).toHaveBeenCalledWith(appId, undefined, false, expect.any(String), project)
 })
 
 test("Trust all changes trusts the version and then the whole project, unless the permissions changed", async () => {
@@ -173,6 +174,7 @@ test("a mini-app view holds its run, from the edit-mode folder once there is one
   const held = vi.fn()
   const editRun: MiniAppRun = {
     folder: "/work/ivin-worktrees/restart",
+    projectPath: null,
     sessionId: "s1",
     state: { _tag: "installing" },
   }
@@ -188,12 +190,23 @@ test("a mini-app view holds its run, from the edit-mode folder once there is one
     </UiHostProvider>,
   )
 
-  expect(held).toHaveBeenCalledWith(appId, "/work/ivin-worktrees/restart", true, expect.any(String))
+  expect(held).toHaveBeenCalledWith(
+    appId,
+    "/work/ivin-worktrees/restart",
+    true,
+    expect.any(String),
+    project,
+  )
 })
 
 test("a stopped mini-app's tab offers Start, centred, and starts it", async () => {
   const fn = calls()
-  const stopped: MiniAppRun = { folder: project, sessionId: null, state: { _tag: "stopped" } }
+  const stopped: MiniAppRun = {
+    folder: project,
+    projectPath: null,
+    sessionId: null,
+    state: { _tag: "stopped" },
+  }
   const host = hostOf([miniApp()], fn, {
     useMiniAppRun: () => ({ run: stopped, failure: undefined }),
   })
@@ -206,13 +219,14 @@ test("a stopped mini-app's tab offers Start, centred, and starts it", async () =
   await expect.element(page.getByText("Starting", { exact: false })).not.toBeInTheDocument()
   await page.getByRole("button", { name: "Start Cluster pods" }).click()
 
-  expect(fn.start).toHaveBeenCalledWith(appId, undefined)
+  expect(fn.start).toHaveBeenCalledWith(appId, undefined, project)
 })
 
 test("a failed edit-mode run offers to start edit mode again, not a restart", async () => {
   const fn = calls()
   const failed: MiniAppRun = {
     folder: "/work/ivin-worktrees/restart",
+    projectPath: null,
     sessionId: "s1",
     state: { _tag: "failed", reason: "Exited 3 times in 60 seconds.", restarts: 3 },
   }

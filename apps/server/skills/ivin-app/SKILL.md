@@ -10,7 +10,7 @@ A mini-app is a folder with `app.json`, a page and a backend. ivin starts it, fi
 ## User or project
 
 - A project mini-app lives in `.ivin/apps/<name>/` of the project, next to the `.code-workspace` file for a workspace project. Only that project lists it, it is committed with the project, and the user trusts each version before it runs. Make one for a tool about this project: its data, its scripts, its team.
-- A user mini-app lives in `~/.ivin/apps/<name>/`. Every project lists it and it runs without a trust question. Make one for a tool of the user's own that has nothing to do with one project. Its `listSessions` and `onSessionStatusChanged` cover every open project.
+- A user mini-app lives in `~/.ivin/apps/<name>/`. Every project lists it and it runs without a trust question. Make one for a tool of the user's own that has nothing to do with one project. Each project that opens it gets its own run, which acts in that project only; a `background` one runs once for every open project.
 
 When the user does not say which, ask.
 
@@ -49,12 +49,12 @@ README.md             how to change the mini-app, for the next agent
   "accent": "hue-1",
   "start": "node scripts/start.mjs",
   "edit": "node scripts/edit.mjs",
-  "permissions": ["notify", "composer.propose"],
+  "permissions": { "notify": ["show"], "composer": ["propose"] },
   "commands": [{ "id": "greet", "title": "Say hello" }]
 }
 ```
 
-- `display`: `page` (a tab, held while open), `window` (its own window) or `background` (no page, runs until stopped).
+- `display`: `page` (a tab, held while open), `window` (its own window) or `background` (no page, runs until stopped; a user mini-app that is `background` runs once and acts in every open project).
 - `accent` (optional): one of the six project hues, `hue-0` to `hue-5`. The page takes it as its accent in place of yew green, and the mini-app's tile (card, tab, window) takes the same hue. Without it, the page keeps yew green and the tile takes a hue chosen from the folder. A change applies while the mini-app runs.
 - `start` and `edit`: the commands that run the mini-app, in its folder. ivin sets `PORT` and opens `http://127.0.0.1:$PORT`. A run gets the port it had last time when that port is free, so the page keeps its `localStorage`; never rely on it for data that matters.
 - `permissions` and `commands`: see "The channel".
@@ -80,7 +80,7 @@ A project's mini-app runs only in a trusted project folder, and asks the user ag
 
 ## The channel to ivin
 
-Each run gets `IVIN_APP_SOCKET` and `IVIN_APP_TOKEN`. The SDK `@ivin/app` (`lib/ivin-app/index.ts`: read its declarations for the exact shapes) connects to them:
+Each run gets `IVIN_APP_SOCKET`, `IVIN_APP_TOKEN` and `IVIN_APP_PROJECT`, the project it acts in (absent when it acts in every open project). The SDK `@ivin/app` (`lib/ivin-app/index.ts`: read its declarations for the exact shapes) connects to them:
 
 ```ts
 import { connectToIvin } from "@ivin/app"
@@ -89,10 +89,24 @@ const ivin = connectToIvin() // one connection per process
 await ivin.notify("Done.")
 ```
 
-- `notify(message)` needs the permission `notify`; `proposeToComposer(text, { sessionId? })` needs `composer.propose` and puts the text in a session's composer without sending it (without `sessionId`: the project's most recently active session with an open tab) and resolves with `{ sessionId }` once ivin has handed the text to its window; `listSessions()` needs `sessions.list`.
-- `onThemeChanged(handler)` needs no permission: it gives ivin's theme (`tokens` of `--iv-*`, `surface`, `colorScheme`) now and at each change. The default template's page applies it with `style.setProperty`; a `--bare` page does not.
-- `onSessionStatusChanged(handler)` reports the project's session status changes; it needs `sessions.list`, without which no event comes.
-- A command `{ id, title }` in `commands` (an `id` of letters, digits, `-` and `_`) becomes the ivin command `app.<folder name>.<id>` while the mini-app is connected: the palette lists it and `ivin run app.<folder>.<id> [--args '<json>']` runs it. Answer it with `onCommand(id, handler)`; ivin fails it after 10 seconds without an answer.
+The SDK offers what a plugin's server `ctx` offers, less `exec`, `fetch` and `harness` (the process runs programs and reaches hosts itself). `permissions` in `app.json` lists the calls by group, and each call needs its `group.call`:
+
+- `notify: ["show"]`: `notify(message)`.
+- `composer: ["propose"]`: `proposeToComposer(text, { sessionId? })` puts the text in a session's composer without sending it (without `sessionId`: the most recently active session with an open tab) and resolves with `{ sessionId }`.
+- `sessions: ["read"]`: `sessions.list()` and `sessions.get(id)`, each session whole with `lastActivityAt`, `started` and `tabOpen`; the events `sessions.onCreated`, `onStarted`, `onChanged(session, previous)`, `onStatusChanged`, `onArchived`, `onRestored`, `onDeleted(sessionId)`.
+- `sessions: ["send"]`: `sessions.send(sessionId, text)` sends the text to the agent; while its turn runs, the message waits as one from the composer.
+- `sessions: ["create"]`: `sessions.create({ projectPath?, text?, workingFolder? })` opens the session's tab at the end of the project's bar and resolves once it exists; `text` is its first message. `projectPath` defaults to the mini-app's project.
+- `tabs: ["read"]`: `tabs.onOpened(tab)`, `tabs.onClosed(tab)`.
+- `transcript: ["read"]`: `transcript.onEvent(session, event)`, `transcript.getEvent(id)`.
+- `annotations: ["read"]` and `["write"]`: `annotations.list`, `listAll`, and `add`, `remove` in the namespace `app.<folder name>`.
+- `approvals: ["request"]`: `approvals.request(sessionId, { title, detail?, choices })`, shown in the session's transcript while its turn runs.
+- `commands: ["run"]`: `commands.run(id, args?)` runs any ivin, plugin or mini-app command.
+- No permission: `onThemeChanged(handler)` gives ivin's theme (`tokens` of `--iv-*`, `surface`, `colorScheme`) now and at each change; the default template's page applies it with `style.setProperty`; a `--bare` page does not.
+
+Every call and event covers the mini-app's project only. An event comes only while the connection lasts, from the first listener on. A listener without its permission gets no event, and the refusal is printed to the process's output.
+
+A command `{ id, title }` in `commands` (an `id` of letters, digits, `-` and `_`) becomes the ivin command `app.<folder name>.<id>` while the mini-app is connected: the palette lists it and `ivin run app.<folder>.<id> [--args '<json>']` runs it. Answer it with `onCommand(id, handler)`; ivin fails it after 10 seconds without an answer. With `description` and `input` (the JSON schema of its arguments) it is also a tool of every session's agent. A tool, a hook or an event answers only while the mini-app runs: make one that must always answer `background`.
+
 - Outside ivin `insideIvin` is false, no handler is called and each call rejects with an `IvinError` of code `-32010`: the mini-app still runs under `node scripts/start.mjs`.
 - `IvinError.code`: `-32003` a permission `app.json` does not list, `-32001` a wrong token.
 - Edit mode reloads `server/app.ts` on each request: keep the `connectToIvin()` result on `globalThis`, as the template does, so a reload never opens a second connection, and call `onCommand` at each load, outside that guard, so an edited handler replaces the old one. In edit mode the connection opens with the first `/api` request, so the commands show once the page has loaded.

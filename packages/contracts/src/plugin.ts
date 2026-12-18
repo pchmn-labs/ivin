@@ -63,6 +63,7 @@ export const PluginPermissions = Schema.Struct({
   harness: Schema.Array(Schema.String),
   exec: Schema.Array(Schema.String),
   fetch: Schema.Array(Schema.String),
+  sessions: Schema.Array(Schema.String),
 })
 export type PluginPermissions = typeof PluginPermissions.Type
 

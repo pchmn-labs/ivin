@@ -87,6 +87,8 @@ export const fakeCtx = (start: Start = {}) => {
       onChanged: (handler) => void changed.push(handler),
       list: async () => [...sessions.values()],
       get: async (id) => sessions.get(id),
+      send: () => Promise.reject(new Error("not in these tests")),
+      create: () => Promise.reject(new Error("not in these tests")),
     },
     tabs: { onOpened: () => undefined, onClosed: () => undefined },
     annotations: {

@@ -103,6 +103,8 @@ export const TabRpcs = RpcGroup.make(
     success: ProjectTabs,
   }),
   Rpc.make("tab.list", { payload: { projectPath: Schema.String }, success: ProjectTabs }),
+  // A project's tabs each time a plugin or a mini-app opens one there, for the window to show.
+  Rpc.make("tab.watchPushed", { success: ProjectTabs, stream: true }),
   // Those opened in another working folder than the session's are closed first.
   Rpc.make("tab.listSubViews", {
     payload: { sessionId: Schema.String },

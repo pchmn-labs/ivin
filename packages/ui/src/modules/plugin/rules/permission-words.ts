@@ -12,6 +12,9 @@ const unique = (lines: ReadonlyArray<string>) => [...new Set(lines)]
 const hostWords = (host: string) =>
   host.startsWith("*.") ? `Connects to any host under ${host.slice(2)}` : `Connects to ${host}`
 
+const sessionWords = (call: string) =>
+  call === "create" ? "Starts sessions" : "Sends messages to sessions"
+
 export const permissionWords = (
   permissions: PluginPermissions,
   hasServer: boolean,
@@ -26,6 +29,7 @@ export const permissionWords = (
       ...(anyProgram ? ["Runs any program"] : []),
       ...(anyHost ? ["Connects to any host"] : []),
       ...permissions.harness.map(() => "Changes the environment of the agents ivin starts"),
+      ...(hasServer ? permissions.sessions.map(sessionWords) : []),
       ...(anyProgram ? [] : permissions.exec.map((program) => `Runs ${program}`)),
       ...(anyHost ? [] : permissions.fetch.map(hostWords)),
     ]),

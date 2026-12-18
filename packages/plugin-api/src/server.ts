@@ -59,6 +59,11 @@ export interface ApprovalChoice {
   readonly deny?: boolean
 }
 
+export type WorkingFolder =
+  | { readonly kind: "checkout"; readonly path?: string }
+  | { readonly kind: "new_worktree"; readonly folder?: string }
+  | { readonly kind: "existing_worktree"; readonly path: string }
+
 export interface ApprovalRequest {
   readonly title: string
   readonly detail?: string
@@ -89,6 +94,14 @@ export interface ServerContext {
     // The sessions of every project, archived ones left out.
     readonly list: () => Promise<ReadonlyArray<Session>>
     readonly get: (sessionId: string) => Promise<Session | undefined>
+    // Waits behind a running turn, as a message from the composer does. Needs `permissions.sessions: ["send"]`.
+    readonly send: (sessionId: string, text: string) => Promise<Session>
+    // Opens the session's tab at the end of its project's bar without selecting it; resolves once the session exists, before its worktree is ready. Needs `permissions.sessions: ["create"]`.
+    readonly create: (options: {
+      readonly projectPath: string
+      readonly text?: string
+      readonly workingFolder?: WorkingFolder
+    }) => Promise<Session>
   }
   // Selecting a tab fires neither.
   readonly tabs: {

@@ -487,26 +487,31 @@ export interface UiHost {
   // it holds the run and starts it: a `page` mini-app stops a few seconds after its last holder unmounts.
   // `run` is undefined until the server answers, and while not enabled; `failure` when it refuses.
   // A refused attach is tried again whenever `retryOn` changes.
+  // `projectPath` is the project of the tab that holds a user mini-app; a project mini-app ignores it.
   readonly useMiniAppRun: (
     appId: string,
     folder?: string,
     enabled?: boolean,
     retryOn?: string,
+    projectPath?: string,
   ) => MiniAppRunView
   // The run's output so far, kept up to date while mounted; empty when the run does not exist.
-  readonly useMiniAppOutput: (appId: string, folder?: string) => string
+  readonly useMiniAppOutput: (appId: string, folder?: string, projectPath?: string) => string
   readonly useStartMiniApp: () => (
     appId: string,
     folder?: string,
+    projectPath?: string,
   ) => Promise<ActionFailure | undefined>
   // Without `folder`, stops every run of the mini-app.
   readonly useStopMiniApp: () => (
     appId: string,
     folder?: string,
+    projectPath?: string,
   ) => Promise<ActionFailure | undefined>
   readonly useRestartMiniApp: () => (
     appId: string,
     folder?: string,
+    projectPath?: string,
   ) => Promise<ActionFailure | undefined>
   // Trusts the content `hash` names, the one the user was shown.
   readonly useTrustMiniApp: () => (

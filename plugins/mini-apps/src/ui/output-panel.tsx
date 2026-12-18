@@ -12,19 +12,29 @@ import {
 import { AppIcon } from "./app-icon.tsx"
 import { StateLine } from "./state-line.tsx"
 
-export function OutputText({ app, run }: { app: MiniApp; run: MiniAppRun | undefined }) {
-  const output = useMiniAppOutput(app.id, run?.folder)
+export function OutputText({
+  app,
+  run,
+  project,
+}: {
+  app: MiniApp
+  run: MiniAppRun | undefined
+  project: string | undefined
+}) {
+  const output = useMiniAppOutput(app.id, run?.folder, project)
   return output === "" ? <EmptyMessage>No output yet.</EmptyMessage> : <CodeBlock text={output} />
 }
 
 export function OutputPanel({
   app,
   run,
+  project,
   onRestart,
   onClose,
 }: {
   app: MiniApp
   run: MiniAppRun | undefined
+  project: string | undefined
   onRestart: () => void
   onClose: () => void
 }) {
@@ -46,7 +56,7 @@ export function OutputPanel({
             <IconButton icon="x" label="Close output" size="sm" onClick={onClose} />
           </Stack>
         </Stack>
-        <OutputText app={app} run={run} />
+        <OutputText app={app} run={run} project={project} />
       </Stack>
     </Block>
   )

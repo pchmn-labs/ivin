@@ -354,7 +354,7 @@ type AttachedRuns = Stream.Stream<MiniAppRun, MiniAppNotFound | MiniAppNotTruste
 export interface FakeMiniApps {
   // What `miniApp.watch` streams; setting it streams the change.
   set: (listing: MiniApps) => void
-  // What `miniApp.attach` holds now, by "<appId>\0<folder>".
+  // What `miniApp.attach` holds now, by "<appId>\0<folder>\0<projectPath>".
   readonly held: Map<string, number>
   // Streams output to the run's watchers and keeps it for the next one's snapshot.
   readonly output: (appId: string, data: string, folder?: string) => void
@@ -670,7 +670,8 @@ export const makeFakeServer = (
   const miniAppOutputEvents = Effect.runSync(
     PubSub.unbounded<{ key: string; event: MiniAppOutput }>(),
   )
-  const miniAppKey = (appId: string, folder: string | undefined) => `${appId}\0${folder ?? ""}`
+  const miniAppKey = (appId: string, folder: string | undefined, projectPath?: string) =>
+    `${appId}\0${folder ?? ""}\0${projectPath ?? ""}`
   const miniAppRunOf = (appId: string, folder: string | undefined): MiniAppRun | undefined =>
     miniAppListing.apps
       .find((app) => app.id === appId)
@@ -1205,6 +1206,7 @@ export const makeFakeServer = (
           selectedPath = (projects[index] ?? projects[index - 1])?.path ?? null
         return openProjects()
       }),
+    "tab.watchPushed": () => Stream.never,
     "tab.list": ({ projectPath }: { projectPath: string }) =>
       Effect.promise(async () => {
         await holdTabList
@@ -2208,18 +2210,27 @@ export const makeFakeServer = (
         const run = miniAppRunOf(appId, folder)
         return run === undefined ? Effect.fail(new MiniAppNotFound({ appId })) : Effect.succeed(run)
       }),
-    "miniApp.attach": ({ appId, folder }: { appId: string; folder?: string }) =>
+    "miniApp.attach": ({
+      appId,
+      folder,
+      projectPath,
+    }: {
+      appId: string
+      folder?: string
+      projectPath?: string
+    }) =>
       Stream.unwrap(
         Effect.map(PubSub.subscribe(miniAppChanges), (subscription): AttachedRuns => {
           const app = miniAppListing.apps.find((candidate) => candidate.id === appId)
           if (app === undefined) return Stream.fail(new MiniAppNotFound({ appId }))
           if (app.trust !== "trusted") return Stream.fail(new MiniAppNotTrusted({ appId }))
-          const key = miniAppKey(appId, folder)
+          const key = miniAppKey(appId, folder, projectPath)
           const runs = Stream.suspend(() => {
             const run = miniAppRunOf(appId, folder)
             return Stream.make(
               run ?? {
                 folder: folder ?? appId,
+                projectPath: null,
                 sessionId: null,
                 state: { _tag: "stopped" as const },
               },
@@ -2236,10 +2247,18 @@ export const makeFakeServer = (
           )
         }),
       ),
-    "miniApp.output": ({ appId, folder }: { appId: string; folder?: string }) =>
+    "miniApp.output": ({
+      appId,
+      folder,
+      projectPath,
+    }: {
+      appId: string
+      folder?: string
+      projectPath?: string
+    }) =>
       Stream.unwrap(
         Effect.map(PubSub.subscribe(miniAppOutputEvents), (subscription) => {
-          const key = miniAppKey(appId, folder)
+          const key = miniAppKey(appId, folder, projectPath)
           return Stream.suspend(() =>
             Stream.make({ _tag: "reset" as const, data: miniAppOutputs.get(key) ?? "" }),
           ).pipe(

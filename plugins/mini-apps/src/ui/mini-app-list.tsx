@@ -118,8 +118,11 @@ export function MiniAppList() {
         <OutputPanel
           app={shown}
           run={shownRun(shown)}
+          project={selectedPath ?? undefined}
           onRestart={() =>
-            void restart(shown.id, shownRun(shown)?.folder).then((f) => setFailure(f ?? null))
+            void restart(shown.id, shownRun(shown)?.folder, selectedPath ?? undefined).then((f) =>
+              setFailure(f ?? null),
+            )
           }
           onClose={() => setOutputOf(null)}
         />
