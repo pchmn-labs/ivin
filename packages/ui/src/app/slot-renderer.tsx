@@ -52,6 +52,8 @@ export function useReportPluginError(pluginId: string, what = "slot") {
     })
 }
 
+const silentWhileLoading = new Set<string>(["window.overlay", "session.header"])
+
 export function SlotContribution<S extends SlotName>({
   contribution,
   props,
@@ -62,10 +64,17 @@ export function SlotContribution<S extends SlotName>({
   const Component = contribution.component as ComponentType<SlotProps[S]>
   const onError = useReportPluginError(contribution.pluginId)
   return (
-    <ContributionBoundary pluginId={contribution.pluginId} onError={onError}>
-      {/* A popup shows nothing until it opens; any other slot shows rows while its code loads. */}
+    <ContributionBoundary
+      pluginId={contribution.pluginId}
+      // The failure message does not fit the header's one line; the failure still reaches the plugin's logs.
+      quiet={contribution.slot === "session.header"}
+      onError={onError}
+    >
+      {/* A popup or a header part shows nothing while its code loads; any other slot shows rows. */}
       <Suspense
-        fallback={contribution.slot === "window.overlay" ? null : <LoadingRows label="Loading" />}
+        fallback={
+          silentWhileLoading.has(contribution.slot) ? null : <LoadingRows label="Loading" />
+        }
       >
         <Component {...props} />
       </Suspense>
