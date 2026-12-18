@@ -23,7 +23,7 @@ function Asked({ asked }: { asked: AskedTrust }) {
       app={app}
       project={asked.project}
       onCancel={() => {
-        closeWindow(app.id, asked.folder)
+        closeWindow(app.id, asked.project === "" ? null : asked.project, asked.folder)
         clearWindowTrust(asked)
       }}
     />

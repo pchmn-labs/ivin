@@ -96,7 +96,7 @@ export interface ServerContext {
     readonly get: (sessionId: string) => Promise<Session | undefined>
     // Waits behind a running turn, as a message from the composer does. Needs `permissions.sessions: ["send"]`.
     readonly send: (sessionId: string, text: string) => Promise<Session>
-    // Opens the session's tab at the end of its project's bar without selecting it; resolves once the session exists, before its worktree is ready. Needs `permissions.sessions: ["create"]`.
+    // Opens the session's tab at the end of its project's bar without selecting it; resolves once the session exists, before its worktree is ready. `workingFolder` goes with `text`, its first message. Needs `permissions.sessions: ["create"]`.
     readonly create: (options: {
       readonly projectPath: string
       readonly text?: string

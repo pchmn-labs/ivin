@@ -518,6 +518,10 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
         const subscription = yield* bridge
           .listen(BRIDGE_KINDS[name] ?? [])
           .pipe(Scope.provide(scope))
+        // A restart or a newer hello may have dropped the connection while this waited.
+        if (state.connection !== connection || state.watchers.has(name)) {
+          return yield* Scope.close(scope, Exit.void)
+        }
         const fiber = yield* Stream.fromSubscription(subscription).pipe(
           Stream.runForEach((event) =>
             eventParams(state.owner, name, event, known).pipe(
@@ -633,13 +637,23 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
                 connection.write(errorLine(message.id, check.code, check.message))
                 return
               }
-              const answer = yield* call(state, message.method, message.params).pipe(
+              // Apart from the line loop: an approval waits for the user, and a command's answer
+              // from this same connection must still be read meanwhile.
+              yield* call(state, message.method, message.params).pipe(
                 Effect.map((result) => resultLine(message.id, result)),
                 Effect.catch((refused) =>
                   Effect.succeed(errorLine(message.id, refused.code, refused.message)),
                 ),
+                Effect.flatMap((answer) => Effect.sync(() => connection.write(answer))),
+                Effect.catchCause((cause) =>
+                  Effect.sync(() =>
+                    connection.write(
+                      errorLine(message.id, ErrorCode.failed, "ivin failed the call."),
+                    ),
+                  ).pipe(Effect.andThen(Effect.logWarning("a mini-app's call failed", cause))),
+                ),
+                Effect.forkDetach,
               )
-              connection.write(answer)
             }),
           ),
           Effect.ensuring(Effect.suspend(() => dropConnection(state, connection))),

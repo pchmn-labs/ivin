@@ -16,9 +16,14 @@ export const openMiniAppWindow = (
   const bridge = miniAppWindowsBridge()
   if (bridge === null)
     return { text: "Only the desktop app opens a mini-app in a window.", retryable: false }
-  bridge.open({ key: runKey(appId, folder), appId, folder: folder ?? null, project })
+  bridge.open({
+    key: runKey(appId, folder, project ?? undefined),
+    appId,
+    folder: folder ?? null,
+    project,
+  })
   return undefined
 }
 
-export const closeMiniAppWindow = (appId: string, folder?: string): void =>
-  miniAppWindowsBridge()?.close(runKey(appId, folder))
+export const closeMiniAppWindow = (appId: string, project: string | null, folder?: string): void =>
+  miniAppWindowsBridge()?.close(runKey(appId, folder, project ?? undefined))

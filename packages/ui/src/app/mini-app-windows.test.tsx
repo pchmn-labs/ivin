@@ -57,8 +57,8 @@ test("a window mini-app opens in a window that holds its run until the window cl
   const server = makeShopServer()
   server.miniApps.set({ apps: [bundle], invalid: [] })
   await mountApp(server)
-  const key = `${bundle.id}\0\0`
-  const held = `${key}${shopProject}`
+  const key = `${bundle.id}\0\0${shopProject}`
+  const held = key
 
   await page.getByRole("button", { name: "Project actions" }).click()
   await page.getByRole("menuitem", { name: "Mini-apps" }).click()

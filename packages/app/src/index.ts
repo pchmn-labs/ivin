@@ -159,7 +159,8 @@ export interface IvinApp {
     // `sessions.send`.
     readonly send: (sessionId: string, text: string) => Promise<IvinSession>
     // Opens its tab at the end of the project's bar and resolves once it exists, before its
-    // worktree is ready; `text` is its first message. `projectPath` defaults to the mini-app's.
+    // worktree is ready; `text` is its first message, which `workingFolder` goes with.
+    // `projectPath` defaults to the mini-app's.
     // `sessions.create`.
     readonly create: (options?: {
       readonly projectPath?: string

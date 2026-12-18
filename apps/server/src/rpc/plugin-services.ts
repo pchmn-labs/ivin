@@ -92,6 +92,11 @@ export const layerPluginServices = Layer.effect(PluginServices)(
               reason: `The project ${projectPath} is not open.`,
             })
           }
+          if (text === null && workingFolder !== undefined) {
+            return yield* new PluginCallFailed({
+              reason: "workingFolder applies to the first message: give text too.",
+            })
+          }
           const session = yield* createSession(projectPath)
           yield* addTab(session.id, projectPath)
           if (text !== null) {

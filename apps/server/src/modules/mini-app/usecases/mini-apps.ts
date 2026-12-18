@@ -921,6 +921,8 @@ export const layerMiniApps = Layer.effect(MiniApps)(
           )
           if (matching.length === 0) yield* targetOf(appId)
           userStopped.add(keyOf(appId, folder ?? appId, projectPath ?? null))
+          // A `background` run acts in no project, whichever tab stops it.
+          userStopped.add(keyOf(appId, folder ?? appId, null))
           for (const run of matching) userStopped.add(runKey(run))
           yield* Effect.forEach(matching, (run) => lock.withPermits(1)(stopRun(run)), {
             concurrency: "unbounded",

@@ -532,7 +532,11 @@ export interface UiHost {
     project: string | null,
     folder?: string,
   ) => ActionFailure | undefined
-  readonly useCloseMiniAppWindow: () => (appId: string, folder?: string) => void
+  readonly useCloseMiniAppWindow: () => (
+    appId: string,
+    project: string | null,
+    folder?: string,
+  ) => void
   // Keeps the page of the `WebPage` with this `pageKey` while the calling component is mounted, shown or not.
   readonly useKeepWebPage: (pageKey: string) => void
   readonly components: HostComponents
