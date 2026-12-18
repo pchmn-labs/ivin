@@ -308,6 +308,59 @@
   color: var(--iv-text-prose);
 }
 
+.iv-turn__heading {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-1);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--iv-text-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.iv-turn__brain,
+.iv-turn__heading-chevron {
+  display: inline-flex;
+  flex: none;
+  color: var(--iv-text-faint);
+}
+
+.iv-turn__title {
+  min-width: 0;
+  overflow: hidden;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
+  white-space: nowrap;
+}
+
+.iv-turn__heading-chevron {
+  opacity: 0;
+  transition:
+    opacity var(--iv-duration-fast) ease-out,
+    rotate var(--iv-duration-fast) ease-out;
+}
+
+.iv-turn__heading:is(:hover, :focus-visible) .iv-turn__heading-chevron,
+.iv-turn__heading[aria-expanded="true"] .iv-turn__heading-chevron {
+  opacity: 1;
+}
+
+.iv-turn__heading[aria-expanded="true"] .iv-turn__heading-chevron {
+  rotate: 90deg;
+}
+
+/* Starts where the title does, after the brain and its gap. */
+.iv-turn__thought--heading {
+  margin: var(--iv-space-1) 0 var(--iv-space-2);
+  padding-left: calc(14px + var(--iv-space-1));
+  font-size: var(--iv-text-sm);
+  line-height: var(--iv-text-sm-lh);
+}
+
 .iv-turn__steer {
   display: flex;
   margin-bottom: var(--iv-space-1);
@@ -465,43 +518,6 @@
   height: 1px;
   background: color-mix(in srgb, var(--iv-text-faint) 40%, var(--iv-border-strong));
   pointer-events: none;
-}
-
-/* Thinking is the agent's voice, not one of the step's actions: its icon takes the dash's place. */
-.iv-turn__call[data-thinking] {
-  padding-left: 0;
-}
-
-/* Its lead is as wide as the step summary's, so its text starts where the summary's does. */
-.iv-turn__call[data-thinking] .iv-disclosure__lead {
-  color: var(--iv-text-faint);
-  transition: color var(--iv-duration-fast) ease-out;
-}
-
-.iv-turn__call[data-thinking] .iv-disclosure__summary:hover .iv-disclosure__lead,
-.iv-turn__call[data-thinking] .iv-disclosure[open] .iv-disclosure__lead {
-  color: var(--iv-text-muted);
-}
-
-/* Two lines at most: the icon stays on the first, and one line keeps a call row's height. */
-.iv-turn__call[data-thinking] .iv-disclosure__summary {
-  align-items: flex-start;
-  /* A call row's 24px, around one line. */
-  padding-block: max(0px, calc((24px - var(--iv-text-sm-lh)) / 2));
-}
-
-/* As tall as the text's line, so the icon centres on the first one. */
-.iv-turn__call[data-thinking] .iv-disclosure__lead {
-  height: var(--iv-text-sm-lh);
-}
-
-/* The whole text lines up with the folded line's. */
-.iv-turn__call[data-thinking] .iv-disclosure--row > .iv-disclosure__body {
-  padding-left: calc(14px + var(--iv-space-1));
-}
-
-.iv-turn__call[data-thinking]::before {
-  content: none;
 }
 
 .iv-turn__call[data-running]::before {

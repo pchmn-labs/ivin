@@ -9,7 +9,8 @@ import {
   shownRows,
   earlierSteps,
   stepOpenByDefault,
-  thinkingPreview,
+  thinkingBody,
+  thinkingTitle,
   transcriptRows,
   turnWork,
 } from "./turns.ts"
@@ -228,18 +229,63 @@ const thinking = (id: string, thought = id): TranscriptItem => ({
   text: thought,
 })
 
-test("thinking with text is a step's child between its calls, and never heads a step", () => {
-  const work = turnWork(
-    "w",
-    [thinking("k1"), call("c1"), thinking("k2"), usage("x"), call("c2"), thinking("empty", "\n ")],
-    [],
-  )
+test("thinking with text heads its own step, and thinking without text is left out", () => {
+  const items = [
+    user("u"),
+    call("c0"),
+    thinking("k1", "**Reading the rules**\n\nFirst the turns"),
+    call("c1"),
+    thinking("k2", "plain thought"),
+    usage("x"),
+    steer("s1"),
+    thinking("k3", "**Still stream"),
+    call("c2"),
+    thinking("empty", "\n "),
+  ]
+  const work = turnWork("w", items.slice(1), items)
 
-  expect(work.steps.map((step) => step.id)).toEqual(["w:start"])
-  expect(work.steps[0]!.children.map((item) => item.id)).toEqual(["k1", "c1", "k2", "c2"])
-  expect(work.steps[0]!.calls).toHaveLength(2)
-  expect(work.calls).toBe(2)
+  expect(
+    work.steps.map((step) => [step.id, step.thought?.id ?? null, step.children.map((c) => c.id)]),
+  ).toEqual([
+    ["w:start", null, ["c0"]],
+    ["k1", "k1", ["c1"]],
+    ["k2", "k2", []],
+    ["s1", "k3", ["c2"]],
+  ])
+  expect(work.calls).toBe(3)
   expect(turnWork("w", [thinking("e", ""), usage("x")], []).steps).toEqual([])
+})
+
+test("a thought's heading is the title its text opens on, or else its first sentence", () => {
+  expect(thinkingTitle("\n**Reading the `turns` rules**\n\nThen more\n\n**Next**")).toBe(
+    "Reading the turns rules",
+  )
+  expect(thinkingTitle("## Plan\n## Steps")).toBe("Plan")
+  expect(thinkingTitle("**Title**\r\n\r\nbody")).toBe("Title")
+  expect(thinkingTitle("**Streaming title")).toBe("Streaming title")
+  expect(thinkingTitle("I read **the** `turns`\nrules first")).toBe("I read the turns")
+  expect(thinkingTitle("**Bold** opening, then the sentence")).toBe(
+    "Bold opening, then the sentence",
+  )
+  expect(thinkingTitle("I'm checking 17 × 23. It gives 391, so it's composite.")).toBe(
+    "I'm checking 17 × 23.",
+  )
+  expect(thinkingTitle("The test waits 6.5s for the toast")).toBe(
+    "The test waits 6.5s for the toast",
+  )
+  expect(thinkingTitle("1. Read the file\n2. Fix it")).toBe("Read the file")
+  expect(thinkingTitle("I'll use e.g. the API. More")).toBe("I'll use e.g. the API.")
+  expect(thinkingTitle("Hmm... let me think. Then")).toBe("Hmm... let me think.")
+  expect(thinkingTitle("这是第一句。第二句。")).toBe("这是第一句。")
+  expect(thinkingTitle("** **\n\nbody")).toBe("body")
+  expect(thinkingTitle("**")).toBe("Thought")
+})
+
+test("a thought's body is its text without the title its heading shows", () => {
+  expect(thinkingBody("**Reading**\r\n\nFirst the turns")).toBe("First the turns")
+  expect(thinkingBody("## Plan")).toBe("")
+  expect(thinkingBody("**Bold** opening")).toBe("**Bold** opening")
+  expect(thinkingBody("** **\n\nbody")).toBe("** **\n\nbody")
 })
 
 test("a turn's work reaches its last thinking with text, so the answer after it stays the answer", () => {
@@ -253,23 +299,6 @@ test("a turn's work reaches its last thinking with text, so the answer after it 
   ])
 
   expect(rows[1]).toMatchObject({ itemIds: ["k1", "c1", "k2"], answerIds: ["a1", "empty"] })
-})
-
-test("a folded thinking row shows its first sentence, without Markdown marks", () => {
-  expect(thinkingPreview("\n**Reading the `turns` rules**\n\nThen more")).toBe(
-    "Reading the turns rules",
-  )
-  expect(thinkingPreview("## Plan\n## Steps")).toBe("Plan")
-  expect(thinkingPreview("I'm checking 17 × 23. It gives 391, so it's composite.")).toBe(
-    "I'm checking 17 × 23.",
-  )
-  expect(thinkingPreview("The test waits 6.5s for the toast")).toBe(
-    "The test waits 6.5s for the toast",
-  )
-  expect(thinkingPreview("1. Read the file\n2. Fix it")).toBe("Read the file")
-  expect(thinkingPreview("I'll use e.g. the API. More")).toBe("I'll use e.g. the API.")
-  expect(thinkingPreview("Hmm... let me think. Then")).toBe("Hmm... let me think.")
-  expect(thinkingPreview("这是第一句。第二句。")).toBe("这是第一句。")
 })
 
 test("the turn is timed from its first item to its last", () => {

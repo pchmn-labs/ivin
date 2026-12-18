@@ -6,7 +6,7 @@ const run = async (shot: Shot) => {
   await openProject(shot)
   await askHowManyFiles(window)
   await sendMessage(window, "Think about the empty order list")
-  await window.getByTestId("thinking").locator(".iv-shimmer").waitFor()
+  await window.getByTestId("thought-heading").locator(".iv-shimmer").waitFor()
   await shoot("streaming")
 }
 

@@ -3,9 +3,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { useNow } from "@ivin/plugin-api/ui"
 import { Slot } from "../../../app/slot-renderer.tsx"
 import type { TranscriptItem } from "@ivin/contracts/transcript"
-import { Disclosure } from "../../../core/components/disclosure/disclosure.tsx"
 import { Icon, type IconName } from "../../../core/components/icon/icon.tsx"
-import { Text } from "../../../core/components/text/text.tsx"
 import { SessionMarkdown } from "../../file/ui/session-markdown.tsx"
 import { ItemSlot } from "./transcript-row.tsx"
 import { transcriptOf } from "../atoms/get-items.ts"
@@ -22,7 +20,9 @@ import {
   earlierStepsKey,
   pinnedCalls,
   stepOpenByDefault,
-  thinkingPreview,
+  thinkingBody,
+  thinkingTitle,
+  thoughtKey,
   turnOpenByDefault,
   turnVerb,
   type Outcome,
@@ -58,7 +58,8 @@ export function Failed({ count }: { count: number }) {
 
 type ThinkingItem = Extract<TranscriptItem, { type: "thinking" }>
 
-function ThinkingRow({
+// The brain says the step's heading is the agent's thinking, not what it wrote.
+function ThoughtHeading({
   item,
   sessionId,
   streaming,
@@ -68,23 +69,33 @@ function ThinkingRow({
   streaming: boolean
 }) {
   const [folds, setFolds] = useAtom(foldsOf(sessionId))
+  const key = thoughtKey(item.id)
+  const open = folds.get(key) ?? false
   return (
-    <Disclosure
-      variant="row"
-      data-testid="thinking"
-      open={folds.get(item.id) ?? false}
-      onOpenChange={(open) => setFolds(new Map(folds).set(item.id, open))}
-      lead={<Icon name="brain" size={12} />}
-      summary={
-        <Text size="sm" tone="muted" italic lines={1} shimmer={streaming}>
-          {thinkingPreview(item.text)}
-        </Text>
-      }
-    >
-      <div className="iv-turn__thought">
-        <SessionMarkdown text={item.text} sessionId={sessionId} />
-      </div>
-    </Disclosure>
+    <div data-item-id={item.id}>
+      <button
+        type="button"
+        className="iv-turn__sentence iv-turn__heading"
+        aria-expanded={open}
+        data-testid="thought-heading"
+        onClick={() => setFolds(new Map(folds).set(key, !open))}
+      >
+        <span className="iv-turn__brain">
+          <Icon name="brain" size={14} />
+        </span>
+        <span className="iv-turn__title">
+          <span className={streaming ? "iv-shimmer" : undefined}>{thinkingTitle(item.text)}</span>
+        </span>
+        <span className="iv-turn__heading-chevron">
+          <Icon name="chevron-right" size={12} />
+        </span>
+      </button>
+      {open && (
+        <div className="iv-turn__thought iv-turn__thought--heading">
+          <SessionMarkdown text={thinkingBody(item.text)} sessionId={sessionId} />
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -121,6 +132,13 @@ export function StepView({
         <div className="iv-turn__sentence" data-item-id={step.sentence.id}>
           <Slot slot="transcript.message" props={{ item: step.sentence, sessionId }} />
         </div>
+      )}
+      {step.thought && (
+        <ThoughtHeading
+          item={step.thought}
+          sessionId={sessionId}
+          streaming={current && step.children.length === 0}
+        />
       )}
       {step.calls.length > 0 && (
         <button
@@ -160,17 +178,8 @@ export function StepView({
               className="iv-turn__call"
               data-item-id={item.id}
               data-running={(item.type === "tool_call" && item.status === "running") || undefined}
-              data-thinking={item.type === "thinking" || undefined}
             >
-              {item.type === "thinking" ? (
-                <ThinkingRow
-                  item={item}
-                  sessionId={sessionId}
-                  streaming={current && item === step.children.at(-1)}
-                />
-              ) : (
-                <ItemSlot item={item} sessionId={sessionId} />
-              )}
+              <ItemSlot item={item} sessionId={sessionId} />
             </div>
           ))}
         </div>
