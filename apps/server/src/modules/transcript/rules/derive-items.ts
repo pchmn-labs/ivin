@@ -102,6 +102,7 @@ export const applyEvent = (
         ...base,
         type: "thinking",
         text: event.text,
+        ...(event.headsStep ? { headsStep: true } : {}),
         ...(event.parentToolCallId ? { parentToolCallId: event.parentToolCallId } : {}),
       }
       return { state: event.parentToolCallId ? state : { ...state, openMessage: null }, item }

@@ -84,6 +84,8 @@ const AssistantTextBody = Schema.Struct({
 const ThinkingBody = Schema.Struct({
   type: Schema.Literal("thinking"),
   text: Schema.String,
+  // Set by a harness whose thoughts head their own step in a turn's work.
+  headsStep: Schema.optional(Schema.Boolean),
   ...parentToolCallId,
 })
 // A field of a tool call's input whose long text was cut to its start; `size` counts its characters.
@@ -328,6 +330,7 @@ export const HarnessDelta = Schema.Struct({
   type: Schema.Literal("delta"),
   kind: Schema.Literals(["assistant_text", "thinking"]),
   text: Schema.String,
+  headsStep: Schema.optional(Schema.Boolean),
 })
 export type HarnessDelta = typeof HarnessDelta.Type
 
@@ -437,6 +440,7 @@ export const ThinkingItem = Schema.Struct({
   ...itemFields,
   type: Schema.Literal("thinking"),
   text: Schema.String,
+  headsStep: Schema.optional(Schema.Boolean),
   ...parentToolCallId,
 })
 // The file an Edit, MultiEdit or Write call changed, with the counts a closed row shows.
@@ -617,6 +621,7 @@ export const TranscriptItemChange = Schema.Union([
     position: Schema.Int,
     kind: Schema.Literals(["message", "thinking"]),
     text: Schema.String,
+    headsStep: Schema.optional(Schema.Boolean),
   }),
   // Every item at `position` or after it is gone, the streamed ones included.
   Schema.Struct({

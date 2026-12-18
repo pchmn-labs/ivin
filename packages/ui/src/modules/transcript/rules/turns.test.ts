@@ -223,13 +223,14 @@ test("each sentence starts a step, and calls before any sentence form a first st
   expect(work).toMatchObject({ calls: 3, failed: 1, outcome: "silent" })
 })
 
-const thinking = (id: string, thought = id): TranscriptItem => ({
+const thinking = (id: string, thought = id, headsStep = true): TranscriptItem => ({
   ...base(id),
   type: "thinking",
   text: thought,
+  ...(headsStep ? { headsStep } : {}),
 })
 
-test("thinking with text heads its own step, and thinking without text is left out", () => {
+test("a thought marked to head a step heads its own, and thinking without text is left out", () => {
   const items = [
     user("u"),
     call("c0"),
@@ -254,6 +255,30 @@ test("thinking with text heads its own step, and thinking without text is left o
   ])
   expect(work.calls).toBe(3)
   expect(turnWork("w", [thinking("e", ""), usage("x")], []).steps).toEqual([])
+})
+
+test("an unmarked thought is a row among its step's calls, and never heads a step", () => {
+  const items = [
+    user("u"),
+    thinking("k0", "Before anything", false),
+    call("c0"),
+    text("t1"),
+    thinking("k1", "Checking the rules", false),
+    call("c1"),
+    steer("s1"),
+    thinking("k2", "After the steer", false),
+    thinking("empty", "", false),
+  ]
+  const work = turnWork("w", items.slice(1), items)
+
+  expect(
+    work.steps.map((step) => [step.id, step.thought?.id ?? null, step.children.map((c) => c.id)]),
+  ).toEqual([
+    ["w:start", null, ["k0", "c0"]],
+    ["t1", null, ["k1", "c1"]],
+    ["s1", null, ["k2"]],
+  ])
+  expect(work.calls).toBe(2)
 })
 
 test("a thought's heading is the title its text opens on, or else its first sentence", () => {

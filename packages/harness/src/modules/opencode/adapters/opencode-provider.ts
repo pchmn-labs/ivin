@@ -21,6 +21,7 @@ export const openCodeAgent: AcpAgent = {
   modelName: openCodeModelName,
   toolKinds: OPENCODE_TOOL_KINDS,
   tasks: openCodeTasks,
+  thoughtsHeadSteps: true,
   refusesOtherFolder,
 }
 
