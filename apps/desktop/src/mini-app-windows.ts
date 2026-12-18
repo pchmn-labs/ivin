@@ -15,11 +15,12 @@ export interface MiniAppWindowEntry {
 const entryOf = (value: unknown): MiniAppWindowEntry | null => {
   if (typeof value !== "object" || value === null) return null
   const { key, appId, folder, project } = value as Record<string, unknown>
-  const optional = (field: unknown) => typeof field === "string" || field === null
+  const optional = (field: unknown): field is string | null =>
+    typeof field === "string" || field === null
   if (typeof key !== "string" || typeof appId !== "string" || key === "" || appId === "")
     return null
   if (!optional(folder) || !optional(project)) return null
-  return { key, appId, folder: folder as string | null, project: project as string | null }
+  return { key, appId, folder, project }
 }
 
 interface Open {
@@ -139,7 +140,7 @@ export const createMiniAppWindows = (options: {
       if (typeof key === "string") windows.get(key)?.window.close()
     },
     closeAll: () => {
-      for (const { window } of [...windows.values()]) window.close()
+      for (const { window } of windows.values()) window.close()
     },
     list: entries,
   }
