@@ -11,3 +11,12 @@
   align-items: flex-end;
   gap: var(--iv-space-1);
 }
+
+.iv-agents-section__loading {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--iv-space-1);
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+  line-height: var(--iv-text-xs-lh);
+}

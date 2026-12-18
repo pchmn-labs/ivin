@@ -854,3 +854,18 @@ test("Agents for one project saves its own agent apart from the settings, and Re
   await page.getByRole("button", { name: "Reset" }).click()
   await vi.waitFor(() => expect(server.projectDefaults.get("/dev/ivin")?.harness).toBeNull())
 })
+
+test("Agents shows a loading state while an agent's models are still loading instead of saying it is not installed", async () => {
+  const server = await mountApp({
+    otherHarnesses: [{ id: "opencode", runOptions: fakeRunOptions }],
+  })
+  const getOptions = server.holdNextCall("server.getRunOptions")
+  await openSection("harnesses", "Agents")
+
+  const row = page.getByTestId("agent-defaults-claude")
+  await expect.element(row.getByText("Loading models…")).toBeVisible()
+  await expect.element(row.getByText("Claude is not installed.")).not.toBeInTheDocument()
+
+  getOptions.release()
+  await expect.element(row.getByRole("button", { name: "Claude run options" })).toBeVisible()
+})

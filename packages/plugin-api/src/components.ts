@@ -877,6 +877,8 @@ export interface RunOptionsMenuProps {
   // Optional so a plugin written before them keeps rendering the menu, with no agent column.
   readonly harnesses?: ReadonlyArray<HarnessChoice>
   readonly onHarnessChange?: (harness: Session["harness"]) => void
+  // True while switching agents before the session gets the new agent's run options.
+  readonly switching?: boolean
   readonly offered: HarnessRunOptions | null
   // The options that last worked, when the agent failed after a change; marks what changed.
   readonly previous: RunOptions | null

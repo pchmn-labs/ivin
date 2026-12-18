@@ -54,8 +54,13 @@ const ownDefaults = (offered: HarnessRunOptions): RunOptions =>
     permissionMode: null,
   })
 
-const useRunOptions = (harness: UserHarness) =>
-  AsyncResult.getOrElse(useAtomValue(runOptionsOf(harness)), () => null)
+const useRunOptions = (harness: UserHarness) => {
+  const result = useAtomValue(runOptionsOf(harness))
+  return {
+    offered: AsyncResult.getOrElse(result, () => null),
+    loading: AsyncResult.isInitial(result) || result.waiting,
+  }
+}
 
 function useInstalled() {
   const list = AsyncResult.getOrElse(useAtomValue(listHarnessesAtom), () => null)
@@ -143,6 +148,7 @@ function HarnessRow({
 function AgentRow({
   harness,
   offered,
+  loading,
   isDefault,
   values,
   fallback,
@@ -157,6 +163,7 @@ function AgentRow({
 }: {
   harness: UserHarness
   offered: HarnessRunOptions | null
+  loading: boolean
   isDefault: boolean
   values: RunDefaults
   // What an unset value becomes.
@@ -190,7 +197,7 @@ function AgentRow({
           {isDefault && <Pill tone="muted">Default</Pill>}
         </span>
         <Text size="sm" tone="muted">
-          {offered === null ? `${nameOf(harness)} is not installed.` : description}
+          {!loading && offered === null ? `${nameOf(harness)} is not installed.` : description}
         </Text>
         {path && (
           <div className="iv-settings-page__path">
@@ -201,6 +208,14 @@ function AgentRow({
         )}
         {below}
       </div>
+      {loading && offered === null && (
+        <div className="iv-agents-section__control">
+          <span className="iv-agents-section__loading" role="status">
+            <Icon name="loader" size={12} />
+            <span>Loading models…</span>
+          </span>
+        </div>
+      )}
       {offered !== null && fallback !== null && shown !== null && (
         <div className="iv-agents-section__control">
           <ColumnMenu
@@ -254,12 +269,13 @@ function SettingsAgentRow({
   isDefault: boolean
   disabled: boolean
 }) {
-  const offered = useRunOptions(harness)
+  const { offered, loading } = useRunOptions(harness)
   const { values, save, failed } = useSettingsRunDefaults(harness)
   return (
     <AgentRow
       harness={harness}
       offered={offered}
+      loading={loading}
       isDefault={isDefault}
       values={values}
       fallback={offered && ownDefaults(offered)}
@@ -325,12 +341,13 @@ function ProjectAgentRow({
   save: (values: RunDefaults) => void
   disabled: boolean
 }) {
-  const offered = useRunOptions(harness)
+  const { offered, loading } = useRunOptions(harness)
   const settings = useSettingsRunDefaults(harness)
   return (
     <AgentRow
       harness={harness}
       offered={offered}
+      loading={loading}
       isDefault={isDefault}
       values={values}
       fallback={offered && resolved(offered, settings.values)}

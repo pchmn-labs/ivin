@@ -7,7 +7,7 @@ import { createInterface } from "node:readline"
 import type { AgentCommand, HarnessRunOptions, RunOptions } from "@ivin/contracts/session"
 import type { HarnessOutput } from "@ivin/contracts/transcript"
 import type { Duration, Scope } from "effect"
-import { Effect, Layer, Stream } from "effect"
+import { Deferred, Effect, Layer, Stream } from "effect"
 import { HarnessError, HarnessProvider, type HarnessRun } from "../../../shared/harness-provider.ts"
 import {
   approvalResponseLine,
@@ -137,20 +137,31 @@ const spawnClaude = (
   return { child, lines, exited, started, stderr: () => stderr.trim() }
 }
 
-const listedRunOptions = (timeout: Duration.Input) => {
+const listedRunOptions = (timeout: Duration.Input, scope: Scope.Scope) => {
   let listed: HarnessRunOptions | null = null
-  return Effect.suspend(() =>
-    listed
-      ? Effect.succeed(listed)
-      : listClaudeModels(timeout).pipe(
-          Effect.map((models) => {
-            const options = claudeRunOptions(models)
-            // Keeping an empty answer would pin the four aliases until ivin restarts.
-            if (models.length > 0) listed = options
-            return options
-          }),
-        ),
-  )
+  let asking: Deferred.Deferred<HarnessRunOptions> | null = null
+  return Effect.suspend(() => {
+    if (listed) return Effect.succeed(listed)
+    if (asking) return Deferred.await(asking)
+    const deferred = Deferred.makeUnsafe<HarnessRunOptions>()
+    asking = deferred
+    return listClaudeModels(timeout).pipe(
+      Effect.map((models) => {
+        const options = claudeRunOptions(models)
+        // Keeping an empty answer would pin the four aliases until ivin restarts.
+        if (models.length > 0) listed = options
+        return options
+      }),
+      Effect.onExit((exit) =>
+        Effect.sync(() => {
+          asking = null
+          Deferred.doneUnsafe(deferred, exit)
+        }),
+      ),
+      Effect.forkIn(scope),
+      Effect.andThen(Deferred.await(deferred)),
+    )
+  })
 }
 
 const listedCommands = (timeout: Duration.Input, scope: Scope.Scope) => {
@@ -190,10 +201,11 @@ export const layerClaudeWith = (
 ) =>
   Layer.effect(HarnessProvider)(
     Effect.gen(function* () {
-      const commands = listedCommands(LIST_COMMANDS_TIMEOUT, yield* Effect.scope)
+      const scope = yield* Effect.scope
+      const commands = listedCommands(LIST_COMMANDS_TIMEOUT, scope)
       return HarnessProvider.of({
         id: "claude",
-        runOptions: listedRunOptions(listTimeout),
+        runOptions: listedRunOptions(listTimeout, scope),
         program: Effect.sync(() => ({
           name: "claude",
           path: findOnPath("claude"),

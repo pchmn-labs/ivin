@@ -668,6 +668,69 @@ test("an agent whose program is not installed cannot be picked, and says why", a
   await expect.element(openCode).toHaveAccessibleDescription("Not installed")
 })
 
+test("switching to an agent whose models are still loading shows a loading state, then reveals the selected model", async () => {
+  const manyOpenCode: HarnessRunOptions = {
+    model: {
+      values: Array.from({ length: 60 }, (_, index) => ({
+        value: `openrouter/model-${index}`,
+        name: `Model ${index}`,
+        description: null,
+        efforts: ["high"],
+        older: false,
+        group: "openrouter",
+      })),
+      default: "openrouter/model-45",
+    },
+    effort: { values: [{ value: "high", name: "High", description: null }], default: "high" },
+    permissionMode: {
+      values: [{ value: "build", name: "Build", description: null }],
+      default: "build",
+    },
+  }
+  const server = makeFakeServer({ otherHarnesses: [{ id: "opencode", runOptions: manyOpenCode }] })
+  server.openProject("/p")
+  server.sessions.set(
+    "s1",
+    makeTestSession({ id: "s1", title: "t", status: "idle", started: false }),
+  )
+  await render(
+    <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
+      <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
+        <PluginsProvider plugins={builtinPlugins}>
+          <SessionView projectPath="/p" sessionId="s1" />
+        </PluginsProvider>
+      </RegistryProvider>
+    </div>,
+  )
+  await runOptions("Sonnet 5.5, High, Manual").click()
+  const heldSwitch = server.holdNextCall("session.setHarness")
+  const heldOptions = server.holdNextCall("server.getRunOptions")
+
+  await page.getByTestId("run-option-harness-opencode").click()
+  await expect.element(page.getByText("Loading models…")).toBeVisible()
+  await expect.element(page.getByTestId("run-options")).toHaveAttribute("aria-busy", "true")
+  await expect.element(page.getByTestId("run-option-model-sonnet")).not.toBeInTheDocument()
+
+  heldSwitch.release()
+  await expect.element(page.getByText("Loading models…")).toBeVisible()
+
+  heldOptions.release()
+  await expect.element(page.getByText("Loading models…")).not.toBeInTheDocument()
+  await expect.element(page.getByTestId("run-options")).not.toHaveAttribute("aria-busy")
+  const search = page.getByRole("textbox", { name: "Search models" })
+  await vi.waitFor(() => {
+    const modelColumn = document
+      .querySelectorAll(".iv-column-menu__column")[1]!
+      .getBoundingClientRect()
+    const selected = page
+      .getByTestId("run-option-model-openrouter/model-45")
+      .element()
+      .getBoundingClientRect()
+    expect(selected.top).toBeGreaterThanOrEqual(search.element().getBoundingClientRect().bottom)
+    expect(selected.bottom).toBeLessThanOrEqual(modelColumn.bottom)
+  })
+})
+
 test("a failed relaunch docks a sheet above the composer, puts the message back and offers the previous model", async () => {
   const server = await mountSession("idle")
   await runOptions("Sonnet 5.5, High, Manual").click()

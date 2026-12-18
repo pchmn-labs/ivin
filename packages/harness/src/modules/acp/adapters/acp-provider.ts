@@ -3,7 +3,7 @@ import { existsSync } from "node:fs"
 import { tmpdir } from "node:os"
 import type { AgentCommand, Harness, HarnessRunOptions } from "@ivin/contracts/session"
 import type { HarnessOutput, ToolKind } from "@ivin/contracts/transcript"
-import { Cause, type Duration, Effect, Layer, Queue, Stream } from "effect"
+import { Cause, Deferred, type Duration, Effect, Layer, Queue, Stream } from "effect"
 import { findOnPath } from "../../../shared/find-on-path.ts"
 import { folderCache } from "../../../shared/folder-cache.ts"
 import { readTail } from "../../../shared/read-tail.ts"
@@ -117,28 +117,36 @@ export const layerAcp = (
   Layer.effect(HarnessProvider)(
     Effect.gen(function* () {
       const scope = yield* Effect.scope
-      const ask = (cwd: string, extraDirectories: readonly string[]) =>
-        askSession(agent, cwd, extraDirectories, askTimeout, killGrace)
+      const ask = (cwd: string, extraDirectories: readonly string[], waitForCommands = true) =>
+        askSession(agent, cwd, extraDirectories, askTimeout, killGrace, waitForCommands)
 
       let offered: HarnessRunOptions | null = null
-      const runOptions = Effect.suspend(() =>
-        offered
-          ? Effect.succeed(offered)
-          : ask(tmpdir(), []).pipe(
-              Effect.map(({ configOptions }) =>
-                acpRunOptions(configOptions, agent.permissionModes, agent.modelName),
-              ),
-              Effect.tap((options) =>
-                Effect.sync(() => {
-                  // Keeping an empty answer would leave no model until ivin restarts.
-                  if (options.model.values.length > 0) offered = options
-                }),
-              ),
-              Effect.catch(() =>
-                Effect.succeed(acpRunOptions([], agent.permissionModes, agent.modelName)),
-              ),
-            ),
-      )
+      let askingOptions: Deferred.Deferred<HarnessRunOptions> | null = null
+      const runOptions = Effect.suspend(() => {
+        if (offered) return Effect.succeed(offered)
+        if (askingOptions) return Deferred.await(askingOptions)
+        const deferred = Deferred.makeUnsafe<HarnessRunOptions>()
+        askingOptions = deferred
+        return ask(tmpdir(), [], false).pipe(
+          Effect.map(({ configOptions }) => {
+            const options = acpRunOptions(configOptions, agent.permissionModes, agent.modelName)
+            // Keeping an empty answer would leave no model until ivin restarts.
+            if (options.model.values.length > 0) offered = options
+            return options
+          }),
+          Effect.catch(() =>
+            Effect.succeed(acpRunOptions([], agent.permissionModes, agent.modelName)),
+          ),
+          Effect.onExit((exit) =>
+            Effect.sync(() => {
+              askingOptions = null
+              Deferred.doneUnsafe(deferred, exit)
+            }),
+          ),
+          Effect.forkIn(scope),
+          Effect.andThen(Deferred.await(deferred)),
+        )
+      })
 
       const commandsByFolders = folderCache<readonly AgentCommand[], HarnessError>(scope)
       const listCommands = (cwd: string, extraDirectories: readonly string[]) =>

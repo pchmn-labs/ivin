@@ -118,6 +118,8 @@ function Composer({ sessionId }: { sessionId: string }) {
   const offered = useOfferedRunOptions(sessionId)
   const harnesses = useHarnesses()
   const setHarness = useSetHarness(sessionId)
+  const [switchingHarness, setSwitchingHarness] = useState(false)
+  const switchRun = useRef(0)
   const [harnessFailure, setHarnessFailure] = useState<
     (ActionFailure & { harness: Session["harness"] }) | null
   >(null)
@@ -153,7 +155,10 @@ function Composer({ sessionId }: { sessionId: string }) {
 
   const changeHarness = (harness: Session["harness"]) => {
     setHarnessFailure(null)
+    const run = ++switchRun.current
+    setSwitchingHarness(true)
     void setHarness(harness).then((failed) => {
+      if (switchRun.current === run) setSwitchingHarness(false)
       if (failed !== undefined) setHarnessFailure({ harness, ...failed })
     })
   }
@@ -290,6 +295,7 @@ function Composer({ sessionId }: { sessionId: string }) {
                   session={session}
                   harnesses={harnesses}
                   onHarnessChange={changeHarness}
+                  switching={switchingHarness}
                   offered={offered}
                   previous={relaunchFailure?.previous ?? null}
                   state={menu}
