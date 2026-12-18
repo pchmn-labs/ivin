@@ -22,6 +22,16 @@ test("thinking deltas target a thinking item", () => {
   expect(change).toEqual({ itemId: "t", position: 1, kind: "thinking", text: "hm" })
 })
 
+test("a thinking delta that heads a step says so on each change", () => {
+  const heading: HarnessDelta = { ...thinking("hm"), headsStep: true }
+  const first = applyDelta(null, emptyItemState, 0, heading, () => "t")
+  const second = applyDelta(first.block, emptyItemState, 0, heading, () => "u")
+  expect([first.change, second.change]).toEqual([
+    { itemId: "t", position: 1, kind: "thinking", text: "hm", headsStep: true },
+    { itemId: "t", position: 1, kind: "thinking", text: "hm", headsStep: true },
+  ])
+})
+
 const openMessage: ItemState = {
   openToolCalls: new Map(),
   openRequests: new Map(),

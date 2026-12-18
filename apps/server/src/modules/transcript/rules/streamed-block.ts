@@ -20,10 +20,17 @@ export const applyDelta = (
   readonly change: Omit<TranscriptDelta, "type" | "sessionId">
 } => {
   const kind = delta.kind === "thinking" ? "thinking" : "message"
+  const headsStep = delta.headsStep ? { headsStep: true } : {}
   if (block && block.kind === delta.kind) {
     return {
       block,
-      change: { itemId: block.itemId, position: block.position, kind, text: delta.text },
+      change: {
+        itemId: block.itemId,
+        position: block.position,
+        kind,
+        text: delta.text,
+        ...headsStep,
+      },
     }
   }
   const open = delta.kind === "assistant_text" ? itemState.openMessage : null
@@ -31,7 +38,10 @@ export const applyDelta = (
     ? { kind: delta.kind, itemId: open.id, position: open.position, joinsOpenMessage: true }
     : { kind: delta.kind, itemId: newId(), position: sequence + 1, joinsOpenMessage: false }
   const text = open ? `\n\n${delta.text}` : delta.text
-  return { block: opened, change: { itemId: opened.itemId, position: opened.position, kind, text } }
+  return {
+    block: opened,
+    change: { itemId: opened.itemId, position: opened.position, kind, text, ...headsStep },
+  }
 }
 
 export const finishedEventId = (

@@ -32,6 +32,17 @@ test("deltas for an unknown item create it at the delta's position", () => {
   ])
 })
 
+test("a thinking delta that heads a step creates a thought that heads one", () => {
+  const items = foldDeltas(
+    () => undefined,
+    [{ ...delta("k", "hm", "thinking"), headsStep: true }],
+    0,
+  )
+  expect(items).toEqual([
+    { id: "k", sessionId: "s1", position: 3, at: 0, type: "thinking", text: "hm", headsStep: true },
+  ])
+})
+
 test("deltas append to the item already held", () => {
   const held: TranscriptItem = {
     id: "a",

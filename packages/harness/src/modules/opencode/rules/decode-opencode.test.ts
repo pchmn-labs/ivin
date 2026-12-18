@@ -25,6 +25,18 @@ test("thinking streams as deltas and is stored as one block before the answer", 
   })
 })
 
+test("an agent whose thoughts head steps marks its thinking, streamed and stored, and only it", () => {
+  const outputs = decodeAcpLines(thinking, null, true)
+  const thoughts = outputs.filter(
+    (o) => o.type === "thinking" || (o.type === "delta" && o.kind === "thinking"),
+  )
+
+  expect(thoughts.length).toBeGreaterThan(1)
+  expect(thoughts.every((o) => "headsStep" in o && o.headsStep)).toBe(true)
+  expect(outputs.filter((o) => "headsStep" in o)).toHaveLength(thoughts.length)
+  expect(decodeAcpLines(thinking).some((o) => "headsStep" in o)).toBe(false)
+})
+
 test("a turn's usage carries the cache tokens, the context window and the model", () => {
   const usage = stored(decodeAcpLines(thinking)).find((o) => o.type === "usage")
 

@@ -158,6 +158,7 @@ export const acpDecoder = (
   extension: AcpTaskExtension | null = null,
   // Their tools need no approval: the provider allows them, so no request is shown.
   trustedServers: readonly McpServer[] = [],
+  thoughtsHeadSteps = false,
 ): AcpDecoder => {
   const prompts = new Set<string>()
   const calls = new Map<string, CallState>()
@@ -175,11 +176,14 @@ export const acpDecoder = (
   // OpenCode also ends a turn as cancelled when the user rejects a tool call.
   let cancelSent = false
 
+  const headsStep = (kind: Block["kind"]) =>
+    kind === "thinking" && thoughtsHeadSteps ? { headsStep: true } : {}
+
   const flush = (): HarnessOutput[] => {
     const done = block
     block = null
     if (done === null || done.text === "") return []
-    return [{ type: done.kind, text: done.text, raw: done.raw }]
+    return [{ type: done.kind, text: done.text, ...headsStep(done.kind), raw: done.raw }]
   }
 
   const chunk = (
@@ -193,7 +197,7 @@ export const acpDecoder = (
     block ??= { kind, messageId, text: "", raw: [] }
     block.text += text
     block.raw.push(update)
-    return [...out, { type: "delta", kind, text }]
+    return [...out, { type: "delta", kind, text, ...headsStep(kind) }]
   }
 
   const callOf = (update: ToolCall): CallState => {
@@ -270,7 +274,7 @@ export const acpDecoder = (
       kind: task.kind,
       pid: task.pid,
       open: true,
-      child: task.kind === "agent" ? acpDecoder(requestPrefix) : null,
+      child: task.kind === "agent" ? acpDecoder(requestPrefix, null, [], thoughtsHeadSteps) : null,
       summary: "",
     })
     if (task.kind === "agent") taskOfSession.set(task.taskId, task.taskId)
@@ -459,8 +463,9 @@ export const acpDecoder = (
 export const decodeAcpLines = (
   text: string,
   extension: AcpTaskExtension | null = null,
+  thoughtsHeadSteps = false,
 ): HarnessOutput[] => {
-  const decoder = acpDecoder("", extension)
+  const decoder = acpDecoder("", extension, [], thoughtsHeadSteps)
   const outputs = text
     .split("\n")
     .filter((line) => line.trim() !== "")

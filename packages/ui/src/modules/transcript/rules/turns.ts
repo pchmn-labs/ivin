@@ -124,7 +124,7 @@ export interface Step {
   readonly steer: MessageItem | null
   // Null for the calls made before the agent wrote anything.
   readonly sentence: MessageItem | null
-  // Thinking heads its own step, in place of a sentence.
+  // A thought from a harness that marks it heads its own step, in place of a sentence.
   readonly thought: ThinkingItem | null
   readonly children: ReadonlyArray<TranscriptItem>
   readonly calls: ReadonlyArray<ToolCallItem>
@@ -157,7 +157,8 @@ export const turnWork = (
   }> = []
   for (const item of work) {
     const last = steps.at(-1)
-    const thought = item.type === "thinking" && item.text.trim() !== "" ? item : null
+    const thought =
+      item.type === "thinking" && item.headsStep && isShownThinking(item) ? item : null
     const headless =
       last?.steer && !last.sentence && !last.thought && last.children.length === 0 ? last : null
     if (item.type === "message" && isSteer(item))
@@ -168,7 +169,7 @@ export const turnWork = (
     else if (thought && headless) headless.thought = thought
     else if (thought)
       steps.push({ id: item.id, steer: null, sentence: null, thought, children: [] })
-    else if (item.type !== "thinking" && item.type !== "usage") {
+    else if ((item.type !== "thinking" || isShownThinking(item)) && item.type !== "usage") {
       if (steps.length === 0)
         steps.push({ id: `${id}:start`, steer: null, sentence: null, thought: null, children: [] })
       steps.at(-1)!.children.push(item)
@@ -226,7 +227,7 @@ const firstSentence = (text: string) => {
   return (firstLine.match(SENTENCE)?.[0] ?? firstLine).replace(/\s+/g, " ").trim()
 }
 
-// Without a title, the first sentence; the heading cuts it to one line.
+// Without a title, the first sentence; the heading or the row cuts it to one line.
 export const thinkingTitle = (text: string) =>
   titleOf(text)?.title ?? (firstSentence(text) || "Thought")
 

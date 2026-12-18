@@ -52,10 +52,11 @@ const items = (origin = 0) => {
       output: status === "running" ? null : `output ${id}`,
     }),
     interruption: (id: string): TranscriptItem => ({ ...base(id), type: "interruption" }),
-    thinking: (id: string, text: string): TranscriptItem => ({
+    thinking: (id: string, text: string, headsStep = true): TranscriptItem => ({
       ...base(id),
       type: "thinking",
       text,
+      ...(headsStep ? { headsStep } : {}),
     }),
   }
 }
@@ -332,6 +333,27 @@ test("unfolded earlier steps stay unfolded after a session switch", async () => 
 
   await expect.element(earlierLine()).toHaveAttribute("aria-expanded", "true")
   expect(page.getByTestId("turn-step").all()).toHaveLength(13)
+})
+
+test("an unmarked thought is a row among the calls: its first sentence shimmers while it streams, and it unfolds the whole text", async () => {
+  const { user, call, thinking } = items(Date.now())
+  const server = await mount(
+    [user("u1"), call("c1"), thinking("k1", "Looking for the **rules**. Then\nSecond line", false)],
+    true,
+  )
+  const row = page.getByTestId("thinking")
+  const preview = row.getByText("Looking for the rules.", { exact: true })
+  await expect.element(preview).toHaveClass(/iv-shimmer/)
+  expect(row.element().closest(".iv-turn__call")).not.toBeNull()
+  expect(page.getByTestId("thought-heading").all()).toHaveLength(0)
+  expect(page.getByTestId("turn-step").all()).toHaveLength(1)
+
+  server.pushItem(call("c2"))
+  await expect.element(preview).not.toHaveClass(/iv-shimmer/)
+  await preview.click()
+  await vi.waitFor(() =>
+    expect(row.element().querySelector(".iv-turn__thought")?.textContent).toContain("Second line"),
+  )
 })
 
 test("a thought heads its step: its title shimmers while it streams, and its text stays unfolded after a session switch", async () => {

@@ -428,9 +428,37 @@ const demoThinkingTurn: readonly HarnessOutput[] = [
   },
   {
     type: "thinking",
+    headsStep: true,
     text: "Reviewing the order list. The empty page crashes because the list reads the first row before it checks the count, so the fix belongs in the component and the tests need a case with no rows at all.",
     raw: null,
   },
+]
+
+// Thoughts that do not head a step, as Claude sends them: rows among the calls.
+const demoThoughtRowsTurn: readonly HarnessOutput[] = [
+  { type: "status", status: "running", raw: null },
+  {
+    type: "thinking",
+    text: "The user wants the empty order list fixed. I should find where the list reads its first page before changing anything.",
+    raw: null,
+  },
+  { type: "assistant_text", text: "I'll find where the order list reads its page.", raw: null },
+  ...call("demo-rows-grep", "Grep", { pattern: "OrderList" }, "src/orders/list.tsx"),
+  {
+    type: "thinking",
+    text: "The list maps over `orders` before the first page arrives. A default empty array fixes the crash, and a test should render an empty page.",
+    raw: null,
+  },
+  ...call(
+    "demo-rows-read",
+    "Read",
+    { file_path: "src/orders/list.tsx" },
+    "export function OrderList() {}",
+  ),
+  { type: "assistant_text", text: "The list now starts from an empty array.", raw: null },
+  { type: "context", tokens: demoContextTokens, raw: null },
+  { type: "usage", ...demoUsage, raw: null },
+  { type: "status", status: "idle", raw: null },
 ]
 
 export const demoShotScript: readonly (readonly ScriptedElement[])[] = [
@@ -442,6 +470,7 @@ export const demoShotScript: readonly (readonly ScriptedElement[])[] = [
   demoBackgroundTurn,
   demoSubagentTurn,
   demoThinkingTurn,
+  demoThoughtRowsTurn,
 ]
 
 // The shot scenarios start each turn in a fresh session, by the message that asks for it.
@@ -454,6 +483,7 @@ const demoShotTurns: ReadonlyArray<readonly [RegExp, readonly ScriptedElement[]]
   [/^Start the dev server/, demoBackgroundTurn],
   [/^Review the branch/, demoSubagentTurn],
   [/^Think about the empty order list/, demoThinkingTurn],
+  [/^Think between the calls/, demoThoughtRowsTurn],
 ]
 
 export const demoShotTurnFor = (text: string): number | undefined => {
