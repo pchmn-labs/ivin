@@ -53,7 +53,7 @@ README.md             how to change the mini-app, for the next agent
 
 A mini-app looks like ivin by default: the template draws its page with `@ivin/kit`, the components of ivin's window (`Button`, `Select`, `Menu`, `Dialog`, `ListRow`…) with ivin's stylesheet, following ivin's theme, light or dark, Flat or Relief. Before writing or changing its page, read [STYLE.md](STYLE.md): the rules for a page that looks like ivin and which component to use for what.
 
-When the user asks for a style of their own, a framework of their own or a look unlike ivin, create the mini-app with `--bare`: its page has neither the kit nor ivin's stylesheet. The user's style then wins over every rule of STYLE.md. To drop the kit from an existing mini-app, remove `lib/ivin-kit/`, its `package.json` entries (`@ivin/kit`, `@base-ui/react`, `@phosphor-icons/core`) and its imports, then run `pnpm install`.
+When the user asks for a style of their own, a framework of their own or a look unlike ivin, create the mini-app with `--bare`: its page has neither the kit nor ivin's stylesheet. The user's style then wins over every rule of STYLE.md. To drop the kit from an existing mini-app, remove `lib/ivin-kit/`, its `package.json` entries (`@ivin/kit`, `@base-ui/react`, `@phosphor-icons/core`) and its imports, and rewrite `src/styles.css`, whose `var(--iv-*)` values come from the kit; then run `pnpm install`.
 
 ## Two modes
 
@@ -76,7 +76,7 @@ await ivin.notify("Done.")
 ```
 
 - `notify(message)` needs the permission `notify`; `proposeToComposer(text, { sessionId? })` needs `composer.propose` and puts the text in a session's composer without sending it (without `sessionId`: the project's most recently active session with an open tab) and resolves with `{ sessionId }` once ivin has handed the text to its window; `listSessions()` needs `sessions.list`.
-- `onThemeChanged(handler)` needs no permission: it gives ivin's theme (`tokens` of `--iv-*`, `surface`, `colorScheme`) now and at each change. The template's page applies it with `style.setProperty`.
+- `onThemeChanged(handler)` needs no permission: it gives ivin's theme (`tokens` of `--iv-*`, `surface`, `colorScheme`) now and at each change. The default template's page applies it with `style.setProperty`; a `--bare` page does not.
 - `onSessionStatusChanged(handler)` reports the project's session status changes; it needs `sessions.list`, without which no event comes.
 - A command `{ id, title }` in `commands` (an `id` of letters, digits, `-` and `_`) becomes the ivin command `app.<folder name>.<id>` while the mini-app is connected: the palette lists it and `ivin run app.<folder>.<id> [--args '<json>']` runs it. Answer it with `onCommand(id, handler)`; ivin fails it after 10 seconds without an answer.
 - Outside ivin `insideIvin` is false, no handler is called and each call rejects with an `IvinError` of code `-32010`: the mini-app still runs under `node scripts/start.mjs`.

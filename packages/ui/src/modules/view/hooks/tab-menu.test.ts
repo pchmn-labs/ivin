@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest"
-import { type CoreMenuItem } from "@ivin/kit"
+import type { CoreMenuItem } from "@ivin/kit"
 import { tabMenu } from "./use-move-to.ts"
 
 const labelsOf = (items: ReadonlyArray<CoreMenuItem>) =>

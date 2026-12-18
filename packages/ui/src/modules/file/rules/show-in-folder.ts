@@ -1,5 +1,5 @@
 import { isSafeToOpenWithSystem } from "@ivin/contracts/safe-file"
-import { type CoreMenuItem } from "@ivin/kit"
+import type { CoreMenuItem } from "@ivin/kit"
 
 export const showInFolderLabel = (platform: string): string =>
   platform === "darwin"

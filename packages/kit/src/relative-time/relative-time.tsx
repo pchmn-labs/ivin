@@ -8,5 +8,7 @@ const millisecondsOf = (at: RelativeTimeProps["at"]) =>
 export function RelativeTime({ at }: RelativeTimeProps) {
   const now = useNow(30_000)
   const then = millisecondsOf(at)
+  // An unparsed date string gives NaN, which toISOString throws on.
+  if (!Number.isFinite(then)) return null
   return <time dateTime={new Date(then).toISOString()}>{relativeTime(then, now)}</time>
 }
