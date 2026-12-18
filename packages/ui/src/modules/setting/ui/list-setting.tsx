@@ -274,7 +274,7 @@ export function ListSetting({
   }, [writtenText, writing])
   const items = pending?.items ?? written
   const save = (next: Items) => {
-    setPending(pendingList(next, writtenText))
+    setPending((current) => pendingList(next, writtenText, current))
     write(next)
   }
   const noun = setting.itemName ?? "item"
