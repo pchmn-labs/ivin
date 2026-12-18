@@ -86,17 +86,21 @@ export interface PendingList {
   readonly settledOn: string | null
   // The file was read with another list since the save, so reading this one again is no echo of the old file.
   readonly changed: boolean
+  // The lists this one replaced before the file held them: their echo is no change made outside the page.
+  readonly earlier: ReadonlyArray<string>
 }
 
 export const pendingList = (
   items: ReadonlyArray<PluginSettingListItem>,
   written: string,
+  replaced: PendingList | null = null,
 ): PendingList => ({
   items,
   text: JSON.stringify(items),
   over: written,
   settledOn: null,
   changed: false,
+  earlier: replaced === null ? [] : [...replaced.earlier, replaced.text],
 })
 
 // Null once the file holds the list, or changed after the write ended, as when it failed or was edited meanwhile.
@@ -109,7 +113,7 @@ export const pendingAfter = (
   const changed = pending.changed || written !== pending.over
   if (pending.text === written && (changed || !writing)) return null
   const next = changed === pending.changed ? pending : { ...pending, changed }
-  if (writing) return next
+  if (writing || next.earlier.includes(written)) return next
   if (next.settledOn === null) return { ...next, settledOn: written }
   return written === next.settledOn ? next : null
 }
