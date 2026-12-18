@@ -21,6 +21,7 @@ export interface Ctx {
   // Apps asked to open in a window, not yet shown (variants that wait for the page).
   readonly pending: ReadonlyArray<string>
   readonly setPending: (change: (all: ReadonlyArray<string>) => ReadonlyArray<string>) => void
+  readonly askTrust: (id: string) => void
 }
 
 export interface Variant {
@@ -104,7 +105,10 @@ export function Stage({ variant }: { variant: Variant }) {
       return showTab(`app:${id}`)
     }
     if (windows.includes(id)) return showWindow(id)
-    if (app.state === "untrusted" && variant.asksTrustInIvin) return setAsking(id)
+    if (app.state === "untrusted" && variant.asksTrustInIvin) {
+      if (variant.opens === "now") showWindow(id)
+      return setAsking(id)
+    }
     startIfIdle(id)
     if (variant.opens === "now" || app.state === "running") showWindow(id)
     else setPending((all) => (all.includes(id) ? all : [...all, id]))
@@ -120,7 +124,7 @@ export function Stage({ variant }: { variant: Variant }) {
     setOutputOf(id)
   }
 
-  const ctx: Ctx = { model, openApp, showWindow, closeWindow, showOutput, windows, pending, setPending }
+  const ctx: Ctx = { model, openApp, showWindow, closeWindow, showOutput, windows, pending, setPending, askTrust: setAsking }
   useEffect(() => {
     const onOpen = (event: Event) => openApp((event as CustomEvent<string>).detail, "window")
     document.addEventListener("proto-open-window", onOpen)
@@ -238,7 +242,10 @@ export function Stage({ variant }: { variant: Variant }) {
           {asked && (
             <TrustDialog
               app={asked}
-              onCancel={() => setAsking(null)}
+              onCancel={() => {
+                setAsking(null)
+                if (variant.opens === "now" && asked.state === "untrusted") closeWindow(asked.id)
+              }}
               onTrust={() => {
                 setAsking(null)
                 model.trust(asked.id)

@@ -10,6 +10,7 @@
 
 .proto-desktop__main {
   position: absolute;
+  isolation: isolate;
   top: 76px;
   left: 28px;
   width: min(1020px, calc(100% - 300px));
@@ -307,4 +308,111 @@
   display: flex;
   flex-direction: column;
   gap: var(--iv-space-4);
+}
+
+/* Riff on the status page. */
+.proto-status[data-with-output] {
+  justify-content: flex-start;
+  align-items: stretch;
+  gap: var(--iv-space-4);
+  padding: var(--iv-space-6) var(--iv-space-5) var(--iv-space-4);
+}
+
+.proto-status__head {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--iv-space-2);
+}
+
+.proto-tail {
+  flex: 1;
+  min-height: 0;
+  padding: var(--iv-space-2) var(--iv-space-3);
+  border: 1px solid var(--iv-border);
+  border-radius: var(--iv-radius-md);
+  background: var(--iv-bg-subtle);
+  color: var(--iv-text-muted);
+  font-family: var(--iv-font-mono);
+  font-size: var(--iv-text-mono);
+  line-height: var(--iv-text-mono-lh);
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-y: auto;
+}
+
+.proto-tail [data-error] {
+  color: var(--iv-danger);
+}
+
+.proto-look {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.proto-look__page {
+  display: flex;
+  flex: 1;
+  opacity: 0.35;
+  filter: grayscale(0.6);
+  pointer-events: none;
+}
+
+.proto-look__label {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+  max-width: calc(100% - 64px);
+  padding: var(--iv-space-2) var(--iv-space-3);
+  border: 1px solid var(--iv-border);
+  border-radius: var(--iv-radius-md);
+  background: var(--iv-bg-card);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  transform: translate(-50%, -50%);
+}
+
+.proto-status__actions {
+  display: flex;
+  gap: var(--iv-space-2);
+  margin-top: var(--iv-space-3);
+}
+
+/* Plain HTML: the page main draws has ivin's colours but none of its components. */
+.proto-plain-button {
+  height: 28px;
+  padding: 0 var(--iv-space-3);
+  border: 1px solid var(--iv-border-strong);
+  border-radius: var(--iv-radius-md);
+  background: transparent;
+  color: var(--iv-text);
+  font: inherit;
+  font-size: var(--iv-text-sm);
+  cursor: pointer;
+}
+
+.proto-plain-button[data-primary] {
+  border-color: transparent;
+  background: var(--iv-accent);
+  color: var(--iv-bg);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .proto-plain-button:hover {
+    background: var(--iv-bg-hover, rgba(255, 255, 255, 0.06));
+  }
+
+  .proto-plain-button[data-primary]:hover {
+    background: var(--iv-accent);
+    filter: brightness(1.08);
+  }
+}
+
+.proto-plain-button:active {
+  transform: scale(0.97);
 }
