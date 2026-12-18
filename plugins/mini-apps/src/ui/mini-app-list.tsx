@@ -15,6 +15,7 @@ import {
   useProjects,
   useRestartMiniApp,
   type ActionFailure,
+  type MiniApp,
 } from "@ivin/plugin-api/ui"
 import { useState } from "react"
 import { useAppMenu } from "../hooks/use-app-menu.ts"
@@ -41,7 +42,8 @@ export function MiniAppList() {
     )
   const { apps, invalid } = listing
   const shown = apps.find((app) => app.id === outputOf)
-  const open = (appId: string, folder?: string) => openApp(appId, selectedPath ?? "", folder)
+  const open = (app: MiniApp, where?: "tab" | "window") =>
+    openApp(app, selectedPath ?? "", where === undefined ? {} : { where })
   return (
     <Stack grow>
       <PageBody>
@@ -69,7 +71,7 @@ export function MiniAppList() {
                   leading={<AppIcon app={app} size={32} />}
                   title={app.name}
                   description={app.description}
-                  onSelect={() => open(app.id)}
+                  onSelect={() => open(app)}
                   footer={
                     <>
                       <StateLine app={app} run={run} />
@@ -91,7 +93,8 @@ export function MiniAppList() {
                         <IconButton icon="ellipsis" label={`${app.name} actions`} size="sm" />
                       }
                       items={menuOf(app, run, {
-                        open: () => open(app.id),
+                        open: () => open(app),
+                        openIn: (where) => open(app, where),
                         showOutput: () => setOutputOf(app.id),
                       })}
                     />

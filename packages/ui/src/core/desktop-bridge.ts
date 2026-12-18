@@ -30,6 +30,35 @@ export interface DesktopWebPageBounds {
   readonly height: number
 }
 
+// A mini-app's window of its own; `key` names its run, so a reloaded window holds it again.
+export interface DesktopMiniAppWindow {
+  readonly key: string
+  readonly appId: string
+  readonly folder: string | null
+  readonly project: string | null
+}
+
+// What a mini-app's window shows: the page at `url` once the mini-app answers, else `status`.
+export interface DesktopMiniAppWindowContent {
+  readonly url?: string
+  readonly status: {
+    readonly name: string
+    readonly letter: string
+    readonly line: string
+    readonly tone: "muted" | "danger"
+    readonly busy: boolean
+    readonly colors: {
+      readonly background: string
+      readonly text: string
+      readonly muted: string
+      readonly danger: string
+      readonly tile: string
+      readonly tileText: string
+    }
+    readonly font: string
+  }
+}
+
 declare global {
   interface Window {
     // Exposed by apps/desktop/src/preload.ts.
@@ -109,6 +138,18 @@ declare global {
         ) => () => void
         // A link the page opens in a new window, which the window loads in that page or sends out.
         readonly onNewWindow: (listener: (key: string, url: string) => void) => () => void
+      }
+      // Mini-app windows the desktop app opens beside the window, each with no access to ivin.
+      readonly miniAppWindows: {
+        // Brings the window with this key forward, or opens one.
+        readonly open: (window: DesktopMiniAppWindow) => void
+        readonly show: (key: string, content: DesktopMiniAppWindowContent) => void
+        readonly close: (key: string) => void
+        readonly list: () => Promise<ReadonlyArray<DesktopMiniAppWindow>>
+        // The open windows, after each one opens or closes.
+        readonly onChange: (
+          listener: (windows: ReadonlyArray<DesktopMiniAppWindow>) => void,
+        ) => () => void
       }
     }
   }
