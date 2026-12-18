@@ -461,6 +461,36 @@ const demoThoughtRowsTurn: readonly HarnessOutput[] = [
   { type: "status", status: "idle", raw: null },
 ]
 
+// Ended thoughts that head their step, as OpenCode sends them, beside a sentence's step.
+const demoThoughtHeadingsTurn: readonly HarnessOutput[] = [
+  { type: "status", status: "running", raw: null },
+  {
+    type: "thinking",
+    headsStep: true,
+    text: "**Finding the order list**\n\nThe crash comes from the list, so I look for where it reads its page.",
+    raw: null,
+  },
+  ...call("demo-headings-grep", "Grep", { pattern: "OrderList" }, "src/orders/list.tsx"),
+  { type: "assistant_text", text: "I'll read the list before changing it.", raw: null },
+  ...call(
+    "demo-headings-read",
+    "Read",
+    { file_path: "src/orders/list.tsx" },
+    "export function OrderList() {}",
+  ),
+  {
+    type: "thinking",
+    headsStep: true,
+    text: "**Planning the fix**\n\nA default empty array fixes the crash.",
+    raw: null,
+  },
+  ...call("demo-headings-edit", "Edit", { file_path: "src/orders/list.tsx" }, "ok"),
+  { type: "assistant_text", text: "The list now starts from an empty array.", raw: null },
+  { type: "context", tokens: demoContextTokens, raw: null },
+  { type: "usage", ...demoUsage, raw: null },
+  { type: "status", status: "idle", raw: null },
+]
+
 export const demoShotScript: readonly (readonly ScriptedElement[])[] = [
   demoTurn,
   demoWorkTurn,
@@ -471,6 +501,7 @@ export const demoShotScript: readonly (readonly ScriptedElement[])[] = [
   demoSubagentTurn,
   demoThinkingTurn,
   demoThoughtRowsTurn,
+  demoThoughtHeadingsTurn,
 ]
 
 // The shot scenarios start each turn in a fresh session, by the message that asks for it.
@@ -484,6 +515,7 @@ const demoShotTurns: ReadonlyArray<readonly [RegExp, readonly ScriptedElement[]]
   [/^Review the branch/, demoSubagentTurn],
   [/^Think about the empty order list/, demoThinkingTurn],
   [/^Think between the calls/, demoThoughtRowsTurn],
+  [/^Think with titles/, demoThoughtHeadingsTurn],
 ]
 
 export const demoShotTurnFor = (text: string): number | undefined => {

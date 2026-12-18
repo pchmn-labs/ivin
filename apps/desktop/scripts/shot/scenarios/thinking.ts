@@ -22,6 +22,12 @@ const run = async (shot: Shot) => {
   await window.getByTestId("thinking").last().click()
   await window.getByText("A default empty array fixes the crash", { exact: false }).last().waitFor()
   await shoot("rows")
+  await newSession(window)
+  await sendMessage(window, "Think with titles")
+  await window.locator('[data-testid="turn-line"][aria-expanded="false"]').last().waitFor()
+  await window.getByTestId("turn-line").last().click()
+  await window.getByText("Planning the fix").waitFor()
+  await shoot("headings")
 }
 
 export const thinking: Scenario = { name: "thinking", run }
