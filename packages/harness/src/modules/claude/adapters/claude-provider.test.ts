@@ -318,6 +318,46 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (t
   )
 }, 10_000)
 
+test("with thinking text off, the thinking Claude Code still sends is dropped", async () => {
+  const fixture = join(import.meta.dirname, "../rules/fixtures/thinking.jsonl")
+  await withFakeClaude(
+    `const lines = require("node:fs").readFileSync(${JSON.stringify(fixture)}, "utf8").trim().split("\\n")
+require("node:readline").createInterface({ input: process.stdin }).on("line", (text) => {
+  if (JSON.parse(text).type === "user") for (const line of lines) console.log(line)
+})`,
+    async (dir) => {
+      const run = (thinkingText: boolean) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            const harness = yield* (yield* HarnessProvider).start({
+              sessionId: "s1",
+              cwd: dir,
+              options: { model: "haiku", effort: "low", permissionMode: "manual" },
+              extraDirectories: [],
+              providerSessionId: null,
+              thinkingText,
+            })
+            yield* harness.send({ id: "a", text: "hi", images: [] })
+            return yield* Stream.runCollect(
+              Stream.takeUntil(harness.events, (o) => o.type === "status" && o.status === "idle"),
+            ).pipe(Effect.timeout("3 seconds"))
+          }).pipe(Effect.provide(layerClaude), Effect.scoped),
+        )
+      const thinks = (outputs: ReadonlyArray<HarnessOutput>) =>
+        outputs.filter(
+          (o) => o.type === "thinking" || (o.type === "delta" && o.kind === "thinking"),
+        ).length
+
+      const on = await run(true)
+      const off = await run(false)
+
+      expect(thinks(on)).toBeGreaterThan(0)
+      expect(thinks(off)).toBe(0)
+      expect(off.some((o) => o.type === "assistant_text")).toBe(true)
+    },
+  )
+}, 10_000)
+
 test("withdraw asks claude to cancel the queued message and reports whether it did", async () => {
   await withFakeClaude(
     `require("node:readline").createInterface({ input: process.stdin }).on("line", (text) => {

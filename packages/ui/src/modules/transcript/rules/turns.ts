@@ -213,9 +213,22 @@ const titleOf = (text: string) => {
   return title === "" ? null : { title, length: match![0].length }
 }
 
-// Without a title, the text's start; the heading cuts it to one line.
+// Two letters or digits before the stop, so "e.g." and "Hmm..." do not end the sentence.
+const SENTENCE = /^.*?(?:[\p{L}\p{N}]{2}[.!?…](?=\s|$)|[。！？])/u
+
+const firstSentence = (text: string) => {
+  const firstLine = (
+    text
+      .replace(/^#+\s*|\*\*|`/gm, "")
+      .split("\n")
+      .find((line) => line.trim() !== "") ?? ""
+  ).replace(/^\s*(?:\d+[.)]|[-*+])\s+/, "")
+  return (firstLine.match(SENTENCE)?.[0] ?? firstLine).replace(/\s+/g, " ").trim()
+}
+
+// Without a title, the first sentence; the heading cuts it to one line.
 export const thinkingTitle = (text: string) =>
-  titleOf(text)?.title ?? (withoutMarks(text) || "Thought")
+  titleOf(text)?.title ?? (firstSentence(text) || "Thought")
 
 // The text under the title a step's heading already shows.
 export const thinkingBody = (text: string) => {

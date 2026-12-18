@@ -256,18 +256,27 @@ test("thinking with text heads its own step, and thinking without text is left o
   expect(turnWork("w", [thinking("e", ""), usage("x")], []).steps).toEqual([])
 })
 
-test("a thought's heading is the title its text opens on, or else its text's start", () => {
+test("a thought's heading is the title its text opens on, or else its first sentence", () => {
   expect(thinkingTitle("\n**Reading the `turns` rules**\n\nThen more\n\n**Next**")).toBe(
     "Reading the turns rules",
   )
   expect(thinkingTitle("## Plan\n## Steps")).toBe("Plan")
   expect(thinkingTitle("**Title**\r\n\r\nbody")).toBe("Title")
   expect(thinkingTitle("**Streaming title")).toBe("Streaming title")
-  expect(thinkingTitle("I read **the** `turns`\nrules first")).toBe("I read the turns rules first")
+  expect(thinkingTitle("I read **the** `turns`\nrules first")).toBe("I read the turns")
   expect(thinkingTitle("**Bold** opening, then the sentence")).toBe(
     "Bold opening, then the sentence",
   )
-  expect(thinkingTitle("#795 needs a fix\nThen the ADR")).toBe("795 needs a fix Then the ADR")
+  expect(thinkingTitle("I'm checking 17 × 23. It gives 391, so it's composite.")).toBe(
+    "I'm checking 17 × 23.",
+  )
+  expect(thinkingTitle("The test waits 6.5s for the toast")).toBe(
+    "The test waits 6.5s for the toast",
+  )
+  expect(thinkingTitle("1. Read the file\n2. Fix it")).toBe("Read the file")
+  expect(thinkingTitle("I'll use e.g. the API. More")).toBe("I'll use e.g. the API.")
+  expect(thinkingTitle("Hmm... let me think. Then")).toBe("Hmm... let me think.")
+  expect(thinkingTitle("这是第一句。第二句。")).toBe("这是第一句。")
   expect(thinkingTitle("** **\n\nbody")).toBe("body")
   expect(thinkingTitle("**")).toBe("Thought")
 })

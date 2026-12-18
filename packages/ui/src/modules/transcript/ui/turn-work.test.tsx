@@ -362,17 +362,17 @@ test("a thought heads its step: its title shimmers while it streams, and its tex
   await vi.waitFor(() => expect(body()).not.toBeNull())
 })
 
-test("a thought without a title heads its step with its text's start, and unfolds the whole text", async () => {
+test("a thought without a title heads its step with its first sentence, and unfolds the whole text", async () => {
   const { user, call, thinking, text } = items()
   await mount([
     user("u1"),
-    thinking("k1", "Looking for the **rules**\nSecond line"),
+    thinking("k1", "Looking for the **rules**. Then the turns\nSecond line"),
     call("c1"),
     text("a1", "Done"),
   ])
   await turnLine().click()
   const heading = page.getByTestId("thought-heading")
-  await expect.element(heading).toHaveTextContent("Looking for the rules Second line")
+  await vi.waitFor(() => expect(heading.element().textContent).toBe("Looking for the rules."))
   expect(page.getByTestId("turn-step").all()).toHaveLength(1)
 
   await heading.click()

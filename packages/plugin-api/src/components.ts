@@ -197,7 +197,7 @@ export interface TextProps {
   readonly italic?: boolean
   readonly preWrap?: boolean
   readonly truncate?: boolean
-  readonly lines?: 2 | 3
+  readonly lines?: 1 | 2 | 3
   // Set while the call or work the text names is running.
   readonly shimmer?: boolean
   // Read by screen readers only, for what the screen already shows another way, such as by an icon.
