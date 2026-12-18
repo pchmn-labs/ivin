@@ -1,5 +1,5 @@
 import type { SettingListProps, SettingRowProps } from "@ivin/plugin-api/ui"
-import { LoadingRows } from "../../../core/components/loading-rows/loading-rows.tsx"
+import { LoadingRows } from "@ivin/kit"
 import { Text } from "../../../core/components/text/text.tsx"
 import "./settings-page.css"
 

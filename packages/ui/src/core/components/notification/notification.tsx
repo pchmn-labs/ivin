@@ -1,9 +1,9 @@
 import { Toast } from "@base-ui/react/toast"
 import type { NotificationKind, NotifyOptions } from "@ivin/plugin-api/ui"
 import { createContext, type ReactNode, useContext } from "react"
-import { Icon, type IconName } from "../icon/icon.tsx"
+import { Icon, type IconName } from "@ivin/kit"
 import { MOST_SHOWN, notificationManager, SHOWN_FOR } from "./notification-manager.ts"
-import "../button/button.css"
+import "@ivin/kit/button/button.css"
 import "./notification.css"
 
 export type { NotificationKind, NotifyOptions }

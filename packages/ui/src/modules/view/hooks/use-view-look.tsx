@@ -1,7 +1,6 @@
 import { useAtomValue } from "@effect/atom-react"
 import type { SubView } from "@ivin/contracts/tab"
-import type { IconName } from "../../../core/components/icon/icon.tsx"
-import { Icon } from "../../../core/components/icon/icon.tsx"
+import { type IconName, Icon } from "@ivin/kit"
 import { fileName } from "../../file/rules/file-name.ts"
 import { fileIconsAtom } from "../../plugin/atoms/contributions.ts"
 import { fileIconOf } from "../../plugin/rules/file-icon.ts"

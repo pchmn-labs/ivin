@@ -1,7 +1,6 @@
 import { Combobox } from "@base-ui/react/combobox"
 import { useState } from "react"
-import { Icon } from "../icon/icon.tsx"
-import type { OpenedBy } from "../lazy-popup/lazy-popup.tsx"
+import { Icon, type OpenedBy } from "@ivin/kit"
 import {
   ComposerMenuNote,
   type ComposerMenuGroup,

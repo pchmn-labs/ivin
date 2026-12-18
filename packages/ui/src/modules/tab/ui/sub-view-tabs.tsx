@@ -4,9 +4,8 @@ import { useState } from "react"
 import type { ReorderItem } from "@ivin/plugin-api/ui"
 import { useDragReorder } from "../../../core/components/drag-reorder/drag-reorder.ts"
 import { HarnessMark, type MarkName } from "../../../core/components/harness-mark/harness-mark.tsx"
-import { ContextMenu } from "../../../core/components/menu/menu.tsx"
+import { ContextMenu, TextField } from "@ivin/kit"
 import { Tab, TabList } from "../../../core/components/tab/tab.tsx"
-import { TextField } from "../../../core/components/text-field/text-field.tsx"
 import {
   openWithDefaultApp,
   desktopPlatform,

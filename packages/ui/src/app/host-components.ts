@@ -2,15 +2,28 @@ import type { HostComponents } from "@ivin/plugin-api/ui"
 import { ActionSheet } from "../core/components/action-sheet/action-sheet.tsx"
 import { KeyHints } from "../core/components/key-hints/key-hints.tsx"
 import { Block } from "../core/components/block/block.tsx"
-import { Button, IconButton } from "../core/components/button/button.tsx"
+import {
+  Button,
+  IconButton,
+  CodeBlock,
+  Dialog,
+  EmptyMessage,
+  ErrorMessage,
+  Icon,
+  Menu,
+  Tooltip,
+  Chips,
+  SearchField,
+  LabeledSwitch,
+  ListRow,
+  Pill,
+  StatusDot,
+  Select,
+  ListSection,
+  RelativeTime,
+} from "@ivin/kit"
 import { ChangeList } from "../core/components/change-list/change-list.tsx"
-import { CodeBlock } from "../core/components/code-block/code-block.tsx"
-import { Dialog } from "../core/components/dialog/dialog.tsx"
-import { EmptyMessage } from "../core/components/empty-message/empty-message.tsx"
-import { ErrorMessage } from "../core/components/error-message/error-message.tsx"
 import { Disclosure } from "../core/components/disclosure/disclosure.tsx"
-import { Icon } from "../core/components/icon/icon.tsx"
-import { Menu } from "../core/components/menu/menu.tsx"
 import { OptionList } from "../core/components/option-list/option-list.tsx"
 import { ChoiceList } from "../core/components/choice-list/choice-list.tsx"
 import { Steps } from "../core/components/steps/steps.tsx"
@@ -19,21 +32,12 @@ import { MeterCard } from "../core/components/meter-card/meter-card.tsx"
 import { StatusMark } from "../core/components/status-mark/status-mark.tsx"
 import { SetupCheck } from "../core/components/setup-check/setup-check.tsx"
 import { Text } from "../core/components/text/text.tsx"
-import { Tooltip } from "../core/components/tooltip/tooltip.tsx"
 import { Tree } from "../core/components/tree/tree.tsx"
 import { QuickPick } from "../core/components/quick-pick/quick-pick.tsx"
-import { Chips } from "../core/components/chips/chips.tsx"
-import { SearchField } from "../core/components/search-field/search-field.tsx"
-import { LabeledSwitch } from "../core/components/switch/labeled-switch.tsx"
-import { ListRow } from "../core/components/list-row/list-row.tsx"
-import { Pill } from "../core/components/pill/pill.tsx"
 import { Card, CardGrid } from "../core/components/card/card.tsx"
 import { LetterTile } from "../core/components/letter-tile/letter-tile.tsx"
 import { PageBody } from "../core/components/page-body/page-body.tsx"
-import { StatusDot } from "../core/components/status-dot/status-dot.tsx"
-import { Select } from "../core/components/select/select.tsx"
 import { StatusTile } from "../core/components/status-tile/status-tile.tsx"
-import { ListSection } from "../core/components/list-section/list-section.tsx"
 import { CommittedBase } from "../modules/file/ui/committed-base.tsx"
 import { FilePath } from "../modules/file/ui/file-path.tsx"
 import { ChangeChip } from "../core/components/file-changes/change-chip.tsx"
@@ -46,7 +50,6 @@ import { ReferenceChip } from "../core/components/reference-chip/reference-chip.
 import { ReferenceLine } from "../core/components/reference-chip/reference-line.tsx"
 import { ReferenceSummary } from "../core/components/reference-chip/reference-summary.tsx"
 import { PluginProjectMark } from "../modules/project/ui/plugin-project-mark.tsx"
-import { RelativeTime } from "../modules/session/ui/relative-time.tsx"
 import { PluginHarnessMark } from "../modules/session/ui/plugin-harness-mark.tsx"
 import { SessionMark } from "../modules/session/ui/session-mark.tsx"
 import { ComposerFrame } from "../modules/session/ui/composer-frame.tsx"

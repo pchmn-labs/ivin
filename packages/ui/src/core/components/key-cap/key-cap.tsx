@@ -1,4 +1,4 @@
-import { Icon } from "../icon/icon.tsx"
+import { Icon } from "@ivin/kit"
 import "./key-cap.css"
 
 // A key the user can change with a click and remove with its ×; with no `onChange`, only removed.

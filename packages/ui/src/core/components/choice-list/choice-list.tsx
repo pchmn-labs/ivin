@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import type { ChoiceListProps } from "@ivin/plugin-api/ui"
-import { Icon } from "../icon/icon.tsx"
-import { TextField } from "../text-field/text-field.tsx"
+import { Icon, TextField } from "@ivin/kit"
 import "./choice-list.css"
 
 export type { ChoiceListProps }

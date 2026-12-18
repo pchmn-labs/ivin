@@ -19,3 +19,4 @@ What the design adds to the [glossary](../../GLOSSARY.md)'s terms in the `mini-a
 - The window computes the theme's tokens and sends them with `miniApp.setTheme`; the server keeps the last theme for the channels that open later. `notify` and `composer.propose` fail while no window follows `miniApp.windowRequests`.
 - A mini-app's window of its own is held from the main window, like a page: the desktop app keeps the list of open windows, and the main window holds the run of each one, so a reload of the main window holds them again. Until the run answers, the desktop app shows a page of its own in the window, with the state the main window sends it.
 - The desktop app keeps each mini-app window's last bounds in `~/.ivin/mini-app-windows.json`, by the mini-app's id, and opens it again on a screen that is still there.
+- `ivin app create` copies `@ivin/app` into the mini-app, and `@ivin/kit` unless `--bare`; the copies do not follow later changes to ivin.

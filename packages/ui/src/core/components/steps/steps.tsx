@@ -1,6 +1,6 @@
 import { Fragment } from "react"
 import type { StepsProps } from "@ivin/plugin-api/ui"
-import { Icon } from "../icon/icon.tsx"
+import { Icon } from "@ivin/kit"
 import "./steps.css"
 
 export type { StepsProps }

@@ -35,6 +35,7 @@
     "@headless-tree/core": "^1.8.0",
     "@headless-tree/react": "^1.8.0",
     "@ivin/contracts": "workspace:*",
+    "@ivin/kit": "workspace:*",
     "@ivin/plugin-api": "workspace:*",
     "@ivin/state": "workspace:*",
     "@lezer/highlight": "^1.2.5",

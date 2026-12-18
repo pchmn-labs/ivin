@@ -1,5 +1,5 @@
 import { lazy, type ReactElement, type ReactNode } from "react"
-import { LazyPopup } from "../lazy-popup/lazy-popup.tsx"
+import { LazyPopup } from "@ivin/kit"
 
 export interface ColumnMenuItem {
   readonly value: string

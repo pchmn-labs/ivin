@@ -1,7 +1,5 @@
 import type { SettingsFileProblem as Problem } from "@ivin/contracts/setting"
-import { Button } from "../../../core/components/button/button.tsx"
-import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
-import { Icon } from "../../../core/components/icon/icon.tsx"
+import { Button, ErrorMessage, Icon } from "@ivin/kit"
 import { Text } from "../../../core/components/text/text.tsx"
 import { useOpenSettingsFile } from "../hooks/use-open-settings-file.ts"
 import { settingsProblemMessage } from "../rules/setting-message.ts"

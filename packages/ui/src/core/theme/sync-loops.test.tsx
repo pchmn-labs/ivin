@@ -2,7 +2,7 @@
 import { expect, test } from "vitest"
 import { render } from "vitest-browser-react"
 import { SessionMark } from "../../modules/session/ui/session-mark.tsx"
-import { Icon } from "../components/icon/icon.tsx"
+import { Icon } from "@ivin/kit"
 import { syncLoops } from "./sync-loops.ts"
 
 const spinStarts = () =>

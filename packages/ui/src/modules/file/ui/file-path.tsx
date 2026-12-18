@@ -1,6 +1,6 @@
 import type { FilePathProps } from "@ivin/plugin-api/ui"
 import type { MouseEvent } from "react"
-import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
+import { ErrorMessage } from "@ivin/kit"
 import { useOpenFileLink } from "../hooks/use-open-file-link.ts"
 import "./file-path.css"
 

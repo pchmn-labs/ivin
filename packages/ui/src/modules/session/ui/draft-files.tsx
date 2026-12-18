@@ -1,5 +1,5 @@
 import { type AttachedFile, attachedFileName } from "@ivin/contracts/attached-file"
-import { Icon } from "../../../core/components/icon/icon.tsx"
+import { Icon } from "@ivin/kit"
 import { AttachedFileChip } from "../../transcript/ui/attached-file.tsx"
 import "./draft-images.css"
 

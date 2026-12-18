@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from "node:child_process"
-import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -28,14 +28,13 @@ const freePort = () =>
     })
   })
 
-test("a mini-app made from the template installs, builds and serves its page and its API", async () => {
-  const ivinHome = homeFolder()
-  const folder = createMiniApp("demo", true, process.cwd(), { IVIN_HOME: ivinHome })
+const install = (folder: string) =>
   execFileSync("pnpm", ["install", "--frozen-lockfile", "--prefer-offline"], {
     cwd: folder,
     stdio: "ignore",
   })
 
+const serving = async <T>(folder: string, use: (url: string) => Promise<T>) => {
   const port = await freePort()
   const child = spawn(process.execPath, ["scripts/start.mjs"], {
     cwd: folder,
@@ -49,23 +48,64 @@ test("a mini-app made from the template installs, builds and serves its page and
       })
       child.once("exit", () => reject(new Error("start.mjs exited before it listened")))
     })
+    return await use(`http://127.0.0.1:${port}`)
+  } finally {
+    child.kill()
+  }
+}
 
-    const hello = await fetch(`http://127.0.0.1:${port}/api/hello`)
+const repo = join(import.meta.dirname, "../../..")
+
+test("a mini-app made from the template installs, type-checks, builds and serves its page and its API", async () => {
+  const folder = createMiniApp("demo", { user: true, bare: false }, process.cwd(), {
+    IVIN_HOME: homeFolder(),
+  })
+  install(folder)
+  execFileSync("pnpm", ["typecheck"], { cwd: folder, stdio: "pipe" })
+
+  await serving(folder, async (url) => {
+    const hello = await fetch(`${url}/api/hello`)
     expect(hello.status).toBe(200)
     expect(await hello.json()).toEqual({ message: "Hello from the backend of demo." })
-    expect((await fetch(`http://127.0.0.1:${port}/`)).status).toBe(200)
-    expect(readFileSync(join(folder, "lib/ivin-app/index.ts"), "utf8")).toBe(
-      readFileSync(join(import.meta.dirname, "../../../packages/app/src/index.ts"), "utf8"),
-    )
-    const send = await fetch(`http://127.0.0.1:${port}/api/send-to-agent`, {
+    expect((await fetch(`${url}/`)).status).toBe(200)
+    const send = await fetch(`${url}/api/send-to-agent`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ text: "hi" }),
     })
     expect(send.status).toBe(503)
-  } finally {
-    child.kill()
-  }
+  })
+  expect(readFileSync(join(folder, "lib/ivin-app/index.ts"), "utf8")).toBe(
+    readFileSync(join(repo, "packages/app/src/index.ts"), "utf8"),
+  )
+  expect(readFileSync(join(folder, "lib/ivin-kit/index.ts"), "utf8")).toBe(
+    readFileSync(join(repo, "packages/kit/src/index.ts"), "utf8"),
+  )
+  expect(existsSync(join(folder, "lib/ivin-kit/menu/menu.test.tsx"))).toBe(false)
+})
+
+test("a bare mini-app has neither the kit nor ivin's stylesheet, and still runs with @ivin/app", async () => {
+  const folder = createMiniApp("demo", { user: true, bare: true }, process.cwd(), {
+    IVIN_HOME: homeFolder(),
+  })
+  install(folder)
+
+  await serving(folder, async (url) => {
+    expect((await fetch(`${url}/`)).status).toBe(200)
+    expect(
+      (
+        await fetch(`${url}/api/send-to-agent`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ text: "hi" }),
+        })
+      ).status,
+    ).toBe(503)
+  })
+  expect(existsSync(join(folder, "lib/ivin-kit"))).toBe(false)
+  expect(readFileSync(join(folder, "package.json"), "utf8")).not.toContain("@ivin/kit")
+  expect(readFileSync(join(folder, "src/styles.css"), "utf8")).not.toContain("--iv-")
+  expect(existsSync(join(folder, "lib/ivin-app/index.ts"))).toBe(true)
 })
 
 test("a mini-app name must be a folder-safe slug", () => {
@@ -77,8 +117,9 @@ test("a mini-app name must be a folder-safe slug", () => {
 
 test("creating a mini-app over an existing folder fails and keeps the folder", () => {
   const ivinHome = homeFolder()
-  createMiniApp("demo", true, process.cwd(), { IVIN_HOME: ivinHome })
-  expect(() => createMiniApp("demo", true, process.cwd(), { IVIN_HOME: ivinHome })).toThrow(
+  const options = { user: true, bare: false }
+  createMiniApp("demo", options, process.cwd(), { IVIN_HOME: ivinHome })
+  expect(() => createMiniApp("demo", options, process.cwd(), { IVIN_HOME: ivinHome })).toThrow(
     "already exists",
   )
 })

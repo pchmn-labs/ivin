@@ -1,4 +1,4 @@
-import { ErrorMessage, type ErrorMessageProps } from "../error-message/error-message.tsx"
+import { ErrorMessage, type ErrorMessageProps } from "@ivin/kit"
 import "./failure-state.css"
 
 export function FailureHeader(props: ErrorMessageProps) {

@@ -20,10 +20,8 @@ import {
 import { useCommandKeys, type CommandKey } from "../../../modules/keybinding/hooks/use-key-hint.ts"
 import { fileIconsAtom } from "../../../modules/plugin/atoms/contributions.ts"
 import { fileIconOf } from "../../../modules/plugin/rules/file-icon.ts"
-import { IconButton } from "../button/button.tsx"
-import { Icon } from "../icon/icon.tsx"
+import { IconButton, Icon, Tooltip } from "@ivin/kit"
 import { KeyHints } from "../key-hints/key-hints.tsx"
-import { Tooltip } from "../tooltip/tooltip.tsx"
 import "./change-list.css"
 
 export type { ChangeGroup, ChangeListItem, ChangeListProps, ChangeListRow }

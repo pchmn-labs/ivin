@@ -5,9 +5,8 @@ import {
   ComposerMenu,
   type ComposerMenuGroup,
 } from "../../../core/components/composer-menu/composer-menu.tsx"
-import { Icon } from "../../../core/components/icon/icon.tsx"
+import { Icon, ErrorMessage } from "@ivin/kit"
 import { newWorktreeBaseOf, worktreesOf } from "../../worktree/atoms/list-worktrees.ts"
-import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
 import { listWorktreesFailure } from "../rules/failure-message.ts"
 import { sessionsOf } from "../atoms/list-sessions.ts"
 import { workingFolderChoiceOf } from "../atoms/working-folder-choice.ts"

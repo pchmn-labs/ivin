@@ -1,6 +1,6 @@
 import type { StatusTileProps } from "@ivin/plugin-api/ui"
-import { Icon } from "../icon/icon.tsx"
-import "../../theme/tones.css"
+import { Icon } from "@ivin/kit"
+import "@ivin/kit/theme/tones.css"
 import "./status-tile.css"
 
 export type { StatusTileProps }

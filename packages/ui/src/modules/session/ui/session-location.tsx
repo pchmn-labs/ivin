@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { Icon } from "../../../core/components/icon/icon.tsx"
+import { Icon } from "@ivin/kit"
 import type { SessionLocationLabel } from "@ivin/plugin-api/ui"
 import "./session-location.css"
 

@@ -1,7 +1,6 @@
 import { useAtomValue } from "@effect/atom-react"
 import { useEffect, useId, useState } from "react"
-import { Icon } from "../../../core/components/icon/icon.tsx"
-import { Tooltip } from "../../../core/components/tooltip/tooltip.tsx"
+import { Icon, Tooltip } from "@ivin/kit"
 import type { SessionMarkProps } from "@ivin/plugin-api/ui"
 import { HarnessMark } from "../../../core/components/harness-mark/harness-mark.tsx"
 import { HARNESSES } from "../rules/harnesses.ts"

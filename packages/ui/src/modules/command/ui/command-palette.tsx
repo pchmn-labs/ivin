@@ -4,11 +4,8 @@ import type { Session } from "@ivin/contracts/session"
 import { Exit } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useContext, useEffect, useMemo, useRef, useState } from "react"
-import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
-import { IconButton } from "../../../core/components/button/button.tsx"
-import { Icon } from "../../../core/components/icon/icon.tsx"
+import { ErrorMessage, IconButton, Icon, Pill, RelativeTime } from "@ivin/kit"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
-import { Pill } from "../../../core/components/pill/pill.tsx"
 import {
   QuickPick,
   type CoreQuickPickItem,
@@ -22,7 +19,6 @@ import { reportPluginFailureAtom } from "../../plugin/atoms/report-plugin-failur
 import { openSessionListsAtom, type OpenSessionList } from "../../session/atoms/open-sessions.ts"
 import { sessionsOf } from "../../session/atoms/list-sessions.ts"
 import { sessionHistoryAtom } from "../../session/atoms/session-history.ts"
-import { RelativeTime } from "../../session/ui/relative-time.tsx"
 import { SessionMark } from "../../session/ui/session-mark.tsx"
 import { selectedSessionIdAtom } from "../../tab/atoms/selected-session-id.ts"
 import { openTabAtom } from "../../tab/atoms/open-tab.ts"

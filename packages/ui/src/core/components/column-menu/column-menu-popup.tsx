@@ -1,8 +1,7 @@
 import { Popover } from "@base-ui/react/popover"
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react"
-import { Icon } from "../icon/icon.tsx"
+import { Icon, SearchField } from "@ivin/kit"
 import { KeyHints } from "../key-hints/key-hints.tsx"
-import { SearchField } from "../search-field/search-field.tsx"
 import type { ColumnMenuColumn, ColumnMenuProps } from "./column-menu.tsx"
 import "./column-menu.css"
 

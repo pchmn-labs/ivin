@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { IconButton } from "../../../core/components/button/button.tsx"
-import { Icon } from "../../../core/components/icon/icon.tsx"
-import { TextField } from "../../../core/components/text-field/text-field.tsx"
+import { IconButton, Icon, TextField } from "@ivin/kit"
 import { addressOf, addressParts } from "../rules/web-address.ts"
 import "./web-page-bar.css"
 

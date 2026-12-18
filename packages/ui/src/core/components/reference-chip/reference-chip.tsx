@@ -1,8 +1,8 @@
 import { PreviewCard } from "@base-ui/react/preview-card"
 import type { ReferenceChipProps } from "@ivin/plugin-api/ui"
-import { Icon } from "../icon/icon.tsx"
+import { Icon } from "@ivin/kit"
 import { ReferenceCardPopup } from "./reference-card-popup.tsx"
-import "../../theme/tones.css"
+import "@ivin/kit/theme/tones.css"
 import "./reference-chip.css"
 
 export function ReferenceChip({ icon, tone, label, href, card }: ReferenceChipProps) {

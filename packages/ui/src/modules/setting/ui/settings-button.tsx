@@ -1,6 +1,6 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react"
 import { useContext } from "react"
-import { IconButton } from "../../../core/components/button/button.tsx"
+import { IconButton } from "@ivin/kit"
 import { runCommand } from "../../command/atoms/run-command.ts"
 import { useKeyHint } from "../../keybinding/hooks/use-key-hint.ts"
 import { connectionAtom } from "../../server/atoms/connection.ts"

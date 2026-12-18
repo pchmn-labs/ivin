@@ -191,13 +191,41 @@ const allowed: [string, string, string][] = [
     `import { testUiHost } from "@ivin/ui/plugin-testing"\nexport const a = testUiHost\n`,
   ],
   ["plugins/demo/src/index.ts", "its own files", `import { a } from "./util.ts"\nexport { a }\n`],
+  [
+    "packages/kit/src/menu/a.tsx",
+    "Base UI",
+    `import { Menu } from "@base-ui/react/menu"\nexport const a = Menu\n`,
+  ],
+  [
+    "packages/kit/src/menu/a.test.tsx",
+    "its test runner",
+    `import { test } from "vitest"\nexport const a = test\n`,
+  ],
+]
+
+const kitForbidden: [string, string, string][] = [
+  [
+    "packages/kit/src/menu/a.tsx",
+    "the plugin api",
+    `import type { MenuProps } from "@ivin/plugin-api/ui"\nexport type A = MenuProps\n`,
+  ],
+  [
+    "packages/kit/src/menu/a.tsx",
+    "the window's code",
+    `import { a } from "../../../ui/src/shared/a.ts"\nexport { a }\n`,
+  ],
+  [
+    "packages/kit/src/menu/a.tsx",
+    "effect",
+    `import { Effect } from "effect"\nexport const a = Effect\n`,
+  ],
 ]
 
 const restrictedImports = (file: string, what: string): string[] =>
   lintOutput.get(fixturePath.get(`${file}|${what}`)!)!
 
 describe("restricted imports", () => {
-  beforeAll(() => lintAll([...forbidden, ...allowed]))
+  beforeAll(() => lintAll([...forbidden, ...allowed, ...kitForbidden]))
 
   test("a file under rules/ importing node:fs fails with a message citing ADR-0001", () => {
     const [message] = restrictedImports(forbidden[0]![0], forbidden[0]![1])
@@ -213,4 +241,13 @@ describe("restricted imports", () => {
   test.each(allowed)("%s may import %s", (file, what) => {
     expect(restrictedImports(file, what)).toEqual([])
   })
+
+  test.each(kitForbidden)(
+    "%s may not import %s, as a mini-app's copy has nothing else",
+    (file, what) => {
+      const messages = restrictedImports(file, what)
+      expect(messages).toHaveLength(1)
+      expect(messages[0]).toContain("@ivin/kit imports only")
+    },
+  )
 })

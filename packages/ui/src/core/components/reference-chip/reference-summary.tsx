@@ -1,8 +1,8 @@
 import type { ReferenceSummaryProps } from "@ivin/plugin-api/ui"
-import { RelativeTime } from "../../../modules/session/ui/relative-time.tsx"
+import { RelativeTime } from "@ivin/kit"
 import { ForgeLabel } from "../forge-label/forge-label.tsx"
 import { StatusTile } from "../status-tile/status-tile.tsx"
-import "../../theme/tones.css"
+import "@ivin/kit/theme/tones.css"
 import "./reference-summary.css"
 
 export type { ReferenceSummaryProps }

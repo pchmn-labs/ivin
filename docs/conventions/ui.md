@@ -13,9 +13,16 @@ packages/ui/src/
     ui/                 components
   core/
     components/<name>/  design system: <name>.tsx, <name>.css, its test
-    theme/              the --iv- tokens and base styles
+    theme/              what keeps the window's looping animations in phase
     server-client.ts    the RPC client service
+
+packages/kit/src/
+  <name>/               a primitive with no app state, which a mini-app also gets: <name>.tsx, <name>.css, its test
+  theme/                the --iv- tokens and base styles
+  types.ts              the primitives' props, matching the plugin API's
 ```
+
+A component goes in the kit when it needs no atom, hook or module of the window; it imports only React, Base UI, Phosphor and the kit's own files, because `ivin app create` copies the kit into a mini-app. The window imports it from `@ivin/kit`.
 
 - An atom reaches the server through the RPC client service in `core/`.
 - A mutation atom is named for the server use case it calls: `atoms/rename-session.ts` for `usecases/rename-session.ts`.
@@ -24,7 +31,7 @@ packages/ui/src/
 
 ## Styles
 
-A component's styles live in a `.css` file beside it, a screen's in `modules/<subject>/ui/` too. A colour value is defined only in `core/theme/tokens.css`, so a theme can change every colour ([ADR-0002](../adr/0002-design-system-on-base-ui-and-css-custom-properties.md)). `pnpm lint` checks what a style may use; an exception goes in the linter's config and `tools/lint-rules/ui-styles.test.ts`.
+A component's styles live in a `.css` file beside it, a screen's in `modules/<subject>/ui/` too. A colour value is defined only in the kit's `theme/tokens.css`, so a theme can change every colour ([ADR-0002](../adr/0002-design-system-on-base-ui-and-css-custom-properties.md)). `pnpm lint` checks what a style may use; an exception goes in the linter's config and `tools/lint-rules/ui-styles.test.ts`.
 
 ## Tests
 

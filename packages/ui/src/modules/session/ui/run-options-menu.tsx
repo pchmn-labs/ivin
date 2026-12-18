@@ -10,7 +10,7 @@ import {
   type ColumnMenuColumn,
 } from "../../../core/components/column-menu/column-menu.tsx"
 import { HarnessMark } from "../../../core/components/harness-mark/harness-mark.tsx"
-import { Icon } from "../../../core/components/icon/icon.tsx"
+import { Icon } from "@ivin/kit"
 import { useCommandHandler } from "../../command/hooks/use-command-handler.ts"
 import { runOptionsOf } from "../../server/atoms/list-harnesses.ts"
 import { contractSession } from "../rules/plugin-session.ts"

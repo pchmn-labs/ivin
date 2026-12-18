@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react"
-import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
+import { ErrorMessage } from "@ivin/kit"
 import { startSessionFailureAtom } from "../atoms/start-session-failure.ts"
 import { useStartSession } from "../hooks/use-start-session.ts"
 import "./start-session-error.css"

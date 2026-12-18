@@ -3,10 +3,8 @@ import { UserHarness } from "@ivin/contracts/harness"
 import type { SettingPath } from "@ivin/contracts/setting"
 import { Schema } from "effect"
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react"
-import { Button } from "../../../core/components/button/button.tsx"
-import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
+import { Button, ErrorMessage, Segmented } from "@ivin/kit"
 import { HarnessMark } from "../../../core/components/harness-mark/harness-mark.tsx"
-import { Segmented } from "../../../core/components/segmented/segmented.tsx"
 import {
   SetupCheck,
   SetupCheckReport,
