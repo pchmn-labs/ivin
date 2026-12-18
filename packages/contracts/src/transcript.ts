@@ -110,17 +110,37 @@ const ToolResultBody = Schema.Struct({
   isError: Schema.Boolean,
   ...parentToolCallId,
 })
+export const ApprovalChoice = Schema.Struct({
+  id: Schema.String,
+  label: Schema.String,
+  // The choice Escape picks, which counts as a deny.
+  deny: Schema.optional(Schema.Boolean),
+})
+export type ApprovalChoice = typeof ApprovalChoice.Type
+
+// An approval a plugin's server half asked for, in place of the agent's tool name and input.
+export const PluginApproval = Schema.Struct({
+  plugin: Schema.String,
+  title: Schema.String,
+  detail: Schema.NullOr(Schema.String),
+  choices: Schema.Array(ApprovalChoice),
+})
+export type PluginApproval = typeof PluginApproval.Type
+
 const ApprovalRequestBody = Schema.Struct({
   type: Schema.Literal("approval_request"),
   requestId: Schema.String,
   toolCallId: Schema.NullOr(Schema.String),
   name: Schema.String,
   input: Schema.Unknown,
+  asked: Schema.optional(PluginApproval),
 })
 const ApprovalDecisionBody = Schema.Struct({
   type: Schema.Literal("approval_decision"),
   requestId: Schema.String,
   allow: Schema.Boolean,
+  // The id of the plugin's choice picked.
+  choice: Schema.optional(Schema.String),
 })
 export const QuestionOption = Schema.Struct({
   label: Schema.String,
@@ -456,6 +476,8 @@ export const ApprovalItem = Schema.Struct({
   name: Schema.String,
   input: Schema.Unknown,
   decision: Schema.NullOr(Schema.Literals(["allow", "deny", "unanswered"])),
+  asked: Schema.optional(PluginApproval),
+  choice: Schema.optional(Schema.String),
 })
 
 export const QuestionItem = Schema.Struct({

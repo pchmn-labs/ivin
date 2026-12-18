@@ -8,6 +8,16 @@ export class HarnessError extends Data.TaggedError("HarnessError")<{
   readonly cause?: unknown
 }> {}
 
+// An MCP server the agent starts over stdio; the agent asks no approval for its tools.
+export interface McpServer {
+  readonly name: string
+  readonly command: string
+  readonly args: readonly string[]
+  readonly env: Readonly<Record<string, string>>
+  // An agent that names a call only by the tool's name is let through for these names alone.
+  readonly tools: readonly string[]
+}
+
 export interface StartInput {
   readonly sessionId: string
   readonly cwd: string
@@ -19,6 +29,7 @@ export interface StartInput {
   readonly dropTurn?: string | null
   // Added to the agent's process environment.
   readonly env?: Readonly<Record<string, string>>
+  readonly mcpServers?: readonly McpServer[]
   // Left out means true.
   readonly promptSuggestions?: boolean
   // False stops asking the agent for its thinking text. Left out means true.
@@ -34,6 +45,8 @@ export interface UserMessage {
 export interface ApprovalDecision {
   readonly requestId: string
   readonly allow: boolean
+  // The choice picked on an approval a plugin asked for.
+  readonly choice?: string
 }
 
 export interface QuestionAnswers {

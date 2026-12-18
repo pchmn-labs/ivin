@@ -17,7 +17,7 @@ const EXEC_TIMEOUT = 30_000
 
 export type CallServer = (method: string, args: Json) => Promise<Json>
 
-type CommandHandler = (args: Json) => Json | Promise<Json | void> | void
+type CommandHandler = Parameters<ServerContext["commands"]["register"]>[1]
 type PollFunction = () =>
   | void
   | { readonly every: number }
@@ -137,10 +137,24 @@ export const makePluginContext = (
         void announce("commands.register", {
           command,
           description: options.description ?? null,
+          ...(options.input === undefined ? {} : { input: options.input }),
         })
       },
       run: (id, args = null) =>
         callServer("commands.run", { command: commandId(pluginId, id), args }) as Promise<never>,
+    },
+    approvals: {
+      request: async (sessionId, { title, detail, choices }) => {
+        const answer = (await callServer("approvals.request", {
+          sessionId,
+          title,
+          detail: detail ?? null,
+          choices: choices.map(({ id, label, deny }) =>
+            deny === undefined ? { id, label } : { id, label, deny },
+          ),
+        })) as { choice?: string | null } | null
+        return answer?.choice ?? null
+      },
     },
     settings: {
       get: (key) => optional("settings.get", { key }) as Promise<never>,
@@ -265,7 +279,12 @@ export const makePluginContext = (
           const handler = commands.get(data["command"] as string)
           if (handler === undefined)
             throw new Error(`No command named ${data["command"] as string}.`)
-          return orNull(await handler(data["args"] ?? null))
+          const sessionId = data["sessionId"]
+          return orNull(
+            await handler(data["args"] ?? null, {
+              sessionId: typeof sessionId === "string" ? sessionId : null,
+            }),
+          )
         }
         case "beforeSpawn": {
           let env: Record<string, string> = {}

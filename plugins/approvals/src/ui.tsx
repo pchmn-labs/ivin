@@ -7,6 +7,7 @@ import {
   Stack,
   Text,
   defineUi,
+  approvalSubject,
   formatToolInput,
   useAnswerApproval,
   usePendingApproval,
@@ -20,7 +21,17 @@ const OPTIONS = [
 
 const firstLine = (text: string) => text.split("\n", 1)[0] ?? ""
 
-function UnansweredRecord({ input }: { input: string }) {
+const optionsOf = (item: ApprovalItem) =>
+  item.asked === undefined
+    ? OPTIONS
+    : item.asked.choices.map(({ id, label, deny }) =>
+        deny === true ? { id, label, hint: "Esc" } : { id, label },
+      )
+
+const denyOf = (item: ApprovalItem) =>
+  item.asked === undefined ? "deny" : item.asked.choices.find(({ deny }) => deny === true)?.id
+
+function UnansweredRecord({ input, mono }: { input: string; mono: boolean }) {
   return (
     <Stack direction="row" gap={2} align="start">
       <Text size="sm" tone="muted">
@@ -29,7 +40,7 @@ function UnansweredRecord({ input }: { input: string }) {
       <Stack gap={0}>
         <Text size="sm" tone="muted" truncate title={input} data-testid="approval-decision">
           Not answered:{" "}
-          <Text as="span" size="sm" mono>
+          <Text as="span" size="sm" mono={mono}>
             {firstLine(input)}
           </Text>
         </Text>
@@ -42,8 +53,10 @@ function UnansweredRecord({ input }: { input: string }) {
 }
 
 function ApprovalRecord({ item }: SlotProps["transcript.approval"]) {
-  const input = formatToolInput(item.name, item.input)
-  if (item.decision === "unanswered") return <UnansweredRecord input={input} />
+  const input = approvalSubject(item)
+  // A plugin's title is prose, not a command.
+  const mono = item.asked === undefined
+  if (item.decision === "unanswered") return <UnansweredRecord input={input} mono={mono} />
   // An allowed call shows as its tool row.
   if (item.decision !== "deny") return null
   return (
@@ -51,7 +64,7 @@ function ApprovalRecord({ item }: SlotProps["transcript.approval"]) {
       <Icon name="x" size={14} />
       <Text size="sm" tone="muted" truncate title={input} data-testid="approval-decision">
         Denied:{" "}
-        <Text as="span" size="sm" mono>
+        <Text as="span" size="sm" mono={mono}>
           {firstLine(input)}
         </Text>
       </Text>
@@ -69,7 +82,9 @@ function PendingSheet({
   isEmptyComposer: SlotProps["composer.above"]["isEmptyComposer"]
 }) {
   const answer = useAnswerApproval(sessionId)
-  const [choice, setChoice] = useState("allow")
+  const options = optionsOf(item)
+  const deny = denyOf(item)
+  const [choice, setChoice] = useState(options[0]?.id ?? "allow")
   const [sending, setSending] = useState(false)
   const [failure, setFailure] = useState<(ActionFailure & { id: string }) | null>(null)
 
@@ -77,7 +92,15 @@ function PendingSheet({
     if (sending) return
     setSending(true)
     setFailure(null)
-    void answer({ requestId: item.requestId, allow: id === "allow" }).then((failed) => {
+    const allow =
+      item.asked === undefined
+        ? id === "allow"
+        : item.asked.choices.find((choice) => choice.id === id)?.deny !== true
+    void answer({
+      requestId: item.requestId,
+      allow,
+      ...(item.asked === undefined ? {} : { choice: id }),
+    }).then((failed) => {
       if (failed === undefined) return
       setFailure({ id, ...failed })
       setSending(false)
@@ -88,8 +111,12 @@ function PendingSheet({
     <ActionSheet
       tone="attention"
       icon="exclamation"
-      title="Approval needed"
-      detail={formatToolInput(item.name, item.input)}
+      title={item.asked?.title ?? "Approval needed"}
+      {...(item.asked === undefined
+        ? { detail: formatToolInput(item.name, item.input) }
+        : item.asked.detail === null
+          ? {}
+          : { hint: item.asked.detail })}
       keys={[
         { key: "↑↓", label: "Choose" },
         { key: "↵", label: "Answer" },
@@ -98,11 +125,13 @@ function PendingSheet({
     >
       <OptionList
         label="Answer"
-        options={OPTIONS}
+        options={options}
         value={choice}
         onChange={setChoice}
         onSubmit={respond}
-        onEscape={() => respond("deny")}
+        onEscape={() => {
+          if (deny !== undefined) respond(deny)
+        }}
         submitOnClick
         disabled={sending}
         keyboardSource={isEmptyComposer}

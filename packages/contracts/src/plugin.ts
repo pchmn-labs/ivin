@@ -175,6 +175,8 @@ export const PluginCommand = Schema.Struct({
   plugin: Schema.String,
   // What the command takes and returns, as its plugin wrote it; null when it gave none.
   description: Schema.NullOr(Schema.String),
+  // The JSON schema of its arguments when the command is an agent tool; absent otherwise.
+  input: Schema.optional(Schema.Json),
 })
 export type PluginCommand = typeof PluginCommand.Type
 
@@ -236,7 +238,18 @@ export const PluginRpcs = RpcGroup.make(
   Rpc.make("plugin.commands", { success: Schema.Array(PluginCommand) }),
   // `ivin run`: any plugin's command, with its result.
   Rpc.make("plugin.run", {
-    payload: { command: Schema.String, args: Schema.Json },
+    // The session the command runs for, which an agent tool needs.
+    payload: {
+      command: Schema.String,
+      args: Schema.Json,
+      sessionId: Schema.optional(Schema.String),
+    },
+    success: Schema.Json,
+    error: Schema.Union([CommandNotFound, CommandFailed]),
+  }),
+  // `ivin mcp`: an agent tool called by the session's agent; no time limit, as it may wait on the user.
+  Rpc.make("plugin.callTool", {
+    payload: { command: Schema.String, args: Schema.Json, sessionId: Schema.String },
     success: Schema.Json,
     error: Schema.Union([CommandNotFound, CommandFailed]),
   }),

@@ -315,14 +315,18 @@ export const handlers = Rpcs.toLayer(
       "plugin.lock": ({ id }) => lockPlugin(id),
       "plugin.commands": () => Effect.flatMap(PluginBridge, (bridge) => bridge.listCommands),
       // A mini-app's command when no plugin registered one with that id.
-      "plugin.run": ({ command, args }) =>
-        Effect.flatMap(PluginBridge, (bridge) => bridge.runCommand(command, args)).pipe(
+      "plugin.run": ({ command, args, sessionId }) =>
+        Effect.flatMap(PluginBridge, (bridge) =>
+          bridge.runCommand(command, args, sessionId ?? null),
+        ).pipe(
           Effect.catchTag("CommandNotFound", (notFound) =>
             Effect.flatMap(MiniAppChannels, (channels) => channels.runCommand(command, args)).pipe(
               Effect.catchTag("CommandNotFound", () => Effect.fail(notFound)),
             ),
           ),
         ),
+      "plugin.callTool": ({ command, args, sessionId }) =>
+        Effect.flatMap(PluginBridge, (bridge) => bridge.callTool(command, args, sessionId)),
       "plugin.fetch": ({ id, request }) => fetchForUiHalf(id, request),
       "plugin.setWindowVisible": ({ visible }) =>
         Effect.flatMap(PluginBridge, (bridge) =>
@@ -369,8 +373,8 @@ export const handlers = Rpcs.toLayer(
         Effect.uninterruptible(sendMessage(sessionId, messageId, text, images, workingFolder)),
       "session.pickWorkingFolder": ({ sessionId, workingFolder }) =>
         pickWorkingFolder(sessionId, workingFolder),
-      "session.answerApproval": ({ sessionId, requestId, allow }) =>
-        answerApproval(sessionId, requestId, allow),
+      "session.answerApproval": ({ sessionId, requestId, allow, choice }) =>
+        answerApproval(sessionId, requestId, allow, choice),
       "session.answerQuestion": ({ sessionId, requestId, answers }) =>
         answerQuestion(sessionId, requestId, answers),
       "session.pickBranch": ({ sessionId, name, remote }) => pickBranch(sessionId, name, remote),

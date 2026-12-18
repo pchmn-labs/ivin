@@ -1,3 +1,5 @@
+import type { McpServer } from "../../../shared/harness-provider.ts"
+import { acpMcpServers } from "./trusted-tool.ts"
 import * as Schema from "effect/Schema"
 
 const present = Schema.optional(Schema.NullOr(Schema.Unknown))
@@ -69,9 +71,10 @@ export const sessionParams = (
   cwd: string,
   extraDirectories: readonly string[],
   capabilities: AgentCapabilities,
+  mcpServers: readonly McpServer[] = [],
 ) => ({
   cwd,
-  mcpServers: [],
+  mcpServers: acpMcpServers(mcpServers),
   ...(capabilities.additionalDirectories && extraDirectories.length > 0
     ? { additionalDirectories: [...extraDirectories] }
     : {}),

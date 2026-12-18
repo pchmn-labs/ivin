@@ -10,7 +10,7 @@ import {
   Stack,
   Text,
   defineUi,
-  formatToolInput,
+  approvalSubject,
   useAnswerApproval,
   useOpenTab,
   usePendingApproval,
@@ -73,7 +73,12 @@ function WaitingRow({ session, project }: { session: Session; project: string })
   const question = usePendingQuestion(session.id)?.questions[0]?.question
   const [sending, setSending] = useState(false)
   const [failure, setFailure] = useState<(ActionFailure & { allow: boolean }) | null>(null)
-  const command = pending === undefined ? undefined : formatToolInput(pending.name, pending.input)
+  const command = pending === undefined ? undefined : approvalSubject(pending)
+  // A plugin's title is prose, not a command.
+  const mono = pending?.asked === undefined
+  // A plugin may offer no choice on one side; the button for that side then has nothing to pick.
+  const canAllow = pending?.asked?.choices.some(({ deny }) => deny !== true) ?? true
+  const canDeny = pending?.asked?.choices.some(({ deny }) => deny === true) ?? true
 
   const respond = (allow: boolean) => {
     if (pending === undefined || sending) return
@@ -114,34 +119,38 @@ function WaitingRow({ session, project }: { session: Session; project: string })
               project={project}
               text={commandLine(command)}
               testId="working-command"
-              mono
+              mono={mono}
             />
           )
         }
         {...(command !== undefined && {
-          tooltip: { text: command, label: "Approval needed", mono: true },
+          tooltip: { text: command, label: "Approval needed", mono },
           below: (
             <Stack direction="column" gap={2} grow>
               <Stack direction="row" gap={1} align="center">
                 <Stack as="span" grow />
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={sending}
-                  aria-label={`Allow: ${session.title}`}
-                  onClick={() => respond(true)}
-                >
-                  Allow
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={sending}
-                  aria-label={`Deny: ${session.title}`}
-                  onClick={() => respond(false)}
-                >
-                  Deny
-                </Button>
+                {canAllow && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={sending}
+                    aria-label={`Allow: ${session.title}`}
+                    onClick={() => respond(true)}
+                  >
+                    Allow
+                  </Button>
+                )}
+                {canDeny && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={sending}
+                    aria-label={`Deny: ${session.title}`}
+                    onClick={() => respond(false)}
+                  >
+                    Deny
+                  </Button>
+                )}
               </Stack>
               {failure && (
                 <ErrorMessage

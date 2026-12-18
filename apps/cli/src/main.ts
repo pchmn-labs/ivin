@@ -18,6 +18,7 @@ import { appLogs } from "./app-logs.ts"
 import { appStart, appStop } from "./app-run.ts"
 import { doctor } from "./doctor.ts"
 import { link } from "./link.ts"
+import { mcp } from "./mcp.ts"
 import { pluginCheck } from "./plugin-check.ts"
 import { pluginCommands } from "./plugin-commands.ts"
 import { pluginDisable, pluginEnable } from "./plugin-set-enabled.ts"
@@ -38,6 +39,7 @@ const commands: readonly Command[] = [
   sessionAnnotate,
   sessionRename,
   link,
+  mcp,
   appCreate,
   appList,
   appStart,
@@ -61,6 +63,7 @@ interface Outcome {
   readonly text: string
   readonly json: Record<string, unknown>
   readonly toStderr?: boolean
+  readonly silent?: boolean
 }
 
 const failure = (code: number, reason: string, message: string, text = message): Outcome => ({
@@ -139,8 +142,10 @@ const runCommand = async (
   const invalid = command.check?.(input) ?? null
   if (invalid !== null) return usageError(invalid.message, commandHelp(command))
 
-  if (command.local === true)
-    return localOutcome(await Effect.runPromiseExit(localRun(command, input)))
+  if (command.local === true) {
+    const outcome = localOutcome(await Effect.runPromiseExit(localRun(command, input)))
+    return command.stdio === true ? { ...outcome, silent: true } : outcome
+  }
 
   const socketPath = socketPathOf(process.env)
   if (socketPath === null) {
@@ -200,6 +205,8 @@ const outcome = await run(args)
 const json = outcome.asJson ?? args.includes("--json")
 const stream = outcome.toStderr && !json ? process.stderr : process.stdout
 // Writes to a pipe are asynchronous on macOS: exiting before they drain would cut the output.
-stream.write(`${json ? JSON.stringify(outcome.json) : outcome.text}\n`, () =>
-  process.exit(outcome.code),
-)
+if (outcome.silent === true) process.stdout.write("", () => process.exit(outcome.code))
+else
+  stream.write(`${json ? JSON.stringify(outcome.json) : outcome.text}\n`, () =>
+    process.exit(outcome.code),
+  )

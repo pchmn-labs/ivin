@@ -345,7 +345,13 @@ export const SessionRpcs = RpcGroup.make(
     error: Schema.Union([SessionNotFound, SessionWorking, WorktreeNotCreated]),
   }),
   Rpc.make("session.answerApproval", {
-    payload: { sessionId: Schema.String, requestId: Schema.String, allow: Schema.Boolean },
+    payload: {
+      sessionId: Schema.String,
+      requestId: Schema.String,
+      allow: Schema.Boolean,
+      // The choice picked on an approval a plugin asked for.
+      choice: Schema.optional(Schema.String),
+    },
     success: Session,
     error: Schema.Union([SessionNotFound, ApprovalNotOpen]),
   }),

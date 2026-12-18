@@ -1,0 +1,137 @@
+import { Cause, Effect, Exit, Option, type Schema } from "effect"
+import { createInterface } from "node:readline"
+import { CommandFailed, type Command } from "./command.ts"
+import { Server, socketPathOf, withServer } from "./connection.ts"
+import { contentOf, toolsOf } from "./mcp-tools.ts"
+
+const PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
+
+interface Message {
+  readonly id?: string | number | null
+  readonly method?: string
+  readonly params?: Record<string, unknown>
+}
+
+const errorMessageOf = (cause: Cause.Cause<unknown>) => {
+  const error = Option.getOrUndefined(Cause.findErrorOption(cause)) as
+    | { readonly _tag?: string; readonly reason?: string; readonly command?: string }
+    | undefined
+  if (error?._tag === "CommandNotFound") return `No plugin serves the tool ${error.command}.`
+  if (error?._tag === "CommandFailed") return error.reason ?? "The tool failed."
+  if (error?._tag === "NotRunning") return "ivin is not running."
+  if (error?._tag === "NoAnswer") return "ivin did not answer in time."
+  return "ivin could not run the tool."
+}
+
+const serve = (env: NodeJS.ProcessEnv) =>
+  Effect.callback<void>((resume) => {
+    const socketPath = socketPathOf(env)
+    const sessionId = env["IVIN_SESSION_ID"] ?? null
+    const send = (message: object) =>
+      process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`)
+    const ask = <A>(use: Effect.Effect<A, unknown, Server>, seconds?: number | null) =>
+      socketPath === null
+        ? Promise.resolve(Exit.fail("noSocket") as Exit.Exit<A, unknown>)
+        : Effect.runPromiseExit(withServer(socketPath, use, seconds))
+
+    const listTools = async () => {
+      if (sessionId === null) return new Map() as ReturnType<typeof toolsOf>
+      const exit = await ask(Effect.flatMap(Server, ({ client }) => client["plugin.commands"]()))
+      return Exit.isSuccess(exit) ? toolsOf(exit.value) : (new Map() as ReturnType<typeof toolsOf>)
+    }
+
+    const callTool = async (name: string, args: Schema.Json | undefined) => {
+      const command = (await listTools()).get(name)?.command
+      if (command === undefined || sessionId === null)
+        return { content: [{ type: "text", text: `No tool named ${name}.` }], isError: true }
+      const exit = await ask(
+        Effect.flatMap(Server, ({ client }) =>
+          client["plugin.callTool"]({ command, args: args ?? {}, sessionId }),
+        ),
+        // An agent tool may wait on the user's answer to an approval.
+        null,
+      )
+      return Exit.isSuccess(exit)
+        ? { content: contentOf(exit.value) }
+        : { content: [{ type: "text", text: errorMessageOf(exit.cause) }], isError: true }
+    }
+
+    const answer = async ({ id, method, params = {} }: Message) => {
+      switch (method) {
+        case "initialize": {
+          const asked = params["protocolVersion"]
+          return {
+            protocolVersion:
+              typeof asked === "string" && PROTOCOL_VERSIONS.includes(asked)
+                ? asked
+                : PROTOCOL_VERSIONS[0],
+            capabilities: { tools: {} },
+            serverInfo: { name: "ivin", version: "1" },
+          }
+        }
+        case "ping":
+          return {}
+        case "tools/list":
+          return { tools: [...(await listTools()).values()].map(({ tool }) => tool) }
+        case "tools/call":
+          return callTool(String(params["name"]), params["arguments"] as Schema.Json | undefined)
+        default:
+          return id === undefined
+            ? undefined
+            : { error: { code: -32601, message: `No method ${method}` } }
+      }
+    }
+
+    const reply = async (message: unknown) => {
+      if (typeof message !== "object" || message === null || Array.isArray(message))
+        return { id: null, error: { code: -32600, message: "Invalid request" } }
+      const { id } = message as Message
+      // A notification, such as notifications/initialized or notifications/cancelled, gets no answer.
+      if (id === undefined || id === null) return undefined
+      const result = await answer(message)
+      if (result === undefined) return undefined
+      return "error" in result ? { id, ...result } : { id, result }
+    }
+
+    const lines = createInterface({ input: process.stdin })
+    lines.on("line", (line) => {
+      let message: unknown
+      try {
+        message = JSON.parse(line)
+      } catch {
+        send({ id: null, error: { code: -32700, message: "Parse error" } })
+        return
+      }
+      if (!Array.isArray(message)) {
+        void reply(message).then((answered) => answered && send(answered))
+        return
+      }
+      void Promise.all(message.map(reply)).then((answers) => {
+        const sent = answers.filter((answered) => answered !== undefined)
+        if (sent.length > 0)
+          process.stdout.write(
+            `${JSON.stringify(sent.map((answered) => ({ jsonrpc: "2.0", ...answered })))}\n`,
+          )
+      })
+    })
+    lines.on("close", () => resume(Effect.void))
+  })
+
+export const mcp: Command = {
+  name: "mcp",
+  summary: "Serve the plugins' agent tools to the agent, as an MCP server over stdio",
+  usage: "ivin mcp",
+  description:
+    "Speaks the Model Context Protocol on stdin and stdout, serving each agent tool the plugins registered to the agent of the session IVIN_SESSION_ID names. ivin starts it with every agent; you need not run it yourself.",
+  options: {},
+  maxArguments: 0,
+  local: true,
+  stdio: true,
+  run: () =>
+    serve(process.env).pipe(
+      Effect.as({ ok: true, text: "", json: {} }),
+      Effect.catchCause(() =>
+        Effect.fail(new CommandFailed({ reason: "failed", message: "The MCP server stopped." })),
+      ),
+    ),
+}

@@ -37,6 +37,34 @@ export interface ExecResult {
   readonly exitCode: number | null
 }
 
+// What an agent tool returns to the model: text and images, as the MCP server ivin gives the agent passes them on.
+// A type, not an interface, so that it is a `Json` a handler can return.
+export type AgentToolResult = {
+  readonly content: ReadonlyArray<
+    | { readonly type: "text"; readonly text: string }
+    // `data` is the image in base64.
+    | { readonly type: "image"; readonly data: string; readonly mimeType: string }
+  >
+}
+
+export interface CommandCall {
+  // The session whose agent called the tool, or that `ivin run` ran in; null from another plugin or the UI half.
+  readonly sessionId: string | null
+}
+
+export interface ApprovalChoice {
+  readonly id: string
+  readonly label: string
+  // The choice Escape picks; the transcript shows it as denied.
+  readonly deny?: boolean
+}
+
+export interface ApprovalRequest {
+  readonly title: string
+  readonly detail?: string
+  readonly choices: ReadonlyArray<ApprovalChoice>
+}
+
 export interface PollOptions {
   readonly every: number
 }
@@ -91,14 +119,23 @@ export interface ServerContext {
   readonly dataDir: string
   readonly commands: {
     // An id with no dot is registered as `<plugin id>.<id>`, the id another plugin, the UI half and `ivin run` run it by.
-    // `description` says what it takes and returns, for `ivin plugin commands`.
+    // `description` says what it takes and returns, for `ivin plugin commands` and the agent.
+    // `input`, the JSON schema of `args`, makes it an agent tool; a string result reaches the model as text, an `AgentToolResult` as is, anything else as JSON.
     readonly register: (
       id: string,
-      handler: (args: Json) => Json | Promise<Json | void> | void,
-      options?: { readonly description?: string },
+      handler: (args: Json, call: CommandCall) => Json | Promise<Json | void> | void,
+      options?: {
+        readonly description?: string
+        readonly input?: { readonly [key: string]: Json }
+      },
     ) => void
     // A command with its result; an id with no dot is this plugin's own. `R` is what the caller expects, not checked.
     readonly run: <R = Json>(id: string, args?: Json) => Promise<R>
+  }
+  readonly approvals: {
+    // Shown in the session's transcript while its agent's turn or a background task runs; resolves with the id of the choice picked, or null when neither runs or the turn ends first.
+    // An answer that names no choice, such as Allow in the Working list, picks the first choice not marked `deny`: put the narrowest first.
+    readonly request: (sessionId: string, request: ApprovalRequest) => Promise<string | null>
   }
   // The settings the plugin's manifest declares.
   readonly settings: {

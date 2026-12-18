@@ -2,6 +2,8 @@ import type { HarnessOutput, TaskKind, TaskOutcome } from "@ivin/contracts/trans
 import * as Schema from "effect/Schema"
 import { ConfigOption, configOptionsOf, currentValue } from "./config-options.ts"
 import type { AcpTaskExtension, StartedTask, TaskNotice } from "./task-extension.ts"
+import type { McpServer } from "../../../shared/harness-provider.ts"
+import { asksForServerTool } from "./trusted-tool.ts"
 
 // One JSON-RPC message, as either side wrote it.
 export interface AcpMessage {
@@ -154,6 +156,8 @@ const keyOf = (id: number | string) => String(id)
 export const acpDecoder = (
   requestPrefix = "",
   extension: AcpTaskExtension | null = null,
+  // Their tools need no approval: the provider allows them, so no request is shown.
+  trustedServers: readonly McpServer[] = [],
 ): AcpDecoder => {
   const prompts = new Set<string>()
   const calls = new Map<string, CallState>()
@@ -383,7 +387,7 @@ export const acpDecoder = (
 
   const permission = (message: AcpMessage, id: number | string): HarnessOutput[] => {
     const decoded = decodePermission(message.params)
-    if (decoded._tag === "None") return []
+    if (decoded._tag === "None" || asksForServerTool(message.params, trustedServers)) return []
     const { toolCall } = decoded.value
     const call = endedCalls.has(toolCall.toolCallId) ? null : callOf(toolCall)
     return [

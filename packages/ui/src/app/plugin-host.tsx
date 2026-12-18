@@ -337,8 +337,14 @@ const host: UiHost = {
   useAnswerApproval: (sessionId) => {
     const projectPath = useSessionProjectPath(sessionId)
     const answer = useAtomSet(answerApprovalAtom, { mode: "promiseExit" })
-    return async ({ requestId, allow }) => {
-      const exit = await answer({ projectPath, sessionId, requestId, allow })
+    return async ({ requestId, allow, choice }) => {
+      const exit = await answer({
+        projectPath,
+        sessionId,
+        requestId,
+        allow,
+        ...(choice === undefined ? {} : { choice }),
+      })
       return Exit.isFailure(exit) ? answerApprovalFailure(Cause.squash(exit.cause)) : undefined
     }
   },

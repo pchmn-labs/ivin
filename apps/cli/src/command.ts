@@ -42,6 +42,8 @@ export interface Command {
   readonly timeLimitSeconds?: number
   // Runs without ivin: no connection is made, and `Server` is not available to `run`.
   readonly local?: boolean
+  // Speaks on stdin and stdout itself, so nothing is printed once it ends.
+  readonly stdio?: boolean
   // Runs before connecting, so that invalid usage exits 2 even when ivin is not running.
   readonly check?: (input: Input) => UsageError | null
   readonly run: (input: Input) => Effect.Effect<Result, UsageError | CommandFailed, Server>

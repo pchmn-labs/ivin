@@ -518,6 +518,21 @@ export interface ApprovalItem extends ItemFields {
   readonly name: string
   readonly input: unknown
   readonly decision: "allow" | "deny" | "unanswered" | null
+  // Set when a plugin's server half asked for the approval, not the agent.
+  readonly asked?: PluginApproval | undefined
+  // The id of the plugin's choice picked.
+  readonly choice?: string | undefined
+}
+
+export interface PluginApproval {
+  readonly plugin: string
+  readonly title: string
+  readonly detail: string | null
+  readonly choices: ReadonlyArray<{
+    readonly id: string
+    readonly label: string
+    readonly deny?: boolean | undefined
+  }>
 }
 
 export interface QuestionItem extends ItemFields {

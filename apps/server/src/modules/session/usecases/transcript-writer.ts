@@ -1,7 +1,7 @@
 import type { Session } from "@ivin/contracts/session"
-import type { HarnessDelta, HarnessEvent } from "@ivin/contracts/transcript"
-import type { HarnessError, RequestAnswer } from "@ivin/harness"
-import { DateTime, Effect, Semaphore } from "effect"
+import type { HarnessDelta, HarnessEvent, PluginApproval } from "@ivin/contracts/transcript"
+import type { ApprovalDecision, HarnessError, RequestAnswer } from "@ivin/harness"
+import { DateTime, Deferred, Effect, Semaphore } from "effect"
 import { PluginBridge, type PluginEvent } from "../../plugin/usecases/plugin-bridge.ts"
 import { guarded, logError } from "../../log/usecases/log-error.ts"
 import {
@@ -43,6 +43,18 @@ export const openTranscriptWriter = (session: Session) =>
     let itemState = yield* transcript.itemState(session.id)
     let streamed: StreamedBlock | null = null
     const writing = yield* Semaphore.make(1)
+    // The approvals plugins asked for, each waiting on the id of the choice picked, or null.
+    const asked = new Map<
+      string,
+      { readonly request: PluginApproval; readonly answer: Deferred.Deferred<string | null> }
+    >()
+    const settleAsked = (requestId: string, choice: string | null) =>
+      Effect.suspend(() => {
+        const open = asked.get(requestId)
+        if (open === undefined) return Effect.void
+        asked.delete(requestId)
+        return Deferred.succeed(open.answer, choice)
+      })
 
     const write = (event: HarnessEvent, id?: string, { touch = true } = {}) =>
       Effect.gen(function* () {
@@ -122,23 +134,70 @@ export const openTranscriptWriter = (session: Session) =>
         ),
       )
 
+    // Waits until the user picks one of the request's choices; null when `isOpen` is false as it is recorded, or when the turn ends first.
+    const ask = (request: PluginApproval, isOpen: () => boolean) =>
+      Effect.gen(function* () {
+        const requestId = `plugin-${crypto.randomUUID()}`
+        const answer = yield* Deferred.make<string | null>()
+        // Under the permit, so a turn that ends meanwhile either sees the request or is seen by it.
+        const recorded = yield* writing.withPermits(1)(
+          Effect.gen(function* () {
+            if (!isOpen()) return false
+            asked.set(requestId, { request, answer })
+            yield* write({
+              type: "approval_request",
+              requestId,
+              toolCallId: null,
+              name: request.title,
+              input: request.detail ?? "",
+              asked: request,
+              raw: null,
+            })
+            yield* setStatus(session.id, "waiting", "approval")
+            return true
+          }),
+        )
+        return recorded ? yield* Deferred.await(answer) : null
+      })
+
+    // The choice decides allow or deny; an answer that names none takes the first choice of its side.
+    const pluginDecision = (request: PluginApproval, answer: ApprovalDecision) => {
+      const named = request.choices.find(({ id }) => id === answer.choice)
+      const picked = named ?? request.choices.find(({ deny }) => (deny ?? false) !== answer.allow)
+      return picked === undefined ? null : { choice: picked.id, allow: picked.deny !== true }
+    }
+
+    const statusAfterAnswers = (turnOpen: boolean) => {
+      const stillOpen = [...itemState.openRequests.values()].at(-1)
+      if (stillOpen !== undefined) return setStatus(session.id, "waiting", stillOpen.type)
+      if (turnOpen) return setStatus(session.id, "working")
+      return setStatus(session.id, itemState.openTasks.size > 0 ? "in_background" : "idle")
+    }
+
     // Check, decision and status share one permit so a turn-ending idle cannot land between them.
-    const decide = (answer: RequestAnswer) =>
+    // Null when no request of the answer's kind is open, or the answer fits none of a plugin's choices; "plugin" when a plugin asked for it.
+    const decide = (answer: RequestAnswer, turnOpen = true) =>
       writing.withPermits(1)(
         Effect.gen(function* () {
           const { requestId } = answer
           const kind = "allow" in answer ? "approval" : "question"
-          if (itemState.openRequests.get(requestId)?.type !== kind) return false
+          if (itemState.openRequests.get(requestId)?.type !== kind) return null
+          const plugin = asked.get(requestId)
+          if (plugin !== undefined && "allow" in answer) {
+            const decision = pluginDecision(plugin.request, answer)
+            if (decision === null) return null
+            yield* write({ type: "approval_decision", requestId, ...decision, raw: null })
+            yield* statusAfterAnswers(turnOpen)
+            yield* settleAsked(requestId, decision.choice)
+            return "plugin" as const
+          }
           yield* write(
             "allow" in answer
               ? { type: "approval_decision", requestId, allow: answer.allow, raw: null }
               : { type: "question_answer", requestId, answers: answer.answers, raw: null },
           )
-          const stillOpen = [...itemState.openRequests.values()].at(-1)
-          yield* stillOpen === undefined
-            ? setStatus(session.id, "working")
-            : setStatus(session.id, "waiting", stillOpen.type)
-          return true
+          yield* statusAfterAnswers(true)
+          return "agent" as const
         }),
       )
 
@@ -146,7 +205,14 @@ export const openTranscriptWriter = (session: Session) =>
     const writeUnanswered = Effect.suspend(() =>
       Effect.forEach(
         unansweredEvents(itemState),
-        (event) => write(event, undefined, { touch: false }),
+        (event) =>
+          write(event, undefined, { touch: false }).pipe(
+            Effect.andThen(
+              event.type === "request_unanswered"
+                ? settleAsked(event.requestId, null)
+                : Effect.void,
+            ),
+          ),
         { discard: true },
       ),
     )
@@ -182,11 +248,20 @@ export const openTranscriptWriter = (session: Session) =>
         ),
       )
 
-    // The last task ending with no turn running leaves nothing to show: the session is idle.
+    // The last task ending with no turn running leaves nothing to show: the session is idle, and a plugin's approval goes unanswered.
     const afterTaskEnded = (turnOpen: boolean) =>
       writing.withPermits(1)(
         Effect.suspend(() =>
-          turnOpen || itemState.openTasks.size > 0 ? Effect.void : setStatus(session.id, "idle"),
+          turnOpen || itemState.openTasks.size > 0
+            ? Effect.void
+            : Effect.forEach(
+                [...asked.keys()].filter((requestId) => itemState.openRequests.has(requestId)),
+                (requestId) =>
+                  write({ type: "request_unanswered", requestId, raw: null }, undefined, {
+                    touch: false,
+                  }).pipe(Effect.andThen(settleAsked(requestId, null))),
+                { discard: true },
+              ).pipe(Effect.andThen(setStatus(session.id, "idle"))),
         ),
       )
 
@@ -224,6 +299,7 @@ export const openTranscriptWriter = (session: Session) =>
     return {
       record,
       stream,
+      ask,
       decide,
       turnStatus,
       afterTaskStarted,

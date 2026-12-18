@@ -1,6 +1,7 @@
 import type { Harness } from "@ivin/contracts/harness"
 import { AnnotationTarget } from "@ivin/contracts/annotation"
 import { CommandFailed, CommandNotFound, type HostCall } from "@ivin/contracts/plugin"
+import { ApprovalChoice } from "@ivin/contracts/transcript"
 import { Cause, Duration, Effect, Option, Queue, Schema, Stream } from "effect"
 import { apiValues } from "../rules/api-values.ts"
 import { settingChanges } from "../rules/plugin-setting-changes.ts"
@@ -75,7 +76,12 @@ export const serveHost = (
     const subscribers = new Map<WatchedKind | "settingChanged" | "beforeSpawn", Set<string>>()
     const commands = new Map<
       string,
-      { readonly owner: string; readonly description: string | null }
+      {
+        readonly owner: string
+        readonly description: string | null
+        // The JSON schema of an agent tool's arguments.
+        readonly input: Json | undefined
+      }
     >()
 
     const timeLimitReason = `It took more than ${Duration.toSeconds(Duration.fromInputUnsafe(plugins.callLimit))} s.`
@@ -107,15 +113,33 @@ export const serveHost = (
       ),
     )
 
-    const runCommand = (command: string, args: Json) =>
+    const dispatchCommand = (
+      owner: string,
+      command: string,
+      args: Json,
+      sessionId: string | null,
+    ) => dispatch(owner, "command", { command, args, sessionId })
+
+    const runCommand = (command: string, args: Json, sessionId: string | null) =>
       Effect.gen(function* () {
         const owner = commands.get(command)?.owner
         if (owner === undefined) return yield* new CommandNotFound({ command })
-        return yield* dispatch(owner, "command", { command, args }).pipe(
+        return yield* dispatchCommand(owner, command, args, sessionId).pipe(
           Effect.timeoutOrElse({
             duration: plugins.callLimit,
             orElse: () => Effect.fail(new CommandFailed({ command, reason: timeLimitReason })),
           }),
+          Effect.catchTag("PluginHandlerFailed", ({ reason }) =>
+            Effect.fail(new CommandFailed({ command, reason })),
+          ),
+        )
+      })
+
+    const callTool = (command: string, args: Json, sessionId: string | null) =>
+      Effect.gen(function* () {
+        const tool = commands.get(command)
+        if (tool?.input === undefined) return yield* new CommandNotFound({ command })
+        return yield* dispatchCommand(tool.owner, command, args, sessionId).pipe(
           Effect.catchTag("PluginHandlerFailed", ({ reason }) =>
             Effect.fail(new CommandFailed({ command, reason })),
           ),
@@ -163,11 +187,16 @@ export const serveHost = (
 
     const listCommands = Effect.sync(() =>
       [...commands]
-        .map(([command, { owner, description }]) => ({ command, plugin: owner, description }))
+        .map(([command, { owner, description, input }]) => ({
+          command,
+          plugin: owner,
+          description,
+          ...(input === undefined ? {} : { input }),
+        }))
         .toSorted((a, b) => a.command.localeCompare(b.command)),
     )
 
-    bridge.connect({ beforeSpawn, runCommand, listCommands })
+    bridge.connect({ beforeSpawn, runCommand, callTool, listCommands })
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
         bridge.connect(null)
@@ -272,17 +301,45 @@ export const serveHost = (
           return stringArg(args, "command").pipe(
             Effect.map((command) => {
               const description = args["description"]
+              const input = args["input"]
               commands.set(command, {
                 owner: id,
                 description: typeof description === "string" ? description : null,
+                input:
+                  typeof input === "object" && input !== null && !Array.isArray(input)
+                    ? input
+                    : undefined,
               })
               return null
             }),
           )
         case "commands.run":
           return stringArg(args, "command").pipe(
-            Effect.flatMap((command) => runCommand(command, args["args"] ?? null)),
+            Effect.flatMap((command) => runCommand(command, args["args"] ?? null, null)),
           )
+        case "approvals.request":
+          return Effect.gen(function* () {
+            const sessionId = yield* stringArg(args, "sessionId")
+            const title = yield* stringArg(args, "title")
+            const detail = args["detail"]
+            const choices = yield* Option.match(
+              Schema.decodeUnknownOption(Schema.NonEmptyArray(ApprovalChoice))(args["choices"]),
+              {
+                onNone: () =>
+                  Effect.fail(fail("choices must be a non-empty list of { id, label, deny? }")),
+                onSome: Effect.succeed,
+              },
+            )
+            if (new Set(choices.map((choice) => choice.id)).size < choices.length)
+              return yield* fail("each choice needs an id of its own")
+            const choice = yield* services.askApproval(sessionId, {
+              plugin: id,
+              title,
+              detail: typeof detail === "string" ? detail : null,
+              choices,
+            })
+            return { choice }
+          })
         case "poll.register": {
           const every = args["every"]
           return stringArg(args, "key").pipe(
