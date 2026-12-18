@@ -1,5 +1,5 @@
 import { FILE_LIST_LIMIT, type FileList, type FolderChange } from "@ivin/contracts/file"
-import { Context, Effect, Fiber, Layer, type Scope, Stream } from "effect"
+import { type Cause, Context, Effect, Exit, Fiber, Layer, Queue, Scope, Stream } from "effect"
 import { type ChangeListing, Git, type GitError } from "../../worktree/usecases/git.ts"
 import { isWithin } from "../../../shared/rules/folder-path.ts"
 import { isSortedUnique } from "../rules/file-list.ts"
@@ -99,11 +99,45 @@ export const layerChangeFeed = Layer.effect(ChangeFeed)(
     const open = (root: string) =>
       Effect.gen(function* () {
         const gitDir = yield* git.gitDir(root)
-        // Folders found ignored: a change under one costs no git call.
+        // Folders found ignored: a change under one costs no git call, and Linux never watches one
+        // known before the watch opens.
         const ignoredFolders = new Set<string>()
+        let listedIgnored: ReadonlySet<string> = new Set()
+        // True when a folder stopped being ignored, which the watch may have left out.
+        const learnIgnoredFolders = (afterIgnoreFileChange: boolean) =>
+          Effect.gen(function* () {
+            if (gitDir === null) return false
+            const listed = yield* git.ignoredFolders(root)
+            const before = afterIgnoreFileChange ? [...ignoredFolders] : [...listedIgnored]
+            const lost = before.filter((name) => !listed.has(name))
+            if (afterIgnoreFileChange) ignoredFolders.clear()
+            else for (const name of lost) ignoredFolders.delete(name)
+            for (const name of listed) ignoredFolders.add(name)
+            listedIgnored = listed
+            return lost.length > 0
+          })
+        yield* learnIgnoredFolders(false)
         const isCovered = (path: string) =>
           ancestorsOf(path).some((name) => ignoredFolders.has(name))
-        const raw = yield* watchFolderAt(root, isCovered)
+        const rootPaths = yield* Queue.unbounded<string, Cause.Done>()
+        const watchRoot = Effect.gen(function* () {
+          const scope = yield* Scope.make()
+          const paths = yield* watchFolderAt(root, isCovered).pipe(
+            Effect.provideService(Scope.Scope, scope),
+          )
+          yield* Stream.runForEach(paths, (path) => Queue.offer(rootPaths, path)).pipe(
+            Effect.andThen(Queue.end(rootPaths)),
+            Effect.forkIn(scope),
+          )
+          return scope
+        })
+        let watching = yield* watchRoot
+        yield* Effect.addFinalizer(() => Scope.close(watching, Exit.void))
+        const rewatchRoot = Effect.gen(function* () {
+          yield* Scope.close(watching, Exit.void)
+          watching = yield* watchRoot
+        })
+        const raw = Stream.fromQueue(rootPaths)
         // A linked worktree keeps its HEAD and index outside the working folder.
         const gitRaw =
           gitDir === null || isWithin(root, gitDir)
@@ -164,7 +198,12 @@ export const layerChangeFeed = Layer.effect(ChangeFeed)(
         const changeOf = (batch: ReadonlyArray<string>) =>
           Effect.gen(function* () {
             const paths = [...new Set(batch)]
-            if (paths.some(isIgnoreFile)) ignoredFolders.clear()
+            const ignoreFileChanged = paths.some(isIgnoreFile)
+            if (
+              (ignoreFileChanged || paths.some(isGitStateChange)) &&
+              (yield* learnIgnoredFolders(ignoreFileChanged))
+            )
+              yield* rewatchRoot
             const kept = yield* withoutIgnored(paths.filter((path) => !isUnderGit(path)))
             if (yield* changesFileList([...kept, ...paths.filter(isUnderGit)]))
               feed.files = ++lastFiles

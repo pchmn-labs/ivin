@@ -13,7 +13,8 @@ export const layerFsFolderWatcher = Layer.succeed(FolderWatcher)({
       yield* Effect.acquireRelease(
         Effect.try({
           try: () =>
-            watch(folder, { recursive: true }, (_, name) => {
+            // On Linux, Node walks the folder and watches each subfolder that `ignore` lets through.
+            watch(folder, { recursive: true, ignore: skip }, (_, name) => {
               if (name === null || queued.has(name) || skip(name)) return
               queued.add(name)
               Queue.offerUnsafe(paths, name)

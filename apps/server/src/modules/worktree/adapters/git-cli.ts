@@ -498,6 +498,23 @@ const methods: Untrusted = {
           // check-ignore exits 1 when nothing is ignored, and 128 outside a repository.
           Effect.orElseSucceed(() => new Set<string>()),
         ),
+  ignoredFolders: (folder) =>
+    Effect.gen(function* () {
+      const listed = nulSeparated(
+        yield* git(folder, [
+          "ls-files",
+          "-z",
+          "--others",
+          "--ignored",
+          "--exclude-standard",
+          "--directory",
+        ]),
+      )
+        .filter((path) => path.endsWith("/"))
+        .map((path) => path.slice(0, -1))
+      // A folder holding only ignored files is listed too, though new files in it are not ignored.
+      return yield* methods.ignoredNames(folder, listed)
+    }).pipe(Effect.orElseSucceed(() => new Set<string>())),
   ignoredFilesMatching: (repo, patternsFile) =>
     Effect.gen(function* () {
       const matching = nulSeparated(

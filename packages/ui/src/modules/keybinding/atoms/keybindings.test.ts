@@ -45,3 +45,12 @@ test("where mod is Ctrl, ctrl+[ keeps switching projects", () => {
   expect(defaultCommandOn("ctrl+[", false)).toBe("project.previous")
   expect(defaultCommandOn("ctrl+]", false)).toBe("project.next")
 })
+
+test("ctrl+arrows move the caret where mod is Ctrl, and ctrl+pageup/pagedown switch the files card's tabs", () => {
+  expect(defaultCommandOn("ctrl+arrowleft", false)).toBeNull()
+  expect(defaultCommandOn("ctrl+arrowright", false)).toBeNull()
+  expect(defaultCommandOn("ctrl+pageup", false)).toBe("tab.previousCardTab")
+  expect(defaultCommandOn("ctrl+pagedown", false)).toBe("tab.nextCardTab")
+  expect(defaultCommandOn("ctrl+mod+arrowleft", true)).toBe("tab.previousCardTab")
+  expect(defaultCommandOn("ctrl+pageup", true)).toBeNull()
+})

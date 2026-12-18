@@ -7,6 +7,7 @@ import type {
 import type { Command } from "../../command/rules/command.ts"
 import { eventKeys, formatKey, normalizeKey, type Platform, type PressedKey } from "./key.ts"
 import { KEYBINDINGS_FILE, fileProblemText } from "./problem-message.ts"
+import { isOnPlatform, type PlatformKeybinding } from "./resolve-keybindings.ts"
 
 const AREA_NAMES: Readonly<Record<string, string>> = {
   composer: "In the composer",
@@ -61,7 +62,7 @@ export const commandRows = ({
   platform,
 }: {
   readonly commands: ReadonlyArray<Command>
-  readonly defaults: ReadonlyArray<Keybinding>
+  readonly defaults: ReadonlyArray<PlatformKeybinding>
   readonly user: ReadonlyArray<Keybinding>
   readonly platform: Platform
 }): ReadonlyArray<CommandRow> => {
@@ -73,7 +74,7 @@ export const commandRows = ({
         (u.when === null || u.when === d.when),
     )
   return commands.map((command) => {
-    const own = defaults.filter((d) => d.command === command.id)
+    const own = defaults.filter((d) => d.command === command.id && isOnPlatform(d, platform))
     return {
       command,
       keys: [
