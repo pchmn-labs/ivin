@@ -133,12 +133,16 @@ const isHandback = Schema.is(Schema.Struct({ message: Schema.NonEmptyString }))
 const isBlock = Schema.is(AssistantBlock)
 const isToolResultBlock = Schema.is(ToolResultBlock)
 const isTextBlock = Schema.is(TextBlock)
+// Its base64 bytes would fill the transcript; the model saw the image, the row says it was one.
+const isImageBlock = Schema.is(Schema.Struct({ type: Schema.Literal("image") }))
 
 const toolResultOutput = (content: string | readonly unknown[] | undefined): string => {
   if (content === undefined) return ""
   if (typeof content === "string") return content
   return content
-    .map((block) => (isTextBlock(block) ? block.text : JSON.stringify(block)))
+    .map((block) =>
+      isTextBlock(block) ? block.text : isImageBlock(block) ? "[Image]" : JSON.stringify(block),
+    )
     .join("\n")
 }
 

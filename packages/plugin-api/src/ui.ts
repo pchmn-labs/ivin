@@ -701,7 +701,7 @@ export const useCloseMiniAppWindow = () => useHost().useCloseMiniAppWindow()
 export const useKeepWebPage = (pageKey: string) => useHost().useKeepWebPage(pageKey)
 export { isIconName } from "./is-icon-name.ts"
 export { miniAppTile } from "./mini-app-tile.ts"
-export { formatToolInput } from "./format-tool-input.ts"
+export { approvalSubject, formatToolInput } from "./format-tool-input.ts"
 export { statusLabel } from "./status-label.ts"
 export { useFileList } from "./use-file-list.ts"
 export { useNow } from "./use-now.ts"

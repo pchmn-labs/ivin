@@ -84,20 +84,36 @@ const serve = (env: NodeJS.ProcessEnv) =>
       }
     }
 
+    const reply = async (message: unknown) => {
+      if (typeof message !== "object" || message === null || Array.isArray(message))
+        return { id: null, error: { code: -32600, message: "Invalid request" } }
+      const { id } = message as Message
+      // A notification, such as notifications/initialized or notifications/cancelled, gets no answer.
+      if (id === undefined || id === null) return undefined
+      const result = await answer(message)
+      if (result === undefined) return undefined
+      return "error" in result ? { id, ...result } : { id, result }
+    }
+
     const lines = createInterface({ input: process.stdin })
     lines.on("line", (line) => {
-      let message: Message
+      let message: unknown
       try {
-        message = JSON.parse(line) as Message
+        message = JSON.parse(line)
       } catch {
         send({ id: null, error: { code: -32700, message: "Parse error" } })
         return
       }
-      // A notification, such as notifications/initialized or notifications/cancelled, gets no answer.
-      if (message.id === undefined || message.id === null) return
-      void answer(message).then((result) => {
-        if (result === undefined) return
-        send("error" in result ? { id: message.id, ...result } : { id: message.id, result })
+      if (!Array.isArray(message)) {
+        void reply(message).then((answered) => answered && send(answered))
+        return
+      }
+      void Promise.all(message.map(reply)).then((answers) => {
+        const sent = answers.filter((answered) => answered !== undefined)
+        if (sent.length > 0)
+          process.stdout.write(
+            `${JSON.stringify(sent.map((answered) => ({ jsonrpc: "2.0", ...answered })))}\n`,
+          )
       })
     })
     lines.on("close", () => resume(Effect.void))

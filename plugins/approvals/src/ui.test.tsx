@@ -213,9 +213,9 @@ test("Esc picks the plugin's deny choice", async () => {
   expect(answer).toHaveBeenCalledExactlyOnceWith({ requestId: "r1", allow: false, choice: "deny" })
 })
 
-test("an answered plugin approval records the choice picked", async () => {
-  await mount([asked("allow", "always")])
+test("a denied plugin approval records its title", async () => {
+  await mount([asked("deny", "deny")])
   await expect
     .element(page.getByTestId("approval-decision"))
-    .toHaveTextContent("Always allow: Allow the agent on example.com?")
+    .toHaveTextContent("Denied: Allow the agent on example.com?")
 })

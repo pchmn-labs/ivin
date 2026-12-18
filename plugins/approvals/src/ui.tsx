@@ -7,6 +7,7 @@ import {
   Stack,
   Text,
   defineUi,
+  approvalSubject,
   formatToolInput,
   useAnswerApproval,
   usePendingApproval,
@@ -20,10 +21,6 @@ const OPTIONS = [
 
 const firstLine = (text: string) => text.split("\n", 1)[0] ?? ""
 
-// What the request is about: a plugin's title, or the agent's tool and input.
-const subjectOf = (item: ApprovalItem) =>
-  item.asked === undefined ? formatToolInput(item.name, item.input) : item.asked.title
-
 const optionsOf = (item: ApprovalItem) =>
   item.asked === undefined
     ? OPTIONS
@@ -34,7 +31,7 @@ const optionsOf = (item: ApprovalItem) =>
 const denyOf = (item: ApprovalItem) =>
   item.asked === undefined ? "deny" : item.asked.choices.find(({ deny }) => deny === true)?.id
 
-function UnansweredRecord({ input }: { input: string }) {
+function UnansweredRecord({ input, mono }: { input: string; mono: boolean }) {
   return (
     <Stack direction="row" gap={2} align="start">
       <Text size="sm" tone="muted">
@@ -43,7 +40,7 @@ function UnansweredRecord({ input }: { input: string }) {
       <Stack gap={0}>
         <Text size="sm" tone="muted" truncate title={input} data-testid="approval-decision">
           Not answered:{" "}
-          <Text as="span" size="sm" mono>
+          <Text as="span" size="sm" mono={mono}>
             {firstLine(input)}
           </Text>
         </Text>
@@ -56,17 +53,18 @@ function UnansweredRecord({ input }: { input: string }) {
 }
 
 function ApprovalRecord({ item }: SlotProps["transcript.approval"]) {
-  const input = subjectOf(item)
-  if (item.decision === "unanswered") return <UnansweredRecord input={input} />
-  const picked = item.asked?.choices.find(({ id }) => id === item.choice)
-  // An allowed call of the agent shows as its tool row.
-  if (item.decision !== "deny" && picked === undefined) return null
+  const input = approvalSubject(item)
+  // A plugin's title is prose, not a command.
+  const mono = item.asked === undefined
+  if (item.decision === "unanswered") return <UnansweredRecord input={input} mono={mono} />
+  // An allowed call shows as its tool row.
+  if (item.decision !== "deny") return null
   return (
     <Stack direction="row" gap={2} align="center">
-      <Icon name={item.decision === "deny" ? "x" : "check"} size={14} />
+      <Icon name="x" size={14} />
       <Text size="sm" tone="muted" truncate title={input} data-testid="approval-decision">
-        {item.decision === "deny" ? "Denied" : picked?.label}:{" "}
-        <Text as="span" size="sm" mono>
+        Denied:{" "}
+        <Text as="span" size="sm" mono={mono}>
           {firstLine(input)}
         </Text>
       </Text>
@@ -86,8 +84,6 @@ function PendingSheet({
   const answer = useAnswerApproval(sessionId)
   const options = optionsOf(item)
   const deny = denyOf(item)
-  const detail =
-    item.asked === undefined ? formatToolInput(item.name, item.input) : item.asked.detail
   const [choice, setChoice] = useState(options[0]?.id ?? "allow")
   const [sending, setSending] = useState(false)
   const [failure, setFailure] = useState<(ActionFailure & { id: string }) | null>(null)
@@ -113,7 +109,11 @@ function PendingSheet({
       tone="attention"
       icon="exclamation"
       title={item.asked?.title ?? "Approval needed"}
-      {...(detail === null ? {} : { detail })}
+      {...(item.asked === undefined
+        ? { detail: formatToolInput(item.name, item.input) }
+        : item.asked.detail === null
+          ? {}
+          : { hint: item.asked.detail })}
       keys={[
         { key: "↑↓", label: "Choose" },
         { key: "↵", label: "Answer" },

@@ -1,3 +1,5 @@
+import type { ApprovalItem } from "./types.ts"
+
 // OpenCode names its tools in lowercase; its file field is `filePath`, or `path` since it renamed bash to shell.
 const FILE_FIELDS = ["file_path", "filePath", "path"]
 
@@ -45,3 +47,7 @@ export const formatToolInput = (name: string, input: unknown): string => {
   }
   return JSON.stringify(input, null, 2) ?? ""
 }
+
+// What an approval asks about: a plugin's title, or the agent's tool input.
+export const approvalSubject = (item: ApprovalItem): string =>
+  item.asked?.title ?? formatToolInput(item.name, item.input)

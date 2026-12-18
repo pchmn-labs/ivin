@@ -147,7 +147,7 @@ ctx.commands.register(
 )
 ```
 
-`ctx.approvals.request(sessionId, { title, detail?, choices })` asks the user in the session's transcript while its agent's turn runs, and resolves with the `id` of the choice picked; Escape picks the one marked `deny`. It resolves with null when no turn runs or when the turn ends before the user answers.
+`ctx.approvals.request(sessionId, { title, detail?, choices })` asks the user in the session's transcript while its agent's turn or a background task runs, and resolves with the `id` of the choice picked; Escape picks the one marked `deny`, and Allow in the Working list the first one not marked `deny`, so put the narrowest first. It resolves with null when neither runs, or when the turn ends before the user answers.
 
 A session's `projectPath` is the project's folder, or the path of its `.code-workspace` file for a workspace project; `workingFolder` is where its agent works. To keep data per session, clean it up in `ctx.sessions.onDeleted(sessionId)`; `onArchived` and `onRestored` tell the rest of a session's life, `onStarted` its first message, and `onChanged(session, previous)` each change of a session that exists, with the state given before. To run something beside a session's tab, start and stop it in `ctx.tabs.onOpened(tab)` and `ctx.tabs.onClosed(tab)`: they fire once per tab however it opens or closes, and a tab is `{ projectPath, sessionId }` for a session's or `{ projectPath, view, params }` for a page's.
 

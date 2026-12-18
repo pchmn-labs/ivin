@@ -132,7 +132,8 @@ export interface ServerContext {
     readonly run: <R = Json>(id: string, args?: Json) => Promise<R>
   }
   readonly approvals: {
-    // Shown in the session's transcript while its agent's turn runs; resolves with the id of the choice picked, or null with no turn running or when it ends first.
+    // Shown in the session's transcript while its agent's turn or a background task runs; resolves with the id of the choice picked, or null when neither runs or the turn ends first.
+    // An answer that names no choice, such as Allow in the Working list, picks the first choice not marked `deny`: put the narrowest first.
     readonly request: (sessionId: string, request: ApprovalRequest) => Promise<string | null>
   }
   // The settings the plugin's manifest declares.

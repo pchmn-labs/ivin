@@ -92,7 +92,7 @@ export class SessionRuns extends Context.Service<
     readonly isRunning: (sessionId: string) => Effect.Effect<boolean>
     // Appends to the transcript with or without a run.
     readonly record: (session: Session, event: HarnessEvent) => Effect.Effect<void>
-    // An approval a plugin asks for in the session's turn: the id of the choice picked; null with no turn running or when it ends first.
+    // An approval a plugin asks for while the session's turn or a background task runs: the id of the choice picked; null otherwise, or when the run ends first.
     readonly ask: (sessionId: string, request: PluginApproval) => Effect.Effect<string | null>
   }
 >()("ivin/server/SessionRuns") {}
@@ -411,7 +411,9 @@ export const layerSessionRunsWith = (
         ask: (sessionId, request) =>
           Effect.suspend(() => {
             const run = runs.get(sessionId)
-            return run?.busy() === true ? run.ask(request) : Effect.succeed(null)
+            return run !== undefined && (run.busy() || run.hasTasks())
+              ? run.ask(request)
+              : Effect.succeed(null)
           }),
         record: (session, event) =>
           locked(

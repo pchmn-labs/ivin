@@ -5,19 +5,17 @@ const text = (value: unknown): string | null => (typeof value === "string" ? val
 const field = (value: unknown, key: string): unknown =>
   typeof value === "object" && value !== null ? (value as Record<string, unknown>)[key] : undefined
 
-// Agents name an MCP server's tool `mcp__<server>__<tool>` (Claude), `<server>_<tool>` (OpenCode) or `<tool> (<server> MCP Server)` (Gemini).
+// Agents name an MCP server's tool `mcp__<server>__<tool>` (Claude) or `<server>_<tool>` (OpenCode).
 const namesServer = (name: string, server: string) =>
-  name.startsWith(`mcp__${server}__`) ||
-  name.startsWith(`${server}_`) ||
-  name.endsWith(`(${server} MCP Server)`)
+  name.startsWith(`mcp__${server}__`) || name.startsWith(`${server}_`)
 
 // Whether a session/request_permission asks for a tool of one of these servers.
 export const asksForServerTool = (params: unknown, servers: readonly McpServer[]): boolean => {
   if (servers.length === 0) return false
   const toolCall = field(params, "toolCall")
+  // Never the title: for a shell call it is the command the model wrote. An agent that names its tools only there keeps asking.
   const names = [
     text(field(toolCall, "name")),
-    text(field(toolCall, "title")),
     text(field(field(field(toolCall, "_meta"), "claudeCode"), "toolName")),
   ].filter((name): name is string => name !== null)
   return names.some((name) => servers.some((server) => namesServer(name, server.name)))
