@@ -182,39 +182,57 @@ const rowStep: StepRender = (step, folds) => {
   )
 }
 
-// The thought's title is the step's sentence, in a quieter voice than what the agent writes.
-const narrationStep: StepRender = (step, folds) => {
-  if (step.heading?.kind !== "thought") return rowStep(step, folds)
-  const [open, setOpen] = folds
-  const { item, title } = step.heading
-  const calls = step.children.filter((c): c is Call => c.type === "call")
-  const stepOpen = open.get(step.id) ?? true
-  const bodyOpen = open.get(item.id) ?? false
-  return (
-    <div key={step.id} className="iv-turn__step">
-      <button
-        type="button"
-        className="iv-turn__sentence proto-narration"
-        aria-expanded={bodyOpen}
-        onClick={() => setOpen(item.id, !bodyOpen)}
-      >
-        <span className="proto-narration__title">{title}</span>
-        <span className="proto-narration__chevron">
-          <Icon name="chevron-right" size={12} />
-        </span>
-      </button>
-      {bodyOpen && (
-        <div className="iv-turn__thought proto-narration__body">
-          <Markdown text={thoughtBody(item.text)} />
-        </div>
-      )}
-      {calls.length > 0 && (
-        <Summary calls={calls} open={stepOpen} onToggle={() => setOpen(step.id, !stepOpen)} />
-      )}
-      {stepOpen && <Calls items={step.children} folds={folds} />}
-    </div>
-  )
+interface NarrationLook {
+  // The brain takes the timeline dot's place, or sits before the title with the dot kept.
+  mark: "gutter" | "inline"
+  tone: "muted" | "prose"
+  size: "md" | "sm"
 }
+
+// The thought's title is the step's sentence; the brain says it is a thought, not what the agent wrote.
+const narrationStep =
+  (look: NarrationLook): StepRender =>
+  (step, folds) => {
+    if (step.heading?.kind !== "thought") return rowStep(step, folds)
+    const [open, setOpen] = folds
+    const { item, title } = step.heading
+    const calls = step.children.filter((c): c is Call => c.type === "call")
+    const stepOpen = open.get(step.id) ?? true
+    const bodyOpen = open.get(item.id) ?? false
+    return (
+      <div
+        key={step.id}
+        className="iv-turn__step proto-narrated"
+        data-mark={look.mark}
+        data-tone={look.tone}
+        data-size={look.size}
+      >
+        <button
+          type="button"
+          className="iv-turn__sentence proto-narration"
+          aria-expanded={bodyOpen}
+          onClick={() => setOpen(item.id, !bodyOpen)}
+        >
+          <span className="proto-narration__brain">
+            <Icon name="brain" size={look.size === "sm" ? 12 : 14} />
+          </span>
+          <span className="proto-narration__title">{title}</span>
+          <span className="proto-narration__chevron">
+            <Icon name="chevron-right" size={12} />
+          </span>
+        </button>
+        {bodyOpen && (
+          <div className="iv-turn__thought proto-narration__body">
+            <Markdown text={thoughtBody(item.text)} />
+          </div>
+        )}
+        {calls.length > 0 && (
+          <Summary calls={calls} open={stepOpen} onToggle={() => setOpen(step.id, !stepOpen)} />
+        )}
+        {stepOpen && <Calls items={step.children} folds={folds} />}
+      </div>
+    )
+  }
 
 // One line per step: the thought's title names the step, its calls follow as the detail.
 const titledStep: StepRender = (step, folds) => {
@@ -315,7 +333,20 @@ const page = (thoughtHeads: boolean, renderStep: StepRender) => () => (
 )
 
 export const VARIANTS: Variant[] = [
-  { name: "Row", render: page(false, rowStep) },
-  { name: "Narration", render: page(true, narrationStep) },
-  { name: "Titled step", render: page(true, titledStep) },
+  {
+    name: "Gutter",
+    render: page(true, narrationStep({ mark: "gutter", tone: "muted", size: "md" })),
+  },
+  {
+    name: "Inline",
+    render: page(true, narrationStep({ mark: "inline", tone: "muted", size: "md" })),
+  },
+  {
+    name: "Same voice",
+    render: page(true, narrationStep({ mark: "gutter", tone: "prose", size: "md" })),
+  },
+  {
+    name: "Small",
+    render: page(true, narrationStep({ mark: "gutter", tone: "muted", size: "sm" })),
+  },
 ]

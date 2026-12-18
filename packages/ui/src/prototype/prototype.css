@@ -98,3 +98,39 @@ body,
   font-size: var(--iv-text-sm);
   line-height: var(--iv-text-sm-lh);
 }
+
+.proto-narration__brain {
+  display: inline-flex;
+  flex: none;
+  color: var(--iv-text-faint);
+}
+
+/* Gutter: the brain sits on the timeline, centred where the step's dot would be. */
+.iv-turn[data-ended] > .iv-turn__steps > .proto-narrated[data-mark="gutter"]::before {
+  content: none;
+}
+
+.proto-narrated[data-mark="gutter"] .proto-narration__brain {
+  position: absolute;
+  left: -19px;
+  top: 4px;
+  padding: 1px 0;
+  background: var(--iv-bg);
+}
+
+.proto-narrated[data-size="sm"][data-mark="gutter"] .proto-narration__brain {
+  left: -17.5px;
+}
+
+.proto-narrated[data-tone="prose"] .proto-narration {
+  color: var(--iv-text-prose);
+}
+
+.proto-narrated[data-size="sm"] .proto-narration {
+  font-size: var(--iv-text-sm);
+  line-height: var(--iv-text-sm-lh);
+}
+
+.proto-narrated[data-size="sm"][data-mark="gutter"] .proto-narration__brain {
+  top: 3px;
+}
