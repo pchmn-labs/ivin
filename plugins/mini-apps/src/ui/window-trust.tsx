@@ -15,8 +15,8 @@ function Asked({ asked }: { asked: AskedTrust }) {
   const settled = listing !== undefined && (app === undefined || !waitsForTrust(app))
   // Once trusted, the window's run starts on its own.
   useEffect(() => {
-    if (settled) clearWindowTrust()
-  }, [settled])
+    if (settled) clearWindowTrust(asked)
+  }, [settled, asked])
   if (app === undefined || settled) return null
   return (
     <TrustDialog
@@ -24,7 +24,7 @@ function Asked({ asked }: { asked: AskedTrust }) {
       project={asked.project}
       onCancel={() => {
         closeWindow(app.id, asked.folder)
-        clearWindowTrust()
+        clearWindowTrust(asked)
       }}
     />
   )

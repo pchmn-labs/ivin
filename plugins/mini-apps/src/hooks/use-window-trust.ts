@@ -6,16 +6,19 @@ export interface AskedTrust {
   readonly folder: string | undefined
 }
 
-let asked: AskedTrust | null = null
+let asked: ReadonlyArray<AskedTrust> = []
 const listeners = new Set<() => void>()
-const set = (next: AskedTrust | null) => {
+const set = (next: ReadonlyArray<AskedTrust>) => {
   asked = next
   for (const listener of listeners) listener()
 }
+const same = (a: AskedTrust, b: AskedTrust) =>
+  a.appId === b.appId && a.project === b.project && a.folder === b.folder
 
-// The mini-app whose window opened waiting for trust, asked in ivin's window.
-export const askWindowTrust = (next: AskedTrust) => set(next)
-export const clearWindowTrust = () => set(null)
+// Mini-apps whose window opened waiting for trust, asked one after the other in ivin's window.
+export const askWindowTrust = (next: AskedTrust) =>
+  set([...asked.filter((one) => !same(one, next)), next])
+export const clearWindowTrust = (done: AskedTrust) => set(asked.filter((one) => !same(one, done)))
 
 export const useAskedWindowTrust = () =>
   useSyncExternalStore(
@@ -23,5 +26,5 @@ export const useAskedWindowTrust = () =>
       listeners.add(listener)
       return () => listeners.delete(listener)
     },
-    () => asked,
+    () => asked[0] ?? null,
   )

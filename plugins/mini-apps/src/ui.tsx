@@ -4,7 +4,7 @@ import { OpenAppContext, type OpenApp } from "./hooks/use-open-app.ts"
 import { useAppLive } from "./hooks/use-app-live.ts"
 import { askWindowTrust } from "./hooks/use-window-trust.ts"
 import { appViewParams } from "./rules/app-params.ts"
-import { editRunFolder, waitsForTrust } from "./rules/app-run.ts"
+import { waitsForTrust } from "./rules/app-run.ts"
 import { AppDot } from "./ui/app-dot.tsx"
 import { OpenMiniAppCommand } from "./ui/open-mini-app.tsx"
 import { WindowTrust } from "./ui/window-trust.tsx"
@@ -23,11 +23,9 @@ function OpenAppProvider({ ctx, children }: { ctx: UiContext; children: ReactNod
       return void ctx.views
         .openOutsideSession("mini-apps/app", appViewParams(app.id, project, folder))
         .then((failure) => failure && ctx.notify({ message: failure.text }))
-    // A window outlives the edit mode it opened on: it keeps the folder it was opened from.
-    const runFolder = folder ?? editRunFolder(app)
-    const failure = openWindow(app.id, project === "" ? null : project, runFolder)
+    const failure = openWindow(app.id, project === "" ? null : project, folder)
     if (failure !== undefined) return ctx.notify({ message: failure.text })
-    if (waitsForTrust(app)) askWindowTrust({ appId: app.id, project, folder: runFolder })
+    if (waitsForTrust(app)) askWindowTrust({ appId: app.id, project, folder })
   }
   return <OpenAppContext value={openApp}>{children}</OpenAppContext>
 }

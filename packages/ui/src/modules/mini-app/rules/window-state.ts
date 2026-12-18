@@ -19,14 +19,18 @@ const told = (line: string, tone: "muted" | "danger" = "muted"): WindowState => 
 export const windowStateOf = ({
   app,
   loaded,
+  unlisted,
   run,
   failure,
 }: {
   readonly app: MiniApp | undefined
   readonly loaded: boolean
+  // The project's mini-apps could not be listed.
+  readonly unlisted: boolean
   readonly run: MiniAppRun | undefined
   readonly failure: MiniAppRunFailure | undefined
 }): WindowState => {
+  if (unlisted) return told("ivin could not list this project's mini-apps.", "danger")
   if (!loaded) return waiting("Starting…")
   if (app === undefined || failure?.kind === "notFound")
     return told("This mini-app no longer exists.", "danger")

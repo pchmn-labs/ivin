@@ -520,8 +520,8 @@ export interface UiHost {
     appId: string,
     sessionId: string,
   ) => Promise<ActionFailure | undefined>
-  // Opens the run of the mini-app from `folder` (its own folder when absent) in a window of its own,
-  // or brings that window forward; the window holds the run until it closes. Desktop app only.
+  // Opens the mini-app in a window of its own, or brings that window forward; the window holds the run
+  // until it closes. Without `folder`, it shows the edit-mode run while there is one. Desktop app only.
   readonly useOpenMiniAppWindow: () => (
     appId: string,
     project: string | null,

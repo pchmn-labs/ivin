@@ -26,15 +26,23 @@ function MiniAppWindowHolder({ window: entry }: { window: DesktopMiniAppWindow }
   const listing = useAtomValue(miniAppsOf(entry.project))
   const loaded = AsyncResult.isSuccess(listing)
   const app = loaded ? listing.value.apps.find((one) => one.id === entry.appId) : undefined
+  // As a tab does, a window opened without a folder follows the edit-mode run while there is one.
+  const folder = entry.folder ?? app?.runs.find((one) => one.sessionId !== null)?.folder
   const { run, failure } = useMiniAppRun(
     entry.appId,
-    entry.folder ?? undefined,
+    folder,
     app?.trust === "trusted",
     app === undefined
       ? undefined
       : JSON.stringify([app.hash, app.trust, app.permissionsChanged, app.runs]),
   )
-  const { url, line, tone, busy } = windowStateOf({ app, loaded, run, failure })
+  const { url, line, tone, busy } = windowStateOf({
+    app,
+    loaded,
+    unlisted: AsyncResult.isFailure(listing),
+    run,
+    failure,
+  })
   const dark = useColorScheme()
   const name = app?.name ?? "Mini-app"
   const { letter, hue } = miniAppTile({ id: entry.appId, name })
