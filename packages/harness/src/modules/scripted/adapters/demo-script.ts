@@ -409,6 +409,30 @@ const demoSubagentTurn: readonly HarnessOutput[] = [
   { type: "status", status: "idle", raw: null },
 ]
 
+// Stops on a thinking item, so the turn stays on its streaming row.
+const demoThinkingTurn: readonly HarnessOutput[] = [
+  { type: "status", status: "running", raw: null },
+  {
+    type: "tool_call",
+    toolCallId: "demo-thinking-read",
+    name: "Read",
+    input: { file_path: "src/orders/list.tsx" },
+    raw: null,
+  },
+  {
+    type: "tool_result",
+    toolCallId: "demo-thinking-read",
+    output: "export function OrderList() {}",
+    isError: false,
+    raw: null,
+  },
+  {
+    type: "thinking",
+    text: "Reviewing the order list. The empty page crashes because the list reads the first row before it checks the count, so the fix belongs in the component and the tests need a case with no rows at all.",
+    raw: null,
+  },
+]
+
 export const demoShotScript: readonly (readonly ScriptedElement[])[] = [
   demoTurn,
   demoWorkTurn,
@@ -417,6 +441,7 @@ export const demoShotScript: readonly (readonly ScriptedElement[])[] = [
   demoSteerTurn,
   demoBackgroundTurn,
   demoSubagentTurn,
+  demoThinkingTurn,
 ]
 
 // The shot scenarios start each turn in a fresh session, by the message that asks for it.
@@ -428,6 +453,7 @@ const demoShotTurns: ReadonlyArray<readonly [RegExp, readonly ScriptedElement[]]
   [/^Run the tests/, demoSteerTurn],
   [/^Start the dev server/, demoBackgroundTurn],
   [/^Review the branch/, demoSubagentTurn],
+  [/^Think about the empty order list/, demoThinkingTurn],
 ]
 
 export const demoShotTurnFor = (text: string): number | undefined => {
