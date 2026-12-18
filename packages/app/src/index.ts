@@ -43,7 +43,7 @@ export interface IvinApp {
   readonly notify: (message: string) => Promise<void>
   // Puts `text` in the composer of a session of the project, which the user sends or not; needs
   // `composer.propose`. Without `sessionId`, ivin picks the project's most recently active session
-  // with an open tab. Resolves with the session's id.
+  // with an open tab. Resolves with the session's id once ivin has handed the text to its window.
   readonly proposeToComposer: (
     text: string,
     options?: { readonly sessionId?: string },

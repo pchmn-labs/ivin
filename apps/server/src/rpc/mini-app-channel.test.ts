@@ -310,3 +310,18 @@ test("a command two mini-apps declare under one id runs in the mini-app of the p
   )
   expect(answers).toEqual({ inProject: "project", elsewhere: "user" })
 })
+
+test("a restart ends the earlier process's connection before the new manifest applies", async () => {
+  const world = newWorld({ permissions: ["notify"] })
+  const error = await withChannel(world, (client, env) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const app = yield* connected(env)
+        yield* promise(() => app.listSessions().catch(() => undefined))
+        yield* client["miniApp.restart"]({ appId: world.appId })
+        return yield* refusal(() => app.notify("still here?"))
+      }),
+    ),
+  )
+  expect(error?.message).toBe("The channel to ivin is closed.")
+})

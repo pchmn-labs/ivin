@@ -94,11 +94,11 @@ export const invalidMessage = (code: number) =>
       : "The line is not a JSON-RPC 2.0 message."
 
 // The calls a mini-app makes; `hello` comes first and needs no permission.
-const PERMISSION_OF: Record<string, MiniAppPermission> = {
-  notify: "notify",
-  "composer.propose": "composer.propose",
-  "sessions.list": "sessions.list",
-}
+const PERMISSION_OF = new Map<string, MiniAppPermission>([
+  ["notify", "notify"],
+  ["composer.propose", "composer.propose"],
+  ["sessions.list", "sessions.list"],
+])
 
 export type CallCheck =
   | { readonly kind: "allowed"; readonly method: MiniAppPermission }
@@ -108,7 +108,7 @@ export const checkChannelCall = (
   method: string,
   permissions: ReadonlyArray<MiniAppPermission>,
 ): CallCheck => {
-  const permission = PERMISSION_OF[method]
+  const permission = PERMISSION_OF.get(method)
   if (permission === undefined) {
     return {
       kind: "refused",

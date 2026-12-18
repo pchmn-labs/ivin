@@ -18,6 +18,7 @@ import {
   PubSub,
   type Schema,
   type Scope,
+  Semaphore,
   Stream,
 } from "effect"
 import { ProjectStore } from "../../project/usecases/project-store.ts"
@@ -62,7 +63,8 @@ export interface Channel {
   // What the run's process gets in its environment.
   readonly env: Readonly<Record<string, string>>
   // The manifest the run was launched with: its permissions are what the channel checks.
-  readonly update: (manifest: ChannelManifest) => void
+  // Ends the current connection first: the earlier process never holds the new permissions.
+  readonly update: (manifest: ChannelManifest) => Effect.Effect<void>
 }
 
 type Json = Schema.Json
@@ -81,6 +83,7 @@ interface ChannelState {
   nextId: number
   readonly pending: Map<RequestId, Deferred.Deferred<Answer>>
   watcher: Fiber.Fiber<void> | null
+  readonly lock: Semaphore.Semaphore
 }
 
 class CallRefused extends Data.TaggedError("CallRefused")<{
@@ -277,25 +280,28 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
         changed()
       })
 
+    // Serialized per channel: two hellos at once must not both take the connection.
     const accept = (state: ChannelState, connection: MiniAppConnection, id: RequestId) =>
-      Effect.gen(function* () {
-        const previous = state.connection
-        if (previous !== null) yield* dropConnection(state, previous)
-        previous?.close()
-        state.connection = connection
-        state.connectedAt = ++connections
-        connection.write(resultLine(id, { name: state.manifest.name }))
-        if (theme !== null) connection.write(notificationLine("theme.changed", theme))
-        if (state.manifest.permissions.includes("sessions.list")) {
-          state.watcher = yield* watchStatuses(state, connection).pipe(
-            Effect.catchCause((cause) =>
-              Effect.logWarning("a mini-app's status watch stopped", cause),
-            ),
-            Effect.forkDetach,
-          )
-        }
-        changed()
-      })
+      state.lock.withPermits(1)(
+        Effect.gen(function* () {
+          const previous = state.connection
+          if (previous !== null) yield* dropConnection(state, previous)
+          previous?.close()
+          state.connection = connection
+          state.connectedAt = ++connections
+          connection.write(resultLine(id, { name: state.manifest.name }))
+          if (theme !== null) connection.write(notificationLine("theme.changed", theme))
+          if (state.manifest.permissions.includes("sessions.list")) {
+            state.watcher = yield* watchStatuses(state, connection).pipe(
+              Effect.catchCause((cause) =>
+                Effect.logWarning("a mini-app's status watch stopped", cause),
+              ),
+              Effect.forkDetach,
+            )
+          }
+          changed()
+        }),
+      )
 
     const serve = (state: ChannelState) => (connection: MiniAppConnection) =>
       Effect.gen(function* () {
@@ -373,16 +379,22 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
       })
 
     const entries = Effect.sync(() => {
-      const byId = new Map<string, MiniAppCommandEntry>()
+      const byKey = new Map<string, MiniAppCommandEntry>()
       for (const state of channels) {
         if (state.connection === null) continue
+        const projectPath = state.owner.project
         for (const command of state.manifest.commands) {
           const id = appCommandId(state.owner.dir, command.id)
-          if (!byId.has(id))
-            byId.set(id, { id, title: command.title, appName: state.manifest.name })
+          const key = `${projectPath ?? ""}\0${id}`
+          if (!byKey.has(key)) {
+            byKey.set(key, { id, title: command.title, appName: state.manifest.name, projectPath })
+          }
         }
       }
-      return [...byId.values()].toSorted((a, b) => a.id.localeCompare(b.id))
+      return [...byKey.values()].toSorted(
+        (a, b) =>
+          a.id.localeCompare(b.id) || (a.projectPath ?? "").localeCompare(b.projectPath ?? ""),
+      )
     })
 
     // Two projects' mini-apps may share a folder name: `projectPath` keeps that project's and the
@@ -417,6 +429,7 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
             nextId: 1,
             pending: new Map(),
             watcher: null,
+            lock: Semaphore.makeUnsafe(1),
           }
           const listening = yield* sockets
             .listen(serve(state))
@@ -438,10 +451,18 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
           )
           return {
             env: { IVIN_APP_SOCKET: listening.path, IVIN_APP_TOKEN: state.token },
-            update: (next) => {
-              state.manifest = next
-              changed()
-            },
+            update: (next) =>
+              state.lock.withPermits(1)(
+                Effect.gen(function* () {
+                  const connection = state.connection
+                  if (connection !== null) {
+                    yield* dropConnection(state, connection)
+                    connection.close()
+                  }
+                  state.manifest = next
+                  changed()
+                }),
+              ),
           }
         }),
       commands: Stream.unwrap(

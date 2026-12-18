@@ -1,25 +1,18 @@
 import { expect, test } from "vitest"
-import { syncCommands } from "./command-sync.ts"
+import { visibleCommands } from "./command-sync.ts"
 
-const entry = (id: string, title = id, appName = "Demo") => ({ id, title, appName })
-
-test("a command that appears is added, one that disappears is removed", () => {
-  expect(syncCommands([entry("app.demo.a")], [entry("app.demo.b")])).toEqual({
-    added: [entry("app.demo.b")],
-    changed: [],
-    removed: ["app.demo.a"],
-  })
+const entry = (id: string, title = id, appName = "Demo", projectPath: string | null = null) => ({
+  id,
+  title,
+  appName,
+  projectPath,
 })
 
-test("a command with another title is changed, not added", () => {
-  expect(syncCommands([entry("app.demo.a", "Old")], [entry("app.demo.a", "New")])).toEqual({
-    added: [],
-    changed: [entry("app.demo.a", "New")],
-    removed: [],
-  })
-})
-
-test("an unchanged list changes nothing", () => {
-  const list = [entry("app.demo.a"), entry("app.demo.b")]
-  expect(syncCommands(list, list)).toEqual({ added: [], changed: [], removed: [] })
+test("the palette shows the selected project's commands and the user's, the project's winning a shared id", () => {
+  const user = entry("app.demo.a", "User A", "User demo")
+  const mine = entry("app.demo.a", "Mine A", "Demo", "/p")
+  const other = entry("app.demo.b", "Other B", "Demo", "/q")
+  expect(visibleCommands([user, mine, other], "/p")).toEqual([mine])
+  expect(visibleCommands([user, mine, other], "/q")).toEqual([user, other])
+  expect(visibleCommands([user, mine, other], null)).toEqual([user])
 })

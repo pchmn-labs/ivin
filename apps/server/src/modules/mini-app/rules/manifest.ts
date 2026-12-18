@@ -72,6 +72,15 @@ export const readMiniAppManifest = (text: string | null): ManifestReading => {
       ) {
         return invalid("commands must hold objects with a string id and a string title.")
       }
+      // No dot, so `app.<folder>.<id>` reads back to one folder and one command.
+      if (!/^[A-Za-z0-9_-]+$/.test(command["id"])) {
+        return invalid(
+          `commands: ${JSON.stringify(command["id"])} must use letters, digits, - and _ only.`,
+        )
+      }
+      if (readCommands.some(({ id }) => id === command["id"])) {
+        return invalid(`commands: ${JSON.stringify(command["id"])} is declared twice.`)
+      }
       readCommands.push({ id: command["id"], title: command["title"] })
     }
   }

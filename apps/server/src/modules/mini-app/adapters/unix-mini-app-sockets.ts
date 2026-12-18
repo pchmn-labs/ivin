@@ -92,7 +92,12 @@ export const layerUnixMiniAppSockets = (ivinHome: string) => {
                   resolve()
                 })
               })
-              await chmod(path, 0o600)
+              await chmod(path, 0o600).catch(async (error: unknown) => {
+                // A failed acquisition runs no release: close what listens here.
+                await new Promise((resolve) => server.close(resolve))
+                await unlink(path).catch(() => undefined)
+                throw error
+              })
             },
             catch: (cause) => new MiniAppSocketFailed({ message: String(cause) }),
           }),

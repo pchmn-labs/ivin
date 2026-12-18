@@ -533,7 +533,7 @@ export const layerMiniApps = Layer.effect(MiniApps)(
 
     const openChannel = (run: Run, manifest: MiniAppManifest) =>
       Effect.gen(function* () {
-        if (run.channel !== null) return run.channel.update(manifest)
+        if (run.channel !== null) return yield* run.channel.update(manifest)
         const scope = yield* Scope.make()
         run.channelScope = scope
         run.channel = yield* channels
@@ -573,6 +573,16 @@ export const layerMiniApps = Layer.effect(MiniApps)(
             return
           }
           run.editPermissions = declared
+        } else if (run.project !== null && trustStore !== null) {
+          // app.json may have changed since the trust check: its permissions must be the trusted ones.
+          const trusted = yield* trustStore.trusted(run.project, run.dir)
+          if (trusted === null || !sameJson(permissionList(manifest), trusted.permissions)) {
+            yield* fail(
+              run,
+              "Its declared permissions changed since you trusted it: trust it again.",
+            )
+            return
+          }
         }
         yield* openChannel(run, manifest)
         run.permissionsChanged = false

@@ -74,6 +74,21 @@ test.each([
   [{ name: "A", start: "x", permissions: ["root"] }, 'permissions: "root" is not a permission.'],
   [{ name: "A", start: "x", commands: {} }, "commands must be an array."],
   [
+    { name: "A", start: "x", commands: [{ id: "tools.run", title: "Run" }] },
+    'commands: "tools.run" must use letters, digits, - and _ only.',
+  ],
+  [
+    {
+      name: "A",
+      start: "x",
+      commands: [
+        { id: "a", title: "A" },
+        { id: "a", title: "B" },
+      ],
+    },
+    'commands: "a" is declared twice.',
+  ],
+  [
     { name: "A", start: "x", commands: [{ id: "a" }] },
     "commands must hold objects with a string id and a string title.",
   ],

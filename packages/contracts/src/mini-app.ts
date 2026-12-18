@@ -98,10 +98,12 @@ export const MiniAppTheme = Schema.Struct({
 export type MiniAppTheme = typeof MiniAppTheme.Type
 
 // A declared command of a running mini-app, as an ivin command: `id` is `app.<folder name>.<command id>`.
+// Two projects' mini-apps may give one id: `projectPath` (null for a user mini-app) tells them apart.
 export const MiniAppCommandEntry = Schema.Struct({
   id: Schema.String,
   title: Schema.String,
   appName: Schema.String,
+  projectPath: Schema.NullOr(Schema.String),
 })
 export type MiniAppCommandEntry = typeof MiniAppCommandEntry.Type
 

@@ -43,6 +43,10 @@ app.get("/api/theme", (context) =>
 )
 
 app.post("/api/send-to-agent", async (context) => {
+  // Another site's page cannot send JSON here without a CORS preflight, which this server never allows.
+  if (!context.req.header("content-type")?.startsWith("application/json")) {
+    return context.json({ error: "Send JSON." }, 415)
+  }
   const { text } = await context.req.json<{ text: string }>()
   try {
     const { sessionId } = await channel.ivin.proposeToComposer(text)

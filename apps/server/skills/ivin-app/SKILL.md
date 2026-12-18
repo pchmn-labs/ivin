@@ -68,10 +68,10 @@ const ivin = connectToIvin() // one connection per process
 await ivin.notify("Done.")
 ```
 
-- `notify(message)` needs the permission `notify`; `proposeToComposer(text, { sessionId? })` needs `composer.propose` and puts the text in a session's composer without sending it (without `sessionId`: the project's most recently active session with an open tab) and resolves with `{ sessionId }`; `listSessions()` needs `sessions.list`.
+- `notify(message)` needs the permission `notify`; `proposeToComposer(text, { sessionId? })` needs `composer.propose` and puts the text in a session's composer without sending it (without `sessionId`: the project's most recently active session with an open tab) and resolves with `{ sessionId }` once ivin has handed the text to its window; `listSessions()` needs `sessions.list`.
 - `onThemeChanged(handler)` needs no permission: it gives ivin's theme (`tokens` of `--iv-*`, `surface`, `colorScheme`) now and at each change. The template's page applies it with `style.setProperty`.
-- `onSessionStatusChanged(handler)` reports the project's session status changes.
-- A command `{ id, title }` in `commands` becomes the ivin command `app.<folder name>.<id>` while the mini-app is connected: the palette lists it and `ivin run app.<folder>.<id> [--args '<json>']` runs it. Answer it with `onCommand(id, handler)`; ivin fails it after 10 seconds without an answer.
+- `onSessionStatusChanged(handler)` reports the project's session status changes; it needs `sessions.list`, without which no event comes.
+- A command `{ id, title }` in `commands` (an `id` of letters, digits, `-` and `_`) becomes the ivin command `app.<folder name>.<id>` while the mini-app is connected: the palette lists it and `ivin run app.<folder>.<id> [--args '<json>']` runs it. Answer it with `onCommand(id, handler)`; ivin fails it after 10 seconds without an answer.
 - Outside ivin `insideIvin` is false, no handler is called and each call rejects with an `IvinError` of code `-32010`: the mini-app still runs under `node scripts/start.mjs`.
 - `IvinError.code`: `-32003` a permission `app.json` does not list, `-32001` a wrong token.
 - Edit mode reloads `server/app.ts` on each request: keep the `connectToIvin()` result on `globalThis`, as the template does, so a reload never opens a second connection, and call `onCommand` at each load, outside that guard, so an edited handler replaces the old one. In edit mode the connection opens with the first `/api` request, so the commands show once the page has loaded.

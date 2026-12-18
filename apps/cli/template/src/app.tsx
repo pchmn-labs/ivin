@@ -52,7 +52,12 @@ export function App() {
       <h1>__NAME__</h1>
       <p>{message ?? "Asking the backend…"}</p>
       <section className="send">
-        <textarea value={text} rows={3} onChange={(event) => setText(event.target.value)} />
+        <textarea
+          aria-label="Text to put in the composer"
+          value={text}
+          rows={3}
+          onChange={(event) => setText(event.target.value)}
+        />
         <button type="button" onClick={() => void send()}>
           Send to the agent
         </button>

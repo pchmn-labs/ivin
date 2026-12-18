@@ -1,24 +1,18 @@
 import type { MiniAppCommandEntry } from "@ivin/contracts/mini-app"
 
-export interface CommandSync {
-  readonly added: ReadonlyArray<MiniAppCommandEntry>
-  // Same id, another title or mini-app name.
-  readonly changed: ReadonlyArray<MiniAppCommandEntry>
-  readonly removed: ReadonlyArray<string>
-}
-
-export const syncCommands = (
-  previous: ReadonlyArray<MiniAppCommandEntry>,
-  next: ReadonlyArray<MiniAppCommandEntry>,
-): CommandSync => {
-  const before = new Map(previous.map((entry) => [entry.id, entry]))
-  const after = new Set(next.map((entry) => entry.id))
-  return {
-    added: next.filter((entry) => !before.has(entry.id)),
-    changed: next.filter((entry) => {
-      const old = before.get(entry.id)
-      return old !== undefined && (old.title !== entry.title || old.appName !== entry.appName)
-    }),
-    removed: previous.filter((entry) => !after.has(entry.id)).map((entry) => entry.id),
+// The commands the selected project's palette runs: its mini-apps' and the user's, its own winning
+// an id both give, as the server picks them.
+export const visibleCommands = (
+  entries: ReadonlyArray<MiniAppCommandEntry>,
+  projectPath: string | null,
+): ReadonlyArray<MiniAppCommandEntry> => {
+  const byId = new Map<string, MiniAppCommandEntry>()
+  for (const entry of entries) {
+    if (entry.projectPath !== null && entry.projectPath !== projectPath) continue
+    const kept = byId.get(entry.id)
+    if (kept === undefined || (kept.projectPath === null && entry.projectPath !== null)) {
+      byId.set(entry.id, entry)
+    }
   }
+  return [...byId.values()]
 }
