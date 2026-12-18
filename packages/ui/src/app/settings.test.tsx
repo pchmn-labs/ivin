@@ -664,7 +664,7 @@ test("Installed shows a user plugin's folder in the platform's file manager", as
       .element(page.getByRole("button", { name: "Show in Finder" }))
       .not.toBeInTheDocument()
     await page.getByRole("button", { name: "Release notes" }).click()
-    await page.getByRole("button", { name: "Show in Finder" }).click()
+    await page.getByRole("button", { name: "Show in Finder: Release notes" }).click()
     expect(showInFolder).toHaveBeenCalledWith("/Users/me/.ivin/plugins/release-notes")
   } finally {
     vi.unstubAllGlobals()
@@ -684,7 +684,7 @@ test("Installed opens a user plugin's folder as a project and closes the setting
   await openSection("installed", "Installed")
 
   await page.getByRole("button", { name: "Release notes" }).click()
-  await page.getByRole("button", { name: "Open in ivin" }).click()
+  await page.getByRole("button", { name: "Open in ivin: Release notes" }).click()
   await expect.element(page.getByRole("heading", { name: "Installed" })).not.toBeInTheDocument()
   await expect.element(page.getByTestId("project-name")).toHaveTextContent("release-notes")
 })

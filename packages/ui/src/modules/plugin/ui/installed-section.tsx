@@ -73,6 +73,7 @@ function FolderButtons({ status }: { status: PluginStatus }) {
       <Button
         size="sm"
         variant="ghost"
+        aria-label={`Open in ivin: ${status.name}`}
         onClick={() => {
           closeSettings(false)
           openPath(folder)
@@ -81,7 +82,12 @@ function FolderButtons({ status }: { status: PluginStatus }) {
         Open in ivin
       </Button>
       {platform !== undefined && (
-        <Button size="sm" variant="ghost" onClick={() => void showInFolder(folder)}>
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-label={`${showInFolderLabel(platform)}: ${status.name}`}
+          onClick={() => void showInFolder(folder)}
+        >
           {showInFolderLabel(platform)}
         </Button>
       )}
