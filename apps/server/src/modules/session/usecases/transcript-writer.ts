@@ -134,58 +134,70 @@ export const openTranscriptWriter = (session: Session) =>
         ),
       )
 
-    // Waits until the user picks one of the request's choices; null when the turn ends first.
-    const ask = (request: PluginApproval) =>
+    // Waits until the user picks one of the request's choices; null when `isOpen` is false as it is recorded, or when the turn ends first.
+    const ask = (request: PluginApproval, isOpen: () => boolean) =>
       Effect.gen(function* () {
         const requestId = `plugin-${crypto.randomUUID()}`
         const answer = yield* Deferred.make<string | null>()
-        asked.set(requestId, { request, answer })
-        yield* record({
-          type: "approval_request",
-          requestId,
-          toolCallId: null,
-          name: request.title,
-          input: request.detail ?? "",
-          asked: request,
-          raw: null,
-        })
-        return yield* Deferred.await(answer)
+        // Under the permit, so a turn that ends meanwhile either sees the request or is seen by it.
+        const recorded = yield* writing.withPermits(1)(
+          Effect.gen(function* () {
+            if (!isOpen()) return false
+            asked.set(requestId, { request, answer })
+            yield* write({
+              type: "approval_request",
+              requestId,
+              toolCallId: null,
+              name: request.title,
+              input: request.detail ?? "",
+              asked: request,
+              raw: null,
+            })
+            yield* setStatus(session.id, "waiting", "approval")
+            return true
+          }),
+        )
+        return recorded ? yield* Deferred.await(answer) : null
       })
 
-    const choiceOf = (request: PluginApproval, answer: ApprovalDecision) =>
-      answer.choice !== undefined && request.choices.some(({ id }) => id === answer.choice)
-        ? answer.choice
-        : (request.choices.find(({ deny }) => (deny ?? false) !== answer.allow)?.id ?? null)
+    // The choice decides allow or deny; an answer that names none takes the first choice of its side.
+    const pluginDecision = (request: PluginApproval, answer: ApprovalDecision) => {
+      const named = request.choices.find(({ id }) => id === answer.choice)
+      const picked = named ?? request.choices.find(({ deny }) => (deny ?? false) !== answer.allow)
+      return picked === undefined ? null : { choice: picked.id, allow: picked.deny !== true }
+    }
+
+    const statusAfterAnswers = (turnOpen: boolean) => {
+      const stillOpen = [...itemState.openRequests.values()].at(-1)
+      if (stillOpen !== undefined) return setStatus(session.id, "waiting", stillOpen.type)
+      if (turnOpen) return setStatus(session.id, "working")
+      return setStatus(session.id, itemState.openTasks.size > 0 ? "in_background" : "idle")
+    }
 
     // Check, decision and status share one permit so a turn-ending idle cannot land between them.
-    // Null when no request of the answer's kind is open; "plugin" when a plugin asked for it, not the agent.
-    const decide = (answer: RequestAnswer) =>
+    // Null when no request of the answer's kind is open, or the answer fits none of a plugin's choices; "plugin" when a plugin asked for it.
+    const decide = (answer: RequestAnswer, turnOpen = true) =>
       writing.withPermits(1)(
         Effect.gen(function* () {
           const { requestId } = answer
           const kind = "allow" in answer ? "approval" : "question"
           if (itemState.openRequests.get(requestId)?.type !== kind) return null
           const plugin = asked.get(requestId)
-          const choice =
-            plugin !== undefined && "allow" in answer ? choiceOf(plugin.request, answer) : null
+          if (plugin !== undefined && "allow" in answer) {
+            const decision = pluginDecision(plugin.request, answer)
+            if (decision === null) return null
+            yield* write({ type: "approval_decision", requestId, ...decision, raw: null })
+            yield* statusAfterAnswers(turnOpen)
+            yield* settleAsked(requestId, decision.choice)
+            return "plugin" as const
+          }
           yield* write(
             "allow" in answer
-              ? {
-                  type: "approval_decision",
-                  requestId,
-                  allow: answer.allow,
-                  ...(choice === null ? {} : { choice }),
-                  raw: null,
-                }
+              ? { type: "approval_decision", requestId, allow: answer.allow, raw: null }
               : { type: "question_answer", requestId, answers: answer.answers, raw: null },
           )
-          const stillOpen = [...itemState.openRequests.values()].at(-1)
-          yield* stillOpen === undefined
-            ? setStatus(session.id, "working")
-            : setStatus(session.id, "waiting", stillOpen.type)
-          if (plugin === undefined) return "agent" as const
-          yield* settleAsked(requestId, choice)
-          return "plugin" as const
+          yield* statusAfterAnswers(true)
+          return "agent" as const
         }),
       )
 
@@ -236,11 +248,20 @@ export const openTranscriptWriter = (session: Session) =>
         ),
       )
 
-    // The last task ending with no turn running leaves nothing to show: the session is idle.
+    // The last task ending with no turn running leaves nothing to show: the session is idle, and a plugin's approval goes unanswered.
     const afterTaskEnded = (turnOpen: boolean) =>
       writing.withPermits(1)(
         Effect.suspend(() =>
-          turnOpen || itemState.openTasks.size > 0 ? Effect.void : setStatus(session.id, "idle"),
+          turnOpen || itemState.openTasks.size > 0
+            ? Effect.void
+            : Effect.forEach(
+                [...asked.keys()].filter((requestId) => itemState.openRequests.has(requestId)),
+                (requestId) =>
+                  write({ type: "request_unanswered", requestId, raw: null }, undefined, {
+                    touch: false,
+                  }).pipe(Effect.andThen(settleAsked(requestId, null))),
+                { discard: true },
+              ).pipe(Effect.andThen(setStatus(session.id, "idle"))),
         ),
       )
 

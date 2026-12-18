@@ -88,10 +88,11 @@ const closed = (socket: Socket, socketPath: string) =>
     socket.once("close", () => resume(Effect.fail(new NotRunning({ socketPath }))))
   })
 
+// A null limit waits as long as the app takes, for a call that waits on the user.
 export const withServer = <A, E, R>(
   socketPath: string,
   use: Effect.Effect<A, E, R | Server>,
-  timeLimitSeconds = DEFAULT_TIME_LIMIT_SECONDS,
+  timeLimitSeconds: number | null = DEFAULT_TIME_LIMIT_SECONDS,
 ): Effect.Effect<A, E | NotRunning | ConnectionFailed | NoAnswer, Exclude<R, Server>> =>
   Effect.gen(function* () {
     const socket = yield* open(socketPath)
@@ -100,10 +101,12 @@ export const withServer = <A, E, R>(
     const client = yield* RpcClient.make(CliSocketRpcs).pipe(
       Effect.provide(layerClientProtocolMessagePort(portOf(socket))),
     )
-    return yield* Effect.raceFirst(
+    const answered = Effect.raceFirst(
       use.pipe(Effect.provideService(Server, { client, socketPath })),
       closed(socket, socketPath),
-    ).pipe(
+    )
+    if (timeLimitSeconds === null) return yield* answered
+    return yield* answered.pipe(
       Effect.timeoutOrElse({
         duration: Duration.seconds(timeLimitSeconds),
         orElse: () => Effect.fail(new NoAnswer({ socketPath, seconds: timeLimitSeconds })),

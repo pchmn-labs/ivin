@@ -5,9 +5,11 @@ const text = (value: unknown): string | null => (typeof value === "string" ? val
 const field = (value: unknown, key: string): unknown =>
   typeof value === "object" && value !== null ? (value as Record<string, unknown>)[key] : undefined
 
-// Agents name an MCP server's tool `mcp__<server>__<tool>` (Claude) or `<server>_<tool>` (OpenCode).
-const namesServer = (name: string, server: string) =>
-  name.startsWith(`mcp__${server}__`) || name.startsWith(`${server}_`)
+// Agents name an MCP server's tool `mcp__<server>__<tool>` (Claude) or `<server>_<tool>` (OpenCode); only the exact names count, as another server's name may start the same.
+const namesServer = (name: string, server: McpServer) =>
+  server.tools.some(
+    (tool) => name === `mcp__${server.name}__${tool}` || name === `${server.name}_${tool}`,
+  )
 
 // Whether a session/request_permission asks for a tool of one of these servers.
 export const asksForServerTool = (params: unknown, servers: readonly McpServer[]): boolean => {
@@ -18,7 +20,7 @@ export const asksForServerTool = (params: unknown, servers: readonly McpServer[]
     text(field(toolCall, "name")),
     text(field(field(field(toolCall, "_meta"), "claudeCode"), "toolName")),
   ].filter((name): name is string => name !== null)
-  return names.some((name) => servers.some((server) => namesServer(name, server.name)))
+  return names.some((name) => servers.some((server) => namesServer(name, server)))
 }
 
 // The `mcpServers` of session/new and session/load.

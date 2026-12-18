@@ -6,9 +6,6 @@ import { contentOf, toolsOf } from "./mcp-tools.ts"
 
 const PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
 
-// An agent tool may wait on the user's answer to an approval.
-const TOOL_CALL_LIMIT_SECONDS = 24 * 60 * 60
-
 interface Message {
   readonly id?: string | number | null
   readonly method?: string
@@ -32,7 +29,7 @@ const serve = (env: NodeJS.ProcessEnv) =>
     const sessionId = env["IVIN_SESSION_ID"] ?? null
     const send = (message: object) =>
       process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`)
-    const ask = <A>(use: Effect.Effect<A, unknown, Server>, seconds?: number) =>
+    const ask = <A>(use: Effect.Effect<A, unknown, Server>, seconds?: number | null) =>
       socketPath === null
         ? Promise.resolve(Exit.fail("noSocket") as Exit.Exit<A, unknown>)
         : Effect.runPromiseExit(withServer(socketPath, use, seconds))
@@ -51,7 +48,8 @@ const serve = (env: NodeJS.ProcessEnv) =>
         Effect.flatMap(Server, ({ client }) =>
           client["plugin.callTool"]({ command, args: args ?? {}, sessionId }),
         ),
-        TOOL_CALL_LIMIT_SECONDS,
+        // An agent tool may wait on the user's answer to an approval.
+        null,
       )
       return Exit.isSuccess(exit)
         ? { content: contentOf(exit.value) }

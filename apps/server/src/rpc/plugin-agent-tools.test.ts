@@ -20,6 +20,7 @@ const SITE_PLUGIN = `export const activate = (ctx) => {
           { id: "session", label: "Allow for this session" },
           { id: "always", label: "Always allow" },
           { id: "deny", label: "Deny", deny: true },
+          { id: "block", label: "Block the site", deny: true },
         ],
       })
       return { sessionId, choice }
@@ -146,4 +147,31 @@ test("an approval still open when the turn ends resolves with no choice", async 
     { turns: [[running, scriptedLater(end, [idle])]] },
   )
   expect(outcome).toMatchObject({ choice: null })
+})
+
+test("a deny choice is recorded as denied, whatever allow the answer says", async () => {
+  const outcome = await withPluginServer(
+    writeSitePlugin(),
+    (client) =>
+      Effect.gen(function* () {
+        yield* untilRegistered(client)
+        const sessionId = yield* startTurn(client)
+        const call = yield* client["plugin.callTool"]({
+          command: "site.visit",
+          args: { host: "example.com" },
+          sessionId,
+        }).pipe(Effect.forkChild)
+        const open = yield* approvalOf(client, sessionId)
+        yield* client["session.answerApproval"]({
+          sessionId,
+          requestId: open.requestId,
+          allow: true,
+          choice: "block",
+        })
+        return { result: yield* Fiber.join(call), answered: yield* approvalOf(client, sessionId) }
+      }),
+    { turns: [[running]] },
+  )
+  expect(outcome.result).toMatchObject({ choice: "block" })
+  expect(outcome.answered).toMatchObject({ decision: "deny", choice: "block" })
 })

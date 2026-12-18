@@ -14,6 +14,8 @@ export interface McpServer {
   readonly command: string
   readonly args: readonly string[]
   readonly env: Readonly<Record<string, string>>
+  // An agent that names a call only by the tool's name is let through for these names alone.
+  readonly tools: readonly string[]
 }
 
 export interface StartInput {

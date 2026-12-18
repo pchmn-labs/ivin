@@ -6,6 +6,7 @@ import { Cause, Effect, Exit, Fiber, Option, Scope, Stream } from "effect"
 import { PluginBridge } from "../../plugin/usecases/plugin-bridge.ts"
 import { guarded, logError } from "../../log/usecases/log-error.ts"
 import { type FirstTurn, firstTurnOutcome, runOptionsOf } from "../rules/run-options.ts"
+import { agentToolNames } from "@ivin/contracts/agent-tool"
 import { ivinMcpServers } from "../rules/ivin-mcp-server.ts"
 import { type UserMessage, userMessageEvent } from "../rules/user-message.ts"
 import { followAgentWorktree } from "./follow-agent-worktree.ts"
@@ -135,7 +136,7 @@ const buildRun = (
     const options = runOptionsOf(session)
     const bridge = yield* PluginBridge
     const spawn = yield* bridge.beforeSpawn(session.id, session.harness)
-    const hasAgentTools = (yield* bridge.listCommands).some(({ input }) => input !== undefined)
+    const agentTools = [...agentToolNames(yield* bridge.listCommands).keys()]
     for (const warning of spawn.warnings)
       yield* writer.record({ type: "error", message: warning, raw: null })
     const harness = yield* provider
@@ -147,7 +148,7 @@ const buildRun = (
         providerSessionId: storedProviderSessionId,
         dropTurn: droppedTurn,
         env: spawn.env,
-        mcpServers: hasAgentTools ? ivinMcpServers(session.id) : [],
+        mcpServers: agentTools.length > 0 ? ivinMcpServers(session.id, agentTools) : [],
         promptSuggestions: yield* hooks.promptSuggestions,
         thinkingText: yield* hooks.thinkingText,
       })
@@ -249,7 +250,7 @@ const buildRun = (
       steer: send,
       withdraw: harness.withdraw,
       answer: (answer) =>
-        writer.decide(answer).pipe(
+        writer.decide(answer, busy).pipe(
           Effect.tap((asker) =>
             asker === "agent"
               ? harness.respond(answer).pipe(Effect.catchTag("HarnessError", fail))
@@ -257,7 +258,8 @@ const buildRun = (
           ),
           Effect.map((asker) => asker !== null),
         ),
-      ask: writer.ask,
+      // A background task may call a tool once the turn has ended.
+      ask: (request) => writer.ask(request, () => busy || writer.hasOpenTasks()),
       interrupt: harness.interrupt,
       detach,
       end,

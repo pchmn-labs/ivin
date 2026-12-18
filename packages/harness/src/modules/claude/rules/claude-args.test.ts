@@ -66,7 +66,7 @@ test("claude is asked for its thinking text unless it is turned off", () => {
 
 test("an MCP server goes in --mcp-config, and its tools are allowed so the agent never asks for them", () => {
   const args = claudeArgs(options, null, [], null, true, true, [
-    { name: "ivin", command: "ivin", args: ["mcp"], env: { IVIN_SESSION_ID: "s1" } },
+    { name: "ivin", command: "ivin", args: ["mcp"], env: { IVIN_SESSION_ID: "s1" }, tools: [] },
   ])
   const config = JSON.parse(args[args.indexOf("--mcp-config") + 1]!) as unknown
   expect(config).toEqual({

@@ -38,7 +38,8 @@ export interface ExecResult {
 }
 
 // What an agent tool returns to the model: text and images, as the MCP server ivin gives the agent passes them on.
-export interface AgentToolResult {
+// A type, not an interface, so that it is a `Json` a handler can return.
+export type AgentToolResult = {
   readonly content: ReadonlyArray<
     | { readonly type: "text"; readonly text: string }
     // `data` is the image in base64.

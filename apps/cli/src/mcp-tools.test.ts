@@ -28,5 +28,6 @@ test("a result reaches the model as text, as its own parts, or as JSON", () => {
   expect(contentOf({ content: [{ type: "video" }] })).toEqual([
     { type: "text", text: '{"content":[{"type":"video"}]}' },
   ])
+  expect(contentOf({ content: [] })).toEqual([])
   expect(contentOf(null)).toEqual([{ type: "text", text: "null" }])
 })

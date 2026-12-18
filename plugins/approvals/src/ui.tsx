@@ -92,7 +92,10 @@ function PendingSheet({
     if (sending) return
     setSending(true)
     setFailure(null)
-    const allow = item.asked === undefined ? id === "allow" : id !== deny
+    const allow =
+      item.asked === undefined
+        ? id === "allow"
+        : item.asked.choices.find((choice) => choice.id === id)?.deny !== true
     void answer({
       requestId: item.requestId,
       allow,

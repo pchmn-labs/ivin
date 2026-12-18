@@ -411,9 +411,7 @@ export const layerSessionRunsWith = (
         ask: (sessionId, request) =>
           Effect.suspend(() => {
             const run = runs.get(sessionId)
-            return run !== undefined && (run.busy() || run.hasTasks())
-              ? run.ask(request)
-              : Effect.succeed(null)
+            return run === undefined ? Effect.succeed(null) : run.ask(request)
           }),
         record: (session, event) =>
           locked(

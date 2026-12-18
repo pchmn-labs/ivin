@@ -133,8 +133,11 @@ To give the agent a tool, add `input`, the JSON schema of the arguments, to that
 ```ts
 ctx.commands.register(
   "lookup",
-  async ({ query }, { sessionId }) => {
-    const choice = await ctx.approvals.request(sessionId!, {
+  async (args, { sessionId }) => {
+    // `input` tells the agent the shape, but `args` is still any JSON.
+    const query = typeof args === "object" && args !== null && "query" in args ? args.query : null
+    if (typeof query !== "string" || sessionId === null) return "Give a query."
+    const choice = await ctx.approvals.request(sessionId, {
       title: `Look up ${query}?`,
       choices: [
         { id: "once", label: "Allow" },
@@ -143,7 +146,10 @@ ctx.commands.register(
     })
     return choice === "once" ? `Results for ${query}` : "The user denied it."
   },
-  { description: "Looks a word up. { query }.", input: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } },
+  {
+    description: "Looks a word up. { query }.",
+    input: { type: "object", properties: { query: { type: "string" } }, required: ["query"] },
+  },
 )
 ```
 

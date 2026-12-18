@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./agent-tool": "./src/agent-tool.ts",
     "./annotation": "./src/annotation.ts",
     "./attached-file": "./src/attached-file.ts",
     "./cli": "./src/cli.ts",
