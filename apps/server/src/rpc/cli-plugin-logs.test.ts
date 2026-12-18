@@ -66,7 +66,14 @@ test("ivin plugin list shows each plugin's halves, and a plugin whose manifest i
   expect(JSON.parse(run.stdout)).toEqual({
     ok: true,
     plugins: [
-      { id: "broken", name: "broken", source: "user", ui: "failed", server: "failed" },
+      {
+        id: "broken",
+        name: "broken",
+        source: "user",
+        ui: "failed",
+        server: "failed",
+        folder: join(ivinHome, "plugins", "broken"),
+      },
       // No plugin host runs in this server.
       {
         id: "serverside",
@@ -75,6 +82,7 @@ test("ivin plugin list shows each plugin's halves, and a plugin whose manifest i
         ui: "none",
         server: "disabled",
         group: "shared",
+        folder,
       },
     ],
   })
