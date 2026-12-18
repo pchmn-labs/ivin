@@ -261,6 +261,7 @@ test("a folded thinking row that opens on a title shows only the title", () => {
   )
   expect(thinkingPreview("## Plan\n## Steps")).toBe("Plan")
   expect(thinkingPreview("**Streaming title")).toBe("Streaming title")
+  expect(thinkingPreview("**Title**\r\n\r\nbody")).toBe("Title")
 })
 
 test("a folded thinking row without a title shows its text as one paragraph, without Markdown marks", () => {
@@ -270,6 +271,8 @@ test("a folded thinking row without a title shows its text as one paragraph, wit
   expect(thinkingPreview("**Bold** opening, then the sentence")).toBe(
     "Bold opening, then the sentence",
   )
+  expect(thinkingPreview("#795 needs a fix\nThen the ADR")).toBe("795 needs a fix Then the ADR")
+  expect(thinkingPreview("** **\n\nbody")).toBe("body")
 })
 
 test("the turn is timed from its first item to its last", () => {

@@ -190,15 +190,19 @@ export const turnWork = (
   }
 }
 
-const THINKING_TITLE = /^\s*(?:\*\*([^*\n]+)\*\*|#+\s*([^\n]+?))[ \t]*(?:\n|$)/
+const THINKING_TITLE = /^\s*(?:\*\*([^*\n]+)\*\*|#+[ \t]+([^\n]+?))[ \t\r]*(?:\n|$)/
 
-// One paragraph, without the Markdown marks a folded row would show as they are.
-export const thinkingPreview = (text: string) => {
-  const title = THINKING_TITLE.exec(text)
-  return (title?.[1] ?? title?.[2] ?? text)
+const withoutMarks = (text: string) =>
+  text
     .replace(/^#+\s*|\*\*|`/gm, "")
     .replace(/\s+/g, " ")
     .trim()
+
+// One paragraph, without the Markdown marks a folded row would show as they are.
+export const thinkingPreview = (text: string) => {
+  const match = THINKING_TITLE.exec(text)
+  const title = withoutMarks(match?.[1] ?? match?.[2] ?? "")
+  return title === "" ? withoutMarks(text) : title
 }
 
 export const stepOpenByDefault = (work: TurnWork, index: number, live: boolean) =>
