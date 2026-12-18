@@ -36,3 +36,31 @@ test("disposing twice runs the disposers once", () => {
   dispose()
   expect(runs).toBe(1)
 })
+
+test("a server command id with no dot is registered and run under the plugin's id, a dotted one as given", async () => {
+  const announced: unknown[] = []
+  const { ctx, dispatch } = makePluginContext(
+    (method, args) => {
+      announced.push({ method, args })
+      return Promise.resolve(null)
+    },
+    "",
+    "copilot",
+  )
+  ctx.commands.register("status", () => "short")
+  ctx.commands.register("copilot.refresh", () => "full")
+
+  expect(announced).toEqual([
+    { method: "commands.register", args: { command: "copilot.status" } },
+    { method: "commands.register", args: { command: "copilot.refresh" } },
+  ])
+  expect(await dispatch("command", { command: "copilot.status", args: null })).toBe("short")
+  expect(await dispatch("command", { command: "copilot.refresh", args: null })).toBe("full")
+
+  await ctx.commands.run("status")
+  await ctx.commands.run("github.refresh")
+  expect(announced.slice(2)).toEqual([
+    { method: "commands.run", args: { command: "copilot.status", args: null } },
+    { method: "commands.run", args: { command: "github.refresh", args: null } },
+  ])
+})

@@ -25,10 +25,14 @@ type PollFunction = () =>
 
 const orNull = (value: Json | void | undefined): Json => (value === undefined ? null : value)
 
+const commandId = (pluginId: string, id: string) =>
+  pluginId === "" || id.includes(".") ? id : `${pluginId}.${id}`
+
 // `callServer` carries the plugin's calls to the server, which answers them.
 export const makePluginContext = (
   callServer: CallServer = () => Promise.resolve(null),
   dataDir = "",
+  pluginId = "",
 ) => {
   const controller = new AbortController()
   const disposers: Array<() => void> = []
@@ -128,13 +132,15 @@ export const makePluginContext = (
     },
     commands: {
       register: (id, handler) => {
-        commands.set(id, handler)
-        void announce("commands.register", { command: id })
+        const command = commandId(pluginId, id)
+        commands.set(command, handler)
+        void announce("commands.register", { command })
       },
-      run: (id, args = null) => callServer("commands.run", { command: id, args }),
+      run: (id, args = null) =>
+        callServer("commands.run", { command: commandId(pluginId, id), args }) as Promise<never>,
     },
     settings: {
-      get: (key) => optional("settings.get", { key }),
+      get: (key) => optional("settings.get", { key }) as Promise<never>,
       onChange: (handler) => {
         subscribeOnce(settingHandlers, "settings.subscribe")
         settingHandlers.push(handler)

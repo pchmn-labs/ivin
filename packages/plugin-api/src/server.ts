@@ -90,16 +90,18 @@ export interface ServerContext {
   // The plugin's own folder, `<ivin home>/data/<plugin id>/`, for data too big for `storage`. It exists before `activate`, only the user can read it, and ivin deletes it when the user removes the plugin.
   readonly dataDir: string
   readonly commands: {
+    // An id with no dot is registered as `<plugin id>.<id>`, the id another plugin, the UI half and `ivin run` run it by.
     readonly register: (
       id: string,
       handler: (args: Json) => Json | Promise<Json | void> | void,
     ) => void
-    // Another plugin's command, with its result.
-    readonly run: (id: string, args?: Json) => Promise<Json>
+    // A command with its result; an id with no dot is this plugin's own. `R` is what the caller expects, not checked.
+    readonly run: <R = Json>(id: string, args?: Json) => Promise<R>
   }
   // The settings the plugin's manifest declares.
   readonly settings: {
-    readonly get: (key: string) => Promise<Json | undefined>
+    // `T` is what the caller expects, not checked.
+    readonly get: <T extends Json = Json>(key: string) => Promise<T | undefined>
     readonly onChange: (handler: (key: string, value: Json) => void) => void
   }
   // Rejects with a message that starts with `Working folder not found:` when `cwd` does not exist.

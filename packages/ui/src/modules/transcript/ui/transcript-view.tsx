@@ -199,7 +199,9 @@ function RowContent({ sessionId, row, live }: { sessionId: string; row: RowData;
           answer={!live && id === row.lastAnswerMessageId}
         />
       ))}
-      {!live && row.itemIds.length > 0 && <TurnEnd sessionId={sessionId} rowId={row.id} />}
+      {!live && row.itemIds.length > 0 && (
+        <TurnEnd sessionId={sessionId} rowId={row.id} turnId={row.turnIds[0] ?? row.id} />
+      )}
     </>
   )
 }

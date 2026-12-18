@@ -181,7 +181,7 @@ const mountTurnEnd = async (
   }
   await render(
     <UiHostProvider host={host}>
-      <TurnEnd sessionId="s1" calls={calls} />
+      <TurnEnd sessionId="s1" turnId="u1" isLast calls={calls} />
     </UiHostProvider>,
   )
 }

@@ -9,6 +9,7 @@ import { stableRows } from "../rules/stable-rows.ts"
 import { keptOffScreen } from "../rules/off-screen.ts"
 import type { TranscriptPlace } from "../rules/transcript-place.ts"
 import {
+  lastTurnRowId,
   shownRows,
   transcriptRows,
   turnWork,
@@ -157,6 +158,7 @@ export const transcriptOf = strongFamily((sessionId: string) => {
       oldestId: get(list.ids)[0],
     }
   })
+  const lastTurnRow = Atom.readable((get) => lastTurnRowId(get(rows).rows))
   // `live`: the session's agent is working.
   const work = Atom.family((live: boolean) =>
     Atom.family((rowId: string) => {
@@ -184,5 +186,5 @@ export const transcriptOf = strongFamily((sessionId: string) => {
       })
     }),
   )
-  return { list, paging, place, view, work, leave }
+  return { list, paging, place, view, work, lastTurnRow, leave }
 })

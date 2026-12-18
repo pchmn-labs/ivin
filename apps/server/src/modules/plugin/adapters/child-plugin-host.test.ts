@@ -409,7 +409,7 @@ const blockingCulprit = (
 test("a command that loops forever holds the worker, and the host names its plugin", async () => {
   const held = await blockingCulprit(
     `export const activate = (ctx) => { ctx.commands.register("spin", () => { while (true) {} }) }`,
-    { kind: "command", payload: { command: "spin", args: null } },
+    { kind: "command", payload: { command: "blocker.spin", args: null } },
   )
   expect(held).toEqual({ answered: false, culprit: "blocker" })
 })

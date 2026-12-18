@@ -110,6 +110,7 @@ const activate = (id: string, file: string, dataDir: string | null) =>
     const context = makePluginContext(
       (method, args) => callServer(id, method, args) as never,
       folder,
+      id,
     )
     active.set(id, context)
     await module.activate(context.ctx)

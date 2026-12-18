@@ -1,6 +1,7 @@
 import { Effect } from "effect"
 import { readManifest } from "../rules/manifest.ts"
-import { logTypeErrors } from "./log-type-errors.ts"
+import { logReload } from "./log-reload.ts"
+import { disabledPlugins } from "./plugin-switches.ts"
 import { PluginReloads } from "./plugin-reloads.ts"
 import { ProjectPluginUpdates } from "./project-plugin-updates.ts"
 import { pluginFolders } from "./project-plugins.ts"
@@ -17,7 +18,8 @@ export const requestReload = (folderName: string) =>
     const folder =
       plugins === null ? undefined : (yield* pluginFolders).find((f) => f.name === folderName)
     const reading = readManifest(folder?.manifest ?? null)
-    if (folder !== undefined && reading.kind === "valid") {
-      yield* logTypeErrors(folder, reading.manifest.id)
+    const disabled = yield* disabledPlugins
+    if (folder !== undefined && reading.kind === "valid" && !disabled.has(reading.manifest.id)) {
+      yield* logReload(folder, reading.manifest.id)
     }
   })
