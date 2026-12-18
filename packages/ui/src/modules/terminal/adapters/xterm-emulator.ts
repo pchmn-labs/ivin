@@ -6,7 +6,7 @@ import { WebLinksAddon } from "@xterm/addon-web-links"
 import { WebglAddon } from "@xterm/addon-webgl"
 import "@xterm/xterm/css/xterm.css"
 import type { TerminalEmulator, TerminalEmulatorOptions } from "../rules/terminal-emulator.ts"
-import { blinkUntilQuiet } from "../rules/cursor-blink.ts"
+import { blinkUntilQuiet } from "./cursor-blink.ts"
 import { mixHex, searchColors } from "../rules/search-colors.ts"
 
 const tokenReader = (element: Element) => (name: string) =>
