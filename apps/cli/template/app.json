@@ -5,6 +5,6 @@
   "display": "page",
   "start": "node scripts/start.mjs",
   "edit": "node scripts/edit.mjs",
-  "permissions": [],
-  "commands": []
+  "permissions": ["notify", "composer.propose"],
+  "commands": [{ "id": "greet", "title": "Say hello" }]
 }

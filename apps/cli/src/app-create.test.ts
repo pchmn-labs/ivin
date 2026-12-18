@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from "node:child_process"
-import { mkdtempSync, rmSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -54,6 +54,15 @@ test("a mini-app made from the template installs, builds and serves its page and
     expect(hello.status).toBe(200)
     expect(await hello.json()).toEqual({ message: "Hello from the backend of demo." })
     expect((await fetch(`http://127.0.0.1:${port}/`)).status).toBe(200)
+    expect(readFileSync(join(folder, "lib/ivin-app/index.ts"), "utf8")).toBe(
+      readFileSync(join(import.meta.dirname, "../../../packages/app/src/index.ts"), "utf8"),
+    )
+    const send = await fetch(`http://127.0.0.1:${port}/api/send-to-agent`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text: "hi" }),
+    })
+    expect(send.status).toBe(503)
   } finally {
     child.kill()
   }

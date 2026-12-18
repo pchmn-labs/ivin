@@ -1,6 +1,6 @@
 import { type IvinApp, type IvinTheme, IvinError, NOT_IN_IVIN, connectToIvin } from "@ivin/app"
 import type { MiniAppWindowRequest } from "@ivin/contracts/mini-app"
-import { Effect, Fiber, Layer, Stream } from "effect"
+import { Effect, Layer, Stream } from "effect"
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"

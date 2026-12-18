@@ -1,0 +1,81 @@
+---
+name: ivin-app
+description: Write, change or debug an ivin mini-app: a folder with an `app.json`, a web page and a Node backend that ivin runs beside its window. Use when the user asks for a small tool, dashboard or page that runs beside ivin, when a folder has an `app.json`, or when an `ivin app` command fails.
+---
+
+# Writing an ivin mini-app
+
+A mini-app is a folder with `app.json`, a page and a backend. ivin starts it, finds its port and shows its page in a tab. It lives in `.ivin/apps/<name>/` of a project (only that project sees it), or in `~/.ivin/apps/<name>/` (every project sees it).
+
+## The loop
+
+1. `ivin app create <name>` writes the template into the current project; `--user` writes it into `~/.ivin/apps/`. `<name>` is lowercase letters, digits and single dashes. Skip it to change an existing mini-app.
+2. `ivin app start <name>` starts it and prints its state and port. `ivin app stop <name>` stops it.
+3. `ivin app logs <name>` prints the process's output (`--follow` keeps reading). Read it after each start that fails.
+4. `ivin app list` shows the mini-apps of the project and of `~/.ivin/apps/`, with their runs.
+
+Every command takes `--json`. ivin runs `pnpm install` before a start when `pnpm-lock.yaml` changed: after editing `package.json`, run `pnpm install` in the folder to regenerate it.
+
+## The files
+
+```
+app.json              the manifest
+package.json          dependencies; `pnpm typecheck` checks types
+server/app.ts         the backend: a Hono app, routes under /api
+src/app.tsx           the React page; src/styles.css holds ivin's --iv-* tokens
+lib/ivin-app/         the @ivin/app SDK, copied in and linked from package.json
+scripts/start.mjs     normal mode
+scripts/edit.mjs      edit mode
+README.md             how to change the mini-app, for the next agent
+```
+
+`app.json`:
+
+```json
+{
+  "name": "demo",
+  "icon": "layout-dashboard",
+  "description": "What it does.",
+  "display": "page",
+  "start": "node scripts/start.mjs",
+  "edit": "node scripts/edit.mjs",
+  "permissions": ["notify", "composer.propose"],
+  "commands": [{ "id": "greet", "title": "Say hello" }]
+}
+```
+
+- `display`: `page` (a tab, held while open), `window` (its own window) or `background` (no page, runs until stopped).
+- `start` and `edit`: the commands that run the mini-app, in its folder. ivin sets `PORT` to a free port and opens `http://127.0.0.1:$PORT`.
+- `permissions` and `commands`: see "The channel".
+
+## Two modes
+
+- Normal (`start`): `node scripts/start.mjs` runs `vite build` only when `src/`, `index.html`, `vite.config.ts` or `package.json` is newer than `dist/`, then serves `dist/` and the API. For a mini-app that stays running.
+- Edit (`edit`): `node scripts/edit.mjs` runs Vite's dev server with the backend mounted on `/api`, from a session's working folder. A page change reloads the page; a change to `server/app.ts` shows on the next request. It costs more memory than normal mode.
+
+## Trust
+
+A project's mini-app runs only in a trusted project folder, and asks the user again whenever its content changes. A change to `permissions` asks again, in edit mode too. Edit mode in the project's checkout adopts the agent's other changes without asking. A user mini-app in `~/.ivin/apps/` is the user's own.
+
+## The channel to ivin
+
+Each run gets `IVIN_APP_SOCKET` and `IVIN_APP_TOKEN`. The SDK `@ivin/app` (`lib/ivin-app/index.ts`: read its declarations for the exact shapes) connects to them:
+
+```ts
+import { connectToIvin } from "@ivin/app"
+
+const ivin = connectToIvin() // one connection per process
+await ivin.notify("Done.")
+```
+
+- `notify(message)` needs the permission `notify`; `proposeToComposer(text, { sessionId? })` needs `composer.propose` and puts the text in a session's composer without sending it (without `sessionId`: the project's most recently active session with an open tab) and resolves with `{ sessionId }`; `listSessions()` needs `sessions.list`.
+- `onThemeChanged(handler)` needs no permission: it gives ivin's theme (`tokens` of `--iv-*`, `surface`, `colorScheme`) now and at each change. The template's page applies it with `style.setProperty`.
+- `onSessionStatusChanged(handler)` reports the project's session status changes.
+- A command `{ id, title }` in `commands` becomes the ivin command `app.<folder name>.<id>` while the mini-app is connected: the palette lists it and `ivin run app.<folder>.<id> [--args '<json>']` runs it. Answer it with `onCommand(id, handler)`; ivin fails it after 10 seconds without an answer.
+- Outside ivin `insideIvin` is false, no handler is called and each call rejects with an `IvinError` of code `-32010`: the mini-app still runs under `node scripts/start.mjs`.
+- `IvinError.code`: `-32003` a permission `app.json` does not list, `-32001` a wrong token.
+- Edit mode reloads `server/app.ts` on each request: keep the `connectToIvin()` result on `globalThis`, as the template does, so a reload never opens a second connection.
+
+## Native modules
+
+ivin runs the process with Electron's Node (`ELECTRON_RUN_AS_NODE=1`), so a native module built for Node's ABI fails to load: not supported. For a database use `node:sqlite`. `.ts` files run as they are, with types stripped: write erasable TypeScript.
