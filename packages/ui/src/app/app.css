@@ -223,6 +223,8 @@
   padding: 0 var(--iv-space-2) var(--iv-space-2);
   overflow-y: auto;
   scrollbar-width: thin;
+  /* Opaque, or on macOS Chromium draws a block of the scrolling list in another shade. */
+  background: var(--iv-bg-card);
 }
 
 .iv-app__bottom-scroll:has(> .iv-disclosure--panel:not([open]):only-child) {
