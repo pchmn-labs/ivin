@@ -5,6 +5,7 @@ import { useState } from "react"
 import { Button } from "../../../core/components/button/button.tsx"
 import { CodeBlock } from "../../../core/components/code-block/code-block.tsx"
 import { EmptyMessage } from "../../../core/components/empty-message/empty-message.tsx"
+import { Icon } from "../../../core/components/icon/icon.tsx"
 import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
 import { LoadingRows } from "../../../core/components/loading-rows/loading-rows.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
@@ -127,11 +128,19 @@ function Row({ status }: { status: PluginStatus }) {
     <>
       <tr data-open={open || undefined}>
         <td>
-          <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <button
+            type="button"
+            className="iv-installed__toggle"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+          >
+            <span className="iv-installed__chevron" aria-hidden="true">
+              <Icon name="chevron-right" size={12} />
+            </span>
             <span className="iv-installed__mark" data-health="active" aria-hidden="true" />
             {status.name}
             <QuarantineTag status={status} />
-          </Button>
+          </button>
         </td>
         <td>
           <Text tone="muted">{SOURCE_TEXT[status.source]}</Text>

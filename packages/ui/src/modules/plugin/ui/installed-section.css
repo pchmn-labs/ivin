@@ -76,8 +76,51 @@
   border-top: 1px solid var(--iv-border);
 }
 
-.iv-installed__table tr[data-open] td {
+.iv-installed__table tr:has(> td > .iv-installed__toggle) {
+  position: relative;
+}
+
+.iv-installed__table tr[data-open] td,
+.iv-installed__table tr:has(> td > .iv-installed__toggle):hover td {
   background: var(--iv-bg-hover);
+}
+
+.iv-installed__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--iv-text);
+  font: inherit;
+  cursor: default;
+}
+
+/* Stretches the click target over the whole row, so the row needs no handler of its own. */
+.iv-installed__toggle::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.iv-installed__toggle:focus-visible {
+  outline: none;
+}
+
+.iv-installed__table tr:has(> td > .iv-installed__toggle:focus-visible) {
+  outline: 2px solid var(--iv-focus-ring);
+  outline-offset: -2px;
+}
+
+.iv-installed__chevron {
+  display: inline-flex;
+  color: var(--iv-text-faint);
+  transition: rotate var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-installed__toggle[aria-expanded="true"] .iv-installed__chevron {
+  rotate: 90deg;
 }
 
 .iv-installed__detail td {
