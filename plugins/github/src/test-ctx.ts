@@ -139,7 +139,7 @@ export const fakeCtx = (start: Start = {}) => {
     },
     commands: {
       register: (id, handler) => void commands.set(id, handler),
-      run: async () => null,
+      run: async () => null as never,
     },
     settings: { get: async () => undefined, onChange: () => {} },
     exec: async (program, args, options) => {

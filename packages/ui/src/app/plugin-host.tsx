@@ -327,7 +327,7 @@ const host: UiHost = {
     return async (command, args = null) => {
       const exit = await runServerCommand(registry, command, args)
       return Exit.isSuccess(exit)
-        ? { value: exit.value }
+        ? { value: exit.value as never }
         : { failure: commandFailureMessage(Cause.squash(exit.cause), command) }
     }
   },

@@ -76,6 +76,13 @@ export const transcriptRows = (all: ReadonlyArray<TranscriptItem>): TranscriptRo
   return rows
 }
 
+// None while the last turn is a `/compact`, which has no work row.
+export const lastTurnRowId = (rows: ReadonlyArray<TranscriptRow>): string | undefined => {
+  const opening = rows.findLastIndex((row) => row.type === "item" && row.opensTurn === true)
+  const row = rows[opening + 1]
+  return row?.type === "work" ? row.id : undefined
+}
+
 // A turn's work and answer are drawn in its work row.
 export const rowHolding = (rows: ReadonlyArray<TranscriptRow>, itemId: string) =>
   rows.findIndex(

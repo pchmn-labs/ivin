@@ -20,7 +20,7 @@ export const testUiHost: UiHost = {
   useUsage: () => null,
   useAnnotations: () => [],
   useRemoveAnnotation: () => async () => undefined,
-  useRunServerCommand: () => async () => ({ value: null }),
+  useRunServerCommand: () => async () => ({ value: null as never }),
   useAnswerApproval: () => async () => undefined,
   useAnswerQuestion: () => async () => undefined,
   useSessionActions: () => ({ items: [], failure: null }),

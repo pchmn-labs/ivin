@@ -224,11 +224,11 @@ export interface UiHost {
   readonly useAnnotations: (sessionId: string, kind: string) => ReadonlyArray<Annotation>
   // Removes an annotation of any namespace, or returns why it could not.
   readonly useRemoveAnnotation: () => (id: string) => Promise<ActionFailure | undefined>
-  // Runs a command a server half registered, as `ivin run` does.
-  readonly useRunServerCommand: () => (
+  // Runs a command a server half registered, as `ivin run` does; `R` is what the caller expects, not checked.
+  readonly useRunServerCommand: () => <R = Json>(
     command: string,
     args?: Json,
-  ) => Promise<{ readonly value: Json } | { readonly failure: string }>
+  ) => Promise<{ readonly value: R } | { readonly failure: string }>
   readonly useAnswerApproval: (
     sessionId: string,
   ) => (answer: {

@@ -46,7 +46,7 @@ test("ivin plugin new refuses an id that is taken or malformed", async () => {
   ])
 })
 
-test("a type error shows in the check and in the log after a reload, and the plugin still loads", async () => {
+test("each reload writes its type errors to the log, and the plugin still loads", async () => {
   const home = tempDir("home")
   writePlugin(home, "demo", {})
   const result = await withServer(home, (client) =>
@@ -59,16 +59,25 @@ test("a type error shows in the check and in the log after a reload, and the plu
       const errors = yield* client["plugin.check"]({ id: "demo" })
       const status = yield* client["plugin.reload"]({ id: "demo" })
       const listed = yield* client["plugin.list"]().pipe(Stream.take(1), Stream.runCollect)
-      return { errors, status, log: yield* client["plugin.readLog"]({ id: "demo" }), listed }
+      const log = yield* client["plugin.readLog"]({ id: "demo" })
+      writeFileSync(
+        join(home, "plugins", "demo", "src", "server.ts"),
+        "export const activate = () => {}\n",
+      )
+      yield* client["plugin.reload"]({ id: "demo" })
+      const fixedLog = yield* client["plugin.readLog"]({ id: "demo" })
+      return { errors, status, log, listed, fixedLog }
     }),
   )
 
   expect(result.errors).toEqual([
     expect.stringMatching(/^src\/server\.ts\(1,\d+\): error TS2322: .*string.*number/),
   ])
+  expect(result.log.join("\n")).toContain("reload: 1 type error")
   expect(result.log.join("\n")).toContain("type error: src/server.ts(1,")
   expect(result.status).toMatchObject({ id: "demo", ui: "active" })
   expect(result.listed).toMatchObject([{ _tag: "compiled", id: "demo" }])
+  expect(result.fixedLog.at(-1)).toMatch(/ reload: no type error$/)
 })
 
 test("the check keeps the paths a plugin's tsconfig.json inherits, and gives each error one line", async () => {

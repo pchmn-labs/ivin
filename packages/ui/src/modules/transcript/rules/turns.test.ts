@@ -4,6 +4,7 @@ import {
   callPhrases,
   duration,
   lastTurnMessageId,
+  lastTurnRowId,
   pinnedCalls,
   shownRows,
   earlierSteps,
@@ -454,4 +455,13 @@ test("a task and a subagent's steps are no part of the turns", () => {
   )
 
   expect(shown).toEqual(new Set(["u1", "c1", "answer"]))
+})
+
+test("the last turn's row is the work row of the last user message, and none while that turn is a `/compact`", () => {
+  expect(lastTurnRowId(transcriptRows([user("u1"), call("c1"), text("a1")]))).toBe("work:u1")
+  expect(lastTurnRowId(transcriptRows([user("u1"), call("c1"), text("a1"), user("u2")]))).toBe(
+    "work:u2",
+  )
+  expect(lastTurnRowId(transcriptRows([call("c0"), text("a0")]))).toBe("work:c0")
+  expect(lastTurnRowId(transcriptRows([user("u0"), call("c0"), compact("u1")]))).toBeUndefined()
 })
