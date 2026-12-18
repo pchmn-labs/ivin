@@ -27,6 +27,21 @@ const run = async (shot: Shot) => {
   await settingsSections.getByRole("button", { name: "Installed" }).click()
   await window.getByText(/^Running · /).waitFor()
   await shoot("settings-installed")
+  const filesRow = window
+    .getByRole("table")
+    .getByRole("row")
+    .filter({ hasText: /^Files/ })
+  // A click on the State cell, away from the name, checks that the whole row opens it.
+  const stateCell = await filesRow.getByRole("cell").nth(3).boundingBox()
+  if (stateCell === null) throw new Error("the Files row has no State cell on screen")
+  await window.mouse.click(stateCell.x + stateCell.width / 2, stateCell.y + stateCell.height / 2)
+  await filesRow.getByRole("button", { expanded: true }).waitFor()
+  await window
+    .getByRole("table")
+    .getByRole("row")
+    .filter({ hasText: /^Changes/ })
+    .hover()
+  await shoot("settings-installed-row-open")
   await settingsSections.getByRole("button", { name: "Command line" }).click()
   await window.getByRole("heading", { name: "Command line" }).waitFor()
   await shoot("settings-command-line")
