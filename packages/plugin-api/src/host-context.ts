@@ -229,11 +229,11 @@ export interface UiHost {
     command: string,
     args?: Json,
   ) => Promise<{ readonly value: R } | { readonly failure: string }>
-  readonly useAnswerApproval: (
-    sessionId: string,
-  ) => (answer: {
+  readonly useAnswerApproval: (sessionId: string) => (answer: {
     readonly requestId: string
     readonly allow: boolean
+    // The id of the choice picked on an approval a plugin asked for.
+    readonly choice?: string
   }) => Promise<ActionFailure | undefined>
   readonly useAnswerQuestion: (
     sessionId: string,

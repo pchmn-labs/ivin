@@ -151,13 +151,18 @@ export const applyEvent = (
         name: event.name,
         input: event.input,
         decision: null,
+        ...(event.asked === undefined ? {} : { asked: event.asked }),
       }
       return { state: openRequest(state, item), item }
     }
     case "approval_decision": {
       const request = state.openRequests.get(event.requestId)
       if (request?.type !== "approval") return { state, item: null }
-      const item: ApprovalItem = { ...request, decision: event.allow ? "allow" : "deny" }
+      const item: ApprovalItem = {
+        ...request,
+        decision: event.allow ? "allow" : "deny",
+        ...(event.choice === undefined ? {} : { choice: event.choice }),
+      }
       return { state: closeRequest(state, event.requestId), item }
     }
     case "question_request": {

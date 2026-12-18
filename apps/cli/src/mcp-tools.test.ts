@@ -1,0 +1,32 @@
+import { expect, test } from "vitest"
+import { contentOf, toolsOf } from "./mcp-tools.ts"
+
+test("only the commands with an input schema become tools, named as MCP allows", () => {
+  const tools = toolsOf([
+    {
+      command: "browser.click",
+      plugin: "browser",
+      description: "Clicks",
+      input: { type: "object" },
+    },
+    { command: "browser.reload", plugin: "browser", description: null },
+  ])
+  expect([...tools.keys()]).toEqual(["browser_click"])
+  expect(tools.get("browser_click")).toEqual({
+    command: "browser.click",
+    tool: { name: "browser_click", description: "Clicks", inputSchema: { type: "object" } },
+  })
+})
+
+test("a result reaches the model as text, as its own parts, or as JSON", () => {
+  expect(contentOf("done")).toEqual([{ type: "text", text: "done" }])
+  const parts = [
+    { type: "text", text: "the page" },
+    { type: "image", data: "aGk=", mimeType: "image/png" },
+  ]
+  expect(contentOf({ content: parts })).toEqual(parts)
+  expect(contentOf({ content: [{ type: "video" }] })).toEqual([
+    { type: "text", text: '{"content":[{"type":"video"}]}' },
+  ])
+  expect(contentOf(null)).toEqual([{ type: "text", text: "null" }])
+})

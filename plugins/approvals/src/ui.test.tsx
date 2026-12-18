@@ -175,3 +175,47 @@ test("a command of one very long line stays inside the sheet, with both options 
   await expect.element(page.getByRole("radio", { name: /^Deny/ })).toBeInViewport()
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
 })
+
+const asked = (decision: ApprovalItem["decision"], choice?: string): ApprovalItem => ({
+  ...approval(decision),
+  toolCallId: null,
+  name: "Allow the agent on example.com?",
+  input: "",
+  asked: {
+    plugin: "browser",
+    title: "Allow the agent on example.com?",
+    detail: "It can read and act on its pages.",
+    choices: [
+      { id: "session", label: "Allow for this session" },
+      { id: "always", label: "Always allow" },
+      { id: "deny", label: "Deny", deny: true },
+    ],
+  },
+  ...(choice === undefined ? {} : { choice }),
+})
+
+test("an approval a plugin asked for shows its title and choices, and answers with the choice picked", async () => {
+  const answer = await mount([asked(null)])
+  await expect.element(page.getByText("Allow the agent on example.com?")).toBeVisible()
+  await expect.element(page.getByText("It can read and act on its pages.")).toBeVisible()
+  await page.getByRole("radio", { name: "Always allow" }).click()
+  expect(answer).toHaveBeenCalledExactlyOnceWith({
+    requestId: "r1",
+    allow: true,
+    choice: "always",
+  })
+})
+
+test("Esc picks the plugin's deny choice", async () => {
+  const answer = await mount([asked(null)])
+  page.getByRole("radio", { name: "Allow for this session" }).element().focus()
+  await userEvent.keyboard("{Escape}")
+  expect(answer).toHaveBeenCalledExactlyOnceWith({ requestId: "r1", allow: false, choice: "deny" })
+})
+
+test("an answered plugin approval records the choice picked", async () => {
+  await mount([asked("allow", "always")])
+  await expect
+    .element(page.getByTestId("approval-decision"))
+    .toHaveTextContent("Always allow: Allow the agent on example.com?")
+})

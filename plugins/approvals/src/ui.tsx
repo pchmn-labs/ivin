@@ -20,6 +20,20 @@ const OPTIONS = [
 
 const firstLine = (text: string) => text.split("\n", 1)[0] ?? ""
 
+// What the request is about: a plugin's title, or the agent's tool and input.
+const subjectOf = (item: ApprovalItem) =>
+  item.asked === undefined ? formatToolInput(item.name, item.input) : item.asked.title
+
+const optionsOf = (item: ApprovalItem) =>
+  item.asked === undefined
+    ? OPTIONS
+    : item.asked.choices.map(({ id, label, deny }) =>
+        deny === true ? { id, label, hint: "Esc" } : { id, label },
+      )
+
+const denyOf = (item: ApprovalItem) =>
+  item.asked === undefined ? "deny" : item.asked.choices.find(({ deny }) => deny === true)?.id
+
 function UnansweredRecord({ input }: { input: string }) {
   return (
     <Stack direction="row" gap={2} align="start">
@@ -42,15 +56,16 @@ function UnansweredRecord({ input }: { input: string }) {
 }
 
 function ApprovalRecord({ item }: SlotProps["transcript.approval"]) {
-  const input = formatToolInput(item.name, item.input)
+  const input = subjectOf(item)
   if (item.decision === "unanswered") return <UnansweredRecord input={input} />
-  // An allowed call shows as its tool row.
-  if (item.decision !== "deny") return null
+  const picked = item.asked?.choices.find(({ id }) => id === item.choice)
+  // An allowed call of the agent shows as its tool row.
+  if (item.decision !== "deny" && picked === undefined) return null
   return (
     <Stack direction="row" gap={2} align="center">
-      <Icon name="x" size={14} />
+      <Icon name={item.decision === "deny" ? "x" : "check"} size={14} />
       <Text size="sm" tone="muted" truncate title={input} data-testid="approval-decision">
-        Denied:{" "}
+        {item.decision === "deny" ? "Denied" : picked?.label}:{" "}
         <Text as="span" size="sm" mono>
           {firstLine(input)}
         </Text>
@@ -69,7 +84,11 @@ function PendingSheet({
   isEmptyComposer: SlotProps["composer.above"]["isEmptyComposer"]
 }) {
   const answer = useAnswerApproval(sessionId)
-  const [choice, setChoice] = useState("allow")
+  const options = optionsOf(item)
+  const deny = denyOf(item)
+  const detail =
+    item.asked === undefined ? formatToolInput(item.name, item.input) : item.asked.detail
+  const [choice, setChoice] = useState(options[0]?.id ?? "allow")
   const [sending, setSending] = useState(false)
   const [failure, setFailure] = useState<(ActionFailure & { id: string }) | null>(null)
 
@@ -77,7 +96,12 @@ function PendingSheet({
     if (sending) return
     setSending(true)
     setFailure(null)
-    void answer({ requestId: item.requestId, allow: id === "allow" }).then((failed) => {
+    const allow = item.asked === undefined ? id === "allow" : id !== deny
+    void answer({
+      requestId: item.requestId,
+      allow,
+      ...(item.asked === undefined ? {} : { choice: id }),
+    }).then((failed) => {
       if (failed === undefined) return
       setFailure({ id, ...failed })
       setSending(false)
@@ -88,8 +112,8 @@ function PendingSheet({
     <ActionSheet
       tone="attention"
       icon="exclamation"
-      title="Approval needed"
-      detail={formatToolInput(item.name, item.input)}
+      title={item.asked?.title ?? "Approval needed"}
+      {...(detail === null ? {} : { detail })}
       keys={[
         { key: "↑↓", label: "Choose" },
         { key: "↵", label: "Answer" },
@@ -98,11 +122,13 @@ function PendingSheet({
     >
       <OptionList
         label="Answer"
-        options={OPTIONS}
+        options={options}
         value={choice}
         onChange={setChoice}
         onSubmit={respond}
-        onEscape={() => respond("deny")}
+        onEscape={() => {
+          if (deny !== undefined) respond(deny)
+        }}
         submitOnClick
         disabled={sending}
         keyboardSource={isEmptyComposer}

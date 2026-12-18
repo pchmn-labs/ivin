@@ -63,3 +63,17 @@ test("claude is asked for its thinking text unless it is turned off", () => {
   expect(claudeArgs(options, null)).toContain("--thinking-display")
   expect(claudeArgs(options, null, [], null, true, false)).not.toContain("--thinking-display")
 })
+
+test("an MCP server goes in --mcp-config, and its tools are allowed so the agent never asks for them", () => {
+  const args = claudeArgs(options, null, [], null, true, true, [
+    { name: "ivin", command: "ivin", args: ["mcp"], env: { IVIN_SESSION_ID: "s1" } },
+  ])
+  const config = JSON.parse(args[args.indexOf("--mcp-config") + 1]!) as unknown
+  expect(config).toEqual({
+    mcpServers: {
+      ivin: { type: "stdio", command: "ivin", args: ["mcp"], env: { IVIN_SESSION_ID: "s1" } },
+    },
+  })
+  expect(args[args.indexOf("--allowedTools") + 1]).toBe("mcp__ivin")
+  expect(claudeArgs(options, null)).not.toContain("--mcp-config")
+})

@@ -25,6 +25,7 @@ import {
 } from "../rules/config-options.ts"
 import { continuationText, folderInPage, historyText } from "../rules/continuation.ts"
 import { acpDecoder } from "../rules/decode-acp.ts"
+import { asksForServerTool } from "../rules/trusted-tool.ts"
 import { describeExit } from "../rules/describe-exit.ts"
 import { CANCELLED_OUTCOME, permissionOutcome } from "../rules/permission-answer.ts"
 import { promptBlocks } from "../rules/prompt-blocks.ts"
@@ -187,7 +188,15 @@ export const layerAcp = (
         readTaskOutput: (path) => Effect.promise(() => readTail(path).catch(() => "")),
         toolActivity: acpToolActivity(toolKind),
         toolKind,
-        start: ({ sessionId, cwd, extraDirectories, options, providerSessionId, env = {} }) =>
+        start: ({
+          sessionId,
+          cwd,
+          extraDirectories,
+          options,
+          providerSessionId,
+          env = {},
+          mcpServers = [],
+        }) =>
           Effect.gen(function* () {
             // spawn reports a missing cwd as ENOENT, the same as a missing binary.
             if (!existsSync(cwd)) {
@@ -237,7 +246,7 @@ export const layerAcp = (
             }
             // The agent counts its requests from 0 in each process; a stale answer must not reach the next run's request.
             const requestPrefix = `${randomUUID()}:`
-            const decoder = acpDecoder(requestPrefix, agent.tasks)
+            const decoder = acpDecoder(requestPrefix, agent.tasks, mcpServers)
             let quietTimer: NodeJS.Timeout | undefined
             const settleOwnTurn = () => {
               clearTimeout(quietTimer)
@@ -326,7 +335,12 @@ export const layerAcp = (
                   ),
                 ),
               onRequest: (id, method, params) => {
-                if (method === "session/request_permission")
+                if (
+                  method === "session/request_permission" &&
+                  asksForServerTool(params, mcpServers)
+                )
+                  rpc.respond(id, permissionOutcome(params, true))
+                else if (method === "session/request_permission")
                   permissions.set(`${requestPrefix}${id}`, { id, params })
                 else rpc.respondError(id, METHOD_NOT_FOUND, `ivin does not answer ${method}`)
               },
@@ -354,7 +368,7 @@ export const layerAcp = (
             const capabilities = capabilitiesOf(
               yield* call("initialize", initializeParams(agent.tasks?.clientMeta)),
             )
-            const params = sessionParams(cwd, extraDirectories, capabilities)
+            const params = sessionParams(cwd, extraDirectories, capabilities, mcpServers)
             const load = (sessionId: string, folder: string, keep: boolean) =>
               Effect.acquireUseRelease(
                 Effect.sync(() => {
@@ -363,7 +377,7 @@ export const layerAcp = (
                 }),
                 () =>
                   call("session/load", {
-                    ...sessionParams(folder, extraDirectories, capabilities),
+                    ...sessionParams(folder, extraDirectories, capabilities, mcpServers),
                     sessionId,
                   }),
                 () => Effect.sync(() => (replaying = false)),

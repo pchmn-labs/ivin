@@ -364,7 +364,7 @@ test("a saved plugin that loops forever in its quarantine worker is disabled whi
     Effect.gen(function* () {
       yield* until(Effect.map(halves.get("b-edited"), (state) => state === "active"))
       yield* until(
-        bridge.runCommand("fine.ping", null).pipe(
+        bridge.runCommand("fine.ping", null, null).pipe(
           Effect.map((value) => value === "pong"),
           Effect.catch(() => Effect.succeed(false)),
         ),
@@ -376,7 +376,7 @@ test("a saved plugin that loops forever in its quarantine worker is disabled whi
       while ((yield* halves.get("b-edited")) !== "disabled") {
         seen.push(
           yield* bridge
-            .runCommand("fine.ping", null)
+            .runCommand("fine.ping", null, null)
             .pipe(Effect.timeout(Duration.millis(400)), Effect.orDie),
         )
         yield* Effect.sleep(Duration.millis(50))
@@ -486,7 +486,7 @@ test("a user plugin that loops forever is disabled, and a built-in plugin keeps 
         while ((yield* halves.get("loops")) !== "disabled") {
           answers.push(
             yield* bridge
-              .runCommand("core.ping", null)
+              .runCommand("core.ping", null, null)
               .pipe(Effect.timeout(Duration.millis(400)), Effect.orDie),
           )
           yield* Effect.sleep(Duration.millis(50))
@@ -515,17 +515,17 @@ test("a user plugin that calls process.exit in a command is disabled for stoppin
       Effect.gen(function* () {
         yield* until(Effect.map(halves.get("quits"), (state) => state === "active"))
         yield* until(Effect.map(halves.get("core"), (state) => state === "active"))
-        yield* bridge.runCommand("quits.now", null).pipe(Effect.ignore)
+        yield* bridge.runCommand("quits.now", null, null).pipe(Effect.ignore)
         yield* until(Effect.map(logOf("quits"), (log) => log.length > 0))
         // The first stop only moves it to quarantine; it runs again there.
         yield* until(Effect.map(halves.isQuarantined("quits"), Boolean))
         yield* until(Effect.map(halves.get("quits"), (state) => state === "active"))
         // Its command is registered a moment after its activate returned.
         while ((yield* halves.get("quits")) !== "disabled") {
-          yield* bridge.runCommand("quits.now", null).pipe(Effect.ignore)
+          yield* bridge.runCommand("quits.now", null, null).pipe(Effect.ignore)
           yield* Effect.sleep(Duration.millis(50))
         }
-        expect(yield* bridge.runCommand("core.ping", null).pipe(Effect.orDie)).toBe("pong")
+        expect(yield* bridge.runCommand("core.ping", null, null).pipe(Effect.orDie)).toBe("pong")
         return { quits: yield* logOf("quits"), core: yield* logOf("core") }
       }),
     builtinCore,
@@ -561,7 +561,7 @@ test("when one of two user plugins blocks, the other is activated again in the n
       )
       // Its command is registered a moment after its activate logged.
       yield* until(
-        bridge.runCommand("fine.ping", null).pipe(
+        bridge.runCommand("fine.ping", null, null).pipe(
           Effect.map((value) => value === "pong"),
           Effect.catch(() => Effect.succeed(false)),
         ),

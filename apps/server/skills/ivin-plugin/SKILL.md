@@ -128,6 +128,27 @@ It runs in the plugin host, a process of its own: a plugin that loops or crashes
 
 Another plugin runs a server command with `ctx.commands.run(id, args)`. Give `register` a third argument, `{ description }`, that says what the command takes and returns: `ivin plugin commands` lists each registered command with its plugin and description. Read that list before writing what a built-in plugin already does. A description reads like `{ projectPath }. Returns { login }.`. To call GitHub, run `gh` as the project's account, as the `github` plugin does: `github.projectAccount` with `{ projectPath }` returns the login, `gh auth token --user <login>` its token, and `GH_TOKEN` in `ctx.exec`'s `env` makes `gh` use it.
 
+To give the agent a tool, add `input`, the JSON schema of the arguments, to that third argument: the command becomes an agent tool, which ivin serves to every session's agent through its MCP server, `ivin mcp`, without asking the agent's approval. The handler's second argument, `{ sessionId }`, names the session whose agent called it. A string result reaches the model as text, `{ content: [{ type: "text", text }, { type: "image", data, mimeType }] }` as these parts (`data` in base64), and anything else as JSON. A tool started when no tool existed reaches only the sessions whose agent starts after it.
+
+```ts
+ctx.commands.register(
+  "lookup",
+  async ({ query }, { sessionId }) => {
+    const choice = await ctx.approvals.request(sessionId!, {
+      title: `Look up ${query}?`,
+      choices: [
+        { id: "once", label: "Allow" },
+        { id: "deny", label: "Deny", deny: true },
+      ],
+    })
+    return choice === "once" ? `Results for ${query}` : "The user denied it."
+  },
+  { description: "Looks a word up. { query }.", input: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } },
+)
+```
+
+`ctx.approvals.request(sessionId, { title, detail?, choices })` asks the user in the session's transcript while its agent's turn runs, and resolves with the `id` of the choice picked; Escape picks the one marked `deny`. It resolves with null when no turn runs or when the turn ends before the user answers.
+
 A session's `projectPath` is the project's folder, or the path of its `.code-workspace` file for a workspace project; `workingFolder` is where its agent works. To keep data per session, clean it up in `ctx.sessions.onDeleted(sessionId)`; `onArchived` and `onRestored` tell the rest of a session's life, `onStarted` its first message, and `onChanged(session, previous)` each change of a session that exists, with the state given before. To run something beside a session's tab, start and stop it in `ctx.tabs.onOpened(tab)` and `ctx.tabs.onClosed(tab)`: they fire once per tab however it opens or closes, and a tab is `{ projectPath, sessionId }` for a session's or `{ projectPath, view, params }` for a page's.
 
 Keep small values in `ctx.storage` (`get`, `set`: JSON, kept per plugin). Keep anything bigger, such as Markdown files or your own SQLite database, in `ctx.dataDir`: the absolute path of a folder that is yours, `<ivin home>/data/<id>/`. It exists before `activate` runs, only the user can read it, it survives a reload, an update and a relaunch, and ivin deletes it when the user removes the plugin. Open a database with `node:sqlite` under it. A synchronous query runs on the plugin host's worker, and one that holds it past 5 seconds gets the plugin disabled for blocking, so keep queries short.

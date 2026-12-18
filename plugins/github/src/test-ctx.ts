@@ -62,7 +62,7 @@ export const fakeCtx = (start: Start = {}) => {
       harness: "claude"
     }) => SpawnPatch | Promise<SpawnPatch | void> | void
   > = []
-  const commands = new Map<string, (args: Json) => Json | Promise<Json | void> | void>()
+  const commands = new Map<string, Parameters<ServerContext["commands"]["register"]>[1]>()
   const polls = new Map<string, Poll>()
   const storage = new Map<string, Json>(Object.entries(start.storage ?? {}))
   const annotations: Annotation[] = []
@@ -141,6 +141,7 @@ export const fakeCtx = (start: Start = {}) => {
       register: (id, handler) => void commands.set(id, handler),
       run: async () => null as never,
     },
+    approvals: { request: async () => null },
     settings: { get: async () => undefined, onChange: () => {} },
     exec: async (program, args, options) => {
       calls.push({ program, args, options })
@@ -230,7 +231,8 @@ export const fakeCtx = (start: Start = {}) => {
       const next = await poll.fn()
       if (next !== undefined && next !== null) poll.every = next.every
     },
-    runCommand: async (id: string, args: Json = null) => commands.get(id)!(args),
+    runCommand: async (id: string, args: Json = null) =>
+      commands.get(id)!(args, { sessionId: null }),
     beforeSpawn: async (sessionId: string) => {
       const patches = await Promise.all(
         spawns.map((handler) => Promise.resolve(handler({ sessionId, harness: "claude" }))),

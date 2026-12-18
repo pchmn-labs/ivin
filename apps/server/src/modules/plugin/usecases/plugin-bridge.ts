@@ -40,24 +40,27 @@ export interface PluginBridgeService {
   readonly watch: (kind: WatchedKind, watched: boolean) => void
   readonly windowVisible: SubscriptionRef.SubscriptionRef<boolean>
   readonly beforeSpawn: (sessionId: string, harness: Harness) => Effect.Effect<SpawnOutcome>
-  readonly runCommand: (
-    command: string,
-    args: Schema.Json,
-  ) => Effect.Effect<Schema.Json, CommandNotFound | CommandFailed>
+  readonly runCommand: RunCommand
+  // An agent tool only, with no time limit.
+  readonly callTool: RunCommand
   // Empty while the plugin host is down.
   readonly listCommands: Effect.Effect<ReadonlyArray<PluginCommand>>
   // Set by the run that owns the plugin host while it is up, null when it is down.
   readonly connect: (
     runner: {
       readonly beforeSpawn: (sessionId: string, harness: Harness) => Effect.Effect<SpawnOutcome>
-      readonly runCommand: (
-        command: string,
-        args: Schema.Json,
-      ) => Effect.Effect<Schema.Json, CommandNotFound | CommandFailed>
+      readonly runCommand: RunCommand
+      readonly callTool: RunCommand
       readonly listCommands: Effect.Effect<ReadonlyArray<PluginCommand>>
     } | null,
   ) => void
 }
+
+type RunCommand = (
+  command: string,
+  args: Schema.Json,
+  sessionId: string | null,
+) => Effect.Effect<Schema.Json, CommandNotFound | CommandFailed>
 
 export class PluginBridge extends Context.Service<PluginBridge, PluginBridgeService>()(
   "ivin/server/PluginBridge",
@@ -117,11 +120,17 @@ export const layerPluginBridge = Layer.effect(PluginBridge)(
             ? Effect.succeed(NO_SPAWN_CHANGE)
             : runner.beforeSpawn(sessionId, harness),
         ),
-      runCommand: (command, args) =>
+      runCommand: (command, args, sessionId) =>
         Effect.suspend(() =>
           runner === null
             ? Effect.fail(new CommandNotFound({ command }))
-            : runner.runCommand(command, args),
+            : runner.runCommand(command, args, sessionId),
+        ),
+      callTool: (command, args, sessionId) =>
+        Effect.suspend(() =>
+          runner === null
+            ? Effect.fail(new CommandNotFound({ command }))
+            : runner.callTool(command, args, sessionId),
         ),
       listCommands: Effect.suspend(() =>
         runner === null ? Effect.succeed([]) : runner.listCommands,

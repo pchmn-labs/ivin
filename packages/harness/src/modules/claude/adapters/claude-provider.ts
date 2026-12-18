@@ -8,7 +8,12 @@ import type { AgentCommand, HarnessRunOptions, RunOptions } from "@ivin/contract
 import type { HarnessOutput } from "@ivin/contracts/transcript"
 import type { Duration, Scope } from "effect"
 import { Deferred, Effect, Layer, Stream } from "effect"
-import { HarnessError, HarnessProvider, type HarnessRun } from "../../../shared/harness-provider.ts"
+import {
+  HarnessError,
+  HarnessProvider,
+  type HarnessRun,
+  type McpServer,
+} from "../../../shared/harness-provider.ts"
 import {
   approvalResponseLine,
   questionResponseLine,
@@ -96,6 +101,7 @@ const spawnClaude = (
   env: Readonly<Record<string, string>>,
   promptSuggestions: boolean,
   thinkingText: boolean,
+  mcpServers: readonly McpServer[],
 ) => {
   const args = claudeArgs(
     options,
@@ -104,6 +110,7 @@ const spawnClaude = (
     at,
     promptSuggestions,
     thinkingText,
+    mcpServers,
   )
   const child = spawn("claude", args, {
     cwd,
@@ -226,6 +233,7 @@ export const layerClaudeWith = (
           providerSessionId,
           dropTurn = null,
           env = {},
+          mcpServers = [],
           promptSuggestions = true,
           thinkingText = true,
         }) =>
@@ -252,6 +260,7 @@ export const layerClaudeWith = (
                   env,
                   promptSuggestions,
                   thinkingText,
+                  mcpServers,
                 ),
               ),
               ({ child, exited }) =>

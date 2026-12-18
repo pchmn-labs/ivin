@@ -1,11 +1,12 @@
 import type { Harness, PendingMessage, RunOptions, Session } from "@ivin/contracts/session"
-import type { HarnessEvent, HarnessOutput } from "@ivin/contracts/transcript"
+import type { HarnessEvent, HarnessOutput, PluginApproval } from "@ivin/contracts/transcript"
 import { extraDirectoriesOf } from "./extra-directories.ts"
 import { HarnessError, Harnesses, type RequestAnswer } from "@ivin/harness"
 import { Cause, Effect, Exit, Fiber, Option, Scope, Stream } from "effect"
 import { PluginBridge } from "../../plugin/usecases/plugin-bridge.ts"
 import { guarded, logError } from "../../log/usecases/log-error.ts"
 import { type FirstTurn, firstTurnOutcome, runOptionsOf } from "../rules/run-options.ts"
+import { ivinMcpServers } from "../rules/ivin-mcp-server.ts"
 import { type UserMessage, userMessageEvent } from "../rules/user-message.ts"
 import { followAgentWorktree } from "./follow-agent-worktree.ts"
 import { SessionFeed } from "./session-feed.ts"
@@ -35,6 +36,8 @@ export interface AgentRun {
   readonly withdraw: (messageId: string) => Effect.Effect<boolean, HarnessError>
   // False when no request of the answer's kind is open under its id.
   readonly answer: (answer: RequestAnswer) => Effect.Effect<boolean>
+  // An approval a plugin asks for: the id of the choice picked, or null when the turn ends first.
+  readonly ask: (request: PluginApproval) => Effect.Effect<string | null>
   readonly interrupt: Effect.Effect<void>
   // Removes the run and stops recording what the agent emits; its process lives until `end`.
   readonly detach: Effect.Effect<void>
@@ -130,7 +133,9 @@ const buildRun = (
     const storedProviderSessionId = yield* sessions.providerSessionId(session.id)
     let droppedTurn = yield* sessions.droppedTurn(session.id)
     const options = runOptionsOf(session)
-    const spawn = yield* (yield* PluginBridge).beforeSpawn(session.id, session.harness)
+    const bridge = yield* PluginBridge
+    const spawn = yield* bridge.beforeSpawn(session.id, session.harness)
+    const hasAgentTools = (yield* bridge.listCommands).some(({ input }) => input !== undefined)
     for (const warning of spawn.warnings)
       yield* writer.record({ type: "error", message: warning, raw: null })
     const harness = yield* provider
@@ -142,6 +147,7 @@ const buildRun = (
         providerSessionId: storedProviderSessionId,
         dropTurn: droppedTurn,
         env: spawn.env,
+        mcpServers: hasAgentTools ? ivinMcpServers(session.id) : [],
         promptSuggestions: yield* hooks.promptSuggestions,
         thinkingText: yield* hooks.thinkingText,
       })
@@ -243,15 +249,15 @@ const buildRun = (
       steer: send,
       withdraw: harness.withdraw,
       answer: (answer) =>
-        writer
-          .decide(answer)
-          .pipe(
-            Effect.tap((open) =>
-              open
-                ? harness.respond(answer).pipe(Effect.catchTag("HarnessError", fail))
-                : Effect.void,
-            ),
+        writer.decide(answer).pipe(
+          Effect.tap((asker) =>
+            asker === "agent"
+              ? harness.respond(answer).pipe(Effect.catchTag("HarnessError", fail))
+              : Effect.void,
           ),
+          Effect.map((asker) => asker !== null),
+        ),
+      ask: writer.ask,
       interrupt: harness.interrupt,
       detach,
       end,

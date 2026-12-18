@@ -18,6 +18,7 @@ export const layerPluginStubs = Layer.mergeAll(
     listSessions: Effect.succeed([]),
     getSession: () => Effect.succeed(null),
     getTranscriptEvent: () => Effect.succeed(null),
+    askApproval: () => Effect.succeed(null),
     pluginSettings: Effect.succeed([]),
     pluginSettingChanges: Stream.empty,
   }),

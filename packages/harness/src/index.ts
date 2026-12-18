@@ -5,6 +5,7 @@ export {
   type QuestionAnswers,
   type RequestAnswer,
   type HarnessRun,
+  type McpServer,
   type StartInput,
   type ToolActivity,
   type ToolOutcome,

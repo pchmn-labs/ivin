@@ -35,7 +35,12 @@ export const runPluginCommand: Command = {
       if (parsed instanceof UsageError) return yield* parsed
       const { command, args } = parsed
       const { client } = yield* Server
-      const result = yield* client["plugin.run"]({ command, args }).pipe(
+      const sessionId = input.env["IVIN_SESSION_ID"]
+      const result = yield* client["plugin.run"]({
+        command,
+        args,
+        ...(sessionId === undefined || sessionId === "" ? {} : { sessionId }),
+      }).pipe(
         Effect.catchTags({
           CommandNotFound: () =>
             Effect.fail(

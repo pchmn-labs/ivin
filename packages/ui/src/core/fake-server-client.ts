@@ -952,6 +952,8 @@ export const makeFakeServer = (
         ? Effect.fail(new CommandNotFound({ command }))
         : Effect.promise(async () => (await handler(args)) ?? null)
     },
+    "plugin.callTool": ({ command }: { command: string }) =>
+      Effect.fail(new CommandNotFound({ command })),
     "plugin.fetch": () => Effect.fail(new PluginFetchFailed({ reason: "No network in tests." })),
     "plugin.setWindowVisible": () => Effect.void,
     "plugin.reload": ({ id }) =>
@@ -2358,7 +2360,12 @@ export const makeFakeServer = (
           }),
         )
       }),
-    "session.answerApproval": (input: { sessionId: string; requestId: string; allow: boolean }) =>
+    "session.answerApproval": (input: {
+      sessionId: string
+      requestId: string
+      allow: boolean
+      choice?: string | undefined
+    }) =>
       Effect.sync(() => {
         const items = itemsOf(input.sessionId)
         const index = items.findIndex(
@@ -2369,6 +2376,7 @@ export const makeFakeServer = (
           const answered = {
             ...item,
             decision: input.allow ? ("allow" as const) : ("deny" as const),
+            ...(input.choice === undefined ? {} : { choice: input.choice }),
           }
           items[index] = answered
           Effect.runSync(PubSub.publish(pubsub, { type: "upsert", item: answered }))

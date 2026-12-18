@@ -8,7 +8,7 @@ import {
   type PendingMessage,
   type Session,
 } from "@ivin/contracts/session"
-import type { HarnessEvent } from "@ivin/contracts/transcript"
+import type { HarnessEvent, PluginApproval } from "@ivin/contracts/transcript"
 import {
   type Harnesses,
   type ApprovalDecision,
@@ -92,6 +92,8 @@ export class SessionRuns extends Context.Service<
     readonly isRunning: (sessionId: string) => Effect.Effect<boolean>
     // Appends to the transcript with or without a run.
     readonly record: (session: Session, event: HarnessEvent) => Effect.Effect<void>
+    // An approval a plugin asks for in the session's turn: the id of the choice picked; null with no turn running or when it ends first.
+    readonly ask: (sessionId: string, request: PluginApproval) => Effect.Effect<string | null>
   }
 >()("ivin/server/SessionRuns") {}
 
@@ -405,6 +407,12 @@ export const layerSessionRunsWith = (
           ),
         isRunning: (sessionId) =>
           Effect.sync(() => runs.has(sessionId) || startingCount.has(sessionId)),
+        // Not under the session's lock, which the answer takes.
+        ask: (sessionId, request) =>
+          Effect.suspend(() => {
+            const run = runs.get(sessionId)
+            return run?.busy() === true ? run.ask(request) : Effect.succeed(null)
+          }),
         record: (session, event) =>
           locked(
             session.id,
