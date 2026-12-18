@@ -1,7 +1,6 @@
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import { useMemo } from "react"
-import { CodeBlock } from "../../../core/components/code-block/code-block.tsx"
-import { Icon } from "../../../core/components/icon/icon.tsx"
+import { CodeBlock, Icon } from "@ivin/kit"
 import { Text } from "../../../core/components/text/text.tsx"
 import type { TaskRunProps } from "@ivin/plugin-api/ui"
 import { taskOf, taskStepsOf } from "../atoms/background-tasks.ts"

@@ -9,7 +9,7 @@ import {
 } from "react"
 import ReactMarkdown, { type Components, type ExtraProps, type UrlTransform } from "react-markdown"
 import remarkGfm from "remark-gfm"
-import { CopyButton } from "../copy-button/copy-button.tsx"
+import { CopyButton } from "@ivin/kit"
 import "./markdown.css"
 import { extendBlocks, splitBlocks } from "../../../modules/transcript/rules/split-blocks.ts"
 import {

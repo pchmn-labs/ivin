@@ -8,9 +8,11 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest"
 const root = resolve(import.meta.dirname, "../..")
 const sandbox = mkdtempSync(join(tmpdir(), "ivin-ui-lint-"))
 const ui = "packages/ui/src"
+const kit = "packages/kit/src"
 
 // Overrides globs resolve from the config's folder; each fixture sits in its own numbered folder, so it keeps its file name.
-const inFixtureFolder = (config: string) => config.replaceAll(`"${ui}/`, `"*/${ui}/`)
+const inFixtureFolder = (config: string) =>
+  config.replaceAll(`"${ui}/`, `"*/${ui}/`).replaceAll(`"${kit}/`, `"*/${kit}/`)
 const { ignorePatterns: _ignored, ...oxlintConfig } = JSON.parse(
   readFileSync(join(root, ".oxlintrc.json"), "utf8"),
 )
@@ -100,31 +102,23 @@ const cssForbidden: Case[] = [
   [`${ui}/modules/session/ui/a.css`, "hsl()", `.a {\n  color: hsl(0 0% 0%);\n}\n`],
   [`${ui}/modules/session/ui/a.css`, "oklch()", `.a {\n  color: oklch(0.5 0.1 120);\n}\n`],
   [
-    `${ui}/core/components/menu/menu.css`,
+    `${kit}/menu/menu.css`,
     "a hex colour inside color-mix()",
     `.a {\n  color: color-mix(in srgb, var(--iv-accent) 8%, #fff);\n}\n`,
   ],
+  [`${kit}/menu/menu.css`, "a variable of its own", `.a {\n  width: var(--width);\n}\n`],
   [
-    `${ui}/core/components/menu/menu.css`,
-    "a variable of its own",
-    `.a {\n  width: var(--width);\n}\n`,
-  ],
-  [
-    `${ui}/core/components/menu/menu.css`,
+    `${kit}/menu/menu.css`,
     "a variable named like a library one",
     `.a {\n  transform-origin: var(--transform-origin-x);\n}\n`,
   ],
   [
-    `${ui}/core/components/menu/menu.css`,
+    `${kit}/menu/menu.css`,
     "a variable as the fallback of a token",
     `.a {\n  width: var(--iv-card-width, var(--width));\n}\n`,
   ],
   [`${ui}/modules/session/ui/a.css`, "an ellipsis", `.a {\n  text-overflow: ellipsis;\n}\n`],
-  [
-    `${ui}/core/theme/tokens.css`,
-    "a variable of its own",
-    `:root {\n  --iv-text: var(--text);\n}\n`,
-  ],
+  [`${kit}/theme/tokens.css`, "a variable of its own", `:root {\n  --iv-text: var(--text);\n}\n`],
 ]
 
 const cssAllowed: Case[] = [
@@ -142,7 +136,7 @@ const cssAllowed: Case[] = [
   ],
   [`${ui}/modules/session/ui/a.css`, "currentColor", `.a {\n  fill: currentColor;\n}\n`],
   [
-    `${ui}/core/components/menu/menu.css`,
+    `${kit}/menu/menu.css`,
     "the variables the component library sets",
     `.a {\n  max-height: var(--available-height);\n  max-width: var(--available-width);\n  transform-origin: var(--transform-origin);\n  height: var(--toast-height);\n}\n`,
   ],
@@ -151,8 +145,8 @@ const cssAllowed: Case[] = [
     "the size a resize handle sets",
     `.a {\n  width: var(--iv-card-width, 280px);\n}\n`,
   ],
-  [`${ui}/core/theme/tokens.css`, "a hex colour", `:root {\n  --iv-text: #1a1a1a;\n}\n`],
-  [`${ui}/core/theme/tokens.css`, "oklch()", `:root {\n  --iv-accent: oklch(0.5 0.1 150);\n}\n`],
+  [`${kit}/theme/tokens.css`, "a hex colour", `:root {\n  --iv-text: #1a1a1a;\n}\n`],
+  [`${kit}/theme/tokens.css`, "oklch()", `:root {\n  --iv-accent: oklch(0.5 0.1 150);\n}\n`],
   [
     `${ui}/core/components/harness-mark/harness-mark.css`,
     "a brand colour",
@@ -183,7 +177,7 @@ const tsxForbidden: Case[] = [
     `export const A = () => (\n  <div style={{ height: 300 }} />\n)\n`,
   ],
   [
-    `${ui}/core/components/menu/menu.tsx`,
+    `${kit}/menu/menu.tsx`,
     "a style prop",
     `export const A = () => (\n  <div style={{ height: 300 }} />\n)\n`,
   ],
@@ -218,7 +212,7 @@ const tsxAllowed: Case[] = [
     `export const A = () => (\n  <div style={{ height: 300 }} />\n)\n`,
   ],
   [
-    `${ui}/core/components/button/button.tsx`,
+    `${kit}/button/button.tsx`,
     "a native <button>",
     `export const A = () => (\n  <button type="button" />\n)\n`,
   ],
@@ -264,7 +258,7 @@ describe("UI styles in CSS", () => {
       rule: "color-no-hex",
       line: 2,
       message: expect.stringContaining(
-        "use a --iv- colour token from core/theme/tokens.css, or color-mix() on one (docs/conventions/ui.md#styles)",
+        "use a --iv- colour token from theme/tokens.css in @ivin/kit, or color-mix() on one (docs/conventions/ui.md#styles)",
       ),
     })
   })
@@ -286,7 +280,7 @@ describe("UI styles in TSX", () => {
     expect(found).toEqual({
       rule: "react(forbid-elements)",
       line: 2,
-      message: expect.stringContaining("use Button or IconButton from core/components/button"),
+      message: expect.stringContaining("use Button or IconButton from @ivin/kit"),
     })
   })
 })

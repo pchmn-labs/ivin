@@ -66,7 +66,7 @@ import {
   MessageEditor,
   carriesFiles,
 } from "./message-editor.tsx"
-import { Icon } from "../../../core/components/icon/icon.tsx"
+import { Icon } from "@ivin/kit"
 import "./message-field.css"
 
 // Images still being read, per session; module-level so a read outlives the composer it began in.

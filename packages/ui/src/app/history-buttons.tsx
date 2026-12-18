@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react"
-import { IconButton } from "../core/components/button/button.tsx"
+import { IconButton } from "@ivin/kit"
 import { useCommandHandler } from "../modules/command/hooks/use-command-handler.ts"
 import { useKeyHint } from "../modules/keybinding/hooks/use-key-hint.ts"
 import { useSessionHistory } from "../modules/session/hooks/use-session-history.ts"

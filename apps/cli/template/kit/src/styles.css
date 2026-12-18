@@ -1,0 +1,39 @@
+.page {
+  max-width: var(--iv-content-width);
+  margin: 0 auto;
+  padding: var(--iv-space-6);
+}
+
+.page__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--iv-space-2);
+}
+
+h1 {
+  margin: 0;
+  font-size: var(--iv-text-lg);
+  line-height: var(--iv-text-lg-lh);
+  font-weight: var(--iv-weight-semibold);
+}
+
+p {
+  margin: 0;
+}
+
+.page__muted {
+  color: var(--iv-text-muted);
+}
+
+.send {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--iv-space-2);
+  margin-top: var(--iv-space-6);
+}
+
+.send .iv-field {
+  width: 100%;
+}

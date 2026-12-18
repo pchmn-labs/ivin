@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react"
 import type { SubView } from "@ivin/contracts/tab"
 import type { ViewPlacement, ViewProps } from "@ivin/plugin-api/ui"
 import { Suspense, type ComponentType } from "react"
-import { LoadingRows } from "../../../core/components/loading-rows/loading-rows.tsx"
+import { LoadingRows } from "@ivin/kit"
 import {
   ContributionBoundary,
   PluginFailureMessage,

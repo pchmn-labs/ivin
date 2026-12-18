@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react"
-import { IconButton } from "../../../core/components/button/button.tsx"
-import { SearchField } from "../../../core/components/search-field/search-field.tsx"
+import { IconButton, SearchField } from "@ivin/kit"
 import { matchesText } from "../rules/exit-message.ts"
 import type { TerminalMatches } from "../rules/terminal-emulator.ts"
 import type { TerminalSurfaceHandle } from "./terminal-surface.tsx"

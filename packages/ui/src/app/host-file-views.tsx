@@ -6,7 +6,7 @@ import type {
   TextSearchResultsProps,
 } from "@ivin/plugin-api/ui"
 import { Suspense, lazy, useContext, useEffect } from "react"
-import { LoadingRows } from "../core/components/loading-rows/loading-rows.tsx"
+import { LoadingRows } from "@ivin/kit"
 import { shownLinesOf } from "../modules/file/atoms/shown-lines.ts"
 import { openSessionsAtom } from "../modules/session/atoms/open-sessions.ts"
 

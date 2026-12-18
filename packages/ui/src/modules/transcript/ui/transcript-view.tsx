@@ -6,7 +6,7 @@ import {
   FailureHeader,
   FailureSkeleton,
 } from "../../../core/components/failure-state/failure-state.tsx"
-import { Icon } from "../../../core/components/icon/icon.tsx"
+import { Icon } from "@ivin/kit"
 import { Text } from "../../../core/components/text/text.tsx"
 import { settingsAtom } from "../../setting/atoms/settings.ts"
 import { liveWorkRow, shownRows, type TranscriptRow as RowData } from "../rules/turns.ts"

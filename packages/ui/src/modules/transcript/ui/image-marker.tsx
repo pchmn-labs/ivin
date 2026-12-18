@@ -1,6 +1,6 @@
 import { useAtom } from "@effect/atom-react"
 import { useRef, useState } from "react"
-import { Icon } from "../../../core/components/icon/icon.tsx"
+import { Icon } from "@ivin/kit"
 import { hoveredImageAtom } from "../atoms/image-viewer.ts"
 import { useNearView } from "../hooks/use-near-view.ts"
 import { ImagePreview } from "./image-preview.tsx"

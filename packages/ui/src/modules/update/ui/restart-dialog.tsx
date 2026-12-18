@@ -1,5 +1,4 @@
-import { Button } from "../../../core/components/button/button.tsx"
-import { Dialog } from "../../../core/components/dialog/dialog.tsx"
+import { Button, Dialog } from "@ivin/kit"
 import type { useRestartToUpdate } from "../hooks/use-restart-to-update.ts"
 import "./restart-dialog.css"
 

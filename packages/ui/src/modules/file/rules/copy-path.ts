@@ -1,4 +1,4 @@
-import type { CoreMenuItem } from "../../../core/components/menu/menu.tsx"
+import type { CoreMenuItem } from "@ivin/kit"
 import { absoluteFilePath } from "./show-in-folder.ts"
 
 export const copyPathItems = (

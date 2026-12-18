@@ -1,5 +1,5 @@
 import type { IconName, KeyHintsProps } from "@ivin/plugin-api/ui"
-import { Icon } from "../icon/icon.tsx"
+import { Icon } from "@ivin/kit"
 import "./key-hints.css"
 
 export type { KeyHintsProps }

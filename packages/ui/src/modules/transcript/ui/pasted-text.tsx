@@ -1,7 +1,7 @@
 import { RegistryContext } from "@effect/atom-react"
 import { useContext } from "react"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
-import { Icon } from "../../../core/components/icon/icon.tsx"
+import { Icon } from "@ivin/kit"
 import { openViewFailure } from "../../tab/rules/sub-view-failure.ts"
 import { runOpenView } from "../../view/atoms/open-view.ts"
 import { pastedLabel, pastedSize } from "../rules/pasted-text.ts"

@@ -1,7 +1,7 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react"
 import { Component, Suspense, useContext, type ComponentType, type ReactNode } from "react"
 import type { SlotComponentProps, SlotName, SlotProps } from "@ivin/plugin-api/ui"
-import { LoadingRows } from "../core/components/loading-rows/loading-rows.tsx"
+import { LoadingRows } from "@ivin/kit"
 import { contributionsAtom, type Contribution } from "../modules/plugin/atoms/contributions.ts"
 import { reportPluginFailureAtom } from "../modules/plugin/atoms/report-plugin-failure.ts"
 import { visibleContributions } from "../modules/plugin/rules/visible-contributions.ts"

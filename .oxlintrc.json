@@ -319,7 +319,71 @@
       }
     },
     {
-      "files": ["packages/ui/src/**/*.tsx"],
+      "files": ["packages/kit/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [],
+            "patterns": [
+              {
+                "group": [
+                  "**",
+                  "!react",
+                  "!react/**",
+                  "!react-dom",
+                  "!react-dom/**",
+                  "!@base-ui/react/**",
+                  "!@phosphor-icons/core/**",
+                  "!./**",
+                  "!../**",
+                  "../**/ui/**",
+                  "../**/plugin-api/**",
+                  "../**/apps/**"
+                ],
+                "message": "@ivin/kit imports only React, Base UI, Phosphor and its own files: ivin app create copies it into a mini-app, which has nothing else"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/kit/src/**/*.test.ts", "packages/kit/src/**/*.test.tsx"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [],
+            "patterns": [
+              {
+                "group": [
+                  "**",
+                  "!react",
+                  "!react/**",
+                  "!react-dom",
+                  "!react-dom/**",
+                  "!@base-ui/react/**",
+                  "!@phosphor-icons/core/**",
+                  "!vitest",
+                  "!vitest/**",
+                  "!vitest-browser-react",
+                  "!@vitest/**",
+                  "!./**",
+                  "!../**",
+                  "../**/ui/**",
+                  "../**/plugin-api/**",
+                  "../**/apps/**"
+                ],
+                "message": "A test of @ivin/kit imports only what the kit does and its test runner"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/ui/src/**/*.tsx", "packages/kit/src/**/*.tsx"],
       "plugins": ["react"],
       "rules": {
         "react/refs": "off",
@@ -348,19 +412,19 @@
             "forbid": [
               {
                 "element": "button",
-                "message": "use Button or IconButton from core/components/button instead of a native <button>, see docs/conventions/ui.md#styles"
+                "message": "use Button or IconButton from @ivin/kit instead of a native <button>, see docs/conventions/ui.md#styles"
               },
               {
                 "element": "input",
-                "message": "use TextField from core/components/text-field, or OptionList from core/components/option-list for a choice, instead of a native <input>, see docs/conventions/ui.md#styles"
+                "message": "use TextField from @ivin/kit, or OptionList from core/components/option-list for a choice, instead of a native <input>, see docs/conventions/ui.md#styles"
               },
               {
                 "element": "select",
-                "message": "use Select from core/components/select instead of a native <select>, see docs/conventions/ui.md#styles"
+                "message": "use Select from @ivin/kit instead of a native <select>, see docs/conventions/ui.md#styles"
               },
               {
                 "element": "textarea",
-                "message": "use TextArea from core/components/text-field instead of a native <textarea>, see docs/conventions/ui.md#styles"
+                "message": "use TextArea from @ivin/kit instead of a native <textarea>, see docs/conventions/ui.md#styles"
               }
             ]
           }
@@ -412,7 +476,7 @@
       }
     },
     {
-      "files": ["packages/ui/src/**/*.test.tsx"],
+      "files": ["packages/ui/src/**/*.test.tsx", "packages/kit/src/**/*.test.tsx"],
       "plugins": ["react"],
       "rules": {
         "react/forbid-dom-props": "off",

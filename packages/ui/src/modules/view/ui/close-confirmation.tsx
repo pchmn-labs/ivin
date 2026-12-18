@@ -1,6 +1,5 @@
 import { useAtomValue } from "@effect/atom-react"
-import { Button } from "../../../core/components/button/button.tsx"
-import { Dialog } from "../../../core/components/dialog/dialog.tsx"
+import { Button, Dialog } from "@ivin/kit"
 import { closeConfirmationAtom } from "../atoms/close-confirmation.ts"
 
 export function CloseConfirmation() {

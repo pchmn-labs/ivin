@@ -8,7 +8,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react"
-import { Icon } from "../icon/icon.tsx"
+import { Icon } from "@ivin/kit"
 import "./tab.css"
 
 type DataAttributes = { readonly [key: `data-${string}`]: string | undefined }

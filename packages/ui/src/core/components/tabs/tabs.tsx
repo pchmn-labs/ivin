@@ -1,7 +1,6 @@
 import { Tabs as BaseTabs } from "@base-ui/react/tabs"
 import type { ReactNode } from "react"
-import { Icon, isIconName, type IconName } from "../icon/icon.tsx"
-import { Tooltip } from "../tooltip/tooltip.tsx"
+import { Icon, isIconName, type IconName, Tooltip } from "@ivin/kit"
 import "./tabs.css"
 
 export interface TabsProps {

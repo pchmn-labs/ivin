@@ -1,6 +1,6 @@
 import type { ReferenceLineProps } from "@ivin/plugin-api/ui"
-import { Icon } from "../icon/icon.tsx"
-import "../../theme/tones.css"
+import { Icon } from "@ivin/kit"
+import "@ivin/kit/theme/tones.css"
 import "./reference-line.css"
 
 export type { ReferenceLineProps }

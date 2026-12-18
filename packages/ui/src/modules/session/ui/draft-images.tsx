@@ -1,4 +1,4 @@
-import { Icon } from "../../../core/components/icon/icon.tsx"
+import { Icon } from "@ivin/kit"
 import { imageDataUrl } from "../../transcript/rules/image-url.ts"
 import { ImageThumbnail } from "../../transcript/ui/image-thumbnail.tsx"
 import type { DraftImage } from "@ivin/plugin-api/ui"

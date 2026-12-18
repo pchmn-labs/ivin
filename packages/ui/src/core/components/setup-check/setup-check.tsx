@@ -1,8 +1,6 @@
 import type { SetupCheckProps } from "@ivin/plugin-api/ui"
 import { createContext, useContext, useEffect } from "react"
-import { Button } from "../button/button.tsx"
-import { CodeBlock } from "../code-block/code-block.tsx"
-import { Icon } from "../icon/icon.tsx"
+import { Button, CodeBlock, Icon } from "@ivin/kit"
 import { Text } from "../text/text.tsx"
 import "./setup-check.css"
 

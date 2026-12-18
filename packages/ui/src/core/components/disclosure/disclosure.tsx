@@ -1,6 +1,6 @@
 import type { DisclosureProps } from "@ivin/plugin-api/ui"
 import { useState } from "react"
-import { Icon } from "../icon/icon.tsx"
+import { Icon } from "@ivin/kit"
 import "./disclosure.css"
 
 export type { DisclosureProps }

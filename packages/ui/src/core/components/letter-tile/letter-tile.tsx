@@ -1,5 +1,5 @@
 import type { LetterTileProps } from "@ivin/plugin-api/ui"
-import { Icon } from "../icon/icon.tsx"
+import { Icon } from "@ivin/kit"
 import "./letter-tile.css"
 
 export type { LetterTileProps }

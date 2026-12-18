@@ -3,14 +3,17 @@ import type { KeybindingEdit } from "@ivin/contracts/keybinding"
 import { Cause } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useContext, useEffect, useRef, useState } from "react"
-import { Button, IconButton } from "../../../core/components/button/button.tsx"
-import { EmptyMessage } from "../../../core/components/empty-message/empty-message.tsx"
-import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
-import { Icon } from "../../../core/components/icon/icon.tsx"
+import {
+  Button,
+  IconButton,
+  EmptyMessage,
+  ErrorMessage,
+  Icon,
+  LoadingRows,
+  Pill,
+  SearchField,
+} from "@ivin/kit"
 import { KeyCap, RecordingKeyCap } from "../../../core/components/key-cap/key-cap.tsx"
-import { LoadingRows } from "../../../core/components/loading-rows/loading-rows.tsx"
-import { Pill } from "../../../core/components/pill/pill.tsx"
-import { SearchField } from "../../../core/components/search-field/search-field.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
 import { isMac } from "../adapters/platform.ts"
 import { editKeybindingsOf } from "../atoms/edit-keybindings.ts"

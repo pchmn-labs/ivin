@@ -14,10 +14,9 @@ import {
   useAtomValue,
 } from "@effect/atom-react"
 import { Suspense, lazy, useCallback, useContext, useEffect, useRef } from "react"
-import { LoadingRows } from "../core/components/loading-rows/loading-rows.tsx"
+import { LoadingRows, ErrorMessage } from "@ivin/kit"
 import { notify } from "../core/components/notification/notification-manager.ts"
 import { NotificationProvider } from "../core/components/notification/notification.tsx"
-import { ErrorMessage } from "../core/components/error-message/error-message.tsx"
 import { firstMatch, focusWhenShown } from "../shared/adapters/focus-when-shown.ts"
 import { selectedProjectAtom } from "../modules/project/atoms/selected-project.ts"
 import { ProjectColumn } from "../modules/project/ui/project-column.tsx"

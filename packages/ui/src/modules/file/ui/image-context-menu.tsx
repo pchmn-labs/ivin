@@ -1,5 +1,5 @@
 import type { ReactElement } from "react"
-import { ContextMenu } from "../../../core/components/menu/menu.tsx"
+import { ContextMenu } from "@ivin/kit"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
 import { copyImage } from "../../../shared/adapters/clipboard.ts"
 

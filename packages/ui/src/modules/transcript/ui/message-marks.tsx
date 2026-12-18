@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from "react"
-import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
+import { ErrorMessage } from "@ivin/kit"
 import { markCount, markOf, messageAt, plainText } from "../rules/message-marks.ts"
 import "./message-marks.css"
 

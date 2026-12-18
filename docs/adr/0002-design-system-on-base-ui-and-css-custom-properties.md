@@ -14,4 +14,5 @@ Plugins get the same components as the built-in screens from the host, through t
 ## Consequences
 
 - Icons go through an `Icon` component by name, so a plugin names an icon without importing the icon set.
+- The components with no app state, and the `--iv-` tokens, live in `@ivin/kit`, which depends only on React, Base UI and Phosphor. The window imports them from it, and `ivin app create` copies its source into a mini-app, so the mini-app's page looks like the window. A mini-app's page runs apart from the window and holds its own copy; plugins still get the components only from the host.
 - Two colours stay outside the tokens: a harness's mark keeps its brand colour, which a recoloured mark would lose, and a file icon theme keeps its colours, by which users know a kind of file.

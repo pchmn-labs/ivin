@@ -1,6 +1,6 @@
 import { Dialog as BaseDialog } from "@base-ui/react/dialog"
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
-import { Icon } from "../icon/icon.tsx"
+import { Icon } from "@ivin/kit"
 import { KeyHints } from "../key-hints/key-hints.tsx"
 import type { CoreQuickPickItem, CoreQuickPickProps } from "./quick-pick.tsx"
 import "./quick-pick.css"

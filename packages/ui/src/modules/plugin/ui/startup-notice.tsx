@@ -1,6 +1,5 @@
 import { useAtom } from "@effect/atom-react"
-import { Button } from "../../../core/components/button/button.tsx"
-import { Icon } from "../../../core/components/icon/icon.tsx"
+import { Button, Icon } from "@ivin/kit"
 import { Text } from "../../../core/components/text/text.tsx"
 import { startupNoticeAtom } from "../atoms/startup-notice.ts"
 import { startupNoticeMessage } from "../rules/startup-notice.ts"

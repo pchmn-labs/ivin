@@ -4,7 +4,7 @@ import { useAtomValue } from "@effect/atom-react"
 import { AsyncResult } from "effect/reactivity"
 import { createContext, useContext, useMemo, type ComponentProps, type MouseEvent } from "react"
 import { defaultUrlTransform, type ExtraProps } from "react-markdown"
-import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
+import { ErrorMessage } from "@ivin/kit"
 import {
   Markdown,
   useInCodeBlock,

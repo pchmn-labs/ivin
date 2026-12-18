@@ -29,19 +29,24 @@ export const checkoutOf = (cwd: string) => {
 export const ivinHomeOf = (env: NodeJS.ProcessEnv) => env["IVIN_HOME"] ?? join(homedir(), ".ivin")
 
 // Throws when the folder exists, so that a mini-app is never overwritten.
-const writeMiniApp = (folder: string, name: string) => {
+const writeMiniApp = (folder: string, name: string, bare: boolean) => {
   if (existsSync(folder)) throw new Error(`${folder} already exists.`)
-  for (const { path, content } of templateFiles) {
+  for (const { path, content } of templateFiles(bare)) {
     const target = join(folder, path)
     mkdirSync(dirname(target), { recursive: true })
     writeFileSync(target, content.replaceAll("__NAME__", name))
   }
 }
 
-export const createMiniApp = (name: string, user: boolean, cwd: string, env: NodeJS.ProcessEnv) => {
-  const root = user ? ivinHomeOf(env) : join(checkoutOf(cwd), ".ivin")
+export const createMiniApp = (
+  name: string,
+  options: { readonly user: boolean; readonly bare: boolean },
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+) => {
+  const root = options.user ? ivinHomeOf(env) : join(checkoutOf(cwd), ".ivin")
   const folder = join(root, "apps", name)
-  writeMiniApp(folder, name)
+  writeMiniApp(folder, name, options.bare)
   return folder
 }
 
@@ -55,11 +60,15 @@ const nameOf = (input: Input) => {
 export const appCreate: Command = {
   name: "app create",
   summary: "Create a mini-app from the template",
-  usage: "ivin app create <name> [--user]",
+  usage: "ivin app create <name> [--user] [--bare]",
   description:
-    "Writes a mini-app into .ivin/apps/<name>/ of the current project (its git checkout, or the current folder outside one), or into ~/.ivin/apps/<name>/ with --user. It is a React page with a Hono backend in one Node process, with ivin's CSS tokens and a lockfile; its README says how to change it. Nothing runs: open it from ivin, or run `ivin app start <name>`.",
+    "Writes a mini-app into .ivin/apps/<name>/ of the current project (its git checkout, or the current folder outside one), or into ~/.ivin/apps/<name>/ with --user. It is a React page with a Hono backend in one Node process, drawn with @ivin/kit (ivin's components and CSS tokens), and a lockfile; its README says how to change it. With --bare, the page has neither the kit nor ivin's stylesheet, for a style of its own. Nothing runs: open it from ivin, or run `ivin app start <name>`.",
   options: {
     user: { type: "boolean", description: "Create it in ~/.ivin/apps instead of the project" },
+    bare: {
+      type: "boolean",
+      description: "Leave out @ivin/kit and ivin's stylesheet, for a style of its own",
+    },
   },
   maxArguments: 1,
   local: true,
@@ -72,7 +81,13 @@ export const appCreate: Command = {
       const name = nameOf(input)
       if (name instanceof UsageError) return yield* name
       const folder = yield* Effect.try({
-        try: () => createMiniApp(name, input.values["user"] === true, process.cwd(), input.env),
+        try: () =>
+          createMiniApp(
+            name,
+            { user: input.values["user"] === true, bare: input.values["bare"] === true },
+            process.cwd(),
+            input.env,
+          ),
         catch: (error) =>
           new CommandFailed({
             reason: "notCreated",

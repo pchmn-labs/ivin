@@ -1,6 +1,6 @@
 import type { KeyHintsProps, QuickPickItem, QuickPickProps } from "@ivin/plugin-api/ui"
 import { lazy, type KeyboardEvent, type ReactNode, type RefObject } from "react"
-import { LazyOnOpen } from "../lazy-on-open/lazy-on-open.tsx"
+import { LazyOnOpen } from "@ivin/kit"
 
 export type { QuickPickProps }
 

@@ -2,13 +2,12 @@ import { useAtom, useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import type { CommittedBaseProps } from "@ivin/plugin-api/ui"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
-import { IconButton } from "../../../core/components/button/button.tsx"
+import { IconButton, Icon } from "@ivin/kit"
 import {
   ComposerMenu,
   ComposerMenuNote,
   type ComposerMenuItem,
 } from "../../../core/components/composer-menu/composer-menu.tsx"
-import { Icon } from "../../../core/components/icon/icon.tsx"
 import { KeyHints } from "../../../core/components/key-hints/key-hints.tsx"
 import { committedBasesOf } from "../atoms/committed-base.ts"
 import { baseBranchesOf } from "../atoms/list-base-branches.ts"

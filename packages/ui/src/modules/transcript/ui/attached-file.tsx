@@ -1,7 +1,7 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react"
 import { type AttachedFile, attachedFileName } from "@ivin/contracts/attached-file"
 import { useContext } from "react"
-import { Icon } from "../../../core/components/icon/icon.tsx"
+import { Icon } from "@ivin/kit"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
 import { byteSize } from "../../../shared/rules/byte-size.ts"
 import { openFileFailure } from "../../tab/rules/sub-view-failure.ts"

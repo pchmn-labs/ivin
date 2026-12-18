@@ -1,5 +1,5 @@
 import type { TextFieldProps } from "@ivin/plugin-api/ui"
-import { TextField } from "../core/components/text-field/text-field.tsx"
+import { TextField } from "@ivin/kit"
 
 export function HostTextField({ onChange, onSubmit, onEscape, onBlur, ...rest }: TextFieldProps) {
   return (

@@ -3,7 +3,7 @@ import { afterEach, expect, test } from "vitest"
 import { cdp } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { SessionMark } from "../../modules/session/ui/session-mark.tsx"
-import { Icon } from "../components/icon/icon.tsx"
+import { Icon } from "@ivin/kit"
 
 const reduceMotion = (on: boolean) =>
   cdp().send("Emulation.setEmulatedMedia", {
