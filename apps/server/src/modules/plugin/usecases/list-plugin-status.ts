@@ -18,10 +18,11 @@ export const listPluginStatus = Effect.gen(function* () {
   const folders = yield* sourcedPluginFolders
   const statuses: PluginStatus[] = []
   for (const { folder, source } of folders) {
+    const where = source === "user" ? { folder: folder.path } : {}
     const reading = readManifest(folder.manifest)
     if (reading.kind === "invalid") {
       const id = folder.label ?? folder.name
-      statuses.push({ id, name: id, source, ui: "failed", server: "failed" })
+      statuses.push({ id, name: id, source, ui: "failed", server: "failed", ...where })
       continue
     }
     const { id, name, ui, server } = reading.manifest
@@ -32,7 +33,7 @@ export const listPluginStatus = Effect.gen(function* () {
             group: (yield* halves.isQuarantined(id)) ? quarantineGroup(id) : groupOfSource(source),
           }
     if (disabled.has(id)) {
-      statuses.push({ id, name, source, ui: "disabled", server: "disabled", ...group })
+      statuses.push({ id, name, source, ui: "disabled", server: "disabled", ...group, ...where })
       continue
     }
     const uiState: PluginHalfState =
@@ -54,6 +55,7 @@ export const listPluginStatus = Effect.gen(function* () {
       ui: uiState,
       server: serverState,
       ...group,
+      ...where,
     })
   }
   const listed = new Set(statuses.map(({ id }) => id))

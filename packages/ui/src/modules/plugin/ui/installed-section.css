@@ -130,6 +130,12 @@
   background: transparent;
 }
 
+.iv-installed__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+}
+
 .iv-installed__tag {
   /* Above the row-wide click target, so its title still shows on hover. */
   position: relative;

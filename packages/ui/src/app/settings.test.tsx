@@ -641,6 +641,54 @@ test("Installed puts a plugin that failed first, with its log, and the running o
   await expect.element(page.getByText("It has no settings.")).toBeVisible()
 })
 
+test("Installed shows a user plugin's folder in the platform's file manager", async () => {
+  const showInFolder = vi.fn(() => Promise.resolve(null))
+  vi.stubGlobal("ivin", { platform: "darwin", showInFolder })
+  try {
+    const server = await mountApp()
+    server.pluginStatuses.push(
+      { id: "files", name: "Files", source: "builtin", ui: "active", server: "active" },
+      {
+        id: "release-notes",
+        name: "Release notes",
+        source: "user",
+        ui: "active",
+        server: "none",
+        folder: "/Users/me/.ivin/plugins/release-notes",
+      },
+    )
+    await openSection("installed", "Installed")
+
+    await page.getByRole("table").getByRole("button", { name: "Files" }).click()
+    await expect
+      .element(page.getByRole("button", { name: "Show in Finder" }))
+      .not.toBeInTheDocument()
+    await page.getByRole("button", { name: "Release notes" }).click()
+    await page.getByRole("button", { name: "Show in Finder" }).click()
+    expect(showInFolder).toHaveBeenCalledWith("/Users/me/.ivin/plugins/release-notes")
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+test("Installed opens a user plugin's folder as a project and closes the settings", async () => {
+  const server = await mountApp()
+  server.pluginStatuses.push({
+    id: "release-notes",
+    name: "Release notes",
+    source: "user",
+    ui: "active",
+    server: "none",
+    folder: "/Users/me/.ivin/plugins/release-notes",
+  })
+  await openSection("installed", "Installed")
+
+  await page.getByRole("button", { name: "Release notes" }).click()
+  await page.getByRole("button", { name: "Open in ivin" }).click()
+  await expect.element(page.getByRole("heading", { name: "Installed" })).not.toBeInTheDocument()
+  await expect.element(page.getByTestId("project-name")).toHaveTextContent("release-notes")
+})
+
 test("Installed says so when no plugin is installed, and the sections show no failure mark", async () => {
   await mountApp()
   await openSection("installed", "Installed")

@@ -63,6 +63,7 @@ test("a disabled plugin leaves the window and the plugin host, shows disabled, a
       ui: "disabled",
       server: "disabled",
       group: "shared",
+      folder: join(home, "plugins", "greeter"),
     },
   ])
   expect(first.unknown).toMatchObject({ _tag: "PluginNotFound", id: "nope" })

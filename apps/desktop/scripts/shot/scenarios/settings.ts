@@ -1,7 +1,23 @@
+import { mkdirSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
 import { type Scenario, type Shot, openProject, openSettings } from "../app.ts"
 
+const writeUserPlugin = (home: string) => {
+  const folder = join(home, "plugins", "release-notes")
+  mkdirSync(join(folder, "src"), { recursive: true })
+  writeFileSync(
+    join(folder, "package.json"),
+    JSON.stringify({
+      name: "release-notes",
+      ivin: { id: "release-notes", name: "Release notes", ui: "src/ui.tsx" },
+    }),
+  )
+  writeFileSync(join(folder, "src/ui.tsx"), "export const activate = () => {}\n")
+}
+
 const run = async (shot: Shot) => {
-  const { window, sidebar, shoot } = shot
+  const { app, window, sidebar, shoot } = shot
+  writeUserPlugin(await app.evaluate(() => process.env.IVIN_HOME!))
   await openProject(shot)
   const settingsSections = await openSettings(window)
   await shoot("settings")
@@ -42,6 +58,10 @@ const run = async (shot: Shot) => {
     .filter({ hasText: /^Changes/ })
     .hover()
   await shoot("settings-installed-row-open")
+  await filesRow.getByRole("button", { expanded: true }).click()
+  await window.getByRole("table").getByRole("button", { name: "Release notes" }).click()
+  await window.getByRole("button", { name: "Open in ivin: Release notes" }).waitFor()
+  await shoot("settings-installed-user-plugin")
   await settingsSections.getByRole("button", { name: "Command line" }).click()
   await window.getByRole("heading", { name: "Command line" }).waitFor()
   await shoot("settings-command-line")

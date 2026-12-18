@@ -165,6 +165,8 @@ export const PluginStatus = Schema.Struct({
   group: Schema.optional(PluginGroup),
   // Why a project plugin does not run at all: it uses the id of a built-in or user plugin.
   refusal: Schema.optional(Schema.String),
+  // Absolute path of a user plugin's folder; absent for the others.
+  folder: Schema.optional(Schema.String),
 })
 export type PluginStatus = typeof PluginStatus.Type
 

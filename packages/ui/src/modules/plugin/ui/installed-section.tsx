@@ -9,7 +9,14 @@ import { ErrorMessage } from "../../../core/components/error-message/error-messa
 import { Icon } from "../../../core/components/icon/icon.tsx"
 import { LoadingRows } from "../../../core/components/loading-rows/loading-rows.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
-import { settingsPageSectionsAtom, settingsSectionAtom } from "../../setting/atoms/settings-page.ts"
+import { desktopPlatform, showInFolder } from "../../file/adapters/show-in-folder.ts"
+import { showInFolderLabel } from "../../file/rules/show-in-folder.ts"
+import { useOpenFolder } from "../../project/hooks/use-open-folder.ts"
+import {
+  settingsPageOpenAtom,
+  settingsPageSectionsAtom,
+  settingsSectionAtom,
+} from "../../setting/atoms/settings-page.ts"
 import { sectionOfPlugin } from "../../setting/rules/settings-page-sections.ts"
 import { pluginLogOf, pluginStatusAtom } from "../atoms/plugin-status.ts"
 import { projectPluginsAtom } from "../atoms/project-plugins.ts"
@@ -55,6 +62,33 @@ function PluginLog({ id }: { id: string }) {
   )
 }
 
+function FolderButtons({ status }: { status: PluginStatus }) {
+  const platform = desktopPlatform()
+  const { openPath } = useOpenFolder()
+  const closeSettings = useAtomSet(settingsPageOpenAtom)
+  const folder = status.folder
+  if (folder === undefined) return null
+  return (
+    <>
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={() => {
+          closeSettings(false)
+          openPath(folder)
+        }}
+      >
+        Open in ivin
+      </Button>
+      {platform !== undefined && (
+        <Button size="sm" variant="ghost" onClick={() => void showInFolder(folder)}>
+          {showInFolderLabel(platform)}
+        </Button>
+      )}
+    </>
+  )
+}
+
 function NeedsYouCard({ status }: { status: PluginStatus }) {
   const [logOpen, setLogOpen] = useState(false)
   const health = healthOf(status)
@@ -87,7 +121,7 @@ function NeedsYouCard({ status }: { status: PluginStatus }) {
         </Text>
       )}
       {status.refusal === undefined && (
-        <div>
+        <div className="iv-installed__actions">
           <Button
             size="sm"
             variant="ghost"
@@ -97,6 +131,7 @@ function NeedsYouCard({ status }: { status: PluginStatus }) {
           >
             {logOpen ? "Hide log" : "Show log"}
           </Button>
+          <FolderButtons status={status} />
         </div>
       )}
       {logOpen && <PluginLog id={status.id} />}
@@ -155,7 +190,10 @@ function Row({ status }: { status: PluginStatus }) {
       {open && (
         <tr className="iv-installed__detail">
           <td colSpan={4}>
-            <SettingsLink id={status.id} />
+            <div className="iv-installed__actions">
+              <SettingsLink id={status.id} />
+              <FolderButtons status={status} />
+            </div>
             {inQuarantine(status) && (
               <Text as="p" size="sm" tone="muted">
                 {QUARANTINE_EXPLAINED}
