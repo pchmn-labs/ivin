@@ -99,8 +99,14 @@ export const layerChangeFeed = Layer.effect(ChangeFeed)(
     const open = (root: string) =>
       Effect.gen(function* () {
         const gitDir = yield* git.gitDir(root)
-        // Folders found ignored: a change under one costs no git call.
+        // Folders found ignored: a change under one costs no git call, and Linux never watches one
+        // known before the watch opens.
         const ignoredFolders = new Set<string>()
+        const learnIgnoredFolders = Effect.gen(function* () {
+          if (gitDir === null) return
+          for (const name of yield* git.ignoredFolders(root)) ignoredFolders.add(name)
+        })
+        yield* learnIgnoredFolders
         const isCovered = (path: string) =>
           ancestorsOf(path).some((name) => ignoredFolders.has(name))
         const raw = yield* watchFolderAt(root, isCovered)
@@ -164,7 +170,10 @@ export const layerChangeFeed = Layer.effect(ChangeFeed)(
         const changeOf = (batch: ReadonlyArray<string>) =>
           Effect.gen(function* () {
             const paths = [...new Set(batch)]
-            if (paths.some(isIgnoreFile)) ignoredFolders.clear()
+            if (paths.some(isIgnoreFile)) {
+              ignoredFolders.clear()
+              yield* learnIgnoredFolders
+            }
             const kept = yield* withoutIgnored(paths.filter((path) => !isUnderGit(path)))
             if (yield* changesFileList([...kept, ...paths.filter(isUnderGit)]))
               feed.files = ++lastFiles
