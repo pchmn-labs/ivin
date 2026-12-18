@@ -123,6 +123,7 @@ const fakeAgent = (): AcpAgent => {
       },
       notice: () => null,
     },
+    thoughtsHeadSteps: false,
     refusesOtherFolder: (error) => error.code === -32602,
   }
 }

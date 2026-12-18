@@ -483,6 +483,8 @@ export interface ThinkingItem extends ItemFields {
   readonly type: "thinking"
   readonly parentToolCallId?: string | undefined
   readonly text: string
+  // Set by a harness whose thoughts head their own step in a turn's work.
+  readonly headsStep?: boolean | undefined
 }
 
 export interface ShortenedInputField {

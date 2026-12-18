@@ -67,6 +67,8 @@ export interface AcpAgent extends AgentCommandLine {
   // The kind of each tool the agent names, for calls stored before this server saw one run.
   readonly toolKinds: Readonly<Record<string, ToolKind>>
   readonly tasks: AcpTaskExtension | null
+  // Each of its thoughts heads its own step in a turn's work, as its sentences do.
+  readonly thoughtsHeadSteps: boolean
   // True for the error the agent answers a resume with when the session started in another folder.
   readonly refusesOtherFolder: (error: {
     readonly code: number | null
@@ -246,7 +248,12 @@ export const layerAcp = (
             }
             // The agent counts its requests from 0 in each process; a stale answer must not reach the next run's request.
             const requestPrefix = `${randomUUID()}:`
-            const decoder = acpDecoder(requestPrefix, agent.tasks, mcpServers)
+            const decoder = acpDecoder(
+              requestPrefix,
+              agent.tasks,
+              mcpServers,
+              agent.thoughtsHeadSteps,
+            )
             let quietTimer: NodeJS.Timeout | undefined
             const settleOwnTurn = () => {
               clearTimeout(quietTimer)

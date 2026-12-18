@@ -316,7 +316,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--iv-text-muted);
+  color: var(--iv-text-prose);
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -501,6 +501,16 @@
 
 .iv-turn__thought {
   color: var(--iv-text-muted);
+}
+
+/* A thought's text lines up with its folded line, not with its icon as a call's detail does. */
+.iv-turn__call[data-thinking] .iv-disclosure--row > .iv-disclosure__body {
+  padding-left: calc(12px + var(--iv-space-1));
+}
+
+.iv-turn__call[data-thinking] .iv-turn__thought {
+  font-size: var(--iv-text-sm);
+  line-height: var(--iv-text-sm-lh);
 }
 
 /* A pending approval renders nothing here: it waits on the composer. */
