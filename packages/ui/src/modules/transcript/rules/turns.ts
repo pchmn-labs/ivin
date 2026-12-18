@@ -191,11 +191,14 @@ export const turnWork = (
 }
 
 // One paragraph, without the Markdown marks a folded row would show as they are.
-export const thinkingPreview = (text: string) =>
-  text
-    .replace(/^#+\s*|\*\*|`/gm, "")
-    .replace(/\s+/g, " ")
-    .trim()
+export const thinkingPreview = (text: string) => {
+  const firstLine =
+    text
+      .replace(/^#+\s*|\*\*|`/gm, "")
+      .split("\n")
+      .find((line) => line.trim() !== "") ?? ""
+  return (firstLine.match(/^.*?[.!?…](?=\s|$)/)?.[0] ?? firstLine).replace(/\s+/g, " ").trim()
+}
 
 export const stepOpenByDefault = (work: TurnWork, index: number, live: boolean) =>
   live && index === work.steps.length - 1

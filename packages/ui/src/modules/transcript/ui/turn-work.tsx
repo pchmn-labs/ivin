@@ -76,7 +76,7 @@ function ThinkingRow({
       onOpenChange={(open) => setFolds(new Map(folds).set(item.id, open))}
       lead={<Icon name="brain" size={12} />}
       summary={
-        <Text size="sm" tone="muted" italic lines={2} shimmer={streaming}>
+        <Text size="sm" tone="muted" italic lines={1} shimmer={streaming}>
           {thinkingPreview(item.text)}
         </Text>
       }

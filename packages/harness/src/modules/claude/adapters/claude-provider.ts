@@ -53,6 +53,9 @@ const LIST_COMMANDS_TIMEOUT: Duration.Input = "20 seconds"
 const WITHDRAW_TIMEOUT: Duration.Input = "10 seconds"
 
 // A negative pid signals the group the child leads, with the shells and servers it started.
+const isThinking = (output: HarnessOutput) =>
+  output.type === "thinking" || (output.type === "delta" && output.kind === "thinking")
+
 const signalGroup = (pid: number, signal: NodeJS.Signals) => {
   try {
     process.kill(-pid, signal)
@@ -316,6 +319,8 @@ export const layerClaudeWith = (
                         openRequests.set(output.requestId, controlRequestInput(output.raw))
                     }),
                   ),
+                  // Without --thinking-display, Claude Code still sends the text of its narration blocks.
+                  Stream.filter((output: HarnessOutput) => thinkingText || !isThinking(output)),
                   Stream.filter((output: HarnessOutput) => {
                     // A turn like /compact ends in an idle with no running before it.
                     if (output.type === "message_read") lastStatus = undefined
