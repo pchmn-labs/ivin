@@ -23,6 +23,8 @@ import {
   SOURCE_TEXT,
   type PluginHealth,
 } from "../rules/installed-plugins.ts"
+import { permissionWords } from "../rules/permission-words.ts"
+import { PluginPermissions } from "./plugin-permissions.tsx"
 import { WaitingPlugin } from "./plugins-section.tsx"
 import "./installed-section.css"
 
@@ -90,6 +92,16 @@ function FolderButtons({ status }: { status: PluginStatus }) {
   )
 }
 
+function DeclaredPermissions({ status }: { status: PluginStatus }) {
+  if (status.permissions === undefined) return null
+  // `group` is set exactly when the plugin has a server half, whatever its state.
+  return (
+    <PluginPermissions
+      permissions={permissionWords(status.permissions, status.group !== undefined)}
+    />
+  )
+}
+
 function NeedsYouCard({ status }: { status: PluginStatus }) {
   const [logOpen, setLogOpen] = useState(false)
   const health = healthOf(status)
@@ -135,6 +147,7 @@ function NeedsYouCard({ status }: { status: PluginStatus }) {
           <FolderButtons status={status} />
         </div>
       )}
+      <DeclaredPermissions status={status} />
       {logOpen && <PluginLog id={status.id} />}
     </li>
   )
@@ -191,15 +204,18 @@ function Row({ status }: { status: PluginStatus }) {
       {open && (
         <tr className="iv-installed__detail">
           <td colSpan={4}>
-            <div className="iv-installed__actions">
-              <SettingsLink id={status.id} />
-              <FolderButtons status={status} />
+            <div className="iv-installed__detail-body">
+              <div className="iv-installed__actions">
+                <SettingsLink id={status.id} />
+                <FolderButtons status={status} />
+              </div>
+              {inQuarantine(status) && (
+                <Text as="p" size="sm" tone="muted">
+                  {QUARANTINE_EXPLAINED}
+                </Text>
+              )}
+              <DeclaredPermissions status={status} />
             </div>
-            {inQuarantine(status) && (
-              <Text as="p" size="sm" tone="muted">
-                {QUARANTINE_EXPLAINED}
-              </Text>
-            )}
           </td>
         </tr>
       )}

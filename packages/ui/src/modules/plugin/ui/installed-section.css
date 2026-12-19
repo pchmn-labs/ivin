@@ -130,6 +130,13 @@
   background: transparent;
 }
 
+.iv-installed__detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-2);
+  padding-bottom: var(--iv-space-1);
+}
+
 .iv-installed__actions {
   display: flex;
   align-items: center;

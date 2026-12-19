@@ -168,6 +168,8 @@ export const PluginStatus = Schema.Struct({
   refusal: Schema.optional(Schema.String),
   // Absolute path of a user plugin's folder; absent for the others.
   folder: Schema.optional(Schema.String),
+  // Absent when its manifest cannot be read, or a project plugin is refused.
+  permissions: Schema.optional(PluginPermissions),
 })
 export type PluginStatus = typeof PluginStatus.Type
 
