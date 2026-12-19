@@ -8,8 +8,8 @@ export interface AppFolder {
 }
 
 export interface InstallState {
-  // Hash of pnpm-lock.yaml, or a fixed word when there is none.
-  readonly lock: string
+  // Hash of pnpm-lock.yaml, null when there is none.
+  readonly lock: string | null
   readonly installed: string | null
 }
 

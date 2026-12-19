@@ -663,7 +663,7 @@ test("a mini-app with no package.json is not installed, and a failed install fai
     world.userApps,
     "broken-install",
     { name: "B", start: "x" },
-    { "package.json": "{}" },
+    { "package.json": "{}", "pnpm-lock.yaml": "lock" },
   )
   world.launcher.state.installOk = false
   const state = await withApps(
@@ -683,6 +683,23 @@ test("a mini-app with no package.json is not installed, and a failed install fai
   expect(world.launcher.installs).toEqual([broken])
   expect(state).toMatchObject({ _tag: "failed", reason: "pnpm install failed." })
   expect(world.launcher.spawns).toHaveLength(1)
+})
+
+test("a mini-app with a package.json and no lockfile fails its start without an install", async () => {
+  const world = newWorld()
+  const id = userApp(world, {}, { "package.json": "{}" })
+  const state = await withApps(
+    (client) =>
+      Effect.gen(function* () {
+        yield* client["miniApp.start"]({ appId: id })
+        return yield* eventually(stateOf(client, id, id), (value) => value?._tag === "failed")
+      }),
+    world,
+  )
+
+  expect(world.launcher.installs).toEqual([])
+  expect(state).toMatchObject({ _tag: "failed", reason: expect.stringContaining("pnpm-lock.yaml") })
+  expect(world.launcher.spawns).toHaveLength(0)
 })
 
 const collectAttach = (client: Client, id: string) =>
@@ -1089,7 +1106,7 @@ test("a trusted background mini-app starts when its project opens, unless the us
 
 test("stop during the install kills it", async () => {
   const world = newWorld()
-  const id = userApp(world, {}, { "package.json": "{}" })
+  const id = userApp(world, {}, { "package.json": "{}", "pnpm-lock.yaml": "lock" })
   world.launcher.state.installHangs = true
   await withApps(
     (client) =>

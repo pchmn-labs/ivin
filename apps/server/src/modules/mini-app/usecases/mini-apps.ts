@@ -399,7 +399,13 @@ export const layerMiniApps = Layer.effect(MiniApps)(
     const ensureInstalled = (run: Run) =>
       Effect.gen(function* () {
         const state = yield* files!.installState(run.folder)
-        if (state === null || state.installed === state.lock) return true
+        if (state === null) return true
+        // An install without a lockfile would write one, which changes the trusted hash.
+        if (state.lock === null) {
+          yield* fail(run, "pnpm-lock.yaml is missing: run pnpm install in the mini-app's folder.")
+          return false
+        }
+        if (state.installed === state.lock) return true
         yield* setState(run, { _tag: "installing" })
         note(run, "pnpm install")
         yield* previousKilled(run)
