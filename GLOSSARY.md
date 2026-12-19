@@ -137,6 +137,10 @@ _Avoid_: site permission, whitelist
 A folder with a manifest and up to two halves, a server half and a UI half, that adds a feature to ivin through the plugin API. ivin's own features are plugins too.
 _Avoid_: extension, add-on
 
+**External plugin**:
+A plugin that ivin installed from a source it records, such as a git repository, and updates from that source. It runs only content the user trusted. A plugin the user writes or links in their plugins folder is not one.
+_Avoid_: installed plugin, git plugin, remote plugin
+
 **Mini-app**:
 A web app with its own backend process, described by an `app.json` in a project's `.ivin/apps/` or in `~/.ivin/apps/`, that ivin starts and shows in a tab and that also runs without ivin. It is not a plugin and not a view; "app" alone means ivin.
 _Avoid_: app, widget, tool
