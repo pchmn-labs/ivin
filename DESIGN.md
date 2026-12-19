@@ -97,7 +97,7 @@ Pick by what the user does.
 | sets a value in a form, among a few fixed options | `Select` | `Menu`, whose button does not show the current value |
 | answers an approval | `ActionSheet` on the composer, holding an `OptionList` | `Dialog`, which hides the transcript the approval depends on |
 | answers the agent's questions | `ActionSheet` on the composer, with `Steps` in its title row and a `ChoiceList` | `OptionList`, which has no check boxes, descriptions or own answer |
-| confirms an action that cannot be undone, or fills a short form before one | `Dialog` | `ActionSheet`, which only carries what the composer waits on: an approval, the agent's questions, a failed relaunch |
+| confirms an action that cannot be undone, or fills a short form before one | `Dialog` | `ActionSheet`, which only carries what the composer waits on: an approval, the agent's questions, a failed relaunch, a first message that was not sent |
 | reads more of a cut label, a command or a path | `Tooltip` | a tooltip holding a button or a link |
 | browses items to open or act on (sessions, archived sessions) | `ListRow`, inside a `ListSection` when the list is grouped | `OptionList`, which submits one choice |
 | browses nested items that open level by level (a folder's files) | `Tree` | nested `ListRow`s, which are not virtualised and do not take the arrow keys |

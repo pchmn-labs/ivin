@@ -67,7 +67,7 @@ const keepFirstMessageFailure = (sessionId: string, message: string, cause: Caus
     const store = yield* SessionStore
     const session = yield* store.findById(sessionId)
     // Once stored, the message failed in its run, which already marked the session failed.
-    if (session === null || session.started) return
+    if (session === null || session.started || session.archivedAt !== null) return
     const error = Cause.findErrorOption(cause).pipe(
       Option.filter(Schema.is(SendMessageError)),
       Option.map(encodeSendMessageError),
