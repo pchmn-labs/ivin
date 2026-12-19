@@ -872,9 +872,14 @@ test("an edit-mode run from the checkout stops when the agent follows into a wor
   const path = addWorktree("follow")
   const app = join(project, ".ivin", "apps", "demo")
   writeIn(app, "app.json", JSON.stringify({ name: "Demo", start: "node a.js", edit: "vite" }))
+  const spawned: string[] = []
   const killed: string[] = []
   const launcher = Layer.succeed(MiniAppLauncher)({
-    spawn: (command) => Effect.succeed({ kill: Effect.sync(() => void killed.push(command)) }),
+    spawn: (command) =>
+      Effect.sync(() => {
+        spawned.push(command)
+        return { kill: Effect.sync(() => void killed.push(command)) }
+      }),
     freePort: () => Effect.succeed(41_000),
     portAccepts: () => Effect.succeed(false),
     install: () => Effect.succeed({ done: Effect.succeed(true), kill: Effect.void }),
@@ -888,6 +893,8 @@ test("an edit-mode run from the checkout stops when the agent follows into a wor
         yield* sendFirst(client, created.id, { kind: "checkout" })
         yield* untilStatus(client, created.id, "idle")
         yield* client["miniApp.startEdit"]({ appId: app, sessionId: created.id })
+        // A stop before the spawn kills no process.
+        yield* until(Effect.succeed(spawned), (list) => list.length > 0)
         yield* client["session.sendMessage"]({
           sessionId: created.id,
           messageId: "m2",
