@@ -784,14 +784,17 @@ test("when the folder's install fails, the run that waited for it installs again
           true,
         ])
         yield* spawned(world, 1)
-        const states = []
-        for (const project of projects) {
-          const runs = yield* eventually(runsOf(client, project, id), (all) =>
-            all.some((run) => run.state._tag === "failed" || run.state._tag === "starting"),
+        const stateIn = (project: string) =>
+          runsOf(client, project, id).pipe(
+            Effect.map((runs) => runs.find((run) => run.projectPath === project)?.state._tag),
           )
-          states.push(runs.find((run) => run.projectPath === project)!.state._tag)
+        const states = yield* eventually(Effect.forEach(projects, stateIn), (tags) =>
+          tags.includes("failed"),
+        )
+        return {
+          installsWhileWaiting,
+          states: states.toSorted((a, b) => (a ?? "").localeCompare(b ?? "")),
         }
-        return { installsWhileWaiting, states: states.sort() }
       }),
     world,
   )
