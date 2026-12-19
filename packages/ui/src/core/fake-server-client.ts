@@ -354,7 +354,7 @@ type AttachedRuns = Stream.Stream<MiniAppRun, MiniAppNotFound | MiniAppNotTruste
 export interface FakeMiniApps {
   // What `miniApp.watch` streams; setting it streams the change.
   set: (listing: MiniApps) => void
-  // What `miniApp.attach` holds now, by "<appId>\0<folder>\0<projectPath>".
+  // What `miniApp.attach` holds now, by "<appId>\0<folder>\0<projectPath>"; a user mini-app's by the project its run acts in.
   readonly held: Map<string, number>
   // Streams output to the run's watchers and keeps it for the next one's snapshot.
   readonly output: (appId: string, data: string, folder?: string, projectPath?: string) => void
@@ -2252,13 +2252,25 @@ export const makeFakeServer = (
           const app = miniAppListing.apps.find((candidate) => candidate.id === appId)
           if (app === undefined) return Stream.fail(new MiniAppNotFound({ appId }))
           if (app.trust !== "trusted") return Stream.fail(new MiniAppNotTrusted({ appId }))
-          const key = miniAppKey(appId, folder, projectPath)
+          // As the server: a user mini-app's attach keeps the run its `display` gave when it began.
+          const actsIn =
+            app.scope === "user" && app.display === "background" ? undefined : projectPath
+          const key = miniAppKey(appId, folder, actsIn)
           const runs = Stream.suspend(() => {
-            const run = miniAppRunOf(appId, folder, projectPath)
+            const run =
+              app.scope === "user"
+                ? miniAppListing.apps
+                    .find((candidate) => candidate.id === appId)
+                    ?.runs.find(
+                      (one) =>
+                        (folder === undefined || one.folder === folder) &&
+                        one.projectPath === (actsIn ?? null),
+                    )
+                : miniAppRunOf(appId, folder, projectPath)
             return Stream.make(
               run ?? {
                 folder: folder ?? appId,
-                projectPath: projectPath ?? null,
+                projectPath: actsIn ?? null,
                 sessionId: null,
                 state: { _tag: "stopped" as const },
               },
