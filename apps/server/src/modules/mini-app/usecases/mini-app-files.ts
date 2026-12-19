@@ -29,6 +29,12 @@ export interface MiniAppFilesService {
   // Null when the folder has no package.json.
   readonly installState: (folder: string) => Effect.Effect<InstallState | null>
   readonly markInstalled: (folder: string, lock: string) => Effect.Effect<void>
+  // The run's own folder for its data, outside `folder` so a write leaves its hash alone; made when missing.
+  readonly dataFolder: (folder: string) => Effect.Effect<string>
+  readonly lastPort: (folder: string) => Effect.Effect<number | null>
+  readonly keepPort: (folder: string, port: number) => Effect.Effect<void>
+  // Removes the data and port of each run whose folder has been missing for a week at `now`.
+  readonly removeDataOfGoneFolders: (now: number) => Effect.Effect<void>
 }
 
 // Null when the server has no mini-apps folder: none is found or run.

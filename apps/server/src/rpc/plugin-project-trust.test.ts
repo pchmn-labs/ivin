@@ -430,3 +430,26 @@ test.each(["user", "builtin"] as const)(
     ).toEqual([expect.objectContaining({ name: "Original", ui: "active" })])
   },
 )
+
+test("a trusted workspace's plugins are found in the folder that holds its .code-workspace file", async () => {
+  const home = tempDir("home")
+  const parent = tempDir("workspace")
+  writeFiles(join(parent, "api"), { "readme.md": "api" })
+  const workspace = join(parent, "both.code-workspace")
+  writeFileSync(workspace, JSON.stringify({ folders: [{ path: "api" }] }))
+  writeFiles(join(parent, ".ivin", "plugins", "hello"), hello("v1"))
+  const db = newDatabase({ trusted: false })
+
+  const projects = await withServer(
+    home,
+    (client) =>
+      Effect.gen(function* () {
+        yield* client["project.open"]({ path: workspace, trust: true })
+        return yield* firstSnapshot(client)
+      }),
+    { db },
+  )
+
+  expect(projects.map((project) => project.project)).toEqual([workspace])
+  expect(projects[0]?.plugins[0]).toMatchObject({ state: "new" })
+})

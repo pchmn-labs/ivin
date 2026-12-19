@@ -37,7 +37,7 @@ const newLauncher = () => {
         envs.push({ ...env })
         return { kill: Effect.void }
       }),
-    freePort: Effect.succeed(41_500),
+    freePort: () => Effect.succeed(41_500),
     portAccepts: () => Effect.succeed(true),
     install: () => Effect.succeed({ done: Effect.succeed(true), kill: Effect.void }),
   }

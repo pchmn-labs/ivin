@@ -4,6 +4,10 @@ export const WORKSPACE_EXTENSION = ".code-workspace"
 
 export const isWorkspaceFile = (path: string) => path.endsWith(WORKSPACE_EXTENSION)
 
+// Where the project's `.ivin` folder sits: the folder itself, or the folder that holds the workspace file.
+export const folderHoldingProject = (path: string) =>
+  isWorkspaceFile(path) ? path.slice(0, Math.max(path.lastIndexOf("/"), 1)) : path
+
 export const workspaceName = (path: string) =>
   (path.split("/").at(-1) ?? path).slice(0, -WORKSPACE_EXTENSION.length)
 

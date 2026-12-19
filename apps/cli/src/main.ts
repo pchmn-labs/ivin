@@ -15,7 +15,7 @@ import { socketPathOf, withServer } from "./connection.ts"
 import { appCreate } from "./app-create.ts"
 import { appList } from "./app-list.ts"
 import { appLogs } from "./app-logs.ts"
-import { appStart, appStop } from "./app-run.ts"
+import { appRestart, appStart, appStop } from "./app-run.ts"
 import { doctor } from "./doctor.ts"
 import { link } from "./link.ts"
 import { mcp } from "./mcp.ts"
@@ -44,6 +44,7 @@ const commands: readonly Command[] = [
   appList,
   appStart,
   appStop,
+  appRestart,
   appLogs,
   pluginList,
   pluginCommands,

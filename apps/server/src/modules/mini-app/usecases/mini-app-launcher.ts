@@ -28,7 +28,8 @@ export interface MiniAppLauncherService {
     // Added to the process's environment, such as the channel's socket and token.
     env: Readonly<Record<string, string>>,
   ) => Effect.Effect<MiniAppProcess, MiniAppSpawnFailed>
-  readonly freePort: Effect.Effect<number>
+  // `preferred` when it is free, else any free port.
+  readonly freePort: (preferred: number | null) => Effect.Effect<number>
   readonly portAccepts: (port: number) => Effect.Effect<boolean>
   // Starts `pnpm install` in the folder: `done` is false when it failed, `kill` stops it.
   readonly install: (

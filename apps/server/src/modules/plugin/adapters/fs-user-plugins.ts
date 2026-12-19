@@ -17,6 +17,7 @@ import {
 import { dirname, join, resolve, sep } from "node:path"
 import type { PluginTree, TreeFile } from "../rules/plugin-diff.ts"
 import { pluginTemplate } from "../rules/plugin-template.ts"
+import { projectPluginsRoot } from "../rules/project-plugin-trust.ts"
 import {
   PluginNotChecked,
   PluginNotCompiled,
@@ -105,7 +106,7 @@ export const layerFsUserPlugins = (
     folders: Effect.promise(() => foldersIn(pluginsFolder)),
     changes: pluginFolderChanges(pluginsFolder),
     foldersIn: (root) => Effect.promise(() => foldersIn(root)),
-    projectChanges: (project) => pluginFolderChanges(join(project, ".ivin", "plugins"), false),
+    projectChanges: (project) => pluginFolderChanges(projectPluginsRoot(project), false),
     readTree: (path) => Effect.promise(() => readTree(path)),
     keepTrusted: (hash, path) =>
       Effect.promise(async () => {
@@ -139,6 +140,7 @@ export const layerFsUserPlugins = (
         return (await isKept(target, hash)) ? target : null
       }),
     bundlePath: (name) => join(cacheFolder, name),
+    root: pluginsFolder,
     dataFolder: (id) => join(dataRoot, id),
     removeData: (id) =>
       Effect.promise(() => rm(join(dataRoot, id), { recursive: true, force: true })),

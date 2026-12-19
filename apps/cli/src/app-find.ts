@@ -1,7 +1,7 @@
 import type { MiniApp, MiniAppRun, MiniAppRunState } from "@ivin/contracts/mini-app"
 import { Effect } from "effect"
 import { existsSync } from "node:fs"
-import { basename, join, relative } from "node:path"
+import { basename, dirname, join, relative } from "node:path"
 import { checkoutOf } from "./app-create.ts"
 import { CommandFailed, type Input, UsageError } from "./command.ts"
 import { Server } from "./connection.ts"
@@ -28,16 +28,22 @@ export const stateText = (state: MiniAppRunState) => {
   }
 }
 
-export const runText = (run: MiniAppRun) =>
-  `${stateText(run.state)} (${run.folder}${run.sessionId === null ? "" : ", edit mode"})`
+export const runFolderText = (run: MiniAppRun) =>
+  `${run.folder}${run.sessionId === null ? "" : ", edit mode"}`
+
+export const runText = (run: MiniAppRun) => `${stateText(run.state)} (${runFolderText(run)})`
 
 // The copy of a project mini-app in the worktree that holds `cwd`, so that an agent in a
 // worktree runs its own copy; null when `cwd` is in the project's own checkout.
 export const folderOf = (app: MiniApp, cwd: string) => {
   if (app.scope === "user" || app.projectPath === null) return null
+  const workspace = app.projectPath.endsWith(".code-workspace")
+  const project = workspace ? dirname(app.projectPath) : app.projectPath
   const checkout = checkoutOf(cwd)
-  if (checkout === app.projectPath) return null
-  return join(checkout, relative(app.projectPath, app.id))
+  if (checkout === project) return null
+  const copy = join(checkout, relative(project, app.id))
+  // A workspace's folders are other repositories than the one holding its mini-apps.
+  return workspace && !existsSync(copy) ? null : copy
 }
 
 // Resolves the name of a mini-app, which is its folder's name, to the app and the folder to run it from.

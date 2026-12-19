@@ -1,7 +1,15 @@
 import type { MiniApp, MiniApps, MiniAppOutput, MiniAppRun } from "@ivin/contracts/mini-app"
 import { Deferred, Effect, Fiber, Layer, type Scope, Stream } from "effect"
 import { TestClock } from "effect/testing"
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, expect, test, vi } from "vitest"
@@ -25,6 +33,7 @@ interface FakeProcess {
   readonly cwd: string
   readonly port: number
   readonly listeners: MiniAppListeners
+  readonly env: Readonly<Record<string, string>>
   killed: boolean
 }
 
@@ -40,14 +49,15 @@ const newLauncher = () => {
     spawnError: null as string | null,
     killGate: null as Deferred.Deferred<void> | null,
     killDelayMs: 0,
+    taken: new Set<number>(),
   }
   const service: MiniAppLauncherService = {
-    spawn: (command, cwd, port, listeners) =>
+    spawn: (command, cwd, port, listeners, env) =>
       Effect.suspend(() => {
         if (state.spawnError !== null) {
           return Effect.fail(new MiniAppSpawnFailed({ message: state.spawnError }))
         }
-        const process: FakeProcess = { command, cwd, port, listeners, killed: false }
+        const process: FakeProcess = { command, cwd, port, listeners, env, killed: false }
         spawns.push(process)
         return Effect.succeed({
           kill: Effect.gen(function* () {
@@ -59,7 +69,10 @@ const newLauncher = () => {
           }),
         })
       }),
-    freePort: Effect.sync(() => state.nextPort++),
+    freePort: (preferred) =>
+      Effect.sync(() =>
+        preferred !== null && !state.taken.has(preferred) ? preferred : state.nextPort++,
+      ),
     portAccepts: (port) => Effect.sync(() => open.has(port)),
     install: (folder, onOutput) =>
       Effect.sync(() => {
@@ -594,6 +607,7 @@ test("a second folder of the project runs a second copy on a second port, and on
   expect(first!.cwd).toBe(id)
   expect(second!.cwd).toBe(copy)
   expect(first!.port).not.toBe(second!.port)
+  expect(first!.env["IVIN_APP_DATA_DIR"]).not.toBe(second!.env["IVIN_APP_DATA_DIR"])
   expect(result.runs.map((run) => run.folder).toSorted()).toEqual([copy, id].toSorted())
   expect(result.refused).toMatchObject({ _tag: "MiniAppNotTrusted" })
   expect(result.outside).toMatchObject({ _tag: "MiniAppRunNotFound" })
@@ -1284,4 +1298,115 @@ test("a tab attached before a stop holds the run another tab starts after it", a
   )
 
   expect(killed).toBe(false)
+})
+
+test("a run gets its last port again after a restart and after ivin starts again, unless the port is taken", async () => {
+  const world = newWorld()
+  const id = userApp(world)
+  const startOnce = (spawns: number) =>
+    withApps(
+      (client) =>
+        Effect.gen(function* () {
+          yield* client["miniApp.start"]({ appId: id })
+          yield* spawned(world, spawns)
+        }),
+      world,
+    )
+  await withApps(
+    (client) =>
+      Effect.gen(function* () {
+        yield* client["miniApp.start"]({ appId: id })
+        yield* spawned(world, 1)
+        yield* client["miniApp.restart"]({ appId: id })
+        yield* spawned(world, 2)
+      }),
+    world,
+  )
+  await startOnce(3)
+  const kept = world.launcher.spawns[0]!.port
+  world.launcher.state.taken.add(kept)
+  await startOnce(4)
+
+  const ports = world.launcher.spawns.map((process) => process.port)
+  expect(ports.slice(0, 3)).toEqual([kept, kept, kept])
+  expect(ports[3]).not.toBe(kept)
+})
+
+test("a project mini-app writes to a data folder outside its own, starts again without a trust question, and keeps it while its folder is gone", async () => {
+  const { world, project, id } = projectWorld()
+  const result = await withApps(
+    (client) =>
+      Effect.gen(function* () {
+        yield* openProject(client, project)
+        const shown = appOf(yield* listIn(client, project), id)
+        yield* client["miniApp.trust"]({ appId: id, hash: shown.hash })
+        yield* client["miniApp.start"]({ appId: id })
+        yield* spawned(world, 1)
+        const dataDir = world.launcher.spawns[0]!.env["IVIN_APP_DATA_DIR"]!
+        writeFileSync(join(dataDir, "notes.json"), "[]")
+        yield* client["miniApp.stop"]({ appId: id })
+        const again = yield* client["miniApp.start"]({ appId: id })
+        yield* spawned(world, 2)
+        const trust = appOf(yield* listIn(client, project), id).trust
+        yield* client["miniApp.stop"]({ appId: id })
+        rmSync(id, { recursive: true })
+        // A folder that comes back after a branch switch finds its data: removal waits a week.
+        const marked = yield* eventually(
+          Effect.sync(() => existsSync(join(dataDir, "..", "gone"))),
+          (gone) => gone,
+        )
+        return { dataDir, again, trust, marked, kept: existsSync(join(dataDir, "notes.json")) }
+      }),
+    world,
+  )
+
+  expect(result.dataDir.startsWith(`${id}/`)).toBe(false)
+  expect(result.dataDir.startsWith(`${world.home}/`)).toBe(true)
+  expect(result.again.state._tag).toBe("starting")
+  expect(result.trust).toBe("trusted")
+  expect(world.launcher.spawns[1]!.env["IVIN_APP_DATA_DIR"]).toBe(result.dataDir)
+  expect(result.marked).toBe(true)
+  expect(result.kept).toBe(true)
+})
+
+test("a workspace project's mini-apps sit next to its .code-workspace file, where its sessions make and edit them", async () => {
+  const world = newWorld(newDatabase({ trusted: true }))
+  const parent = realFolder("ivin-apps-workspace-")
+  const api = join(parent, "api")
+  mkdirSync(join(api, ".git"), { recursive: true })
+  const workspace = join(parent, "both.code-workspace")
+  writeFileSync(workspace, JSON.stringify({ folders: [{ path: "api" }] }))
+  const apps = join(parent, ".ivin", "apps")
+  const id = writeApp(apps, "demo", { name: "Demo", start: "node demo.js", edit: "vite" })
+  const worktree = realFolder("ivin-apps-worktree-")
+  const result = await withApps(
+    (client) =>
+      Effect.gen(function* () {
+        yield* openProject(client, workspace)
+        const listed = yield* listIn(client, parent)
+        const store = yield* SessionStore
+        const inMember = (yield* client["session.create"]({ projectPath: workspace })).id
+        yield* store.setWorkingFolder(inMember, api, null, false)
+        const inWorktree = (yield* client["session.create"]({ projectPath: workspace })).id
+        yield* store.setWorkingFolder(inWorktree, worktree, "feature", true)
+        return {
+          listed,
+          listedFromMember: yield* listIn(client, join(api, "src")),
+          memberApps: yield* client["miniApp.appsFolder"]({ folder: join(api, "src") }),
+          worktreeApps: yield* client["miniApp.appsFolder"]({ folder: worktree }),
+          outside: yield* client["miniApp.appsFolder"]({ folder: realFolder("ivin-apps-other-") }),
+          beside: yield* client["miniApp.appsFolder"]({ folder: join(parent, "other") }),
+          edit: yield* client["miniApp.startEdit"]({ appId: id, sessionId: inMember }),
+        }
+      }),
+    world,
+  )
+
+  expect(appOf(result.listed, id)).toMatchObject({ scope: "project", projectPath: workspace })
+  expect(result.listedFromMember.apps.map((app) => app.id)).toContain(id)
+  expect(result.memberApps).toBe(apps)
+  expect(result.worktreeApps).toBe(join(worktree, ".ivin", "apps"))
+  expect(result.outside).toBeNull()
+  expect(result.beside).toBeNull()
+  expect(result.edit.folder).toBe(id)
 })

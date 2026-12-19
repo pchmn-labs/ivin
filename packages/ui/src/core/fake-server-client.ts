@@ -2186,6 +2186,7 @@ export const makeFakeServer = (
         ),
       ),
     "miniApp.list": () => Effect.succeed(miniAppListing),
+    "miniApp.appsFolder": () => Effect.succeed(null),
     "miniApp.commands": () => Stream.never,
     "miniApp.windowRequests": () => Stream.never,
     "miniApp.runCommand": ({ command }: { command: string }) =>

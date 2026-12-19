@@ -43,8 +43,11 @@ type AnyRpc = RpcGroup.Rpcs<typeof Rpcs>
 // A new `ivin` command adds the RPCs it calls here.
 const cliSocketTags = [
   "annotation.add",
+  "miniApp.appsFolder",
+  "miniApp.attach",
   "miniApp.list",
   "miniApp.output",
+  "miniApp.restart",
   "miniApp.start",
   "miniApp.stop",
   "plugin.callTool",

@@ -1,6 +1,12 @@
 import { connectToIvin } from "@ivin/app"
 import { Hono } from "hono"
 import { streamSSE } from "hono/streaming"
+import { mkdirSync } from "node:fs"
+import { join } from "node:path"
+
+// ivin keeps this folder across starts; a write inside the mini-app's folder would ask the user to trust it again.
+export const dataDir = process.env["IVIN_APP_DATA_DIR"] ?? join(process.cwd(), ".data")
+mkdirSync(dataDir, { recursive: true })
 
 interface Theme {
   readonly tokens: Readonly<Record<string, string>>

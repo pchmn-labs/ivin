@@ -42,6 +42,17 @@ const writeShims = async (folder: string, pnpmFolder: string) => {
   }
 }
 
+// The port a listener got on 127.0.0.1, closed again; rejects when `port` is taken.
+const listenOnce = (port: number) =>
+  new Promise<number>((resolve, reject) => {
+    const server = createServer()
+    server.once("error", reject)
+    server.listen(port, "127.0.0.1", () => {
+      const { port: got } = server.address() as { port: number }
+      server.close(() => resolve(got))
+    })
+  })
+
 export const layerChildMiniAppLauncher = (ivinHome: string, pnpmFolder: string) => {
   const shimFolder = join(ivinHome, "cache", "mini-app-bin")
   let shims: Promise<void> | null = null
@@ -111,17 +122,14 @@ export const layerChildMiniAppLauncher = (ivinHome: string, pnpmFolder: string) 
           }
         }),
       ),
-    freePort: Effect.promise(
-      () =>
-        new Promise<number>((resolve, reject) => {
-          const server = createServer()
-          server.once("error", reject)
-          server.listen(0, "127.0.0.1", () => {
-            const { port } = server.address() as { port: number }
-            server.close(() => resolve(port))
-          })
-        }),
-    ),
+    freePort: (preferred) =>
+      Effect.promise(async () => {
+        if (preferred !== null) {
+          const kept = await listenOnce(preferred).catch(() => null)
+          if (kept !== null) return kept
+        }
+        return listenOnce(0)
+      }),
     portAccepts: (port) =>
       Effect.promise(
         () =>

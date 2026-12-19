@@ -1,7 +1,7 @@
 import type { Session } from "@ivin/contracts/session"
 import { Effect } from "effect"
 import { isWorkspaceFile } from "../../project/rules/workspace-file.ts"
-import { ProjectStore } from "../../project/usecases/project-store.ts"
+import { projectTrusted } from "../../project/usecases/project-trusted.ts"
 import { ProjectTrust } from "../../project/usecases/project-trust.ts"
 
 // A session on a workspace's checkouts runs in a folder that is none of the project folders, so
@@ -12,7 +12,5 @@ export const sessionFolderTrusted = (session: Session) =>
     if (!isWorkspaceFile(session.projectPath) || session.inWorktree) {
       return yield* trust.isTrusted(session.workingFolder)
     }
-    const folders = (yield* (yield* ProjectStore).folders(session.projectPath)) ?? []
-    for (const folder of folders) if (!(yield* trust.isTrusted(folder))) return false
-    return folders.length > 0
+    return yield* projectTrusted(session.projectPath)
   })
