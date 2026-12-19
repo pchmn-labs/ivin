@@ -35,7 +35,6 @@ export const runPnpm = (
         ...args,
         "--ignore-workspace",
         "--ignore-scripts",
-        "--config.auto-install-peers=false",
         `--store-dir=${join(ivinHome, "cache", "pnpm-store")}`,
         `--config.cache-dir=${join(ivinHome, "cache", "pnpm-cache")}`,
       ],

@@ -12,7 +12,6 @@ import {
 } from "../usecases/mini-app-files.ts"
 
 const MARKER = join("node_modules", ".ivin-install")
-const NO_LOCK = "no-lockfile"
 const SETTLE_MS = 100
 const TOP_EXCLUDED = new Set(["node_modules", "dist"])
 const GIT_LIST_TIMEOUT_MS = 10_000
@@ -155,7 +154,7 @@ export const layerFsMiniAppFiles = (ivinHome: string) =>
         }
         const lock = await readFile(join(folder, "pnpm-lock.yaml")).catch(() => null)
         return {
-          lock: lock === null ? NO_LOCK : createHash("sha256").update(lock).digest("hex"),
+          lock: lock === null ? null : createHash("sha256").update(lock).digest("hex"),
           installed: (await readText(join(folder, MARKER)))?.trim() ?? null,
         }
       }),
