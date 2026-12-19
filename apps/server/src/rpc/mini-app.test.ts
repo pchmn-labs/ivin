@@ -612,9 +612,11 @@ test("a second folder of the project runs a second copy on a second port, and on
     world,
   )
 
-  const [first, second] = world.launcher.spawns
-  expect(first!.cwd).toBe(id)
-  expect(second!.cwd).toBe(copy)
+  // The two runs launch in the background, in either order.
+  const first = world.launcher.spawns.find((spawn) => spawn.cwd === id)
+  const second = world.launcher.spawns.find((spawn) => spawn.cwd === copy)
+  expect(first).toBeDefined()
+  expect(second).toBeDefined()
   expect(first!.port).not.toBe(second!.port)
   expect(first!.env["IVIN_APP_DATA_DIR"]).not.toBe(second!.env["IVIN_APP_DATA_DIR"])
   expect(result.runs.map((run) => run.folder).toSorted()).toEqual([copy, id].toSorted())
