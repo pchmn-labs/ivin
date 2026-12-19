@@ -34,8 +34,11 @@ test("a full manifest is read as written", () => {
     accent: "hue-1",
     start: "node server.js",
     edit: "vite",
-    permissions: ["notify", "sessions.list"],
-    commands: [{ id: "open", title: "Open" }],
+    permissions: { notify: ["show"], sessions: ["read", "send"] },
+    commands: [
+      { id: "open", title: "Open" },
+      { id: "find", title: "Find", description: "{ q }", input: { type: "object" } },
+    ],
   })
 
   expect(result).toMatchObject({
@@ -45,8 +48,11 @@ test("a full manifest is read as written", () => {
       display: "background",
       accent: "hue-1",
       edit: "vite",
-      permissions: ["notify", "sessions.list"],
-      commands: [{ id: "open", title: "Open" }],
+      permissions: ["notify.show", "sessions.read", "sessions.send"],
+      commands: [
+        { id: "open", title: "Open" },
+        { id: "find", title: "Find", description: "{ q }", input: { type: "object" } },
+      ],
     },
   })
 })
@@ -77,8 +83,30 @@ test.each([
     "accent must be one of hue-0, hue-1, hue-2, hue-3, hue-4, hue-5.",
   ],
   [{ name: "A", start: "x", edit: 1 }, "edit must be a string."],
-  [{ name: "A", start: "x", permissions: "notify" }, "permissions must be an array."],
-  [{ name: "A", start: "x", permissions: ["root"] }, 'permissions: "root" is not a permission.'],
+  [
+    { name: "A", start: "x", permissions: ["notify"] },
+    'permissions must be an object of groups and their calls, such as { "sessions": ["read"] }.',
+  ],
+  [
+    { name: "A", start: "x", permissions: { root: ["all"] } },
+    'permissions: "root" is not a group (notify, composer, sessions, tabs, transcript, annotations, approvals, commands).',
+  ],
+  [
+    { name: "A", start: "x", permissions: { sessions: "read" } },
+    "permissions.sessions must be an array of strings.",
+  ],
+  [
+    { name: "A", start: "x", permissions: { sessions: ["list"] } },
+    'permissions.sessions: "list" is not a call (read, send, create).',
+  ],
+  [
+    { name: "A", start: "x", permissions: { sessions: [{ toString: null }] } },
+    'permissions.sessions: {"toString":null} is not a call (read, send, create).',
+  ],
+  [
+    { name: "A", start: "x", commands: [{ id: "a", title: "A", input: [] }] },
+    'commands: "a"\'s input must be a JSON schema object.',
+  ],
   [{ name: "A", start: "x", commands: {} }, "commands must be an array."],
   [
     { name: "A", start: "x", commands: [{ id: "tools.run", title: "Run" }] },
@@ -117,9 +145,9 @@ test("the permission list is sorted and has no duplicates", () => {
   const result = reading({
     name: "A",
     start: "x",
-    permissions: ["sessions.list", "notify", "notify"],
+    permissions: { sessions: ["send", "read", "send"], notify: ["show"] },
   })
   if (result.kind !== "valid") throw new Error("invalid")
 
-  expect(permissionList(result.manifest)).toEqual(["notify", "sessions.list"])
+  expect(permissionList(result.manifest)).toEqual(["notify.show", "sessions.read", "sessions.send"])
 })

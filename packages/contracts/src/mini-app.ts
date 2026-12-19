@@ -10,11 +10,29 @@ export type MiniAppDisplay = typeof MiniAppDisplay.Type
 export const MiniAppAccent = Schema.Literals(["hue-0", "hue-1", "hue-2", "hue-3", "hue-4", "hue-5"])
 export type MiniAppAccent = typeof MiniAppAccent.Type
 
-// The channel calls a mini-app may make.
-export const MiniAppPermission = Schema.Literals(["notify", "composer.propose", "sessions.list"])
+// A `group.call` of app.json's `permissions`, which lists the calls by group: `{ "sessions": ["read"] }`.
+export const MiniAppPermission = Schema.Literals([
+  "notify.show",
+  "composer.propose",
+  "sessions.read",
+  "sessions.send",
+  "sessions.create",
+  "tabs.read",
+  "transcript.read",
+  "annotations.read",
+  "annotations.write",
+  "approvals.request",
+  "commands.run",
+])
 export type MiniAppPermission = typeof MiniAppPermission.Type
 
-export const MiniAppCommand = Schema.Struct({ id: Schema.String, title: Schema.String })
+// `input`, the JSON schema of the command's arguments, makes it an agent tool.
+export const MiniAppCommand = Schema.Struct({
+  id: Schema.String,
+  title: Schema.String,
+  description: Schema.optionalKey(Schema.String),
+  input: Schema.optionalKey(Schema.Json),
+})
 export type MiniAppCommand = typeof MiniAppCommand.Type
 
 // `starting.restarts` counts the restarts after exits in the restart limit's window. `stopped`: no
@@ -30,8 +48,11 @@ export type MiniAppRunState = typeof MiniAppRunState.Type
 
 // A run is the mini-app's process from one folder. `sessionId` is set in edit mode: the run
 // comes from that session's working folder and runs the manifest's `edit` command.
+// `projectPath`: the project a user mini-app's run acts in; null for a project mini-app, and for a
+// `background` user mini-app, which acts in every open project.
 export const MiniAppRun = Schema.Struct({
   folder: Schema.String,
+  projectPath: Schema.NullOr(Schema.String),
   sessionId: Schema.NullOr(Schema.String),
   state: MiniAppRunState,
 })
@@ -103,7 +124,7 @@ export const MiniAppTheme = Schema.Struct({
 export type MiniAppTheme = typeof MiniAppTheme.Type
 
 // A declared command of a running mini-app, as an ivin command: `id` is `app.<folder name>.<command id>`.
-// Two projects' mini-apps may give one id: `projectPath` (null for a user mini-app) tells them apart.
+// Two projects' mini-apps may give one id: `projectPath` (null for a `background` user mini-app) tells them apart.
 export const MiniAppCommandEntry = Schema.Struct({
   id: Schema.String,
   title: Schema.String,
@@ -124,7 +145,12 @@ export const MiniAppWindowRequest = Schema.Union([
 export type MiniAppWindowRequest = typeof MiniAppWindowRequest.Type
 
 // `folder` absent means the mini-app's own folder (the project's checkout, or `~/.ivin/apps/`).
-const RunRef = { appId: Schema.String, folder: Schema.optionalKey(Schema.String) }
+// `projectPath`: the project of the tab that holds a user mini-app; ignored for a project mini-app.
+const RunRef = {
+  appId: Schema.String,
+  folder: Schema.optionalKey(Schema.String),
+  projectPath: Schema.optionalKey(Schema.String),
+}
 
 export const MiniAppRpcs = RpcGroup.make(
   // The mini-apps of the project (none when null) and of `~/.ivin/apps/`, with their runs.
@@ -151,9 +177,9 @@ export const MiniAppRpcs = RpcGroup.make(
     success: MiniAppRun,
     error: Schema.Union([MiniAppNotFound, MiniAppNotTrusted, MiniAppRunNotFound]),
   }),
-  // Without `folder`, stops every run of the mini-app.
+  // Without `folder`, stops every run of the mini-app; without `projectPath`, those of every project.
   Rpc.make("miniApp.stop", {
-    payload: { appId: Schema.String, folder: Schema.optionalKey(Schema.String) },
+    payload: RunRef,
     error: MiniAppNotFound,
   }),
   Rpc.make("miniApp.restart", {

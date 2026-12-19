@@ -35,6 +35,7 @@ function MiniAppWindowHolder({ window: entry }: { window: DesktopMiniAppWindow }
     app === undefined
       ? undefined
       : JSON.stringify([app.hash, app.trust, app.permissionsChanged, app.runs]),
+    entry.project ?? undefined,
   )
   const { url, line, tone, busy } = windowStateOf({
     app,

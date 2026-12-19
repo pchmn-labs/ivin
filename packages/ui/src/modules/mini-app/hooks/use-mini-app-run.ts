@@ -13,8 +13,9 @@ export function useMiniAppRun(
   folder?: string,
   enabled = true,
   retryOn?: string,
+  projectPath?: string,
 ): MiniAppRunView {
-  const attached = attachedRunOf(enabled ? runKey(appId, folder) : "")
+  const attached = attachedRunOf(enabled ? runKey(appId, folder, projectPath) : "")
   const result = useAtomValue(attached)
   const retry = useAtomRefresh(attached)
   const retryIfFailed = useEffectEvent(() => {

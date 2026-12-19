@@ -41,7 +41,18 @@ export type MiniAppDisplay = "page" | "window" | "background"
 // One of the six project hues, by `--iv-project-hue-<n>`.
 export type MiniAppAccent = "hue-0" | "hue-1" | "hue-2" | "hue-3" | "hue-4" | "hue-5"
 
-export type MiniAppPermission = "notify" | "composer.propose" | "sessions.list"
+export type MiniAppPermission =
+  | "notify.show"
+  | "composer.propose"
+  | "sessions.read"
+  | "sessions.send"
+  | "sessions.create"
+  | "tabs.read"
+  | "transcript.read"
+  | "annotations.read"
+  | "annotations.write"
+  | "approvals.request"
+  | "commands.run"
 
 export type MiniAppRunState =
   // No process, after a stop or before a start.
@@ -56,6 +67,7 @@ export type MiniAppRunState =
 export interface MiniAppRun {
   readonly folder: string
   readonly sessionId: string | null
+  readonly projectPath: string | null
   readonly state: MiniAppRunState
 }
 

@@ -1,6 +1,7 @@
 import { type IvinApp, type IvinTheme, IvinError, NOT_IN_IVIN, connectToIvin } from "@ivin/app"
 import type { MiniAppWindowRequest } from "@ivin/contracts/mini-app"
-import { Effect, Layer, Stream } from "effect"
+import { CommandNotFound } from "@ivin/contracts/plugin"
+import { Effect, Layer, type Scope, Stream } from "effect"
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -12,7 +13,11 @@ import {
   MiniAppLauncher,
   type MiniAppLauncherService,
 } from "../modules/mini-app/usecases/mini-app-launcher.ts"
+import type { ScriptedElement } from "@ivin/harness"
+import { PluginBridge } from "../modules/plugin/usecases/plugin-bridge.ts"
 import { layerServices } from "./handlers.ts"
+import { idle, running, sessionOf } from "./test-scripts.ts"
+import { until as waitUntil } from "./test-waits.ts"
 import { type Client, makeClient, serverLayer } from "./test-server.ts"
 
 // The contract between `@ivin/app` and the server: the real SDK on a real unix socket.
@@ -60,17 +65,27 @@ const newWorld = (manifest: object): World => {
 
 const withChannel = <A, E>(
   world: World,
-  use: (client: Client, env: Record<string, string>) => Effect.Effect<A, E, never>,
+  use: (
+    client: Client,
+    env: Record<string, string>,
+  ) => Effect.Effect<A, E, Scope.Scope | PluginBridge>,
+  options: {
+    readonly turns?: ReadonlyArray<ReadonlyArray<ScriptedElement>>
+    // Starts nothing when false: the test starts its runs itself.
+    readonly start?: boolean
+  } = {},
 ) =>
   Effect.runPromise(
     Effect.gen(function* () {
       const client = yield* makeClient()
+      if (options.start === false) return yield* use(client, {})
       yield* client["miniApp.start"]({ appId: world.appId })
       const env = yield* Effect.promise(() => until(() => world.launcher.envs[0]))
       return yield* use(client, env)
     }).pipe(
       Effect.provide(
         serverLayer({
+          ...(options.turns !== undefined && { turns: options.turns }),
           services: layerServices.pipe(
             Layer.provideMerge(
               Layer.mergeAll(
@@ -141,7 +156,7 @@ test("without IVIN_APP_SOCKET the SDK connects to nothing and its calls reject",
 })
 
 test("a wrong token is refused with a clear error", async () => {
-  const world = newWorld({ permissions: ["notify"] })
+  const world = newWorld({ permissions: { notify: ["show"] } })
   const error = await withChannel(world, (_client, env) =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -154,22 +169,51 @@ test("a wrong token is refused with a clear error", async () => {
   expect(error?.message).toContain("Wrong token")
 })
 
-test("a call whose permission app.json does not declare is refused with a clear error", async () => {
-  const world = newWorld({ permissions: ["notify"] })
-  const error = await withChannel(world, (_client, env) =>
+test("a call of each group whose permission app.json does not declare is refused with a clear error", async () => {
+  const world = newWorld({ permissions: { notify: ["show"] } })
+  const target = { _tag: "project", projectPath: "/p" } as const
+  const errors = await withChannel(world, (_client, env) =>
     Effect.scoped(
       Effect.gen(function* () {
         const app = yield* connected(env)
-        return yield* refusal(() => app.listSessions())
+        const calls: ReadonlyArray<() => Promise<unknown>> = [
+          () => app.proposeToComposer("x"),
+          () => app.sessions.list(),
+          () => app.sessions.send("s", "x"),
+          () => app.sessions.create({ text: "x" }),
+          () => app.transcript.getEvent("e"),
+          () => app.annotations.list(target),
+          () => app.annotations.add(target, { kind: "k", data: null }),
+          () => app.approvals.request("s", { title: "t", choices: [{ id: "a", label: "A" }] }),
+          () => app.commands.run("x"),
+        ]
+        const refused: Array<{ code: number; message: string } | null> = []
+        for (const call of calls) {
+          const error = yield* refusal(call)
+          refused.push(error === null ? null : { code: error.code, message: error.message })
+        }
+        return refused
       }),
     ),
   )
-  expect(error?.code).toBe(-32003)
-  expect(error?.message).toBe('sessions.list needs "sessions.list" in the permissions of app.json.')
+  expect(errors.every((error) => error?.code === -32003)).toBe(true)
+  expect(errors.map((error) => error?.message)).toEqual([
+    'composer.propose needs "propose" in permissions.composer of app.json.',
+    'sessions.list needs "read" in permissions.sessions of app.json.',
+    'sessions.send needs "send" in permissions.sessions of app.json.',
+    'sessions.create needs "create" in permissions.sessions of app.json.',
+    'transcript.getEvent needs "read" in permissions.transcript of app.json.',
+    'annotations.list needs "read" in permissions.annotations of app.json.',
+    'annotations.add needs "write" in permissions.annotations of app.json.',
+    'approvals.request needs "request" in permissions.approvals of app.json.',
+    'commands.run needs "run" in permissions.commands of app.json.',
+  ])
 })
 
 test("notify and composer.propose reach the window, the proposal in a session of the project", async () => {
-  const world = newWorld({ permissions: ["notify", "composer.propose", "sessions.list"] })
+  const world = newWorld({
+    permissions: { notify: ["show"], composer: ["propose"], sessions: ["read"] },
+  })
   const project = realFolder("ivin-ch-project-")
   const result = await withChannel(world, (client, env) =>
     Effect.scoped(
@@ -189,7 +233,7 @@ test("notify and composer.propose reach the window, the proposal in a session of
           ),
         )
         const proposed = yield* promise(() => app.proposeToComposer("Look at these logs"))
-        const sessions = yield* promise(() => app.listSessions())
+        const sessions = yield* promise(() => app.sessions.list())
         yield* promise(() => until(() => (seen.length >= 2 ? true : undefined)))
         return { id, proposed, sessions, seen }
       }),
@@ -359,16 +403,303 @@ test("a command two mini-apps declare under one id runs in the mini-app of the p
 })
 
 test("a restart ends the earlier process's connection before the new manifest applies", async () => {
-  const world = newWorld({ permissions: ["notify"] })
+  const world = newWorld({ permissions: { notify: ["show"] } })
   const error = await withChannel(world, (client, env) =>
     Effect.scoped(
       Effect.gen(function* () {
         const app = yield* connected(env)
-        yield* promise(() => app.listSessions().catch(() => undefined))
+        yield* promise(() => app.sessions.list().catch(() => undefined))
         yield* client["miniApp.restart"]({ appId: world.appId })
         return yield* refusal(() => app.notify("still here?"))
       }),
     ),
   )
   expect(error?.message).toBe("The channel to ivin is closed.")
+})
+
+test("a mini-app lists its project's sessions with their last activity and open tab, and hears of a tab and a session opening", async () => {
+  const world = newWorld({ permissions: { sessions: ["read"], tabs: ["read"] } })
+  const project = realFolder("ivin-ch-project-")
+  const result = await withChannel(world, (client, env) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* client["project.open"]({ path: project })
+        const first = yield* client["session.create"]({ projectPath: project })
+        yield* client["tab.open"]({ sessionId: first.id })
+        const created: string[] = []
+        const opened: unknown[] = []
+        const app = yield* connected(env, async (connecting) => {
+          connecting.sessions.onCreated((session) => void created.push(session.id))
+          connecting.tabs.onOpened((tab) => void opened.push(tab))
+        })
+        const listed = yield* promise(() => app.sessions.list())
+        const second = yield* client["session.create"]({ projectPath: project })
+        yield* client["tab.open"]({ sessionId: second.id })
+        yield* promise(() => until(() => (opened.length === 1 ? true : undefined)))
+        const got = yield* promise(() => app.sessions.get(second.id))
+        return { first, second, listed, created, opened, got }
+      }),
+    ),
+  )
+  expect(result.listed).toEqual([
+    expect.objectContaining({
+      id: result.first.id,
+      tabOpen: true,
+      started: false,
+      lastActivityAt: { epochMilliseconds: result.first.lastActivityAt.epochMilliseconds },
+    }),
+  ])
+  expect(result.created).toEqual([result.second.id])
+  expect(result.opened).toEqual([
+    { projectPath: result.second.projectPath, sessionId: result.second.id },
+  ])
+  expect(result.got).toMatchObject({ id: result.second.id, tabOpen: true })
+})
+
+test("a message a mini-app sends starts the agent's turn, and the mini-app hears of its transcript", async () => {
+  const world = newWorld({ permissions: { sessions: ["send"], transcript: ["read"] } })
+  const project = realFolder("ivin-ch-project-")
+  const result = await withChannel(
+    world,
+    (client, env) =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* client["project.open"]({ path: project })
+          const { id } = yield* client["session.create"]({ projectPath: project })
+          const events: string[] = []
+          const app = yield* connected(env, async (connecting) => {
+            connecting.transcript.onEvent((_session, event) => void events.push(event.type))
+          })
+          yield* promise(() => app.sessions.send(id, "Look at the failing pod"))
+          yield* waitUntil(sessionOf(client, id, project), (s) => s.started && s.status === "idle")
+          const messages = yield* client["transcript.listUserMessages"]({ sessionId: id })
+          const event = yield* promise(() => app.transcript.getEvent("no-such-event"))
+          return { messages: messages.map(({ text }) => text), events, event }
+        }),
+      ),
+    { turns: [[running, idle]] },
+  )
+  expect(result.messages).toEqual(["Look at the failing pod"])
+  expect(result.events.length).toBeGreaterThan(0)
+  expect(result.event).toBeUndefined()
+})
+
+test("a session a mini-app creates with a first message shows in its project's tab bar and sends it", async () => {
+  const world = newWorld({ permissions: { sessions: ["create"] } })
+  const project = realFolder("ivin-ch-project-")
+  const result = await withChannel(
+    world,
+    (client, env) =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* client["project.open"]({ path: project })
+          const open = yield* client["session.create"]({ projectPath: project })
+          yield* client["tab.open"]({ sessionId: open.id })
+          const pushed: string[][] = []
+          yield* client["tab.watchPushed"]().pipe(
+            Stream.runForEach((tabs) =>
+              Effect.sync(
+                () =>
+                  void pushed.push(
+                    tabs.tabs.flatMap((tab) => (tab.kind === "session" ? [tab.sessionId] : [])),
+                  ),
+              ),
+            ),
+            Effect.forkScoped,
+          )
+          const watched = new Set<string>()
+          yield* client["session.watch"]({ projectPath: project }).pipe(
+            Stream.runForEach((change) =>
+              Effect.sync(() => {
+                if (change._tag === "changed") watched.add(change.session.id)
+              }),
+            ),
+            Effect.forkScoped,
+          )
+          yield* Effect.sleep("50 millis")
+          const app = yield* connected(env)
+          const session = yield* promise(() =>
+            app.sessions.create({ projectPath: project, text: "Summarise the logs" }),
+          )
+          const silent = yield* promise(() => app.sessions.create({ projectPath: project }))
+          yield* promise(() => until(() => (watched.has(silent.id) ? true : undefined)))
+          const tabs = yield* client["tab.list"]({ projectPath: project })
+          yield* waitUntil(
+            sessionOf(client, session.id, project),
+            (s) => s.started && s.status === "idle",
+          )
+          const messages = yield* client["transcript.listUserMessages"]({ sessionId: session.id })
+          return { open, session, tabs, pushed, messages: messages.map(({ text }) => text) }
+        }),
+      ),
+    { turns: [[running, idle]] },
+  )
+  expect(result.tabs.tabs.slice(0, 2)).toEqual([
+    { kind: "session", sessionId: result.open.id, projectPath: result.session.projectPath },
+    { kind: "session", sessionId: result.session.id, projectPath: result.session.projectPath },
+  ])
+  expect(result.tabs.selectedSessionId).toBe(result.open.id)
+  expect(result.pushed).toContainEqual([result.open.id, result.session.id])
+  expect(result.messages).toEqual(["Summarise the logs"])
+})
+
+test("a mini-app runs a plugin's command, annotates its project and asks for an approval", async () => {
+  const world = newWorld({
+    permissions: { commands: ["run"], annotations: ["read", "write"], approvals: ["request"] },
+  })
+  const project = realFolder("ivin-ch-project-")
+  const result = await withChannel(world, (client, env) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* client["project.open"]({ path: project })
+        const { id } = yield* client["session.create"]({ projectPath: project })
+        const bridge = yield* PluginBridge
+        bridge.connect({
+          beforeSpawn: () => Effect.succeed({ env: {}, warnings: [] }),
+          runCommand: (command, args) => Effect.succeed({ ran: command, args }),
+          callTool: (command) => Effect.fail(new CommandNotFound({ command })),
+          listCommands: Effect.succeed([]),
+        })
+        const app = yield* connected(env)
+        const ran = yield* promise(() => app.commands.run("k8s.pods", { ns: "default" }))
+        const target = { _tag: "project", projectPath: project } as const
+        yield* promise(() => app.annotations.add(target, { kind: "note", data: { n: 1 } }))
+        const mine = yield* promise(() => app.annotations.list(target))
+        const choice = yield* promise(() =>
+          app.approvals.request(id, {
+            title: "Delete the pod?",
+            choices: [{ id: "yes", label: "Yes" }],
+          }),
+        )
+        const outside = yield* refusal(() =>
+          app.annotations.list({ _tag: "project", projectPath: "/elsewhere" }),
+        )
+        return { ran, mine, choice, outside }
+      }),
+    ),
+  )
+  expect(result.ran).toEqual({ ran: "k8s.pods", args: { ns: "default" } })
+  expect(result.mine.map(({ ns, kind, data }) => ({ ns, kind, data }))).toEqual([
+    { ns: "app.demo", kind: "note", data: { n: 1 } },
+  ])
+  // No turn runs in the session, so no one could answer.
+  expect(result.choice).toBeNull()
+  expect(result.outside?.message).toBe("The project /elsewhere is not the mini-app's.")
+})
+
+test("a declared command with an input schema is an agent tool", async () => {
+  const world = newWorld({
+    commands: [
+      { id: "pods", title: "List pods", description: "{ ns }", input: { type: "object" } },
+      { id: "greet", title: "Greet" },
+    ],
+  })
+  const project = realFolder("ivin-ch-project-")
+  const result = await withChannel(world, (client, env) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* connected(env, async (app) => {
+          app.onCommand("pods", (args) => ({ pods: [(args as { ns: string }).ns] }))
+        })
+        const tools = yield* waitUntil(client["plugin.commands"]({}), (list) => list.length > 0)
+        yield* client["project.open"]({ path: project })
+        const { id } = yield* client["session.create"]({ projectPath: project })
+        const answer = yield* client["plugin.callTool"]({
+          command: "app.demo.pods",
+          args: { ns: "kube-system" },
+          sessionId: id,
+        })
+        const forGone = yield* client["plugin.commands"]({ sessionId: "gone" })
+        const fromGone = yield* client["plugin.callTool"]({
+          command: "app.demo.pods",
+          args: { ns: "kube-system" },
+          sessionId: "gone",
+        }).pipe(Effect.flip)
+        yield* client["project.close"]({ path: project })
+        const forClosed = yield* client["plugin.commands"]({ sessionId: id })
+        return { tools, answer, forGone, fromGone, forClosed }
+      }),
+    ),
+  )
+  expect(result.tools).toEqual([
+    {
+      command: "app.demo.pods",
+      plugin: "app.demo",
+      description: "{ ns }",
+      input: { type: "object" },
+    },
+  ])
+  expect(result.answer).toEqual({ pods: ["kube-system"] })
+  expect(result.forGone).toEqual([])
+  expect(result.forClosed).toEqual([])
+  expect(result.fromGone).toMatchObject({
+    _tag: "CommandFailed",
+    reason: "No session gone in an open project.",
+  })
+})
+
+test("a user mini-app opened from two projects runs once in each, and each run acts in its own project", async () => {
+  const world = newWorld({
+    permissions: { sessions: ["read"], composer: ["propose"], annotations: ["write"] },
+  })
+  const projects = [realFolder("ivin-ch-a-"), realFolder("ivin-ch-b-")]
+  const result = await withChannel(
+    world,
+    (client) =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* followWindow(client)
+          const ids: string[] = []
+          for (const project of projects) {
+            yield* client["project.open"]({ path: project })
+            ids.push((yield* client["session.create"]({ projectPath: project })).id)
+            yield* client["miniApp.attach"]({ appId: world.appId, projectPath: project }).pipe(
+              Stream.runDrain,
+              Effect.forkScoped,
+            )
+          }
+          yield* promise(() => until(() => world.launcher.envs[1]))
+          const runs = []
+          for (const env of world.launcher.envs) {
+            const app = yield* connected(env)
+            const listed = yield* promise(() => app.sessions.list())
+            const proposed = yield* promise(() =>
+              until(() => app.proposeToComposer("hello").catch(() => undefined)),
+            )
+            runs.push({
+              app,
+              project: app.projectPath,
+              sessions: listed.map((session) => session.id),
+              proposed: proposed.sessionId,
+            })
+          }
+          const [first, second] = runs
+          const note = yield* promise(() =>
+            first!.app.annotations.add(
+              { _tag: "project", projectPath: first!.project! },
+              { kind: "note", data: null },
+            ),
+          )
+          const removal = yield* refusal(() => second!.app.annotations.remove(note.id))
+          return {
+            ids,
+            runs: runs.map(({ project, sessions, proposed }) => ({ project, sessions, proposed })),
+            removal,
+          }
+        }),
+      ),
+    { start: false },
+  )
+  const byProject = (a: { project: string | null }, b: { project: string | null }) =>
+    (a.project ?? "").localeCompare(b.project ?? "")
+  expect(result.runs.toSorted(byProject)).toEqual(
+    projects
+      .map((project, index) => ({
+        project,
+        sessions: [result.ids[index]],
+        proposed: result.ids[index],
+      }))
+      .toSorted(byProject),
+  )
+  expect(result.removal?.message).toBe("The annotation is on another project.")
 })

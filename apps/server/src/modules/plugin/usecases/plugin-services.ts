@@ -1,4 +1,5 @@
 import type { AnnotationTarget } from "@ivin/contracts/annotation"
+import type { WorkingFolderChoice } from "@ivin/contracts/session"
 import type { PluginSetting } from "@ivin/contracts/setting"
 import type { PluginApproval } from "@ivin/contracts/transcript"
 import { Context, Data, type Effect, type Schema, type Stream } from "effect"
@@ -17,8 +18,12 @@ export class PluginServices extends Context.Service<
       kind: string,
       data: Schema.Json,
     ) => Effect.Effect<unknown, PluginCallFailed>
-    // Refuses an annotation of another namespace.
-    readonly removeAnnotation: (ns: string, id: string) => Effect.Effect<void, PluginCallFailed>
+    // Refuses an annotation of another namespace, or whose target `allowed` refuses.
+    readonly removeAnnotation: (
+      ns: string,
+      id: string,
+      allowed?: (target: AnnotationTarget) => Effect.Effect<boolean>,
+    ) => Effect.Effect<void, PluginCallFailed>
     readonly listAnnotations: (
       ns: string,
       target: AnnotationTarget,
@@ -38,6 +43,17 @@ export class PluginServices extends Context.Service<
       sessionId: string,
       request: PluginApproval,
     ) => Effect.Effect<string | null>
+    // A message sent while the agent's turn runs waits, as one sent from the composer.
+    readonly sendMessage: (
+      sessionId: string,
+      text: string,
+    ) => Effect.Effect<unknown, PluginCallFailed>
+    // Resolves once the session exists and its tab is open; `text`, its first message, is sent after.
+    readonly createSession: (request: {
+      readonly projectPath: string
+      readonly text: string | null
+      readonly workingFolder: WorkingFolderChoice | undefined
+    }) => Effect.Effect<unknown, PluginCallFailed>
     readonly pluginSettings: Effect.Effect<ReadonlyArray<PluginSetting>>
     // The current settings first, then each change.
     readonly pluginSettingChanges: Stream.Stream<ReadonlyArray<PluginSetting>>

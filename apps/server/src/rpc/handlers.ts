@@ -53,6 +53,7 @@ import { logFailure } from "../modules/log/usecases/log-error.ts"
 import { writeError } from "../modules/log/usecases/write-error.ts"
 import { layerSqlitePluginStorage } from "../modules/plugin/adapters/sqlite-plugin-storage.ts"
 import { layerPluginBridge, PluginBridge } from "../modules/plugin/usecases/plugin-bridge.ts"
+import { PluginServices } from "../modules/plugin/usecases/plugin-services.ts"
 import { layerPluginServices } from "./plugin-services.ts"
 import { listPluginStatus } from "../modules/plugin/usecases/list-plugin-status.ts"
 import { listBuiltinPlugins } from "../modules/plugin/usecases/list-builtin-plugins.ts"
@@ -134,6 +135,7 @@ import { getSetting } from "../modules/setting/usecases/get-setting.ts"
 import { setSetting } from "../modules/setting/usecases/set-setting.ts"
 import { watchSettings } from "../modules/setting/usecases/watch-settings.ts"
 import { layerSqliteTabStore } from "../modules/tab/adapters/sqlite-tab-store.ts"
+import { layerTabPushes, TabPushes } from "../modules/tab/usecases/tab-pushes.ts"
 import { layerImageCompression } from "../modules/tab/usecases/image-compression.ts"
 import { layerProjectTabs } from "../modules/tab/usecases/project-tabs.ts"
 import { layerSessionTabs } from "../modules/tab/usecases/session-tabs.ts"
@@ -195,13 +197,27 @@ import { listBranches } from "../modules/worktree/usecases/list-branches.ts"
 import { listWorktrees } from "../modules/worktree/usecases/list-worktrees.ts"
 import { newWorktreeBase } from "../modules/worktree/usecases/new-worktree-base.ts"
 
+// The mini-app channels sit below the session runs, so they reach these services once built.
+const layerMiniAppServices = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const channels = yield* MiniAppChannels
+    channels.connect(yield* PluginServices)
+  }),
+)
+
 export const layerServicesWith = (sessionRuns: typeof layerSessionRuns) =>
+  // Above the first message reading, which a session created for a plugin or a mini-app uses.
+  layerMiniAppServices.pipe(
+    Layer.provideMerge(layerPluginServices),
+    Layer.provideMerge(layerServicesBelowPlugins(sessionRuns)),
+  )
+
+const layerServicesBelowPlugins = (sessionRuns: typeof layerSessionRuns) =>
   Layer.mergeAll(
     layerProjectTabs,
     layerFirstMessageReading,
     layerUnrestoredSubViewsDropped,
     layerServerHalves,
-    layerPluginServices,
     layerPluginReloads,
     layerProjectPluginUpdates,
     layerProjectPluginLock,
@@ -247,6 +263,7 @@ export const layerServicesWith = (sessionRuns: typeof layerSessionRuns) =>
         layerSqliteReviewCommentStore,
         layerReviewCommentFeed,
         layerPluginBridge,
+        layerTabPushes,
         layerSqlitePluginStorage,
         layerSqliteProjectPluginTrust,
         layerSqliteMiniAppTrust,
@@ -313,7 +330,20 @@ export const handlers = Rpcs.toLayer(
       "plugin.setFullTrust": ({ project, enabled }) => setProjectFullTrust(project, enabled),
       "plugin.markChangesSeen": ({ project }) => markProjectChangesSeen(project),
       "plugin.lock": ({ id }) => lockPlugin(id),
-      "plugin.commands": () => Effect.flatMap(PluginBridge, (bridge) => bridge.listCommands),
+      // A mini-app's commands that declare an `input` are agent tools too.
+      "plugin.commands": ({ sessionId }) =>
+        Effect.all([
+          Effect.flatMap(PluginBridge, (bridge) => bridge.listCommands),
+          Effect.flatMap(MiniAppChannels, (channels) => channels.tools(sessionId)),
+        ]).pipe(
+          Effect.map(([plugins, apps]) => {
+            // `plugin.callTool` tries a plugin's tool first.
+            const pluginTools = new Set(
+              plugins.flatMap(({ command, input }) => (input === undefined ? [] : [command])),
+            )
+            return [...plugins, ...apps.filter(({ command }) => !pluginTools.has(command))]
+          }),
+        ),
       // A mini-app's command when no plugin registered one with that id.
       "plugin.run": ({ command, args, sessionId }) =>
         Effect.flatMap(PluginBridge, (bridge) =>
@@ -326,7 +356,13 @@ export const handlers = Rpcs.toLayer(
           ),
         ),
       "plugin.callTool": ({ command, args, sessionId }) =>
-        Effect.flatMap(PluginBridge, (bridge) => bridge.callTool(command, args, sessionId)),
+        Effect.flatMap(PluginBridge, (bridge) => bridge.callTool(command, args, sessionId)).pipe(
+          Effect.catchTag("CommandNotFound", (notFound) =>
+            Effect.flatMap(MiniAppChannels, (channels) =>
+              channels.callTool(command, args, sessionId),
+            ).pipe(Effect.catchTag("CommandNotFound", () => Effect.fail(notFound))),
+          ),
+        ),
       "plugin.fetch": ({ id, request }) => fetchForUiHalf(id, request),
       "plugin.setWindowVisible": ({ visible }) =>
         Effect.flatMap(PluginBridge, (bridge) =>
@@ -352,6 +388,10 @@ export const handlers = Rpcs.toLayer(
       "tab.openPage": ({ projectPath, page }) => openPage(projectPath, page),
       "tab.closePage": ({ projectPath, page }) => closePage(projectPath, page),
       "tab.list": ({ projectPath }) => listTabs(projectPath),
+      "tab.watchPushed": () =>
+        Stream.unwrap(
+          Effect.map(TabPushes, (pushes) => pushes.changes.pipe(Stream.mapEffect(listTabs))),
+        ),
       "tab.listSubViews": ({ sessionId }) => listSubViews(sessionId),
       "tab.openSubView": ({ sessionId, subView }) => openSubView(sessionId, subView),
       "tab.closeSubView": ({ sessionId, subView }) => closeSubView(sessionId, subView),
@@ -426,16 +466,16 @@ export const handlers = Rpcs.toLayer(
       "miniApp.list": ({ folder }) => Effect.flatMap(MiniApps, (apps) => apps.list(folder)),
       "miniApp.appsFolder": ({ folder }) =>
         Effect.flatMap(MiniApps, (apps) => apps.appsFolder(folder)),
-      "miniApp.start": ({ appId, folder }) =>
-        Effect.flatMap(MiniApps, (apps) => apps.start(appId, folder)),
-      "miniApp.stop": ({ appId, folder }) =>
-        Effect.flatMap(MiniApps, (apps) => apps.stop(appId, folder)),
-      "miniApp.restart": ({ appId, folder }) =>
-        Effect.flatMap(MiniApps, (apps) => apps.restart(appId, folder)),
-      "miniApp.attach": ({ appId, folder }) =>
-        Stream.unwrap(Effect.map(MiniApps, (apps) => apps.attach(appId, folder))),
-      "miniApp.output": ({ appId, folder }) =>
-        Stream.unwrap(Effect.map(MiniApps, (apps) => apps.output(appId, folder))),
+      "miniApp.start": ({ appId, folder, projectPath }) =>
+        Effect.flatMap(MiniApps, (apps) => apps.start(appId, folder, projectPath)),
+      "miniApp.stop": ({ appId, folder, projectPath }) =>
+        Effect.flatMap(MiniApps, (apps) => apps.stop(appId, folder, projectPath)),
+      "miniApp.restart": ({ appId, folder, projectPath }) =>
+        Effect.flatMap(MiniApps, (apps) => apps.restart(appId, folder, projectPath)),
+      "miniApp.attach": ({ appId, folder, projectPath }) =>
+        Stream.unwrap(Effect.map(MiniApps, (apps) => apps.attach(appId, folder, projectPath))),
+      "miniApp.output": ({ appId, folder, projectPath }) =>
+        Stream.unwrap(Effect.map(MiniApps, (apps) => apps.output(appId, folder, projectPath))),
       "miniApp.trust": ({ appId, hash }) =>
         Effect.flatMap(MiniApps, (apps) => apps.trust(appId, hash)),
       "miniApp.startEdit": ({ appId, sessionId }) =>

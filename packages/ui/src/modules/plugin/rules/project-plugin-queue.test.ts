@@ -10,7 +10,7 @@ const plugin = (id: string, state: ProjectPlugin["state"]): ProjectPlugin => ({
   files: [],
   diff: "",
   permissionsChanged: false,
-  permissions: { harness: [], exec: [], fetch: [] },
+  permissions: { harness: [], exec: [], fetch: [], sessions: [] },
   hasServer: false,
 })
 

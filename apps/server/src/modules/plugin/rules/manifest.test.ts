@@ -11,7 +11,7 @@ test("a manifest with an id and a UI entry is valid, and its name defaults to it
       name: "hello-world",
       ui: "src/ui.tsx",
       server: null,
-      permissions: { harness: [], exec: [], fetch: [] },
+      permissions: { harness: [], exec: [], fetch: [], sessions: [] },
       settings: [],
       views: [],
       settingsSection: null,
@@ -62,7 +62,12 @@ test.each([
 })
 
 test("a manifest carries its declared permissions", () => {
-  const permissions = { harness: ["beforeSpawn"], exec: ["gh"], fetch: ["*.github.com"] }
+  const permissions = {
+    harness: ["beforeSpawn"],
+    exec: ["gh"],
+    fetch: ["*.github.com"],
+    sessions: ["send", "create"],
+  }
   const reading = readManifest(manifest({ id: "x", ui: "src/ui.tsx", permissions }))
   expect(reading.kind === "valid" && reading.manifest.permissions).toEqual(permissions)
 })

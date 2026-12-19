@@ -248,6 +248,7 @@ test("start runs the command from the folder with a free port and is running onc
 
   expect(result.started).toEqual({
     folder: id,
+    projectPath: null,
     sessionId: null,
     state: { _tag: "starting", restarts: 0 },
   })
@@ -441,7 +442,7 @@ test("the mini-apps of a project and of the user are listed with their trust", a
   const projectApp = writeApp(join(project, ".ivin", "apps"), "demo", {
     name: "Demo",
     start: "node demo.js",
-    permissions: ["notify"],
+    permissions: { notify: ["show"] },
   })
   const result = await withApps(
     (client) =>
@@ -458,7 +459,7 @@ test("the mini-apps of a project and of the user are listed with their trust", a
   ])
   expect(appOf(result, projectApp)).toMatchObject({
     projectPath: project,
-    permissions: ["notify"],
+    permissions: ["notify.show"],
     trust: "new",
     permissionsChanged: true,
   })
@@ -560,7 +561,7 @@ test("full trust adopts a change that keeps the permissions, and asks about one 
         const edited = yield* hashAfterChange(client, project, id, first.hash)
         writeFileSync(
           join(id, "app.json"),
-          JSON.stringify({ name: "Demo", start: "x", permissions: ["notify"] }),
+          JSON.stringify({ name: "Demo", start: "x", permissions: { notify: ["show"] } }),
         )
         const widened = yield* hashAfterChange(client, project, id, edited.hash)
         return { first, edited, widened }
@@ -753,6 +754,7 @@ test("attach starts the run and holds it, and the run stops 5 seconds after the 
   expect(world.launcher.spawns[0]!.killed).toBe(true)
   expect(result.states[0]).toEqual({
     folder: id,
+    projectPath: null,
     sessionId: null,
     state: { _tag: "starting", restarts: 0 },
   })
@@ -840,6 +842,7 @@ test("edit mode runs the edit command from the session's working folder without 
 
   expect(result.run).toEqual({
     folder: copy,
+    projectPath: null,
     sessionId: result.sessionId,
     state: { _tag: "starting", restarts: 0 },
   })
@@ -866,7 +869,7 @@ test("a change to the permissions in edit mode stops the run and asks again", as
             name: "Demo",
             start: "node demo.js",
             edit: "vite",
-            permissions: ["notify"],
+            permissions: { notify: ["show"] },
           }),
         )
         return yield* eventually(
@@ -1032,7 +1035,7 @@ test("a permission change in edit mode is not restarted by restart, only by star
             name: "Demo",
             start: "node demo.js",
             edit: "vite",
-            permissions: ["notify"],
+            permissions: { notify: ["show"] },
           }),
         )
         yield* eventually(stateOf(client, project, id, copy), (value) => value?._tag === "failed")
@@ -1173,7 +1176,7 @@ const editRunWithChangedPermissions = (
         name: "Demo",
         start: "node demo.js",
         edit: "vite",
-        permissions: ["notify"],
+        permissions: { notify: ["show"] },
       }),
     )
     yield* eventually(stateOf(client, project, id, copy), (value) => value?._tag === "failed")

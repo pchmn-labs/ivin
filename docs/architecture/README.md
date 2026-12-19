@@ -85,16 +85,16 @@ A plugin is a folder: `package.json` (its `ivin` key is the manifest: id, halves
 
 A project plugin lives in the agent's working directory, so a file write could become code execution outside the harness's permissions. Trust is given to a content hash of the plugin directory, only in a trusted project: a change leaves the previous trusted version running and asks again with the diff. Full trust runs each change at once and lists it, except a change to the manifest's `permissions`, which asks again. A project plugin with a built-in or user plugin's id is refused under any trust level. [ADR-0019](../adr/0019-a-project-plugin-runs-only-content-the-user-trusted-unless-the-project-has-full-trust.md), [ADR-0010](../adr/0010-ivin-asks-the-user-to-trust-a-project-folder-before-running-git-or-an-agent-in-it.md).
 
-There is no sandbox: plugins are local code chosen by the user, as in VS Code. A manifest's `permissions` list the `ctx` calls a plugin may make (`exec`, `harness`, `fetch`) and ivin refuses the others; they never limit its code ([ADR-0011](../adr/0011-a-plugin-declares-the-harness-exec-and-fetch-calls-it-makes.md)).
+There is no sandbox: plugins are local code chosen by the user, as in VS Code. A manifest's `permissions` list the `ctx` calls a plugin may make (`exec`, `harness`, `fetch`, `sessions`) and ivin refuses the others; they never limit its code ([ADR-0011](../adr/0011-a-plugin-declares-the-harness-exec-and-fetch-calls-it-makes.md)).
 
 ### Error isolation
 
-| Failure | Containment |
-|---|---|
+| Failure                            | Containment                                                                                                                                                                                                                      |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Server half loops, blocks or exits | its group's worker misses the server's heartbeat and is replaced; the plugin that held it moves to quarantine (from `shared`) or is disabled. A synchronous native call cannot be interrupted: after 3 s the whole host restarts |
-| UI contribution throws in render | its own error boundary in place of the slot, the error in the plugin's log |
-| Core UI throws | a boundary shows the failure with Retry and Reload window; Retry keeps every atom, so drafts and unsaved edits stay |
-| UI contribution loops the renderer | not containable in-process: main sees the window unresponsive and reloads it with the plugins activated last disabled |
+| UI contribution throws in render   | its own error boundary in place of the slot, the error in the plugin's log                                                                                                                                                       |
+| Core UI throws                     | a boundary shows the failure with Retry and Reload window; Retry keeps every atom, so drafts and unsaved edits stay                                                                                                              |
+| UI contribution loops the renderer | not containable in-process: main sees the window unresponsive and reloads it with the plugins activated last disabled                                                                                                            |
 
 **Quarantine.** A user or project plugin runs alone in its own worker for 10 minutes after a change to its files, so a fresh edit that blocks cannot take down the others.
 
@@ -106,6 +106,6 @@ The plugin API version a plugin is built for is the range of `peerDependencies["
 
 ## Agent-facing surface
 
-- **Files.** `~/.ivin/` holds `settings.json` (JSONC), `keybindings.json`, `themes/`, `plugins/`, `logs/` and `run/ivin.sock`; `<repo>/.ivin/` holds project settings and plugins.  An invalid file keeps the last valid version and reports the parse error (`ivin doctor`). Edits go through `jsonc-parser` in place to keep the user's comments, and refuse a file that does not parse rather than rewrite it.
+- **Files.** `~/.ivin/` holds `settings.json` (JSONC), `keybindings.json`, `themes/`, `plugins/`, `logs/` and `run/ivin.sock`; `<repo>/.ivin/` holds project settings and plugins. An invalid file keeps the last valid version and reports the parse error (`ivin doctor`). Edits go through `jsonc-parser` in place to keep the user's comments, and refuse a file that does not parse rather than rewrite it.
 - **CLI.** `apps/cli` is a thin RPC client, one file per command. Every command takes `--help` and `--json`, exits 0, 1 (failed), 2 (invalid usage) or 3 (ivin not running), and defaults to `$IVIN_SESSION_ID`. The raw error stays in the server's log ([ADR-0004](../adr/0004-the-ui-writes-error-messages-and-the-server-logs-raw-errors.md)).
 - **Skills.** The app installs `ivin-customize`, `ivin-plugin` and `ivin-app` (`apps/server/skills/`) into each harness at launch, overwriting only a folder with its `.installed-by-ivin` marker.

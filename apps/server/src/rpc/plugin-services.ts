@@ -1,4 +1,9 @@
 import { Effect, Layer, Stream } from "effect"
+import { ProjectStore } from "../modules/project/usecases/project-store.ts"
+import { createSession } from "../modules/session/usecases/create-session.ts"
+import { SessionFeed } from "../modules/session/usecases/session-feed.ts"
+import { sendMessage } from "../modules/session/usecases/send-message.ts"
+import { addTab } from "../modules/tab/usecases/add-tab.ts"
 import { addAnnotation } from "../modules/annotation/usecases/add-annotation.ts"
 import { AnnotationStore } from "../modules/annotation/usecases/annotation-store.ts"
 import { listAnnotations } from "../modules/annotation/usecases/list-annotations.ts"
@@ -22,6 +27,17 @@ export const layerPluginServices = Layer.effect(PluginServices)(
     const transcript = yield* TranscriptStore
     const runs = yield* SessionRuns
     const context = yield* Effect.context<AnnotationStore | AnnotationFeed>()
+    const sessionContext = yield* Effect.context<
+      | Effect.Services<ReturnType<typeof sendMessage>>
+      | Effect.Services<ReturnType<typeof createSession>>
+      | Effect.Services<ReturnType<typeof addTab>>
+      | ProjectStore
+      | SessionFeed
+    >()
+    const scope = yield* Effect.scope
+    const send = (sessionId: string, text: string) =>
+      // Accepted, a message is sent even when the caller stops waiting.
+      Effect.uninterruptible(sendMessage(sessionId, crypto.randomUUID(), text, [], undefined))
     const failing = <A, E extends { readonly _tag: string }>(
       effect: Effect.Effect<A, E, AnnotationStore | AnnotationFeed>,
     ) =>
@@ -32,12 +48,21 @@ export const layerPluginServices = Layer.effect(PluginServices)(
     return {
       addAnnotation: (ns, target, kind, data) =>
         failing(addAnnotation(target, ns, kind, data)).pipe(Effect.map(apiValues)),
-      removeAnnotation: (ns, id) =>
+      removeAnnotation: (ns, id, allowed) =>
         Effect.gen(function* () {
           const annotation = yield* store.find(id)
           if (annotation !== null && annotation.ns !== ns) {
             return yield* new PluginCallFailed({
               reason: "The annotation belongs to another plugin.",
+            })
+          }
+          if (
+            annotation !== null &&
+            allowed !== undefined &&
+            !(yield* allowed(annotation.target))
+          ) {
+            return yield* new PluginCallFailed({
+              reason: "The annotation is on another project.",
             })
           }
           yield* failing(removeAnnotation(id))
@@ -64,6 +89,46 @@ export const layerPluginServices = Layer.effect(PluginServices)(
           .event(eventId)
           .pipe(Effect.map((event) => (event === undefined ? null : apiValues(event)))),
       askApproval: runs.ask,
+      sendMessage: (sessionId, text) =>
+        send(sessionId, text).pipe(
+          Effect.provideContext(sessionContext),
+          Effect.map(apiValues),
+          Effect.mapError((error) => new PluginCallFailed({ reason: reason(error) })),
+        ),
+      createSession: ({ projectPath, text, workingFolder }) =>
+        Effect.gen(function* () {
+          const open = yield* (yield* ProjectStore).listOpen
+          if (!open.projects.some((project) => project.path === projectPath)) {
+            return yield* new PluginCallFailed({
+              reason: `The project ${projectPath} is not open.`,
+            })
+          }
+          if (text === null && workingFolder !== undefined) {
+            return yield* new PluginCallFailed({
+              reason: "workingFolder applies to the first message: give text too.",
+            })
+          }
+          const session = yield* createSession(projectPath)
+          // Before the tab: the window draws a tab only for a session it knows.
+          yield* (yield* SessionFeed).publish(session.id)
+          yield* addTab(session.id, projectPath)
+          if (text !== null) {
+            yield* sendMessage(session.id, crypto.randomUUID(), text, [], workingFolder).pipe(
+              Effect.catchCause((cause) =>
+                Effect.logWarning("a plugin's or mini-app's first message failed", cause),
+              ),
+              Effect.forkIn(scope),
+            )
+          }
+          return apiValues(session)
+        }).pipe(
+          Effect.provideContext(sessionContext),
+          Effect.mapError((error) =>
+            error._tag === "PluginCallFailed"
+              ? error
+              : new PluginCallFailed({ reason: reason(error) }),
+          ),
+        ),
       pluginSettings: settings.pluginSettings,
       pluginSettingChanges: settings.changes.pipe(Stream.map((user) => user.pluginSettings ?? [])),
     }

@@ -35,6 +35,6 @@ export const deleteSession = (sessionId: string) =>
     yield* clearReviewComments(sessionId)
     yield* (yield* SessionFileLists).forget(sessionId)
     yield* (yield* SessionFeed).publishRemoved(projectPath, sessionId)
-    yield* (yield* PluginBridge).publishLife({ kind: "sessionDeleted", sessionId })
+    yield* (yield* PluginBridge).publishLife({ kind: "sessionDeleted", sessionId, projectPath })
     yield* (yield* WorktreeCleanup).afterTabsClosed(projectPath, [sessionId], [session])
   })

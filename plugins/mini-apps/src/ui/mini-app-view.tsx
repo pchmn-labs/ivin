@@ -26,6 +26,7 @@ export function MiniAppView({ params }: OutsideSessionViewProps) {
   const startEdit = useStartMiniAppEdit()
   const start = useStartMiniApp()
   const [failure, setFailure] = useState<ActionFailure | null>(null)
+  const where = project === "" ? undefined : project
   if (!loaded) return null
   if (app === undefined || attachFailure?.kind === "notFound")
     return (
@@ -47,7 +48,12 @@ export function MiniAppView({ params }: OutsideSessionViewProps) {
     )
   const state = run?.state
   if (state?._tag === "running")
-    return <WebPage url={`http://127.0.0.1:${state.port}/`} pageKey={pageKeyOf(appId, runFolder)} />
+    return (
+      <WebPage
+        url={`http://127.0.0.1:${state.port}/`}
+        pageKey={pageKeyOf(appId, runFolder, project)}
+      />
+    )
   if (state?._tag === "failed")
     return (
       <PageBody>
@@ -65,11 +71,13 @@ export function MiniAppView({ params }: OutsideSessionViewProps) {
               }
             : {
                 onRetry: () =>
-                  void restart(app.id, run?.folder).then((problem) => setFailure(problem ?? null)),
+                  void restart(app.id, run?.folder, where).then((problem) =>
+                    setFailure(problem ?? null),
+                  ),
               })}
         />
         {failure !== null && <ErrorMessage message={failure.text} />}
-        <OutputText app={app} run={run} />
+        <OutputText app={app} run={run} project={where} />
       </PageBody>
     )
   if (state?._tag === "stopped")
@@ -79,7 +87,7 @@ export function MiniAppView({ params }: OutsideSessionViewProps) {
           <Button
             variant="primary"
             onClick={() =>
-              void start(app.id, runFolder).then((problem) => setFailure(problem ?? null))
+              void start(app.id, runFolder, where).then((problem) => setFailure(problem ?? null))
             }
           >
             Start {app.name}
@@ -103,7 +111,9 @@ export function MiniAppView({ params }: OutsideSessionViewProps) {
           <Button
             size="sm"
             variant="ghost"
-            onClick={() => void start(app.id).then((problem) => setFailure(problem ?? null))}
+            onClick={() =>
+              void start(app.id, undefined, where).then((problem) => setFailure(problem ?? null))
+            }
           >
             Start
           </Button>

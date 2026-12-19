@@ -40,7 +40,7 @@ const writeSitePlugin = () => {
 }
 
 const untilRegistered = (client: Client) =>
-  until(client["plugin.commands"](), (commands) =>
+  until(client["plugin.commands"]({}), (commands) =>
     ["site.visit", "site.plain"].every((id) => commands.some(({ command }) => command === id)),
   )
 

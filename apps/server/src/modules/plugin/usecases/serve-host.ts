@@ -1,6 +1,7 @@
 import type { Harness } from "@ivin/contracts/harness"
 import { AnnotationTarget } from "@ivin/contracts/annotation"
 import { CommandFailed, CommandNotFound, type HostCall } from "@ivin/contracts/plugin"
+import { WorkingFolderChoice } from "@ivin/contracts/session"
 import { ApprovalChoice } from "@ivin/contracts/transcript"
 import { Cause, Duration, Effect, Option, Queue, Schema, Stream } from "effect"
 import { apiValues } from "../rules/api-values.ts"
@@ -270,6 +271,35 @@ export const serveHost = (
               session === null ? { missing: true } : { value: session as Json },
             ),
           )
+        case "sessions.send":
+          return Effect.gen(function* () {
+            yield* checkPluginCall(id, plugins.permissions(id), { member: "sessions.send" })
+            const sessionId = yield* stringArg(args, "sessionId")
+            const text = yield* stringArg(args, "text")
+            return (yield* services.sendMessage(sessionId, text)) as Json
+          })
+        case "sessions.create":
+          return Effect.gen(function* () {
+            yield* checkPluginCall(id, plugins.permissions(id), { member: "sessions.create" })
+            const projectPath = yield* stringArg(args, "projectPath")
+            const text = args["text"]
+            const workingFolder = args["workingFolder"]
+            if (text !== null && typeof text !== "string")
+              return yield* Effect.fail(fail("text must be a string"))
+            const decoded =
+              workingFolder === undefined
+                ? undefined
+                : Option.getOrUndefined(
+                    Schema.decodeUnknownOption(WorkingFolderChoice)(workingFolder),
+                  )
+            if (workingFolder !== undefined && decoded === undefined)
+              return yield* Effect.fail(fail("workingFolder is not a working folder choice"))
+            return (yield* services.createSession({
+              projectPath,
+              text,
+              workingFolder: decoded,
+            })) as Json
+          })
         case "transcript.getEvent":
           return stringArg(args, "eventId").pipe(
             Effect.flatMap((eventId) => services.getTranscriptEvent(eventId)),

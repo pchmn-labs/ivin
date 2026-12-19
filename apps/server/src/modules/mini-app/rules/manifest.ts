@@ -32,6 +32,34 @@ const invalid = (message: string): ManifestReading => ({ kind: "invalid", messag
 const isPermission = Schema.is(MiniAppPermission)
 const isAccent = Schema.is(MiniAppAccent)
 
+const GROUPS = [...new Set(MiniAppPermission.literals.map((name) => name.split(".")[0]!))]
+
+// `{ "sessions": ["read", "send"] }` → `["sessions.read", "sessions.send"]`, or why it cannot.
+const readPermissions = (value: unknown): MiniAppPermission[] | string => {
+  if (value === undefined) return []
+  if (!isRecord(value)) {
+    return 'permissions must be an object of groups and their calls, such as { "sessions": ["read"] }.'
+  }
+  const read: MiniAppPermission[] = []
+  for (const [group, calls] of Object.entries(value)) {
+    if (!GROUPS.includes(group)) {
+      return `permissions: ${JSON.stringify(group)} is not a group (${GROUPS.join(", ")}).`
+    }
+    if (!Array.isArray(calls)) return `permissions.${group} must be an array of strings.`
+    for (const call of calls) {
+      const name = typeof call === "string" ? `${group}.${call}` : null
+      if (name === null || !isPermission(name)) {
+        const known = MiniAppPermission.literals
+          .filter((literal) => literal.startsWith(`${group}.`))
+          .map((literal) => literal.slice(group.length + 1))
+        return `permissions.${group}: ${JSON.stringify(call)} is not a call (${known.join(", ")}).`
+      }
+      if (!read.includes(name)) read.push(name)
+    }
+  }
+  return read
+}
+
 export const readMiniAppManifest = (text: string | null): ManifestReading => {
   if (text === null) return invalid("app.json is missing.")
   let json: unknown
@@ -59,14 +87,8 @@ export const readMiniAppManifest = (text: string | null): ManifestReading => {
     return invalid("start must be a non-empty string.")
   }
   if (edit !== undefined && typeof edit !== "string") return invalid("edit must be a string.")
-  if (permissions !== undefined) {
-    if (!Array.isArray(permissions)) return invalid("permissions must be an array.")
-    for (const permission of permissions) {
-      if (!isPermission(permission)) {
-        return invalid(`permissions: ${JSON.stringify(permission)} is not a permission.`)
-      }
-    }
-  }
+  const readPermissionList = readPermissions(permissions)
+  if (typeof readPermissionList === "string") return invalid(readPermissionList)
   const readCommands: MiniAppCommand[] = []
   if (commands !== undefined) {
     if (!Array.isArray(commands)) return invalid("commands must be an array.")
@@ -78,6 +100,15 @@ export const readMiniAppManifest = (text: string | null): ManifestReading => {
       ) {
         return invalid("commands must hold objects with a string id and a string title.")
       }
+      const { description: about, input } = command
+      if (about !== undefined && typeof about !== "string") {
+        return invalid(`commands: ${JSON.stringify(command["id"])}'s description must be a string.`)
+      }
+      if (input !== undefined && !isRecord(input)) {
+        return invalid(
+          `commands: ${JSON.stringify(command["id"])}'s input must be a JSON schema object.`,
+        )
+      }
       // No dot, so `app.<folder>.<id>` reads back to one folder and one command.
       if (!/^[A-Za-z0-9_-]+$/.test(command["id"])) {
         return invalid(
@@ -87,7 +118,12 @@ export const readMiniAppManifest = (text: string | null): ManifestReading => {
       if (readCommands.some(({ id }) => id === command["id"])) {
         return invalid(`commands: ${JSON.stringify(command["id"])} is declared twice.`)
       }
-      readCommands.push({ id: command["id"], title: command["title"] })
+      readCommands.push({
+        id: command["id"],
+        title: command["title"],
+        ...(about !== undefined && { description: about }),
+        ...(input !== undefined && { input: input as Schema.Json }),
+      })
     }
   }
   return {
@@ -100,7 +136,7 @@ export const readMiniAppManifest = (text: string | null): ManifestReading => {
       accent: accent ?? null,
       start,
       edit: typeof edit === "string" && edit.trim() !== "" ? edit : null,
-      permissions: (permissions ?? []) as MiniAppPermission[],
+      permissions: readPermissionList,
       commands: readCommands,
     },
   }

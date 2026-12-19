@@ -21,7 +21,9 @@ const app: MiniApp = {
   trust: "trusted",
   permissionsChanged: false,
   hash: "h1",
-  runs: [{ folder: "/p", sessionId: null, state: { _tag: "running", port: 4100 } }],
+  runs: [
+    { folder: "/p", projectPath: null, sessionId: null, state: { _tag: "running", port: 4100 } },
+  ],
 }
 
 test("a mini-app's run is held while its atom is read and let go when no one reads it", async () => {

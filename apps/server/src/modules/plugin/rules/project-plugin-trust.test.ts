@@ -51,6 +51,18 @@ test("new permissions are asked even with full trust, for an edit and for a plug
 
 test("permissions are compared as sorted lists of kind and entry", () => {
   expect(
-    permissionList({ harness: ["beforeSpawn"], exec: ["gh", "git"], fetch: ["a.com"] }),
-  ).toEqual(["exec: gh", "exec: git", "fetch: a.com", "harness: beforeSpawn"])
+    permissionList({
+      harness: ["beforeSpawn"],
+      exec: ["gh", "git"],
+      fetch: ["a.com"],
+      sessions: ["send", "create"],
+    }),
+  ).toEqual([
+    "exec: gh",
+    "exec: git",
+    "fetch: a.com",
+    "harness: beforeSpawn",
+    "sessions: create",
+    "sessions: send",
+  ])
 })

@@ -23,6 +23,7 @@ const app = (change: Partial<MiniApp> = {}): MiniApp => ({
 
 const run = (state: MiniAppRun["state"], sessionId: string | null = null): MiniAppRun => ({
   folder: "/work/ivin-worktrees/pods-restart",
+  projectPath: null,
   sessionId,
   state,
 })

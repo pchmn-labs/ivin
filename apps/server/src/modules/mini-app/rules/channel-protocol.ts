@@ -95,19 +95,67 @@ export const invalidMessage = (code: number) =>
 
 // The calls a mini-app makes; `hello` comes first and needs no permission.
 const PERMISSION_OF = new Map<string, MiniAppPermission>([
-  ["notify", "notify"],
+  ["notify", "notify.show"],
   ["composer.propose", "composer.propose"],
-  ["sessions.list", "sessions.list"],
+  ["sessions.list", "sessions.read"],
+  ["sessions.get", "sessions.read"],
+  ["sessions.send", "sessions.send"],
+  ["sessions.create", "sessions.create"],
+  ["transcript.getEvent", "transcript.read"],
+  ["annotations.list", "annotations.read"],
+  ["annotations.listAll", "annotations.read"],
+  ["annotations.add", "annotations.write"],
+  ["annotations.remove", "annotations.write"],
+  ["approvals.request", "approvals.request"],
+  ["commands.run", "commands.run"],
+])
+
+// The events `events.subscribe` takes, sent as notifications of the same name.
+export const EVENT_PERMISSION = new Map<string, MiniAppPermission>([
+  ["session.created", "sessions.read"],
+  ["session.started", "sessions.read"],
+  ["session.changed", "sessions.read"],
+  ["session.statusChanged", "sessions.read"],
+  ["session.archived", "sessions.read"],
+  ["session.restored", "sessions.read"],
+  ["session.deleted", "sessions.read"],
+  ["tab.opened", "tabs.read"],
+  ["tab.closed", "tabs.read"],
+  ["transcript.event", "transcript.read"],
 ])
 
 export type CallCheck =
-  | { readonly kind: "allowed"; readonly method: MiniAppPermission }
+  | { readonly kind: "allowed" }
   | { readonly kind: "refused"; readonly code: number; readonly message: string }
+
+const permissionName = (permission: MiniAppPermission) => {
+  const [group, call] = permission.split(".")
+  return `"${call}" in permissions.${group}`
+}
 
 export const checkChannelCall = (
   method: string,
+  params: Record<string, unknown>,
   permissions: ReadonlyArray<MiniAppPermission>,
 ): CallCheck => {
+  if (method === "events.subscribe") {
+    const event = params["event"]
+    const permission = typeof event === "string" ? EVENT_PERMISSION.get(event) : undefined
+    if (permission === undefined) {
+      return {
+        kind: "refused",
+        code: ErrorCode.invalidParams,
+        message: `ivin has no event named ${JSON.stringify(event)}.`,
+      }
+    }
+    return permissions.includes(permission)
+      ? { kind: "allowed" }
+      : {
+          kind: "refused",
+          code: ErrorCode.notPermitted,
+          message: `${String(event)} needs ${permissionName(permission)} of app.json.`,
+        }
+  }
   const permission = PERMISSION_OF.get(method)
   if (permission === undefined) {
     return {
@@ -120,10 +168,10 @@ export const checkChannelCall = (
     return {
       kind: "refused",
       code: ErrorCode.notPermitted,
-      message: `${method} needs "${permission}" in the permissions of app.json.`,
+      message: `${method} needs ${permissionName(permission)} of app.json.`,
     }
   }
-  return { kind: "allowed", method: permission }
+  return { kind: "allowed" }
 }
 
 // A declared command's id as an ivin command: the palette, keybindings and `ivin run` use it.

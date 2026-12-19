@@ -31,6 +31,7 @@ const app = (
 
 const running = (folder: string, sessionId: string | null): MiniAppRun => ({
   folder,
+  projectPath: null,
   sessionId,
   state: { _tag: "running", port: 4000 },
 })
@@ -41,6 +42,13 @@ test("the shown run is the edit-mode one when there is one", () => {
   expect(shownRun(app("a", "project", [checkout, edit]))).toBe(edit)
   expect(shownRun(app("a", "project", [checkout]))).toBe(checkout)
   expect(shownRun(app("a", "project"))).toBeUndefined()
+})
+
+test("the shown run of a user mini-app is the one acting in the project, before one started for none", () => {
+  const anyProject = running("/u", null)
+  const inProject = { ...running("/u", null), projectPath: "/p" }
+  expect(shownRun(app("a", "user", [anyProject, inProject]), "/p")).toBe(inProject)
+  expect(shownRun(app("a", "user", [anyProject]), "/p")).toBe(anyProject)
 })
 
 test("mini-apps are grouped by where they live, and an empty group is left out", () => {

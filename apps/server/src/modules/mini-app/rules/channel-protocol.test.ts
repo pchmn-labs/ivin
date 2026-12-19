@@ -38,13 +38,24 @@ test("a line that is not JSON-RPC 2.0 is invalid, with its id when it has one", 
 })
 
 test("a call is allowed only when app.json declares its permission", () => {
-  expect(checkChannelCall("notify", ["notify"])).toEqual({ kind: "allowed", method: "notify" })
-  expect(checkChannelCall("sessions.list", ["notify"])).toMatchObject({
+  expect(checkChannelCall("notify", {}, ["notify.show"])).toEqual({ kind: "allowed" })
+  expect(checkChannelCall("sessions.list", {}, ["notify.show"])).toEqual({
     kind: "refused",
     code: ErrorCode.notPermitted,
+    message: 'sessions.list needs "read" in permissions.sessions of app.json.',
   })
-  expect(checkChannelCall("shell.run", ["notify"])).toMatchObject({
+  expect(checkChannelCall("shell.run", {}, ["notify.show"])).toMatchObject({
     kind: "refused",
     code: ErrorCode.methodNotFound,
+  })
+  expect(checkChannelCall("events.subscribe", { event: "tab.opened" }, ["tabs.read"])).toEqual({
+    kind: "allowed",
+  })
+  expect(
+    checkChannelCall("events.subscribe", { event: "tab.opened" }, ["sessions.read"]),
+  ).toMatchObject({ kind: "refused", code: ErrorCode.notPermitted })
+  expect(checkChannelCall("events.subscribe", { event: "nope" }, [])).toMatchObject({
+    kind: "refused",
+    code: ErrorCode.invalidParams,
   })
 })

@@ -206,7 +206,7 @@ test("new permissions are asked even with full trust, and the trusted version ke
   expect(result.asked).toMatchObject({
     state: "changed",
     permissionsChanged: true,
-    permissions: { harness: [], exec: ["git"], fetch: [] },
+    permissions: { harness: [], exec: ["git"], fetch: [], sessions: [] },
   })
   expect(result.running).toContain("v1")
 })

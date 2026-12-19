@@ -14,7 +14,7 @@ export const pluginCommands: Command = {
   run: () =>
     Effect.gen(function* () {
       const { client } = yield* Server
-      const commands = yield* client["plugin.commands"]()
+      const commands = yield* client["plugin.commands"]({})
       return {
         ok: true,
         text:

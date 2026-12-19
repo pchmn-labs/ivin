@@ -20,6 +20,7 @@ export function useAppMenu(
   const stop = useStopMiniApp()
   const restart = useRestartMiniApp()
   const startEdit = useStartMiniAppEdit()
+  const where = project ?? undefined
   const sessions = useSessions().filter(
     (session) => session.projectPath === project && session.archivedAt === null,
   )
@@ -34,7 +35,8 @@ export function useAppMenu(
   ): ReadonlyArray<MenuItem> => {
     const waiting = waitsForTrust(app)
     const report = (call: Promise<ActionFailure | undefined>) => void call.then(onFailure)
-    const leaveEdit = async () => (await stop(app.id, run?.folder)) ?? (await start(app.id))
+    const leaveEdit = async () =>
+      (await stop(app.id, run?.folder, where)) ?? (await start(app.id, undefined, where))
     return [
       { label: "Open", onSelect: actions.open },
       app.display === "window"
@@ -42,12 +44,16 @@ export function useAppMenu(
         : { label: "Open in a window", onSelect: () => actions.openIn("window") },
       "separator",
       isUp(run)
-        ? { label: "Stop", onSelect: () => report(stop(app.id, run?.folder)) }
-        : { label: "Start", disabled: waiting, onSelect: () => report(start(app.id)) },
+        ? { label: "Stop", onSelect: () => report(stop(app.id, run?.folder, where)) }
+        : {
+            label: "Start",
+            disabled: waiting,
+            onSelect: () => report(start(app.id, undefined, where)),
+          },
       {
         label: "Restart",
         disabled: run === undefined,
-        onSelect: () => report(restart(app.id, run?.folder)),
+        onSelect: () => report(restart(app.id, run?.folder, where)),
       },
       { label: "Show output", onSelect: actions.showOutput },
       ...(app.scope === "project" && app.hasEdit && !waiting

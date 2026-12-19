@@ -68,9 +68,11 @@ export const resolveApp = (name: string, cwd: string) =>
         message: `${checkoutOf(cwd)} has no copy of mini-app ${name}: it is not committed there.`,
       })
     }
+    // The list holds only the runs of `cwd`'s project: a tab's run of a user mini-app is its own.
+    const projectPath = app.runs.find((run) => run.projectPath !== null)?.projectPath
     return {
       app,
-      ref: { appId: app.id, folder: folder ?? app.id },
+      ref: { appId: app.id, folder: folder ?? app.id, ...(projectPath != null && { projectPath }) },
       isWorktreeCopy: folder !== null,
     }
   })
