@@ -415,12 +415,14 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
           }
           case "annotations.remove": {
             const id = yield* textParam(params, "id")
-            // Two projects' runs of one user mini-app share its namespace.
+            // Two projects' runs of one user mini-app share its namespace; an archived session's
+            // annotations stay removable.
             const allowed = (target: AnnotationTarget) =>
-              checkTarget(owner, target).pipe(
-                Effect.as(true),
-                Effect.catch(() => Effect.succeed(false)),
-              )
+              target._tag === "session"
+                ? Effect.flatMap(sessions.findById(target.sessionId), (session) =>
+                    session === null ? Effect.succeed(false) : inScope(owner, session.projectPath),
+                  )
+                : inScope(owner, target.projectPath)
             yield* (yield* servicesReady)
               .removeAnnotation(annotationNs(owner.dir), id, allowed)
               .pipe(Effect.mapError(failed))
@@ -717,6 +719,15 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
             b.connectedAt - a.connectedAt,
         )[0]
 
+    // The session an agent tool is called from, while its project is open.
+    const toolSession = (sessionId: string) =>
+      Effect.gen(function* () {
+        const session = yield* sessions.findById(sessionId)
+        if (session === null) return null
+        const { projects: open } = yield* projects.listOpen
+        return open.some(({ path }) => path === session.projectPath) ? session : null
+      })
+
     const declaredIn = (state: ChannelState, command: string) =>
       state.manifest.commands.find(({ id }) => appCommandId(state.owner.dir, id) === command)
 
@@ -737,6 +748,14 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
         const id = state.nextId++
         const deferred = yield* Deferred.make<Answer>()
         state.pending.set(id, deferred)
+        // A drop while this waited has failed the pending calls already, not this one.
+        if (state.connection !== connection) {
+          state.pending.delete(id)
+          return yield* new CommandFailed({
+            command,
+            reason: "The mini-app's channel closed before it answered.",
+          })
+        }
         connection.write(requestLine(id, "command.run", { command: declared.id, args }))
         const waited = Deferred.await(deferred).pipe(Effect.map(Option.some))
         const answer = yield* (
@@ -828,7 +847,7 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
       runCommand,
       tools: (sessionId) =>
         Effect.gen(function* () {
-          const session = sessionId === undefined ? null : yield* sessions.findById(sessionId)
+          const session = sessionId === undefined ? null : yield* toolSession(sessionId)
           if (sessionId !== undefined && session === null) return []
           const projectPath = session?.projectPath
           const ids = new Set<string>()
@@ -853,10 +872,16 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
         }),
       callTool: (command, args, sessionId) =>
         Effect.gen(function* () {
-          const session = sessionId === null ? null : yield* sessions.findById(sessionId)
+          if (channelFor(command, undefined, true) === undefined) {
+            return yield* new CommandNotFound({ command })
+          }
+          const session = sessionId === null ? null : yield* toolSession(sessionId)
           // Without its session, the call has no project to keep it in.
           if (sessionId !== null && session === null) {
-            return yield* new CommandFailed({ command, reason: `No session ${sessionId}.` })
+            return yield* new CommandFailed({
+              command,
+              reason: `No session ${sessionId} in an open project.`,
+            })
           }
           return yield* sendCommand(command, args, session?.projectPath, false)
         }),

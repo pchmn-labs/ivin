@@ -507,11 +507,22 @@ test("a session a mini-app creates with a first message shows in its project's t
             ),
             Effect.forkScoped,
           )
+          const watched = new Set<string>()
+          yield* client["session.watch"]({ projectPath: project }).pipe(
+            Stream.runForEach((change) =>
+              Effect.sync(() => {
+                if (change._tag === "changed") watched.add(change.session.id)
+              }),
+            ),
+            Effect.forkScoped,
+          )
           yield* Effect.sleep("50 millis")
           const app = yield* connected(env)
           const session = yield* promise(() =>
             app.sessions.create({ projectPath: project, text: "Summarise the logs" }),
           )
+          const silent = yield* promise(() => app.sessions.create({ projectPath: project }))
+          yield* promise(() => until(() => (watched.has(silent.id) ? true : undefined)))
           const tabs = yield* client["tab.list"]({ projectPath: project })
           yield* waitUntil(
             sessionOf(client, session.id, project),
@@ -523,7 +534,7 @@ test("a session a mini-app creates with a first message shows in its project's t
       ),
     { turns: [[running, idle]] },
   )
-  expect(result.tabs.tabs).toEqual([
+  expect(result.tabs.tabs.slice(0, 2)).toEqual([
     { kind: "session", sessionId: result.open.id, projectPath: result.session.projectPath },
     { kind: "session", sessionId: result.session.id, projectPath: result.session.projectPath },
   ])
@@ -583,6 +594,7 @@ test("a declared command with an input schema is an agent tool", async () => {
       { id: "greet", title: "Greet" },
     ],
   })
+  const project = realFolder("ivin-ch-project-")
   const result = await withChannel(world, (client, env) =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -590,7 +602,8 @@ test("a declared command with an input schema is an agent tool", async () => {
           app.onCommand("pods", (args) => ({ pods: [(args as { ns: string }).ns] }))
         })
         const tools = yield* waitUntil(client["plugin.commands"]({}), (list) => list.length > 0)
-        const { id } = yield* client["session.create"]({ projectPath: "/p" })
+        yield* client["project.open"]({ path: project })
+        const { id } = yield* client["session.create"]({ projectPath: project })
         const answer = yield* client["plugin.callTool"]({
           command: "app.demo.pods",
           args: { ns: "kube-system" },
@@ -602,7 +615,9 @@ test("a declared command with an input schema is an agent tool", async () => {
           args: { ns: "kube-system" },
           sessionId: "gone",
         }).pipe(Effect.flip)
-        return { tools, answer, forGone, fromGone }
+        yield* client["project.close"]({ path: project })
+        const forClosed = yield* client["plugin.commands"]({ sessionId: id })
+        return { tools, answer, forGone, fromGone, forClosed }
       }),
     ),
   )
@@ -616,7 +631,11 @@ test("a declared command with an input schema is an agent tool", async () => {
   ])
   expect(result.answer).toEqual({ pods: ["kube-system"] })
   expect(result.forGone).toEqual([])
-  expect(result.fromGone).toMatchObject({ _tag: "CommandFailed", reason: "No session gone." })
+  expect(result.forClosed).toEqual([])
+  expect(result.fromGone).toMatchObject({
+    _tag: "CommandFailed",
+    reason: "No session gone in an open project.",
+  })
 })
 
 test("a user mini-app opened from two projects runs once in each, and each run acts in its own project", async () => {

@@ -335,7 +335,15 @@ export const handlers = Rpcs.toLayer(
         Effect.all([
           Effect.flatMap(PluginBridge, (bridge) => bridge.listCommands),
           Effect.flatMap(MiniAppChannels, (channels) => channels.tools(sessionId)),
-        ]).pipe(Effect.map(([plugins, apps]) => [...plugins, ...apps])),
+        ]).pipe(
+          Effect.map(([plugins, apps]) => {
+            // `plugin.callTool` tries a plugin's tool first.
+            const pluginTools = new Set(
+              plugins.flatMap(({ command, input }) => (input === undefined ? [] : [command])),
+            )
+            return [...plugins, ...apps.filter(({ command }) => !pluginTools.has(command))]
+          }),
+        ),
       // A mini-app's command when no plugin registered one with that id.
       "plugin.run": ({ command, args, sessionId }) =>
         Effect.flatMap(PluginBridge, (bridge) =>

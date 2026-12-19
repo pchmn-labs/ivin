@@ -1,6 +1,7 @@
 import { Effect, Layer, Stream } from "effect"
 import { ProjectStore } from "../modules/project/usecases/project-store.ts"
 import { createSession } from "../modules/session/usecases/create-session.ts"
+import { SessionFeed } from "../modules/session/usecases/session-feed.ts"
 import { sendMessage } from "../modules/session/usecases/send-message.ts"
 import { addTab } from "../modules/tab/usecases/add-tab.ts"
 import { addAnnotation } from "../modules/annotation/usecases/add-annotation.ts"
@@ -31,6 +32,7 @@ export const layerPluginServices = Layer.effect(PluginServices)(
       | Effect.Services<ReturnType<typeof createSession>>
       | Effect.Services<ReturnType<typeof addTab>>
       | ProjectStore
+      | SessionFeed
     >()
     const scope = yield* Effect.scope
     const send = (sessionId: string, text: string) =>
@@ -107,6 +109,8 @@ export const layerPluginServices = Layer.effect(PluginServices)(
             })
           }
           const session = yield* createSession(projectPath)
+          // Before the tab: the window draws a tab only for a session it knows.
+          yield* (yield* SessionFeed).publish(session.id)
           yield* addTab(session.id, projectPath)
           if (text !== null) {
             yield* sendMessage(session.id, crypto.randomUUID(), text, [], workingFolder).pipe(
