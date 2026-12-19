@@ -181,8 +181,8 @@
   --iv-bg-raised: #1e2823;
   --iv-bg-card: #0b110e;
   --iv-bg-window: #050806;
-  --iv-bg-hover: rgba(169, 217, 160, 0.06);
-  --iv-bg-active: rgba(169, 217, 160, 0.11);
+  --iv-bg-hover: color-mix(in srgb, var(--iv-accent) 6%, transparent);
+  --iv-bg-active: color-mix(in srgb, var(--iv-accent) 11%, transparent);
   --iv-border: rgba(214, 235, 220, 0.08);
   --iv-border-strong: rgba(214, 235, 220, 0.15);
   --iv-text: #e4ebe6;
@@ -351,8 +351,8 @@
   --iv-bg-raised: #1e2823;
   --iv-bg-card: #0b110e;
   --iv-bg-window: #050806;
-  --iv-bg-hover: rgba(169, 217, 160, 0.06);
-  --iv-bg-active: rgba(169, 217, 160, 0.11);
+  --iv-bg-hover: color-mix(in srgb, var(--iv-accent) 6%, transparent);
+  --iv-bg-active: color-mix(in srgb, var(--iv-accent) 11%, transparent);
   --iv-border: rgba(214, 235, 220, 0.08);
   --iv-border-strong: rgba(214, 235, 220, 0.15);
   --iv-text: #e4ebe6;
