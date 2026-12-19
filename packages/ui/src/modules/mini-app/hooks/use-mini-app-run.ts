@@ -17,12 +17,10 @@ export function useMiniAppRun(
   projectPath?: string,
 ): MiniAppRunView {
   const listing = useAtomValue(miniAppsOf(projectPath ?? null))
-  const display = AsyncResult.isSuccess(listing)
-    ? listing.value.apps.find((app) => app.id === appId)?.display
+  const app = AsyncResult.isSuccess(listing)
+    ? listing.value.apps.find((one) => one.id === appId)
     : undefined
-  const attached = attachedRunOf(
-    enabled ? attachKey(runKey(appId, folder, projectPath), display) : "",
-  )
+  const attached = attachedRunOf(enabled ? attachKey(runKey(appId, folder, projectPath), app) : "")
   const result = useAtomValue(attached)
   const retry = useAtomRefresh(attached)
   const retryIfFailed = useEffectEvent(() => {

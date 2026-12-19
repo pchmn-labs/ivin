@@ -1,4 +1,4 @@
-import type { MiniAppDisplay } from "@ivin/contracts/mini-app"
+import type { MiniApp } from "@ivin/contracts/mini-app"
 
 // One key for a run: the mini-app, its folder and the project it acts in.
 export const runKey = (appId: string, folder: string | undefined, projectPath?: string): string =>
@@ -15,9 +15,10 @@ export const runOfKey = (
   }
 }
 
-// The server picks a user mini-app's run from its `display` once, when attaching: a new `display` attaches again.
-export const attachKey = (key: string, display: MiniAppDisplay | undefined): string =>
-  display === undefined ? key : `${key}\0${display}`
+// The server picks a user mini-app's run once, when attaching: going to or from `background` moves it to
+// another run, so it attaches again; any other change keeps the run and the open page.
+export const attachKey = (key: string, app: MiniApp | undefined): string =>
+  app?.scope === "user" && app.display === "background" ? `${key}\0background` : key
 
 // The output is kept to the end of the bounded buffer the server keeps, so a long run does not grow the window.
 export const OUTPUT_LIMIT = 200_000

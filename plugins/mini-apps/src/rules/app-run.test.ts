@@ -51,6 +51,16 @@ test("the shown run of a user mini-app is the one acting in the project, before 
   expect(shownRun(app("a", "user", [anyProject]), "/p")).toBe(anyProject)
 })
 
+test("a background user mini-app shows the run for no project, though a project's run is still there", () => {
+  const anyProject = running("/u", null)
+  const inProject = { ...running("/u", null), projectPath: "/p" }
+  const background = {
+    ...app("a", "user", [inProject, anyProject]),
+    display: "background" as const,
+  }
+  expect(shownRun(background, "/p")).toBe(anyProject)
+})
+
 test("mini-apps are grouped by where they live, and an empty group is left out", () => {
   const apps = [app("a", "user"), app("b", "project"), app("c", "user")]
   expect(groupApps(apps).map((group) => [group.label, group.apps.map((one) => one.id)])).toEqual([
