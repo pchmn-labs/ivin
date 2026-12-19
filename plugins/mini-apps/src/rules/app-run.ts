@@ -4,9 +4,12 @@ import type { MiniApp, MiniAppRun } from "@ivin/plugin-api/ui"
 export const RESTART_LIMIT = 3
 
 // The edit-mode run when there is one, else the one acting in `project`, else the first.
+// A `background` user mini-app's project run is one its `display` no longer gives, until it stops.
 export const shownRun = (app: MiniApp, project?: string | null): MiniAppRun | undefined =>
   app.runs.find((run) => run.sessionId !== null) ??
-  app.runs.find((run) => run.projectPath !== null && run.projectPath === project) ??
+  (app.scope === "user" && app.display === "background"
+    ? app.runs.find((run) => run.projectPath === null)
+    : app.runs.find((run) => run.projectPath !== null && run.projectPath === project)) ??
   app.runs[0]
 
 // The folder of the edit-mode run, when there is one.

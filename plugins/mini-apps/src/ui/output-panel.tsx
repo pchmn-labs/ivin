@@ -21,7 +21,12 @@ export function OutputText({
   run: MiniAppRun | undefined
   project: string | undefined
 }) {
-  const output = useMiniAppOutput(app.id, run?.folder, project)
+  // The run's own project names it: by the tab's, the server could pick a run its `display` no longer gives.
+  const output = useMiniAppOutput(
+    app.id,
+    run?.folder,
+    run === undefined ? project : (run.projectPath ?? undefined),
+  )
   return output === "" ? <EmptyMessage>No output yet.</EmptyMessage> : <CodeBlock text={output} />
 }
 
