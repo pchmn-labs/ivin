@@ -5,6 +5,7 @@ import { settledRun } from "./app-run.ts"
 
 const run = (state: MiniAppRunState): MiniAppRun => ({
   folder: "/p/.ivin/apps/demo",
+  projectPath: null,
   sessionId: null,
   state,
 })
