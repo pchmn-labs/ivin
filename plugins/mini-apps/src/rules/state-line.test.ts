@@ -10,6 +10,7 @@ const app = (change: Partial<MiniApp> = {}): MiniApp => ({
   description: "",
   icon: "pods",
   display: "page",
+  accent: null,
   permissions: [],
   commands: [],
   hasEdit: true,

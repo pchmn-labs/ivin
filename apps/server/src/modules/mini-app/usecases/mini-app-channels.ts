@@ -1,4 +1,5 @@
 import type {
+  MiniAppAccent,
   MiniAppCommand,
   MiniAppCommandEntry,
   MiniAppPermission,
@@ -25,6 +26,7 @@ import { ProjectStore } from "../../project/usecases/project-store.ts"
 import { SessionFeed } from "../../session/usecases/session-feed.ts"
 import { SessionStore } from "../../session/usecases/session-store.ts"
 import { TabStore } from "../../tab/usecases/tab-store.ts"
+import { themeWithAccent } from "../rules/accent-theme.ts"
 import {
   ErrorCode,
   type RequestId,
@@ -55,6 +57,7 @@ export interface ChannelOwner {
 
 export interface ChannelManifest {
   readonly name: string
+  readonly accent: MiniAppAccent | null
   readonly permissions: ReadonlyArray<MiniAppPermission>
   readonly commands: ReadonlyArray<MiniAppCommand>
 }
@@ -65,6 +68,8 @@ export interface Channel {
   // The manifest the run was launched with: its permissions are what the channel checks.
   // Ends the current connection first: the earlier process never holds the new permissions.
   readonly update: (manifest: ChannelManifest) => Effect.Effect<void>
+  // Sends the theme again in the new accent, keeping the connection.
+  readonly setAccent: (accent: MiniAppAccent | null) => Effect.Effect<void>
 }
 
 type Json = Schema.Json
@@ -139,6 +144,13 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
     let connections = 0
 
     const changed = () => void PubSub.publishUnsafe(changes, undefined)
+
+    const sendTheme = (state: ChannelState) => {
+      if (theme === null) return
+      state.connection?.write(
+        notificationLine("theme.changed", themeWithAccent(theme, state.manifest.accent)),
+      )
+    }
 
     const projectsOf = (owner: ChannelOwner) =>
       owner.project !== null
@@ -290,7 +302,7 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
           state.connection = connection
           state.connectedAt = ++connections
           connection.write(resultLine(id, { name: state.manifest.name }))
-          if (theme !== null) connection.write(notificationLine("theme.changed", theme))
+          sendTheme(state)
           if (state.manifest.permissions.includes("sessions.list")) {
             state.watcher = yield* watchStatuses(state, connection).pipe(
               Effect.catchCause((cause) =>
@@ -463,6 +475,14 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
                   changed()
                 }),
               ),
+            setAccent: (accent) =>
+              state.lock.withPermits(1)(
+                Effect.sync(() => {
+                  if (state.manifest.accent === accent) return
+                  state.manifest = { ...state.manifest, accent }
+                  sendTheme(state)
+                }),
+              ),
           }
         }),
       commands: Stream.unwrap(
@@ -516,9 +536,7 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
       setTheme: (next) =>
         Effect.sync(() => {
           theme = next
-          for (const state of channels) {
-            state.connection?.write(notificationLine("theme.changed", next))
-          }
+          for (const state of channels) sendTheme(state)
         }),
     }
   }),

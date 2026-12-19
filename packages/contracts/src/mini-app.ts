@@ -6,6 +6,10 @@ import { SessionNotFound, WorkingFolderDeleted } from "./session.ts"
 export const MiniAppDisplay = Schema.Literals(["page", "window", "background"])
 export type MiniAppDisplay = typeof MiniAppDisplay.Type
 
+// One of the six project hues, by `--iv-project-hue-<n>`.
+export const MiniAppAccent = Schema.Literals(["hue-0", "hue-1", "hue-2", "hue-3", "hue-4", "hue-5"])
+export type MiniAppAccent = typeof MiniAppAccent.Type
+
 // The channel calls a mini-app may make.
 export const MiniAppPermission = Schema.Literals(["notify", "composer.propose", "sessions.list"])
 export type MiniAppPermission = typeof MiniAppPermission.Type
@@ -47,6 +51,7 @@ export const MiniApp = Schema.Struct({
   description: Schema.String,
   icon: Schema.String,
   display: MiniAppDisplay,
+  accent: Schema.NullOr(MiniAppAccent),
   permissions: Schema.Array(MiniAppPermission),
   commands: Schema.Array(MiniAppCommand),
   hasEdit: Schema.Boolean,

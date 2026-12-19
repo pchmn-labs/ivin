@@ -1,4 +1,5 @@
 import {
+  MiniAppAccent,
   MiniAppPermission,
   type MiniAppCommand,
   type MiniAppDisplay,
@@ -10,6 +11,7 @@ export interface MiniAppManifest {
   readonly icon: string
   readonly description: string
   readonly display: MiniAppDisplay
+  readonly accent: MiniAppAccent | null
   readonly start: string
   readonly edit: string | null
   readonly permissions: ReadonlyArray<MiniAppPermission>
@@ -28,6 +30,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const invalid = (message: string): ManifestReading => ({ kind: "invalid", message })
 
 const isPermission = Schema.is(MiniAppPermission)
+const isAccent = Schema.is(MiniAppAccent)
 
 export const readMiniAppManifest = (text: string | null): ManifestReading => {
   if (text === null) return invalid("app.json is missing.")
@@ -38,7 +41,7 @@ export const readMiniAppManifest = (text: string | null): ManifestReading => {
     return invalid("app.json is not valid JSON.")
   }
   if (!isRecord(json)) return invalid("app.json must be an object.")
-  const { name, icon, description, display, start, edit, permissions, commands } = json
+  const { name, icon, description, display, accent, start, edit, permissions, commands } = json
   if (typeof name !== "string" || name.trim() === "") {
     return invalid("name must be a non-empty string.")
   }
@@ -48,6 +51,9 @@ export const readMiniAppManifest = (text: string | null): ManifestReading => {
   }
   if (display !== undefined && !DISPLAYS.includes(display as MiniAppDisplay)) {
     return invalid(`display must be one of ${DISPLAYS.join(", ")}.`)
+  }
+  if (accent !== undefined && !isAccent(accent)) {
+    return invalid(`accent must be one of ${MiniAppAccent.literals.join(", ")}.`)
   }
   if (typeof start !== "string" || start.trim() === "") {
     return invalid("start must be a non-empty string.")
@@ -91,6 +97,7 @@ export const readMiniAppManifest = (text: string | null): ManifestReading => {
       icon: icon ?? "",
       description: description ?? "",
       display: (display as MiniAppDisplay | undefined) ?? "page",
+      accent: accent ?? null,
       start,
       edit: typeof edit === "string" && edit.trim() !== "" ? edit : null,
       permissions: (permissions ?? []) as MiniAppPermission[],

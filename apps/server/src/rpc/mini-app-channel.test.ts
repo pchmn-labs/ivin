@@ -275,6 +275,53 @@ test("the theme goes to a channel when it connects and again when the window cha
   expect(themes).toEqual([light, dark])
 })
 
+test("a mini-app's accent replaces the window's in the theme it gets, and a new accent in app.json is sent again", async () => {
+  const world = newWorld({ accent: "hue-1" })
+  const theme: IvinTheme = {
+    tokens: {
+      "--iv-accent": "#a9d9a0",
+      "--iv-accent-hover": "#bde5b5",
+      "--iv-accent-contrast": "#0b2318",
+      "--iv-bubble": "color-mix(in srgb, #a9d9a0 9%, #1e2823)",
+      "--iv-project-hue-1": "#8fadd6",
+      "--iv-project-hue-1-hover": "#abc2e0",
+      "--iv-project-hue-1-contrast": "#151a20",
+      "--iv-project-hue-2": "#d2b273",
+      "--iv-project-hue-2-hover": "#ddc596",
+      "--iv-project-hue-2-contrast": "#201b11",
+    },
+    surface: "flat",
+    colorScheme: "dark",
+  }
+  const accents = await withChannel(world, (client, env) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* client["miniApp.setTheme"]({ theme })
+        const seen: IvinTheme[] = []
+        yield* connected(env, async (app) => {
+          app.onThemeChanged((next) => void seen.push(next))
+        })
+        yield* promise(() => until(() => (seen.length === 1 ? true : undefined)))
+        writeFileSync(
+          join(world.appId, "app.json"),
+          JSON.stringify({ name: "Demo", start: "x", accent: "hue-2" }),
+        )
+        yield* promise(() => until(() => (seen.length === 2 ? true : undefined)))
+        return seen.map(({ tokens }) => [
+          tokens["--iv-accent"],
+          tokens["--iv-accent-hover"],
+          tokens["--iv-accent-contrast"],
+          tokens["--iv-bubble"],
+        ])
+      }),
+    ),
+  )
+  expect(accents).toEqual([
+    ["#8fadd6", "#abc2e0", "#151a20", "color-mix(in srgb, #8fadd6 9%, #1e2823)"],
+    ["#d2b273", "#ddc596", "#201b11", "color-mix(in srgb, #d2b273 9%, #1e2823)"],
+  ])
+})
+
 test("a command two mini-apps declare under one id runs in the mini-app of the project it is run for", async () => {
   const world = newWorld({ commands: [{ id: "which", title: "Which" }] })
   const project = realFolder("ivin-ch-project-")
