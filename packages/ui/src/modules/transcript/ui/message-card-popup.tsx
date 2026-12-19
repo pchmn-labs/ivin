@@ -5,7 +5,7 @@ import type { MessageMark } from "@ivin/plugin-api/ui"
 import { Slot } from "../../../app/slot-renderer.tsx"
 import { Icon } from "@ivin/kit"
 import { KeyHints } from "../../../core/components/key-hints/key-hints.tsx"
-import { messageMarksAtom } from "../../plugin/atoms/contributions.ts"
+import { shownMessageMarksAtom } from "../../plugin/atoms/contributions.ts"
 import { plainText } from "../rules/message-marks.ts"
 
 export default function MessageCardPopup({
@@ -81,7 +81,7 @@ export default function MessageCardPopup({
 
 // Each contribution is a hook: a new key when plugins come or go keeps the hook order fixed per mount.
 function BubbleMark({ sessionId, itemId }: { sessionId: string; itemId: string }) {
-  const contributions = useAtomValue(messageMarksAtom)
+  const contributions = useAtomValue(shownMessageMarksAtom)
   return (
     <BubbleMarkOf
       key={contributions.map((contribution) => contribution.pluginId).join(" ")}

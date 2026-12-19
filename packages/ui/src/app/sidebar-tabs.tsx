@@ -3,11 +3,10 @@ import { useContext, useEffect, useRef, type ReactNode } from "react"
 import { Tabs } from "../core/components/tabs/tabs.tsx"
 import { firstMatch, focusWhenShown } from "../shared/adapters/focus-when-shown.ts"
 import { useCommandKeys } from "../modules/keybinding/hooks/use-key-hint.ts"
-import { contributionsAtom } from "../modules/plugin/atoms/contributions.ts"
 import { shownPanel } from "../modules/plugin/rules/shown-panel.ts"
 import { visibleContributions } from "../modules/plugin/rules/visible-contributions.ts"
 import { panelFocusRequestAtom, showSidebarTab, sidebarTabAtom } from "./sidebar.ts"
-import { ContributionBadge, SlotContribution } from "./slot-renderer.tsx"
+import { ContributionBadge, SlotContribution, useProjectContributions } from "./slot-renderer.tsx"
 import "./sidebar-tabs.css"
 
 // In this order: the selected session row, a tree, then what the panel offers first.
@@ -22,7 +21,7 @@ const FOCUS_TARGETS = [
 // `start` and `end` share the row of icon tabs, such as the project select and the project's actions.
 export function SidebarTabs({ start, end }: { start?: ReactNode; end?: ReactNode }) {
   const registry = useContext(RegistryContext)
-  const contributions = useAtomValue(contributionsAtom)
+  const contributions = useProjectContributions()
   const panels = visibleContributions(contributions, "sidebar.panel")
   const all = contributions.filter((contribution) => contribution.slot === "sidebar.panel")
   const panel = shownPanel(all, panels, useAtomValue(sidebarTabAtom))

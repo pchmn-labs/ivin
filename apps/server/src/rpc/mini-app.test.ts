@@ -1175,6 +1175,8 @@ test("in safe mode full trust adopts nothing and a trusted background mini-app d
     safe: true,
     disabled: Effect.succeed(new Set<string>()),
     setEnabled: () => Effect.void,
+    picks: Effect.succeed(new Map()),
+    setPick: () => Effect.void,
   })
   const snapshot = await withApps(
     (client) =>

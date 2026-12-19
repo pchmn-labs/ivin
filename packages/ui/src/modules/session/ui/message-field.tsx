@@ -33,7 +33,7 @@ import { dropSummary } from "../rules/drop-summary.ts"
 import { useAttachFiles } from "../hooks/use-attach-files.ts"
 import { type FileRefusal, fileRefusal, fileRefusalMessage } from "../rules/file-refusal.ts"
 import { type AttachedFile, attachedFileBlock } from "@ivin/contracts/attached-file"
-import { completionContributionsAtom } from "../../plugin/atoms/contributions.ts"
+import { shownCompletionContributionsAtom } from "../../plugin/atoms/contributions.ts"
 import { openSessionsAtom } from "../atoms/open-sessions.ts"
 import { recallOf } from "../atoms/recall-message.ts"
 import { useRepositoryFolders } from "../hooks/use-repository-folders.ts"
@@ -78,7 +78,7 @@ const withMarkers = (text: string, markers: ReadonlyArray<string>) => {
 }
 
 export function MessageField(props: MessageFieldProps) {
-  const sources = useAtomValue(completionContributionsAtom)
+  const sources = useAtomValue(shownCompletionContributionsAtom)
   // Each source is a hook: a new key when plugins come or go keeps the hook order fixed per mount.
   return (
     <MessageFieldWithSources

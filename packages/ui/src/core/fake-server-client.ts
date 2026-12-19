@@ -55,6 +55,7 @@ import {
   PluginNotFound,
   type PluginFailure,
   type PluginStatus,
+  type PluginOnlyIn,
   type ProjectPlugins,
   type UserPlugin,
 } from "@ivin/contracts/plugin"
@@ -160,6 +161,9 @@ export interface FakeServer {
   readonly publishProjectPlugins: () => void
   readonly pluginTrusts: Array<{ project: string; id: string; hash: string }>
   readonly pluginEnabled: Map<string, boolean>
+  // What `plugin.onlyIn` streams; `publishPluginsOnlyIn` streams it again after a change.
+  readonly pluginsOnlyIn: Array<PluginOnlyIn>
+  readonly publishPluginsOnlyIn: () => void
   // Adds an item to a transcript as the server would, and streams it to watchers.
   readonly pushItem: (item: TranscriptItem) => void
   // Streams any change (a delta, say) to watchers without storing it.
@@ -504,6 +508,10 @@ export const makeFakeServer = (
     publishProjectPlugins()
   }
   const pluginTrusts: Array<{ project: string; id: string; hash: string }> = []
+  const pluginsOnlyIn: Array<PluginOnlyIn> = []
+  const pluginsOnlyInChanges = Effect.runSync(PubSub.unbounded<ReadonlyArray<PluginOnlyIn>>())
+  const publishPluginsOnlyIn = () =>
+    Effect.runSync(PubSub.publish(pluginsOnlyInChanges, [...pluginsOnlyIn]))
   const pluginEnabled = new Map<string, boolean>()
   const folders = new Map<string, ReadonlyArray<FolderEntry>>()
   const gitStatus = new Map<string, ReadonlyArray<GitStatusEntry>>()
@@ -986,6 +994,14 @@ export const makeFakeServer = (
     "plugin.create": ({ id }) => Effect.succeed(`~/.ivin/plugins/${id}`),
     "plugin.setEnabled": ({ id, enabled }) =>
       Effect.sync(() => void pluginEnabled.set(id, enabled)),
+    "plugin.onlyIn": () =>
+      Stream.unwrap(
+        Effect.map(PubSub.subscribe(pluginsOnlyInChanges), (subscription) =>
+          Stream.make([...pluginsOnlyIn]).pipe(
+            Stream.concat(Stream.fromSubscription(subscription)),
+          ),
+        ),
+      ),
     "plugin.projectPlugins": () =>
       Stream.unwrap(
         Effect.map(PubSub.subscribe(projectPluginChanges), (subscription) =>
@@ -2799,6 +2815,8 @@ export const makeFakeServer = (
     projectPlugins,
     publishProjectPlugins,
     pluginTrusts,
+    pluginsOnlyIn,
+    publishPluginsOnlyIn,
     pluginEnabled,
     sentMessages,
     markedSeen,

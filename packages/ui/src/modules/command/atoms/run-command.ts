@@ -3,16 +3,30 @@ import { notify } from "../../../core/components/notification/notification-manag
 import { CommandFailure } from "../rules/command-failure.ts"
 import { reportPluginFailureAtom } from "../../plugin/atoms/report-plugin-failure.ts"
 import type { CommandChoices } from "@ivin/plugin-api/ui"
+import { isPluginOnInSelectedProjectAtom } from "../../plugin/atoms/plugins-only-in.ts"
 import { handles } from "../rules/command.ts"
 import { commandHandlersAtom, commandsAtom } from "./commands.ts"
 
 export const notifyCommandFailure = ({ message, retry }: CommandFailure): void =>
   notify({ message, ...(retry && { action: { label: "Retry", onClick: retry } }) })
 
+// The last handler registered wins: a component mounted later takes over the command.
+// A plugin off in the selected project neither offers its commands nor handles any.
+export const handlerOf = (registry: AtomRegistry.AtomRegistry, commandId: string) => {
+  const isOn = registry.get(isPluginOnInSelectedProjectAtom)
+  const owner = registry.get(commandsAtom).find((command) => command.id === commandId)?.pluginId
+  if (owner != null && !isOn(owner)) return undefined
+  return registry
+    .get(commandHandlersAtom)
+    .findLast(
+      (candidate) =>
+        handles(commandId)(candidate) && (candidate.pluginId === null || isOn(candidate.pluginId)),
+    )
+}
+
 // False when no handler runs the command, so the key can keep its default action.
 export const runCommand = (registry: AtomRegistry.AtomRegistry, commandId: string): boolean => {
-  // The last handler registered wins: a component mounted later takes over the command.
-  const handler = registry.get(commandHandlersAtom).findLast(handles(commandId))
+  const handler = handlerOf(registry, commandId)
   if (handler === undefined) return false
   settle(registry, commandId, handler.pluginId, handler.run)
   return true

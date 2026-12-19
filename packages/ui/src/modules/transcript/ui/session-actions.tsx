@@ -6,8 +6,8 @@ import { ContributionBoundary, useReportPluginError } from "../../../app/slot-re
 import { IconButton, Icon } from "@ivin/kit"
 import { runCommand } from "../../command/atoms/run-command.ts"
 import { useKeyHint } from "../../keybinding/hooks/use-key-hint.ts"
-import { sessionActionsAtom } from "../../plugin/atoms/contributions.ts"
-import { viewLaunchersAtom } from "../../view/atoms/view-launchers.ts"
+import { shownSessionActionsAtom } from "../../plugin/atoms/contributions.ts"
+import { shownViewLaunchersAtom } from "../../view/atoms/view-launchers.ts"
 import "./session-actions.css"
 import { TranscriptSide } from "./transcript-side.tsx"
 
@@ -27,8 +27,8 @@ export function SessionActions({
   sessionId: string
   placement: Placement
 }) {
-  const actions = useAtomValue(sessionActionsAtom)
-  const launchers = useAtomValue(viewLaunchersAtom)
+  const actions = useAtomValue(shownSessionActionsAtom)
+  const launchers = useAtomValue(shownViewLaunchersAtom)
   const entries: ReadonlyArray<Entry> = [
     ...actions.map(({ pluginId, action }, at): Entry => ({ key: `a${at}`, pluginId, action })),
     ...launchers.map(({ pluginId, ...action }, at): Entry => ({ key: `l${at}`, pluginId, action })),
