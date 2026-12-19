@@ -328,6 +328,9 @@ export const layerSessionRunsWith = (
               }
               if (!(yield* sessionFolderTrusted(session).pipe(Effect.provideContext(context))))
                 return yield* new ProjectNotTrusted({ path: session.workingFolder })
+              // Only once the message is accepted, so a refused send keeps the text not sent.
+              if (session.firstMessageFailure !== null)
+                yield* sessions.setFirstMessageFailure(session.id, null)
               const working = runs.get(session.id)
               if (working?.busy()) {
                 yield* sessions.addPendingMessage(session.id, unsent(message))

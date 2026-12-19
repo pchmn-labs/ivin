@@ -107,6 +107,7 @@ function Composer({ sessionId }: { sessionId: string }) {
   const text = draft.text
   const field = useRef<MessageFieldHandle>(null)
   const [refusal, setRefusal] = useState<string | null>(null)
+  const [copied, setCopied] = useState<"copied" | "failed" | null>(null)
   const { send, failure } = useSendMessage(sessionId)
   useTakeUnreadMessages(sessionId)
   const interrupt = useInterruptSession(sessionId)
@@ -155,6 +156,7 @@ function Composer({ sessionId }: { sessionId: string }) {
     // Once per failure, so text the user removed stays removed when the composer mounts again.
     if (restoredFirstMessages.get(sessionId) === firstMessageFailureKey) return
     restoredFirstMessages.set(sessionId, firstMessageFailureKey)
+    setCopied(null)
     setDraft((current) => withUnsentMessage(current, firstMessageFailure))
   }, [firstMessageFailureKey])
 
@@ -266,14 +268,34 @@ function Composer({ sessionId }: { sessionId: string }) {
   )
 
   const firstMessageInField = firstMessageFailure !== null && text === firstMessageFailure.message
+  const copyFirstMessage = (message: string) =>
+    navigator.clipboard.writeText(message).then(
+      () => setCopied("copied"),
+      () => setCopied("failed"),
+    )
+  const keptNote =
+    copied === "copied"
+      ? "Copied. Your draft is kept."
+      : copied === "failed"
+        ? "The message could not be copied. Retry."
+        : "Your draft is kept."
   const firstMessageSheet = firstMessageFailure && (
     <ActionSheet
       tone="danger"
       icon="circle-alert"
       title={firstMessageFailure.text}
-      note={
-        firstMessageInField ? "Your message is back in the field." : "Your message is kept here."
-      }
+      note={firstMessageInField ? "Your message is back in the field." : keptNote}
+      {...(!firstMessageInField && {
+        actions: (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => void copyFirstMessage(firstMessageFailure.message)}
+          >
+            Copy message
+          </Button>
+        ),
+      })}
       data-testid="composer-first-message-failure"
     >
       {!firstMessageInField && (

@@ -4,7 +4,7 @@ import { Deferred, Effect, Fiber, Layer } from "effect"
 import { expect, test } from "vitest"
 import { PluginServices } from "../modules/plugin/usecases/plugin-services.ts"
 import { idle, itemsOf, running, sessionOf, untilSession } from "./test-scripts.ts"
-import { type Client, withServer } from "./test-server.ts"
+import { type Client, newDatabase, withServer } from "./test-server.ts"
 import { until } from "./test-waits.ts"
 
 const installed: HarnessProgram = { name: "agent", path: "/bin/agent", install: "install agent" }
@@ -138,22 +138,29 @@ test("a message waiting behind a first message that is not sent becomes the firs
   expect(outcome.session.status).not.toBe("failed")
 })
 
-test("a later send refused on its way keeps the first message that was not sent", async () => {
-  const session = await withServer(
+test("a later send refused on its way, before or when the agent would get it, keeps the first message that was not sent", async () => {
+  const db = newDatabase()
+  const outcome = await withServer(
     (client) =>
       Effect.gen(function* () {
         const sessionId = yield* createWithFirstMessage(client, "first")
         yield* untilSession(client, sessionId, (session) => session.status === "failed")
-        yield* client["session.sendMessage"]({
+        const noWorktree = yield* client["session.sendMessage"]({
           sessionId,
           messageId: crypto.randomUUID(),
           text: "second",
           workingFolder: { kind: "existing_worktree", path: "/not-a-worktree" },
         }).pipe(Effect.flip)
-        return yield* sessionOf(client, sessionId)
+        db.prepare("DELETE FROM trusted_projects").run()
+        const notTrusted = yield* send(client, sessionId, "third").pipe(Effect.flip)
+        return {
+          refusals: [noWorktree._tag, notTrusted._tag],
+          session: yield* sessionOf(client, sessionId),
+        }
       }),
-    { harnesses: [harnessWith([Effect.succeed(installed), Effect.succeed(missing)])] },
+    { db, harnesses: [harnessWith([Effect.succeed(installed), Effect.succeed(missing)])] },
   )
 
-  expect(session.firstMessageFailure).toMatchObject({ message: "first" })
+  expect(outcome.refusals).toEqual(["WorktreeNotCreated", "ProjectNotTrusted"])
+  expect(outcome.session.firstMessageFailure).toMatchObject({ message: "first" })
 })
