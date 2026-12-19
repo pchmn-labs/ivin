@@ -9,7 +9,12 @@ const writeUserPlugin = (home: string) => {
     join(folder, "package.json"),
     JSON.stringify({
       name: "release-notes",
-      ivin: { id: "release-notes", name: "Release notes", ui: "src/ui.tsx" },
+      ivin: {
+        id: "release-notes",
+        name: "Release notes",
+        ui: "src/ui.tsx",
+        permissions: { exec: ["gh"], fetch: ["api.github.com"] },
+      },
     }),
   )
   writeFileSync(join(folder, "src/ui.tsx"), "export const activate = () => {}\n")
@@ -48,6 +53,7 @@ const run = async (shot: Shot) => {
     .getByRole("row")
     .filter({ hasText: /^Files/ })
   // A click on the State cell, away from the name, checks that the whole row opens it.
+  await filesRow.scrollIntoViewIfNeeded()
   const stateCell = await filesRow.getByRole("cell").nth(3).boundingBox()
   if (stateCell === null) throw new Error("the Files row has no State cell on screen")
   await window.mouse.click(stateCell.x + stateCell.width / 2, stateCell.y + stateCell.height / 2)
