@@ -23,7 +23,6 @@ import {
   SOURCE_TEXT,
   type PluginHealth,
 } from "../rules/installed-plugins.ts"
-import { permissionWords } from "../rules/permission-words.ts"
 import { PluginPermissions } from "./plugin-permissions.tsx"
 import { WaitingPlugin } from "./plugins-section.tsx"
 import "./installed-section.css"
@@ -96,9 +95,7 @@ function DeclaredPermissions({ status }: { status: PluginStatus }) {
   if (status.permissions === undefined) return null
   // `group` is set exactly when the plugin has a server half, whatever its state.
   return (
-    <PluginPermissions
-      permissions={permissionWords(status.permissions, status.group !== undefined)}
-    />
+    <PluginPermissions permissions={status.permissions} hasServer={status.group !== undefined} />
   )
 }
 

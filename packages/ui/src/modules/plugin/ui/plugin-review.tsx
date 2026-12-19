@@ -1,6 +1,5 @@
-import type { PluginFileChange } from "@ivin/contracts/plugin"
+import type { PluginFileChange, PluginPermissions as Permissions } from "@ivin/contracts/plugin"
 import { Text } from "../../../core/components/text/text.tsx"
-import type { PermissionWords } from "../rules/permission-words.ts"
 import { diffLines } from "../rules/project-plugin-queue.ts"
 import { PluginPermissions } from "./plugin-permissions.tsx"
 import "./plugin-review.css"
@@ -10,12 +9,14 @@ export function PluginReview({
   files,
   diff,
   permissions,
+  hasServer = false,
 }: {
   heading: string
   files: ReadonlyArray<PluginFileChange>
   diff: string
   // Absent for a change already run, which no longer asks for trust.
-  permissions?: PermissionWords
+  permissions?: Permissions
+  hasServer?: boolean
 }) {
   const lines = diffLines(diff)
   return (
@@ -45,7 +46,9 @@ export function PluginReview({
           ))}
         </pre>
       )}
-      {permissions !== undefined && <PluginPermissions permissions={permissions} />}
+      {permissions !== undefined && (
+        <PluginPermissions permissions={permissions} hasServer={hasServer} />
+      )}
     </div>
   )
 }

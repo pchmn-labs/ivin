@@ -703,10 +703,12 @@ test("Installed lists what a user plugin's manifest lets it do", async () => {
   await openSection("installed", "Installed")
 
   await page.getByRole("button", { name: "Deployer" }).click()
-  await expect.element(page.getByText("Runs code on your machine with your rights")).toBeVisible()
-  await expect.element(page.getByText("Runs any program")).toBeVisible()
-  await expect.element(page.getByText("Connects to api.example.com")).toBeVisible()
-  await expect.element(page.getByText("Sends messages to sessions")).toBeVisible()
+  const permissions = page.getByRole("listitem").filter({ hasText: /^(exec|fetch|sessions)/ })
+  expect(permissions.elements().map((item) => item.textContent)).toEqual([
+    "exec*",
+    "fetchapi.example.com",
+    "sessionssend",
+  ])
 })
 
 test("Installed says so when no plugin is installed, and the sections show no failure mark", async () => {
