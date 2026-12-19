@@ -95,7 +95,6 @@ const send = (
       return yield* new WorkingFolderDeleted({ sessionId })
     }
     if (found.relaunchFailure !== null) yield* store.setRelaunchFailure(sessionId, null)
-    if (found.firstMessageFailure !== null) yield* store.setFirstMessageFailure(sessionId, null)
     if (found.unreadMessages.length > 0) yield* store.clearUnreadMessages(sessionId)
     if (!found.started) {
       if (workingFolder?.kind === "new_worktree") {
@@ -121,6 +120,8 @@ const send = (
     const session = (yield* store.findById(sessionId)) ?? found
     if (!found.started && title !== "") yield* (yield* FirstMessageReading).read(session, text)
     yield* (yield* ImageStore).save(sessionId, yield* Clock.currentTimeMillis, images)
+    // Last, so a send refused on its way keeps the text of the first message that was not sent.
+    if (found.firstMessageFailure !== null) yield* store.setFirstMessageFailure(sessionId, null)
     yield* runs.send(session, { id: messageId, text, images })
     return (yield* store.findById(sessionId)) ?? session
   })

@@ -137,3 +137,23 @@ test("a message waiting behind a first message that is not sent becomes the firs
   expect(outcome.session.firstMessageFailure).toBeNull()
   expect(outcome.session.status).not.toBe("failed")
 })
+
+test("a later send refused on its way keeps the first message that was not sent", async () => {
+  const session = await withServer(
+    (client) =>
+      Effect.gen(function* () {
+        const sessionId = yield* createWithFirstMessage(client, "first")
+        yield* untilSession(client, sessionId, (session) => session.status === "failed")
+        yield* client["session.sendMessage"]({
+          sessionId,
+          messageId: crypto.randomUUID(),
+          text: "second",
+          workingFolder: { kind: "existing_worktree", path: "/not-a-worktree" },
+        }).pipe(Effect.flip)
+        return yield* sessionOf(client, sessionId)
+      }),
+    { harnesses: [harnessWith([Effect.succeed(installed), Effect.succeed(missing)])] },
+  )
+
+  expect(session.firstMessageFailure).toMatchObject({ message: "first" })
+})

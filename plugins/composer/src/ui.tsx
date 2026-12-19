@@ -100,6 +100,8 @@ function PendingSheet({ session }: { session: Session }) {
   )
 }
 
+const restoredFirstMessages = new Map<string, string>()
+
 function Composer({ sessionId }: { sessionId: string }) {
   const [draft, setDraft] = useDraft(sessionId)
   const text = draft.text
@@ -149,8 +151,11 @@ function Composer({ sessionId }: { sessionId: string }) {
   }, [relaunchFailureKey])
 
   useEffect(() => {
-    if (firstMessageFailure !== null)
-      setDraft((current) => withUnsentMessage(current, firstMessageFailure))
+    if (firstMessageFailure === null || firstMessageFailureKey === null) return
+    // Once per failure, so text the user removed stays removed when the composer mounts again.
+    if (restoredFirstMessages.get(sessionId) === firstMessageFailureKey) return
+    restoredFirstMessages.set(sessionId, firstMessageFailureKey)
+    setDraft((current) => withUnsentMessage(current, firstMessageFailure))
   }, [firstMessageFailureKey])
 
   const changeRunOptions = (options: Partial<RunOptions>) => {
@@ -260,14 +265,23 @@ function Composer({ sessionId }: { sessionId: string }) {
     </ActionSheet>
   )
 
+  const firstMessageInField = firstMessageFailure !== null && text === firstMessageFailure.message
   const firstMessageSheet = firstMessageFailure && (
     <ActionSheet
       tone="danger"
       icon="circle-alert"
       title={firstMessageFailure.text}
-      note="Your message is back in the field."
+      note={
+        firstMessageInField ? "Your message is back in the field." : "Your message is kept here."
+      }
       data-testid="composer-first-message-failure"
-    />
+    >
+      {!firstMessageInField && (
+        <Text as="p" size="xs" tone="muted" lines={3}>
+          {firstMessageFailure.message}
+        </Text>
+      )}
+    </ActionSheet>
   )
 
   return (
