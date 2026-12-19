@@ -1,5 +1,6 @@
 import type {
   BackgroundTask,
+  FirstMessageFailure,
   Harness,
   RelaunchFailure,
   RenamedBy,
@@ -43,6 +44,10 @@ export class SessionStore extends Context.Service<
     readonly setRelaunchFailure: (
       id: string,
       failure: RelaunchFailure | null,
+    ) => Effect.Effect<void>
+    readonly setFirstMessageFailure: (
+      id: string,
+      failure: FirstMessageFailure | null,
     ) => Effect.Effect<void>
     readonly addPendingMessage: (id: string, message: PendingMessage) => Effect.Effect<void>
     // Null when the message is not pending, such as one that started a turn.

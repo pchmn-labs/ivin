@@ -294,6 +294,39 @@ export interface RelaunchFailure {
   readonly error: string | null
 }
 
+export type SendMessageError =
+  | { readonly _tag: "SessionNotFound"; readonly sessionId: string }
+  | {
+      readonly _tag: "WorktreeNotCreated"
+      readonly sessionId: string
+      readonly reason:
+        | "git"
+        | "fetch_timed_out"
+        | "no_default_branch"
+        | "not_a_worktree"
+        | "not_a_project_folder"
+      readonly folder?: string | undefined
+    }
+  | { readonly _tag: "WorkingFolderDeleted"; readonly sessionId: string }
+  | {
+      readonly _tag: "ProjectNotTrusted"
+      readonly path: string
+      readonly folders?: ReadonlyArray<string>
+    }
+  | {
+      readonly _tag: "HarnessNotInstalled"
+      readonly sessionId: string
+      readonly harness: Session["harness"]
+      readonly program: string | null
+    }
+
+// The first message a plugin or a mini-app gave `sessions.create`, which was not sent.
+// `error`: null for an unexpected failure.
+export interface FirstMessageFailure {
+  readonly message: string
+  readonly error: SendMessageError | null
+}
+
 export interface BackgroundTask {
   readonly taskId: string
   readonly kind: "agent" | "command"
@@ -319,6 +352,7 @@ export interface Session {
   readonly effort: string
   readonly permissionMode: string
   readonly relaunchFailure: RelaunchFailure | null
+  readonly firstMessageFailure: FirstMessageFailure | null
   readonly pendingMessages: ReadonlyArray<PendingMessage>
   readonly unreadMessages: ReadonlyArray<PendingMessage>
   readonly promptSuggestion: string | null

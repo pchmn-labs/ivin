@@ -19,6 +19,7 @@ export const makeTestSession = (
   effort: "high",
   permissionMode: "manual",
   relaunchFailure: null,
+  firstMessageFailure: null,
   pendingMessages: [],
   unreadMessages: [],
   promptSuggestion: null,

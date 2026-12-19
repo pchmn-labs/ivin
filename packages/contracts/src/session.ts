@@ -95,48 +95,6 @@ export const PendingMessage = Schema.Struct({
 })
 export type PendingMessage = typeof PendingMessage.Type
 
-export const Session = Schema.Struct({
-  id: Schema.String,
-  projectPath: Schema.String,
-  workingFolder: Schema.String,
-  inWorktree: Schema.Boolean,
-  // Null outside a git repository and on a detached HEAD.
-  branch: Schema.NullOr(Schema.String),
-  // The first user message is stored.
-  started: Schema.Boolean,
-  workingFolderDeleted: Schema.Boolean,
-  title: Schema.String,
-  harness: Harness,
-  // The harness's own id for the conversation; null before the agent first starts.
-  providerSessionId: Schema.NullOr(Schema.String),
-  model: Schema.String,
-  effort: Schema.String,
-  permissionMode: Schema.String,
-  relaunchFailure: Schema.NullOr(RelaunchFailure),
-  pendingMessages: Schema.Array(PendingMessage),
-  unreadMessages: Schema.Array(PendingMessage),
-  promptSuggestion: Schema.NullOr(Schema.String),
-  status: SessionStatus,
-  waitingFor: WaitingFor,
-  // In the order they started; empty once the agent stops.
-  backgroundTasks: Schema.Array(BackgroundTask),
-  statusChangedAt: Schema.DateTimeUtcFromMillis,
-  unseen: Schema.Boolean,
-  createdAt: Schema.DateTimeUtcFromMillis,
-  lastActivityAt: Schema.DateTimeUtcFromMillis,
-  archivedAt: Schema.NullOr(Schema.DateTimeUtcFromMillis),
-  // 0 before the first image; the next pasted image takes the number after it.
-  lastImageNumber: Schema.Int,
-})
-export type Session = typeof Session.Type
-
-// `removed`: the session was archived or deleted.
-export const SessionChange = Schema.Union([
-  Schema.TaggedStruct("changed", { session: Session }),
-  Schema.TaggedStruct("removed", { sessionId: Schema.String, projectPath: Schema.String }),
-])
-export type SessionChange = typeof SessionChange.Type
-
 export class SessionNotFound extends Schema.TaggedError<SessionNotFound>()("SessionNotFound", {
   sessionId: Schema.String,
 }) {}
@@ -258,6 +216,66 @@ export class AgentCommandsNotListed extends Schema.TaggedError<AgentCommandsNotL
   { sessionId: Schema.String },
 ) {}
 
+export const SendMessageError = Schema.Union([
+  SessionNotFound,
+  WorktreeNotCreated,
+  WorkingFolderDeleted,
+  ProjectNotTrusted,
+  HarnessNotInstalled,
+])
+export type SendMessageError = typeof SendMessageError.Type
+
+// `message`: the text that was not sent, for the composer to put back.
+// `error`: as `session.sendMessage` fails with it, encoded; null for an unexpected failure.
+export const FirstMessageFailure = Schema.Struct({
+  message: Schema.String,
+  error: Schema.NullOr(Schema.toEncoded(SendMessageError)),
+})
+export type FirstMessageFailure = typeof FirstMessageFailure.Type
+
+export const Session = Schema.Struct({
+  id: Schema.String,
+  projectPath: Schema.String,
+  workingFolder: Schema.String,
+  inWorktree: Schema.Boolean,
+  // Null outside a git repository and on a detached HEAD.
+  branch: Schema.NullOr(Schema.String),
+  // The first user message is stored.
+  started: Schema.Boolean,
+  workingFolderDeleted: Schema.Boolean,
+  title: Schema.String,
+  harness: Harness,
+  // The harness's own id for the conversation; null before the agent first starts.
+  providerSessionId: Schema.NullOr(Schema.String),
+  model: Schema.String,
+  effort: Schema.String,
+  permissionMode: Schema.String,
+  relaunchFailure: Schema.NullOr(RelaunchFailure),
+  firstMessageFailure: Schema.NullOr(FirstMessageFailure),
+  pendingMessages: Schema.Array(PendingMessage),
+  unreadMessages: Schema.Array(PendingMessage),
+  promptSuggestion: Schema.NullOr(Schema.String),
+  status: SessionStatus,
+  waitingFor: WaitingFor,
+  // In the order they started; empty once the agent stops.
+  backgroundTasks: Schema.Array(BackgroundTask),
+  statusChangedAt: Schema.DateTimeUtcFromMillis,
+  unseen: Schema.Boolean,
+  createdAt: Schema.DateTimeUtcFromMillis,
+  lastActivityAt: Schema.DateTimeUtcFromMillis,
+  archivedAt: Schema.NullOr(Schema.DateTimeUtcFromMillis),
+  // 0 before the first image; the next pasted image takes the number after it.
+  lastImageNumber: Schema.Int,
+})
+export type Session = typeof Session.Type
+
+// `removed`: the session was archived or deleted.
+export const SessionChange = Schema.Union([
+  Schema.TaggedStruct("changed", { session: Session }),
+  Schema.TaggedStruct("removed", { sessionId: Schema.String, projectPath: Schema.String }),
+])
+export type SessionChange = typeof SessionChange.Type
+
 export const SessionRpcs = RpcGroup.make(
   Rpc.make("session.create", {
     payload: { projectPath: Schema.String },
@@ -313,13 +331,7 @@ export const SessionRpcs = RpcGroup.make(
       workingFolder: Schema.optional(WorkingFolderChoice),
     },
     success: Session,
-    error: Schema.Union([
-      SessionNotFound,
-      WorktreeNotCreated,
-      WorkingFolderDeleted,
-      ProjectNotTrusted,
-      HarnessNotInstalled,
-    ]),
+    error: SendMessageError,
   }),
   // Before the first message only; the run options become the new harness's defaults.
   Rpc.make("session.setHarness", {

@@ -259,6 +259,10 @@ export interface UiHost {
     readonly send: (draft: Draft) => void
     readonly failure: ActionError | null
   }
+  // The session's first message failure: the text that was not sent, and what the composer says about it.
+  readonly useFirstMessageFailure: (
+    sessionId: string,
+  ) => { readonly message: string; readonly text: string } | null
   // Puts a message sent in any session of the project in the draft, with its images; `newer` past
   // the newest gives back the replaced draft. `recalling` until the user changes the recalled draft.
   readonly useRecallMessage: (sessionId: string) => {

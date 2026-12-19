@@ -62,6 +62,7 @@ import {
   recallOf,
 } from "../modules/session/atoms/recall-message.ts"
 import { showsRecalledMessage } from "../modules/session/rules/recall.ts"
+import { sendMessageFailure } from "../modules/session/rules/failure-message.ts"
 import { setRunOptionsAtom } from "../modules/session/atoms/set-run-options.ts"
 import { setHarnessAtom } from "../modules/session/atoms/set-harness.ts"
 import { workingFolderChoiceOf } from "../modules/session/atoms/working-folder-choice.ts"
@@ -394,6 +395,10 @@ const host: UiHost = {
         ...(failure.retryable && { onRetry: () => send(failure.draft) }),
       },
     }
+  },
+  useFirstMessageFailure: (sessionId) => {
+    const failure = useOpenSession(sessionId)?.firstMessageFailure ?? null
+    return failure && { message: failure.message, text: sendMessageFailure(failure.error).text }
   },
   useRecallMessage: (sessionId) => {
     const session = useOpenSession(sessionId)

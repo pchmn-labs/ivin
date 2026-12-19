@@ -1,5 +1,6 @@
 import {
   BackgroundTask,
+  FirstMessageFailure,
   PendingMessage,
   RelaunchFailure,
   RunOptions,
@@ -35,6 +36,7 @@ interface SessionRow {
   effort: string
   permission_mode: string
   relaunch_failure: string | null
+  first_message_failure: string | null
   pending_messages: string
   unread_messages: string
   prompt_suggestion: string | null
@@ -52,6 +54,7 @@ interface SessionRow {
 const decodeMessages = rowDecoder(Schema.Array(PendingMessage), "session messages")
 const decodeBackgroundTasks = rowDecoder(Schema.Array(BackgroundTask), "session background tasks")
 const decodeRelaunchFailure = rowDecoder(RelaunchFailure, "session relaunch failure")
+const decodeFirstMessageFailure = rowDecoder(FirstMessageFailure, "session first message failure")
 const decodeRunOptions = rowDecoder(RunOptions, "session run options")
 
 const messagesOf = (id: string, column: string, stored: string, report: Report) => {
@@ -71,6 +74,17 @@ const relaunchFailureOf = (row: SessionRow, report: Report) => {
   return parsed === undefined ? null : (decodeRelaunchFailure(parsed, row.id, report) ?? null)
 }
 
+const firstMessageFailureOf = (row: SessionRow, report: Report) => {
+  if (row.first_message_failure === null) return null
+  const parsed = parseJson(
+    row.first_message_failure,
+    "session first message failure",
+    row.id,
+    report,
+  )
+  return parsed === undefined ? null : (decodeFirstMessageFailure(parsed, row.id, report) ?? null)
+}
+
 const toSession = (row: SessionRow, report: Report): Session => ({
   id: row.id,
   projectPath: row.project_path,
@@ -87,6 +101,7 @@ const toSession = (row: SessionRow, report: Report): Session => ({
   effort: row.effort,
   permissionMode: row.permission_mode,
   relaunchFailure: relaunchFailureOf(row, report),
+  firstMessageFailure: firstMessageFailureOf(row, report),
   pendingMessages: messagesOf(row.id, "pending_messages", row.pending_messages, report),
   unreadMessages: messagesOf(row.id, "unread_messages", row.unread_messages, report),
   promptSuggestion: row.prompt_suggestion,
@@ -102,7 +117,7 @@ const toSession = (row: SessionRow, report: Report): Session => ({
 })
 
 const columns = `id, project_path, working_folder, in_worktree, working_folder_deleted, branch, title, harness, provider_session_id, model,
-  effort, permission_mode, relaunch_failure, pending_messages, unread_messages, prompt_suggestion, status,
+  effort, permission_mode, relaunch_failure, first_message_failure, pending_messages, unread_messages, prompt_suggestion, status,
   waiting_for, background_tasks, status_changed_at, unseen, created_at, last_activity_at, archived_at, EXISTS (
     SELECT 1 FROM transcript_events e WHERE e.session_id = sessions.id AND e.type = 'user_message'
   ) AS started,
@@ -261,6 +276,13 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
       setRelaunchFailure: (id, failure) =>
         Effect.sync(() => {
           db.prepare("UPDATE sessions SET relaunch_failure = ? WHERE id = ?").run(
+            failure === null ? null : JSON.stringify(failure),
+            id,
+          )
+        }),
+      setFirstMessageFailure: (id, failure) =>
+        Effect.sync(() => {
+          db.prepare("UPDATE sessions SET first_message_failure = ? WHERE id = ?").run(
             failure === null ? null : JSON.stringify(failure),
             id,
           )

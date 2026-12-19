@@ -1,10 +1,12 @@
 import type { ImageData } from "@ivin/contracts/transcript"
 import {
+  SendMessageError,
   SessionNotFound,
   type WorkingFolderChoice,
   WorkingFolderDeleted,
 } from "@ivin/contracts/session"
-import { Clock, Effect } from "effect"
+import { Cause, Clock, Effect, Option, Schema } from "effect"
+import { logFailure } from "../../log/usecases/log-error.ts"
 import { ImageStore } from "../../transcript/usecases/image-store.ts"
 import { Git } from "../../worktree/usecases/git.ts"
 import { titleFromMessage } from "../rules/session-title.ts"
@@ -19,6 +21,7 @@ import {
 } from "./move-working-folder.ts"
 import { installedProvider } from "./session-harness.ts"
 import { SessionRuns } from "./session-runs.ts"
+import { setSessionStatus } from "./session-status.ts"
 import { SessionStore } from "./session-store.ts"
 
 export const sendMessage = (
@@ -30,8 +33,49 @@ export const sendMessage = (
 ) =>
   Effect.flatMap(SessionRuns, (runs) =>
     // The worktree made below is kept by the cleanup until the agent's run is registered.
-    runs.starting(sessionId, send(sessionId, messageId, text, images, workingFolder)),
+    runs.starting(
+      sessionId,
+      runs.inSendOrder(sessionId, send(sessionId, messageId, text, images, workingFolder)),
+    ),
   )
+
+// No caller waits for it, so its place is taken before `create` returns and its failure is kept on the session.
+export const forkFirstMessage = (
+  sessionId: string,
+  text: string,
+  workingFolder?: WorkingFolderChoice,
+) =>
+  Effect.flatMap(SessionRuns, (runs) =>
+    runs.forkInSendOrder(
+      sessionId,
+      runs.starting(sessionId, send(sessionId, crypto.randomUUID(), text, [], workingFolder)).pipe(
+        Effect.asVoid,
+        Effect.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.void
+            : keepFirstMessageFailure(sessionId, text, cause),
+        ),
+      ),
+    ),
+  )
+
+const encodeSendMessageError = Schema.encodeSync(SendMessageError)
+
+const keepFirstMessageFailure = (sessionId: string, message: string, cause: Cause.Cause<unknown>) =>
+  Effect.gen(function* () {
+    yield* logFailure("a plugin's or mini-app's first message", cause)
+    const store = yield* SessionStore
+    const session = yield* store.findById(sessionId)
+    // Once stored, the message failed in its run, which already marked the session failed.
+    if (session === null || session.started) return
+    const error = Cause.findErrorOption(cause).pipe(
+      Option.filter(Schema.is(SendMessageError)),
+      Option.map(encodeSendMessageError),
+      Option.getOrNull,
+    )
+    yield* store.setFirstMessageFailure(sessionId, { message, error })
+    yield* setSessionStatus(sessionId, "failed")
+  }).pipe(Effect.catchCause((failure) => logFailure("keep the first message failure", failure)))
 
 const send = (
   sessionId: string,
@@ -51,6 +95,7 @@ const send = (
       return yield* new WorkingFolderDeleted({ sessionId })
     }
     if (found.relaunchFailure !== null) yield* store.setRelaunchFailure(sessionId, null)
+    if (found.firstMessageFailure !== null) yield* store.setFirstMessageFailure(sessionId, null)
     if (found.unreadMessages.length > 0) yield* store.clearUnreadMessages(sessionId)
     if (!found.started) {
       if (workingFolder?.kind === "new_worktree") {

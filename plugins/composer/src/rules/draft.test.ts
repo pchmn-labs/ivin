@@ -1,12 +1,12 @@
 import { expect, test } from "vitest"
-import { pendingText, withRelaunchMessage } from "./draft.ts"
+import { pendingText, withUnsentMessage } from "./draft.ts"
 
 const draft = (text: string) => ({ text, images: [] })
 
 test("the message of a failed relaunch comes back only into an empty draft", () => {
-  expect(withRelaunchMessage(draft(""), { message: "fix it" })).toEqual(draft("fix it"))
+  expect(withUnsentMessage(draft(""), { message: "fix it" })).toEqual(draft("fix it"))
   const typed = draft("typed")
-  expect(withRelaunchMessage(typed, { message: "fix it" })).toBe(typed)
+  expect(withUnsentMessage(typed, { message: "fix it" })).toBe(typed)
 })
 
 test("a pending message shows its text, or its image markers when it has none", () => {

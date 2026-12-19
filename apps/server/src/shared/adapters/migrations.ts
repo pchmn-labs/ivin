@@ -437,6 +437,10 @@ export const migrations: readonly Migration[] = [
       PRIMARY KEY (project, app)
     )`,
   },
+  {
+    version: 42,
+    sql: "ALTER TABLE sessions ADD COLUMN first_message_failure TEXT",
+  },
 ]
 
 const inTransaction = <A, E>(db: DatabaseSync, body: Effect.Effect<A, E>) =>

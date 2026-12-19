@@ -621,6 +621,8 @@ export const useRenameSession = (session: Session) => useHost().useRenameSession
 export const useSessionLocation = (session: Session) => useHost().useSessionLocation(session)
 export const useDraft = (sessionId: string) => useHost().useDraft(sessionId)
 export const useSendMessage = (sessionId: string) => useHost().useSendMessage(sessionId)
+export const useFirstMessageFailure = (sessionId: string) =>
+  useHost().useFirstMessageFailure(sessionId)
 export const useRecallMessage = (sessionId: string) => useHost().useRecallMessage(sessionId)
 export const useTakeUnreadMessages = (sessionId: string) =>
   useHost().useTakeUnreadMessages(sessionId)

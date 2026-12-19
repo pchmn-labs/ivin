@@ -29,6 +29,7 @@ export const testUiHost: UiHost = {
   useSessionLocation: () => ({ kind: "folder", label: "", branch: null }),
   useDraft: () => [emptyDraft, () => {}],
   useSendMessage: () => ({ send: () => {}, failure: null }),
+  useFirstMessageFailure: () => null,
   useRecallMessage: () => ({ recall: () => {}, recalling: false, failure: null }),
   useTakeUnreadMessages: () => {},
   useInterruptSession: () => () => {},

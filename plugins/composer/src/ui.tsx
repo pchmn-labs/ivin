@@ -22,6 +22,7 @@ import {
   useKeyHint,
   useOfferedRunOptions,
   useSendMessage,
+  useFirstMessageFailure,
   useRecallMessage,
   useSendNow,
   useWithdrawMessage,
@@ -41,7 +42,7 @@ import {
 } from "@ivin/plugin-api/ui"
 import { useCommandCompletion } from "./hooks/use-command-completion.tsx"
 import { useFileCompletion } from "./hooks/use-file-completion.tsx"
-import { pendingText, withRelaunchMessage } from "./rules/draft.ts"
+import { pendingText, withUnsentMessage } from "./rules/draft.ts"
 import { changedRunOption, goBackLabel, relaunchFailureText } from "./rules/relaunch-failure.ts"
 
 function PendingSheet({ session }: { session: Session }) {
@@ -128,6 +129,8 @@ function Composer({ sessionId }: { sessionId: string }) {
   >(null)
   const relaunchFailure = session?.relaunchFailure ?? null
   const relaunchFailureKey = relaunchFailure && JSON.stringify(relaunchFailure)
+  const firstMessageFailure = useFirstMessageFailure(sessionId)
+  const firstMessageFailureKey = firstMessageFailure && JSON.stringify(firstMessageFailure)
   const [menu, setMenu] = useState<RunOptionsMenuState>({ open: false, start: "model" })
 
   const sessionLoaded = session !== undefined
@@ -142,9 +145,13 @@ function Composer({ sessionId }: { sessionId: string }) {
   }, [sessionLoaded])
 
   useEffect(() => {
-    if (relaunchFailure !== null)
-      setDraft((current) => withRelaunchMessage(current, relaunchFailure))
+    if (relaunchFailure !== null) setDraft((current) => withUnsentMessage(current, relaunchFailure))
   }, [relaunchFailureKey])
+
+  useEffect(() => {
+    if (firstMessageFailure !== null)
+      setDraft((current) => withUnsentMessage(current, firstMessageFailure))
+  }, [firstMessageFailureKey])
 
   const changeRunOptions = (options: Partial<RunOptions>) => {
     setOptionsFailure(null)
@@ -253,6 +260,16 @@ function Composer({ sessionId }: { sessionId: string }) {
     </ActionSheet>
   )
 
+  const firstMessageSheet = firstMessageFailure && (
+    <ActionSheet
+      tone="danger"
+      icon="circle-alert"
+      title={firstMessageFailure.text}
+      note="Your message is back in the field."
+      data-testid="composer-first-message-failure"
+    />
+  )
+
   return (
     <ComposerFrame
       area="composer"
@@ -263,6 +280,7 @@ function Composer({ sessionId }: { sessionId: string }) {
             <Slot slot="composer.above" props={{ session, isEmptyComposer }} />
             <PendingSheet session={session} />
             {relaunchSheet}
+            {firstMessageSheet}
           </>
         )
       }
