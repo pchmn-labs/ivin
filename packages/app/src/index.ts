@@ -59,6 +59,13 @@ export interface IvinRelaunchFailure {
   readonly error: string | null
 }
 
+// The first message given to `sessions.create`, which was not sent.
+// `error`: as `sessions.send` would have been refused, such as `{ _tag: "HarnessNotInstalled" }`; null for an unexpected failure.
+export interface IvinFirstMessageFailure {
+  readonly message: string
+  readonly error: { readonly _tag: string } | null
+}
+
 export interface IvinBackgroundTask {
   readonly taskId: string
   readonly kind: "agent" | "command"
@@ -85,6 +92,7 @@ export interface IvinSession {
   readonly effort: string
   readonly permissionMode: string
   readonly relaunchFailure: IvinRelaunchFailure | null
+  readonly firstMessageFailure: IvinFirstMessageFailure | null
   readonly pendingMessages: ReadonlyArray<IvinPendingMessage>
   readonly unreadMessages: ReadonlyArray<IvinPendingMessage>
   readonly promptSuggestion: string | null

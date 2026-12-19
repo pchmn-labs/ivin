@@ -1,6 +1,6 @@
 import type { Draft, Session } from "@ivin/plugin-api/ui"
 
-export const withRelaunchMessage = (draft: Draft, failure: { readonly message: string }): Draft =>
+export const withUnsentMessage = (draft: Draft, failure: { readonly message: string }): Draft =>
   draft.text === "" ? { ...draft, text: failure.message } : draft
 
 const PASTED_OPEN = '<pasted-text chars="'

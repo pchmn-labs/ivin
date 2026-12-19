@@ -27,7 +27,7 @@ _Avoid_: cwd, workspace
 The folder a session's Files tab shows: its working folder, unless the user picks another of the project's checkouts or worktrees, which moves neither the agent nor the Changes tab.
 
 **Session**:
-One agent conversation, bound to a project, a working folder, a branch, a harness and its run options, and owning a transcript. Its status is preparing worktree, working, waiting (for an approval or a question), in background (no turn runs, but a task does), idle or failed. An **unseen** session is idle or failed since a turn that ended while it was not on screen in a focused window, and stays so until it is shown there or its tab is closed. An **archived** session is hidden from the sidebar, with no tab and no running agent, until the user restores it.
+One agent conversation, bound to a project, a working folder, a branch, a harness and its run options, and owning a transcript. Its status is preparing worktree, working, waiting (for an approval or a question), in background (no turn runs, but a task does), idle or failed. An **unseen** session is idle or failed since a turn that ended while it was not on screen in a focused window, and stays so until it is shown there or its tab is closed. An **archived** session is hidden from the sidebar, with no tab and no running agent, until the user restores it. A **first message failure** is the failure to send the first message a plugin or a mini-app gave when it created the session.
 _Avoid_: conversation, chat, thread
 
 **Harness**:

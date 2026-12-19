@@ -2,7 +2,7 @@ import { Effect, Layer, Stream } from "effect"
 import { ProjectStore } from "../modules/project/usecases/project-store.ts"
 import { createSession } from "../modules/session/usecases/create-session.ts"
 import { SessionFeed } from "../modules/session/usecases/session-feed.ts"
-import { sendMessage } from "../modules/session/usecases/send-message.ts"
+import { forkFirstMessage, sendMessage } from "../modules/session/usecases/send-message.ts"
 import { addTab } from "../modules/tab/usecases/add-tab.ts"
 import { addAnnotation } from "../modules/annotation/usecases/add-annotation.ts"
 import { AnnotationStore } from "../modules/annotation/usecases/annotation-store.ts"
@@ -34,7 +34,6 @@ export const layerPluginServices = Layer.effect(PluginServices)(
       | ProjectStore
       | SessionFeed
     >()
-    const scope = yield* Effect.scope
     const send = (sessionId: string, text: string) =>
       // Accepted, a message is sent even when the caller stops waiting.
       Effect.uninterruptible(sendMessage(sessionId, crypto.randomUUID(), text, [], undefined))
@@ -109,17 +108,11 @@ export const layerPluginServices = Layer.effect(PluginServices)(
             })
           }
           const session = yield* createSession(projectPath)
+          // Before the tab shows the session to the user, who could send a message of their own.
+          if (text !== null) yield* forkFirstMessage(session.id, text, workingFolder)
           // Before the tab: the window draws a tab only for a session it knows.
           yield* (yield* SessionFeed).publish(session.id)
           yield* addTab(session.id, projectPath)
-          if (text !== null) {
-            yield* sendMessage(session.id, crypto.randomUUID(), text, [], workingFolder).pipe(
-              Effect.catchCause((cause) =>
-                Effect.logWarning("a plugin's or mini-app's first message failed", cause),
-              ),
-              Effect.forkIn(scope),
-            )
-          }
           return apiValues(session)
         }).pipe(
           Effect.provideContext(sessionContext),

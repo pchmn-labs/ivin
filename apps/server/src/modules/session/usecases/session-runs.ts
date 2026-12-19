@@ -83,6 +83,16 @@ export class SessionRuns extends Context.Service<
     ) => Effect.Effect<A, E, R>
     // The end of a running background command's output, as the agent writes it; null with no such task.
     readonly taskOutput: (sessionId: string, taskId: string) => Effect.Effect<string | null>
+    // The sends of one session run one at a time, in the order they came, until the agent has the message.
+    readonly inSendOrder: <A, E, R>(
+      sessionId: string,
+      effect: Effect.Effect<A, E, R>,
+    ) => Effect.Effect<A, E, R>
+    // Takes the session's next place in that order before returning, and runs `effect` in it in the background.
+    readonly forkInSendOrder: <R>(
+      sessionId: string,
+      effect: Effect.Effect<void, never, R>,
+    ) => Effect.Effect<void, never, R>
     // Counts as running while `effect` runs: a message being sent before the agent starts.
     readonly starting: <A, E, R>(
       sessionId: string,
@@ -96,6 +106,34 @@ export class SessionRuns extends Context.Service<
     readonly ask: (sessionId: string, request: PluginApproval) => Effect.Effect<string | null>
   }
 >()("ivin/server/SessionRuns") {}
+
+interface KeyedLock {
+  readonly lock: Semaphore.Semaphore
+  users: number
+}
+
+// A lock is dropped once no caller holds or waits for it, so a session that went keeps none.
+const keyedLocks = () => {
+  const locks = new Map<string, KeyedLock>()
+  const enter = (key: string) => {
+    const entry = locks.get(key) ?? { lock: Semaphore.makeUnsafe(1), users: 0 }
+    entry.users++
+    locks.set(key, entry)
+    return entry
+  }
+  const leave = (key: string, entry: KeyedLock) =>
+    Effect.sync(() => {
+      if (--entry.users === 0) locks.delete(key)
+    })
+  const withLock = <A, E, R>(key: string, effect: Effect.Effect<A, E, R>) =>
+    Effect.suspend(() => {
+      const entry = enter(key)
+      return entry.lock
+        .withPermits(1)(effect)
+        .pipe(Effect.ensuring(leave(key, entry)))
+    })
+  return { enter, leave, withLock }
+}
 
 // `idleLimit` is read each time a turn ends; 0 never stops the agent.
 export const layerSessionRunsWith = (
@@ -131,23 +169,10 @@ export const layerSessionRunsWith = (
           else startingCount.set(sessionId, count)
         })
       const layerScope = yield* Effect.scope
-      // Dropped once no caller holds or waits for it, so a session that went keeps none.
-      const locks = new Map<string, { readonly lock: Semaphore.Semaphore; users: number }>()
+      const locks = keyedLocks()
       const locked = <A, E, R>(sessionId: string, effect: Effect.Effect<A, E, R>) =>
-        Effect.suspend(() => {
-          const entry = locks.get(sessionId) ?? { lock: Semaphore.makeUnsafe(1), users: 0 }
-          entry.users++
-          locks.set(sessionId, entry)
-          return entry.lock
-            .withPermits(1)(effect)
-            .pipe(
-              Effect.ensuring(
-                Effect.sync(() => {
-                  if (--entry.users === 0) locks.delete(sessionId)
-                }),
-              ),
-            )
-        })
+        locks.withLock(sessionId, effect)
+      const sendOrder = keyedLocks()
 
       const openWriter = (session: Session) =>
         openTranscriptWriter(session).pipe(Effect.provideContext(context))
@@ -303,6 +328,9 @@ export const layerSessionRunsWith = (
               }
               if (!(yield* sessionFolderTrusted(session).pipe(Effect.provideContext(context))))
                 return yield* new ProjectNotTrusted({ path: session.workingFolder })
+              // Only once the message is accepted, so a refused send keeps the text not sent.
+              if (session.firstMessageFailure !== null)
+                yield* sessions.setFirstMessageFailure(session.id, null)
               const working = runs.get(session.id)
               if (working?.busy()) {
                 yield* sessions.addPendingMessage(session.id, unsent(message))
@@ -399,6 +427,26 @@ export const layerSessionRunsWith = (
         exclusive: (sessionId, effect) => locked(sessionId, effect),
         taskOutput: (sessionId, taskId) =>
           Effect.suspend(() => runs.get(sessionId)?.taskOutput(taskId) ?? Effect.succeed(null)),
+        inSendOrder: (sessionId, effect) => sendOrder.withLock(sessionId, effect),
+        forkInSendOrder: (sessionId, effect) =>
+          Effect.uninterruptibleMask((restore) =>
+            Effect.suspend(() => {
+              const entry = sendOrder.enter(sessionId)
+              const leave = sendOrder.leave(sessionId, entry)
+              return restore(entry.lock.take(1)).pipe(
+                Effect.onInterrupt(() => leave),
+                Effect.andThen(
+                  Effect.forkIn(
+                    Effect.interruptible(effect).pipe(
+                      Effect.ensuring(entry.lock.release(1).pipe(Effect.andThen(leave))),
+                    ),
+                    layerScope,
+                  ),
+                ),
+                Effect.asVoid,
+              )
+            }),
+          ),
         starting: (sessionId, effect) =>
           Effect.acquireUseRelease(
             addStarting(sessionId, 1),

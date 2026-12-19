@@ -28,6 +28,7 @@ export const createSession = (projectPath: string) =>
       providerSessionId: null,
       ...(yield* newSessionRunOptionsOf(projectPath, provider)),
       relaunchFailure: null,
+      firstMessageFailure: null,
       pendingMessages: [],
       unreadMessages: [],
       promptSuggestion: null,

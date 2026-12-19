@@ -22,6 +22,7 @@ import {
   useKeyHint,
   useOfferedRunOptions,
   useSendMessage,
+  useFirstMessageFailure,
   useRecallMessage,
   useSendNow,
   useWithdrawMessage,
@@ -41,7 +42,7 @@ import {
 } from "@ivin/plugin-api/ui"
 import { useCommandCompletion } from "./hooks/use-command-completion.tsx"
 import { useFileCompletion } from "./hooks/use-file-completion.tsx"
-import { pendingText, withRelaunchMessage } from "./rules/draft.ts"
+import { pendingText, withUnsentMessage } from "./rules/draft.ts"
 import { changedRunOption, goBackLabel, relaunchFailureText } from "./rules/relaunch-failure.ts"
 
 function PendingSheet({ session }: { session: Session }) {
@@ -99,11 +100,14 @@ function PendingSheet({ session }: { session: Session }) {
   )
 }
 
+const restoredFirstMessages = new Map<string, string>()
+
 function Composer({ sessionId }: { sessionId: string }) {
   const [draft, setDraft] = useDraft(sessionId)
   const text = draft.text
   const field = useRef<MessageFieldHandle>(null)
   const [refusal, setRefusal] = useState<string | null>(null)
+  const [copied, setCopied] = useState<"copied" | "failed" | null>(null)
   const { send, failure } = useSendMessage(sessionId)
   useTakeUnreadMessages(sessionId)
   const interrupt = useInterruptSession(sessionId)
@@ -128,6 +132,8 @@ function Composer({ sessionId }: { sessionId: string }) {
   >(null)
   const relaunchFailure = session?.relaunchFailure ?? null
   const relaunchFailureKey = relaunchFailure && JSON.stringify(relaunchFailure)
+  const firstMessageFailure = useFirstMessageFailure(sessionId)
+  const firstMessageFailureKey = firstMessageFailure && JSON.stringify(firstMessageFailure)
   const [menu, setMenu] = useState<RunOptionsMenuState>({ open: false, start: "model" })
 
   const sessionLoaded = session !== undefined
@@ -142,9 +148,17 @@ function Composer({ sessionId }: { sessionId: string }) {
   }, [sessionLoaded])
 
   useEffect(() => {
-    if (relaunchFailure !== null)
-      setDraft((current) => withRelaunchMessage(current, relaunchFailure))
+    if (relaunchFailure !== null) setDraft((current) => withUnsentMessage(current, relaunchFailure))
   }, [relaunchFailureKey])
+
+  useEffect(() => {
+    if (firstMessageFailure === null || firstMessageFailureKey === null) return
+    // Once per failure, so text the user removed stays removed when the composer mounts again.
+    if (restoredFirstMessages.get(sessionId) === firstMessageFailureKey) return
+    restoredFirstMessages.set(sessionId, firstMessageFailureKey)
+    setCopied(null)
+    setDraft((current) => withUnsentMessage(current, firstMessageFailure))
+  }, [firstMessageFailureKey])
 
   const changeRunOptions = (options: Partial<RunOptions>) => {
     setOptionsFailure(null)
@@ -253,6 +267,45 @@ function Composer({ sessionId }: { sessionId: string }) {
     </ActionSheet>
   )
 
+  const firstMessageInField = firstMessageFailure !== null && text === firstMessageFailure.message
+  const copyFirstMessage = (message: string) =>
+    navigator.clipboard.writeText(message).then(
+      () => setCopied("copied"),
+      () => setCopied("failed"),
+    )
+  const keptNote =
+    copied === "copied"
+      ? "Copied. Your draft is kept."
+      : copied === "failed"
+        ? "The message could not be copied. Retry."
+        : "Your draft is kept."
+  const firstMessageSheet = firstMessageFailure && (
+    <ActionSheet
+      tone="danger"
+      icon="circle-alert"
+      title={firstMessageFailure.text}
+      note={firstMessageInField ? "Your message is back in the field." : keptNote}
+      {...(!firstMessageInField && {
+        actions: (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => void copyFirstMessage(firstMessageFailure.message)}
+          >
+            Copy message
+          </Button>
+        ),
+      })}
+      data-testid="composer-first-message-failure"
+    >
+      {!firstMessageInField && (
+        <Text as="p" size="xs" tone="muted" lines={3}>
+          {firstMessageFailure.message}
+        </Text>
+      )}
+    </ActionSheet>
+  )
+
   return (
     <ComposerFrame
       area="composer"
@@ -263,6 +316,7 @@ function Composer({ sessionId }: { sessionId: string }) {
             <Slot slot="composer.above" props={{ session, isEmptyComposer }} />
             <PendingSheet session={session} />
             {relaunchSheet}
+            {firstMessageSheet}
           </>
         )
       }
