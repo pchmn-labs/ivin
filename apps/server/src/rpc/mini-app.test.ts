@@ -1332,7 +1332,7 @@ test("a run gets its last port again after a restart and after ivin starts again
   expect(ports[3]).not.toBe(kept)
 })
 
-test("a project mini-app writes to a data folder outside its own, starts again without a trust question, and loses it with its folder", async () => {
+test("a project mini-app writes to a data folder outside its own, starts again without a trust question, and keeps it while its folder is gone", async () => {
   const { world, project, id } = projectWorld()
   const result = await withApps(
     (client) =>
@@ -1350,11 +1350,12 @@ test("a project mini-app writes to a data folder outside its own, starts again w
         const trust = appOf(yield* listIn(client, project), id).trust
         yield* client["miniApp.stop"]({ appId: id })
         rmSync(id, { recursive: true })
-        const removed = yield* eventually(
-          Effect.sync(() => !existsSync(dataDir)),
+        // A folder that comes back after a branch switch finds its data: removal waits a week.
+        const marked = yield* eventually(
+          Effect.sync(() => existsSync(join(dataDir, "..", "gone"))),
           (gone) => gone,
         )
-        return { dataDir, again, trust, removed }
+        return { dataDir, again, trust, marked, kept: existsSync(join(dataDir, "notes.json")) }
       }),
     world,
   )
@@ -1364,7 +1365,8 @@ test("a project mini-app writes to a data folder outside its own, starts again w
   expect(result.again.state._tag).toBe("starting")
   expect(result.trust).toBe("trusted")
   expect(world.launcher.spawns[1]!.env["IVIN_APP_DATA_DIR"]).toBe(result.dataDir)
-  expect(result.removed).toBe(true)
+  expect(result.marked).toBe(true)
+  expect(result.kept).toBe(true)
 })
 
 test("a workspace project's mini-apps sit next to its .code-workspace file, where its sessions make and edit them", async () => {
@@ -1393,6 +1395,7 @@ test("a workspace project's mini-apps sit next to its .code-workspace file, wher
           memberApps: yield* client["miniApp.appsFolder"]({ folder: join(api, "src") }),
           worktreeApps: yield* client["miniApp.appsFolder"]({ folder: worktree }),
           outside: yield* client["miniApp.appsFolder"]({ folder: realFolder("ivin-apps-other-") }),
+          beside: yield* client["miniApp.appsFolder"]({ folder: join(parent, "other") }),
           edit: yield* client["miniApp.startEdit"]({ appId: id, sessionId: inMember }),
         }
       }),
@@ -1404,5 +1407,6 @@ test("a workspace project's mini-apps sit next to its .code-workspace file, wher
   expect(result.memberApps).toBe(apps)
   expect(result.worktreeApps).toBe(join(worktree, ".ivin", "apps"))
   expect(result.outside).toBeNull()
+  expect(result.beside).toBeNull()
   expect(result.edit.folder).toBe(id)
 })

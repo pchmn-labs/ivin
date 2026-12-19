@@ -38,12 +38,16 @@ export interface Checkout {
   readonly project: string
   // The project's own folder, or a session's working folder of it.
   readonly root: string
+  // Holds `root` itself and nothing under it.
+  readonly exact?: boolean
 }
 
 // The deepest checkout holding `folder`.
 export const checkoutOf = (folder: string, checkouts: ReadonlyArray<Checkout>) =>
   checkouts
-    .filter(({ root }) => isInside(folder, root))
+    .filter(({ root, exact }) =>
+      exact === true ? trimmed(folder) === trimmed(root) : isInside(folder, root),
+    )
     .toSorted((a, b) => trimmed(b.root).length - trimmed(a.root).length)[0] ?? null
 
 // Where a run of the project mini-app `id` may sit: `<checkout>/.ivin/apps/<dir>` for a checkout of the project.

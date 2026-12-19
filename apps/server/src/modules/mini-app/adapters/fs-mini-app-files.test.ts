@@ -1,6 +1,14 @@
 import { Effect, Stream } from "effect"
 import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, expect, test, vi } from "vitest"
@@ -127,4 +135,33 @@ test("a change to a git-ignored file is not announced, and one to a listed file 
 
   expect(names.ignored).toEqual([])
   expect(names.listed).toEqual(["demo"])
+})
+
+test("a run's data stays while its folder comes back within a week, and goes once it has been gone a week", async () => {
+  const day = 24 * 3600 * 1000
+  const app = folder()
+  const back = folder()
+  const result = await withFiles((files) =>
+    Effect.gen(function* () {
+      const data = yield* files.dataFolder(app)
+      const backData = yield* files.dataFolder(back)
+      yield* files.keepPort(app, 41_000)
+      rmSync(app, { recursive: true })
+      rmSync(back, { recursive: true })
+      yield* files.removeDataOfGoneFolders(0)
+      mkdirSync(back)
+      yield* files.removeDataOfGoneFolders(6 * day)
+      const afterSixDays = existsSync(data)
+      rmSync(back, { recursive: true })
+      yield* files.removeDataOfGoneFolders(8 * day)
+      return {
+        afterSixDays,
+        afterAWeek: existsSync(data),
+        port: yield* files.lastPort(app),
+        backKept: existsSync(backData),
+      }
+    }),
+  )
+
+  expect(result).toEqual({ afterSixDays: true, afterAWeek: false, port: null, backKept: true })
 })

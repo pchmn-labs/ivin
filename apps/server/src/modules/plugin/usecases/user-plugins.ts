@@ -26,6 +26,8 @@ export class PluginNotMade extends Data.TaggedError("PluginNotMade")<{
 }> {}
 
 export interface UserPluginsService {
+  // `~/.ivin/plugins`.
+  readonly root: string
   readonly folders: Effect.Effect<ReadonlyArray<PluginFolder>>
   // The names of the plugin folders whose files changed, once per burst of changes; a folder that appears counts.
   readonly changes: Stream.Stream<string>

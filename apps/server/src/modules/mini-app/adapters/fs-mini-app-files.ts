@@ -139,13 +139,29 @@ const runEntry = (dataRoot: string, folder: string) =>
     `${basename(folder)}-${createHash("sha256").update(folder).digest("hex").slice(0, 16)}`,
   )
 
-const removeDataOfGoneFolders = async (dataRoot: string) => {
+// A folder that is back, after a branch switch or a volume mounted again, finds its data again.
+const GONE_FOR_MS = 7 * 24 * 3600 * 1000
+
+const isMissing = (path: string) =>
+  stat(path).then(
+    () => false,
+    (error: NodeJS.ErrnoException) => error.code === "ENOENT",
+  )
+
+const removeDataOfGoneFolders = async (dataRoot: string, now: number) => {
   const entries = await readdir(dataRoot, { withFileTypes: true }).catch(() => [])
   for (const entry of entries) {
     if (!entry.isDirectory()) continue
     const path = join(dataRoot, entry.name)
     const folder = (await readText(join(path, "folder")))?.trim() ?? ""
-    if (folder !== "" && !(await isFolder(folder))) await rm(path, { recursive: true, force: true })
+    if (folder === "") continue
+    if (!(await isMissing(folder))) {
+      await rm(join(path, "gone"), { force: true })
+      continue
+    }
+    const since = Number((await readText(join(path, "gone")))?.trim())
+    if (!Number.isFinite(since)) await writeFile(join(path, "gone"), String(now))
+    else if (now - since >= GONE_FOR_MS) await rm(path, { recursive: true, force: true })
   }
 }
 
@@ -200,6 +216,6 @@ export const layerFsMiniAppFiles = (ivinHome: string) => {
         await writeFile(join(entry, "folder"), folder)
         await writeFile(join(entry, "port"), String(port))
       }),
-    removeDataOfGoneFolders: Effect.promise(() => removeDataOfGoneFolders(dataRoot)),
+    removeDataOfGoneFolders: (now) => Effect.promise(() => removeDataOfGoneFolders(dataRoot, now)),
   } satisfies MiniAppFilesService)
 }

@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from "node:child_process"
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs"
 import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -122,4 +122,30 @@ test("creating a mini-app over an existing folder fails and keeps the folder", (
   expect(() => createMiniApp("demo", options, process.cwd(), { IVIN_HOME: ivinHome })).toThrow(
     "already exists",
   )
+})
+
+test("a mini-app goes where ivin keeps the project's mini-apps, except in a git worktree, which keeps its own", () => {
+  const repo = homeFolder()
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: repo, stdio: "ignore" })
+  git("init", "--quiet", "-b", "main")
+  git(
+    "-c",
+    "user.name=t",
+    "-c",
+    "user.email=t@t",
+    "commit",
+    "--quiet",
+    "--allow-empty",
+    "-m",
+    "first",
+  )
+  const worktree = join(homeFolder(), "feature")
+  git("worktree", "add", "--quiet", "-b", "feature", worktree)
+  const projectApps = join(homeFolder(), ".ivin", "apps")
+
+  const fromCheckout = createMiniApp("one", { user: false, bare: true }, repo, {}, projectApps)
+  const fromWorktree = createMiniApp("two", { user: false, bare: true }, worktree, {}, projectApps)
+
+  expect(fromCheckout).toBe(join(projectApps, "one"))
+  expect(realpathSync(fromWorktree)).toBe(join(realpathSync(worktree), ".ivin", "apps", "two"))
 })

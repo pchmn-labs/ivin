@@ -27,6 +27,22 @@ export const checkoutOf = (cwd: string) => {
   }
 }
 
+// A worktree ivin knows of no session in is still the agent's own checkout.
+const inLinkedWorktree = (cwd: string) => {
+  try {
+    const [gitDir, commonDir] = execFileSync(
+      "git",
+      ["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"],
+      { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+    )
+      .trim()
+      .split("\n")
+    return gitDir !== commonDir
+  } catch {
+    return false
+  }
+}
+
 export const ivinHomeOf = (env: NodeJS.ProcessEnv) => env["IVIN_HOME"] ?? join(homedir(), ".ivin")
 
 // Throws when the folder exists, so that a mini-app is never overwritten.
@@ -49,7 +65,9 @@ export const createMiniApp = (
 ) => {
   const root = options.user
     ? join(ivinHomeOf(env), "apps")
-    : (projectApps ?? join(checkoutOf(cwd), ".ivin", "apps"))
+    : projectApps !== null && !inLinkedWorktree(cwd)
+      ? projectApps
+      : join(checkoutOf(cwd), ".ivin", "apps")
   const folder = join(root, name)
   writeMiniApp(folder, name, options.bare)
   return folder

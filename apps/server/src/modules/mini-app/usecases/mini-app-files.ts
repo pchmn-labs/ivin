@@ -33,8 +33,8 @@ export interface MiniAppFilesService {
   readonly dataFolder: (folder: string) => Effect.Effect<string>
   readonly lastPort: (folder: string) => Effect.Effect<number | null>
   readonly keepPort: (folder: string, port: number) => Effect.Effect<void>
-  // Removes the data and port of each run whose folder is gone.
-  readonly removeDataOfGoneFolders: Effect.Effect<void>
+  // Removes the data and port of each run whose folder has been missing for a week at `now`.
+  readonly removeDataOfGoneFolders: (now: number) => Effect.Effect<void>
 }
 
 // Null when the server has no mini-apps folder: none is found or run.

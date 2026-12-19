@@ -116,6 +116,8 @@ test("an install fails on a lockfile that package.json outgrew, and does not rew
 
   expect(await install(cwd)).toBe(false)
   expect(readFileSync(join(cwd, "pnpm-lock.yaml"), "utf8")).toBe(LOCKFILE)
+})
+
 test("freePort gives the preferred port while it is free, and another one once it is taken", async () => {
   const result = await Effect.runPromise(
     Effect.gen(function* () {

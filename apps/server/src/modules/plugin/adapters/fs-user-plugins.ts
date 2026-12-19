@@ -140,6 +140,7 @@ export const layerFsUserPlugins = (
         return (await isKept(target, hash)) ? target : null
       }),
     bundlePath: (name) => join(cacheFolder, name),
+    root: pluginsFolder,
     dataFolder: (id) => join(dataRoot, id),
     removeData: (id) =>
       Effect.promise(() => rm(join(dataRoot, id), { recursive: true, force: true })),
