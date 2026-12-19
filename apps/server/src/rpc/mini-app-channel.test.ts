@@ -493,6 +493,8 @@ test("a session a mini-app creates with a first message shows in its project's t
       Effect.scoped(
         Effect.gen(function* () {
           yield* client["project.open"]({ path: project })
+          const open = yield* client["session.create"]({ projectPath: project })
+          yield* client["tab.open"]({ sessionId: open.id })
           const pushed: string[][] = []
           yield* client["tab.watchPushed"]().pipe(
             Stream.runForEach((tabs) =>
@@ -516,18 +518,17 @@ test("a session a mini-app creates with a first message shows in its project's t
             (s) => s.started && s.status === "idle",
           )
           const messages = yield* client["transcript.listUserMessages"]({ sessionId: session.id })
-          return { session, tabs, pushed, messages: messages.map(({ text }) => text) }
+          return { open, session, tabs, pushed, messages: messages.map(({ text }) => text) }
         }),
       ),
     { turns: [[running, idle]] },
   )
-  expect(result.tabs.tabs).toContainEqual({
-    kind: "session",
-    sessionId: result.session.id,
-    projectPath: result.session.projectPath,
-  })
-  expect(result.tabs.selectedSessionId).toBeNull()
-  expect(result.pushed).toContainEqual([result.session.id])
+  expect(result.tabs.tabs).toEqual([
+    { kind: "session", sessionId: result.open.id, projectPath: result.session.projectPath },
+    { kind: "session", sessionId: result.session.id, projectPath: result.session.projectPath },
+  ])
+  expect(result.tabs.selectedSessionId).toBe(result.open.id)
+  expect(result.pushed).toContainEqual([result.open.id, result.session.id])
   expect(result.messages).toEqual(["Summarise the logs"])
 })
 
@@ -588,14 +589,20 @@ test("a declared command with an input schema is an agent tool", async () => {
         yield* connected(env, async (app) => {
           app.onCommand("pods", (args) => ({ pods: [(args as { ns: string }).ns] }))
         })
-        const tools = yield* waitUntil(client["plugin.commands"](), (list) => list.length > 0)
+        const tools = yield* waitUntil(client["plugin.commands"]({}), (list) => list.length > 0)
         const { id } = yield* client["session.create"]({ projectPath: "/p" })
         const answer = yield* client["plugin.callTool"]({
           command: "app.demo.pods",
           args: { ns: "kube-system" },
           sessionId: id,
         })
-        return { tools, answer }
+        const forGone = yield* client["plugin.commands"]({ sessionId: "gone" })
+        const fromGone = yield* client["plugin.callTool"]({
+          command: "app.demo.pods",
+          args: { ns: "kube-system" },
+          sessionId: "gone",
+        }).pipe(Effect.flip)
+        return { tools, answer, forGone, fromGone }
       }),
     ),
   )
@@ -608,10 +615,14 @@ test("a declared command with an input schema is an agent tool", async () => {
     },
   ])
   expect(result.answer).toEqual({ pods: ["kube-system"] })
+  expect(result.forGone).toEqual([])
+  expect(result.fromGone).toMatchObject({ _tag: "CommandFailed", reason: "No session gone." })
 })
 
 test("a user mini-app opened from two projects runs once in each, and each run acts in its own project", async () => {
-  const world = newWorld({ permissions: { sessions: ["read"], composer: ["propose"] } })
+  const world = newWorld({
+    permissions: { sessions: ["read"], composer: ["propose"], annotations: ["write"] },
+  })
   const projects = [realFolder("ivin-ch-a-"), realFolder("ivin-ch-b-")]
   const result = await withChannel(
     world,
@@ -637,12 +648,25 @@ test("a user mini-app opened from two projects runs once in each, and each run a
               until(() => app.proposeToComposer("hello").catch(() => undefined)),
             )
             runs.push({
+              app,
               project: app.projectPath,
               sessions: listed.map((session) => session.id),
               proposed: proposed.sessionId,
             })
           }
-          return { ids, runs }
+          const [first, second] = runs
+          const note = yield* promise(() =>
+            first!.app.annotations.add(
+              { _tag: "project", projectPath: first!.project! },
+              { kind: "note", data: null },
+            ),
+          )
+          const removal = yield* refusal(() => second!.app.annotations.remove(note.id))
+          return {
+            ids,
+            runs: runs.map(({ project, sessions, proposed }) => ({ project, sessions, proposed })),
+            removal,
+          }
         }),
       ),
     { start: false },
@@ -658,4 +682,5 @@ test("a user mini-app opened from two projects runs once in each, and each run a
       }))
       .toSorted(byProject),
   )
+  expect(result.removal?.message).toBe("The annotation is on another project.")
 })

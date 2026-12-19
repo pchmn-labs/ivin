@@ -23,7 +23,7 @@ ivin sets `PORT`, the port the run had last time when it is free, and opens `htt
 
 Each run gets `IVIN_APP_SOCKET` and `IVIN_APP_TOKEN`, and `@ivin/app` (copied in `lib/ivin-app/`, linked from `package.json`) connects to them. `server/app.ts` shows it: `notify`, `proposeToComposer` (the page's button, which never sends), `onCommand`, `onThemeChanged`; `lib/ivin-app/index.ts` declares the rest. Outside ivin, `insideIvin` is false and every call rejects with code `-32010`; nothing else changes.
 
-- Each call needs its permission in `app.json`, listed by group as `{ "sessions": ["read", "send"] }`; `lib/ivin-app/index.ts` names each call's. A refused call rejects with `IvinError` code `-32003`. `theme.changed` needs none.
+- Each call needs its permission in `app.json`, listed by group as `{ "sessions": ["read", "send"] }`; `lib/ivin-app/index.ts` names each call's. A call whose permission `app.json` lacks rejects with `IvinError` code `-32003`. `theme.changed` needs none.
 - A command `{ id, title }` in `commands` is the ivin command `app.<folder>.<id>` while the mini-app runs: the palette lists it, `ivin run app.<folder>.<id> [--args '<json>']` runs it, and `onCommand(id, handler)` answers it within 10 s. Try `greet`.
 - `/api/theme` streams ivin's theme (the `--iv-*` tokens, `surface`, `colorScheme`) to the page, which applies it.
 - `server/app.ts` keeps its connection on `globalThis`, because edit mode reloads that file on each request, and registers its command handlers at each load so an edit replaces them.

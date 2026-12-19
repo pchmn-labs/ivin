@@ -176,7 +176,8 @@ export const appStop: Command = {
       if (name instanceof UsageError) return yield* name
       const { client } = yield* Server
       const { ref } = yield* resolveApp(name, process.cwd())
-      yield* client["miniApp.stop"](ref).pipe(
+      // Without the project: a stop ends the runs of every project.
+      yield* client["miniApp.stop"]({ appId: ref.appId, folder: ref.folder }).pipe(
         Effect.catchTag("MiniAppNotFound", () => Effect.fail(appNotFound(name))),
       )
       return { ok: true, text: `Stopped ${name}.`, json: { name } }

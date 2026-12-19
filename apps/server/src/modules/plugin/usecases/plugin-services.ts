@@ -18,8 +18,12 @@ export class PluginServices extends Context.Service<
       kind: string,
       data: Schema.Json,
     ) => Effect.Effect<unknown, PluginCallFailed>
-    // Refuses an annotation of another namespace.
-    readonly removeAnnotation: (ns: string, id: string) => Effect.Effect<void, PluginCallFailed>
+    // Refuses an annotation of another namespace, or whose target `allowed` refuses.
+    readonly removeAnnotation: (
+      ns: string,
+      id: string,
+      allowed?: (target: AnnotationTarget) => Effect.Effect<boolean>,
+    ) => Effect.Effect<void, PluginCallFailed>
     readonly listAnnotations: (
       ns: string,
       target: AnnotationTarget,

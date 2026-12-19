@@ -100,6 +100,10 @@ test.each([
     'permissions.sessions: "list" is not a call (read, send, create).',
   ],
   [
+    { name: "A", start: "x", permissions: { sessions: [{ toString: null }] } },
+    'permissions.sessions: {"toString":null} is not a call (read, send, create).',
+  ],
+  [
     { name: "A", start: "x", commands: [{ id: "a", title: "A", input: [] }] },
     'commands: "a"\'s input must be a JSON schema object.',
   ],

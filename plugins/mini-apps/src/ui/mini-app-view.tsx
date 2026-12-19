@@ -48,7 +48,12 @@ export function MiniAppView({ params }: OutsideSessionViewProps) {
     )
   const state = run?.state
   if (state?._tag === "running")
-    return <WebPage url={`http://127.0.0.1:${state.port}/`} pageKey={pageKeyOf(appId, runFolder)} />
+    return (
+      <WebPage
+        url={`http://127.0.0.1:${state.port}/`}
+        pageKey={pageKeyOf(appId, runFolder, project)}
+      />
+    )
   if (state?._tag === "failed")
     return (
       <PageBody>

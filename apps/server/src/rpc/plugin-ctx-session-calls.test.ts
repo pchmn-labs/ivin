@@ -31,7 +31,7 @@ const writeCaller = (sessions?: string[]) => {
 }
 
 const registered = (client: Client) =>
-  until(client["plugin.commands"](), (commands) =>
+  until(client["plugin.commands"]({}), (commands) =>
     commands.some(({ command }) => command === "caller.create"),
   )
 

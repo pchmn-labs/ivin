@@ -36,7 +36,9 @@ const serve = (env: NodeJS.ProcessEnv) =>
 
     const listTools = async () => {
       if (sessionId === null) return new Map() as ReturnType<typeof toolsOf>
-      const exit = await ask(Effect.flatMap(Server, ({ client }) => client["plugin.commands"]()))
+      const exit = await ask(
+        Effect.flatMap(Server, ({ client }) => client["plugin.commands"]({ sessionId })),
+      )
       return Exit.isSuccess(exit) ? toolsOf(exit.value) : (new Map() as ReturnType<typeof toolsOf>)
     }
 

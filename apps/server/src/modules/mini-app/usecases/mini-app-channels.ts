@@ -121,8 +121,7 @@ const BRIDGE_KINDS: Readonly<Record<string, ReadonlyArray<WatchedKind>>> = {
   "session.statusChanged": ["sessionChanged"],
   "session.archived": ["sessionArchived"],
   "session.restored": ["sessionRestored"],
-  // A session created after the subscription is in scope too, so its creation is followed.
-  "session.deleted": ["sessionCreated", "sessionDeleted"],
+  "session.deleted": ["sessionDeleted"],
   "tab.opened": ["tabOpened"],
   "tab.closed": ["tabClosed"],
   "transcript.event": ["transcript"],
@@ -145,8 +144,9 @@ export class MiniAppChannels extends Context.Service<
       // The project the user or agent acts in, when known.
       projectPath?: string,
     ) => Effect.Effect<Json, CommandNotFound | CommandFailed>
-    // The declared commands with an `input` schema, as agent tools.
-    readonly tools: Effect.Effect<ReadonlyArray<PluginCommand>>
+    // The declared commands with an `input` schema, as agent tools; with `sessionId`, those its
+    // project can call, each with the declaration `callTool` would reach.
+    readonly tools: (sessionId?: string) => Effect.Effect<ReadonlyArray<PluginCommand>>
     // No time limit, as for a plugin's agent tool.
     readonly callTool: (
       command: string,
@@ -191,10 +191,13 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
       )
     }
 
+    // A run whose project closed keeps running but reaches no project until it opens again.
     const projectsOf = (owner: ChannelOwner) =>
-      owner.project !== null
-        ? Effect.succeed([owner.project])
-        : Effect.map(projects.listOpen, ({ projects: open }) => open.map(({ path }) => path))
+      Effect.map(projects.listOpen, ({ projects: open }) =>
+        open
+          .map(({ path }) => path)
+          .filter((path) => owner.project === null || path === owner.project),
+      )
 
     const sessionsOf = (owner: ChannelOwner) =>
       Effect.gen(function* () {
@@ -238,6 +241,11 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
         if (target === null) {
           return yield* refuse(ErrorCode.invalidParams, "target is not an annotation target.")
         }
+        return yield* checkTarget(owner, target)
+      })
+
+    const checkTarget = (owner: ChannelOwner, target: AnnotationTarget) =>
+      Effect.gen(function* () {
         if (target._tag === "session") yield* sessionInScope(owner, target.sessionId)
         else if (!(yield* inScope(owner, target.projectPath))) {
           return yield* refuse(
@@ -349,7 +357,7 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
             if (typeof projectPath !== "string" || !(yield* inScope(owner, projectPath))) {
               return yield* refuse(
                 ErrorCode.invalidParams,
-                owner.project === null && projectPath === undefined
+                projectPath === null
                   ? "projectPath is needed: the mini-app acts in every open project."
                   : `The project ${JSON.stringify(projectPath)} is not the mini-app's.`,
               )
@@ -407,8 +415,14 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
           }
           case "annotations.remove": {
             const id = yield* textParam(params, "id")
+            // Two projects' runs of one user mini-app share its namespace.
+            const allowed = (target: AnnotationTarget) =>
+              checkTarget(owner, target).pipe(
+                Effect.as(true),
+                Effect.catch(() => Effect.succeed(false)),
+              )
             yield* (yield* servicesReady)
-              .removeAnnotation(annotationNs(owner.dir), id)
+              .removeAnnotation(annotationNs(owner.dir), id, allowed)
               .pipe(Effect.mapError(failed))
             return null
           }
@@ -465,12 +479,15 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
       owner: ChannelOwner,
       name: string,
       event: PluginEvent,
-      known: Set<string>,
     ): Effect.Effect<unknown> =>
       Effect.gen(function* () {
+        // The bridge sends every listened kind to each listener.
+        if (!BRIDGE_KINDS[name]?.includes(event.kind)) return null
         switch (event.kind) {
           case "sessionDeleted":
-            return known.delete(event.sessionId) ? { sessionId: event.sessionId } : null
+            return (yield* inScope(owner, event.projectPath))
+              ? { sessionId: event.sessionId }
+              : null
           case "tabOpened":
           case "tabClosed":
             return (yield* inScope(owner, event.tab.projectPath)) ? { tab: event.tab } : null
@@ -479,7 +496,6 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
         }
         const { session } = event
         if (!(yield* inScope(owner, session.projectPath))) return null
-        known.add(session.id)
         switch (event.kind) {
           case "sessionCreated":
             return name === "session.created" ? { session: yield* view(session) } : null
@@ -507,12 +523,6 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
       Effect.gen(function* () {
         const connection = state.connection
         if (connection === null || state.watchers.has(name)) return
-        const known = new Set<string>()
-        if (name === "session.deleted") {
-          for (const project of yield* projectsOf(state.owner)) {
-            for (const session of yield* sessions.listByProject(project)) known.add(session.id)
-          }
-        }
         // Subscribed before the call answers, so an event right after the answer is not missed.
         const scope = yield* Scope.make()
         const subscription = yield* bridge
@@ -524,7 +534,7 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
         }
         const fiber = yield* Stream.fromSubscription(subscription).pipe(
           Stream.runForEach((event) =>
-            eventParams(state.owner, name, event, known).pipe(
+            eventParams(state.owner, name, event).pipe(
               Effect.map((params) => {
                 if (params !== null) connection.write(notificationLine(name, params))
               }),
@@ -536,6 +546,10 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
           Effect.ensuring(Scope.close(scope, Exit.void)),
           Effect.forkDetach,
         )
+        // The connection may have dropped while the feed forked: its watchers are cleared already.
+        if (state.connection !== connection || state.watchers.has(name)) {
+          return yield* Fiber.interrupt(fiber)
+        }
         state.watchers.set(name, fiber)
       })
 
@@ -682,7 +696,7 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
     // Two projects' mini-apps may share a folder name: `projectPath` keeps that project's and the
     // user's. Then the project's before the user's, a run in the project before a `background` one,
     // the own folder's copy, the one connected last.
-    const channelFor = (command: string, projectPath: string | undefined) =>
+    const channelFor = (command: string, projectPath: string | undefined, tool = false) =>
       [...channels]
         .filter(
           (state) =>
@@ -690,7 +704,10 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
             (projectPath === undefined ||
               state.owner.project === null ||
               state.owner.project === projectPath) &&
-            state.manifest.commands.some(({ id }) => appCommandId(state.owner.dir, id) === command),
+            state.manifest.commands.some(
+              ({ id, input }) =>
+                appCommandId(state.owner.dir, id) === command && (!tool || input !== undefined),
+            ),
         )
         .toSorted(
           (a, b) =>
@@ -711,7 +728,7 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
       limited: boolean,
     ): Effect.Effect<Json, CommandNotFound | CommandFailed> =>
       Effect.gen(function* () {
-        const state = channelFor(command, projectPath)
+        const state = channelFor(command, projectPath, !limited)
         const connection = state?.connection ?? null
         if (state === undefined || connection === null) {
           return yield* new CommandNotFound({ command })
@@ -809,29 +826,37 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
         }),
       ),
       runCommand,
-      tools: Effect.sync(() => {
-        const byId = new Map<string, PluginCommand>()
-        for (const state of channels) {
-          if (state.connection === null) continue
-          for (const command of state.manifest.commands) {
-            const id = appCommandId(state.owner.dir, command.id)
-            if (command.input === undefined || byId.has(id)) continue
-            byId.set(id, {
+      tools: (sessionId) =>
+        Effect.gen(function* () {
+          const session = sessionId === undefined ? null : yield* sessions.findById(sessionId)
+          if (sessionId !== undefined && session === null) return []
+          const projectPath = session?.projectPath
+          const ids = new Set<string>()
+          for (const state of channels) {
+            for (const command of state.manifest.commands) {
+              if (command.input !== undefined) ids.add(appCommandId(state.owner.dir, command.id))
+            }
+          }
+          const tools: PluginCommand[] = []
+          for (const id of ids) {
+            const state = channelFor(id, projectPath, true)
+            const declared = state === undefined ? undefined : declaredIn(state, id)
+            if (state === undefined || declared?.input === undefined) continue
+            tools.push({
               command: id,
               plugin: annotationNs(state.owner.dir),
-              description: command.description ?? command.title,
-              input: command.input,
+              description: declared.description ?? declared.title,
+              input: declared.input,
             })
           }
-        }
-        return [...byId.values()].toSorted((a, b) => a.command.localeCompare(b.command))
-      }),
+          return tools.toSorted((a, b) => a.command.localeCompare(b.command))
+        }),
       callTool: (command, args, sessionId) =>
         Effect.gen(function* () {
           const session = sessionId === null ? null : yield* sessions.findById(sessionId)
-          const state = channelFor(command, session?.projectPath)
-          if (state === undefined || declaredIn(state, command)?.input === undefined) {
-            return yield* new CommandNotFound({ command })
+          // Without its session, the call has no project to keep it in.
+          if (sessionId !== null && session === null) {
+            return yield* new CommandFailed({ command, reason: `No session ${sessionId}.` })
           }
           return yield* sendCommand(command, args, session?.projectPath, false)
         }),

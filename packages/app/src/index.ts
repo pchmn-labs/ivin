@@ -49,6 +49,25 @@ export interface IvinPendingMessage {
   readonly images: ReadonlyArray<{ readonly id: string; readonly number: number }>
 }
 
+export interface IvinRelaunchFailure {
+  readonly previous: {
+    readonly model: string
+    readonly effort: string
+    readonly permissionMode: string
+  }
+  readonly message: string
+  readonly error: string | null
+}
+
+export interface IvinBackgroundTask {
+  readonly taskId: string
+  readonly kind: "agent" | "command"
+  readonly description: string
+  readonly itemId: string
+  readonly toolCallId: string
+  readonly at: number
+}
+
 export interface IvinSession {
   readonly id: string
   // A workspace project's is the path of its `.code-workspace` file, not a folder.
@@ -61,17 +80,23 @@ export interface IvinSession {
   readonly workingFolderDeleted: boolean
   readonly title: string
   readonly harness: "claude" | "codex" | "acp" | "opencode" | "scripted"
+  readonly providerSessionId: string | null
   readonly model: string
   readonly effort: string
   readonly permissionMode: string
+  readonly relaunchFailure: IvinRelaunchFailure | null
   readonly pendingMessages: ReadonlyArray<IvinPendingMessage>
+  readonly unreadMessages: ReadonlyArray<IvinPendingMessage>
+  readonly promptSuggestion: string | null
   readonly status: IvinSessionStatus
   readonly waitingFor: "approval" | "question" | null
+  readonly backgroundTasks: ReadonlyArray<IvinBackgroundTask>
   readonly statusChangedAt: UtcDateTime
   readonly unseen: boolean
   readonly createdAt: UtcDateTime
   readonly lastActivityAt: UtcDateTime
   readonly archivedAt: UtcDateTime | null
+  readonly lastImageNumber: number
   // Whether the session has a tab open in ivin's window.
   readonly tabOpen: boolean
 }
@@ -213,14 +238,15 @@ export interface IvinApp {
   readonly approvals: {
     readonly request: (sessionId: string, request: IvinApprovalRequest) => Promise<string | null>
   }
-  // `commands.run`: any ivin, plugin or mini-app command, which runs with its owner's permissions.
+  // `commands.run`: a plugin's or a mini-app's command, which runs with its owner's permissions;
+  // the window's own commands are not reachable.
   // `R` is what the caller expects, not checked.
   readonly commands: {
     readonly run: <R = Json>(id: string, args?: Json) => Promise<R>
   }
   // Runs when ivin runs the command `id` declared in app.json; its result goes back to the caller.
-  // A command declared with an `input` schema is also a tool of every session's agent, called only
-  // while the mini-app runs.
+  // A command declared with an `input` schema is also a tool of the agents of the run's project's
+  // sessions, called only while the mini-app runs.
   readonly onCommand: (id: string, handler: IvinCommandHandler) => Unsubscribe
   // Called with the current theme as soon as ivin sends it, then on each change; needs no permission.
   readonly onThemeChanged: (listener: (theme: IvinTheme) => void) => Unsubscribe

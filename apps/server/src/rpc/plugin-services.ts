@@ -46,12 +46,21 @@ export const layerPluginServices = Layer.effect(PluginServices)(
     return {
       addAnnotation: (ns, target, kind, data) =>
         failing(addAnnotation(target, ns, kind, data)).pipe(Effect.map(apiValues)),
-      removeAnnotation: (ns, id) =>
+      removeAnnotation: (ns, id, allowed) =>
         Effect.gen(function* () {
           const annotation = yield* store.find(id)
           if (annotation !== null && annotation.ns !== ns) {
             return yield* new PluginCallFailed({
               reason: "The annotation belongs to another plugin.",
+            })
+          }
+          if (
+            annotation !== null &&
+            allowed !== undefined &&
+            !(yield* allowed(annotation.target))
+          ) {
+            return yield* new PluginCallFailed({
+              reason: "The annotation is on another project.",
             })
           }
           yield* failing(removeAnnotation(id))

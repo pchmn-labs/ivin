@@ -11,7 +11,7 @@ export class TabPushes extends Context.Service<
 
 export const layerTabPushes = Layer.effect(TabPushes)(
   Effect.gen(function* () {
-    const pubsub = yield* PubSub.sliding<string>(64)
+    const pubsub = yield* PubSub.unbounded<string>()
     return {
       publish: (projectPath) => PubSub.publish(pubsub, projectPath).pipe(Effect.asVoid),
       changes: Stream.fromPubSub(pubsub),

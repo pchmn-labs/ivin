@@ -8,7 +8,7 @@ export function AppDot({ params }: { params: ViewParams }) {
   const { appId, project } = appParamsOf(params)
   const app = useMiniApps(project === "" ? null : project)?.apps.find((one) => one.id === appId)
   if (app === undefined) return <StatusDot tone="muted" label="Unknown" />
-  const run = shownRun(app)
+  const run = shownRun(app, project)
   return (
     <StatusDot tone={dotTone(app, run)} ring={run?.sessionId != null} label={dotLabel(app, run)} />
   )

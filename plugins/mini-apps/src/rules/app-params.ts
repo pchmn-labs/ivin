@@ -20,5 +20,6 @@ export const appViewParams = (appId: string, project: string, folder?: string): 
 })
 
 // The key of the app's `WebPage`; the page view and its `useLive` must agree on it.
-export const pageKeyOf = (appId: string, folder: string | undefined): string =>
-  `mini-app:${appId}\n${folder ?? ""}`
+// A user mini-app runs once per project, so two projects' tabs need pages of their own.
+export const pageKeyOf = (appId: string, folder: string | undefined, project: string): string =>
+  `mini-app:${appId}\n${folder ?? ""}\n${project}`

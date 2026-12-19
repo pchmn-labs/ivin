@@ -25,7 +25,7 @@ export type SessionLifeEvent =
       readonly kind: "sessionCreated" | "sessionArchived" | "sessionRestored"
       readonly session: Session
     }
-  | { readonly kind: "sessionDeleted"; readonly sessionId: string }
+  | { readonly kind: "sessionDeleted"; readonly sessionId: string; readonly projectPath: string }
 
 export type WatchedKind = PluginEvent["kind"]
 

@@ -3,9 +3,11 @@ import type { MiniApp, MiniAppRun } from "@ivin/plugin-api/ui"
 // The server's limit of restarts after exits.
 export const RESTART_LIMIT = 3
 
-// The edit-mode run when there is one, else the first.
-export const shownRun = (app: MiniApp): MiniAppRun | undefined =>
-  app.runs.find((run) => run.sessionId !== null) ?? app.runs[0]
+// The edit-mode run when there is one, else the one acting in `project`, else the first.
+export const shownRun = (app: MiniApp, project?: string | null): MiniAppRun | undefined =>
+  app.runs.find((run) => run.sessionId !== null) ??
+  app.runs.find((run) => run.projectPath !== null && run.projectPath === project) ??
+  app.runs[0]
 
 // The folder of the edit-mode run, when there is one.
 export const editRunFolder = (app: MiniApp): string | undefined =>

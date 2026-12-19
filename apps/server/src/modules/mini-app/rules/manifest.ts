@@ -47,8 +47,8 @@ const readPermissions = (value: unknown): MiniAppPermission[] | string => {
     }
     if (!Array.isArray(calls)) return `permissions.${group} must be an array of strings.`
     for (const call of calls) {
-      const name = `${group}.${String(call)}`
-      if (typeof call !== "string" || !isPermission(name)) {
+      const name = typeof call === "string" ? `${group}.${call}` : null
+      if (name === null || !isPermission(name)) {
         const known = MiniAppPermission.literals
           .filter((literal) => literal.startsWith(`${group}.`))
           .map((literal) => literal.slice(group.length + 1))

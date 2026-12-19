@@ -236,7 +236,11 @@ export const PluginRpcs = RpcGroup.make(
     error: Schema.Union([PluginNotFound, PluginNotLocked]),
   }),
   // The server halves' commands, sorted by id: what `ivin run` and `ctx.commands.run` can call.
-  Rpc.make("plugin.commands", { success: Schema.Array(PluginCommand) }),
+  // With `sessionId`, a mini-app's tools only when that session's project can call them.
+  Rpc.make("plugin.commands", {
+    payload: { sessionId: Schema.optional(Schema.String) },
+    success: Schema.Array(PluginCommand),
+  }),
   // `ivin run`: any plugin's command, with its result.
   Rpc.make("plugin.run", {
     // The session the command runs for, which an agent tool needs.

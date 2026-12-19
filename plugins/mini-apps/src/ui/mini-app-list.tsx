@@ -62,7 +62,7 @@ export function MiniAppList() {
         {groupApps(apps).map((group) => (
           <CardGrid key={group.label} label={group.label}>
             {group.apps.map((app) => {
-              const run = shownRun(app)
+              const run = shownRun(app, selectedPath)
               const failed = run?.state._tag === "failed"
               return (
                 <Card
@@ -117,13 +117,14 @@ export function MiniAppList() {
       {shown !== undefined && (
         <OutputPanel
           app={shown}
-          run={shownRun(shown)}
-          project={selectedPath ?? undefined}
-          onRestart={() =>
-            void restart(shown.id, shownRun(shown)?.folder, selectedPath ?? undefined).then((f) =>
+          run={shownRun(shown, selectedPath)}
+          project={shownRun(shown, selectedPath)?.projectPath ?? undefined}
+          onRestart={() => {
+            const run = shownRun(shown, selectedPath)
+            void restart(shown.id, run?.folder, run?.projectPath ?? undefined).then((f) =>
               setFailure(f ?? null),
             )
-          }
+          }}
           onClose={() => setOutputOf(null)}
         />
       )}

@@ -331,10 +331,10 @@ export const handlers = Rpcs.toLayer(
       "plugin.markChangesSeen": ({ project }) => markProjectChangesSeen(project),
       "plugin.lock": ({ id }) => lockPlugin(id),
       // A mini-app's commands that declare an `input` are agent tools too.
-      "plugin.commands": () =>
+      "plugin.commands": ({ sessionId }) =>
         Effect.all([
           Effect.flatMap(PluginBridge, (bridge) => bridge.listCommands),
-          Effect.flatMap(MiniAppChannels, (channels) => channels.tools),
+          Effect.flatMap(MiniAppChannels, (channels) => channels.tools(sessionId)),
         ]).pipe(Effect.map(([plugins, apps]) => [...plugins, ...apps])),
       // A mini-app's command when no plugin registered one with that id.
       "plugin.run": ({ command, args, sessionId }) =>
