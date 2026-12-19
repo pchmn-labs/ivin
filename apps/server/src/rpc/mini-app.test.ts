@@ -46,6 +46,8 @@ const newLauncher = () => {
     installOk: true,
     installHangs: false,
     installKilled: false,
+    installGate: null as Deferred.Deferred<void> | null,
+    installOutcomes: [] as boolean[],
     spawnError: null as string | null,
     killGate: null as Deferred.Deferred<void> | null,
     killDelayMs: 0,
@@ -78,8 +80,14 @@ const newLauncher = () => {
       Effect.sync(() => {
         installs.push(folder)
         onOutput("installed\n")
+        const outcome = state.installOutcomes.shift() ?? state.installOk
+        const gate = state.installGate
         return {
-          done: state.installHangs ? Effect.never : Effect.succeed(state.installOk),
+          done: state.installHangs
+            ? Effect.never
+            : gate === null
+              ? Effect.succeed(outcome)
+              : Effect.as(Deferred.await(gate), outcome),
           kill: Effect.sync(() => void (state.installKilled = true)),
         }
       }),
@@ -715,6 +723,86 @@ test("a mini-app with a package.json and no lockfile fails its start without an 
   expect(world.launcher.installs).toEqual([])
   expect(state).toMatchObject({ _tag: "failed", reason: expect.stringContaining("pnpm-lock.yaml") })
   expect(world.launcher.spawns).toHaveLength(0)
+})
+
+// Starts `id` for two open projects while the first install waits, and returns the installs seen before it ends.
+const startForTwoProjects = (
+  client: Client,
+  world: World,
+  id: string,
+  projects: ReadonlyArray<string>,
+  outcomes: boolean[],
+) =>
+  Effect.gen(function* () {
+    const gate = yield* Deferred.make<void>()
+    world.launcher.state.installGate = gate
+    world.launcher.state.installOutcomes = outcomes
+    for (const project of projects) {
+      yield* openProject(client, project)
+      yield* client["miniApp.start"]({ appId: id, projectPath: project })
+    }
+    yield* eventually(
+      Effect.sync(() => world.launcher.installs.length),
+      (count) => count >= 1,
+    )
+    yield* realSleep(50)
+    const installsWhileWaiting = world.launcher.installs.length
+    yield* Deferred.succeed(gate, undefined)
+    return installsWhileWaiting
+  })
+
+test("two runs of one folder for two projects install it once, then both start", async () => {
+  const world = newWorld()
+  const id = lockApp(world, "lock")
+  const projects = [newProject(), newProject()]
+  const installsWhileWaiting = await withApps(
+    (client) =>
+      Effect.gen(function* () {
+        const installs = yield* startForTwoProjects(client, world, id, projects, [true])
+        yield* spawned(world, 2)
+        return installs
+      }),
+    world,
+  )
+
+  expect(installsWhileWaiting).toBe(1)
+  expect(world.launcher.installs).toEqual([id])
+  expect(world.launcher.spawns.map((spawn) => spawn.env["IVIN_APP_PROJECT"])).toEqual(
+    expect.arrayContaining(projects),
+  )
+})
+
+test("when the folder's install fails, the run that waited for it installs again", async () => {
+  const world = newWorld()
+  const id = lockApp(world, "lock")
+  const projects = [newProject(), newProject()]
+  const result = await withApps(
+    (client) =>
+      Effect.gen(function* () {
+        const installsWhileWaiting = yield* startForTwoProjects(client, world, id, projects, [
+          false,
+          true,
+        ])
+        yield* spawned(world, 1)
+        const stateIn = (project: string) =>
+          runsOf(client, project, id).pipe(
+            Effect.map((runs) => runs.find((run) => run.projectPath === project)?.state._tag),
+          )
+        const states = yield* eventually(Effect.forEach(projects, stateIn), (tags) =>
+          tags.includes("failed"),
+        )
+        return {
+          installsWhileWaiting,
+          states: states.toSorted((a, b) => (a ?? "").localeCompare(b ?? "")),
+        }
+      }),
+    world,
+  )
+
+  expect(result.installsWhileWaiting).toBe(1)
+  expect(world.launcher.installs).toEqual([id, id])
+  expect(world.launcher.spawns).toHaveLength(1)
+  expect(result.states).toEqual(["failed", "starting"])
 })
 
 const collectAttach = (client: Client, id: string) =>

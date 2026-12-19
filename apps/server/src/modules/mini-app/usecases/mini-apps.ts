@@ -149,6 +149,8 @@ const keyOf = (appId: string, folder: string, actsIn: string | null) =>
 
 const runKey = (run: Run) => keyOf(run.appId, run.folder, run.actsIn)
 
+const installKey = (folder: string) => `install\0${folder}`
+
 const snapshotRun = (run: Run): MiniAppRun => ({
   folder: run.folder,
   projectPath: run.actsIn,
@@ -183,6 +185,7 @@ export const layerMiniApps = Layer.effect(MiniApps)(
     const runs = new Map<string, Run>()
     const updates = yield* PubSub.sliding<void>(16)
     const lock = Semaphore.makeUnsafe(1)
+    const installLocks = new Map<string, Semaphore.Semaphore>()
     const outputs = new Map<string, Set<Queue.Queue<MiniAppOutput, Cause.Done>>>()
     const userStopped = new Set<string>()
     const attached = new Map<string, number>()
@@ -432,9 +435,8 @@ export const layerMiniApps = Layer.effect(MiniApps)(
       })
 
     // The kill waits for its grace in the background, so a stop never holds the lock for it.
-    const killInBackground = (run: Run, process: { readonly kill: Effect.Effect<void> }) =>
+    const killInBackground = (key: string, process: { readonly kill: Effect.Effect<void> }) =>
       Effect.gen(function* () {
-        const key = runKey(run)
         const done = yield* Deferred.make<void>()
         const kills = pendingKills.get(key) ?? new Set()
         kills.add(done)
@@ -452,15 +454,24 @@ export const layerMiniApps = Layer.effect(MiniApps)(
       })
 
     // A new process of a key never overlaps the previous one: it waits for the kills, off the lock.
-    const previousKilled = (run: Run) =>
+    const previousKilled = (key: string) =>
       Effect.suspend(() =>
-        Effect.forEach([...(pendingKills.get(runKey(run)) ?? [])], Deferred.await, {
+        Effect.forEach([...(pendingKills.get(key) ?? [])], Deferred.await, {
           discard: true,
         }),
       )
 
     const projectOfRun = (run: Run) => run.project ?? run.actsIn
 
+    const installLockOf = (folder: string) => {
+      const found = installLocks.get(folder)
+      if (found !== undefined) return found
+      const made = Semaphore.makeUnsafe(1)
+      installLocks.set(folder, made)
+      return made
+    }
+
+    // Runs of one folder for several projects share its node_modules: one install at a time.
     const ensureInstalled = (run: Run) =>
       Effect.gen(function* () {
         const state = yield* files!.installState(run.folder)
@@ -473,11 +484,13 @@ export const layerMiniApps = Layer.effect(MiniApps)(
         if (state.installed === state.lock) return true
         yield* setState(run, { _tag: "installing" })
         note(run, "pnpm install")
-        yield* previousKilled(run)
+        yield* previousKilled(runKey(run))
+        // A stopped install of this folder may still be dying when its lock frees.
+        yield* previousKilled(installKey(run.folder))
         const ok = yield* Effect.gen(function* () {
           const install = yield* Effect.acquireRelease(
             launcher!.install(run.folder, (text) => append(run, text)),
-            (started) => killInBackground(run, started),
+            (started) => killInBackground(installKey(run.folder), started),
           )
           return yield* install.done
         }).pipe(Effect.scoped)
@@ -487,7 +500,7 @@ export const layerMiniApps = Layer.effect(MiniApps)(
         }
         yield* files!.markInstalled(run.folder, state.lock)
         return true
-      })
+      }).pipe(installLockOf(run.folder).withPermits(1))
 
     // The port of the run's last start, so its page keeps its origin and with it its `localStorage`.
     const keptPort = (run: Run) =>
@@ -504,7 +517,7 @@ export const layerMiniApps = Layer.effect(MiniApps)(
     const attempt = (run: Run, command: string) =>
       Effect.gen(function* () {
         const exits = yield* Queue.unbounded<number | null>()
-        yield* previousKilled(run)
+        yield* previousKilled(runKey(run))
         const port = yield* keptPort(run)
         const spawned = yield* Effect.acquireRelease(
           launcher!
@@ -524,7 +537,7 @@ export const layerMiniApps = Layer.effect(MiniApps)(
             )
             .pipe(Effect.result),
           (result) =>
-            result._tag === "Success" ? killInBackground(run, result.success) : Effect.void,
+            result._tag === "Success" ? killInBackground(runKey(run), result.success) : Effect.void,
         )
         if (spawned._tag === "Failure") {
           return { _tag: "failed", reason: spawned.failure.message } satisfies Attempt
