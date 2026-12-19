@@ -5,6 +5,7 @@ import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 import { templateFiles } from "./app-template.ts"
 import { CommandFailed, type Command, type Input, UsageError } from "./command.ts"
+import { Server, socketPathOf, withServer } from "./connection.ts"
 
 const slug = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
@@ -38,16 +39,31 @@ const writeMiniApp = (folder: string, name: string, bare: boolean) => {
   }
 }
 
+// `projectApps` is where ivin keeps the project's mini-apps for `cwd`, null when ivin does not know.
 export const createMiniApp = (
   name: string,
   options: { readonly user: boolean; readonly bare: boolean },
   cwd: string,
   env: NodeJS.ProcessEnv,
+  projectApps: string | null = null,
 ) => {
-  const root = options.user ? ivinHomeOf(env) : join(checkoutOf(cwd), ".ivin")
-  const folder = join(root, "apps", name)
+  const root = options.user
+    ? join(ivinHomeOf(env), "apps")
+    : (projectApps ?? join(checkoutOf(cwd), ".ivin", "apps"))
+  const folder = join(root, name)
   writeMiniApp(folder, name, options.bare)
   return folder
+}
+
+// Asks the running ivin, which knows a workspace project's folder; without it, the git checkout is used.
+const projectAppsOf = (cwd: string, env: NodeJS.ProcessEnv) => {
+  const socketPath = socketPathOf(env)
+  if (socketPath === null) return Effect.succeed(null)
+  return withServer(
+    socketPath,
+    Effect.flatMap(Server, ({ client }) => client["miniApp.appsFolder"]({ folder: cwd })),
+    5,
+  ).pipe(Effect.orElseSucceed(() => null))
 }
 
 const nameOf = (input: Input) => {
@@ -62,7 +78,7 @@ export const appCreate: Command = {
   summary: "Create a mini-app from the template",
   usage: "ivin app create <name> [--user] [--bare]",
   description:
-    "Writes a mini-app into .ivin/apps/<name>/ of the current project (its git checkout, or the current folder outside one), or into ~/.ivin/apps/<name>/ with --user. It is a React page with a Hono backend in one Node process, drawn with @ivin/kit (ivin's components and CSS tokens), and a lockfile; its README says how to change it. With --bare, the page has neither the kit nor ivin's stylesheet, for a style of its own. Nothing runs: open it from ivin, or run `ivin app start <name>`.",
+    "Writes a mini-app into .ivin/apps/<name>/ of the current project (the session's checkout or worktree; next to the .code-workspace file for a workspace project's session outside a worktree; the git checkout or the current folder when ivin does not know the folder), or into ~/.ivin/apps/<name>/ with --user. It is a React page with a Hono backend in one Node process, drawn with @ivin/kit (ivin's components and CSS tokens), and a lockfile; its README says how to change it. With --bare, the page has neither the kit nor ivin's stylesheet, for a style of its own. Nothing runs: open it from ivin, or run `ivin app start <name>`.",
   options: {
     user: { type: "boolean", description: "Create it in ~/.ivin/apps instead of the project" },
     bare: {
@@ -80,13 +96,16 @@ export const appCreate: Command = {
     Effect.gen(function* () {
       const name = nameOf(input)
       if (name instanceof UsageError) return yield* name
+      const user = input.values["user"] === true
+      const projectApps = user ? null : yield* projectAppsOf(process.cwd(), input.env)
       const folder = yield* Effect.try({
         try: () =>
           createMiniApp(
             name,
-            { user: input.values["user"] === true, bare: input.values["bare"] === true },
+            { user, bare: input.values["bare"] === true },
             process.cwd(),
             input.env,
+            projectApps,
           ),
         catch: (error) =>
           new CommandFailed({

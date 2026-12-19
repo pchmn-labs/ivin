@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, expect, test, vi } from "vitest"
@@ -36,7 +37,7 @@ test("the launcher runs a command from a folder with PORT set, through ivin's no
   const result = await Effect.runPromise(
     Effect.gen(function* () {
       const launcher = yield* MiniAppLauncher
-      const port = yield* launcher!.freePort
+      const port = yield* launcher!.freePort(null)
       const process = yield* launcher!.spawn(
         `node -e "require('node:net').createServer().listen(process.env.PORT, '127.0.0.1', () => console.log('listening in ' + process.cwd()))"`,
         cwd,
@@ -115,4 +116,22 @@ test("an install fails on a lockfile that package.json outgrew, and does not rew
 
   expect(await install(cwd)).toBe(false)
   expect(readFileSync(join(cwd, "pnpm-lock.yaml"), "utf8")).toBe(LOCKFILE)
+test("freePort gives the preferred port while it is free, and another one once it is taken", async () => {
+  const result = await Effect.runPromise(
+    Effect.gen(function* () {
+      const launcher = yield* MiniAppLauncher
+      const first = yield* launcher!.freePort(null)
+      const again = yield* launcher!.freePort(first)
+      const holder = createServer()
+      yield* Effect.promise(
+        () => new Promise<void>((resolve) => holder.listen(first, "127.0.0.1", resolve)),
+      )
+      const taken = yield* launcher!.freePort(first)
+      holder.close()
+      return { first, again, taken }
+    }).pipe(Effect.provide(layerChildMiniAppLauncher(folder(), "/unused-pnpm-folder"))),
+  )
+
+  expect(result.again).toBe(result.first)
+  expect(result.taken).not.toBe(result.first)
 })

@@ -28,8 +28,10 @@ import {
 import { decideTrust } from "../../plugin/rules/project-plugin-trust.ts"
 import { PluginSwitches } from "../../plugin/usecases/plugin-switches.ts"
 import { ProjectPluginTrustStore } from "../../plugin/usecases/project-plugin-trust-store.ts"
-import { ProjectTrust } from "../../project/usecases/project-trust.ts"
+import { folderHoldingProject } from "../../project/rules/workspace-file.ts"
+import { projectTrusted } from "../../project/usecases/project-trusted.ts"
 import { ProjectStore } from "../../project/usecases/project-store.ts"
+import { ProjectTrust } from "../../project/usecases/project-trust.ts"
 import { SessionMiniApps } from "../../session/usecases/session-mini-apps.ts"
 import { SessionStore } from "../../session/usecases/session-store.ts"
 import { trimScrollback } from "../../terminal/rules/scrollback.ts"
@@ -41,6 +43,7 @@ import {
   projectAppDir,
   projectAppsRoot,
   parentFolderOf,
+  sessionAppsRoot,
 } from "../rules/app-folders.ts"
 import { type MiniAppManifest, permissionList, readMiniAppManifest } from "../rules/manifest.ts"
 import { hasGivenUp, recentExits } from "../rules/restart-limit.ts"
@@ -96,6 +99,8 @@ export class MiniApps extends Context.Service<
   {
     readonly watch: (projectPath: string | null) => Stream.Stream<MiniAppsSnapshot>
     readonly list: (folder: string) => Effect.Effect<MiniAppsSnapshot>
+    // The `.ivin/apps` folder a new mini-app made from `folder` goes in; null outside every project.
+    readonly appsFolder: (folder: string) => Effect.Effect<string | null>
     readonly start: (
       appId: string,
       folder?: string,
@@ -196,13 +201,22 @@ export const layerMiniApps = Layer.effect(MiniApps)(
     const checkouts = Effect.gen(function* () {
       const list: Checkout[] = []
       for (const { path } of (yield* projects.listOpen).projects) {
-        list.push({ project: path, root: path })
+        list.push({ project: path, root: folderHoldingProject(path) })
       }
       for (const session of yield* sessions.listAll) {
-        list.push({ project: session.projectPath, root: session.workingFolder })
+        list.push({
+          project: session.projectPath,
+          root: folderHoldingProject(session.workingFolder),
+        })
       }
       return list
     })
+
+    const isProjectTrusted = (project: string) =>
+      projectTrusted(project).pipe(
+        Effect.provideService(ProjectTrust, projectTrust),
+        Effect.provideService(ProjectStore, projects),
+      )
 
     const openProjects = Effect.map(projects.listOpen, ({ projects: open }) =>
       open.map(({ path }) => path),
@@ -217,7 +231,7 @@ export const layerMiniApps = Layer.effect(MiniApps)(
         }
         for (const project of yield* openProjects) {
           const dir = projectAppDir(project, appId)
-          if (dir !== null && (yield* projectTrust.isTrusted(project))) {
+          if (dir !== null && (yield* isProjectTrusted(project))) {
             return { id: appId, project, dir }
           }
         }
@@ -241,7 +255,7 @@ export const layerMiniApps = Layer.effect(MiniApps)(
               Effect.sync(() => {
                 hashEpoch++
                 hashes.delete(`${root}/${name}`)
-              }).pipe(Effect.andThen(notify)),
+              }).pipe(Effect.andThen(notify), Effect.andThen(files!.removeDataOfGoneFolders)),
             ),
             Effect.ignore,
             Effect.forkIn(scope),
@@ -286,7 +300,7 @@ export const layerMiniApps = Layer.effect(MiniApps)(
         const invalid: InvalidMiniApp[] = []
         if (files === null) return { apps, invalid } satisfies MiniAppsSnapshot
         const sources: { root: string; project: string | null }[] = []
-        if (project !== null && (yield* projectTrust.isTrusted(project))) {
+        if (project !== null && (yield* isProjectTrusted(project))) {
           sources.push({ root: projectAppsRoot(project), project })
         }
         sources.push({ root: files.userRoot, project: null })
@@ -425,11 +439,23 @@ export const layerMiniApps = Layer.effect(MiniApps)(
         return true
       })
 
+    // The port of the run's last start, so its page keeps its origin and with it its `localStorage`.
+    const keptPort = (run: Run) =>
+      Effect.gen(function* () {
+        const last = yield* files!.lastPort(run.folder)
+        const held = [...runs.values()].some(
+          (other) => other !== run && other.state._tag === "running" && other.state.port === last,
+        )
+        const port = yield* launcher!.freePort(held ? null : last)
+        if (port !== last) yield* files!.keepPort(run.folder, port)
+        return port
+      })
+
     const attempt = (run: Run, command: string) =>
       Effect.gen(function* () {
         const exits = yield* Queue.unbounded<number | null>()
         yield* previousKilled(run)
-        const port = yield* launcher!.freePort
+        const port = yield* keptPort(run)
         const spawned = yield* Effect.acquireRelease(
           launcher!
             .spawn(
@@ -440,7 +466,10 @@ export const layerMiniApps = Layer.effect(MiniApps)(
                 onData: (text) => append(run, text),
                 onExit: (code) => void Queue.offerUnsafe(exits, code),
               },
-              run.channel?.env ?? {},
+              {
+                ...run.channel?.env,
+                IVIN_APP_DATA_DIR: yield* files!.dataFolder(run.folder),
+              },
             )
             .pipe(Effect.result),
           (result) =>
@@ -755,6 +784,7 @@ export const layerMiniApps = Layer.effect(MiniApps)(
           ),
         ),
       )
+      yield* files.removeDataOfGoneFolders.pipe(Effect.forkIn(scope))
       yield* startBackground.pipe(
         Effect.catchCause((cause) => Effect.logWarning("background mini-apps stopped", cause)),
         Effect.andThen(Effect.sleep(BACKGROUND_LOOK_EVERY)),
@@ -787,6 +817,19 @@ export const layerMiniApps = Layer.effect(MiniApps)(
           }),
         ),
       list: (folder) => Effect.flatMap(projectOfFolder(folder), snapshot),
+      appsFolder: (folder) =>
+        Effect.gen(function* () {
+          const project = yield* projectOfFolder(folder)
+          if (project === null) return null
+          const session = (yield* sessions.listAll)
+            .filter(
+              (candidate) =>
+                candidate.projectPath === project &&
+                isInside(folder, folderHoldingProject(candidate.workingFolder)),
+            )
+            .toSorted((a, b) => b.workingFolder.length - a.workingFolder.length)[0]
+          return session === undefined ? projectAppsRoot(project) : sessionAppsRoot(session)
+        }),
       start: (appId, folder) => Effect.map(acquire(appId, folder, "start"), snapshotRun),
       stop: (appId, folder) =>
         Effect.gen(function* () {
@@ -903,8 +946,9 @@ export const layerMiniApps = Layer.effect(MiniApps)(
             if (target.project === null || dir === null || session.projectPath !== target.project) {
               return yield* new MiniAppRunNotFound({ appId, folder: session.workingFolder })
             }
-            const folder = `${projectAppsRoot(session.workingFolder)}/${dir}`
-            if (!isInside(folder, session.workingFolder)) {
+            const root = sessionAppsRoot(session)
+            const folder = `${root}/${dir}`
+            if (!isInside(folder, root)) {
               return yield* new MiniAppRunNotFound({ appId, folder })
             }
             const reading = yield* readManifest(folder)

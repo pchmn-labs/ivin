@@ -40,7 +40,7 @@ export interface Command {
   readonly maxArguments: number
   // How long the app may take to answer; 30 when absent.
   readonly timeLimitSeconds?: number
-  // Runs without ivin: no connection is made, and `Server` is not available to `run`.
+  // Runs without ivin: `Server` is not available to `run`, which may still try the socket itself.
   readonly local?: boolean
   // Speaks on stdin and stdout itself, so nothing is printed once it ends.
   readonly stdio?: boolean

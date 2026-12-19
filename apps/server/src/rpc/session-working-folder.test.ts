@@ -875,7 +875,7 @@ test("an edit-mode run from the checkout stops when the agent follows into a wor
   const killed: string[] = []
   const launcher = Layer.succeed(MiniAppLauncher)({
     spawn: (command) => Effect.succeed({ kill: Effect.sync(() => void killed.push(command)) }),
-    freePort: Effect.succeed(41_000),
+    freePort: () => Effect.succeed(41_000),
     portAccepts: () => Effect.succeed(false),
     install: () => Effect.succeed({ done: Effect.succeed(true), kill: Effect.void }),
   })

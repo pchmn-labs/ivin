@@ -2,8 +2,8 @@ import { Effect, Layer, Queue, Stream } from "effect"
 import { execFile } from "node:child_process"
 import { createHash } from "node:crypto"
 import { watch } from "node:fs"
-import { lstat, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises"
-import { join } from "node:path"
+import { lstat, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
+import { basename, join } from "node:path"
 import { pluginFolderChanges } from "../../plugin/adapters/plugin-folder-changes.ts"
 import {
   MiniAppFiles,
@@ -132,8 +132,26 @@ const changesOf = (root: string, onReady?: () => void) =>
     )
   })
 
-export const layerFsMiniAppFiles = (ivinHome: string) =>
-  Layer.succeed(MiniAppFiles)({
+// One entry per run folder: `folder` names it, `port` is its last port, `data/` is its data folder.
+const runEntry = (dataRoot: string, folder: string) =>
+  join(
+    dataRoot,
+    `${basename(folder)}-${createHash("sha256").update(folder).digest("hex").slice(0, 16)}`,
+  )
+
+const removeDataOfGoneFolders = async (dataRoot: string) => {
+  const entries = await readdir(dataRoot, { withFileTypes: true }).catch(() => [])
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue
+    const path = join(dataRoot, entry.name)
+    const folder = (await readText(join(path, "folder")))?.trim() ?? ""
+    if (folder !== "" && !(await isFolder(folder))) await rm(path, { recursive: true, force: true })
+  }
+}
+
+export const layerFsMiniAppFiles = (ivinHome: string) => {
+  const dataRoot = join(ivinHome, "app-data")
+  return Layer.succeed(MiniAppFiles)({
     userRoot: join(ivinHome, "apps"),
     appsIn: (root) => Effect.promise(() => appsIn(root)),
     manifestOf: (folder) => Effect.promise(() => readText(join(folder, "app.json"))),
@@ -163,4 +181,25 @@ export const layerFsMiniAppFiles = (ivinHome: string) =>
         await mkdir(join(folder, "node_modules"), { recursive: true })
         await writeFile(join(folder, MARKER), lock)
       }),
+    dataFolder: (folder) =>
+      Effect.promise(async () => {
+        const entry = runEntry(dataRoot, folder)
+        await mkdir(join(entry, "data"), { recursive: true })
+        await writeFile(join(entry, "folder"), folder)
+        return join(entry, "data")
+      }),
+    lastPort: (folder) =>
+      Effect.promise(async () => {
+        const port = Number((await readText(join(runEntry(dataRoot, folder), "port")))?.trim())
+        return Number.isInteger(port) && port > 0 && port < 65_536 ? port : null
+      }),
+    keepPort: (folder, port) =>
+      Effect.promise(async () => {
+        const entry = runEntry(dataRoot, folder)
+        await mkdir(entry, { recursive: true })
+        await writeFile(join(entry, "folder"), folder)
+        await writeFile(join(entry, "port"), String(port))
+      }),
+    removeDataOfGoneFolders: Effect.promise(() => removeDataOfGoneFolders(dataRoot)),
   } satisfies MiniAppFilesService)
+}

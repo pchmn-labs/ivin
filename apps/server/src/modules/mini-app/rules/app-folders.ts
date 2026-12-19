@@ -1,3 +1,5 @@
+import { folderHoldingProject, isWorkspaceFile } from "../../project/rules/workspace-file.ts"
+
 export const APPS_FOLDER = ".ivin/apps"
 
 const trimmed = (path: string) => (path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path)
@@ -8,7 +10,21 @@ export const isInside = (folder: string, root: string) => {
   return path === base || path.startsWith(base === "/" ? "/" : `${base}/`)
 }
 
-export const projectAppsRoot = (project: string) => `${trimmed(project)}/${APPS_FOLDER}`
+export const projectAppsRoot = (project: string) =>
+  `${trimmed(folderHoldingProject(project))}/${APPS_FOLDER}`
+
+// Where a session's copies of the project's mini-apps sit. A workspace session outside a worktree
+// works in the project's own folders, whose mini-apps sit next to the workspace file.
+export const sessionAppsRoot = (session: {
+  readonly projectPath: string
+  readonly workingFolder: string
+  readonly inWorktree: boolean
+}) =>
+  projectAppsRoot(
+    isWorkspaceFile(session.projectPath) && !session.inWorktree
+      ? session.projectPath
+      : session.workingFolder,
+  )
 
 // The folder name of a project mini-app at `id`, null when `id` is not one of the project's.
 export const projectAppDir = (project: string, id: string) => {

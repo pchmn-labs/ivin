@@ -5,14 +5,22 @@ description: Write, change or debug an ivin mini-app: a folder with an `app.json
 
 # Writing an ivin mini-app
 
-A mini-app is a folder with `app.json`, a page and a backend. ivin starts it, finds its port and shows its page in a tab. It lives in `.ivin/apps/<name>/` of a project (only that project sees it), or in `~/.ivin/apps/<name>/` (every project sees it).
+A mini-app is a folder with `app.json`, a page and a backend. ivin starts it, finds its port and shows its page in a tab.
+
+## User or project
+
+- A project mini-app lives in `.ivin/apps/<name>/` of the project, next to the `.code-workspace` file for a workspace project. Only that project lists it, it is committed with the project, and the user trusts each version before it runs. Make one for a tool about this project: its data, its scripts, its team.
+- A user mini-app lives in `~/.ivin/apps/<name>/`. Every project lists it and it runs without a trust question. Make one for a tool of the user's own that has nothing to do with one project. Its `listSessions` and `onSessionStatusChanged` cover every open project.
+
+When the user does not say which, ask.
 
 ## The loop
 
 1. `ivin app create <name>` writes the template into the current project; `--user` writes it into `~/.ivin/apps/`; `--bare` leaves out ivin's look (see "The page's look"). `<name>` is lowercase letters, digits and single dashes. Skip it to change an existing mini-app.
-2. `ivin app start <name>` starts it and prints its state and port. `ivin app stop <name>` stops it.
-3. `ivin app logs <name>` prints the process's output (`--follow` keeps reading). Read it after each start that fails.
-4. `ivin app list` shows the mini-apps of the project and of `~/.ivin/apps/`, with their runs.
+2. `ivin app start <name>` starts it and returns once its page answers, printing its address (`--json` gives `port` and `url`); a failed start prints the last lines of its output. A first start runs `pnpm install` and can take a few minutes. `ivin app restart <name>` stops it and starts it again, after a change to `server/app.ts` in normal mode. `ivin app stop <name>` stops it.
+3. Check the page: open the address in a browser tool when the session has one, to read it and click through it, or take a screenshot of ivin with the page in a tab with the `launch-ivin` skill when the session has it. A start that succeeds proves only that the port answers.
+4. `ivin app logs <name>` prints the process's output (`--follow` keeps reading).
+5. `ivin app list` shows the mini-apps of the project and of `~/.ivin/apps/`, with their runs.
 
 Every command takes `--json`. ivin runs `pnpm install --frozen-lockfile` before a start when `pnpm-lock.yaml` changed, and never rewrites it: after editing `package.json`, run `pnpm install` in the folder to regenerate it.
 
@@ -48,7 +56,7 @@ README.md             how to change the mini-app, for the next agent
 
 - `display`: `page` (a tab, held while open), `window` (its own window) or `background` (no page, runs until stopped).
 - `accent` (optional): one of the six project hues, `hue-0` to `hue-5`. The page takes it as its accent in place of yew green, and the mini-app's tile (card, tab, window) takes the same hue. Without it, the page keeps yew green and the tile takes a hue chosen from the folder. A change applies while the mini-app runs.
-- `start` and `edit`: the commands that run the mini-app, in its folder. ivin sets `PORT` to a free port and opens `http://127.0.0.1:$PORT`.
+- `start` and `edit`: the commands that run the mini-app, in its folder. ivin sets `PORT` and opens `http://127.0.0.1:$PORT`. A run gets the port it had last time when that port is free, so the page keeps its `localStorage`; never rely on it for data that matters.
 - `permissions` and `commands`: see "The channel".
 
 ## The page's look
@@ -61,6 +69,10 @@ When the user asks for a style of their own, a framework of their own or a look 
 
 - Normal (`start`): `node scripts/start.mjs` runs `vite build` only when `src/`, `index.html`, `vite.config.ts` or `package.json` is newer than `dist/`, then serves `dist/` and the API. For a mini-app that stays running.
 - Edit (`edit`): `node scripts/edit.mjs` runs Vite's dev server with the backend mounted on `/api`, from a session's working folder. A page change reloads the page; a change to `server/app.ts` shows on the next request. It costs more memory than normal mode.
+
+## Data
+
+Keep the mini-app's data in the folder `IVIN_APP_DATA_DIR` names: ivin keeps it across starts, outside the mini-app's folder, and removes it with the mini-app. Each run has its own, so a worktree's copy does not share the checkout's data. A file written in the mini-app's own folder changes its content, and a project mini-app then asks the user to trust it again. The template's `server/app.ts` exports it as `dataDir`.
 
 ## Trust
 

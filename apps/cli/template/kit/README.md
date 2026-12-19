@@ -7,7 +7,7 @@ An ivin mini-app: a React page (`src/`) and a Hono backend (`server/app.ts`) tha
 - Normal: `node scripts/start.mjs`. Runs `vite build` only when `src/`, `index.html`, `vite.config.ts` or `package.json` is newer than `dist/`, then serves `dist/` and the API on `PORT`. Use it for a mini-app that stays running.
 - Edit: `node scripts/edit.mjs`. Vite's dev server with the Hono app mounted on `/api`, on `PORT`: a change to the page reloads it, a change to `server/app.ts` shows on the next request. It costs more memory than normal mode.
 
-ivin sets `PORT` to a free port and opens `http://127.0.0.1:$PORT`. Outside ivin, both default to 5173. The page calls its backend with relative URLs (`/api/...`).
+ivin sets `PORT`, the port the run had last time when it is free, and opens `http://127.0.0.1:$PORT`. Outside ivin, both default to 5173. The page calls its backend with relative URLs (`/api/...`).
 
 ## Rules
 
@@ -16,6 +16,7 @@ ivin sets `PORT` to a free port and opens `http://127.0.0.1:$PORT`. Outside ivin
 - `lib/ivin-kit/` is a copy of ivin's kit: change the page's look in `src/`, not there.
 - Backend routes go in `server/app.ts` under `/api`. ivin runs `pnpm install --frozen-lockfile` when `pnpm-lock.yaml` changes, and never rewrites it: after editing `package.json`, regenerate the lockfile with `pnpm install`.
 - `app.json` fields: `display` is `page`, `window` or `background`; `permissions` and `commands` list what the mini-app asks of ivin. A change to `permissions` asks the user again.
+- Keep data in `dataDir` from `server/app.ts`: the folder `IVIN_APP_DATA_DIR` names, which ivin keeps across starts outside this folder; `.data/` outside ivin. A file written here changes the mini-app's content, which a project asks the user to trust again.
 - Check types with `pnpm typecheck`.
 
 ## The channel to ivin

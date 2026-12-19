@@ -139,6 +139,12 @@ export const MiniAppRpcs = RpcGroup.make(
     payload: { folder: Schema.String },
     success: MiniApps,
   }),
+  // Once, for `ivin app create`: the `.ivin/apps` folder of the project's checkout, or of the session's
+  // working folder, that holds `folder`; null outside every project.
+  Rpc.make("miniApp.appsFolder", {
+    payload: { folder: Schema.String },
+    success: Schema.NullOr(Schema.String),
+  }),
   // Starts a run that lasts until `miniApp.stop` or ivin quits; a started run is left as it is.
   Rpc.make("miniApp.start", {
     payload: RunRef,

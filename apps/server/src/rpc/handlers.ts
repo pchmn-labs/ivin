@@ -424,6 +424,8 @@ export const handlers = Rpcs.toLayer(
       "miniApp.watch": ({ projectPath }) =>
         Stream.unwrap(Effect.map(MiniApps, (apps) => apps.watch(projectPath))),
       "miniApp.list": ({ folder }) => Effect.flatMap(MiniApps, (apps) => apps.list(folder)),
+      "miniApp.appsFolder": ({ folder }) =>
+        Effect.flatMap(MiniApps, (apps) => apps.appsFolder(folder)),
       "miniApp.start": ({ appId, folder }) =>
         Effect.flatMap(MiniApps, (apps) => apps.start(appId, folder)),
       "miniApp.stop": ({ appId, folder }) =>
