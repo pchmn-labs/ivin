@@ -80,15 +80,16 @@ test("a server that exits while a view is on screen is connected to again", asyn
   )
 })
 
-test("a server that exits with no view on screen stays disconnected until a view shows again", async () => {
+test("a server that exits with no view on screen drops its state, and connects again when a view shows", async () => {
   const hide = showLanguageServerView(registry, "s1", "view-a")
   await vi.waitFor(() => expect(relayOf("s1")).not.toBeNull())
   hide()
+  const connection = connectionOf("s1")
 
   await vi.waitFor(
     () => {
       fake.emit({ _tag: "exited", reason: "idle" })
-      expect(registry.get(connectionOf("s1")).kind).toBe("ended")
+      expect(registry.getNodes().has(connection)).toBe(false)
     },
     { timeout: 900 },
   )

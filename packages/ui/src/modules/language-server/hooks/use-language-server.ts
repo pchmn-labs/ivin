@@ -24,6 +24,8 @@ type Adapter = typeof LanguageClientAdapter
 
 // Lets the server read the changed files before it is asked again.
 const FILES_CHANGED_DELAY_MS = 300
+// A file only glanced at while clicking through files starts no tsgo.
+const SHOW_DELAY_MS = 300
 
 const noExtensions: Extension = []
 let loadedAdapter: Adapter | null = null
@@ -79,7 +81,14 @@ export function useLanguageServer(file: {
 
   useEffect(() => {
     if (serverId === undefined || !visible) return
-    return showLanguageServerView(registry, serverId, viewId)
+    let hide: (() => void) | null = null
+    const timer = setTimeout(() => {
+      hide = showLanguageServerView(registry, serverId, viewId)
+    }, SHOW_DELAY_MS)
+    return () => {
+      clearTimeout(timer)
+      hide?.()
+    }
   }, [registry, serverId, viewId, visible])
 
   const reresolve = useAtomSet(reresolveLanguageServerAtom, { mode: "promise" })

@@ -4,6 +4,7 @@ import { ProjectFileLists } from "../../modules/project/usecases/project-file-li
 import { ProjectTerminals } from "../../modules/project/usecases/project-terminals.ts"
 import { SessionFileLists } from "../../modules/session/usecases/session-file-lists.ts"
 import { layerSessionRuns } from "../../modules/session/usecases/session-runs.ts"
+import { SessionLanguageServers } from "../../modules/session/usecases/session-language-servers.ts"
 import { SessionTerminals } from "../../modules/session/usecases/session-terminals.ts"
 import { layerSqliteTabStore } from "../../modules/tab/adapters/sqlite-tab-store.ts"
 import { closePage } from "../../modules/tab/usecases/close-page.ts"
@@ -41,6 +42,7 @@ export const layerTabAfterSession = Layer.mergeAll(
 ).pipe(Layer.provideMerge(layerImageCompression))
 
 const layerTabNoopOtherPorts = Layer.mergeAll(
+  Layer.succeed(SessionLanguageServers)({ release: () => Effect.void }),
   Layer.succeed(SessionTerminals)({
     closeAll: () => Effect.void,
     closeOutside: () => Effect.void,

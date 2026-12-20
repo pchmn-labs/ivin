@@ -30,13 +30,10 @@ export const layerServicesWith = (sessionRuns: typeof layerSessionRuns) =>
   )
 
 const layerServicesBelowPlugins = (sessionRuns: typeof layerSessionRuns) =>
-  Layer.mergeAll(
-    layerTabAfterSession,
-    layerFirstMessageReading,
-    layerPluginState,
-    layerLanguageServerServices,
-  ).pipe(
+  Layer.mergeAll(layerTabAfterSession, layerFirstMessageReading, layerPluginState).pipe(
     Layer.provideMerge(layerWorktreeCleanup),
+    // Below the tabs, whose closing stops the language servers only their sessions used.
+    Layer.provideMerge(layerLanguageServerServices),
     Layer.provideMerge(layerTabBase),
     Layer.provideMerge(sessionRuns),
     // Below the session runs, which read its session port when an agent moves into a worktree.

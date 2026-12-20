@@ -64,3 +64,54 @@ test("a spawn interrupted before the process is handed over kills it", async () 
 
   expect(await exitedOnce(() => exits)).toBe(1)
 })
+
+const outputOf = (body: string) =>
+  run((launcher) =>
+    Effect.gen(function* () {
+      const { folder, file } = script(body)
+      let output = ""
+      yield* launcher.spawn(file, folder, {
+        onData: (chunk) => void (output += chunk.toString()),
+        onExit: () => {},
+      })
+      yield* Effect.promise(() =>
+        expect.poll(() => output.endsWith("]"), { timeout: 5_000 }).toBe(true),
+      )
+      return output
+    }),
+  )
+
+test("tsgo starts with a Go memory limit and at most 4 threads, unless the user set their own", async () => {
+  const print =
+    "process.stdout.write(JSON.stringify([process.env.GOMEMLIMIT, process.env.GOMAXPROCS]))"
+  const [limit, procs] = JSON.parse(await outputOf(print))
+  vi.stubEnv("GOMEMLIMIT", "2GiB")
+  const [ownLimit] = JSON.parse(await outputOf(print))
+  vi.unstubAllEnvs()
+
+  expect(limit).toBe("768MiB")
+  expect(Number(procs)).toBeGreaterThanOrEqual(1)
+  expect(Number(procs)).toBeLessThanOrEqual(4)
+  expect(ownLimit).toBe("2GiB")
+})
+
+test("memory reads the resident size of each running process in one call, and skips those gone", async () => {
+  const { folder, file } = script("setInterval(() => {}, 1000)")
+  const memory = await run((launcher) =>
+    Effect.gen(function* () {
+      const first = yield* launcher.spawn(file, folder, { onData: () => {}, onExit: () => {} })
+      const second = yield* launcher.spawn(file, folder, { onData: () => {}, onExit: () => {} })
+      const both = yield* launcher.memory([first.pid, second.pid])
+      yield* second.kill
+      const one = yield* launcher.memory([first.pid, second.pid])
+      yield* first.kill
+      return { both, one, pids: [first.pid, second.pid] }
+    }),
+  )
+
+  expect([...memory.both.keys()].sort((a, b) => a - b)).toEqual(
+    [...memory.pids].sort((a, b) => a - b),
+  )
+  for (const kilobytes of memory.both.values()) expect(kilobytes).toBeGreaterThan(0)
+  expect([...memory.one.keys()]).toEqual([memory.pids[0]])
+})

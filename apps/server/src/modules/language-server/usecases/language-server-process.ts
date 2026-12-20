@@ -11,9 +11,8 @@ export interface LanguageServerListeners {
 }
 
 export interface LanguageServerProcess {
+  readonly pid: number
   readonly write: (data: Buffer) => Effect.Effect<void>
-  // Resident kilobytes; null when unreadable.
-  readonly memory: Effect.Effect<number | null>
   readonly kill: Effect.Effect<void>
 }
 
@@ -25,5 +24,7 @@ export class LanguageServerLauncher extends Context.Service<
       cwd: string,
       listeners: LanguageServerListeners,
     ) => Effect.Effect<LanguageServerProcess, LanguageServerSpawnFailed>
+    // Resident kilobytes by pid; a process that is gone or unreadable is missing.
+    readonly memory: (pids: readonly number[]) => Effect.Effect<ReadonlyMap<number, number>>
   }
 >()("ivin/server/LanguageServerLauncher") {}

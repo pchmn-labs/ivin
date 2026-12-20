@@ -19,7 +19,7 @@ import {
 } from "effect"
 import { ProjectTrust } from "../../project/usecases/project-trust.ts"
 import { fileUri } from "../rules/file-uri.ts"
-import { evictionCandidate } from "../rules/eviction.ts"
+import { evictionCandidate, overBudget } from "../rules/eviction.ts"
 import { frame, makeUnframer } from "../rules/lsp-framing.ts"
 import { isInitializeRequest } from "../rules/initialize.ts"
 import { hasGivenUp } from "../rules/restart-limit.ts"
@@ -27,11 +27,13 @@ import { type ChangedPath, LanguageServerFiles } from "./language-server-files.t
 import { LanguageServerLauncher, type LanguageServerProcess } from "./language-server-process.ts"
 import { TsgoFinder } from "./tsgo-finder.ts"
 
-const MAX_RUNNING = 3
-const IDLE_STOP = "2 minutes"
-const MEMORY_LOG = "1 minute"
+const MAX_RUNNING = 2
+const IDLE_STOP = "60 seconds"
+const MEMORY_CHECK = "1 minute"
+// In kilobytes, as `ps` reports them: 1.5 GiB for all tsgo processes together.
+const MEMORY_BUDGET = 1.5 * 1024 * 1024
 
-type StopReason = LanguageServerExit | "shutdown" | "replaced"
+type StopReason = LanguageServerExit | "shutdown" | "replaced" | "closed"
 
 interface Run {
   readonly process: LanguageServerProcess
@@ -49,6 +51,8 @@ interface Entry {
   bundledVersion: string | null
   run: Run | null
   readonly views: Set<string>
+  // The sessions that resolved a file to it; it stops once all their tabs are closed.
+  readonly sessions: Set<string>
   readonly subscribers: Set<Queue.Queue<LanguageServerEvent, Cause.Done>>
   exits: number[]
   lastUsedAt: number
@@ -73,6 +77,8 @@ export class LanguageServers extends Context.Service<
       viewId: string,
       shown: boolean,
     ) => Effect.Effect<void, LanguageServerNotFound>
+    // Stops and forgets the servers no other session uses, once these sessions' tabs are closed.
+    readonly release: (sessionIds: readonly string[]) => Effect.Effect<void>
   }
 >()("ivin/server/LanguageServers") {}
 
@@ -92,7 +98,7 @@ const bundledVersionOf = (found: { readonly bundled: boolean; readonly version: 
   found.bundled ? (found.version ?? "unknown") : null
 
 const exitOf = (reason: StopReason): LanguageServerExit => {
-  if (reason === "shutdown") return "idle"
+  if (reason === "shutdown" || reason === "closed") return "idle"
   // The client it served gave way to a new one, which nothing should reconnect.
   if (reason === "replaced") return "evicted"
   return reason
@@ -169,17 +175,37 @@ export const layerLanguageServers = Layer.effect(LanguageServers)(
         run.process.write(frame(changedFiles(paths))),
       ).pipe(Effect.ignore, Effect.forkIn(run.scope))
 
-    const logMemory = (entry: Entry, run: Run) =>
-      Effect.forever(
-        Effect.sleep(MEMORY_LOG).pipe(
-          Effect.andThen(run.process.memory),
-          Effect.flatMap((kilobytes) =>
-            kilobytes === null
-              ? Effect.void
-              : Effect.logInfo(`language server memory: ${entry.id}, ${kilobytes} kB`),
-          ),
-        ),
-      ).pipe(Effect.forkIn(run.scope))
+    const checkMemory = Effect.gen(function* () {
+      const running = [...entries.values()].flatMap((entry) =>
+        entry.run === null ? [] : [{ entry, run: entry.run }],
+      )
+      if (running.length === 0) return
+      const memory = yield* launcher.memory(running.map(({ run }) => run.process.pid))
+      const measured = running.flatMap(({ entry, run }) => {
+        const kilobytes = memory.get(run.process.pid)
+        return kilobytes === undefined
+          ? []
+          : [
+              {
+                entry,
+                run,
+                id: entry.id,
+                shown: entry.views.size > 0,
+                lastUsedAt: entry.lastUsedAt,
+                kilobytes,
+              },
+            ]
+      })
+      const total = measured.reduce((sum, server) => sum + server.kilobytes, 0)
+      yield* Effect.logInfo(
+        `language server memory: ${total} kB in all, ${measured.map((server) => `${server.id} ${server.kilobytes} kB`).join(", ")}`,
+      )
+      for (const id of overBudget(measured, MEMORY_BUDGET)) {
+        const { entry, run } = measured.find((server) => server.id === id)!
+        // It may have stopped or restarted while `ps` ran.
+        if (entry.run === run) yield* stopRun(entry, "evicted")
+      }
+    })
 
     const onOutput =
       (entry: Entry, run: Run, unframe: (chunk: Buffer) => string[]) => (chunk: Buffer) =>
@@ -278,10 +304,13 @@ export const layerLanguageServers = Layer.effect(LanguageServers)(
           ),
           Effect.forkIn(run.scope),
         )
-        yield* logMemory(entry, run)
         if (entry.views.size === 0) yield* scheduleIdle(entry)
         return "started" as const
       })
+
+    yield* Effect.forever(Effect.sleep(MEMORY_CHECK).pipe(Effect.andThen(checkMemory))).pipe(
+      Effect.forkIn(scope),
+    )
 
     yield* Effect.addFinalizer(() =>
       Effect.forEach([...entries.values()], (entry) => stopRun(entry, "shutdown"), {
@@ -310,6 +339,7 @@ export const layerLanguageServers = Layer.effect(LanguageServers)(
               bundledVersion: bundledVersionOf(found),
               run: null,
               views: new Set(),
+              sessions: new Set(),
               subscribers: new Set(),
               exits: [],
               lastUsedAt: 0,
@@ -323,6 +353,7 @@ export const layerLanguageServers = Layer.effect(LanguageServers)(
             entry.bundledVersion = bundledVersionOf(found)
           }
           entry.exits = []
+          entry.sessions.add(sessionId)
           return {
             _tag: "server",
             serverId: found.root,
@@ -374,6 +405,18 @@ export const layerLanguageServers = Layer.effect(LanguageServers)(
             if (entry.views.size === 0) yield* scheduleIdle(entry)
           }
         }),
+      release: (sessionIds) =>
+        startLock.withPermits(1)(
+          Effect.gen(function* () {
+            for (const entry of entries.values()) {
+              const used = entry.sessions.size > 0
+              for (const sessionId of sessionIds) entry.sessions.delete(sessionId)
+              if (!used || entry.sessions.size > 0) continue
+              entries.delete(entry.id)
+              yield* stopRun(entry, "closed")
+            }
+          }),
+        ),
     }
   }),
 )
