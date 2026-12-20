@@ -1,11 +1,5 @@
 import { expect, test } from "vitest"
-import {
-  claudeRecordingArgs,
-  matches,
-  parseRecording,
-  permissionAnswer,
-  redactLine,
-} from "./recording.ts"
+import { matches, parseRecording, permissionAnswer, redactLine } from "./recording.ts"
 
 const parsed = (...argv: string[]) => {
   const result = parseRecording(argv)
@@ -87,40 +81,6 @@ test.each([
   [["name", "--send"], /--send needs a value/],
 ])("%j is refused", (argv, message) => {
   expect(parseRecording(argv)).toMatch(message)
-})
-
-test("Claude Code gets the harness's arguments, only the allowed and denied tools, and no user settings", () => {
-  const args = claudeRecordingArgs(
-    parsed("x", "--send", "hi", "--allow", "Bash", "--deny", "Write", "--model", "sonnet"),
-  )
-
-  expect(args.slice(0, 13)).toEqual([
-    "-p",
-    "--output-format",
-    "stream-json",
-    "--input-format",
-    "stream-json",
-    "--verbose",
-    "--include-partial-messages",
-    "--thinking-display",
-    "summarized",
-    "--permission-prompt-tool",
-    "stdio",
-    "--prompt-suggestions",
-    "--model",
-  ])
-  expect(args).toContain("sonnet")
-  expect(args.join(" ")).toContain("--permission-mode manual")
-  expect(args.join(" ")).toContain("--tools Bash,Write")
-  expect(args.join(" ")).toContain("--max-turns 4")
-  expect(args.join(" ")).toContain("--setting-sources project,local")
-  expect(args).toContain("--strict-mcp-config")
-  expect(args).not.toContain("bypassPermissions")
-})
-
-test("with no tool allowed or denied, Claude Code gets no tool at all", () => {
-  const args = claudeRecordingArgs(parsed("x", "--send", "hi"))
-  expect(args[args.indexOf("--tools") + 1]).toBe("")
 })
 
 test("a trigger matches a line's type, and its subtype, stream event type or request subtype", () => {

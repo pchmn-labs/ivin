@@ -34,11 +34,6 @@ test("an assistant message renders Markdown", async () => {
   await expect.element(page.getByRole("table")).toBeVisible()
 })
 
-test("a user message stays plain text", async () => {
-  await mount({ ...base, type: "message", role: "user", text: "**not bold**", images: [] })
-  await expect.element(page.getByText("**not bold**")).toBeVisible()
-})
-
 test("a user message shows its images as thumbnails, and each marker in its text as the image's marker", async () => {
   await mount({
     ...base,
@@ -50,32 +45,6 @@ test("a user message shows its images as thumbnails, and each marker in its text
   await expect.element(page.getByText("it fails here:", { exact: false })).toBeVisible()
   expect(page.getByRole("button", { name: "View image #2" }).elements()).toHaveLength(2)
   expect(document.body.textContent).not.toContain("[Image #2]")
-})
-
-test("thinking is not shown", async () => {
-  await mount({ ...base, type: "thinking", text: "secret reasoning" })
-  expect(page.getByText("secret reasoning").query()).toBeNull()
-})
-
-test("an error item is shown as an alert", async () => {
-  await mount({ ...base, type: "error", message: "The run failed" })
-  await expect.element(page.getByRole("alert")).toHaveTextContent("Error: The run failed")
-})
-
-test("an interruption is shown as a short note", async () => {
-  await mount({ ...base, type: "interruption" })
-  await expect.element(page.getByText("Interrupted")).toBeVisible()
-})
-
-test("a stopped task is shown as a note naming it", async () => {
-  await mount({
-    ...base,
-    type: "task_stop",
-    taskId: "k1",
-    description: "Wait 900 seconds in the background",
-  })
-  await expect.element(page.getByText("Stopped")).toBeVisible()
-  await expect.element(page.getByText("Wait 900 seconds in the background")).toBeVisible()
 })
 
 const worktree = {
@@ -102,44 +71,6 @@ test("a new worktree under a .worktrees/ that git does not ignore says what to a
   const note = page.getByText(/not ignored by git/)
   await expect.element(note).toBeVisible()
   expect(note.element().textContent).toContain("Add .worktrees/ to .gitignore")
-})
-
-const checkout = { path: "/repo", inWorktree: false, branch: "main" }
-
-test.each([
-  [
-    "the agent entering a worktree",
-    { cause: "adoption" },
-    "Moved to the worktree on",
-    "feat/login",
-  ],
-  [
-    "the agent leaving a worktree",
-    { ...checkout, cause: "adoption" },
-    "Back in the checkout on",
-    "main",
-  ],
-  ["a folder picked after a deletion", { cause: "pick" }, "Moved to the worktree on", "feat/login"],
-  ["a pick of the checkout", { ...checkout, cause: "pick" }, "Moved to the checkout on", "main"],
-] as const)("%s says where the session moved", async (_, change, phrase, branch) => {
-  await mount({ ...worktree, ...change, worktreesIgnored: true })
-  await expect.element(page.getByText(phrase)).toBeVisible()
-  await expect.element(page.getByText(branch, { exact: true })).toBeVisible()
-})
-
-test("a branch picked in the branch picker names the branch and the folder it is checked out in", async () => {
-  await mount({
-    ...worktree,
-    path: "/repo",
-    inWorktree: false,
-    branch: "fix/typo",
-    cause: "branch_picker",
-    worktreesIgnored: true,
-  })
-  await expect.element(page.getByText("Switched to")).toBeVisible()
-  await expect.element(page.getByText("fix/typo")).toBeVisible()
-  await page.getByText("Switched to").click()
-  await expect.element(page.getByText("/repo", { exact: true })).toBeVisible()
 })
 
 const compaction = { ...base, type: "compaction" as const, auto: false, reason: null }

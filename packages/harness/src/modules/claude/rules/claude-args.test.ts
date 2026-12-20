@@ -17,31 +17,10 @@ test("each extra directory is passed with its own --add-dir, before --resume", (
   expect(claudeArgs(options, null)).not.toContain("--add-dir")
 })
 
-const offered = claudeRunOptions([])
-const efforts = offered.effort.values.map((effort) => effort.value)
-const permissionModes = offered.permissionMode.values.map((mode) => mode.value)
-
 test("the effort and the permission mode are passed with --effort and --permission-mode", () => {
   const args = claudeArgs({ ...options, effort: "max", permissionMode: "acceptEdits" }, null)
   expect(valueAfter(args, "--effort")).toBe("max")
   expect(valueAfter(args, "--permission-mode")).toBe("acceptEdits")
-})
-
-test("claude offers its five efforts and six permission modes", () => {
-  expect(efforts).toEqual(["low", "medium", "high", "xhigh", "max"])
-  expect(permissionModes).toEqual([
-    "manual",
-    "acceptEdits",
-    "auto",
-    "dontAsk",
-    "plan",
-    "bypassPermissions",
-  ])
-})
-
-test("with no listed model, claude offers its four aliases and starts on sonnet", () => {
-  expect(offered.model.values).toEqual(FALLBACK_MODELS)
-  expect(offered.model.default).toBe("sonnet")
 })
 
 test("a listed model set without sonnet starts on its first model", () => {

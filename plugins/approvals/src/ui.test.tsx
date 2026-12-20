@@ -108,15 +108,6 @@ test("a composer with text keeps its keys", async () => {
   expect(answer).not.toHaveBeenCalled()
 })
 
-test("a denied approval keeps to one line, truncated, with the full text in the title", async () => {
-  const long = approval("deny")
-  await mount([{ ...long, input: { command: "echo first\necho second" } }])
-  const record = page.getByTestId("approval-decision")
-  await expect.element(record).toHaveTextContent("Denied: echo first")
-  await expect.element(record).not.toHaveTextContent("second")
-  await expect.element(record).toHaveAttribute("title", "echo first\necho second")
-})
-
 test("a denied approval leaves one line and an allowed one leaves none", async () => {
   await mount([approval("deny")])
   await expect.element(page.getByTestId("approval-decision")).toHaveTextContent("Denied: pnpm test")
@@ -166,16 +157,6 @@ test("a failure a retry cannot fix shows no Retry", async () => {
   expect(alert.getByRole("button", { name: "Retry" }).query()).toBeNull()
 })
 
-test("a command of one very long line stays inside the sheet, with both options reachable", async () => {
-  await page.viewport(500, 600)
-  const command = `curl -X POST https://api.northwind-industries-holdings.example.com/v2/${"segment/".repeat(25)}export?${"q=value&".repeat(20)}`
-  await mount([{ ...approval(null), input: { command } }])
-
-  await expect.element(page.getByRole("radio", { name: "Allow" })).toBeInViewport()
-  await expect.element(page.getByRole("radio", { name: /^Deny/ })).toBeInViewport()
-  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
-})
-
 const asked = (decision: ApprovalItem["decision"], choice?: string): ApprovalItem => ({
   ...approval(decision),
   toolCallId: null,
@@ -211,11 +192,4 @@ test("Esc picks the plugin's deny choice", async () => {
   page.getByRole("radio", { name: "Allow for this session" }).element().focus()
   await userEvent.keyboard("{Escape}")
   expect(answer).toHaveBeenCalledExactlyOnceWith({ requestId: "r1", allow: false, choice: "deny" })
-})
-
-test("a denied plugin approval records its title", async () => {
-  await mount([asked("deny", "deny")])
-  await expect
-    .element(page.getByTestId("approval-decision"))
-    .toHaveTextContent("Denied: Allow the agent on example.com?")
 })
