@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 import { timeUntilReset } from "./reset-time.ts"
-import type { UsageMeter } from "./usage-report.ts"
+import type { UsageMeter } from "@ivin/plugin-api/ui"
 
 const meter = (reset: string, timeZone?: string): UsageMeter => ({
   label: "Current session",

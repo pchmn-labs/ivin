@@ -216,6 +216,12 @@ export class AgentCommandsNotListed extends Schema.TaggedError<AgentCommandsNotL
   { sessionId: Schema.String },
 ) {}
 
+// `timeout`: the agent's process gave no answer in time.
+export class AccountUsageNotRead extends Schema.TaggedError<AccountUsageNotRead>()(
+  "AccountUsageNotRead",
+  { sessionId: Schema.String, reason: Schema.Literals(["timeout", "failed"]) },
+) {}
+
 export const SendMessageError = Schema.Union([
   SessionNotFound,
   WorktreeNotCreated,
@@ -407,6 +413,13 @@ export const SessionRpcs = RpcGroup.make(
     payload: { sessionId: Schema.String },
     success: Schema.NullOr(Schema.Array(AgentCommand)),
     error: Schema.Union([SessionNotFound, AgentCommandsNotListed]),
+  }),
+  // What the session's harness answers `/usage` with, from a process of its own started in the
+  // project folder and stopped after the answer: the session's run and transcript stay as they are.
+  Rpc.make("session.readAccountUsage", {
+    payload: { sessionId: Schema.String },
+    success: Schema.String,
+    error: Schema.Union([SessionNotFound, AccountUsageNotRead]),
   }),
   // Stops the running turn so the agent starts a new one with the pending messages.
   Rpc.make("session.sendNow", {

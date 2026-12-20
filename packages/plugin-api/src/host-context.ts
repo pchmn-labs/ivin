@@ -61,6 +61,12 @@ export type AgentCommandListing =
   | { readonly kind: "listed"; readonly commands: ReadonlyArray<AgentCommand> }
   | { readonly kind: "failed"; readonly failure: ActionFailure }
 
+// `text`: what the session's harness answers `/usage` with.
+export type AccountUsageReading =
+  | { readonly kind: "loading" }
+  | { readonly kind: "read"; readonly text: string }
+  | { readonly kind: "failed"; readonly failure: ActionFailure }
+
 // `deleted`: the session's working folder no longer exists.
 export type FolderListing =
   | { readonly kind: "listed"; readonly entries: ReadonlyArray<FolderEntry> }
@@ -409,6 +415,12 @@ export interface UiHost {
   // `refresh` keeps the list shown while the server is asked again.
   readonly useAgentCommands: (sessionId: string) => {
     readonly listing: AgentCommandListing
+    readonly refresh: () => void
+  }
+  // Runs `/usage` in a process of the session's harness apart from its agent, while a component
+  // uses it; `refresh` runs it again. Offer it only when `useAgentCommands` lists `usage`.
+  readonly useAccountUsage: (sessionId: string) => {
+    readonly reading: AccountUsageReading
     readonly refresh: () => void
   }
   // Every file of the session's working folder that git does not ignore; `paths` as above.

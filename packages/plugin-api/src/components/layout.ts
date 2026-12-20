@@ -1,5 +1,6 @@
 import type { PointerEvent, ReactNode } from "react"
 import { hostComponent } from "./define-component.ts"
+import type { UsageReport } from "../usage-report.ts"
 
 export interface TextProps {
   readonly as?: "p" | "span" | "div" | "strong" | "label"
@@ -115,6 +116,13 @@ export interface MeterCardProps {
   readonly "data-testid"?: string
 }
 
+// A parsed answer to `/usage`: a meter for each limit, the agent's lists folded under them.
+export interface UsageReportCardProps {
+  readonly report: UsageReport
+  readonly sessionId: string
+  readonly "data-testid"?: string
+}
+
 export interface EmptyMessageProps {
   readonly "data-testid"?: string
   readonly children: ReactNode
@@ -193,6 +201,7 @@ export const Disclosure = hostComponent((c) => c.Disclosure)
 export const CodeBlock = hostComponent((c) => c.CodeBlock)
 export const SetupCheck = hostComponent((c) => c.SetupCheck)
 export const MeterCard = hostComponent((c) => c.MeterCard)
+export const UsageReportCard = hostComponent((c) => c.UsageReportCard)
 export const EmptyMessage = hostComponent((c) => c.EmptyMessage)
 export const ErrorMessage = hostComponent((c) => c.ErrorMessage)
 export const WindowViewLayout = hostComponent((c) => c.WindowViewLayout)

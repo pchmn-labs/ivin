@@ -3,7 +3,12 @@ import { Cause, Exit } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useEffect, useMemo } from "react"
 import type { AgentCommand, Harness } from "@ivin/contracts/session"
-import { type AgentCommandListing, type Draft, type UiHost } from "@ivin/plugin-api/ui"
+import {
+  type AccountUsageReading,
+  type AgentCommandListing,
+  type Draft,
+  type UiHost,
+} from "@ivin/plugin-api/ui"
 import { answerApprovalAtom } from "../../modules/session/atoms/answer-approval.ts"
 import { answerQuestionAtom } from "../../modules/session/atoms/answer-question.ts"
 import { openSessionsAtom } from "../../modules/session/atoms/open-sessions.ts"
@@ -45,7 +50,11 @@ import {
   runOptionsOf,
 } from "../../modules/server/atoms/list-harnesses.ts"
 import { agentCommandsOf } from "../../modules/session/atoms/list-agent-commands.ts"
-import { agentCommandsFailure } from "../../modules/session/rules/agent-commands.ts"
+import { accountUsageOf } from "../../modules/session/atoms/read-account-usage.ts"
+import {
+  accountUsageFailure,
+  agentCommandsFailure,
+} from "../../modules/session/rules/agent-commands.ts"
 import { HARNESSES } from "../../modules/session/rules/harnesses.ts"
 import {
   pendingApprovalOf,
@@ -67,6 +76,21 @@ const agentCommandListing = (
       failure: agentCommandsFailure(harness === undefined ? "the agent" : HARNESSES[harness].name),
     }
   return { kind: "loading" }
+}
+
+const accountUsageReading = (
+  result: AsyncResult.AsyncResult<string, unknown>,
+  harness: Harness | undefined,
+): AccountUsageReading => {
+  if (result.waiting || AsyncResult.isInitial(result)) return { kind: "loading" }
+  if (AsyncResult.isSuccess(result)) return { kind: "read", text: result.value }
+  return {
+    kind: "failed",
+    failure: accountUsageFailure(
+      Cause.squash(result.cause),
+      harness === undefined ? "the agent" : HARNESSES[harness].name,
+    ),
+  }
 }
 
 export const sessionHost = {
@@ -252,5 +276,12 @@ export const sessionHost = {
     const result = useAtomValue(atom)
     const refresh = useAtomRefresh(atom)
     return { listing: agentCommandListing(result, session?.harness), refresh }
+  },
+  useAccountUsage: (sessionId) => {
+    const session = useOpenSession(sessionId)
+    const atom = accountUsageOf(sessionId)
+    const result = useAtomValue(atom)
+    const refresh = useAtomRefresh(atom)
+    return { reading: accountUsageReading(result, session?.harness), refresh }
   },
 } satisfies Partial<UiHost>

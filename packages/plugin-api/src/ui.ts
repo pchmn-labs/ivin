@@ -82,6 +82,7 @@ import type { IconName } from "./components/marks.ts"
 import { HostContext, useHost } from "./host-context.ts"
 import { Tab as TabComponent } from "./components/frame.ts"
 import type {
+  AccountUsageReading,
   ActionError,
   ActionFailure,
   AgentCommandListing,
@@ -598,6 +599,7 @@ export type {
   ActionError,
   ActionFailure,
   AgentCommandListing,
+  AccountUsageReading,
   AvailableUpdate,
   ChangeKind,
   ContributionInfo,
@@ -636,7 +638,14 @@ export { fileChangeHunksOf, fileChangeOf, type FileChangeCall } from "./file-cha
 export { entryNameProblem, freeCopyName, pasteName, type EntryNameProblem } from "./file-name.ts"
 export { roleOf, type AnnotationRole } from "./annotation-role.ts"
 export { prStatusPills, type PrStatus, type StatusPill } from "./pr-status-pills.ts"
-
+export {
+  parseUsageReport,
+  type UsageGroup,
+  type UsageMeter,
+  type UsageReport,
+  type UsageTable,
+  type UsageTip,
+} from "./usage-report.ts"
 export const Slot = <S extends SlotName>(props: {
   readonly slot: S
   readonly props: SlotProps[S]
@@ -703,6 +712,7 @@ export const useCopyEntry = () => useHost().useCopyEntry()
 export const useTrashEntry = () => useHost().useTrashEntry()
 export const useRevealEntry = () => useHost().useRevealEntry()
 export const useAgentCommands = (sessionId: string) => useHost().useAgentCommands(sessionId)
+export const useAccountUsage = (sessionId: string) => useHost().useAccountUsage(sessionId)
 export const useListFiles = () => useHost().useListFiles()
 export const useListOutsideFolder = () => useHost().useListOutsideFolder()
 export const useBrowsableFolders = (sessionId: string) => useHost().useBrowsableFolders(sessionId)
