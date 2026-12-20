@@ -5,7 +5,7 @@ import { render } from "vitest-browser-react"
 import { useState } from "react"
 import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
 import { PluginsProvider } from "../../../app/plugin-host.tsx"
-import { SidebarTabs } from "../../../app/sidebar-tabs.tsx"
+import { SidebarPanels } from "../../../app/test-sidebar-panels.tsx"
 import { makeFakeServer } from "../../../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
@@ -38,7 +38,7 @@ const mount = async (withSidebar = false) => {
       <>
         <button onClick={() => setShown("s1")}>Show s1</button>
         <button onClick={() => setShown("s2")}>Show s2</button>
-        {withSidebar && <SidebarTabs />}
+        {withSidebar && <SidebarPanels />}
         <SessionView projectPath="/p" sessionId={shown} />
       </>
     )

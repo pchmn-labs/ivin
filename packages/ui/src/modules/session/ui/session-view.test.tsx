@@ -11,7 +11,7 @@ import { makeFakeServer } from "../../../core/fake-server-client.ts"
 import type { FakeCheckout } from "../../../core/fake-server/types.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
-import { SidebarTabs } from "../../../app/sidebar-tabs.tsx"
+import { SidebarPanels } from "../../../app/test-sidebar-panels.tsx"
 import { SessionView } from "./session-view.tsx"
 import { composerText, mountSession } from "./session-view-test-helpers.tsx"
 
@@ -212,7 +212,7 @@ test.each([
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
       <PluginsProvider plugins={builtinPlugins}>
-        <SidebarTabs />
+        <SidebarPanels />
         <SessionView projectPath="/p" sessionId="s1" />
       </PluginsProvider>
     </RegistryProvider>,

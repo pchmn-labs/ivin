@@ -49,13 +49,15 @@ export interface UserPluginsService {
     readonly half: "ui" | "server"
   }) => Effect.Effect<string, PluginNotCompiled>
   readonly bundlePath: (name: string) => string
+  // The text of the plugin's stylesheet, `file` relative to its folder; fails when it leads out of it or cannot be read.
+  readonly readStyle: (path: string, file: string) => Effect.Effect<string, PluginNotCompiled>
   // The folder a plugin keeps its own data in; the plugin host creates it.
   readonly dataFolder: (id: string) => string
   readonly removeData: (id: string) => Effect.Effect<void>
   readonly lock: (path: string) => Effect.Effect<void, PluginNotLocked>
   readonly appendLog: (id: string, line: string) => Effect.Effect<void>
   readonly readLog: (id: string) => Effect.Effect<ReadonlyArray<string>>
-  // The type errors of the plugin's sources against its tsconfig.json, one line each.
+  // The manifest's and the stylesheet's problems, then the type errors of the plugin's sources against its tsconfig.json, one line each.
   readonly check: (path: string) => Effect.Effect<ReadonlyArray<string>, PluginNotChecked>
   // Writes the starting files of a plugin in its own new folder and returns the folder's path.
   readonly create: (id: string) => Effect.Effect<string, PluginNotMade>

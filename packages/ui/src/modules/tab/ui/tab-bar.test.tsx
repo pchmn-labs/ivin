@@ -2,7 +2,6 @@ import { RegistryProvider } from "@effect/atom-react"
 import type { Harness, SessionStatus } from "@ivin/contracts/session"
 import { defaultSettings } from "@ivin/contracts/setting"
 import { DateTime } from "effect"
-import type { ReactNode } from "react"
 import { expect, test } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
@@ -10,13 +9,7 @@ import { makeFakeServer } from "../../../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
 import { isMac } from "../../keybinding/adapters/platform.ts"
-import { useKeyboardHandler } from "../../keybinding/hooks/use-keyboard-handler.ts"
-import { TabBar } from "./tab-bar.tsx"
-
-function WithKeys({ children }: { children: ReactNode }) {
-  useKeyboardHandler()
-  return children
-}
+import { TestTabBar } from "./test-tab-bar.tsx"
 
 const setup = async (
   status: SessionStatus,
@@ -60,9 +53,7 @@ const setup = async (
   for (const terminal of options.terminals ?? []) server.terminals.add("s1", terminal)
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
-      <WithKeys>
-        <TabBar projectPath="/p" />
-      </WithKeys>
+      <TestTabBar projectPath="/p" />
     </RegistryProvider>,
   )
   await expect.element(page.getByTestId("tab").first()).toBeVisible()

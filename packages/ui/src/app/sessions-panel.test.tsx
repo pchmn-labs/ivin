@@ -10,7 +10,7 @@ import { serverStateAtom } from "../modules/server/atoms/server-state.ts"
 import { serverClientLayerAtom } from "../core/server-client.ts"
 import { builtinPlugins } from "../core/test-builtin-plugins.ts"
 import { PluginsProvider } from "./plugin-host.tsx"
-import { SidebarTabs } from "./sidebar-tabs.tsx"
+import { SidebarPanels } from "./test-sidebar-panels.tsx"
 
 const setup = async (
   titles: ReadonlyArray<string>,
@@ -35,7 +35,7 @@ const setup = async (
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
       <PluginsProvider plugins={builtinPlugins}>
-        <SidebarTabs />
+        <SidebarPanels />
       </PluginsProvider>
     </RegistryProvider>,
   )
@@ -91,7 +91,7 @@ test("a tab list that cannot load says so with Retry, and Retry clears it", asyn
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
       <PluginsProvider plugins={builtinPlugins}>
-        <SidebarTabs />
+        <SidebarPanels />
       </PluginsProvider>
     </RegistryProvider>,
   )
@@ -116,7 +116,7 @@ test("no error shows in the list while the server restarts, since the window alr
       ]}
     >
       <PluginsProvider plugins={builtinPlugins}>
-        <SidebarTabs />
+        <SidebarPanels />
       </PluginsProvider>
     </RegistryProvider>,
   )
@@ -136,7 +136,7 @@ test("Retry on a session feed that failed clears the error once the feed runs ag
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
       <PluginsProvider plugins={builtinPlugins}>
-        <SidebarTabs />
+        <SidebarPanels />
       </PluginsProvider>
     </RegistryProvider>,
   )

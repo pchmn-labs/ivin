@@ -17,6 +17,18 @@ export const HOST_MODULES_GLOBAL = "__ivinHostModules"
 // The plugin host's own instances, which a server half's bundle reads from `HOST_MODULES_GLOBAL`.
 export const SERVER_HOST_MODULES = ["@ivin/plugin-api/server"] as const
 
+// The first part of every slot name the app declares, which no plugin id may take.
+export const HOST_SLOT_PREFIXES = [
+  "sidebar",
+  "tabBar",
+  "session",
+  "transcript",
+  "composer",
+  "window",
+  "settings",
+  "onboarding",
+] as const
+
 export const ViewPlacement = Schema.Literals(["subView", "sheet", "dialog", "page", "window"])
 export type ViewPlacement = typeof ViewPlacement.Type
 
@@ -45,6 +57,9 @@ export const UserPlugin = Schema.Union([
     views: Schema.Array(ViewDeclaration),
     settingsSection: Schema.optionalKey(Schema.String),
     icon: Schema.optionalKey(Schema.String),
+    slots: Schema.optionalKey(Schema.Array(Schema.String)),
+    // The text of the stylesheet `ivin.style` names.
+    style: Schema.optionalKey(Schema.String),
   }),
   Schema.TaggedStruct("failed", { id: Schema.String, reason: Schema.String }),
   // The plugin is gone from the window: disabled, deleted, or no longer trusted.

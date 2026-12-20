@@ -8,6 +8,8 @@ import { reportPluginActivity, reportSettled } from "../modules/plugin/adapters/
 import { useBuiltinPlugins } from "../modules/plugin/hooks/use-builtin-plugins.ts"
 import { importPluginBundle, type ImportBundle } from "../modules/plugin/adapters/plugin-bundle.ts"
 import { useUserPlugins } from "../modules/plugin/hooks/use-user-plugins.ts"
+import { usePluginStyles } from "../modules/plugin/hooks/use-plugin-styles.ts"
+import { useReportUndeclaredSlots } from "../modules/plugin/hooks/use-report-undeclared-slots.ts"
 import { useKeyboardHandler } from "../modules/keybinding/hooks/use-keyboard-handler.ts"
 import { sessionHost } from "./plugin-host/session-host.ts"
 import { tabHost } from "./plugin-host/tab-host.ts"
@@ -18,6 +20,7 @@ import { transcriptHost } from "./plugin-host/transcript-host.ts"
 import { terminalHost } from "./plugin-host/terminal-host.ts"
 import { miniAppHost } from "./plugin-host/mini-app-host.ts"
 import { appHost } from "./plugin-host/app-host.ts"
+import { frameHost } from "./plugin-host/frame-host.ts"
 
 const host: UiHost = {
   ...sessionHost,
@@ -29,6 +32,7 @@ const host: UiHost = {
   ...terminalHost,
   ...miniAppHost,
   ...appHost,
+  ...frameHost,
   components: hostComponents,
 }
 
@@ -123,5 +127,17 @@ export function PluginsProvider({
     },
     [registry],
   )
-  return active ? <UiHostProvider host={host}>{children}</UiHostProvider> : fallback
+  return (
+    <>
+      <PluginEffects plugins={all} />
+      {active ? <UiHostProvider host={host}>{children}</UiHostProvider> : fallback}
+    </>
+  )
+}
+
+// Apart from the provider, so a plugin's contributions and stylesheet do not re-render the whole window.
+function PluginEffects({ plugins }: { plugins: ReadonlyArray<UiPluginEntry> }) {
+  usePluginStyles()
+  useReportUndeclaredSlots(useMemo(() => plugins.map((plugin) => plugin.manifest.id), [plugins]))
+  return null
 }

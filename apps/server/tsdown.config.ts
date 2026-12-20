@@ -1,6 +1,6 @@
 import { readdirSync } from "node:fs"
 import { createRequire } from "node:module"
-import { dirname, join } from "node:path"
+import { dirname, join, relative } from "node:path"
 import type { PackUserConfig } from "vite-plus/pack"
 
 const pnpmFolder = dirname(createRequire(import.meta.url).resolve("pnpm"))
@@ -24,6 +24,12 @@ const tsgoFolder = dirname(
 // The types a plugin sees: the plugin API's sources and every package they import, each in a folder of its own.
 const apiFolder = dirname(createRequire(import.meta.url).resolve("@ivin/plugin-api/server"))
 const fromApi = createRequire(join(apiFolder, "x.ts"))
+const apiTypeFolders = [
+  "",
+  ...readdirSync(apiFolder, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => relative(apiFolder, join(entry.parentPath, entry.name))),
+]
 const typePackages = [
   "@types/react",
   "@types/react-dom",
@@ -101,13 +107,14 @@ const server = {
       from: join(nodePtyFolder, nodePtyNative),
       to: `dist/node-pty/${dirname(nodePtyNative)}`,
     },
-    {
-      from: readdirSync(apiFolder)
+    // One entry per folder, so `src/components/` keeps its place beside the files that import it.
+    ...apiTypeFolders.map((folder) => ({
+      from: readdirSync(join(apiFolder, folder))
         .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
-        .map((name) => join(apiFolder, name)),
-      to: "dist/plugin-tools/plugin-types/plugin-api/src",
+        .map((name) => join(apiFolder, folder, name)),
+      to: join("dist/plugin-tools/plugin-types/plugin-api/src", folder),
       flatten: true,
-    },
+    })),
     ...typePackageCopies,
     {
       from: [

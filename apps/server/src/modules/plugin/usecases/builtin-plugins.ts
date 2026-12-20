@@ -7,6 +7,8 @@ export interface BuiltinPlugin {
   // The prebuilt halves' file names in the built-in folder; null for a half the plugin lacks.
   readonly ui: string | null
   readonly server: string | null
+  // The text of the stylesheet `ivin.style` names; null when the plugin has none.
+  readonly style?: string | null
 }
 
 export interface BuiltinPluginsService {

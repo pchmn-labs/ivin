@@ -181,12 +181,15 @@
   padding-bottom: var(--iv-control-xs);
 }
 
-.iv-transcript__item:empty {
+/* A contribution sits in an iv-plugin element, which stays empty when it draws nothing. */
+.iv-transcript__item:empty,
+.iv-transcript__item:has(> iv-plugin):not(:has(> :not(iv-plugin), > iv-plugin:not(:empty))) {
   padding: 0;
 }
 
 /* A turn-end plugin may render nothing; the row's other children keep it above zero height. */
-.iv-transcript__turn-end:empty {
+.iv-transcript__turn-end:empty,
+.iv-transcript__turn-end:has(> iv-plugin):not(:has(> :not(iv-plugin), > iv-plugin:not(:empty))) {
   display: none;
 }
 

@@ -1,15 +1,11 @@
 # The window's frame stays in the app, and what fills it comes from plugins
 
-The UI package draws the window's frame: the sidebar, the tab bar, the session view that holds the transcript list, and the slots. What the user reads and works with inside it comes from plugin contributions, the built-in ones included, such as the session list and the composer, so a user plugin can replace any of them.
+The UI package draws the window's frame: the sidebar's card and the tab bar's row, with their sizes, resize handles, the hide button, the top row aligned on the tab bar and their failure boundaries, the session view that holds the transcript list, and the slots. It also keeps the models behind them: the tabs (open, close, select, reorder and their commands) and the sidebar's commands. What the user reads and works with inside the frame comes from plugin contributions, the built-in ones included, so a user plugin can replace any of them: the sidebar's content (`sidebar.body`, drawn by `default-sidebar`), the tab bar's content (`tabBar.body`, drawn by `default-tab-bar`), the session list, the composer. The frame draws the first contribution of `sidebar.body` and of `tabBar.body`; when a replacement fails, the contribution it replaces takes its place.
 
-A built-in plugin imports only what a user's plugin can. What it cannot build from that is added to the plugin API: a hook for each act and each piece of data, and a host component for each part that holds the app's own machinery.
+A built-in plugin imports only what a user's plugin can. What it cannot build from that is added to the plugin API: a hook for each act and each piece of data, a host component for each part that holds the app's own machinery, and layout primitives with a stylesheet limited to the plugin's own elements ([ADR-0039](0039-a-plugin-styles-its-own-elements-with-one-stylesheet-limited-by-scope.md)).
 
 ## Considered options
 
 - **The transcript list as a plugin**: rejected because the way it draws rows and keeps the view in place is what keeps a long session smooth ([ADR-0026](0026-the-transcript-draws-every-loaded-row-and-the-browser-skips-those-away-from-the-view.md)), and its rows are already contributions.
-- **The tab bar as a plugin**: rejected because it is layout; it takes decoration contributions instead.
 - **The composer's parts as plugin code**: rejected for the field, the pickers and the run options menu, because they hold browser code (a contenteditable field, drag and drop, file reading) and state a plugin cannot reach. They are host components, so the composer plugin decides what the composer shows and does, and the host draws those parts.
-
-## Consequences
-
-- A plugin cannot carry CSS, so layouts a plugin needs, such as the composer's, come from host components.
+- **The tab model and the sidebar's commands in the plugins**, through `useCommandHandler`: rejected because it splits command handling between the app and a plugin, and ⌘K and the sidebar's keys would stop working while the plugin fails.

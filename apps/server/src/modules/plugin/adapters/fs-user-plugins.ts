@@ -17,6 +17,8 @@ import {
 import { dirname, join, resolve, sep } from "node:path"
 import type { PluginTree, TreeFile } from "../rules/plugin-diff.ts"
 import { pluginTemplate } from "../rules/plugin-template.ts"
+import { readManifest } from "../rules/manifest.ts"
+import { styleProblems } from "../rules/plugin-style.ts"
 import { projectPluginsRoot } from "../rules/project-plugin-trust.ts"
 import {
   PluginNotChecked,
@@ -48,6 +50,28 @@ const isFile = (path: string) =>
   )
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
+const readStyleFile = async (path: string, file: string) => {
+  const folder = await realpath(path)
+  const target = resolve(folder, file)
+  if (!target.startsWith(folder + sep))
+    throw new Error(`ivin.style, ${file}, leads out of the plugin's folder.`)
+  const text = await readText(target)
+  if (text === null) throw new Error(`ivin.style names ${file}, which cannot be read.`)
+  return text
+}
+
+const ownProblems = async (folder: string) => {
+  const reading = readManifest(await readText(join(folder, "package.json")))
+  if (reading.kind === "invalid") return [`package.json: ${reading.reason}`]
+  const { style } = reading.manifest
+  if (style === null) return []
+  try {
+    return styleProblems(style, await readStyleFile(folder, style))
+  } catch (error) {
+    return [messageOf(error)]
+  }
+}
 
 const foldersIn = async (root: string) => {
   const names = await readdir(root).catch(() => [])
@@ -144,9 +168,20 @@ export const layerFsUserPlugins = (
     dataFolder: (id) => join(dataRoot, id),
     removeData: (id) =>
       Effect.promise(() => rm(join(dataRoot, id), { recursive: true, force: true })),
+    readStyle: (path, file) =>
+      Effect.tryPromise({
+        try: () => readStyleFile(path, file),
+        catch: (error) => new PluginNotCompiled({ reason: messageOf(error) }),
+      }),
     check: (path) =>
       Effect.tryPromise({
-        try: async () => checkTypes(await realpath(path), toolsFolder, tsgoFolder),
+        try: async () => {
+          const folder = await realpath(path)
+          return [
+            ...(await ownProblems(folder)),
+            ...(await checkTypes(folder, toolsFolder, tsgoFolder)),
+          ]
+        },
         catch: (error) => new PluginNotChecked({ reason: messageOf(error) }),
       }),
     create: (id) =>

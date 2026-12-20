@@ -2,6 +2,8 @@ import approvals from "../../../../../../plugins/approvals/package.json" with { 
 import browser from "../../../../../../plugins/browser/package.json" with { type: "json" }
 import changes from "../../../../../../plugins/changes/package.json" with { type: "json" }
 import composer from "../../../../../../plugins/composer/package.json" with { type: "json" }
+import defaultSidebar from "../../../../../../plugins/default-sidebar/package.json" with { type: "json" }
+import defaultTabBar from "../../../../../../plugins/default-tab-bar/package.json" with { type: "json" }
 import fileIcons from "../../../../../../plugins/file-icons/package.json" with { type: "json" }
 import github from "../../../../../../plugins/github/package.json" with { type: "json" }
 import files from "../../../../../../plugins/files/package.json" with { type: "json" }
@@ -23,6 +25,8 @@ export const builtinPackages: ReadonlyArray<string> = [
   JSON.stringify(browser),
   JSON.stringify(changes),
   JSON.stringify(composer),
+  JSON.stringify(defaultSidebar),
+  JSON.stringify(defaultTabBar),
   JSON.stringify(fileIcons),
   JSON.stringify(files),
   JSON.stringify(github),

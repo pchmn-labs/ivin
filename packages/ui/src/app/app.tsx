@@ -19,9 +19,6 @@ import { notify } from "../core/components/notification/notification-manager.ts"
 import { NotificationProvider } from "../core/components/notification/notification.tsx"
 import { firstMatch, focusWhenShown } from "../shared/adapters/focus-when-shown.ts"
 import { selectedProjectAtom } from "../modules/project/atoms/selected-project.ts"
-import { ProjectColumn } from "../modules/project/ui/project-column.tsx"
-import { ProjectRail } from "../modules/project/ui/project-rail.tsx"
-import { ProjectStrip } from "../modules/project/ui/project-strip.tsx"
 import { useStepProject } from "../modules/project/hooks/use-step-project.ts"
 import { NoProject, OpenFolderError } from "../modules/project/ui/no-project.tsx"
 import { TrustProjectDialog } from "../modules/project/ui/trust-project-dialog.tsx"
@@ -39,10 +36,9 @@ import { PluginsProvider } from "./plugin-host.tsx"
 import { Announcements } from "../modules/transcript/ui/announcements.tsx"
 import { MainTopBar } from "./main-top-bar.tsx"
 import { ShellControls } from "./shell-controls.tsx"
-import { SidebarTabs } from "./sidebar-tabs.tsx"
 import { SESSIONS_TAB, showSidebarTab, sidebarOpenAtom, sidebarTabAtom } from "./sidebar.ts"
 import { SessionCards } from "../modules/session/ui/session-card.tsx"
-import { Slot } from "./slot-renderer.tsx"
+import { FirstContribution, Slot } from "./slot-renderer.tsx"
 import { ResizeHandle } from "../core/components/resize-handle/resize-handle.tsx"
 import { moveDatabaseAside, restartServer } from "../modules/server/adapters/desktop-server.ts"
 import { connectionAtom } from "../modules/server/atoms/connection.ts"
@@ -54,9 +50,7 @@ import {
   settingsSectionAtom,
 } from "../modules/setting/atoms/settings-page.ts"
 import { useUpdateCommands } from "../modules/update/hooks/use-update-commands.ts"
-import { SettingsButton } from "../modules/setting/ui/settings-button.tsx"
 import { SettingsNav } from "../modules/setting/ui/settings-nav.tsx"
-import { settingsAtom } from "../modules/setting/atoms/settings.ts"
 import { useApplyColorScheme } from "../modules/setting/hooks/use-color-scheme.ts"
 import { usePushedTabs } from "../modules/tab/hooks/use-pushed-tabs.ts"
 import { useMiniAppChannel } from "../modules/mini-app/hooks/use-mini-app-channel.ts"
@@ -73,9 +67,6 @@ import { SkipOnboardingButton } from "../modules/onboarding/ui/skip-onboarding-b
 // Not lazy: lazy here left the packaged app's first server requests unanswered, now and then.
 import { UpdateReadyNotice } from "../modules/update/ui/update-ready-notice.tsx"
 
-const UpdateButton = lazy(() =>
-  import("../modules/update/ui/update-button.tsx").then((m) => ({ default: m.UpdateButton })),
-)
 const Onboarding = lazy(() =>
   import("../modules/onboarding/ui/onboarding.tsx").then((m) => ({ default: m.Onboarding })),
 )
@@ -85,8 +76,6 @@ const SettingsPage = lazy(() =>
 
 const CARD_MIN = 240
 const CARD_MAX = 480
-const BOTTOM_MIN = 96
-const BOTTOM_MAX_SHARE = 0.7
 
 const ARCHIVED_FOCUS_TARGETS = [
   ".iv-archived-session-list__rows button",
@@ -96,7 +85,6 @@ const ARCHIVED_FOCUS_TARGETS = [
 // `plugins` replaces the built-in plugins the server lists, for a test that has no bundles to import.
 export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}) {
   const connection = useAtomValue(connectionAtom)
-  const { layout } = useAtomValue(settingsAtom).sidebar
   const windowLayout = useApplyWindowLayout()
   useApplySurface()
   useApplyColorScheme()
@@ -250,50 +238,7 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
                         history={windowLayout !== "panels"}
                       />
                     </div>
-                    <div className="iv-app__card-body" data-layout={layout}>
-                      {layout === "rail" && (
-                        <ProjectRail
-                          end={
-                            <>
-                              <Suspense fallback={null}>
-                                <UpdateButton compact />
-                              </Suspense>
-                              <SettingsButton />
-                            </>
-                          }
-                        />
-                      )}
-                      <ProjectColumn project={current}>
-                        {(head) => <SidebarTabs start={head.start} end={head.end} />}
-                      </ProjectColumn>
-                    </div>
-                    <div className="iv-app__bottom">
-                      <ResizeHandle
-                        label="Resize the bottom panel"
-                        edge="top"
-                        property="--iv-sidebar-bottom-height"
-                        name="sidebar-bottom"
-                        min={BOTTOM_MIN}
-                        max={(element) =>
-                          (element.parentElement?.clientHeight ?? 0) * BOTTOM_MAX_SHARE
-                        }
-                      />
-                      <div className="iv-app__bottom-scroll">
-                        <Slot slot="sidebar.bottom" props={{}} />
-                      </div>
-                    </div>
-                    {layout === "strip" && (
-                      <ProjectStrip
-                        end={
-                          <>
-                            <Suspense fallback={null}>
-                              <UpdateButton />
-                            </Suspense>
-                            <SettingsButton />
-                          </>
-                        }
-                      />
-                    )}
+                    <FirstContribution slot="sidebar.body" />
                     <ResizeHandle
                       label="Resize the sidebar"
                       edge="right"
@@ -308,7 +253,6 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
                   <MainTopBar
                     projectPath={projectPath}
                     covered={covered}
-                    history={sidebarOpen && windowLayout === "panels"}
                     controls={
                       sidebarOpen
                         ? null

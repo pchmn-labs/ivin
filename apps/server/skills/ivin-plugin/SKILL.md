@@ -35,7 +35,7 @@ src/server.ts   the server half, runs in the plugin host process
 }
 ```
 
-`ivin.id` and at least one of `ivin.ui` and `ivin.server` are required. A plugin with the id of a built-in plugin replaces it. Further `ivin` keys: `settings` (each setting has a `type` of `boolean`, `number`, `string` or `list`, a `default`, a `title` and a `description`, and a `string` may list its allowed `values`; a `list` declares its items' fields under `items`, each with a `type` of `boolean`, `number` or `string`, a `title`, optional `values`, `"format": "regex"` for a string the settings page checks as a JavaScript regex, and on such a field `tryLabel`, the label of a field above the list that marks the first item matching what the user types; the list's `itemName` (such as `"rule"`) names one item in the page's buttons, and its `default` is a list of such objects; read and written with `ivin settings`, as `<id>.<key>`) `settingsSection` (one of `sessions`, `appearance`, `files`, `views`, `storage`, `updates` or `commandLine`: the settings page shows the plugin's settings in that section of the app rather than in an entry of its own under Plugins), `icon` (an icon name for that entry, such as `globe`), `views` (see "Views") and `permissions` (see "Permissions").
+`ivin.id` and at least one of `ivin.ui` and `ivin.server` are required. A plugin with the id of a built-in plugin replaces it. Further `ivin` keys: `settings` (each setting has a `type` of `boolean`, `number`, `string` or `list`, a `default`, a `title` and a `description`, and a `string` may list its allowed `values`; a `list` declares its items' fields under `items`, each with a `type` of `boolean`, `number` or `string`, a `title`, optional `values`, `"format": "regex"` for a string the settings page checks as a JavaScript regex, and on such a field `tryLabel`, the label of a field above the list that marks the first item matching what the user types; the list's `itemName` (such as `"rule"`) names one item in the page's buttons, and its `default` is a list of such objects; read and written with `ivin settings`, as `<id>.<key>`) `settingsSection` (one of `sessions`, `appearance`, `files`, `views`, `storage`, `updates` or `commandLine`: the settings page shows the plugin's settings in that section of the app rather than in an entry of its own under Plugins), `icon` (an icon name for that entry, such as `globe`), `views` (see "Views"), `permissions` (see "Permissions"), `slots` and `style` (see "Slots of your own" and "A stylesheet").
 
 Imports: relative files, `react`, `react-dom`, `@ivin/plugin-api/ui`, `@ivin/plugin-api/server` and `@ivin/plugin-api/editor` are the only ones that need nothing. Any other package goes under `dependencies` in `package.json`, then `ivin plugin lock <id>` writes the `pnpm-lock.yaml` ivin installs from; a plugin with dependencies loads only with a lockfile that matches them. Run it after each change to the dependencies. The plugin's own sources go in `src/`; put one component per file in `src/ui/`, one hook per file in `src/hooks/` and pure logic in `src/rules/`, and keep `ui.tsx` to `activate`.
 
@@ -64,6 +64,30 @@ export const activate = defineUi((ctx) => {
 - Components such as `Button` and `Slot` also come from `@ivin/plugin-api/ui`; `HostComponents` in `components/host-components.ts` lists them all.
 
 A throw while rendering is contained to the plugin's slot; an error in an event handler goes to `ivin plugin logs <id>`.
+
+## Slots of your own
+
+A plugin can offer places where other plugins add to it. List them in the manifest, each named after the plugin's id and a dot, and type their props by augmenting `SlotProps`:
+
+```json
+"ivin": { "id": "my-plugin", "ui": "src/ui.tsx", "slots": ["my-plugin.row-end"] }
+```
+
+```ts
+declare module "@ivin/plugin-api/ui" {
+  interface SlotProps { "my-plugin.row-end": { readonly sessionId: string } }
+}
+```
+
+Draw it with `<Slot slot="my-plugin.row-end" props={{ sessionId }} />`. Another plugin adds to it with `ctx.slots.add("my-plugin.row-end", Component)`, after the same `declare module`. While the declaring plugin is missing, off or failed, those contributions show nothing and log nothing; a contribution to a slot that no active plugin declares is written once to `ivin plugin logs`. `useContributions(slot)` lists what a slot shows, after `order` and `replaces` (`{ id, pluginId, title, icon, badge, command }`), and `<Slot slot={...} props={...} only={id} />` draws one of them, as the sidebar draws the shown panel. `ivin plugin check` refuses a slot name without the id prefix. Your slot names and their props are what other plugins rely on: rename them as you would a public API.
+
+## Replacing the sidebar or the tab bar
+
+The window keeps the sidebar's card (width, resize handle, hide button, top row) and the tab bar's row, and draws inside them the first contribution of `sidebar.body` and of `tabBar.body`, the built-in `default-sidebar` and `default-tab-bar` plugins' unless one replaces them: `ctx.slots.add("sidebar.body", MySidebar, { replaces: "default-sidebar/sidebar.body" })`. When the replacement throws, the built-in one shows in its place. Read `plugins/default-sidebar` and `plugins/default-tab-bar` in ivin's repository for a full example. The tab model and the sidebar's commands stay in the app: `useSidebarPanel()` gives the shown `sidebar.panel` (`shown`, `show(id)`) and the focus requests the sidebar's keys make (`focusRequested`, `takeFocusRequest()`); `useTabs`, `useMoveTab`, `useCloseTab`, `useSelectPageTab` and the `Tab` and `TabList` components cover the tab bar; `ProjectSelect`, `ProjectStrip`, `ProjectRail`, `ProjectActionsMenu`, `ProjectIconPicker`, `ArchivedSessions`, `UpdateButton`, `SettingsButton` and `HistoryButtons`, with `useSelectProject`, `useOpenFolder`, `useCloseProject`, `useSetProjectIcon`, `useWaitingCounts`, `useShowArchivedSessions`, `useArchivedSessionsShown` and `useAvailableUpdate`, cover the sidebar.
+
+## A stylesheet
+
+For a layout the components do not draw, use `Split` (two panes, resized with the pointer or the arrow keys), `ResizeHandle`, `Collapsible`, and one stylesheet the manifest names: `"style": "src/style.css"`. Its rules apply only to the plugin's own elements: the window wraps each of its contributions and views in an element with `data-plugin="<id>"` and `display: contents`, and loads the file inside `@scope`, which stops at any other plugin's contribution drawn inside yours. Selectors need no prefix; to follow the window's layout, write `[data-window-layout="panels"] :scope .row`. `ivin plugin check` refuses colours, fonts and shadows written as raw values (use `var(--iv-…)`), `@import` and `url()`; lengths and layout are free. A saved change reloads with the plugin. A `Dialog`, `Menu`, `Select` or `Tooltip` draws its content outside your element, where the stylesheet does not reach, and a `@keyframes` name applies to the whole window, so start it with your id.
 
 ## Looking like ivin
 

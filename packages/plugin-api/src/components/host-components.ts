@@ -8,6 +8,20 @@ import type {
   RunOptionsMenuProps,
 } from "./composer.ts"
 import type {
+  CollapsibleProps,
+  NoProps,
+  ProjectIconPickerProps,
+  ProjectRailProps,
+  ProjectSelectProps,
+  ProjectStripProps,
+  ResizeHandleProps,
+  SplitProps,
+  TabListProps,
+  TabProps,
+  TabsProps,
+  UpdateButtonProps,
+} from "./frame.ts"
+import type {
   ButtonProps,
   ChipsProps,
   DialogProps,
@@ -158,4 +172,23 @@ export interface HostComponents {
   readonly Select: ComponentType<SelectProps>
   readonly SettingRow: ComponentType<SettingRowProps>
   readonly SettingList: ComponentType<SettingListProps>
+  readonly Tabs: ComponentType<TabsProps>
+  readonly TabList: ComponentType<TabListProps>
+  readonly Tab: ComponentType<TabProps>
+  readonly ProjectSelect: ComponentType<ProjectSelectProps>
+  readonly ProjectStrip: ComponentType<ProjectStripProps>
+  readonly ProjectRail: ComponentType<ProjectRailProps>
+  readonly ProjectIconPicker: ComponentType<ProjectIconPickerProps>
+  // The selected project's "…" button and its menu.
+  readonly ProjectActionsMenu: ComponentType<NoProps>
+  // The selected project's archived sessions, with a button back to its panels.
+  readonly ArchivedSessions: ComponentType<NoProps>
+  // Nothing while no update is available.
+  readonly UpdateButton: ComponentType<UpdateButtonProps>
+  readonly SettingsButton: ComponentType<NoProps>
+  // Back and Forward through the sessions shown; nothing where the sidebar's top row holds them.
+  readonly HistoryButtons: ComponentType<NoProps>
+  readonly Split: ComponentType<SplitProps>
+  readonly ResizeHandle: ComponentType<ResizeHandleProps>
+  readonly Collapsible: ComponentType<CollapsibleProps>
 }

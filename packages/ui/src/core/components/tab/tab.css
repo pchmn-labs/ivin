@@ -131,7 +131,9 @@
   margin-left: auto;
 }
 
-.iv-tab__badge:empty {
+/* A contribution sits in an iv-plugin element, which stays empty when it draws nothing. */
+.iv-tab__badge:empty,
+.iv-tab__badge:has(> iv-plugin):not(:has(> :not(iv-plugin), > iv-plugin:not(:empty))) {
   display: none;
 }
 

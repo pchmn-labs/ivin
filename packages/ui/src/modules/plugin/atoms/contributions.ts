@@ -101,6 +101,16 @@ export const highlightsAtom = Atom.make<
   ReadonlyArray<{ readonly pluginId: string; readonly highlights: Highlights }>
 >([]).pipe(Atom.keepAlive)
 
+// The slots each active plugin's manifest declares under `ivin.slots`.
+export const declaredSlotsAtom = Atom.make<
+  ReadonlyArray<{ readonly pluginId: string; readonly slot: string }>
+>([]).pipe(Atom.keepAlive)
+
+// The stylesheet of each active plugin that has one, as its manifest's `ivin.style` file holds it.
+export const pluginStylesAtom = Atom.make<
+  ReadonlyArray<{ readonly pluginId: string; readonly css: string }>
+>([]).pipe(Atom.keepAlive)
+
 // What the selected project shows: a plugin off in it adds none of these.
 export const shownCompletionContributionsAtom = shownInSelectedProject(completionContributionsAtom)
 export const shownTranscriptActionsAtom = shownInSelectedProject(transcriptActionsAtom)

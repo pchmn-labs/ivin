@@ -1,0 +1,9 @@
+.test-split {
+  display: flex;
+  width: 600px;
+  height: 100px;
+}
+
+.test-split > .iv-split {
+  flex: 1;
+}

@@ -1,4 +1,4 @@
-import { existsSync, writeFileSync } from "node:fs"
+import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { expect, test, vi } from "vitest"
 import { runCli, withCliServer } from "./cli-server.ts"
@@ -106,4 +106,40 @@ test("ivin plugin disable and enable turn a plugin off and on, and plugin list s
   expect(run.enabled.stdout).toContain("Enabled plugin demo")
   expect(run.unknown.code).toBe(1)
   expect(run.unknown.stderr).toContain("No plugin in ~/.ivin/plugins has the id nope")
+})
+
+test("ivin plugin check refuses a slot named without the plugin's id and a stylesheet's raw color", async () => {
+  const ivinHome = tempDir("home")
+
+  const run = await withCliServer(
+    async (socketPath) => {
+      const env = { IVIN_SOCKET: socketPath }
+      await runCli(["plugin", "new", "demo"], env)
+      const manifest = join(ivinHome, "plugins", "demo", "package.json")
+      const json = JSON.parse(readFileSync(manifest, "utf8")) as { ivin: Record<string, unknown> }
+      writeFileSync(
+        manifest,
+        JSON.stringify({ ...json, ivin: { ...json.ivin, slots: ["row-end"] } }),
+      )
+      const badSlot = await runCli(["plugin", "check", "demo"], env)
+      writeFileSync(
+        manifest,
+        JSON.stringify({
+          ...json,
+          ivin: { ...json.ivin, slots: ["demo.row-end"], style: "src/style.css" },
+        }),
+      )
+      writeFileSync(
+        join(ivinHome, "plugins", "demo", "src", "style.css"),
+        ".row {\n  color: #f00;\n  gap: 4px;\n}\n",
+      )
+      return { badSlot, rawColor: await runCli(["plugin", "check", "demo"], env) }
+    },
+    { ivinHome },
+  )
+
+  expect(run.badSlot.code).toBe(1)
+  expect(run.badSlot.stderr).toContain("ivin.slots")
+  expect(run.rawColor.code).toBe(1)
+  expect(run.rawColor.stderr).toContain("src/style.css:2: color holds a raw color")
 })

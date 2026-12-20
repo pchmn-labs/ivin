@@ -133,6 +133,8 @@ export interface SlotComponentProps {
   readonly slot: string
   readonly props: object
   readonly tool?: string
+  // The id of the one contribution to draw.
+  readonly only?: string
 }
 
 // A `window` view's columns, drawn as the window's sidebar card and main area; the sidebar's width is kept per view.

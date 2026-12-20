@@ -1,0 +1,32 @@
+.iv-split {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.iv-split[data-direction="column"] {
+  flex-direction: column;
+}
+
+.iv-split__pane {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.iv-split__pane[data-sized] {
+  flex: none;
+}
+
+.iv-split[data-direction="row"] > .iv-split__pane[data-sized] {
+  width: var(--iv-split-size, var(--iv-split-default));
+  border-right: 1px solid var(--iv-border);
+}
+
+.iv-split[data-direction="column"] > .iv-split__pane[data-sized] {
+  height: var(--iv-split-size, var(--iv-split-default));
+  border-top: 1px solid var(--iv-border);
+}

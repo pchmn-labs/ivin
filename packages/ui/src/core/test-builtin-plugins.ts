@@ -6,6 +6,12 @@ import composerPackage from "../../../../plugins/composer/package.json"
 import * as composer from "../../../../plugins/composer/src/ui.tsx"
 import changesPackage from "../../../../plugins/changes/package.json"
 import * as changes from "../../../../plugins/changes/src/ui.tsx"
+import defaultSidebarPackage from "../../../../plugins/default-sidebar/package.json"
+import * as defaultSidebar from "../../../../plugins/default-sidebar/src/ui.tsx"
+import defaultSidebarStyle from "../../../../plugins/default-sidebar/src/style.css?raw"
+import defaultTabBarPackage from "../../../../plugins/default-tab-bar/package.json"
+import * as defaultTabBar from "../../../../plugins/default-tab-bar/src/ui.tsx"
+import defaultTabBarStyle from "../../../../plugins/default-tab-bar/src/style.css?raw"
 import githubPackage from "../../../../plugins/github/package.json"
 import * as github from "../../../../plugins/github/src/ui.tsx"
 import fileIconsPackage from "../../../../plugins/file-icons/package.json"
@@ -53,6 +59,14 @@ export const builtinPlugins: ReadonlyArray<UiPluginEntry> = [
     activate: changes.activate,
   },
   { manifest: composerPackage.ivin, activate: composer.activate },
+  {
+    manifest: { ...defaultSidebarPackage.ivin, style: defaultSidebarStyle },
+    activate: defaultSidebar.activate,
+  },
+  {
+    manifest: { ...defaultTabBarPackage.ivin, style: defaultTabBarStyle },
+    activate: defaultTabBar.activate,
+  },
   { manifest: githubPackage.ivin, activate: github.activate },
   { manifest: workItemsPackage.ivin, activate: workItems.activate },
   { manifest: inactiveSessionsPackage.ivin, activate: inactiveSessions.activate },
@@ -79,5 +93,10 @@ export const builtinPlugins: ReadonlyArray<UiPluginEntry> = [
   { manifest: workingPackage.ivin, activate: working.activate },
 ]
 
+// The window's sidebar and tab bar come from these, so every selection holds them.
+const FRAME_PLUGINS = ["default-sidebar", "default-tab-bar"]
+
 export const selectBuiltinPlugins = (...ids: ReadonlyArray<string>): ReadonlyArray<UiPluginEntry> =>
-  builtinPlugins.filter((entry) => ids.includes(entry.manifest.id))
+  builtinPlugins.filter(
+    (entry) => FRAME_PLUGINS.includes(entry.manifest.id) || ids.includes(entry.manifest.id),
+  )

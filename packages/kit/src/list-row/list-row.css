@@ -119,8 +119,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* A slot whose contributions render nothing leaves no gap. */
-.iv-list-row__meta:empty {
+/* A slot whose contributions render nothing leaves no gap; each sits in an iv-plugin element. */
+.iv-list-row__meta:empty,
+.iv-list-row__meta:has(> iv-plugin):not(:has(> :not(iv-plugin), > iv-plugin:not(:empty))) {
   display: none;
 }
 

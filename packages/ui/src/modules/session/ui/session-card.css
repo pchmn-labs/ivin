@@ -38,7 +38,13 @@
 }
 
 /* Hidden, not removed: the popup keeps its size for the next session it shows. */
-.iv-session-card:not(:has(.iv-session-card__sections:not(:empty, [data-previous] *))) {
+/* A contribution sits in an iv-plugin element, which stays empty when it draws nothing. */
+.iv-session-card:not(
+  :has(
+    .iv-session-card__sections:not([data-previous] *) > :not(iv-plugin),
+    .iv-session-card__sections:not([data-previous] *) > iv-plugin:not(:empty)
+  )
+) {
   visibility: hidden;
 }
 

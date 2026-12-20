@@ -5,7 +5,7 @@ import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
 import { PluginsProvider } from "../../../app/plugin-host.tsx"
-import { SidebarTabs } from "../../../app/sidebar-tabs.tsx"
+import { SidebarPanels } from "../../../app/test-sidebar-panels.tsx"
 import { makeFakeServer } from "../../../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
@@ -61,7 +61,7 @@ const mount = async (
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
       <PluginsProvider plugins={builtinPlugins}>
-        <SidebarTabs />
+        <SidebarPanels />
         <SessionView projectPath="/work/ivin" sessionId="s1" />
       </PluginsProvider>
     </RegistryProvider>,
