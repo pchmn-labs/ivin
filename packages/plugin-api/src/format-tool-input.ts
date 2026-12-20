@@ -1,12 +1,13 @@
 import type { ApprovalItem } from "./types.ts"
 
-// OpenCode names its tools in lowercase; its file field is `filePath`, or `path` since it renamed bash to shell.
-const FILE_FIELDS = ["file_path", "filePath", "path"]
+// OpenCode names its tools in lowercase; Antigravity uses snake_case names with PascalCase keys.
+const FILE_FIELDS = ["file_path", "filePath", "path", "Path"]
 
 const MAIN_FIELDS: Readonly<Record<string, readonly string[]>> = {
   Bash: ["command"],
   shell: ["command"],
   bash: ["command"],
+  run_command: ["CommandLine"],
   Edit: FILE_FIELDS,
   Write: FILE_FIELDS,
   Read: FILE_FIELDS,
@@ -14,19 +15,28 @@ const MAIN_FIELDS: Readonly<Record<string, readonly string[]>> = {
   read: FILE_FIELDS,
   edit: FILE_FIELDS,
   write: FILE_FIELDS,
+  read_file: FILE_FIELDS,
+  edit_file: FILE_FIELDS,
+  write_file: FILE_FIELDS,
   Grep: ["pattern"],
   Glob: ["pattern"],
   grep: ["pattern"],
   glob: ["pattern"],
+  grep_search: ["Query", "pattern"],
+  find_by_name: ["Pattern", "pattern"],
   list: ["path"],
+  list_dir: ["DirectoryPath", "path"],
   WebFetch: ["url"],
   webfetch: ["url"],
   websearch: ["query"],
+  search_web: ["query"],
   codesearch: ["query"],
   Task: ["description"],
   Agent: ["description"],
   task: ["description"],
   subagent: ["description"],
+  invoke_subagent: ["Role", "Prompt"],
+  run_workflow: ["Description"],
 }
 
 const SKILL_FIELDS: Readonly<Record<string, string>> = { Skill: "skill", skill: "id" }

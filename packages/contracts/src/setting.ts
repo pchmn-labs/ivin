@@ -30,6 +30,7 @@ export const Settings = Schema.Struct({
   }),
   claude: Schema.Struct({ ...RunDefaults.fields, showThinking: Schema.Boolean }),
   opencode: RunDefaults,
+  agy: RunDefaults,
   updates: Schema.Struct({ automaticCheck: Schema.Boolean, beta: Schema.Boolean }),
   webPages: Schema.Struct({ maxLoaded: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)) }),
 })
@@ -45,6 +46,7 @@ export const defaultSettings: Settings = {
   agents: { stopWhenIdleMinutes: 10, promptSuggestions: true, defaultHarness: "claude" },
   claude: { ...noRunDefaults, showThinking: true },
   opencode: noRunDefaults,
+  agy: noRunDefaults,
   updates: { automaticCheck: true, beta: false },
   webPages: { maxLoaded: 4 },
 }
@@ -160,6 +162,7 @@ export const settingSections: ReadonlyArray<SettingSection> = [
         choices: choicesOf(Settings.fields.agents.fields.defaultHarness, {
           claude: "Claude Code",
           opencode: "OpenCode",
+          agy: "Antigravity",
         }),
       },
       {
@@ -203,6 +206,24 @@ export const settingSections: ReadonlyArray<SettingSection> = [
         label: "OpenCode permission mode",
         description:
           "The permission mode a new OpenCode session starts with. A project's own default wins over it. Empty, or a mode OpenCode no longer offers, takes OpenCode's own default.",
+      },
+      {
+        path: "agy.model",
+        label: "Antigravity model",
+        description:
+          "The model a new Antigravity session starts with. A project's own default wins over it. Empty, or a model Antigravity no longer offers, takes Antigravity's own default.",
+      },
+      {
+        path: "agy.effort",
+        label: "Antigravity effort",
+        description:
+          "The effort a new Antigravity session starts with. A project's own default wins over it. Empty, or an effort Antigravity no longer offers, takes Antigravity's own default.",
+      },
+      {
+        path: "agy.permissionMode",
+        label: "Antigravity permission mode",
+        description:
+          "The permission mode a new Antigravity session starts with. A project's own default wins over it. Empty, or a mode Antigravity no longer offers, takes Antigravity's own default.",
       },
     ],
   },

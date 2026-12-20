@@ -78,6 +78,11 @@ export interface AcpAgent extends AgentCommandLine {
     readonly code: number | null
     readonly message: string
   }) => boolean
+  // Turns a known RPC error (such as missing sign-in) into an actionable message; null keeps the default.
+  readonly describeError?: (error: {
+    readonly code: number | null
+    readonly message: string
+  }) => string | null
 }
 
 export interface AcpTimings {
@@ -359,11 +364,17 @@ export const layerAcp = (
             const call = (method: string, params: unknown) =>
               Effect.tryPromise({
                 try: () => rpc.request(method, params),
-                catch: (cause) =>
-                  new HarnessError({
-                    message: `${agent.name} refused ${method}: ${messageOf(cause)}`,
+                catch: (cause) => {
+                  const friendly =
+                    cause instanceof RpcError
+                      ? (agent.describeError?.({ code: cause.code, message: cause.message }) ??
+                        null)
+                      : null
+                  return new HarnessError({
+                    message: friendly ?? `${agent.name} refused ${method}: ${messageOf(cause)}`,
                     cause,
-                  }),
+                  })
+                },
               }).pipe(
                 Effect.timeoutOrElse({
                   duration: START_CALL_TIMEOUT,

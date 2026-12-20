@@ -128,6 +128,7 @@ test("a new session takes the project's defaults, else the settings', else the h
             runOptions: {
               claude: { ...noRunDefaults, model: "scripted" },
               opencode: noRunDefaults,
+              agy: noRunDefaults,
             },
           },
         })
@@ -165,7 +166,7 @@ test("a new session runs on the project's harness over the settings' one, and on
             path: "/p",
             defaults: {
               harness: "opencode",
-              runOptions: { claude: noRunDefaults, opencode: noRunDefaults },
+              runOptions: { claude: noRunDefaults, opencode: noRunDefaults, agy: noRunDefaults },
             },
           })
           const project = yield* client["session.create"]({ projectPath: "/p" })

@@ -196,7 +196,7 @@ export interface Settings {
   readonly agents: {
     readonly stopWhenIdleMinutes: number
     readonly promptSuggestions: boolean
-    readonly defaultHarness: "claude" | "opencode"
+    readonly defaultHarness: "claude" | "opencode" | "agy"
   }
   readonly claude: {
     readonly model: string | null
@@ -205,6 +205,7 @@ export interface Settings {
     readonly showThinking: boolean
   }
   readonly opencode: RunDefaults
+  readonly agy: RunDefaults
   readonly updates: { readonly automaticCheck: boolean; readonly beta: boolean }
   readonly webPages: { readonly maxLoaded: number }
   // Each plugin's own settings by plugin id, as its manifest declares them.
@@ -346,7 +347,7 @@ export interface Session {
   readonly started: boolean
   readonly workingFolderDeleted: boolean
   readonly title: string
-  readonly harness: "claude" | "codex" | "acp" | "opencode" | "scripted"
+  readonly harness: "claude" | "codex" | "acp" | "opencode" | "agy" | "scripted"
   readonly providerSessionId: string | null
   readonly model: string
   readonly effort: string

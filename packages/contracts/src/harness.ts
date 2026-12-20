@@ -1,10 +1,10 @@
-import { Schema } from "effect"
+import { Effect, Schema } from "effect"
 
-export const Harness = Schema.Literals(["claude", "codex", "acp", "opencode", "scripted"])
+export const Harness = Schema.Literals(["claude", "codex", "acp", "opencode", "agy", "scripted"])
 export type Harness = typeof Harness.Type
 
 // The harnesses the user can pick and set defaults for.
-export const UserHarness = Schema.Literals(["claude", "opencode"])
+export const UserHarness = Schema.Literals(["claude", "opencode", "agy"])
 export type UserHarness = typeof UserHarness.Type
 
 // Null leaves the choice to the next level: the settings, then the harness's own default.
@@ -19,11 +19,16 @@ export const noRunDefaults: RunDefaults = { model: null, effort: null, permissio
 
 export const ProjectDefaults = Schema.Struct({
   harness: Schema.NullOr(UserHarness),
-  runOptions: Schema.Struct({ claude: RunDefaults, opencode: RunDefaults }),
+  runOptions: Schema.Struct({
+    claude: RunDefaults,
+    opencode: RunDefaults,
+    // Databases saved before Antigravity existed omit this key.
+    agy: RunDefaults.pipe(Schema.withDecodingDefaultKey(Effect.succeed(noRunDefaults))),
+  }),
 })
 export type ProjectDefaults = typeof ProjectDefaults.Type
 
 export const noProjectDefaults: ProjectDefaults = {
   harness: null,
-  runOptions: { claude: noRunDefaults, opencode: noRunDefaults },
+  runOptions: { claude: noRunDefaults, opencode: noRunDefaults, agy: noRunDefaults },
 }

@@ -1,25 +1,43 @@
-// OpenCode names its tools in lowercase; its file field is `filePath`, or `path` since it renamed bash to shell.
-const FILE_FIELDS = ["file_path", "filePath", "path"]
+// OpenCode names its tools in lowercase; Antigravity uses snake_case names with PascalCase keys.
+const FILE_FIELDS = ["file_path", "filePath", "path", "Path"]
 
-const FILE_TOOLS = new Set(["Edit", "Write", "Read", "MultiEdit", "read", "edit", "write"])
+const FILE_TOOLS = new Set([
+  "Edit",
+  "Write",
+  "Read",
+  "MultiEdit",
+  "read",
+  "edit",
+  "write",
+  "read_file",
+  "edit_file",
+  "write_file",
+])
 
 const MAIN_FIELDS: Readonly<Record<string, readonly string[]>> = {
   Bash: ["command"],
   shell: ["command"],
   bash: ["command"],
+  run_command: ["CommandLine"],
   Grep: ["pattern"],
   Glob: ["pattern"],
   grep: ["pattern"],
   glob: ["pattern"],
+  grep_search: ["Query", "pattern"],
+  find_by_name: ["Pattern", "pattern"],
   list: ["path"],
+  list_dir: ["DirectoryPath", "path"],
   WebFetch: ["url"],
   webfetch: ["url"],
   websearch: ["query"],
+  search_web: ["query"],
   codesearch: ["query"],
   Task: ["description"],
   Agent: ["description"],
   task: ["description"],
   subagent: ["description"],
+  invoke_subagent: ["Role", "Prompt"],
+  run_workflow: ["Description"],
 }
 
 const skillArgument = (skill: unknown, args: unknown): string | null => {

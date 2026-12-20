@@ -1,7 +1,8 @@
+import { useId } from "react"
 import "./harness-mark.css"
 
 type MarkSize = 12 | 14 | 16
-export type MarkName = "claude" | "opencode" | "agent"
+export type MarkName = "claude" | "opencode" | "agy" | "agent"
 
 // The Claude logo from Simple Icons (CC0).
 const CLAUDE_PATH =
@@ -39,6 +40,33 @@ export function OpenCodeMark({ size = 16 }: { size?: MarkSize }) {
   )
 }
 
+// Official Antigravity mark silhouette from antigravity.google/favicon.svg.
+const AGY_PATH =
+  "M89.6992 93.695C94.3659 97.195 101.366 94.8617 94.9492 88.445C75.6992 69.7783 79.7825 18.445 55.8659 18.445C31.9492 18.445 36.0325 69.7783 16.7825 88.445C9.78251 95.445 17.3658 97.195 22.0325 93.695C40.1159 81.445 38.9492 59.8617 55.8659 59.8617C72.7825 59.8617 71.6159 81.445 89.6992 93.695Z"
+
+export function AntigravityMark({ size = 16 }: { size?: MarkSize }) {
+  const gradientId = useId()
+  return (
+    <svg
+      className="iv-harness-mark iv-harness-mark--agy"
+      width={size}
+      height={size}
+      viewBox="11 12 90 90"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={gradientId} x1="10%" y1="65%" x2="90%" y2="35%">
+          <stop offset="0%" stopColor="#00b95c" />
+          <stop offset="32%" stopColor="#fbbc04" />
+          <stop offset="62%" stopColor="#fc413d" />
+          <stop offset="100%" stopColor="#3186ff" />
+        </linearGradient>
+      </defs>
+      <path d={AGY_PATH} fill={`url(#${gradientId})`} />
+    </svg>
+  )
+}
+
 export function AgentMark({ size = 16 }: { size?: MarkSize }) {
   return (
     <svg
@@ -58,6 +86,11 @@ export function AgentMark({ size = 16 }: { size?: MarkSize }) {
 }
 
 export function HarnessMark({ mark, size }: { mark: MarkName; size?: MarkSize }) {
-  const Mark = { claude: ClaudeMark, opencode: OpenCodeMark, agent: AgentMark }[mark]
+  const Mark = {
+    claude: ClaudeMark,
+    opencode: OpenCodeMark,
+    agy: AntigravityMark,
+    agent: AgentMark,
+  }[mark]
   return <Mark {...(size && { size })} />
 }
