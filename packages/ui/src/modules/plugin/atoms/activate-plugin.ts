@@ -219,6 +219,14 @@ export const activatePlugin = (
       addFilter: (filter) => {
         if (!active) return () => undefined
         let broken = false
+        const remove = () => {
+          const current = registry.get(transcriptFiltersAtom)
+          if (!current.includes(entry)) return
+          registry.set(
+            transcriptFiltersAtom,
+            current.filter((each) => each !== entry),
+          )
+        }
         const guarded: typeof filter = (item) => {
           if (broken) return "show"
           try {
@@ -227,17 +235,13 @@ export const activatePlugin = (
           } catch (error) {
             broken = true
             reportFailure("transcript filter threw", error)
+            queueMicrotask(remove)
             return "show"
           }
         }
         const entry = { pluginId, filter: guarded }
         registry.set(transcriptFiltersAtom, [...registry.get(transcriptFiltersAtom), entry])
-        return () => {
-          registry.set(
-            transcriptFiltersAtom,
-            registry.get(transcriptFiltersAtom).filter((each) => each !== entry),
-          )
-        }
+        return remove
       },
     },
     transcriptMarks: {

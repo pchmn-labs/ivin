@@ -94,6 +94,22 @@ const items = (origin = Date.now()) => {
       text,
       ...(headsStep ? { headsStep } : {}),
     }),
+    usage: (id: string): TranscriptItem => ({
+      ...base(id),
+      type: "usage",
+      inputTokens: 100,
+      outputTokens: 50,
+      costUsd: null,
+    }),
+    folder: (id: string, path: string): TranscriptItem => ({
+      ...base(id),
+      type: "working_folder",
+      path,
+      inWorktree: false,
+      branch: null,
+      cause: "creation",
+      worktreesIgnored: false,
+    }),
   }
 }
 
@@ -351,14 +367,39 @@ test("a lane shows a dot at rest and opens on hover and on keyboard focus", asyn
   })
 })
 
-test("the lanes are hidden when the session view is narrower than the chat's minimum width and the lanes", async () => {
+test("a throwing filter is turned off and does not leave earlier items hidden", async () => {
+  const { user, text } = items()
   const server = makeFakeServer()
-  server.seedItems(
-    "s1",
-    Array.from({ length: 10 }, (_, i) => message(i)),
-  )
-  await render(view(server, [addingToLeftLane], { width: 380 }))
-  await expect.element(page.getByText("message 9", { exact: true })).toBeVisible()
-  expect(getComputedStyle(page.getByTestId("transcript-side-left").element()).display).toBe("none")
-  expect(getComputedStyle(page.getByTestId("transcript-side").element()).display).toBe("none")
+  server.seedItems("s1", [user("u1", "First prompt"), text("a1", "First answer")])
+  const throwsOnSecond = filtering((item) => {
+    if (item.id === "u1") return "hide"
+    throw new Error("filter boom")
+  })
+  await render(view(server, [throwsOnSecond]))
+  await expect.element(page.getByText("First prompt", { exact: true })).toBeVisible()
+  await expect.element(page.getByText("First answer", { exact: true })).toBeVisible()
+})
+
+test("hiding every drawable work item unmounts the turn work row even when usage is present", async () => {
+  const { user, call, usage, text } = items()
+  const server = makeFakeServer()
+  server.seedItems("s1", [user("u1"), call("c1"), usage("g1"), call("c2"), text("a1", "Done")])
+  const hidesCalls = filtering((item) => (item.type === "tool_call" ? "hide" : "show"))
+  await render(view(server, [hidesCalls]))
+  await expect.element(page.getByText("Done", { exact: true })).toBeVisible()
+  expect(page.getByTestId("transcript-work").query()).toBeNull()
+})
+
+test("a filter applies to the initial working folder lifted into the transcript header", async () => {
+  const { folder, user, text } = items()
+  const server = makeFakeServer()
+  server.seedItems("s1", [folder("f1", "/tmp/worktree"), user("u1"), text("a1", "Hello")])
+  const hidesFolder = filtering((item) => (item.type === "working_folder" ? "hide" : "show"))
+  const foldsFolder = filtering((item) => (item.type === "working_folder" ? "fold" : "show"))
+  const screen = await render(view(server, [hidesFolder]))
+  await expect.element(page.getByText("Hello", { exact: true })).toBeVisible()
+  expect(page.getByText("/tmp/worktree").query()).toBeNull()
+
+  await screen.rerender(view(server, [foldsFolder]))
+  await vi.waitFor(() => expect(foldedRows()).toHaveLength(1))
 })

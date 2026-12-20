@@ -75,6 +75,7 @@ export function TranscriptView({
       ? first.id
       : undefined
   const lifted = folderLineId !== undefined
+  const folderLineDecision = folderLineId !== undefined ? decisions.get(folderLineId) : undefined
   const shown = lifted ? allShown.slice(1) : allShown
   const folderLineCame = firstItem?.type === "working_folder"
   // The session's status leaves preparing_worktree before the folder line reaches the transcript.
@@ -135,8 +136,8 @@ export function TranscriptView({
   useScrollToJumpTarget({
     sessionId,
     rows: visible,
-    rowsBeforeFilters: shown,
-    headerItemId: folderLineId,
+    rowsBeforeFilters: allShown,
+    headerItemId: folderLineDecision === "hide" ? undefined : folderLineId,
     scroller,
     following,
     pin,
@@ -175,6 +176,7 @@ export function TranscriptView({
                 sessionId={sessionId}
                 folderLineDue={folderLineDue}
                 folderLineId={folderLineId}
+                folderLineDecision={folderLineDecision}
               />
               <div ref={topRef} />
               {!hasBefore && (
@@ -281,10 +283,12 @@ function TranscriptHeader({
   sessionId,
   folderLineDue,
   folderLineId,
+  folderLineDecision,
 }: {
   sessionId: string
   folderLineDue: boolean
   folderLineId: string | undefined
+  folderLineDecision: TranscriptRowDecision | undefined
 }) {
   return (
     <div className="iv-transcript__header">
@@ -300,7 +304,13 @@ function TranscriptHeader({
           </div>
         </div>
       )}
-      {folderLineId !== undefined && <TranscriptRow sessionId={sessionId} id={folderLineId} />}
+      {folderLineId !== undefined && folderLineDecision !== "hide" && (
+        <TranscriptRow
+          sessionId={sessionId}
+          id={folderLineId}
+          folded={folderLineDecision === "fold"}
+        />
+      )}
     </div>
   )
 }

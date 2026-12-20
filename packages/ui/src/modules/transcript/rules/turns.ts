@@ -65,7 +65,12 @@ export const transcriptRows = (all: ReadonlyArray<TranscriptItem>): TranscriptRo
       rows.push({
         type: "work",
         id: `work:${turn[0]!.id}`,
-        itemIds: rest.slice(0, lastWork + 1).map((item) => item.id),
+        itemIds: rest
+          .slice(0, lastWork + 1)
+          .filter(
+            (item) => item.type !== "usage" && (item.type !== "thinking" || isShownThinking(item)),
+          )
+          .map((item) => item.id),
         turnIds: turn.map((item) => item.id),
         answerIds: answer.map((item) => item.id),
         ...(lastAnswerMessageId !== undefined && { lastAnswerMessageId }),
