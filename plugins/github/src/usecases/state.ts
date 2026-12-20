@@ -39,7 +39,8 @@ export interface GithubState {
   readonly closedIssues: Set<string>
   readonly readingIssues: Set<string>
   // Tool call ids by session.
-  readonly creating: Map<string, Set<string>>
+  // Session → tool call id → tool name.
+  readonly creating: Map<string, Map<string, string>>
   readonly pushing: Map<string, Set<string>>
   // The last transcript event handled by session, so events keep their order while one reads a full event.
   readonly following: Map<string, Promise<void>>
