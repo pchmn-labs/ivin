@@ -10,6 +10,7 @@
     "format:check": "vp fmt --check -c .oxfmtrc.json",
     "typecheck": "vp run --filter './apps/*' --filter './packages/*' typecheck && tsc --noEmit",
     "test": "vp test run --project node --project ui-browser",
+    "test:changed": "vp test run --changed origin/main --project node --project ui-browser",
     "test:perf": "vp test run --project ui-perf",
     "test:stress": "vp test run --project node-stress",
     "test:slow-react": "IVIN_SLOW_REACT=1 vp test run --project ui-browser",
