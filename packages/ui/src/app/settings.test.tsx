@@ -625,13 +625,13 @@ test("Installed puts a plugin that failed first, with its log, and the running o
   await openSection("installed", "Installed")
 
   await expect.element(page.getByText("Needs you · 1")).toBeVisible()
-  await expect.element(page.getByText("Running · 2")).toBeVisible()
+  await expect.element(page.getByText("Plugins · 2")).toBeVisible()
   await expect.element(sections().getByRole("img", { name: "A plugin failed" })).toBeVisible()
   const rows = page.getByRole("row").elements()
   expect(rows.map((row) => row.textContent)).toEqual([
-    "PluginFromRunsState",
-    "Release notesUserUIActive",
-    "FilesBuilt-inUI + serverActive",
+    "PluginFromRunsProjectsOn",
+    "Release notesUserUIAll projects",
+    "FilesBuilt-inUI + serverAll projects",
   ])
 
   await page.getByRole("button", { name: "Show the log of my-linter" }).click()
@@ -639,6 +639,56 @@ test("Installed puts a plugin that failed first, with its log, and the running o
 
   await page.getByRole("button", { name: "Release notes" }).click()
   await expect.element(page.getByText("It has no settings.")).toBeVisible()
+})
+
+test("Installed turns a plugin off with its switch and picks the projects it runs in", async () => {
+  const server = await mountApp()
+  server.pluginStatuses.push(
+    { id: "review", name: "Review", source: "user", ui: "active", server: "none" },
+    {
+      id: "muted",
+      name: "Muted",
+      source: "user",
+      ui: "disabled",
+      server: "disabled",
+      off: true,
+    },
+    { id: "lint", name: "Lint", source: "user", ui: "active", server: "none" },
+    { id: "notes", name: "Notes", source: "project", ui: "none", server: "active" },
+  )
+  server.pluginsOnlyIn.push(
+    { id: "lint", projects: ["/p/api"] },
+    { id: "notes", projects: ["/dev/ivin"] },
+  )
+  server.publishPluginsOnlyIn()
+  await openSection("installed", "Installed")
+
+  await expect.element(page.getByText("Needs you")).not.toBeInTheDocument()
+  await expect.element(page.getByRole("switch", { name: "Muted on" })).not.toBeChecked()
+  await page.getByRole("switch", { name: "Review on" }).click()
+  await page.getByRole("switch", { name: "Muted on" }).click()
+
+  await page.getByRole("button", { name: "Projects of Review: All projects" }).click()
+  await page.getByRole("checkbox", { name: "ivin" }).click()
+  await userEvent.keyboard("{Escape}")
+  // A picked project that is not open is still listed, by its folder name.
+  await page.getByRole("button", { name: "Projects of Lint: api" }).click()
+  await page.getByRole("checkbox", { name: "ivin" }).click()
+  await page.getByRole("checkbox", { name: "All projects" }).click()
+  await userEvent.keyboard("{Escape}")
+  expect(server.pluginSwitches).toEqual([
+    { id: "review", enabled: false },
+    { id: "muted", enabled: true },
+    { id: "review", enabled: false, project: "/dev/ivin" },
+    { id: "lint", enabled: true, project: "/dev/ivin" },
+    { id: "lint", enabled: true },
+  ])
+
+  await page.getByRole("button", { name: "Projects of Notes: ivin" }).click()
+  await expect
+    .element(page.getByText("Plugin owned by the ivin project. Only available in it."))
+    .toBeVisible()
+  await expect.element(page.getByRole("checkbox", { name: "ivin" })).toBeDisabled()
 })
 
 test("Installed shows a user plugin's folder in the platform's file manager", async () => {

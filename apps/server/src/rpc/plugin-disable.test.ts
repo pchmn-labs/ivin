@@ -62,6 +62,7 @@ test("a disabled plugin leaves the window and the plugin host, shows disabled, a
       source: "user",
       ui: "disabled",
       server: "disabled",
+      off: true,
       group: "shared",
       folder: join(home, "plugins", "greeter"),
       permissions: { harness: [], exec: [], fetch: [], sessions: [] },

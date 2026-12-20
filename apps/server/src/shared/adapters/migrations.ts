@@ -441,6 +441,12 @@ export const migrations: readonly Migration[] = [
     version: 42,
     sql: "ALTER TABLE sessions ADD COLUMN first_message_failure TEXT",
   },
+  {
+    version: 43,
+    // SQLite uses a partial index only when the query names its type as a literal.
+    sql: `CREATE INDEX usage_events_by_session ON transcript_events (session_id, sequence) WHERE type = 'usage';
+    CREATE INDEX context_events_by_session ON transcript_events (session_id, sequence) WHERE type = 'context'`,
+  },
 ]
 
 const inTransaction = <A, E>(db: DatabaseSync, body: Effect.Effect<A, E>) =>

@@ -115,7 +115,6 @@ interface Block {
   readonly kind: "assistant_text" | "thinking"
   readonly messageId: string | null
   text: string
-  readonly raw: unknown[]
 }
 
 interface TaskState {
@@ -183,20 +182,14 @@ export const acpDecoder = (
     const done = block
     block = null
     if (done === null || done.text === "") return []
-    return [{ type: done.kind, text: done.text, ...headsStep(done.kind), raw: done.raw }]
+    return [{ type: done.kind, text: done.text, ...headsStep(done.kind), raw: null }]
   }
 
-  const chunk = (
-    kind: Block["kind"],
-    messageId: string | null,
-    text: string,
-    update: unknown,
-  ): HarnessOutput[] => {
+  const chunk = (kind: Block["kind"], messageId: string | null, text: string): HarnessOutput[] => {
     if (text === "") return []
     const out = block && (block.kind !== kind || block.messageId !== messageId) ? flush() : []
-    block ??= { kind, messageId, text: "", raw: [] }
+    block ??= { kind, messageId, text: "" }
     block.text += text
-    block.raw.push(update)
     return [...out, { type: "delta", kind, text, ...headsStep(kind) }]
   }
 
@@ -374,9 +367,9 @@ export const acpDecoder = (
     const { update } = decoded.value
     switch (update.sessionUpdate) {
       case "agent_message_chunk":
-        return chunk("assistant_text", update.messageId ?? null, textOf(update.content), update)
+        return chunk("assistant_text", update.messageId ?? null, textOf(update.content))
       case "agent_thought_chunk":
-        return chunk("thinking", update.messageId ?? null, textOf(update.content), update)
+        return chunk("thinking", update.messageId ?? null, textOf(update.content))
       case "tool_call":
       case "tool_call_update":
         return toolUpdate(update)

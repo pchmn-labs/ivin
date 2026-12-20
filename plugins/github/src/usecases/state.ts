@@ -12,7 +12,6 @@ export interface Cached<T> {
 }
 
 export interface Watch {
-  readonly stop: () => void
   dueAt: number
   lastTickAt: number
   fetchedAt: number
@@ -30,6 +29,8 @@ export interface GithubState {
   // By working folder: a lookup that failed is not run again for a few minutes.
   readonly repoFailures: Map<string, Cached<unknown>>
   readonly watched: Map<string, Watch>
+  // One poll ticks every watched pull request; null while none is watched.
+  readonly prTicker: { stop: (() => void) | null }
   readonly finished: Set<string>
   readonly sessionPushedAt: Map<string, number>
   readonly seenBranch: Map<string, string | null>
@@ -38,7 +39,8 @@ export interface GithubState {
   readonly closedIssues: Set<string>
   readonly readingIssues: Set<string>
   // Tool call ids by session.
-  readonly creating: Map<string, Set<string>>
+  // Session → tool call id → tool name.
+  readonly creating: Map<string, Map<string, string>>
   readonly pushing: Map<string, Set<string>>
   // The last transcript event handled by session, so events keep their order while one reads a full event.
   readonly following: Map<string, Promise<void>>
@@ -59,6 +61,7 @@ export const newState = (ctx: ServerContext): GithubState => ({
   repos: new Map(),
   repoFailures: new Map(),
   watched: new Map(),
+  prTicker: { stop: null },
   finished: new Set(),
   sessionPushedAt: new Map(),
   seenBranch: new Map(),

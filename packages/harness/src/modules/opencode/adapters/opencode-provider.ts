@@ -1,11 +1,13 @@
-import type { Duration } from "effect"
+import { type Duration, Effect } from "effect"
 import { type AcpAgent, layerAcp } from "../../acp/adapters/acp-provider.ts"
 import { refusesOtherFolder } from "../rules/folder-refusal.ts"
 import { openCodeModelName } from "../rules/model-name.ts"
 import { openCodePermissionModes } from "../rules/permission-modes.ts"
 import { openCodeTasks } from "../rules/background-tasks.ts"
 import { OPENCODE_TOOL_KINDS } from "../rules/tool-kinds.ts"
+import { sessionEffort } from "../rules/tui-effort.ts"
 import { completeTextWithOpenCode } from "./complete-text.ts"
+import { readTuiState } from "./tui-state.ts"
 
 const COMPLETE_TEXT_TIMEOUT: Duration.Input = "30 seconds"
 
@@ -19,6 +21,8 @@ export const openCodeAgent: AcpAgent = {
   completeText: (prompt) => completeTextWithOpenCode(prompt, COMPLETE_TEXT_TIMEOUT),
   permissionModes: openCodePermissionModes,
   modelName: openCodeModelName,
+  sessionEffort: (effort, model) =>
+    Effect.map(readTuiState, (tuiState) => sessionEffort(effort, tuiState, model)),
   toolKinds: OPENCODE_TOOL_KINDS,
   tasks: openCodeTasks,
   thoughtsHeadSteps: true,

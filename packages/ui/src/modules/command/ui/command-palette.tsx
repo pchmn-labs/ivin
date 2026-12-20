@@ -22,10 +22,10 @@ import { sessionHistoryAtom } from "../../session/atoms/session-history.ts"
 import { SessionMark } from "../../session/ui/session-mark.tsx"
 import { selectedSessionIdAtom } from "../../tab/atoms/selected-session-id.ts"
 import { openTabAtom } from "../../tab/atoms/open-tab.ts"
-import { commandHandlersAtom, commandsAtom, recentCommandsAtom } from "../atoms/commands.ts"
-import { runCommand, runCommandChoice } from "../atoms/run-command.ts"
+import { commandsAtom, recentCommandsAtom } from "../atoms/commands.ts"
+import { handlerOf, runCommand, runCommandChoice } from "../atoms/run-command.ts"
 import { useCommandHandler } from "../hooks/use-command-handler.ts"
-import { handles, type Command } from "../rules/command.ts"
+import type { Command } from "../rules/command.ts"
 import {
   choiceRows,
   COMMAND_MATCH_LIMIT,
@@ -95,10 +95,9 @@ export function CommandPalette() {
     if (openRef.current) return
     openRef.current = true
     clearTimeout(closeTimer.current)
-    const handlers = registry.get(commandHandlersAtom)
     const listed = registry.get(commandsAtom).flatMap((command): Array<Listed> => {
       if (command.hideInPalette === true) return []
-      const handler = handlers.findLast(handles(command.id))
+      const handler = handlerOf(registry, command.id)
       if (handler === undefined) return []
       if (handler.choices === undefined) return [{ command, choices: null }]
       try {

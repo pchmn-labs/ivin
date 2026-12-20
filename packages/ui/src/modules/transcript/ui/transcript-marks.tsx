@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react"
 import type { UserMessageEntry } from "@ivin/contracts/transcript"
 import { useMemo, useState } from "react"
 import type { MarkedItem } from "@ivin/plugin-api/ui"
-import { transcriptMarksAtom } from "../../plugin/atoms/contributions.ts"
+import { shownTranscriptMarksAtom } from "../../plugin/atoms/contributions.ts"
 import { messageMarksOf } from "../atoms/list-user-messages.ts"
 import { useJumpToItem } from "../hooks/use-jump-to-item.ts"
 import { useShownRange, type ShownRangeStore } from "../hooks/use-shown-range.ts"
@@ -18,7 +18,7 @@ type Props = {
 
 // Each contribution is a hook: a new key when plugins come or go keeps the hook order fixed per mount.
 export function TranscriptMarks(props: Props) {
-  const contributions = useAtomValue(transcriptMarksAtom)
+  const contributions = useAtomValue(shownTranscriptMarksAtom)
   return (
     <MarksOf
       key={contributions.map((contribution) => contribution.pluginId).join(" ")}

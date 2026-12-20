@@ -1,5 +1,10 @@
 import type { Session, TranscriptEvent } from "@ivin/plugin-api/server"
-import { createdPrUrls, createsPullRequest, pushesBranch } from "../rules/created-prs.ts"
+import {
+  createdPrUrls,
+  createsPullRequest,
+  mayCreateOrPush,
+  pushesBranch,
+} from "../rules/created-prs.ts"
 import { report, type GithubState } from "./state.ts"
 import { adoptPr } from "./adopt-pr.ts"
 import { speedUpAfterPush } from "./speed-up-after-push.ts"
@@ -62,10 +67,11 @@ const handle = async (github: GithubState, session: Session, event: TranscriptEv
   const toolCallId = event.toolCallId
   if (typeof toolCallId !== "string") return
   if (event.type === "tool_call") {
+    if (typeof event.name !== "string" || !mayCreateOrPush(event.name)) return
     const whole = await wholeEvent(github, event)
     if (whole === null) return
     if (typeof whole.name === "string" && createsPullRequest(whole.name, whole.input)) {
-      track(creating, session.id, toolCallId)
+      creating.set(session.id, (creating.get(session.id) ?? new Map()).set(toolCallId, whole.name))
     }
     if (pushesBranch(whole.input)) track(pushing, session.id, toolCallId)
   } else if (event.type === "tool_result") {
@@ -78,10 +84,11 @@ const handle = async (github: GithubState, session: Session, event: TranscriptEv
       calls.delete(toolCallId)
       return
     }
+    const toolName = calls.get(toolCallId)!
     const whole = await wholeEvent(github, event)
     calls.delete(toolCallId)
     if (whole === null || whole.isError === true || typeof whole.output !== "string") return
-    for (const url of createdPrUrls(whole.output)) {
+    for (const url of createdPrUrls(toolName, whole.output)) {
       adoptPr(github, session, url, "created").catch((error) =>
         report("created pull request", error),
       )

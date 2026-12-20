@@ -9,7 +9,7 @@ const fixture = (name: string) =>
   readFileSync(new URL(`./rules/fixtures/${name}`, import.meta.url), "utf8")
 
 const PR = "https://github.com/pchmn-labs/ivin/pull/5"
-const POLL = `github:pr:${PR}`
+const POLL = "github:prs"
 const REPO = ["gh repo view", fixture("repo-view.json")] as [string, string]
 
 const listed = (fields: Record<string, unknown> = {}) =>
@@ -374,6 +374,24 @@ test("a missing stored event is not taken for the shortened preview", async () =
     isError: false,
   })
   await settle()
+  expect(plugin.prAnnotations("s1")).toHaveLength(0)
+})
+
+test("a shortened file write is not read whole, whatever its content", async () => {
+  const plugin = await startPlugin()
+  const session = plugin.addSession("s1")
+  const getEvent = vi.spyOn(plugin.ctx.transcript, "getEvent")
+  const content = `gh pr create --fill\n${"x".repeat(5000)}`
+  plugin.emit(session, {
+    type: "tool_call",
+    toolCallId: "w1",
+    name: "Write",
+    input: { file_path: "/p/release.sh", content: content.slice(0, 4096) },
+    inputSizes: [{ path: "content", size: content.length }],
+  })
+  plugin.emit(session, { type: "tool_result", toolCallId: "w1", output: PR, isError: false })
+  await settle()
+  expect(getEvent).not.toHaveBeenCalled()
   expect(plugin.prAnnotations("s1")).toHaveLength(0)
 })
 

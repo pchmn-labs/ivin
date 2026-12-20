@@ -3,7 +3,8 @@ import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, expect, test } from "vitest"
-import { Database, layerDatabase } from "./database.ts"
+import { DatabaseSync } from "node:sqlite"
+import { cachePreparedStatements, Database, layerDatabase } from "./database.ts"
 import type { Migration } from "./migrations.ts"
 
 const dirs: string[] = []
@@ -101,4 +102,16 @@ test("a file that is not a database fails as unreadable, and a failed migration 
   await expect(
     open(path, [table(1), { version: 2, sql: "THIS IS NOT SQL" }]),
   ).rejects.toMatchObject({ message: expect.stringContaining("Migration 2") })
+})
+
+test("the statement cache evicts the statement used least recently", () => {
+  const db = new DatabaseSync(":memory:")
+  cachePreparedStatements(db, 2)
+  const first = db.prepare("SELECT 1")
+  db.prepare("SELECT 2")
+  db.prepare("SELECT 1")
+
+  db.prepare("SELECT 3")
+
+  expect(db.prepare("SELECT 1")).toBe(first)
 })

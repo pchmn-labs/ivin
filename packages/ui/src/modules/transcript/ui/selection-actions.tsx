@@ -1,6 +1,6 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react"
 import { useContext, useRef, type RefObject } from "react"
-import { transcriptActionsAtom } from "../../plugin/atoms/contributions.ts"
+import { shownTranscriptActionsAtom } from "../../plugin/atoms/contributions.ts"
 import { runTranscriptAction } from "../../plugin/atoms/run-transcript-action.ts"
 import { useTranscriptSelection } from "../hooks/use-transcript-selection.ts"
 import { SelectionMenu } from "./selection-menu.tsx"
@@ -13,7 +13,7 @@ export function SelectionActions({
   container: RefObject<HTMLElement | null>
 }) {
   const registry = useContext(RegistryContext)
-  const actions = useAtomValue(transcriptActionsAtom).filter(
+  const actions = useAtomValue(shownTranscriptActionsAtom).filter(
     (contribution) => contribution.action.on === "selection",
   )
   const menu = useRef<HTMLDivElement>(null)

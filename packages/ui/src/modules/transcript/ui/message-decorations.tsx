@@ -3,7 +3,7 @@ import type { HighlightedRange, MessageMark, TextRange } from "@ivin/plugin-api/
 import { useContext, useLayoutEffect, useRef, useState } from "react"
 import { Button, IconButton, Icon } from "@ivin/kit"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
-import { highlightsAtom, messageMarksAtom } from "../../plugin/atoms/contributions.ts"
+import { shownHighlightsAtom, shownMessageMarksAtom } from "../../plugin/atoms/contributions.ts"
 import { reportPluginFailureAtom } from "../../plugin/atoms/report-plugin-failure.ts"
 import { drawnRange, drawnText, textRects } from "../adapters/drawn-text.ts"
 import { lightOf, litOf, type JumpTarget } from "../atoms/jump-target.ts"
@@ -20,8 +20,8 @@ interface Props {
 
 // Each contribution is a hook: a new key when plugins come or go keeps the hook order fixed per mount.
 export function MessageDecorations(props: Props) {
-  const highlights = useAtomValue(highlightsAtom)
-  const marks = useAtomValue(messageMarksAtom)
+  const highlights = useAtomValue(shownHighlightsAtom)
+  const marks = useAtomValue(shownMessageMarksAtom)
   return (
     <Decorations
       key={[...highlights, ...marks].map((c) => c.pluginId).join(" ")}

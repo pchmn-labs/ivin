@@ -77,15 +77,14 @@ export const webPageSession = (project: unknown) => {
   setUp.add(partition)
   const clientHints = chromeClientHints(process.versions.chrome, process.platform)
   browserSession.webRequest.onBeforeSendHeaders(
-    { urls: ["http://*/*", "https://*/*"] },
-    ({ url, resourceType, requestHeaders }, callback) => {
-      const navigation = resourceType === "mainFrame" || resourceType === "subFrame"
+    { urls: ["http://*/*", "https://*/*"], types: ["mainFrame", "subFrame"] },
+    ({ url, requestHeaders }, callback) => {
       const hasHints = Object.keys(requestHeaders).some(
         (name) => name.toLowerCase() === "sec-ch-ua",
       )
       // Electron sends client hints on subresources only, and some sites refuse a navigation without them.
       callback(
-        navigation && !hasHints && takesClientHints(url)
+        !hasHints && takesClientHints(url)
           ? { requestHeaders: { ...requestHeaders, ...clientHints } }
           : {},
       )

@@ -4,7 +4,7 @@ import { createHash } from "node:crypto"
 import { existsSync } from "node:fs"
 import { readdir, readFile } from "node:fs/promises"
 import { isBuiltin } from "node:module"
-import { join, relative, sep } from "node:path"
+import { join, sep } from "node:path"
 import type { Installed } from "./plugin-dependencies.ts"
 
 export type Half = "ui" | "server"
@@ -24,14 +24,17 @@ const packageOf = (specifier: string) =>
 
 // Every file the bundle can depend on, in a stable order.
 export const filesOf = async (folder: string): Promise<string[]> => {
-  const entries = await readdir(folder, { withFileTypes: true, recursive: true })
-  return entries
-    .filter((entry) => entry.isFile())
-    .map((entry) => relative(folder, join(entry.parentPath, entry.name)))
-    .filter(
-      (path) => !path.split(sep).some((part) => part.startsWith(".") || part === "node_modules"),
-    )
-    .sort()
+  const files: string[] = []
+  const walk = async (path: string): Promise<void> => {
+    for (const entry of await readdir(join(folder, path), { withFileTypes: true })) {
+      if (entry.name.startsWith(".") || entry.name === "node_modules") continue
+      const child = path === "" ? entry.name : join(path, entry.name)
+      if (entry.isDirectory()) await walk(child)
+      else if (entry.isFile()) files.push(child)
+    }
+  }
+  await walk("")
+  return files.sort()
 }
 
 const hashFiles = async (folder: string, prefix: string) => {

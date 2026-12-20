@@ -31,14 +31,15 @@ test("the halves a plugin has", () => {
   expect(halvesText(status("a", { server: "active" }))).toBe("UI + server")
 })
 
-test("plugins that need the user leave the running list, which lists the user's own first", () => {
-  const { needsYou, running } = installedPlugins([
+test("plugins that need the user leave the list, which keeps the ones turned off and lists the user's own first", () => {
+  const { needsYou, listed } = installedPlugins([
     status("files"),
     status("zed", { source: "user" }),
     status("linter", { source: "user", server: "failed" }),
     status("snippets", { source: "project" }),
     status("alpha", { source: "user" }),
+    status("muted", { source: "user", ui: "disabled", server: "disabled", off: true }),
   ])
   expect(needsYou.map(({ id }) => id)).toEqual(["linter"])
-  expect(running.map(({ id }) => id)).toEqual(["alpha", "zed", "snippets", "files"])
+  expect(listed.map(({ id }) => id)).toEqual(["alpha", "muted", "zed", "snippets", "files"])
 })

@@ -54,6 +54,37 @@ export const layerPluginProjects = Layer.effect(PluginProjects)(
         }
         return byTrusted
       }),
+      holders: Effect.gen(function* () {
+        const real = (path: string) => Effect.promise(() => realpath(path).catch(() => path))
+        const byKey = new Map<string, string[]>()
+        const add = (key: string, project: string) => {
+          const projects = byKey.get(key) ?? []
+          if (!projects.includes(project)) byKey.set(key, [...projects, project])
+        }
+        const workspacesByHolder = new Map<string, string[]>()
+        for (const { path, folders } of (yield* store.listOpen).projects) {
+          // A trusted folder is stored by its real path or by the path it was opened as.
+          const folderKeys = isWorkspaceFile(path)
+            ? [folderHoldingProject(path), ...folders]
+            : [path]
+          if (isWorkspaceFile(path)) {
+            const holder = yield* real(folderHoldingProject(path))
+            workspacesByHolder.set(holder, [...(workspacesByHolder.get(holder) ?? []), path])
+          }
+          for (const folder of folderKeys) {
+            add(folder, path)
+            add(yield* real(folder), path)
+          }
+        }
+        // The first workspace open lists the plugins next to its file for every workspace in that folder.
+        for (const workspaces of workspacesByHolder.values()) {
+          for (const workspace of workspaces) {
+            for (const other of workspaces) add(workspace, other)
+          }
+        }
+        return byKey
+      }),
+      known: store.listKnown,
     }
   }),
 )

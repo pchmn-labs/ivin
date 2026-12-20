@@ -370,3 +370,21 @@ test("stored transcript items get the columns the open-items and task queries fi
     { id: "c", parent_tool_call_id: null, status: null, decision: null },
   ])
 })
+
+test("a session's usage and context events are read through an index", () => {
+  const db = new DatabaseSync(":memory:")
+  Effect.runSync(runMigrations(db, migrations))
+  const plan = (sql: string) =>
+    (db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all() as { detail: string }[])
+      .map((row) => row.detail)
+      .join("\n")
+
+  expect(
+    plan("SELECT COUNT(*) FROM transcript_events WHERE session_id = ? AND type = 'usage'"),
+  ).toContain("USING COVERING INDEX usage_events_by_session")
+  expect(
+    plan(
+      "SELECT payload FROM transcript_events WHERE session_id = ? AND type = 'context' ORDER BY sequence DESC LIMIT 1",
+    ),
+  ).toContain("USING INDEX context_events_by_session")
+})

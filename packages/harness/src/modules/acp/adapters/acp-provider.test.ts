@@ -21,10 +21,12 @@ require("node:fs").appendFileSync(require("node:path").join(__dirname, "spawns")
 const readline = require("node:readline")
 const { spawn } = require("node:child_process")
 const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\\n")
-const config = { model: "m/a", mode: "ask" }
+const config = { model: "m/a", effort: "default", mode: "ask" }
 const configOptions = () => [
   { id: "model", name: "Model", category: "model", type: "select", currentValue: config.model,
     options: [{ value: "m/a", name: "A" }, { value: "m/b", name: "B" }] },
+  { id: "effort", name: "Effort", category: "thought_level", type: "select", currentValue: config.effort,
+    options: [{ value: "low", name: "Low" }, { value: "medium", name: "Medium" }, { value: "default", name: "Default" }] },
   { id: "mode", name: "Mode", category: "mode", type: "select", currentValue: config.mode,
     options: [{ value: "ask", name: "Ask" }, { value: "build", name: "Build" }] },
 ]
@@ -84,7 +86,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
       child.on("exit", () => say("done"))
       return end(id, "end_turn")
     }
-    if (text === "who") say("session " + session + " model " + config.model + " mode " + config.mode + " env " + process.env.IVIN_SESSION_ID)
+    if (text === "who") say("session " + session + " model " + config.model + " effort " + config.effort + " mode " + config.mode + " env " + process.env.IVIN_SESSION_ID)
     else say("you said " + text)
     return end(id, "end_turn")
   }
@@ -97,7 +99,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
 })
 `
 
-const fakeAgent = (): AcpAgent => {
+const fakeAgent = (overrides: Partial<AcpAgent> = {}): AcpAgent => {
   const dir = mkdtempSync(join(tmpdir(), "ivin-fake-acp-"))
   const script = join(dir, "agent.cjs")
   writeFileSync(script, FAKE_AGENT)
@@ -125,6 +127,7 @@ const fakeAgent = (): AcpAgent => {
     },
     thoughtsHeadSteps: false,
     refusesOtherFolder: (error) => error.code === -32602,
+    ...overrides,
   }
 }
 
@@ -146,6 +149,7 @@ const runTurns = (
   react: (run: HarnessRun, output: HarnessOutput) => Effect.Effect<void, unknown> = () =>
     Effect.void,
   overrides: Partial<StartInput> = {},
+  agent: Partial<AcpAgent> = {},
 ) =>
   Effect.runPromise(
     Effect.gen(function* () {
@@ -164,7 +168,7 @@ const runTurns = (
       return seen
     }).pipe(
       Effect.provide(
-        layerAcp(fakeAgent(), {
+        layerAcp(fakeAgent(agent), {
           killGrace: "200 millis",
           ownTurnQuietMs: 200,
           commandPollMs: 50,
@@ -201,7 +205,33 @@ test("a run resumes the stored conversation with the session's run options and e
   })
 
   expect(outputs[0]).toEqual({ type: "provider_session", providerSessionId: "stored-7" })
-  expect(texts(outputs)).toEqual(["session stored-7 model m/b mode build env s1"])
+  expect(texts(outputs)).toEqual(["session stored-7 model m/b effort default mode build env s1"])
+})
+
+test("a run sets the effort the agent gives for the session's model, or the session's own when the model does not offer it", async () => {
+  const efforts: string[] = []
+  const runWith = (effort: string) =>
+    runTurns(
+      1,
+      (run) => run.send(message("who")),
+      undefined,
+      { options: { model: "m/a", effort: "low", permissionMode: "ask" } },
+      {
+        sessionEffort: (picked, model) =>
+          Effect.sync(() => {
+            efforts.push(`${picked} ${model}`)
+            return effort
+          }),
+      },
+    )
+
+  expect(texts(await runWith("medium"))).toEqual([
+    "session fake-1 model m/a effort medium mode ask env s1",
+  ])
+  expect(texts(await runWith("max"))).toEqual([
+    "session fake-1 model m/a effort low mode ask env s1",
+  ])
+  expect(efforts).toEqual(["low m/a", "low m/a"])
 })
 
 test("an interrupted turn ends with an interruption, then idle", async () => {
