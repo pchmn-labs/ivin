@@ -62,6 +62,14 @@
   background: var(--iv-accent);
 }
 
+.iv-meter-card__track[data-tone="attention"]::-webkit-meter-optimum-value {
+  background: var(--iv-attention);
+}
+
+.iv-meter-card__track[data-tone="danger"]::-webkit-meter-optimum-value {
+  background: var(--iv-danger);
+}
+
 .iv-meter-card__detail {
   grid-column: 1 / -1;
   color: var(--iv-text-faint);

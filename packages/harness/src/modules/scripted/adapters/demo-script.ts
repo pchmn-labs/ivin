@@ -582,6 +582,13 @@ export const demoAgentCommands: readonly AgentCommand[] = [
     source: null,
   },
   {
+    name: "usage",
+    description: "Show plan usage limits.",
+    argumentHint: null,
+    kind: "command",
+    source: null,
+  },
+  {
     name: "compact",
     description: "Free up context by summarizing the conversation so far.",
     argumentHint: "<instructions>",

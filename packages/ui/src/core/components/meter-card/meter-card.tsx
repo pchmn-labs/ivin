@@ -1,3 +1,4 @@
+import { usageTone } from "@ivin/plugin-api/ui"
 import type { MeterCardProps } from "@ivin/plugin-api/ui"
 import { useId } from "react"
 import "./meter-card.css"
@@ -15,6 +16,7 @@ export function MeterCard({ meters, children, "data-testid": testId }: MeterCard
             <span className="iv-meter-card__value">{valueLabel}</span>
             <meter
               className="iv-meter-card__track"
+              data-tone={usageTone(value)}
               aria-label={label}
               aria-describedby={detail !== undefined ? `${id}-${index}` : undefined}
               min={0}

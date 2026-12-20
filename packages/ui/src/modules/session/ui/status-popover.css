@@ -1,0 +1,81 @@
+.iv-status-popover__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--iv-space-1);
+  height: 22px;
+  margin-right: calc(-1 * var(--iv-space-2));
+  padding: 0 var(--iv-space-2);
+  border: 0;
+  border-radius: var(--iv-radius-sm);
+  background: transparent;
+  color: var(--iv-text-muted);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  transition:
+    background-color var(--iv-duration-fast) ease-out,
+    color var(--iv-duration-fast) ease-out,
+    transform 160ms var(--iv-ease-out);
+}
+
+.iv-status-popover__trigger:active {
+  transform: scale(0.97);
+}
+
+.iv-status-popover__trigger[data-popup-open] {
+  background: var(--iv-bg-active);
+  color: var(--iv-text);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .iv-status-popover__trigger:hover {
+    background: var(--iv-bg-hover);
+    color: var(--iv-text);
+  }
+}
+
+.iv-status-popover__trigger[data-tone="attention"] {
+  color: var(--iv-attention);
+}
+
+.iv-status-popover__trigger[data-tone="danger"] {
+  color: var(--iv-danger);
+}
+
+.iv-status-popover {
+  box-sizing: border-box;
+  width: 288px;
+  max-height: min(420px, var(--available-height));
+  padding: var(--iv-space-3);
+  overflow-y: auto;
+  border: 1px solid var(--iv-border-strong);
+  border-radius: var(--iv-radius-lg);
+  background: var(--iv-bg-raised);
+  box-shadow: var(--iv-shadow-overlay);
+  color: var(--iv-text);
+  font-size: var(--iv-text-sm);
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity var(--iv-duration-fast) var(--iv-ease-out),
+    transform var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-status-popover[data-starting-style],
+.iv-status-popover[data-ending-style] {
+  opacity: 0;
+  transform: translateY(4px) scale(0.98);
+}
+
+.iv-status-popover:focus-visible {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iv-status-popover {
+    transition: opacity var(--iv-duration-fast) var(--iv-ease-out);
+  }
+
+  .iv-status-popover[data-starting-style],
+  .iv-status-popover[data-ending-style] {
+    transform: none;
+  }
+}

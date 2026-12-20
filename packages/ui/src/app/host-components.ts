@@ -54,6 +54,7 @@ import { PluginProjectMark } from "../modules/project/ui/plugin-project-mark.tsx
 import { PluginHarnessMark } from "../modules/session/ui/plugin-harness-mark.tsx"
 import { SessionMark } from "../modules/session/ui/session-mark.tsx"
 import { ComposerFrame } from "../modules/session/ui/composer-frame.tsx"
+import { StatusPopover } from "../modules/session/ui/status-popover.tsx"
 import { MessageField } from "../modules/session/ui/message-field.tsx"
 import { PickWorkingFolder } from "../modules/session/ui/pick-working-folder.tsx"
 import { RunOptionsMenu } from "../modules/session/ui/run-options-menu.tsx"
@@ -145,6 +146,7 @@ export const hostComponents = {
   RunOptionsMenu,
   MessageField,
   ComposerFrame,
+  StatusPopover,
   FileView: HostFileView,
   DiffView: HostDiffView,
   AllChanges: HostAllChanges,

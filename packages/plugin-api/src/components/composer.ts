@@ -186,9 +186,25 @@ export interface ComposerFrameProps {
   readonly children?: ReactNode
 }
 
+// A button on the composer's status line that opens a popup above it.
+export interface StatusPopoverProps {
+  // Names the button and the popup.
+  readonly label: string
+  readonly icon?: IconName
+  // What the button shows.
+  readonly text: ReactNode
+  readonly tone?: "attention" | "danger"
+  // Shown on hover while the popup is closed.
+  readonly tooltip?: ReactNode
+  // Mounted only while the popup is open.
+  readonly children: ReactNode
+  readonly "data-testid"?: string
+}
+
 export const Markdown = hostComponent((c) => c.Markdown)
 export const MessageImages = hostComponent((c) => c.MessageImages)
 export const MessageText = hostComponent((c) => c.MessageText)
 export const RunOptionsMenu = hostComponent((c) => c.RunOptionsMenu)
 export const MessageField = hostComponent((c) => c.MessageField)
 export const ComposerFrame = hostComponent((c) => c.ComposerFrame)
+export const StatusPopover = hostComponent((c) => c.StatusPopover)

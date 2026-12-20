@@ -4,6 +4,7 @@ import { availableParallelism, tmpdir } from "node:os"
 import { basename, join, relative } from "node:path"
 import type { ElectronApplication } from "@playwright/test"
 import { type Scenario, launch, outDir } from "./shot/app.ts"
+import { accountUsage } from "./shot/scenarios/account-usage.ts"
 import { approvals } from "./shot/scenarios/approvals.ts"
 import { background } from "./shot/scenarios/background.ts"
 import { browser } from "./shot/scenarios/browser.ts"
@@ -32,6 +33,7 @@ import { worktree } from "./shot/scenarios/worktree.ts"
 const scenarios: readonly Scenario[] = [
   onboarding,
   composer,
+  accountUsage,
   palette,
   transcript,
   thinking,

@@ -6,6 +6,7 @@ import type {
   MessageImagesProps,
   MessageTextProps,
   RunOptionsMenuProps,
+  StatusPopoverProps,
 } from "./composer.ts"
 import type {
   CollapsibleProps,
@@ -155,6 +156,7 @@ export interface HostComponents {
   readonly RunOptionsMenu: ComponentType<RunOptionsMenuProps>
   readonly MessageField: ComponentType<MessageFieldProps>
   readonly ComposerFrame: ComponentType<ComposerFrameProps>
+  readonly StatusPopover: ComponentType<StatusPopoverProps>
   readonly FileView: ComponentType<FileViewProps>
   readonly DiffView: ComponentType<DiffViewProps>
   readonly AllChanges: ComponentType<AllChangesProps>

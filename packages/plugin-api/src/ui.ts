@@ -640,6 +640,7 @@ export { roleOf, type AnnotationRole } from "./annotation-role.ts"
 export { prStatusPills, type PrStatus, type StatusPill } from "./pr-status-pills.ts"
 export {
   parseUsageReport,
+  usageTone,
   type UsageGroup,
   type UsageMeter,
   type UsageReport,
