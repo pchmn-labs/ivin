@@ -401,7 +401,7 @@ const blockingCulprit = (
           host.dispatch({ id: "blocker", ...dispatchBlocker } as never).pipe(Effect.ignore),
         )
       }
-      yield* Effect.sleep(Duration.millis(80))
+      yield* Effect.sleep(Duration.millis(150))
       const answered = yield* host.ping("shared").pipe(Effect.timeoutOption(Duration.millis(350)))
       return { answered: answered._tag === "Some", culprit: yield* host.culprit("shared") }
     }),
