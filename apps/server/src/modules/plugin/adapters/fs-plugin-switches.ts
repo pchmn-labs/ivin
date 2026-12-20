@@ -48,6 +48,8 @@ export const layerFsPluginSwitches = (ivinHome: string, safe: boolean) => {
     picks: Effect.promise(async () => (safe ? new Map() : await readPicks(picksFile))),
     setPick: (id, projects) =>
       Effect.promise(async () => {
+        // Safe mode reads no pick, so writing one would replace the stored picks with a guess.
+        if (safe) return
         const picks = await readPicks(picksFile)
         if (projects === null) picks.delete(id)
         else picks.set(id, [...new Set(projects)].sort())

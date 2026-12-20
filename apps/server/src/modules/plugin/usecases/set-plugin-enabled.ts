@@ -1,6 +1,6 @@
 import { PluginNotFound, PluginProjectsFixed } from "@ivin/contracts/plugin"
 import { ProjectNotFound } from "@ivin/contracts/project"
-import { Effect } from "effect"
+import { Effect, Semaphore } from "effect"
 import { readManifest } from "../rules/manifest.ts"
 import { BuiltinPlugins } from "./builtin-plugins.ts"
 import { PluginHost } from "./plugin-host.ts"
@@ -38,6 +38,9 @@ const setEnabledIn = (
     return false
   })
 
+// Each change reads the files then writes them, so two at once would lose one.
+const changing = Semaphore.makeUnsafe(1)
+
 // Turns a plugin off or on, built-in, user or project, in every project or in one: the window and the server half follow.
 export const setPluginEnabled = (id: string, enabled: boolean, project?: string) =>
   Effect.gen(function* () {
@@ -65,15 +68,19 @@ export const setPluginEnabled = (id: string, enabled: boolean, project?: string)
     if (project !== undefined && !(yield* known).includes(project)) {
       return yield* new ProjectNotFound({ path: project })
     }
-    const wasOn = !(yield* switches.disabled).has(id)
-    if (project === undefined) {
-      yield* switches.setEnabled(id, enabled)
-      if (enabled) yield* switches.setPick(id, null)
-    } else {
-      const on = yield* setEnabledIn(switches, id, enabled, project)
-      if (on !== wasOn) yield* switches.setEnabled(id, on)
-    }
-    const isOn = !(yield* switches.disabled).has(id)
+    const [wasOn, isOn] = yield* changing.withPermits(1)(
+      Effect.gen(function* () {
+        const before = !(yield* switches.disabled).has(id)
+        if (project === undefined) {
+          yield* switches.setEnabled(id, enabled)
+          if (enabled) yield* switches.setPick(id, null)
+        } else {
+          const on = yield* setEnabledIn(switches, id, enabled, project)
+          if (on !== before) yield* switches.setEnabled(id, on)
+        }
+        return [before, !(yield* switches.disabled).has(id)] as const
+      }),
+    )
     if (isOn !== wasOn) {
       const hasServerHalf =
         builtin?.server != null ||
