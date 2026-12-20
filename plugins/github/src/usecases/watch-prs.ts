@@ -149,7 +149,6 @@ const onPollTick = async (github: GithubState, url: string) => {
   const now = Date.now()
   // Missed ticks mean the window was hidden, so its status is stale.
   const missedTicks = now - pr.lastTickAt > 2 * POLL_TICK
-  pr.lastTickAt = now
   if ((missedTicks && !isFresh(pr, now)) || now >= pr.dueAt) await fetchPr(github, url, pr)
 }
 
@@ -184,6 +183,9 @@ export const watchPr = (github: GithubState, url: string, pushedAt?: number) => 
           onPollTick(github, watched).catch((error) => report("pull request poll", error)),
         ),
       )
+      // Stamped once every fetch is done, so a slow one does not read as a tick missed.
+      const now = Date.now()
+      for (const pr of github.watched.values()) pr.lastTickAt = now
     },
     { every: POLL_TICK },
   )

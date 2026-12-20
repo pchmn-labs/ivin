@@ -21,11 +21,16 @@ export const layerSharedFolderWatch = Layer.effect(SharedFolderWatch)(
     // Readers waiting to join a folder's watcher: their skip must outlive a watcher closing meanwhile.
     const joining = new Map<string, number>()
     const feeds = makeSharedStreams((folder) =>
-      Effect.addFinalizer(() =>
-        Effect.sync(() => {
-          if ((joining.get(folder) ?? 0) === 0) skips.delete(folder)
-        }),
-      ).pipe(Effect.andThen(watcher.open(folder, (path) => skips.get(folder)?.(path) ?? false))),
+      Effect.suspend(() => {
+        const opened = skips.get(folder)
+        // A watcher opened since, after this one failed, keeps the skip it was given.
+        return Effect.addFinalizer(() =>
+          Effect.sync(() => {
+            if ((joining.get(folder) ?? 0) === 0 && skips.get(folder) === opened)
+              skips.delete(folder)
+          }),
+        )
+      }).pipe(Effect.andThen(watcher.open(folder, (path) => skips.get(folder)?.(path) ?? false))),
     )
     return {
       subscribe: (folder, skip) =>
