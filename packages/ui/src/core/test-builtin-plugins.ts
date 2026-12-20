@@ -93,5 +93,10 @@ export const builtinPlugins: ReadonlyArray<UiPluginEntry> = [
   { manifest: workingPackage.ivin, activate: working.activate },
 ]
 
+// The window's sidebar and tab bar come from these, so every selection holds them.
+const FRAME_PLUGINS = ["default-sidebar", "default-tab-bar"]
+
 export const selectBuiltinPlugins = (...ids: ReadonlyArray<string>): ReadonlyArray<UiPluginEntry> =>
-  builtinPlugins.filter((entry) => ids.includes(entry.manifest.id))
+  builtinPlugins.filter(
+    (entry) => FRAME_PLUGINS.includes(entry.manifest.id) || ids.includes(entry.manifest.id),
+  )
