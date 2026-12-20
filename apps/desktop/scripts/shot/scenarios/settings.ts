@@ -26,6 +26,11 @@ const run = async (shot: Shot) => {
   await openProject(shot)
   const settingsSections = await openSettings(window)
   await shoot("settings")
+  await settingsSections.getByRole("button", { name: "Agents" }).click()
+  const antigravity = window.getByText("Antigravity").first()
+  await antigravity.waitFor()
+  await antigravity.scrollIntoViewIfNeeded()
+  await shoot("settings-agents")
   await settingsSections.getByRole("button", { name: "Appearance" }).click()
   const colorScheme = window.getByRole("combobox", { name: "Light or dark" })
   const pickColorScheme = async (name: string) => {
