@@ -208,24 +208,30 @@ test("a run resumes the stored conversation with the session's run options and e
   expect(texts(outputs)).toEqual(["session stored-7 model m/b effort default mode build env s1"])
 })
 
-test("a run sets the effort the agent gives for the session's model, unless the model does not offer it", async () => {
+test("a run sets the effort the agent gives for the session's model, or the session's own when the model does not offer it", async () => {
   const efforts: string[] = []
   const runWith = (effort: string) =>
-    runTurns(1, (run) => run.send(message("who")), undefined, undefined, {
-      sessionEffort: (picked, model) =>
-        Effect.sync(() => {
-          efforts.push(`${picked} ${model}`)
-          return effort
-        }),
-    })
+    runTurns(
+      1,
+      (run) => run.send(message("who")),
+      undefined,
+      { options: { model: "m/a", effort: "low", permissionMode: "ask" } },
+      {
+        sessionEffort: (picked, model) =>
+          Effect.sync(() => {
+            efforts.push(`${picked} ${model}`)
+            return effort
+          }),
+      },
+    )
 
   expect(texts(await runWith("medium"))).toEqual([
     "session fake-1 model m/a effort medium mode ask env s1",
   ])
   expect(texts(await runWith("max"))).toEqual([
-    "session fake-1 model m/a effort default mode ask env s1",
+    "session fake-1 model m/a effort low mode ask env s1",
   ])
-  expect(efforts).toEqual([" m/a", " m/a"])
+  expect(efforts).toEqual(["low m/a", "low m/a"])
 })
 
 test("an interrupted turn ends with an interruption, then idle", async () => {

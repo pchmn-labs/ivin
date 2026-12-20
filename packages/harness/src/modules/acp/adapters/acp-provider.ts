@@ -23,6 +23,7 @@ import {
   configChange,
   configOptionsOf,
   currentValue,
+  offeredValues,
 } from "../rules/config-options.ts"
 import { continuationText, folderInPage, historyText } from "../rules/continuation.ts"
 import { acpDecoder } from "../rules/decode-acp.ts"
@@ -458,12 +459,15 @@ export const layerAcp = (
               })
             yield* setOption("model", options.model)
             const model = currentValue(configOptions, "model")
-            yield* setOption(
-              "thought_level",
+            const effort =
               agent.sessionEffort && model !== null
                 ? yield* agent.sessionEffort(options.effort, model)
-                : options.effort,
+                : options.effort
+            // An effort the model does not offer must not keep the one a resumed session had.
+            const offered = offeredValues(configOptions, "thought_level").some(
+              (value) => value.value === effort,
             )
+            yield* setOption("thought_level", offered ? effort : options.effort)
             yield* setOption("mode", mode)
 
             let prompting = false
