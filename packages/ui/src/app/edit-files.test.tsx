@@ -288,7 +288,6 @@ test("confirming an archive from the tab's menu drops the edits, and a restore d
   await userEvent.keyboard("{Enter}")
   await expect.poll(() => server.sessions.get("s1")?.archivedAt).toBeNull()
   await userEvent.keyboard("{Escape}")
-  await page.getByText(/^Inactive sessions/).click()
   await page.getByTestId("inactive-sessions").getByText("Checkout flow").click()
   await expect.element(code("README.md")).toHaveTextContent("# Shop")
   await expect.element(fileTab("README.md")).not.toHaveAccessibleDescription("Unsaved edits")

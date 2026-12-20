@@ -238,6 +238,14 @@
   opacity: 1;
 }
 
+.iv-disclosure-frame[data-variant="section"] {
+  padding-top: var(--iv-space-2);
+}
+
+.iv-disclosure-frame[data-variant="section"] > .iv-disclosure--section > .iv-disclosure__summary {
+  margin-top: 0;
+}
+
 .iv-disclosure-frame[data-variant="section"] > .iv-disclosure-frame__actions {
   top: var(--iv-space-2);
   right: calc(var(--iv-space-2) + 12px + var(--iv-space-1));

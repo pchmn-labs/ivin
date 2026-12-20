@@ -46,7 +46,7 @@ const rowTitles = () =>
     (row) => row.textContent,
   )
 
-test("the section lists exactly the selected project's sessions without a tab, folded until opened", async () => {
+test("the section lists exactly the selected project's sessions without a tab, open by default and foldable", async () => {
   await mountSection(
     [
       session("s1", "Open one"),
@@ -58,10 +58,6 @@ test("the section lists exactly the selected project's sessions without a tab, f
   )
   await expect.element(fold()).toBeVisible()
   await expect.element(page.getByText("2", { exact: true })).toBeVisible()
-  await expect.element(page.getByText("Closed one")).not.toBeInTheDocument()
-
-  await fold().click()
-
   await expect.element(page.getByText("Closed one")).toBeVisible()
   expect(rowTitles().map((title) => title?.includes("Closed"))).toEqual([true, true])
   expect(page.getByText("Open one").query()).toBeNull()
@@ -69,11 +65,29 @@ test("the section lists exactly the selected project's sessions without a tab, f
 
   await fold().click()
   await expect.element(page.getByText("Closed one")).not.toBeInTheDocument()
+
+  await fold().click()
+  await expect.element(page.getByText("Closed one")).toBeVisible()
+})
+
+test("at most five inactive sessions show at first, with a button for the rest", async () => {
+  await mountSection(
+    Array.from({ length: 7 }, (_, i) => session(`s${i + 1}`, `Closed ${i + 1}`)),
+    [],
+  )
+  expect(rowTitles()).toHaveLength(5)
+  await expect.element(page.getByRole("button", { name: "Show 2 more" })).toBeVisible()
+
+  await page.getByRole("button", { name: "Show 2 more" }).click()
+  expect(rowTitles()).toHaveLength(7)
+  await expect.element(page.getByRole("button", { name: "Show fewer" })).toBeVisible()
+
+  await page.getByRole("button", { name: "Show fewer" }).click()
+  expect(rowTitles()).toHaveLength(5)
 })
 
 test("clicking an inactive session opens its tab", async () => {
   const { opened } = await mountSection([session("s1", "Closed one")], [])
-  await fold().click()
   await page.getByText("Closed one").click()
 
   expect(opened).toEqual(["s1"])
@@ -86,7 +100,6 @@ test("the section is absent when every session has a tab", async () => {
 
 test("an inactive session's menu archives it, and a failure shows under its row", async () => {
   const { archived } = await mountSection([session("s1", "Closed"), session("s2", "Failed")], [])
-  await fold().click()
 
   await page.getByText("Closed").hover()
   await page.getByRole("button", { name: "Actions for Closed" }).click()
@@ -98,7 +111,6 @@ test("an inactive session's menu archives it, and a failure shows under its row"
 
 test("a right click on an inactive session opens its menu", async () => {
   const { archived } = await mountSection([session("s1", "Closed")], [])
-  await fold().click()
 
   await page.getByText("Closed").click({ button: "right" })
   await page.getByRole("menuitem", { name: "Archive" }).click()
@@ -111,6 +123,7 @@ test("the heading's menu acts on every inactive session, folded or not", async (
     [session("s1", "Open one"), session("s2", "Closed one"), session("s3", "Closed two")],
     ["s1"],
   )
+  await fold().click()
   await fold().hover()
   await page.getByRole("button", { name: "Actions for the inactive sessions" }).click()
   await page.getByRole("menuitem", { name: "Archive all" }).click()

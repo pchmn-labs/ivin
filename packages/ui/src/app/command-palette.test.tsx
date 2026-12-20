@@ -252,13 +252,13 @@ test("⌘K opens with Sessions and the selected project, and Backspace widens it
 
   expect(chips()).toEqual(["Sessions", "shop"])
   await placeholder("Go to a session")
-  await expect.poll(rowTitles).toEqual(["Fix the cart", "Write the docs", "Checkout flow"])
+  await expect.poll(rowTitles).toEqual(["Checkout flow", "Fix the cart", "Write the docs"])
 
   await userEvent.keyboard("{Backspace}")
   expect(chips()).toEqual(["Sessions"])
   await expect
     .poll(rowTitles)
-    .toEqual(["Other work", "Fix the cart", "Write the docs", "Checkout flow"])
+    .toEqual(["Checkout flow", "Other work", "Fix the cart", "Write the docs"])
 
   await userEvent.keyboard("{Backspace}")
   expect(chips()).toEqual([])
@@ -342,7 +342,7 @@ test("a project whose sessions failed shows its error with Retry while the rest 
   await expect
     .element(page.getByRole("alert").getByText(/The sessions of other could not be listed\./))
     .toBeVisible()
-  await expect.poll(rowTitles).toEqual(["Fix the cart", "Write the docs", "Checkout flow"])
+  await expect.poll(rowTitles).toEqual(["Checkout flow", "Fix the cart", "Write the docs"])
   await pickTyped("cart", /Fix the cart/)
   await expect.element(field()).not.toBeInTheDocument()
 
@@ -382,7 +382,7 @@ test("picking Go to session from the palette switches it to the project's sessio
 
   await expect.element(field()).toHaveFocus()
   expect(chips()).toEqual(["Sessions", "shop"])
-  await expect.poll(rowTitles).toEqual(["Fix the cart", "Write the docs", "Checkout flow"])
+  await expect.poll(rowTitles).toEqual(["Checkout flow", "Fix the cart", "Write the docs"])
 })
 
 test("a session update keeps the highlighted row", async () => {
@@ -391,18 +391,18 @@ test("a session update keeps the highlighted row", async () => {
   await composer().click()
   await openSessions()
   await userEvent.keyboard("{ArrowDown}")
-  await expect.element(option(/Write the docs/)).toHaveAttribute("aria-selected", "true")
+  await expect.element(option(/Fix the cart/)).toHaveAttribute("aria-selected", "true")
 
   server.setStatus("s2", "working")
-  await expect.element(option(/Write the docs/)).toHaveAttribute("aria-selected", "true")
+  await expect.element(option(/Fix the cart/)).toHaveAttribute("aria-selected", "true")
 })
 
-test("mod+k lists the project's sessions that are not archived, most recently active first, and opens the one picked", async () => {
+test("mod+k lists the project's sessions that are not archived, open tabs first then most recently active, and opens the one picked", async () => {
   await mount(makeServer())
   await composer().click()
   await openSessions()
 
-  await expect.poll(rowTitles).toEqual(["Fix the cart", "Write the docs", "Checkout flow"])
+  await expect.poll(rowTitles).toEqual(["Checkout flow", "Fix the cart", "Write the docs"])
   await pickTyped("docs", /Write the docs/)
   await expect
     .element(

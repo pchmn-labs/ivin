@@ -72,6 +72,12 @@
   flex: none;
 }
 
+.iv-session-card__age {
+  flex: none;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
 .iv-session-card__title {
   font-size: var(--iv-text-md);
   line-height: 18px;

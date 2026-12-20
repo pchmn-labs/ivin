@@ -21,7 +21,10 @@ import { sessionsOf } from "../../session/atoms/list-sessions.ts"
 import { sessionHistoryAtom } from "../../session/atoms/session-history.ts"
 import { SessionMark } from "../../session/ui/session-mark.tsx"
 import { selectedSessionIdAtom } from "../../tab/atoms/selected-session-id.ts"
+import { Atom } from "effect/reactivity"
 import { openTabAtom } from "../../tab/atoms/open-tab.ts"
+import { tabsOf } from "../../tab/atoms/list-tabs.ts"
+import { Slot } from "../../../app/slot-renderer.tsx"
 import { commandsAtom, recentCommandsAtom } from "../atoms/commands.ts"
 import { handlerOf, runCommand, runCommandChoice } from "../atoms/run-command.ts"
 import { useCommandHandler } from "../hooks/use-command-handler.ts"
@@ -139,6 +142,14 @@ export function CommandPalette() {
   return <Palette open={open} opening={opening} close={close} />
 }
 
+const openTabSessionIdsAtom = Atom.readable((get) => {
+  const ids = new Set<string>()
+  for (const list of get(openSessionListsAtom)) {
+    for (const tab of get(tabsOf(list.project.path).sessionTabs)) ids.add(tab.sessionId)
+  }
+  return ids
+})
+
 function Palette({
   open,
   opening,
@@ -152,6 +163,7 @@ function Palette({
   const [recent, setRecent] = useAtom(recentCommandsAtom)
   const keys = useCommandKeys()
   const lists = useAtomValue(openSessionListsAtom)
+  const openTabIds = useAtomValue(openTabSessionIdsAtom)
   const history = useAtomValue(sessionHistoryAtom)
   const selectedProject = useAtomValue(selectedProjectAtom)
   const input = useRef<HTMLInputElement>(null)
@@ -185,7 +197,10 @@ function Palette({
   const allSessions = useMemo(() => lists.flatMap((list) => list.sessions), [lists])
   const archiving = useMemo(() => lists.flatMap((list) => list.archiving), [lists])
   const visible = useMemo(() => visibleSessions(allSessions, archiving), [allSessions, archiving])
-  const scoped = useMemo(() => scopeSessions(visible, projectPath), [visible, projectPath])
+  const scoped = useMemo(() => {
+    const list = scopeSessions(visible, projectPath)
+    return [...list].sort((a, b) => Number(openTabIds.has(b.id)) - Number(openTabIds.has(a.id)))
+  }, [visible, projectPath, openTabIds])
 
   const sessionOptions = useMemo<ReadonlyArray<SessionOption>>(() => {
     if (step !== null || scope.kind === "commands") return NO_SESSION_OPTIONS
@@ -247,6 +262,7 @@ function Palette({
         id: sessionRowId(session.id),
         label: session.title,
         match,
+        muted: !openTabIds.has(session.id),
         leading: (
           <SessionMark
             status={session.status}
@@ -259,8 +275,11 @@ function Palette({
           />
         ),
         trailing: (
-          <span className="iv-command-palette__age">
-            <RelativeTime at={session.lastActivityAt} />
+          <span className="iv-command-palette__session-meta">
+            <Slot slot="session.badge" props={{ session }} />
+            <span className="iv-command-palette__age">
+              <RelativeTime at={session.lastActivityAt} />
+            </span>
           </span>
         ),
         ...(caption !== undefined && { caption }),
@@ -292,7 +311,7 @@ function Palette({
         }
       }),
     ]
-  }, [step, choices, sessionOptions, commandOptions, keys, searching, listed])
+  }, [step, choices, sessionOptions, commandOptions, keys, searching, listed, openTabIds])
 
   const relevantLists = useMemo(() => {
     if (step !== null || scope.kind === "commands") return NO_LISTS
