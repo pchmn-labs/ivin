@@ -46,13 +46,14 @@ const startOf = async (brain: string, subagent: string) => {
 // What the subagent last sent its parent, whole: its transcript cuts long arguments.
 const resultOf = async (brain: string, parent: string, subagent: string) => {
   const folder = join(brain, parent, ".system_generated", "messages")
-  let last: { readonly at: string; readonly content: string } | null = null
+  let last: { readonly at: number; readonly content: string } | null = null
   for (const name of await listJson(folder)) {
     const message = record(await readJson(join(folder, name)))
     const { sender, timestamp, content } = message
     if (sender !== subagent || typeof content !== "string" || typeof timestamp !== "string")
       continue
-    if (last === null || timestamp > last.at) last = { at: timestamp, content }
+    const at = Date.parse(timestamp)
+    if (last === null || at > last.at) last = { at, content }
   }
   return last?.content ?? null
 }

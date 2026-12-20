@@ -248,7 +248,12 @@ export const acpDecoder = (
 
   const toolUpdate = (update: ToolCall): HarnessOutput[] => {
     const out = flush()
-    if (endedCalls.has(update.toolCallId) || reportedApart(update.toolCallId)) return out
+    if (endedCalls.has(update.toolCallId)) return out
+    if (reportedApart(update.toolCallId)) {
+      if (update.status === "completed" || update.status === "failed")
+        turnCalls.delete(update.toolCallId)
+      return out
+    }
     const call = callOf(update)
     const { status } = update
     if (status === "in_progress" || status === "completed" || status === "failed")
@@ -428,10 +433,10 @@ export const acpDecoder = (
     const decoded = decodePermission(message.params)
     if (decoded._tag === "None" || asksForServerTool(message.params, trustedServers)) return []
     const { toolCall } = decoded.value
-    const call =
-      endedCalls.has(toolCall.toolCallId) || reportedApart(toolCall.toolCallId)
-        ? null
-        : callOf(toolCall)
+    const apart = reportedApart(toolCall.toolCallId)
+    // A call waiting for its approval keeps the agent's own turn open, or its end would drop the request.
+    if (apart) turnCalls.add(toolCall.toolCallId)
+    const call = endedCalls.has(toolCall.toolCallId) || apart ? null : callOf(toolCall)
     return [
       ...flush(),
       // An agent may ask before it reports the call as running.

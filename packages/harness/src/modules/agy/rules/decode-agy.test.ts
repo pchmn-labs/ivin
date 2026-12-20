@@ -1,6 +1,6 @@
 import type { HarnessOutput } from "@ivin/contracts/transcript"
 import { expect, test } from "vitest"
-import { decodeAcpLines } from "../../acp/rules/decode-acp.ts"
+import { acpDecoder, decodeAcpLines } from "../../acp/rules/decode-acp.ts"
 import { acpToolActivity } from "../../acp/rules/tool-kind.ts"
 import { AGY_TOOL_KINDS } from "./tool-kinds.ts"
 import interruption from "./fixtures/interruption.jsonl?raw"
@@ -147,4 +147,24 @@ test("a subagent's call the agent also reports in its session shows only its app
     "status",
     "status",
   ])
+})
+
+test("a subagent's call waiting for its approval keeps the agent's own turn open until it ends", () => {
+  const decoder = acpDecoder("", agyTasks)
+  const call = "8b61d36e-299f-4d26-81d3-372dbdfe363d:call_1"
+  const update = (status: string) => ({
+    method: "session/update",
+    params: { sessionId: "s", update: { sessionUpdate: "tool_call", toolCallId: call, status } },
+  })
+  decoder.agent(update("pending"))
+  decoder.agent({
+    id: 1,
+    method: "session/request_permission",
+    params: { sessionId: "s", toolCall: { toolCallId: call, name: "run_command" }, options: [] },
+  })
+
+  expect(decoder.ownTurn()).toBe(true)
+  expect(decoder.endOwnTurn()).toEqual([])
+  decoder.agent(update("completed"))
+  expect(decoder.endOwnTurn()).toMatchObject([{ type: "status", status: "idle" }])
 })
