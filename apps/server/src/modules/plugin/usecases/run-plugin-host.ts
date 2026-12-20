@@ -302,6 +302,8 @@ const runOnce = (registry: Registry, inbox: Queue.Queue<Work>, timings: PluginHo
     }
     const membersOf = (group: PluginGroup) =>
       [...registry.files.keys()].filter((id) => registry.groups.get(id) === group)
+    const hasLoaded = (group: PluginGroup) =>
+      membersOf(group).some((id) => !registry.disabled.has(id))
     // The plugins to activate, taken in load order once their group runs.
     const waiting = new Set<string>()
 
@@ -317,7 +319,7 @@ const runOnce = (registry: Registry, inbox: Queue.Queue<Work>, timings: PluginHo
         const own = stateOf(group)
         while (groups.get(group) === own) {
           yield* Effect.sleep(timings.heartbeatEvery)
-          if (groups.get(group) !== own || !runs(group)) continue
+          if (groups.get(group) !== own || !runs(group) || !hasLoaded(group)) continue
           const pinged = stateOf(group).down
           const answered = yield* host
             .ping(group)

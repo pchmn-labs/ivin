@@ -5,7 +5,7 @@ import { DatabaseSync } from "node:sqlite"
 import type { AnnotationTarget } from "@ivin/contracts/annotation"
 import { layerHarnesses, layerScripted } from "@ivin/harness"
 import { Effect, Layer, Stream } from "effect"
-import { expect, test } from "vitest"
+import { expect, test, vi } from "vitest"
 import { AnnotationFeed } from "../modules/annotation/usecases/annotation-feed.ts"
 import { watchAnnotations } from "../modules/annotation/usecases/watch-annotations.ts"
 import { layerSettingsFileOf } from "../modules/setting/usecases/settings-file.ts"
@@ -16,11 +16,18 @@ import { WorkingFolderRoot } from "../modules/project/usecases/working-folder-ro
 import { ProjectIconFolder } from "../modules/project/usecases/project-icon-files.ts"
 import { ImageFolder } from "../modules/transcript/usecases/image-folder.ts"
 import { FileFolder } from "../modules/transcript/usecases/file-folder.ts"
+import { getItems } from "../modules/transcript/usecases/get-items.ts"
 import { watchItems } from "../modules/transcript/usecases/watch-items.ts"
+import { watchUsage } from "../modules/transcript/usecases/watch-usage.ts"
 import { Database } from "../shared/adapters/database.ts"
 import { runMigrations } from "../shared/adapters/migrations.ts"
 import { layerServices } from "./handlers.ts"
 import { trustEveryFolder } from "./trust-every-folder.ts"
+
+vi.mock(import("../modules/transcript/usecases/get-items.ts"), async (original) => {
+  const actual = await original()
+  return { ...actual, getItems: vi.fn(actual.getItems) }
+})
 
 const OVERFLOW = 5000
 
@@ -159,4 +166,31 @@ test("an annotation watcher that fell behind gets the removals it missed, then t
 
   expect(received[0]).toMatchObject({ _tag: "removed", id: "gone-0" })
   expect(received.at(-1)).toMatchObject({ _tag: "changed", annotation: { id: "kept" } })
+})
+
+test("a usage watcher that fell behind reads the total again without reading the items", async () => {
+  const next = await withServices((db) =>
+    Effect.gen(function* () {
+      const pull = yield* Stream.toPull(watchUsage("s1"))
+      expect((yield* pull)[0]).toBeNull()
+      db.prepare(
+        `INSERT INTO transcript_events (id, session_id, sequence, type, at, payload)
+         VALUES ('u1', 's1', 1, 'usage', 1, '{"inputTokens":7,"outputTokens":3}')`,
+      ).run()
+      const feed = yield* ItemFeed
+      for (let position = 0; position < OVERFLOW; position++)
+        yield* feed.publish({
+          type: "delta",
+          sessionId: "s1",
+          itemId: "i",
+          position,
+          kind: "message",
+          text: "x",
+        })
+      return (yield* pull)[0]
+    }),
+  )
+
+  expect(next).toMatchObject({ inputTokens: 7, outputTokens: 3 })
+  expect(getItems).not.toHaveBeenCalled()
 })

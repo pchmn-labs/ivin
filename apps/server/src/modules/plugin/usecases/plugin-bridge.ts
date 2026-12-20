@@ -92,6 +92,7 @@ export const layerPluginBridge = Layer.effect(PluginBridge)(
     // Kept whether or not a plugin watches, so a plugin that subscribes later gets a true `previous`.
     const lastGiven = new Map<string, Session>()
     let runner: Parameters<PluginBridgeService["connect"]>[0] = null
+    const wanted = (kind: WatchedKind) => watched.has(kind) || listened(kind)
     const publish: PluginBridgeService["publish"] = (kind, build) =>
       Effect.suspend(() => {
         const toHost = watched.has(kind)
@@ -107,6 +108,10 @@ export const layerPluginBridge = Layer.effect(PluginBridge)(
       publish,
       publishChanged: (session) =>
         Effect.suspend(() => {
+          if (!wanted("sessionChanged") && !wanted("sessionStarted")) {
+            lastGiven.set(session.id, session)
+            return Effect.void
+          }
           const previous = lastGiven.get(session.id) ?? session
           // A publish may carry the state unchanged, which is no change to report.
           if (previous !== session && JSON.stringify(previous) === JSON.stringify(session))

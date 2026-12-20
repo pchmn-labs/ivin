@@ -16,7 +16,9 @@ import {
   Schedule,
   Scope,
   Stream,
+  SubscriptionRef,
 } from "effect"
+import { PluginBridge } from "../../plugin/usecases/plugin-bridge.ts"
 import { type Scrollback, scrollback } from "../rules/scrollback.ts"
 import { isBusy, isInsideFolder, shellName } from "../rules/terminal-launch.ts"
 import { Pty, type PtyProcess } from "./pty.ts"
@@ -114,6 +116,11 @@ export const layerTerminals = Layer.effect(Terminals)(
   Effect.gen(function* () {
     const pty = yield* Pty
     const launchOf = yield* TerminalLaunchOf
+    const untilWindowVisible = SubscriptionRef.changes((yield* PluginBridge).windowVisible).pipe(
+      Stream.filter((visible) => visible),
+      Stream.take(1),
+      Stream.runDrain,
+    )
     const scope = yield* Effect.scope
     const entries = new Map<string, Entry>()
     const changes = yield* PubSub.sliding<string>(16)
@@ -176,6 +183,7 @@ export const layerTerminals = Layer.effect(Terminals)(
 
     const watchForeground = (entry: Entry, process: PtyProcess) =>
       Effect.gen(function* () {
+        yield* untilWindowVisible
         const name = shellName(yield* process.foreground)
         if (entry.process !== process || name === "") return
         const busy = isBusy(name, entry.shell)

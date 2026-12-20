@@ -16,14 +16,18 @@ export class Database extends Context.Service<Database, DatabaseSync>()("ivin/se
 // Some SQL is built per call (variable lists), so the cache must not grow without bound.
 const STATEMENT_CACHE_SIZE = 256
 
-const cachePreparedStatements = (db: DatabaseSync) => {
+export const cachePreparedStatements = (db: DatabaseSync, size = STATEMENT_CACHE_SIZE) => {
   const prepare = db.prepare.bind(db)
   const cache = new Map<string, StatementSync>()
   db.prepare = (sql: string) => {
     const cached = cache.get(sql)
-    if (cached) return cached
+    if (cached) {
+      cache.delete(sql)
+      cache.set(sql, cached)
+      return cached
+    }
     const statement = prepare(sql)
-    if (cache.size >= STATEMENT_CACHE_SIZE) cache.delete(cache.keys().next().value as string)
+    if (cache.size >= size) cache.delete(cache.keys().next().value as string)
     cache.set(sql, statement)
     return statement
   }

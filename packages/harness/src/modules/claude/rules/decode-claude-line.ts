@@ -129,6 +129,20 @@ const CommandLifecycleLine = Schema.Struct({ command_uuid: Schema.String, state:
 
 const PromptSuggestionLine = Schema.Struct({ suggestion: Schema.String })
 
+const decodeEnvelope = Schema.decodeUnknownSync(Envelope)
+const decodeSystemInitLine = Schema.decodeUnknownSync(SystemInitLine)
+const decodeSystemStatusLine = Schema.decodeUnknownSync(SystemStatusLine)
+const decodeCompactBoundaryLine = Schema.decodeUnknownSync(CompactBoundaryLine)
+const decodeTaskStartedLine = Schema.decodeUnknownSync(TaskStartedLine)
+const decodeTaskNotificationLine = Schema.decodeUnknownSync(TaskNotificationLine)
+const decodeStreamEventLine = Schema.decodeUnknownSync(StreamEventLine)
+const decodeAssistantLine = Schema.decodeUnknownSync(AssistantLine)
+const decodeUserLine = Schema.decodeUnknownSync(UserLine)
+const decodeResultLine = Schema.decodeUnknownSync(ResultLine)
+const decodeControlRequestLine = Schema.decodeUnknownSync(ControlRequestLine)
+const decodeCommandLifecycleLine = Schema.decodeUnknownSync(CommandLifecycleLine)
+const decodePromptSuggestionLine = Schema.decodeUnknownSync(PromptSuggestionLine)
+
 const isHandback = Schema.is(Schema.Struct({ message: Schema.NonEmptyString }))
 const isBlock = Schema.is(AssistantBlock)
 const isToolResultBlock = Schema.is(ToolResultBlock)
@@ -147,7 +161,7 @@ const toolResultOutput = (content: string | readonly unknown[] | undefined): str
 }
 
 const fromStreamEvent = (line: unknown): HarnessOutput[] => {
-  const { event } = Schema.decodeUnknownSync(StreamEventLine)(line)
+  const { event } = decodeStreamEventLine(line)
   if (event.type !== "content_block_delta" || !event.delta) return []
   const { delta } = event
   if (delta.type === "text_delta" && delta.text)
@@ -168,7 +182,7 @@ const asPlainText = (text: string): string => {
 
 const fromAssistant = (line: unknown, parent: string | null): HarnessOutput[] => {
   const under = parent ? { parentToolCallId: parent } : {}
-  const decoded = Schema.decodeUnknownSync(AssistantLine)(line)
+  const decoded = decodeAssistantLine(line)
   // A synthetic API error message; the closing result line reports it.
   if (decoded.error !== undefined) return []
   const requestUsage = decoded.message.usage
@@ -237,7 +251,7 @@ const taskOutputFile = (output: string): HarnessOutput[] => {
 }
 
 const fromUser = (line: unknown, parent: string | null): HarnessOutput[] => {
-  const { message } = Schema.decodeUnknownSync(UserLine)(line)
+  const { message } = decodeUserLine(line)
   if (typeof message.content === "string") return []
   return message.content.flatMap((block): HarnessOutput[] => {
     if (isToolResultBlock(block)) {
@@ -270,7 +284,7 @@ const inputRead = (usage: {
   (usage.cacheCreationInputTokens ?? 0)
 
 const fromResult = (line: unknown, subtype: string | undefined): HarnessOutput[] => {
-  const result = Schema.decodeUnknownSync(ResultLine)(line)
+  const result = decodeResultLine(line)
   // The interruption was already reported from the user line; the aborted result is not a failure.
   const aborted = result.terminal_reason?.startsWith("aborted_") ?? false
   const failed = !aborted && (result.is_error || (subtype !== undefined && subtype !== "success"))
@@ -300,14 +314,14 @@ const fromResult = (line: unknown, subtype: string | undefined): HarnessOutput[]
 
 const fromSystem = (line: unknown, subtype: string | undefined): HarnessOutput[] => {
   if (subtype === "init") {
-    const { session_id } = Schema.decodeUnknownSync(SystemInitLine)(line)
+    const { session_id } = decodeSystemInitLine(line)
     return [{ type: "provider_session", providerSessionId: session_id }]
   }
   if (subtype === "task_started") return fromTaskStarted(line)
   if (subtype === "task_notification") return fromTaskNotification(line)
   if (subtype === "compact_boundary") return fromCompactBoundary(line)
   if (subtype !== "status") return []
-  const { status, compact_result, compact_error } = Schema.decodeUnknownSync(SystemStatusLine)(line)
+  const { status, compact_result, compact_error } = decodeSystemStatusLine(line)
   if (status === "compacting") return [{ type: "compaction_started", raw: line }]
   // A successful compaction ends on its `compact_boundary` line, which has the token counts.
   if (compact_result === "failed") {
@@ -327,7 +341,7 @@ const fromSystem = (line: unknown, subtype: string | undefined): HarnessOutput[]
 }
 
 const fromCompactBoundary = (line: unknown): HarnessOutput[] => {
-  const { compact_metadata: meta } = Schema.decodeUnknownSync(CompactBoundaryLine)(line)
+  const { compact_metadata: meta } = decodeCompactBoundaryLine(line)
   return [
     {
       type: "compaction_ended",
@@ -346,7 +360,7 @@ const fromCompactBoundary = (line: unknown): HarnessOutput[] => {
 
 // A task that was not started in the background, such as a subagent the turn waits for, is no task here.
 const fromTaskStarted = (line: unknown): HarnessOutput[] => {
-  const started = Schema.decodeUnknownSync(TaskStartedLine)(line)
+  const started = decodeTaskStartedLine(line)
   if (started.is_backgrounded !== true) return []
   return [
     {
@@ -369,7 +383,7 @@ const taskOutcome = (status: string): "completed" | "failed" | "stopped" =>
       : "failed"
 
 const fromTaskNotification = (line: unknown): HarnessOutput[] => {
-  const ended = Schema.decodeUnknownSync(TaskNotificationLine)(line)
+  const ended = decodeTaskNotificationLine(line)
   return [
     {
       type: "task_ended",
@@ -384,7 +398,7 @@ const fromTaskNotification = (line: unknown): HarnessOutput[] => {
 
 // The tool input of a `question_request`, which the response must send back with the answers.
 export const controlRequestInput = (raw: unknown): unknown =>
-  Schema.decodeUnknownSync(ControlRequestLine)(raw).request.input
+  decodeControlRequestLine(raw).request.input
 
 const QuestionsInput = Schema.Struct({
   questions: Schema.Array(
@@ -399,7 +413,7 @@ const QuestionsInput = Schema.Struct({
 const isQuestionsInput = Schema.is(QuestionsInput)
 
 const fromControlRequest = (line: unknown): HarnessOutput[] => {
-  const { request_id, request } = Schema.decodeUnknownSync(ControlRequestLine)(line)
+  const { request_id, request } = decodeControlRequestLine(line)
   if (request.subtype !== "can_use_tool" || request.tool_name === undefined) return []
   if (request.tool_name === "AskUserQuestion" && isQuestionsInput(request.input))
     return [
@@ -430,12 +444,12 @@ const fromControlRequest = (line: unknown): HarnessOutput[] => {
 
 // Claude Code queues a message sent mid-turn and starts it after the next tool result, or as the next turn.
 const fromCommandLifecycle = (line: unknown): HarnessOutput[] => {
-  const { command_uuid, state } = Schema.decodeUnknownSync(CommandLifecycleLine)(line)
+  const { command_uuid, state } = decodeCommandLifecycleLine(line)
   return state === "started" ? [{ type: "message_read", messageId: command_uuid }] : []
 }
 
 const fromPromptSuggestion = (line: unknown): HarnessOutput[] => {
-  const text = Schema.decodeUnknownSync(PromptSuggestionLine)(line).suggestion.trim()
+  const text = decodePromptSuggestionLine(line).suggestion.trim()
   return text === "" ? [] : [{ type: "prompt_suggestion", text }]
 }
 
@@ -454,7 +468,7 @@ export const decodeClaudeLine = (text: string): HarnessOutput[] =>
 export const decodeParsedLine = (line: unknown): HarnessOutput[] => {
   if (line === undefined) return []
   try {
-    const { type, subtype, parent_tool_use_id } = Schema.decodeUnknownSync(Envelope)(line)
+    const { type, subtype, parent_tool_use_id } = decodeEnvelope(line)
     // Only the steps of a subagent are kept; its streamed text and other lines are not.
     if (parent_tool_use_id && type !== "assistant" && type !== "user") return []
     switch (type) {
