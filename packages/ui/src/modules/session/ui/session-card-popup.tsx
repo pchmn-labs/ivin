@@ -6,7 +6,7 @@ import { Slot } from "../../../app/slot-renderer.tsx"
 import { HarnessMark } from "../../../core/components/harness-mark/harness-mark.tsx"
 import { Icon } from "@ivin/kit"
 import { runOptionsOf } from "../../server/atoms/list-harnesses.ts"
-import { openSessionsAtom } from "../atoms/open-sessions.ts"
+import { openSessionOf } from "../atoms/open-sessions.ts"
 import { HARNESSES } from "../rules/harnesses.ts"
 import { homeRelative } from "../rules/home-relative.ts"
 import { shownRunOptions } from "../rules/run-options.ts"
@@ -43,7 +43,7 @@ function Summary({ session }: { session: Session }) {
 }
 
 function Sections({ sessionId }: { sessionId: string }) {
-  const session = useAtomValue(openSessionsAtom).find((s) => s.id === sessionId)
+  const session = useAtomValue(openSessionOf(sessionId))
   if (session === undefined) return null
   return (
     <div className="iv-session-card__sections" data-link-session={sessionId}>

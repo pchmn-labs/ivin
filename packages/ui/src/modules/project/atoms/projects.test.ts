@@ -6,6 +6,10 @@ import { sessionsOf } from "../../session/atoms/list-sessions.ts"
 import { tabsOf } from "../../tab/atoms/list-tabs.ts"
 import { openTabAtom } from "../../tab/atoms/open-tab.ts"
 import { createSessionAtom } from "../../session/atoms/create-session.ts"
+import { approvalWaitsOf } from "../../transcript/atoms/approval-waits.ts"
+import { branchesOf } from "../../worktree/atoms/list-branches.ts"
+import { checkoutStatusOf } from "../../worktree/atoms/checkout-status.ts"
+import { newWorktreeBaseOf, worktreesOf } from "../../worktree/atoms/list-worktrees.ts"
 import { closeProjectAtom } from "./close-project.ts"
 import { projectsAtom } from "./list-projects.ts"
 import { openProjectAtom } from "./open-project.ts"
@@ -74,4 +78,26 @@ test("closing a project drops the unsaved edits of its sessions", async () => {
 
   await vi.waitFor(() => expect(paths()).toEqual([]))
   expect(registry.get(unsavedPathsOf("session-1"))).toEqual([])
+})
+
+test("closing a project drops its per-project caches", async () => {
+  const { registry, paths } = setup()
+  registry.set(openProjectAtom, { path: "/a" })
+  await vi.waitFor(() => expect(paths()).toEqual(["/a"]))
+  const families = [
+    sessionsOf,
+    checkoutStatusOf,
+    worktreesOf,
+    newWorktreeBaseOf,
+    branchesOf,
+    approvalWaitsOf,
+  ]
+  const before = families.map((family) => family("/a"))
+
+  registry.set(closeProjectAtom, "/a")
+
+  await vi.waitFor(() => {
+    expect(paths()).toEqual([])
+    families.forEach((family, index) => expect(family("/a")).not.toBe(before[index]))
+  })
 })

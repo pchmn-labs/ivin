@@ -74,6 +74,17 @@ export const createXtermEmulator = ({
     webgl?.dispose()
     webgl = null
   }
+  let shown = true
+  const loadWebgl = () => {
+    try {
+      webgl = new WebglAddon()
+      // The DOM renderer takes over when the context is lost.
+      webgl.onContextLoss(dropWebgl)
+      term.loadAddon(webgl)
+    } catch {
+      dropWebgl()
+    }
+  }
   return {
     open: (element) => {
       token = tokenReader(element)
@@ -81,14 +92,14 @@ export const createXtermEmulator = ({
       term.open(element)
       term.textarea?.addEventListener("focus", cursor.wake)
       cursor.wake()
-      try {
-        webgl = new WebglAddon()
-        // The DOM renderer takes over when the context is lost.
-        webgl.onContextLoss(dropWebgl)
-        term.loadAddon(webgl)
-      } catch {
-        dropWebgl()
-      }
+      loadWebgl()
+    },
+    setVisible: (visible) => {
+      if (!term.element || visible === shown) return
+      shown = visible
+      if (!visible) return dropWebgl()
+      loadWebgl()
+      term.refresh(0, term.rows - 1)
     },
     write: (data, done) => {
       cursor.wake()

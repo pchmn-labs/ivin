@@ -8,7 +8,7 @@ import type {
 import { Suspense, lazy, useContext, useEffect } from "react"
 import { LoadingRows } from "@ivin/kit"
 import { shownLinesOf } from "../modules/file/atoms/shown-lines.ts"
-import { openSessionsAtom } from "../modules/session/atoms/open-sessions.ts"
+import { workingFolderOf } from "../modules/session/atoms/open-sessions.ts"
 
 // CodeMirror comes with these two views, so the window does not load it before one opens.
 const DiffView = lazy(() =>
@@ -34,8 +34,7 @@ export const HostTextSearchResults = (props: TextSearchResultsProps) => (
   </Suspense>
 )
 
-const useWorkingFolder = (sessionId: string) =>
-  useAtomValue(openSessionsAtom).find((s) => s.id === sessionId)?.workingFolder
+const useWorkingFolder = (sessionId: string) => useAtomValue(workingFolderOf(sessionId))
 
 let lastRequest = 0
 

@@ -18,3 +18,6 @@ const family = strongFamily((key: string) => {
 
 export const baseBranchesOf = (sessionId: string, repository = "") =>
   family(`${sessionId}\n${repository}`)
+
+export const dropBaseBranchesOf = (sessionId: string) =>
+  family.drop((key) => key.startsWith(`${sessionId}\n`))

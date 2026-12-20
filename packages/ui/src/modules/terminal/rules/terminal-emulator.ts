@@ -6,6 +6,8 @@ export interface TerminalMatches {
 // What the app asks of the emulator that draws a terminal; the xterm.js adapter is the only one.
 export interface TerminalEmulator {
   readonly open: (element: HTMLElement) => void
+  // A hidden terminal frees its WebGL context; a shown one gets it back.
+  readonly setVisible: (visible: boolean) => void
   // `done` runs once the data is parsed, so the caller writes the next batch then.
   readonly write: (data: string, done: () => void) => void
   readonly reset: () => void

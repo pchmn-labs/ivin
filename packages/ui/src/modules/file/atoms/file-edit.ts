@@ -1,4 +1,4 @@
-import { Atom } from "effect/reactivity"
+import { Atom, type AtomRegistry } from "effect/reactivity"
 import { type FileEdit, isUnsaved, noEdit } from "../rules/file-edit.ts"
 import { fileKey } from "../rules/file-key.ts"
 
@@ -45,6 +45,30 @@ const unsavedPathsFamily = Atom.family((sessionId: string) =>
 
 // The paths with unsaved edits in any folder the session browses.
 export const unsavedPathsOf = (sessionId: string) => unsavedPathsFamily(sessionId)
+
+const viewsShowing = new Map<string, number>()
+
+// Until the returned release, the file's entry stays; the last view released frees a clean one,
+// which only caches the text the next view reads again.
+export const showFileText = (
+  registry: AtomRegistry.AtomRegistry,
+  sessionId: string,
+  workingFolder: string,
+  path: string,
+) => {
+  const key = fileKey(sessionId, workingFolder, path)
+  viewsShowing.set(key, (viewsShowing.get(key) ?? 0) + 1)
+  return () => {
+    const left = (viewsShowing.get(key) ?? 1) - 1
+    if (left > 0) return void viewsShowing.set(key, left)
+    viewsShowing.delete(key)
+    const edit = registry.get(editsAtom).get(key)
+    if (edit === undefined || isUnsaved(edit) || edit.saving) return
+    const edits = new Map(registry.get(editsAtom))
+    edits.delete(key)
+    registry.set(editsAtom, edits)
+  }
+}
 
 // Each entry holds the file's text, so one is kept only for an edit still to be saved.
 export const dropSessionEditsAtom = Atom.fnSync(

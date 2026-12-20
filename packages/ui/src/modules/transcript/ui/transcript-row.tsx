@@ -2,13 +2,13 @@ import { useAtomValue } from "@effect/atom-react"
 import type { TranscriptItem } from "@ivin/contracts/transcript"
 import { Slot } from "../../../app/slot-renderer.tsx"
 import { transcriptOf } from "../atoms/get-items.ts"
-import { useState } from "react"
+import { memo, useState } from "react"
 import { MessageActions } from "./message-actions.tsx"
 import { MessageDecorations } from "./message-decorations.tsx"
 import "./transcript-view.css"
 
 // `answer`: the row is the final answer of an ended turn.
-export function TranscriptRow({
+export const TranscriptRow = memo(function TranscriptRow({
   sessionId,
   id,
   answer,
@@ -45,7 +45,7 @@ export function TranscriptRow({
       </div>
     </div>
   )
-}
+})
 
 export function ItemSlot({ item, sessionId }: { item: TranscriptItem; sessionId: string }) {
   if (item.type === "tool_call") {
