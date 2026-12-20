@@ -1,7 +1,8 @@
+import { ReviewCommentRpcs } from "@ivin/contracts/review-comment"
 import { Effect } from "effect"
 import type { ReviewComment } from "@ivin/contracts/review-comment"
 import { optimistic } from "@ivin/state/optimistic"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { reviewCommentsOf } from "./list-review-comments.ts"
 
 export const updateReviewCommentAtom = serverRuntime.fn<{
@@ -10,7 +11,7 @@ export const updateReviewCommentAtom = serverRuntime.fn<{
   readonly text: string
 }>()(
   Effect.fnUntraced(function* ({ sessionId, id, text }) {
-    const client = yield* ServerClient
+    const client = yield* rpcClient(ReviewCommentRpcs)
     const comments = reviewCommentsOf(sessionId)
     const before = yield* comments.get(id)
     yield* optimistic<ReviewComment>({

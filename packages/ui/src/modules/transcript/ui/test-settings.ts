@@ -1,10 +1,9 @@
-import { defaultSettings, type Settings } from "@ivin/contracts/setting"
-import type { makeFakeServer } from "../../../core/fake-server-client.ts"
+import { defaultSettings, type Settings, type UserSettings } from "@ivin/contracts/setting"
 
 export type MessageActions = Settings["transcript"]["messageActions"]
 
 export const setMessageActions = (
-  server: ReturnType<typeof makeFakeServer>,
+  server: { readonly setUserSettings: (state: UserSettings) => void },
   messageActions: MessageActions,
 ) =>
   server.setUserSettings({

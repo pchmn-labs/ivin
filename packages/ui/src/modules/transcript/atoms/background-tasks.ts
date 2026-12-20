@@ -1,11 +1,12 @@
+import { SessionRpcs } from "@ivin/contracts/session"
+import { TranscriptRpcs, type TranscriptItem } from "@ivin/contracts/transcript"
 import { Effect } from "effect"
 import { Atom, AsyncResult } from "effect/reactivity"
-import type { TranscriptItem } from "@ivin/contracts/transcript"
 
 type ToolCallItem = Extract<TranscriptItem, { type: "tool_call" }>
 import { foregroundAgentRun, knownTasks, type TaskItem } from "../rules/background-tasks.ts"
 import { strongFamily } from "@ivin/state/strong-family"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { backgroundTasksOf, workingFolderOf } from "../../session/atoms/open-sessions.ts"
 import { subViewsOf } from "../../tab/atoms/list-sub-views.ts"
 import { sheetViewsOf } from "../../view/atoms/overlay-views.ts"
@@ -62,7 +63,7 @@ export const taskStepsOf = strongFamily((sessionId: string) =>
   strongFamily((toolCallId: string) => {
     const stored = serverRuntime.atom(
       Effect.gen(function* () {
-        const client = yield* ServerClient
+        const client = yield* rpcClient(TranscriptRpcs)
         return yield* client["transcript.getTaskItems"]({ sessionId, toolCallId })
       }),
     )
@@ -82,7 +83,7 @@ export const taskOutputOf = strongFamily((sessionId: string) =>
   strongFamily((taskId: string) =>
     serverRuntime.atom(
       Effect.gen(function* () {
-        const client = yield* ServerClient
+        const client = yield* rpcClient(SessionRpcs)
         return yield* client["session.taskOutput"]({ sessionId, taskId })
       }),
     ),

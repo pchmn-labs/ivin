@@ -5,11 +5,11 @@ import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
 import { PluginsProvider } from "../../../app/plugin-host.tsx"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
 import { SessionView } from "./session-view.tsx"
 import { composerText, mountSession } from "./session-view-test-helpers.tsx"
+import { makeSessionServer } from "./test-session-server.ts"
 
 const runOptions = (name: string) => page.getByRole("button", { name: `Run options: ${name}` })
 
@@ -75,7 +75,7 @@ const mountWithOpenCode = async (
   session: { started: boolean },
   openCode: HarnessRunOptions | null = openCodeRunOptions,
 ) => {
-  const server = makeFakeServer({ otherHarnesses: [{ id: "opencode", runOptions: openCode }] })
+  const server = makeSessionServer({ otherHarnesses: [{ id: "opencode", runOptions: openCode }] })
   server.openProject("/p")
   server.sessions.set("s1", makeTestSession({ id: "s1", title: "t", status: "idle", ...session }))
   await render(
@@ -159,7 +159,9 @@ test("switching to an agent whose models are still loading shows a loading state
       default: "build",
     },
   }
-  const server = makeFakeServer({ otherHarnesses: [{ id: "opencode", runOptions: manyOpenCode }] })
+  const server = makeSessionServer({
+    otherHarnesses: [{ id: "opencode", runOptions: manyOpenCode }],
+  })
   server.openProject("/p")
   server.sessions.set(
     "s1",

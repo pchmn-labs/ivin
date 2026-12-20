@@ -5,7 +5,12 @@ import { DateTime } from "effect"
 import { expect, test } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
+import { composeFakeServer, makeFakeClock } from "../../../core/fake-server/core.ts"
+import { fakeProjectSlice } from "../../../core/fake-server/project.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
+import { fakeSettingSlice } from "../../../core/fake-server/setting.ts"
+import { fakeTabSlice } from "../../../core/fake-server/tab.ts"
+import { fakeTerminalSlice } from "../../../core/fake-server/terminal.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
 import { isMac } from "../../keybinding/adapters/platform.ts"
@@ -21,9 +26,21 @@ const setup = async (
     terminals?: ReadonlyArray<{ title: string; busy: boolean }>
   } = {},
 ) => {
-  const server = makeFakeServer({
+  const clock = makeFakeClock()
+  const project = fakeProjectSlice({
     project: { path: "/p", name: "p", lastOpenedAt: DateTime.makeUnsafe(0) },
+    clock,
   })
+  const setting = fakeSettingSlice()
+  const session = fakeSessionSlice({ clock })
+  const tab = fakeTabSlice({
+    sessions: session.sessions,
+    saveSession: session.saveSession,
+    hasProject: project.hasProject,
+    stopAgentOnClose: () => setting.current.settings.tabs.stopAgentOnClose,
+  })
+  const terminal = fakeTerminalSlice({ clock, sessions: session.sessions })
+  const server = composeFakeServer(project, setting, session, tab, terminal)
   if (options.stopAgentOnClose === false || options.newTabPosition) {
     server.setUserSettings({
       settings: {

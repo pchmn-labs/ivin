@@ -3,8 +3,8 @@ import type { TranscriptItem } from "@ivin/contracts/transcript"
 import { afterEach, expect, test, vi } from "vitest"
 import { page } from "vitest/browser"
 import { render } from "vitest-browser-react"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
 import { PIXEL, addSession, draftThumbnails, field, view } from "./test-composer.tsx"
+import { makeSessionServer } from "./test-session-server.ts"
 
 const sent: TranscriptItem = {
   id: "m1",
@@ -48,7 +48,7 @@ test("a message copied with its images and pasted into another session's compose
     "fetch",
     vi.fn(async () => new Response(bytes)),
   )
-  const server = makeFakeServer()
+  const server = makeSessionServer()
   server.openProject("/p")
   addSession(server, "s1", 2)
   addSession(server, "s2", 4)
@@ -80,7 +80,7 @@ test("a message copied with its images and pasted into another session's compose
 })
 
 test("pasted HTML ivin did not write, even with an image as data, keeps the usual paste of its text", async () => {
-  const server = makeFakeServer()
+  const server = makeSessionServer()
   server.openProject("/p")
   addSession(server, "s1")
   await render(view(server, "s1"))

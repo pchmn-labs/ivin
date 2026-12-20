@@ -1,6 +1,10 @@
 import { tabKey } from "@ivin/contracts/tab"
 import { AsyncResult } from "effect/reactivity"
 import { expect, test, vi } from "vitest"
+import { composeFakeServer, makeFakeClock } from "../../../core/fake-server/core.ts"
+import { fakeProjectSlice } from "../../../core/fake-server/project.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
+import { fakeTabSlice } from "../../../core/fake-server/tab.ts"
 import { makeTestRegistry } from "../../../core/test-registry.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
 import { projectsAtom } from "../../project/atoms/list-projects.ts"
@@ -15,8 +19,20 @@ import { reorderTabsAtom } from "./reorder-tabs.ts"
 
 const project = "/project"
 
+const makeTabRegistry = () => {
+  const clock = makeFakeClock()
+  const projectSlice = fakeProjectSlice({ project, clock })
+  const session = fakeSessionSlice({ clock })
+  const tab = fakeTabSlice({
+    sessions: session.sessions,
+    saveSession: session.saveSession,
+    hasProject: projectSlice.hasProject,
+  })
+  return makeTestRegistry(composeFakeServer(projectSlice, session, tab))
+}
+
 const setup = async () => {
-  const { registry, server } = makeTestRegistry({ project: "/project" })
+  const { registry, server } = makeTabRegistry()
   const tabs = tabsOf(project).value
   registry.mount(tabs)
   registry.mount(createSessionAtom)
@@ -131,7 +147,7 @@ test("a reorder the server refuses is rolled back", async () => {
 })
 
 const seeded = () => {
-  const { registry, server } = makeTestRegistry({ project: "/project" })
+  const { registry, server } = makeTabRegistry()
   for (const id of ["s1", "s2"]) {
     server.sessions.set(id, makeTestSession({ id, projectPath: project, title: id }))
     server.openTab(id)

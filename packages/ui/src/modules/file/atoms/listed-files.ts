@@ -1,7 +1,7 @@
-import type { FileListed } from "@ivin/contracts/file"
+import { FileRpcs, type FileListed } from "@ivin/contracts/file"
 import { Effect, Stream } from "effect"
 import { Atom } from "effect/reactivity"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { folderWatch } from "./watch-folder.ts"
 
 const sameList = (a: FileListed, b: FileListed) =>
@@ -15,7 +15,7 @@ const family = Atom.family((key: string) => {
   return serverRuntime.atom((get) =>
     Stream.unwrap(
       Effect.gen(function* () {
-        const client = yield* ServerClient
+        const client = yield* rpcClient(FileRpcs)
         let held: FileListed | null = null
         const batches = yield* folderWatch(get, sessionId, folder)
         return Stream.merge(Stream.make(undefined), batches).pipe(

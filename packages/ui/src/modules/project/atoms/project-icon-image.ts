@@ -1,11 +1,12 @@
+import { ProjectRpcs } from "@ivin/contracts/project"
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 
 const family = Atom.family((key: string) =>
   serverRuntime.atom(
     Effect.gen(function* () {
-      const client = yield* ServerClient
+      const client = yield* rpcClient(ProjectRpcs)
       return yield* client["project.getIconImage"]({ path: key.slice(key.indexOf("\n") + 1) })
     }),
   ),

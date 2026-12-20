@@ -1,8 +1,8 @@
-import { TranscriptItemNotFound } from "@ivin/contracts/transcript"
+import { TranscriptRpcs, TranscriptItemNotFound } from "@ivin/contracts/transcript"
 import { strongFamily } from "@ivin/state/strong-family"
 import { Data, Effect, Option, Stream } from "effect"
 import { Atom } from "effect/reactivity"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { rowHolding } from "../rules/turns.ts"
 import { transcriptOf } from "./get-items.ts"
 import { jumpTargetOf, type JumpLight } from "./jump-target.ts"
@@ -17,7 +17,7 @@ export const jumpToItemOf = strongFamily((sessionId: string) =>
     readonly light?: JumpLight
   }>()(
     Effect.fnUntraced(function* ({ itemId, position, light }, get) {
-      const client = yield* ServerClient
+      const client = yield* rpcClient(TranscriptRpcs)
       const { list, paging, view } = transcriptOf(sessionId)
       get.mount(list.ids)
       const opened = yield* get.stream(view).pipe(

@@ -1,7 +1,8 @@
 import { Effect, Stream } from "effect"
-import type { ProjectNotOpen } from "@ivin/contracts/project"
-import { SessionNotFound } from "@ivin/contracts/session"
+import { ProjectNotOpen } from "@ivin/contracts/project"
+import { SessionNotFound, type Session } from "@ivin/contracts/session"
 import {
+  TabRpcs,
   pageTabKey,
   tabKey,
   type ProjectTabs,
@@ -17,26 +18,62 @@ import {
   withSubViewOpen,
   withSubViewsReordered,
 } from "../../modules/tab/rules/sub-views.ts"
-import type { FakeState, RpcHandlers } from "./state.ts"
 
-export const makeTab = (state: FakeState) => {
-  const {
-    sessions,
-    selectedTab,
-    saveSession,
-    removeTab,
-    removeTabOf,
-    tabsOf,
-    projectTabs,
-    projectOr,
-    withSession,
-  } = state
+export interface FakeTabOptions {
+  readonly sessions?: ReadonlyMap<string, Session>
+  readonly saveSession?: (session: Session) => Session
+  readonly hasProject?: (path: string) => boolean
+  readonly stopAgentOnClose?: () => boolean
+}
+
+export const fakeTabSlice = (options: FakeTabOptions = {}) => {
+  const sessions = options.sessions ?? new Map<string, Session>()
+  const hasProject = options.hasProject ?? (() => true)
+  const stopAgentOnClose = options.stopAgentOnClose ?? (() => false)
+  let tabs = new Array<Tab>()
+  // The selected tab's `tabKey` per project.
+  const selectedTab = new Map<string, string | null>()
   let holdReorder: { readonly wait: Promise<boolean> } | null = null
   let holdTabList: Promise<void> | null = null
   const subViews = new Map<string, TabSubViews>()
   const subViewsOf = (sessionId: string): TabSubViews =>
     subViews.get(sessionId) ?? noSubViews(sessionId)
-  const handlers = {
+
+  const tabsOf = (projectPath: string) => tabs.filter((tab) => tab.projectPath === projectPath)
+  const projectTabs = (projectPath: string): ProjectTabs => {
+    const bar = tabsOf(projectPath)
+    const selected = bar.find((tab) => tabKey(tab) === selectedTab.get(projectPath))
+    return {
+      projectPath,
+      tabs: bar,
+      selectedSessionId: selected?.kind === "session" ? selected.sessionId : null,
+      selectedPage: selected?.kind === "page" ? selected.page : null,
+    }
+  }
+  const removeTabOf = (projectPath: string, key: string) => {
+    const index = tabsOf(projectPath).findIndex((tab) => tabKey(tab) === key)
+    tabs = tabs.filter((tab) => !(tab.projectPath === projectPath && tabKey(tab) === key))
+    if (index >= 0 && selectedTab.get(projectPath) === key) {
+      const rest = tabsOf(projectPath)
+      const next = rest[index] ?? rest[index - 1]
+      selectedTab.set(projectPath, next === undefined ? null : tabKey(next))
+    }
+    return index >= 0
+  }
+  const removeTab = (session: Pick<Session, "projectPath" | "id">) =>
+    removeTabOf(session.projectPath, session.id)
+  const projectOr = <A>(path: string, run: () => A) =>
+    Effect.suspend(() =>
+      hasProject(path) ? Effect.succeed(run()) : Effect.fail(new ProjectNotOpen({ path })),
+    )
+  const withSession = <A>(sessionId: string, run: () => A) =>
+    Effect.suspend(() =>
+      sessions.has(sessionId)
+        ? Effect.succeed(run())
+        : Effect.fail(new SessionNotFound({ sessionId })),
+    )
+
+  const handlers = TabRpcs.of({
     "tab.watchPushed": () => Stream.never,
     "tab.list": ({ projectPath }: { projectPath: string }) =>
       Effect.promise(async () => {
@@ -48,11 +85,11 @@ export const makeTab = (state: FakeState) => {
         const session = sessions.get(sessionId)
         if (!session) return Effect.fail(new SessionNotFound({ sessionId }))
         return projectOr(session.projectPath, () => {
-          if (!state.tabs.some((tab) => tabKey(tab) === sessionId)) {
-            const at = state.tabs.findIndex((tab) => tabKey(tab) === after)
+          if (!tabs.some((tab) => tabKey(tab) === sessionId)) {
+            const at = tabs.findIndex((tab) => tabKey(tab) === after)
             const tab: Tab = { kind: "session", sessionId, projectPath: session.projectPath }
-            if (at < 0) state.tabs.push(tab)
-            else state.tabs.splice(at + 1, 0, tab)
+            if (at < 0) tabs.push(tab)
+            else tabs.splice(at + 1, 0, tab)
           }
           selectedTab.set(session.projectPath, sessionId)
           return projectTabs(session.projectPath)
@@ -62,13 +99,12 @@ export const makeTab = (state: FakeState) => {
       Effect.suspend(() => {
         const session = sessions.get(sessionId)
         if (!session) return Effect.fail(new SessionNotFound({ sessionId }))
-        if (removeTab(session)) {
+        if (removeTab(session) && options.saveSession) {
           const stopped =
-            state.userSettings.settings.tabs.stopAgentOnClose &&
-            (session.status === "working" || session.status === "waiting")
-          if (stopped) saveSession({ ...session, status: "idle" })
+            stopAgentOnClose() && (session.status === "working" || session.status === "waiting")
+          if (stopped) options.saveSession({ ...session, status: "idle" })
           const after = sessions.get(sessionId)!
-          if (after.unseen) saveSession({ ...after, unseen: false })
+          if (after.unseen) options.saveSession({ ...after, unseen: false })
         }
         return Effect.succeed(projectTabs(session.projectPath))
       }),
@@ -76,7 +112,7 @@ export const makeTab = (state: FakeState) => {
       projectOr(projectPath, () => {
         const key = pageTabKey(page)
         if (!tabsOf(projectPath).some((tab) => tabKey(tab) === key)) {
-          state.tabs.push({ kind: "page", page, projectPath })
+          tabs.push({ kind: "page", page, projectPath })
         }
         selectedTab.set(projectPath, key)
         return projectTabs(projectPath)
@@ -96,11 +132,7 @@ export const makeTab = (state: FakeState) => {
         const bar = tabsOf(projectPath)
         const named = keys.flatMap((key) => bar.filter((tab) => tabKey(tab) === key))
         const others = bar.filter((tab) => !keys.includes(tabKey(tab)))
-        state.tabs = [
-          ...state.tabs.filter((tab) => tab.projectPath !== projectPath),
-          ...named,
-          ...others,
-        ]
+        tabs = [...tabs.filter((tab) => tab.projectPath !== projectPath), ...named, ...others]
         return projectTabs(projectPath)
       }),
     "tab.listSubViews": ({ sessionId }: { sessionId: string }) =>
@@ -141,22 +173,35 @@ export const makeTab = (state: FakeState) => {
         subViews.set(sessionId, next)
         return next
       }),
-  } satisfies Partial<RpcHandlers>
+  })
+
   return {
+    group: TabRpcs,
     handlers,
+    removeTab,
+    removeProjectTabs: (projectPath: string) => {
+      tabs = tabs.filter((tab) => tab.projectPath !== projectPath)
+      selectedTab.delete(projectPath)
+    },
+    hasOpenTab: (sessionId: string) => tabs.some((tab) => tabKey(tab) === sessionId),
     controls: {
+      // Each session's sub-views, as `tab.listSubViews` returns them.
       subViews,
+      // Makes the next tab.reorder wait until `release` is called, or fail.
       holdNextReorder: () => {
         let settle!: (ok: boolean) => void
         holdReorder = { wait: new Promise<boolean>((resolve) => (settle = resolve)) }
         return { release: () => settle(true), fail: () => settle(false) }
       },
+      // Makes the next tab.list wait until `release` is called.
       holdNextTabList: () => {
         let release!: () => void
         holdTabList = new Promise<void>((resolve) => (release = resolve))
         return { release }
       },
       tabOrder: (projectPath: string) => tabsOf(projectPath).map(tabKey),
+      // Opens a session's tab as the server would.
+      openTab: (sessionId: string) => void Effect.runSync(handlers["tab.open"]({ sessionId })),
     },
   }
 }

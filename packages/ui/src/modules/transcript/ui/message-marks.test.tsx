@@ -3,12 +3,28 @@ import { expect, test, vi } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { PluginsProvider } from "../../../app/plugin-host.tsx"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakeAnnotationSlice } from "../../../core/fake-server/annotation.ts"
+import { fakePluginSlice } from "../../../core/fake-server/plugin.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
+import { fakeSettingSlice } from "../../../core/fake-server/setting.ts"
+import { fakeTranscriptSlice } from "../../../core/fake-server/transcript.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
 import { transcriptOf } from "../atoms/get-items.ts"
 import { fromEnd, message, scroller, userMessage } from "../test-items.ts"
 import { TranscriptView } from "./transcript-view.tsx"
+
+const makeFakeServer = () => {
+  const transcript = fakeTranscriptSlice()
+  return composeFakeServer(
+    fakeSessionSlice({ transcript: transcript.shared }),
+    transcript,
+    fakeSettingSlice(),
+    fakeAnnotationSlice(),
+    fakePluginSlice(),
+  )
+}
 
 // Turn t is question 2t and its answer 2t + 1; 45 turns fill more than one page.
 const turns = (count = 45, extra = "") =>

@@ -4,7 +4,9 @@ import { DateTime } from "effect"
 import { expect, test } from "vitest"
 import { render } from "vitest-browser-react"
 import { page } from "vitest/browser"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakePluginSlice } from "../../../core/fake-server/plugin.ts"
+import { fakeProjectSlice } from "../../../core/fake-server/project.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { ProjectPluginSheets } from "./project-plugin-sheets.tsx"
 
@@ -21,9 +23,12 @@ const changed: ProjectPlugin = {
 }
 
 const mount = async (plugin: ProjectPlugin = changed) => {
-  const server = makeFakeServer({
-    project: { path: "/dev/shop", name: "shop", lastOpenedAt: DateTime.makeUnsafe(0) },
-  })
+  const server = composeFakeServer(
+    fakeProjectSlice({
+      project: { path: "/dev/shop", name: "shop", lastOpenedAt: DateTime.makeUnsafe(0) },
+    }),
+    fakePluginSlice(),
+  )
   server.projectPlugins.push({
     project: "/dev/shop",
     projectName: "shop",

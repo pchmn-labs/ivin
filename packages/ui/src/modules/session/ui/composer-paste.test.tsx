@@ -2,8 +2,8 @@ import { expect, test, vi } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { pastedBlock } from "@ivin/contracts/pasted-text"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
 import { addSession, field, mount, view } from "./test-composer.tsx"
+import { makeSessionServer } from "./test-session-server.ts"
 
 const pasteText = (text: string) => {
   const data = new DataTransfer()
@@ -86,7 +86,7 @@ test("opening a tile shows the whole text in a dialog", async () => {
 })
 
 test("a sent message shows its pasted text as a marker and a tile that both open it", async () => {
-  const server = makeFakeServer()
+  const server = makeSessionServer()
   server.openProject("/p")
   addSession(server, "s1")
   server.seedItems("s1", [

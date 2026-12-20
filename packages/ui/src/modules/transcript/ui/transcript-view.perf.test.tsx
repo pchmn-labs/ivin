@@ -5,7 +5,12 @@ import { render } from "vitest-browser-react"
 import type { ImageData, ToolKind, TranscriptItem } from "@ivin/contracts/transcript"
 import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
 import { PluginsProvider } from "../../../app/plugin-host.tsx"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakeAnnotationSlice } from "../../../core/fake-server/annotation.ts"
+import { fakePluginSlice } from "../../../core/fake-server/plugin.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
+import { fakeSettingSlice } from "../../../core/fake-server/setting.ts"
+import { fakeTranscriptSlice } from "../../../core/fake-server/transcript.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { foldsOf } from "../atoms/folds.ts"
 import { PAGE_SIZE } from "../atoms/get-items.ts"
@@ -13,6 +18,17 @@ import { rememberSentImages } from "../atoms/sent-images.ts"
 import { fromEnd, message, scroller, toolCall, userMessage } from "../test-items.ts"
 import { setMessageActions } from "./test-settings.ts"
 import { TranscriptView } from "./transcript-view.tsx"
+
+const makeFakeServer = () => {
+  const transcript = fakeTranscriptSlice()
+  return composeFakeServer(
+    fakeSessionSlice({ transcript: transcript.shared }),
+    transcript,
+    fakeSettingSlice(),
+    fakeAnnotationSlice(),
+    fakePluginSlice(),
+  )
+}
 
 // Below 30 frames a second, the transcript visibly stutters; headless Chromium caps rAF at 60.
 const MIN_FPS = 30

@@ -3,28 +3,27 @@ import {
   FolderNotListed,
   InvalidSearchPattern,
   type BrowsableFolder,
-  type FileListed,
-  type FileListUnchanged,
   type ExistingPath,
+  type FileListUnchanged,
+  type FileListed,
   type FolderEntry,
   type TextSearchFile,
   type TextSearchProgress,
   type TextSearchQuery,
 } from "@ivin/contracts/file"
 import { SessionNotFound, WorkingFolderDeleted } from "@ivin/contracts/session"
-import type { FakeState, RpcHandlers } from "./state.ts"
+import type { FileStore } from "./file-store.ts"
 
-export const fileBrowseHandlers = (state: FakeState) => {
-  const store = state.file
-  const { sessions } = state
-  const { folders, files, diskChanges, listedFolders, textSearches, rootOf, filesUnder } = store
+export const fileBrowseHandlers = (store: FileStore) => {
+  const { sessions, folders, files, diskChanges, listedFolders, textSearches, rootOf, filesUnder } =
+    store
   return {
     "file.listBrowsableFolders": ({ sessionId }: { sessionId: string }) =>
       Effect.suspend((): Effect.Effect<ReadonlyArray<BrowsableFolder>, SessionNotFound> => {
         const session = sessions.get(sessionId)
         if (session === undefined) return Effect.fail(new SessionNotFound({ sessionId }))
         return Effect.succeed(
-          state.fake.browsableFolders ?? [
+          store.browsableFolders ?? [
             { path: session.workingFolder, branch: session.branch ?? null },
           ],
         )
@@ -136,7 +135,7 @@ export const fileBrowseHandlers = (state: FakeState) => {
           return Effect.succeed({
             _tag: "listed",
             paths: filesUnder(rootOf(session, folder), ""),
-            truncated: state.fake.truncatedListing,
+            truncated: store.truncatedListing,
             generation: String(store.diskChangeCount),
           })
         },
@@ -220,5 +219,5 @@ export const fileBrowseHandlers = (state: FakeState) => {
           )
         }),
       ),
-  } satisfies Partial<RpcHandlers>
+  }
 }

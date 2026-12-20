@@ -1,23 +1,28 @@
 import { Effect } from "effect"
-import type { HarnessProgram } from "@ivin/contracts/server"
-import type { ErrorReport } from "@ivin/contracts/log"
-import type { Harness } from "@ivin/contracts/session"
-import type { FakeState, RpcHandlers } from "./state.ts"
-import type { FakeOnboarding, FakeShell } from "./types.ts"
+import type { KeybindingsFileProblem } from "@ivin/contracts/keybinding"
+import { ServerRpcs, type HarnessProgram } from "@ivin/contracts/server"
+import type { Harness, HarnessRunOptions } from "@ivin/contracts/session"
+import type { SettingsFileProblem } from "@ivin/contracts/setting"
+import { fakeRunOptions } from "./run-options.ts"
 
-export const makeServer = (state: FakeState) => {
-  const { harness, harnesses } = state
+export interface FakeServerOptions {
+  readonly harness?: Harness
+  readonly runOptions?: HarnessRunOptions
+  // Other harnesses the server runs, after `harness`; a null `runOptions` is one not installed.
+  readonly otherHarnesses?: ReadonlyArray<{
+    readonly id: Harness
+    readonly runOptions: HarnessRunOptions | null
+  }>
+  readonly settingsProblem?: () => SettingsFileProblem | null
+  readonly keybindingsProblem?: () => KeybindingsFileProblem | null
+}
+
+export const fakeServerSlice = (options: FakeServerOptions = {}) => {
+  const harness = options.harness ?? "claude"
+  const runOptions = options.runOptions ?? fakeRunOptions
+  const harnesses = [{ id: harness, runOptions }, ...(options.otherHarnesses ?? [])]
   const programs = new Map<Harness, HarnessProgram | null>()
-  const onboarding: FakeOnboarding = {
-    due: false,
-    finishCalls: 0,
-  }
-  const shell: FakeShell = {
-    installed: null,
-    nextInstall: { folder: "/usr/local/bin", path: "/usr/local/bin/ivin", onPath: true },
-  }
-  const errorReports: Array<ErrorReport> = []
-  const handlers = {
+  const handlers = ServerRpcs.of({
     "server.getVersion": () => Effect.succeed({ version: "0.0.0" }),
     "server.listHarnesses": () =>
       Effect.sync(() => ({
@@ -37,26 +42,21 @@ export const makeServer = (state: FakeState) => {
     "server.doctor": () =>
       Effect.sync(() => ({
         version: "0.0.0",
-        settings: { path: "~/.ivin/settings.json", problem: state.userSettings.problem },
-        keybindings: { path: "~/.ivin/keybindings.json", problem: state.userKeybindings.problem },
+        settings: { path: "~/.ivin/settings.json", problem: options.settingsProblem?.() ?? null },
+        keybindings: {
+          path: "~/.ivin/keybindings.json",
+          problem: options.keybindingsProblem?.() ?? null,
+        },
         harnesses: [{ id: harness, program: null }],
         skills: [],
       })),
-    "onboarding.get": () => Effect.sync(() => ({ due: onboarding.due })),
-    "onboarding.finish": () =>
-      Effect.sync(() => {
-        onboarding.finishCalls++
-        onboarding.due = false
-      }),
-    "log.writeError": (report: ErrorReport) => Effect.sync(() => void errorReports.push(report)),
-    "cli.getShellInstall": () => Effect.sync(() => shell.installed),
-    "cli.installInShell": () =>
-      Effect.suspend(() => {
-        const next = shell.nextInstall
-        if ("_tag" in next) return Effect.fail(next)
-        shell.installed = next
-        return Effect.succeed(next)
-      }),
-  } satisfies Partial<RpcHandlers>
-  return { handlers, controls: { errorReports, programs, onboarding, shell } }
+  })
+  return {
+    group: ServerRpcs,
+    handlers,
+    controls: {
+      // What `server.listHarnesses` finds for a harness, in place of what its `runOptions` imply.
+      programs,
+    },
+  }
 }

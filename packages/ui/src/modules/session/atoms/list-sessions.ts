@@ -1,9 +1,10 @@
+import { SessionRpcs } from "@ivin/contracts/session"
 import { DateTime, Effect, Stream } from "effect"
 import { Atom } from "effect/reactivity"
 import type { Session } from "@ivin/contracts/session"
 import { makeEntityList } from "@ivin/state/entity-list"
 import { strongFamily } from "@ivin/state/strong-family"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 
 const newestActivityFirst = (a: Session, b: Session) =>
   DateTime.toEpochMillis(b.lastActivityAt) - DateTime.toEpochMillis(a.lastActivityAt)
@@ -20,7 +21,7 @@ export const sessionsOf = strongFamily((projectPath: string) => {
       runtime: serverRuntime,
       run: (writer) =>
         Effect.gen(function* () {
-          const client = yield* ServerClient
+          const client = yield* rpcClient(SessionRpcs)
           yield* Atom.set(loaded, false)
           const watch = client["session.watch"]({ projectPath }).pipe(
             // A chunk at a time: one write per session would re-sort the whole list for each.

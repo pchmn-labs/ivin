@@ -1,7 +1,8 @@
+import { PluginRpcs } from "@ivin/contracts/plugin"
 import { Effect, type Exit } from "effect"
 import type { AtomRegistry } from "effect/reactivity"
 import type { Json } from "@ivin/plugin-api/ui"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 
 interface ServerCommandRun {
   readonly command: string
@@ -11,7 +12,7 @@ interface ServerCommandRun {
 
 const runCommandAtom = serverRuntime.fn<ServerCommandRun>()(
   Effect.fnUntraced(function* ({ command, args, settle }) {
-    const client = yield* ServerClient
+    const client = yield* rpcClient(PluginRpcs)
     yield* client["plugin.run"]({ command, args }).pipe(Effect.exit, Effect.map(settle))
   }),
   { concurrent: true },

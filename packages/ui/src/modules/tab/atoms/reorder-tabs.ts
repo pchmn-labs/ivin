@@ -1,7 +1,8 @@
+import { TabRpcs } from "@ivin/contracts/tab"
 import { Effect } from "effect"
 import { tabKey, type ProjectTabs } from "@ivin/contracts/tab"
 import { optimistic } from "@ivin/state/optimistic"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { reorder } from "../rules/reorder.ts"
 import { tabsOf } from "./list-tabs.ts"
 
@@ -10,7 +11,7 @@ export const reorderTabsAtom = serverRuntime.fn<{
   readonly keys: ReadonlyArray<string>
 }>()(
   Effect.fnUntraced(function* ({ projectPath, keys }) {
-    const client = yield* ServerClient
+    const client = yield* rpcClient(TabRpcs)
     const state = tabsOf(projectPath)
     const before = yield* state.get
     if (before === null) return undefined

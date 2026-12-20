@@ -1,6 +1,8 @@
+import { SessionRpcs } from "@ivin/contracts/session"
+import { TabRpcs } from "@ivin/contracts/tab"
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { closingTab } from "../../tab/atoms/close-tab.ts"
 import { archivedSessionsOf } from "./list-archived-sessions.ts"
 import { forgetSessionAtom } from "./forget-session.ts"
@@ -13,17 +15,18 @@ export const archiveSessionAtom = serverRuntime.fn<{
 }>()(
   ({ projectPath, sessionId }) =>
     Effect.gen(function* () {
-      const client = yield* ServerClient
+      const sessionClient = yield* rpcClient(SessionRpcs)
+      const tabClient = yield* rpcClient(TabRpcs)
       const sessions = sessionsOf(projectPath)
       const before = yield* sessions.get(sessionId)
       // The server may have archived the session before it failed.
-      const putBack = client["session.list"]({ projectPath }).pipe(
+      const putBack = sessionClient["session.list"]({ projectPath }).pipe(
         Effect.map((listed) => listed.filter((session) => session.id === sessionId)),
         Effect.orElseSucceed(() => (before ? [before] : [])),
         Effect.flatMap((kept) => sessions.upsert(kept)),
       )
-      const archive = client["session.archive"]({ sessionId }).pipe(
-        Effect.andThen(client["tab.list"]({ projectPath })),
+      const archive = sessionClient["session.archive"]({ sessionId }).pipe(
+        Effect.andThen(tabClient["tab.list"]({ projectPath })),
       )
       yield* Atom.update(sessions.archiving, (ids) => [...ids, sessionId])
       yield* sessions.remove(sessionId)

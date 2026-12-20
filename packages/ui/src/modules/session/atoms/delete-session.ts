@@ -1,6 +1,8 @@
+import { SessionRpcs } from "@ivin/contracts/session"
+import { TabRpcs } from "@ivin/contracts/tab"
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { tabsOf } from "../../tab/atoms/list-tabs.ts"
 import { archivedSessionsOf } from "./list-archived-sessions.ts"
 import { forgetSessionAtom } from "./forget-session.ts"
@@ -13,11 +15,12 @@ export const deleteSessionAtom = serverRuntime.fn<{
 }>()(
   ({ projectPath, sessionId }) =>
     Effect.gen(function* () {
-      const client = yield* ServerClient
-      yield* client["session.delete"]({ sessionId })
+      const sessionClient = yield* rpcClient(SessionRpcs)
+      const tabClient = yield* rpcClient(TabRpcs)
+      yield* sessionClient["session.delete"]({ sessionId })
       yield* sessionsOf(projectPath).remove(sessionId)
       yield* Atom.set(forgetSessionAtom, { sessionId, keepDraft: false, keepUnsaved: false })
-      yield* tabsOf(projectPath).set(yield* client["tab.list"]({ projectPath }))
+      yield* tabsOf(projectPath).set(yield* tabClient["tab.list"]({ projectPath }))
       yield* Atom.refresh(archivedSessionsOf(projectPath))
     }).pipe(recordingFailure("delete", sessionId)),
   { concurrent: true },

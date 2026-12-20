@@ -1,12 +1,27 @@
 import { RegistryProvider } from "@effect/atom-react"
-import { Effect } from "effect"
+import { SessionRpcs } from "@ivin/contracts/session"
 import { expect, test } from "vitest"
 import { page } from "vitest/browser"
 import { render } from "vitest-browser-react"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
-import { ServerClient, serverClientLayerAtom } from "../../../core/server-client.ts"
+import { composeFakeServer, makeFakeClock } from "../../../core/fake-server/core.ts"
+import { fakeFileSlice } from "../../../core/fake-server/file.ts"
+import { fakeReviewCommentSlice } from "../../../core/fake-server/review-comment.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
+import { fakeSettingSlice } from "../../../core/fake-server/setting.ts"
+import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { LINES, bigHunks } from "../../file/ui/test-big-diff.ts"
 import { AllChanges } from "./all-changes.tsx"
+
+const makeAllChangesPerfServer = () => {
+  const clock = makeFakeClock()
+  const session = fakeSessionSlice({ clock })
+  return composeFakeServer(
+    session,
+    fakeFileSlice({ sessions: session.sessions }),
+    fakeReviewCommentSlice({ clock, hasSession: (id) => session.sessions.has(id) }),
+    fakeSettingSlice(),
+  )
+}
 
 // Below 30 frames a second, scrolling visibly stutters.
 const MIN_FPS = 30
@@ -16,11 +31,9 @@ const FILES = ["big.ts", "other.ts"]
 const nextFrame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve))
 
 test("two 10,000-line diffs scroll at the frame rate in All changes", async () => {
-  const server = makeFakeServer()
-  const session = await Effect.runPromise(
-    Effect.gen(function* () {
-      return yield* (yield* ServerClient)["session.create"]({ projectPath: "/p" })
-    }).pipe(Effect.provide(server.layer)),
+  const server = makeAllChangesPerfServer()
+  const session = await server.call(SessionRpcs, (client) =>
+    client["session.create"]({ projectPath: "/p" }),
   )
   for (const path of FILES)
     server.diffs.set(`${session.workingFolder}/${path}`, {
@@ -62,11 +75,9 @@ test("two 10,000-line diffs scroll at the frame rate in All changes", async () =
 })
 
 test("All changes opens on 300 changed files within a second", async () => {
-  const server = makeFakeServer()
-  const session = await Effect.runPromise(
-    Effect.gen(function* () {
-      return yield* (yield* ServerClient)["session.create"]({ projectPath: "/p" })
-    }).pipe(Effect.provide(server.layer)),
+  const server = makeAllChangesPerfServer()
+  const session = await server.call(SessionRpcs, (client) =>
+    client["session.create"]({ projectPath: "/p" }),
   )
   const paths = Array.from({ length: 300 }, (_, n) => `src/file-${n}.ts`)
   for (const path of paths)

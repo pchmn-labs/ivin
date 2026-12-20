@@ -1,24 +1,63 @@
-import { Effect } from "effect"
+import { DateTime, Effect } from "effect"
 import { noProjectDefaults, type ProjectDefaults } from "@ivin/contracts/harness"
 import {
   ProjectNotFound,
+  ProjectNotOpen,
   ProjectNotTrusted,
+  ProjectRpcs,
   type OpenProjects,
+  type Project,
   type ProjectIcon,
   type ProjectIconChange,
 } from "@ivin/contracts/project"
-import type { FakeState, RpcHandlers } from "./state.ts"
+import { makeFakeClock, type FakeClock } from "./core.ts"
 
-export const makeProject = (state: FakeState) => {
-  const { selectedTab, tick, projectOr } = state
+export type FakeProjectSeed =
+  | string
+  | (Pick<Project, "path" | "name" | "lastOpenedAt"> &
+      Partial<Pick<Project, "folders" | "workspace">>)
+
+export interface FakeProjectOptions {
+  readonly project?: FakeProjectSeed
+  readonly clock?: FakeClock
+  readonly onClose?: (path: string) => void
+}
+
+const initialProjects = (seed: FakeProjectSeed | undefined): Array<Project> => {
+  if (seed === undefined) return []
+  if (typeof seed === "string") {
+    return [
+      {
+        path: seed,
+        name: seed.split("/").at(-1)!,
+        lastOpenedAt: DateTime.makeUnsafe(0),
+        folders: [seed],
+        workspace: false,
+      },
+    ]
+  }
+  return [{ folders: [seed.path], workspace: false, ...seed }]
+}
+
+export const fakeProjectSlice = (options: FakeProjectOptions = {}) => {
+  const clock = options.clock ?? makeFakeClock()
+  let projects = initialProjects(options.project)
+  let selectedPath: string | null = projects[0]?.path ?? null
   const projectDefaults = new Map<string, ProjectDefaults>()
   const untrustedProjects = new Set<string>()
   const workspaceFolders = new Map<string, ReadonlyArray<string>>()
+
   const openProjects = (): OpenProjects => ({
-    projects: [...state.projects],
-    selectedPath: state.selectedPath,
+    projects: [...projects],
+    selectedPath,
   })
-  const handlers = {
+  const hasProject = (path: string) => projects.some((p) => p.path === path)
+  const projectOr = <A>(path: string, run: () => A) =>
+    Effect.suspend(() =>
+      hasProject(path) ? Effect.succeed(run()) : Effect.fail(new ProjectNotOpen({ path })),
+    )
+
+  const handlers = ProjectRpcs.of({
     "project.list": () => Effect.sync(openProjects),
     "project.open": ({ path, trust }: { path: string; trust?: boolean }) =>
       Effect.gen(function* () {
@@ -29,23 +68,23 @@ export const makeProject = (state: FakeState) => {
           }
           untrustedProjects.delete(path)
         }
-        if (!state.projects.some((p) => p.path === path)) {
-          state.projects.push({
+        if (!hasProject(path)) {
+          projects.push({
             path,
             name: path.split("/").at(-1)!,
-            lastOpenedAt: tick(),
+            lastOpenedAt: clock.tick(),
             folders: [path],
             workspace: false,
           })
         }
-        state.selectedPath = path
+        selectedPath = path
         return openProjects()
       }),
     "project.setIcon": ({ path, change }: { path: string; change: ProjectIconChange }) =>
       Effect.suspend(() => {
-        const index = state.projects.findIndex((p) => p.path === path)
+        const index = projects.findIndex((p) => p.path === path)
         if (index < 0) return Effect.fail(new ProjectNotFound({ path }))
-        const project = state.projects[index]!
+        const project = projects[index]!
         const { icon: current, ...rest } = project
         const kept = {
           ...(current?.seed !== undefined && { seed: current.seed }),
@@ -71,7 +110,7 @@ export const makeProject = (state: FakeState) => {
                     change.seed !== undefined && { seed: change.seed }),
                   ...(change.hue !== undefined && { hue: change.hue }),
                 }
-        state.projects[index] = icon === undefined ? rest : { ...rest, icon }
+        projects[index] = icon === undefined ? rest : { ...rest, icon }
         return Effect.succeed(openProjects())
       }),
     "project.getIconImage": () =>
@@ -87,19 +126,33 @@ export const makeProject = (state: FakeState) => {
       }),
     "project.select": ({ path }: { path: string }) =>
       projectOr(path, () => {
-        state.selectedPath = path
+        selectedPath = path
         return openProjects()
       }),
     "project.close": ({ path }: { path: string }) =>
       projectOr(path, () => {
-        const index = state.projects.findIndex((p) => p.path === path)
-        state.projects = state.projects.filter((p) => p.path !== path)
-        state.tabs = state.tabs.filter((tab) => tab.projectPath !== path)
-        selectedTab.delete(path)
-        if (state.selectedPath === path)
-          state.selectedPath = (state.projects[index] ?? state.projects[index - 1])?.path ?? null
+        const index = projects.findIndex((p) => p.path === path)
+        projects = projects.filter((p) => p.path !== path)
+        options.onClose?.(path)
+        if (selectedPath === path)
+          selectedPath = (projects[index] ?? projects[index - 1])?.path ?? null
         return openProjects()
       }),
-  } satisfies Partial<RpcHandlers>
-  return { handlers, controls: { projectDefaults, untrustedProjects, workspaceFolders } }
+  })
+
+  return {
+    group: ProjectRpcs,
+    handlers,
+    hasProject,
+    controls: {
+      // By project path, as `project.setDefaults` saved them.
+      projectDefaults: projectDefaults as ReadonlyMap<string, ProjectDefaults>,
+      // Folders `project.open` refuses until a call carries the user's trust.
+      untrustedProjects,
+      // The untrusted folders `project.open` reports for a workspace file in `untrustedProjects`.
+      workspaceFolders,
+      // Opens a project as the server would.
+      openProject: (path: string) => void Effect.runSync(handlers["project.open"]({ path })),
+    },
+  }
 }

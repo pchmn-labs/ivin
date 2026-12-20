@@ -5,7 +5,12 @@ import { expect, test, vi } from "vitest"
 import { page } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { PluginsProvider } from "../../../app/plugin-host.tsx"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakeAnnotationSlice } from "../../../core/fake-server/annotation.ts"
+import { fakePluginSlice } from "../../../core/fake-server/plugin.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
+import { fakeSettingSlice } from "../../../core/fake-server/setting.ts"
+import { fakeTranscriptSlice } from "../../../core/fake-server/transcript.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
 import type { UiPluginEntry } from "../../plugin/atoms/activate-plugin.ts"
@@ -55,7 +60,14 @@ const plugin: UiPluginEntry = {
 
 test("a plugin's buttons come in order, draw a component icon, show the pressed state and run their command", async () => {
   vi.spyOn(console, "error").mockImplementation(() => undefined)
-  const server = makeFakeServer()
+  const transcript = fakeTranscriptSlice()
+  const server = composeFakeServer(
+    fakeSessionSlice({ transcript: transcript.shared }),
+    transcript,
+    fakeSettingSlice(),
+    fakeAnnotationSlice(),
+    fakePluginSlice(),
+  )
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
       <div style={{ position: "relative", height: 600, width: 1000 }}>

@@ -1,5 +1,6 @@
+import { FileRpcs } from "@ivin/contracts/file"
 import { Effect } from "effect"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 
 export const createFileAtom = serverRuntime.fn<{
   readonly sessionId: string
@@ -7,7 +8,7 @@ export const createFileAtom = serverRuntime.fn<{
   readonly path: string
 }>()(
   Effect.fnUntraced(function* (input) {
-    const client = yield* ServerClient
+    const client = yield* rpcClient(FileRpcs)
     return yield* client["file.createFile"](input)
   }),
 )

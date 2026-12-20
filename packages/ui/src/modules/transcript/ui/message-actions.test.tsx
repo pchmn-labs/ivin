@@ -5,7 +5,12 @@ import { afterEach, expect, test, vi } from "vitest"
 import { page } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { PluginsProvider } from "../../../app/plugin-host.tsx"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakeAnnotationSlice } from "../../../core/fake-server/annotation.ts"
+import { fakePluginSlice } from "../../../core/fake-server/plugin.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
+import { fakeSettingSlice } from "../../../core/fake-server/setting.ts"
+import { fakeTranscriptSlice } from "../../../core/fake-server/transcript.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
 import { notificationManager } from "../../../core/components/notification/notification-manager.ts"
@@ -46,7 +51,14 @@ const show = async (
   plugins: ReadonlyArray<UiPluginEntry> = [],
   live = false,
 ) => {
-  const server = makeFakeServer()
+  const transcript = fakeTranscriptSlice()
+  const server = composeFakeServer(
+    fakeSessionSlice({ transcript: transcript.shared }),
+    transcript,
+    fakeSettingSlice(),
+    fakeAnnotationSlice(),
+    fakePluginSlice(),
+  )
   server.seedItems("s1", items)
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>

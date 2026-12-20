@@ -1,9 +1,10 @@
+import { TranscriptRpcs } from "@ivin/contracts/transcript"
 import { makeKeyedValues } from "@ivin/state/keyed-values"
 import { strongFamily } from "@ivin/state/strong-family"
 import { Effect, Semaphore } from "effect"
 import { Atom } from "effect/reactivity"
 import type { ActionFailure } from "@ivin/plugin-api/ui"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { readStoredImage } from "./read-stored-image.ts"
 import { emptyDraft, nextImageNumber, withUnreadMessages } from "../rules/draft.ts"
 import {
@@ -40,7 +41,7 @@ const step = Effect.fnUntraced(function* (
   if (recall === null) {
     yield* Atom.set(recallAtom, null)
     if (direction === "newer") return
-    const client = yield* ServerClient
+    const client = yield* rpcClient(TranscriptRpcs)
     const messages = yield* client["transcript.listSentMessages"]({ projectPath }).pipe(
       Effect.catchCause(() => Effect.succeed(null)),
     )

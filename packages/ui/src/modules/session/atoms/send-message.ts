@@ -1,10 +1,11 @@
+import { SessionRpcs } from "@ivin/contracts/session"
 import { Cause, Effect } from "effect"
 import { Atom } from "effect/reactivity"
 import type { Draft } from "@ivin/plugin-api/ui"
 import type { Session, PendingMessage, WorkingFolderChoice } from "@ivin/contracts/session"
 import type { ImageData, TranscriptItem } from "@ivin/contracts/transcript"
 import { optimistic } from "@ivin/state/optimistic"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { transcriptOf } from "../../transcript/atoms/get-items.ts"
 import { forgetSentImages, rememberSentImages } from "../../transcript/atoms/sent-images.ts"
 import { draftImages, emptyDraft } from "../rules/draft.ts"
@@ -22,7 +23,7 @@ export const sendMessageAtom = serverRuntime
     readonly workingFolder?: WorkingFolderChoice
   }>()(
     Effect.fnUntraced(function* ({ projectPath, sessionId, draft, workingFolder }, get) {
-      const client = yield* ServerClient
+      const client = yield* rpcClient(SessionRpcs)
       const text = draft.text
       const images: ReadonlyArray<ImageData> = draftImages(draft).map(
         ({ id, number, mediaType, base64 }) => ({ id, number, mediaType, base64 }),

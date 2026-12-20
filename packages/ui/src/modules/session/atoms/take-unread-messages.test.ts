@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest"
-import { makeTestRegistry } from "../../../core/test-registry.ts"
+import { makeRegistry } from "../../../core/test-registry.ts"
 import { draftOf } from "./draft.ts"
 import { takeUnreadMessagesAtom } from "./take-unread-messages.ts"
 
@@ -23,7 +23,7 @@ const setup = () => {
       return new Response(new Uint8Array([104, 105]))
     }),
   )
-  const { registry } = makeTestRegistry()
+  const registry = makeRegistry()
   registry.mount(takeUnreadMessagesAtom)
   registry.mount(draftOf("s1"))
   return { registry, fetched }

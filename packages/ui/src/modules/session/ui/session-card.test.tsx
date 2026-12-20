@@ -6,13 +6,13 @@ import { render } from "vitest-browser-react"
 import { defineUi } from "@ivin/plugin-api/ui"
 import { PluginsProvider } from "../../../app/plugin-host.tsx"
 import { SidebarPanels } from "../../../app/test-sidebar-panels.tsx"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
 import type { UiPluginEntry } from "../../plugin/atoms/activate-plugin.ts"
 import { TabBar } from "../../tab/ui/tab-bar.tsx"
 import { SessionCards } from "./session-card.tsx"
+import { makeSessionServer } from "./test-session-server.ts"
 
 // A section for the sessions whose title starts with "Has", nothing for the others.
 const cardPlugin: UiPluginEntry = {
@@ -27,7 +27,7 @@ const cardPlugin: UiPluginEntry = {
 const setup = async () => {
   // Wide enough for the card to open beside the rows without covering the next one.
   await page.viewport(1200, 800)
-  const server = makeFakeServer({
+  const server = makeSessionServer({
     project: { path: "/p", name: "p", lastOpenedAt: DateTime.makeUnsafe(0) },
   })
   for (const [id, title] of [

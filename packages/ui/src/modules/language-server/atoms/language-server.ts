@@ -1,6 +1,8 @@
+import { FileRpcs } from "@ivin/contracts/file"
+import { LanguageServerRpcs } from "@ivin/contracts/language-server"
 import { Effect, Fiber, Stream } from "effect"
 import { Atom, AtomRegistry } from "effect/reactivity"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { makeRelay, type Relay } from "../rules/relay.ts"
 
 export type LanguageConnection =
@@ -30,8 +32,8 @@ const runnerFamily = Atom.family((serverId: string) => {
     .atom(
       Effect.gen(function* () {
         const registry = yield* AtomRegistry.AtomRegistry
-        const client = yield* ServerClient
-        const context = yield* Effect.context<ServerClient>()
+        const client = yield* rpcClient(LanguageServerRpcs)
+        const context = yield* Effect.context<never>()
         const connection = connectionOf(serverId)
         let carryOn = true
         while (carryOn) {
@@ -89,7 +91,7 @@ const runnerFamily = Atom.family((serverId: string) => {
 const reportShownAtom = serverRuntime
   .fn<{ readonly serverId: string; readonly viewId: string; readonly shown: boolean }>()(
     Effect.fnUntraced(function* (input) {
-      const client = yield* ServerClient
+      const client = yield* rpcClient(LanguageServerRpcs)
       yield* client["languageServer.show"](input).pipe(Effect.ignore)
     }),
     { concurrent: true },
@@ -145,7 +147,7 @@ export const readLanguageFileAtom = serverRuntime.fn<{
     const { fileLink } = yield* Effect.promise(() => import("../../file/rules/file-link.ts"))
     const link = fileLink(uri, workingFolder)
     if (link.kind === "none") return null
-    const client = yield* ServerClient
+    const client = yield* rpcClient(FileRpcs)
     const read =
       link.kind === "file"
         ? client["file.readFile"]({ sessionId, path: link.path })
@@ -162,7 +164,7 @@ export const reresolveLanguageServerAtom = serverRuntime.fn<{
 }>()(
   Effect.fnUntraced(function* ({ sessionId, path }) {
     yield* Effect.sleep(RERESOLVE_DELAY_MS)
-    const client = yield* ServerClient
+    const client = yield* rpcClient(LanguageServerRpcs)
     yield* client["languageServer.resolve"]({ sessionId, path }).pipe(Effect.ignore)
   }),
 )
@@ -173,7 +175,7 @@ export const languageServerOf = Atom.family((key: string) => {
   const [sessionId = "", , path = ""] = key.split("\n")
   return serverRuntime.atom(
     Effect.gen(function* () {
-      const client = yield* ServerClient
+      const client = yield* rpcClient(LanguageServerRpcs)
       return yield* client["languageServer.resolve"]({ sessionId, path }).pipe(
         Effect.orElseSucceed(() => NO_SERVER),
       )

@@ -1,5 +1,7 @@
 import { type Atom, AsyncResult } from "effect/reactivity"
 import { expect, test, vi } from "vitest"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakeFileSlice } from "../../../core/fake-server/file.ts"
 import { makeTestRegistry } from "../../../core/test-registry.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
 import { askAboutFiles, checkedFilesOf } from "./checked-files.ts"
@@ -9,9 +11,10 @@ import { fileContentOf } from "./read-file.ts"
 const project = "/project"
 
 const setup = () => {
-  const { registry, server } = makeTestRegistry({ project })
-  server.sessions.set("s1", makeTestSession({ id: "s1", projectPath: project, title: "s1" }))
-  return { registry, server }
+  const sessions = new Map([
+    ["s1", makeTestSession({ id: "s1", projectPath: project, title: "s1" })],
+  ])
+  return makeTestRegistry(composeFakeServer(fakeFileSlice({ sessions })))
 }
 
 const valueOf = (result: unknown) => (AsyncResult.isSuccess(result as never) ? result : null)

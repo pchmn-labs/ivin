@@ -1,4 +1,8 @@
 import { expect, test, vi } from "vitest"
+import { composeFakeServer, makeFakeClock } from "../../../core/fake-server/core.ts"
+import { fakeProjectSlice } from "../../../core/fake-server/project.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
+import { fakeTabSlice } from "../../../core/fake-server/tab.ts"
 import { makeTestRegistry } from "../../../core/test-registry.ts"
 import { sessionAnnotationsOf } from "../../annotation/atoms/list-annotations.ts"
 import { committedBasesOf } from "../../file/atoms/committed-base.ts"
@@ -24,7 +28,12 @@ import { sendFailureOf } from "./send-failure.ts"
 const project = "/project"
 
 const setup = async () => {
-  const { registry, server } = makeTestRegistry({ project })
+  const clock = makeFakeClock()
+  let tab!: ReturnType<typeof fakeTabSlice>
+  const projectSlice = fakeProjectSlice({ project, clock })
+  const session = fakeSessionSlice({ clock, onArchive: (s) => void tab.removeTab(s) })
+  tab = fakeTabSlice({ sessions: session.sessions, hasProject: projectSlice.hasProject })
+  const { registry, server } = makeTestRegistry(composeFakeServer(projectSlice, session, tab))
   registry.mount(tabsOf(project).value)
   registry.mount(createSessionAtom)
   registry.mount(openTabAtom)

@@ -14,7 +14,8 @@ packages/ui/src/
   core/
     components/<name>/  design system: <name>.tsx, <name>.css
     theme/              what keeps the window's looping animations in phase
-    server-client.ts    the RPC client service
+    server-client.ts    the shared RPC protocol and `rpcClient(group)` helper
+    fake-server/        composable per-domain fake server slices for tests
 
 packages/kit/src/
   <name>/               a primitive with no app state, which a mini-app also gets: <name>.tsx, <name>.css
@@ -24,7 +25,7 @@ packages/kit/src/
 
 A component goes in the kit when it needs no atom, hook or module of the window; it imports only React, Base UI, Phosphor and the kit's own files, because `ivin app create` copies the kit into a mini-app. The window imports it from `@ivin/kit`.
 
-- An atom reaches the server through the RPC client service in `core/`.
+- An atom reaches the server through `rpcClient(group)` in `core/server-client.ts`, passing only the domain `RpcGroup` it calls.
 - A mutation atom is named for the server use case it calls: `atoms/rename-session.ts` for `usecases/rename-session.ts`.
 - A module has the server's name for the subject.
 - A file that needs a mock to reach one of its functions holds two layers: split it.
@@ -35,8 +36,8 @@ A component's styles live in a `.css` file beside it, a screen's in `modules/<su
 
 ## Tests
 
-- `atoms/`: in an atom registry, with a fake RPC client.
-- `hooks/` and `ui/`: Vitest browser mode, with the same fake RPC client, on the production build of React: the development build slows every render for warnings that fail no test.
+- `atoms/`: in an atom registry, composing only the fake server slices from `core/fake-server/` that the test needs.
+- `hooks/` and `ui/`: Vitest browser mode, with the same composable fake server slices (or `makeFakeServer` in full-app tests), on the production build of React: the development build slows every render for warnings that fail no test.
 - With no `act` in the production build, a browser test waits for what it checks (`expect.element`, `expect.poll`, `vi.waitFor`) and for what a key needs before sending it: `userEvent.keyboard` and `userEvent.tab` wait for nothing, unlike a click on a locator. What shows nowhere on screen is awaited in the app's atoms through `core/test-app-state.tsx`.
 - `pnpm test:slow-react <file>` runs tests with React's work delayed, as on a slow machine, so a test that passes only when React is quick fails every time instead of once in a while on CI. CI runs both; run it on the test files you add or change.
 - In browser tests, lazy components load before their first render and animations last 0 s, so loading on demand and motion are tested in `*.perf.test.tsx`.

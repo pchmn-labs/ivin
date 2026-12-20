@@ -1,16 +1,16 @@
 import { Effect, PubSub } from "effect"
 import {
   GitFailed,
-  type CommittedChangeList,
   type ChangeList,
+  type CommittedChangeList,
   type FileDiff,
 } from "@ivin/contracts/file"
 import { SessionNotFound } from "@ivin/contracts/session"
-import type { FakeState, RpcHandlers } from "./state.ts"
+import type { FileStore } from "./file-store.ts"
 
-export const fileGitHandlers = (state: FakeState) => {
-  const { sessions } = state
+export const fileGitHandlers = (store: FileStore) => {
   const {
+    sessions,
     gitStatus,
     changes,
     diffs,
@@ -20,7 +20,7 @@ export const fileGitHandlers = (state: FakeState) => {
     discardFailures,
     diskChanges,
     rootOf,
-  } = state.file
+  } = store
   return {
     "file.gitStatus": ({ sessionId, folder }: { sessionId: string; folder?: string }) =>
       Effect.suspend(() => {
@@ -109,5 +109,5 @@ export const fileGitHandlers = (state: FakeState) => {
           })
         return PubSub.publish(diskChanges, { workingFolder, change: { paths } }).pipe(Effect.asVoid)
       }),
-  } satisfies Partial<RpcHandlers>
+  }
 }

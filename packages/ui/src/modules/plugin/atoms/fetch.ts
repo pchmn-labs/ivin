@@ -1,7 +1,8 @@
+import { PluginRpcs } from "@ivin/contracts/plugin"
 import type { PluginFetchRequest, PluginFetchResponse } from "@ivin/contracts/plugin-fetch"
 import { Effect } from "effect"
 import type { AtomRegistry } from "effect/reactivity"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 
 interface PluginFetch {
   readonly id: string
@@ -11,7 +12,7 @@ interface PluginFetch {
 
 const pluginFetchAtom = serverRuntime.fn<PluginFetch>()(
   Effect.fnUntraced(function* ({ id, request, settle }) {
-    const client = yield* ServerClient
+    const client = yield* rpcClient(PluginRpcs)
     yield* client["plugin.fetch"]({ id, request }).pipe(
       Effect.match({
         onSuccess: settle,

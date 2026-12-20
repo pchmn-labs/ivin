@@ -1,3 +1,4 @@
+import { TranscriptRpcs } from "@ivin/contracts/transcript"
 import { Effect, Stream } from "effect"
 import { Atom, AsyncResult, AtomRegistry } from "effect/reactivity"
 import type { TranscriptDelta, TranscriptItem } from "@ivin/contracts/transcript"
@@ -17,7 +18,7 @@ import {
   type TranscriptRow,
   type TurnWork,
 } from "../rules/turns.ts"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { jumpTargetOf } from "./jump-target.ts"
 
 export const PAGE_SIZE = 50
@@ -88,7 +89,7 @@ export const transcriptOf = strongFamily((sessionId: string) => {
       runtime: serverRuntime,
       run: (writer) =>
         Effect.gen(function* () {
-          const client = yield* ServerClient
+          const client = yield* rpcClient(TranscriptRpcs)
           const registry = yield* AtomRegistry.AtomRegistry
           const deltas = makeFrameBatch<TranscriptDelta>({
             schedule: scheduleFrame,

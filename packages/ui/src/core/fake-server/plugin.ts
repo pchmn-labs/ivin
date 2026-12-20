@@ -4,15 +4,15 @@ import {
   CommandNotFound,
   PluginContentChanged,
   PluginNotFound,
+  PluginRpcs,
   type PluginFailure,
   type PluginStatus,
   type PluginOnlyIn,
   type ProjectPlugins,
   type UserPlugin,
 } from "@ivin/contracts/plugin"
-import type { RpcHandlers } from "./state.ts"
 
-export const makePlugin = () => {
+export const fakePluginSlice = () => {
   const pluginCommands = new Map<string, (args: Schema.Json) => Promise<Schema.Json | void>>()
   const userPlugins: Array<UserPlugin> = []
   const builtinPlugins: Array<UserPlugin> = []
@@ -34,7 +34,7 @@ export const makePlugin = () => {
   const publishPluginsOnlyIn = () =>
     Effect.runSync(PubSub.publish(pluginsOnlyInChanges, [...pluginsOnlyIn]))
   const pluginSwitches: Array<{ id: string; enabled: boolean; project?: string }> = []
-  const handlers = {
+  const handlers = PluginRpcs.of({
     "plugin.list": () =>
       Stream.unwrap(
         Effect.map(PubSub.subscribe(laterPlugins), (subscription) =>
@@ -146,22 +146,29 @@ export const makePlugin = () => {
           changes: state.changes.map((change) => ({ ...change, seen: true })),
         })),
       ),
-  } satisfies Partial<RpcHandlers>
+  })
   return {
+    group: PluginRpcs,
     handlers,
     controls: {
       userPlugins,
       builtinPlugins,
+      // Streams one more plugin to `plugin.list`, as the server does once its dependencies install.
       addUserPlugin: (plugin: UserPlugin) =>
         void Effect.runSync(PubSub.publish(laterPlugins, plugin)),
       pluginFailures,
       pluginStatuses,
+      // What `plugin.projectPlugins` streams; `plugin.trust`, `setFullTrust` and `markChangesSeen` change it as the server would.
       projectPlugins,
+      // Streams `projectPlugins` again, as after a change to a project's plugin files.
       publishProjectPlugins,
       pluginTrusts,
+      // What `plugin.onlyIn` streams; `publishPluginsOnlyIn` streams it again after a change.
       pluginsOnlyIn,
       publishPluginsOnlyIn,
+      // Each `plugin.setEnabled` call, in order.
       pluginSwitches,
+      // The commands `plugin.run` answers, as a server half registers them; any other is not found.
       pluginCommands,
     },
   }

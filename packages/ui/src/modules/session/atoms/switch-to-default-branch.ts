@@ -1,6 +1,6 @@
-import type { LocalChangesChoice } from "@ivin/contracts/session"
+import { SessionRpcs, type LocalChangesChoice } from "@ivin/contracts/session"
 import { Effect } from "effect"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { sessionsOf } from "./list-sessions.ts"
 
 export const switchToDefaultBranchAtom = serverRuntime.fn<{
@@ -9,7 +9,7 @@ export const switchToDefaultBranchAtom = serverRuntime.fn<{
   readonly localChanges?: LocalChangesChoice
 }>()(
   Effect.fnUntraced(function* ({ projectPath, sessionId, localChanges }) {
-    const client = yield* ServerClient
+    const client = yield* rpcClient(SessionRpcs)
     const session = yield* client["session.switchToDefaultBranch"]({
       sessionId,
       ...(localChanges && { localChanges }),

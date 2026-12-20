@@ -1,9 +1,10 @@
+import { SessionRpcs } from "@ivin/contracts/session"
 import { Effect } from "effect"
 import type { Harness } from "@ivin/contracts/harness"
 import type { Session } from "@ivin/contracts/session"
 import { optimistic } from "@ivin/state/optimistic"
 import { Atom } from "effect/reactivity"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { agentCommandsOf } from "./list-agent-commands.ts"
 import { sessionsOf } from "./list-sessions.ts"
 
@@ -14,7 +15,7 @@ export const setHarnessAtom = serverRuntime.fn<{
   readonly harness: Harness
 }>()(
   Effect.fnUntraced(function* ({ projectPath, sessionId, harness }) {
-    const client = yield* ServerClient
+    const client = yield* rpcClient(SessionRpcs)
     const sessions = sessionsOf(projectPath)
     const before = yield* sessions.get(sessionId)
     return yield* optimistic<Session>({

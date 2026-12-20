@@ -1,21 +1,40 @@
 import { Effect, PubSub, Stream } from "effect"
 import {
   AnnotationNotFound,
+  AnnotationRpcs,
   annotationKinds,
   type Annotation,
   type AnnotationChange,
   type AnnotationTarget,
 } from "@ivin/contracts/annotation"
-import type { FakeState, RpcHandlers } from "./state.ts"
+import { makeFakeClock, type FakeClock } from "./core.ts"
 
-export const makeAnnotation = (state: FakeState) => {
-  const { annotations, annotationChanges, annotationsOf, removeAnnotation, sameTarget, tick } =
-    state
+export const fakeAnnotationSlice = (options: { readonly clock?: FakeClock } = {}) => {
+  const clock = options.clock ?? makeFakeClock()
+  const annotations = new Map<string, Annotation>()
+  const annotationChanges = Effect.runSync(PubSub.unbounded<AnnotationChange>())
+  let annotationRemovalFails = false
+
+  const sameTarget = (a: AnnotationTarget, b: AnnotationTarget) =>
+    JSON.stringify(a) === JSON.stringify(b)
+  const annotationsOf = (target: AnnotationTarget) =>
+    [...annotations.values()].filter((annotation) => sameTarget(annotation.target, target))
+  const removeAnnotation = (annotation: Annotation) => {
+    annotations.delete(annotation.id)
+    Effect.runSync(
+      PubSub.publish(annotationChanges, {
+        _tag: "removed",
+        id: annotation.id,
+        target: annotation.target,
+      }),
+    )
+  }
   const keyOf = (kind: string, data: unknown) =>
     Object.hasOwn(annotationKinds, kind)
       ? (data as Record<string, unknown>)[annotationKinds[kind as keyof typeof annotationKinds].key]
       : undefined
-  const handlers = {
+
+  const handlers = AnnotationRpcs.of({
     "annotation.add": ({
       target,
       ns,
@@ -28,7 +47,7 @@ export const makeAnnotation = (state: FakeState) => {
       data: Annotation["data"]
     }) =>
       Effect.sync(() => {
-        const at = tick()
+        const at = clock.tick()
         const key = keyOf(kind, data)
         const same = annotationsOf(target).find(
           (a) => key !== undefined && a.ns === ns && a.kind === kind && keyOf(kind, a.data) === key,
@@ -36,7 +55,7 @@ export const makeAnnotation = (state: FakeState) => {
         const annotation: Annotation = same
           ? { ...same, data, updatedAt: at }
           : {
-              id: `annotation-${state.nextId++}`,
+              id: `annotation-${clock.nextId()}`,
               target,
               ns,
               kind,
@@ -50,7 +69,7 @@ export const makeAnnotation = (state: FakeState) => {
       }),
     "annotation.remove": ({ id }: { id: string }) =>
       Effect.suspend(() => {
-        if (state.fake.annotationRemovalFails) return Effect.die(new Error("connection lost"))
+        if (annotationRemovalFails) return Effect.die(new Error("connection lost"))
         const annotation = annotations.get(id)
         if (!annotation) return Effect.fail(new AnnotationNotFound({ id }))
         removeAnnotation(annotation)
@@ -80,6 +99,21 @@ export const makeAnnotation = (state: FakeState) => {
           ),
         ),
       ),
-  } satisfies Partial<RpcHandlers>
-  return { handlers, controls: { annotationRemovalFails: false } }
+  })
+
+  return {
+    group: AnnotationRpcs,
+    handlers,
+    removeForSession: (sessionId: string) =>
+      annotationsOf({ _tag: "session", sessionId }).forEach(removeAnnotation),
+    controls: {
+      // Makes `annotation.remove` fail with an error no contract names, as a lost connection does.
+      get annotationRemovalFails() {
+        return annotationRemovalFails
+      },
+      set annotationRemovalFails(value: boolean) {
+        annotationRemovalFails = value
+      },
+    },
+  }
 }

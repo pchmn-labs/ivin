@@ -3,16 +3,31 @@ import { CommandNotFound } from "@ivin/contracts/plugin"
 import {
   MiniAppNotFound,
   MiniAppNotTrusted,
+  MiniAppRpcs,
   type MiniAppOutput,
   type MiniApps,
   type MiniAppRun,
 } from "@ivin/contracts/mini-app"
-import type { RpcHandlers } from "./state.ts"
-import type { FakeMiniApps } from "./types.ts"
+
+export interface FakeMiniApps {
+  // What `miniApp.watch` streams; setting it streams the change.
+  set: (listing: MiniApps) => void
+  // What `miniApp.attach` holds now, by "<appId>\0<folder>\0<projectPath>"; a user mini-app's by the project its run acts in.
+  readonly held: Map<string, number>
+  // Streams output to the run's watchers and keeps it for the next one's snapshot.
+  readonly output: (appId: string, data: string, folder?: string, projectPath?: string) => void
+  readonly calls: Array<{
+    readonly call: "start" | "stop" | "restart" | "trust" | "startEdit"
+    readonly appId: string
+    readonly folder?: string
+    readonly hash?: string
+    readonly sessionId?: string
+  }>
+}
 
 type AttachedRuns = Stream.Stream<MiniAppRun, MiniAppNotFound | MiniAppNotTrusted>
 
-export const makeMiniApp = () => {
+export const fakeMiniAppSlice = () => {
   let miniAppListing: MiniApps = { apps: [], invalid: [] }
   const miniAppChanges = Effect.runSync(PubSub.unbounded<void>())
   const miniAppOutputs = new Map<string, string>()
@@ -51,7 +66,7 @@ export const makeMiniApp = () => {
     },
     calls: [],
   }
-  const handlers = {
+  const handlers = MiniAppRpcs.of({
     "miniApp.watch": () =>
       Stream.unwrap(
         Effect.map(PubSub.subscribe(miniAppChanges), (subscription) =>
@@ -182,6 +197,6 @@ export const makeMiniApp = () => {
         const run = miniAppRunOf(appId, undefined)
         return run === undefined ? Effect.fail(new MiniAppNotFound({ appId })) : Effect.succeed(run)
       }),
-  } satisfies Partial<RpcHandlers>
-  return { handlers, controls: { miniApps } }
+  })
+  return { group: MiniAppRpcs, handlers, controls: { miniApps } }
 }

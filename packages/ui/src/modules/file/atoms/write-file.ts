@@ -1,5 +1,6 @@
+import { FileRpcs } from "@ivin/contracts/file"
 import { Cause, Effect, Exit } from "effect"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { errorTag } from "../../../shared/rules/error-tag.ts"
 import { withChangedOnDisk, withSaveFailed, withSaved, withSaving } from "../rules/file-edit.ts"
 import { saveFailure } from "../rules/file-writing.ts"
@@ -20,7 +21,7 @@ export const writeFileAtom = serverRuntime.fn<{
     if (before.saving || (before.changedOnDisk && !force)) return false
     const text = before.draft
     get.set(atom, withSaving(before))
-    const client = yield* ServerClient
+    const client = yield* rpcClient(FileRpcs)
     const exit = yield* Effect.exit(
       client["file.writeFile"]({
         sessionId,

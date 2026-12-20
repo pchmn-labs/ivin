@@ -1,14 +1,14 @@
-import { isPluginOnIn, type PluginOnlyIn } from "@ivin/contracts/plugin"
+import { PluginRpcs, isPluginOnIn, type PluginOnlyIn } from "@ivin/contracts/plugin"
 import { Effect, Stream } from "effect"
 import { AsyncResult, Atom } from "effect/reactivity"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { selectedProjectAtom } from "../../project/atoms/selected-project.ts"
 
 const pluginsOnlyInResultAtom = serverRuntime
   .atom(
     Stream.unwrap(
       Effect.gen(function* () {
-        const client = yield* ServerClient
+        const client = yield* rpcClient(PluginRpcs)
         return client["plugin.onlyIn"]()
       }),
     ),

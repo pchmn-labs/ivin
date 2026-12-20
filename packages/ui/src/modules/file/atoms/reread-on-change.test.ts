@@ -1,5 +1,7 @@
 import { AsyncResult } from "effect/reactivity"
 import { expect, test, vi } from "vitest"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakeFileSlice } from "../../../core/fake-server/file.ts"
 import { makeTestRegistry } from "../../../core/test-registry.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
 import { gitStatusOf } from "./git-status.ts"
@@ -7,8 +9,10 @@ import { gitStatusOf } from "./git-status.ts"
 const project = "/project"
 
 test("a burst of changes during a read gives one read after it, not one per change", async () => {
-  const { registry, server } = makeTestRegistry({ project })
-  server.sessions.set("s1", makeTestSession({ id: "s1", projectPath: project, title: "s1" }))
+  const sessions = new Map([
+    ["s1", makeTestSession({ id: "s1", projectPath: project, title: "s1" })],
+  ])
+  const { registry, server } = makeTestRegistry(composeFakeServer(fakeFileSlice({ sessions })))
   registry.mount(gitStatusOf("s1", project))
   await vi.waitFor(() =>
     expect(AsyncResult.isSuccess(registry.get(gitStatusOf("s1", project)))).toBe(true),

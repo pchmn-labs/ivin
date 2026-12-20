@@ -6,10 +6,10 @@ import { useState } from "react"
 import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
 import { PluginsProvider } from "../../../app/plugin-host.tsx"
 import { SidebarPanels } from "../../../app/test-sidebar-panels.tsx"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
 import { SessionView } from "./session-view.tsx"
+import { makeSessionServer } from "./test-session-server.ts"
 
 const composerText = () =>
   (page.getByRole("textbox", { name: "Message" }).element() as HTMLElement).innerText
@@ -17,7 +17,7 @@ const composerText = () =>
 const mod = navigator.platform.includes("Mac") ? "Meta" : "Control"
 
 const mount = async (withSidebar = false) => {
-  const server = makeFakeServer()
+  const server = makeSessionServer()
   server.openProject("/p")
   for (const id of ["s1", "s2"]) {
     server.sessions.set(

@@ -7,13 +7,13 @@ import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
 import { PluginsProvider } from "../../../app/plugin-host.tsx"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
-import type { FakeCheckout } from "../../../core/fake-server/types.ts"
+import type { FakeCheckout } from "../../../core/fake-server/worktree.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
 import { SidebarPanels } from "../../../app/test-sidebar-panels.tsx"
 import { SessionView } from "./session-view.tsx"
 import { composerText, mountSession } from "./session-view-test-helpers.tsx"
+import { makeSessionServer } from "./test-session-server.ts"
 
 test("opening a session puts the focus in its composer, after the draft's text", async () => {
   await mountSession("idle")
@@ -205,7 +205,7 @@ test.each([
   ["a rename input cancels the rename", "textbox", "Session title"],
   ["an open menu closes it", "menuitem", "Rename"],
 ] as const)("Escape in %s without interrupting the session", async (_, role, name) => {
-  const server = makeFakeServer()
+  const server = makeSessionServer()
   server.sessions.set("s1", makeTestSession({ id: "s1", title: "t", status: "working" }))
   server.openProject("/p")
   server.openTab("s1")
@@ -236,7 +236,7 @@ test("Enter on the focused Interrupt button presses it rather than running compo
 })
 
 const mountNewSession = async (checkout: Partial<FakeCheckout> = {}) => {
-  const server = makeFakeServer({
+  const server = makeSessionServer({
     project: { path: "/p", name: "shop", lastOpenedAt: DateTime.makeUnsafe(0) },
   })
   Object.assign(server.checkout, checkout)
@@ -396,7 +396,7 @@ const mountDeletedFolderSession = async ({
   extraWorktrees = 0,
   status = "idle",
 }: { extraWorktrees?: number; status?: SessionStatus } = {}) => {
-  const server = makeFakeServer({
+  const server = makeSessionServer({
     project: { path: "/p", name: "shop", lastOpenedAt: DateTime.makeUnsafe(0) },
   })
   server.worktrees.push({ path: "/p/.worktrees/docs-adr", branch: "docs/adr" })

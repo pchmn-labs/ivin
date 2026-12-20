@@ -1,9 +1,25 @@
 import { Effect, PubSub, Stream } from "effect"
-import { LanguageServerNotFound, type LanguageServerEvent } from "@ivin/contracts/language-server"
-import type { RpcHandlers } from "./state.ts"
-import type { FakeLanguageServer } from "./types.ts"
+import {
+  LanguageServerNotFound,
+  LanguageServerRpcs,
+  type LanguageServerEvent,
+  type LanguageServerResolution,
+} from "@ivin/contracts/language-server"
 
-export const makeLanguageServer = () => {
+export interface FakeLanguageServer {
+  // What `languageServer.resolve` answers, by path; `none` when missing here.
+  readonly resolutions: Map<string, LanguageServerResolution>
+  // Streams an event to the `languageServer.messages` calls running now; a message is kept for the
+  // next call when none runs.
+  readonly emit: (event: LanguageServerEvent) => void
+  onSend: ((data: string) => void) | null
+  // Makes `languageServer.messages` fail as a server the process no longer knows.
+  unknown: boolean
+  readonly sent: Array<string>
+  readonly shows: Array<{ readonly viewId: string; readonly shown: boolean }>
+}
+
+export const fakeLanguageServerSlice = () => {
   const languageEvents = Effect.runSync(PubSub.unbounded<LanguageServerEvent>())
   let languageListeners = 0
   const unheardMessages: Array<LanguageServerEvent> = []
@@ -18,7 +34,7 @@ export const makeLanguageServer = () => {
     sent: [],
     shows: [],
   }
-  const handlers = {
+  const handlers = LanguageServerRpcs.of({
     "languageServer.resolve": ({ path }: { path: string }) =>
       Effect.succeed(
         languageServer.resolutions.get(path) ?? {
@@ -53,6 +69,6 @@ export const makeLanguageServer = () => {
       }),
     "languageServer.show": ({ viewId, shown }: { viewId: string; shown: boolean }) =>
       Effect.sync(() => void languageServer.shows.push({ viewId, shown })),
-  } satisfies Partial<RpcHandlers>
-  return { handlers, controls: { languageServer } }
+  })
+  return { group: LanguageServerRpcs, handlers, controls: { languageServer } }
 }

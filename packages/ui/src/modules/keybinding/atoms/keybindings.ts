@@ -1,6 +1,7 @@
+import { KeybindingRpcs } from "@ivin/contracts/keybinding"
 import { Effect, Stream } from "effect"
 import { Atom, AsyncResult } from "effect/reactivity"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { commandsAtom } from "../../command/atoms/commands.ts"
 import { commandRows } from "../rules/keybindings-section.ts"
 import {
@@ -127,7 +128,7 @@ export const userKeybindingsAtom = serverRuntime
   .atom(
     Stream.unwrap(
       Effect.gen(function* () {
-        const client = yield* ServerClient
+        const client = yield* rpcClient(KeybindingRpcs)
         return client["keybinding.watch"]()
       }),
     ),

@@ -2,8 +2,8 @@ import type { TranscriptItem } from "@ivin/contracts/transcript"
 import { afterEach, expect, test, vi } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
 import { addSession, draftThumbnails, field, view } from "./test-composer.tsx"
+import { makeSessionServer } from "./test-session-server.ts"
 
 const sent = (
   sessionId: string,
@@ -34,7 +34,7 @@ const mount = async () => {
       return new Response(new Uint8Array([104, 105]))
     }),
   )
-  const server = makeFakeServer()
+  const server = makeSessionServer()
   server.openProject("/p")
   addSession(server, "s1", 4)
   addSession(server, "s2")
@@ -105,7 +105,7 @@ test("a recalled message comes with the caret at its end, and ↑ and ↓ walk t
 })
 
 test("with no message sent in the project, ↑ and ↓ keep moving the caret in the draft", async () => {
-  const server = makeFakeServer()
+  const server = makeSessionServer()
   server.openProject("/p")
   addSession(server, "s1")
   await render(view(server, "s1"))

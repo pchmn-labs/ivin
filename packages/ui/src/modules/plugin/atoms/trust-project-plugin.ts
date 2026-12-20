@@ -1,6 +1,7 @@
+import { PluginRpcs } from "@ivin/contracts/plugin"
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 
 export interface TrustedVersion {
   readonly project: string
@@ -14,7 +15,7 @@ export const trustKey = (project: string, id: string) => `${project}\0${id}`
 export const trustProjectPluginOf = Atom.family((_key: string) =>
   serverRuntime.fn<TrustedVersion>()(
     Effect.fnUntraced(function* (version) {
-      const client = yield* ServerClient
+      const client = yield* rpcClient(PluginRpcs)
       yield* client["plugin.trust"](version)
     }),
   ),

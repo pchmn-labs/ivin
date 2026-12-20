@@ -1,12 +1,13 @@
-import type {
-  MiniAppCommandEntry,
-  MiniAppTheme,
-  MiniAppWindowRequest,
+import {
+  MiniAppRpcs,
+  type MiniAppCommandEntry,
+  type MiniAppTheme,
+  type MiniAppWindowRequest,
 } from "@ivin/contracts/mini-app"
 import { Effect, Stream } from "effect"
 import { AtomRegistry } from "effect/reactivity"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { commandsAtom } from "../../command/atoms/commands.ts"
 import { addCommandHandler } from "../../command/atoms/run-command.ts"
 import { openSessionOf } from "../../session/atoms/open-sessions.ts"
@@ -22,7 +23,7 @@ import { withProposal } from "../rules/proposal.ts"
 
 export const setMiniAppThemeAtom = serverRuntime.fn<MiniAppTheme>()(
   Effect.fnUntraced(function* (theme) {
-    const client = yield* ServerClient
+    const client = yield* rpcClient(MiniAppRpcs)
     yield* client["miniApp.setTheme"]({ theme })
   }),
 )
@@ -53,7 +54,7 @@ const handleRequest = (registry: AtomRegistry.AtomRegistry, request: MiniAppWind
 // The server refuses a mini-app's window calls while no window subscribes: mount it for the window's life.
 export const miniAppWindowRequestsAtom = serverRuntime.atom(
   Effect.gen(function* () {
-    const client = yield* ServerClient
+    const client = yield* rpcClient(MiniAppRpcs)
     const registry = yield* AtomRegistry.AtomRegistry
     yield* client["miniApp.windowRequests"]().pipe(
       Stream.runForEach((request) => Effect.sync(() => handleRequest(registry, request))),
@@ -63,7 +64,7 @@ export const miniAppWindowRequestsAtom = serverRuntime.atom(
 
 export const miniAppCommandsAtom = serverRuntime.atom(
   Effect.gen(function* () {
-    const client = yield* ServerClient
+    const client = yield* rpcClient(MiniAppRpcs)
     const registry = yield* AtomRegistry.AtomRegistry
     // Only the records this feed added: a plugin's command with the same id is never touched.
     const owned = new Map<

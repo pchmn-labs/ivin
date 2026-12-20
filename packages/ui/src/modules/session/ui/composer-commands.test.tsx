@@ -6,10 +6,10 @@ import { render } from "vitest-browser-react"
 import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
 import { PluginsProvider } from "../../../app/plugin-host.tsx"
 import { SidebarPanels } from "../../../app/test-sidebar-panels.tsx"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
 import { SessionView } from "./session-view.tsx"
+import { makeSessionServer, type SessionServer } from "./test-session-server.ts"
 
 const skill = (
   name: string,
@@ -42,9 +42,9 @@ const optionNames = () =>
 
 const mount = async (
   commands: ReadonlyArray<AgentCommand> | null = COMMANDS,
-  beforeRender: (server: ReturnType<typeof makeFakeServer>) => void = () => {},
+  beforeRender: (server: SessionServer) => void = () => {},
 ) => {
-  const server = makeFakeServer()
+  const server = makeSessionServer()
   server.agentCommands = commands
   beforeRender(server)
   server.openProject("/work/ivin")

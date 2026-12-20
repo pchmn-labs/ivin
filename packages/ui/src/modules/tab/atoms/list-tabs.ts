@@ -1,10 +1,11 @@
+import { TabRpcs } from "@ivin/contracts/tab"
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 import type { ProjectTabs } from "@ivin/contracts/tab"
 import type { Tab as ApiTab } from "@ivin/plugin-api/ui"
 import { makeFedState, type FedState } from "@ivin/state/fed-state"
 import { strongFamily } from "@ivin/state/strong-family"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { apiTab } from "../rules/api-tab.ts"
 import { closeTabs } from "../rules/close-tabs.ts"
 
@@ -21,7 +22,7 @@ export const tabsOf = strongFamily(
       initial: { projectPath, tabs: [], selectedSessionId: null, selectedPage: null },
       runtime: serverRuntime,
       load: Effect.gen(function* () {
-        const client = yield* ServerClient
+        const client = yield* rpcClient(TabRpcs)
         return yield* client["tab.list"]({ projectPath })
       }),
     })
