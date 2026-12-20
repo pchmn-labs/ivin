@@ -179,58 +179,6 @@
   border-bottom-color: transparent;
 }
 
-.iv-app__card-body {
-  display: grid;
-  flex: 1;
-  grid-template-columns: var(--iv-rail-width) minmax(0, 1fr);
-  min-height: 0;
-}
-
-.iv-app__card-body[data-layout="strip"] {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.iv-app__bottom {
-  position: relative;
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  max-height: var(--iv-sidebar-bottom-height, 45%);
-  min-height: 0;
-  border-top: 1px solid var(--iv-border);
-}
-
-.iv-app[data-window-layout="panels"] .iv-app__bottom {
-  border-top-color: transparent;
-}
-
-/* Nothing else on the sidebar's ground runs to its edges in Floating cards. */
-.iv-app[data-window-layout="panels"] .iv-app__bottom::before {
-  position: absolute;
-  top: -1px;
-  inset-inline: var(--iv-space-2);
-  height: 1px;
-  background: var(--iv-border);
-  content: "";
-}
-
-.iv-app__bottom:has(.iv-app__bottom-scroll:empty) {
-  display: none;
-}
-
-.iv-app__bottom-scroll {
-  min-height: 0;
-  padding: 0 var(--iv-space-2) var(--iv-space-2);
-  overflow-y: auto;
-  scrollbar-width: thin;
-  /* Opaque, or on macOS Chromium draws a block of the scrolling list in another shade. */
-  background: var(--iv-bg-card);
-}
-
-.iv-app__bottom-scroll:has(> .iv-disclosure--panel:not([open]):only-child) {
-  padding-bottom: 0;
-}
-
 .iv-app__alert {
   padding: var(--iv-space-2) var(--iv-space-4);
 }

@@ -514,7 +514,9 @@
 }
 
 /* A pending approval renders nothing here: it waits on the composer. */
-.iv-turn__call:empty {
+/* A contribution sits in an iv-plugin element, which stays empty when it draws nothing. */
+.iv-turn__call:empty,
+.iv-turn__call:has(> iv-plugin):not(:has(> :not(iv-plugin), > iv-plugin:not(:empty))) {
   display: none;
 }
 

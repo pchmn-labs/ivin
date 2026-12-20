@@ -6,6 +6,7 @@ import { LoadingRows } from "@ivin/kit"
 import {
   ContributionBoundary,
   PluginFailureMessage,
+  PluginScope,
   useReportPluginError,
 } from "../../../app/slot-renderer.tsx"
 import { registeredViewsAtom } from "../atoms/registered-views.ts"
@@ -29,15 +30,17 @@ export function ViewBody({
   if (registration === undefined) return <PluginFailureMessage pluginId={pluginId} />
   const Component = registration.component as ComponentType<Partial<ViewProps>>
   return (
-    <ContributionBoundary pluginId={pluginId} onError={onError}>
-      <Suspense fallback={<LoadingRows label="Loading" />}>
-        <Component
-          {...(sessionId !== null && { sessionId })}
-          params={view.params}
-          placement={placement}
-          close={close}
-        />
-      </Suspense>
-    </ContributionBoundary>
+    <PluginScope pluginId={pluginId}>
+      <ContributionBoundary pluginId={pluginId} onError={onError}>
+        <Suspense fallback={<LoadingRows label="Loading" />}>
+          <Component
+            {...(sessionId !== null && { sessionId })}
+            params={view.params}
+            placement={placement}
+            close={close}
+          />
+        </Suspense>
+      </ContributionBoundary>
+    </PluginScope>
   )
 }

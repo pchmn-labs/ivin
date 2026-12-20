@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { visibleContributions } from "./visible-contributions.ts"
+import { isOpenSlot, undeclaredSlot, visibleContributions } from "./visible-contributions.ts"
 
 const c = (id: string, extra: object = {}) => ({
   id,
@@ -34,4 +34,18 @@ test("a contribution hides the one it replaces", () => {
 test("a hidden contribution does not hide the one it replaces", () => {
   const all = [c("a"), c("b", { replaces: "a" }), c("c", { replaces: "b" })]
   expect(ids(visibleContributions(all, "composer.status"))).toEqual(["a", "c"])
+})
+
+test("a plugin's slot is open while the plugin that declares it is active; the app's always are", () => {
+  expect(isOpenSlot("test.row-end", new Set(["test.row-end"]))).toBe(true)
+  expect(isOpenSlot("test.row-end", new Set())).toBe(false)
+  expect(isOpenSlot("sidebar.panel", new Set())).toBe(true)
+})
+
+test("a slot is undeclared when no active plugin can declare it, and silent while its plugin is away", () => {
+  const active = new Set(["test", "other"])
+  expect(undeclaredSlot("test.nope", new Set(["test.row-end"]), active)).toBe("test.nope")
+  expect(undeclaredSlot("nowhere", new Set(), active)).toBe("nowhere")
+  expect(undeclaredSlot("gone.row-end", new Set(), active)).toBeNull()
+  expect(undeclaredSlot("test.row-end", new Set(["test.row-end"]), active)).toBeNull()
 })

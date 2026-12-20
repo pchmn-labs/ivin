@@ -136,12 +136,14 @@
   color: var(--iv-text-muted);
 }
 
-.iv-message-marks__slot:empty {
+/* A contribution sits in an iv-plugin element, which stays empty when it draws nothing. */
+.iv-message-marks__slot:empty,
+.iv-message-marks__slot:has(> iv-plugin):not(:has(> :not(iv-plugin), > iv-plugin:not(:empty))) {
   display: none;
 }
 
 /* What a plugin shows for the turn takes the place of the start of the answer. */
-.iv-message-marks__card:has(.iv-message-marks__slot:not(:empty)) {
+.iv-message-marks__card:has(.iv-message-marks__slot > iv-plugin:not(:empty)) {
   & .iv-message-marks__answer,
   & .iv-message-marks__none {
     display: none;

@@ -16,8 +16,18 @@ test("a manifest with an id and a UI entry is valid, and its name defaults to it
       views: [],
       settingsSection: null,
       icon: null,
+      slots: [],
+      style: null,
     },
   })
+})
+
+test("a manifest declares slots named after its id, and a stylesheet", () => {
+  expect(
+    readManifest(
+      manifest({ id: "test", ui: "src/ui.tsx", slots: ["test.row-end"], style: "src/style.css" }),
+    ),
+  ).toMatchObject({ kind: "valid", manifest: { slots: ["test.row-end"], style: "src/style.css" } })
 })
 
 test("a manifest may name the section of the settings page that shows its settings", () => {
@@ -55,6 +65,11 @@ test.each([
   [manifest({ id: "x" }), "ivin.ui or ivin.server"],
   [manifest({ id: "x", server: 3 }), "ivin.server"],
   [manifest({ id: "x", ui: "" }), "ivin.ui"],
+  [manifest({ id: "x", ui: "src/ui.tsx", slots: ["row-end"] }), "ivin.slots"],
+  [manifest({ id: "x", ui: "src/ui.tsx", slots: ["other.row-end"] }), "ivin.slots"],
+  [manifest({ id: "x", ui: "src/ui.tsx", slots: ["x.a", "x.a"] }), "ivin.slots"],
+  [manifest({ id: "sidebar", ui: "src/ui.tsx", slots: ["sidebar.extra"] }), "ivin.id"],
+  [manifest({ id: "x", ui: "src/ui.tsx", style: "src/style.scss" }), "ivin.style"],
 ])("%s is invalid, saying %s", (text, reason) => {
   const reading = readManifest(text)
   expect(reading.kind).toBe("invalid")

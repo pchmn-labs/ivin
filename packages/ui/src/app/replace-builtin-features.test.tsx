@@ -11,7 +11,7 @@ import { SessionView } from "../modules/session/ui/session-view.tsx"
 import type { UiPluginEntry } from "../modules/plugin/atoms/activate-plugin.ts"
 import { builtinPlugins } from "../core/test-builtin-plugins.ts"
 import { PluginsProvider } from "./plugin-host.tsx"
-import { SidebarTabs } from "./sidebar-tabs.tsx"
+import { SidebarPanels } from "./test-sidebar-panels.tsx"
 
 function BranchGroups() {
   return <p>{useSessions().length} sessions by branch</p>
@@ -42,7 +42,7 @@ const renderWith = async (plugins: ReadonlyArray<UiPluginEntry>) => {
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
       <PluginsProvider plugins={plugins}>
-        <SidebarTabs />
+        <SidebarPanels />
         <SessionView projectPath="/p" sessionId="s1" />
       </PluginsProvider>
     </RegistryProvider>,

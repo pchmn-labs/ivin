@@ -11,7 +11,7 @@ import { PluginsProvider } from "../../../app/plugin-host.tsx"
 import { type FakeCheckout, makeFakeServer } from "../../../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
-import { SidebarTabs } from "../../../app/sidebar-tabs.tsx"
+import { SidebarPanels } from "../../../app/test-sidebar-panels.tsx"
 import { SessionView } from "./session-view.tsx"
 
 // The composer's field is a contenteditable, whose lines innerText keeps.
@@ -236,7 +236,7 @@ test.each([
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
       <PluginsProvider plugins={builtinPlugins}>
-        <SidebarTabs />
+        <SidebarPanels />
         <SessionView projectPath="/p" sessionId="s1" />
       </PluginsProvider>
     </RegistryProvider>,

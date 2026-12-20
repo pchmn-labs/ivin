@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react"
+import { createContext, useContext, type ReactNode } from "react"
 import type {
   AgentCommand,
   Annotation,
@@ -13,6 +13,7 @@ import type {
   MiniAppRunView,
   MiniApps,
   OpenProjects,
+  PageTab,
   QuestionAnswer,
   QuestionItem,
   RunOptions,
@@ -33,6 +34,7 @@ import type {
 import type {
   DragReorderOptions,
   ErrorMessageProps,
+  IconName,
   HarnessChoice,
   HostComponents,
   MenuItem,
@@ -189,6 +191,38 @@ export interface TerminalSize {
   readonly cols: number
   readonly rows: number
 }
+
+// A contribution of a slot as `useContributions` lists it; drawing it goes through `<Slot only={id}>`.
+export interface ContributionInfo {
+  readonly id: string
+  readonly pluginId: string
+  readonly title: string | undefined
+  readonly icon: IconName | undefined
+  // Drawn inside its plugin's failure boundary; undefined when it has none.
+  readonly badge: ReactNode
+  readonly command: string | undefined
+}
+
+// The sidebar's `sidebar.panel` contribution on screen, which the sidebar's commands change.
+export interface SidebarPanel {
+  // Its contribution id, after `replaces`; null when no panel shows.
+  readonly shown: string | null
+  readonly show: (id: string) => void
+  // True once a key asked to move the focus into the shown panel, until `takeFocusRequest` is called.
+  readonly focusRequested: boolean
+  readonly takeFocusRequest: () => void
+}
+
+// A creature from `seed` in `hue` (a field left out keeps the current one), the name's letter, the
+// image in `file` or the one kept, or what the name gives back.
+export type ProjectIconChange =
+  | { readonly kind: "creature"; readonly seed?: number; readonly hue?: number }
+  | { readonly kind: "letter"; readonly hue?: number }
+  | { readonly kind: "image"; readonly file?: string }
+  | { readonly kind: "reset" }
+
+// An update of ivin the desktop app downloads (`ready` once it is downloaded); null when there is none.
+export type AvailableUpdate = { readonly version: string; readonly ready: boolean } | null
 
 export interface UiHost {
   readonly useSession: (sessionId: string) => Session | undefined
@@ -543,6 +577,29 @@ export interface UiHost {
   ) => void
   // Keeps the page of the `WebPage` with this `pageKey` while the calling component is mounted, shown or not.
   readonly useKeepWebPage: (pageKey: string) => void
+  // The slot's contributions that show, in order, after `replaces`; none while the plugin that
+  // declares the slot is missing, off or failed.
+  readonly useContributions: (slot: string) => ReadonlyArray<ContributionInfo>
+  // Selects an open project, as the `project.select` command does.
+  readonly useSelectProject: () => (projectPath: string) => void
+  // Asks for a folder to open as a project, as the `project.open` command does.
+  readonly useOpenFolder: () => () => void
+  // Closes the project, asking first when its sessions have work running.
+  readonly useCloseProject: () => (projectPath: string) => void
+  readonly useSetProjectIcon: () => (
+    projectPath: string,
+    change: ProjectIconChange,
+  ) => Promise<ActionFailure | undefined>
+  // How many sessions of each open project wait on the user, by project path.
+  readonly useWaitingCounts: () => Readonly<Record<string, number>>
+  readonly useSidebarPanel: () => SidebarPanel
+  // Shows the selected project's archived sessions in the sidebar, in place of its panels.
+  readonly useShowArchivedSessions: () => () => void
+  readonly useArchivedSessionsShown: () => boolean
+  readonly useAvailableUpdate: () => AvailableUpdate
+  // Closes a tab of the selected project, asking first as its close button does.
+  readonly useCloseTab: () => (tab: Tab) => void
+  readonly useSelectPageTab: () => (tab: PageTab) => void
   readonly components: HostComponents
 }
 

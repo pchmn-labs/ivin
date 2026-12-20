@@ -152,6 +152,8 @@ import { reportPluginActivity, reportSettled } from "../modules/plugin/adapters/
 import { useBuiltinPlugins } from "../modules/plugin/hooks/use-builtin-plugins.ts"
 import { importPluginBundle, type ImportBundle } from "../modules/plugin/adapters/plugin-bundle.ts"
 import { useUserPlugins } from "../modules/plugin/hooks/use-user-plugins.ts"
+import { usePluginStyles } from "../modules/plugin/hooks/use-plugin-styles.ts"
+import { useReportUndeclaredSlots } from "../modules/plugin/hooks/use-report-undeclared-slots.ts"
 import { useKeyboardHandler } from "../modules/keybinding/hooks/use-keyboard-handler.ts"
 import { terminalsOf } from "../modules/terminal/atoms/watch-terminals.ts"
 import { DEFAULT_TERMINAL_SIZE } from "../modules/terminal/rules/terminal-emulator.ts"
@@ -191,6 +193,19 @@ import { readToolCallOf } from "../modules/transcript/atoms/read-tool-call.ts"
 import { toolCallFailure } from "../modules/transcript/rules/tool-call-failure.ts"
 import { useTaskOutput } from "../modules/transcript/hooks/use-task-output.ts"
 import { useKeepWebPage } from "../modules/web-page/hooks/use-keep-web-page.ts"
+import { selectProjectAtom } from "../modules/project/atoms/select-project.ts"
+import { setProjectIconAtom } from "../modules/project/atoms/set-project-icon.ts"
+import { waitingCountsAtom } from "../modules/project/atoms/waiting-counts.ts"
+import { useOpenFolder } from "../modules/project/hooks/use-open-folder.ts"
+import { useRequestCloseProject } from "../modules/project/hooks/use-request-close-project.ts"
+import { projectIconFailure } from "../modules/project/rules/failure-message.ts"
+import { archivedViewOpenAtom } from "../modules/session/atoms/archived-view.ts"
+import { updateStateAtom } from "../modules/update/atoms/update-state.ts"
+import { useRequestCloseTab } from "../modules/tab/hooks/use-request-close-tab.ts"
+import { openPageAtom } from "../modules/tab/atoms/open-page.ts"
+import { tabKey } from "@ivin/contracts/tab"
+import { useContributions } from "./slot-renderer.tsx"
+import { useSidebarPanel } from "./use-sidebar-panel.ts"
 
 const NO_PROJECT = ""
 const NO_CHANGES: ReadonlyArray<GitStatusEntry> = []
@@ -880,6 +895,66 @@ const host: UiHost = {
   useOpenMiniAppWindow: () => openMiniAppWindow,
   useCloseMiniAppWindow: () => closeMiniAppWindow,
   useKeepWebPage,
+  useContributions,
+  useSelectProject: () => {
+    const select = useAtomSet(selectProjectAtom)
+    return useCallback((projectPath: string) => select(projectPath), [select])
+  },
+  useOpenFolder: () => useOpenFolder().openFolder,
+  useCloseProject: () => {
+    const registry = useContext(RegistryContext)
+    const requestClose = useRequestCloseProject()
+    return useCallback(
+      (projectPath: string) => {
+        const project = registry
+          .get(projectsAtom.value)
+          .projects.find((each) => each.path === projectPath)
+        if (project !== undefined) requestClose(project)
+      },
+      [registry, requestClose],
+    )
+  },
+  useSetProjectIcon: () => {
+    const setIcon = useAtomSet(setProjectIconAtom, { mode: "promiseExit" })
+    return async (path, change) =>
+      failureOf(await setIcon({ path, change }), (error) => ({
+        text: projectIconFailure(error),
+        retryable: false,
+      }))
+  },
+  useWaitingCounts: () => useAtomValue(waitingCountsAtom),
+  useSidebarPanel,
+  useShowArchivedSessions: () => {
+    const registry = useContext(RegistryContext)
+    return useCallback(() => runCommand(registry, "session.showArchived"), [registry])
+  },
+  useArchivedSessionsShown: () => useAtomValue(archivedViewOpenAtom),
+  useAvailableUpdate: () => {
+    const state = useAtomValue(updateStateAtom)
+    return state?.kind === "downloading" || state?.kind === "ready"
+      ? { version: state.version, ready: state.kind === "ready" }
+      : null
+  },
+  useCloseTab: () => {
+    const registry = useContext(RegistryContext)
+    const requestClose = useRequestCloseTab()
+    return useCallback(
+      (tab) => {
+        const { tabs } = registry.get(tabsOf(tab.projectPath).value)
+        const found = tabs.find((each) => tabKey(each) === apiTabKey(tab))
+        if (found !== undefined) void requestClose(found)
+      },
+      [registry, requestClose],
+    )
+  },
+  useSelectPageTab: () => {
+    const openPage = useAtomSet(openPageAtom)
+    return useCallback(
+      (tab) =>
+        openPage({ projectPath: tab.projectPath, page: { view: tab.view, params: tab.params } }),
+      [openPage],
+    )
+  },
   components: hostComponents,
 }
 
@@ -915,6 +990,7 @@ export function PluginsProvider({
 }) {
   const registry = useContext(RegistryContext)
   useKeyboardHandler()
+  usePluginStyles()
   const builtins = useBuiltinPlugins(importBundle, given === undefined)
   const plugins = given ?? builtins.plugins
   const userPlugins = useUserPlugins(importBundle)
@@ -923,6 +999,8 @@ export function PluginsProvider({
     const userIds = new Set(userPlugins.plugins.map((plugin) => plugin.manifest.id))
     return [...plugins.filter((plugin) => !userIds.has(plugin.manifest.id)), ...userPlugins.plugins]
   }, [plugins, userPlugins.plugins])
+  const activeIds = useMemo(() => all.map((plugin) => plugin.manifest.id), [all])
+  useReportUndeclaredSlots(activeIds)
   const { dropFailedPlugin } = userPlugins
   const deactivations = useRef(new Map<UiPluginEntry, () => void>())
   // Children wait for activation so a virtual list never measures rows that have no contributions yet.

@@ -1,4 +1,7 @@
+/* The 16px icon of a tab sits as far from the tab's left edge as from its top and bottom. */
 .iv-main-top-bar {
+  --iv-tab-padding: calc((var(--iv-tab-height) - 16px) / 2);
+
   display: flex;
   flex: none;
   align-items: center;

@@ -14,6 +14,8 @@ import { pluginFileUrl } from "../rules/plugin-file-url.ts"
 import {
   completionContributionsAtom,
   contributionsAtom,
+  declaredSlotsAtom,
+  pluginStylesAtom,
   editorContributionsAtom,
   fileIconContributionsAtom,
   textReferencesAtom,
@@ -32,6 +34,9 @@ export interface UiPluginEntry {
     readonly id: string
     readonly name?: string
     readonly views?: ReadonlyArray<ViewDeclaration>
+    readonly slots?: ReadonlyArray<string>
+    // The text of its stylesheet.
+    readonly style?: string
   }
   readonly activate: UiPlugin
 }
@@ -60,6 +65,8 @@ export const activatePlugin = (
   let active = true
   const removeOwn = () => {
     active = false
+    removeFrom(pluginStylesAtom)
+    removeFrom(declaredSlotsAtom)
     removeFrom(contributionsAtom)
     removeFrom(commandsAtom)
     removeFrom(commandHandlersAtom)
@@ -77,6 +84,15 @@ export const activatePlugin = (
     removeFrom(registeredViewsAtom)
     removeFrom(viewLaunchersAtom)
   }
+  registry.set(declaredSlotsAtom, [
+    ...registry.get(declaredSlotsAtom),
+    ...(manifest.slots ?? []).map((slot) => ({ pluginId, slot })),
+  ])
+  if (manifest.style !== undefined)
+    registry.set(pluginStylesAtom, [
+      ...registry.get(pluginStylesAtom),
+      { pluginId, css: manifest.style },
+    ])
   const declared = manifest.views ?? []
   registry.set(declaredViewsAtom, [
     ...registry.get(declaredViewsAtom),

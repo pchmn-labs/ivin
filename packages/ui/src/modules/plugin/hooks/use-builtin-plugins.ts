@@ -36,7 +36,13 @@ export function useBuiltinPlugins(importBundle: ImportBundle, fromServer: boolea
         const { activate } = await importBundle(plugin.bundle, true)
         if (typeof activate === "function") {
           return {
-            manifest: { id: plugin.id, name: plugin.name, views: plugin.views },
+            manifest: {
+              id: plugin.id,
+              name: plugin.name,
+              views: plugin.views,
+              ...(plugin.slots !== undefined && { slots: plugin.slots }),
+              ...(plugin.style !== undefined && { style: plugin.style }),
+            },
             activate: activate as UiPlugin,
           }
         }

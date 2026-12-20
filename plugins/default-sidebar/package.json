@@ -1,0 +1,17 @@
+{
+  "name": "@ivin/plugin-default-sidebar",
+  "version": "0.0.0",
+  "private": true,
+  "peerDependencies": {
+    "@ivin/plugin-api": "^0"
+  },
+  "ivin": {
+    "id": "default-sidebar",
+    "name": "Sidebar",
+    "ui": "src/ui.tsx",
+    "style": "src/style.css",
+    "slots": [
+      "default-sidebar.panel-end"
+    ]
+  }
+}

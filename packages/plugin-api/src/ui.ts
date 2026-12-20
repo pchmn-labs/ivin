@@ -29,6 +29,7 @@ import type {
   PendingMessage,
   PrAnnotationData,
   Project,
+  ProjectIcon,
   Question,
   QuestionAnswer,
   QuestionItem,
@@ -57,7 +58,7 @@ import type {
   SessionTab,
   Settings,
   ShortenedInputField,
-  Tab,
+  Tab as OpenTab,
   ThinkingItem,
   ToolCallFileChange,
   ToolCallItem,
@@ -77,11 +78,14 @@ import type {
 } from "./types.ts"
 import type { CompletionSource, DragReorderOptions, IconName } from "./components.ts"
 import { HostContext, useHost } from "./host-context.ts"
+import { Tab as TabComponent } from "./components.ts"
 import type {
   ActionError,
   ActionFailure,
   AgentCommandListing,
+  AvailableUpdate,
   ChangeKind,
+  ContributionInfo,
   ChangeListing,
   ChangeListingOf,
   CommittedChangeListing,
@@ -94,7 +98,9 @@ import type {
   OutsideListing,
   FolderListing,
   LineMatch,
+  ProjectIconChange,
   SessionLocationLabel,
+  SidebarPanel,
   TerminalSize,
   TextSearchFound,
   TextSearchResult,
@@ -130,6 +136,7 @@ export type {
   PendingMessage,
   PrAnnotationData,
   Project,
+  ProjectIcon,
   Question,
   QuestionAnswer,
   QuestionItem,
@@ -158,7 +165,6 @@ export type {
   SessionTab,
   Settings,
   ShortenedInputField,
-  Tab,
   ThinkingItem,
   ToolCallFileChange,
   ToolCallItem,
@@ -178,6 +184,10 @@ export type {
   MarkedItem,
   ToolCallReading,
 }
+// As a type, a tab of the selected project; as a component, the host's drawing of one in the tab bar.
+export type Tab = OpenTab
+export const Tab = TabComponent
+
 export type AnnotationOf<K extends string> = Omit<Annotation, "data"> & {
   readonly data: AnnotationDataOf<K>
 }
@@ -231,6 +241,10 @@ export interface SlotProps {
   "transcript.markCard": { readonly sessionId: string; readonly turn: TranscriptTurn }
   // A step of the first-run onboarding, after the agent's, under the contribution's `title` and `description`.
   "onboarding.step": Record<string, never>
+  // What the sidebar shows under its top row. Only the first contribution shows: a replacement declares `replaces`.
+  "sidebar.body": Record<string, never>
+  // What the tab bar shows after the window's buttons. Only the first contribution shows, as for `sidebar.body`.
+  "tabBar.body": Record<string, never>
 }
 
 export type SlotName = keyof SlotProps
@@ -562,7 +576,9 @@ export type {
   ActionError,
   ActionFailure,
   AgentCommandListing,
+  AvailableUpdate,
   ChangeKind,
+  ContributionInfo,
   ChangeListing,
   ChangeListingOf,
   CommittedChangeListing,
@@ -575,7 +591,9 @@ export type {
   OutsideListing,
   FolderListing,
   LineMatch,
+  ProjectIconChange,
   SessionLocationLabel,
+  SidebarPanel,
   TerminalSize,
   TextSearchFound,
   TextSearchResult,
@@ -591,6 +609,8 @@ export const Slot = <S extends SlotName>(props: {
   readonly slot: S
   readonly props: SlotProps[S]
   readonly tool?: string
+  // Draws only the contribution with this id, as `useContributions` gives it.
+  readonly only?: string
 }) => createElement(useHost().components.Slot, props)
 
 export const UiHostProvider = ({ host, children }: { host: UiHost; children?: ReactNode }) =>
@@ -704,6 +724,18 @@ export const useStartMiniAppEdit = () => useHost().useStartMiniAppEdit()
 export const useOpenMiniAppWindow = () => useHost().useOpenMiniAppWindow()
 export const useCloseMiniAppWindow = () => useHost().useCloseMiniAppWindow()
 export const useKeepWebPage = (pageKey: string) => useHost().useKeepWebPage(pageKey)
+export const useContributions = (slot: SlotName) => useHost().useContributions(slot)
+export const useSelectProject = () => useHost().useSelectProject()
+export const useOpenFolder = () => useHost().useOpenFolder()
+export const useCloseProject = () => useHost().useCloseProject()
+export const useSetProjectIcon = () => useHost().useSetProjectIcon()
+export const useWaitingCounts = () => useHost().useWaitingCounts()
+export const useSidebarPanel = () => useHost().useSidebarPanel()
+export const useShowArchivedSessions = () => useHost().useShowArchivedSessions()
+export const useArchivedSessionsShown = () => useHost().useArchivedSessionsShown()
+export const useAvailableUpdate = () => useHost().useAvailableUpdate()
+export const useCloseTab = () => useHost().useCloseTab()
+export const useSelectPageTab = () => useHost().useSelectPageTab()
 export { isIconName } from "./is-icon-name.ts"
 export { miniAppTile } from "./mini-app-tile.ts"
 export { approvalSubject, formatToolInput } from "./format-tool-input.ts"

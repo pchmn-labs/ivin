@@ -7,7 +7,7 @@ import { render } from "vitest-browser-react"
 import { makeFakeServer } from "../../../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
-import { TabBar } from "../../tab/ui/tab-bar.tsx"
+import { TestTabBar } from "../../tab/ui/test-tab-bar.tsx"
 import { Announcements } from "./announcements.tsx"
 
 const approval = (id: string, sessionId: string, command: string): TranscriptItem => ({
@@ -41,7 +41,7 @@ const setup = async (options: { waiting?: boolean } = {}) => {
   server.openTab("s1")
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
-      <TabBar projectPath="/p" />
+      <TestTabBar projectPath="/p" />
       <Announcements projectPath="/p" />
     </RegistryProvider>,
   )

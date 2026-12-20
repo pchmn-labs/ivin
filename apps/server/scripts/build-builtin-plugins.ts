@@ -19,19 +19,26 @@ const compile = async (folder: string, entry: string, half: Half) => {
 
 await rm(outFolder, { recursive: true, force: true })
 await mkdir(outFolder, { recursive: true })
-const index: Array<{ id: string; manifest: string; ui: string | null; server: string | null }> = []
+const index: Array<{
+  id: string
+  manifest: string
+  ui: string | null
+  server: string | null
+  style: string | null
+}> = []
 for (const name of (await readdir(pluginsFolder)).sort()) {
   const folder = join(pluginsFolder, name)
   const manifest = await readFile(join(folder, "package.json"), "utf8").catch(() => null)
   if (manifest === null) continue
   const reading = readManifest(manifest)
   if (reading.kind === "invalid") throw new Error(`The built-in plugin ${name}: ${reading.reason}`)
-  const { id, ui, server } = reading.manifest
+  const { id, ui, server, style } = reading.manifest
   index.push({
     id,
     manifest,
     ui: ui === null ? null : await compile(folder, ui, "ui"),
     server: server === null ? null : await compile(folder, server, "server"),
+    style: style === null ? null : await readFile(join(folder, style), "utf8"),
   })
 }
 await writeFile(join(outFolder, "index.json"), JSON.stringify(index))

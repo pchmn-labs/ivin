@@ -1,0 +1,13 @@
+.tabs {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--iv-space-1);
+  min-width: 0;
+  height: 100%;
+  -webkit-app-region: no-drag;
+}
+
+.list {
+  flex: 0 1 auto;
+}

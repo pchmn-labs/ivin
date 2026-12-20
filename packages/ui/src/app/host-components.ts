@@ -66,6 +66,23 @@ import {
 } from "./host-file-views.tsx"
 import { HostTextField } from "./host-text-field.tsx"
 import { HostSlot } from "./slot-renderer.tsx"
+import {
+  HostArchivedSessions,
+  HostHistoryButtons,
+  HostProjectActionsMenu,
+  HostProjectIconPicker,
+  HostProjectSelect,
+  HostTabs,
+  HostUpdateButton,
+} from "./host-frame-components.tsx"
+import { TabList } from "../core/components/tab/tab.tsx"
+import { HostTab } from "../modules/tab/ui/tab-item.tsx"
+import { ProjectRail } from "../modules/project/ui/project-rail.tsx"
+import { ProjectStrip } from "../modules/project/ui/project-strip.tsx"
+import { SettingsButton } from "../modules/setting/ui/settings-button.tsx"
+import { Split } from "../core/components/split/split.tsx"
+import { ResizeHandle } from "../core/components/resize-handle/resize-handle.tsx"
+import { Collapsible } from "../core/components/collapsible/collapsible.tsx"
 import { MessageImages } from "../modules/transcript/ui/message-images.tsx"
 import { MessageText } from "../modules/transcript/ui/message-text.tsx"
 import { TerminalScreen } from "../modules/terminal/ui/terminal-screen.tsx"
@@ -145,4 +162,19 @@ export const hostComponents = {
   Select,
   SettingRow,
   SettingList,
+  Tabs: HostTabs,
+  TabList,
+  Tab: HostTab,
+  ProjectSelect: HostProjectSelect,
+  ProjectStrip,
+  ProjectRail,
+  ProjectIconPicker: HostProjectIconPicker,
+  ProjectActionsMenu: HostProjectActionsMenu,
+  ArchivedSessions: HostArchivedSessions,
+  UpdateButton: HostUpdateButton,
+  SettingsButton,
+  HistoryButtons: HostHistoryButtons,
+  Split,
+  ResizeHandle,
+  Collapsible,
 } satisfies HostComponents

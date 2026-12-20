@@ -15,6 +15,12 @@
   padding: var(--iv-space-1) var(--iv-space-2);
 }
 
+/* Icon tabs head a sidebar column: their row is as tall as the tab bar, so the two rows line up side by side. */
+.iv-tabs__row[data-variant="icon"] {
+  height: var(--iv-tab-row-height);
+  padding: 0 var(--iv-space-2);
+}
+
 .iv-tabs__list {
   display: flex;
   flex: none;
@@ -87,7 +93,9 @@
   pointer-events: none;
 }
 
-.iv-tabs__corner:empty {
+/* A contribution sits in an iv-plugin element, which stays empty when it draws nothing. */
+.iv-tabs__corner:empty,
+.iv-tabs__corner:has(> iv-plugin):not(:has(> :not(iv-plugin), > iv-plugin:not(:empty))) {
   display: none;
 }
 
@@ -113,7 +121,8 @@
   white-space: nowrap;
 }
 
-.iv-tabs__badge:empty {
+.iv-tabs__badge:empty,
+.iv-tabs__badge:has(> iv-plugin):not(:has(> :not(iv-plugin), > iv-plugin:not(:empty))) {
   display: none;
 }
 

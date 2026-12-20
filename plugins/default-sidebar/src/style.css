@@ -1,0 +1,72 @@
+/* The project rail, when shown, beside the project's column. */
+.body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: var(--iv-rail-width) minmax(0, 1fr);
+  min-height: 0;
+}
+
+.body[data-layout="strip"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--iv-space-2) var(--iv-space-2) var(--iv-space-3);
+  overflow-y: auto;
+  /* Opaque, or on macOS Chromium draws a block of the scrolling panel in another shade. */
+  background: var(--iv-bg-card);
+}
+
+.bottom {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  max-height: var(--iv-sidebar-bottom-height, 45%);
+  min-height: 0;
+  border-top: 1px solid var(--iv-border);
+}
+
+[data-window-layout="panels"] :scope .bottom {
+  border-top-color: transparent;
+}
+
+/* Nothing else on the sidebar's ground runs to its edges in Floating cards. */
+[data-window-layout="panels"] :scope .bottom::before {
+  position: absolute;
+  top: -1px;
+  inset-inline: var(--iv-space-2);
+  height: 1px;
+  background: var(--iv-border);
+  content: "";
+}
+
+/* A contribution sits in an iv-plugin element, which stays empty when it draws nothing. */
+.bottom:not(:has(.bottom-scroll > iv-plugin:not(:empty))) {
+  display: none;
+}
+
+.bottom-scroll {
+  min-height: 0;
+  padding: 0 var(--iv-space-2) var(--iv-space-2);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  /* Opaque, or on macOS Chromium draws a block of the scrolling list in another shade. */
+  background: var(--iv-bg-card);
+}
+
+.bottom-scroll:has(> :only-child > .iv-disclosure--panel:not([open])) {
+  padding-bottom: 0;
+}
