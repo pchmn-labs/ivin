@@ -467,7 +467,10 @@ export const decodeParsedLine = (line: unknown): HarnessOutput[] => {
   try {
     const { type, subtype, parent_tool_use_id } = Schema.decodeUnknownSync(Envelope)(line)
     // Only the steps of a subagent are kept; its streamed text and other lines are not.
-    if (parent_tool_use_id && type !== "assistant" && type !== "user") return []
+    // A subagent's pull request is still the session's.
+    const keptFromSubagent =
+      type === "assistant" || type === "user" || subtype === "code_change_published"
+    if (parent_tool_use_id && !keptFromSubagent) return []
     switch (type) {
       case "stream_event":
         return fromStreamEvent(line)

@@ -83,17 +83,14 @@ export const followAgentWorktree = (
         ...(workingFolder === session.projectPath && activity.type === "shell" ? listed : created),
       ].filter((path) => path !== session.projectPath && listed.has(path) && !taken.has(path))
 
-    // A checkout in place changes the branch of every session working in that folder.
+    // Only this session: another one sharing the folder would get the branch's pull request linked.
     const followBranch = Effect.gen(function* () {
       const current = yield* store.findById(session.id)
       if (!current) return
       const branch = yield* git.currentBranch(current.workingFolder)
       if (branch === null || branch === current.branch) return
-      for (const other of yield* store.listByProject(session.projectPath)) {
-        if (other.workingFolder !== current.workingFolder) continue
-        yield* store.setWorkingFolder(other.id, other.workingFolder, branch, other.inWorktree)
-        yield* feed.publish(other.id)
-      }
+      yield* store.setWorkingFolder(session.id, current.workingFolder, branch, current.inWorktree)
+      yield* feed.publish(session.id)
     })
 
     const followFolder = (activity: ToolActivity) =>
