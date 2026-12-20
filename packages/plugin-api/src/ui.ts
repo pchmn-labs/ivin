@@ -75,7 +75,9 @@ import type {
   TranscriptTurn,
   MarkedItem,
 } from "./types.ts"
-import type { CompletionSource, DragReorderOptions, IconName } from "./components.ts"
+import type { CompletionSource } from "./components/composer.ts"
+import type { DragReorderOptions } from "./components/layout.ts"
+import type { IconName } from "./components/marks.ts"
 import { HostContext, useHost } from "./host-context.ts"
 import type {
   ActionError,
@@ -581,7 +583,16 @@ export type {
   TextSearchResult,
   UiHost,
 }
-export * from "./components.ts"
+export * from "./components/composer.ts"
+export * from "./components/controls.ts"
+export * from "./components/files.ts"
+export * from "./components/host-components.ts"
+export * from "./components/layout.ts"
+export * from "./components/lists.ts"
+export * from "./components/marks.ts"
+export * from "./components/session.ts"
+export * from "./components/sheets.ts"
+export * from "./components/surfaces.ts"
 export { fileChangeHunksOf, fileChangeOf, type FileChangeCall } from "./file-changes.ts"
 export { entryNameProblem, freeCopyName, pasteName, type EntryNameProblem } from "./file-name.ts"
 export { roleOf, type AnnotationRole } from "./annotation-role.ts"

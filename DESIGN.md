@@ -83,7 +83,7 @@ Corners come in three sizes (`--iv-radius-sm`, `-md`, `-lg`) plus `--iv-radius-c
 
 ## Components
 
-Components live in `packages/kit/src/<component>/` for the primitives a mini-app also gets (`@ivin/kit`), and in `packages/ui/src/core/components/<component>/` for the rest, one folder each, built on Base UI where behaviour matters (menu, dialog, tooltip, tabs). Plugins get them through the `HostComponents` in `packages/plugin-api/src/components.ts`, which take data rather than compound children. The icons go through `Icon` by name, in Phosphor regular weight; the glyphs inside a status disc are Phosphor's bold ones, which stay legible at a few pixels. A screen or plugin asks for a name and never imports an icon.
+Components live in `packages/kit/src/<component>/` for the primitives a mini-app also gets (`@ivin/kit`), and in `packages/ui/src/core/components/<component>/` for the rest, one folder each, built on Base UI where behaviour matters (menu, dialog, tooltip, tabs). Plugins get them through the `HostComponents` in `packages/plugin-api/src/components/host-components.ts`, which take data rather than compound children. The icons go through `Icon` by name, in Phosphor regular weight; the glyphs inside a status disc are Phosphor's bold ones, which stay legible at a few pixels. A screen or plugin asks for a name and never imports an icon.
 
 ### Choosing a component
 
