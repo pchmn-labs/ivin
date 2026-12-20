@@ -2,6 +2,7 @@ import { Effect, Fiber, Layer, Stream } from "effect"
 import { expect, test } from "vitest"
 import { Pty } from "./pty.ts"
 import { TerminalLaunchOf } from "./terminal-launch.ts"
+import { layerPluginBridge } from "../../plugin/usecases/plugin-bridge.ts"
 import { layerTerminals, Terminals } from "./terminals.ts"
 
 const CHUNK = "x".repeat(64 * 1024)
@@ -22,6 +23,7 @@ const floodingPty = Layer.succeed(Pty)({
 })
 
 const layer = layerTerminals.pipe(
+  Layer.provide(layerPluginBridge),
   Layer.provide(floodingPty),
   Layer.provide(Layer.succeed(TerminalLaunchOf)(() => ({ command: "/bin/sh", args: [], env: {} }))),
 )

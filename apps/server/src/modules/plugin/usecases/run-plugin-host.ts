@@ -317,7 +317,7 @@ const runOnce = (registry: Registry, inbox: Queue.Queue<Work>, timings: PluginHo
         const own = stateOf(group)
         while (groups.get(group) === own) {
           yield* Effect.sleep(timings.heartbeatEvery)
-          if (groups.get(group) !== own || !runs(group)) continue
+          if (groups.get(group) !== own || !runs(group) || membersOf(group).length === 0) continue
           const pinged = stateOf(group).down
           const answered = yield* host
             .ping(group)

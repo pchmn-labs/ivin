@@ -18,14 +18,30 @@ export const layerSharedFolderWatch = Layer.effect(SharedFolderWatch)(
   Effect.gen(function* () {
     const watcher = yield* FolderWatcher
     const skips = new Map<string, (path: string) => boolean>()
+    // Readers waiting to join a folder's watcher: their skip must outlive a watcher closing meanwhile.
+    const joining = new Map<string, number>()
     const feeds = makeSharedStreams((folder) =>
-      watcher.open(folder, (path) => skips.get(folder)?.(path) ?? false),
+      Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          if ((joining.get(folder) ?? 0) === 0) skips.delete(folder)
+        }),
+      ).pipe(Effect.andThen(watcher.open(folder, (path) => skips.get(folder)?.(path) ?? false))),
     )
     return {
-      subscribe: (folder, skip) => {
-        if (skip !== undefined) skips.set(folder, skip)
-        return feeds.subscribe(folder)
-      },
+      subscribe: (folder, skip) =>
+        Effect.suspend(() => {
+          if (skip !== undefined) skips.set(folder, skip)
+          joining.set(folder, (joining.get(folder) ?? 0) + 1)
+          return feeds.subscribe(folder).pipe(
+            Effect.ensuring(
+              Effect.sync(() => {
+                const left = (joining.get(folder) ?? 1) - 1
+                if (left === 0) joining.delete(folder)
+                else joining.set(folder, left)
+              }),
+            ),
+          )
+        }),
     }
   }),
 )

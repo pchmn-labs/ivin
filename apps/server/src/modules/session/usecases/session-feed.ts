@@ -12,8 +12,8 @@ const projectOf = (change: SessionChange) =>
 export class SessionFeed extends Context.Service<
   SessionFeed,
   {
-    // Publishes the stored state of the session, an archived session as removed.
-    readonly publish: (sessionId: string) => Effect.Effect<void>
+    // Publishes the stored state of the session, an archived session as removed, and returns it.
+    readonly publish: (sessionId: string) => Effect.Effect<Session | null>
     readonly publishRestored: (sessionId: string) => Effect.Effect<void>
     readonly publishRemoved: (projectPath: string, sessionId: string) => Effect.Effect<void>
     readonly watch: (
@@ -40,7 +40,7 @@ export const layerSessionFeed = Layer.effect(SessionFeed)(
       tellPlugins: (session: Session) => Effect.Effect<void>,
     ) =>
       store.findById(sessionId).pipe(
-        Effect.flatMap((session) => {
+        Effect.tap((session) => {
           if (!session) return Effect.void
           if (session.archivedAt !== null) return publishRemoved(session.projectPath, session.id)
           return feed

@@ -1,5 +1,10 @@
 import type { Session, TranscriptEvent } from "@ivin/plugin-api/server"
-import { createdPrUrls, createsPullRequest, pushesBranch } from "../rules/created-prs.ts"
+import {
+  createdPrUrls,
+  createsPullRequest,
+  mayCreateOrPush,
+  pushesBranch,
+} from "../rules/created-prs.ts"
 import { report, type GithubState } from "./state.ts"
 import { adoptPr } from "./adopt-pr.ts"
 import { speedUpAfterPush } from "./speed-up-after-push.ts"
@@ -62,6 +67,7 @@ const handle = async (github: GithubState, session: Session, event: TranscriptEv
   const toolCallId = event.toolCallId
   if (typeof toolCallId !== "string") return
   if (event.type === "tool_call") {
+    if (typeof event.name !== "string" || !mayCreateOrPush(event.name)) return
     const whole = await wholeEvent(github, event)
     if (whole === null) return
     if (typeof whole.name === "string" && createsPullRequest(whole.name, whole.input)) {

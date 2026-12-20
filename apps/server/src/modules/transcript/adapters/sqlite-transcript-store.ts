@@ -352,13 +352,14 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
             cacheWriteTokens: number
             costUsd: number
           }
-          const latest = (type: string) =>
+          // The type stays a literal in the SQL so the query uses its partial index.
+          const latest = (type: "usage" | "context") =>
             db
               .prepare(
                 `SELECT payload FROM transcript_events
-                 WHERE session_id = ? AND type = ? ORDER BY sequence DESC LIMIT 1`,
+                 WHERE session_id = ? AND type = '${type}' ORDER BY sequence DESC LIMIT 1`,
               )
-              .get(sessionId, type) as { payload: string } | undefined
+              .get(sessionId) as { payload: string } | undefined
           const usageRow = latest("usage")
           // A turn that reports no size (an aborted one) keeps the last size reported.
           const sized = db

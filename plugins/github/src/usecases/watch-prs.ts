@@ -19,10 +19,13 @@ import { readReferenceIn } from "./read-reference.ts"
 import { report, type GithubState, type Watch } from "./state.ts"
 
 export const REFRESH_AFTER = 5_000
+export const PR_POLL = "github:prs"
 
-const unwatch = ({ watched }: GithubState, url: string) => {
-  watched.get(url)?.stop()
+const unwatch = ({ watched, prTicker }: GithubState, url: string) => {
   watched.delete(url)
+  if (watched.size > 0 || prTicker.stop === null) return
+  prTicker.stop()
+  prTicker.stop = null
 }
 
 const markError = async (
@@ -167,13 +170,21 @@ export const watchPr = (github: GithubState, url: string, pushedAt?: number) => 
   }
   if (github.finished.has(url)) return
   github.watched.set(url, {
-    stop: github.ctx.poll(`github:pr:${url}`, () => onPollTick(github, url), {
-      every: POLL_TICK,
-    }),
     dueAt: 0,
     lastTickAt: 0,
     fetchedAt: 0,
     pushedAt,
     fetching: false,
   })
+  github.prTicker.stop ??= github.ctx.poll(
+    PR_POLL,
+    async () => {
+      await Promise.all(
+        [...github.watched.keys()].map((watched) =>
+          onPollTick(github, watched).catch((error) => report("pull request poll", error)),
+        ),
+      )
+    },
+    { every: POLL_TICK },
+  )
 }

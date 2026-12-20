@@ -6,12 +6,14 @@ import { layerSharedFolderWatch, SharedFolderWatch } from "./shared-folder-watch
 // A watcher that counts the folders it opened and closed, and emits what the test publishes.
 const makeFake = () => {
   const log = { opened: [] as string[], closed: [] as string[] }
+  const skips: ((path: string) => boolean)[] = []
   const source = Effect.runSync(PubSub.unbounded<string>())
   const layer = Layer.succeed(FolderWatcher)({
-    open: (folder) =>
+    open: (folder, skip) =>
       Effect.acquireRelease(
         Effect.sync(() => {
           log.opened.push(folder)
+          skips.push(skip)
         }),
         () => Effect.sync(() => void log.closed.push(folder)),
       ).pipe(
@@ -19,7 +21,7 @@ const makeFake = () => {
         Effect.map((subscription) => Stream.fromSubscription(subscription)),
       ),
   })
-  return { log, source, layer: layerSharedFolderWatch.pipe(Layer.provide(layer)) }
+  return { log, skips, source, layer: layerSharedFolderWatch.pipe(Layer.provide(layer)) }
 }
 
 const run = <A, E>(
@@ -83,4 +85,20 @@ test("every reader gets the paths the watcher reports", async () => {
     ["src/a.ts", "b.ts"],
     ["src/a.ts", "b.ts"],
   ])
+})
+
+test("a watcher that closes takes its folder's skip with it", async () => {
+  const fake = makeFake()
+  await run(
+    fake,
+    Effect.gen(function* () {
+      const watches = yield* SharedFolderWatch
+      const first = yield* Scope.make()
+      yield* watches.subscribe("/repo", () => true).pipe(Scope.provide(first))
+      yield* Scope.close(first, Exit.void)
+      yield* watches.subscribe("/repo")
+
+      expect(fake.skips.map((skip) => skip("a.ts"))).toEqual([false, false])
+    }),
+  )
 })

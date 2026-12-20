@@ -88,16 +88,14 @@ export const openTranscriptWriter = (session: Session) =>
         if (next.item) yield* feed.publish({ type: "upsert", item: shortenItem(next.item) })
         else if (event.type === "context")
           yield* feed.publish({ type: "context", sessionId: session.id })
-        yield* sessionFeed.publish(session.id)
+        const current = yield* sessionFeed.publish(session.id)
         yield* bridge.publish(
           "transcript",
-          sessions.findById(session.id).pipe(
-            Effect.map((current): PluginEvent => ({
-              kind: "transcript",
-              session: current ?? session,
-              event: shortenEvent(stored),
-            })),
-          ),
+          Effect.sync((): PluginEvent => ({
+            kind: "transcript",
+            session: current ?? session,
+            event: shortenEvent(stored),
+          })),
         )
       })
 

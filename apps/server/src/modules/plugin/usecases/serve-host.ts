@@ -93,11 +93,12 @@ export const serveHost = (
       payload: Json,
     ) => host.dispatch({ id, kind, payload })
 
+    const isBridgeKind = (kind: string): kind is WatchedKind =>
+      (BRIDGE_KINDS as ReadonlyArray<string>).includes(kind)
     const subscribe = (id: string, kind: WatchedKind | "settingChanged" | "beforeSpawn") => {
       const set = subscribers.get(kind) ?? new Set<string>()
       subscribers.set(kind, set.add(id))
-      if ((BRIDGE_KINDS as ReadonlyArray<string>).includes(kind))
-        bridge.watch(kind as WatchedKind, true)
+      if (isBridgeKind(kind)) bridge.watch(kind, true)
     }
     const subscribersOf = (kind: WatchedKind | "settingChanged" | "beforeSpawn") =>
       plugins.order().filter((id) => subscribers.get(kind)?.has(id))
@@ -480,7 +481,8 @@ export const serveHost = (
       // What a plugin registered goes with its deactivation: its handlers die in the host.
       forget: (id: string) =>
         Effect.suspend(() => {
-          for (const set of subscribers.values()) set.delete(id)
+          for (const [kind, set] of subscribers)
+            if (set.delete(id) && set.size === 0 && isBridgeKind(kind)) bridge.watch(kind, false)
           for (const [command, { owner }] of commands) if (owner === id) commands.delete(command)
           return scheduler.stopPlugin(id)
         }),
