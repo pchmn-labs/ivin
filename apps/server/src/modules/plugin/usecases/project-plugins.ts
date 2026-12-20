@@ -198,3 +198,21 @@ export const sourcedPluginFolders = Effect.gen(function* () {
 export const pluginFolders = sourcedPluginFolders.pipe(
   Effect.map((sourced) => sourced.map(({ folder }) => folder)),
 )
+
+// The keys of the trusted projects' plugins with this id, which an external plugin with the same id refuses.
+export const projectPluginKeysWithId = (id: string) =>
+  Effect.gen(function* () {
+    const plugins = yield* UserPlugins
+    const projects = yield* PluginProjects
+    if (plugins === null || projects === null) return []
+    const keys: string[] = []
+    for (const project of yield* projects.trusted) {
+      for (const folder of yield* plugins.foldersIn(projectPluginsRoot(project))) {
+        const reading = readManifest(folder.manifest)
+        if (reading.kind === "valid" && reading.manifest.id === id) {
+          keys.push(projectPluginKey(project, folder.name))
+        }
+      }
+    }
+    return keys
+  })

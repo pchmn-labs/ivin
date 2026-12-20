@@ -33,9 +33,12 @@ export const resolveTrust = ({
   readonly fullTrust: boolean
 }) =>
   Effect.gen(function* () {
-    const { id, name, server, permissions } = manifest
     const tree = yield* plugins.readTree(folder.path)
     if (tree === null) return null
+    // What the user is shown must come from the files whose hash they trust.
+    const reading = readManifest(manifestOf(tree.files))
+    if (reading.kind === "invalid" || reading.manifest.id !== manifest.id) return null
+    const { id, name, server, permissions } = reading.manifest
     let trusted = given
     const previous =
       trusted === null || trusted.hash === tree.hash

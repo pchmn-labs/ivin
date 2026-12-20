@@ -72,23 +72,23 @@ test("an installed plugin does not run until the user trusts it, then runs from 
   expect(existsSync(join(home, "plugins", "hello"))).toBe(false)
 })
 
-test("--path installs a subfolder and --ref a tag; update moves to the branch's latest commit", async () => {
+test("--path installs a subfolder, even one named like a pattern, and --ref a tag; update moves to the branch's latest commit", async () => {
   const home = tempDir("home")
-  const repo = repository({ "README.md": "top", ...prefixed("plugins/hello", hello("v1")) })
+  const repo = repository({ "README.md": "top", ...prefixed("plugins/[hello]", hello("v1")) })
   git(repo, "tag", "v1")
   const tagged = git(repo, "rev-parse", "HEAD")
-  const latest = commitFiles(repo, prefixed("plugins/hello", hello("v2")))
+  const latest = commitFiles(repo, prefixed("plugins/[hello]", hello("v2")))
 
   const result = await withServer(home, (client) =>
     Effect.gen(function* () {
       const fromTag = yield* client["plugin.install"]({
         url: repo,
-        path: "plugins/hello",
+        path: "plugins/[hello]",
         ref: "v1",
       })
       const files = readdirSync(join(home, "external-plugins", "hello")).toSorted()
       yield* client["plugin.uninstall"]({ id: "hello" })
-      yield* client["plugin.install"]({ url: repo, path: "/plugins/hello/", ref: "main" })
+      yield* client["plugin.install"]({ url: repo, path: "/plugins/[hello]/", ref: "main" })
       const first = yield* snapshot(client)
       yield* client["plugin.trustExternal"]({ id: "hello", hash: first!.hash })
       const unchanged = yield* client["plugin.update"]({ id: "hello" })
@@ -100,7 +100,7 @@ test("--path installs a subfolder and --ref a tag; update moves to the branch's 
   expect(result.files).toEqual(["package.json", "src"])
   expect(result.first?.source).toEqual({
     url: repo,
-    path: "plugins/hello",
+    path: "plugins/[hello]",
     ref: "main",
     commit: latest,
   })

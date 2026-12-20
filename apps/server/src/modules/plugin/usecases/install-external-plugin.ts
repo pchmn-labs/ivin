@@ -6,6 +6,8 @@ import { BuiltinPlugins } from "./builtin-plugins.ts"
 import { ExternalPluginTrustStore } from "./external-plugin-trust-store.ts"
 import { ExternalPlugins, type FetchedPlugin, type FetchRequest } from "./external-plugins.ts"
 import { ProjectPluginUpdates } from "./project-plugin-updates.ts"
+import { projectPluginKeysWithId } from "./project-plugins.ts"
+import { reloadFolders } from "./reload-folders.ts"
 import { UserPlugins } from "./user-plugins.ts"
 
 // Installs and updates each read the folders then replace one, so two at once could take one id twice.
@@ -99,5 +101,6 @@ export const installExternalPlugin = (request: {
     // A trust left from an earlier install of this id is not the user's answer about this one.
     yield* store.forget(manifest.id)
     yield* (yield* ProjectPluginUpdates).publish
+    yield* reloadFolders(yield* projectPluginKeysWithId(manifest.id), false)
     return { id: manifest.id, name: manifest.name, commit: fetched.commit }
   }).pipe(externalPluginChanges.withPermits(1))

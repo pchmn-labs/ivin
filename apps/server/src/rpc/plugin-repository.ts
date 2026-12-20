@@ -7,6 +7,7 @@ const gitEnv = {
   GIT_AUTHOR_EMAIL: "ivin@example.com",
   GIT_COMMITTER_NAME: "ivin",
   GIT_COMMITTER_EMAIL: "ivin@example.com",
+  GIT_CONFIG_GLOBAL: "/dev/null",
 }
 export const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", args, { cwd, env: gitEnv, encoding: "utf8" }).trim()

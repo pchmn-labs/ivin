@@ -53,7 +53,8 @@ const git = (args: readonly string[], env: NodeJS.ProcessEnv) =>
 
 // SSH must fail rather than ask for a passphrase or a host key; the user's own ssh command is kept.
 const promptlessEnv = async (): Promise<NodeJS.ProcessEnv> => {
-  const env: NodeJS.ProcessEnv = { ...process.env, GIT_TERMINAL_PROMPT: "0" }
+  // An empty GIT_ASKPASS also turns off core.askPass and SSH_ASKPASS; credential helpers still answer.
+  const env: NodeJS.ProcessEnv = { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "" }
   if (env["GIT_SSH_COMMAND"] !== undefined || env["GIT_SSH"] !== undefined) return env
   const configured = await git(["config", "--get", "core.sshCommand"], env).catch(() => "")
   return { ...env, GIT_SSH_COMMAND: `${configured || "ssh"} -o BatchMode=yes` }
@@ -104,7 +105,8 @@ export const layerGitExternalPlugins = (ivinHome: string) => {
                 "origin",
                 ref ?? "HEAD",
               ])
-              if (path !== null) await inClone(["sparse-checkout", "set", "--", path])
+              if (path !== null)
+                await inClone(["sparse-checkout", "set", "--skip-checks", "--", path])
               await inClone([
                 "-c",
                 "advice.detachedHead=false",
@@ -142,26 +144,29 @@ export const layerGitExternalPlugins = (ivinHome: string) => {
         })
       }),
     place: (folderName, fetched, source) =>
-      Effect.promise(async () => {
-        const staging = stagingOf.get(fetched)!
-        const target = join(root, folderName)
-        const previous = join(staging, "previous")
-        await rename(target, previous).catch((error: NodeJS.ErrnoException) => {
-          if (error.code !== "ENOENT") throw error
-        })
-        try {
-          await rename(fetched.folder, target)
-          const partial = join(staging, "source.json")
-          await writeFile(partial, `${JSON.stringify(source, null, 2)}\n`)
-          await rename(partial, sourceFile(root, folderName))
-        } catch (error) {
-          await rm(target, { recursive: true, force: true })
-          await rename(previous, target).catch(() => {})
-          throw error
-        } finally {
-          await rm(staging, { recursive: true, force: true })
-        }
-      }),
+      // Interrupted midway, the renames would go on after the permit that orders them is released.
+      Effect.uninterruptible(
+        Effect.promise(async () => {
+          const staging = stagingOf.get(fetched)!
+          const target = join(root, folderName)
+          const previous = join(staging, "previous")
+          await rename(target, previous).catch((error: NodeJS.ErrnoException) => {
+            if (error.code !== "ENOENT") throw error
+          })
+          try {
+            await rename(fetched.folder, target)
+            const partial = join(staging, "source.json")
+            await writeFile(partial, `${JSON.stringify(source, null, 2)}\n`)
+            await rename(partial, sourceFile(root, folderName))
+          } catch (error) {
+            await rm(target, { recursive: true, force: true })
+            await rename(previous, target).catch(() => {})
+            throw error
+          } finally {
+            await rm(staging, { recursive: true, force: true })
+          }
+        }),
+      ),
     discard: (fetched) =>
       Effect.promise(async () => {
         const staging = stagingOf.get(fetched)

@@ -26,7 +26,9 @@ const reloaded = (plugins: UserPluginsService, key: string, shown: Map<string, s
       return removed(reading.manifest.id)
     }
     const plugin = yield* loadUiHalf(plugins, folder)
-    if (plugin?._tag !== "compiled") return null
+    // The new version has no UI half: the window drops the one it showed.
+    if (plugin === null) return removed(shown.get(key))
+    if (plugin._tag !== "compiled") return null
     shown.set(key, plugin.id)
     return plugin
   })
