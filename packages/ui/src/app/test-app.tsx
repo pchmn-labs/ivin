@@ -11,6 +11,7 @@ import { serverClientLayerAtom } from "../core/server-client.ts"
 import { AppState } from "../core/test-app-state.tsx"
 import { makeTestSession } from "../core/test-session.ts"
 import { builtinPlugins } from "../core/test-builtin-plugins.ts"
+import type { UiPluginEntry } from "../modules/plugin/atoms/activate-plugin.ts"
 import { App } from "./app.tsx"
 
 export const mod = navigator.platform.includes("Mac") ? "Meta" : "Control"
@@ -68,16 +69,24 @@ export const seedSubViews = (
 
 export const mountApp = (
   server: FakeServer,
-  { height, container }: { height?: number; container?: HTMLElement } = {},
+  {
+    height,
+    container,
+    plugins = builtinPlugins,
+  }: {
+    height?: number
+    container?: HTMLElement
+    plugins?: ReadonlyArray<UiPluginEntry>
+  } = {},
 ) =>
   render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
       <AppState />
       {height === undefined ? (
-        <App plugins={builtinPlugins} />
+        <App plugins={plugins} />
       ) : (
         <div ref={(element) => element?.style.setProperty("height", `${height}px`)}>
-          <App plugins={builtinPlugins} />
+          <App plugins={plugins} />
         </div>
       )}
     </RegistryProvider>,

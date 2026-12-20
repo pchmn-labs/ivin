@@ -1,5 +1,6 @@
-import { FILE_SIZE_LIMIT, IMAGE_SIZE_LIMIT } from "@ivin/contracts/file"
+import { FILE_LIST_LIMIT, FILE_SIZE_LIMIT, IMAGE_SIZE_LIMIT } from "@ivin/contracts/file"
 import { Effect, Stream } from "effect"
+import { execFileSync } from "node:child_process"
 import {
   chmodSync,
   readdirSync,
@@ -499,6 +500,55 @@ test("listing files fails for a deleted working folder and an unknown session", 
       ),
     ),
   ).toBe("SessionNotFound")
+})
+
+// Index entries only: the files are never written, and skip-worktree keeps them from counting as deleted.
+const indexOnly = (entries: string) => {
+  execFileSync("git", ["update-index", "--add", "--index-info"], { cwd: project, input: entries })
+  execFileSync("git", ["update-index", "--skip-worktree", "--stdin"], {
+    cwd: project,
+    input: entries.replace(/^\S+ \S+ 0\t/gm, ""),
+  })
+}
+
+const emptyBlob = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+
+test("a repository with more tracked files than the list limit lists the limit, marked truncated", async () => {
+  initRepo()
+  indexOnly(
+    Array.from(
+      { length: FILE_LIST_LIMIT + 1 },
+      (_, i) => `100644 ${emptyBlob} 0\td${i % 100}/file-${i}.ts\n`,
+    ).join(""),
+  )
+
+  const list = await filesIn(project)
+
+  expect(list).toMatchObject({ truncated: true })
+  expect(typeof list !== "string" && "paths" in list && list.paths).toHaveLength(FILE_LIST_LIMIT)
+})
+
+test("a merge conflict among deleted paths does not hide that the list is truncated", async () => {
+  initRepo()
+  const deleted = Array.from(
+    { length: FILE_LIST_LIMIT - 2 },
+    (_, i) => `100644 ${emptyBlob} 0\ta/gone-${i}.ts\n`,
+  ).join("")
+  const conflict = [1, 2, 3].map((stage) => `100644 ${emptyBlob} ${stage}\ta/zz-conflict.ts\n`)
+  const present = Array.from(
+    { length: FILE_LIST_LIMIT + 1 },
+    (_, i) => `100644 ${emptyBlob} 0\tb/file-${i}.ts\n`,
+  ).join("")
+  execFileSync("git", ["update-index", "--add", "--index-info"], {
+    cwd: project,
+    input: deleted + conflict.join("") + present,
+  })
+  execFileSync("git", ["update-index", "--skip-worktree", "--stdin"], {
+    cwd: project,
+    input: present.replace(/^\S+ \S+ 0\t/gm, ""),
+  })
+
+  expect(await filesIn(project)).toMatchObject({ truncated: true })
 })
 
 // Opens the watch of a new session of `projectPath`, and runs `use` once the OS watcher reports

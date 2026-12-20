@@ -2,10 +2,13 @@ import { ProjectIconFolder } from "../modules/project/usecases/project-icon-file
 import type { SkillInstall } from "@ivin/contracts/server"
 import { layerHarnesses, layerScripted } from "@ivin/harness"
 import { Effect, Layer } from "effect"
-import { execFile, execFileSync } from "node:child_process"
+import { execFile } from "node:child_process"
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { inject } from "vitest"
+// Declares the `cliPath` that `inject` reads: the augmentation sits in the global setup.
+import type {} from "../../../../tools/test-setup/cli-global-setup.ts"
 import { layerKeybindingsFileOf } from "../modules/keybinding/usecases/keybindings-file.ts"
 import { layerChildPluginHost } from "../modules/plugin/adapters/child-plugin-host.ts"
 import { layerFsUserPlugins } from "../modules/plugin/adapters/fs-user-plugins.ts"
@@ -21,30 +24,18 @@ import { layerServices } from "./handlers.ts"
 import { serveOverSocket } from "./serve.ts"
 import { testServerInfo } from "./test-server-info.ts"
 
-const cliFolder = join(import.meta.dirname, "../../../cli")
-
-let cliPath: string | null = null
-
-// Built once per test file, as the app ships it; a test calls it before running `ivin`.
-// Each file builds into its own folder: the build empties its output folder first.
-export const buildCli = () => {
-  const outDir = mkdtempSync(join(tmpdir(), "ivin-cli-"))
-  execFileSync("pnpm", ["run", "build", "--out-dir", outDir], { cwd: cliFolder, stdio: "ignore" })
-  cliPath = join(outDir, "ivin.js")
-}
-
 export interface CliRun {
   readonly code: number
   readonly stdout: string
   readonly stderr: string
 }
 
+// The CLI is built once for the run, by the `cli-global-setup` project setup.
 export const runCli = (args: readonly string[], env: Record<string, string> = {}) =>
   new Promise<CliRun>((resolve) => {
-    if (cliPath === null) throw new Error("Call buildCli before runCli.")
     execFile(
       process.execPath,
-      [cliPath, ...args],
+      [inject("cliPath"), ...args],
       { env: { ...process.env, ...env } },
       (error, stdout, stderr) =>
         resolve({ code: error ? Number(error.code ?? 1) : 0, stdout, stderr }),

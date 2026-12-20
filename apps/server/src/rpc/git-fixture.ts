@@ -29,41 +29,82 @@ interface ClonedProject {
   project: string
 }
 
-// Call at a test file's top level. `prepare` must add no linked worktree: its paths are not rewritten.
-export const useClonedProject = (prepare: (template: ClonedProject) => void = () => {}) => {
-  const paths = (root: string): ClonedProject => ({
-    root,
-    origin: join(root, "origin.git"),
-    upstream: join(root, "upstream"),
-    project: join(root, "project"),
-  })
-  const current = paths("")
-  let template = ""
+const pathsIn = (root: string): ClonedProject => ({
+  root,
+  origin: join(root, "origin.git"),
+  upstream: join(root, "upstream"),
+  project: join(root, "project"),
+})
 
+// Copies are removed after the file's tests, not after each one: a concurrent test must not
+// delete a folder another test is still using.
+const useTemplate = (build: (template: string) => void) => {
+  let template = ""
+  const copies: string[] = []
   beforeAll(() => {
     template = realpathSync(mkdtempSync(join(tmpdir(), "ivin-git-template-")))
-    const { origin, upstream, project } = paths(template)
-    git(template, "init", "--quiet", "--bare", "-b", "main", origin)
-    git(template, "init", "--quiet", "-b", "main", upstream)
-    commit(upstream, "first.txt")
-    git(upstream, "remote", "add", "origin", origin)
-    git(upstream, "push", "--quiet", "origin", "main")
-    git(template, "clone", "--quiet", origin, project)
-    prepare(paths(template))
+    build(template)
   })
-  afterAll(() => rmSync(template, { recursive: true, force: true }))
+  afterAll(() => {
+    for (const path of [template, ...copies]) rmSync(path, { recursive: true, force: true })
+  })
+  return {
+    template: () => template,
+    copy: () => {
+      const root = realpathSync(mkdtempSync(join(tmpdir(), "ivin-git-")))
+      cpSync(template, root, { recursive: true })
+      copies.push(root)
+      return root
+    },
+  }
+}
+
+// The copied remotes still name the template's folder.
+const rewriteRemotes = (copy: ClonedProject, template: string) => {
+  for (const repo of [copy.upstream, copy.project]) {
+    const config = join(repo, ".git", "config")
+    writeFileSync(config, readFileSync(config, "utf8").replaceAll(template, copy.root))
+  }
+}
+
+const buildProject = (template: string, prepare: (template: ClonedProject) => void) => {
+  const { origin, upstream, project } = pathsIn(template)
+  git(template, "init", "--quiet", "--bare", "-b", "main", origin)
+  git(template, "init", "--quiet", "-b", "main", upstream)
+  commit(upstream, "first.txt")
+  git(upstream, "remote", "add", "origin", origin)
+  git(upstream, "push", "--quiet", "origin", "main")
+  git(template, "clone", "--quiet", origin, project)
+  prepare(pathsIn(template))
+}
+
+// Call at a test file's top level. `prepare` must add no linked worktree: its paths are not rewritten.
+export const useClonedProject = (prepare: (template: ClonedProject) => void = () => {}) => {
+  const folders = useTemplate((template) => buildProject(template, prepare))
+  const current = pathsIn("")
 
   beforeEach(() => {
-    const root = realpathSync(mkdtempSync(join(tmpdir(), "ivin-git-")))
-    cpSync(template, root, { recursive: true })
-    Object.assign(current, paths(root))
-    // The copied remotes still name the template's folder.
-    for (const repo of [current.upstream, current.project]) {
-      const config = join(repo, ".git", "config")
-      writeFileSync(config, readFileSync(config, "utf8").replaceAll(template, root))
-    }
+    const copy = pathsIn(folders.copy())
+    rewriteRemotes(copy, folders.template())
+    Object.assign(current, copy)
   })
   afterEach(() => rmSync(current.root, { recursive: true, force: true }))
 
   return current
+}
+
+// For a file whose tests run concurrently: each call inside a test returns a fresh copy.
+export const useClonedProjectTemplate = (prepare: (template: ClonedProject) => void = () => {}) => {
+  const folders = useTemplate((template) => buildProject(template, prepare))
+  return (): ClonedProject => {
+    const copy = pathsIn(folders.copy())
+    rewriteRemotes(copy, folders.template())
+    return copy
+  }
+}
+
+// Same as useClonedProjectTemplate, for a folder that is not a git project of its own.
+export const useFolderTemplate = (build: (template: string) => void) => {
+  const folders = useTemplate(build)
+  return () => folders.copy()
 }

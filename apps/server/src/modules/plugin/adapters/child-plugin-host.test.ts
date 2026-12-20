@@ -2,7 +2,8 @@ import { Duration, Effect, Fiber, Layer, Stream } from "effect"
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { expect, test, vi } from "vitest"
+import { expect, inject, test, vi } from "vitest"
+import type {} from "../../../../../../tools/test-setup/cli-global-setup.ts"
 import { NO_PERMISSIONS } from "../rules/permissions.ts"
 import { BuiltinPlugins } from "../usecases/builtin-plugins.ts"
 import { PluginBridge } from "../usecases/plugin-bridge.ts"
@@ -19,7 +20,7 @@ import { layerFsUserPlugins } from "./fs-user-plugins.ts"
 // Each test starts Node and compiles with Rolldown.
 vi.setConfig({ testTimeout: 30_000 })
 
-const hostEntry = join(import.meta.dirname, "../../../plugin-host.ts")
+const hostEntry = inject("pluginHostEntry")
 
 const home = () => mkdtempSync(join(tmpdir(), "ivin-home-"))
 
@@ -71,10 +72,10 @@ const withHost = <A>(
       const fiber = yield* Effect.forkChild(
         runPluginHost({
           ...defaultPluginHostTimings,
-          heartbeatEvery: Duration.millis(50),
-          heartbeatTimeout: Duration.millis(500),
+          heartbeatEvery: Duration.millis(25),
+          heartbeatTimeout: Duration.millis(300),
           restartDelay: Duration.millis(10),
-          stopLimit: Duration.millis(500),
+          stopLimit: Duration.millis(250),
         }),
       )
       const result = yield* use({
@@ -102,7 +103,7 @@ const withHost = <A>(
 
 const until = (condition: Effect.Effect<boolean>) =>
   Effect.gen(function* () {
-    while (!(yield* condition)) yield* Effect.sleep(Duration.millis(20))
+    while (!(yield* condition)) yield* Effect.sleep(Duration.millis(10))
   })
 
 test("a server half's console output reaches its plugin's log", async () => {
@@ -286,7 +287,7 @@ test("a process a server half started with ctx.exec is killed when the plugin is
 }`,
     (host, lines) =>
       Effect.gen(function* () {
-        yield* Effect.sleep(Duration.millis(300))
+        yield* Effect.sleep(Duration.millis(100))
         yield* host.deactivate("runs")
         yield* until(Effect.sync(() => lines.length > 0))
         return lines
@@ -318,9 +319,9 @@ test("an interval a server half set with ctx.setInterval stops when the plugin i
       Effect.gen(function* () {
         yield* until(Effect.sync(() => lines.length > 1))
         yield* host.deactivate("ticks")
-        yield* Effect.sleep(Duration.millis(50))
+        yield* Effect.sleep(Duration.millis(30))
         const count = lines.length
-        yield* Effect.sleep(Duration.millis(150))
+        yield* Effect.sleep(Duration.millis(80))
         return lines.length - count
       }),
   )
@@ -400,8 +401,8 @@ const blockingCulprit = (
           host.dispatch({ id: "blocker", ...dispatchBlocker } as never).pipe(Effect.ignore),
         )
       }
-      yield* Effect.sleep(Duration.millis(300))
-      const answered = yield* host.ping("shared").pipe(Effect.timeoutOption(Duration.millis(300)))
+      yield* Effect.sleep(Duration.millis(150))
+      const answered = yield* host.ping("shared").pipe(Effect.timeoutOption(Duration.millis(350)))
       return { answered: answered._tag === "Some", culprit: yield* host.culprit("shared") }
     }),
   )
@@ -444,7 +445,7 @@ test("a server half that starts looping after its activate is disabled for block
   writePlugin(
     ivinHome,
     "b-later",
-    `export const activate = (ctx) => { ctx.setInterval(() => { while (true) {} }, 300) }`,
+    `export const activate = (ctx) => { ctx.setInterval(() => { while (true) {} }, 50) }`,
   )
   const lines = await withHost(ivinHome, ({ halves, logOf }) =>
     Effect.gen(function* () {
@@ -475,7 +476,7 @@ test("a user plugin that loops forever is disabled, and a built-in plugin keeps 
   writePlugin(
     ivinHome,
     "loops",
-    `export const activate = (ctx) => { ctx.setInterval(() => { while (true) {} }, 300) }`,
+    `export const activate = (ctx) => { ctx.setInterval(() => { while (true) {} }, 50) }`,
   )
   const core = await withHost(
     ivinHome,
@@ -548,7 +549,7 @@ test("when one of two user plugins blocks, the other is activated again in the n
   writePlugin(
     ivinHome,
     "b-loops",
-    `export const activate = (ctx) => { ctx.setInterval(() => { while (true) {} }, 300) }`,
+    `export const activate = (ctx) => { ctx.setInterval(() => { while (true) {} }, 50) }`,
   )
   const state = await withHost(ivinHome, ({ halves, bridge, logOf }) =>
     Effect.gen(function* () {
@@ -578,7 +579,7 @@ test("a worker stuck in a synchronous native call gets the whole host restarted,
     ivinHome,
     "stuck",
     `import { execFileSync } from "node:child_process"
-export const activate = (ctx) => { ctx.setInterval(() => { execFileSync("sleep", ["8"]) }, 300) }`,
+export const activate = (ctx) => { ctx.setInterval(() => { execFileSync("sleep", ["3"]) }, 50) }`,
   )
   const logs = await withHost(
     ivinHome,

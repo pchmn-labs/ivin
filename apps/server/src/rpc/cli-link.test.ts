@@ -1,9 +1,7 @@
-import { beforeAll, expect, test } from "vitest"
+import { expect, test } from "vitest"
 import { listAnnotations } from "../modules/annotation/usecases/list-annotations.ts"
 import { createSession } from "../modules/session/usecases/create-session.ts"
-import { buildCli, runCli, withCliServer } from "./cli-server.ts"
-
-beforeAll(buildCli, 60_000)
+import { runCli, withCliServer } from "./cli-server.ts"
 
 const url = "https://github.com/o/r/pull/1"
 
