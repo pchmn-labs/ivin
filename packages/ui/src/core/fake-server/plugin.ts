@@ -5,6 +5,7 @@ import {
   PluginContentChanged,
   PluginNotFound,
   PluginRpcs,
+  type ExternalPlugin,
   type PluginFailure,
   type PluginStatus,
   type PluginOnlyIn,
@@ -29,6 +30,9 @@ export const fakePluginSlice = () => {
     publishProjectPlugins()
   }
   const pluginTrusts: Array<{ project: string; id: string; hash: string }> = []
+  const externalPlugins: Array<ExternalPlugin> = []
+  const externalPluginChanges = Effect.runSync(PubSub.unbounded<ReadonlyArray<ExternalPlugin>>())
+  const externalTrusts: Array<{ id: string; hash: string }> = []
   const pluginsOnlyIn: Array<PluginOnlyIn> = []
   const pluginsOnlyInChanges = Effect.runSync(PubSub.unbounded<ReadonlyArray<PluginOnlyIn>>())
   const publishPluginsOnlyIn = () =>
@@ -139,6 +143,28 @@ export const fakePluginSlice = () => {
             : state.plugins,
         })),
       ),
+    "plugin.externalPlugins": () =>
+      Stream.unwrap(
+        Effect.map(PubSub.subscribe(externalPluginChanges), (subscription) =>
+          Stream.make([...externalPlugins]).pipe(
+            Stream.concat(Stream.fromSubscription(subscription)),
+          ),
+        ),
+      ),
+    "plugin.trustExternal": ({ id, hash }) =>
+      Effect.suspend((): Effect.Effect<void, PluginNotFound | PluginContentChanged> => {
+        const at = externalPlugins.findIndex((candidate) => candidate.id === id)
+        if (at === -1) return Effect.fail(new PluginNotFound({ id }))
+        if (externalPlugins[at]!.hash !== hash) return Effect.fail(new PluginContentChanged({ id }))
+        externalTrusts.push({ id, hash })
+        externalPlugins[at] = { ...externalPlugins[at]!, state: "trusted", files: [], diff: "" }
+        Effect.runSync(PubSub.publish(externalPluginChanges, [...externalPlugins]))
+        return Effect.void
+      }),
+    "plugin.install": ({ url }) =>
+      Effect.succeed({ id: url, name: url, commit: "0000000000000000000000000000000000000000" }),
+    "plugin.update": ({ id }) => Effect.fail(new PluginNotFound({ id })),
+    "plugin.uninstall": ({ id }) => Effect.fail(new PluginNotFound({ id })),
     "plugin.markChangesSeen": ({ project }) =>
       Effect.sync(() =>
         changeProject(project, (state) => ({
@@ -163,6 +189,9 @@ export const fakePluginSlice = () => {
       // Streams `projectPlugins` again, as after a change to a project's plugin files.
       publishProjectPlugins,
       pluginTrusts,
+      // What `plugin.externalPlugins` streams; `plugin.trustExternal` marks one trusted and records it in `externalTrusts`.
+      externalPlugins,
+      externalTrusts,
       // What `plugin.onlyIn` streams; `publishPluginsOnlyIn` streams it again after a change.
       pluginsOnlyIn,
       publishPluginsOnlyIn,

@@ -33,6 +33,7 @@ import { checkTypes } from "./ts-check.ts"
 import { makePluginDependencies } from "./plugin-dependencies.ts"
 import { bundle, filesOf, hashOf } from "./plugin-bundler.ts"
 import { layerFsPluginSwitches } from "./fs-plugin-switches.ts"
+import { layerGitExternalPlugins } from "./git-external-plugins.ts"
 import { installedPnpmFolder } from "./pnpm.ts"
 
 const isSafeName = (name: string) => name !== "" && !name.startsWith(".") && !/[/\\\0]/.test(name)
@@ -73,7 +74,7 @@ const ownProblems = async (folder: string) => {
   }
 }
 
-const foldersIn = async (root: string) => {
+export const foldersIn = async (root: string) => {
   const names = await readdir(root).catch(() => [])
   const folders: PluginFolder[] = []
   for (const name of names.filter(isSafeName).sort()) {
@@ -262,5 +263,9 @@ export const layerFsUserPlugins = (
         return text === null ? [] : text.split("\n").filter((line) => line !== "")
       }),
   })
-  return Layer.mergeAll(userPlugins, layerFsPluginSwitches(ivinHome, safe))
+  return Layer.mergeAll(
+    userPlugins,
+    layerFsPluginSwitches(ivinHome, safe),
+    layerGitExternalPlugins(ivinHome),
+  )
 }

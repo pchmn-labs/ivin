@@ -1,12 +1,14 @@
 import { PluginRpcs } from "@ivin/contracts/plugin"
 import { Effect, Layer, SubscriptionRef } from "effect"
 import { layerSqlitePluginStorage } from "../../modules/plugin/adapters/sqlite-plugin-storage.ts"
+import { layerSqliteExternalPluginTrust } from "../../modules/plugin/adapters/sqlite-external-plugin-trust.ts"
 import { layerSqliteProjectPluginTrust } from "../../modules/plugin/adapters/sqlite-project-plugin-trust.ts"
 import { checkPlugin } from "../../modules/plugin/usecases/check-plugin.ts"
 import { createPlugin } from "../../modules/plugin/usecases/create-plugin.ts"
 import { fetchForUiHalf } from "../../modules/plugin/usecases/fetch.ts"
 import { listBuiltinPlugins } from "../../modules/plugin/usecases/list-builtin-plugins.ts"
 import { listPluginStatus } from "../../modules/plugin/usecases/list-plugin-status.ts"
+import { installExternalPlugin } from "../../modules/plugin/usecases/install-external-plugin.ts"
 import { lockPlugin } from "../../modules/plugin/usecases/lock-plugin.ts"
 import { markProjectChangesSeen } from "../../modules/plugin/usecases/mark-project-changes-seen.ts"
 import { layerPluginBridge, PluginBridge } from "../../modules/plugin/usecases/plugin-bridge.ts"
@@ -20,8 +22,12 @@ import { reportPluginFailure } from "../../modules/plugin/usecases/report-plugin
 import { layerServerHalves } from "../../modules/plugin/usecases/server-halves.ts"
 import { setPluginEnabled } from "../../modules/plugin/usecases/set-plugin-enabled.ts"
 import { setProjectFullTrust } from "../../modules/plugin/usecases/set-project-full-trust.ts"
+import { trustExternalPlugin } from "../../modules/plugin/usecases/trust-external-plugin.ts"
 import { trustProjectPlugin } from "../../modules/plugin/usecases/trust-project-plugin.ts"
+import { uninstallExternalPlugin } from "../../modules/plugin/usecases/uninstall-external-plugin.ts"
+import { updateExternalPlugin } from "../../modules/plugin/usecases/update-external-plugin.ts"
 import { layerUiHalfPermissions } from "../../modules/plugin/usecases/ui-half-permissions.ts"
+import { watchExternalPlugins } from "../../modules/plugin/usecases/watch-external-plugins.ts"
 import { watchPlugins } from "../../modules/plugin/usecases/watch-plugins.ts"
 import { watchProjectPlugins } from "../../modules/plugin/usecases/watch-project-plugins.ts"
 import { PluginMiniAppCommands } from "../plugin-mini-app-commands.ts"
@@ -32,6 +38,7 @@ export const layerPluginAdapters = Layer.mergeAll(
   layerPluginBridge,
   layerSqlitePluginStorage,
   layerSqliteProjectPluginTrust,
+  layerSqliteExternalPluginTrust,
 )
 
 export const layerPluginState = Layer.mergeAll(
@@ -58,6 +65,11 @@ export const pluginHandlers = PluginRpcs.toLayer(
       "plugin.trust": ({ project, id, hash }) => trustProjectPlugin(project, id, hash),
       "plugin.setFullTrust": ({ project, enabled }) => setProjectFullTrust(project, enabled),
       "plugin.markChangesSeen": ({ project }) => markProjectChangesSeen(project),
+      "plugin.externalPlugins": () => watchExternalPlugins,
+      "plugin.trustExternal": ({ id, hash }) => trustExternalPlugin(id, hash),
+      "plugin.install": (request) => installExternalPlugin(request),
+      "plugin.update": ({ id }) => updateExternalPlugin(id),
+      "plugin.uninstall": ({ id }) => uninstallExternalPlugin(id),
       "plugin.lock": ({ id }) => lockPlugin(id),
       // A mini-app's commands that declare an `input` are agent tools too.
       "plugin.commands": ({ sessionId }) =>

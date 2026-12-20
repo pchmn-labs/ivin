@@ -1,4 +1,5 @@
 import type { ComposerFrameProps } from "@ivin/plugin-api/ui"
+import { ExternalPluginSheets } from "../../plugin/ui/external-plugin-sheets.tsx"
 import { ProjectPluginSheets } from "../../plugin/ui/project-plugin-sheets.tsx"
 import "./composer-frame.css"
 
@@ -19,6 +20,7 @@ export function ComposerFrame({
         </div>
       )}
       <div className="iv-composer__sheets">
+        <ExternalPluginSheets />
         <ProjectPluginSheets />
         {sheets}
       </div>

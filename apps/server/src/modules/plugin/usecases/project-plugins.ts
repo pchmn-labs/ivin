@@ -1,21 +1,21 @@
 import type { ProjectPlugin, ProjectPluginChange, ProjectPlugins } from "@ivin/contracts/plugin"
 import { DateTime, Effect } from "effect"
 import { readManifest } from "../rules/manifest.ts"
-import { changedFiles, unifiedDiff, type PluginTree } from "../rules/plugin-diff.ts"
+import { changedFiles, unifiedDiff } from "../rules/plugin-diff.ts"
 import {
-  decideTrust,
   permissionList,
   projectNameOf,
   projectPluginKey,
   projectPluginsRoot,
 } from "../rules/project-plugin-trust.ts"
-import { BuiltinPlugins } from "./builtin-plugins.ts"
+import { resolveExternalPlugins } from "./external-plugins-resolved.ts"
+import { resolveTrust, takenIds } from "./plugin-trust.ts"
 import { ProjectPluginLock } from "./project-plugin-lock.ts"
 import { PluginProjects } from "./plugin-projects.ts"
 import { PluginSwitches } from "./plugin-switches.ts"
 import { ProjectPluginTrustStore } from "./project-plugin-trust-store.ts"
 import { ProjectPluginUpdates } from "./project-plugin-updates.ts"
-import { UserPlugins, type PluginFolder, type UserPluginsService } from "./user-plugins.ts"
+import { UserPlugins, type PluginFolder } from "./user-plugins.ts"
 
 export interface ResolvedProjectPlugin {
   readonly key: string
@@ -41,32 +41,6 @@ export interface ResolvedProject {
   readonly changes: ReadonlyArray<ProjectPluginChange>
 }
 
-const trustedVersionOf = (plugins: UserPluginsService, hash: string) =>
-  Effect.gen(function* () {
-    const path = yield* plugins.trustedFolder(hash)
-    const tree = path === null ? null : yield* plugins.readTree(path)
-    return path === null || tree === null ? null : { path, files: tree.files }
-  })
-
-const manifestOf = (files: PluginTree) => files.get("package.json")?.text ?? null
-
-const takenIds = Effect.gen(function* () {
-  const taken = new Map<string, string>()
-  const idOf = (manifest: string | null) => {
-    const reading = readManifest(manifest)
-    return reading.kind === "valid" ? reading.manifest.id : null
-  }
-  for (const builtin of (yield* BuiltinPlugins)?.plugins ?? []) {
-    const id = idOf(builtin.manifest)
-    if (id !== null) taken.set(id, `Uses the id of the built-in plugin "${id}"`)
-  }
-  for (const folder of yield* (yield* UserPlugins)!.folders) {
-    const id = idOf(folder.manifest)
-    if (id !== null) taken.set(id, `Uses the id of the user plugin "${id}"`)
-  }
-  return taken
-})
-
 const resolveProject = (project: string, seenOnAdopt: boolean) =>
   Effect.gen(function* () {
     const plugins = (yield* UserPlugins)!
@@ -76,7 +50,7 @@ const resolveProject = (project: string, seenOnAdopt: boolean) =>
     const resolved: ResolvedProjectPlugin[] = []
     const unreadable: PluginFolder[] = []
     const refused: RefusedProjectPlugin[] = []
-    const taken = yield* takenIds
+    const taken = yield* takenIds(true)
     let adopted = false
     for (const folder of yield* plugins.foldersIn(projectPluginsRoot(project))) {
       const key = projectPluginKey(project, folder.name)
@@ -85,72 +59,41 @@ const resolveProject = (project: string, seenOnAdopt: boolean) =>
         unreadable.push({ ...folder, name: key, label: folder.name })
         continue
       }
-      const { id, name, server, permissions } = reading.manifest
+      const { id, name, permissions } = reading.manifest
       // Before trust is decided: full trust adopts a plugin with no permissions without a question.
       const refusal = taken.get(id)
       if (refusal !== undefined) {
         refused.push({ id, name, reason: refusal })
         continue
       }
-      const tree = yield* plugins.readTree(folder.path)
-      if (tree === null) continue
-      const declared = permissionList(permissions)
-      let trusted = yield* store.trusted(project, id)
-      const previous =
-        trusted === null || trusted.hash === tree.hash
-          ? null
-          : yield* trustedVersionOf(plugins, trusted.hash)
-      // A trusted version whose copy is gone cannot keep running: the plugin is asked about again.
-      if (trusted !== null && trusted.hash !== tree.hash && previous === null) trusted = null
-      const decision = decideTrust({ trusted, hash: tree.hash, permissions: declared, fullTrust })
-      const diffBase = previous?.files ?? null
-      const settled = decision.state === "trusted"
-      // What runs is always the copy that hashes to what the user trusted, never the live folder.
-      const copy = settled
-        ? ((yield* plugins.trustedFolder(tree.hash)) ??
-          (yield* plugins.keepTrusted(tree.hash, folder.path)))
-        : null
-      // The files changed between the read and the copy: the next change on disk resolves again.
-      if (settled && copy === null) continue
+      const found = yield* resolveTrust({
+        plugins,
+        folder,
+        key,
+        manifest: reading.manifest,
+        trusted: yield* store.trusted(project, id),
+        fullTrust,
+      })
+      if (found === null) continue
+      const { tree, wasTrusted, diffBase, decision } = found
       if (decision.adopt) {
-        yield* store.trust(project, id, { hash: tree.hash, permissions: declared })
+        yield* store.trust(project, id, {
+          hash: tree.hash,
+          permissions: permissionList(permissions),
+        })
         yield* store.addChange(project, {
           id,
           name,
           hash: tree.hash,
           at: DateTime.toEpochMillis(yield* DateTime.now),
-          isNew: trusted === null,
+          isNew: !wasTrusted,
           files: changedFiles(diffBase, tree.files),
           diff: unifiedDiff(diffBase, tree.files),
           seen: seenOnAdopt,
         })
         adopted = true
       }
-      const runPath = copy ?? previous?.path ?? null
-      const run: PluginFolder | null =
-        runPath === null
-          ? null
-          : {
-              name: key,
-              label: folder.name,
-              path: runPath,
-              manifest: settled ? manifestOf(tree.files) : manifestOf(previous!.files),
-            }
-      resolved.push({
-        key,
-        run,
-        plugin: {
-          id,
-          name,
-          state: decision.state,
-          hash: tree.hash,
-          files: settled ? [] : changedFiles(diffBase, tree.files),
-          diff: settled ? "" : unifiedDiff(diffBase, tree.files),
-          permissionsChanged: decision.permissionsChanged,
-          permissions,
-          hasServer: server !== null,
-        },
-      })
+      resolved.push({ key, run: found.run, plugin: found.plugin })
     }
     if (adopted) yield* updates.publish
     return {
@@ -214,12 +157,17 @@ export const toProjectPlugins = (
       changes,
     }))
 
-// Every folder that loads, in load order: user plugins first, then each trusted project's; a later one with the same id replaces an earlier one.
+// Every folder that loads, in load order: user plugins first, then external ones, then each trusted project's; a later one with the same id replaces an earlier one.
 export const sourcedPluginFolders = Effect.gen(function* () {
   const plugins = yield* UserPlugins
   const switches = yield* PluginSwitches
   if (plugins === null || switches?.safe === true) return []
   const user = yield* plugins.folders
+  const resolvedExternal = yield* resolveExternalPlugins
+  const external = [
+    ...resolvedExternal.unreadable,
+    ...resolvedExternal.plugins.flatMap(({ run }) => (run === null ? [] : [run])),
+  ]
   const project = (yield* resolveProjectPlugins).flatMap(({ plugins: found, unreadable }) => [
     ...unreadable,
     ...found.flatMap(({ run }) => (run === null ? [] : [run])),
@@ -237,6 +185,7 @@ export const sourcedPluginFolders = Effect.gen(function* () {
     ...user
       .filter((folder) => !projectFolderOfId.has(idOf(folder) ?? ""))
       .map((folder) => ({ folder, source: "user" as const })),
+    ...external.map((folder) => ({ folder, source: "external" as const })),
     ...project
       .filter((folder) => {
         const id = idOf(folder)
@@ -249,3 +198,21 @@ export const sourcedPluginFolders = Effect.gen(function* () {
 export const pluginFolders = sourcedPluginFolders.pipe(
   Effect.map((sourced) => sourced.map(({ folder }) => folder)),
 )
+
+// The keys of the trusted projects' plugins with this id, which an external plugin with the same id refuses.
+export const projectPluginKeysWithId = (id: string) =>
+  Effect.gen(function* () {
+    const plugins = yield* UserPlugins
+    const projects = yield* PluginProjects
+    if (plugins === null || projects === null) return []
+    const keys: string[] = []
+    for (const project of yield* projects.trusted) {
+      for (const folder of yield* plugins.foldersIn(projectPluginsRoot(project))) {
+        const reading = readManifest(folder.manifest)
+        if (reading.kind === "valid" && reading.manifest.id === id) {
+          keys.push(projectPluginKey(project, folder.name))
+        }
+      }
+    }
+    return keys
+  })

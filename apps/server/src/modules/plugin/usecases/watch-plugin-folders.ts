@@ -1,5 +1,7 @@
 import { Duration, Effect, Stream } from "effect"
 import { projectPluginKey, projectPluginsRoot } from "../rules/project-plugin-trust.ts"
+import { externalPluginKey } from "../rules/external-plugin.ts"
+import { ExternalPlugins } from "./external-plugins.ts"
 import { ProjectPluginUpdates } from "./project-plugin-updates.ts"
 import { PluginProjects } from "./plugin-projects.ts"
 import { PluginSwitches } from "./plugin-switches.ts"
@@ -14,6 +16,7 @@ export const watchPluginFolders = Effect.gen(function* () {
   const plugins = yield* UserPlugins
   if (plugins === null) return
   const projects = yield* PluginProjects
+  const external = yield* ExternalPlugins
   const switches = yield* PluginSwitches
   const updates = yield* ProjectPluginUpdates
   const watched = new Set<string>()
@@ -50,6 +53,13 @@ export const watchPluginFolders = Effect.gen(function* () {
         Stream.runDrain,
       ),
       watchProjects,
+      external === null || switches?.safe === true
+        ? Effect.void
+        : external.changes.pipe(
+            Stream.map((folderName) => externalPluginKey(external.root, folderName)),
+            Stream.mapEffect(requestReload, { concurrency: "unbounded" }),
+            Stream.runDrain,
+          ),
     ],
     { concurrency: "unbounded", discard: true },
   )

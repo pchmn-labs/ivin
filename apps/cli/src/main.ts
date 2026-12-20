@@ -22,11 +22,14 @@ import { mcp } from "./mcp.ts"
 import { pluginCheck } from "./plugin-check.ts"
 import { pluginCommands } from "./plugin-commands.ts"
 import { pluginDisable, pluginEnable } from "./plugin-set-enabled.ts"
+import { pluginInstall } from "./plugin-install.ts"
 import { pluginList } from "./plugin-list.ts"
 import { pluginLock } from "./plugin-lock.ts"
 import { pluginLogs } from "./plugin-logs.ts"
 import { pluginNew } from "./plugin-new.ts"
 import { pluginReload } from "./plugin-reload.ts"
+import { pluginUninstall } from "./plugin-uninstall.ts"
+import { pluginUpdate } from "./plugin-update.ts"
 import { runPluginCommand } from "./run.ts"
 import { sessionAnnotate } from "./session-annotate.ts"
 import { sessionRename } from "./session-rename.ts"
@@ -55,6 +58,9 @@ const commands: readonly Command[] = [
   pluginEnable,
   pluginCheck,
   pluginNew,
+  pluginInstall,
+  pluginUpdate,
+  pluginUninstall,
   settingsGet,
   settingsSet,
 ]

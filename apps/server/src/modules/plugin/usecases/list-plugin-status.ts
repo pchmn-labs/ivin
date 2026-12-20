@@ -3,6 +3,8 @@ import { Effect } from "effect"
 import { readManifest } from "../rules/manifest.ts"
 import { groupOfSource, quarantineGroup } from "../rules/plugin-group.ts"
 import { BuiltinPlugins } from "./builtin-plugins.ts"
+import { resolveExternalPlugins } from "./external-plugins-resolved.ts"
+import { ExternalPlugins } from "./external-plugins.ts"
 import { PluginHost } from "./plugin-host.ts"
 import { disabledPlugins } from "./plugin-switches.ts"
 import { pluginsOnlyIn } from "./plugins-only-in.ts"
@@ -17,9 +19,15 @@ export const listPluginStatus = Effect.gen(function* () {
   const halves = yield* ServerHalves
   const disabled = yield* disabledPlugins
   const folders = yield* sourcedPluginFolders
+  const external = yield* ExternalPlugins
   const statuses: PluginStatus[] = []
   for (const { folder, source } of folders) {
-    const where = source === "user" ? { folder: folder.path } : {}
+    const installedFrom =
+      source === "external" && external !== null
+        ? yield* external.source(folder.label ?? folder.name)
+        : null
+    const where =
+      source === "user" ? { folder: folder.path } : installedFrom === null ? {} : { installedFrom }
     const reading = readManifest(folder.manifest)
     if (reading.kind === "invalid") {
       const id = folder.label ?? folder.name
@@ -101,6 +109,41 @@ export const listPluginStatus = Effect.gen(function* () {
       server: serverState,
       ...group,
       permissions,
+    })
+  }
+  const resolvedExternal = yield* resolveExternalPlugins
+  const waiting = new Map(
+    resolvedExternal.plugins.flatMap(({ plugin }) =>
+      plugin.state === "trusted" ? [] : [[plugin.id, plugin] as const],
+    ),
+  )
+  for (const [at, status] of statuses.entries()) {
+    const plugin = waiting.get(status.id)
+    if (status.source === "external" && plugin !== undefined) {
+      statuses[at] = { ...status, waitsForTrust: plugin.state as "new" | "changed" }
+    }
+  }
+  for (const plugin of waiting.values()) {
+    if (plugin.state !== "new") continue
+    statuses.push({
+      id: plugin.id,
+      name: plugin.name,
+      source: "external",
+      ui: "disabled",
+      server: "disabled",
+      permissions: plugin.permissions,
+      installedFrom: plugin.source,
+      waitsForTrust: "new",
+    })
+  }
+  for (const { id, name, reason } of resolvedExternal.refused) {
+    statuses.push({
+      id,
+      name,
+      source: "external",
+      ui: "disabled",
+      server: "disabled",
+      refusal: reason,
     })
   }
   for (const { refused } of yield* resolveProjectPlugins) {
