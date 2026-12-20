@@ -10,6 +10,7 @@ import {
 import { Icon } from "@ivin/kit"
 import { Text } from "../../../core/components/text/text.tsx"
 import { Slot } from "../../../app/slot-renderer.tsx"
+import { transcriptFilterListAtom } from "../../plugin/atoms/contributions.ts"
 import { settingsAtom } from "../../setting/atoms/settings.ts"
 import { liveWorkRow, shownRows, type TranscriptRow as RowData } from "../rules/turns.ts"
 import { useLoadBefore } from "../hooks/use-load-before.ts"
@@ -56,6 +57,7 @@ export function TranscriptView({
     transcriptOf(sessionId).view,
   )
   const decisions = useAtomValue(transcriptOf(sessionId).decisions)
+  const filters = useAtomValue(transcriptFilterListAtom)
   const messageActions = useAtomValue(settingsAtom).transcript.messageActions
   const retry = useAtomRefresh(transcriptOf(sessionId).list.status)
   const loadItemsBefore = useAtomSet(loadItemsBeforeAtom)
@@ -102,14 +104,14 @@ export function TranscriptView({
     sessionId,
     firstIndex: placeIndex,
     rows: visible,
-    filters: decisions,
+    filters,
     following,
     restored,
   })
   const { scrollerRef, scroller, pin } = useFollowTranscript({
     rows,
     live,
-    filters: decisions,
+    filters,
     following,
   })
   const shownRange = useShownRangeStore()
@@ -133,6 +135,7 @@ export function TranscriptView({
   useScrollToJumpTarget({
     sessionId,
     rows: visible,
+    rowsBeforeFilters: shown,
     headerItemId: folderLineId,
     scroller,
     following,
@@ -267,7 +270,7 @@ function RowContent({
           folded={decisions.get(id) === "fold"}
         />
       ))}
-      {!live && hasWork && (
+      {!live && row.itemIds.length > 0 && (
         <TurnEnd sessionId={sessionId} rowId={row.id} turnId={row.turnIds[0] ?? row.id} />
       )}
     </>

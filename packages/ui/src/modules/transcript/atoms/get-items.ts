@@ -207,12 +207,7 @@ export const transcriptOf = strongFamily((sessionId: string) => {
             const item = get(list.item(id))
             return item ? [item] : []
           })
-        const filters = get(transcriptFilterListAtom)
-        const rawWorkItems = items(row.itemIds)
-        const workItems =
-          filters.length === 0
-            ? rawWorkItems
-            : rawWorkItems.filter((item) => filterDecision(item, filters) !== "hide")
+        const workItems = items(row.itemIds)
         const turnItems = items(row.turnIds)
         // A new item elsewhere rebuilds `rows`; the turn's work stays the same object while its items do.
         if (previous && sameItems(previous.items, workItems) && sameItems(previous.turn, turnItems))

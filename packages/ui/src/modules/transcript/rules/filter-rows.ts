@@ -1,6 +1,16 @@
 import type { TranscriptItem } from "@ivin/contracts/transcript"
-import type { TranscriptRowDecision, TranscriptRowFilter } from "@ivin/plugin-api/ui"
+import type {
+  TranscriptItem as PluginTranscriptItem,
+  TranscriptRowDecision,
+  TranscriptRowFilter,
+} from "@ivin/plugin-api/ui"
 import { thinkingTitle } from "./turns.ts"
+
+// Items are immutable, so a list of filters decides each item object once.
+const decided = new WeakMap<
+  ReadonlyArray<TranscriptRowFilter>,
+  WeakMap<TranscriptItem, TranscriptRowDecision>
+>()
 
 // Most restrictive decision wins across active filters: hide > fold > show.
 export const filterDecision = (
@@ -9,6 +19,19 @@ export const filterDecision = (
 ): TranscriptRowDecision => {
   // The plugin API has no usage or task item: neither is drawn as a row.
   if (filters.length === 0 || item.type === "usage" || item.type === "task") return "show"
+  let byItem = decided.get(filters)
+  if (!byItem) decided.set(filters, (byItem = new WeakMap()))
+  const known = byItem.get(item)
+  if (known !== undefined) return known
+  const decision = decide(item, filters)
+  byItem.set(item, decision)
+  return decision
+}
+
+const decide = (
+  item: PluginTranscriptItem,
+  filters: ReadonlyArray<TranscriptRowFilter>,
+): TranscriptRowDecision => {
   let decision: TranscriptRowDecision = "show"
   for (const filter of filters) {
     const next = filter(item)

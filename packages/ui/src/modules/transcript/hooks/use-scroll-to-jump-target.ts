@@ -9,6 +9,7 @@ import { locateRange } from "../rules/highlight-lines.ts"
 export function useScrollToJumpTarget({
   sessionId,
   rows,
+  rowsBeforeFilters,
   headerItemId,
   scroller,
   following,
@@ -16,6 +17,7 @@ export function useScrollToJumpTarget({
 }: {
   sessionId: string
   rows: ReadonlyArray<TranscriptRow>
+  rowsBeforeFilters: ReadonlyArray<TranscriptRow>
   headerItemId: string | undefined
   scroller: React.RefObject<HTMLElement | null>
   following: React.RefObject<boolean>
@@ -31,7 +33,11 @@ export function useScrollToJumpTarget({
     const view = scroller.current
     if (target === null || view === null) return
     const index = rowHolding(rows, target.itemId)
-    if (index === -1 && target.itemId !== headerItemId) return
+    if (index === -1 && target.itemId !== headerItemId) {
+      // A filter hides the item: a target left set would stop the transcript's trimming.
+      if (rowHolding(rowsBeforeFilters, target.itemId) !== -1) setTarget(null)
+      return
+    }
     // Or the next streamed item pulls the view back to the end.
     following.current = false
     const row = index === -1 ? undefined : rowAt(view, index)
@@ -55,7 +61,7 @@ export function useScrollToJumpTarget({
       }
       setLight({ ...target })
     })
-  }, [rows, target, headerItemId, scroller, following, pin, setTarget, setLight])
+  }, [rows, rowsBeforeFilters, target, headerItemId, scroller, following, pin, setTarget, setLight])
 }
 
 const LIT_MARGIN = 24

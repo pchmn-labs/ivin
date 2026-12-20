@@ -18,6 +18,7 @@ import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import type { UiPluginEntry } from "../../plugin/atoms/activate-plugin.ts"
 import { offsetInView } from "../adapters/transcript-rows.ts"
 import { PAGE_SIZE } from "../atoms/get-items.ts"
+import { jumpTargetOf } from "../atoms/jump-target.ts"
 import { loadItemsBeforeAtom } from "../atoms/load-items-before.ts"
 import { message, scrollEvent, scroller } from "../test-items.ts"
 import { TranscriptView } from "./transcript-view.tsx"
@@ -77,20 +78,21 @@ const items = (origin = Date.now()) => {
       images: [],
       steer: false,
     }),
-    call: (id: string): TranscriptItem => ({
+    call: (id: string, status: "running" | "done" = "done"): TranscriptItem => ({
       ...base(id),
       type: "tool_call",
       toolCallId: id,
       name: `tool-${id}`,
       kind: "command",
       input: { command: `command ${id}` },
-      status: "done",
-      output: `output ${id}`,
+      status,
+      output: status === "running" ? null : `output ${id}`,
     }),
-    thinking: (id: string, text: string): TranscriptItem => ({
+    thinking: (id: string, text: string, headsStep?: boolean): TranscriptItem => ({
       ...base(id),
       type: "thinking",
       text,
+      ...(headsStep ? { headsStep } : {}),
     }),
   }
 }
@@ -199,6 +201,42 @@ test("a filter turned on and off while a message streams does not mount the mess
   await screen.rerender(view(server, [], { live: true }))
   await vi.waitFor(() => expect(foldedRows()).toHaveLength(0))
   expect(streaming.isConnected).toBe(true)
+})
+
+test("hiding the thought that heads a step keeps the steps and the running call where they were", async () => {
+  const { user, call, thinking } = items()
+  const server = makeFakeServer()
+  server.seedItems("s1", [
+    user("u1"),
+    call("c1"),
+    thinking("k1", "**Checking the tests**\nThen run them.", true),
+    call("c2", "running"),
+  ])
+  const hidesThinking = filtering((item) => (item.type === "thinking" ? "hide" : "show"))
+  const screen = await render(view(server, [], { live: true }))
+  await expect.element(page.getByText("tool-c2")).toBeVisible()
+  const running = page.getByText("tool-c2").element()
+  const steps = () => page.getByTestId("turn-step").all().length
+  const stepsBefore = steps()
+
+  await screen.rerender(view(server, [hidesThinking], { live: true }))
+  await expect.element(page.getByTestId("thought-heading")).not.toBeInTheDocument()
+  expect(running.isConnected).toBe(true)
+  expect(steps()).toBe(stepsBefore)
+})
+
+test("a jump to an item a filter hides is dropped, so the transcript can trim again", async () => {
+  const { user, text } = items()
+  const server = makeFakeServer()
+  server.seedItems("s1", [user("u1"), text("a1"), user("u2"), text("a2")])
+  const hidesPrompts = filtering((item) =>
+    item.type === "message" && item.role === "user" ? "hide" : "show",
+  )
+  await render(view(server, [hidesPrompts]))
+  await expect.element(page.getByText("a2", { exact: true })).toBeVisible()
+
+  registry.set(jumpTargetOf("s1"), { itemId: "u1" })
+  await vi.waitFor(() => expect(registry.get(jumpTargetOf("s1"))).toBeNull())
 })
 
 const SLOTS = [

@@ -158,8 +158,11 @@ export const StepView = memo(function StepView({
   const shown = step.calls.length === 0 || open ? step.children : pinnedCalls(step)
   const scrolls = live && open && shown.length > SHOWN_CALLS_WHILE_LIVE
   const follow = useFollowEnd<HTMLDivElement>(scrolls ? shown : null)
+  const decide = (item: TranscriptItem) =>
+    filters.length === 0 ? "show" : filterDecision(item, filters)
+  const drawn = filters.length === 0 ? shown : shown.filter((item) => decide(item) !== "hide")
   const maybeFold = (item: TranscriptItem, content: ReactNode) =>
-    filters.length > 0 && filterDecision(item, filters) === "fold" ? (
+    decide(item) === "fold" ? (
       <FoldedRow sessionId={sessionId} item={item}>
         {content}
       </FoldedRow>
@@ -172,7 +175,7 @@ export const StepView = memo(function StepView({
       data-testid="turn-step"
       data-failed={step.failed > 0 || undefined}
     >
-      {step.steer && (
+      {step.steer && decide(step.steer) !== "hide" && (
         <div className="iv-turn__steer" data-testid="turn-steer" data-item-id={step.steer.id}>
           {maybeFold(
             step.steer,
@@ -180,7 +183,7 @@ export const StepView = memo(function StepView({
           )}
         </div>
       )}
-      {step.sentence && (
+      {step.sentence && decide(step.sentence) !== "hide" && (
         <div className="iv-turn__sentence" data-item-id={step.sentence.id}>
           {maybeFold(
             step.sentence,
@@ -189,6 +192,7 @@ export const StepView = memo(function StepView({
         </div>
       )}
       {step.thought &&
+        decide(step.thought) !== "hide" &&
         maybeFold(
           step.thought,
           <ThoughtHeading
@@ -221,7 +225,7 @@ export const StepView = memo(function StepView({
           </span>
         </button>
       )}
-      {shown.length > 0 && (
+      {drawn.length > 0 && (
         <div
           ref={follow.ref}
           className="iv-turn__calls"
@@ -229,7 +233,7 @@ export const StepView = memo(function StepView({
           onScroll={scrolls ? follow.onScroll : undefined}
           onWheel={scrolls ? follow.onWheel : undefined}
         >
-          {shown.map((item) => (
+          {drawn.map((item) => (
             <div
               key={item.id}
               className="iv-turn__call"

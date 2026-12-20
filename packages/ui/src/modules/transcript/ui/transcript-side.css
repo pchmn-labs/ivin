@@ -36,7 +36,7 @@
 
 /* Below --iv-chat-min-width (320px) plus both 40px lanes. */
 @container iv-transcript (max-width: 399px) {
-  .iv-transcript-side {
+  .iv-transcript__body > .iv-transcript-side {
     display: none;
   }
 }
