@@ -91,26 +91,54 @@ jobs:
       - uses: ./.github/actions/test-setup
       - run: pnpm vp test run --project ui-perf
 
-  e2e-linux:
-    name: Packaged app on linux
-    # A skipped job passes the required check; AGENTS.md says when a pull request takes the label.
+  e2e-linux-shard:
+    name: Packaged app on linux (${{ matrix.shard }}/2)
     if: github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'e2e:linux')
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/packaged-app-e2e
         with:
-          e2e: xvfb-run -a pnpm e2e
+          e2e: xvfb-run -a pnpm e2e --shard=${{ matrix.shard }}/2
+          artifact-name: playwright-report-linux-${{ matrix.shard }}
 
-  e2e-macos:
-    name: Packaged app on macos
-    # A skipped job passes the required check; AGENTS.md says when a pull request takes the label.
+  e2e-linux:
+    name: Packaged app on linux
+    # Keeps the required check name on main; a skipped job passes it when the PR has no e2e:linux label.
+    if: ${{ !cancelled() && (github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'e2e:linux')) }}
+    needs: [e2e-linux-shard]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "${{ needs.e2e-linux-shard.result }}" = "success"
+
+  e2e-macos-shard:
+    name: Packaged app on macos (${{ matrix.shard }}/2)
     if: github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'e2e:macos')
     runs-on: macos-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/packaged-app-e2e
         with:
-          e2e: pnpm e2e
+          e2e: pnpm e2e --shard=${{ matrix.shard }}/2
+          artifact-name: playwright-report-macos-${{ matrix.shard }}
+
+  e2e-macos:
+    name: Packaged app on macos
+    # Keeps the required check name on main; a skipped job passes it when the PR has no e2e:macos label.
+    if: ${{ !cancelled() && (github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'e2e:macos')) }}
+    needs: [e2e-macos-shard]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "${{ needs.e2e-macos-shard.result }}" = "success"
