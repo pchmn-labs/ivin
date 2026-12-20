@@ -7,12 +7,18 @@ description: Write, change or debug an ivin mini-app: a folder with an `app.json
 
 A mini-app is a folder with `app.json`, a page and a backend. ivin starts it, finds its port and shows its page in a tab.
 
+## Before creating one
+
+Ask the user, in one round of questions, each of these that their request does not answer:
+
+- User or project: see below.
+- Display: in a tab (`page`), in its own window (`window`), or with no page (`background`).
+- Colour: one of the six project hues for `accent` (`hue-0` green, `hue-1` blue, `hue-2` ochre, `hue-3` purple, `hue-4` terracotta, `hue-5` teal), or none to keep ivin's yew green.
+
 ## User or project
 
 - A project mini-app lives in `.ivin/apps/<name>/` of the project, next to the `.code-workspace` file for a workspace project. Only that project lists it, it is committed with the project, and the user trusts each version before it runs. Make one for a tool about this project: its data, its scripts, its team.
 - A user mini-app lives in `~/.ivin/apps/<name>/`. Every project lists it and it runs without a trust question. Make one for a tool of the user's own that has nothing to do with one project. Each project that opens it gets its own run, which acts in that project only; a `background` one runs once for every open project.
-
-When the user does not say which, ask.
 
 ## The loop
 
