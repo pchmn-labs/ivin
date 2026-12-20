@@ -33,6 +33,20 @@ test("gh pr create counts where a command runs: after a heredoc, in $( ), after 
   expect(createsPullRequest("Bash", { command: "GH_TOKEN=x gh pr create --fill" })).toBe(true)
 })
 
+test("gh pr create counts after shell keywords, command prefixes and inside bash -c", () => {
+  for (const command of [
+    "if ! gh pr view >/dev/null 2>&1; then gh pr create --fill; fi",
+    "{ gh pr create --fill; }",
+    "env GH_REPO=o/r gh pr create --fill",
+    "timeout 60 gh pr create --fill",
+    "bash -lc 'git push && gh pr create --fill'",
+    'git commit -m "fix: don\'t crash" && gh pr create --title "fix: don\'t crash" --fill',
+    "x=$((1<<3))\ngh pr create --fill",
+  ]) {
+    expect(createsPullRequest("Bash", { command })).toBe(true)
+  }
+})
+
 test("gh pr create written as data is not a creation: in a heredoc, a quoted string, a search", () => {
   const editInHeredoc = "python3 - <<'EOF'\ns = s.replace('a', 'gh pr create')\nEOF"
   expect(createsPullRequest("Bash", { command: editInHeredoc })).toBe(false)
@@ -43,7 +57,10 @@ test("gh pr create written as data is not a creation: in a heredoc, a quoted str
   expect(createsPullRequest("Bash", { command: 'grep -c "gh pr create" log.txt' })).toBe(false)
 })
 
-test("the created PR is the URL gh prints on its own line, not one quoted in other output", () => {
+test("the created PR is the URL that ends a line, not one quoted in other output", () => {
+  expect(createdPrUrls("Bash", "Created https://github.com/o/r/pull/6\r\n")).toEqual([
+    "https://github.com/o/r/pull/6",
+  ])
   const output = [
     "remote:      https://github.com/o/r/pull/new/feature",
     'expect(createdPrUrls("https://github.com/o/r/pull/4"))',
