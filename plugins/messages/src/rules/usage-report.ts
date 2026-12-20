@@ -23,7 +23,8 @@ export interface UsageGroup {
 }
 
 export interface UsageReport {
-  readonly meters: ReadonlyArray<UsageMeter>
+  // Each row is drawn as its own card: Antigravity gives one per model group.
+  readonly rows: ReadonlyArray<ReadonlyArray<UsageMeter>>
   readonly groups: ReadonlyArray<UsageGroup>
 }
 
@@ -50,8 +51,7 @@ const tableOf = (title: string, list: string): UsageTable | null => {
 // "Current week (all models)" reads "Current week · all models".
 const labelOf = (name: string) => `Current ${name.replace(/ \((.+)\)$/, " · $1")}`
 
-// The text Claude Code answers `/usage` with; null for any other text, so it shows as a message.
-export const parseUsageReport = (text: string): UsageReport | null => {
+const parseClaudeUsage = (text: string): UsageReport | null => {
   const meters: UsageMeter[] = []
   const groups: { title: string; tips: UsageTip[]; tables: UsageTable[]; other: string[] }[] = []
   for (const raw of text.split("\n")) {
@@ -78,5 +78,45 @@ export const parseUsageReport = (text: string): UsageReport | null => {
     }
   }
   // One quoted line in an ordinary answer is not a report: Claude's has a session and a week.
-  return meters.length < 2 ? null : { meters, groups }
+  return meters.length < 2 ? null : { rows: [meters], groups }
 }
+
+const AGY_GROUP = /^- \*\*(.+)\*\*$/
+// agy gives what is left: "Weekly Limit Remaining: 82% (resets 2026-12-27 20:35 CET)".
+const AGY_LIMIT = /^- (.+?) Limit Remaining: (\d+)%(?: \((resets .+)\))?$/
+
+// Its "Session" section is left out: the composer status already shows the context.
+const parseAntigravityUsage = (text: string): UsageReport | null => {
+  // An answer that only quotes some "Limit Remaining" lines stays a message.
+  if (!/^### Quota$/m.test(text)) return null
+  const rows: UsageMeter[][] = []
+  let group: string | undefined
+  for (const raw of text.split("\n")) {
+    const line = raw.trim()
+    const title = AGY_GROUP.exec(line)
+    const limit = AGY_LIMIT.exec(line)
+    if (title) {
+      group = title[1]
+      rows.push([])
+    } else if (limit && group !== undefined) {
+      rows.at(-1)!.push({
+        // The meter's label is cut to its width: the limit's kind comes first.
+        label: `${capitalize(limit[1]!.toLowerCase())} · ${group.replace(/ models$/i, "")}`,
+        percent: Math.max(0, 100 - Number(limit[2])),
+        reset: limit[3],
+        timeZone: undefined,
+      })
+    }
+  }
+  // agy lists the weekly limit first; the hourly one, nearer its reset, reads first.
+  const sorted = rows
+    .filter((row) => row.length > 0)
+    .map((row) => row.toSorted((a, b) => hourlyFirst(a) - hourlyFirst(b)))
+  return sorted.flat().length < 2 ? null : { rows: sorted, groups: [] }
+}
+
+const hourlyFirst = (meter: UsageMeter) => (/^[^·]*hour/i.test(meter.label) ? 0 : 1)
+
+// The text Claude Code or Antigravity answers `/usage` with; null for any other text, so it shows as a message.
+export const parseUsageReport = (text: string): UsageReport | null =>
+  parseClaudeUsage(text) ?? parseAntigravityUsage(text)

@@ -100,6 +100,19 @@ test("the answer to /usage shows a meter for each limit", async () => {
   await expect.element(page.getByText("Resets Dec 2 at 2:29pm")).toBeVisible()
 })
 
+test("Antigravity's answer to /usage shows a meter for each limit", async () => {
+  await mount({
+    ...base,
+    type: "message",
+    role: "assistant",
+    text: "### Session\n- Context: 0 / 1048576 tokens (0%)\n- Total tokens: 0\n\n### Quota\n- **Gemini Models**\n  - Weekly Limit Remaining: 82%\n  - Five Hour Limit Remaining: 29%",
+    images: [],
+  })
+  await expect
+    .element(page.getByRole("meter", { name: "Five hour · Gemini" }))
+    .toHaveAttribute("value", "71")
+})
+
 test("the detail of /usage opens on a table for each list of the agent", async () => {
   await mount({
     ...base,

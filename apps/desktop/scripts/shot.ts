@@ -24,6 +24,7 @@ import { terminal } from "./shot/scenarios/terminal.ts"
 import { thinking } from "./shot/scenarios/thinking.ts"
 import { transcript } from "./shot/scenarios/transcript.ts"
 import { updates } from "./shot/scenarios/updates.ts"
+import { usage } from "./shot/scenarios/usage.ts"
 import { workingPanel } from "./shot/scenarios/working-panel.ts"
 import { workspace } from "./shot/scenarios/workspace.ts"
 import { worktree } from "./shot/scenarios/worktree.ts"
@@ -34,6 +35,7 @@ const scenarios: readonly Scenario[] = [
   palette,
   transcript,
   thinking,
+  usage,
   questions,
   approvals,
   workingPanel,

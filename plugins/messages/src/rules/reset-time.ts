@@ -4,6 +4,8 @@ const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+// Antigravity's form, in this machine's time zone, which its abbreviation names: "resets 2026-12-27 20:35 CET".
+const DATED_RESET = /^resets (\d{4})-(\d{2})-(\d{2}) (\d{1,2}):(\d{2})(?: [A-Z]{2,5})?$/
 const RESET =
   /^resets (?:([A-Za-z]{3})\w* (\d{1,2})(?:,? (\d{4}))?,? at )?(\d{1,2})(?::(\d{2}))?\s*(am|pm)$/i
 
@@ -61,6 +63,14 @@ const instantOf = (time: WallTime, formatter: Intl.DateTimeFormat) => {
 }
 
 const resetTime = (meter: UsageMeter, now: number): number | undefined => {
+  const dated = meter.reset === undefined ? null : DATED_RESET.exec(meter.reset)
+  if (dated) {
+    const [, year, month, day, hour, minute] = dated.map(Number)
+    return instantOf(
+      { year: year!, month: month! - 1, day: day!, hour: hour!, minute: minute! },
+      formatterFor(Intl.DateTimeFormat().resolvedOptions().timeZone)!,
+    )
+  }
   const match = meter.reset === undefined ? null : RESET.exec(meter.reset)
   if (!match) return undefined
   const formatter =

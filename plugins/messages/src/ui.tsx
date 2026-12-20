@@ -118,24 +118,31 @@ const resetDetail = (meter: UsageMeter, now: number) => {
 function UsageReportView({ report, sessionId }: { report: UsageReport; sessionId: string }) {
   const now = useNow(30_000)
   return (
-    <MeterCard
-      data-testid="usage-report"
-      meters={report.meters.map((meter) => {
-        const detail = resetDetail(meter, now)
-        return {
-          label: meter.label,
-          value: meter.percent,
-          valueLabel: `${meter.percent}%`,
-          ...(detail !== undefined && { detail }),
-        }
-      })}
-    >
-      {report.groups.length > 0 && (
-        <Disclosure summary="What's contributing to your usage?">
-          <Markdown text={report.groups.map(groupMarkdown).join("\n\n")} sessionId={sessionId} />
-        </Disclosure>
-      )}
-    </MeterCard>
+    <Stack gap={2} data-testid="usage-report">
+      {report.rows.map((row, index) => (
+        <MeterCard
+          key={index}
+          meters={row.map((meter) => {
+            const detail = resetDetail(meter, now)
+            return {
+              label: meter.label,
+              value: meter.percent,
+              valueLabel: `${meter.percent}%`,
+              ...(detail !== undefined && { detail }),
+            }
+          })}
+        >
+          {index === report.rows.length - 1 && report.groups.length > 0 && (
+            <Disclosure summary="What's contributing to your usage?">
+              <Markdown
+                text={report.groups.map(groupMarkdown).join("\n\n")}
+                sessionId={sessionId}
+              />
+            </Disclosure>
+          )}
+        </MeterCard>
+      ))}
+    </Stack>
   )
 }
 

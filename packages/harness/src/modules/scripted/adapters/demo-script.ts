@@ -491,6 +491,29 @@ const demoThoughtHeadingsTurn: readonly HarnessOutput[] = [
   { type: "status", status: "idle", raw: null },
 ]
 
+// Antigravity's answer to /usage, as agy writes it.
+const demoAntigravityUsageTurn: readonly HarnessOutput[] = [
+  { type: "status", status: "running", raw: null },
+  {
+    type: "assistant_text",
+    text: [
+      "### Session",
+      "- Context: 184320 / 1048576 tokens (18%)",
+      "- Total tokens: 412870",
+      "",
+      "### Quota",
+      "- **Gemini Models**",
+      "  - Weekly Limit Remaining: 82% (resets 2026-12-27 20:35 CET)",
+      "  - Five Hour Limit Remaining: 29% (resets 2026-12-21 01:35 CET)",
+      "- **Claude and GPT models**",
+      "  - Weekly Limit Remaining: 100%",
+      "  - Five Hour Limit Remaining: 100%",
+    ].join("\n"),
+    raw: null,
+  },
+  { type: "status", status: "idle", raw: null },
+]
+
 export const demoShotScript: readonly (readonly ScriptedElement[])[] = [
   demoTurn,
   demoWorkTurn,
@@ -502,6 +525,7 @@ export const demoShotScript: readonly (readonly ScriptedElement[])[] = [
   demoThinkingTurn,
   demoThoughtRowsTurn,
   demoThoughtHeadingsTurn,
+  demoAntigravityUsageTurn,
 ]
 
 // The shot scenarios start each turn in a fresh session, by the message that asks for it.
@@ -516,6 +540,7 @@ const demoShotTurns: ReadonlyArray<readonly [RegExp, readonly ScriptedElement[]]
   [/^Think about the empty order list/, demoThinkingTurn],
   [/^Think between the calls/, demoThoughtRowsTurn],
   [/^Think with titles/, demoThoughtHeadingsTurn],
+  [/^\/usage$/, demoAntigravityUsageTurn],
 ]
 
 export const demoShotTurnFor = (text: string): number | undefined => {
