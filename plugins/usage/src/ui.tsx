@@ -1,5 +1,6 @@
 import { Text, Tooltip, defineUi, useUsage } from "@ivin/plugin-api/ui"
 import type { SlotProps } from "@ivin/plugin-api/ui"
+import { PrototypeAccountUsage } from "./prototype-account-usage.tsx"
 import { contextShare, formatUsage, usageTooltipLines } from "./rules/total-usage.ts"
 
 const RING_SIZE = 12
@@ -60,5 +61,7 @@ function UsageStatus({ sessionId }: SlotProps["composer.status"]) {
 }
 
 export const activate = defineUi((ctx) => {
-  ctx.slots.add("composer.status", UsageStatus, { name: "status" })
+  // PROTOTYPE: restore `UsageStatus` once a variant is picked.
+  void UsageStatus
+  ctx.slots.add("composer.status", PrototypeAccountUsage, { name: "status" })
 })
