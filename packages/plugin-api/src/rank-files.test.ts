@@ -59,3 +59,9 @@ test("names rank as file names do, and keep their order when nothing is typed or
   expect(rank("cm")).toEqual([{ item: "Choose the model", match: [0, 11] }])
   expect(rank("xyz")).toEqual([])
 })
+
+test("astral characters in a query are matched as whole code points, not split surrogates", () => {
+  expect(rankFiles(indexFiles(["😀𐊀", "🚀.ts"]), "🚀", 10)).toEqual([
+    { path: "🚀.ts", nameMatch: [0] },
+  ])
+})
