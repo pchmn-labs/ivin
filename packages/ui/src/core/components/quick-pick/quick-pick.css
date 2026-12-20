@@ -90,6 +90,22 @@
   cursor: default;
 }
 
+.iv-quick-pick__option[data-muted] > :first-child {
+  opacity: 0.45;
+}
+
+.iv-quick-pick__option[data-muted] .iv-quick-pick__label {
+  color: var(--iv-text-muted);
+}
+
+.iv-quick-pick__option[data-muted][aria-selected="true"] > :first-child {
+  opacity: 0.9;
+}
+
+.iv-quick-pick__option[data-muted][aria-selected="true"] .iv-quick-pick__label {
+  color: var(--iv-text);
+}
+
 .iv-quick-pick__option[aria-selected="true"] {
   background: var(--iv-bg-active);
 }

@@ -10,6 +10,8 @@ export interface CoreQuickPickItem extends QuickPickItem {
   // Right after the label, such as a pill.
   readonly badge?: ReactNode
   readonly trailing?: ReactNode
+  // Dims the row's icon and title (for inactive sessions).
+  readonly muted?: boolean
   // A faint caption drawn above the row, opening a section of the list.
   readonly caption?: { readonly label: string; readonly note?: string }
 }

@@ -76,7 +76,6 @@ test("a session that fails stays under its error, and the others are archived an
   await page.getByRole("dialog").getByRole("button", { name: "Archive all" }).click()
 
   const section = page.getByTestId("inactive-sessions")
-  await section.getByText(/^Inactive sessions/).click()
   await expect.element(section.getByTestId("inactive-session")).toHaveLength(1)
   await expect
     .element(section.getByRole("alert"))

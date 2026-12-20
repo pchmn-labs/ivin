@@ -1,0 +1,20 @@
+.inactive-show-more {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 26px;
+  padding: 0 var(--iv-space-2);
+  border: 0;
+  border-radius: var(--iv-radius-md);
+  background: transparent;
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+  line-height: var(--iv-text-xs-lh);
+  text-align: left;
+  cursor: pointer;
+}
+
+.inactive-show-more:hover {
+  background: var(--iv-bg-hover);
+  color: var(--iv-text-muted);
+}

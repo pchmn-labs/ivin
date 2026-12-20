@@ -19,6 +19,7 @@ export interface ListRowProps {
   readonly subtitleMeta?: ReactNode
   readonly selected?: boolean
   readonly attention?: boolean
+  readonly muted?: boolean
   readonly onSelect?: () => void
   readonly actions?: ReactNode
   // Opens at the pointer on a right click on the row.

@@ -8,6 +8,7 @@
   "ivin": {
     "id": "inactive-sessions",
     "name": "Inactive sessions",
-    "ui": "src/ui.tsx"
+    "ui": "src/ui.tsx",
+    "style": "src/style.css"
   }
 }

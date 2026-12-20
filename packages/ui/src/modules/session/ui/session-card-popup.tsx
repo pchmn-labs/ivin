@@ -4,7 +4,7 @@ import { AsyncResult } from "effect/reactivity"
 import type { Session } from "@ivin/plugin-api/ui"
 import { Slot } from "../../../app/slot-renderer.tsx"
 import { HarnessMark } from "../../../core/components/harness-mark/harness-mark.tsx"
-import { Icon } from "@ivin/kit"
+import { Icon, RelativeTime } from "@ivin/kit"
 import { runOptionsOf } from "../../server/atoms/list-harnesses.ts"
 import { openSessionOf } from "../atoms/open-sessions.ts"
 import { HARNESSES } from "../rules/harnesses.ts"
@@ -19,9 +19,14 @@ function Summary({ session }: { session: Session }) {
     <div className="iv-session-card__summary">
       <div className="iv-session-card__run-options">
         <HarnessMark mark={HARNESSES[session.harness].mark} size={14} />
-        {shownRunOptions(offered, session)
-          .map(({ name }) => name)
-          .join(" · ")}
+        <span>
+          {shownRunOptions(offered, session)
+            .map(({ name }) => name)
+            .join(" · ")}
+        </span>
+        <span className="iv-session-card__age">
+          <RelativeTime at={session.lastActivityAt} />
+        </span>
       </div>
       <div className="iv-session-card__title">{session.title}</div>
       <div className="iv-session-card__facts">

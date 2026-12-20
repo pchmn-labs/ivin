@@ -21,7 +21,6 @@ const run = async (shot: Shot) => {
   await newSession(window)
   await closeTab(window, "How many files are there?")
   await closeTab(window, "Fix the empty order page")
-  await sidebar.getByText(/^Inactive sessions/).click()
   await sidebar.getByTestId("inactive-session").nth(1).waitFor()
   await shoot("inactive-sessions")
   await sidebar.getByText(/^Inactive sessions/).hover()

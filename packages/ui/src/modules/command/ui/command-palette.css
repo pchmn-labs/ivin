@@ -79,7 +79,15 @@
   font-size: var(--iv-text-sm);
 }
 
+.iv-command-palette__session-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--iv-space-3);
+}
+
 .iv-command-palette__age {
+  min-width: 36px;
   color: var(--iv-text-faint);
+  text-align: right;
   font-variant-numeric: tabular-nums;
 }

@@ -146,6 +146,7 @@ export default function QuickPickPopup({
       aria-selected={item === current}
       className="iv-quick-pick__option"
       data-status={item.status}
+      data-muted={item.muted || undefined}
       onMouseMove={() => {
         setPendingQuery(false)
         setHighlighted(index)

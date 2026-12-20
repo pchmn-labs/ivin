@@ -17,7 +17,6 @@ const run = async (shot: Shot) => {
   await closeTab(window, "How many files are there?")
   await window.getByRole("button", { name: "Stop and close" }).click()
   await window.getByRole("dialog").waitFor({ state: "detached" })
-  await sidebar.getByText(/^Inactive sessions/).click()
   await sidebar
     .getByTestId("inactive-session")
     .filter({ hasText: "How many files are there?" })

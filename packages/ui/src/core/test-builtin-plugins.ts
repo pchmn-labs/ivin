@@ -20,6 +20,7 @@ import filesPackage from "../../../../plugins/files/package.json"
 import * as files from "../../../../plugins/files/src/ui.tsx"
 import inactiveSessionsPackage from "../../../../plugins/inactive-sessions/package.json"
 import * as inactiveSessions from "../../../../plugins/inactive-sessions/src/ui.tsx"
+import inactiveSessionsStyle from "../../../../plugins/inactive-sessions/src/style.css?raw"
 import messagesPackage from "../../../../plugins/messages/package.json"
 import * as messages from "../../../../plugins/messages/src/ui.tsx"
 import miniAppsPackage from "../../../../plugins/mini-apps/package.json"
@@ -71,7 +72,10 @@ export const builtinPlugins: ReadonlyArray<UiPluginEntry> = [
   },
   { manifest: githubPackage.ivin, activate: github.activate },
   { manifest: workItemsPackage.ivin, activate: workItems.activate },
-  { manifest: inactiveSessionsPackage.ivin, activate: inactiveSessions.activate },
+  {
+    manifest: { ...inactiveSessionsPackage.ivin, style: inactiveSessionsStyle },
+    activate: inactiveSessions.activate,
+  },
   {
     manifest: { ...messagesPackage.ivin, views: builtinViews(messagesPackage.ivin.views) },
     activate: messages.activate,

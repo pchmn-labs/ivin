@@ -24,6 +24,24 @@
   background: var(--iv-bg-active);
 }
 
+.iv-list-row[data-muted] .iv-list-row__leading {
+  opacity: 0.45;
+  transition: opacity var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-list-row[data-muted] .iv-list-row__title {
+  color: var(--iv-text-muted);
+  transition: color var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-list-row[data-muted]:hover .iv-list-row__leading {
+  opacity: 0.9;
+}
+
+.iv-list-row[data-muted]:hover .iv-list-row__title {
+  color: var(--iv-text);
+}
+
 .iv-list-row__line {
   display: flex;
   align-items: center;
