@@ -21,6 +21,14 @@ export interface StartedTask {
 // `session` is the agent's own session for a subagent; `parent` is the one that started it.
 export type TaskNotice =
   | {
+      readonly type: "started"
+      readonly session: string
+      // The call that started the subagent.
+      readonly toolCallId: string
+      readonly description: string
+      readonly prompt?: string
+    }
+  | {
       readonly type: "update"
       readonly session: string
       readonly parent: string
@@ -32,6 +40,7 @@ export type TaskNotice =
       readonly parent: string
       readonly outcome: TaskOutcome
       readonly error: string | null
+      readonly summary?: string
     }
 
 // What an agent's ACP extensions say about the tasks it runs in the background.
@@ -42,4 +51,8 @@ export interface AcpTaskExtension {
   readonly started: (call: FinishedCall) => StartedTask | null
   // A notification the agent sends about a subagent's work or end.
   readonly notice: (method: string, params: unknown) => TaskNotice | null
+  // A subagent's call the agent also reports in its own session; only its approval shows there.
+  readonly reportedApart?: (toolCallId: string) => boolean
+  // The agent reports no end for a subagent whose session ivin closed.
+  readonly closeEndsSilently?: boolean
 }

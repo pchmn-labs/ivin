@@ -37,6 +37,7 @@ What the design adds to the [glossary](../../GLOSSARY.md)'s terms in the `sessio
 - A turn that ends while a task runs sets `in_background`, not `idle`; such a session counts as busy for checking out a branch.
 - Every way a run ends stops each open task, so a task never outlives its run.
 - OpenCode reports a subagent's end but not a background command's: the ACP provider ends a command's task when its process exits, and stops it by signalling that process.
+- Antigravity reports neither a subagent's steps nor its end over ACP: its subagents are read from the transcripts it writes on disk ([ADR-0041](../adr/0041-antigravity-subagents-are-read-from-the-transcripts-antigravity-writes-on-disk.md)), and a subagent ivin stops ends as stopped once Antigravity closed its session.
 - ACP marks no end to a turn the agent starts itself, such as to report a task: the provider ends it once its updates stop for a few seconds with no call running, so the session can show a report as working then idle.
 
 ## Agent commands

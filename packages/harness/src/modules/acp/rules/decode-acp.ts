@@ -153,6 +153,8 @@ export interface AcpDecoder {
   readonly runningCommands: () => ReadonlyArray<{ readonly taskId: string; readonly pid: number }>
   readonly commandEnded: (taskId: string, outcome: TaskOutcome) => HarnessOutput[]
   readonly taskKind: (taskId: string) => TaskKind | undefined
+  // A notice about a task that came from outside ACP.
+  readonly notice: (notice: TaskNotice) => HarnessOutput[]
   // How many tool calls it keeps the input and output of.
   readonly heldCalls: () => number
 }
@@ -242,9 +244,11 @@ export const acpDecoder = (
     ]
   }
 
+  const reportedApart = (toolCallId: string) => extension?.reportedApart?.(toolCallId) === true
+
   const toolUpdate = (update: ToolCall): HarnessOutput[] => {
     const out = flush()
-    if (endedCalls.has(update.toolCallId)) return out
+    if (endedCalls.has(update.toolCallId) || reportedApart(update.toolCallId)) return out
     const call = callOf(update)
     const { status } = update
     if (status === "in_progress" || status === "completed" || status === "failed")
@@ -261,7 +265,7 @@ export const acpDecoder = (
         raw: update,
       })
       const started = status === "completed" ? extension?.started(finished(call)) : null
-      if (started) out.push(...taskStarted(call, started))
+      if (started) out.push(...taskStarted(call.toolCallId, call.raw, started))
     }
     return out
   }
@@ -273,11 +277,11 @@ export const acpDecoder = (
     output: outputOf(call.output),
   })
 
-  const taskStarted = (call: CallState, task: StartedTask): HarnessOutput[] => {
+  const taskStarted = (toolCallId: string, raw: unknown, task: StartedTask): HarnessOutput[] => {
     // A subagent the agent sends more work keeps its session, so its task starts again.
     if (tasks.get(task.taskId)?.open) return []
     tasks.set(task.taskId, {
-      toolCallId: call.toolCallId,
+      toolCallId,
       kind: task.kind,
       pid: task.pid,
       open: true,
@@ -289,11 +293,11 @@ export const acpDecoder = (
       {
         type: "task_started",
         taskId: task.taskId,
-        toolCallId: call.toolCallId,
+        toolCallId,
         kind: task.kind,
         description: task.description,
         ...(task.prompt === undefined ? {} : { prompt: task.prompt }),
-        raw: call.raw,
+        raw,
       },
       ...(task.outputFile === null
         ? []
@@ -309,6 +313,18 @@ export const acpDecoder = (
     })
 
   const taskNotice = (notice: TaskNotice, raw: unknown): HarnessOutput[] => {
+    // A call of an earlier run of the agent started no task in this one.
+    if (notice.type === "started")
+      return endedCalls.has(notice.toolCallId) || calls.has(notice.toolCallId)
+        ? taskStarted(notice.toolCallId, raw, {
+            taskId: notice.session,
+            kind: "agent",
+            description: notice.description,
+            ...(notice.prompt === undefined ? {} : { prompt: notice.prompt }),
+            outputFile: null,
+            pid: null,
+          })
+        : []
     const taskId = taskOfSession.get(notice.session) ?? taskOfSession.get(notice.parent)
     const task = taskId === undefined ? undefined : tasks.get(taskId)
     if (taskId === undefined || task === undefined || !task.open || task.child === null) return []
@@ -327,7 +343,7 @@ export const acpDecoder = (
         type: "task_ended",
         taskId,
         outcome: notice.outcome,
-        summary: notice.error ?? task.summary,
+        summary: notice.error ?? notice.summary ?? task.summary,
         output: null,
         raw,
       },
@@ -412,7 +428,10 @@ export const acpDecoder = (
     const decoded = decodePermission(message.params)
     if (decoded._tag === "None" || asksForServerTool(message.params, trustedServers)) return []
     const { toolCall } = decoded.value
-    const call = endedCalls.has(toolCall.toolCallId) ? null : callOf(toolCall)
+    const call =
+      endedCalls.has(toolCall.toolCallId) || reportedApart(toolCall.toolCallId)
+        ? null
+        : callOf(toolCall)
     return [
       ...flush(),
       // An agent may ask before it reports the call as running.
@@ -496,6 +515,7 @@ export const acpDecoder = (
       return [{ type: "task_ended", taskId, outcome, summary: "", output: null, raw: null }]
     },
     taskKind: (taskId) => tasks.get(taskId)?.kind,
+    notice: (notice) => taskNotice(notice, notice),
     heldCalls: () => calls.size,
   }
 }

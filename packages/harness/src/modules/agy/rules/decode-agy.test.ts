@@ -7,6 +7,8 @@ import interruption from "./fixtures/interruption.jsonl?raw"
 import permissionDeny from "./fixtures/permission-deny.jsonl?raw"
 import questionAnswer from "./fixtures/question-answer.jsonl?raw"
 import toolCall from "./fixtures/tool-call.jsonl?raw"
+import subagent from "./fixtures/subagent.jsonl?raw"
+import { agyTasks } from "./subagent-transcript.ts"
 
 const stored = (outputs: HarnessOutput[]) =>
   outputs.filter((o) => o.type !== "delta" && o.type !== "context")
@@ -128,4 +130,21 @@ test("an ask_question call is a Question tied to the call, with its options and 
   expect(events.filter((o) => o.type === "assistant_text").at(-1)).toMatchObject({
     text: "You picked Red and Apple.",
   })
+})
+
+test("a subagent's call the agent also reports in its session shows only its approval there", () => {
+  const outputs = stored(decodeAcpLines(subagent, agyTasks))
+
+  expect(
+    outputs.filter((o) => o.type === "tool_call").map((o) => o.type === "tool_call" && o.name),
+  ).toEqual(["invoke_subagent"])
+  expect(outputs.find((o) => o.type === "approval_request")).toMatchObject({
+    toolCallId: expect.stringMatching(/^[0-9a-f-]{36}:call_/),
+    name: "run_command",
+    input: { CommandLine: expect.stringContaining("ls -la") },
+  })
+  expect(types(decodeAcpLines(subagent, agyTasks)).filter((t) => t === "status")).toEqual([
+    "status",
+    "status",
+  ])
 })
