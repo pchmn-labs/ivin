@@ -84,10 +84,11 @@ export const activatePlugin = (
     removeFrom(registeredViewsAtom)
     removeFrom(viewLaunchersAtom)
   }
-  registry.set(declaredSlotsAtom, [
-    ...registry.get(declaredSlotsAtom),
-    ...(manifest.slots ?? []).map((slot) => ({ pluginId, slot })),
-  ])
+  if (manifest.slots !== undefined && manifest.slots.length > 0)
+    registry.set(declaredSlotsAtom, [
+      ...registry.get(declaredSlotsAtom),
+      ...manifest.slots.map((slot) => ({ pluginId, slot })),
+    ])
   if (manifest.style !== undefined)
     registry.set(pluginStylesAtom, [
       ...registry.get(pluginStylesAtom),

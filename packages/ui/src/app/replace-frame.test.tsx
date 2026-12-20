@@ -135,6 +135,10 @@ test("a plugin replaces the tab bar's content, and the tab commands keep working
   await expect.element(page.getByText("1 tabs open")).toBeVisible()
   expect(page.getByRole("tablist", { name: "Open tabs" }).query()).toBeNull()
   await expect.element(page.getByRole("button", { name: "Toggle sidebar" }).first()).toBeVisible()
+  // ⌘W closes a session's tab once the session has loaded.
+  await expect
+    .element(page.getByRole("heading", { level: 2, name: "shopCheckout flow" }))
+    .toBeVisible()
 
   await userEvent.keyboard(`{${mod}>}w{/${mod}}`)
   await expect.element(page.getByText("0 tabs open")).toBeVisible()

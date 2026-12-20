@@ -990,7 +990,6 @@ export function PluginsProvider({
 }) {
   const registry = useContext(RegistryContext)
   useKeyboardHandler()
-  usePluginStyles()
   const builtins = useBuiltinPlugins(importBundle, given === undefined)
   const plugins = given ?? builtins.plugins
   const userPlugins = useUserPlugins(importBundle)
@@ -999,8 +998,6 @@ export function PluginsProvider({
     const userIds = new Set(userPlugins.plugins.map((plugin) => plugin.manifest.id))
     return [...plugins.filter((plugin) => !userIds.has(plugin.manifest.id)), ...userPlugins.plugins]
   }, [plugins, userPlugins.plugins])
-  const activeIds = useMemo(() => all.map((plugin) => plugin.manifest.id), [all])
-  useReportUndeclaredSlots(activeIds)
   const { dropFailedPlugin } = userPlugins
   const deactivations = useRef(new Map<UiPluginEntry, () => void>())
   // Children wait for activation so a virtual list never measures rows that have no contributions yet.
@@ -1052,5 +1049,17 @@ export function PluginsProvider({
     },
     [registry],
   )
-  return active ? <UiHostProvider host={host}>{children}</UiHostProvider> : fallback
+  return (
+    <>
+      <PluginEffects plugins={all} />
+      {active ? <UiHostProvider host={host}>{children}</UiHostProvider> : fallback}
+    </>
+  )
+}
+
+// Apart from the provider, so a plugin's contributions and stylesheet do not re-render the whole window.
+function PluginEffects({ plugins }: { plugins: ReadonlyArray<UiPluginEntry> }) {
+  usePluginStyles()
+  useReportUndeclaredSlots(useMemo(() => plugins.map((plugin) => plugin.manifest.id), [plugins]))
+  return null
 }
