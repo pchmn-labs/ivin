@@ -4,6 +4,8 @@ export interface UsageMeter {
   readonly reset: string | undefined
   readonly timeZone: string | undefined
   readonly detail?: string
+  // Describes the conversation the answer came from, not the account.
+  readonly conversation?: boolean
 }
 
 export interface UsageTip {
@@ -117,6 +119,7 @@ const parseAntigravityUsage = (text: string): UsageReport | null => {
         reset: undefined,
         timeZone: undefined,
         detail: `${count(tokens[1]!)} of ${count(tokens[2]!)} tokens`,
+        conversation: true,
       }
     } else total = AGY_TOTAL.exec(line)?.[1] ?? total
   }

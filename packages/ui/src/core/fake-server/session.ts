@@ -18,6 +18,7 @@ import {
   type SessionStatus,
   type WaitingFor,
 } from "@ivin/contracts/session"
+import type { AccountUsageNotRead } from "@ivin/contracts/session"
 import type { TranscriptItem } from "@ivin/contracts/transcript"
 import { makeFakeClock, type FakeClock } from "./core.ts"
 import { fakeNameOf, fakeRunOptions } from "./run-options.ts"
@@ -115,6 +116,8 @@ export const fakeSessionSlice = (options: FakeSessionOptions = {}) => {
   const markedSeen: string[] = []
   const localChangesChoices: Array<LocalChangesChoice | "stash before pull"> = []
   let agentCommands: ReadonlyArray<AgentCommand> | null = null
+  let accountUsage: Effect.Effect<string, AccountUsageNotRead> = Effect.never
+  const accountUsageReads: string[] = []
   let worktreeFailure: string | null = null
   let checkoutFailure: string | null = null
 
@@ -394,6 +397,13 @@ export const fakeSessionSlice = (options: FakeSessionOptions = {}) => {
       sessions.has(sessionId)
         ? Effect.sync(() => agentCommands)
         : Effect.fail(new SessionNotFound({ sessionId })),
+    "session.readAccountUsage": ({ sessionId }: { sessionId: string }) =>
+      sessions.has(sessionId)
+        ? Effect.suspend(() => {
+            accountUsageReads.push(sessionId)
+            return accountUsage
+          })
+        : Effect.fail(new SessionNotFound({ sessionId })),
     "session.taskOutput": ({ sessionId, taskId }: { sessionId: string; taskId: string }) =>
       Effect.sync(() => taskOutputs.get(`${sessionId}/${taskId}`) ?? null),
     "session.switchToDefaultBranch": ({ sessionId, localChanges }) =>
@@ -467,6 +477,12 @@ export const fakeSessionSlice = (options: FakeSessionOptions = {}) => {
       set agentCommands(value: ReadonlyArray<AgentCommand> | null) {
         agentCommands = value
       },
+      // What `session.readAccountUsage` answers; it never answers until set.
+      set accountUsage(value: Effect.Effect<string, AccountUsageNotRead>) {
+        accountUsage = value
+      },
+      // The session of each `session.readAccountUsage` call.
+      accountUsageReads,
       setProviderSessionId: (sessionId: string, providerSessionId: string) => {
         saveSession({ ...sessions.get(sessionId)!, providerSessionId })
       },

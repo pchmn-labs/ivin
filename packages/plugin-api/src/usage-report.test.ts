@@ -126,6 +126,7 @@ test("Antigravity's usage gives the context, then each limit's used share under 
         reset: undefined,
         timeZone: undefined,
         detail: "52,000 of 1,048,576 tokens · 81,234 in the session",
+        conversation: true,
       },
       {
         label: "Weekly limit · Gemini Models",

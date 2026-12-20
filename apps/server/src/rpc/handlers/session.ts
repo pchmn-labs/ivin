@@ -10,6 +10,7 @@ import { fastForward } from "../../modules/session/usecases/fast-forward.ts"
 import { layerFirstMessageReading } from "../../modules/session/usecases/first-message-reading.ts"
 import { interruptSession } from "../../modules/session/usecases/interrupt-session.ts"
 import { listAgentCommands } from "../../modules/session/usecases/list-agent-commands.ts"
+import { readAccountUsage } from "../../modules/session/usecases/read-account-usage.ts"
 import { listArchivedSessions } from "../../modules/session/usecases/list-archived-sessions.ts"
 import { listSessions } from "../../modules/session/usecases/list-sessions.ts"
 import { markSeen } from "../../modules/session/usecases/mark-seen.ts"
@@ -119,6 +120,7 @@ export const sessionHandlers = SessionRpcs.toLayer(
       "session.stopTask": ({ sessionId, taskId }) => stopTask(sessionId, taskId),
       "session.taskOutput": ({ sessionId, taskId }) => taskOutput(sessionId, taskId),
       "session.listAgentCommands": ({ sessionId }) => listAgentCommands(sessionId),
+      "session.readAccountUsage": ({ sessionId }) => readAccountUsage(sessionId),
       "session.sendNow": ({ sessionId }) => sendNow(sessionId),
       "session.withdrawMessage": ({ sessionId, messageId }) =>
         withdrawMessage(sessionId, messageId),
