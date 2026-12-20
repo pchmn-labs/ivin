@@ -72,7 +72,7 @@ const runnerFamily = Atom.family((serverId: string) => {
         yield* Fiber.join(streaming).pipe(Effect.ensuring(Effect.sync(() => relay.close())))
         if (outcome.ended === "gave-up") {
           registry.set(connection, { kind: "gave-up" })
-          return
+          break
         }
         registry.set(connection, { kind: "ended", reason: outcome.ended })
         // `idle` and `evicted` wait for a view to show again: reconnecting here could evict another server forever.
@@ -111,7 +111,11 @@ const dropIfUnused = (registry: AtomRegistry.AtomRegistry, serverId: string) => 
   const release = servers?.get(serverId)
   if (release === undefined) return
   const { kind } = registry.get(connectionOf(serverId))
-  if (kind !== "ended" || registry.get(shownViewsFamily(serverId)).length > 0) return
+  if (
+    (kind !== "ended" && kind !== "gave-up") ||
+    registry.get(shownViewsFamily(serverId)).length > 0
+  )
+    return
   servers!.delete(serverId)
   release()
 }

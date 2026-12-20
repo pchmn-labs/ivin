@@ -202,8 +202,8 @@ export const layerLanguageServers = Layer.effect(LanguageServers)(
       )
       for (const id of overBudget(measured, MEMORY_BUDGET)) {
         const { entry, run } = measured.find((server) => server.id === id)!
-        // It may have stopped or restarted while `ps` ran.
-        if (entry.run === run) yield* stopRun(entry, "evicted")
+        // It may have stopped, restarted or come on screen while `ps` ran.
+        if (entry.run === run && entry.views.size === 0) yield* stopRun(entry, "evicted")
       }
     })
 
@@ -247,6 +247,8 @@ export const layerLanguageServers = Layer.effect(LanguageServers)(
 
     const start = (entry: Entry) =>
       Effect.gen(function* () {
+        // `release` forgot it while this waited for the lock: a process started now would be tracked by nothing.
+        if (entries.get(entry.id) !== entry) return "forgotten" as const
         if (entry.run !== null) return "running" as const
         const now = yield* Clock.currentTimeMillis
         if (hasGivenUp(entry.exits, now)) return "gave-up" as const
@@ -375,6 +377,10 @@ export const layerLanguageServers = Layer.effect(LanguageServers)(
                 return yield* start(entry)
               }),
             )
+            if (result === "forgotten") {
+              entry.subscribers.delete(queue)
+              return yield* new LanguageServerNotFound({ serverId })
+            }
             if (result === "gave-up") {
               entry.subscribers.delete(queue)
               Queue.offerUnsafe(queue, { _tag: "gave-up" })
@@ -389,7 +395,8 @@ export const layerLanguageServers = Layer.effect(LanguageServers)(
           yield* touch(entry)
           const result = yield* startLock.withPermits(1)(start(entry))
           const run = entry.run
-          if (result === "gave-up" || result === "failed" || run === null) return
+          if (result === "gave-up" || result === "failed" || result === "forgotten" || run === null)
+            return
           if (isInitializeRequest(data)) run.initialized = true
           yield* run.process.write(frame(data))
         }),
@@ -406,17 +413,23 @@ export const layerLanguageServers = Layer.effect(LanguageServers)(
           }
         }),
       release: (sessionIds) =>
-        startLock.withPermits(1)(
-          Effect.gen(function* () {
-            for (const entry of entries.values()) {
-              const used = entry.sessions.size > 0
-              for (const sessionId of sessionIds) entry.sessions.delete(sessionId)
-              if (!used || entry.sessions.size > 0) continue
-              entries.delete(entry.id)
-              yield* stopRun(entry, "closed")
-            }
-          }),
-        ),
+        Effect.gen(function* () {
+          const forgotten = yield* startLock.withPermits(1)(
+            Effect.sync(() =>
+              [...entries.values()].filter((entry) => {
+                const used = entry.sessions.size > 0
+                for (const sessionId of sessionIds) entry.sessions.delete(sessionId)
+                if (!used || entry.sessions.size > 0) return false
+                entries.delete(entry.id)
+                return true
+              }),
+            ),
+          )
+          yield* Effect.forEach(forgotten, (entry) => stopRun(entry, "closed"), {
+            concurrency: "unbounded",
+            discard: true,
+          })
+        }),
     }
   }),
 )
