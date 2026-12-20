@@ -491,3 +491,23 @@ test("a session's usage takes the latest cumulative cost per provider session an
   expect(totals.second).toEqual([expect.objectContaining({ contextTokens: 95, costUsd: 0.35 })])
   expect(totals.third).toEqual([expect.objectContaining({ contextTokens: 30, costUsd: 0.5 })])
 })
+
+test("a session's usage leaves costUsd null when no event reports a cost", async () => {
+  const db = newDatabase()
+  const total = await withServer(
+    db,
+    [[running, context(40), usage(100, 20, null, { contextSize: 200_000, model: "m-1" }), idle]],
+    (client) =>
+      Effect.gen(function* () {
+        const { id } = yield* client["session.create"]({ projectPath: "/p" })
+        yield* client["session.sendMessage"]({ sessionId: id, messageId: "m1", text: "go" })
+        yield* untilStatus(client, id, "idle")
+        return yield* client["transcript.watchUsage"]({ sessionId: id }).pipe(
+          Stream.take(1),
+          Stream.runCollect,
+        )
+      }),
+  )
+
+  expect(total).toEqual([expect.objectContaining({ contextTokens: 40, costUsd: null })])
+})
