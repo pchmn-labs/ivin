@@ -2,7 +2,10 @@ import { useAtomValue } from "@effect/atom-react"
 import { Suspense, createContext, useContext, type ComponentType, type ReactNode } from "react"
 import type { TextReferenceProps } from "@ivin/plugin-api/ui"
 import { ContributionBoundary, useReportPluginError } from "../../../app/slot-renderer.tsx"
-import { textReferencePatternsAtom, textReferencesAtom } from "../../plugin/atoms/contributions.ts"
+import {
+  textReferencePatternsAtom,
+  shownTextReferencesAtom,
+} from "../../plugin/atoms/contributions.ts"
 import { splitMessageReferences } from "../rules/text-references.ts"
 
 function TextReference({
@@ -16,7 +19,7 @@ function TextReference({
   text: string
   fallback?: ReactNode
 }) {
-  const reference = useAtomValue(textReferencesAtom)[index]
+  const reference = useAtomValue(shownTextReferencesAtom)[index]
   const onError = useReportPluginError(reference?.pluginId ?? "", "text reference")
   if (reference === undefined) return fallback
   const Component = reference.component as ComponentType<TextReferenceProps>

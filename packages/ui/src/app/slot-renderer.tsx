@@ -3,6 +3,8 @@ import { Component, Suspense, useContext, type ComponentType, type ReactNode } f
 import type { SlotComponentProps, SlotName, SlotProps } from "@ivin/plugin-api/ui"
 import { LoadingRows } from "@ivin/kit"
 import { contributionsAtom, type Contribution } from "../modules/plugin/atoms/contributions.ts"
+import { isPluginOnInAtom } from "../modules/plugin/atoms/plugins-only-in.ts"
+import { selectedProjectAtom } from "../modules/project/atoms/selected-project.ts"
 import { reportPluginFailureAtom } from "../modules/plugin/atoms/report-plugin-failure.ts"
 import { visibleContributions } from "../modules/plugin/rules/visible-contributions.ts"
 
@@ -94,6 +96,21 @@ export function ContributionBadge({ contribution }: { contribution: Contribution
   )
 }
 
+// A slot given a session renders for its project; any other for the selected project.
+const projectOfProps = (props: unknown): string | null => {
+  const session = (props as { session?: { projectPath?: unknown } } | null)?.session
+  return typeof session?.projectPath === "string" ? session.projectPath : null
+}
+
+// Filtered before `replaces` applies, so a contribution a plugin off here replaces shows again.
+export function useProjectContributions(project: string | null = null) {
+  const contributions = useAtomValue(contributionsAtom)
+  const isOn = useAtomValue(isPluginOnInAtom)
+  const selected = useAtomValue(selectedProjectAtom)?.path ?? null
+  const shownIn = project ?? selected
+  return contributions.filter(({ pluginId }) => isOn(pluginId, shownIn))
+}
+
 export function Slot<S extends SlotName>({
   slot,
   props,
@@ -103,7 +120,7 @@ export function Slot<S extends SlotName>({
   props: SlotProps[S]
   tool?: string
 }) {
-  const contributions = useAtomValue(contributionsAtom)
+  const contributions = useProjectContributions(projectOfProps(props))
   return visibleContributions(contributions, slot, tool).map((c) => (
     <SlotContribution key={c.id} contribution={c} props={props} />
   ))

@@ -56,6 +56,8 @@ import { layerPluginBridge, PluginBridge } from "../modules/plugin/usecases/plug
 import { PluginServices } from "../modules/plugin/usecases/plugin-services.ts"
 import { layerPluginServices } from "./plugin-services.ts"
 import { listPluginStatus } from "../modules/plugin/usecases/list-plugin-status.ts"
+import { watchPluginsOnlyIn } from "../modules/plugin/usecases/plugins-only-in.ts"
+import { checkToolInSession, commandsForSession } from "./plugin-session-scope.ts"
 import { listBuiltinPlugins } from "../modules/plugin/usecases/list-builtin-plugins.ts"
 import { watchPlugins } from "../modules/plugin/usecases/watch-plugins.ts"
 import { layerServerHalves } from "../modules/plugin/usecases/server-halves.ts"
@@ -65,7 +67,10 @@ import { lockPlugin } from "../modules/plugin/usecases/lock-plugin.ts"
 import { layerPluginReloads } from "../modules/plugin/usecases/plugin-reloads.ts"
 import { reloadPlugin } from "../modules/plugin/usecases/reload-plugin.ts"
 import { layerSqliteProjectPluginTrust } from "../modules/plugin/adapters/sqlite-project-plugin-trust.ts"
-import { layerProjectPluginUpdates } from "../modules/plugin/usecases/project-plugin-updates.ts"
+import {
+  layerProjectPluginUpdates,
+  ProjectPluginUpdates,
+} from "../modules/plugin/usecases/project-plugin-updates.ts"
 import { setPluginEnabled } from "../modules/plugin/usecases/set-plugin-enabled.ts"
 import { trustProjectPlugin } from "../modules/plugin/usecases/trust-project-plugin.ts"
 import { setProjectFullTrust } from "../modules/plugin/usecases/set-project-full-trust.ts"
@@ -324,7 +329,8 @@ export const handlers = Rpcs.toLayer(
       "plugin.reportFailure": ({ id, reason }) => reportPluginFailure(id, reason),
       "plugin.readLog": ({ id }) => readPluginLog(id),
       "plugin.status": () => listPluginStatus,
-      "plugin.setEnabled": ({ id, enabled }) => setPluginEnabled(id, enabled),
+      "plugin.setEnabled": ({ id, enabled, project }) => setPluginEnabled(id, enabled, project),
+      "plugin.onlyIn": () => watchPluginsOnlyIn,
       "plugin.projectPlugins": () => watchProjectPlugins,
       "plugin.trust": ({ project, id, hash }) => trustProjectPlugin(project, id, hash),
       "plugin.setFullTrust": ({ project, enabled }) => setProjectFullTrust(project, enabled),
@@ -333,7 +339,9 @@ export const handlers = Rpcs.toLayer(
       // A mini-app's commands that declare an `input` are agent tools too.
       "plugin.commands": ({ sessionId }) =>
         Effect.all([
-          Effect.flatMap(PluginBridge, (bridge) => bridge.listCommands),
+          Effect.flatMap(PluginBridge, (bridge) => bridge.listCommands).pipe(
+            Effect.flatMap((commands) => commandsForSession(commands, sessionId)),
+          ),
           Effect.flatMap(MiniAppChannels, (channels) => channels.tools(sessionId)),
         ]).pipe(
           Effect.map(([plugins, apps]) => {
@@ -356,13 +364,19 @@ export const handlers = Rpcs.toLayer(
           ),
         ),
       "plugin.callTool": ({ command, args, sessionId }) =>
-        Effect.flatMap(PluginBridge, (bridge) => bridge.callTool(command, args, sessionId)).pipe(
-          Effect.catchTag("CommandNotFound", (notFound) =>
-            Effect.flatMap(MiniAppChannels, (channels) =>
-              channels.callTool(command, args, sessionId),
-            ).pipe(Effect.catchTag("CommandNotFound", () => Effect.fail(notFound))),
+        checkToolInSession(command, sessionId)
+          .pipe(
+            Effect.andThen(
+              Effect.flatMap(PluginBridge, (bridge) => bridge.callTool(command, args, sessionId)),
+            ),
+          )
+          .pipe(
+            Effect.catchTag("CommandNotFound", (notFound) =>
+              Effect.flatMap(MiniAppChannels, (channels) =>
+                channels.callTool(command, args, sessionId),
+              ).pipe(Effect.catchTag("CommandNotFound", () => Effect.fail(notFound))),
+            ),
           ),
-        ),
       "plugin.fetch": ({ id, request }) => fetchForUiHalf(id, request),
       "plugin.setWindowVisible": ({ visible }) =>
         Effect.flatMap(PluginBridge, (bridge) =>
@@ -374,8 +388,15 @@ export const handlers = Rpcs.toLayer(
       "setting.watch": () => watchSettings,
       "setting.get": ({ path }) => getSetting(path),
       "setting.set": ({ path, value }) => setSetting(path, value),
-      "project.open": ({ path, trust }) => openProject(path, trust),
-      "project.close": ({ path }) => closeProject(path),
+      // Which projects ship a project plugin follows the open projects.
+      "project.open": ({ path, trust }) =>
+        openProject(path, trust).pipe(
+          Effect.tap(() => Effect.flatMap(ProjectPluginUpdates, (updates) => updates.publish)),
+        ),
+      "project.close": ({ path }) =>
+        closeProject(path).pipe(
+          Effect.tap(() => Effect.flatMap(ProjectPluginUpdates, (updates) => updates.publish)),
+        ),
       "project.select": ({ path }) => selectProject(path),
       "project.list": () => listProjects,
       "project.setIcon": ({ path, change }) => setProjectIcon(path, change),

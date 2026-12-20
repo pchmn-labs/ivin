@@ -5,6 +5,7 @@ import { groupOfSource, quarantineGroup } from "../rules/plugin-group.ts"
 import { BuiltinPlugins } from "./builtin-plugins.ts"
 import { PluginHost } from "./plugin-host.ts"
 import { disabledPlugins } from "./plugin-switches.ts"
+import { pluginsOnlyIn } from "./plugins-only-in.ts"
 import { resolveProjectPlugins, sourcedPluginFolders } from "./project-plugins.ts"
 import { ServerHalves } from "./server-halves.ts"
 import { UserPlugins } from "./user-plugins.ts"
@@ -39,6 +40,7 @@ export const listPluginStatus = Effect.gen(function* () {
         source,
         ui: "disabled",
         server: "disabled",
+        off: true,
         ...group,
         ...where,
         permissions,
@@ -81,6 +83,7 @@ export const listPluginStatus = Effect.gen(function* () {
         source: "builtin",
         ui: "disabled",
         server: "disabled",
+        off: true,
         ...group,
         permissions,
       })
@@ -112,5 +115,12 @@ export const listPluginStatus = Effect.gen(function* () {
       })
     }
   }
-  return statuses
+  const onlyIn = new Map((yield* pluginsOnlyIn).map(({ id, projects }) => [id, projects]))
+  return statuses.map((status) => {
+    const projects = onlyIn.get(status.id)
+    // A refused plugin shares its id with the one that runs: that one's projects are not its own.
+    return projects === undefined || disabled.has(status.id) || status.refusal !== undefined
+      ? status
+      : { ...status, projects }
+  })
 })
