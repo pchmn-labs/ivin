@@ -5,12 +5,13 @@ import type { Reference, ReferenceStatus } from "./references.ts"
 
 export const STATUS_BATCH = 25
 
-const PR_STATUS_FIELDS = `number reviewDecision mergeable mergeStateStatus
-commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes {
+export const ROLLUP_FIELDS = `commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes {
   __typename
   ... on CheckRun { name status conclusion startedAt checkSuite { workflowRun { workflow { name } } } }
   ... on StatusContext { state }
 } } } } } }`
+
+const PR_STATUS_FIELDS = `number reviewDecision mergeable mergeStateStatus ${ROLLUP_FIELDS}`
 
 export const batches = <T>(
   items: ReadonlyArray<T>,
@@ -28,7 +29,7 @@ ${numbers.map((number) => `p${number}: pullRequest(number: ${number}) { ...statu
 fragment status on PullRequest { ${PR_STATUS_FIELDS} }`
 
 // `gh pr list --json statusCheckRollup` gives a check run its workflow's name flat.
-const rollupOf = (pr: Record<string, unknown>): unknown[] => {
+export const rollupOf = (pr: Record<string, unknown>): unknown[] => {
   const commits = isRecord(pr.commits) && Array.isArray(pr.commits.nodes) ? pr.commits.nodes : []
   const last: unknown = commits.at(-1)
   const commit = isRecord(last) && isRecord(last.commit) ? last.commit : null
