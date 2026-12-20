@@ -19,10 +19,12 @@ const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").match
 export function useFollowTranscript({
   rows,
   live,
+  filters,
   following,
 }: {
   rows: ReadonlyArray<TranscriptRow>
   live: boolean
+  filters?: unknown
   following: React.RefObject<boolean>
 }) {
   const scroller = useRef<HTMLElement | null>(null)
@@ -204,7 +206,7 @@ export function useFollowTranscript({
     else if (scroller.current) scrollToEnd(scroller.current)
   }, [turn])
 
-  useLayoutEffect(() => settle(), [rows, live])
+  useLayoutEffect(() => settle(), [rows, live, filters])
 
   return { scrollerRef, scroller, pin }
 }

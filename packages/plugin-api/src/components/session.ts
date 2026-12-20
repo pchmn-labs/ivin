@@ -47,9 +47,21 @@ export interface SessionCardTriggerProps {
   readonly children: ReactNode
 }
 
+// The column of turn marks in `transcript.right`.
+export interface TurnMarksProps {
+  readonly sessionId: string
+}
+
+// The session's action buttons in `transcript.right`, shown while the session header is hidden.
+export interface SessionActionsProps {
+  readonly sessionId: string
+}
+
 export const SessionLocation = hostComponent((c) => c.SessionLocation)
 export const SessionLocationPicker = hostComponent((c) => c.SessionLocationPicker)
 export const CommittedBase = hostComponent((c) => c.CommittedBase)
 export const PickWorkingFolder = hostComponent((c) => c.PickWorkingFolder)
 export const TaskRun = hostComponent((c) => c.TaskRun)
 export const SessionCardTrigger = hostComponent((c) => c.SessionCardTrigger)
+export const TurnMarks = hostComponent((c) => c.TurnMarks)
+export const SessionActions = hostComponent((c) => c.SessionActions)

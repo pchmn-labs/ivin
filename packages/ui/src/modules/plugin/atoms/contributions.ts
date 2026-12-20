@@ -10,6 +10,7 @@ import type {
   SlotName,
   TranscriptAction,
   TranscriptMarks,
+  TranscriptRowFilter,
 } from "@ivin/plugin-api/ui"
 import { shownInSelectedProject } from "./plugins-only-in.ts"
 
@@ -93,6 +94,10 @@ export const transcriptMarksAtom = Atom.make<
   ReadonlyArray<{ readonly pluginId: string; readonly marks: TranscriptMarks }>
 >([]).pipe(Atom.keepAlive)
 
+export const transcriptFiltersAtom = Atom.make<
+  ReadonlyArray<{ readonly pluginId: string; readonly filter: TranscriptRowFilter }>
+>([]).pipe(Atom.keepAlive)
+
 export const messageMarksAtom = Atom.make<
   ReadonlyArray<{ readonly pluginId: string; readonly marks: MessageMarks }>
 >([]).pipe(Atom.keepAlive)
@@ -116,5 +121,9 @@ export const shownCompletionContributionsAtom = shownInSelectedProject(completio
 export const shownTranscriptActionsAtom = shownInSelectedProject(transcriptActionsAtom)
 export const shownSessionActionsAtom = shownInSelectedProject(sessionActionsAtom)
 export const shownTranscriptMarksAtom = shownInSelectedProject(transcriptMarksAtom)
+export const shownTranscriptFiltersAtom = shownInSelectedProject(transcriptFiltersAtom)
+export const transcriptFilterListAtom = Atom.readable((get): ReadonlyArray<TranscriptRowFilter> =>
+  get(shownTranscriptFiltersAtom).map((entry) => entry.filter),
+).pipe(Atom.keepAlive)
 export const shownMessageMarksAtom = shownInSelectedProject(messageMarksAtom)
 export const shownHighlightsAtom = shownInSelectedProject(highlightsAtom)

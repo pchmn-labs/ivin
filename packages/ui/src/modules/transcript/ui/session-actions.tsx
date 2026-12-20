@@ -2,12 +2,13 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react"
 import type { SessionAction } from "@ivin/plugin-api/ui"
 import { Popover } from "@base-ui/react/popover"
 import { useContext, useState, type ComponentType, type ReactElement } from "react"
-import { ContributionBoundary, useReportPluginError } from "../../../app/slot-renderer.tsx"
+import { ContributionBoundary, Slot, useReportPluginError } from "../../../app/slot-renderer.tsx"
 import { IconButton, Icon } from "@ivin/kit"
 import { runCommand } from "../../command/atoms/run-command.ts"
 import { useKeyHint } from "../../keybinding/hooks/use-key-hint.ts"
 import { sessionActionsAtom, shownSessionActionsAtom } from "../../plugin/atoms/contributions.ts"
 import { shownViewLaunchersAtom, viewLaunchersAtom } from "../../view/atoms/view-launchers.ts"
+import { TranscriptLaneContext } from "./transcript-lane-context.ts"
 import "./session-actions.css"
 import { TranscriptSide } from "./transcript-side.tsx"
 
@@ -175,13 +176,24 @@ function ActionCard({
   )
 }
 
+// Host component for `transcript.right`: renders the session actions only while the session header is hidden.
+export function HostSessionActions({ sessionId }: { sessionId: string }) {
+  const { sideActions } = useContext(TranscriptLaneContext)
+  if (!sideActions) return null
+  return <SessionActions sessionId={sessionId} placement="side" />
+}
+
+const BLANK_LANE = { sideActions: true }
+
 // A session with no transcript yet has no column of marks, but keeps its buttons.
 export function BlankSessionActions({ sessionId }: { sessionId: string }) {
   return (
     <div className="iv-blank-side">
-      <TranscriptSide>
-        <SessionActions sessionId={sessionId} placement="side" />
-      </TranscriptSide>
+      <TranscriptLaneContext.Provider value={BLANK_LANE}>
+        <TranscriptSide side="right">
+          <Slot slot="transcript.right" props={{ sessionId }} />
+        </TranscriptSide>
+      </TranscriptLaneContext.Provider>
     </div>
   )
 }

@@ -71,6 +71,8 @@ const silentWhileLoading = new Set<string>([
   "session.header",
   "sidebar.body",
   "tabBar.body",
+  "transcript.left",
+  "transcript.right",
 ])
 
 // What a plugin draws sits under this element, which its stylesheet's `@scope` starts from.

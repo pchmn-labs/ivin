@@ -6,10 +6,38 @@
   --iv-text-mono: 13px;
   position: absolute;
   inset: 0;
+  display: flex;
+  flex-direction: column;
   container: iv-transcript / inline-size;
   color: var(--iv-text-prose);
   font-size: var(--iv-text-md);
   line-height: var(--iv-text-md-lh);
+}
+
+.iv-transcript__body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.iv-transcript__top,
+.iv-transcript__bottom {
+  flex: none;
+  width: 100%;
+}
+
+.iv-transcript__bottom {
+  max-width: var(--iv-content-width);
+  margin: 0 auto;
+}
+
+.iv-transcript__top:empty,
+.iv-transcript__top:has(> iv-plugin):not(:has(> :not(iv-plugin), > iv-plugin:not(:empty))),
+.iv-transcript__bottom:empty,
+.iv-transcript__bottom:has(> iv-plugin):not(:has(> :not(iv-plugin), > iv-plugin:not(:empty))),
+.iv-transcript__slot:empty,
+.iv-transcript__slot:has(> iv-plugin):not(:has(> :not(iv-plugin), > iv-plugin:not(:empty))) {
+  display: none;
 }
 
 .iv-transcript__list {

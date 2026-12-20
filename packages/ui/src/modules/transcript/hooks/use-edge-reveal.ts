@@ -4,7 +4,10 @@ import { useEffect, useState, type RefObject } from "react"
 const MIN_REACH = 64
 const CLOSE_DELAY = 220
 
-export function useEdgeReveal(side: RefObject<HTMLElement | null>): boolean {
+export function useEdgeReveal(
+  side: RefObject<HTMLElement | null>,
+  edge: "left" | "right" = "right",
+): boolean {
   const [revealed, setRevealed] = useState(false)
   useEffect(() => {
     const element = side.current
@@ -37,8 +40,9 @@ export function useEdgeReveal(side: RefObject<HTMLElement | null>): boolean {
     }
     const onMove = (event: PointerEvent) =>
       show(
-        event.clientX >= box.right - reach &&
-          event.clientX <= box.right &&
+        (edge === "left"
+          ? event.clientX >= box.left && event.clientX <= box.left + reach
+          : event.clientX >= box.right - reach && event.clientX <= box.right) &&
           event.clientY >= box.top &&
           event.clientY <= box.bottom,
       )
@@ -55,6 +59,6 @@ export function useEdgeReveal(side: RefObject<HTMLElement | null>): boolean {
       area.removeEventListener("pointermove", onMove)
       area.removeEventListener("pointerleave", onLeave)
     }
-  }, [side])
+  }, [side, edge])
   return revealed
 }

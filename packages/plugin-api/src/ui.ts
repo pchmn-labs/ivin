@@ -216,6 +216,17 @@ export interface SlotProps {
   }
   "transcript.approval": { readonly item: ApprovalItem; readonly sessionId: string }
   "transcript.question": { readonly item: QuestionItem; readonly sessionId: string }
+  // Fixed band above the transcript, under the session header.
+  "transcript.top": { readonly sessionId: string }
+  // Fixed band under the transcript, above the composer, beside `composer.above`.
+  "transcript.bottom": { readonly sessionId: string }
+  // Inside the transcript scroll, before the first loaded message, shown only once the oldest page is loaded.
+  "transcript.start": { readonly sessionId: string }
+  // Inside the transcript scroll, after the last row.
+  "transcript.end": { readonly sessionId: string }
+  // Narrow side lane beside the transcript rows; shows a dot at rest and opens on hover or focus.
+  "transcript.left": { readonly sessionId: string }
+  "transcript.right": { readonly sessionId: string }
   // The composer under the session's transcript, mounted again when the tab shows another session.
   "session.composer": { readonly sessionId: string }
   "composer.status": { readonly sessionId: string }
@@ -373,6 +384,10 @@ export interface TranscriptMessageAction {
 
 export type TranscriptAction = TranscriptSelectionAction | TranscriptMessageAction
 
+export type TranscriptRowDecision = "show" | "hide" | "fold"
+
+export type TranscriptRowFilter = (item: TranscriptItem) => TranscriptRowDecision
+
 export interface TranscriptMarks {
   // Called on each render of the column of marks; the turns holding these items take the marked colour.
   readonly useMarked: (sessionId: string) => ReadonlyArray<MarkedItem>
@@ -518,6 +533,11 @@ export interface UiContext {
   // A row of the menu the app opens under text the user selected in the transcript (`on: "selection"`), or a button of the row under a message (`on: "message"`), after those added before it.
   readonly transcriptActions: {
     add: (action: TranscriptAction) => void
+  }
+  readonly transcript: {
+    // Pure, synchronous filter applied before rendering each transcript item; "hide" omits it, "fold" shows it behind the host's one-line fold.
+    // Returns a disposer that removes the filter.
+    addFilter: (filter: TranscriptRowFilter) => () => void
   }
   // Which turns' marks the column of marks draws in the marked colour; the app picks the colour.
   readonly transcriptMarks: {

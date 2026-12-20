@@ -5,6 +5,7 @@ import { transcriptOf } from "../atoms/get-items.ts"
 import { memo, useState } from "react"
 import { MessageActions } from "./message-actions.tsx"
 import { MessageDecorations } from "./message-decorations.tsx"
+import { FoldedRow } from "./folded-row.tsx"
 import "./transcript-view.css"
 
 // `answer`: the row is the final answer of an ended turn.
@@ -12,16 +13,18 @@ export const TranscriptRow = memo(function TranscriptRow({
   sessionId,
   id,
   answer,
+  folded = false,
 }: {
   sessionId: string
   id: string
   answer?: boolean
+  folded?: boolean
 }) {
   const item = useAtomValue(transcriptOf(sessionId).list.item(id))
   const [element, setElement] = useState<HTMLDivElement | null>(null)
   if (!item || item.type === "usage") return null
   // A user message or an ended turn's answer: the messages with a row of actions.
-  const acted = item.type === "message" && (item.role === "user" || answer === true)
+  const acted = !folded && item.type === "message" && (item.role === "user" || answer === true)
 
   return (
     <div className="iv-transcript__column" data-row-id={id}>
@@ -35,7 +38,13 @@ export const TranscriptRow = memo(function TranscriptRow({
         {...(acted &&
           item.type === "message" && { "data-role": item.role, "data-position": item.position })}
       >
-        <ItemSlot item={item} sessionId={sessionId} />
+        {folded ? (
+          <FoldedRow sessionId={sessionId} item={item}>
+            <ItemSlot item={item} sessionId={sessionId} />
+          </FoldedRow>
+        ) : (
+          <ItemSlot item={item} sessionId={sessionId} />
+        )}
         {acted && item.type === "message" && (
           <>
             <MessageActions sessionId={sessionId} item={item} />

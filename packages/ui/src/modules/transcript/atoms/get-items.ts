@@ -19,6 +19,9 @@ import {
   type TurnWork,
 } from "../rules/turns.ts"
 import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
+import type { TranscriptRowDecision } from "@ivin/plugin-api/ui"
+import { transcriptFilterListAtom } from "../../plugin/atoms/contributions.ts"
+import { filterDecision } from "../rules/filter-rows.ts"
 import { jumpTargetOf } from "./jump-target.ts"
 
 export const PAGE_SIZE = 50
@@ -37,6 +40,7 @@ const sameItems = (a: ReadonlyArray<TranscriptItem>, b: ReadonlyArray<Transcript
   a.length === b.length && a.every((item, i) => item === b[i])
 
 const unloaded: Paging = { loaded: false, hasBefore: false }
+const NO_DECISIONS: ReadonlyMap<string, TranscriptRowDecision> = new Map()
 
 const applyDeltas = (writer: EntityWriter<TranscriptItem>, batch: ReadonlyArray<TranscriptDelta>) =>
   Effect.gen(function* () {
@@ -166,6 +170,27 @@ export const transcriptOf = strongFamily((sessionId: string) => {
     }
   })
   const lastTurnRow = Atom.readable((get) => lastTurnRowId(get(rows).rows))
+  let previousDecisions: ReadonlyMap<string, TranscriptRowDecision> = NO_DECISIONS
+  const decisions = Atom.readable((get): ReadonlyMap<string, TranscriptRowDecision> => {
+    const filters = get(transcriptFilterListAtom)
+    if (filters.length === 0) {
+      previousDecisions = NO_DECISIONS
+      return NO_DECISIONS
+    }
+    const next = new Map<string, TranscriptRowDecision>()
+    for (const item of get(list.items)) {
+      const decision = filterDecision(item, filters)
+      if (decision !== "show") next.set(item.id, decision)
+    }
+    if (
+      next.size === previousDecisions.size &&
+      [...next].every(([id, decision]) => previousDecisions.get(id) === decision)
+    ) {
+      return previousDecisions
+    }
+    previousDecisions = next
+    return next
+  })
   // `live`: the session's agent is working.
   const work = Atom.family((live: boolean) =>
     Atom.family((rowId: string) => {
@@ -193,5 +218,5 @@ export const transcriptOf = strongFamily((sessionId: string) => {
       })
     }),
   )
-  return { list, paging, place, view, work, lastTurnRow, leave }
+  return { list, paging, place, view, work, lastTurnRow, decisions, leave }
 })

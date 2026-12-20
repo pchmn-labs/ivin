@@ -65,6 +65,8 @@ import {
   HostTextSearchResults,
 } from "./host-file-views.tsx"
 import { HostTextField } from "./host-text-field.tsx"
+import { HostSessionActions } from "../modules/transcript/ui/session-actions.tsx"
+import { HostTranscriptMarks } from "../modules/transcript/ui/transcript-marks.tsx"
 import { HostSlot } from "./slot-renderer.tsx"
 import {
   HostArchivedSessions,
@@ -177,4 +179,6 @@ export const hostComponents = {
   Split,
   ResizeHandle,
   Collapsible,
+  TurnMarks: HostTranscriptMarks,
+  SessionActions: HostSessionActions,
 } satisfies HostComponents

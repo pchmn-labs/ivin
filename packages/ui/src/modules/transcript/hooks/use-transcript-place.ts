@@ -34,12 +34,14 @@ export function useReadingPlace({
   sessionId,
   firstIndex,
   rows,
+  filters,
   following,
   restored,
 }: {
   sessionId: string
   firstIndex: number
   rows: unknown
+  filters?: unknown
   following: React.RefObject<boolean>
   restored: TranscriptPlace | undefined
 }) {
@@ -51,6 +53,7 @@ export function useReadingPlace({
   )
   const latestFirstIndex = useRef(firstIndex)
   latestFirstIndex.current = firstIndex
+  const previousFilters = useRef(filters)
 
   const read = useCallback(() => {
     const element = view.current
@@ -65,14 +68,28 @@ export function useReadingPlace({
     readAt.current = element.scrollTop
   }, [])
 
-  const goBack = () => {
+  const goBack = (filtersChanged = false) => {
     const element = view.current
     // A view moved since it was read is being scrolled, which this must not fight.
-    if (!element || (readAt.current !== null && element.scrollTop !== readAt.current)) return
-    for (const { rowId, offset } of reading.current) {
+    if (
+      !element ||
+      (!filtersChanged && readAt.current !== null && element.scrollTop !== readAt.current)
+    )
+      return
+    // A filter can fold the row cut by the view's top; holding it would pull the rows under it up.
+    const anchors = filtersChanged
+      ? [
+          ...reading.current.filter((anchor) => anchor.offset >= 0),
+          ...reading.current.filter((anchor) => anchor.offset < 0),
+        ]
+      : reading.current
+    for (const { rowId, offset } of anchors) {
       const row = rowWithId(element, rowId)
       if (!row) continue
-      if (Math.abs(offsetInView(element, row) - offset) < 1) return
+      if (Math.abs(offsetInView(element, row) - offset) < 1) {
+        read()
+        return
+      }
       scrollRowTo(element, row, offset)
       read()
       return
@@ -80,8 +97,10 @@ export function useReadingPlace({
   }
 
   useLayoutEffect(() => {
-    if (!following.current) goBack()
-  }, [firstIndex, rows])
+    const filtersChanged = previousFilters.current !== filters
+    previousFilters.current = filters
+    if (!following.current) goBack(filtersChanged)
+  }, [firstIndex, rows, filters])
 
   useEffect(
     () => () => {
@@ -105,6 +124,7 @@ export function useReadingPlace({
       view.current = element
       element.addEventListener("scroll", read, { passive: true })
       if (restored) goBack()
+      else read()
     },
     [read],
   )
