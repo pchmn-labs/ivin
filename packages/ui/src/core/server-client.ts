@@ -1,6 +1,6 @@
 import { LogRpcs } from "@ivin/contracts/log"
 import { layerClientProtocolMessagePort } from "@ivin/state/rpc-client-protocol"
-import { Cause, Context, Effect, Layer, Scope, Stream } from "effect"
+import { Cause, Context, Deferred, Effect, Layer, Scope, Stream } from "effect"
 import type { Rpc, RpcClientError, RpcGroup } from "effect/rpc"
 import { RpcClient } from "effect/rpc"
 import { Atom } from "effect/reactivity"
@@ -67,25 +67,17 @@ const reportingRpcFailures = <E, R>(layer: Layer.Layer<RpcClient.Protocol, E, R>
     Effect.gen(function* () {
       const protocol = yield* RpcClient.Protocol
       const scope = yield* Effect.scope
-      const cache = new WeakMap<object, unknown>()
+      const cache = new WeakMap<object, Deferred.Deferred<unknown>>()
 
-      const getRaw = <Rpcs extends Rpc.Any>(group: RpcGroup.RpcGroup<Rpcs>) =>
-        RpcClient.make(group).pipe(
-          Effect.provideService(RpcClient.Protocol, protocol),
-          Effect.provideService(Scope.Scope, scope),
-          // Let `RpcClient.make`'s forked `run` fiber register its clientId before the first request sends.
-          Effect.tap(() => Effect.yieldNow),
-        )
-
-      let logClient: RpcClient.FromGroup<typeof LogRpcs, RpcClientError.RpcClientError> | null =
-        null
       const report = (action: string) => (cause: Cause.Cause<unknown>) =>
         Cause.hasInterruptsOnly(cause)
           ? Effect.void
-          : Effect.gen(function* () {
-              logClient ??= yield* getRaw(LogRpcs)
-              yield* logClient["log.writeError"](errorReport(action, Cause.squash(cause)))
-            }).pipe(Effect.ignore)
+          : get(LogRpcs).pipe(
+              Effect.flatMap((client) =>
+                client["log.writeError"](errorReport(action, Cause.squash(cause))),
+              ),
+              Effect.ignore,
+            )
 
       const wrap = <T extends object>(client: T): T =>
         new Proxy(client, {
@@ -108,24 +100,35 @@ const reportingRpcFailures = <E, R>(layer: Layer.Layer<RpcClient.Protocol, E, R>
           },
         })
 
-      return {
-        get: <Rpcs extends Rpc.Any>(group: RpcGroup.RpcGroup<Rpcs>) =>
-          Effect.suspend(() => {
-            const cached = cache.get(group)
-            if (cached !== undefined) {
-              return Effect.succeed(
-                cached as RpcClient.RpcClient<Rpcs, RpcClientError.RpcClientError>,
-              )
-            }
-            return getRaw(group).pipe(
-              Effect.map((client) => {
-                const wrapped = wrap(client)
-                cache.set(group, wrapped)
-                return wrapped
-              }),
-            )
-          }),
-      }
+      const get = <Rpcs extends Rpc.Any>(
+        group: RpcGroup.RpcGroup<Rpcs>,
+      ): Effect.Effect<
+        RpcClient.RpcClient<Rpcs, RpcClientError.RpcClientError>,
+        never,
+        Rpc.MiddlewareClient<Rpcs>
+      > =>
+        Effect.suspend(() => {
+          const existing = cache.get(group)
+          if (existing !== undefined) {
+            return Deferred.await(existing) as Effect.Effect<
+              RpcClient.RpcClient<Rpcs, RpcClientError.RpcClientError>
+            >
+          }
+          const deferred = Deferred.makeUnsafe<unknown>()
+          cache.set(group, deferred)
+          return Effect.uninterruptible(
+            RpcClient.make(group).pipe(
+              Effect.provideService(RpcClient.Protocol, protocol),
+              Effect.provideService(Scope.Scope, scope),
+              // Let `RpcClient.make`'s forked `run` fiber register its clientId before the first request sends.
+              Effect.tap(() => Effect.yieldNow),
+              Effect.map((client) => wrap(client)),
+              Effect.tap((client) => Deferred.succeed(deferred, client)),
+            ),
+          )
+        })
+
+      return { get }
     }),
   ).pipe(Layer.provideMerge(layer))
 
