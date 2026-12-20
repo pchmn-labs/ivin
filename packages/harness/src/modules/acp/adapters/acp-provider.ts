@@ -39,7 +39,7 @@ import {
 } from "../rules/elicitation.ts"
 import { promptBlocks } from "../rules/prompt-blocks.ts"
 import { replayLog } from "../rules/replay-log.ts"
-import type { AcpTaskExtension } from "../rules/task-extension.ts"
+import type { AcpTaskExtension, TaskNotice } from "../rules/task-extension.ts"
 import { acpToolActivity, toolKindOfAcp } from "../rules/tool-kind.ts"
 import { type AgentCommandLine, spawnAgent, stopAgent } from "./agent-process.ts"
 import { askSession } from "./ask-session.ts"
@@ -78,6 +78,8 @@ export interface AcpAgent extends AgentCommandLine {
   // The kind of each tool the agent names, for calls stored before this server saw one run.
   readonly toolKinds: Readonly<Record<string, ToolKind>>
   readonly tasks: AcpTaskExtension | null
+  // Follows the tasks a session starts from outside ACP; `notice` answers whether the run took it. Returns the stop.
+  readonly watchTasks?: (sessionId: string, notice: (notice: TaskNotice) => boolean) => () => void
   // Each of its thoughts heads its own step in a turn's work, as its sentences do.
   readonly thoughtsHeadSteps: boolean
   // True for the error the agent answers a resume with when the session started in another folder.
@@ -468,6 +470,12 @@ export const layerAcp = (
               return yield* new HarnessError({ message: `${agent.name} opened no session` })
             }
             if (handoff === null) emit([{ type: "provider_session", providerSessionId: session }])
+            const stopWatching = agent.watchTasks?.(session, (notice) => {
+              const outputs = decoder.notice(notice)
+              emit(outputs)
+              return outputs.length > 0
+            })
+            if (stopWatching) yield* Effect.addFinalizer(() => Effect.sync(stopWatching))
 
             let configOptions = configOptionsOf(opened) ?? []
             const setOption = (category: ConfigCategory, value: string) =>
@@ -584,7 +592,13 @@ export const layerAcp = (
                   }
                   // Closing a subagent's session interrupts it; the agent then reports its end.
                   if (decoder.taskKind(taskId) === "agent" && capabilities.closeSession)
-                    void rpc.request("session/close", { sessionId: taskId }).catch(() => {})
+                    void rpc
+                      .request("session/close", { sessionId: taskId })
+                      .then(() => {
+                        if (agent.tasks?.closeEndsSilently)
+                          emit(decoder.commandEnded(taskId, "stopped"))
+                      })
+                      .catch(() => {})
                 }),
               withdraw: (messageId) =>
                 Effect.sync(() => {

@@ -56,6 +56,13 @@ export const blockAfterEvent = (
   event: HarnessEvent,
 ): StreamedBlock | null => {
   if (event.type === "usage" || event.type === "context") return block
+  // A task's start and end, and the user's answer to a request, can land while the agent is still writing.
+  if (
+    event.type === "task_started" ||
+    event.type === "task_ended" ||
+    event.type === "approval_decision"
+  )
+    return block
   if (event.type === "status") {
     return event.status === "idle" && block?.joinsOpenMessage ? null : block
   }

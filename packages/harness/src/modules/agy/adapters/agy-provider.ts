@@ -4,7 +4,9 @@ import type { Duration } from "effect"
 import { type AcpAgent, layerAcp } from "../../acp/adapters/acp-provider.ts"
 import { agentModes, plainModelName } from "../../acp/rules/config-options.ts"
 import { describeAgyError } from "../rules/describe-error.ts"
+import { agyTasks } from "../rules/subagent-transcript.ts"
 import { AGY_TOOL_KINDS } from "../rules/tool-kinds.ts"
+import { watchSubagents } from "./subagent-files.ts"
 import { completeTextWithAgy } from "./complete-text.ts"
 
 const COMPLETE_TEXT_TIMEOUT: Duration.Input = "30 seconds"
@@ -20,7 +22,8 @@ export const agyAgent: AcpAgent = {
   permissionModes: agentModes,
   modelName: plainModelName,
   toolKinds: AGY_TOOL_KINDS,
-  tasks: null,
+  tasks: agyTasks,
+  watchTasks: (sessionId, notice) => watchSubagents(sessionId, notice),
   thoughtsHeadSteps: true,
   refusesOtherFolder: () => false,
   describeError: describeAgyError,

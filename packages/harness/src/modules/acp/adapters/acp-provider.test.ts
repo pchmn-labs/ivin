@@ -15,6 +15,7 @@ import { type AcpAgent, layerAcp } from "./acp-provider.ts"
 // Answers by the prompt's text: "hello" replies, "refuse" fails the prompt, "wait" runs until cancelled, "ask" asks to run a command, "who" names the session.
 // "question" asks a form elicitation shaped as OpenCode's, then replies with the answer it got.
 // "background" leaves a short command running, "background long" a long one, and reports their end in a turn of its own.
+// "subagent" starts one with call t3 and ends its turn a little later; closing a session answers and reports nothing.
 // Session "elsewhere-1" started in /tmp: it resumes nowhere else, and loads there with its history.
 // "elsewhere-2" is listed in /usr, where it fails to load; "elsewhere-3" is listed nowhere; "elsewhere-4" in a deleted folder.
 const FAKE_AGENT = `
@@ -43,7 +44,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
   const message = JSON.parse(line)
   const { id, method, params } = message
   if (method === "initialize")
-    return write({ id, result: { protocolVersion: 1, agentCapabilities: { loadSession: true, promptCapabilities: { image: true }, sessionCapabilities: { resume: {}, list: {} } } } })
+    return write({ id, result: { protocolVersion: 1, agentCapabilities: { loadSession: true, promptCapabilities: { image: true }, sessionCapabilities: { resume: {}, list: {}, close: {} } } } })
   if (method === "session/new") {
     session = "fake-1"
     return write({ id, result: { sessionId: session, configOptions: configOptions() } })
@@ -69,6 +70,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
     return write({ id, result: { configOptions: configOptions() } })
   }
   if (method === "session/cancel") return running && end(running, "cancelled")
+  if (method === "session/close") return write({ id, result: {} })
   if (method === "session/prompt") {
     const text = params.prompt.map((block) => block.text ?? "").join(" ")
     if (text.endsWith("refuse")) return write({ id, error: { code: -32603, message: "refused" } })
@@ -96,6 +98,11 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
         rawOutput: { metadata: { status: "running", shellID: "sh_1", pid: child.pid } } })
       child.on("exit", () => say("done"))
       return end(id, "end_turn")
+    }
+    if (text === "subagent") {
+      update({ sessionUpdate: "tool_call", toolCallId: "t3", title: "invoke_subagent", status: "in_progress", rawInput: {} })
+      update({ sessionUpdate: "tool_call_update", toolCallId: "t3", status: "completed", content: [] })
+      return setTimeout(() => end(id, "end_turn"), 400)
     }
     if (text === "who") say("session " + session + " model " + config.model + " effort " + config.effort + " mode " + config.mode + " env " + process.env.IVIN_SESSION_ID)
     else say("you said " + text)
@@ -543,3 +550,34 @@ test("two reads of runOptions at the same time start one agent process and do no
   // ask-session waits 1.5s for commands; runOptions must skip that wait.
   expect(Date.now() - start).toBeLessThan(1_200)
 }, 5_000)
+
+test("a subagent followed outside ACP starts as a task, and ends as stopped once its session is closed", async () => {
+  const outputs = await runTurns(
+    1,
+    (run) => run.send(message("subagent")),
+    (run, output) => (output.type === "task_started" ? run.stopTask(output.taskId) : Effect.void),
+    {},
+    {
+      tasks: { clientMeta: {}, started: () => null, notice: () => null, closeEndsSilently: true },
+      watchTasks: (_session, notice) => {
+        const timer = setTimeout(
+          () =>
+            notice({ type: "started", session: "sub-1", toolCallId: "t3", description: "Helper" }),
+          50,
+        )
+        return () => clearTimeout(timer)
+      },
+    },
+  )
+
+  expect(outputs.find((o) => o.type === "task_started")).toMatchObject({
+    taskId: "sub-1",
+    toolCallId: "t3",
+    kind: "agent",
+    description: "Helper",
+  })
+  expect(outputs.find((o) => o.type === "task_ended")).toMatchObject({
+    taskId: "sub-1",
+    outcome: "stopped",
+  })
+})
