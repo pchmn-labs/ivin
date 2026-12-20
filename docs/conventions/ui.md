@@ -12,12 +12,12 @@ packages/ui/src/
     adapters/           browser APIs and stores outside the RPC: clipboard, local storage, drag and drop
     ui/                 components
   core/
-    components/<name>/  design system: <name>.tsx, <name>.css, its test
+    components/<name>/  design system: <name>.tsx, <name>.css
     theme/              what keeps the window's looping animations in phase
     server-client.ts    the RPC client service
 
 packages/kit/src/
-  <name>/               a primitive with no app state, which a mini-app also gets: <name>.tsx, <name>.css, its test
+  <name>/               a primitive with no app state, which a mini-app also gets: <name>.tsx, <name>.css
   theme/                the --iv- tokens and base styles
   types.ts              the primitives' props, matching the plugin API's
 ```
