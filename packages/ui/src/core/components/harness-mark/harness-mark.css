@@ -12,6 +12,10 @@
   color: var(--iv-text);
 }
 
+.iv-harness-mark--agy {
+  color: #4285f4;
+}
+
 .iv-harness-mark--agent {
   color: var(--iv-text-muted);
 }

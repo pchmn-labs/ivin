@@ -1,7 +1,7 @@
 import "./harness-mark.css"
 
 type MarkSize = 12 | 14 | 16
-export type MarkName = "claude" | "opencode" | "agent"
+export type MarkName = "claude" | "opencode" | "agy" | "agent"
 
 // The Claude logo from Simple Icons (CC0).
 const CLAUDE_PATH =
@@ -39,6 +39,22 @@ export function OpenCodeMark({ size = 16 }: { size?: MarkSize }) {
   )
 }
 
+// Stylized Antigravity upward arch mark.
+export function AntigravityMark({ size = 16 }: { size?: MarkSize }) {
+  return (
+    <svg
+      className="iv-harness-mark iv-harness-mark--agy"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <path d="M12 2.5c1.1 0 2 .62 2.52 1.66l6.72 13.72c.56 1.15-.26 2.5-1.53 2.5-.62 0-1.19-.34-1.5-.89L12 8.7 5.79 19.49c-.31.55-.88.89-1.5.89-1.27 0-2.09-1.35-1.53-2.5L9.48 4.16C10 3.12 10.9 2.5 12 2.5Z" />
+    </svg>
+  )
+}
+
 export function AgentMark({ size = 16 }: { size?: MarkSize }) {
   return (
     <svg
@@ -58,6 +74,11 @@ export function AgentMark({ size = 16 }: { size?: MarkSize }) {
 }
 
 export function HarnessMark({ mark, size }: { mark: MarkName; size?: MarkSize }) {
-  const Mark = { claude: ClaudeMark, opencode: OpenCodeMark, agent: AgentMark }[mark]
+  const Mark = {
+    claude: ClaudeMark,
+    opencode: OpenCodeMark,
+    agy: AntigravityMark,
+    agent: AgentMark,
+  }[mark]
   return <Mark {...(size && { size })} />
 }

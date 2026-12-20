@@ -196,6 +196,7 @@ const read = (text: string | null, defaults: Settings): Settings => {
       showThinking: booleanOf(file, "claude", "showThinking", defaults.claude.showThinking),
     },
     opencode: runDefaultsOf(file, "opencode", defaults.opencode),
+    agy: runDefaultsOf(file, "agy", defaults.agy),
     updates: {
       automaticCheck: booleanOf(file, "updates", "automaticCheck", defaults.updates.automaticCheck),
       beta: booleanOf(file, "updates", "beta", defaults.updates.beta),

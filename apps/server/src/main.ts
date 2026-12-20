@@ -8,6 +8,7 @@ import {
   demoAgentCommands,
   demoShotScript,
   demoShotTurnFor,
+  layerAgy,
   layerClaude,
   layerHarnesses,
   layerOpenCode,
@@ -155,6 +156,7 @@ if (socketPath === undefined) fail("Missing IVIN_SOCKET, the path of the CLI soc
 const layerHarnessesById = {
   claude: layerClaude,
   opencode: layerOpenCode,
+  agy: layerAgy,
   scripted: layerScripted(demoScript, { cycle: true }),
   "scripted-approval": layerScripted(demoApprovalScript),
   "scripted-question": layerScripted(demoQuestionScript),
@@ -176,11 +178,14 @@ if (harnessId !== undefined && !(harnessId in layerHarnessesById)) {
 }
 const harnessLayers =
   harnessId === undefined
-    ? [layerClaude, layerOpenCode]
+    ? [layerClaude, layerOpenCode, layerAgy]
     : [layerHarnessesById[harnessId as keyof typeof layerHarnessesById]]
 // The harnesses that run a program the user installed, found on their login shell's PATH.
 const onLoginShellPath =
-  harnessId === undefined || harnessId === "claude" || harnessId === "opencode"
+  harnessId === undefined ||
+  harnessId === "claude" ||
+  harnessId === "opencode" ||
+  harnessId === "agy"
 
 const adoptLoginShellPath = Effect.gen(function* () {
   const shellFolders = yield* readLoginShellPath(loginShell, LOGIN_SHELL_TIMEOUT_MS)

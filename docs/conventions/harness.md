@@ -11,8 +11,8 @@ packages/harness/src/
   shared/               HarnessProvider, HarnessError, what every provider reads
 ```
 
-- A module is a provider, named by its `HarnessProvider` id. `acp` is the provider of any agent that speaks ACP, and a harness built on it (`opencode`) names its command and adds what only it offers ([ADR-0030](../adr/0030-a-harness-that-speaks-acp-runs-on-one-shared-acp-provider-which-its-own-module-extends.md)). `rules/` decode a provider line with `effect/Schema`, synchronously, and are tested on recorded provider output kept as fixtures.
+- A module is a provider, named by its `HarnessProvider` id. `acp` is the provider of any agent that speaks ACP, and a harness built on it (`opencode`, `agy`) names its command and adds what only it offers ([ADR-0030](../adr/0030-a-harness-that-speaks-acp-runs-on-one-shared-acp-provider-which-its-own-module-extends.md)). `rules/` decode a provider line with `effect/Schema`, synchronously, and are tested on recorded provider output kept as fixtures.
 
 ## Recording a fixture
 
-A Claude fixture is recorded with `pnpm record:claude <fixture-name>`, never with a `claude -p` run of your own: it uses the harness's own arguments and redacts the account and home folder. An OpenCode fixture is recorded with `pnpm record:opencode <fixture-name>`, which keeps both sides of the ACP conversation and redacts the home folder, the signed-in providers' models and the user's commands. A recording runs a real agent on the user's account and costs tokens.
+A Claude fixture is recorded with `pnpm record:claude <fixture-name>`, never with a `claude -p` run of your own: it uses the harness's own arguments and redacts the account and home folder. An OpenCode fixture is recorded with `pnpm record:opencode <fixture-name>`, and an Antigravity fixture with `pnpm record:agy <fixture-name>`; both keep both sides of the ACP conversation and redact the home folder, the signed-in providers' models and the user's commands. A recording runs a real agent on the user's account and costs tokens.

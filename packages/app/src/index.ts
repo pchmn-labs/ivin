@@ -86,7 +86,7 @@ export interface IvinSession {
   readonly started: boolean
   readonly workingFolderDeleted: boolean
   readonly title: string
-  readonly harness: "claude" | "codex" | "acp" | "opencode" | "scripted"
+  readonly harness: "claude" | "codex" | "acp" | "opencode" | "agy" | "scripted"
   readonly providerSessionId: string | null
   readonly model: string
   readonly effort: string
