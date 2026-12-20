@@ -18,7 +18,7 @@ Last 7d · 13471 requests · 188 sessions
   93%  Check which models your subagents use`
 
 test("the usage report gives its meters, with the time zone apart from the reset", () => {
-  expect(parseUsageReport(REPORT)?.meters).toEqual([
+  expect(parseUsageReport(REPORT)?.rows[0]).toEqual([
     {
       label: "Current session",
       percent: 9,
@@ -78,7 +78,7 @@ test("a text with no meter is not a usage report", () => {
 })
 
 test("a meter with no reset time still parses, and one meter alone is not a report", () => {
-  expect(parseUsageReport("Current session: 40% used\nCurrent week: 5% used")?.meters).toEqual([
+  expect(parseUsageReport("Current session: 40% used\nCurrent week: 5% used")?.rows[0]).toEqual([
     { label: "Current session", percent: 40, reset: undefined, timeZone: undefined },
     { label: "Current week", percent: 5, reset: undefined, timeZone: undefined },
   ])
@@ -89,7 +89,7 @@ test("a meter that gives the time spent in its period still parses, without that
   const report =
     parseUsageReport(`Current session: 21% used · 1h 35m of 5h · resets Dec 16 at 2:30pm (Europe/Paris)
 Current week (all models): 42% used · day 3 of 7 · resets Dec 20 at 10pm (Europe/Paris)`)
-  expect(report?.meters).toEqual([
+  expect(report?.rows[0]).toEqual([
     {
       label: "Current session",
       percent: 21,
@@ -117,33 +117,27 @@ const AGY_REPORT = `### Session
   - Weekly Limit Remaining: 100%
   - Five Hour Limit Remaining: 100%`
 
-test("Antigravity's usage gives each limit's used share, named by its kind and its model group, without the session's context", () => {
+test("Antigravity's usage gives a row per model group, the hourly limit first, each with its used share", () => {
   expect(parseUsageReport(AGY_REPORT)).toEqual({
-    meters: [
-      {
-        label: "Weekly · Gemini",
-        percent: 18,
-        reset: "resets 2026-12-27 20:35 CET",
-        timeZone: undefined,
-      },
-      {
-        label: "Five hour · Gemini",
-        percent: 71,
-        reset: "resets 2026-12-21 01:35 CET",
-        timeZone: undefined,
-      },
-      {
-        label: "Weekly · Claude and GPT",
-        percent: 0,
-        reset: undefined,
-        timeZone: undefined,
-      },
-      {
-        label: "Five hour · Claude and GPT",
-        percent: 0,
-        reset: undefined,
-        timeZone: undefined,
-      },
+    rows: [
+      [
+        {
+          label: "Five hour · Gemini",
+          percent: 71,
+          reset: "resets 2026-12-21 01:35 CET",
+          timeZone: undefined,
+        },
+        {
+          label: "Weekly · Gemini",
+          percent: 18,
+          reset: "resets 2026-12-27 20:35 CET",
+          timeZone: undefined,
+        },
+      ],
+      [
+        { label: "Five hour · Claude and GPT", percent: 0, reset: undefined, timeZone: undefined },
+        { label: "Weekly · Claude and GPT", percent: 0, reset: undefined, timeZone: undefined },
+      ],
     ],
     groups: [],
   })
