@@ -110,7 +110,7 @@ const groupMarkdown = (group: UsageGroup) =>
     .join("\n\n")
 
 const resetDetail = (meter: UsageMeter, now: number) => {
-  if (meter.reset === undefined) return meter.detail
+  if (meter.reset === undefined) return undefined
   const left = timeUntilReset(meter, now)
   return left === undefined ? capitalize(meter.reset) : `${capitalize(meter.reset)} (${left})`
 }

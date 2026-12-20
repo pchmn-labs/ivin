@@ -3,7 +3,6 @@ export interface UsageMeter {
   readonly percent: number
   readonly reset: string | undefined
   readonly timeZone: string | undefined
-  readonly detail?: string
 }
 
 export interface UsageTip {
@@ -84,48 +83,29 @@ const parseClaudeUsage = (text: string): UsageReport | null => {
 const AGY_GROUP = /^- \*\*(.+)\*\*$/
 // agy gives what is left: "Weekly Limit Remaining: 82% (resets 2026-12-27 20:35 CET)".
 const AGY_LIMIT = /^- (.+?) Limit Remaining: (\d+)%(?: \((resets .+)\))?$/
-const AGY_CONTEXT = /^- Context: (\d+) \/ (\d+) tokens \((\d+)%\)$/
-const AGY_TOTAL = /^- Total tokens: (\d+)$/
 
-const count = (digits: string) => Number(digits).toLocaleString("en-US")
-
+// Its "Session" section is left out: the composer status already shows the context.
 const parseAntigravityUsage = (text: string): UsageReport | null => {
   // An answer that only quotes some "Limit Remaining" lines stays a message.
   if (!/^### Quota$/m.test(text)) return null
   const limits: UsageMeter[] = []
-  let context: UsageMeter | undefined
-  let total: string | undefined
   let group: string | undefined
   for (const raw of text.split("\n")) {
     const line = raw.trim()
     const title = AGY_GROUP.exec(line)
     const limit = AGY_LIMIT.exec(line)
-    const tokens = AGY_CONTEXT.exec(line)
     if (title) group = title[1]
     else if (limit && group !== undefined) {
-      const name = `${capitalize(limit[1]!.toLowerCase())} limit`
       limits.push({
-        label: `${name} · ${group}`,
+        // The meter's label is cut to its width: the limit's kind comes first.
+        label: `${capitalize(limit[1]!.toLowerCase())} · ${group.replace(/ models$/i, "")}`,
         percent: Math.max(0, 100 - Number(limit[2])),
         reset: limit[3],
         timeZone: undefined,
       })
-    } else if (tokens) {
-      context = {
-        label: "Context",
-        percent: Number(tokens[3]),
-        reset: undefined,
-        timeZone: undefined,
-        detail: `${count(tokens[1]!)} of ${count(tokens[2]!)} tokens`,
-      }
-    } else total = AGY_TOTAL.exec(line)?.[1] ?? total
+    }
   }
-  if (limits.length < 2) return null
-  const session =
-    context && total !== undefined
-      ? { ...context, detail: `${context.detail} · ${count(total)} in the session` }
-      : context
-  return { meters: session ? [session, ...limits] : limits, groups: [] }
+  return limits.length < 2 ? null : { meters: limits, groups: [] }
 }
 
 // The text Claude Code or Antigravity answers `/usage` with; null for any other text, so it shows as a message.

@@ -117,36 +117,29 @@ const AGY_REPORT = `### Session
   - Weekly Limit Remaining: 100%
   - Five Hour Limit Remaining: 100%`
 
-test("Antigravity's usage gives the context, then each limit's used share under its model group", () => {
+test("Antigravity's usage gives each limit's used share, named by its kind and its model group, without the session's context", () => {
   expect(parseUsageReport(AGY_REPORT)).toEqual({
     meters: [
       {
-        label: "Context",
-        percent: 5,
-        reset: undefined,
-        timeZone: undefined,
-        detail: "52,000 of 1,048,576 tokens · 81,234 in the session",
-      },
-      {
-        label: "Weekly limit · Gemini Models",
+        label: "Weekly · Gemini",
         percent: 18,
         reset: "resets 2026-12-27 20:35 CET",
         timeZone: undefined,
       },
       {
-        label: "Five hour limit · Gemini Models",
+        label: "Five hour · Gemini",
         percent: 71,
         reset: "resets 2026-12-21 01:35 CET",
         timeZone: undefined,
       },
       {
-        label: "Weekly limit · Claude and GPT models",
+        label: "Weekly · Claude and GPT",
         percent: 0,
         reset: undefined,
         timeZone: undefined,
       },
       {
-        label: "Five hour limit · Claude and GPT models",
+        label: "Five hour · Claude and GPT",
         percent: 0,
         reset: undefined,
         timeZone: undefined,
