@@ -1,7 +1,8 @@
 import type { ScriptedElement } from "@ivin/harness"
 import { Duration, Effect, Layer } from "effect"
-import { join } from "node:path"
 import { DatabaseSync } from "node:sqlite"
+import { inject } from "vitest"
+import type {} from "../../../../tools/test-setup/cli-global-setup.ts"
 import { layerChildPluginHost } from "../modules/plugin/adapters/child-plugin-host.ts"
 import { layerFsBuiltinPlugins } from "../modules/plugin/adapters/fs-builtin-plugins.ts"
 import { layerFsUserPlugins } from "../modules/plugin/adapters/fs-user-plugins.ts"
@@ -15,7 +16,7 @@ import { makeClient, serverLayer } from "./test-server.ts"
 import { type Client } from "./plugin-test-server.ts"
 import type { layerScripted } from "@ivin/harness"
 
-export const hostEntry = join(import.meta.dirname, "../plugin-host.ts")
+export const hostEntry = inject("pluginHostEntry")
 
 export interface PluginServerOptions {
   // The database file, kept by a test that starts a second server on the same data.

@@ -78,3 +78,6 @@ export const builtinPlugins: ReadonlyArray<UiPluginEntry> = [
   { manifest: usagePackage.ivin, activate: usage.activate },
   { manifest: workingPackage.ivin, activate: working.activate },
 ]
+
+export const selectBuiltinPlugins = (...ids: ReadonlyArray<string>): ReadonlyArray<UiPluginEntry> =>
+  builtinPlugins.filter((entry) => ids.includes(entry.manifest.id))

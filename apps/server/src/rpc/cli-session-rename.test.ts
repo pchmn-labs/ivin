@@ -1,10 +1,8 @@
-import { beforeAll, expect, test } from "vitest"
+import { expect, test } from "vitest"
 import { createSession } from "../modules/session/usecases/create-session.ts"
 import { listSessions } from "../modules/session/usecases/list-sessions.ts"
 import { renameSession } from "../modules/session/usecases/rename-session.ts"
-import { buildCli, runCli, withCliServer } from "./cli-server.ts"
-
-beforeAll(buildCli, 60_000)
+import { runCli, withCliServer } from "./cli-server.ts"
 
 // IVIN_SESSION_ID is set even outside a session, as the tests may themselves run in an ivin session's agent.
 const rename = (

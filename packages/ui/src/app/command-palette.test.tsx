@@ -6,10 +6,24 @@ import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { makeFakeServer, type FakeServer } from "../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../core/server-client.ts"
-import { builtinPlugins } from "../core/test-builtin-plugins.ts"
+import { selectBuiltinPlugins } from "../core/test-builtin-plugins.ts"
 import { makeTestSession } from "../core/test-session.ts"
 import { App } from "./app.tsx"
 import { fileView, folder, seedSubViews } from "./test-app.tsx"
+
+const palettePlugins = selectBuiltinPlugins(
+  "approvals",
+  "browser",
+  "changes",
+  "composer",
+  "files",
+  "github",
+  "messages",
+  "questions",
+  "sessions",
+  "tool-calls",
+  "working",
+)
 
 const project = "/dev/shop"
 const other = "/dev/other"
@@ -80,7 +94,7 @@ const addOtherProject = (server: FakeServer) => {
 const mount = async (server: FakeServer) => {
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
-      <App plugins={[...builtinPlugins, demo]} />
+      <App plugins={[...palettePlugins, demo]} />
     </RegistryProvider>,
   )
   // The session's composer takes the focus once it loads; its run options show then.
@@ -403,7 +417,7 @@ test("a project whose sessions failed shows its error alone, without an empty-li
   server.failSessionsOf(project)
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
-      <App plugins={[...builtinPlugins, demo]} />
+      <App plugins={[...palettePlugins, demo]} />
     </RegistryProvider>,
   )
   await expect.element(page.getByTestId("project-name")).toHaveTextContent("shop")

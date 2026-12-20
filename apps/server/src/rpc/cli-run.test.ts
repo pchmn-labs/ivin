@@ -1,12 +1,10 @@
-import { beforeAll, expect, test, vi } from "vitest"
-import { buildCli, runCli, withCliServer } from "./cli-server.ts"
+import { expect, test, vi } from "vitest"
+import { runCli, withCliServer } from "./cli-server.ts"
 import { hostEntry } from "./plugin-ctx-server.ts"
 import { packageJson, tempDir, writePlugin } from "./plugin-test-server.ts"
 
 // Starts the plugin host and compiles with Rolldown.
 vi.setConfig({ testTimeout: 60_000 })
-
-beforeAll(buildCli, 60_000)
 
 test("ivin run runs a server half's command and prints its result as JSON", async () => {
   const ivinHome = tempDir("home")

@@ -2,11 +2,9 @@ import { Stream } from "effect"
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { beforeAll, expect, test } from "vitest"
+import { expect, test } from "vitest"
 import { listPlugins } from "../modules/plugin/usecases/list-plugins.ts"
-import { buildCli, runCli, withCliServer } from "./cli-server.ts"
-
-beforeAll(buildCli, 60_000)
+import { runCli, withCliServer } from "./cli-server.ts"
 
 const homeWithBrokenPlugin = () => {
   const home = mkdtempSync(join(tmpdir(), "ivin-home-"))
