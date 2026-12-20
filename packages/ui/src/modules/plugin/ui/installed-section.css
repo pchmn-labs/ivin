@@ -57,6 +57,18 @@
   background: var(--iv-attention);
 }
 
+.iv-installed__mark[data-health="off"] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--iv-text-faint);
+}
+
+.iv-installed__switch {
+  /* Above the row-wide click target of the accordion. */
+  position: relative;
+  z-index: 1;
+  width: 1%;
+}
+
 .iv-installed__table {
   width: 100%;
   border-collapse: collapse;

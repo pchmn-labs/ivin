@@ -34,7 +34,16 @@ export const listPluginStatus = Effect.gen(function* () {
             group: (yield* halves.isQuarantined(id)) ? quarantineGroup(id) : groupOfSource(source),
           }
     if (disabled.has(id)) {
-      statuses.push({ id, name, source, ui: "disabled", server: "disabled", ...group, ...where })
+      statuses.push({
+        id,
+        name,
+        source,
+        ui: "disabled",
+        server: "disabled",
+        off: true,
+        ...group,
+        ...where,
+      })
       continue
     }
     const uiState: PluginHalfState =
@@ -66,7 +75,15 @@ export const listPluginStatus = Effect.gen(function* () {
     const { id, name } = reading.manifest
     const group = builtin.server === null ? {} : { group: groupOfSource("builtin") }
     if (disabled.has(id)) {
-      statuses.push({ id, name, source: "builtin", ui: "disabled", server: "disabled", ...group })
+      statuses.push({
+        id,
+        name,
+        source: "builtin",
+        ui: "disabled",
+        server: "disabled",
+        off: true,
+        ...group,
+      })
       continue
     }
     const serverState: PluginHalfState =

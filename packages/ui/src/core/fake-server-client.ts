@@ -160,7 +160,8 @@ export interface FakeServer {
   // Streams `projectPlugins` again, as after a change to a project's plugin files.
   readonly publishProjectPlugins: () => void
   readonly pluginTrusts: Array<{ project: string; id: string; hash: string }>
-  readonly pluginEnabled: Map<string, boolean>
+  // Each `plugin.setEnabled` call, in order.
+  readonly pluginSwitches: Array<{ id: string; enabled: boolean; project?: string }>
   // What `plugin.onlyIn` streams; `publishPluginsOnlyIn` streams it again after a change.
   readonly pluginsOnlyIn: Array<PluginOnlyIn>
   readonly publishPluginsOnlyIn: () => void
@@ -512,7 +513,7 @@ export const makeFakeServer = (
   const pluginsOnlyInChanges = Effect.runSync(PubSub.unbounded<ReadonlyArray<PluginOnlyIn>>())
   const publishPluginsOnlyIn = () =>
     Effect.runSync(PubSub.publish(pluginsOnlyInChanges, [...pluginsOnlyIn]))
-  const pluginEnabled = new Map<string, boolean>()
+  const pluginSwitches: Array<{ id: string; enabled: boolean; project?: string }> = []
   const folders = new Map<string, ReadonlyArray<FolderEntry>>()
   const gitStatus = new Map<string, ReadonlyArray<GitStatusEntry>>()
   const changes = new Map<string, ChangeList | { readonly gitMessage: string }>()
@@ -992,8 +993,10 @@ export const makeFakeServer = (
         ? Effect.succeed([])
         : Effect.fail(new PluginNotFound({ id })),
     "plugin.create": ({ id }) => Effect.succeed(`~/.ivin/plugins/${id}`),
-    "plugin.setEnabled": ({ id, enabled }) =>
-      Effect.sync(() => void pluginEnabled.set(id, enabled)),
+    "plugin.setEnabled": ({ id, enabled, project }) =>
+      Effect.sync(
+        () => void pluginSwitches.push({ id, enabled, ...(project !== undefined && { project }) }),
+      ),
     "plugin.onlyIn": () =>
       Stream.unwrap(
         Effect.map(PubSub.subscribe(pluginsOnlyInChanges), (subscription) =>
@@ -2817,7 +2820,7 @@ export const makeFakeServer = (
     pluginTrusts,
     pluginsOnlyIn,
     publishPluginsOnlyIn,
-    pluginEnabled,
+    pluginSwitches,
     sentMessages,
     markedSeen,
     pickedFolders,

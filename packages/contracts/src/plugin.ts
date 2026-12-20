@@ -194,6 +194,8 @@ export const PluginStatus = Schema.Struct({
   folder: Schema.optional(Schema.String),
   // The projects the plugin is on in; absent when it is on in every project.
   projects: Schema.optional(Schema.Array(Schema.String)),
+  // True when the user turned it off everywhere.
+  off: Schema.optional(Schema.Boolean),
 })
 export type PluginStatus = typeof PluginStatus.Type
 

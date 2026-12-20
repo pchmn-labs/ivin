@@ -25,10 +25,13 @@ export const SOURCE_TEXT: Record<PluginSource, string> = {
 
 const SOURCE_ORDER: ReadonlyArray<PluginSource> = ["user", "project", "builtin"]
 
+// A plugin the user turned off stays in the list, where its switch turns it back on.
+const listed = (status: PluginStatus) => status.off === true || healthOf(status) === "active"
+
 export const installedPlugins = (statuses: ReadonlyArray<PluginStatus>) => ({
-  needsYou: statuses.filter((status) => healthOf(status) !== "active"),
-  running: statuses
-    .filter((status) => healthOf(status) === "active")
+  needsYou: statuses.filter((status) => !listed(status)),
+  listed: statuses
+    .filter(listed)
     .toSorted(
       (a, b) =>
         SOURCE_ORDER.indexOf(a.source) - SOURCE_ORDER.indexOf(b.source) ||

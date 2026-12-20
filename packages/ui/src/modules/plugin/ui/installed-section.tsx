@@ -2,7 +2,7 @@ import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { PluginStatus } from "@ivin/contracts/plugin"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
-import { Button, CodeBlock, EmptyMessage, ErrorMessage, Icon, LoadingRows } from "@ivin/kit"
+import { Button, CodeBlock, EmptyMessage, ErrorMessage, Icon, LoadingRows, Switch } from "@ivin/kit"
 import { Text } from "../../../core/components/text/text.tsx"
 import { desktopPlatform, showInFolder } from "../../file/adapters/show-in-folder.ts"
 import { showInFolderLabel } from "../../file/rules/show-in-folder.ts"
@@ -15,6 +15,7 @@ import {
 import { sectionOfPlugin } from "../../setting/rules/settings-page-sections.ts"
 import { pluginLogOf, pluginStatusAtom } from "../atoms/plugin-status.ts"
 import { projectPluginsAtom } from "../atoms/project-plugins.ts"
+import { setPluginEnabledAtom } from "../atoms/set-plugin-enabled.ts"
 import {
   halvesText,
   healthOf,
@@ -23,6 +24,7 @@ import {
   SOURCE_TEXT,
   type PluginHealth,
 } from "../rules/installed-plugins.ts"
+import { PluginProjectsCell } from "./plugin-projects-cell.tsx"
 import { WaitingPlugin } from "./plugins-section.tsx"
 import "./installed-section.css"
 
@@ -116,11 +118,6 @@ function NeedsYouCard({ status }: { status: PluginStatus }) {
           {status.refusal}. Change the id in its package.json to run it.
         </Text>
       )}
-      {health === "disabled" && (
-        <Text size="sm" tone="muted">
-          Turn it back on with ivin plugin enable {status.id}.
-        </Text>
-      )}
       {status.refusal === undefined && (
         <div className="iv-installed__actions">
           <Button
@@ -160,6 +157,8 @@ function SettingsLink({ id }: { id: string }) {
 
 function Row({ status }: { status: PluginStatus }) {
   const [open, setOpen] = useState(false)
+  const setEnabled = useAtomSet(setPluginEnabledAtom)
+  const off = status.off === true
   return (
     <>
       <tr data-open={open || undefined}>
@@ -173,7 +172,11 @@ function Row({ status }: { status: PluginStatus }) {
             <span className="iv-installed__chevron" aria-hidden="true">
               <Icon name="chevron-right" size={12} />
             </span>
-            <span className="iv-installed__mark" data-health="active" aria-hidden="true" />
+            <span
+              className="iv-installed__mark"
+              data-health={off ? "off" : "active"}
+              aria-hidden="true"
+            />
             {status.name}
             <QuarantineTag status={status} />
           </button>
@@ -184,13 +187,18 @@ function Row({ status }: { status: PluginStatus }) {
         <td>
           <Text tone="muted">{halvesText(status)}</Text>
         </td>
-        <td>
-          <Text tone="muted">{HEALTH_TEXT.active}</Text>
+        <td>{off ? <Text tone="faint">–</Text> : <PluginProjectsCell status={status} />}</td>
+        <td className="iv-installed__switch">
+          <Switch
+            label={`${status.name} on`}
+            checked={!off}
+            onChange={(on) => setEnabled({ id: status.id, enabled: on })}
+          />
         </td>
       </tr>
       {open && (
         <tr className="iv-installed__detail">
-          <td colSpan={4}>
+          <td colSpan={5}>
             <div className="iv-installed__actions">
               <SettingsLink id={status.id} />
               <FolderButtons status={status} />
@@ -215,7 +223,7 @@ export function InstalledSection() {
     return <ErrorMessage message="ivin could not read the plugins." onRetry={refresh} />
   }
   if (!AsyncResult.isSuccess(result)) return <LoadingRows label="Loading plugins" />
-  const { needsYou, running } = installedPlugins(result.value)
+  const { needsYou, listed } = installedPlugins(result.value)
   const waiting = AsyncResult.isSuccess(projects)
     ? projects.value.flatMap((state) =>
         state.plugins
@@ -224,7 +232,7 @@ export function InstalledSection() {
       )
     : []
   const attentionCount = needsYou.length + waiting.length
-  if (attentionCount === 0 && running.length === 0) {
+  if (attentionCount === 0 && listed.length === 0) {
     return <EmptyMessage>No plugin is installed.</EmptyMessage>
   }
   return (
@@ -244,10 +252,10 @@ export function InstalledSection() {
           </ul>
         </section>
       )}
-      {running.length > 0 && (
-        <section className="iv-installed__group" aria-label="Running plugins">
+      {listed.length > 0 && (
+        <section className="iv-installed__group" aria-label="Plugins">
           <Text size="xs" tone="faint" weight="medium">
-            Running · {running.length}
+            Plugins · {listed.length}
           </Text>
           <table className="iv-installed__table">
             <thead>
@@ -255,11 +263,12 @@ export function InstalledSection() {
                 <th scope="col">Plugin</th>
                 <th scope="col">From</th>
                 <th scope="col">Runs</th>
-                <th scope="col">State</th>
+                <th scope="col">Projects</th>
+                <th scope="col">On</th>
               </tr>
             </thead>
             <tbody>
-              {running.map((status) => (
+              {listed.map((status) => (
                 <Row key={status.id} status={status} />
               ))}
             </tbody>
