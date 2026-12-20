@@ -65,3 +65,12 @@ test("with no folder writable, the install fails naming each folder and its reas
     ],
   })
 })
+
+test("a link that fails in a folder that looked writable names that folder", async () => {
+  const error = await withShell(
+    { folders: [empty(system), empty(local)], linkRefusal: "unknown" },
+    (client) => Effect.flip(client["cli.installInShell"]()),
+  )
+
+  expect(error).toMatchObject({ folders: [{ path: system, reason: "unknown" }] })
+})

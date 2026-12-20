@@ -1,5 +1,11 @@
 import { expect, test } from "vitest"
-import { matches, parseRecording, permissionAnswer, redactLine } from "./recording.ts"
+import {
+  claudeRecordingArgs,
+  matches,
+  parseRecording,
+  permissionAnswer,
+  redactLine,
+} from "./recording.ts"
 
 const parsed = (...argv: string[]) => {
   const result = parseRecording(argv)
@@ -81,6 +87,20 @@ test.each([
   [["name", "--send"], /--send needs a value/],
 ])("%j is refused", (argv, message) => {
   expect(parseRecording(argv)).toMatch(message)
+})
+
+test("Claude Code runs without user settings, in manual mode, with only allowed/denied tools", () => {
+  const withTools = claudeRecordingArgs(
+    parsed("x", "--send", "hi", "--allow", "Bash", "--deny", "Write"),
+  )
+  expect(withTools.join(" ")).toContain("--permission-mode manual")
+  expect(withTools.join(" ")).toContain("--tools Bash,Write")
+  expect(withTools.join(" ")).toContain("--setting-sources project,local")
+  expect(withTools).toContain("--strict-mcp-config")
+  expect(withTools).not.toContain("bypassPermissions")
+
+  const noTools = claudeRecordingArgs(parsed("x", "--send", "hi"))
+  expect(noTools[noTools.indexOf("--tools") + 1]).toBe("")
 })
 
 test("a trigger matches a line's type, and its subtype, stream event type or request subtype", () => {
