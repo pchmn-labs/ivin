@@ -7,6 +7,7 @@ import backgroundSubagent from "./fixtures/background-subagent.jsonl?raw"
 import failedTurn from "./fixtures/failed-turn.jsonl?raw"
 import interruption from "./fixtures/interruption.jsonl?raw"
 import permissionDeny from "./fixtures/permission-deny.jsonl?raw"
+import questionAnswer from "./fixtures/question-answer.jsonl?raw"
 import thinking from "./fixtures/thinking.jsonl?raw"
 import toolCall from "./fixtures/tool-call.jsonl?raw"
 
@@ -204,4 +205,27 @@ test("the turn the agent starts once a background command ends shows its report"
 
   expect(statuses(outputs)).toEqual(["running", "idle", "running", "idle"])
   expect(outputs.at(-2)).toMatchObject({ type: "assistant_text", text: "done" })
+})
+
+test("a question call is a Question tied to the call, headed by each question's header", () => {
+  const events = stored(decodeAcpLines(questionAnswer, openCodeTasks))
+  const call = events.find((o) => o.type === "tool_call")
+
+  expect(call).toMatchObject({ name: "question" })
+  expect(events.find((o) => o.type === "question_request")).toMatchObject({
+    toolCallId: call!.toolCallId,
+    questions: [
+      {
+        question: "Which colour do you prefer? (You may pick several.)",
+        header: "Colour",
+        options: [
+          { label: "Red", description: "" },
+          { label: "Green", description: "" },
+          { label: "Blue", description: "" },
+        ],
+        multiSelect: true,
+      },
+      { question: "Which fruit do you prefer?", header: "Fruit", multiSelect: false },
+    ],
+  })
 })

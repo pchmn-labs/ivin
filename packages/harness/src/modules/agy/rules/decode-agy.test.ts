@@ -5,6 +5,7 @@ import { acpToolActivity } from "../../acp/rules/tool-kind.ts"
 import { AGY_TOOL_KINDS } from "./tool-kinds.ts"
 import interruption from "./fixtures/interruption.jsonl?raw"
 import permissionDeny from "./fixtures/permission-deny.jsonl?raw"
+import questionAnswer from "./fixtures/question-answer.jsonl?raw"
 import toolCall from "./fixtures/tool-call.jsonl?raw"
 
 const stored = (outputs: HarnessOutput[]) =>
@@ -89,5 +90,42 @@ test("run_command calls report shell activity from CommandLine", () => {
   ).toEqual({
     type: "shell",
     command: "git checkout -b feat/x",
+  })
+})
+
+test("an ask_question call is a Question tied to the call, with its options and multi-select", () => {
+  const events = stored(decodeAcpLines(questionAnswer))
+  const call = events.find((o) => o.type === "tool_call")
+
+  expect(call).toMatchObject({ name: "ask_question" })
+  expect(events.find((o) => o.type === "question_request")).toEqual({
+    type: "question_request",
+    requestId: "1",
+    toolCallId: call!.toolCallId,
+    questions: [
+      {
+        question: "Which colour do you prefer?",
+        header: "Question 1",
+        options: [
+          { label: "Red", description: "" },
+          { label: "Green", description: "" },
+          { label: "Blue", description: "" },
+        ],
+        multiSelect: true,
+      },
+      {
+        question: "Which fruit do you prefer?",
+        header: "Question 2",
+        options: [
+          { label: "Apple", description: "" },
+          { label: "Pear", description: "" },
+        ],
+        multiSelect: false,
+      },
+    ],
+    raw: expect.anything(),
+  })
+  expect(events.filter((o) => o.type === "assistant_text").at(-1)).toMatchObject({
+    text: "You picked Red and Apple.",
   })
 })

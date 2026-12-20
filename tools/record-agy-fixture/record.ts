@@ -23,6 +23,7 @@ import { promptBlocks } from "../../packages/harness/src/modules/acp/rules/promp
 import {
   type Recording,
   type Wait,
+  firstOptions,
   redactMessage,
   updateKind,
 } from "../record-opencode-fixture/recording.ts"
@@ -89,6 +90,7 @@ export const record = async (recording: Recording, fixturesDir: string): Promise
         }
     },
     onRequest: (id, method, params) => {
+      if (method === "elicitation/create") return rpc.respond(id, firstOptions(params))
       if (method !== "session/request_permission") return
       const tool = field(field(params, "toolCall"), "name")
       const allow = typeof tool === "string" && recording.allow.includes(tool)
