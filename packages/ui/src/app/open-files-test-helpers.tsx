@@ -1,5 +1,5 @@
 import { page } from "vitest/browser"
-import type { FakeServer } from "../core/fake-server-client.ts"
+import type { FakeServer } from "../core/fake-server/types.ts"
 import { folder, makeShopServer, mountApp, shopProject, shopWorktree } from "./test-app.tsx"
 
 export const project = shopProject

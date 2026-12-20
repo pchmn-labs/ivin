@@ -1,4 +1,4 @@
-import type { IconName } from "./components.ts"
+import type { IconName } from "./components/marks.ts"
 
 const ICON_NAMES = {
   archive: true,

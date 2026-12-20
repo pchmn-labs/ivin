@@ -2,7 +2,7 @@ import { ShellCommandNotOurs, ShellFoldersRefused } from "@ivin/contracts/cli"
 import { defaultSettings } from "@ivin/contracts/setting"
 import { afterEach, expect, test, vi } from "vitest"
 import { page, userEvent } from "vitest/browser"
-import { fakeRunOptions } from "../core/fake-server-client.ts"
+import { fakeRunOptions } from "../core/fake-server/run-options.ts"
 import { untilKeybindings } from "../core/test-app-state.tsx"
 import { mountApp, openSection, sections } from "./settings-test-helpers.tsx"
 

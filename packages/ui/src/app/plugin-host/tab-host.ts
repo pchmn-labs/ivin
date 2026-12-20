@@ -1,0 +1,65 @@
+import { RegistryContext, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
+import { AsyncResult } from "effect/reactivity"
+import { useCallback, useContext } from "react"
+import type { UiHost } from "@ivin/plugin-api/ui"
+import { serverStateAtom } from "../../modules/server/atoms/server-state.ts"
+import { sessionsOf } from "../../modules/session/atoms/list-sessions.ts"
+import { tabsOf } from "../../modules/tab/atoms/list-tabs.ts"
+import { openTabAtom } from "../../modules/tab/atoms/open-tab.ts"
+import { useMoveTab } from "../../modules/tab/hooks/use-move-tab.ts"
+import { apiTabKey } from "../../modules/tab/rules/api-tab.ts"
+import { useDragReorder } from "../../core/components/drag-reorder/drag-reorder.ts"
+import { selectedSessionIdAtom } from "../../modules/tab/atoms/selected-session-id.ts"
+import { runOpenView } from "../../modules/view/atoms/open-view.ts"
+import { openViewFailure } from "../../modules/tab/rules/sub-view-failure.ts"
+import { useProjectPath } from "./shared.ts"
+
+// A watch feed never succeeds, so a failure that is waiting again means it is running.
+const hasFailed = (status: AsyncResult.AsyncResult<unknown, unknown> | undefined) =>
+  status !== undefined && AsyncResult.isFailure(status) && !status.waiting
+
+const useSessionListStatus = (): ReturnType<UiHost["useSessionListStatus"]> => {
+  const path = useProjectPath()
+  const loaded = useAtomValue(tabsOf(path).loaded)
+  const tabsFailed = hasFailed(useAtomValue(tabsOf(path).status))
+  const sessionsFailed = hasFailed(useAtomValue(sessionsOf(path).status))
+  // A stopped server is reported by the window; the feeds start again with its new client.
+  const serverRunning = useAtomValue(serverStateAtom).kind === "running"
+  const retryTabs = useAtomRefresh(tabsOf(path).status)
+  const retrySessions = useAtomRefresh(sessionsOf(path).status)
+  return {
+    loaded,
+    failed: serverRunning && (tabsFailed || sessionsFailed),
+    retry: () => {
+      if (tabsFailed) retryTabs()
+      if (sessionsFailed) retrySessions()
+    },
+  }
+}
+
+const useOpenView = (): ReturnType<UiHost["useOpenView"]> => {
+  const registry = useContext(RegistryContext)
+  return useCallback(
+    (sessionId, view, params, options) =>
+      runOpenView(registry, { sessionId, view, params, placement: options?.placement }, (error) =>
+        openViewFailure(error, view),
+      ),
+    [registry],
+  )
+}
+
+export const tabHost = {
+  useSelectedSessionId: () => useAtomValue(selectedSessionIdAtom),
+  useTabs: () => useAtomValue(tabsOf(useProjectPath()).apiTabs),
+  useSessionListStatus,
+  useOpenTab: () => {
+    const openTab = useAtomSet(openTabAtom)
+    return (sessionId) => openTab({ sessionId })
+  },
+  useMoveTab: () => {
+    const move = useMoveTab(useProjectPath())
+    return (tab, target, placement) => move(apiTabKey(tab), apiTabKey(target), placement)
+  },
+  useDragReorder,
+  useOpenView,
+} satisfies Partial<UiHost>

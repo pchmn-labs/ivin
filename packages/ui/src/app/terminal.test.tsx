@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { page, userEvent } from "vitest/browser"
-import type { FakeServer } from "../core/fake-server-client.ts"
+import type { FakeServer } from "../core/fake-server/types.ts"
 import { makeShopServer, mountApp, terminalReady } from "./test-app.tsx"
 
 // Drawn on the DOM, so the tests can read the rows.
