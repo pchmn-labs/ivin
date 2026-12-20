@@ -157,6 +157,12 @@ export class PluginProjectsFixed extends Schema.TaggedError<PluginProjectsFixed>
   { id: Schema.String },
 ) {}
 
+// Safe mode reads no pick, so it cannot change one.
+export class PluginProjectsInSafeMode extends Schema.TaggedError<PluginProjectsInSafeMode>()(
+  "PluginProjectsInSafeMode",
+  { id: Schema.String },
+) {}
+
 export class PluginNotFound extends Schema.TaggedError<PluginNotFound>()("PluginNotFound", {
   id: Schema.String,
 }) {}
@@ -254,7 +260,12 @@ export const PluginRpcs = RpcGroup.make(
       enabled: Schema.Boolean,
       project: Schema.optional(Schema.String),
     },
-    error: Schema.Union([PluginNotFound, PluginProjectsFixed, ProjectNotFound]),
+    error: Schema.Union([
+      PluginNotFound,
+      PluginProjectsFixed,
+      PluginProjectsInSafeMode,
+      ProjectNotFound,
+    ]),
   }),
   // Again on each change.
   Rpc.make("plugin.onlyIn", { success: Schema.Array(PluginOnlyIn), stream: true }),

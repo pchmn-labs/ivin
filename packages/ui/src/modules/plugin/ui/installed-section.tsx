@@ -15,7 +15,6 @@ import {
 import { sectionOfPlugin } from "../../setting/rules/settings-page-sections.ts"
 import { pluginLogOf, pluginStatusAtom } from "../atoms/plugin-status.ts"
 import { projectPluginsAtom } from "../atoms/project-plugins.ts"
-import { setPluginEnabledAtom } from "../atoms/set-plugin-enabled.ts"
 import {
   halvesText,
   healthOf,
@@ -25,6 +24,7 @@ import {
   type PluginHealth,
 } from "../rules/installed-plugins.ts"
 import { PluginPermissions } from "./plugin-permissions.tsx"
+import { useSetPluginEnabled } from "../hooks/use-set-plugin-enabled.ts"
 import { PluginProjectsCell } from "./plugin-projects-cell.tsx"
 import { WaitingPlugin } from "./plugins-section.tsx"
 import "./installed-section.css"
@@ -167,7 +167,7 @@ function SettingsLink({ id }: { id: string }) {
 
 function Row({ status }: { status: PluginStatus }) {
   const [open, setOpen] = useState(false)
-  const setEnabled = useAtomSet(setPluginEnabledAtom)
+  const { set, failed, retry } = useSetPluginEnabled(status.id)
   const off = status.off === true
   return (
     <>
@@ -197,15 +197,27 @@ function Row({ status }: { status: PluginStatus }) {
         <td>
           <Text tone="muted">{halvesText(status)}</Text>
         </td>
-        <td>{off ? <Text tone="faint">–</Text> : <PluginProjectsCell status={status} />}</td>
+        <td>
+          {off ? <Text tone="faint">–</Text> : <PluginProjectsCell status={status} set={set} />}
+        </td>
         <td className="iv-installed__switch">
           <Switch
             label={`${status.name} on`}
             checked={!off}
-            onChange={(on) => setEnabled({ id: status.id, enabled: on })}
+            onChange={(on) => set({ enabled: on })}
           />
         </td>
       </tr>
+      {failed && (
+        <tr>
+          <td colSpan={5}>
+            <ErrorMessage
+              message={`ivin could not change where ${status.name} runs.`}
+              onRetry={retry}
+            />
+          </td>
+        </tr>
+      )}
       {open && (
         <tr className="iv-installed__detail">
           <td colSpan={5}>

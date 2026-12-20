@@ -118,6 +118,9 @@ export const listPluginStatus = Effect.gen(function* () {
   const onlyIn = new Map((yield* pluginsOnlyIn).map(({ id, projects }) => [id, projects]))
   return statuses.map((status) => {
     const projects = onlyIn.get(status.id)
-    return projects === undefined || disabled.has(status.id) ? status : { ...status, projects }
+    // A refused plugin shares its id with the one that runs: that one's projects are not its own.
+    return projects === undefined || disabled.has(status.id) || status.refusal !== undefined
+      ? status
+      : { ...status, projects }
   })
 })

@@ -89,7 +89,7 @@ test("a plugin turned off in one project keeps its agent tools only in the other
   expect(JSON.parse(readFileSync(join(home, "plugin-projects.json"), "utf8"))).toEqual({})
 })
 
-test("a trusted project plugin is on only in the project that ships it, and takes no project of the user's", async () => {
+test("a trusted project plugin is on only in the project that ships it, takes no project of the user's, and is in none once that project closes", async () => {
   const home = tempDir("home")
   const [shipping, other] = [tempDir("shipping"), tempDir("other")]
   writeFiles(join(shipping, ".ivin", "plugins", "mine"), {
@@ -113,10 +113,13 @@ test("a trusted project plugin is on only in the project that ships it, and take
           enabled: false,
           project: other,
         }).pipe(Effect.flip)
-        return { onlyIn: yield* onlyIn(client), picked }
+        const open = yield* onlyIn(client)
+        yield* client["project.close"]({ path: shipping })
+        return { onlyIn: open, closed: yield* onlyIn(client), picked }
       }),
     { trusted: [shipping, other] },
   )
   expect(outcome.onlyIn).toEqual([{ id: "mine", projects: [shipping] }])
+  expect(outcome.closed).toEqual([{ id: "mine", projects: [] }])
   expect(outcome.picked).toMatchObject({ _tag: "PluginProjectsFixed", id: "mine" })
 })

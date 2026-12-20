@@ -34,18 +34,20 @@ export const editorContributionsAtom = Atom.make<
   ReadonlyArray<{ readonly pluginId: string; readonly extension: EditorExtension }>
 >([]).pipe(Atom.keepAlive)
 
+const shownEditorContributionsAtom = shownInSelectedProject(editorContributionsAtom)
+
 export const editorExtensionsAtom = Atom.readable((get): ReadonlyArray<EditorExtension> =>
-  get(shownInSelectedProject(editorContributionsAtom)).map(
-    (contribution) => contribution.extension,
-  ),
+  get(shownEditorContributionsAtom).map((contribution) => contribution.extension),
 )
 
 export const fileIconContributionsAtom = Atom.make<
   ReadonlyArray<{ readonly pluginId: string; readonly icon: FileIcon }>
 >([]).pipe(Atom.keepAlive)
 
+const shownFileIconContributionsAtom = shownInSelectedProject(fileIconContributionsAtom)
+
 export const fileIconsAtom = Atom.readable((get): ReadonlyArray<FileIcon> =>
-  get(shownInSelectedProject(fileIconContributionsAtom)).map((contribution) => contribution.icon),
+  get(shownFileIconContributionsAtom).map((contribution) => contribution.icon),
 )
 
 export interface TextReferenceContribution {

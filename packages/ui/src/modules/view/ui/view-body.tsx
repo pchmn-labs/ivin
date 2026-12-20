@@ -37,6 +37,8 @@ export function ViewBody({
   )
   const closed = useRef(false)
   useEffect(() => {
+    // Turned on again, a page the user kept open closes again the next time it is turned off.
+    if (on) closed.current = false
     if (on || closed.current) return
     closed.current = true
     close()

@@ -6,6 +6,9 @@ import { ProjectPluginUpdates } from "./project-plugin-updates.ts"
 import { resolveProjectPlugins } from "./project-plugins.ts"
 import { UserPlugins } from "./user-plugins.ts"
 
+// The project plugins each server has run: one whose projects all closed keeps running until a reload.
+const everShipped = new WeakMap<object, Set<string>>()
+
 // A project plugin is on in the open projects that hold its folder; a user or built-in one in the projects the user picked.
 export const pluginsOnlyIn = Effect.gen(function* () {
   const projects = yield* PluginProjects
@@ -19,6 +22,13 @@ export const pluginsOnlyIn = Effect.gen(function* () {
         const added = (holders.get(project) ?? []).filter((path) => !known.includes(path))
         shipped.set(plugin.id, [...known, ...added])
       }
+    }
+    const ever = everShipped.get(projects) ?? new Set<string>()
+    everShipped.set(projects, ever)
+    for (const id of shipped.keys()) ever.add(id)
+    const picked = yield* pickedProjects
+    for (const id of ever) {
+      if (!shipped.has(id) && !picked.has(id)) shipped.set(id, [])
     }
   }
   const onlyIn: PluginOnlyIn[] = [...shipped].map(([id, paths]) => ({ id, projects: paths }))

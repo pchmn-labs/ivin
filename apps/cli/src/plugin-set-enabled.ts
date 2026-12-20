@@ -48,6 +48,14 @@ const setEnabledCommand = (enabled: boolean): Command => {
               }),
             ),
           ),
+          Effect.catchTag("PluginProjectsInSafeMode", () =>
+            Effect.fail(
+              new CommandFailed({
+                reason: "pluginProjectsInSafeMode",
+                message: `ivin runs in safe mode, where a plugin is only on or off everywhere. Leave safe mode to pick the projects of ${id}.`,
+              }),
+            ),
+          ),
           Effect.catchTag("ProjectNotFound", ({ path }) =>
             Effect.fail(
               new CommandFailed({

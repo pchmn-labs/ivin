@@ -38,7 +38,11 @@ export const runCommandChoice = (
   commandId: string,
   pluginId: string | null,
   pick: () => unknown,
-): void => settle(registry, commandId, pluginId, pick)
+): void => {
+  // The plugin may have been turned off in the project while the palette was open.
+  if (pluginId !== null && !registry.get(isPluginOnInSelectedProjectAtom)(pluginId)) return
+  settle(registry, commandId, pluginId, pick)
+}
 
 const settle = (
   registry: AtomRegistry.AtomRegistry,

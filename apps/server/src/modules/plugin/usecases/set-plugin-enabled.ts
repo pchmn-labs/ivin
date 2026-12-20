@@ -1,4 +1,8 @@
-import { PluginNotFound, PluginProjectsFixed } from "@ivin/contracts/plugin"
+import {
+  PluginNotFound,
+  PluginProjectsFixed,
+  PluginProjectsInSafeMode,
+} from "@ivin/contracts/plugin"
 import { ProjectNotFound } from "@ivin/contracts/project"
 import { Effect, Semaphore } from "effect"
 import { readManifest } from "../rules/manifest.ts"
@@ -30,12 +34,9 @@ const setEnabledIn = (
     if (off) return false
     const known = (yield* PluginProjects)?.known ?? Effect.succeed([])
     const left = (pick ?? (yield* known)).filter((path) => path !== project)
-    if (left.length > 0) {
-      yield* switches.setPick(id, left)
-      return true
-    }
-    yield* switches.setPick(id, null)
-    return false
+    if (left.length === 0) return false
+    yield* switches.setPick(id, left)
+    return true
   })
 
 // Each change reads the files then writes them, so two at once would lose one.
@@ -47,7 +48,8 @@ export const setPluginEnabled = (id: string, enabled: boolean, project?: string)
     const switches = yield* PluginSwitches
     const host = yield* PluginHost
     // Nothing but built-in plugins is listed in safe mode, yet the user disables the culprit from there.
-    if (switches?.safe === true && project === undefined) {
+    if (switches?.safe === true) {
+      if (project !== undefined) return yield* new PluginProjectsInSafeMode({ id })
       return yield* switches.setEnabled(id, enabled)
     }
     const folders = (yield* pluginFolders).filter((folder) => {
@@ -71,17 +73,20 @@ export const setPluginEnabled = (id: string, enabled: boolean, project?: string)
     const [wasOn, isOn] = yield* changing.withPermits(1)(
       Effect.gen(function* () {
         const before = !(yield* switches.disabled).has(id)
+        // Each write order keeps the plugin restricted, or off, if the second write fails.
         if (project === undefined) {
-          yield* switches.setEnabled(id, enabled)
           if (enabled) yield* switches.setPick(id, null)
+          yield* switches.setEnabled(id, enabled)
         } else {
           const on = yield* setEnabledIn(switches, id, enabled, project)
           if (on !== before) yield* switches.setEnabled(id, on)
+          if (!on) yield* switches.setPick(id, null)
         }
         return [before, !(yield* switches.disabled).has(id)] as const
       }),
     )
-    if (isOn !== wasOn) {
+    // Turned on or off everywhere, it reloads even unchanged: an earlier try may have stopped before its reload.
+    if (isOn !== wasOn || project === undefined) {
       const hasServerHalf =
         builtin?.server != null ||
         folders.some((folder) => {

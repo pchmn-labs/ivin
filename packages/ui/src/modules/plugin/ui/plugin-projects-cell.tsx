@@ -1,10 +1,10 @@
-import { useAtomSet, useAtomValue } from "@effect/atom-react"
+import { useAtomValue } from "@effect/atom-react"
 import type { PluginStatus } from "@ivin/contracts/plugin"
 import { lazy, useState } from "react"
 import { Icon, LazyPopup } from "@ivin/kit"
 import { projectsAtom } from "../../project/atoms/list-projects.ts"
 import { pluginsOnlyInAtom } from "../atoms/plugins-only-in.ts"
-import { setPluginEnabledAtom } from "../atoms/set-plugin-enabled.ts"
+import type { PluginSwitch } from "../atoms/set-plugin-enabled.ts"
 import type { ProjectRow } from "./plugin-projects-popup.tsx"
 import "./plugin-projects-cell.css"
 
@@ -23,10 +23,15 @@ const cellText = (names: ReadonlyArray<string> | null) =>
         : `${names.length} projects`
 
 // The projects a plugin that is on runs in, and the checklist that changes them.
-export function PluginProjectsCell({ status }: { status: PluginStatus }) {
+export function PluginProjectsCell({
+  status,
+  set,
+}: {
+  status: PluginStatus
+  set: (change: PluginSwitch) => void
+}) {
   const open = useAtomValue(projectsAtom.value).projects
   const onlyIn = useAtomValue(pluginsOnlyInAtom)
-  const setEnabled = useAtomSet(setPluginEnabledAtom)
   const [shown, setShown] = useState(false)
   const pick = onlyIn.find(({ id }) => id === status.id)?.projects ?? null
   const projectOf = (path: string) =>
@@ -49,17 +54,21 @@ export function PluginProjectsCell({ status }: { status: PluginStatus }) {
     head = {
       label: "All projects",
       checked: pick === null,
-      onToggle: () => setEnabled({ id: status.id, enabled: pick !== null }),
+      onToggle: () => set({ enabled: pick !== null }),
     }
     // A picked project that is closed now stays listed, so it can be unchecked.
     const closed = (pick ?? []).filter((path) => !open.some((project) => project.path === path))
-    rows = [...open, ...closed.map(projectOf)].map((project) => {
+    const listed = [...open, ...closed.map(projectOf)]
+    const sameName = (name: string) => listed.filter((project) => project.name === name).length > 1
+    rows = listed.map((project) => {
       const on = pick === null || pick.includes(project.path)
       return {
         project,
+        // Two projects with one name are told apart by their path.
+        ...(sameName(project.name) && { label: project.path }),
         checked: on,
         dimmed: pick === null,
-        onToggle: () => setEnabled({ id: status.id, enabled: !on, project: project.path }),
+        onToggle: () => set({ enabled: !on, project: project.path }),
       }
     })
   }
