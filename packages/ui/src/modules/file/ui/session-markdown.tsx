@@ -2,7 +2,15 @@ import { useAtomSet } from "@effect/atom-react"
 import type { MarkdownProps } from "@ivin/plugin-api/ui"
 import { useAtomValue } from "@effect/atom-react"
 import { AsyncResult } from "effect/reactivity"
-import { createContext, useContext, useMemo, type ComponentProps, type MouseEvent } from "react"
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type ComponentProps,
+  type MouseEvent,
+} from "react"
 import { defaultUrlTransform, type ExtraProps } from "react-markdown"
 import { ErrorMessage } from "@ivin/kit"
 import {
@@ -118,7 +126,10 @@ const linkRendering: MarkdownLinkRendering = {
 function LinkedMarkdown({ text, sessionId }: { text: string; sessionId: string }) {
   const { openLink, revealFolder, failure, workingFolder, homeFolder } = useOpenFileLink(sessionId)
   const files = useListedFiles(sessionId, workingFolder ?? "")
-  const toCheck = workingFolder === undefined ? [] : pathsToCheck(text, workingFolder, files)
+  const toCheck = useMemo(
+    () => (workingFolder === undefined ? [] : pathsToCheck(text, workingFolder, files)),
+    [text, workingFolder, files],
+  )
   const checked = useCheckedFiles(sessionId, workingFolder ?? "", toCheck)
   const patterns = useAtomValue(textReferencePatternsAtom)
   const textReferences = useMemo<MarkdownTextReferences>(
@@ -126,8 +137,6 @@ function LinkedMarkdown({ text, sessionId }: { text: string; sessionId: string }
     [patterns],
   )
   const openViewer = useAtomSet(imageViewerAtom)
-  const openImage = (src: string, alt: string) =>
-    openViewer({ sessionId, images: "markdown", src, alt })
   const commands = useAtomValue(agentCommandsOf(sessionId))
   const commandNames = useMemo(
     () =>
@@ -136,12 +145,32 @@ function LinkedMarkdown({ text, sessionId }: { text: string; sessionId: string }
       ),
     [commands],
   )
-  const targetOf = (code: string): InlineCodeTarget =>
-    workingFolder === undefined
-      ? { kind: "code" }
-      : inlineCodeTarget(code, workingFolder, files, checked, commandNames, homeFolder)
+  // Handlers read the latest closures through a ref, so the context value does not change with each token.
+  const latest = useRef({ openLink, revealFolder, openViewer })
+  useLayoutEffect(() => {
+    latest.current = { openLink, revealFolder, openViewer }
+  })
+  const handlers = useMemo(
+    () => ({
+      openLink: (href: string) => latest.current.openLink(href),
+      revealFolder: (path: string) => latest.current.revealFolder(path),
+      openImage: (src: string, alt: string) =>
+        latest.current.openViewer({ sessionId, images: "markdown", src, alt }),
+    }),
+    [sessionId],
+  )
+  const links = useMemo<Links>(
+    () => ({
+      ...handlers,
+      targetOf: (code) =>
+        workingFolder === undefined
+          ? { kind: "code" }
+          : inlineCodeTarget(code, workingFolder, files, checked, commandNames, homeFolder),
+    }),
+    [handlers, workingFolder, files, checked, commandNames, homeFolder],
+  )
   return (
-    <LinksContext.Provider value={{ targetOf, openLink, revealFolder, openImage }}>
+    <LinksContext.Provider value={links}>
       <ReferenceSession.Provider value={sessionId}>
         <Markdown text={text} linkRendering={linkRendering} textReferences={textReferences} />
       </ReferenceSession.Provider>

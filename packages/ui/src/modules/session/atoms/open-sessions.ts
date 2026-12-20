@@ -32,3 +32,15 @@ export const openSessionsAtom = Atom.readable((get) =>
 export const openSessionOf = Atom.family((sessionId: string) =>
   Atom.readable((get) => get(openSessionsAtom).find((s) => s.id === sessionId)),
 )
+
+export const workingFolderOf = Atom.family((sessionId: string) =>
+  Atom.readable((get) => get(openSessionOf(sessionId))?.workingFolder),
+)
+
+export const projectPathOf = Atom.family((sessionId: string) =>
+  Atom.readable((get) => get(openSessionOf(sessionId))?.projectPath),
+)
+
+export const backgroundTasksOf = Atom.family((sessionId: string) =>
+  Atom.readable((get) => get(openSessionOf(sessionId))?.backgroundTasks),
+)

@@ -55,6 +55,7 @@ import {
   PluginNotFound,
   type PluginFailure,
   type PluginStatus,
+  type PluginOnlyIn,
   type ProjectPlugins,
   type UserPlugin,
 } from "@ivin/contracts/plugin"
@@ -159,7 +160,11 @@ export interface FakeServer {
   // Streams `projectPlugins` again, as after a change to a project's plugin files.
   readonly publishProjectPlugins: () => void
   readonly pluginTrusts: Array<{ project: string; id: string; hash: string }>
-  readonly pluginEnabled: Map<string, boolean>
+  // Each `plugin.setEnabled` call, in order.
+  readonly pluginSwitches: Array<{ id: string; enabled: boolean; project?: string }>
+  // What `plugin.onlyIn` streams; `publishPluginsOnlyIn` streams it again after a change.
+  readonly pluginsOnlyIn: Array<PluginOnlyIn>
+  readonly publishPluginsOnlyIn: () => void
   // Adds an item to a transcript as the server would, and streams it to watchers.
   readonly pushItem: (item: TranscriptItem) => void
   // Streams any change (a delta, say) to watchers without storing it.
@@ -504,7 +509,11 @@ export const makeFakeServer = (
     publishProjectPlugins()
   }
   const pluginTrusts: Array<{ project: string; id: string; hash: string }> = []
-  const pluginEnabled = new Map<string, boolean>()
+  const pluginsOnlyIn: Array<PluginOnlyIn> = []
+  const pluginsOnlyInChanges = Effect.runSync(PubSub.unbounded<ReadonlyArray<PluginOnlyIn>>())
+  const publishPluginsOnlyIn = () =>
+    Effect.runSync(PubSub.publish(pluginsOnlyInChanges, [...pluginsOnlyIn]))
+  const pluginSwitches: Array<{ id: string; enabled: boolean; project?: string }> = []
   const folders = new Map<string, ReadonlyArray<FolderEntry>>()
   const gitStatus = new Map<string, ReadonlyArray<GitStatusEntry>>()
   const changes = new Map<string, ChangeList | { readonly gitMessage: string }>()
@@ -984,8 +993,18 @@ export const makeFakeServer = (
         ? Effect.succeed([])
         : Effect.fail(new PluginNotFound({ id })),
     "plugin.create": ({ id }) => Effect.succeed(`~/.ivin/plugins/${id}`),
-    "plugin.setEnabled": ({ id, enabled }) =>
-      Effect.sync(() => void pluginEnabled.set(id, enabled)),
+    "plugin.setEnabled": ({ id, enabled, project }) =>
+      Effect.sync(
+        () => void pluginSwitches.push({ id, enabled, ...(project !== undefined && { project }) }),
+      ),
+    "plugin.onlyIn": () =>
+      Stream.unwrap(
+        Effect.map(PubSub.subscribe(pluginsOnlyInChanges), (subscription) =>
+          Stream.make([...pluginsOnlyIn]).pipe(
+            Stream.concat(Stream.fromSubscription(subscription)),
+          ),
+        ),
+      ),
     "plugin.projectPlugins": () =>
       Stream.unwrap(
         Effect.map(PubSub.subscribe(projectPluginChanges), (subscription) =>
@@ -2799,7 +2818,9 @@ export const makeFakeServer = (
     projectPlugins,
     publishProjectPlugins,
     pluginTrusts,
-    pluginEnabled,
+    pluginsOnlyIn,
+    publishPluginsOnlyIn,
+    pluginSwitches,
     sentMessages,
     markedSeen,
     pickedFolders,

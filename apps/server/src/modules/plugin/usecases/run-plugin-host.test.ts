@@ -164,6 +164,8 @@ const setup = (behaviours: Record<string, Behaviour>, builtins: Record<string, B
     disabled: Effect.sync(() => new Set(persisted)),
     setEnabled: (id, enabled) =>
       Effect.sync(() => void (enabled ? persisted.delete(id) : persisted.add(id))),
+    picks: Effect.succeed(new Map()),
+    setPick: () => Effect.void,
   }
   return {
     persisted,

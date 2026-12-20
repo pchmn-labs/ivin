@@ -216,3 +216,40 @@ test("a slot whose code fails to load shows the slot's failure and reports it", 
     .toHaveTextContent("plugin heavy failed — see ivin plugin logs heavy")
   await vi.waitFor(() => expect(server.pluginFailures[0]?.id).toBe("heavy"))
 })
+
+test("a plugin off in a session's project adds nothing to its slot, and what it replaces shows again", async () => {
+  const server = makeFakeServer()
+  server.pluginsOnlyIn.push({ id: "b", projects: ["/a"] })
+  const header = (projectPath: string, testId: string) => (
+    <div data-testid={testId}>
+      <Slot
+        slot="session.header"
+        props={{ session: makeTestSession({ id: testId, title: "t", projectPath }) }}
+      />
+    </div>
+  )
+  const plugins = [
+    {
+      manifest: { id: "a" },
+      activate: defineUi((ctx) => {
+        ctx.slots.add("session.header", () => <span>A</span>, { name: "h" })
+      }),
+    },
+    {
+      manifest: { id: "b" },
+      activate: defineUi((ctx) => {
+        ctx.slots.add("session.header", () => <span>B</span>, { replaces: "a/h" })
+      }),
+    },
+  ]
+  await render(
+    <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
+      <PluginsProvider plugins={plugins}>
+        {header("/a", "in-a")}
+        {header("/b", "in-b")}
+      </PluginsProvider>
+    </RegistryProvider>,
+  )
+  const text = (testId: string) => document.querySelector(`[data-testid="${testId}"]`)!.textContent
+  await vi.waitFor(() => expect([text("in-a"), text("in-b")]).toEqual(["B", "A"]))
+})

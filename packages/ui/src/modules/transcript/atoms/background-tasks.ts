@@ -6,7 +6,7 @@ type ToolCallItem = Extract<TranscriptItem, { type: "tool_call" }>
 import { foregroundAgentRun, knownTasks, type TaskItem } from "../rules/background-tasks.ts"
 import { strongFamily } from "@ivin/state/strong-family"
 import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
-import { openSessionsAtom } from "../../session/atoms/open-sessions.ts"
+import { backgroundTasksOf, workingFolderOf } from "../../session/atoms/open-sessions.ts"
 import { subViewsOf } from "../../tab/atoms/list-sub-views.ts"
 import { sheetViewsOf } from "../../view/atoms/overlay-views.ts"
 import type { SubView } from "@ivin/contracts/tab"
@@ -24,8 +24,7 @@ export const tasksOf = strongFamily((sessionId: string) =>
 export const taskOf = strongFamily((sessionId: string) =>
   strongFamily((taskId: string) =>
     Atom.readable((get) => {
-      const background =
-        get(openSessionsAtom).find((session) => session.id === sessionId)?.backgroundTasks ?? []
+      const background = get(backgroundTasksOf(sessionId)) ?? []
       const tasks = get(tasksOf(sessionId))
       const task = knownTasks(sessionId, background, tasks).find((t) => t.taskId === taskId)
       if (task !== undefined) return task
@@ -43,9 +42,7 @@ export const TASK_VIEW = "tool-calls/task"
 export const taskShownOf = strongFamily((sessionId: string) =>
   strongFamily((taskId: string) =>
     Atom.readable((get) => {
-      const workingFolder = get(openSessionsAtom).find(
-        (session) => session.id === sessionId,
-      )?.workingFolder
+      const workingFolder = get(workingFolderOf(sessionId))
       if (workingFolder === undefined) return false
       const isTask = (view: SubView | null | undefined) =>
         view?.view === TASK_VIEW && view.params["taskId"] === taskId

@@ -15,6 +15,8 @@ import {
   declaredSlotsAtom,
   type Contribution,
 } from "../modules/plugin/atoms/contributions.ts"
+import { isPluginOnInAtom } from "../modules/plugin/atoms/plugins-only-in.ts"
+import { selectedProjectAtom } from "../modules/project/atoms/selected-project.ts"
 import { reportPluginFailureAtom } from "../modules/plugin/atoms/report-plugin-failure.ts"
 import { isOpenSlot, visibleContributions } from "../modules/plugin/rules/visible-contributions.ts"
 
@@ -130,8 +132,12 @@ export function ContributionBadge({ contribution }: { contribution: Contribution
 }
 
 // The slot's contributions that show, after `order` and `replaces`; none while the plugin that declares the slot is away.
-export function useVisibleContributions(slot: string, tool?: string) {
-  const contributions = useAtomValue(contributionsAtom)
+export function useVisibleContributions(
+  slot: string,
+  tool?: string,
+  project: string | null = null,
+) {
+  const contributions = useProjectContributions(project)
   const declared = useAtomValue(declaredSlotsAtom)
   return useMemo(() => {
     const open = isOpenSlot(slot, new Set(declared.map((each) => each.slot)))
@@ -155,6 +161,24 @@ export function useContributions(slot: string): ReadonlyArray<ContributionInfo> 
   )
 }
 
+// A slot given a session renders for its project; any other for the selected project.
+const projectOfProps = (props: unknown): string | null => {
+  const session = (props as { session?: { projectPath?: unknown } } | null)?.session
+  return typeof session?.projectPath === "string" ? session.projectPath : null
+}
+
+// Filtered before `replaces` applies, so a contribution a plugin off here replaces shows again.
+export function useProjectContributions(project: string | null = null) {
+  const contributions = useAtomValue(contributionsAtom)
+  const isOn = useAtomValue(isPluginOnInAtom)
+  const selected = useAtomValue(selectedProjectAtom)?.path ?? null
+  const shownIn = project ?? selected
+  return useMemo(
+    () => contributions.filter(({ pluginId }) => isOn(pluginId, shownIn)),
+    [contributions, isOn, shownIn],
+  )
+}
+
 export function Slot<S extends SlotName>({
   slot,
   props,
@@ -167,7 +191,7 @@ export function Slot<S extends SlotName>({
   // The id of the one contribution to draw.
   only?: string
 }) {
-  const visible = useVisibleContributions(slot, tool)
+  const visible = useVisibleContributions(slot, tool, projectOfProps(props))
   return visible
     .filter((c) => only === undefined || c.id === only)
     .map((c) => <SlotContribution key={c.id} contribution={c} props={props} />)
@@ -175,7 +199,7 @@ export function Slot<S extends SlotName>({
 
 // The slot's first contribution only; when one fails, the contribution it replaces shows in its place.
 export function FirstContribution({ slot }: { slot: "sidebar.body" | "tabBar.body" }) {
-  const contributions = useAtomValue(contributionsAtom)
+  const contributions = useProjectContributions()
   const [first] = useVisibleContributions(slot)
   if (first === undefined) return null
   const withReplaced = (c: Contribution, seen: ReadonlySet<string>): ReactNode => {

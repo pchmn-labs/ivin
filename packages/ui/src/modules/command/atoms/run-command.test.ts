@@ -5,6 +5,7 @@ import { notificationManager } from "../../../core/components/notification/notif
 import { CommandFailure } from "../rules/command-failure.ts"
 import { commandHandlersAtom, commandsAtom } from "./commands.ts"
 import { addCommandHandler, runCommand } from "./run-command.ts"
+import { isPluginOnInSelectedProjectAtom } from "../../plugin/atoms/plugins-only-in.ts"
 
 test("a command runs through its last handler, and does nothing once none is left", () => {
   const registry = AtomRegistry.make()
@@ -44,6 +45,27 @@ test("a handler that declines leaves the command to the one before it, then to t
   removeFirst()
   expect(runCommand(registry, "a.b")).toBe(false)
   expect(ran).toEqual(["first", "second"])
+})
+
+test("a plugin off in the selected project neither runs its commands nor takes over another's", async () => {
+  const { registry, server } = makeTestRegistry({ project: "/a" })
+  server.pluginsOnlyIn.push({ id: "elsewhere", projects: ["/b"] })
+  const ran: Array<string> = []
+  registry.set(commandsAtom, [
+    { id: "elsewhere.go", title: "Go", pluginId: "elsewhere", group: "Elsewhere" },
+  ])
+  addCommandHandler(registry, "elsewhere.go", () => ran.push("own"), null)
+  addCommandHandler(registry, "core.open", () => ran.push("core"), null)
+  addCommandHandler(registry, "core.open", () => ran.push("plugin"), "elsewhere")
+  const unmount = registry.mount(isPluginOnInSelectedProjectAtom)
+  await vi.waitFor(() =>
+    expect(registry.get(isPluginOnInSelectedProjectAtom)("elsewhere")).toBe(false),
+  )
+
+  expect(runCommand(registry, "elsewhere.go")).toBe(false)
+  expect(runCommand(registry, "core.open")).toBe(true)
+  expect(ran).toEqual(["core"])
+  unmount()
 })
 
 afterEach(() => vi.restoreAllMocks())

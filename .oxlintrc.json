@@ -452,6 +452,8 @@
         "packages/ui/src/modules/session/ui/checkout-sync.tsx",
         "packages/ui/src/modules/session/ui/draft-images.tsx",
         "packages/ui/src/modules/session/ui/draft-files.tsx",
+        "packages/ui/src/modules/plugin/ui/plugin-projects-cell.tsx",
+        "packages/ui/src/modules/plugin/ui/plugin-projects-popup.tsx",
         "packages/ui/src/modules/session/ui/draft-pastes.tsx",
         "packages/ui/src/modules/session/ui/pick-working-folder.tsx",
         "packages/ui/src/modules/session/ui/run-options-menu.tsx",

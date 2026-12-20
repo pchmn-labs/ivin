@@ -1,5 +1,6 @@
 import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
+import { ProjectNotFound } from "./project.ts"
 import { PluginFetchFailed, PluginFetchRequest, PluginFetchResponse } from "./plugin-fetch.ts"
 
 // The app's own instances, which a plugin's bundle reads from `HOST_MODULES_GLOBAL` on `globalThis`.
@@ -148,6 +149,35 @@ export type StartupNotice = typeof StartupNotice.Type
 export const PluginFailure = Schema.Struct({ id: Schema.String, reason: Schema.String })
 export type PluginFailure = typeof PluginFailure.Type
 
+// A plugin on only in these projects, by path; a plugin not listed is on in every project.
+export const PluginOnlyIn = Schema.Struct({
+  id: Schema.String,
+  projects: Schema.Array(Schema.String),
+})
+export type PluginOnlyIn = typeof PluginOnlyIn.Type
+
+// `project` null: no project is selected, where only a plugin on in every project shows.
+export const isPluginOnIn = (
+  onlyIn: ReadonlyArray<PluginOnlyIn>,
+  id: string,
+  project: string | null,
+) => {
+  const entry = onlyIn.find((item) => item.id === id)
+  return entry === undefined || (project !== null && entry.projects.includes(project))
+}
+
+// A project plugin is on in the projects that ship it: the user picks no project for it.
+export class PluginProjectsFixed extends Schema.TaggedError<PluginProjectsFixed>()(
+  "PluginProjectsFixed",
+  { id: Schema.String },
+) {}
+
+// Safe mode reads no pick, so it cannot change one.
+export class PluginProjectsInSafeMode extends Schema.TaggedError<PluginProjectsInSafeMode>()(
+  "PluginProjectsInSafeMode",
+  { id: Schema.String },
+) {}
+
 export class PluginNotFound extends Schema.TaggedError<PluginNotFound>()("PluginNotFound", {
   id: Schema.String,
 }) {}
@@ -183,6 +213,10 @@ export const PluginStatus = Schema.Struct({
   refusal: Schema.optional(Schema.String),
   // Absolute path of a user plugin's folder; absent for the others.
   folder: Schema.optional(Schema.String),
+  // The projects the plugin is on in; absent when it is on in every project.
+  projects: Schema.optional(Schema.Array(Schema.String)),
+  // True when the user turned it off everywhere.
+  off: Schema.optional(Schema.Boolean),
   // Absent when its manifest cannot be read, or a project plugin is refused.
   permissions: Schema.optional(PluginPermissions),
 })
@@ -234,10 +268,22 @@ export const PluginRpcs = RpcGroup.make(
   }),
   Rpc.make("plugin.status", { success: Schema.Array(PluginStatus) }),
   // Turns a plugin off or on, also for the window and server half that run; kept across relaunches.
+  // With `project`, only in that project; without, in every project.
   Rpc.make("plugin.setEnabled", {
-    payload: { id: Schema.String, enabled: Schema.Boolean },
-    error: PluginNotFound,
+    payload: {
+      id: Schema.String,
+      enabled: Schema.Boolean,
+      project: Schema.optional(Schema.String),
+    },
+    error: Schema.Union([
+      PluginNotFound,
+      PluginProjectsFixed,
+      PluginProjectsInSafeMode,
+      ProjectNotFound,
+    ]),
   }),
+  // Again on each change.
+  Rpc.make("plugin.onlyIn", { success: Schema.Array(PluginOnlyIn), stream: true }),
   // The plugins of every trusted project, again on each change; empty list when no project ships one.
   Rpc.make("plugin.projectPlugins", { success: Schema.Array(ProjectPlugins), stream: true }),
   Rpc.make("plugin.trust", {

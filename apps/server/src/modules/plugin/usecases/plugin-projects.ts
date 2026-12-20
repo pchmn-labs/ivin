@@ -5,6 +5,10 @@ export interface PluginProjectsService {
   readonly trusted: Effect.Effect<ReadonlyArray<string>>
   // The open projects' own paths, by the trusted folder each one resolves to.
   readonly openAs: Effect.Effect<ReadonlyMap<string, ReadonlyArray<string>>>
+  // The open projects, by path, holding each folder or workspace file that `trusted` lists.
+  readonly holders: Effect.Effect<ReadonlyMap<string, ReadonlyArray<string>>>
+  // Every project ivin knows, by path.
+  readonly known: Effect.Effect<ReadonlyArray<string>>
 }
 
 // Null when the server has no projects: no project plugin loads.

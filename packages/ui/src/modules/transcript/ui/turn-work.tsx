@@ -1,5 +1,5 @@
-import { useAtom, useAtomValue } from "@effect/atom-react"
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { useAtomSet, useAtomValue } from "@effect/atom-react"
+import { memo, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { useNow } from "@ivin/plugin-api/ui"
 import { Slot } from "../../../app/slot-renderer.tsx"
 import type { TranscriptItem } from "@ivin/contracts/transcript"
@@ -11,7 +11,7 @@ import { ItemSlot } from "./transcript-row.tsx"
 import { transcriptOf } from "../atoms/get-items.ts"
 import { settingsAtom } from "../../setting/atoms/settings.ts"
 import { stopAskedAtOf } from "../../session/atoms/stop-asked-at.ts"
-import { foldsOf } from "../atoms/folds.ts"
+import { foldOf, setFoldAtom } from "../atoms/folds.ts"
 import { useFollowEnd } from "../hooks/use-follow-end.ts"
 import { useLeavingIds } from "../hooks/use-leaving-ids.ts"
 import {
@@ -70,9 +70,9 @@ function ThoughtHeading({
   sessionId: string
   streaming: boolean
 }) {
-  const [folds, setFolds] = useAtom(foldsOf(sessionId))
+  const setFold = useAtomSet(setFoldAtom)
   const key = thoughtKey(item.id)
-  const open = folds.get(key) ?? false
+  const open = useAtomValue(foldOf(sessionId)(key)) ?? false
   return (
     <div data-item-id={item.id}>
       <button
@@ -80,7 +80,7 @@ function ThoughtHeading({
         className="iv-turn__sentence iv-turn__heading"
         aria-expanded={open}
         data-testid="thought-heading"
-        onClick={() => setFolds(new Map(folds).set(key, !open))}
+        onClick={() => setFold({ sessionId, key, open: !open })}
       >
         <span className="iv-turn__brain">
           <Icon name="brain" size={14} />
@@ -110,14 +110,15 @@ function ThinkingRow({
   sessionId: string
   streaming: boolean
 }) {
-  const [folds, setFolds] = useAtom(foldsOf(sessionId))
+  const setFold = useAtomSet(setFoldAtom)
   const key = thoughtKey(item.id)
+  const folded = useAtomValue(foldOf(sessionId)(key)) ?? false
   return (
     <Disclosure
       variant="row"
       data-testid="thinking"
-      open={folds.get(key) ?? false}
-      onOpenChange={(open) => setFolds(new Map(folds).set(key, open))}
+      open={folded}
+      onOpenChange={(open) => setFold({ sessionId, key, open })}
       lead={<Icon name="brain" size={12} />}
       summary={
         <Text size="sm" tone="muted" lines={1} shimmer={streaming}>
@@ -132,21 +133,24 @@ function ThinkingRow({
   )
 }
 
-export function StepView({
+export const StepView = memo(function StepView({
   step,
   sessionId,
-  open,
+  foldKey,
+  openByDefault,
   current,
   live,
-  onToggle,
 }: {
   step: Step
   sessionId: string
-  open: boolean
+  foldKey: string
+  openByDefault: boolean
   current: boolean
   live: boolean
-  onToggle: () => void
 }) {
+  const open = useAtomValue(foldOf(sessionId)(foldKey)) ?? openByDefault
+  const setFold = useAtomSet(setFoldAtom)
+  const onToggle = () => setFold({ sessionId, key: foldKey, open: !open })
   const shown = step.calls.length === 0 || open ? step.children : pinnedCalls(step)
   const scrolls = live && open && shown.length > SHOWN_CALLS_WHILE_LIVE
   const follow = useFollowEnd<HTMLDivElement>(scrolls ? shown : null)
@@ -228,7 +232,7 @@ export function StepView({
       )}
     </div>
   )
-}
+})
 
 const MARKS: Record<Outcome, IconName> = {
   answered: "check",
@@ -342,7 +346,7 @@ export function EarlierStepsLine({
   )
 }
 
-export function TurnWork({
+export const TurnWork = memo(function TurnWork({
   sessionId,
   rowId,
   live,
@@ -355,8 +359,9 @@ export function TurnWork({
   const stepLine = useAtomValue(settingsAtom).transcript.stepLine
   const stopAskedAt = useAtomValue(stopAskedAtOf(sessionId))
   const stopping = live && work !== null && stopAskedAt !== null && stopAskedAt >= work.startAt
-  const [folds, setFolds] = useAtom(foldsOf(sessionId))
-  const earlierOpen = folds.get(earlierStepsKey(rowId)) ?? false
+  const setFold = useAtomSet(setFoldAtom)
+  const earlierOpen = useAtomValue(foldOf(sessionId)(earlierStepsKey(rowId))) ?? false
+  const turnFold = useAtomValue(foldOf(sessionId)(rowId))
   const earlier = work === null ? [] : earlierSteps(work, live)
   const firstShown = earlierOpen ? 0 : earlier.length
   const leaving = useLeavingIds(
@@ -364,8 +369,8 @@ export function TurnWork({
     earlierOpen,
   )
   if (work === null) return null
-  const toggle = (key: string, open: boolean) => setFolds(new Map(folds).set(key, !open))
-  const open = folds.get(rowId) ?? turnOpenByDefault(work, live)
+  const toggle = (key: string, open: boolean) => setFold({ sessionId, key, open: !open })
+  const open = turnFold ?? turnOpenByDefault(work, live)
 
   return (
     <div
@@ -404,16 +409,15 @@ export function TurnWork({
           {work.steps.map((step, index) => {
             const gone = index < firstShown
             if (gone && !leaving.has(step.id)) return null
-            const stepOpen = folds.get(step.id) ?? stepOpenByDefault(work, index, live)
             const view = (
               <StepView
                 key={step.id}
                 step={step}
                 sessionId={sessionId}
-                open={stepOpen}
+                foldKey={step.id}
+                openByDefault={stepOpenByDefault(work, index, live)}
                 current={live && index === work.steps.length - 1}
                 live={live}
-                onToggle={() => toggle(step.id, stepOpen)}
               />
             )
             return gone ? (
@@ -428,7 +432,7 @@ export function TurnWork({
       )}
     </div>
   )
-}
+})
 
 export function PromptBubble({ prompt }: { prompt: string }) {
   const [open, setOpen] = useState(false)

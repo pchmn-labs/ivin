@@ -7,7 +7,7 @@ import { notify } from "../../../core/components/notification/notification-manag
 import { copyText, copyTextAndHtml } from "../../../shared/adapters/clipboard.ts"
 import { readStoredImage } from "../../session/atoms/read-stored-image.ts"
 import {
-  transcriptActionsAtom,
+  shownTranscriptActionsAtom,
   type TranscriptActionContribution,
 } from "../../plugin/atoms/contributions.ts"
 import { runTranscriptAction } from "../../plugin/atoms/run-transcript-action.ts"
@@ -54,7 +54,7 @@ interface Button {
 
 // An action's `usePressed` is a hook: a new key when plugins come or go keeps the hook order fixed per mount.
 export function MessageActions({ sessionId, item }: { sessionId: string; item: MessageItem }) {
-  const all = useAtomValue(transcriptActionsAtom)
+  const all = useAtomValue(shownTranscriptActionsAtom)
   const contributions = all.filter(
     (contribution) =>
       contribution.action.on === "message" &&
