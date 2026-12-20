@@ -39,18 +39,21 @@ export function OpenCodeMark({ size = 16 }: { size?: MarkSize }) {
   )
 }
 
-// Stylized Antigravity upward arch mark.
+// Official Antigravity mark silhouette from antigravity.google/favicon.svg.
+const AGY_PATH =
+  "M89.6992 93.695C94.3659 97.195 101.366 94.8617 94.9492 88.445C75.6992 69.7783 79.7825 18.445 55.8659 18.445C31.9492 18.445 36.0325 69.7783 16.7825 88.445C9.78251 95.445 17.3658 97.195 22.0325 93.695C40.1159 81.445 38.9492 59.8617 55.8659 59.8617C72.7825 59.8617 71.6159 81.445 89.6992 93.695Z"
+
 export function AntigravityMark({ size = 16 }: { size?: MarkSize }) {
   return (
     <svg
       className="iv-harness-mark iv-harness-mark--agy"
       width={size}
       height={size}
-      viewBox="0 0 24 24"
+      viewBox="11 12 90 90"
       fill="currentColor"
       aria-hidden="true"
     >
-      <path d="M12 2.5c1.1 0 2 .62 2.52 1.66l6.72 13.72c.56 1.15-.26 2.5-1.53 2.5-.62 0-1.19-.34-1.5-.89L12 8.7 5.79 19.49c-.31.55-.88.89-1.5.89-1.27 0-2.09-1.35-1.53-2.5L9.48 4.16C10 3.12 10.9 2.5 12 2.5Z" />
+      <path d={AGY_PATH} />
     </svg>
   )
 }
