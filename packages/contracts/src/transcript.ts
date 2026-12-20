@@ -608,7 +608,7 @@ export const SessionUsage = Schema.NullOr(
     outputTokens: Schema.Int,
     cacheReadTokens: Schema.Int,
     cacheWriteTokens: Schema.Int,
-    costUsd: Schema.Number,
+    costUsd: Schema.NullOr(Schema.Number),
   }),
 )
 export type SessionUsage = typeof SessionUsage.Type

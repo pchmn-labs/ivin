@@ -341,7 +341,7 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
                       COALESCE(SUM(payload ->> '$.outputTokens'), 0) AS outputTokens,
                       COALESCE(SUM(payload ->> '$.cacheReadTokens'), 0) AS cacheReadTokens,
                       COALESCE(SUM(payload ->> '$.cacheWriteTokens'), 0) AS cacheWriteTokens,
-                      COALESCE(SUM(payload ->> '$.costUsd'), 0) AS costUsd
+                      SUM(payload ->> '$.costUsd') AS costUsd
                FROM transcript_events WHERE session_id = ? AND type = 'usage'`,
             )
             .get(sessionId) as {
@@ -350,7 +350,7 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
             outputTokens: number
             cacheReadTokens: number
             cacheWriteTokens: number
-            costUsd: number
+            costUsd: number | null
           }
           // The type stays a literal in the SQL so the query uses its partial index.
           const latest = (type: "usage" | "context") =>
@@ -400,6 +400,10 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
             : (lastUsage.inputTokens ?? 0) +
               (lastUsage.cacheReadTokens ?? 0) +
               (lastUsage.cacheWriteTokens ?? 0)
+          const costUsd =
+            sums.costUsd === null && pricedContexts.length === 0
+              ? null
+              : (sums.costUsd ?? 0) + contextCostUsd
           return {
             contextTokens,
             contextSize: sizedUsage.contextSize ?? null,
@@ -408,7 +412,7 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
             outputTokens: sums.outputTokens,
             cacheReadTokens: sums.cacheReadTokens,
             cacheWriteTokens: sums.cacheWriteTokens,
-            costUsd: sums.costUsd + contextCostUsd,
+            costUsd,
           }
         }),
       itemState: (sessionId) =>

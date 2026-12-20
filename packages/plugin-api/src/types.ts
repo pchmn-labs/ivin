@@ -377,7 +377,7 @@ export type SessionUsage = {
   readonly outputTokens: number
   readonly cacheReadTokens: number
   readonly cacheWriteTokens: number
-  readonly costUsd: number
+  readonly costUsd: number | null
 } | null
 
 export type ChangeStatus = "modified" | "added" | "deleted" | "renamed" | "untracked"

@@ -137,7 +137,9 @@ export const fakeTranscriptSlice = (options: FakeTranscriptOptions = {}) => {
                   outputTokens: usages.reduce((sum, u) => sum + u.outputTokens, 0),
                   cacheReadTokens: 0,
                   cacheWriteTokens: 0,
-                  costUsd: usages.reduce((sum, u) => sum + (u.costUsd ?? 0), 0),
+                  costUsd: usages.some((u) => u.costUsd !== null)
+                    ? usages.reduce((sum, u) => sum + (u.costUsd ?? 0), 0)
+                    : null,
                 }
           }
           return Stream.make(total()).pipe(

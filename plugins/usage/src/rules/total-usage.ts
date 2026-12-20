@@ -21,16 +21,19 @@ export const formatUsage = (usage: Usage): string => {
     share === null
       ? `${formatTokens(usage.contextTokens)} tokens`
       : `${formatTokens(usage.contextTokens)} tokens (${Math.round(share * 100)}%)`
-  return `${tokens} • ${formatCost(usage.costUsd)}`
+  return usage.costUsd === null ? tokens : `${tokens} • ${formatCost(usage.costUsd)}`
 }
 
 export const usageTooltipLines = (usage: Usage): string[] => {
   const share = contextShare(usage)
+  const footer = [usage.costUsd === null ? null : formatCost(usage.costUsd), usage.model]
+    .filter(Boolean)
+    .join(" · ")
   return [
     share === null
       ? `Context ${formatTokens(usage.contextTokens)}`
       : `Context ${formatTokens(usage.contextTokens)} / ${formatTokens(usage.contextSize!)} (${Math.round(share * 100)}%)`,
     `Input ${formatTokens(usage.inputTokens)} · Output ${formatTokens(usage.outputTokens)} · Cache read ${formatTokens(usage.cacheReadTokens)} · Cache write ${formatTokens(usage.cacheWriteTokens)}`,
-    [formatCost(usage.costUsd), usage.model].filter(Boolean).join(" · "),
+    ...(footer ? [footer] : []),
   ]
 }
