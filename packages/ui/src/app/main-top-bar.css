@@ -13,6 +13,11 @@
   -webkit-app-region: drag;
 }
 
+/* The tab bar's plugin draws controls that must take clicks, whatever its stylesheet says. */
+.iv-main-top-bar iv-plugin > * {
+  -webkit-app-region: no-drag;
+}
+
 .iv-main-top-bar > .iv-shell-controls {
   flex: 0 1 auto;
   align-self: center;

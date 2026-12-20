@@ -1,6 +1,7 @@
 import { RegistryContext, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { tabKey } from "@ivin/contracts/tab"
 import { useContext } from "react"
+import { TabBarHistoryKeys } from "../../../app/host-frame-components.tsx"
 import { FirstContribution } from "../../../app/slot-renderer.tsx"
 import { useCommandHandler, useCommandHandlers } from "../../command/hooks/use-command-handler.ts"
 import { settingsAtom } from "../../setting/atoms/settings.ts"
@@ -87,6 +88,7 @@ export function TabBar({ projectPath }: { projectPath: string }) {
     <>
       <FirstContribution slot="tabBar.body" />
       <TabBarModel projectPath={projectPath} />
+      <TabBarHistoryKeys projectPath={projectPath} />
     </>
   )
 }

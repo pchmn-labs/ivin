@@ -19,7 +19,7 @@ import { ProjectSelect } from "../modules/project/ui/project-select.tsx"
 import { archivedViewOpenAtom } from "../modules/session/atoms/archived-view.ts"
 import { ArchivedSessionList } from "../modules/session/ui/archived-session-list.tsx"
 import { useWindowLayout } from "../modules/setting/hooks/use-window-layout.ts"
-import { HistoryButtons } from "./history-buttons.tsx"
+import { HistoryButtons, useHistoryKeys } from "./history-buttons.tsx"
 import { sidebarOpenAtom } from "./sidebar.ts"
 
 const LazyUpdateButton = lazy(() =>
@@ -95,11 +95,21 @@ export function HostUpdateButton({ compact = false }: UpdateButtonProps) {
 }
 
 // The tab bar holds Back and Forward only beside an open sidebar in Floating cards; elsewhere the window's controls do.
+const useHistoryInTabBar = () => {
+  const sidebarOpen = useAtomValue(sidebarOpenAtom)
+  return useWindowLayout() === "panels" && sidebarOpen
+}
+
+// The keys stay with the frame, so they work whatever the tab bar's plugin draws.
+export function TabBarHistoryKeys({ projectPath }: { projectPath: string }) {
+  const covered = useAppCovered()
+  useHistoryKeys(projectPath, useHistoryInTabBar() && !covered)
+  return null
+}
+
 export function HostHistoryButtons() {
   const project = useAtomValue(selectedProjectAtom)
-  const sidebarOpen = useAtomValue(sidebarOpenAtom)
-  const layout = useWindowLayout()
-  const covered = useAppCovered()
-  if (project === null || !sidebarOpen || layout !== "panels") return null
-  return <HistoryButtons projectPath={project.path} keys={!covered} />
+  const inTabBar = useHistoryInTabBar()
+  if (project === null || !inTabBar) return null
+  return <HistoryButtons projectPath={project.path} keys={false} />
 }

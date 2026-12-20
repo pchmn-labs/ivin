@@ -67,6 +67,8 @@
   background: var(--iv-bg-card);
 }
 
-.bottom-scroll:has(> :only-child > .iv-disclosure--panel:not([open])) {
+.bottom-scroll:has(> iv-plugin > .iv-disclosure--panel:not([open])):not(
+    :has(> iv-plugin:not(:empty) ~ iv-plugin:not(:empty))
+  ) {
   padding-bottom: 0;
 }

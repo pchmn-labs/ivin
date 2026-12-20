@@ -46,7 +46,7 @@ const NOT_COLORS = new Set([
 ])
 
 const COLOR_PROPERTIES =
-  /^(color|background(-color)?|border(-(top|right|bottom|left|block|inline)(-(start|end))?)?(-color)?|outline(-color)?|text-decoration(-color)?|caret-color|accent-color|column-rule(-color)?|fill|stroke|scrollbar-color)$/
+  /^(color|background(-color)?|border(-(top|right|bottom|left|block|inline)(-(start|end))?)?(-color)?|outline(-color)?|text-decoration(-color)?|caret-color|accent-color|column-rule(-color)?|fill|stroke|scrollbar-color|-webkit-text-fill-color|text-emphasis(-color)?|stop-color|flood-color|lighting-color)$/
 
 const SHADOW_PROPERTIES = new Set(["box-shadow", "text-shadow"])
 const FONT_PROPERTIES = new Set(["font", "font-family"])

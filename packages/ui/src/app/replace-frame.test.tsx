@@ -4,11 +4,13 @@ import { useEffect, useRef, type ReactNode } from "react"
 import { afterEach, beforeEach, expect, test } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
+import type { FakeServer } from "../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../core/server-client.ts"
 import { AppState } from "../core/test-app-state.tsx"
 import { builtinPlugins } from "../core/test-builtin-plugins.ts"
 import type { UiPluginEntry } from "../modules/plugin/atoms/activate-plugin.ts"
 import { App } from "./app.tsx"
+import { defaultSettings } from "@ivin/contracts/setting"
 import { folder, makeShopServer, mod, shopProject } from "./test-app.tsx"
 
 beforeEach(async () => {
@@ -17,10 +19,11 @@ beforeEach(async () => {
 })
 afterEach(() => localStorage.clear())
 
-const mount = (extra: UiPluginEntry) => {
+const mount = (extra: UiPluginEntry, setUp: (server: FakeServer) => void = () => {}) => {
   const server = makeShopServer()
   server.folders.set(shopProject, folder("src/", "README.md"))
   server.openTab("s1")
+  setUp(server)
   return render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
       <AppState />
@@ -149,3 +152,29 @@ test("when the tab bar's replacement fails, the built-in tab bar shows in its pl
     )
     .toBeVisible()
 })
+
+// Where mod is Ctrl, mod+[ is ctrl+mod+[, which switches projects.
+test.skipIf(!navigator.platform.includes("Mac"))(
+  "in Floating cards, Back and Forward keys work with a tab bar that draws no buttons",
+  async () => {
+    await mount(tabBarPlugin(CountingTabBar), (server) => {
+      server.openTab("s2")
+      server.setUserSettings({
+        settings: { ...defaultSettings, window: { ...defaultSettings.window, layout: "panels" } },
+        problem: null,
+      })
+    })
+    const row = (title: string) =>
+      page.getByTestId("session-item").filter({ hasText: title }).getByRole("button").first()
+    const shown = (title: string) =>
+      expect.element(page.getByRole("heading", { level: 2, name: title })).toBeVisible()
+    await row("Checkout flow").click()
+    await shown("shopCheckout flow")
+    await row("Fix the cart").click()
+    await shown("shopFix the cart")
+    expect(page.getByRole("button", { name: "Back" }).query()).toBeNull()
+
+    await userEvent.keyboard(`{${mod}>}[[{/${mod}}`)
+    await shown("shopCheckout flow")
+  },
+)
