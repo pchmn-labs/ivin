@@ -86,10 +86,12 @@ import type {
 import type {
   CommittedBaseProps,
   PickWorkingFolderProps,
+  SessionActionsProps,
   SessionCardTriggerProps,
   SessionLocationPickerProps,
   SessionLocationProps,
   TaskRunProps,
+  TurnMarksProps,
 } from "./session.ts"
 import type {
   ActionSheetProps,
@@ -191,4 +193,6 @@ export interface HostComponents {
   readonly Split: ComponentType<SplitProps>
   readonly ResizeHandle: ComponentType<ResizeHandleProps>
   readonly Collapsible: ComponentType<CollapsibleProps>
+  readonly TurnMarks: ComponentType<TurnMarksProps>
+  readonly SessionActions: ComponentType<SessionActionsProps>
 }

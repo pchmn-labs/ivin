@@ -36,6 +36,8 @@ import terminalPackage from "../../../../plugins/terminal/package.json"
 import * as terminal from "../../../../plugins/terminal/src/ui.tsx"
 import toolCallsPackage from "../../../../plugins/tool-calls/package.json"
 import * as toolCalls from "../../../../plugins/tool-calls/src/ui.tsx"
+import transcriptLanePackage from "../../../../plugins/transcript-lane/package.json"
+import * as transcriptLane from "../../../../plugins/transcript-lane/src/ui.tsx"
 import usagePackage from "../../../../plugins/usage/package.json"
 import * as usage from "../../../../plugins/usage/src/ui.tsx"
 import workingPackage from "../../../../plugins/working/package.json"
@@ -89,12 +91,13 @@ export const builtinPlugins: ReadonlyArray<UiPluginEntry> = [
     manifest: { ...toolCallsPackage.ivin, views: builtinViews(toolCallsPackage.ivin.views) },
     activate: toolCalls.activate,
   },
+  { manifest: transcriptLanePackage.ivin, activate: transcriptLane.activate },
   { manifest: usagePackage.ivin, activate: usage.activate },
   { manifest: workingPackage.ivin, activate: working.activate },
 ]
 
-// The window's sidebar and tab bar come from these, so every selection holds them.
-const FRAME_PLUGINS = ["default-sidebar", "default-tab-bar"]
+// The window's sidebar, tab bar and transcript right lane come from these, so every selection holds them.
+const FRAME_PLUGINS = ["default-sidebar", "default-tab-bar", "transcript-lane"]
 
 export const selectBuiltinPlugins = (...ids: ReadonlyArray<string>): ReadonlyArray<UiPluginEntry> =>
   builtinPlugins.filter(

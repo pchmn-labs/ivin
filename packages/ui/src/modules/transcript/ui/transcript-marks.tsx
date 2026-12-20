@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react"
 import type { UserMessageEntry } from "@ivin/contracts/transcript"
-import { useMemo, useState } from "react"
+import { useContext, useMemo, useState } from "react"
 import type { MarkedItem } from "@ivin/plugin-api/ui"
 import { shownTranscriptMarksAtom } from "../../plugin/atoms/contributions.ts"
 import { messageMarksOf } from "../atoms/list-user-messages.ts"
@@ -8,12 +8,20 @@ import { useJumpToItem } from "../hooks/use-jump-to-item.ts"
 import { useShownRange, type ShownRangeStore } from "../hooks/use-shown-range.ts"
 import { messageAtRow, turnsHolding } from "../rules/message-marks.ts"
 import { MessageMarks } from "./message-marks.tsx"
+import { TranscriptLaneContext } from "./transcript-lane-context.ts"
 
 type Props = {
   sessionId: string
   rowIds: ReadonlyArray<string>
   range: ShownRangeStore
   firstIndex: number
+}
+
+// Host component for `transcript.right`: reads the transcript view's live list measurements from context.
+export function HostTranscriptMarks({ sessionId }: { sessionId: string }) {
+  const { marks } = useContext(TranscriptLaneContext)
+  if (marks === undefined) return null
+  return <TranscriptMarks sessionId={sessionId} {...marks} />
 }
 
 // Each contribution is a hook: a new key when plugins come or go keeps the hook order fixed per mount.

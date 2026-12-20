@@ -16,6 +16,7 @@ import questions from "../../../../../../plugins/questions/package.json" with { 
 import sessions from "../../../../../../plugins/sessions/package.json" with { type: "json" }
 import terminal from "../../../../../../plugins/terminal/package.json" with { type: "json" }
 import toolCalls from "../../../../../../plugins/tool-calls/package.json" with { type: "json" }
+import transcriptLane from "../../../../../../plugins/transcript-lane/package.json" with { type: "json" }
 import usage from "../../../../../../plugins/usage/package.json" with { type: "json" }
 import working from "../../../../../../plugins/working/package.json" with { type: "json" }
 
@@ -39,6 +40,7 @@ export const builtinPackages: ReadonlyArray<string> = [
   JSON.stringify(sessions),
   JSON.stringify(terminal),
   JSON.stringify(toolCalls),
+  JSON.stringify(transcriptLane),
   JSON.stringify(usage),
   JSON.stringify(working),
 ]

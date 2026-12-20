@@ -23,6 +23,68 @@
   pointer-events: none;
 }
 
+.iv-transcript-side[data-side="left"] {
+  right: auto;
+  left: 0;
+}
+
+.iv-transcript-side:not(
+  :has(> :not(.iv-transcript-side__dot):not(iv-plugin), > iv-plugin:not(:empty))
+) {
+  display: none;
+}
+
+/* Below --iv-chat-min-width (320px) plus both 40px lanes. */
+@container iv-transcript (max-width: 399px) {
+  .iv-transcript-side {
+    display: none;
+  }
+}
+
+.iv-transcript-side__dot {
+  display: none;
+  position: absolute;
+  top: calc(
+    var(--iv-space-2) + var(--iv-space-1) + var(--iv-control-sm) / 2 - var(--iv-space-1) / 2
+  );
+  right: calc(var(--iv-side-center) - var(--iv-space-1) / 2);
+  width: var(--iv-space-1);
+  height: var(--iv-space-1);
+  border-radius: var(--iv-radius-pill);
+  background: color-mix(in srgb, var(--iv-text) 30%, transparent);
+  opacity: 0;
+  transform: scale(2.5);
+  pointer-events: none;
+  transition:
+    opacity var(--iv-duration-base) var(--iv-ease-out),
+    transform var(--iv-duration-base) var(--iv-ease-out);
+}
+
+.iv-transcript-side[data-side="left"] > .iv-transcript-side__dot {
+  right: auto;
+  left: calc(var(--iv-side-center) - var(--iv-space-1) / 2);
+}
+
+.iv-transcript-side:has(> iv-plugin > :not(.iv-session-actions, .iv-message-marks))
+  > .iv-transcript-side__dot {
+  display: block;
+}
+
+.iv-transcript-side > iv-plugin > :not(.iv-session-actions, .iv-message-marks) {
+  position: relative;
+  align-self: flex-end;
+  margin: calc(var(--iv-space-2) + var(--iv-space-1)) var(--iv-side-lane) var(--iv-space-1) 0;
+  pointer-events: auto;
+  transition:
+    opacity var(--iv-duration-base) var(--iv-ease-out),
+    transform var(--iv-duration-base) var(--iv-ease-out);
+}
+
+.iv-transcript-side[data-side="left"] > iv-plugin > :not(.iv-session-actions, .iv-message-marks) {
+  align-self: flex-start;
+  margin: calc(var(--iv-space-2) + var(--iv-space-1)) 0 var(--iv-space-1) var(--iv-side-lane);
+}
+
 .iv-session-actions[data-placement="side"],
 .iv-message-marks__column {
   transition: transform var(--iv-duration-base) var(--iv-ease-out);
@@ -172,6 +234,17 @@
   & .iv-message-marks__cell:is([data-lit], [data-marked]) .iv-message-marks__mark {
     opacity: 1;
   }
+
+  & > .iv-transcript-side__dot {
+    opacity: 1;
+    transform: none;
+  }
+
+  & > iv-plugin > :not(.iv-session-actions, .iv-message-marks) {
+    opacity: 0;
+    transform: scale(0.6);
+    pointer-events: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -181,7 +254,9 @@
   }
 
   .iv-session-actions[data-placement="side"] .iv-button > *,
-  .iv-session-actions[data-placement="side"] .iv-button::after {
+  .iv-session-actions[data-placement="side"] .iv-button::after,
+  .iv-transcript-side__dot,
+  .iv-transcript-side > iv-plugin > :not(.iv-session-actions, .iv-message-marks) {
     transition-property: opacity;
   }
 }

@@ -21,6 +21,7 @@ import {
   textReferencesAtom,
   sessionActionsAtom,
   transcriptActionsAtom,
+  transcriptFiltersAtom,
   transcriptMarksAtom,
   messageMarksAtom,
   highlightsAtom,
@@ -75,6 +76,7 @@ export const activatePlugin = (
     removeFrom(fileIconContributionsAtom)
     removeFrom(textReferencesAtom)
     removeFrom(transcriptActionsAtom)
+    removeFrom(transcriptFiltersAtom)
     removeFrom(sessionActionsAtom)
     removeFrom(transcriptMarksAtom)
     removeFrom(messageMarksAtom)
@@ -211,6 +213,31 @@ export const activatePlugin = (
           ...registry.get(transcriptActionsAtom),
           { pluginId, action },
         ])
+      },
+    },
+    transcript: {
+      addFilter: (filter) => {
+        if (!active) return () => undefined
+        let broken = false
+        const guarded: typeof filter = (item) => {
+          if (broken) return "show"
+          try {
+            const decision = filter(item)
+            return decision === "hide" || decision === "fold" ? decision : "show"
+          } catch (error) {
+            broken = true
+            reportFailure("transcript filter threw", error)
+            return "show"
+          }
+        }
+        const entry = { pluginId, filter: guarded }
+        registry.set(transcriptFiltersAtom, [...registry.get(transcriptFiltersAtom), entry])
+        return () => {
+          registry.set(
+            transcriptFiltersAtom,
+            registry.get(transcriptFiltersAtom).filter((each) => each !== entry),
+          )
+        }
       },
     },
     transcriptMarks: {

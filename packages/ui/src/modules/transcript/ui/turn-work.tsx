@@ -7,6 +7,9 @@ import { Icon, type IconName } from "@ivin/kit"
 import { Disclosure } from "../../../core/components/disclosure/disclosure.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
 import { SessionMarkdown } from "../../file/ui/session-markdown.tsx"
+import { transcriptFilterListAtom } from "../../plugin/atoms/contributions.ts"
+import { filterDecision } from "../rules/filter-rows.ts"
+import { FoldedRow } from "./folded-row.tsx"
 import { ItemSlot } from "./transcript-row.tsx"
 import { transcriptOf } from "../atoms/get-items.ts"
 import { settingsAtom } from "../../setting/atoms/settings.ts"
@@ -149,11 +152,20 @@ export const StepView = memo(function StepView({
   live: boolean
 }) {
   const open = useAtomValue(foldOf(sessionId)(foldKey)) ?? openByDefault
+  const filters = useAtomValue(transcriptFilterListAtom)
   const setFold = useAtomSet(setFoldAtom)
   const onToggle = () => setFold({ sessionId, key: foldKey, open: !open })
   const shown = step.calls.length === 0 || open ? step.children : pinnedCalls(step)
   const scrolls = live && open && shown.length > SHOWN_CALLS_WHILE_LIVE
   const follow = useFollowEnd<HTMLDivElement>(scrolls ? shown : null)
+  const maybeFold = (item: TranscriptItem, content: ReactNode) =>
+    filters.length > 0 && filterDecision(item, filters) === "fold" ? (
+      <FoldedRow sessionId={sessionId} item={item}>
+        {content}
+      </FoldedRow>
+    ) : (
+      content
+    )
   return (
     <div
       className="iv-turn__step"
@@ -162,21 +174,29 @@ export const StepView = memo(function StepView({
     >
       {step.steer && (
         <div className="iv-turn__steer" data-testid="turn-steer" data-item-id={step.steer.id}>
-          <Slot slot="transcript.message" props={{ item: step.steer, sessionId }} />
+          {maybeFold(
+            step.steer,
+            <Slot slot="transcript.message" props={{ item: step.steer, sessionId }} />,
+          )}
         </div>
       )}
       {step.sentence && (
         <div className="iv-turn__sentence" data-item-id={step.sentence.id}>
-          <Slot slot="transcript.message" props={{ item: step.sentence, sessionId }} />
+          {maybeFold(
+            step.sentence,
+            <Slot slot="transcript.message" props={{ item: step.sentence, sessionId }} />,
+          )}
         </div>
       )}
-      {step.thought && (
-        <ThoughtHeading
-          item={step.thought}
-          sessionId={sessionId}
-          streaming={current && step.children.length === 0}
-        />
-      )}
+      {step.thought &&
+        maybeFold(
+          step.thought,
+          <ThoughtHeading
+            item={step.thought}
+            sessionId={sessionId}
+            streaming={current && step.children.length === 0}
+          />,
+        )}
       {step.calls.length > 0 && (
         <button
           type="button"
@@ -217,14 +237,17 @@ export const StepView = memo(function StepView({
               data-running={(item.type === "tool_call" && item.status === "running") || undefined}
               data-thinking={item.type === "thinking" || undefined}
             >
-              {item.type === "thinking" ? (
-                <ThinkingRow
-                  item={item}
-                  sessionId={sessionId}
-                  streaming={current && item === step.children.at(-1)}
-                />
-              ) : (
-                <ItemSlot item={item} sessionId={sessionId} />
+              {maybeFold(
+                item,
+                item.type === "thinking" ? (
+                  <ThinkingRow
+                    item={item}
+                    sessionId={sessionId}
+                    streaming={current && item === step.children.at(-1)}
+                  />
+                ) : (
+                  <ItemSlot item={item} sessionId={sessionId} />
+                ),
               )}
             </div>
           ))}
