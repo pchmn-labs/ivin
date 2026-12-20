@@ -1,13 +1,24 @@
-import { DatabaseSync } from "node:sqlite"
-import type { HarnessOutput, TranscriptItem } from "@ivin/contracts/transcript"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { type HarnessOutput, type TranscriptItem, TranscriptRpcs } from "@ivin/contracts/transcript"
 import type { ScriptedElement } from "@ivin/harness"
-import { Effect, Stream } from "effect"
+import { Effect, Layer, Stream } from "effect"
+import { DatabaseSync } from "node:sqlite"
 import { expect, test } from "vitest"
-import { idle, running, said } from "./test-scripts.ts"
-import { newDatabase, withServer as withTestServer, type Client } from "./test-server.ts"
 import { migrations, runMigrations } from "../shared/adapters/migrations.ts"
+import { layerSessionServices, sessionHandlers } from "./handlers/session.ts"
+import { transcriptHandlers } from "./handlers/transcript.ts"
+import { idle, running, said } from "./test-scripts.ts"
+import { type ClientOf, newDatabase, testServerFor } from "./test-server.ts"
 import { until } from "./test-waits.ts"
 import { trustEveryFolder } from "./trust-every-folder.ts"
+
+const TranscriptItemsRpcs = SessionRpcs.merge(TranscriptRpcs)
+type Client = ClientOf<typeof TranscriptItemsRpcs>
+const { withServer: withTestServer } = testServerFor(
+  TranscriptItemsRpcs,
+  Layer.mergeAll(sessionHandlers, transcriptHandlers),
+  layerSessionServices,
+)
 
 const withServer = <A, E>(
   db: DatabaseSync,

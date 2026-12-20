@@ -1,5 +1,9 @@
+import { FileRpcs } from "@ivin/contracts/file"
+import { ProjectRpcs } from "@ivin/contracts/project"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { WorktreeRpcs } from "@ivin/contracts/worktree"
 import type { StartInput } from "@ivin/harness"
-import { Effect, Stream } from "effect"
+import { Effect, Layer, Stream } from "effect"
 import { execFileSync } from "node:child_process"
 import {
   existsSync,
@@ -15,7 +19,19 @@ import { DatabaseSync } from "node:sqlite"
 import { beforeEach, expect, test, vi } from "vitest"
 import { migrations, runMigrations } from "../shared/adapters/migrations.ts"
 import { git } from "./git-fixture.ts"
-import { type Client, newDatabase as newDb, withServer as serve } from "./test-server.ts"
+import { fileHandlers, layerFileServices } from "./handlers/file.ts"
+import { projectHandlers } from "./handlers/project.ts"
+import { sessionHandlers } from "./handlers/session.ts"
+import { worktreeHandlers } from "./handlers/worktree.ts"
+import { type ClientOf, newDatabase as newDb, testServerFor } from "./test-server.ts"
+
+const ProjectTrustRpcs = ProjectRpcs.merge(SessionRpcs, WorktreeRpcs, FileRpcs)
+type Client = ClientOf<typeof ProjectTrustRpcs>
+const { withServer: serve } = testServerFor(
+  ProjectTrustRpcs,
+  Layer.mergeAll(projectHandlers, sessionHandlers, worktreeHandlers, fileHandlers),
+  layerFileServices,
+)
 
 // Real git: about 300 ms alone.
 vi.setConfig({ testTimeout: 3000 })

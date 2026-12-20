@@ -1,9 +1,16 @@
-import type { DatabaseSync } from "node:sqlite"
+import { SessionRpcs } from "@ivin/contracts/session"
 import type { HarnessOutput } from "@ivin/contracts/transcript"
 import { scriptedLater, type ScriptedElement, type ScriptedOptions } from "@ivin/harness"
 import { Deferred, type Duration, Effect } from "effect"
 import { TestClock } from "effect/testing"
+import type { DatabaseSync } from "node:sqlite"
 import { expect, test } from "vitest"
+import { layerSessionRunsWith } from "../modules/session/usecases/session-runs.ts"
+import {
+  layerSessionServices,
+  layerSessionServicesWith as layerServicesWith,
+  sessionHandlers,
+} from "./handlers/session.ts"
 import {
   askedApproval as asked,
   idle,
@@ -14,10 +21,15 @@ import {
   untilClosed,
   untilSession,
 } from "./test-scripts.ts"
-import { makeClient, newDatabase, serverLayer, type Client } from "./test-server.ts"
-import { layerSessionRunsWith } from "../modules/session/usecases/session-runs.ts"
-import { layerServicesWith } from "./handlers.ts"
+import { type ClientOf, newDatabase, testServerFor } from "./test-server.ts"
 import { until } from "./test-waits.ts"
+
+type Client = ClientOf<typeof SessionRpcs>
+const { makeClient, serverLayer } = testServerFor(
+  SessionRpcs,
+  sessionHandlers,
+  layerSessionServices,
+)
 
 const turn: ScriptedElement[] = [running, said("hi"), idle]
 

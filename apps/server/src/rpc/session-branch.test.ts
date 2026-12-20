@@ -1,11 +1,24 @@
-import type { HarnessOutput } from "@ivin/contracts/transcript"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { type HarnessOutput, TranscriptRpcs } from "@ivin/contracts/transcript"
+import { WorktreeRpcs } from "@ivin/contracts/worktree"
 import type { StartInput } from "@ivin/harness"
-import { Effect, Stream } from "effect"
+import { Effect, Layer, Stream } from "effect"
 import { appendFileSync, renameSync, symlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { beforeEach, expect, test, vi } from "vitest"
 import { commit, git, useClonedProject } from "./git-fixture.ts"
-import { withServer as withTestServer, type Client } from "./test-server.ts"
+import { layerSessionServices, sessionHandlers } from "./handlers/session.ts"
+import { transcriptHandlers } from "./handlers/transcript.ts"
+import { worktreeHandlers } from "./handlers/worktree.ts"
+import { type ClientOf, testServerFor } from "./test-server.ts"
+
+const SessionBranchRpcs = SessionRpcs.merge(TranscriptRpcs, WorktreeRpcs)
+type Client = ClientOf<typeof SessionBranchRpcs>
+const { withServer: withTestServer } = testServerFor(
+  SessionBranchRpcs,
+  Layer.mergeAll(sessionHandlers, transcriptHandlers, worktreeHandlers),
+  layerSessionServices,
+)
 
 // Real git with fetches: over 1 s when the suite runs other git tests beside it.
 vi.setConfig({ testTimeout: 5000 })

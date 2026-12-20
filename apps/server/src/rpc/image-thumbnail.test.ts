@@ -1,3 +1,4 @@
+import { SessionRpcs } from "@ivin/contracts/session"
 import type { ImageData } from "@ivin/contracts/transcript"
 import { Effect } from "effect"
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
@@ -5,8 +6,11 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { expect, test } from "vitest"
 import { ImageStore } from "../modules/transcript/usecases/image-store.ts"
+import { layerSessionServices, sessionHandlers } from "./handlers/session.ts"
 import { photoLikePng } from "./test-png.ts"
-import { withServer } from "./test-server.ts"
+import { testServerFor } from "./test-server.ts"
+
+const { withServer } = testServerFor(SessionRpcs, sessionHandlers, layerSessionServices)
 
 const png = photoLikePng(1200, 800)
 const sent: ImageData = {

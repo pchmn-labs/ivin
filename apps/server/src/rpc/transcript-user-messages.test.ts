@@ -1,9 +1,19 @@
 import { pastedBlock } from "@ivin/contracts/pasted-text"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { TranscriptRpcs } from "@ivin/contracts/transcript"
 import { scriptedRead } from "@ivin/harness"
-import { Effect } from "effect"
+import { Effect, Layer } from "effect"
 import { expect, test } from "vitest"
+import { layerSessionServices, sessionHandlers } from "./handlers/session.ts"
+import { transcriptHandlers } from "./handlers/transcript.ts"
 import { askedApproval, idle, running, said, untilSession } from "./test-scripts.ts"
-import { newDatabase, withServer } from "./test-server.ts"
+import { newDatabase, testServerFor } from "./test-server.ts"
+
+const { withServer } = testServerFor(
+  SessionRpcs.merge(TranscriptRpcs),
+  Layer.mergeAll(sessionHandlers, transcriptHandlers),
+  layerSessionServices,
+)
 
 test("the user messages that open a turn list with the start of their text and of the turn's last answer", async () => {
   const listed = await withServer(

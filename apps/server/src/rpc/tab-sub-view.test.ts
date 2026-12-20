@@ -1,12 +1,25 @@
-import { subViewKey, type SubView } from "@ivin/contracts/tab"
+import { ProjectRpcs } from "@ivin/contracts/project"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { subViewKey, TabRpcs, type SubView } from "@ivin/contracts/tab"
 import { Effect, Layer } from "effect"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import type { DatabaseSync } from "node:sqlite"
 import { beforeEach, expect, test, vi } from "vitest"
-import { git, useClonedProject } from "./git-fixture.ts"
-import { makeClient, newDatabase, serverLayer, type Client } from "./test-server.ts"
 import { layerFsUserPlugins } from "../modules/plugin/adapters/fs-user-plugins.ts"
+import { git, useClonedProject } from "./git-fixture.ts"
+import { projectHandlers } from "./handlers/project.ts"
+import { sessionHandlers } from "./handlers/session.ts"
+import { layerTabServices, tabHandlers } from "./handlers/tab.ts"
+import { type ClientOf, newDatabase, testServerFor } from "./test-server.ts"
+
+const TabSubViewRpcs = ProjectRpcs.merge(SessionRpcs, TabRpcs)
+type Client = ClientOf<typeof TabSubViewRpcs>
+const { makeClient, serverLayer } = testServerFor(
+  TabSubViewRpcs,
+  Layer.mergeAll(projectHandlers, sessionHandlers, tabHandlers),
+  layerTabServices,
+)
 
 // Real git: over 1 s when the suite runs other git tests beside it.
 vi.setConfig({ testTimeout: 5000 })

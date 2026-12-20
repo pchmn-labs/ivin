@@ -1,4 +1,6 @@
-import { tabKey, type SubView } from "@ivin/contracts/tab"
+import { ProjectRpcs } from "@ivin/contracts/project"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { tabKey, TabRpcs, type SubView } from "@ivin/contracts/tab"
 import { Effect, Layer } from "effect"
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -6,7 +8,18 @@ import { join } from "node:path"
 import type { DatabaseSync } from "node:sqlite"
 import { expect, test } from "vitest"
 import { layerFsUserPlugins } from "../modules/plugin/adapters/fs-user-plugins.ts"
-import { makeClient, newDatabase, serverLayer, type Client } from "./test-server.ts"
+import { projectHandlers } from "./handlers/project.ts"
+import { sessionHandlers } from "./handlers/session.ts"
+import { layerTabServices, tabHandlers } from "./handlers/tab.ts"
+import { type ClientOf, newDatabase, testServerFor } from "./test-server.ts"
+
+const TabPageRpcs = ProjectRpcs.merge(SessionRpcs, TabRpcs)
+type Client = ClientOf<typeof TabPageRpcs>
+const { makeClient, serverLayer } = testServerFor(
+  TabPageRpcs,
+  Layer.mergeAll(projectHandlers, sessionHandlers, tabHandlers),
+  layerTabServices,
+)
 
 const withServer = <A, E>(
   db: DatabaseSync,

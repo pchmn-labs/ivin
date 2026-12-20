@@ -1,10 +1,14 @@
+import { PluginRpcs } from "@ivin/contracts/plugin"
 import { Stream } from "effect"
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { expect, test } from "vitest"
 import { listPlugins } from "../modules/plugin/usecases/list-plugins.ts"
-import { runCli, withCliServer } from "./cli-server.ts"
+import { cliServerFor, runCli } from "./cli-server.ts"
+import { layerPluginDomainServices, pluginHandlers } from "./handlers/plugin.ts"
+
+const { withCliServer } = cliServerFor(PluginRpcs, pluginHandlers, layerPluginDomainServices)
 
 const homeWithBrokenPlugin = () => {
   const home = mkdtempSync(join(tmpdir(), "ivin-home-"))

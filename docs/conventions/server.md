@@ -4,8 +4,9 @@ Reasons: [ADR-0001](../adr/0001-code-grouped-by-subject-and-layered-by-test.md).
 
 ```
 apps/server/src/
-  rpc/                  the entry point: one handler per RPC, which runs a use case with its Layers;
-                        `handlers.ts` composes the Layers that need no configuration
+  rpc/                  the entry point: `handlers/<subject>.ts` holds each subject's RPC handlers and
+                        service Layers; `handlers.ts` and `handlers/services.ts` compose them all,
+                        and `test-server.ts` mounts only the slices a test exercises
   modules/<subject>/
     rules/              pure and synchronous
     usecases/           Effect programs, one file per intention, the ports they declare,

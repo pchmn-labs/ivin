@@ -1,14 +1,27 @@
-import { tabKey } from "@ivin/contracts/tab"
-import type { WorkingFolderChoice } from "@ivin/contracts/session"
-import type { HarnessOutput } from "@ivin/contracts/transcript"
-import { Effect, Fiber, Stream } from "effect"
+import { ProjectRpcs } from "@ivin/contracts/project"
+import { SessionRpcs, type WorkingFolderChoice } from "@ivin/contracts/session"
+import { tabKey, TabRpcs } from "@ivin/contracts/tab"
+import { type HarnessOutput, TranscriptRpcs } from "@ivin/contracts/transcript"
+import { Effect, Fiber, Layer, Stream } from "effect"
 import { existsSync, writeFileSync } from "node:fs"
 import { basename, join } from "node:path"
 import { beforeEach, expect, test, vi } from "vitest"
 import { WorktreeCleanup } from "../modules/session/usecases/worktree-cleanup.ts"
 import { commit, git, useClonedProject } from "./git-fixture.ts"
-import { withServer as withTestServer, type Client } from "./test-server.ts"
+import { projectHandlers } from "./handlers/project.ts"
+import { sessionHandlers } from "./handlers/session.ts"
+import { layerTabServices, tabHandlers } from "./handlers/tab.ts"
+import { transcriptHandlers } from "./handlers/transcript.ts"
+import { type ClientOf, testServerFor } from "./test-server.ts"
 import { forkWatch } from "./test-waits.ts"
+
+const SessionArchiveRpcs = ProjectRpcs.merge(SessionRpcs, TabRpcs, TranscriptRpcs)
+type Client = ClientOf<typeof SessionArchiveRpcs>
+const { withServer: withTestServer } = testServerFor(
+  SessionArchiveRpcs,
+  Layer.mergeAll(projectHandlers, sessionHandlers, tabHandlers, transcriptHandlers),
+  layerTabServices,
+)
 
 // The worktree tests push and merge a branch, around twenty git commands.
 vi.setConfig({ testTimeout: 15000 })

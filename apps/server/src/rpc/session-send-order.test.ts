@@ -1,11 +1,27 @@
+import { ProjectRpcs } from "@ivin/contracts/project"
 import type { HarnessProgram } from "@ivin/contracts/server"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { TranscriptRpcs } from "@ivin/contracts/transcript"
 import { HarnessProvider, layerScripted } from "@ivin/harness"
 import { Deferred, Effect, Fiber, Layer } from "effect"
 import { expect, test } from "vitest"
 import { PluginServices } from "../modules/plugin/usecases/plugin-services.ts"
+import { projectHandlers } from "./handlers/project.ts"
+import { sessionHandlers } from "./handlers/session.ts"
+import { layerTabServices } from "./handlers/tab.ts"
+import { transcriptHandlers } from "./handlers/transcript.ts"
+import { layerPluginServices } from "./plugin-services.ts"
 import { idle, itemsOf, running, sessionOf, untilSession } from "./test-scripts.ts"
-import { type Client, newDatabase, withServer } from "./test-server.ts"
+import { type ClientOf, newDatabase, testServerFor } from "./test-server.ts"
 import { until } from "./test-waits.ts"
+
+const SessionSendOrderRpcs = ProjectRpcs.merge(SessionRpcs, TranscriptRpcs)
+type Client = ClientOf<typeof SessionSendOrderRpcs>
+const { withServer } = testServerFor(
+  SessionSendOrderRpcs,
+  Layer.mergeAll(projectHandlers, sessionHandlers, transcriptHandlers),
+  layerPluginServices.pipe(Layer.provideMerge(layerTabServices)),
+)
 
 const installed: HarnessProgram = { name: "agent", path: "/bin/agent", install: "install agent" }
 const missing: HarnessProgram = { ...installed, path: null }

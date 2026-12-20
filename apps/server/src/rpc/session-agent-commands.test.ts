@@ -1,28 +1,17 @@
-import { ProjectIconFolder } from "../modules/project/usecases/project-icon-files.ts"
-import { mkdtempSync } from "node:fs"
-import { DatabaseSync } from "node:sqlite"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
-import type { AgentCommand } from "@ivin/contracts/session"
-import { Rpcs } from "@ivin/contracts/rpcs"
-import { HarnessError, layerHarnesses, layerScripted, type ScriptedOptions } from "@ivin/harness"
-import { Effect, Layer } from "effect"
-import { RpcTest } from "effect/rpc"
+import { type AgentCommand, SessionRpcs } from "@ivin/contracts/session"
+import { HarnessError, type ScriptedOptions } from "@ivin/harness"
+import { Effect } from "effect"
+import type { DatabaseSync } from "node:sqlite"
 import { expect, test } from "vitest"
-import { layerKeybindingsFileOf } from "../modules/keybinding/usecases/keybindings-file.ts"
-import { ServerInfo } from "../modules/server/usecases/server-info.ts"
-import { layerSettingsFileOf } from "../modules/setting/usecases/settings-file.ts"
-import { WorkingFolderRoot } from "../modules/project/usecases/working-folder-root.ts"
-import { ImageFolder } from "../modules/transcript/usecases/image-folder.ts"
-import { FileFolder } from "../modules/transcript/usecases/file-folder.ts"
-import { Database } from "../shared/adapters/database.ts"
-import { runMigrations } from "../shared/adapters/migrations.ts"
-import { handlers, layerServices } from "./handlers.ts"
-import { trustEveryFolder } from "./trust-every-folder.ts"
-import { testServerInfo } from "./test-server-info.ts"
+import { layerSessionServices, sessionHandlers } from "./handlers/session.ts"
+import { type ClientOf, newDatabase, testServerFor } from "./test-server.ts"
 
-const makeClient = () => RpcTest.makeClient(Rpcs)
-type Client = Effect.Success<ReturnType<typeof makeClient>>
+const { withServer: withTestServer } = testServerFor(
+  SessionRpcs,
+  sessionHandlers,
+  layerSessionServices,
+)
+type Client = ClientOf<typeof SessionRpcs>
 
 const review: AgentCommand = {
   name: "review",
@@ -36,41 +25,8 @@ const withServer = <A, E>(
   options: ScriptedOptions,
   use: (client: Client, db: DatabaseSync) => Effect.Effect<A, E>,
 ) => {
-  const db = new DatabaseSync(":memory:")
-  Effect.runSync(runMigrations(db))
-  trustEveryFolder(db)
-  return Effect.runPromise(
-    makeClient().pipe(
-      Effect.flatMap((client) => use(client, db)),
-      Effect.provide(
-        handlers.pipe(
-          Layer.provide(layerServices),
-          Layer.provide(Layer.succeed(ServerInfo)(testServerInfo)),
-          Layer.provide(Layer.succeed(Database)(db)),
-          Layer.provide(layerKeybindingsFileOf([])),
-          Layer.provide(layerSettingsFileOf([])),
-          Layer.provide(
-            Layer.succeed(ImageFolder)({ path: mkdtempSync(join(tmpdir(), "ivin-images-")) }),
-          ),
-          Layer.provide(
-            Layer.succeed(FileFolder)({ path: mkdtempSync(join(tmpdir(), "ivin-files-")) }),
-          ),
-          Layer.provide(
-            Layer.succeed(ProjectIconFolder)({
-              path: mkdtempSync(join(tmpdir(), "ivin-project-icons-")),
-            }),
-          ),
-          Layer.provide(
-            Layer.succeed(WorkingFolderRoot)({
-              path: mkdtempSync(join(tmpdir(), "ivin-worktrees-")),
-            }),
-          ),
-          Layer.provide(layerHarnesses([layerScripted([], options)])),
-        ),
-      ),
-      Effect.scoped,
-    ),
-  )
+  const db = newDatabase()
+  return withTestServer((client) => use(client, db), { db, scripted: options })
 }
 
 test("a session's agent commands are the harness's, listed in its working folder", async () => {

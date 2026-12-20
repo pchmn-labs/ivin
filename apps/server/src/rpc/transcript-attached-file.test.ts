@@ -1,4 +1,7 @@
-import { Effect, Exit } from "effect"
+import { MAX_ATTACHED_FILE_BYTES } from "@ivin/contracts/attached-file"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { TranscriptRpcs } from "@ivin/contracts/transcript"
+import { Effect, Exit, Layer } from "effect"
 import {
   existsSync,
   mkdirSync,
@@ -12,8 +15,15 @@ import {
 import { tmpdir } from "node:os"
 import { basename, dirname, join } from "node:path"
 import { expect, test } from "vitest"
-import { MAX_ATTACHED_FILE_BYTES } from "@ivin/contracts/attached-file"
-import { newDatabase, withServer } from "./test-server.ts"
+import { layerSessionServices, sessionHandlers } from "./handlers/session.ts"
+import { transcriptHandlers } from "./handlers/transcript.ts"
+import { newDatabase, testServerFor } from "./test-server.ts"
+
+const { withServer } = testServerFor(
+  SessionRpcs.merge(TranscriptRpcs),
+  Layer.mergeAll(sessionHandlers, transcriptHandlers),
+  layerSessionServices,
+)
 
 const tmp = (prefix: string) => mkdtempSync(join(tmpdir(), prefix))
 

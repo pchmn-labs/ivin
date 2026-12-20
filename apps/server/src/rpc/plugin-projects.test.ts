@@ -2,8 +2,8 @@ import { Effect, Stream } from "effect"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { expect, test, vi } from "vitest"
-import { withPluginServer } from "./plugin-ctx-server.ts"
-import { packageJson, tempDir, writeFiles, writePlugin, type Client } from "./plugin-test-server.ts"
+import { type PluginCtxClient as Client, withPluginServer } from "./plugin-ctx-server.ts"
+import { packageJson, tempDir, writeFiles, writePlugin } from "./plugin-test-server.ts"
 import { until } from "./test-waits.ts"
 
 vi.setConfig({ testTimeout: 60_000 })

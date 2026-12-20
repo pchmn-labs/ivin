@@ -1,13 +1,16 @@
-import type { HarnessOutput } from "@ivin/contracts/transcript"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { type HarnessOutput, TranscriptRpcs } from "@ivin/contracts/transcript"
 import {
   scriptedRead,
   type ScriptedElement,
   type ScriptedOptions,
   type StartInput,
 } from "@ivin/harness"
-import { Effect, Fiber } from "effect"
+import { Effect, Fiber, Layer } from "effect"
 import type { DatabaseSync } from "node:sqlite"
 import { expect, test } from "vitest"
+import { layerSessionServices, sessionHandlers } from "./handlers/session.ts"
+import { transcriptHandlers } from "./handlers/transcript.ts"
 import {
   askedApproval,
   calledTool,
@@ -20,8 +23,16 @@ import {
   untilClosed,
   untilSession,
 } from "./test-scripts.ts"
-import { newDatabase, withServer as withTestServer, type Client } from "./test-server.ts"
+import { type ClientOf, newDatabase, testServerFor } from "./test-server.ts"
 import { until } from "./test-waits.ts"
+
+const SessionDropTurnRpcs = SessionRpcs.merge(TranscriptRpcs)
+type Client = ClientOf<typeof SessionDropTurnRpcs>
+const { withServer: withTestServer } = testServerFor(
+  SessionDropTurnRpcs,
+  Layer.mergeAll(sessionHandlers, transcriptHandlers),
+  layerSessionServices,
+)
 
 const withServer = <A, E>(
   db: DatabaseSync,

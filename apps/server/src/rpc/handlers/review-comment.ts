@@ -8,17 +8,24 @@ import { removeReviewComment } from "../../modules/review-comment/usecases/remov
 import { layerReviewCommentFeed } from "../../modules/review-comment/usecases/review-comment-feed.ts"
 import { updateReviewComment } from "../../modules/review-comment/usecases/update-review-comment.ts"
 import { watchReviewComments } from "../../modules/review-comment/usecases/watch-review-comments.ts"
+import { logFailures } from "./log-failures.ts"
 
 export const layerReviewCommentAdapters = Layer.mergeAll(
   layerSqliteReviewCommentStore,
   layerReviewCommentFeed,
 )
 
-export const reviewCommentHandlers = ReviewCommentRpcs.of({
-  "reviewComment.add": addReviewComment,
-  "reviewComment.update": ({ id, text }) => updateReviewComment(id, text),
-  "reviewComment.remove": ({ id }) => removeReviewComment(id),
-  "reviewComment.clear": ({ sessionId }) => clearReviewComments(sessionId),
-  "reviewComment.list": ({ sessionId }) => listReviewComments(sessionId),
-  "reviewComment.watch": ({ sessionId }) => watchReviewComments(sessionId),
-})
+export const layerReviewCommentServices = layerReviewCommentAdapters
+
+export const reviewCommentHandlers = ReviewCommentRpcs.toLayer(
+  logFailures(
+    ReviewCommentRpcs.of({
+      "reviewComment.add": addReviewComment,
+      "reviewComment.update": ({ id, text }) => updateReviewComment(id, text),
+      "reviewComment.remove": ({ id }) => removeReviewComment(id),
+      "reviewComment.clear": ({ sessionId }) => clearReviewComments(sessionId),
+      "reviewComment.list": ({ sessionId }) => listReviewComments(sessionId),
+      "reviewComment.watch": ({ sessionId }) => watchReviewComments(sessionId),
+    }),
+  ),
+)

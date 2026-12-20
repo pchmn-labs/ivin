@@ -14,8 +14,10 @@ import { layerItemFeed } from "../../modules/transcript/usecases/item-feed.ts"
 import { listImages } from "../../modules/transcript/usecases/list-images.ts"
 import { listSentMessages } from "../../modules/transcript/usecases/list-sent-messages.ts"
 import { listUserMessages } from "../../modules/transcript/usecases/list-user-messages.ts"
+import { SessionsWithTab } from "../../modules/transcript/usecases/sessions-with-tab.ts"
 import { watchItems } from "../../modules/transcript/usecases/watch-items.ts"
 import { watchUsage } from "../../modules/transcript/usecases/watch-usage.ts"
+import { logFailures } from "./log-failures.ts"
 
 export const layerTranscriptAdapters = Layer.mergeAll(
   layerSqliteTranscriptStore,
@@ -24,20 +26,30 @@ export const layerTranscriptAdapters = Layer.mergeAll(
   layerItemFeed,
 )
 
-export const transcriptHandlers = TranscriptRpcs.of({
-  "transcript.getItems": ({ sessionId, position, before, after }) =>
-    getItems(sessionId, position, before, after),
-  "transcript.getItemPosition": ({ sessionId, itemId }) => getItemPosition(sessionId, itemId),
-  "transcript.watchItems": ({ sessionId, before }) => watchItems(sessionId, before),
-  "transcript.watchUsage": ({ sessionId }) => watchUsage(sessionId),
-  "transcript.getTaskItems": ({ sessionId, toolCallId }) => getTaskItems(sessionId, toolCallId),
-  "transcript.getToolCall": ({ sessionId, itemId }) => getToolCall(sessionId, itemId),
-  "transcript.listImages": ({ sessionId }) => listImages(sessionId),
-  "transcript.listUserMessages": ({ sessionId }) => listUserMessages(sessionId),
-  "transcript.listSentMessages": ({ projectPath }) => listSentMessages(projectPath),
-  "transcript.getImageSpace": (selection) => getImageSpace(selection),
-  "transcript.deleteImages": (selection) => deleteImages(selection),
-  "transcript.attachFile": ({ sessionId, path }) =>
-    // Interrupted mid-copy, the session check after it would not run.
-    Effect.uninterruptible(attachFile(sessionId, path)),
+export const layerTranscriptServices = layerTranscriptAdapters
+
+export const layerTranscriptNoopPorts = Layer.succeed(SessionsWithTab)({
+  ids: Effect.succeed([]),
 })
+
+export const transcriptHandlers = TranscriptRpcs.toLayer(
+  logFailures(
+    TranscriptRpcs.of({
+      "transcript.getItems": ({ sessionId, position, before, after }) =>
+        getItems(sessionId, position, before, after),
+      "transcript.getItemPosition": ({ sessionId, itemId }) => getItemPosition(sessionId, itemId),
+      "transcript.watchItems": ({ sessionId, before }) => watchItems(sessionId, before),
+      "transcript.watchUsage": ({ sessionId }) => watchUsage(sessionId),
+      "transcript.getTaskItems": ({ sessionId, toolCallId }) => getTaskItems(sessionId, toolCallId),
+      "transcript.getToolCall": ({ sessionId, itemId }) => getToolCall(sessionId, itemId),
+      "transcript.listImages": ({ sessionId }) => listImages(sessionId),
+      "transcript.listUserMessages": ({ sessionId }) => listUserMessages(sessionId),
+      "transcript.listSentMessages": ({ projectPath }) => listSentMessages(projectPath),
+      "transcript.getImageSpace": (selection) => getImageSpace(selection),
+      "transcript.deleteImages": (selection) => deleteImages(selection),
+      "transcript.attachFile": ({ sessionId, path }) =>
+        // Interrupted mid-copy, the session check after it would not run.
+        Effect.uninterruptible(attachFile(sessionId, path)),
+    }),
+  ),
+)

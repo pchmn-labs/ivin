@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { logGitCalls } from "./git-call-log.ts"
 import { git as gitIn } from "./git-fixture.ts"
-import { type Client, withServer } from "./test-server.ts"
+import { type FileRepoClient as Client, withFileServer as withServer } from "./test-file-repo.ts"
 
 vi.setConfig({ testTimeout: 30_000 })
 

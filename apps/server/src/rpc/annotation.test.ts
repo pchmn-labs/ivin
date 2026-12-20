@@ -1,7 +1,19 @@
-import { Effect, Fiber, Stream } from "effect"
+import { AnnotationRpcs } from "@ivin/contracts/annotation"
+import { ProjectRpcs } from "@ivin/contracts/project"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { Effect, Fiber, Layer, Stream } from "effect"
 import { expect, test } from "vitest"
+import { annotationHandlers } from "./handlers/annotation.ts"
+import { projectHandlers } from "./handlers/project.ts"
+import { layerSessionServices, sessionHandlers } from "./handlers/session.ts"
+import { testServerFor } from "./test-server.ts"
 import { forkWatch } from "./test-waits.ts"
-import { withServer } from "./test-server.ts"
+
+const { withServer } = testServerFor(
+  AnnotationRpcs.merge(ProjectRpcs, SessionRpcs),
+  Layer.mergeAll(annotationHandlers, projectHandlers, sessionHandlers),
+  layerSessionServices,
+)
 
 const sessionTarget = (sessionId: string) => ({ _tag: "session", sessionId }) as const
 const pr = (url: string, relation: "created" | "referenced") => ({ url, relation })

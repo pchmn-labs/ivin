@@ -1,7 +1,18 @@
+import { AnnotationRpcs } from "@ivin/contracts/annotation"
+import { layerHarnesses, layerScripted } from "@ivin/harness"
+import { Layer } from "effect"
 import { expect, test } from "vitest"
 import { listAnnotations } from "../modules/annotation/usecases/list-annotations.ts"
 import { createSession } from "../modules/session/usecases/create-session.ts"
-import { runCli, withCliServer } from "./cli-server.ts"
+import { cliServerFor, runCli } from "./cli-server.ts"
+import { annotationHandlers } from "./handlers/annotation.ts"
+import { layerSessionServices } from "./handlers/session.ts"
+
+const { withCliServer } = cliServerFor(
+  AnnotationRpcs,
+  annotationHandlers,
+  layerSessionServices.pipe(Layer.provideMerge(layerHarnesses([layerScripted([])]))),
+)
 
 const url = "https://github.com/o/r/pull/1"
 

@@ -1,9 +1,12 @@
 import type { DatabaseSync } from "node:sqlite"
-import type { Session } from "@ivin/contracts/session"
-import type { HarnessOutput } from "@ivin/contracts/transcript"
+import type { Session, SessionRpcs } from "@ivin/contracts/session"
+import type { HarnessOutput, TranscriptRpcs } from "@ivin/contracts/transcript"
 import { Effect } from "effect"
-import type { Client } from "./test-server.ts"
+import type { ClientOf } from "./test-server.ts"
 import { until } from "./test-waits.ts"
+
+type SessionClient = Pick<ClientOf<typeof SessionRpcs>, "session.list" | "session.sendMessage">
+type TranscriptClient = Pick<ClientOf<typeof TranscriptRpcs>, "transcript.getItems">
 
 export const said = (text: string): HarnessOutput => ({
   type: "assistant_text",
@@ -31,15 +34,22 @@ export const askedApproval: HarnessOutput = {
   raw: null,
 }
 
-export const sessionOf = (client: Client, id: string, projectPath = "/p") =>
+export const sessionOf = (
+  client: Pick<SessionClient, "session.list">,
+  id: string,
+  projectPath = "/p",
+) =>
   client["session.list"]({ projectPath }).pipe(
     Effect.map((sessions) => sessions.find((s) => s.id === id)!),
   )
 
-export const untilSession = (client: Client, id: string, done: (session: Session) => boolean) =>
-  until(sessionOf(client, id), done)
+export const untilSession = (
+  client: Pick<SessionClient, "session.list">,
+  id: string,
+  done: (session: Session) => boolean,
+) => until(sessionOf(client, id), done)
 
-export const itemsOf = (client: Client, sessionId: string) =>
+export const itemsOf = (client: TranscriptClient, sessionId: string) =>
   client["transcript.getItems"]({ sessionId, position: null, before: 100, after: 100 }).pipe(
     Effect.map((page) => page.items),
   )
@@ -57,5 +67,8 @@ export const untilClosed = (closed: string[], sessionId: string) =>
     (all) => all.includes(sessionId),
   )
 
-export const send = (client: Client, sessionId: string, messageId: string) =>
-  client["session.sendMessage"]({ sessionId, messageId, text: "go" })
+export const send = (
+  client: Pick<SessionClient, "session.sendMessage">,
+  sessionId: string,
+  messageId: string,
+) => client["session.sendMessage"]({ sessionId, messageId, text: "go" })

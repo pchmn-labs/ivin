@@ -1,13 +1,31 @@
-import type { DatabaseSync } from "node:sqlite"
-import type { HarnessOutput } from "@ivin/contracts/transcript"
+import { ProjectRpcs } from "@ivin/contracts/project"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { TabRpcs } from "@ivin/contracts/tab"
+import { type HarnessOutput, TranscriptRpcs } from "@ivin/contracts/transcript"
 import { scriptedLater, type ScriptedElement, type ScriptedOptions } from "@ivin/harness"
-import { Deferred, Effect } from "effect"
+import { Deferred, Effect, Layer } from "effect"
+import type { DatabaseSync } from "node:sqlite"
 import { expect, test } from "vitest"
-import { idle, running, said, untilSession } from "./test-scripts.ts"
-import { newDatabase, withServer as withTestServer, type Client } from "./test-server.ts"
-import { until } from "./test-waits.ts"
 import { layerSessionRunsWith } from "../modules/session/usecases/session-runs.ts"
-import { layerServicesWith } from "./handlers.ts"
+import { projectHandlers } from "./handlers/project.ts"
+import { sessionHandlers } from "./handlers/session.ts"
+import {
+  layerTabServices,
+  layerTabServicesWith as layerServicesWith,
+  tabHandlers,
+} from "./handlers/tab.ts"
+import { transcriptHandlers } from "./handlers/transcript.ts"
+import { idle, running, said, untilSession } from "./test-scripts.ts"
+import { type ClientOf, newDatabase, testServerFor } from "./test-server.ts"
+import { until } from "./test-waits.ts"
+
+const SessionBackgroundRpcs = ProjectRpcs.merge(SessionRpcs, TabRpcs, TranscriptRpcs)
+type Client = ClientOf<typeof SessionBackgroundRpcs>
+const { withServer: withTestServer } = testServerFor(
+  SessionBackgroundRpcs,
+  Layer.mergeAll(projectHandlers, sessionHandlers, tabHandlers, transcriptHandlers),
+  layerTabServices,
+)
 
 const started = (taskId = "k1", kind: "agent" | "command" = "command"): HarnessOutput => ({
   type: "task_started",

@@ -1,21 +1,49 @@
-import { Effect, Fiber, Stream } from "effect"
+import { PluginRpcs } from "@ivin/contracts/plugin"
+import { ProjectRpcs } from "@ivin/contracts/project"
+import { Effect, Fiber, Layer, type Scope, Stream } from "effect"
 import { readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import type { DatabaseSync } from "node:sqlite"
 import { expect, test, vi } from "vitest"
+import { layerFsUserPlugins } from "../modules/plugin/adapters/fs-user-plugins.ts"
 import { projectPluginKey } from "../modules/plugin/rules/project-plugin-trust.ts"
-import { watchPluginFolders } from "../modules/plugin/usecases/watch-plugin-folders.ts"
 import { PluginReloads } from "../modules/plugin/usecases/plugin-reloads.ts"
-import {
-  bundlePath,
-  packageJson,
-  tempDir,
-  withServer,
-  writeFiles,
-  type Client,
-} from "./plugin-test-server.ts"
-import { forkWatch } from "./test-waits.ts"
+import { watchPluginFolders } from "../modules/plugin/usecases/watch-plugin-folders.ts"
+import { layerPluginDomainServices, pluginHandlers } from "./handlers/plugin.ts"
+import { layerProjectStandalone, projectHandlers } from "./handlers/project.ts"
 import { withPluginServer } from "./plugin-ctx-server.ts"
-import { newDatabase } from "./test-server.ts"
+import { layerPluginProjects } from "./plugin-projects.ts"
+import { bundlePath, packageJson, tempDir, writeFiles } from "./plugin-test-server.ts"
+import { type ClientOf, newDatabase, testBaseServerFor } from "./test-server-base.ts"
+import { forkWatch } from "./test-waits.ts"
+
+const PluginProjectRpcs = PluginRpcs.merge(ProjectRpcs)
+type Client = ClientOf<typeof PluginProjectRpcs>
+const { makeClient, serverLayer } = testBaseServerFor(
+  PluginProjectRpcs,
+  Layer.mergeAll(pluginHandlers, projectHandlers),
+  layerPluginDomainServices.pipe(
+    Layer.provideMerge(layerPluginProjects),
+    Layer.provideMerge(layerProjectStandalone),
+  ),
+)
+
+const withServer = <A, E>(
+  home: string,
+  use: (client: Client) => Effect.Effect<A, E, PluginReloads | Scope.Scope>,
+  { db, safe = false }: { db?: DatabaseSync; safe?: boolean } = {},
+) =>
+  Effect.runPromise(
+    makeClient().pipe(
+      Effect.flatMap(use),
+      Effect.provide(
+        serverLayer(db === undefined ? {} : { db }).pipe(
+          Layer.provideMerge(layerFsUserPlugins(home, undefined, undefined, { safe })),
+        ),
+      ),
+      Effect.scoped,
+    ),
+  )
 
 vi.setConfig({ testTimeout: 60_000 })
 

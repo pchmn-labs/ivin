@@ -1,8 +1,21 @@
-import { Effect } from "effect"
+import { FileRpcs } from "@ivin/contracts/file"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { Effect, Layer } from "effect"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { git } from "./git-fixture.ts"
-import { type Client, withServer } from "./test-server.ts"
+import { fileHandlers, layerFileServices } from "./handlers/file.ts"
+import { sessionHandlers } from "./handlers/session.ts"
+import { type ClientOf, testServerFor } from "./test-server.ts"
+
+const FileRepoRpcs = SessionRpcs.merge(FileRpcs)
+export type FileRepoClient = ClientOf<typeof FileRepoRpcs>
+
+export const { withServer: withFileServer } = testServerFor(
+  FileRepoRpcs,
+  Layer.mergeAll(sessionHandlers, fileHandlers),
+  layerFileServices,
+)
 
 export const write = (path: string, text = "") => {
   mkdirSync(join(path, ".."), { recursive: true })
@@ -16,9 +29,9 @@ export const commitAll = (repo: string) => {
 
 export const callIn = <A>(
   projectPath: string,
-  call: (client: Client, sessionId: string) => Effect.Effect<A, { readonly _tag: string }>,
+  call: (client: FileRepoClient, sessionId: string) => Effect.Effect<A, { readonly _tag: string }>,
 ) =>
-  withServer((client) =>
+  withFileServer((client) =>
     Effect.gen(function* () {
       const { id } = yield* client["session.create"]({ projectPath })
       return yield* call(client, id).pipe(Effect.catch((error) => Effect.succeed(error._tag)))

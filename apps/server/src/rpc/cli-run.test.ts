@@ -1,7 +1,28 @@
+import { PluginRpcs } from "@ivin/contracts/plugin"
+import { layerHarnesses, layerScripted } from "@ivin/harness"
+import { Layer } from "effect"
 import { expect, test, vi } from "vitest"
-import { runCli, withCliServer } from "./cli-server.ts"
+import { cliServerFor, runCli } from "./cli-server.ts"
+import { pluginHandlers } from "./handlers/plugin.ts"
+import { layerProjectServices } from "./handlers/project.ts"
+import { layerTabServices } from "./handlers/tab.ts"
 import { hostEntry } from "./plugin-ctx-server.ts"
+import { layerPluginProjects } from "./plugin-projects.ts"
+import { layerPluginServices } from "./plugin-services.ts"
+import { layerPluginSettingDeclarations } from "./plugin-setting-declarations.ts"
 import { packageJson, tempDir, writePlugin } from "./plugin-test-server.ts"
+
+const { withCliServer } = cliServerFor(
+  PluginRpcs,
+  pluginHandlers,
+  layerPluginServices.pipe(
+    Layer.provideMerge(layerTabServices),
+    Layer.provideMerge(layerPluginSettingDeclarations),
+    Layer.provideMerge(layerPluginProjects),
+    Layer.provideMerge(layerProjectServices),
+    Layer.provideMerge(layerHarnesses([layerScripted([])])),
+  ),
+)
 
 // Starts the plugin host and compiles with Rolldown.
 vi.setConfig({ testTimeout: 60_000 })

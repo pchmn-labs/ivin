@@ -1,13 +1,25 @@
+import { AnnotationRpcs } from "@ivin/contracts/annotation"
+import { SessionRpcs } from "@ivin/contracts/session"
 import type { HarnessOutput } from "@ivin/contracts/transcript"
 import { HarnessError } from "@ivin/harness"
-import { Deferred, Effect } from "effect"
+import { Deferred, Effect, Layer } from "effect"
 import { mkdtempSync, readFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { expect, test } from "vitest"
-import { makeClient, serverLayer, type Client } from "./test-server.ts"
 import { layerErrorLogFile } from "../modules/log/adapters/error-log-file.ts"
 import { FirstMessageReading } from "../modules/session/usecases/first-message-reading.ts"
+import { annotationHandlers } from "./handlers/annotation.ts"
+import { layerSessionServices, sessionHandlers } from "./handlers/session.ts"
+import { type ClientOf, testServerFor } from "./test-server.ts"
+
+const SessionFirstMessageRpcs = SessionRpcs.merge(AnnotationRpcs)
+type Client = ClientOf<typeof SessionFirstMessageRpcs>
+const { makeClient, serverLayer } = testServerFor(
+  SessionFirstMessageRpcs,
+  Layer.mergeAll(sessionHandlers, annotationHandlers),
+  layerSessionServices,
+)
 
 const turn: readonly HarnessOutput[] = [
   { type: "status", status: "running", raw: null },

@@ -21,7 +21,7 @@ import { watchItems } from "../modules/transcript/usecases/watch-items.ts"
 import { watchUsage } from "../modules/transcript/usecases/watch-usage.ts"
 import { Database } from "../shared/adapters/database.ts"
 import { runMigrations } from "../shared/adapters/migrations.ts"
-import { layerServices } from "./handlers.ts"
+import { layerSessionServices as layerServices } from "./handlers/session.ts"
 import { trustEveryFolder } from "./trust-every-folder.ts"
 
 vi.mock(import("../modules/transcript/usecases/get-items.ts"), async (original) => {

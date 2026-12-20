@@ -1,10 +1,21 @@
-import type { HarnessOutput } from "@ivin/contracts/transcript"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { type HarnessOutput, TranscriptRpcs } from "@ivin/contracts/transcript"
 import type { RequestAnswer, ScriptedElement, ScriptedOptions } from "@ivin/harness"
-import { Effect } from "effect"
+import { Effect, Layer } from "effect"
 import type { DatabaseSync } from "node:sqlite"
 import { expect, test, vi } from "vitest"
+import { layerSessionServices, sessionHandlers } from "./handlers/session.ts"
+import { transcriptHandlers } from "./handlers/transcript.ts"
 import { idle, running, said, itemsOf as items, sessionOf, untilSession } from "./test-scripts.ts"
-import { newDatabase, withServer as withTestServer, type Client } from "./test-server.ts"
+import { type ClientOf, newDatabase, testServerFor } from "./test-server.ts"
+
+const SessionQuestionRpcs = SessionRpcs.merge(TranscriptRpcs)
+type Client = ClientOf<typeof SessionQuestionRpcs>
+const { withServer: withTestServer } = testServerFor(
+  SessionQuestionRpcs,
+  Layer.mergeAll(sessionHandlers, transcriptHandlers),
+  layerSessionServices,
+)
 
 // The test server runs git: a 50 ms test took 1.6 s on CI among the whole parallel suite.
 vi.setConfig({ testTimeout: 5000 })
