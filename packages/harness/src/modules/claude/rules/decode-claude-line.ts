@@ -22,11 +22,6 @@ const CompactBoundaryLine = Schema.Struct({
   }),
 })
 
-const CodeChangePublishedLine = Schema.Struct({
-  url: Schema.String,
-  action: Schema.optional(Schema.String),
-})
-
 const TaskStartedLine = Schema.Struct({
   task_id: Schema.String,
   tool_use_id: Schema.String,
@@ -311,7 +306,6 @@ const fromSystem = (line: unknown, subtype: string | undefined): HarnessOutput[]
   if (subtype === "task_started") return fromTaskStarted(line)
   if (subtype === "task_notification") return fromTaskNotification(line)
   if (subtype === "compact_boundary") return fromCompactBoundary(line)
-  if (subtype === "code_change_published") return fromCodeChangePublished(line)
   if (subtype !== "status") return []
   const { status, compact_result, compact_error } = Schema.decodeUnknownSync(SystemStatusLine)(line)
   if (status === "compacting") return [{ type: "compaction_started", raw: line }]
@@ -330,11 +324,6 @@ const fromSystem = (line: unknown, subtype: string | undefined): HarnessOutput[]
     ]
   }
   return status === "requesting" ? [{ type: "status", status: "running", raw: line }] : []
-}
-
-const fromCodeChangePublished = (line: unknown): HarnessOutput[] => {
-  const { url, action } = Schema.decodeUnknownSync(CodeChangePublishedLine)(line)
-  return action === "created" ? [{ type: "pull_request_created", url }] : []
 }
 
 const fromCompactBoundary = (line: unknown): HarnessOutput[] => {
@@ -467,10 +456,7 @@ export const decodeParsedLine = (line: unknown): HarnessOutput[] => {
   try {
     const { type, subtype, parent_tool_use_id } = Schema.decodeUnknownSync(Envelope)(line)
     // Only the steps of a subagent are kept; its streamed text and other lines are not.
-    // A subagent's pull request is still the session's.
-    const keptFromSubagent =
-      type === "assistant" || type === "user" || subtype === "code_change_published"
-    if (parent_tool_use_id && !keptFromSubagent) return []
+    if (parent_tool_use_id && type !== "assistant" && type !== "user") return []
     switch (type) {
       case "stream_event":
         return fromStreamEvent(line)

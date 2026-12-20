@@ -14,7 +14,6 @@ import permissionDeny from "./fixtures/permission-deny.jsonl?raw"
 import interruption from "./fixtures/interruption.jsonl?raw"
 import localCommandOutput from "./fixtures/local-command-output.jsonl?raw"
 import notLoggedIn from "./fixtures/not-logged-in.jsonl?raw"
-import pullRequestCreated from "./fixtures/pull-request-created.jsonl?raw"
 import questionAnswer from "./fixtures/question-answer.jsonl?raw"
 import questionDecline from "./fixtures/question-decline.jsonl?raw"
 import plainAnswer from "./fixtures/plain-answer.jsonl?raw"
@@ -40,7 +39,6 @@ const fixtures = {
   "not-logged-in": notLoggedIn,
   "tool-interruption": toolInterruption,
   "plain-answer": plainAnswer,
-  "pull-request-created": pullRequestCreated,
   "question-answer": questionAnswer,
   "question-decline": questionDecline,
   "resumed-session": resumedSession,
@@ -392,14 +390,6 @@ test("git worktree add through Bash is a Bash tool call whose command creates th
     input: { command: "git worktree add .worktrees/try-adopt -b try/adopt" },
   })
   expect(result).toMatchObject({ isError: false })
-})
-
-test("a pull request Claude Code sees created gives its URL", () => {
-  const created = fixture("pull-request-created").filter((o) => o.type === "pull_request_created")
-
-  expect(created).toEqual([
-    { type: "pull_request_created", url: "https://github.com/acme/demo/pull/42" },
-  ])
 })
 
 test("a git worktree add that fails gives a tool result flagged as an error", () => {

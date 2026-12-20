@@ -370,13 +370,6 @@ export const HarnessPromptSuggestion = Schema.Struct({
 })
 export type HarnessPromptSuggestion = typeof HarnessPromptSuggestion.Type
 
-// The agent created a pull request or merge request at `url`. Never stored as an event.
-export const HarnessPullRequestCreated = Schema.Struct({
-  type: Schema.Literal("pull_request_created"),
-  url: Schema.String,
-})
-export type HarnessPullRequestCreated = typeof HarnessPullRequestCreated.Type
-
 export const HarnessOutput = Schema.Union([
   HarnessEvent,
   HarnessDelta,
@@ -385,7 +378,6 @@ export const HarnessOutput = Schema.Union([
   HarnessTaskOutputFile,
   HarnessPromptSuggestion,
   HarnessConversationRestarted,
-  HarnessPullRequestCreated,
 ])
 export type HarnessOutput = typeof HarnessOutput.Type
 
