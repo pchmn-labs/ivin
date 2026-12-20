@@ -9,7 +9,12 @@ const writeUserPlugin = (home: string) => {
     join(folder, "package.json"),
     JSON.stringify({
       name: "release-notes",
-      ivin: { id: "release-notes", name: "Release notes", ui: "src/ui.tsx" },
+      ivin: {
+        id: "release-notes",
+        name: "Release notes",
+        ui: "src/ui.tsx",
+        permissions: { exec: ["gh"], fetch: ["api.github.com"] },
+      },
     }),
   )
   writeFileSync(join(folder, "src/ui.tsx"), "export const activate = () => {}\n")
@@ -48,6 +53,7 @@ const run = async (shot: Shot) => {
     .getByRole("row")
     .filter({ hasText: /^Files/ })
   // A click on the Runs cell, away from the name, checks that the whole row opens it.
+  await filesRow.scrollIntoViewIfNeeded()
   const runsCell = await filesRow.getByRole("cell").nth(2).boundingBox()
   if (runsCell === null) throw new Error("the Files row has no Runs cell on screen")
   await window.mouse.click(runsCell.x + runsCell.width / 2, runsCell.y + runsCell.height / 2)
@@ -59,7 +65,10 @@ const run = async (shot: Shot) => {
     .hover()
   await shoot("settings-installed-row-open")
   await filesRow.getByRole("button", { expanded: true }).click()
-  await window.getByRole("table").getByRole("button", { name: "Release notes", exact: true }).click()
+  await window
+    .getByRole("table")
+    .getByRole("button", { name: "Release notes", exact: true })
+    .click()
   await window.getByRole("button", { name: "Open in ivin: Release notes" }).waitFor()
   await shoot("settings-installed-user-plugin")
   await window.getByRole("button", { name: "Projects of Release notes: All projects" }).click()

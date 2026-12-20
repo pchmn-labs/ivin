@@ -29,6 +29,21 @@
   list-style: none;
 }
 
+.iv-plugin-review__permissions li {
+  display: flex;
+  gap: var(--iv-space-2);
+  color: var(--iv-text-muted);
+  font-family: var(--iv-font-mono);
+  font-size: var(--iv-text-xs);
+  overflow-wrap: anywhere;
+}
+
+.iv-plugin-review__permission-key {
+  flex: none;
+  min-width: 9ch;
+  color: var(--iv-text-faint);
+}
+
 .iv-plugin-review__files li {
   display: flex;
   align-items: baseline;

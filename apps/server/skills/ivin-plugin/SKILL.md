@@ -172,7 +172,7 @@ Keep small values in `ctx.storage` (`get`, `set`: JSON, kept per plugin). Keep a
 "permissions": { "harness": ["beforeSpawn"], "exec": ["gh", "git"], "fetch": ["api.github.com", "*.example.com"], "sessions": ["send", "create"] }
 ```
 
-`exec` names a program as passed to `ctx.exec` (a path matches only itself), `fetch` a host, both take `"*"` for any. `sessions` lists `send` and `create`, which reach the sessions of every project, a project plugin's too. The UI half reaches no other origin with the window's own `fetch`: use `ctx.fetch`. The user sees the permissions when asked to trust a project plugin, and is asked again when they change.
+`exec` names a program as passed to `ctx.exec` (a path matches only itself), `fetch` a host, both take `"*"` for any. `sessions` lists `send` and `create`, which reach the sessions of every project, a project plugin's too. The UI half reaches no other origin with the window's own `fetch`: use `ctx.fetch`. The user sees them as written in the manifest, in Settings > Installed for every plugin and when asked to trust a project plugin, who is asked again when they change.
 
 ## When something fails
 

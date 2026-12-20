@@ -196,6 +196,8 @@ export const PluginStatus = Schema.Struct({
   projects: Schema.optional(Schema.Array(Schema.String)),
   // True when the user turned it off everywhere.
   off: Schema.optional(Schema.Boolean),
+  // Absent when its manifest cannot be read, or a project plugin is refused.
+  permissions: Schema.optional(PluginPermissions),
 })
 export type PluginStatus = typeof PluginStatus.Type
 

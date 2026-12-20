@@ -26,7 +26,7 @@ export const listPluginStatus = Effect.gen(function* () {
       statuses.push({ id, name: id, source, ui: "failed", server: "failed", ...where })
       continue
     }
-    const { id, name, ui, server } = reading.manifest
+    const { id, name, ui, server, permissions } = reading.manifest
     const group =
       server === null
         ? {}
@@ -43,6 +43,7 @@ export const listPluginStatus = Effect.gen(function* () {
         off: true,
         ...group,
         ...where,
+        permissions,
       })
       continue
     }
@@ -66,13 +67,14 @@ export const listPluginStatus = Effect.gen(function* () {
       server: serverState,
       ...group,
       ...where,
+      permissions,
     })
   }
   const listed = new Set(statuses.map(({ id }) => id))
   for (const builtin of (yield* BuiltinPlugins)?.plugins ?? []) {
     const reading = readManifest(builtin.manifest)
     if (reading.kind !== "valid" || listed.has(reading.manifest.id)) continue
-    const { id, name } = reading.manifest
+    const { id, name, permissions } = reading.manifest
     const group = builtin.server === null ? {} : { group: groupOfSource("builtin") }
     if (disabled.has(id)) {
       statuses.push({
@@ -83,6 +85,7 @@ export const listPluginStatus = Effect.gen(function* () {
         server: "disabled",
         off: true,
         ...group,
+        permissions,
       })
       continue
     }
@@ -97,6 +100,7 @@ export const listPluginStatus = Effect.gen(function* () {
       ui: builtin.ui === null ? "none" : "active",
       server: serverState,
       ...group,
+      permissions,
     })
   }
   for (const { refused } of yield* resolveProjectPlugins) {
