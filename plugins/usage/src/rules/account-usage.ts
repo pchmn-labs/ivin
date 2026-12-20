@@ -18,11 +18,13 @@ export const offersAccountUsage = (listing: AgentCommandListing) =>
 export const lastReadKey = (harness: Session["harness"]) => `ivin.usage.last-read.${harness}`
 
 export const fullestLimit = (report: UsageReport, readAt: number): LastRead | null => {
-  const top = report.rows.flat().reduce<UsageMeter | undefined>(
-    (fullest, meter) =>
-      fullest === undefined || meter.percent > fullest.percent ? meter : fullest,
-    undefined,
-  )
+  const top = report.rows
+    .flat()
+    .reduce<UsageMeter | undefined>(
+      (fullest, meter) =>
+        fullest === undefined || meter.percent > fullest.percent ? meter : fullest,
+      undefined,
+    )
   return top === undefined
     ? null
     : { label: top.label, percent: top.percent, reset: top.reset ?? null, readAt }

@@ -33,7 +33,7 @@ test("the usage is the harness's answer to /usage, from a process apart from the
 
   expect(text).toBe(REPORT)
   expect(starts).toHaveLength(1)
-  expect(starts[0]).toMatchObject({ cwd: "/p", providerSessionId: null })
+  expect(starts[0]).toMatchObject({ cwd: "/p", providerSessionId: null, persist: false })
   expect(starts[0]!.sessionId).not.toBe(created.id)
   expect(sent.map((s) => s.text)).toEqual(["/usage"])
   expect(closed).toEqual([starts[0]!.sessionId])

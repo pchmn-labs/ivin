@@ -108,6 +108,8 @@ export interface MeterProps {
   readonly value: number
   readonly valueLabel: string
   readonly detail?: string
+  // The bar's colour; the accent when left out.
+  readonly tone?: "attention" | "danger"
 }
 
 export interface MeterCardProps {

@@ -56,6 +56,7 @@ export const readAccountUsage = (sessionId: string, timeout = ACCOUNT_USAGE_TIME
         providerSessionId: null,
         promptSuggestions: false,
         thinkingText: false,
+        persist: false,
       })
       const outputs = yield* run.events.pipe(
         Stream.takeUntil(turnEnded),

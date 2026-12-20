@@ -1,4 +1,4 @@
-import { useNow } from "@ivin/plugin-api/ui"
+import { useNow, usageTone } from "@ivin/plugin-api/ui"
 import type { UsageGroup, UsageMeter, UsageReportCardProps, UsageTable } from "@ivin/plugin-api/ui"
 import { Disclosure } from "../../../core/components/disclosure/disclosure.tsx"
 import { MeterCard } from "../../../core/components/meter-card/meter-card.tsx"
@@ -43,11 +43,13 @@ export function UsageReportCard({ report, sessionId, ...rest }: UsageReportCardP
           key={index}
           meters={row.map((meter) => {
             const detail = resetDetail(meter, now)
+            const tone = usageTone(meter.percent)
             return {
               label: meter.label,
               value: meter.percent,
               valueLabel: `${meter.percent}%`,
               ...(detail !== undefined && { detail }),
+              ...(tone !== undefined && { tone }),
             }
           })}
         >

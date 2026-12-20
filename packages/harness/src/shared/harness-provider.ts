@@ -34,6 +34,8 @@ export interface StartInput {
   readonly promptSuggestions?: boolean
   // False stops asking the agent for its thinking text. Left out means true.
   readonly thinkingText?: boolean
+  // False keeps the conversation out of the harness's own history. Left out means true.
+  readonly persist?: boolean
 }
 
 export interface UserMessage {
