@@ -90,6 +90,8 @@ const AGY_TOTAL = /^- Total tokens: (\d+)$/
 const count = (digits: string) => Number(digits).toLocaleString("en-US")
 
 const parseAntigravityUsage = (text: string): UsageReport | null => {
+  // An answer that only quotes some "Limit Remaining" lines stays a message.
+  if (!/^### Quota$/m.test(text)) return null
   const limits: UsageMeter[] = []
   let context: UsageMeter | undefined
   let total: string | undefined
@@ -100,11 +102,11 @@ const parseAntigravityUsage = (text: string): UsageReport | null => {
     const limit = AGY_LIMIT.exec(line)
     const tokens = AGY_CONTEXT.exec(line)
     if (title) group = title[1]
-    else if (limit) {
+    else if (limit && group !== undefined) {
       const name = `${capitalize(limit[1]!.toLowerCase())} limit`
       limits.push({
-        label: group === undefined ? name : `${name} · ${group}`,
-        percent: 100 - Number(limit[2]),
+        label: `${name} · ${group}`,
+        percent: Math.max(0, 100 - Number(limit[2])),
         reset: limit[3],
         timeZone: undefined,
       })

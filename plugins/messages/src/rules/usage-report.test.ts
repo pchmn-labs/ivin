@@ -156,6 +156,9 @@ test("Antigravity's usage gives the context, then each limit's used share under 
   })
 })
 
-test("one Antigravity limit alone is not a usage report", () => {
-  expect(parseUsageReport("- Weekly Limit Remaining: 82%")).toBeNull()
+test("one Antigravity limit alone, or limits quoted outside the Quota section, are not a usage report", () => {
+  expect(parseUsageReport("### Quota\n- **Gemini**\n  - Weekly Limit Remaining: 82%")).toBeNull()
+  expect(
+    parseUsageReport("The API said:\n- Rate Limit Remaining: 40%\n- Search Limit Remaining: 10%"),
+  ).toBeNull()
 })
