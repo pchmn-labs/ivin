@@ -382,6 +382,29 @@ test("closing the tab of the last session that used a process stops it at once a
   })
 })
 
+test("closing a project stops the processes of its sessions at once", async () => {
+  const repository = newRepository()
+  const result = await withServer((client) =>
+    Effect.gen(function* () {
+      const serverId = yield* serverOf(client, repository)
+      const { events } = yield* listen(client, serverId)
+      const { pid } = yield* pidOf(client, serverId, events)
+      yield* client["project.close"]({ path: repository })
+      const event = yield* until(
+        Effect.sync(() => exited(events)),
+        (found) => found !== undefined,
+      )
+      yield* until(
+        Effect.sync(() => alive(pid)),
+        (running) => !running,
+      )
+      return event
+    }),
+  )
+
+  expect(result).toEqual({ _tag: "exited", reason: "idle" })
+})
+
 test("after 3 exits in 5 minutes it gives up until resolve clears the count", async () => {
   const repository = newRepository()
   const result = await withServer((client) =>

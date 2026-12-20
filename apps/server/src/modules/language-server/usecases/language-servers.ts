@@ -183,7 +183,8 @@ export const layerLanguageServers = Layer.effect(LanguageServers)(
       const memory = yield* launcher.memory(running.map(({ run }) => run.process.pid))
       const measured = running.flatMap(({ entry, run }) => {
         const kilobytes = memory.get(run.process.pid)
-        return kilobytes === undefined
+        // One that stopped while `ps` ran no longer counts toward the budget.
+        return kilobytes === undefined || entry.run !== run
           ? []
           : [
               {
@@ -412,6 +413,7 @@ export const layerLanguageServers = Layer.effect(LanguageServers)(
             if (entry.views.size === 0) yield* scheduleIdle(entry)
           }
         }),
+      // Uninterruptible: a forgotten entry's process is stopped by nothing else.
       release: (sessionIds) =>
         Effect.gen(function* () {
           const forgotten = yield* startLock.withPermits(1)(
@@ -429,7 +431,7 @@ export const layerLanguageServers = Layer.effect(LanguageServers)(
             concurrency: "unbounded",
             discard: true,
           })
-        }),
+        }).pipe(Effect.uninterruptible),
     }
   }),
 )

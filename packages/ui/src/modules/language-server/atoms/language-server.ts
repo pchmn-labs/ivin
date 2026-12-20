@@ -147,6 +147,7 @@ export const showLanguageServerView = (
       registry.get(shown).filter((id) => id !== viewId),
     )
     registry.set(reportShownAtom, { serverId, viewId, shown: false })
+    dropIfUnused(registry, serverId)
   }
 }
 

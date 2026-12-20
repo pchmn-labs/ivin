@@ -161,3 +161,20 @@ test("a server the process no longer knows ends the connection as not found", as
     expect(registry.get(connectionOf("s1"))).toEqual({ kind: "ended", reason: "not-found" }),
   )
 })
+
+test("a server that gave up while on screen drops its state when its last view hides", async () => {
+  const hide = showLanguageServerView(registry, "s1", "view-a")
+  await vi.waitFor(() => expect(relayOf("s1")).not.toBeNull())
+  await vi.waitFor(
+    () => {
+      fake.emit({ _tag: "gave-up" })
+      expect(registry.get(connectionOf("s1")).kind).toBe("gave-up")
+    },
+    { timeout: 900 },
+  )
+  const connection = connectionOf("s1")
+
+  hide()
+
+  await vi.waitFor(() => expect(registry.getNodes().has(connection)).toBe(false))
+})

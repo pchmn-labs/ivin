@@ -84,15 +84,18 @@ const outputOf = (body: string) =>
 test("tsgo starts with a Go memory limit and at most 4 threads, unless the user set their own", async () => {
   const print =
     "process.stdout.write(JSON.stringify([process.env.GOMEMLIMIT, process.env.GOMAXPROCS]))"
+  vi.stubEnv("GOMEMLIMIT", undefined)
+  vi.stubEnv("GOMAXPROCS", undefined)
   const [limit, procs] = JSON.parse(await outputOf(print))
   vi.stubEnv("GOMEMLIMIT", "2GiB")
-  const [ownLimit] = JSON.parse(await outputOf(print))
+  vi.stubEnv("GOMAXPROCS", "8")
+  const own = JSON.parse(await outputOf(print))
   vi.unstubAllEnvs()
 
   expect(limit).toBe("768MiB")
   expect(Number(procs)).toBeGreaterThanOrEqual(1)
   expect(Number(procs)).toBeLessThanOrEqual(4)
-  expect(ownLimit).toBe("2GiB")
+  expect(own).toEqual(["2GiB", "8"])
 })
 
 test("memory reads the resident size of each running process in one call, and skips those gone", async () => {
