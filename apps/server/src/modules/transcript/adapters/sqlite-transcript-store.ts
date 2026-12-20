@@ -375,6 +375,21 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
           }
           const lastContext = latest("context")
           if (!usageRow && !lastContext) return null
+          const pricedContexts = db
+            .prepare(
+              `SELECT payload ->> '$.costUsd' AS costUsd,
+                      payload ->> '$.costSessionId' AS costSessionId
+               FROM transcript_events
+               WHERE session_id = ? AND type = 'context' AND payload ->> '$.costUsd' IS NOT NULL
+               ORDER BY sequence ASC`,
+            )
+            .all(sessionId) as Array<{ costUsd: number; costSessionId: string | null }>
+          const contextCostBySession = new Map<string, number>()
+          for (const row of pricedContexts) {
+            contextCostBySession.set(row.costSessionId ?? "", row.costUsd)
+          }
+          let contextCostUsd = 0
+          for (const cost of contextCostBySession.values()) contextCostUsd += cost
           const lastUsage = (usageRow ? JSON.parse(usageRow.payload) : {}) as {
             inputTokens?: number
             cacheReadTokens?: number
@@ -393,7 +408,7 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
             outputTokens: sums.outputTokens,
             cacheReadTokens: sums.cacheReadTokens,
             cacheWriteTokens: sums.cacheWriteTokens,
-            costUsd: sums.costUsd,
+            costUsd: sums.costUsd + contextCostUsd,
           }
         }),
       itemState: (sessionId) =>

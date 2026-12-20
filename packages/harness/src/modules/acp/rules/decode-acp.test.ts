@@ -72,3 +72,35 @@ test("an ended call's input and output are dropped, and a late update for it add
   expect(late).toEqual([])
   expect(decoder.heldCalls()).toBe(0)
 })
+
+test("usage_update carries cumulative USD cost on context and ignores other currencies or absent cost", () => {
+  const outputs = decodeAcpLines(
+    [
+      update({
+        sessionUpdate: "usage_update",
+        used: 1200,
+        size: 200_000,
+        cost: { amount: 0.0125, currency: "USD" },
+      }),
+      update({
+        sessionUpdate: "usage_update",
+        used: 2400,
+        size: 200_000,
+        cost: { amount: 0.05, currency: "EUR" },
+      }),
+      update({
+        sessionUpdate: "usage_update",
+        used: 3600,
+        size: 200_000,
+      }),
+    ].join("\n"),
+  )
+
+  expect(outputs).toMatchObject([
+    { type: "context", tokens: 1200, costUsd: 0.0125, costSessionId: "s" },
+    { type: "context", tokens: 2400 },
+    { type: "context", tokens: 3600 },
+  ])
+  expect("costUsd" in outputs[1]!).toBe(false)
+  expect("costUsd" in outputs[2]!).toBe(false)
+})

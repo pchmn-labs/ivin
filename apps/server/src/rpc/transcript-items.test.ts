@@ -361,7 +361,13 @@ const usage = (
   raw: null,
 })
 
-const context = (tokens: number): HarnessOutput => ({ type: "context", tokens, raw: null })
+const context = (tokens: number, costUsd?: number, costSessionId?: string): HarnessOutput => ({
+  type: "context",
+  tokens,
+  ...(costUsd === undefined ? {} : { costUsd }),
+  ...(costSessionId === undefined ? {} : { costSessionId }),
+  raw: null,
+})
 
 test("a session's usage sums its turns, keeps the latest context and grows with each model request", async () => {
   const db = newDatabase()
@@ -428,4 +434,49 @@ test("a session's usage sums its turns, keeps the latest context and grows with 
     cacheWriteTokens: 9,
     costUsd: 0.75,
   })
+})
+
+test("a session's usage takes the latest cumulative cost per provider session and sums across new conversations", async () => {
+  const db = newDatabase()
+  const totals = await withServer(
+    db,
+    [
+      [running, context(40, 0.12, "ses_1"), usage(100, 20, null, { contextSize: 200_000 }), idle],
+      [
+        running,
+        context(90, 0.35, "ses_1"),
+        context(95),
+        usage(50, 10, null, { contextSize: 200_000 }),
+        idle,
+      ],
+      [running, context(30, 0.15, "ses_2"), usage(25, 5, null, { contextSize: 200_000 }), idle],
+    ],
+    (client) =>
+      Effect.gen(function* () {
+        const { id } = yield* client["session.create"]({ projectPath: "/p" })
+        yield* client["session.sendMessage"]({ sessionId: id, messageId: "m1", text: "first" })
+        yield* untilStatus(client, id, "idle")
+        const first = yield* client["transcript.watchUsage"]({ sessionId: id }).pipe(
+          Stream.take(1),
+          Stream.runCollect,
+        )
+        yield* client["session.sendMessage"]({ sessionId: id, messageId: "m2", text: "second" })
+        yield* untilStatus(client, id, "idle")
+        const second = yield* client["transcript.watchUsage"]({ sessionId: id }).pipe(
+          Stream.take(1),
+          Stream.runCollect,
+        )
+        yield* client["session.sendMessage"]({ sessionId: id, messageId: "m3", text: "third" })
+        yield* untilStatus(client, id, "idle")
+        const third = yield* client["transcript.watchUsage"]({ sessionId: id }).pipe(
+          Stream.take(1),
+          Stream.runCollect,
+        )
+        return { first, second, third }
+      }),
+  )
+
+  expect(totals.first).toEqual([expect.objectContaining({ contextTokens: 40, costUsd: 0.12 })])
+  expect(totals.second).toEqual([expect.objectContaining({ contextTokens: 95, costUsd: 0.35 })])
+  expect(totals.third).toEqual([expect.objectContaining({ contextTokens: 30, costUsd: 0.5 })])
 })
