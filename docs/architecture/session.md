@@ -21,6 +21,7 @@ What the design adds to the [glossary](../../GLOSSARY.md)'s terms in the `sessio
 - An agent that resumes a conversation only in the folder it started in (OpenCode) starts a new one in the new folder, sent the old conversation's messages before the next one, and the transcript shows a folder line for it. A conversation is never replaced silently, except when ivin crashes during the hand-over.
 - A session whose worktree git no longer lists keeps its transcript and refuses messages until the user picks another folder.
 - **Following the agent's folder.** The server knows no tool names: the harness tells it what each tool call did. The session follows a worktree the agent created, moved or entered; creating or listing alone moves nothing. When a worktree the session adopted disappears, it goes back to where it was.
+- After a shell command, every session in the agent's folder takes the branch git has checked out there, so a `git checkout -b` in place changes the session's branch without moving it.
 - Switching to the default branch or fast-forwarding before the first message never merges or rebases, and neither runs while another session's agent works in the checkout.
 
 ## Title and run options

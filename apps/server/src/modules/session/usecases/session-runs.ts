@@ -1,3 +1,5 @@
+import type { AnnotationFeed } from "../../annotation/usecases/annotation-feed.ts"
+import type { AnnotationStore } from "../../annotation/usecases/annotation-store.ts"
 import type { PluginBridge } from "../../plugin/usecases/plugin-bridge.ts"
 import { ProjectNotTrusted } from "@ivin/contracts/project"
 import {
@@ -26,6 +28,7 @@ import { TranscriptStore } from "../../transcript/usecases/transcript-store.ts"
 import type { Git } from "../../worktree/usecases/git.ts"
 import { runOptionsOf, sameRunOptions } from "../rules/run-options.ts"
 import { type UserMessage, unsent } from "../rules/user-message.ts"
+import { linkCreatedPullRequest } from "./link-created-pull-request.ts"
 import { type AgentRun, recordFailedStart, runFailed, startAgentRun } from "./agent-run.ts"
 import { makeIdleStop } from "./idle-stop.ts"
 import { SessionFeed } from "./session-feed.ts"
@@ -155,6 +158,8 @@ export const layerSessionRunsWith = (
         | ProjectStore
         | ProjectTrust
         | SessionTerminals
+        | AnnotationStore
+        | AnnotationFeed
       >()
       const sessions = yield* SessionStore
       const sessionFeed = yield* SessionFeed
@@ -211,6 +216,8 @@ export const layerSessionRunsWith = (
           promptSuggestions,
           thinkingText,
           turnEnded: (run) => idleStop.start(session.id, run, writer),
+          pullRequestCreated: (url) =>
+            linkCreatedPullRequest(session.id, url).pipe(Effect.provideContext(context)),
           ended: (run) =>
             Effect.suspend(() => {
               if (runs.get(session.id) === run) runs.delete(session.id)

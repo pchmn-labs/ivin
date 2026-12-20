@@ -762,6 +762,27 @@ test("a session follows its worktree when the agent moves it with paths relative
   })
 })
 
+test("a session takes the branch its agent checks out in its worktree, without moving", async () => {
+  const path = addWorktree("first")
+  const session = await withServer(
+    [],
+    (client) =>
+      Effect.gen(function* () {
+        const sessionId = yield* startInWorktree(client, path)
+        yield* untilStatus(client, sessionId, "idle")
+        yield* client["session.sendMessage"]({ sessionId, messageId: "m2", text: "branch" })
+        yield* untilStatus(client, sessionId, "waiting")
+        git(path, "checkout", "--quiet", "-b", "fix/second")
+        yield* client["session.answerApproval"]({ sessionId, requestId: "r1", allow: true })
+        yield* untilStatus(client, sessionId, "idle")
+        return yield* sessionOf(client, sessionId)
+      }),
+    [turn, approvalTurn("git checkout -b fix/second")],
+  )
+
+  expect(session).toMatchObject({ workingFolder: path, inWorktree: true, branch: "fix/second" })
+})
+
 const removeDuringRun = (
   start: (client: Client) => Effect.Effect<string, unknown>,
   path: string,

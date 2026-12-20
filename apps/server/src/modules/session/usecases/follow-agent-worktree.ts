@@ -13,6 +13,7 @@ import {
   folderMovedTo,
   needsWorktreeList,
 } from "../rules/agent-worktree.ts"
+import { SessionFeed } from "./session-feed.ts"
 import { SessionStore } from "./session-store.ts"
 import { SessionMiniApps } from "./session-mini-apps.ts"
 import { SessionTerminals } from "./session-terminals.ts"
@@ -29,6 +30,7 @@ export const followAgentWorktree = (
     }
     const git = yield* Git
     const store = yield* SessionStore
+    const feed = yield* SessionFeed
     const terminals = yield* SessionTerminals
     const known = new Set<string>()
     const created = new Set<string>()
@@ -81,17 +83,21 @@ export const followAgentWorktree = (
         ...(workingFolder === session.projectPath && activity.type === "shell" ? listed : created),
       ].filter((path) => path !== session.projectPath && listed.has(path) && !taken.has(path))
 
-    const observe = (output: HarnessOutput) =>
+    // A checkout in place changes the branch of every session working in that folder.
+    const followBranch = Effect.gen(function* () {
+      const current = yield* store.findById(session.id)
+      if (!current) return
+      const branch = yield* git.currentBranch(current.workingFolder)
+      if (branch === null || branch === current.branch) return
+      for (const other of yield* store.listByProject(session.projectPath)) {
+        if (other.workingFolder !== current.workingFolder) continue
+        yield* store.setWorkingFolder(other.id, other.workingFolder, branch, other.inWorktree)
+        yield* feed.publish(other.id)
+      }
+    })
+
+    const followFolder = (activity: ToolActivity) =>
       Effect.gen(function* () {
-        if (output.type === "tool_call") {
-          calls.set(output.toolCallId, { name: output.name, input: output.input })
-          return
-        }
-        if (output.type !== "tool_result") return
-        const call = calls.get(output.toolCallId)
-        calls.delete(output.toolCallId)
-        if (!call || output.isError) return
-        const activity = toolActivity(call, output)
         if (!canMoveFolder(activity, { created: created.size, adopted: returnTo.size })) return
         const appeared: string[] = []
         if (needsWorktreeList(activity)) {
@@ -144,6 +150,21 @@ export const followAgentWorktree = (
         // `session` is the run's start: its folder stays marked as deleted when removed.
         if (target !== session.workingFolder && !returnTo.has(target)) returnTo.set(target, from)
         yield* moveTo(target)
+      })
+
+    const observe = (output: HarnessOutput) =>
+      Effect.gen(function* () {
+        if (output.type === "tool_call") {
+          calls.set(output.toolCallId, { name: output.name, input: output.input })
+          return
+        }
+        if (output.type !== "tool_result") return
+        const call = calls.get(output.toolCallId)
+        calls.delete(output.toolCallId)
+        if (!call || output.isError) return
+        const activity = toolActivity(call, output)
+        yield* followFolder(activity)
+        if (activity.type === "shell") yield* followBranch
       })
 
     return { turnStarted, observe }

@@ -53,6 +53,7 @@ export interface AgentRunHooks {
   readonly promptSuggestions: Effect.Effect<boolean>
   readonly thinkingText: Effect.Effect<boolean>
   readonly turnEnded: (run: AgentRun) => Effect.Effect<void>
+  readonly pullRequestCreated: (url: string) => Effect.Effect<void>
   // Runs first when the run ends, whatever ends it.
   readonly ended: (run: AgentRun) => Effect.Effect<void>
 }
@@ -315,6 +316,7 @@ const buildRun = (
         return writer.record(output).pipe(Effect.andThen(writer.afterTaskStarted(busy)))
       }
       if (output.type === "prompt_suggestion") return suggest(output.text)
+      if (output.type === "pull_request_created") return hooks.pullRequestCreated(output.url)
       if (output.type === "conversation_restarted")
         return writer.record({
           type: "working_folder",
