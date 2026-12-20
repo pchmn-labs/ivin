@@ -67,7 +67,7 @@
   margin-left: auto;
 }
 
-.iv-transcript__item[data-type="working_folder"] > .iv-stack {
+.iv-transcript__item[data-type="working_folder"] > iv-plugin > .iv-stack {
   align-items: safe flex-end;
   text-align: end;
 
