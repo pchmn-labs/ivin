@@ -104,3 +104,58 @@ Current week (all models): 42% used · day 3 of 7 · resets Dec 20 at 10pm (Euro
     },
   ])
 })
+
+const AGY_REPORT = `### Session
+- Context: 52000 / 1048576 tokens (5%)
+- Total tokens: 81234
+
+### Quota
+- **Gemini Models**
+  - Weekly Limit Remaining: 82% (resets 2026-12-27 20:35 CET)
+  - Five Hour Limit Remaining: 29% (resets 2026-12-21 01:35 CET)
+- **Claude and GPT models**
+  - Weekly Limit Remaining: 100%
+  - Five Hour Limit Remaining: 100%`
+
+test("Antigravity's usage gives the context, then each limit's used share under its model group", () => {
+  expect(parseUsageReport(AGY_REPORT)).toEqual({
+    meters: [
+      {
+        label: "Context",
+        percent: 5,
+        reset: undefined,
+        timeZone: undefined,
+        detail: "52,000 of 1,048,576 tokens · 81,234 in the session",
+      },
+      {
+        label: "Weekly limit · Gemini Models",
+        percent: 18,
+        reset: "resets 2026-12-27 20:35 CET",
+        timeZone: undefined,
+      },
+      {
+        label: "Five hour limit · Gemini Models",
+        percent: 71,
+        reset: "resets 2026-12-21 01:35 CET",
+        timeZone: undefined,
+      },
+      {
+        label: "Weekly limit · Claude and GPT models",
+        percent: 0,
+        reset: undefined,
+        timeZone: undefined,
+      },
+      {
+        label: "Five hour limit · Claude and GPT models",
+        percent: 0,
+        reset: undefined,
+        timeZone: undefined,
+      },
+    ],
+    groups: [],
+  })
+})
+
+test("one Antigravity limit alone is not a usage report", () => {
+  expect(parseUsageReport("- Weekly Limit Remaining: 82%")).toBeNull()
+})

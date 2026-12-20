@@ -3,6 +3,7 @@ export interface UsageMeter {
   readonly percent: number
   readonly reset: string | undefined
   readonly timeZone: string | undefined
+  readonly detail?: string
 }
 
 export interface UsageTip {
@@ -50,8 +51,7 @@ const tableOf = (title: string, list: string): UsageTable | null => {
 // "Current week (all models)" reads "Current week · all models".
 const labelOf = (name: string) => `Current ${name.replace(/ \((.+)\)$/, " · $1")}`
 
-// The text Claude Code answers `/usage` with; null for any other text, so it shows as a message.
-export const parseUsageReport = (text: string): UsageReport | null => {
+const parseClaudeUsage = (text: string): UsageReport | null => {
   const meters: UsageMeter[] = []
   const groups: { title: string; tips: UsageTip[]; tables: UsageTable[]; other: string[] }[] = []
   for (const raw of text.split("\n")) {
@@ -80,3 +80,52 @@ export const parseUsageReport = (text: string): UsageReport | null => {
   // One quoted line in an ordinary answer is not a report: Claude's has a session and a week.
   return meters.length < 2 ? null : { meters, groups }
 }
+
+const AGY_GROUP = /^- \*\*(.+)\*\*$/
+// agy gives what is left: "Weekly Limit Remaining: 82% (resets 2026-12-27 20:35 CET)".
+const AGY_LIMIT = /^- (.+?) Limit Remaining: (\d+)%(?: \((resets .+)\))?$/
+const AGY_CONTEXT = /^- Context: (\d+) \/ (\d+) tokens \((\d+)%\)$/
+const AGY_TOTAL = /^- Total tokens: (\d+)$/
+
+const count = (digits: string) => Number(digits).toLocaleString("en-US")
+
+const parseAntigravityUsage = (text: string): UsageReport | null => {
+  const limits: UsageMeter[] = []
+  let context: UsageMeter | undefined
+  let total: string | undefined
+  let group: string | undefined
+  for (const raw of text.split("\n")) {
+    const line = raw.trim()
+    const title = AGY_GROUP.exec(line)
+    const limit = AGY_LIMIT.exec(line)
+    const tokens = AGY_CONTEXT.exec(line)
+    if (title) group = title[1]
+    else if (limit) {
+      const name = `${capitalize(limit[1]!.toLowerCase())} limit`
+      limits.push({
+        label: group === undefined ? name : `${name} · ${group}`,
+        percent: 100 - Number(limit[2]),
+        reset: limit[3],
+        timeZone: undefined,
+      })
+    } else if (tokens) {
+      context = {
+        label: "Context",
+        percent: Number(tokens[3]),
+        reset: undefined,
+        timeZone: undefined,
+        detail: `${count(tokens[1]!)} of ${count(tokens[2]!)} tokens`,
+      }
+    } else total = AGY_TOTAL.exec(line)?.[1] ?? total
+  }
+  if (limits.length < 2) return null
+  const session =
+    context && total !== undefined
+      ? { ...context, detail: `${context.detail} · ${count(total)} in the session` }
+      : context
+  return { meters: session ? [session, ...limits] : limits, groups: [] }
+}
+
+// The text Claude Code or Antigravity answers `/usage` with; null for any other text, so it shows as a message.
+export const parseUsageReport = (text: string): UsageReport | null =>
+  parseClaudeUsage(text) ?? parseAntigravityUsage(text)
