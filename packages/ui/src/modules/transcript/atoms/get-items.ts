@@ -3,6 +3,7 @@ import { Atom, AsyncResult, AtomRegistry } from "effect/reactivity"
 import type { TranscriptDelta, TranscriptItem } from "@ivin/contracts/transcript"
 import { makeFrameBatch } from "@ivin/state/frame-batch"
 import { makeEntityList, type EntityList, type EntityWriter } from "@ivin/state/entity-list"
+import { makeKeyedValues } from "@ivin/state/keyed-values"
 import { strongFamily } from "@ivin/state/strong-family"
 import { foldDeltas } from "../rules/fold-deltas.ts"
 import { stableRows } from "../rules/stable-rows.ts"
@@ -45,11 +46,16 @@ const applyDeltas = (writer: EntityWriter<TranscriptItem>, batch: ReadonlyArray<
     yield* writer.upsert(foldDeltas((id) => held.get(id), batch, Date.now()))
   })
 
+// Kept alive outside the family: the feed writes them before anything reads them, and an unread
+// node is dropped; one map each, so dropping a session's transcript leaves no node behind.
+export const pagings = makeKeyedValues<Paging>(unloaded)
+export const places = makeKeyedValues<TranscriptPlace | null>(null)
+export const leftAts = makeKeyedValues<number | null>(null)
+
 export const transcriptOf = strongFamily((sessionId: string) => {
-  // Kept alive: the feed writes it before anything reads it, and an unread node is dropped.
-  const paging = Atom.keepAlive(Atom.make<Paging>(unloaded))
-  const place = Atom.keepAlive(Atom.make<TranscriptPlace | null>(null))
-  const leftAt = Atom.keepAlive(Atom.make<number | null>(null))
+  const paging = pagings.of(sessionId)
+  const place = places.of(sessionId)
+  const leftAt = leftAts.of(sessionId)
   const trim = Effect.gen(function* () {
     const registry = yield* AtomRegistry.AtomRegistry
     // A jump has loaded the pages up to its target, which the view has yet to scroll to.

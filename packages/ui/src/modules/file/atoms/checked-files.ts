@@ -30,8 +30,7 @@ const family = Atom.family((key: string) => {
         const client = yield* ServerClient
         // New paths ask again on the open watch; answers from the same render pass go out as one request.
         const batches = yield* folderWatch(get, sessionId, folder)
-        return Stream.merge(get.stream(asked), batches).pipe(
-          Stream.debounce("100 millis"),
+        return Stream.merge(get.stream(asked).pipe(Stream.debounce("100 millis")), batches).pipe(
           Stream.map(() => get.once(asked)),
           Stream.filter((paths) => paths.length > 0),
           Stream.buffer({ capacity: 1, strategy: "sliding" }),

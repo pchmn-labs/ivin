@@ -17,12 +17,12 @@ import {
   taskStepsOf,
 } from "../../transcript/atoms/background-tasks.ts"
 import { folds } from "../../transcript/atoms/folds.ts"
-import { transcriptOf } from "../../transcript/atoms/get-items.ts"
+import { leftAts, pagings, places, transcriptOf } from "../../transcript/atoms/get-items.ts"
 import { pendingApprovalOf, pendingQuestionOf } from "../../transcript/atoms/get-pending-items.ts"
 import { jumpToItemOf } from "../../transcript/atoms/jump-to-item.ts"
 import { jumpTargets, lights } from "../../transcript/atoms/jump-target.ts"
 import { drafts } from "./draft.ts"
-import { recallFailures, recallMessageOf, recalls } from "./recall-message.ts"
+import { recallFailures, recalls } from "./recall-message.ts"
 import { renameFailures } from "./rename-session.ts"
 import { sendFailures } from "./send-failure.ts"
 import { sendNowFailures } from "./send-now.ts"
@@ -66,6 +66,9 @@ export const forgetSessionAtom = Atom.fnSync(
       jumpTargets,
       lights,
       committedBases,
+      pagings,
+      places,
+      leftAts,
     ])
       get.set(values.drop, ofSession)
     for (const values of [fileScrolls, shownLines, sheetViews, dialogViews])
@@ -85,7 +88,6 @@ export const forgetSessionAtom = Atom.fnSync(
       pendingApprovalOf,
       pendingQuestionOf,
       jumpToItemOf,
-      recallMessageOf,
     ])
       family.drop(ofSession)
     dropBaseBranchesOf(sessionId)

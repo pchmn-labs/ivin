@@ -13,7 +13,6 @@ import { tasksOf } from "../../transcript/atoms/background-tasks.ts"
 import { transcriptOf } from "../../transcript/atoms/get-items.ts"
 import { pendingApprovalOf } from "../../transcript/atoms/get-pending-items.ts"
 import { jumpToItemOf } from "../../transcript/atoms/jump-to-item.ts"
-import { recallMessageOf } from "./recall-message.ts"
 import { foldsOf } from "../../transcript/atoms/folds.ts"
 import { jumpTargetOf } from "../../transcript/atoms/jump-target.ts"
 import { emptyDraft } from "../rules/draft.ts"
@@ -48,12 +47,17 @@ const setup = async () => {
   const base = { text: "a", version: "1" }
   registry.set(fileEditOf(sessionId, files, "clean.ts"), { ...noEdit, base })
   registry.set(fileEditOf(sessionId, files, "edited.ts"), { ...noEdit, base, draft: "b" })
+  registry.set(transcriptOf(sessionId).place, {
+    firstIndex: 3,
+    atEnd: false,
+    rowId: "m1",
+    offset: 0,
+  })
   const caches = {
     transcript: transcriptOf(sessionId),
     tasks: tasksOf(sessionId),
     approval: pendingApprovalOf(sessionId),
     jump: jumpToItemOf(sessionId),
-    recall: recallMessageOf(sessionId),
     baseBranches: baseBranchesOf(sessionId, "repo"),
   }
   const forgotten = () => {
@@ -61,7 +65,7 @@ const setup = async () => {
     expect(tasksOf(sessionId)).not.toBe(caches.tasks)
     expect(pendingApprovalOf(sessionId)).not.toBe(caches.approval)
     expect(jumpToItemOf(sessionId)).not.toBe(caches.jump)
-    expect(recallMessageOf(sessionId)).not.toBe(caches.recall)
+    expect(registry.get(transcriptOf(sessionId).place)).toBeNull()
     expect(baseBranchesOf(sessionId, "repo")).not.toBe(caches.baseBranches)
     expect(registry.get(fileEditOf(sessionId, files, "clean.ts"))).toBe(noEdit)
     expect(registry.get(sendFailureOf(sessionId))).toBeNull()

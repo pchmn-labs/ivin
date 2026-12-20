@@ -13,7 +13,7 @@ const sharedFamily = Atom.family((key: string) => {
         Stream.onStart(Deferred.succeed(opened, undefined)),
       )
       const shared = yield* Stream.share(watch, { capacity: 64 })
-      // A reader's first read waits for the watch, or a change made in between would be missed.
+      // Resolves once the watch is asked for, so a reader's first read does not go out before it.
       yield* Effect.forkScoped(Stream.runDrain(shared))
       yield* Deferred.await(opened)
       return shared
@@ -21,8 +21,8 @@ const sharedFamily = Atom.family((key: string) => {
   )
 })
 
-// Each batch of paths changed on disk in `folder`, none missed, while the reading atom is mounted.
-// A first read goes out once this resolves, or a change made before the watch opens is missed.
+// Each batch of paths changed on disk in `folder` while the reading atom is mounted; read
+// the folder once this resolves.
 export const folderWatch = (get: Atom.AtomContext, sessionId: string, workingFolder: string) =>
   get.result(sharedFamily(`${sessionId}\n${workingFolder}`))
 

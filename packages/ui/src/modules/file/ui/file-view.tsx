@@ -15,7 +15,7 @@ import { editorExtensionsAtom } from "../../plugin/atoms/contributions.ts"
 import { useLanguageServer } from "../../language-server/hooks/use-language-server.ts"
 import { LanguageNoticeBar } from "../../language-server/ui/language-notice.tsx"
 import { fileContentOf } from "../atoms/read-file.ts"
-import { fileEditOf, forgetCleanEdit } from "../atoms/file-edit.ts"
+import { fileEditOf, showFileText } from "../atoms/file-edit.ts"
 import { fileScrollOf } from "../atoms/file-scroll.ts"
 import { shownLinesOf } from "../atoms/shown-lines.ts"
 import { writeFileAtom } from "../atoms/write-file.ts"
@@ -59,7 +59,7 @@ export function FileView({
   const editAtom = fileEditOf(sessionId, workingFolder, path)
   const edit = useAtomValue(editAtom)
   useEffect(
-    () => () => forgetCleanEdit(registry, sessionId, workingFolder, path),
+    () => showFileText(registry, sessionId, workingFolder, path),
     [registry, sessionId, workingFolder, path],
   )
   const pluginExtensions = useAtomValue(editorExtensionsAtom)

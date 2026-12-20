@@ -22,18 +22,20 @@ export const closeProjectAtom = serverRuntime.fn<string>()(
       selectedSessionId: null,
       selectedPage: null,
     })
+    // Lets React unmount the project's views first: their cleanup would make what is dropped again.
+    yield* Effect.sleep(0)
     for (const sessionId of sessionIds)
       yield* Atom.set(forgetSessionAtom, { sessionId, keepDraft: true, keepUnsaved: false })
+    const isProject = (key: string) => key === path
     for (const family of [
       sessionsOf,
-      tabsOf,
       checkoutStatusOf,
       worktreesOf,
       newWorktreeBaseOf,
       branchesOf,
       approvalWaitsOf,
     ])
-      family.drop((key) => key === path)
+      family.drop(isProject)
     return open
   }),
 )
