@@ -30,6 +30,13 @@ import { acpDecoder } from "../rules/decode-acp.ts"
 import { asksForServerTool } from "../rules/trusted-tool.ts"
 import { describeExit } from "../rules/describe-exit.ts"
 import { CANCELLED_OUTCOME, permissionOutcome } from "../rules/permission-answer.ts"
+import {
+  CANCELLED_ELICITATION,
+  DECLINED_ELICITATION,
+  type ElicitationForm,
+  elicitationAnswer,
+  elicitationForm,
+} from "../rules/elicitation.ts"
 import { promptBlocks } from "../rules/prompt-blocks.ts"
 import { replayLog } from "../rules/replay-log.ts"
 import type { AcpTaskExtension } from "../rules/task-extension.ts"
@@ -290,6 +297,7 @@ export const layerAcp = (
               }),
             )
             const permissions = new Map<string, { id: number | string; params: unknown }>()
+            const questions = new Map<string, { id: number | string; form: ElicitationForm }>()
             // session/load replays the conversation as updates, which the transcript already holds.
             let replaying = false
             const replayed = replayLog()
@@ -358,7 +366,11 @@ export const layerAcp = (
                   rpc.respond(id, permissionOutcome(params, true))
                 else if (method === "session/request_permission")
                   permissions.set(`${requestPrefix}${id}`, { id, params })
-                else rpc.respondError(id, METHOD_NOT_FOUND, `ivin does not answer ${method}`)
+                else if (method === "elicitation/create") {
+                  const form = elicitationForm(params)
+                  if (form === null) rpc.respond(id, DECLINED_ELICITATION)
+                  else questions.set(`${requestPrefix}${id}`, { id, form })
+                } else rpc.respondError(id, METHOD_NOT_FOUND, `ivin does not answer ${method}`)
               },
             })
             const call = (method: string, params: unknown) =>
@@ -528,21 +540,23 @@ export const layerAcp = (
                 }),
               respond: (answer) =>
                 Effect.suspend(() => {
-                  const open = permissions.get(answer.requestId)
-                  if (!open && cancelled.has(answer.requestId)) return Effect.void
-                  if (!open)
-                    return Effect.fail(
-                      new HarnessError({
-                        message: `No approval request is open for ${answer.requestId}`,
-                      }),
-                    )
-                  if (!("allow" in answer))
-                    return Effect.fail(
-                      new HarnessError({ message: `${agent.name} asks no questions` }),
-                    )
-                  permissions.delete(answer.requestId)
-                  rpc.respond(open.id, permissionOutcome(open.params, answer.allow))
-                  return Effect.void
+                  const { requestId } = answer
+                  const permission = permissions.get(requestId)
+                  const question = questions.get(requestId)
+                  if (permission && "allow" in answer) {
+                    permissions.delete(requestId)
+                    rpc.respond(permission.id, permissionOutcome(permission.params, answer.allow))
+                    return Effect.void
+                  }
+                  if (question && "answers" in answer) {
+                    questions.delete(requestId)
+                    rpc.respond(question.id, elicitationAnswer(question.form, answer.answers))
+                    return Effect.void
+                  }
+                  if (!permission && !question && cancelled.has(requestId)) return Effect.void
+                  return Effect.fail(
+                    new HarnessError({ message: `No request is open for ${requestId}` }),
+                  )
                 }),
               interrupt: Effect.sync(() => {
                 rpc.notify("session/cancel", { sessionId: session })
@@ -553,6 +567,12 @@ export const layerAcp = (
                   emit([{ type: "request_unanswered", requestId, raw: null }])
                 }
                 permissions.clear()
+                for (const [requestId, open] of questions) {
+                  rpc.respond(open.id, CANCELLED_ELICITATION)
+                  cancelled.add(requestId)
+                  emit([{ type: "request_unanswered", requestId, raw: null }])
+                }
+                questions.clear()
               }),
               stopTask: (taskId) =>
                 Effect.sync(() => {

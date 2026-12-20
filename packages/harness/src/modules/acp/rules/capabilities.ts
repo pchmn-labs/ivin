@@ -61,6 +61,7 @@ export const initializeParams = (meta: Readonly<Record<string, unknown>> = {}) =
   clientCapabilities: {
     fs: { readTextFile: false, writeTextFile: false },
     terminal: false,
+    elicitation: { form: {} },
     ...(Object.keys(meta).length > 0 ? { _meta: meta } : {}),
   },
 })

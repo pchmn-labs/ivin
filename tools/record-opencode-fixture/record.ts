@@ -22,7 +22,7 @@ import { permissionOutcome } from "../../packages/harness/src/modules/acp/rules/
 import { promptBlocks } from "../../packages/harness/src/modules/acp/rules/prompt-blocks.ts"
 import { openCodeTasks } from "../../packages/harness/src/modules/opencode/rules/background-tasks.ts"
 import { openCodePermissionModes } from "../../packages/harness/src/modules/opencode/rules/permission-modes.ts"
-import { type Recording, type Wait, redactMessage, updateKind } from "./recording.ts"
+import { type Recording, type Wait, redactMessage, updateKind, firstOptions } from "./recording.ts"
 
 export type Outcome = { ok: true; lines: number } | { ok: false; reason: string }
 
@@ -59,6 +59,7 @@ export const record = async (recording: Recording, fixturesDir: string): Promise
         }
     },
     onRequest: (id, method, params) => {
+      if (method === "elicitation/create") return rpc.respond(id, firstOptions(params))
       if (method !== "session/request_permission") return
       const tool = field(field(params, "toolCall"), "name")
       const allow = typeof tool === "string" && recording.allow.includes(tool)

@@ -4,6 +4,7 @@ import { ConfigOption, configOptionsOf, currentValue } from "./config-options.ts
 import type { AcpTaskExtension, StartedTask, TaskNotice } from "./task-extension.ts"
 import type { McpServer } from "../../../shared/harness-provider.ts"
 import { asksForServerTool } from "./trusted-tool.ts"
+import { elicitationForm } from "./elicitation.ts"
 
 // One JSON-RPC message, as either side wrote it.
 export interface AcpMessage {
@@ -427,6 +428,26 @@ export const acpDecoder = (
     ]
   }
 
+  const question = (message: AcpMessage, id: number | string): HarnessOutput[] => {
+    const form = elicitationForm(message.params)
+    if (form === null) return []
+    const call =
+      form.toolCallId === null || endedCalls.has(form.toolCallId)
+        ? undefined
+        : calls.get(form.toolCallId)
+    return [
+      ...flush(),
+      ...(call === undefined ? [] : start(call)),
+      {
+        type: "question_request",
+        requestId: `${requestPrefix}${keyOf(id)}`,
+        toolCallId: form.toolCallId,
+        questions: form.questions,
+        raw: message,
+      },
+    ]
+  }
+
   return {
     client: (message) => {
       if (message.method === "session/cancel" && prompts.size > 0) cancelSent = true
@@ -450,6 +471,8 @@ export const acpDecoder = (
       if (notice) return taskNotice(notice, message.params)
       if (message.method === "session/request_permission" && message.id != null)
         return permission(message, message.id)
+      if (message.method === "elicitation/create" && message.id != null)
+        return question(message, message.id)
       if (message.method !== undefined || message.id == null) return []
       if (prompts.delete(keyOf(message.id))) return promptEnded(message)
       learnModel(configOptionsOf(message.result))

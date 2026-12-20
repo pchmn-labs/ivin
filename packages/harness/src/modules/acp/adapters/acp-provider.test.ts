@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import type { HarnessOutput } from "@ivin/contracts/transcript"
+import type { HarnessOutput, QuestionAnswer } from "@ivin/contracts/transcript"
 import { Effect, Stream } from "effect"
 import { expect, test } from "vitest"
 import {
@@ -13,6 +13,7 @@ import { agentModes, plainModelName } from "../rules/config-options.ts"
 import { type AcpAgent, layerAcp } from "./acp-provider.ts"
 
 // Answers by the prompt's text: "hello" replies, "refuse" fails the prompt, "wait" runs until cancelled, "ask" asks to run a command, "who" names the session.
+// "question" asks a form elicitation shaped as OpenCode's, then replies with the answer it got.
 // "background" leaves a short command running, "background long" a long one, and reports their end in a turn of its own.
 // Session "elsewhere-1" started in /tmp: it resumes nowhere else, and loads there with its history.
 // "elsewhere-2" is listed in /usr, where it fails to load; "elsewhere-3" is listed nowhere; "elsewhere-4" in a deleted folder.
@@ -78,6 +79,16 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
       return write({ id: 7, method: "session/request_permission", params: { sessionId: session, toolCall: { toolCallId: "t1" },
         options: [{ optionId: "yes", kind: "allow_once", name: "Allow" }, { optionId: "no", kind: "reject_once", name: "Reject" }] } })
     }
+    if (text === "question") {
+      running = id
+      return write({ id: 8, method: "elicitation/create", params: { sessionId: session, mode: "form", message: "Questions",
+        requestedSchema: { type: "object", required: [], properties: {
+          q0: { type: "string", title: "Colour", description: "Which colour?", oneOf: [{ const: "Red", title: "Red" }, { const: "Blue", title: "Blue" }] },
+          q0_custom: { type: "string", title: "Colour (other)", description: "Type your own answer" },
+          q1: { type: "array", title: "Fruits", description: "Which fruits?", items: { anyOf: [{ const: "Apple", title: "Apple" }, { const: "Pear", title: "Pear" }] } },
+          q1_custom: { type: "string", title: "Fruits (other)", description: "Add your own answer" },
+        } } } })
+    }
     if (text.startsWith("background")) {
       const child = spawn("sleep", [text === "background" ? "0.3" : "30"], { detached: true, stdio: "ignore" })
       update({ sessionUpdate: "tool_call", toolCallId: "t2", title: "sleep", kind: "execute", status: "pending", rawInput: { command: "sleep" } })
@@ -89,6 +100,10 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
     if (text === "who") say("session " + session + " model " + config.model + " effort " + config.effort + " mode " + config.mode + " env " + process.env.IVIN_SESSION_ID)
     else say("you said " + text)
     return end(id, "end_turn")
+  }
+  if (id === 8 && running !== null) {
+    say(JSON.stringify(message.result))
+    return end(running, "end_turn")
   }
   if (id === 7 && running !== null) {
     const allowed = message.result.outcome.optionId === "yes"
@@ -274,6 +289,61 @@ test("an approval answered allow lets the call run; one answered deny fails it",
     output: "declined",
     isError: true,
   })
+})
+
+test("a question the agent asks is shown as a Question, and its answer or decline goes back to the agent", async () => {
+  const answer = (answers: QuestionAnswer[] | null) =>
+    runTurns(
+      1,
+      (run) => run.send(message("question")),
+      (run, output) =>
+        output.type === "question_request"
+          ? run.respond({ requestId: output.requestId, answers })
+          : Effect.void,
+    )
+
+  const answered = await answer([
+    { question: "Which colour?", choices: ["a teal one"] },
+    { question: "Which fruits?", choices: ["Apple", "Pear", "a fig"] },
+  ])
+  expect(answered.find((o) => o.type === "question_request")).toMatchObject({
+    requestId: expect.stringMatching(/:8$/),
+    toolCallId: null,
+    questions: [
+      {
+        question: "Which colour?",
+        header: "Colour",
+        options: [{ label: "Red" }, { label: "Blue" }],
+        multiSelect: false,
+      },
+      { question: "Which fruits?", header: "Fruits", multiSelect: true },
+    ],
+  })
+  expect(texts(answered).map((text) => JSON.parse(text))).toEqual([
+    {
+      action: "accept",
+      content: { q0_custom: "a teal one", q1: ["Apple", "Pear"], q1_custom: "a fig" },
+    },
+  ])
+  expect(texts(await answer(null)).map((text) => JSON.parse(text))).toEqual([{ action: "decline" }])
+})
+
+test("an interrupt cancels an open question, and its late answer is ignored", async () => {
+  const outputs = await runTurns(
+    1,
+    (run) => run.send(message("question")),
+    (run, output) =>
+      output.type === "question_request"
+        ? run.interrupt.pipe(
+            Effect.andThen(run.respond({ requestId: output.requestId, answers: [] })),
+          )
+        : Effect.void,
+  )
+
+  expect(outputs.find((o) => o.type === "request_unanswered")).toMatchObject({
+    requestId: expect.stringMatching(/:8$/),
+  })
+  expect(outputs.at(-1)).toMatchObject({ type: "status", status: "idle" })
 })
 
 test("a message sent during a turn waits for its end, is read, then runs as the next turn", async () => {
