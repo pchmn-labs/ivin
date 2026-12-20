@@ -48,6 +48,7 @@ A test is written for a behaviour that can break without anyone seeing it soon. 
 
 - how the UI looks: a size, an alignment, a spacing, a colour, which icon or mark is drawn. The prototype and the app in use show it. A frame rate is the exception, in a `*.perf.test.tsx`.
 - copy, a label, an attribute, a class name or a constant: the test would repeat the code.
+- a trivial helper, a static lookup map or a presentational component with no interaction logic: a file in `rules/` or `packages/kit/` needs no test unless it holds logic that can break unseen.
 - what a library does on its own, such as Base UI's focus and Escape or CodeMirror's default keys.
 - a case a lower layer already tests. A rule's cases are tested in `rules/`; a layer above tests one of them, to prove it calls the rule.
 
