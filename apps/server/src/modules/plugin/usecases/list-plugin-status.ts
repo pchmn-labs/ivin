@@ -25,7 +25,7 @@ export const listPluginStatus = Effect.gen(function* () {
       statuses.push({ id, name: id, source, ui: "failed", server: "failed", ...where })
       continue
     }
-    const { id, name, ui, server } = reading.manifest
+    const { id, name, ui, server, permissions } = reading.manifest
     const group =
       server === null
         ? {}
@@ -33,7 +33,16 @@ export const listPluginStatus = Effect.gen(function* () {
             group: (yield* halves.isQuarantined(id)) ? quarantineGroup(id) : groupOfSource(source),
           }
     if (disabled.has(id)) {
-      statuses.push({ id, name, source, ui: "disabled", server: "disabled", ...group, ...where })
+      statuses.push({
+        id,
+        name,
+        source,
+        ui: "disabled",
+        server: "disabled",
+        ...group,
+        ...where,
+        permissions,
+      })
       continue
     }
     const uiState: PluginHalfState =
@@ -56,16 +65,25 @@ export const listPluginStatus = Effect.gen(function* () {
       server: serverState,
       ...group,
       ...where,
+      permissions,
     })
   }
   const listed = new Set(statuses.map(({ id }) => id))
   for (const builtin of (yield* BuiltinPlugins)?.plugins ?? []) {
     const reading = readManifest(builtin.manifest)
     if (reading.kind !== "valid" || listed.has(reading.manifest.id)) continue
-    const { id, name } = reading.manifest
+    const { id, name, permissions } = reading.manifest
     const group = builtin.server === null ? {} : { group: groupOfSource("builtin") }
     if (disabled.has(id)) {
-      statuses.push({ id, name, source: "builtin", ui: "disabled", server: "disabled", ...group })
+      statuses.push({
+        id,
+        name,
+        source: "builtin",
+        ui: "disabled",
+        server: "disabled",
+        ...group,
+        permissions,
+      })
       continue
     }
     const serverState: PluginHalfState =
@@ -79,6 +97,7 @@ export const listPluginStatus = Effect.gen(function* () {
       ui: builtin.ui === null ? "none" : "active",
       server: serverState,
       ...group,
+      permissions,
     })
   }
   for (const { refused } of yield* resolveProjectPlugins) {

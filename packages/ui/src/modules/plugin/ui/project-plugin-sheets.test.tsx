@@ -46,7 +46,7 @@ test("reviewing a changed plugin shows its diff, and trusting that version sends
 
   await page.getByRole("button", { name: "Review" }).click()
   await expect.element(page.getByText("+new line")).toBeVisible()
-  await expect.element(page.getByText("Runs gh")).toBeVisible()
+  await expect.element(page.getByText("gh", { exact: true })).toBeVisible()
   await page.getByRole("button", { name: "Trust this version" }).click()
 
   expect(server.pluginTrusts).toEqual([{ project: "/dev/shop", id: "pr-checks", hash: "abc" }])

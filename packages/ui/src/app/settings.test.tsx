@@ -689,6 +689,28 @@ test("Installed opens a user plugin's folder as a project and closes the setting
   await expect.element(page.getByTestId("project-name")).toHaveTextContent("release-notes")
 })
 
+test("Installed lists what a user plugin's manifest lets it do", async () => {
+  const server = await mountApp()
+  server.pluginStatuses.push({
+    id: "deployer",
+    name: "Deployer",
+    source: "user",
+    ui: "active",
+    server: "active",
+    group: "shared",
+    permissions: { harness: [], exec: ["*"], fetch: ["api.example.com"], sessions: ["send"] },
+  })
+  await openSection("installed", "Installed")
+
+  await page.getByRole("button", { name: "Deployer" }).click()
+  const permissions = page.getByRole("listitem").filter({ hasText: /^(exec|fetch|sessions)/ })
+  expect(permissions.elements().map((item) => item.textContent)).toEqual([
+    "exec*",
+    "fetchapi.example.com",
+    "sessionssend",
+  ])
+})
+
 test("Installed says so when no plugin is installed, and the sections show no failure mark", async () => {
   await mountApp()
   await openSection("installed", "Installed")
