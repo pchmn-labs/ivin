@@ -7,8 +7,8 @@ import type { AddressInfo } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { expect, test, vi } from "vitest"
-import { withPluginServer } from "./plugin-ctx-server.ts"
-import { packageJson, tempDir, writePlugin, type Client } from "./plugin-test-server.ts"
+import { type PluginCtxClient as Client, withPluginServer } from "./plugin-ctx-server.ts"
+import { packageJson, tempDir, writePlugin } from "./plugin-test-server.ts"
 import { forkWatch, until } from "./test-waits.ts"
 
 // Each test starts the plugin host and compiles with Rolldown.

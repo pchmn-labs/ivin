@@ -1,5 +1,9 @@
-import type { WorkingFolderChoice } from "@ivin/contracts/session"
-import type { HarnessOutput } from "@ivin/contracts/transcript"
+import { MiniAppRpcs } from "@ivin/contracts/mini-app"
+import { ProjectRpcs } from "@ivin/contracts/project"
+import { SessionRpcs, type WorkingFolderChoice } from "@ivin/contracts/session"
+import { TabRpcs } from "@ivin/contracts/tab"
+import { type HarnessOutput, TranscriptRpcs } from "@ivin/contracts/transcript"
+import { WorktreeRpcs } from "@ivin/contracts/worktree"
 import type { ScriptedElement, StartInput } from "@ivin/harness"
 import { Effect, Fiber, Layer, Stream } from "effect"
 import { execFileSync } from "node:child_process"
@@ -8,10 +12,36 @@ import { join } from "node:path"
 import { beforeEach, expect, test, vi } from "vitest"
 import { layerFsMiniAppFiles } from "../modules/mini-app/adapters/fs-mini-app-files.ts"
 import { MiniAppLauncher } from "../modules/mini-app/usecases/mini-app-launcher.ts"
-import { layerServices } from "./handlers.ts"
-import { git, commit, useClonedProject } from "./git-fixture.ts"
-import { withServer as withTestServer, type Client } from "./test-server.ts"
+import { commit, git, useClonedProject } from "./git-fixture.ts"
+import { layerMiniAppServices as layerServices, miniAppHandlers } from "./handlers/mini-app.ts"
+import { projectHandlers } from "./handlers/project.ts"
+import { sessionHandlers } from "./handlers/session.ts"
+import { tabHandlers } from "./handlers/tab.ts"
+import { transcriptHandlers } from "./handlers/transcript.ts"
+import { worktreeHandlers } from "./handlers/worktree.ts"
+import { type ClientOf, testServerFor } from "./test-server.ts"
 import { forkWatch, until } from "./test-waits.ts"
+
+const SessionWorkingFolderRpcs = MiniAppRpcs.merge(
+  ProjectRpcs,
+  SessionRpcs,
+  TabRpcs,
+  TranscriptRpcs,
+  WorktreeRpcs,
+)
+type Client = ClientOf<typeof SessionWorkingFolderRpcs>
+const { withServer: withTestServer } = testServerFor(
+  SessionWorkingFolderRpcs,
+  Layer.mergeAll(
+    miniAppHandlers,
+    projectHandlers,
+    sessionHandlers,
+    tabHandlers,
+    transcriptHandlers,
+    worktreeHandlers,
+  ),
+  layerServices,
+)
 
 // Real git: over 1 s when the suite runs other git tests beside it.
 vi.setConfig({ testTimeout: 5000 })

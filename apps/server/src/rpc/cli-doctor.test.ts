@@ -1,5 +1,14 @@
+import { ServerRpcs } from "@ivin/contracts/server"
+import { layerHarnesses, layerScripted } from "@ivin/harness"
 import { expect, test, vi } from "vitest"
-import { runCli, tempSocketPath, withCliServer } from "./cli-server.ts"
+import { cliServerFor, runCli, tempSocketPath } from "./cli-server.ts"
+import { serverHandlers } from "./handlers/server.ts"
+
+const { withCliServer } = cliServerFor(
+  ServerRpcs,
+  serverHandlers,
+  layerHarnesses([layerScripted([])]),
+)
 
 vi.setConfig({ testTimeout: 10_000 })
 

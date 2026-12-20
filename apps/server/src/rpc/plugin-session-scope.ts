@@ -1,15 +1,21 @@
 import { CommandNotFound, isPluginOnIn, type PluginCommand } from "@ivin/contracts/plugin"
-import { Effect } from "effect"
+import { Context, Effect } from "effect"
 import { PluginBridge } from "../modules/plugin/usecases/plugin-bridge.ts"
 import { pluginsOnlyIn } from "../modules/plugin/usecases/plugins-only-in.ts"
-import { SessionStore } from "../modules/session/usecases/session-store.ts"
+
+// Provided by the session slice; without sessions, every session id resolves to no project.
+export const PluginSessionProject = Context.Reference<
+  (sessionId: string) => Effect.Effect<string | null>
+>("ivin/server/PluginSessionProject", {
+  defaultValue: () => () => Effect.succeed(null),
+})
 
 // A session ivin no longer has gets only the plugins on in every project.
 const onInSession = (sessionId: string) =>
   Effect.gen(function* () {
-    const session = yield* (yield* SessionStore).findById(sessionId)
+    const projectPath = yield* (yield* PluginSessionProject)(sessionId)
     const onlyIn = yield* pluginsOnlyIn
-    return (pluginId: string) => isPluginOnIn(onlyIn, pluginId, session?.projectPath ?? null)
+    return (pluginId: string) => isPluginOnIn(onlyIn, pluginId, projectPath)
   })
 
 export const commandsForSession = (

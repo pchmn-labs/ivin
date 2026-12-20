@@ -1,6 +1,11 @@
 import { type IvinApp, type IvinTheme, IvinError, NOT_IN_IVIN, connectToIvin } from "@ivin/app"
-import type { MiniAppWindowRequest } from "@ivin/contracts/mini-app"
-import { CommandNotFound } from "@ivin/contracts/plugin"
+import { MiniAppRpcs, type MiniAppWindowRequest } from "@ivin/contracts/mini-app"
+import { CommandNotFound, PluginRpcs } from "@ivin/contracts/plugin"
+import { ProjectRpcs } from "@ivin/contracts/project"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { TabRpcs } from "@ivin/contracts/tab"
+import { TranscriptRpcs } from "@ivin/contracts/transcript"
+import type { ScriptedElement } from "@ivin/harness"
 import { Effect, Layer, type Scope, Stream } from "effect"
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -13,12 +18,37 @@ import {
   MiniAppLauncher,
   type MiniAppLauncherService,
 } from "../modules/mini-app/usecases/mini-app-launcher.ts"
-import type { ScriptedElement } from "@ivin/harness"
 import { PluginBridge } from "../modules/plugin/usecases/plugin-bridge.ts"
-import { layerServices } from "./handlers.ts"
+import { layerMiniAppServices as layerServices, miniAppHandlers } from "./handlers/mini-app.ts"
+import { pluginHandlers } from "./handlers/plugin.ts"
+import { projectHandlers } from "./handlers/project.ts"
+import { sessionHandlers } from "./handlers/session.ts"
+import { tabHandlers } from "./handlers/tab.ts"
+import { transcriptHandlers } from "./handlers/transcript.ts"
 import { idle, running, sessionOf } from "./test-scripts.ts"
+import { type ClientOf, testServerFor } from "./test-server.ts"
 import { until as waitUntil } from "./test-waits.ts"
-import { type Client, makeClient, serverLayer } from "./test-server.ts"
+
+const MiniAppChannelRpcs = MiniAppRpcs.merge(
+  PluginRpcs,
+  ProjectRpcs,
+  SessionRpcs,
+  TabRpcs,
+  TranscriptRpcs,
+)
+type Client = ClientOf<typeof MiniAppChannelRpcs>
+const { makeClient, serverLayer } = testServerFor(
+  MiniAppChannelRpcs,
+  Layer.mergeAll(
+    miniAppHandlers,
+    pluginHandlers,
+    projectHandlers,
+    sessionHandlers,
+    tabHandlers,
+    transcriptHandlers,
+  ),
+  layerServices,
+)
 
 // The contract between `@ivin/app` and the server: the real SDK on a real unix socket.
 vi.setConfig({ testTimeout: 15_000 })

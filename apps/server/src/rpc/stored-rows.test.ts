@@ -1,8 +1,20 @@
+import { SessionRpcs } from "@ivin/contracts/session"
+import { TranscriptRpcs } from "@ivin/contracts/transcript"
 import type { DatabaseSync } from "node:sqlite"
 import { Effect, Layer, Logger, Stream } from "effect"
 import { expect, test } from "vitest"
 import { ITEMS_VERSION } from "../modules/transcript/rules/derive-items.ts"
-import { type Client as RpcClient, makeClient, newDatabase, serverLayer } from "./test-server.ts"
+import { layerSessionServices, sessionHandlers } from "./handlers/session.ts"
+import { transcriptHandlers } from "./handlers/transcript.ts"
+import { type ClientOf, newDatabase, testServerFor } from "./test-server.ts"
+
+const StoredRowsRpcs = SessionRpcs.merge(TranscriptRpcs)
+type RpcClient = ClientOf<typeof StoredRowsRpcs>
+const { makeClient, serverLayer } = testServerFor(
+  StoredRowsRpcs,
+  Layer.mergeAll(sessionHandlers, transcriptHandlers),
+  layerSessionServices,
+)
 
 const insertSession = (db: DatabaseSync, id: string, stored: Record<string, string> = {}) => {
   const columns = {

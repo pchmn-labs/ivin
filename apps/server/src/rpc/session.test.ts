@@ -1,5 +1,6 @@
-import { ProjectIconFolder } from "../modules/project/usecases/project-icon-files.ts"
-import type { HarnessOutput } from "@ivin/contracts/transcript"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { SettingRpcs } from "@ivin/contracts/setting"
+import { type HarnessOutput, TranscriptRpcs } from "@ivin/contracts/transcript"
 import {
   layerHarnesses,
   layerScripted,
@@ -12,31 +13,37 @@ import {
 } from "@ivin/harness"
 import { Effect, Fiber, Layer, Stream } from "effect"
 import { TestClock } from "effect/testing"
-import { DatabaseSync } from "node:sqlite"
-import { expect, test } from "vitest"
-import { ServerInfo } from "../modules/server/usecases/server-info.ts"
-import { Database } from "../shared/adapters/database.ts"
-import { migrations, runMigrations } from "../shared/adapters/migrations.ts"
-import { trustEveryFolder } from "./trust-every-folder.ts"
-import { handlers, layerServices } from "./handlers.ts"
-import {
-  makeClient,
-  newDatabase,
-  serverLayer,
-  withServer as withTestServer,
-  type Client,
-} from "./test-server.ts"
-import { forkWatch, until } from "./test-waits.ts"
-import { layerKeybindingsFileOf } from "../modules/keybinding/usecases/keybindings-file.ts"
-import { layerSettingsFileOf } from "../modules/setting/usecases/settings-file.ts"
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { DatabaseSync } from "node:sqlite"
+import { expect, test } from "vitest"
+import { layerKeybindingsFileOf } from "../modules/keybinding/usecases/keybindings-file.ts"
+import { ProjectIconFolder } from "../modules/project/usecases/project-icon-files.ts"
 import { WorkingFolderRoot } from "../modules/project/usecases/working-folder-root.ts"
-import { ImageFolder } from "../modules/transcript/usecases/image-folder.ts"
+import { ServerInfo } from "../modules/server/usecases/server-info.ts"
+import { layerSettingsFileOf } from "../modules/setting/usecases/settings-file.ts"
 import { FileFolder } from "../modules/transcript/usecases/file-folder.ts"
-import { testServerInfo } from "./test-server-info.ts"
+import { ImageFolder } from "../modules/transcript/usecases/image-folder.ts"
+import { Database } from "../shared/adapters/database.ts"
+import { migrations, runMigrations } from "../shared/adapters/migrations.ts"
+import { layerSessionServices as layerServices, sessionHandlers } from "./handlers/session.ts"
+import { settingHandlers } from "./handlers/setting.ts"
+import { transcriptHandlers } from "./handlers/transcript.ts"
 import { calledTool } from "./test-scripts.ts"
+import { testServerInfo } from "./test-server-info.ts"
+import { type ClientOf, newDatabase, testServerFor } from "./test-server.ts"
+import { forkWatch, until } from "./test-waits.ts"
+import { trustEveryFolder } from "./trust-every-folder.ts"
+
+const SessionTestRpcs = SessionRpcs.merge(SettingRpcs, TranscriptRpcs)
+type Client = ClientOf<typeof SessionTestRpcs>
+const handlers = Layer.mergeAll(sessionHandlers, settingHandlers, transcriptHandlers)
+const {
+  makeClient,
+  serverLayer,
+  withServer: withTestServer,
+} = testServerFor(SessionTestRpcs, handlers, layerServices)
 
 const turn: readonly HarnessOutput[] = [
   { type: "status", status: "running", raw: { from: "scripted" } },

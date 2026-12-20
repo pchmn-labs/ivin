@@ -1,12 +1,27 @@
-import type { HarnessOutput, ImageData } from "@ivin/contracts/transcript"
+import { ProjectRpcs } from "@ivin/contracts/project"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { TabRpcs } from "@ivin/contracts/tab"
+import { type HarnessOutput, type ImageData, TranscriptRpcs } from "@ivin/contracts/transcript"
 import type { ScriptedOptions, ScriptedSend } from "@ivin/harness"
-import { Effect } from "effect"
+import { Effect, Layer } from "effect"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { DatabaseSync } from "node:sqlite"
 import { expect, test } from "vitest"
-import { newDatabase, withServer as withTestServer, type Client } from "./test-server.ts"
+import { projectHandlers } from "./handlers/project.ts"
+import { sessionHandlers } from "./handlers/session.ts"
+import { layerTabServices, tabHandlers } from "./handlers/tab.ts"
+import { transcriptHandlers } from "./handlers/transcript.ts"
+import { type ClientOf, newDatabase, testServerFor } from "./test-server.ts"
+
+const TranscriptImageRpcs = ProjectRpcs.merge(SessionRpcs, TabRpcs, TranscriptRpcs)
+type Client = ClientOf<typeof TranscriptImageRpcs>
+const { withServer: withTestServer } = testServerFor(
+  TranscriptImageRpcs,
+  Layer.mergeAll(projectHandlers, sessionHandlers, tabHandlers, transcriptHandlers),
+  layerTabServices,
+)
 
 const turn: readonly HarnessOutput[] = [
   { type: "status", status: "running", raw: null },

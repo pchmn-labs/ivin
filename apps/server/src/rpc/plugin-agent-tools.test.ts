@@ -1,8 +1,8 @@
 import { scriptedLater, type StartInput } from "@ivin/harness"
 import { Deferred, Effect, Fiber } from "effect"
 import { expect, test, vi } from "vitest"
-import { withPluginServer } from "./plugin-ctx-server.ts"
-import { packageJson, tempDir, writePlugin, type Client } from "./plugin-test-server.ts"
+import { type PluginCtxClient as Client, withPluginServer } from "./plugin-ctx-server.ts"
+import { packageJson, tempDir, writePlugin } from "./plugin-test-server.ts"
 import { idle, itemsOf, running } from "./test-scripts.ts"
 import { until } from "./test-waits.ts"
 

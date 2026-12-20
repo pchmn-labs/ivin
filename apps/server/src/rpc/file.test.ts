@@ -18,8 +18,13 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { git } from "./git-fixture.ts"
-import { callIn, commitAll as commitAllIn, write } from "./test-file-repo.ts"
-import { type Client, withServer } from "./test-server.ts"
+import {
+  callIn,
+  commitAll as commitAllIn,
+  type FileRepoClient as Client,
+  withFileServer as withServer,
+  write,
+} from "./test-file-repo.ts"
 
 // Real git: over 1 s when the suite runs other git tests beside it.
 vi.setConfig({ testTimeout: 5000 })

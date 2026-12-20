@@ -1,15 +1,42 @@
-import type { WorkingFolderChoice } from "@ivin/contracts/session"
+import { ProjectRpcs } from "@ivin/contracts/project"
+import { SessionRpcs, type WorkingFolderChoice } from "@ivin/contracts/session"
+import { TabRpcs } from "@ivin/contracts/tab"
+import { TerminalRpcs } from "@ivin/contracts/terminal"
 import type { HarnessOutput } from "@ivin/contracts/transcript"
 import { Effect, Layer, Stream } from "effect"
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, symlinkSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { expect, test, vi } from "vitest"
+import { ProjectFileLists } from "../modules/project/usecases/project-file-lists.ts"
+import { SessionFileLists } from "../modules/session/usecases/session-file-lists.ts"
 import { WorktreeCleanup } from "../modules/session/usecases/worktree-cleanup.ts"
 import { TerminalLaunchOf } from "../modules/terminal/usecases/terminal-launch.ts"
 import { useClonedProjectTemplate } from "./git-fixture.ts"
-import { layerServices } from "./handlers.ts"
-import { newDatabase, withServer as withTestServer, type Client } from "./test-server.ts"
+import { layerPluginDomainServices } from "./handlers/plugin.ts"
+import { projectHandlers } from "./handlers/project.ts"
+import { sessionHandlers } from "./handlers/session.ts"
+import { layerTabCore, tabHandlers } from "./handlers/tab.ts"
+import { layerTerminalServices, terminalHandlers } from "./handlers/terminal.ts"
+import { type ClientOf, newDatabase, testServerFor } from "./test-server.ts"
+
+const TerminalTestRpcs = ProjectRpcs.merge(SessionRpcs, TabRpcs, TerminalRpcs)
+type Client = ClientOf<typeof TerminalTestRpcs>
+const layerServices = layerTabCore().pipe(
+  Layer.provideMerge(layerTerminalServices),
+  Layer.provideMerge(layerPluginDomainServices),
+  Layer.provideMerge(
+    Layer.mergeAll(
+      Layer.succeed(SessionFileLists)({ forget: () => Effect.void }),
+      Layer.succeed(ProjectFileLists)({ forget: () => Effect.void }),
+    ),
+  ),
+)
+const { withServer: withTestServer } = testServerFor(
+  TerminalTestRpcs,
+  Layer.mergeAll(projectHandlers, sessionHandlers, tabHandlers, terminalHandlers),
+  layerServices,
+)
 
 // Real shells and git: a test takes about a second alone, and the whole suite slows it down.
 vi.setConfig({ testTimeout: 30_000 })

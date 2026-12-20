@@ -1,17 +1,17 @@
 import { CliRpcs, type FolderRefusal } from "@ivin/contracts/cli"
 import { Effect, Layer } from "effect"
-import { RpcTest } from "effect/rpc"
 import { expect, test } from "vitest"
 import type { ShellFolder } from "../modules/cli/rules/shell-install-plan.ts"
 import { layerShellCommandOf } from "../modules/cli/usecases/shell-command.ts"
-import { serverLayer } from "./test-server.ts"
+import { cliHandlers } from "./handlers/cli.ts"
+import { type ClientOf, testBaseServerFor } from "./test-server-base.ts"
 
 const command = "/Users/me/Library/Application Support/ivin/bin/ivin"
 const system = "/usr/local/bin"
 const local = "/Users/me/.local/bin"
 
-const makeClient = () => RpcTest.makeClient(CliRpcs)
-type Client = Effect.Success<ReturnType<typeof makeClient>>
+const { makeClient, serverLayer } = testBaseServerFor(CliRpcs, cliHandlers)
+type Client = ClientOf<typeof CliRpcs>
 
 const withShell = <A, E>(
   shell: {

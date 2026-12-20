@@ -1,13 +1,21 @@
-import { Effect, Stream } from "effect"
+import { defaultSettings, type Settings, SettingRpcs } from "@ivin/contracts/setting"
+import { Effect, Layer, Stream } from "effect"
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { isDeepStrictEqual } from "node:util"
 import { expect, test } from "vitest"
-import { defaultSettings, type Settings } from "@ivin/contracts/setting"
 import { readSettingsFile } from "../modules/setting/rules/read-settings-file.ts"
 import { CurrentSettings } from "../modules/setting/usecases/current-settings.ts"
-import { runCli, withCliServer } from "./cli-server.ts"
+import { cliServerFor, runCli } from "./cli-server.ts"
+import { layerSettingServices, settingHandlers } from "./handlers/setting.ts"
+import { layerPluginSettingDeclarations } from "./plugin-setting-declarations.ts"
+
+const { withCliServer } = cliServerFor(
+  SettingRpcs,
+  settingHandlers,
+  layerSettingServices.pipe(Layer.provideMerge(layerPluginSettingDeclarations)),
+)
 
 const text = `{
     // Keep agents running when their tab closes.

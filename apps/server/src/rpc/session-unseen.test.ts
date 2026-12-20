@@ -1,8 +1,20 @@
+import { ProjectRpcs } from "@ivin/contracts/project"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { TabRpcs } from "@ivin/contracts/tab"
 import type { ScriptedElement } from "@ivin/harness"
-import { Effect } from "effect"
+import { Effect, Layer } from "effect"
 import { expect, test } from "vitest"
+import { projectHandlers } from "./handlers/project.ts"
+import { sessionHandlers } from "./handlers/session.ts"
+import { layerTabServices, tabHandlers } from "./handlers/tab.ts"
 import { calledTool, idle, running, said, send, sessionOf, untilSession } from "./test-scripts.ts"
-import { newDatabase, withServer } from "./test-server.ts"
+import { newDatabase, testServerFor } from "./test-server.ts"
+
+const { withServer } = testServerFor(
+  ProjectRpcs.merge(SessionRpcs, TabRpcs),
+  Layer.mergeAll(projectHandlers, sessionHandlers, tabHandlers),
+  layerTabServices,
+)
 
 const turn: ScriptedElement[] = [running, said("done"), idle]
 const working: ScriptedElement[] = [running, said("working"), calledTool]

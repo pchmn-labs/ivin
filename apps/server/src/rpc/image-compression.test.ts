@@ -1,13 +1,28 @@
-import type { HarnessOutput, ImageData } from "@ivin/contracts/transcript"
-import { Effect } from "effect"
+import { ProjectRpcs } from "@ivin/contracts/project"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { TabRpcs } from "@ivin/contracts/tab"
+import { type HarnessOutput, type ImageData, TranscriptRpcs } from "@ivin/contracts/transcript"
+import { Effect, Layer } from "effect"
 import { existsSync, mkdtempSync, readFileSync, readdirSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { DatabaseSync } from "node:sqlite"
 import { expect, test } from "vitest"
-import { type Client, newDatabase, withServer as serve } from "./test-server.ts"
-import { photoLikePng } from "./test-png.ts"
 import { ImageCompression } from "../modules/tab/usecases/image-compression.ts"
+import { projectHandlers } from "./handlers/project.ts"
+import { sessionHandlers } from "./handlers/session.ts"
+import { layerTabServices, tabHandlers } from "./handlers/tab.ts"
+import { transcriptHandlers } from "./handlers/transcript.ts"
+import { photoLikePng } from "./test-png.ts"
+import { type ClientOf, newDatabase, testServerFor } from "./test-server.ts"
+
+const ImageCompressionRpcs = ProjectRpcs.merge(SessionRpcs, TabRpcs, TranscriptRpcs)
+type Client = ClientOf<typeof ImageCompressionRpcs>
+const { withServer: serve } = testServerFor(
+  ImageCompressionRpcs,
+  Layer.mergeAll(projectHandlers, sessionHandlers, tabHandlers, transcriptHandlers),
+  layerTabServices,
+)
 
 const turn: readonly HarnessOutput[] = [
   { type: "status", status: "running", raw: null },

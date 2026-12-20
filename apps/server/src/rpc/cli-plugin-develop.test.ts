@@ -1,8 +1,12 @@
+import { PluginRpcs } from "@ivin/contracts/plugin"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { expect, test, vi } from "vitest"
-import { runCli, withCliServer } from "./cli-server.ts"
+import { cliServerFor, runCli } from "./cli-server.ts"
+import { layerPluginDomainServices, pluginHandlers } from "./handlers/plugin.ts"
 import { tempDir } from "./plugin-test-server.ts"
+
+const { withCliServer } = cliServerFor(PluginRpcs, pluginHandlers, layerPluginDomainServices)
 
 // Rolldown and the type checker run for real.
 vi.setConfig({ testTimeout: 60_000 })

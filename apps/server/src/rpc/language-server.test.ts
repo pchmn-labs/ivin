@@ -1,4 +1,7 @@
-import type { LanguageServerEvent } from "@ivin/contracts/language-server"
+import { type LanguageServerEvent, LanguageServerRpcs } from "@ivin/contracts/language-server"
+import { ProjectRpcs } from "@ivin/contracts/project"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { TabRpcs } from "@ivin/contracts/tab"
 import { Effect, Fiber, Layer, type Scope, Stream } from "effect"
 import { TestClock } from "effect/testing"
 import {
@@ -16,9 +19,44 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { expect, test, vi } from "vitest"
 import { BundledTsgoFolder } from "../modules/language-server/adapters/fs-tsgo-finder.ts"
-import { layerServices } from "./handlers.ts"
-import { makeClient, newDatabase, serverLayer, type Client } from "./test-server.ts"
+import { ProjectTerminals } from "../modules/project/usecases/project-terminals.ts"
+import { SessionTerminals } from "../modules/session/usecases/session-terminals.ts"
+import { OpenTerminals } from "../modules/worktree/usecases/open-terminals.ts"
+import { layerFileOnlyServices } from "./handlers/file.ts"
+import { languageServerHandlers, layerLanguageServerServices } from "./handlers/language-server.ts"
+import { layerProjectServices, projectHandlers } from "./handlers/project.ts"
+import { layerSessionAdapters, sessionHandlers } from "./handlers/session.ts"
+import { layerSettingServices } from "./handlers/setting.ts"
+import { layerTabCore, tabHandlers } from "./handlers/tab.ts"
+import { layerWorktreeServices } from "./handlers/worktree.ts"
+import { type ClientOf, newDatabase, testServerFor } from "./test-server.ts"
 import { until } from "./test-waits.ts"
+
+const LanguageServerTestRpcs = LanguageServerRpcs.merge(ProjectRpcs, SessionRpcs, TabRpcs)
+type Client = ClientOf<typeof LanguageServerTestRpcs>
+const layerServices = layerLanguageServerServices.pipe(
+  Layer.provideMerge(layerTabCore()),
+  Layer.provideMerge(layerFileOnlyServices),
+  Layer.provideMerge(
+    Layer.mergeAll(
+      layerSessionAdapters,
+      layerWorktreeServices,
+      layerSettingServices,
+      Layer.succeed(SessionTerminals)({
+        closeAll: () => Effect.void,
+        closeOutside: () => Effect.void,
+      }),
+      Layer.succeed(OpenTerminals)({ isOpenIn: () => Effect.succeed(false) }),
+      Layer.succeed(ProjectTerminals)({ closeAll: () => Effect.void }),
+    ),
+  ),
+  Layer.provideMerge(layerProjectServices),
+)
+const { makeClient, serverLayer } = testServerFor(
+  LanguageServerTestRpcs,
+  Layer.mergeAll(languageServerHandlers, projectHandlers, sessionHandlers, tabHandlers),
+  layerServices,
+)
 
 // Real child processes: a test takes about a second alone, and the whole suite slows it down.
 vi.setConfig({ testTimeout: 30_000 })

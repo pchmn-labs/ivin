@@ -1,12 +1,65 @@
-import type { WorkingFolderChoice } from "@ivin/contracts/session"
+import { FileRpcs } from "@ivin/contracts/file"
+import { ProjectRpcs } from "@ivin/contracts/project"
+import { SessionRpcs, type WorkingFolderChoice } from "@ivin/contracts/session"
+import { TabRpcs } from "@ivin/contracts/tab"
+import { TranscriptRpcs } from "@ivin/contracts/transcript"
+import { WorktreeRpcs } from "@ivin/contracts/worktree"
 import type { StartInput } from "@ivin/harness"
-import { Effect } from "effect"
+import { Effect, Layer } from "effect"
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { expect, test, vi } from "vitest"
 import { WorktreeCleanup } from "../modules/session/usecases/worktree-cleanup.ts"
 import { commit, git, useFolderTemplate } from "./git-fixture.ts"
-import { newDatabase, withServer as withTestServer, type Client } from "./test-server.ts"
+import { fileHandlers, layerFileOnlyServices } from "./handlers/file.ts"
+import { projectHandlers, layerProjectServices } from "./handlers/project.ts"
+import { layerSessionAdapters, sessionHandlers } from "./handlers/session.ts"
+import { layerSettingServices } from "./handlers/setting.ts"
+import { layerTabCore, tabHandlers } from "./handlers/tab.ts"
+import { transcriptHandlers } from "./handlers/transcript.ts"
+import { layerWorktreeServices, worktreeHandlers } from "./handlers/worktree.ts"
+import { type ClientOf, newDatabase, testServerFor } from "./test-server.ts"
+import { ProjectTerminals } from "../modules/project/usecases/project-terminals.ts"
+import { SessionTerminals } from "../modules/session/usecases/session-terminals.ts"
+import { OpenTerminals } from "../modules/worktree/usecases/open-terminals.ts"
+
+const SessionWorkspaceRpcs = ProjectRpcs.merge(
+  SessionRpcs,
+  TabRpcs,
+  TranscriptRpcs,
+  WorktreeRpcs,
+  FileRpcs,
+)
+type Client = ClientOf<typeof SessionWorkspaceRpcs>
+const layerWorkspaceServices = layerTabCore().pipe(
+  Layer.provideMerge(layerFileOnlyServices),
+  Layer.provideMerge(
+    Layer.mergeAll(
+      layerSessionAdapters,
+      layerWorktreeServices,
+      layerSettingServices,
+      Layer.succeed(SessionTerminals)({
+        closeAll: () => Effect.void,
+        closeOutside: () => Effect.void,
+      }),
+      Layer.succeed(OpenTerminals)({ isOpenIn: () => Effect.succeed(false) }),
+      Layer.succeed(ProjectTerminals)({ closeAll: () => Effect.void }),
+    ),
+  ),
+  Layer.provideMerge(layerProjectServices),
+)
+const { withServer: withTestServer } = testServerFor(
+  SessionWorkspaceRpcs,
+  Layer.mergeAll(
+    projectHandlers,
+    sessionHandlers,
+    tabHandlers,
+    transcriptHandlers,
+    worktreeHandlers,
+    fileHandlers,
+  ),
+  layerWorkspaceServices,
+)
 
 // Real git, several repositories per test.
 vi.setConfig({ testTimeout: 10_000 })

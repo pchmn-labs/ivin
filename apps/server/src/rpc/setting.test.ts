@@ -1,9 +1,18 @@
-import { defaultSettingsFor } from "@ivin/contracts/setting"
+import { defaultSettingsFor, SettingRpcs } from "@ivin/contracts/setting"
 import { Effect, Layer, Stream } from "effect"
 import { expect, test } from "vitest"
 import { SettingDefaults } from "../modules/setting/usecases/setting-defaults.ts"
 import { SettingsFile } from "../modules/setting/usecases/settings-file.ts"
-import { type Client, makeClient, serverLayer } from "./test-server.ts"
+import { layerSettingServices, settingHandlers } from "./handlers/setting.ts"
+import { layerPluginSettingDeclarations } from "./plugin-setting-declarations.ts"
+import { type ClientOf, testBaseServerFor } from "./test-server-base.ts"
+
+const { makeClient, serverLayer } = testBaseServerFor(
+  SettingRpcs,
+  settingHandlers,
+  layerSettingServices.pipe(Layer.provideMerge(layerPluginSettingDeclarations)),
+)
+type Client = ClientOf<typeof SettingRpcs>
 
 const withFile = <A, E>(
   text: string | null,

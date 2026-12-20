@@ -1,12 +1,27 @@
 import { noRunDefaults } from "@ivin/contracts/harness"
-import type { HarnessOutput, TranscriptItem } from "@ivin/contracts/transcript"
+import { ProjectRpcs } from "@ivin/contracts/project"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { SettingRpcs } from "@ivin/contracts/setting"
+import { type HarnessOutput, type TranscriptItem, TranscriptRpcs } from "@ivin/contracts/transcript"
 import { layerScripted, type StartInput } from "@ivin/harness"
-import { Deferred, Effect, Fiber } from "effect"
+import { Deferred, Effect, Fiber, Layer } from "effect"
 import { expect, test } from "vitest"
 import { SessionStore } from "../modules/session/usecases/session-store.ts"
+import { projectHandlers } from "./handlers/project.ts"
+import { layerSessionServices, sessionHandlers } from "./handlers/session.ts"
+import { settingHandlers } from "./handlers/setting.ts"
+import { transcriptHandlers } from "./handlers/transcript.ts"
 import { idle, itemsOf, running, said, sessionOf } from "./test-scripts.ts"
-import { type Client, newDatabase, withServer } from "./test-server.ts"
+import { type ClientOf, newDatabase, testServerFor } from "./test-server.ts"
 import { until } from "./test-waits.ts"
+
+const SessionHarnessRpcs = ProjectRpcs.merge(SessionRpcs, SettingRpcs, TranscriptRpcs)
+type Client = ClientOf<typeof SessionHarnessRpcs>
+const { withServer } = testServerFor(
+  SessionHarnessRpcs,
+  Layer.mergeAll(projectHandlers, sessionHandlers, settingHandlers, transcriptHandlers),
+  layerSessionServices,
+)
 
 const answered = (text: string): readonly HarnessOutput[] => [running, said(text), idle]
 

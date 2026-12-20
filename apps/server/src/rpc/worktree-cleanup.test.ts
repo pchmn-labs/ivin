@@ -1,6 +1,9 @@
-import type { WorkingFolderChoice } from "@ivin/contracts/session"
+import { ProjectRpcs } from "@ivin/contracts/project"
+import { SessionRpcs, type WorkingFolderChoice } from "@ivin/contracts/session"
+import { SettingRpcs } from "@ivin/contracts/setting"
+import { TabRpcs } from "@ivin/contracts/tab"
 import type { HarnessOutput } from "@ivin/contracts/transcript"
-import { Effect, Fiber, Stream } from "effect"
+import { Effect, Fiber, Layer, Stream } from "effect"
 import { existsSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import type { DatabaseSync } from "node:sqlite"
@@ -8,7 +11,19 @@ import { expect, test, vi } from "vitest"
 import { SessionRuns } from "../modules/session/usecases/session-runs.ts"
 import { WorktreeCleanup } from "../modules/session/usecases/worktree-cleanup.ts"
 import { commit, git, useClonedProjectTemplate } from "./git-fixture.ts"
-import { newDatabase, withServer as withTestServer, type Client } from "./test-server.ts"
+import { projectHandlers } from "./handlers/project.ts"
+import { sessionHandlers } from "./handlers/session.ts"
+import { settingHandlers } from "./handlers/setting.ts"
+import { layerTabServices, tabHandlers } from "./handlers/tab.ts"
+import { type ClientOf, newDatabase, testServerFor } from "./test-server.ts"
+
+const WorktreeCleanupRpcs = ProjectRpcs.merge(SessionRpcs, SettingRpcs, TabRpcs)
+type Client = ClientOf<typeof WorktreeCleanupRpcs>
+const { withServer: withTestServer } = testServerFor(
+  WorktreeCleanupRpcs,
+  Layer.mergeAll(projectHandlers, sessionHandlers, settingHandlers, tabHandlers),
+  layerTabServices,
+)
 
 // Each test runs up to forty git commands, 0.6 s alone but 10x slower while the whole suite runs.
 vi.setConfig({ testTimeout: 10_000 })

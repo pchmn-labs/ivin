@@ -1,4 +1,12 @@
-import type { MiniApp, MiniApps, MiniAppOutput, MiniAppRun } from "@ivin/contracts/mini-app"
+import {
+  type MiniApp,
+  type MiniApps,
+  type MiniAppOutput,
+  MiniAppRpcs,
+  type MiniAppRun,
+} from "@ivin/contracts/mini-app"
+import { ProjectRpcs } from "@ivin/contracts/project"
+import { SessionRpcs } from "@ivin/contracts/session"
 import { Deferred, Effect, Fiber, Layer, type Scope, Stream } from "effect"
 import { TestClock } from "effect/testing"
 import {
@@ -22,8 +30,18 @@ import {
 } from "../modules/mini-app/usecases/mini-app-launcher.ts"
 import { PluginSwitches } from "../modules/plugin/usecases/plugin-switches.ts"
 import { SessionStore } from "../modules/session/usecases/session-store.ts"
-import { layerServices } from "./handlers.ts"
-import { makeClient, newDatabase, serverLayer, type Client } from "./test-server.ts"
+import { layerMiniAppServices as layerServices, miniAppHandlers } from "./handlers/mini-app.ts"
+import { projectHandlers } from "./handlers/project.ts"
+import { sessionHandlers } from "./handlers/session.ts"
+import { type ClientOf, newDatabase, testServerFor } from "./test-server.ts"
+
+const MiniAppTestRpcs = MiniAppRpcs.merge(ProjectRpcs, SessionRpcs)
+type Client = ClientOf<typeof MiniAppTestRpcs>
+const { makeClient, serverLayer } = testServerFor(
+  MiniAppTestRpcs,
+  Layer.mergeAll(miniAppHandlers, projectHandlers, sessionHandlers),
+  layerServices,
+)
 
 // Real files and file watchers, with a fake process launcher: a test takes well under a second.
 vi.setConfig({ testTimeout: 15_000 })

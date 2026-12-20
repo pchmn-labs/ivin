@@ -1,10 +1,19 @@
-import type { HarnessOutput } from "@ivin/contracts/transcript"
-import { Effect, Fiber, Stream } from "effect"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { type HarnessOutput, TranscriptRpcs } from "@ivin/contracts/transcript"
+import { Effect, Fiber, Layer, Stream } from "effect"
 import { expect, test } from "vitest"
 import { SHORT_TEXT_LIMIT } from "../modules/transcript/rules/shorten-tool-call.ts"
+import { layerSessionServices, sessionHandlers } from "./handlers/session.ts"
+import { transcriptHandlers } from "./handlers/transcript.ts"
 import { idle, running } from "./test-scripts.ts"
-import { newDatabase, withServer as withTestServer } from "./test-server.ts"
+import { newDatabase, testServerFor } from "./test-server.ts"
 import { forkWatch, until } from "./test-waits.ts"
+
+const { withServer: withTestServer } = testServerFor(
+  SessionRpcs.merge(TranscriptRpcs),
+  Layer.mergeAll(sessionHandlers, transcriptHandlers),
+  layerSessionServices,
+)
 
 const call = (id: string, name: string, input: unknown): HarnessOutput => ({
   type: "tool_call",

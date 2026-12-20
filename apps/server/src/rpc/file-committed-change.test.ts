@@ -1,10 +1,22 @@
-import { Effect } from "effect"
+import { AnnotationRpcs } from "@ivin/contracts/annotation"
+import { FileRpcs } from "@ivin/contracts/file"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { Effect, Layer } from "effect"
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { expect, test, vi } from "vitest"
 import { git, useClonedProjectTemplate } from "./git-fixture.ts"
+import { annotationHandlers } from "./handlers/annotation.ts"
+import { fileHandlers, layerFileServices } from "./handlers/file.ts"
+import { sessionHandlers } from "./handlers/session.ts"
 import { callIn, changesIn, committedChangesIn, committedDiffIn, write } from "./test-file-repo.ts"
-import { withServer } from "./test-server.ts"
+import { testServerFor } from "./test-server.ts"
+
+const { withServer } = testServerFor(
+  SessionRpcs.merge(FileRpcs, AnnotationRpcs),
+  Layer.mergeAll(sessionHandlers, fileHandlers, annotationHandlers),
+  layerFileServices,
+)
 
 vi.setConfig({ testTimeout: 10_000 })
 

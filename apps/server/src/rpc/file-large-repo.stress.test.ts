@@ -6,8 +6,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { git } from "./git-fixture.ts"
-import { callIn } from "./test-file-repo.ts"
-import { withServer } from "./test-server.ts"
+import { callIn, withFileServer as withServer } from "./test-file-repo.ts"
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 })
 
