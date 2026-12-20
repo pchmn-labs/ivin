@@ -1,5 +1,6 @@
 import { Effect, Equal, Stream } from "effect"
 import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { folderWatch } from "./watch-folder.ts"
 
 // Runs `read` once, then again after each batch of changes on disk in `folder`; with
 // `pullRequests`, also after each change to the session's annotations, which hold them.
@@ -9,14 +10,12 @@ export const rereadOnChange = <A, E>(
   read: (client: ServerClient["Service"]) => Effect.Effect<A, E>,
   { pullRequests = false }: { readonly pullRequests?: boolean } = {},
 ) =>
-  serverRuntime.atom(
+  serverRuntime.atom((get) =>
     Stream.unwrap(
       Effect.gen(function* () {
         const client = yield* ServerClient
-        const changes = Stream.merge(
-          Stream.make(undefined),
-          client["file.watch"]({ sessionId, folder }),
-        )
+        const batches = yield* folderWatch(get, sessionId, folder)
+        const changes = Stream.merge(Stream.make(undefined), batches)
         return (
           pullRequests
             ? Stream.merge(

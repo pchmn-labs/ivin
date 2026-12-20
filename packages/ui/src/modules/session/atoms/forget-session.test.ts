@@ -6,6 +6,14 @@ import { shownLinesOf } from "../../file/atoms/shown-lines.ts"
 import { closeTabAtom } from "../../tab/atoms/close-tab.ts"
 import { tabsOf } from "../../tab/atoms/list-tabs.ts"
 import { openTabAtom } from "../../tab/atoms/open-tab.ts"
+import { fileEditOf } from "../../file/atoms/file-edit.ts"
+import { baseBranchesOf } from "../../file/atoms/list-base-branches.ts"
+import { noEdit } from "../../file/rules/file-edit.ts"
+import { tasksOf } from "../../transcript/atoms/background-tasks.ts"
+import { transcriptOf } from "../../transcript/atoms/get-items.ts"
+import { pendingApprovalOf } from "../../transcript/atoms/get-pending-items.ts"
+import { jumpToItemOf } from "../../transcript/atoms/jump-to-item.ts"
+import { recallMessageOf } from "./recall-message.ts"
 import { foldsOf } from "../../transcript/atoms/folds.ts"
 import { jumpTargetOf } from "../../transcript/atoms/jump-target.ts"
 import { emptyDraft } from "../rules/draft.ts"
@@ -36,7 +44,26 @@ const setup = async () => {
   registry.set(jumpTargetOf(sessionId), { itemId: "m1" })
   registry.set(shownLinesOf(sessionId, "/folder", "a.ts"), { start: 1, end: 2, request: 1 })
   registry.set(committedBasesOf(sessionId), { "": "main" })
+  const files = "/folder"
+  const base = { text: "a", version: "1" }
+  registry.set(fileEditOf(sessionId, files, "clean.ts"), { ...noEdit, base })
+  registry.set(fileEditOf(sessionId, files, "edited.ts"), { ...noEdit, base, draft: "b" })
+  const caches = {
+    transcript: transcriptOf(sessionId),
+    tasks: tasksOf(sessionId),
+    approval: pendingApprovalOf(sessionId),
+    jump: jumpToItemOf(sessionId),
+    recall: recallMessageOf(sessionId),
+    baseBranches: baseBranchesOf(sessionId, "repo"),
+  }
   const forgotten = () => {
+    expect(transcriptOf(sessionId)).not.toBe(caches.transcript)
+    expect(tasksOf(sessionId)).not.toBe(caches.tasks)
+    expect(pendingApprovalOf(sessionId)).not.toBe(caches.approval)
+    expect(jumpToItemOf(sessionId)).not.toBe(caches.jump)
+    expect(recallMessageOf(sessionId)).not.toBe(caches.recall)
+    expect(baseBranchesOf(sessionId, "repo")).not.toBe(caches.baseBranches)
+    expect(registry.get(fileEditOf(sessionId, files, "clean.ts"))).toBe(noEdit)
     expect(registry.get(sendFailureOf(sessionId))).toBeNull()
     expect(registry.get(foldsOf(sessionId)).size).toBe(0)
     expect(registry.get(jumpTargetOf(sessionId))).toBeNull()
@@ -56,6 +83,7 @@ test("closing a session's tab drops what the window kept for it, but not a draft
   await vi.waitFor(() => expect(registry.get(sendFailureOf(sessionId))).toBeNull())
   forgotten()
   expect(registry.get(draftOf(sessionId)).text).toBe("half written")
+  expect(registry.get(fileEditOf(sessionId, "/folder", "edited.ts")).draft).toBe("b")
 })
 
 test("archiving a session drops what the window kept for it, its draft too", async () => {

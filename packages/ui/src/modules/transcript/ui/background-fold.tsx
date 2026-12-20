@@ -1,10 +1,10 @@
-import { RegistryContext, useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
+import { RegistryContext, useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { BackgroundTask } from "@ivin/contracts/session"
 import { Exit } from "effect"
 import { useContext, useRef, useState } from "react"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
 import { Button, Icon } from "@ivin/kit"
-import { foldsOf } from "../atoms/folds.ts"
+import { foldOf, setFoldAtom } from "../atoms/folds.ts"
 import { stopTaskAtom } from "../../session/atoms/stop-task.ts"
 import { TASK_VIEW, taskShownOf, tasksOf, taskStepsOf } from "../atoms/background-tasks.ts"
 import { runOpenView } from "../../view/atoms/open-view.ts"
@@ -46,9 +46,9 @@ export function TaskMeta({ sessionId, task }: { sessionId: string; task: TaskIte
 }
 
 function TaskRow({ sessionId, task }: { sessionId: string; task: TaskItem }) {
-  const [folds, setFolds] = useAtom(foldsOf(sessionId))
+  const setFold = useAtomSet(setFoldAtom)
   const key = `task:${task.taskId}`
-  const open = folds.get(key) ?? false
+  const open = useAtomValue(foldOf(sessionId)(key)) ?? false
   const active = useAtomValue(taskShownOf(sessionId)(task.taskId))
   const registry = useContext(RegistryContext)
   const openDetails = async () => {
@@ -80,7 +80,7 @@ function TaskRow({ sessionId, task }: { sessionId: string; task: TaskItem }) {
           className="iv-task__toggle"
           aria-expanded={open}
           aria-label={task.description}
-          onClick={() => setFolds(new Map(folds).set(key, !open))}
+          onClick={() => setFold({ sessionId, key, open: !open })}
         />
         <Icon name={taskIcon(task.kind)} size={14} />
         <span className="iv-task__name">{task.description}</span>
@@ -137,14 +137,14 @@ export function BackgroundFold({
   sessionId: string
   tasks: ReadonlyArray<BackgroundTask>
 }) {
-  const [folds, setFolds] = useAtom(foldsOf(sessionId))
+  const setFold = useAtomSet(setFoldAtom)
   const items = useAtomValue(tasksOf(sessionId))
-  const open = folds.get(FOLD_KEY) ?? false
+  const open = useAtomValue(foldOf(sessionId)(FOLD_KEY)) ?? false
   const running = runningTasks(sessionId, tasks, items)
   const fold = useRef<HTMLDivElement>(null)
   if (tasks.length === 0) return null
   const toggle = () => {
-    setFolds(new Map(folds).set(FOLD_KEY, !open))
+    setFold({ sessionId, key: FOLD_KEY, open: !open })
     // The fold sits under the last turn, so the tasks it lists would open below the view.
     if (!open)
       requestAnimationFrame(() =>

@@ -18,8 +18,10 @@ export function useDrawAhead() {
     )
     for (const row of rows.children) near.observe(row)
     const added = new MutationObserver((changes) => {
-      for (const change of changes)
+      for (const change of changes) {
         for (const node of change.addedNodes) if (node instanceof Element) near.observe(node)
+        for (const node of change.removedNodes) if (node instanceof Element) near.unobserve(node)
+      }
     })
     added.observe(rows, { childList: true })
     cleanup.current = () => {

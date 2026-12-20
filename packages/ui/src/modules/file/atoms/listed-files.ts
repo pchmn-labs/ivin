@@ -2,6 +2,7 @@ import type { FileListed } from "@ivin/contracts/file"
 import { Effect, Stream } from "effect"
 import { Atom } from "effect/reactivity"
 import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { folderWatch } from "./watch-folder.ts"
 
 const sameList = (a: FileListed, b: FileListed) =>
   a.truncated === b.truncated &&
@@ -11,15 +12,13 @@ const sameList = (a: FileListed, b: FileListed) =>
 // The working folder's listed files, read again after each batch of changes on disk.
 const family = Atom.family((key: string) => {
   const [sessionId = "", folder = ""] = key.split("\n")
-  return serverRuntime.atom(
+  return serverRuntime.atom((get) =>
     Stream.unwrap(
       Effect.gen(function* () {
         const client = yield* ServerClient
         let held: FileListed | null = null
-        return Stream.merge(
-          Stream.make(undefined),
-          client["file.watch"]({ sessionId, folder }),
-        ).pipe(
+        const batches = yield* folderWatch(get, sessionId, folder)
+        return Stream.merge(Stream.make(undefined), batches).pipe(
           Stream.buffer({ capacity: 1, strategy: "sliding" }),
           Stream.mapEffect(() =>
             client["file.listFiles"]({

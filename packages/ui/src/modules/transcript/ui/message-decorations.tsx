@@ -6,7 +6,7 @@ import { notify } from "../../../core/components/notification/notification-manag
 import { highlightsAtom, messageMarksAtom } from "../../plugin/atoms/contributions.ts"
 import { reportPluginFailureAtom } from "../../plugin/atoms/report-plugin-failure.ts"
 import { drawnRange, drawnText, textRects } from "../adapters/drawn-text.ts"
-import { lightOf, type JumpTarget } from "../atoms/jump-target.ts"
+import { lightOf, litOf, type JumpTarget } from "../atoms/jump-target.ts"
 import { gapBetween, lineBoxes, locateRange, type Box } from "../rules/highlight-lines.ts"
 import "./message-decorations.css"
 
@@ -78,9 +78,8 @@ function Decorations({
   const mark = useMarks
     .map(({ pluginId, use }) => ({ pluginId, mark: use(sessionId, itemId) }))
     .find((entry) => entry.mark !== null)
-  const light = useAtomValue(lightOf(sessionId))
+  const lit = useAtomValue(litOf(sessionId)(itemId))
   const setLight = useAtomSet(lightOf(sessionId))
-  const lit = light !== null && light.itemId === itemId ? light : null
   const run = useRunContributed()
   const [drawn, setDrawn] = useState<Drawn>(NOTHING)
   const [hovered, setHovered] = useState<number | null>(null)

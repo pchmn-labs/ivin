@@ -34,7 +34,7 @@ import { useAttachFiles } from "../hooks/use-attach-files.ts"
 import { type FileRefusal, fileRefusal, fileRefusalMessage } from "../rules/file-refusal.ts"
 import { type AttachedFile, attachedFileBlock } from "@ivin/contracts/attached-file"
 import { completionContributionsAtom } from "../../plugin/atoms/contributions.ts"
-import { openSessionsAtom } from "../atoms/open-sessions.ts"
+import { openSessionOf } from "../atoms/open-sessions.ts"
 import { recallOf } from "../atoms/recall-message.ts"
 import { useRepositoryFolders } from "../hooks/use-repository-folders.ts"
 import { chosenWordEnd, completionWord, pickedText, wordKey } from "../rules/completion-word.ts"
@@ -115,7 +115,7 @@ function MessageFieldWithSources({
   const openViewer = useAtomSet(imageViewerAtom)
   const attachFiles = useAttachFiles()
   const openAttachedFile = useOpenAttachedFile(sessionId)
-  const session = useAtomValue(openSessionsAtom).find((s) => s.id === sessionId)
+  const session = useAtomValue(openSessionOf(sessionId))
   const harness = session && HARNESSES[session.harness]
   // The session list may not have loaded yet: a 0 limit would refuse every image.
   const maxImageBytes = harness?.maxImageBytes ?? DEFAULT_MAX_IMAGE_BYTES

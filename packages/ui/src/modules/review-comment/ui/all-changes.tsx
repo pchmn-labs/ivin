@@ -9,7 +9,7 @@ import { useKeyHint } from "../../keybinding/hooks/use-key-hint.ts"
 import { emptyDraft } from "../../session/rules/draft.ts"
 import { sendFailureOf } from "../../session/atoms/send-failure.ts"
 import { sendMessageAtom } from "../../session/atoms/send-message.ts"
-import { openSessionsAtom } from "../../session/atoms/open-sessions.ts"
+import { openSessionOf } from "../../session/atoms/open-sessions.ts"
 import { addReviewCommentAtom } from "../atoms/add-review-comment.ts"
 import { clearReviewCommentsAtom } from "../atoms/clear-review-comments.ts"
 import { reviewCommentsOf } from "../atoms/list-review-comments.ts"
@@ -56,7 +56,7 @@ export function AllChanges({
   onOpenFile,
 }: AllChangesProps & { workingFolder: string }) {
   const comments = useAtomValue(reviewCommentsOf(sessionId).items)
-  const session = useAtomValue(openSessionsAtom).find((s) => s.id === sessionId)
+  const session = useAtomValue(openSessionOf(sessionId))
   const add = useAtomSet(addReviewCommentAtom, { mode: "promiseExit" })
   const update = useAtomSet(updateReviewCommentAtom, { mode: "promiseExit" })
   const remove = useAtomSet(removeReviewCommentAtom, { mode: "promiseExit" })
@@ -186,6 +186,15 @@ export function AllChanges({
       return () => near.current?.unobserve(element)
     },
     [draw],
+  )
+  useEffect(
+    () => () => {
+      far.current?.disconnect()
+      far.current = null
+      near.current?.disconnect()
+      near.current = null
+    },
+    [],
   )
   const editingPath = editing === null ? null : (shown.find((c) => c.id === editing)?.path ?? null)
   const inList = useMemo(() => new Set(paths), [paths])

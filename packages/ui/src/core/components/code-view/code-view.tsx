@@ -76,6 +76,8 @@ const changedRange = (from: string, to: string) => {
   return { from: start, to: from.length - end, insert: to.slice(start, to.length - end) }
 }
 
+const SCROLL_REPORT_MS = 150
+
 const noExtensions: Extension = []
 
 const replacedText = Annotation.define<true>()
@@ -227,6 +229,7 @@ export function CodeView({
   const gutters = useRef(new Compartment())
   const shownDiff = useRef(diff)
   const lineBreak = useRef(lineBreakOf(text))
+  const emitted = useRef<string | null>(null)
   const latestOnScroll = useRef(onScroll)
   const latestOnChange = useRef(onChange)
   useEffect(() => {
@@ -248,7 +251,10 @@ export function CodeView({
           shownRange,
           syntaxHighlighting(highlightStyle),
           editable
-            ? editing(() => latestOnChange.current?.(textOf(editor.state, lineBreak.current)))
+            ? editing(() => {
+                emitted.current = textOf(editor.state, lineBreak.current)
+                latestOnChange.current?.(emitted.current)
+              })
             : EditorState.readOnly.of(true),
           EditorView.contentAttributes.of({ "aria-label": fileName }),
           language.current.of([]),
@@ -259,10 +265,24 @@ export function CodeView({
       ...(shownLines === undefined && scroll && { scrollTo: scroll }),
     })
     view.current = editor
-    const scrolled = () => latestOnScroll.current?.(editor.scrollSnapshot())
+    let scrollTimer: ReturnType<typeof setTimeout> | undefined
+    let lastScroll: CodeScroll | undefined
+    const reportScroll = () => {
+      scrollTimer = undefined
+      if (lastScroll !== undefined) latestOnScroll.current?.(lastScroll)
+    }
+    const scrolled = () => {
+      // Read now: once the view is hidden, the snapshot would say it is at the top.
+      lastScroll = editor.scrollSnapshot()
+      scrollTimer ??= setTimeout(reportScroll, SCROLL_REPORT_MS)
+    }
     editor.scrollDOM.addEventListener("scroll", scrolled, { passive: true })
     return () => {
       editor.scrollDOM.removeEventListener("scroll", scrolled)
+      if (scrollTimer !== undefined) {
+        clearTimeout(scrollTimer)
+        reportScroll()
+      }
       editor.destroy()
       view.current = null
     }
@@ -271,11 +291,13 @@ export function CodeView({
 
   useEffect(() => {
     const editor = view.current!
-    lineBreak.current = lineBreakOf(text)
-    const current = textOf(editor.state, lineBreak.current)
     // A diff's decorations are built for its text, so both change in one transaction.
     const newDiff = diff !== shownDiff.current
     shownDiff.current = diff
+    if (!newDiff && text === emitted.current) return
+    emitted.current = null
+    lineBreak.current = lineBreakOf(text)
+    const current = textOf(editor.state, lineBreak.current)
     // An edit the view reported comes back as `text`; only another text replaces the document.
     if (current !== text || newDiff) {
       editor.dispatch({

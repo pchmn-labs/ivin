@@ -1,4 +1,4 @@
-import { Atom } from "effect/reactivity"
+import { Atom, type AtomRegistry } from "effect/reactivity"
 import { type FileEdit, isUnsaved, noEdit } from "../rules/file-edit.ts"
 import { fileKey } from "../rules/file-key.ts"
 
@@ -45,6 +45,21 @@ const unsavedPathsFamily = Atom.family((sessionId: string) =>
 
 // The paths with unsaved edits in any folder the session browses.
 export const unsavedPathsOf = (sessionId: string) => unsavedPathsFamily(sessionId)
+
+// A clean entry only caches the file's text, which the next view reads again.
+export const forgetCleanEdit = (
+  registry: AtomRegistry.AtomRegistry,
+  sessionId: string,
+  workingFolder: string,
+  path: string,
+) => {
+  const key = fileKey(sessionId, workingFolder, path)
+  const edit = registry.get(editsAtom).get(key)
+  if (edit === undefined || isUnsaved(edit) || edit.saving) return
+  const edits = new Map(registry.get(editsAtom))
+  edits.delete(key)
+  registry.set(editsAtom, edits)
+}
 
 // Each entry holds the file's text, so one is kept only for an edit still to be saved.
 export const dropSessionEditsAtom = Atom.fnSync(

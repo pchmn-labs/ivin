@@ -39,6 +39,8 @@ function PublishLive({
       const next = new Map(registry.get(viewLivesAtom))
       next.delete(key)
       registry.set(viewLivesAtom, next)
+      const addresses = new Map(registry.get(viewAddressesAtom))
+      if (addresses.delete(key)) registry.set(viewAddressesAtom, addresses)
     },
     [registry, key],
   )
