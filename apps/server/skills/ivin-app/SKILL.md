@@ -55,7 +55,7 @@ README.md             how to change the mini-app, for the next agent
 ```
 
 - `display`: `page` (a tab, held while open), `window` (its own window) or `background` (no page, runs until stopped; a user mini-app that is `background` runs once and acts in every open project).
-- `accent` (optional): one of the six project hues, `hue-0` to `hue-5`. The page takes it as its accent in place of yew green, and the mini-app's tile (card, tab, window) takes the same hue. Without it, the page keeps yew green and the tile takes a hue chosen from the folder. A change applies while the mini-app runs.
+- `accent` (optional): one of the six project hues, `hue-0` to `hue-5`. The page takes it as its accent in place of yew green, its backgrounds, borders and text are tinted from it instead of green, and the mini-app's tile (card, tab, window) takes the same hue. Without it, the page keeps yew green and the tile takes a hue chosen from the folder. A change applies while the mini-app runs.
 - `start` and `edit`: the commands that run the mini-app, in its folder. ivin sets `PORT` and opens `http://127.0.0.1:$PORT`. A run gets the port it had last time when that port is free, so the page keeps its `localStorage`; never rely on it for data that matters.
 - `permissions` and `commands`: see "The channel".
 
