@@ -24,7 +24,7 @@ Single-context: one `GLOSSARY.md` for the domain's terms and `docs/adr/` for its
 
 ### Tools
 
-Run a tool through the root `package.json` script that wraps it, because the script carries the config; otherwise through `pnpm vp <command>` for Vite+, or `pnpm exec <tool>`, never `npx`. Run `pnpm install-app`, which replaces `/Applications/ivin.app`, only when the user asks.
+Run a tool through the root `package.json` script that wraps it, because the script carries the config; otherwise through `pnpm vp <command>` for Vite+, or `pnpm exec <tool>`, never `npx`. Run `pnpm install-app`, which replaces `/Applications/ivin.app`, only when the user asks. A fresh worktree without `node_modules` installs with `pnpm install --frozen-lockfile --prefer-offline`.
 
 ### Grilling
 
