@@ -18,6 +18,10 @@ A plugin is a folder in `~/.ivin/plugins/<folder>/`. ivin compiles it when it lo
 
 Every command takes `--json`. A failed compile keeps the previous version running: read the log to see why the new one did not load.
 
+## A plugin from a git repository
+
+`ivin plugin install <git-url> [--path <subfolder>] [--ref <branch|tag|commit>]` installs someone else's plugin as an external plugin, in `~/.ivin/external-plugins/<id>/`, not in `~/.ivin/plugins/`. git runs with the user's config and credentials and fails instead of asking for a password. The plugin does not run until the user trusts it in the ivin app, which shows its permissions; after `ivin plugin update <id>` the version trusted before runs until the user trusts the new one. No command trusts it: tell the user to answer in the app. `ivin plugin uninstall <id>` removes it. `ivin plugin list` shows it as `external`, with its source and commit. Do not edit its files: `update` overwrites them, and each edit waits for the user's trust. To change it, copy it into `~/.ivin/plugins/` under another id.
+
 ## The files
 
 ```
@@ -196,7 +200,7 @@ Keep small values in `ctx.storage` (`get`, `set`: JSON, kept per plugin). Keep a
 "permissions": { "harness": ["beforeSpawn"], "exec": ["gh", "git"], "fetch": ["api.github.com", "*.example.com"], "sessions": ["send", "create"] }
 ```
 
-`exec` names a program as passed to `ctx.exec` (a path matches only itself), `fetch` a host, both take `"*"` for any. `sessions` lists `send` and `create`, which reach the sessions of every project, a project plugin's too. The UI half reaches no other origin with the window's own `fetch`: use `ctx.fetch`. The user sees them as written in the manifest, in Settings > Installed for every plugin and when asked to trust a project plugin, who is asked again when they change.
+`exec` names a program as passed to `ctx.exec` (a path matches only itself), `fetch` a host, both take `"*"` for any. `sessions` lists `send` and `create`, which reach the sessions of every project, a project plugin's too. The UI half reaches no other origin with the window's own `fetch`: use `ctx.fetch`. The user sees them as written in the manifest, in Settings > Installed for every plugin and when asked to trust a project or external plugin, who is asked again when they change.
 
 ## When something fails
 

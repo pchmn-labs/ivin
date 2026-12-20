@@ -447,6 +447,14 @@ export const migrations: readonly Migration[] = [
     sql: `CREATE INDEX usage_events_by_session ON transcript_events (session_id, sequence) WHERE type = 'usage';
     CREATE INDEX context_events_by_session ON transcript_events (session_id, sequence) WHERE type = 'context'`,
   },
+  {
+    version: 44,
+    sql: `CREATE TABLE external_plugin_trust (
+      plugin TEXT PRIMARY KEY,
+      hash TEXT NOT NULL,
+      permissions TEXT NOT NULL
+    )`,
+  },
 ]
 
 const inTransaction = <A, E>(db: DatabaseSync, body: Effect.Effect<A, E>) =>

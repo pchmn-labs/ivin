@@ -119,6 +119,36 @@ export const ProjectPluginChange = Schema.Struct({
 })
 export type ProjectPluginChange = typeof ProjectPluginChange.Type
 
+// Where an external plugin was installed from; `path` and `ref` are null when the install gave none.
+export const ExternalPluginSource = Schema.Struct({
+  url: Schema.String,
+  path: Schema.NullOr(Schema.String),
+  ref: Schema.NullOr(Schema.String),
+  commit: Schema.String,
+})
+export type ExternalPluginSource = typeof ExternalPluginSource.Type
+
+// An external plugin as a project plugin is shown, with where it came from; it has no full trust.
+export const ExternalPlugin = Schema.Struct({
+  ...ProjectPlugin.fields,
+  source: ExternalPluginSource,
+})
+export type ExternalPlugin = typeof ExternalPlugin.Type
+
+// git's or the check's own message: the url cannot be cloned, the folder holds no plugin, or its id is taken.
+export class PluginNotInstalled extends Schema.TaggedError<PluginNotInstalled>()(
+  "PluginNotInstalled",
+  { reason: Schema.String },
+) {}
+
+// `pinned`: the source names a commit, so nothing was fetched.
+export const ExternalPluginUpdate = Schema.Struct({
+  id: Schema.String,
+  outcome: Schema.Literals(["updated", "unchanged", "pinned"]),
+  commit: Schema.String,
+})
+export type ExternalPluginUpdate = typeof ExternalPluginUpdate.Type
+
 export const ProjectPlugins = Schema.Struct({
   // The project's folder.
   project: Schema.String,
@@ -190,7 +220,7 @@ export class PluginNotLocked extends Schema.TaggedError<PluginNotLocked>()("Plug
 export const PluginHalfState = Schema.Literals(["none", "active", "failed", "disabled"])
 export type PluginHalfState = typeof PluginHalfState.Type
 
-export const PluginSource = Schema.Literals(["builtin", "user", "project"])
+export const PluginSource = Schema.Literals(["builtin", "user", "project", "external"])
 export type PluginSource = typeof PluginSource.Type
 
 // The worker of the plugin host a server half runs in: one for the built-in plugins, one for the user and project plugins,
@@ -219,6 +249,8 @@ export const PluginStatus = Schema.Struct({
   off: Schema.optional(Schema.Boolean),
   // Absent when its manifest cannot be read, or a project plugin is refused.
   permissions: Schema.optional(PluginPermissions),
+  // Where an external plugin was installed from; absent for the others.
+  installedFrom: Schema.optional(ExternalPluginSource),
 })
 export type PluginStatus = typeof PluginStatus.Type
 
@@ -294,6 +326,28 @@ export const PluginRpcs = RpcGroup.make(
     payload: { project: Schema.String, enabled: Schema.Boolean },
   }),
   Rpc.make("plugin.markChangesSeen", { payload: { project: Schema.String } }),
+  // The external plugins, again on each change; the trust is given only through `plugin.trustExternal`, which the CLI cannot call.
+  Rpc.make("plugin.externalPlugins", { success: Schema.Array(ExternalPlugin), stream: true }),
+  Rpc.make("plugin.trustExternal", {
+    payload: { id: Schema.String, hash: Schema.String },
+    error: Schema.Union([PluginNotFound, PluginContentChanged]),
+  }),
+  // Clones the repository and installs the plugin it holds, waiting for the user's trust; returns its id.
+  Rpc.make("plugin.install", {
+    payload: {
+      url: Schema.String,
+      path: Schema.optional(Schema.String),
+      ref: Schema.optional(Schema.String),
+    },
+    success: Schema.Struct({ id: Schema.String, name: Schema.String, commit: Schema.String }),
+    error: PluginNotInstalled,
+  }),
+  Rpc.make("plugin.update", {
+    payload: { id: Schema.String },
+    success: ExternalPluginUpdate,
+    error: Schema.Union([PluginNotFound, PluginNotInstalled]),
+  }),
+  Rpc.make("plugin.uninstall", { payload: { id: Schema.String }, error: PluginNotFound }),
   Rpc.make("plugin.lock", {
     payload: { id: Schema.String },
     error: Schema.Union([PluginNotFound, PluginNotLocked]),

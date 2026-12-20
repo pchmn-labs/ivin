@@ -1,0 +1,31 @@
+import { PluginNotFound } from "@ivin/contracts/plugin"
+import { Effect } from "effect"
+import { externalPluginKey } from "../rules/external-plugin.ts"
+import { readManifest } from "../rules/manifest.ts"
+import { ExternalPluginTrustStore } from "./external-plugin-trust-store.ts"
+import { ExternalPlugins } from "./external-plugins.ts"
+import { externalPluginChanges } from "./install-external-plugin.ts"
+import { PluginHost } from "./plugin-host.ts"
+import { ProjectPluginUpdates } from "./project-plugin-updates.ts"
+import { reloadFolders } from "./reload-folders.ts"
+
+// Returns once the window and the plugin host dropped it.
+export const uninstallExternalPlugin = (id: string) =>
+  Effect.gen(function* () {
+    const external = yield* ExternalPlugins
+    const store = yield* ExternalPluginTrustStore
+    if (external === null || store === null) return yield* new PluginNotFound({ id })
+    const folder = (yield* external.folders).find((candidate) => candidate.name === id)
+    if (folder === undefined && (yield* external.source(id)) === null) {
+      return yield* new PluginNotFound({ id })
+    }
+    const reading = readManifest(folder?.manifest ?? null)
+    yield* external.remove(id)
+    yield* store.forget(id)
+    yield* (yield* ProjectPluginUpdates).publish
+    const host = yield* PluginHost
+    yield* reloadFolders(
+      [externalPluginKey(external.root, id)],
+      host !== null && reading.kind === "valid" && reading.manifest.server !== null,
+    )
+  }).pipe(externalPluginChanges.withPermits(1))

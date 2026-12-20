@@ -1,0 +1,150 @@
+import { Effect, Layer } from "effect"
+import { execFile } from "node:child_process"
+import { mkdir, mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises"
+import { join, sep } from "node:path"
+import { LoginShellPath } from "../../../shared/usecases/login-shell-path.ts"
+import { readSource } from "../rules/external-plugin.ts"
+import {
+  ExternalPlugins,
+  type FetchedPlugin,
+  PluginNotFetched,
+} from "../usecases/external-plugins.ts"
+import { foldersIn } from "./fs-user-plugins.ts"
+import { pluginFolderChanges } from "./plugin-folder-changes.ts"
+
+const GIT_TIME_LIMIT_MS = 5 * 60_000
+
+const readText = (path: string) => readFile(path, "utf8").catch(() => null)
+const isFolder = (path: string) =>
+  stat(path).then(
+    (s) => s.isDirectory(),
+    () => false,
+  )
+
+class GitFailed extends Error {}
+
+const git = (args: readonly string[], env: NodeJS.ProcessEnv) =>
+  new Promise<string>((resolve, reject) => {
+    execFile(
+      "git",
+      [...args],
+      { env, timeout: GIT_TIME_LIMIT_MS, maxBuffer: 16 << 20 },
+      (error, stdout, stderr) => {
+        if (error === null) return resolve(stdout.trim())
+        const said = stderr
+          .split("\n")
+          .filter((line) => line.trim() !== "" && !line.startsWith("warning:"))
+          .join("\n")
+          .trim()
+        reject(new GitFailed(error.killed ? "git did not finish in time" : said || error.message))
+      },
+    )
+  })
+
+// SSH must fail rather than ask for a passphrase or a host key; the user's own ssh command is kept.
+const promptlessEnv = async (): Promise<NodeJS.ProcessEnv> => {
+  const env: NodeJS.ProcessEnv = { ...process.env, GIT_TERMINAL_PROMPT: "0" }
+  if (env["GIT_SSH_COMMAND"] !== undefined || env["GIT_SSH"] !== undefined) return env
+  const configured = await git(["config", "--get", "core.sshCommand"], env).catch(() => "")
+  return { ...env, GIT_SSH_COMMAND: `${configured || "ssh"} -o BatchMode=yes` }
+}
+
+const sourceFile = (root: string, folderName: string) => join(root, `${folderName}.source.json`)
+
+export const layerGitExternalPlugins = (ivinHome: string) => {
+  const root = join(ivinHome, "external-plugins")
+  // What `place` and `discard` need besides the fetched folder.
+  const stagingOf = new WeakMap<FetchedPlugin, string>()
+  return Layer.succeed(ExternalPlugins)({
+    root,
+    folders: Effect.promise(() => foldersIn(root)),
+    changes: pluginFolderChanges(root),
+    source: (folderName) =>
+      Effect.promise(async () => readSource(await readText(sourceFile(root, folderName)))),
+    fetch: ({ url, path, ref }) =>
+      Effect.gen(function* () {
+        // git is found on the login shell's PATH, which an app opened from the Dock lacks.
+        yield* (yield* LoginShellPath).ready
+        return yield* Effect.tryPromise({
+          try: async () => {
+            await mkdir(root, { recursive: true, mode: 0o700 })
+            const staging = await mkdtemp(join(root, ".fetch-"))
+            try {
+              const clone = join(staging, "repository")
+              const env = await promptlessEnv()
+              const inClone = (args: readonly string[]) => git(["-C", clone, ...args], env)
+              await git(["init", "--quiet", clone], env)
+              await inClone(["remote", "add", "origin", "--", url])
+              // A fetch takes a branch, a tag or a commit id alike, where `clone --branch` refuses a commit.
+              await inClone([
+                "fetch",
+                "--quiet",
+                "--depth=1",
+                "--no-tags",
+                "--filter=blob:none",
+                "origin",
+                ref ?? "HEAD",
+              ])
+              if (path !== null) await inClone(["sparse-checkout", "set", "--", path])
+              await inClone([
+                "-c",
+                "advice.detachedHead=false",
+                "checkout",
+                "--quiet",
+                "FETCH_HEAD",
+              ])
+              const commit = await inClone(["rev-parse", "FETCH_HEAD^{commit}"])
+              const folder = path === null ? clone : join(clone, path)
+              const at = ref === null ? "" : ` at ${ref}`
+              if (!(await isFolder(folder))) {
+                throw new GitFailed(`The repository has no folder ${path}${at}.`)
+              }
+              const inside = (await realpath(folder)).startsWith((await realpath(clone)) + sep)
+              if (path !== null && !inside) {
+                throw new GitFailed(`${path} leads out of the repository.`)
+              }
+              if (path === null) await rm(join(clone, ".git"), { recursive: true, force: true })
+              const fetched: FetchedPlugin = {
+                folder,
+                manifest: await readText(join(folder, "package.json")),
+                commit,
+              }
+              stagingOf.set(fetched, staging)
+              return fetched
+            } catch (error) {
+              await rm(staging, { recursive: true, force: true })
+              throw error
+            }
+          },
+          catch: (error) =>
+            new PluginNotFetched({
+              reason: error instanceof Error ? error.message : String(error),
+            }),
+        })
+      }),
+    place: (folderName, fetched, source) =>
+      Effect.promise(async () => {
+        const staging = stagingOf.get(fetched)!
+        const target = join(root, folderName)
+        const previous = join(staging, "previous")
+        await rename(target, previous).catch((error: NodeJS.ErrnoException) => {
+          if (error.code !== "ENOENT") throw error
+        })
+        await rename(fetched.folder, target)
+        const partial = join(staging, "source.json")
+        await writeFile(partial, `${JSON.stringify(source, null, 2)}\n`)
+        await rename(partial, sourceFile(root, folderName))
+        await rm(staging, { recursive: true, force: true })
+      }),
+    discard: (fetched) =>
+      Effect.promise(async () => {
+        const staging = stagingOf.get(fetched)
+        if (staging !== undefined) await rm(staging, { recursive: true, force: true })
+      }),
+    remove: (folderName) =>
+      Effect.promise(async () => {
+        await rm(join(root, folderName), { recursive: true, force: true })
+        await rm(sourceFile(root, folderName), { force: true })
+      }),
+  })
+}
