@@ -1,6 +1,8 @@
 import type { MiniApp } from "@ivin/contracts/mini-app"
 import { AsyncResult } from "effect/reactivity"
 import { expect, test, vi } from "vitest"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakeMiniAppSlice } from "../../../core/fake-server/mini-app.ts"
 import { makeTestRegistry } from "../../../core/test-registry.ts"
 import { runKey } from "../rules/run-key.ts"
 import { attachedRunOf } from "./attach-mini-app.ts"
@@ -27,7 +29,7 @@ const app: MiniApp = {
 }
 
 test("a mini-app's run is held while its atom is read and let go when no one reads it", async () => {
-  const { registry, server } = makeTestRegistry()
+  const { registry, server } = makeTestRegistry(composeFakeServer(fakeMiniAppSlice()))
   server.miniApps.set({ apps: [app], invalid: [] })
   const key = runKey(app.id, undefined)
 
@@ -46,7 +48,7 @@ test("a mini-app's run is held while its atom is read and let go when no one rea
 })
 
 test("a run holds nothing while the key is empty", async () => {
-  const { registry, server } = makeTestRegistry()
+  const { registry, server } = makeTestRegistry(composeFakeServer(fakeMiniAppSlice()))
   server.miniApps.set({ apps: [app], invalid: [] })
 
   registry.mount(attachedRunOf(""))
@@ -56,7 +58,7 @@ test("a run holds nothing while the key is empty", async () => {
 })
 
 test("the output is rebuilt from a reset and grows with each chunk", async () => {
-  const { registry, server } = makeTestRegistry()
+  const { registry, server } = makeTestRegistry(composeFakeServer(fakeMiniAppSlice()))
   server.miniApps.set({ apps: [app], invalid: [] })
   server.miniApps.output(app.id, "building\n")
   const key = runKey(app.id, undefined)
@@ -73,7 +75,7 @@ test("the output is rebuilt from a reset and grows with each chunk", async () =>
 })
 
 test("the attached run follows a stop and a later start without ending", async () => {
-  const { registry, server } = makeTestRegistry()
+  const { registry, server } = makeTestRegistry(composeFakeServer(fakeMiniAppSlice()))
   server.miniApps.set({ apps: [app], invalid: [] })
   const key = runKey(app.id, undefined)
   registry.mount(attachedRunOf(key))

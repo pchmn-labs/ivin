@@ -7,6 +7,8 @@ import { commandsAtom } from "../../command/atoms/commands.ts"
 import { runCommand } from "../../command/atoms/run-command.ts"
 import { defaultKeybindingsAtom } from "../../keybinding/atoms/keybindings.ts"
 import { contributionsAtom, editorExtensionsAtom, fileIconsAtom } from "./contributions.ts"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakePluginSlice } from "../../../core/fake-server/plugin.ts"
 import { makeTestRegistry } from "../../../core/test-registry.ts"
 
 const plugin = (id: string): UiPluginEntry => ({
@@ -76,7 +78,7 @@ test("a plugin's editor extensions reach the file editor while it is active, and
 })
 
 test("an editor extension added by a plugin turned off before CodeMirror loads is never added", async () => {
-  const { registry } = makeTestRegistry()
+  const { registry } = makeTestRegistry(composeFakeServer(fakePluginSlice()))
   const gone = EditorView.contentAttributes.of({ "data-gone": "yes" })
   const kept = EditorView.contentAttributes.of({ "data-kept": "yes" })
   const addGone = activatePlugin(
@@ -131,7 +133,7 @@ test("a plugin's file URL is served from its own folder", () => {
 })
 
 test("an editor extension CodeMirror rejects is turned off and reported against its plugin", async () => {
-  const { registry, server } = makeTestRegistry()
+  const { registry, server } = makeTestRegistry(composeFakeServer(fakePluginSlice()))
   const good = EditorView.contentAttributes.of({ "data-good": "yes" })
   const invalid = { extension: 42 } as never
   activatePlugin(
@@ -151,7 +153,7 @@ test("an editor extension CodeMirror rejects is turned off and reported against 
 })
 
 test("a file icon function that throws is turned off, reported once, and the others still draw", async () => {
-  const { registry, server } = makeTestRegistry()
+  const { registry, server } = makeTestRegistry(composeFakeServer(fakePluginSlice()))
   const row = { name: "a", folder: false, open: false }
   activatePlugin(
     registry,

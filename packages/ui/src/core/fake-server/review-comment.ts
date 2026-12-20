@@ -1,13 +1,21 @@
 import { Effect, PubSub, Stream } from "effect"
 import {
   ReviewCommentNotFound,
+  ReviewCommentRpcs,
   type ReviewComment,
   type ReviewCommentChange,
 } from "@ivin/contracts/review-comment"
-import type { FakeState, RpcHandlers } from "./state.ts"
+import { SessionNotFound } from "@ivin/contracts/session"
+import { makeFakeClock, type FakeClock } from "./core.ts"
 
-export const reviewCommentHandlers = (state: FakeState) => {
-  const { existing, tick } = state
+export interface FakeReviewCommentOptions {
+  readonly clock?: FakeClock
+  readonly hasSession?: (sessionId: string) => boolean
+}
+
+export const fakeReviewCommentSlice = (options: FakeReviewCommentOptions = {}) => {
+  const clock = options.clock ?? makeFakeClock()
+  const hasSession = options.hasSession ?? (() => true)
   const reviewComments = new Map<string, ReviewComment>()
   const reviewCommentChanges = Effect.runSync(PubSub.unbounded<ReviewCommentChange>())
   const reviewCommentsOf = (sessionId: string) =>
@@ -22,27 +30,28 @@ export const reviewCommentHandlers = (state: FakeState) => {
       }),
     )
   }
-  return {
+
+  const handlers = ReviewCommentRpcs.of({
     "reviewComment.add": (fields: Omit<ReviewComment, "id" | "createdAt" | "updatedAt">) =>
-      Effect.flatMap(existing(fields.sessionId), () =>
-        Effect.sync(() => {
-          const at = tick()
-          const comment: ReviewComment = {
-            ...fields,
-            id: `review-comment-${state.nextId++}`,
-            createdAt: at,
-            updatedAt: at,
-          }
-          reviewComments.set(comment.id, comment)
-          Effect.runSync(PubSub.publish(reviewCommentChanges, { _tag: "changed", comment }))
-          return comment
-        }),
-      ),
+      Effect.suspend(() => {
+        if (!hasSession(fields.sessionId))
+          return Effect.fail(new SessionNotFound({ sessionId: fields.sessionId }))
+        const at = clock.tick()
+        const comment: ReviewComment = {
+          ...fields,
+          id: `review-comment-${clock.nextId()}`,
+          createdAt: at,
+          updatedAt: at,
+        }
+        reviewComments.set(comment.id, comment)
+        Effect.runSync(PubSub.publish(reviewCommentChanges, { _tag: "changed", comment }))
+        return Effect.succeed(comment)
+      }),
     "reviewComment.update": ({ id, text }: { id: string; text: string }) =>
       Effect.suspend(() => {
         const found = reviewComments.get(id)
         if (!found) return Effect.fail(new ReviewCommentNotFound({ id }))
-        const comment = { ...found, text, updatedAt: tick() }
+        const comment = { ...found, text, updatedAt: clock.tick() }
         reviewComments.set(id, comment)
         Effect.runSync(PubSub.publish(reviewCommentChanges, { _tag: "changed", comment }))
         return Effect.succeed(comment)
@@ -77,5 +86,7 @@ export const reviewCommentHandlers = (state: FakeState) => {
           ),
         ),
       ),
-  } satisfies Partial<RpcHandlers>
+  })
+
+  return { group: ReviewCommentRpcs, handlers, controls: {} }
 }

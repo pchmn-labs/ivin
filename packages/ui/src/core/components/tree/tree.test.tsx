@@ -6,14 +6,18 @@ import { render } from "vitest-browser-react"
 import { defaultSettings } from "@ivin/contracts/setting"
 import type { TreeRow } from "@ivin/plugin-api/ui"
 import { useKeyboardHandler } from "../../../modules/keybinding/hooks/use-keyboard-handler.ts"
-import { makeFakeServer } from "../../fake-server-client.ts"
-import type { FakeServer } from "../../fake-server/types.ts"
+import { composeFakeServer } from "../../fake-server/core.ts"
+import { fakeKeybindingSlice } from "../../fake-server/keybinding.ts"
+import { fakeSettingSlice } from "../../fake-server/setting.ts"
 import { serverClientLayerAtom } from "../../server-client.ts"
 import { Tree } from "./tree.tsx"
 
+const makeTreeServer = () => composeFakeServer(fakeSettingSlice(), fakeKeybindingSlice())
+type TreeServer = ReturnType<typeof makeTreeServer>
+
 // The tree's keys are commands, run by the window's keyboard handler.
-function WithKeys({ children, server: given }: { children: ReactNode; server?: FakeServer }) {
-  const [server] = useState(() => given ?? makeFakeServer())
+function WithKeys({ children, server: given }: { children: ReactNode; server?: TreeServer }) {
+  const [server] = useState(() => given ?? makeTreeServer())
   return (
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
       <KeyboardHandler />
@@ -69,7 +73,7 @@ function Harness({
   data = nodes,
 }: {
   onOpen?: (id: string) => void
-  server?: FakeServer
+  server?: TreeServer
   data?: ReadonlyArray<Node>
 }) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
@@ -123,7 +127,7 @@ test("a file's icon starts where the icons of the folders beside it do", async (
 })
 
 test("with folder icons off, a file's icon takes the place of the folders' chevrons, and file and folder names start together", async () => {
-  const server = makeFakeServer()
+  const server = makeTreeServer()
   server.setUserSettings({
     settings: { ...defaultSettings, files: { folderIcons: false } },
     problem: null,

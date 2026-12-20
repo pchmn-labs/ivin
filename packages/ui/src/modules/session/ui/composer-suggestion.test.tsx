@@ -2,12 +2,12 @@ import { defaultSettings } from "@ivin/contracts/setting"
 import { expect, test } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
 import { field, view } from "./test-composer.tsx"
+import { makeSessionServer } from "./test-session-server.ts"
 
 const mount = async () => {
-  const server = makeFakeServer()
+  const server = makeSessionServer()
   server.openProject("/p")
   server.sessions.set(
     "s1",

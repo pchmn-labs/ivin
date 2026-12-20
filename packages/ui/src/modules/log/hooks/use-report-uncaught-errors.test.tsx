@@ -3,6 +3,9 @@ import { useEffect, useState } from "react"
 import { expect, test, vi } from "vitest"
 import { render } from "vitest-browser-react"
 import type { UserPlugin } from "@ivin/contracts/plugin"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakeLogSlice } from "../../../core/fake-server/log.ts"
+import { fakePluginSlice } from "../../../core/fake-server/plugin.ts"
 import { makeTestRegistry } from "../../../core/test-registry.ts"
 import { listPluginsAtom } from "../../plugin/atoms/list-plugins.ts"
 import { useReportUncaughtErrors } from "./use-report-uncaught-errors.ts"
@@ -21,7 +24,9 @@ function Reporter() {
 }
 
 const mount = async (plugins: ReadonlyArray<UserPlugin> = []) => {
-  const { server, registry } = makeTestRegistry()
+  const { server, registry } = makeTestRegistry(
+    composeFakeServer(fakeLogSlice(), fakePluginSlice()),
+  )
   server.userPlugins.push(...plugins)
   const screen = await render(
     <RegistryContext.Provider value={registry}>

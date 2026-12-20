@@ -1,4 +1,8 @@
 import { expect, test, vi } from "vitest"
+import { composeFakeServer, makeFakeClock } from "../../../core/fake-server/core.ts"
+import { fakeProjectSlice } from "../../../core/fake-server/project.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
+import { fakeTabSlice } from "../../../core/fake-server/tab.ts"
 import { makeTestRegistry } from "../../../core/test-registry.ts"
 import { fileEditOf, unsavedPathsOf } from "../../file/atoms/file-edit.ts"
 import { noEdit } from "../../file/rules/file-edit.ts"
@@ -17,7 +21,12 @@ import { selectProjectAtom } from "./select-project.ts"
 import { selectedProjectAtom } from "./selected-project.ts"
 
 const setup = () => {
-  const { registry, server } = makeTestRegistry()
+  const clock = makeFakeClock()
+  let tab!: ReturnType<typeof fakeTabSlice>
+  const project = fakeProjectSlice({ clock, onClose: (path) => tab.removeProjectTabs(path) })
+  const session = fakeSessionSlice({ clock })
+  tab = fakeTabSlice({ sessions: session.sessions, hasProject: project.hasProject })
+  const { registry, server } = makeTestRegistry(composeFakeServer(project, session, tab))
   registry.mount(projectsAtom.value)
   registry.mount(selectedProjectAtom)
   registry.mount(openProjectAtom)

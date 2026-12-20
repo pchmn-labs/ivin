@@ -1,6 +1,7 @@
+import { FileRpcs } from "@ivin/contracts/file"
 import { Deferred, Effect, Exit, PubSub, Stream } from "effect"
 import { Atom } from "effect/reactivity"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 
 // One reader for `stream`, which starts at once and hands each element, and its failure, to every subscriber.
 const multicast = Effect.fnUntraced(function* <A, E>(stream: Stream.Stream<A, E>) {
@@ -22,7 +23,7 @@ const sharedFamily = Atom.family((key: string) => {
   const [sessionId = "", folder = ""] = key.split("\n")
   return serverRuntime.atom(
     Effect.gen(function* () {
-      const client = yield* ServerClient
+      const client = yield* rpcClient(FileRpcs)
       return yield* multicast(client["file.watch"]({ sessionId, folder }))
     }),
   )

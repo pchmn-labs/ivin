@@ -1,86 +1,109 @@
-import { Effect } from "effect"
-import { Rpcs } from "@ivin/contracts/rpcs"
-import { makeAnnotation } from "./fake-server/annotation.ts"
-import { fileBrowseHandlers } from "./fake-server/file-browse.ts"
-import { fileContentHandlers } from "./fake-server/file-content.ts"
-import { fileEntryHandlers } from "./fake-server/file-entry.ts"
-import { fileGitHandlers } from "./fake-server/file-git.ts"
-import { fileControls } from "./fake-server/file-store.ts"
-import { makeLanguageServer } from "./fake-server/language-server.ts"
-import { makeMiniApp } from "./fake-server/mini-app.ts"
-import { makePlugin } from "./fake-server/plugin.ts"
-import { makeProject } from "./fake-server/project.ts"
-import { reviewCommentHandlers } from "./fake-server/review-comment.ts"
-import { makeRpcLayer } from "./fake-server/rpc-layer.ts"
-import { makeServer } from "./fake-server/server.ts"
-import { makeSessionMessage } from "./fake-server/session-message.ts"
-import { makeSession } from "./fake-server/session.ts"
-import { makeSettingKeybinding } from "./fake-server/setting-keybinding.ts"
-import { type FakeOptions, makeState } from "./fake-server/state.ts"
-import { makeTab } from "./fake-server/tab.ts"
-import { makeTerminal } from "./fake-server/terminal.ts"
-import { makeTranscript } from "./fake-server/transcript.ts"
-import type { FakeServer } from "./fake-server/types.ts"
-import { makeWorktree } from "./fake-server/worktree.ts"
+import type { Harness, HarnessRunOptions } from "@ivin/contracts/session"
+import { fakeAnnotationSlice } from "./fake-server/annotation.ts"
+import { fakeCliSlice } from "./fake-server/cli.ts"
+import { composeFakeServer, makeFakeClock } from "./fake-server/core.ts"
+import { fakeFileSlice } from "./fake-server/file.ts"
+import { fakeKeybindingSlice } from "./fake-server/keybinding.ts"
+import { fakeLanguageServerSlice } from "./fake-server/language-server.ts"
+import { fakeLogSlice } from "./fake-server/log.ts"
+import { fakeMiniAppSlice } from "./fake-server/mini-app.ts"
+import { fakeOnboardingSlice } from "./fake-server/onboarding.ts"
+import { fakePluginSlice } from "./fake-server/plugin.ts"
+import { fakeProjectSlice, type FakeProjectSeed } from "./fake-server/project.ts"
+import { fakeReviewCommentSlice } from "./fake-server/review-comment.ts"
+import { fakeServerSlice } from "./fake-server/server.ts"
+import { fakeSessionSlice } from "./fake-server/session.ts"
+import { fakeSettingSlice } from "./fake-server/setting.ts"
+import { fakeTabSlice } from "./fake-server/tab.ts"
+import { fakeTerminalSlice } from "./fake-server/terminal.ts"
+import { fakeTranscriptSlice } from "./fake-server/transcript.ts"
+import { fakeWorktreeSlice } from "./fake-server/worktree.ts"
 
-export const makeFakeServer = (options: FakeOptions = {}): FakeServer => {
-  const state = makeState(options)
-  const server = makeServer(state)
-  const plugin = makePlugin()
-  const settingKeybinding = makeSettingKeybinding(state)
-  const project = makeProject(state)
-  const tab = makeTab(state)
-  const session = makeSession(state)
-  const sessionMessage = makeSessionMessage(state)
-  const worktree = makeWorktree(state)
-  const transcript = makeTranscript(state)
-  const annotation = makeAnnotation(state)
-  const terminal = makeTerminal(state)
-  const miniApp = makeMiniApp()
-  const languageServer = makeLanguageServer()
-
-  const client = Rpcs.of({
-    ...server.handlers,
-    ...plugin.handlers,
-    ...settingKeybinding.handlers,
-    ...project.handlers,
-    ...tab.handlers,
-    ...session.handlers,
-    ...sessionMessage.handlers,
-    ...worktree.handlers,
-    ...transcript.handlers,
-    ...annotation.handlers,
-    ...reviewCommentHandlers(state),
-    ...fileBrowseHandlers(state),
-    ...fileContentHandlers(state),
-    ...fileGitHandlers(state),
-    ...fileEntryHandlers(state),
-    ...terminal.handlers,
-    ...miniApp.handlers,
-    ...languageServer.handlers,
-  })
-  const rpc = makeRpcLayer(client)
-
-  const fake: FakeServer = {
-    layer: rpc.layer,
-    ...server.controls,
-    ...plugin.controls,
-    ...settingKeybinding.controls,
-    ...project.controls,
-    ...tab.controls,
-    ...session.controls,
-    ...sessionMessage.controls,
-    ...worktree.controls,
-    ...transcript.controls,
-    ...annotation.controls,
-    ...fileControls(state.file),
-    ...terminal.controls,
-    ...miniApp.controls,
-    ...languageServer.controls,
-    ...rpc.controls,
-    openProject: (path) => void Effect.runSync(client["project.open"]({ path })),
-    openTab: (sessionId) => void Effect.runSync(client["tab.open"]({ sessionId })),
-  }
-  state.fake = fake
-  return fake
+export interface FakeOptions {
+  readonly project?: FakeProjectSeed
+  readonly harness?: Harness
+  readonly runOptions?: HarnessRunOptions
+  // Other harnesses the server runs, after `harness`; a null `runOptions` is one not installed.
+  readonly otherHarnesses?: ReadonlyArray<{
+    readonly id: Harness
+    readonly runOptions: HarnessRunOptions | null
+  }>
 }
+
+export const makeFakeServer = (options: FakeOptions = {}) => {
+  const clock = makeFakeClock()
+  const log = fakeLogSlice()
+  const onboarding = fakeOnboardingSlice()
+  const cli = fakeCliSlice()
+  const setting = fakeSettingSlice()
+  const keybinding = fakeKeybindingSlice()
+  const server = fakeServerSlice({
+    ...options,
+    settingsProblem: () => setting.current.problem,
+    keybindingsProblem: () => keybinding.current.problem,
+  })
+  const plugin = fakePluginSlice()
+  const annotation = fakeAnnotationSlice({ clock })
+  const worktree = fakeWorktreeSlice()
+  const languageServer = fakeLanguageServerSlice()
+  const miniApp = fakeMiniAppSlice()
+
+  let tab!: ReturnType<typeof fakeTabSlice>
+  let session!: ReturnType<typeof fakeSessionSlice>
+
+  const project = fakeProjectSlice({
+    ...(options.project !== undefined && { project: options.project }),
+    clock,
+    onClose: (path) => tab.removeProjectTabs(path),
+  })
+  const transcript = fakeTranscriptSlice({
+    sessions: () => session.sessions,
+    isTabOpen: (sessionId) => tab.hasOpenTab(sessionId),
+  })
+  session = fakeSessionSlice({
+    ...options,
+    clock,
+    transcript: transcript.shared,
+    worktree: worktree.shared,
+    onArchive: (archived) => void tab.removeTab(archived),
+    onDelete: (deleted) => {
+      tab.removeTab(deleted)
+      annotation.removeForSession(deleted.id)
+    },
+  })
+  tab = fakeTabSlice({
+    sessions: session.sessions,
+    saveSession: session.saveSession,
+    hasProject: project.hasProject,
+    stopAgentOnClose: () => setting.current.settings.tabs.stopAgentOnClose,
+  })
+  const reviewComment = fakeReviewCommentSlice({
+    clock,
+    hasSession: (sessionId) => session.sessions.has(sessionId),
+  })
+  const file = fakeFileSlice({ sessions: session.sessions })
+  const terminal = fakeTerminalSlice({ clock, sessions: session.sessions })
+
+  return composeFakeServer(
+    log,
+    onboarding,
+    cli,
+    server,
+    plugin,
+    setting,
+    keybinding,
+    project,
+    tab,
+    session,
+    worktree,
+    transcript,
+    annotation,
+    reviewComment,
+    file,
+    terminal,
+    miniApp,
+    languageServer,
+  )
+}
+
+export type FakeServer = ReturnType<typeof makeFakeServer>

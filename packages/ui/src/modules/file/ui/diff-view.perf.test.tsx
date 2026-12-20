@@ -1,10 +1,14 @@
 import { RegistryProvider } from "@effect/atom-react"
-import { Effect } from "effect"
+import { SessionRpcs } from "@ivin/contracts/session"
 import { expect, test } from "vitest"
 import { page } from "vitest/browser"
 import { render } from "vitest-browser-react"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
-import { ServerClient, serverClientLayerAtom } from "../../../core/server-client.ts"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakeFileSlice } from "../../../core/fake-server/file.ts"
+import { fakeReviewCommentSlice } from "../../../core/fake-server/review-comment.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
+import { fakeSettingSlice } from "../../../core/fake-server/setting.ts"
+import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { DiffView } from "./diff-view.tsx"
 import { LINES, bigHunks as hunks } from "./test-big-diff.ts"
 
@@ -31,11 +35,15 @@ const longestFrameWhile = async (run: () => Promise<unknown>) => {
 }
 
 test("a 10,000-line diff opens without freezing, and scrolls at the frame rate", async () => {
-  const server = makeFakeServer()
-  const session = await Effect.runPromise(
-    Effect.gen(function* () {
-      return yield* (yield* ServerClient)["session.create"]({ projectPath: "/p" })
-    }).pipe(Effect.provide(server.layer)),
+  const sessionSlice = fakeSessionSlice()
+  const server = composeFakeServer(
+    sessionSlice,
+    fakeFileSlice({ sessions: sessionSlice.sessions }),
+    fakeReviewCommentSlice({ hasSession: (id) => sessionSlice.sessions.has(id) }),
+    fakeSettingSlice(),
+  )
+  const session = await server.call(SessionRpcs, (client) =>
+    client["session.create"]({ projectPath: "/p" }),
   )
   server.diffs.set(`${session.workingFolder}/big.ts`, {
     kind: "text",

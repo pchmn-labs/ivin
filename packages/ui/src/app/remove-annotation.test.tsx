@@ -1,12 +1,13 @@
 import { RegistryProvider } from "@effect/atom-react"
-import { Effect } from "effect"
+import { AnnotationRpcs } from "@ivin/contracts/annotation"
+import { SessionRpcs } from "@ivin/contracts/session"
 import { useState } from "react"
 import { expect, test } from "vitest"
 import { page } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { useAnnotations, useRemoveAnnotation, type ActionFailure } from "@ivin/plugin-api/ui"
 import { makeFakeServer } from "../core/fake-server-client.ts"
-import { ServerClient, serverClientLayerAtom } from "../core/server-client.ts"
+import { serverClientLayerAtom } from "../core/server-client.ts"
 import { PluginsProvider } from "./plugin-host.tsx"
 
 function Notes({ sessionId }: { sessionId: string }) {
@@ -28,15 +29,11 @@ function Notes({ sessionId }: { sessionId: string }) {
 
 const setup = async () => {
   const server = makeFakeServer()
-  const call = <A, E>(rpc: (client: ServerClient["Service"]) => Effect.Effect<A, E>) =>
-    Effect.runPromise(
-      Effect.gen(function* () {
-        return yield* rpc(yield* ServerClient)
-      }).pipe(Effect.provide(server.layer)),
-    )
-  const session = await call((client) => client["session.create"]({ projectPath: "/p" }))
+  const session = await server.call(SessionRpcs, (client) =>
+    client["session.create"]({ projectPath: "/p" }),
+  )
   // Another namespace than the caller's: the hook removes any.
-  await call((client) =>
+  await server.call(AnnotationRpcs, (client) =>
     client["annotation.add"]({
       target: { _tag: "session", sessionId: session.id },
       ns: "github",

@@ -6,12 +6,10 @@ import {
   type FileContent,
 } from "@ivin/contracts/file"
 import { SessionNotFound, type WorkingFolderDeleted } from "@ivin/contracts/session"
-import type { FakeState, RpcHandlers } from "./state.ts"
+import type { FileStore } from "./file-store.ts"
 
-export const fileContentHandlers = (state: FakeState) => {
-  const store = state.file
-  const { sessions } = state
-  const { files, rootOf } = store
+export const fileContentHandlers = (store: FileStore) => {
+  const { sessions, files, rootOf } = store
   return {
     "file.readFile": ({
       sessionId,
@@ -72,11 +70,11 @@ export const fileContentHandlers = (state: FakeState) => {
           const onDisk = file !== undefined && file !== "unreadable" && file.kind === "text"
           if (expectedVersion !== null && (!onDisk || file.text !== expectedVersion))
             return Effect.fail(new FileChangedOnDisk({ sessionId, path }))
-          if (state.fake.unwritable)
+          if (store.unwritable)
             return Effect.fail(new FileNotWritten({ sessionId, path, reason: "unwritable" }))
           files.set(at, { kind: "text", text })
           return Effect.succeed({ version: text })
         },
       ),
-  } satisfies Partial<RpcHandlers>
+  }
 }

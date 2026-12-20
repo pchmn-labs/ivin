@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakeLanguageServerSlice } from "../../../core/fake-server/language-server.ts"
 import { makeTestRegistry } from "../../../core/test-registry.ts"
 import { connectionOf, showLanguageServerView } from "./language-server.ts"
 
-let { registry, server } = makeTestRegistry()
+const makeSetup = () => makeTestRegistry(composeFakeServer(fakeLanguageServerSlice()))
+let { registry, server } = makeSetup()
 let fake = server.languageServer
 beforeEach(() => {
-  ;({ registry, server } = makeTestRegistry())
+  ;({ registry, server } = makeSetup())
   fake = server.languageServer
 })
 afterEach(() => registry.dispose())

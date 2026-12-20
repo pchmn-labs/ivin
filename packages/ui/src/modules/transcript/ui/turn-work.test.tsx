@@ -6,11 +6,27 @@ import { defaultSettings } from "@ivin/contracts/setting"
 import type { ToolKind, TranscriptItem } from "@ivin/contracts/transcript"
 import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
 import { PluginsProvider } from "../../../app/plugin-host.tsx"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakeAnnotationSlice } from "../../../core/fake-server/annotation.ts"
+import { fakePluginSlice } from "../../../core/fake-server/plugin.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
+import { fakeSettingSlice } from "../../../core/fake-server/setting.ts"
+import { fakeTranscriptSlice } from "../../../core/fake-server/transcript.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { stopAskedAtOf } from "../../session/atoms/stop-asked-at.ts"
 import { PromptBubble } from "./turn-work.tsx"
 import { TranscriptView } from "./transcript-view.tsx"
+
+const makeFakeServer = () => {
+  const transcript = fakeTranscriptSlice()
+  return composeFakeServer(
+    fakeSessionSlice({ transcript: transcript.shared }),
+    transcript,
+    fakeSettingSlice(),
+    fakeAnnotationSlice(),
+    fakePluginSlice(),
+  )
+}
 
 const items = (origin = 0) => {
   let position = 0

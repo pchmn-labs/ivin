@@ -1,12 +1,52 @@
 import { Effect, PubSub, Stream } from "effect"
 import { ProjectNotTrusted } from "@ivin/contracts/project"
 import { SessionNotFound, WorkingFolderDeleted } from "@ivin/contracts/session"
-import { TerminalNotFound, type Terminal, type TerminalOutput } from "@ivin/contracts/terminal"
-import type { FakeState, RpcHandlers } from "./state.ts"
-import type { FakeTerminals } from "./types.ts"
+import {
+  TerminalNotFound,
+  TerminalRpcs,
+  type Terminal,
+  type TerminalOutput,
+} from "@ivin/contracts/terminal"
+import { makeFakeClock, type FakeClock } from "./core.ts"
 
-export const makeTerminal = (state: FakeState) => {
-  const { sessions } = state
+export interface FakeTerminals {
+  // What `terminal.watch` streams for a session, in the order opened.
+  readonly list: (sessionId: string) => ReadonlyArray<Terminal>
+  // Opens a running terminal for the session, as `terminal.open` does, and streams it.
+  readonly add: (
+    sessionId: string,
+    change?: Partial<Omit<Terminal, "id" | "sessionId">>,
+  ) => Terminal
+  // Changes a terminal as the server does (its process, its state) and streams it.
+  readonly update: (terminalId: string, change: Partial<Omit<Terminal, "id">>) => void
+  // Streams output to the terminal's watchers and keeps it for the next one's snapshot.
+  readonly output: (terminalId: string, data: string) => void
+  // Closes a terminal on the server's side, as a move of the session to another folder does.
+  readonly remove: (terminalId: string) => void
+  readonly written: Array<{ readonly terminalId: string; readonly data: string }>
+  readonly sizes: Array<{
+    readonly terminalId: string
+    readonly cols: number
+    readonly rows: number
+  }>
+  readonly renames: Array<{ readonly terminalId: string; readonly title: string | null }>
+  readonly closed: Array<string>
+  readonly restarted: Array<string>
+  // Makes `terminal.open` fail with this tag, until null.
+  failOpenWith: "WorkingFolderDeleted" | "ProjectNotTrusted" | null
+}
+
+export interface FakeTerminalOptions {
+  readonly clock?: FakeClock
+  readonly sessions?: ReadonlyMap<
+    string,
+    { readonly projectPath: string; readonly workingFolder: string }
+  >
+}
+
+export const fakeTerminalSlice = (options: FakeTerminalOptions = {}) => {
+  const clock = options.clock ?? makeFakeClock()
+  const sessions = options.sessions ?? new Map()
   // Mirrors the server's SCROLLBACK_LIMIT in terminals.ts.
   const FAKE_SCROLLBACK_LIMIT = 2 * 1024 * 1024
   const terminalList = new Map<string, Terminal>()
@@ -20,7 +60,7 @@ export const makeTerminal = (state: FakeState) => {
     add: (sessionId, change) => {
       const session = sessions.get(sessionId)
       const terminal: Terminal = {
-        id: `t${state.nextId++}`,
+        id: `t${clock.nextId()}`,
         sessionId,
         projectPath: session?.projectPath ?? "",
         folder: session?.workingFolder ?? "",
@@ -57,7 +97,7 @@ export const makeTerminal = (state: FakeState) => {
     restarted: [],
     failOpenWith: null,
   }
-  const handlers = {
+  const handlers = TerminalRpcs.of({
     "terminal.open": ({
       sessionId,
       cols,
@@ -76,7 +116,7 @@ export const makeTerminal = (state: FakeState) => {
           if (terminals.failOpenWith === "ProjectNotTrusted")
             return Effect.fail(new ProjectNotTrusted({ path: session.projectPath }))
           const terminal: Terminal = {
-            id: `t${state.nextId++}`,
+            id: `t${clock.nextId()}`,
             sessionId,
             projectPath: session.projectPath,
             folder: session.workingFolder,
@@ -145,7 +185,7 @@ export const makeTerminal = (state: FakeState) => {
         Effect.map(PubSub.subscribe(terminalOutputs), (subscription) =>
           terminalList.has(terminalId)
             ? Stream.make({
-                _tag: "reset",
+                _tag: "reset" as const,
                 data: terminalScreens.get(terminalId) ?? "",
               }).pipe(
                 Stream.concat(
@@ -158,6 +198,6 @@ export const makeTerminal = (state: FakeState) => {
             : Stream.fail(new TerminalNotFound({ terminalId })),
         ),
       ),
-  } satisfies Partial<RpcHandlers>
-  return { handlers, controls: { terminals } }
+  })
+  return { group: TerminalRpcs, handlers, controls: { terminals } }
 }

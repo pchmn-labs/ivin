@@ -1,9 +1,9 @@
-import type { TextSearchQuery } from "@ivin/contracts/file"
+import { FileRpcs, type TextSearchQuery } from "@ivin/contracts/file"
 import type { TextSearchFile } from "@ivin/plugin-api/ui"
 import { Effect, Stream } from "effect"
 import { Atom } from "effect/reactivity"
 import { matchesOn } from "../../../core/components/text-search-results/line-parts.ts"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 
 export interface TextSearchState {
   readonly files: ReadonlyArray<TextSearchFile>
@@ -20,7 +20,7 @@ const family = Atom.family((key: string) => {
   return serverRuntime.atom(
     Stream.unwrap(
       Effect.gen(function* () {
-        const client = yield* ServerClient
+        const client = yield* rpcClient(FileRpcs)
         return client["file.searchText"]({
           sessionId,
           folder,

@@ -1,6 +1,7 @@
+import { FileRpcs } from "@ivin/contracts/file"
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 
 // One atom per folder, so listing several folders at once gives each its own result.
 export const listFolderOf = Atom.family((_folder: string) =>
@@ -10,7 +11,7 @@ export const listFolderOf = Atom.family((_folder: string) =>
     readonly folder?: string
   }>()(
     Effect.fnUntraced(function* ({ sessionId, path, folder }) {
-      const client = yield* ServerClient
+      const client = yield* rpcClient(FileRpcs)
       return yield* client["file.listFolder"]({
         sessionId,
         path,

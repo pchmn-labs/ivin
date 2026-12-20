@@ -1,7 +1,8 @@
+import { TabRpcs } from "@ivin/contracts/tab"
 import { Effect } from "effect"
 import type { TabSubViews } from "@ivin/contracts/tab"
 import { optimistic } from "@ivin/state/optimistic"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { withFullWidth } from "../rules/sub-views.ts"
 import { subViewsOf } from "./list-sub-views.ts"
 
@@ -11,7 +12,7 @@ export const setFullWidthAtom = serverRuntime.fn<{
   readonly fullWidth: boolean
 }>()(
   Effect.fnUntraced(function* ({ sessionId, workingFolder, fullWidth }) {
-    const client = yield* ServerClient
+    const client = yield* rpcClient(TabRpcs)
     const state = subViewsOf(sessionId, workingFolder)
     const before = yield* state.get
     if (before === null) return undefined

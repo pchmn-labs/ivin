@@ -1,43 +1,159 @@
 import { DateTime, Effect, PubSub, Stream } from "effect"
 import {
-  SessionNotFound,
+  CheckoutHasLocalChanges,
+  CheckoutRefused,
+  GitRefused,
   HarnessNotInstalled,
   SessionAlreadyStarted,
+  SessionNotFound,
+  SessionRpcs,
+  type AgentCommand,
   type Harness,
+  type HarnessRunOptions,
+  type LocalChangesChoice,
+  type RelaunchFailure,
   type RunOptions,
   type Session,
   type SessionChange,
+  type SessionStatus,
+  type WaitingFor,
 } from "@ivin/contracts/session"
-import { fakeNameOf } from "./run-options.ts"
-import type { FakeState, RpcHandlers } from "./state.ts"
-import type { FakeServer } from "./types.ts"
+import type { TranscriptItem } from "@ivin/contracts/transcript"
+import { makeFakeClock, type FakeClock } from "./core.ts"
+import { fakeNameOf, fakeRunOptions } from "./run-options.ts"
+import { makeSessionMessageHandlers } from "./session-message.ts"
 
-export const makeSession = (state: FakeState) => {
-  const {
-    harness,
-    runOptions,
-    harnesses,
-    sessions,
-    transcripts,
-    sessionChanges,
-    annotationsOf,
-    removeAnnotation,
-    tick,
-    itemsOf,
-    publish,
-    saveSession,
-    existing,
-    removeTab,
-  } = state
+export interface SessionTranscriptBridge {
+  readonly itemsOf: (sessionId: string) => Array<TranscriptItem>
+  readonly publish: (item: TranscriptItem) => void
+  readonly upsert: (item: TranscriptItem) => void
+  readonly deleteSession: (sessionId: string) => void
+  readonly recordStoredImage: (image: {
+    id: string
+    sessionId: string
+    bytes: number
+    sentAt: number
+    deleted: boolean
+  }) => void
+}
+
+export interface SessionWorktreeBridge {
+  readonly worktrees: ReadonlyArray<{ readonly path: string; readonly branch: string | null }>
+  readonly checkout: {
+    branch: string | null
+    defaultBranch: string | null
+    defaultBranchInWorktree: boolean
+    behind: number
+    dirty: boolean
+    pullRefusal: string | null
+  }
+  readonly branches: ReadonlyArray<{
+    readonly name: string
+    readonly remote: boolean
+    readonly worktreePath: string | null
+  }>
+}
+
+export interface FakeSessionOptions {
+  readonly clock?: FakeClock
+  readonly harness?: Harness
+  readonly runOptions?: HarnessRunOptions
+  readonly otherHarnesses?: ReadonlyArray<{
+    readonly id: Harness
+    readonly runOptions: HarnessRunOptions | null
+  }>
+  readonly transcript?: SessionTranscriptBridge
+  readonly worktree?: SessionWorktreeBridge
+  readonly onArchive?: (session: Session) => void
+  readonly onDelete?: (session: Session) => void
+}
+
+const noopTranscript = (): SessionTranscriptBridge => {
+  const items = new Map<string, Array<TranscriptItem>>()
+  return {
+    itemsOf: (sessionId) => {
+      const list = items.get(sessionId) ?? []
+      items.set(sessionId, list)
+      return list
+    },
+    publish: (item) => {
+      const list = items.get(item.sessionId) ?? []
+      list.push(item)
+      items.set(item.sessionId, list)
+    },
+    upsert: () => {},
+    deleteSession: (sessionId) => void items.delete(sessionId),
+    recordStoredImage: () => {},
+  }
+}
+
+const defaultWorktree = (): SessionWorktreeBridge => ({
+  worktrees: [],
+  checkout: {
+    branch: "main",
+    defaultBranch: "main",
+    defaultBranchInWorktree: false,
+    behind: 0,
+    dirty: false,
+    pullRefusal: null,
+  },
+  branches: [],
+})
+
+export const fakeSessionSlice = (options: FakeSessionOptions = {}) => {
+  const clock = options.clock ?? makeFakeClock()
+  const harness = options.harness ?? "claude"
+  const runOptions = options.runOptions ?? fakeRunOptions
+  const harnesses = [{ id: harness, runOptions }, ...(options.otherHarnesses ?? [])]
+  const transcript = options.transcript ?? noopTranscript()
+  const worktree = options.worktree ?? defaultWorktree()
+
+  const sessions = new Map<string, Session>()
+  const sessionChanges = Effect.runSync(PubSub.unbounded<SessionChange>())
   const taskOutputs = new Map<string, string>()
   const stoppedTasks: string[] = []
   const markedSeen: string[] = []
+  const localChangesChoices: Array<LocalChangesChoice | "stash before pull"> = []
+  let agentCommands: ReadonlyArray<AgentCommand> | null = null
+  let worktreeFailure: string | null = null
+  let checkoutFailure: string | null = null
+
+  const saveSession = (changed: Session) => {
+    const before = sessions.get(changed.id)
+    const session =
+      before && before.status !== changed.status
+        ? {
+            ...changed,
+            statusChangedAt: clock.tick(),
+            unseen:
+              (changed.status === "idle" || changed.status === "failed") &&
+              (before.unseen ||
+                before.status === "working" ||
+                before.status === "waiting" ||
+                before.status === "in_background"),
+          }
+        : changed
+    sessions.set(session.id, session)
+    const change: SessionChange =
+      session.archivedAt === null
+        ? { _tag: "changed", session }
+        : { _tag: "removed", sessionId: session.id, projectPath: session.projectPath }
+    Effect.runSync(PubSub.publish(sessionChanges, change))
+    return session
+  }
+
+  const existing = (sessionId: string) =>
+    Effect.suspend(() => {
+      const session = sessions.get(sessionId)
+      return session ? Effect.succeed(session) : Effect.fail(new SessionNotFound({ sessionId }))
+    })
+
   const readMessages = (session: Session, steer: boolean) => {
     for (const message of session.pendingMessages) {
-      publish({
+      transcript.publish({
         ...message,
         sessionId: session.id,
-        position: itemsOf(session.id).length,
+        position: transcript.itemsOf(session.id).length,
         at: 0,
         type: "message",
         role: "user",
@@ -46,12 +162,23 @@ export const makeSession = (state: FakeState) => {
     }
     saveSession({ ...sessions.get(session.id)!, pendingMessages: [] })
   }
-  const handlers = {
+
+  const messagePart = makeSessionMessageHandlers({
+    sessions,
+    clock,
+    transcript,
+    worktrees: worktree.worktrees,
+    getWorktreeFailure: () => worktreeFailure,
+    saveSession,
+  })
+
+  const handlers = SessionRpcs.of({
+    ...messagePart.handlers,
     "session.create": ({ projectPath }: { projectPath: string }) =>
       Effect.sync(() => {
-        const at = tick()
+        const at = clock.tick()
         const session: Session = {
-          id: `session-${state.nextId++}`,
+          id: `session-${clock.nextId()}`,
           projectPath,
           workingFolder: projectPath,
           inWorktree: false,
@@ -95,9 +222,9 @@ export const makeSession = (state: FakeState) => {
         for (const option of ["model", "effort", "permissionMode"] as const) {
           const to = requested[option]
           if (to === undefined || to === session[option] || !session.started) continue
-          const items = itemsOf(sessionId)
-          publish({
-            id: `run-option-${state.nextId++}`,
+          const items = transcript.itemsOf(sessionId)
+          transcript.publish({
+            id: `run-option-${clock.nextId()}`,
             sessionId,
             position: (items.at(-1)?.position ?? -1) + 1,
             at: 0,
@@ -162,17 +289,16 @@ export const makeSession = (state: FakeState) => {
       ),
     "session.archive": ({ sessionId }: { sessionId: string }) =>
       Effect.map(existing(sessionId), (session) => {
-        removeTab(session)
-        saveSession({ ...session, status: "idle", archivedAt: tick() })
+        options.onArchive?.(session)
+        saveSession({ ...session, status: "idle", archivedAt: clock.tick() })
       }),
     "session.restore": ({ sessionId }: { sessionId: string }) =>
       Effect.map(existing(sessionId), (session) => saveSession({ ...session, archivedAt: null })),
     "session.delete": ({ sessionId }: { sessionId: string }) =>
       Effect.map(existing(sessionId), (session) => {
-        removeTab(session)
+        options.onDelete?.(session)
         sessions.delete(sessionId)
-        transcripts.delete(sessionId)
-        annotationsOf({ _tag: "session", sessionId }).forEach(removeAnnotation)
+        transcript.deleteSession(sessionId)
         Effect.runSync(
           PubSub.publish(sessionChanges, {
             _tag: "removed",
@@ -190,9 +316,9 @@ export const makeSession = (state: FakeState) => {
             pendingMessages: [],
             unreadMessages: [...waiting.unreadMessages, ...waiting.pendingMessages],
           })
-        const items = itemsOf(sessionId)
-        publish({
-          id: `interruption-${state.nextId++}`,
+        const items = transcript.itemsOf(sessionId)
+        transcript.publish({
+          id: `interruption-${clock.nextId()}`,
           sessionId,
           position: items.length,
           at: 0,
@@ -205,7 +331,7 @@ export const makeSession = (state: FakeState) => {
           backgroundTasks: [],
           pendingMessages: [],
           unreadMessages: [...session.unreadMessages, ...session.pendingMessages],
-          lastActivityAt: tick(),
+          lastActivityAt: clock.tick(),
         })
       }),
     "session.withdrawMessage": ({
@@ -229,10 +355,10 @@ export const makeSession = (state: FakeState) => {
       Effect.sync(() => {
         const session = sessions.get(sessionId)!
         if (session.pendingMessages.length === 0) return session
-        publish({
-          id: `interruption-${state.nextId++}`,
+        transcript.publish({
+          id: `interruption-${clock.nextId()}`,
           sessionId,
-          position: itemsOf(sessionId).length,
+          position: transcript.itemsOf(sessionId).length,
           at: 0,
           type: "interruption",
         })
@@ -240,7 +366,7 @@ export const makeSession = (state: FakeState) => {
         return saveSession({
           ...sessions.get(sessionId)!,
           status: "working",
-          lastActivityAt: tick(),
+          lastActivityAt: clock.tick(),
         })
       }),
     "session.list": ({ projectPath }: { projectPath: string }) =>
@@ -266,23 +392,86 @@ export const makeSession = (state: FakeState) => {
       Effect.sync(() => void stoppedTasks.push(`${sessionId}/${taskId}`)),
     "session.listAgentCommands": ({ sessionId }: { sessionId: string }) =>
       sessions.has(sessionId)
-        ? Effect.sync(() => state.fake.agentCommands)
+        ? Effect.sync(() => agentCommands)
         : Effect.fail(new SessionNotFound({ sessionId })),
     "session.taskOutput": ({ sessionId, taskId }: { sessionId: string; taskId: string }) =>
       Effect.sync(() => taskOutputs.get(`${sessionId}/${taskId}`) ?? null),
-  } satisfies Partial<RpcHandlers>
+    "session.switchToDefaultBranch": ({ sessionId, localChanges }) =>
+      worktree.checkout.dirty && !localChanges
+        ? Effect.fail(new CheckoutHasLocalChanges({ sessionId }))
+        : Effect.sync(() => {
+            if (localChanges) localChangesChoices.push(localChanges)
+            Object.assign(worktree.checkout, {
+              branch: worktree.checkout.defaultBranch,
+              behind: 0,
+              dirty: false,
+            })
+            return saveSession({ ...sessions.get(sessionId)!, branch: worktree.checkout.branch })
+          }),
+    "session.fastForward": ({ sessionId, stash }) =>
+      worktree.checkout.dirty && worktree.checkout.pullRefusal !== null && stash !== true
+        ? Effect.fail(
+            new GitRefused({
+              sessionId,
+              message: worktree.checkout.pullRefusal,
+              blockedByLocalChanges: true,
+            }),
+          )
+        : Effect.sync(() => {
+            if (stash === true) localChangesChoices.push("stash before pull")
+            Object.assign(worktree.checkout, {
+              behind: 0,
+              dirty: stash === true ? false : worktree.checkout.dirty,
+            })
+            return sessions.get(sessionId)!
+          }),
+    "session.pickBranch": (input: { sessionId: string; name: string; remote: boolean }) =>
+      Effect.suspend((): Effect.Effect<Session, CheckoutRefused> => {
+        if (checkoutFailure !== null) {
+          return Effect.fail(
+            new CheckoutRefused({ sessionId: input.sessionId, gitMessage: checkoutFailure }),
+          )
+        }
+        const session = sessions.get(input.sessionId)!
+        const name = input.remote ? input.name.slice("origin/".length) : input.name
+        const holder =
+          worktree.branches.find((b) => !b.remote && b.name === name)?.worktreePath ?? null
+        const workingFolder = holder ?? session.workingFolder
+        return Effect.succeed(
+          saveSession({
+            ...session,
+            workingFolder,
+            inWorktree: workingFolder !== session.projectPath,
+            branch: name,
+          }),
+        )
+      }),
+  })
+
   return {
+    group: SessionRpcs,
     handlers,
+    sessions,
+    saveSession,
     controls: {
       sessions,
+      // What `session.taskOutput` returns for a running command, by `<sessionId>/<taskId>`.
       taskOutputs,
+      // `<sessionId>/<taskId>` of each task `session.stopTask` was called for.
       stoppedTasks,
       markedSeen,
-      agentCommands: null as FakeServer["agentCommands"],
-      setProviderSessionId: (sessionId, providerSessionId) => {
+      // What `session.listAgentCommands` returns for every session; null for a harness without them.
+      get agentCommands() {
+        return agentCommands
+      },
+      set agentCommands(value: ReadonlyArray<AgentCommand> | null) {
+        agentCommands = value
+      },
+      setProviderSessionId: (sessionId: string, providerSessionId: string) => {
         saveSession({ ...sessions.get(sessionId)!, providerSessionId })
       },
-      setStatus: (sessionId, status, waitingFor) => {
+      // Changes a session's status as the server would, and streams it to `session.watch`.
+      setStatus: (sessionId: string, status: SessionStatus, waitingFor?: WaitingFor) => {
         const session = sessions.get(sessionId)!
         saveSession({
           ...session,
@@ -290,11 +479,14 @@ export const makeSession = (state: FakeState) => {
           waitingFor: status === "waiting" ? (waitingFor ?? session.waitingFor) : null,
         })
       },
-      failRelaunch: (sessionId, failure) =>
+      // Marks the first turn after a change of run options as failed, as the server would.
+      failRelaunch: (sessionId: string, failure: RelaunchFailure) =>
         void saveSession({ ...sessions.get(sessionId)!, relaunchFailure: failure }),
-      setBackgroundTasks: (sessionId, backgroundTasks) =>
+      // Changes the tasks a session lists, as the server does when a task starts or ends.
+      setBackgroundTasks: (sessionId: string, backgroundTasks: Session["backgroundTasks"]) =>
         void saveSession({ ...sessions.get(sessionId)!, backgroundTasks }),
-      moveSession: (sessionId, workingFolder) => {
+      // Moves a session to another working folder, as the server does when the agent enters a worktree.
+      moveSession: (sessionId: string, workingFolder: string) => {
         const session = sessions.get(sessionId)!
         saveSession({
           ...session,
@@ -302,7 +494,16 @@ export const makeSession = (state: FakeState) => {
           inWorktree: workingFolder !== session.projectPath,
         })
       },
-      readPendingMessages: (sessionId) => readMessages(sessions.get(sessionId)!, true),
-    } satisfies Partial<FakeServer>,
+      // The agent takes the session's pending messages into its running turn, as steers.
+      readPendingMessages: (sessionId: string) => readMessages(sessions.get(sessionId)!, true),
+      ...messagePart.controls,
+      localChangesChoices: localChangesChoices as ReadonlyArray<
+        LocalChangesChoice | "stash before pull"
+      >,
+      // Makes every sendMessage fail as git would, storing this message; null sends again.
+      failWorktreeWith: (gitMessage: string | null) => void (worktreeFailure = gitMessage),
+      // Makes every pickBranch fail as git would, with this message; null picks again.
+      failCheckoutWith: (gitMessage: string | null) => void (checkoutFailure = gitMessage),
+    },
   }
 }

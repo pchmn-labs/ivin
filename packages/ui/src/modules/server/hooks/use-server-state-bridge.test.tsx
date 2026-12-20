@@ -2,12 +2,13 @@ import { RegistryProvider, useAtomValue } from "@effect/atom-react"
 import { afterEach, expect, test } from "vitest"
 import { render } from "vitest-browser-react"
 import type { ServerState } from "../../../core/desktop-bridge.ts"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakeServerSlice } from "../../../core/fake-server/server.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { connectionAtom } from "../atoms/connection.ts"
 import { useServerStateBridge } from "./use-server-state-bridge.ts"
 
-const server = makeFakeServer()
+const server = composeFakeServer(fakeServerSlice())
 
 function Probe() {
   useServerStateBridge()

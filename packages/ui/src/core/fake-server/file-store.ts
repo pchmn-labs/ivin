@@ -1,16 +1,37 @@
 import { Effect, PubSub } from "effect"
 import type {
+  BrowsableFolder,
   ChangeList,
+  CommittedChangeList,
+  EntryNotChanged,
+  FileContent,
   FileDiff,
   FolderChange,
   FolderEntry,
   GitStatusEntry,
   TextSearchQuery,
 } from "@ivin/contracts/file"
-import type { Session } from "@ivin/contracts/session"
-import type { FakeCommittedChangeList, FakeFile, FakeServer } from "./types.ts"
 
-export const makeFileStore = () => {
+type ListedCommittedChanges = Extract<CommittedChangeList, { kind: "listed" }>
+
+// `automatic` left out is the listing's own base.
+export type FakeCommittedChangeList =
+  | Exclude<CommittedChangeList, { kind: "listed" }>
+  | (Omit<ListedCommittedChanges, "automatic"> & Partial<Pick<ListedCommittedChanges, "automatic">>)
+
+export type FakeFile =
+  | { readonly kind: "text"; readonly text: string }
+  | Exclude<FileContent, { kind: "text" }>
+  | "unreadable"
+
+export interface FileSessionInfo {
+  readonly id: string
+  readonly projectPath: string
+  readonly workingFolder: string
+  readonly branch?: string | null
+}
+
+export const makeFileStore = (sessions: ReadonlyMap<string, FileSessionInfo>) => {
   const folders = new Map<string, ReadonlyArray<FolderEntry>>()
   const gitStatus = new Map<string, ReadonlyArray<GitStatusEntry>>()
   const changes = new Map<string, ChangeList | { readonly gitMessage: string }>()
@@ -19,7 +40,10 @@ export const makeFileStore = () => {
     string,
     FakeCommittedChangeList | { readonly gitMessage: string }
   >()
-  const baseBranches: FakeServer["baseBranches"] = { origin: ["main"], local: ["main"] }
+  const baseBranches: { origin: ReadonlyArray<string>; local: ReadonlyArray<string> } = {
+    origin: ["main"],
+    local: ["main"],
+  }
   const committedDiffs = new Map<string, FileDiff>()
   const discardFailures = new Map<string, string>()
   const diskChanges = Effect.runSync(
@@ -43,7 +67,7 @@ export const makeFileStore = () => {
     return { parent: at < 0 ? "" : path.slice(0, at), name: path.slice(at + 1) }
   }
   // As the server: "" is the working folder.
-  const rootOf = (session: Session, folder: string | undefined) =>
+  const rootOf = (session: FileSessionInfo, folder: string | undefined) =>
     folder === undefined || folder === "" ? session.workingFolder : folder
   const absoluteIn = (workingFolder: string, path: string) =>
     path === "" ? workingFolder : `${workingFolder}/${path}`
@@ -75,6 +99,7 @@ export const makeFileStore = () => {
   }
   const files = new Map<string, FakeFile>()
   return {
+    sessions,
     folders,
     gitStatus,
     changes,
@@ -91,6 +116,10 @@ export const makeFileStore = () => {
     fileListings: 0,
     diskChangeCount: 0,
     holdRead: null as Promise<void> | null,
+    unwritable: false,
+    browsableFolders: null as ReadonlyArray<BrowsableFolder> | null,
+    entryFailure: null as EntryNotChanged["reason"] | null,
+    truncatedListing: false,
     filesUnder,
     splitPath,
     rootOf,
@@ -106,7 +135,7 @@ export type FileStore = ReturnType<typeof makeFileStore>
 
 export const fileControls = (store: FileStore) => ({
   folders: store.folders,
-  listedFolders: store.listedFolders,
+  listedFolders: store.listedFolders as ReadonlyArray<string>,
   gitStatus: store.gitStatus,
   changes: store.changes,
   diffs: store.diffs,
@@ -120,12 +149,35 @@ export const fileControls = (store: FileStore) => ({
     Effect.runSync(PubSub.publish(store.diskChanges, { workingFolder, change: { paths } }))
   },
   files: store.files,
-  unwritable: false,
-  browsableFolders: null as FakeServer["browsableFolders"],
-  entryCalls: store.entryCalls,
-  entryFailure: null as FakeServer["entryFailure"],
-  truncatedListing: false,
-  textSearches: store.textSearches,
+  get unwritable() {
+    return store.unwritable
+  },
+  set unwritable(value: boolean) {
+    store.unwritable = value
+  },
+  get browsableFolders() {
+    return store.browsableFolders
+  },
+  set browsableFolders(value: ReadonlyArray<BrowsableFolder> | null) {
+    store.browsableFolders = value
+  },
+  entryCalls: store.entryCalls as ReadonlyArray<{
+    readonly rpc: string
+    readonly paths: ReadonlyArray<string>
+  }>,
+  get entryFailure() {
+    return store.entryFailure
+  },
+  set entryFailure(value: EntryNotChanged["reason"] | null) {
+    store.entryFailure = value
+  },
+  get truncatedListing() {
+    return store.truncatedListing
+  },
+  set truncatedListing(value: boolean) {
+    store.truncatedListing = value
+  },
+  textSearches: store.textSearches as ReadonlyArray<TextSearchQuery>,
   holdNextRead: () => {
     let release!: () => void
     store.holdRead = new Promise<void>((resolve) => (release = resolve))

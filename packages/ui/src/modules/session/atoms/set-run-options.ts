@@ -1,7 +1,8 @@
+import { SessionRpcs } from "@ivin/contracts/session"
 import { Effect } from "effect"
 import type { RunOptions, Session } from "@ivin/contracts/session"
 import { optimistic } from "@ivin/state/optimistic"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { sessionsOf } from "./list-sessions.ts"
 
 export const setRunOptionsAtom = serverRuntime.fn<{
@@ -10,7 +11,7 @@ export const setRunOptionsAtom = serverRuntime.fn<{
   readonly options: Partial<RunOptions>
 }>()(
   Effect.fnUntraced(function* ({ projectPath, sessionId, options }) {
-    const client = yield* ServerClient
+    const client = yield* rpcClient(SessionRpcs)
     const sessions = sessionsOf(projectPath)
     const before = yield* sessions.get(sessionId)
     return yield* optimistic<Session>({

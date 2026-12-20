@@ -1,12 +1,13 @@
+import { MiniAppRpcs } from "@ivin/contracts/mini-app"
 import { Effect } from "effect"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 
 export const trustMiniAppAtom = serverRuntime.fn<{
   readonly appId: string
   readonly hash: string
 }>()(
   Effect.fnUntraced(function* (input) {
-    const client = yield* ServerClient
+    const client = yield* rpcClient(MiniAppRpcs)
     yield* client["miniApp.trust"](input)
   }),
 )

@@ -1,11 +1,12 @@
+import { TabRpcs } from "@ivin/contracts/tab"
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 import { pageTabKey, type SubView } from "@ivin/contracts/tab"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { closingTab } from "./close-tab.ts"
 
 export const closePage = Effect.fnUntraced(function* (projectPath: string, page: SubView) {
-  const client = yield* ServerClient
+  const client = yield* rpcClient(TabRpcs)
   return yield* closingTab(
     projectPath,
     pageTabKey(page),

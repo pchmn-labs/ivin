@@ -5,12 +5,11 @@ import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
 import { PluginsProvider } from "../../../app/plugin-host.tsx"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
-import type { FakeServer } from "../../../core/fake-server/types.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { makeRegistry } from "../../../core/test-registry.ts"
 import { deletedImageIdsAtom } from "../../transcript/atoms/delete-images.ts"
 import { SessionView } from "./session-view.tsx"
+import { makeSessionServer, type SessionServer } from "./test-session-server.ts"
 import {
   draftThumbnails,
   field,
@@ -66,7 +65,7 @@ test("a draft's images and text survive a session switch", async () => {
   expect((field().element() as HTMLElement).innerText).toContain("keep")
 })
 
-const seedTranscript = (server: FakeServer) => {
+const seedTranscript = (server: SessionServer) => {
   const message = (
     id: string,
     position: number,
@@ -90,7 +89,7 @@ const seedTranscript = (server: FakeServer) => {
 }
 
 test("a sent image opens full screen; the arrows move through the session's images and Escape returns to the thumbnail of the image it closes on", async () => {
-  const server = makeFakeServer()
+  const server = makeSessionServer()
   server.openProject("/p")
   addSession(server, "s1", 3)
   seedTranscript(server)
@@ -116,7 +115,7 @@ test("a sent image opens full screen; the arrows move through the session's imag
 })
 
 test("the thumbnails of a sent image load its thumbnail file, the full-screen view the image itself", async () => {
-  const server = makeFakeServer()
+  const server = makeSessionServer()
   server.openProject("/p")
   addSession(server, "s1", 3)
   seedTranscript(server)
@@ -137,7 +136,7 @@ test("the thumbnails of a sent image load its thumbnail file, the full-screen vi
 })
 
 test("an image in an agent's answer opens alone full screen, and Escape returns to it", async () => {
-  const server = makeFakeServer()
+  const server = makeSessionServer()
   server.openProject("/p")
   addSession(server, "s1", 0)
   server.seedItems("s1", [
@@ -168,7 +167,7 @@ test("an image in an agent's answer opens alone full screen, and Escape returns 
 })
 
 test("the full-screen view draws the images of its strip only near its view, and takes out those far from it", async () => {
-  const server = makeFakeServer()
+  const server = makeSessionServer()
   server.openProject("/p")
   addSession(server, "s1", 80)
   const numbers = Array.from({ length: 80 }, (_, i) => i + 1)
@@ -204,7 +203,7 @@ test("the full-screen view draws the images of its strip only near its view, and
 })
 
 test("a deleted image keeps its place in the message and says it was deleted in the full-screen view", async () => {
-  const server = makeFakeServer()
+  const server = makeSessionServer()
   server.openProject("/p")
   addSession(server, "s1", 2)
   server.seedItems("s1", [
@@ -243,7 +242,7 @@ test("a deleted image keeps its place in the message and says it was deleted in 
 })
 
 test("an image deleted from the settings while its transcript is loaded shows as deleted at once", async () => {
-  const server = makeFakeServer()
+  const server = makeSessionServer()
   server.openProject("/p")
   addSession(server, "s1", 3)
   seedTranscript(server)

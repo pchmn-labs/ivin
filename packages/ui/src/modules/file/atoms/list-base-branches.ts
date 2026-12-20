@@ -1,13 +1,14 @@
+import { FileRpcs } from "@ivin/contracts/file"
 import { Effect } from "effect"
 import { strongFamily } from "@ivin/state/strong-family"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 
 // `repository` is "" for every repository of the working folder.
 const family = strongFamily((key: string) => {
   const [sessionId = "", repository = ""] = key.split("\n")
   return serverRuntime.atom(
     Effect.gen(function* () {
-      const client = yield* ServerClient
+      const client = yield* rpcClient(FileRpcs)
       return yield* client["file.listBaseBranches"]({
         sessionId,
         ...(repository !== "" && { repository }),

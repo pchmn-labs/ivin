@@ -1,12 +1,13 @@
+import { PluginRpcs } from "@ivin/contracts/plugin"
 import { Effect, Stream } from "effect"
 import { Atom } from "effect/reactivity"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 
 export const projectPluginsAtom = serverRuntime
   .atom(
     Stream.unwrap(
       Effect.gen(function* () {
-        const client = yield* ServerClient
+        const client = yield* rpcClient(PluginRpcs)
         return client["plugin.projectPlugins"]()
       }),
     ),

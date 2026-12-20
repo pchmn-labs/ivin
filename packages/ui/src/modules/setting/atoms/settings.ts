@@ -1,7 +1,12 @@
-import { defaultSettings, type PluginSetting, type UserSettings } from "@ivin/contracts/setting"
+import {
+  SettingRpcs,
+  defaultSettings,
+  type PluginSetting,
+  type UserSettings,
+} from "@ivin/contracts/setting"
 import { Effect, Stream } from "effect"
 import { Atom, AsyncResult } from "effect/reactivity"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 
 export interface WatchedSettings extends UserSettings {
   // Grows with each change of the file, across reconnections.
@@ -14,7 +19,7 @@ export const watchedSettingsAtom = serverRuntime
   .atom(
     Stream.unwrap(
       Effect.gen(function* () {
-        const client = yield* ServerClient
+        const client = yield* rpcClient(SettingRpcs)
         return client["setting.watch"]().pipe(
           Stream.map((settings): WatchedSettings => ({ ...settings, version: ++version })),
         )

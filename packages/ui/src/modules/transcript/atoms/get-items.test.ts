@@ -1,11 +1,17 @@
 import { expect, test, vi } from "vitest"
 import type { TranscriptItem } from "@ivin/contracts/transcript"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
+import { fakeTranscriptSlice } from "../../../core/fake-server/transcript.ts"
 import { makeTestRegistry } from "../../../core/test-registry.ts"
 import { sessionsOf } from "../../session/atoms/list-sessions.ts"
 import { transcriptOf } from "./get-items.ts"
 
+const makeSetup = () =>
+  makeTestRegistry(composeFakeServer(fakeSessionSlice(), fakeTranscriptSlice()))
+
 const setup = async () => {
-  const { registry, server } = makeTestRegistry()
+  const { registry, server } = makeSetup()
   // Mounting another server atom first avoids a crash when the feed is the first to build the runtime.
   registry.mount(sessionsOf("/p").ids)
   const transcript = transcriptOf("s1")
@@ -73,7 +79,7 @@ test("an upsert after deltas wins over the pending text", async () => {
 })
 
 test("a feed that fails marks the transcript failed, and refreshing it loads the transcript", async () => {
-  const { registry, server } = makeTestRegistry()
+  const { registry, server } = makeSetup()
   registry.mount(sessionsOf("/p").ids)
   server.failNextCall("transcript.watchItems")
   const transcript = transcriptOf("s1")

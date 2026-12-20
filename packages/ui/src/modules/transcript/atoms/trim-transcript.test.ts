@@ -2,6 +2,9 @@ import { Effect } from "effect"
 import { AtomRegistry } from "effect/reactivity"
 import { expect, test, vi } from "vitest"
 import type { TranscriptItem } from "@ivin/contracts/transcript"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
+import { fakeTranscriptSlice } from "../../../core/fake-server/transcript.ts"
 import { makeTestRegistry } from "../../../core/test-registry.ts"
 import { sessionsOf } from "../../session/atoms/list-sessions.ts"
 import { PAGE_SIZE, transcriptOf } from "./get-items.ts"
@@ -22,7 +25,9 @@ const message = (position: number): TranscriptItem => ({
 })
 
 const setup = async (count: number) => {
-  const { registry, server } = makeTestRegistry()
+  const { registry, server } = makeTestRegistry(
+    composeFakeServer(fakeSessionSlice(), fakeTranscriptSlice()),
+  )
   registry.mount(sessionsOf("/p").ids)
   server.seedItems(
     "s1",
@@ -84,7 +89,9 @@ test("trimming keeps the last page of the main agent's items, however many subag
 
 // Fed while its tab is open, as `tabTranscriptsAtom` does, with no view on screen.
 const setupHidden = async (count: number) => {
-  const { registry, server } = makeTestRegistry()
+  const { registry, server } = makeTestRegistry(
+    composeFakeServer(fakeSessionSlice(), fakeTranscriptSlice()),
+  )
   registry.mount(sessionsOf("/p").ids)
   server.seedItems(
     "s1",

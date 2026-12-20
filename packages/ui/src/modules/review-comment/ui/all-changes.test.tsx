@@ -1,39 +1,59 @@
 import { RegistryProvider } from "@effect/atom-react"
 import { EditorView } from "@codemirror/view"
-import { Effect } from "effect"
+import { ReviewCommentRpcs } from "@ivin/contracts/review-comment"
+import { SessionRpcs } from "@ivin/contracts/session"
 import { expect, test, vi } from "vitest"
 import { page } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { userEvent } from "vitest/browser"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
-import { ServerClient, serverClientLayerAtom } from "../../../core/server-client.ts"
+import { composeFakeServer, makeFakeClock } from "../../../core/fake-server/core.ts"
+import { fakeFileSlice } from "../../../core/fake-server/file.ts"
+import { fakeKeybindingSlice } from "../../../core/fake-server/keybinding.ts"
+import { fakeProjectSlice } from "../../../core/fake-server/project.ts"
+import { fakeReviewCommentSlice } from "../../../core/fake-server/review-comment.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
+import { fakeSettingSlice } from "../../../core/fake-server/setting.ts"
+import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { useKeyboardHandler } from "../../keybinding/hooks/use-keyboard-handler.ts"
 import { bigHunks } from "../../file/ui/test-big-diff.ts"
 import { AllChanges } from "./all-changes.tsx"
 import { AppState, untilOpenSessions } from "../../../core/test-app-state.tsx"
 
+const makeAllChangesServer = () => {
+  const clock = makeFakeClock()
+  const session = fakeSessionSlice({ clock })
+  return composeFakeServer(
+    fakeProjectSlice({ clock }),
+    session,
+    fakeFileSlice({ sessions: session.sessions }),
+    fakeReviewCommentSlice({ clock, hasSession: (id) => session.sessions.has(id) }),
+    fakeKeybindingSlice(),
+    fakeSettingSlice(),
+  )
+}
+
 const mount = async () => {
-  const server = makeFakeServer()
+  const server = makeAllChangesServer()
   server.openProject("/p")
-  const session = await Effect.runPromise(
-    Effect.gen(function* () {
-      const client = yield* ServerClient
-      const created = yield* client["session.create"]({ projectPath: "/p" })
-      const common = { sessionId: created.id, path: "a.ts", kind: "working" as const }
-      yield* client["reviewComment.add"]({
-        ...common,
-        quote: [{ kind: "added", text: "const b = 2" }],
-        start: { oldLine: null, newLine: 2 },
-        text: "Name it better.",
-      })
-      yield* client["reviewComment.add"]({
-        ...common,
-        quote: [{ kind: "added", text: "const gone = 0" }],
-        start: { oldLine: null, newLine: 9 },
-        text: "Remove this.",
-      })
-      return created
-    }).pipe(Effect.provide(server.layer)),
+  const session = await server.call(SessionRpcs, (client) =>
+    client["session.create"]({ projectPath: "/p" }),
+  )
+  const common = { sessionId: session.id, path: "a.ts", kind: "working" as const }
+  await server.call(ReviewCommentRpcs, (client) =>
+    client["reviewComment.add"]({
+      ...common,
+      quote: [{ kind: "added", text: "const b = 2" }],
+      start: { oldLine: null, newLine: 2 },
+      text: "Name it better.",
+    }),
+  )
+  await server.call(ReviewCommentRpcs, (client) =>
+    client["reviewComment.add"]({
+      ...common,
+      quote: [{ kind: "added", text: "const gone = 0" }],
+      start: { oldLine: null, newLine: 9 },
+      text: "Remove this.",
+    }),
   )
   server.diffs.set(`${session.workingFolder}/a.ts`, {
     kind: "text",
@@ -145,13 +165,10 @@ const caret = () => {
 }
 
 test("the keyboard comments on the caret's line, moves between files and sends the review", async () => {
-  const server = makeFakeServer()
+  const server = makeAllChangesServer()
   server.openProject("/p")
-  const session = await Effect.runPromise(
-    Effect.gen(function* () {
-      const client = yield* ServerClient
-      return yield* client["session.create"]({ projectPath: "/p" })
-    }).pipe(Effect.provide(server.layer)),
+  const session = await server.call(SessionRpcs, (client) =>
+    client["session.create"]({ projectPath: "/p" }),
   )
   const line = (
     kind: "context" | "added" | "deleted",
@@ -230,12 +247,10 @@ test("the keyboard comments on the caret's line, moves between files and sends t
 })
 
 test("the next-file key reaches a file below the view, whose diff was not drawn yet", async () => {
-  const server = makeFakeServer()
+  const server = makeAllChangesServer()
   server.openProject("/p")
-  const session = await Effect.runPromise(
-    Effect.gen(function* () {
-      return yield* (yield* ServerClient)["session.create"]({ projectPath: "/p" })
-    }).pipe(Effect.provide(server.layer)),
+  const session = await server.call(SessionRpcs, (client) =>
+    client["session.create"]({ projectPath: "/p" }),
   )
   const paths = Array.from({ length: 20 }, (_, n) => `f${n}.ts`)
   for (const path of paths)
@@ -286,12 +301,10 @@ test("the next-file key reaches a file below the view, whose diff was not drawn 
 })
 
 test("the next-file key skips a file that shows a message in place of a diff", async () => {
-  const server = makeFakeServer()
+  const server = makeAllChangesServer()
   server.openProject("/p")
-  const session = await Effect.runPromise(
-    Effect.gen(function* () {
-      return yield* (yield* ServerClient)["session.create"]({ projectPath: "/p" })
-    }).pipe(Effect.provide(server.layer)),
+  const session = await server.call(SessionRpcs, (client) =>
+    client["session.create"]({ projectPath: "/p" }),
   )
   for (const path of ["a.ts", "c.ts"])
     server.diffs.set(`${session.workingFolder}/${path}`, {
@@ -330,12 +343,10 @@ test(
   "a file scrolled far away goes back to a placeholder of the same height, with no jump",
   { timeout: 20_000 },
   async () => {
-    const server = makeFakeServer()
+    const server = makeAllChangesServer()
     server.openProject("/p")
-    const session = await Effect.runPromise(
-      Effect.gen(function* () {
-        return yield* (yield* ServerClient)["session.create"]({ projectPath: "/p" })
-      }).pipe(Effect.provide(server.layer)),
+    const session = await server.call(SessionRpcs, (client) =>
+      client["session.create"]({ projectPath: "/p" }),
     )
     const paths = Array.from({ length: 12 }, (_, n) => `f${n}.ts`)
     for (const path of paths)

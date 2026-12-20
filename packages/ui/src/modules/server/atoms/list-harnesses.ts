@@ -1,13 +1,14 @@
-import type { Harness } from "@ivin/contracts/harness"
+import { ServerRpcs } from "@ivin/contracts/server"
+import { type Harness } from "@ivin/contracts/harness"
 import type { HarnessCheck } from "@ivin/contracts/server"
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 
 export const listHarnessesAtom = serverRuntime
   .atom(
     Effect.gen(function* () {
-      const client = yield* ServerClient
+      const client = yield* rpcClient(ServerRpcs)
       return yield* client["server.listHarnesses"]()
     }),
   )
@@ -21,7 +22,7 @@ export const runOptionsOf = Atom.family((harness: Harness) =>
   serverRuntime
     .atom(
       Effect.gen(function* () {
-        const client = yield* ServerClient
+        const client = yield* rpcClient(ServerRpcs)
         return yield* client["server.getRunOptions"]({ harness })
       }),
     )

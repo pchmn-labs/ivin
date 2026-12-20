@@ -6,10 +6,10 @@ import { render } from "vitest-browser-react"
 import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
 import { PluginsProvider } from "../../../app/plugin-host.tsx"
 import { SidebarPanels } from "../../../app/test-sidebar-panels.tsx"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
 import { SessionView } from "./session-view.tsx"
+import { makeSessionServer, type SessionServer } from "./test-session-server.ts"
 
 const project = "/work/ivin"
 const entry = (name: string, kind: FolderEntry["kind"]): FolderEntry => ({
@@ -27,10 +27,8 @@ const optionNames = () =>
     .elements()
     .map((option) => option.querySelector(".iv-completion-sheet__label")?.textContent)
 
-const mount = async (
-  beforeRender: (server: ReturnType<typeof makeFakeServer>) => void = () => {},
-) => {
-  const server = makeFakeServer()
+const mount = async (beforeRender: (server: SessionServer) => void = () => {}) => {
+  const server = makeSessionServer()
   server.agentCommands = []
   server.folders.set(project, [
     entry("packages", "folder"),
@@ -156,7 +154,7 @@ test("a working folder with more files than the limit says the list is cut", asy
   await expect.element(sheet().getByText(/Only the first 4 files are listed/)).toBeVisible()
 })
 
-const withParent = (server: ReturnType<typeof makeFakeServer>) => {
+const withParent = (server: SessionServer) => {
   server.folders.set("/work", [
     entry("ivin", "folder"),
     entry("my app", "folder"),

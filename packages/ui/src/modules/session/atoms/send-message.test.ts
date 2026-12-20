@@ -1,5 +1,8 @@
 import { DateTime } from "effect"
 import { expect, test, vi } from "vitest"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
+import { fakeTranscriptSlice } from "../../../core/fake-server/transcript.ts"
 import { makeTestRegistry } from "../../../core/test-registry.ts"
 import { transcriptOf } from "../../transcript/atoms/get-items.ts"
 import { sessionsOf } from "./list-sessions.ts"
@@ -13,7 +16,9 @@ const project = "/project"
 const draft = (text: string) => ({ text, images: [] })
 
 const setup = async () => {
-  const { registry, server } = makeTestRegistry()
+  const transcriptSlice = fakeTranscriptSlice()
+  const sessionSlice = fakeSessionSlice({ transcript: transcriptSlice.shared })
+  const { registry, server } = makeTestRegistry(composeFakeServer(sessionSlice, transcriptSlice))
   const at = DateTime.makeUnsafe(Date.now())
   server.sessions.set(
     "s1",

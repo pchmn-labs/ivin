@@ -4,6 +4,7 @@ import { defineUi } from "@ivin/plugin-api/ui"
 import { afterEach, expect, test } from "vitest"
 import { page } from "vitest/browser"
 import { render } from "vitest-browser-react"
+import { makeFakeServer, type FakeServer } from "../core/fake-server-client.ts"
 import { makeTestRegistry } from "../core/test-registry.ts"
 import { commandHandlersAtom } from "../modules/command/atoms/commands.ts"
 import type { UiPluginEntry } from "../modules/plugin/atoms/activate-plugin.ts"
@@ -51,10 +52,10 @@ const textPlugin = (id: string, text: string): UiPluginEntry => ({
 const renderWith = async (
   builtins: ReadonlyArray<UiPluginEntry> | undefined,
   importBundle: ImportBundle,
-  setUp: (server: ReturnType<typeof makeTestRegistry>["server"]) => void,
+  setUp: (server: FakeServer) => void,
   settleAfterMs?: number,
 ) => {
-  const { server, registry } = makeTestRegistry()
+  const { server, registry } = makeTestRegistry(makeFakeServer())
   setUp(server)
   await render(
     <RegistryContext.Provider value={registry}>

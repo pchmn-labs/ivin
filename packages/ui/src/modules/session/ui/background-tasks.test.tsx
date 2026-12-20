@@ -5,10 +5,10 @@ import { page } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
 import { PluginsProvider } from "../../../app/plugin-host.tsx"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
 import { SessionView } from "./session-view.tsx"
+import { makeSessionServer } from "./test-session-server.ts"
 
 const base = { sessionId: "s1", at: 0 }
 const listed = (taskId: string, kind: "agent" | "command", description: string) =>
@@ -100,7 +100,7 @@ test("a task started before the loaded page of the transcript still shows in the
     images: [],
     steer: false,
   }))
-  const server = makeFakeServer()
+  const server = makeSessionServer()
   server.openProject("/p")
   server.sessions.set(
     "s1",

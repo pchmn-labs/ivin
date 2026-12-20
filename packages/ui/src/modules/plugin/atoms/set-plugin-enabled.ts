@@ -1,6 +1,7 @@
+import { PluginRpcs } from "@ivin/contracts/plugin"
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { pluginStatusAtom } from "./plugin-status.ts"
 
 export interface PluginSwitch {
@@ -12,7 +13,7 @@ export interface PluginSwitch {
 export const setPluginEnabledOf = Atom.family((id: string) =>
   serverRuntime.fn<PluginSwitch>()(
     Effect.fnUntraced(function* (change, get) {
-      const client = yield* ServerClient
+      const client = yield* rpcClient(PluginRpcs)
       yield* client["plugin.setEnabled"]({ id, ...change })
       get.refresh(pluginStatusAtom)
     }),

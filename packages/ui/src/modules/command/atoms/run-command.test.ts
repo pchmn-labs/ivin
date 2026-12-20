@@ -1,5 +1,8 @@
 import { AtomRegistry } from "effect/reactivity"
 import { afterEach, expect, test, vi } from "vitest"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakePluginSlice } from "../../../core/fake-server/plugin.ts"
+import { fakeProjectSlice } from "../../../core/fake-server/project.ts"
 import { makeTestRegistry } from "../../../core/test-registry.ts"
 import { notificationManager } from "../../../core/components/notification/notification-manager.ts"
 import { CommandFailure } from "../rules/command-failure.ts"
@@ -48,7 +51,9 @@ test("a handler that declines leaves the command to the one before it, then to t
 })
 
 test("a plugin off in the selected project neither runs its commands nor takes over another's", async () => {
-  const { registry, server } = makeTestRegistry({ project: "/a" })
+  const { registry, server } = makeTestRegistry(
+    composeFakeServer(fakeProjectSlice({ project: "/a" }), fakePluginSlice()),
+  )
   server.pluginsOnlyIn.push({ id: "elsewhere", projects: ["/b"] })
   const ran: Array<string> = []
   registry.set(commandsAtom, [
@@ -129,7 +134,7 @@ test("a command that throws still counts as run", async () => {
 })
 
 test("a plugin's command that throws is written to the plugin's log, and the app's reporter hears nothing", async () => {
-  const { registry, server } = makeTestRegistry()
+  const { registry, server } = makeTestRegistry(composeFakeServer(fakePluginSlice()))
   vi.spyOn(notificationManager, "add").mockReturnValue("n")
   const unhandled = vi.fn()
   process.on("unhandledRejection", unhandled)

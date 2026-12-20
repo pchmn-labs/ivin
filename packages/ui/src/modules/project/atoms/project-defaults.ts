@@ -1,12 +1,13 @@
+import { ProjectRpcs } from "@ivin/contracts/project"
 import type { ProjectDefaults } from "@ivin/contracts/harness"
 import { Effect } from "effect"
 import { Atom, AsyncResult } from "effect/reactivity"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 
 const savedDefaultsOf = Atom.family((path: string) =>
   serverRuntime.atom(
     Effect.gen(function* () {
-      const client = yield* ServerClient
+      const client = yield* rpcClient(ProjectRpcs)
       return yield* client["project.getDefaults"]({ path })
     }),
   ),
@@ -28,7 +29,7 @@ export const projectDefaultsOf = Atom.family((path: string) =>
 export const setProjectDefaultsOf = Atom.family((path: string) =>
   serverRuntime.fn<ProjectDefaults>()(
     Effect.fnUntraced(function* (defaults) {
-      const client = yield* ServerClient
+      const client = yield* rpcClient(ProjectRpcs)
       yield* Atom.set(chosenDefaultsOf(path), defaults)
       const saved = yield* client["project.setDefaults"]({ path, defaults }).pipe(
         // Back to what the server holds: an earlier pick this one interrupted may not have reached it.

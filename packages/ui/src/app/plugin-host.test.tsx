@@ -1,13 +1,14 @@
 import { RegistryProvider } from "@effect/atom-react"
+import { AnnotationRpcs } from "@ivin/contracts/annotation"
+import { SessionRpcs } from "@ivin/contracts/session"
 import { useState } from "react"
-import { Effect } from "effect"
 import { expect, test } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { keymap } from "@ivin/plugin-api/editor"
 import { defineUi, useAnnotations, useReadToolCall } from "@ivin/plugin-api/ui"
 import { makeFakeServer } from "../core/fake-server-client.ts"
-import { ServerClient, serverClientLayerAtom } from "../core/server-client.ts"
+import { serverClientLayerAtom } from "../core/server-client.ts"
 import { FileView } from "../modules/file/ui/file-view.tsx"
 import type { UiPluginEntry } from "../modules/plugin/atoms/activate-plugin.ts"
 import { PluginsProvider } from "./plugin-host.tsx"
@@ -33,15 +34,11 @@ const notes: UiPluginEntry = {
 
 test("useAnnotations shows a session's annotations of a kind as they are added and removed", async () => {
   const server = makeFakeServer()
-  const call = <A, E>(rpc: (client: ServerClient["Service"]) => Effect.Effect<A, E>) =>
-    Effect.runPromise(
-      Effect.gen(function* () {
-        return yield* rpc(yield* ServerClient)
-      }).pipe(Effect.provide(server.layer)),
-    )
-  const session = await call((client) => client["session.create"]({ projectPath: "/p" }))
+  const session = await server.call(SessionRpcs, (client) =>
+    client["session.create"]({ projectPath: "/p" }),
+  )
   const target = { _tag: "session", sessionId: session.id } as const
-  await call((client) =>
+  await server.call(AnnotationRpcs, (client) =>
     client["annotation.add"]({ target, ns: "cli", kind: "todo", data: "not a note" }),
   )
 
@@ -54,21 +51,19 @@ test("useAnnotations shows a session's annotations of a kind as they are added a
   )
   await expect.element(page.getByText("none")).toBeVisible()
 
-  const added = await call((client) =>
+  const added = await server.call(AnnotationRpcs, (client) =>
     client["annotation.add"]({ target, ns: "cli", kind: "note", data: "hi" }),
   )
   await expect.element(page.getByText("hi")).toBeVisible()
 
-  await call((client) => client["annotation.remove"]({ id: added.id }))
+  await server.call(AnnotationRpcs, (client) => client["annotation.remove"]({ id: added.id }))
   await expect.element(page.getByText("none")).toBeVisible()
 })
 
 test("an editorExtensions contribution takes effect in the editor of an open file", async () => {
   const server = makeFakeServer()
-  const session = await Effect.runPromise(
-    Effect.gen(function* () {
-      return yield* (yield* ServerClient)["session.create"]({ projectPath: "/p" })
-    }).pipe(Effect.provide(server.layer)),
+  const session = await server.call(SessionRpcs, (client) =>
+    client["session.create"]({ projectPath: "/p" }),
   )
   server.files.set(`${session.workingFolder}/notes.md`, { kind: "text", text: "hello" })
   const shout: UiPluginEntry = {
@@ -127,10 +122,8 @@ function ReadCall({ sessionId, itemId }: { sessionId: string; itemId: string }) 
 
 test("useReadToolCall reads a shortened tool call whole from the server", async () => {
   const server = makeFakeServer()
-  const session = await Effect.runPromise(
-    Effect.gen(function* () {
-      return yield* (yield* ServerClient)["session.create"]({ projectPath: "/p" })
-    }).pipe(Effect.provide(server.layer)),
+  const session = await server.call(SessionRpcs, (client) =>
+    client["session.create"]({ projectPath: "/p" }),
   )
   const full = {
     id: "i1",

@@ -1,11 +1,11 @@
 import { Effect, PubSub } from "effect"
 import { EntryNotChanged } from "@ivin/contracts/file"
 import { SessionNotFound } from "@ivin/contracts/session"
-import type { FakeState, RpcHandlers } from "./state.ts"
+import type { FileStore } from "./file-store.ts"
 
-export const fileEntryHandlers = (state: FakeState) => {
-  const { sessions } = state
+export const fileEntryHandlers = (store: FileStore) => {
   const {
+    sessions,
     folders,
     files,
     diskChanges,
@@ -17,7 +17,7 @@ export const fileEntryHandlers = (state: FakeState) => {
     removeEntry,
     entryAt,
     carryFolders,
-  } = state.file
+  } = store
   // Applies one entry call to `folders`, refusing what the server would.
   const changeEntry = (
     rpc: string,
@@ -33,7 +33,7 @@ export const fileEntryHandlers = (state: FakeState) => {
       const target = paths.at(-1) as string
       const fail = (reason: EntryNotChanged["reason"]) =>
         Effect.fail(new EntryNotChanged({ sessionId, path: target, reason }))
-      if (state.fake.entryFailure !== null) return fail(state.fake.entryFailure)
+      if (store.entryFailure !== null) return fail(store.entryFailure)
       const { parent, name } = splitPath(target)
       const siblings = folders.get(absoluteIn(rootOf(session, folder), parent))
       if (siblings === undefined) return fail("missing")
@@ -113,5 +113,5 @@ export const fileEntryHandlers = (state: FakeState) => {
         addEntry(workingFolder, to, { ...entry, name: splitPath(to).name })
         if (entry.kind === "folder") carryFolders(workingFolder, from, to, false)
       }),
-  } satisfies Partial<RpcHandlers>
+  }
 }

@@ -1,10 +1,13 @@
 import { RegistryProvider } from "@effect/atom-react"
-import { Effect } from "effect"
+import { SessionRpcs } from "@ivin/contracts/session"
 import { expect, test, vi } from "vitest"
 import { page } from "vitest/browser"
 import { render } from "vitest-browser-react"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
-import { ServerClient, serverClientLayerAtom } from "../../../core/server-client.ts"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakeFileSlice } from "../../../core/fake-server/file.ts"
+import { fakeProjectSlice } from "../../../core/fake-server/project.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
+import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { AppState, untilOpenSessions } from "../../../core/test-app-state.tsx"
 import type * as MarkdownModule from "../../../core/components/markdown/markdown.tsx"
 import { SessionMarkdown } from "./session-markdown.tsx"
@@ -24,12 +27,15 @@ vi.mock("../../../core/components/markdown/markdown.tsx", async (importOriginal)
 })
 
 test("a token streamed into the last block does not render the finished blocks' links again", async () => {
-  const server = makeFakeServer()
+  const sessionSlice = fakeSessionSlice()
+  const server = composeFakeServer(
+    fakeProjectSlice(),
+    sessionSlice,
+    fakeFileSlice({ sessions: sessionSlice.sessions }),
+  )
   server.openProject("/p")
-  const session = await Effect.runPromise(
-    Effect.gen(function* () {
-      return yield* (yield* ServerClient)["session.create"]({ projectPath: "/p" })
-    }).pipe(Effect.provide(server.layer)),
+  const session = await server.call(SessionRpcs, (client) =>
+    client["session.create"]({ projectPath: "/p" }),
   )
   server.files.set(`${session.workingFolder}/a.txt`, { kind: "text", text: "" })
   const finished = "See `a.txt` and [docs](https://example.com).\n\n"

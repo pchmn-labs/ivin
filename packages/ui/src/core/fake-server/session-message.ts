@@ -1,21 +1,48 @@
-import { Effect, PubSub } from "effect"
+import { Effect } from "effect"
 import {
   SessionNotFound,
   WorktreeNotCreated,
   type Session,
   type WorkingFolderChoice,
 } from "@ivin/contracts/session"
-import type { QuestionAnswer } from "@ivin/contracts/transcript"
-import type { FakeState, RpcHandlers } from "./state.ts"
-import type { FakeServer } from "./types.ts"
+import type { ImageData, QuestionAnswer } from "@ivin/contracts/transcript"
+import type { FakeClock } from "./core.ts"
+import type { SessionTranscriptBridge } from "./session.ts"
 
-export const makeSessionMessage = (state: FakeState) => {
-  const { sessions, storedImages, worktrees, pubsub, itemsOf, publish, saveSession, tick } = state
+export interface SentMessage {
+  readonly text: string
+  readonly images?: ReadonlyArray<ImageData> | undefined
+  readonly workingFolder?: WorkingFolderChoice | undefined
+}
+
+interface SessionMessageContext {
+  readonly sessions: Map<string, Session>
+  readonly clock: FakeClock
+  readonly transcript: SessionTranscriptBridge
+  readonly worktrees: ReadonlyArray<{ readonly path: string; readonly branch: string | null }>
+  readonly getWorktreeFailure: () => string | null
+  readonly saveSession: (session: Session) => Session
+}
+
+export const makeSessionMessageHandlers = ({
+  sessions,
+  clock,
+  transcript,
+  worktrees,
+  getWorktreeFailure,
+  saveSession,
+}: SessionMessageContext) => {
   let hold: { readonly wait: Promise<boolean> } | null = null
-  const sentMessages: Array<FakeServer["sentMessages"][number]> = []
+  const sentMessages: Array<SentMessage> = []
   const pickedFolders: Array<WorkingFolderChoice> = []
   const handlers = {
-    "session.sendMessage": (input) =>
+    "session.sendMessage": (input: {
+      readonly sessionId: string
+      readonly messageId: string
+      readonly text: string
+      readonly images?: ReadonlyArray<ImageData> | undefined
+      readonly workingFolder?: WorkingFolderChoice | undefined
+    }) =>
       Effect.flatMap(
         Effect.promise(async () => {
           sentMessages.push(input)
@@ -27,34 +54,36 @@ export const makeSessionMessage = (state: FakeState) => {
           }
           return sessions.get(input.sessionId)
         }),
-        (session): Effect.Effect<Session, SessionNotFound | WorktreeNotCreated> =>
-          session === undefined
-            ? Effect.fail(new SessionNotFound({ sessionId: input.sessionId }))
-            : state.worktreeFailure !== null
-              ? Effect.sync(() =>
-                  publish({
-                    id: `error-${state.nextId++}`,
-                    sessionId: input.sessionId,
-                    position: itemsOf(input.sessionId).length,
-                    at: 0,
-                    type: "error",
-                    message: state.worktreeFailure!,
-                  }),
-                ).pipe(
-                  Effect.andThen(
-                    Effect.fail(
-                      new WorktreeNotCreated({ sessionId: input.sessionId, reason: "git" }),
-                    ),
-                  ),
-                )
-              : Effect.succeed(session),
+        (session): Effect.Effect<Session, SessionNotFound | WorktreeNotCreated> => {
+          if (session === undefined) {
+            return Effect.fail(new SessionNotFound({ sessionId: input.sessionId }))
+          }
+          const failure = getWorktreeFailure()
+          if (failure !== null) {
+            return Effect.sync(() =>
+              transcript.publish({
+                id: `error-${clock.nextId()}`,
+                sessionId: input.sessionId,
+                position: transcript.itemsOf(input.sessionId).length,
+                at: 0,
+                type: "error",
+                message: failure,
+              }),
+            ).pipe(
+              Effect.andThen(
+                Effect.fail(new WorktreeNotCreated({ sessionId: input.sessionId, reason: "git" })),
+              ),
+            )
+          }
+          return Effect.succeed(session)
+        },
       ).pipe(
         Effect.map((session) => {
-          const items = itemsOf(input.sessionId)
+          const items = transcript.itemsOf(input.sessionId)
           const isFirstMessage = !session.started
           const sent = input.images ?? []
           for (const image of sent) {
-            storedImages.set(image.id, {
+            transcript.recordStoredImage({
               id: image.id,
               sessionId: input.sessionId,
               bytes: Math.floor((image.base64.length * 3) / 4),
@@ -76,7 +105,7 @@ export const makeSessionMessage = (state: FakeState) => {
               backgroundTasks: [],
             })
           }
-          publish({
+          transcript.publish({
             id: input.messageId,
             sessionId: input.sessionId,
             position: items.length,
@@ -113,7 +142,7 @@ export const makeSessionMessage = (state: FakeState) => {
             backgroundTasks: [],
             status: "working",
             title: isFirstMessage ? input.text : session.title,
-            lastActivityAt: tick(),
+            lastActivityAt: clock.tick(),
             archivedAt: null,
             lastImageNumber: Math.max(session.lastImageNumber, ...sent.map((i) => i.number)),
             waitingFor: null,
@@ -163,7 +192,7 @@ export const makeSessionMessage = (state: FakeState) => {
       choice?: string | undefined
     }) =>
       Effect.sync(() => {
-        const items = itemsOf(input.sessionId)
+        const items = transcript.itemsOf(input.sessionId)
         const index = items.findIndex(
           (i) => i.type === "approval" && i.requestId === input.requestId,
         )
@@ -175,7 +204,7 @@ export const makeSessionMessage = (state: FakeState) => {
             ...(input.choice === undefined ? {} : { choice: input.choice }),
           }
           items[index] = answered
-          Effect.runSync(PubSub.publish(pubsub, { type: "upsert", item: answered }))
+          transcript.upsert(answered)
         }
         const updated = { ...sessions.get(input.sessionId)!, status: "working" as const }
         sessions.set(input.sessionId, updated)
@@ -187,7 +216,7 @@ export const makeSessionMessage = (state: FakeState) => {
       answers: ReadonlyArray<QuestionAnswer> | null
     }) =>
       Effect.sync(() => {
-        const items = itemsOf(input.sessionId)
+        const items = transcript.itemsOf(input.sessionId)
         const index = items.findIndex(
           (i) => i.type === "question" && i.requestId === input.requestId,
         )
@@ -198,18 +227,19 @@ export const makeSessionMessage = (state: FakeState) => {
               ? { ...item, status: "declined" as const }
               : { ...item, status: "answered" as const, answers: input.answers }
           items[index] = answered
-          Effect.runSync(PubSub.publish(pubsub, { type: "upsert", item: answered }))
+          transcript.upsert(answered)
         }
         const updated = { ...sessions.get(input.sessionId)!, status: "working" as const }
         sessions.set(input.sessionId, updated)
         return updated
       }),
-  } satisfies Partial<RpcHandlers>
+  }
   return {
     handlers,
     controls: {
-      sentMessages,
-      pickedFolders,
+      sentMessages: sentMessages as ReadonlyArray<SentMessage>,
+      pickedFolders: pickedFolders as ReadonlyArray<WorkingFolderChoice>,
+      // Makes the next sendMessage wait until `release` is called, or fail.
       holdNextSend: () => {
         let settle!: (ok: boolean) => void
         hold = { wait: new Promise<boolean>((resolve) => (settle = resolve)) }

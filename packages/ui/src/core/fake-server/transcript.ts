@@ -1,20 +1,51 @@
 import { Effect, PubSub, Stream } from "effect"
-import { tabKey } from "@ivin/contracts/tab"
 import {
   AttachedFileRefused,
   TranscriptItemNotFound,
+  TranscriptRpcs,
   type TranscriptItem,
   type TranscriptItemChange,
 } from "@ivin/contracts/transcript"
 import { isSubagentStep } from "../../modules/transcript/rules/turns.ts"
 import { messageMarks } from "../../modules/transcript/rules/message-marks.ts"
-import type { FakeState, RpcHandlers } from "./state.ts"
-import type { FakeServer } from "./types.ts"
 
-export const makeTranscript = (state: FakeState) => {
-  const { sessions, storedImages, pubsub, itemsOf, publish } = state
+export interface StoredImage {
+  id: string
+  sessionId: string
+  bytes: number
+  sentAt: number
+  deleted: boolean
+}
+
+type TranscriptSessionInfo = { readonly id: string; readonly projectPath: string }
+
+export interface FakeTranscriptOptions {
+  readonly sessions?:
+    | ReadonlyMap<string, TranscriptSessionInfo>
+    | (() => ReadonlyMap<string, TranscriptSessionInfo>)
+  readonly isTabOpen?: (sessionId: string) => boolean
+}
+
+export const fakeTranscriptSlice = (options: FakeTranscriptOptions = {}) => {
+  const transcripts = new Map<string, Array<TranscriptItem>>()
+  const pubsub = Effect.runSync(PubSub.unbounded<TranscriptItemChange>())
+  const storedImages = new Map<string, StoredImage>()
   const fullToolCalls = new Map<string, TranscriptItem>()
   const attachableFiles = new Map<string, number | "folder" | "size">()
+
+  const itemsOf = (sessionId: string) => {
+    const items = transcripts.get(sessionId) ?? []
+    transcripts.set(sessionId, items)
+    return items
+  }
+  const publish = (item: TranscriptItem) => {
+    itemsOf(item.sessionId).push(item)
+    Effect.runSync(PubSub.publish(pubsub, { type: "upsert", item }))
+  }
+  const upsert = (item: TranscriptItem) => {
+    Effect.runSync(PubSub.publish(pubsub, { type: "upsert", item }))
+  }
+
   interface ImageSelection {
     readonly olderThanDays?: number | undefined
     readonly inactiveSessions?: boolean | undefined
@@ -24,7 +55,7 @@ export const makeTranscript = (state: FakeState) => {
       (image) =>
         !image.deleted &&
         (olderThanDays === undefined || image.sentAt < Date.now() - olderThanDays * 86_400_000) &&
-        (inactiveSessions !== true || !state.tabs.some((tab) => tabKey(tab) === image.sessionId)),
+        (inactiveSessions !== true || !(options.isTabOpen?.(image.sessionId) ?? false)),
     )
   const spaceOf = (images: ReadonlyArray<{ bytes: number }>) => ({
     images: images.length,
@@ -56,7 +87,7 @@ export const makeTranscript = (state: FakeState) => {
       }
     })
 
-  const handlers = {
+  const handlers = TranscriptRpcs.of({
     "transcript.getItems": getItems,
     "transcript.getItemPosition": ({
       sessionId,
@@ -135,8 +166,10 @@ export const makeTranscript = (state: FakeState) => {
     "transcript.listUserMessages": ({ sessionId }: { sessionId: string }) =>
       Effect.sync(() => messageMarks([], itemsOf(sessionId))),
     "transcript.listSentMessages": ({ projectPath }: { projectPath: string }) =>
-      Effect.sync(() =>
-        [...sessions.values()]
+      Effect.sync(() => {
+        const sessions =
+          typeof options.sessions === "function" ? options.sessions() : options.sessions
+        return [...(sessions?.values() ?? [])]
           .filter((session) => session.projectPath === projectPath)
           .flatMap((session) =>
             itemsOf(session.id).flatMap((item, index) =>
@@ -151,8 +184,8 @@ export const makeTranscript = (state: FakeState) => {
             sessionId,
             text: item.text,
             images: item.images,
-          })),
-      ),
+          }))
+      }),
     "transcript.attachFile": ({ sessionId, path }: { sessionId: string; path: string }) => {
       const found = attachableFiles.get(path)
       const name = path.slice(path.lastIndexOf("/") + 1)
@@ -189,19 +222,37 @@ export const makeTranscript = (state: FakeState) => {
           )
         }),
       ),
-  } satisfies Partial<RpcHandlers>
+  })
+
   return {
+    group: TranscriptRpcs,
     handlers,
+    shared: {
+      itemsOf,
+      publish,
+      upsert,
+      deleteSession: (sessionId: string) => void transcripts.delete(sessionId),
+      recordStoredImage: (image: StoredImage) => void storedImages.set(image.id, image),
+    },
     controls: {
+      // Adds an item to a transcript as the server would, and streams it to watchers.
       pushItem: publish,
-      pushChange: (change: TranscriptItemChange) => Effect.runSync(PubSub.publish(pubsub, change)),
-      seedItems: (sessionId, items) => itemsOf(sessionId).push(...items),
-      seedFullToolCall: (sessionId, item) =>
+      // Streams any change (a delta, say) to watchers without storing it.
+      pushChange: (change: TranscriptItemChange) =>
+        void Effect.runSync(PubSub.publish(pubsub, change)),
+      seedItems: (sessionId: string, items: ReadonlyArray<TranscriptItem>) =>
+        void itemsOf(sessionId).push(...items),
+      // The whole tool call `transcript.getToolCall` returns for a shortened item seeded by `seedItems`.
+      seedFullToolCall: (sessionId: string, item: TranscriptItem) =>
         void fullToolCalls.set(`${sessionId}\n${item.id}`, item),
-      seedStoredImages: (images) => {
+      // Stored images, as `transcript.getImageSpace` and `transcript.deleteImages` see them.
+      seedStoredImages: (
+        images: ReadonlyArray<{ id: string; sessionId: string; bytes: number; sentAt: number }>,
+      ) => {
         for (const image of images) storedImages.set(image.id, { ...image, deleted: false })
       },
+      // What `transcript.attachFile` finds at a path: a file's size, or why it is refused; else unreadable.
       attachableFiles,
-    } satisfies Partial<FakeServer>,
+    },
   }
 }
