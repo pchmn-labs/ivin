@@ -56,6 +56,7 @@ export const testUiHost: UiHost = {
   useListOutsideFolder: () => async () => ({ kind: "listed", folder: "/", entries: [] }),
   useFolderChanges: () => {},
   useAgentCommands: () => ({ listing: { kind: "none" }, refresh: () => {} }),
+  useAccountUsage: () => ({ reading: { kind: "loading" }, refresh: () => {} }),
   useGitStatus: () => ({ entries: [], failure: null, retry: () => {} }),
   useFileOnScreen: () => null,
   useBrowsableFolders: () => ({ folders: null, failure: null, retry: () => {} }),

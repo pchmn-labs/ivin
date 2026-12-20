@@ -56,3 +56,10 @@ test("an MCP server goes in --mcp-config, and its tools are allowed so the agent
   expect(args[args.indexOf("--allowedTools") + 1]).toBe("mcp__ivin")
   expect(claudeArgs(options, null)).not.toContain("--mcp-config")
 })
+
+test("a conversation that is not kept leaves no session in Claude Code's history", () => {
+  expect(claudeArgs(options, null)).not.toContain("--no-session-persistence")
+  expect(claudeArgs(options, null, [], null, true, true, [], false)).toContain(
+    "--no-session-persistence",
+  )
+})

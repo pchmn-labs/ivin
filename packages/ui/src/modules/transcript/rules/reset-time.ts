@@ -1,4 +1,4 @@
-import type { UsageMeter } from "./usage-report.ts"
+import type { UsageMeter } from "@ivin/plugin-api/ui"
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE

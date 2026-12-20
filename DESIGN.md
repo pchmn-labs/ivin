@@ -31,7 +31,7 @@ The palette is green-tinted neutrals, one yew-green accent (`--iv-accent`), an a
 
 **The One Accent Rule.** Yew green marks focus, selection, the primary action, "working" and an unseen session's check (`--iv-status-done`). It never decorates. The rule holds per page: a mini-app's page whose `app.json` names an `accent` has that project hue as its one accent, in place of yew green, and its neutrals are tinted from that hue instead of the forest greens. Inside the transcript, a running turn's ring takes the faint text colour of its line.
 
-**The Amber Asks, Red Fails Rule.** Amber marks only what needs the user (waiting, an approval, an outdated draft); cursor red marks only what went wrong (error, failure, a destructive item). A status colour goes through `--iv-status-working`, `--iv-status-waiting`, `--iv-status-idle`, `--iv-status-done` or `--iv-status-failed`, never a raw colour. An approval is a question, not a fault, so it never takes red. The context ring and usage text stay muted at every share.
+**The Amber Asks, Red Fails Rule.** Amber marks only what needs the user (waiting, an approval, an outdated draft); cursor red marks only what went wrong (error, failure, a destructive item). A status colour goes through `--iv-status-working`, `--iv-status-waiting`, `--iv-status-idle`, `--iv-status-done` or `--iv-status-failed`, never a raw colour. An approval is a question, not a fault, so it never takes red. The context ring and the context's tokens stay muted at every share. A limit of the account's usage is the one exception, since a full limit stops the agent: its meter and its share on the status line turn amber from 60 % and red from 80 %.
 
 **The Token-Only Rule.** No colour, font or size outside the `--iv-` tokens. A derived tint is a `color-mix()` on a token. The only literal colours are a harness mark's brand colour and a file icon theme's icons.
 
@@ -119,6 +119,7 @@ Pick by what the user does.
 | sees whether something ivin needs is installed (onboarding, plugin steps) | `SetupCheck` | a bare `Text` |
 | sees a reference to an issue or pull request in a message | `ReferenceChip` | a link |
 | sees a usage or context share | `MeterCard` | a custom bar |
+| opens more about a value of the composer's status line (the account's usage) | `StatusPopover`, a popup above the status line | a `Dialog`, which takes the focus away from the session |
 | sees the keys a surface offers | `KeyHints` in its footer, `KeyCap` for one key (a plugin uses `KeyHints` with one entry: `KeyCap` is not in the plugin API) | the key written as text |
 
 ### Rules that apply to several components
@@ -149,6 +150,7 @@ Only the user's message is a bubble, and a subagent's prompt at the top of its d
 - A draft (text, images, pasted texts, attached files) survives a session switch. Text the user removed stays removed when they come back.
 - Run options show by the names the harness gives them, never by what the harness takes. Picking a model whose effort levels leave out the current one moves the effort to the closest lower level.
 - The run options menu starts with the agent, which changes only before the first message. Each column is as wide as its longest name, except a model column that can be searched, which keeps one width while the search filters it. Models are listed under their provider, and from ten models on, typing in the menu searches them.
+- The status line ends on the context's tokens, then the account's usage: a clock and the fullest limit of the last read of the harness's account, kept across sessions and restarts, or "Usage" before the first read. A click reads it again in a popup; a harness without `/usage` shows no clock.
 - Send is the primary button and is disabled while the field is empty; Stop replaces it while the session works and the field is empty.
 - Messages sent during a turn wait in an action sheet ("Sent to the agent") until the agent reads them; Edit and Interrupt (Esc) take them back into the field, with their images, before what the user typed.
 - A first message after a change of run options that fails gets a danger action sheet: the message comes back in the field, and the user picks another value or goes back to the previous one.

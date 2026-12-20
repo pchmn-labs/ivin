@@ -105,6 +105,7 @@ const spawnClaude = (
   promptSuggestions: boolean,
   thinkingText: boolean,
   mcpServers: readonly McpServer[],
+  persist: boolean,
 ) => {
   const args = claudeArgs(
     options,
@@ -114,6 +115,7 @@ const spawnClaude = (
     promptSuggestions,
     thinkingText,
     mcpServers,
+    persist,
   )
   const child = spawn("claude", args, {
     cwd,
@@ -239,6 +241,7 @@ export const layerClaudeWith = (
           mcpServers = [],
           promptSuggestions = true,
           thinkingText = true,
+          persist = true,
         }) =>
           Effect.gen(function* () {
             // spawn reports a missing cwd as ENOENT, the same as a missing binary.
@@ -264,6 +267,7 @@ export const layerClaudeWith = (
                   promptSuggestions,
                   thinkingText,
                   mcpServers,
+                  persist,
                 ),
               ),
               ({ child, exited }) =>

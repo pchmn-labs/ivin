@@ -41,8 +41,10 @@ export const claudeArgs = (
   promptSuggestions = true,
   thinkingText = true,
   mcpServers: readonly McpServer[] = [],
+  persist = true,
 ) => [
   ...ARGS,
+  ...(persist ? [] : ["--no-session-persistence"]),
   ...mcpArgs(mcpServers),
   // Without it the thinking blocks come back empty.
   ...(thinkingText ? ["--thinking-display", "summarized"] : []),

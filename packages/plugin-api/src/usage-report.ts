@@ -120,3 +120,7 @@ const hourlyFirst = (meter: UsageMeter) => (/^[^·]*hour/i.test(meter.label) ? 0
 // The text Claude Code or Antigravity answers `/usage` with; null for any other text, so it shows as a message.
 export const parseUsageReport = (text: string): UsageReport | null =>
   parseClaudeUsage(text) ?? parseAntigravityUsage(text)
+
+// A limit this full may stop the agent soon, so it draws in amber, then in red.
+export const usageTone = (percent: number): "attention" | "danger" | undefined =>
+  percent >= 80 ? "danger" : percent >= 60 ? "attention" : undefined

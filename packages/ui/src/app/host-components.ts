@@ -29,6 +29,7 @@ import { ChoiceList } from "../core/components/choice-list/choice-list.tsx"
 import { Steps } from "../core/components/steps/steps.tsx"
 import { Stack } from "../core/components/stack/stack.tsx"
 import { MeterCard } from "../core/components/meter-card/meter-card.tsx"
+import { UsageReportCard } from "../modules/transcript/ui/usage-report-card.tsx"
 import { StatusMark } from "../core/components/status-mark/status-mark.tsx"
 import { SetupCheck } from "../core/components/setup-check/setup-check.tsx"
 import { Text } from "../core/components/text/text.tsx"
@@ -53,6 +54,7 @@ import { PluginProjectMark } from "../modules/project/ui/plugin-project-mark.tsx
 import { PluginHarnessMark } from "../modules/session/ui/plugin-harness-mark.tsx"
 import { SessionMark } from "../modules/session/ui/session-mark.tsx"
 import { ComposerFrame } from "../modules/session/ui/composer-frame.tsx"
+import { StatusPopover } from "../modules/session/ui/status-popover.tsx"
 import { MessageField } from "../modules/session/ui/message-field.tsx"
 import { PickWorkingFolder } from "../modules/session/ui/pick-working-folder.tsx"
 import { RunOptionsMenu } from "../modules/session/ui/run-options-menu.tsx"
@@ -107,6 +109,7 @@ export const hostComponents = {
   StatusMark,
   SetupCheck,
   MeterCard,
+  UsageReportCard,
   Markdown: SessionMarkdown,
   FilePath,
   ChangeChip,
@@ -143,6 +146,7 @@ export const hostComponents = {
   RunOptionsMenu,
   MessageField,
   ComposerFrame,
+  StatusPopover,
   FileView: HostFileView,
   DiffView: HostDiffView,
   AllChanges: HostAllChanges,
