@@ -25,6 +25,7 @@ const FormRequest = Schema.Struct({
   toolCallId: Schema.optional(Schema.NullOr(Schema.String)),
   requestedSchema: Schema.Struct({
     properties: Schema.Record(Schema.String, Schema.Unknown),
+    required: Schema.optional(Schema.Array(Schema.String)),
   }),
 })
 const decodeRequest = Schema.decodeUnknownOption(FormRequest)
@@ -34,10 +35,11 @@ type Value = string | number | boolean
 
 interface Field {
   readonly key: string
-  readonly type: "choice" | "multi" | "text" | "number" | "boolean"
+  readonly type: "choice" | "multi" | "text" | "number" | "integer" | "boolean"
   readonly options: ReadonlyArray<{ readonly value: Value; readonly label: string }>
   // The text field that takes the user's own words for this field's question.
   readonly ownWords: string | null
+  readonly required: boolean
 }
 
 export interface ElicitationForm {
@@ -86,7 +88,7 @@ const optionsOf = (property: Property) => {
     return property.items === undefined
       ? null
       : { type: "multi" as const, options: choicesOf(property.items) }
-  if (property.type !== "string") return { type: "number" as const, options: [] }
+  if (property.type !== "string") return { type: property.type, options: [] }
   const options = choicesOf(property)
   return { type: options.length > 0 ? ("choice" as const) : ("text" as const), options }
 }
@@ -136,50 +138,64 @@ export const elicitationForm = (params: unknown): ElicitationForm | null => {
       type: shape.type,
       options: shape.options.map(({ value, label }) => ({ value, label })),
       ownWords: hasOptions(shape.type) ? ownWordsOf(key) : null,
+      required: decoded.value.requestedSchema.required?.includes(key) ?? false,
     })),
   }
 }
 
+// Null when the answer does not fit the field, such as the user's own words where the form takes none.
 const fieldContent = (
   field: Field,
   choices: readonly string[],
-): Array<[string, Value | Value[]]> => {
+): Array<[string, Value | Value[]]> | null => {
   const picked = choices.flatMap((choice) => {
     const option = field.options.find((each) => each.label === choice)
     return option === undefined ? [] : [option.value]
   })
-  const own = choices.filter((choice) => !field.options.some((each) => each.label === choice))
-  const text = own.join(", ")
-  const ownWords: Array<[string, Value]> =
-    field.ownWords !== null && text !== "" ? [[field.ownWords, text]] : []
-  switch (field.type) {
-    case "choice":
-    case "boolean":
-      return [
-        ...(picked.length > 0 ? [[field.key, picked[0]!] as [string, Value]] : []),
-        ...ownWords,
-      ]
-    case "multi":
-      return [...(picked.length > 0 ? [[field.key, picked] as [string, Value[]]] : []), ...ownWords]
-    case "text":
-      return text === "" ? [] : [[field.key, text]]
-    case "number": {
-      const number = Number(text)
-      return text === "" || !Number.isFinite(number) ? [] : [[field.key, number]]
+  const text = choices
+    .filter((choice) => !field.options.some((each) => each.label === choice))
+    .join(", ")
+  const value = (): Value | Value[] | null | undefined => {
+    switch (field.type) {
+      case "choice":
+      case "boolean":
+        return picked[0]
+      case "multi":
+        return picked.length > 0 ? picked : undefined
+      case "text":
+        return text === "" ? undefined : text
+      case "number":
+      case "integer": {
+        if (text === "") return undefined
+        const number = Number(text)
+        const fits = field.type === "integer" ? Number.isInteger(number) : Number.isFinite(number)
+        return fits ? number : null
+      }
     }
   }
+  const own =
+    field.type === "text" || field.type === "number" || field.type === "integer" ? "" : text
+  const answered = value()
+  if (answered === null || (own !== "" && field.ownWords === null)) return null
+  if (answered === undefined && field.required && own === "") return null
+  return [
+    ...(answered === undefined ? [] : [[field.key, answered] as [string, Value | Value[]]]),
+    ...(own === "" || field.ownWords === null ? [] : [[field.ownWords, own] as [string, Value]]),
+  ]
 }
 
-// The answer to send back; `answers` are in the order of the form's questions, null when the user declined.
+// The answer to send back, declined when the user declined or gave one that does not fit the form.
+// `answers` are in the order of the form's questions.
 export const elicitationAnswer = (
   form: ElicitationForm,
   answers: readonly QuestionAnswer[] | null,
-): ElicitationAnswer =>
-  answers === null
-    ? DECLINED_ELICITATION
-    : {
-        action: "accept",
-        content: Object.fromEntries(
-          form.fields.flatMap((field, index) => fieldContent(field, answers[index]?.choices ?? [])),
-        ),
-      }
+): ElicitationAnswer => {
+  if (answers === null) return DECLINED_ELICITATION
+  const content: Array<[string, Value | Value[]]> = []
+  for (const [index, field] of form.fields.entries()) {
+    const entries = fieldContent(field, answers[index]?.choices ?? [])
+    if (entries === null) return DECLINED_ELICITATION
+    content.push(...entries)
+  }
+  return { action: "accept", content: Object.fromEntries(content) }
+}

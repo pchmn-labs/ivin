@@ -36,3 +36,27 @@ test("a text, number or yes/no field is a question answered in the user's own wo
     ]),
   ).toEqual({ action: "accept", content: { name: "Ada", count: 3, sure: false } })
 })
+
+test("an answer that does not fit the form is declined rather than sent incomplete", () => {
+  const form = elicitationForm({
+    mode: "form",
+    requestedSchema: {
+      type: "object",
+      properties: {
+        env: { type: "string", enum: ["prod", "staging"] },
+        count: { type: "integer" },
+      },
+      required: ["env"],
+    },
+  })!
+  const answer = (env: string[], count: string[]) =>
+    elicitationAnswer(form, [
+      { question: "env", choices: env },
+      { question: "count", choices: count },
+    ])
+
+  expect(answer(["prod"], ["2"])).toEqual({ action: "accept", content: { env: "prod", count: 2 } })
+  expect(answer(["dev"], ["2"])).toEqual({ action: "decline" })
+  expect(answer(["prod"], ["2.5"])).toEqual({ action: "decline" })
+  expect(answer([], [])).toEqual({ action: "decline" })
+})
