@@ -44,13 +44,26 @@ const Update = Schema.Union([
     sessionUpdate: Schema.Literal("usage_update"),
     used: Schema.Number,
     size: Schema.optional(Schema.NullOr(Schema.Number)),
+    cost: Schema.optional(
+      Schema.NullOr(
+        Schema.Struct({
+          amount: Schema.Number,
+          currency: Schema.String,
+        }),
+      ),
+    ),
   }),
   Schema.Struct({
     sessionUpdate: Schema.Literal("config_option_update"),
     configOptions: Schema.Array(ConfigOption),
   }),
 ])
-const decodeUpdate = Schema.decodeUnknownOption(Schema.Struct({ update: Update }))
+const decodeUpdate = Schema.decodeUnknownOption(
+  Schema.Struct({
+    sessionId: Schema.optional(Schema.String),
+    update: Update,
+  }),
+)
 
 const PermissionRequest = Schema.Struct({ toolCall: ToolCall })
 const decodePermission = Schema.decodeUnknownOption(PermissionRequest)
@@ -373,9 +386,21 @@ export const acpDecoder = (
       case "tool_call":
       case "tool_call_update":
         return toolUpdate(update)
-      case "usage_update":
+      case "usage_update": {
         contextWindow = update.size ?? contextWindow
-        return [{ type: "context", tokens: update.used, raw: update }]
+        const costUsd = update.cost?.currency === "USD" ? update.cost.amount : undefined
+        const costSessionId = decoded.value.sessionId
+        return [
+          {
+            type: "context",
+            tokens: update.used,
+            ...(costUsd === undefined
+              ? {}
+              : { costUsd, ...(costSessionId === undefined ? {} : { costSessionId }) }),
+            raw: update,
+          },
+        ]
+      }
       case "config_option_update":
         learnModel(update.configOptions)
         return []
