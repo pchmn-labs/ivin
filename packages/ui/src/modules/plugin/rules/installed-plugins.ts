@@ -29,13 +29,17 @@ const SOURCE_ORDER: ReadonlyArray<PluginSource> = ["user", "external", "project"
 // A plugin the user turned off stays in the list, where its switch turns it back on.
 const listed = (status: PluginStatus) => status.off === true || healthOf(status) === "active"
 
-export const installedPlugins = (statuses: ReadonlyArray<PluginStatus>) => ({
-  needsYou: statuses.filter((status) => !listed(status)),
-  listed: statuses
-    .filter(listed)
-    .toSorted(
-      (a, b) =>
-        SOURCE_ORDER.indexOf(a.source) - SOURCE_ORDER.indexOf(b.source) ||
-        a.name.localeCompare(b.name),
-    ),
-})
+// A plugin never trusted runs nothing: the trust sheet asks about it.
+export const installedPlugins = (all: ReadonlyArray<PluginStatus>) => {
+  const statuses = all.filter((status) => status.waitsForTrust !== "new")
+  return {
+    needsYou: statuses.filter((status) => !listed(status)),
+    listed: statuses
+      .filter(listed)
+      .toSorted(
+        (a, b) =>
+          SOURCE_ORDER.indexOf(a.source) - SOURCE_ORDER.indexOf(b.source) ||
+          a.name.localeCompare(b.name),
+      ),
+  }
+}

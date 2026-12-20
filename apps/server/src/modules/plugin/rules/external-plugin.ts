@@ -19,7 +19,9 @@ export const readSource = (text: string | null): ExternalPluginSource | null => 
   if (text === null) return null
   try {
     const decoded = Schema.decodeUnknownOption(ExternalPluginSource)(JSON.parse(text))
-    return decoded._tag === "Some" ? decoded.value : null
+    // A ref that git would read as an option is never fetched.
+    if (decoded._tag === "None" || decoded.value.ref?.startsWith("-") === true) return null
+    return decoded.value
   } catch {
     return null
   }

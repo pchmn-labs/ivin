@@ -80,6 +80,12 @@ export const installExternalPlugin = (request: {
         reason: `--path ${request.path} leads out of the repository.`,
       })
     }
+    // git reads a ref that starts with a dash as an option, such as `--upload-pack=<command>`.
+    if (ref?.startsWith("-") === true) {
+      return yield* new PluginNotInstalled({
+        reason: `--ref ${ref} is not a branch, tag or commit id.`,
+      })
+    }
     const fetch: FetchRequest = { url, path: path === "" ? null : path, ref }
     const fetched = yield* external.fetch(fetch).pipe(Effect.mapError(fetchFailed(url)))
     const where = fetch.path === null ? url : `${fetch.path} in ${url}`

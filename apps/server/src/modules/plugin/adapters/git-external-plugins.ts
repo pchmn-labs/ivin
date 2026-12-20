@@ -1,6 +1,16 @@
 import { Effect, Layer } from "effect"
 import { execFile } from "node:child_process"
-import { mkdir, mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises"
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises"
 import { join, sep } from "node:path"
 import { LoginShellPath } from "../../../shared/usecases/login-shell-path.ts"
 import { readSource } from "../rules/external-plugin.ts"
@@ -49,6 +59,13 @@ const promptlessEnv = async (): Promise<NodeJS.ProcessEnv> => {
   return { ...env, GIT_SSH_COMMAND: `${configured || "ssh"} -o BatchMode=yes` }
 }
 
+// A fetch the server stopped while it ran leaves its folder; fetches run one at a time, so any found is stale.
+const removeStaleFetches = async (root: string) => {
+  for (const name of await readdir(root).catch(() => [])) {
+    if (name.startsWith(".fetch-")) await rm(join(root, name), { recursive: true, force: true })
+  }
+}
+
 const sourceFile = (root: string, folderName: string) => join(root, `${folderName}.source.json`)
 
 export const layerGitExternalPlugins = (ivinHome: string) => {
@@ -68,6 +85,7 @@ export const layerGitExternalPlugins = (ivinHome: string) => {
         return yield* Effect.tryPromise({
           try: async () => {
             await mkdir(root, { recursive: true, mode: 0o700 })
+            await removeStaleFetches(root)
             const staging = await mkdtemp(join(root, ".fetch-"))
             try {
               const clone = join(staging, "repository")
@@ -82,6 +100,7 @@ export const layerGitExternalPlugins = (ivinHome: string) => {
                 "--depth=1",
                 "--no-tags",
                 "--filter=blob:none",
+                "--end-of-options",
                 "origin",
                 ref ?? "HEAD",
               ])
@@ -130,11 +149,18 @@ export const layerGitExternalPlugins = (ivinHome: string) => {
         await rename(target, previous).catch((error: NodeJS.ErrnoException) => {
           if (error.code !== "ENOENT") throw error
         })
-        await rename(fetched.folder, target)
-        const partial = join(staging, "source.json")
-        await writeFile(partial, `${JSON.stringify(source, null, 2)}\n`)
-        await rename(partial, sourceFile(root, folderName))
-        await rm(staging, { recursive: true, force: true })
+        try {
+          await rename(fetched.folder, target)
+          const partial = join(staging, "source.json")
+          await writeFile(partial, `${JSON.stringify(source, null, 2)}\n`)
+          await rename(partial, sourceFile(root, folderName))
+        } catch (error) {
+          await rm(target, { recursive: true, force: true })
+          await rename(previous, target).catch(() => {})
+          throw error
+        } finally {
+          await rm(staging, { recursive: true, force: true })
+        }
       }),
     discard: (fetched) =>
       Effect.promise(async () => {

@@ -4,6 +4,7 @@ import {
   type ExternalPluginUpdate,
 } from "@ivin/contracts/plugin"
 import { Effect } from "effect"
+import { isPluginId } from "../rules/manifest.ts"
 import { externalPluginKey, isCommitRef } from "../rules/external-plugin.ts"
 import { ExternalPlugins } from "./external-plugins.ts"
 import { externalPluginChanges, fetchedManifest, fetchFailed } from "./install-external-plugin.ts"
@@ -14,6 +15,7 @@ import { reloadFolders } from "./reload-folders.ts"
 export const updateExternalPlugin = (id: string) =>
   Effect.gen(function* () {
     const external = yield* ExternalPlugins
+    if (!isPluginId(id)) return yield* new PluginNotFound({ id })
     const source = external === null ? null : yield* external.source(id)
     if (external === null || source === null) return yield* new PluginNotFound({ id })
     if (isCommitRef(source.ref)) {

@@ -251,6 +251,8 @@ export const PluginStatus = Schema.Struct({
   permissions: Schema.optional(PluginPermissions),
   // Where an external plugin was installed from; absent for the others.
   installedFrom: Schema.optional(ExternalPluginSource),
+  // An external plugin whose files the user has not trusted yet: `new` runs nothing, `changed` runs the version trusted before.
+  waitsForTrust: Schema.optional(Schema.Literals(["new", "changed"])),
 })
 export type PluginStatus = typeof PluginStatus.Type
 

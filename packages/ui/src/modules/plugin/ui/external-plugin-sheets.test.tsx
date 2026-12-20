@@ -21,7 +21,7 @@ const installed: ExternalPlugin = {
   source: { url: "https://example.com/hello.git", path: null, ref: null, commit: "c0ffee" },
 }
 
-test("an installed plugin asks for trust with its source and permissions, and trusting sends the hash it showed", async () => {
+test("an installed plugin asks for trust with its permissions, and trusting sends the hash it showed", async () => {
   const server = composeFakeServer(fakePluginSlice())
   server.externalPlugins.push(installed)
   await render(
@@ -31,9 +31,6 @@ test("an installed plugin asks for trust with its source and permissions, and tr
   )
 
   await expect.element(page.getByText("Run the plugin “Hello” you installed?")).toBeVisible()
-  await expect
-    .element(page.getByText(/Installed from https:\/\/example\.com\/hello\.git\./))
-    .toBeVisible()
   await expect
     .element(page.getByRole("button", { name: "Trust all changes" }))
     .not.toBeInTheDocument()

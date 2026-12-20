@@ -51,7 +51,15 @@ test("an installed plugin does not run until the user trusts it, then runs from 
     source: { url: repo, path: null, ref: null, commit },
     files: expect.arrayContaining([{ path: "src/ui.tsx", status: "A" }]),
   })
-  expect(result.statusBefore).toEqual([])
+  expect(result.statusBefore).toMatchObject([
+    {
+      id: "hello",
+      source: "external",
+      ui: "disabled",
+      waitsForTrust: "new",
+      installedFrom: { commit },
+    },
+  ])
   expect(result.status).toMatchObject([
     { id: "hello", source: "external", ui: "active", installedFrom: { url: repo, commit } },
   ])
@@ -167,6 +175,7 @@ test("install fails with the reason, and leaves nothing behind", async () => {
         noRef: yield* fail({ url: repo, ref: "nope" }),
         noFolder: yield* fail({ url: repo, path: "elsewhere" }),
         outside: yield* fail({ url: repo, path: "../x" }),
+        option: yield* fail({ url: repo, ref: `--upload-pack=touch ${join(home, "ran")}` }),
         noManifest: yield* fail({ url: repo }),
         takenByUser: yield* fail({ url: repo, path: "sub" }),
       }
@@ -176,6 +185,8 @@ test("install fails with the reason, and leaves nothing behind", async () => {
   expect(reasons.unreachable).toMatch(/^Could not fetch .*missing/)
   expect(reasons.noRef).toMatch(/nope/)
   expect(reasons.noFolder).toBe(`Could not fetch ${repo}: The repository has no folder elsewhere.`)
+  expect(reasons.option).toMatch(/is not a branch, tag or commit id/)
+  expect(existsSync(join(home, "ran"))).toBe(false)
   expect(reasons.outside).toBe("--path ../x leads out of the repository.")
   expect(reasons.noManifest).toBe(`${repo} has no package.json, so it holds no ivin plugin.`)
   expect(reasons.takenByUser).toContain(join(home, "plugins", "mine"))

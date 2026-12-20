@@ -111,7 +111,32 @@ export const listPluginStatus = Effect.gen(function* () {
       permissions,
     })
   }
-  for (const { id, name, reason } of (yield* resolveExternalPlugins).refused) {
+  const resolvedExternal = yield* resolveExternalPlugins
+  const waiting = new Map(
+    resolvedExternal.plugins.flatMap(({ plugin }) =>
+      plugin.state === "trusted" ? [] : [[plugin.id, plugin] as const],
+    ),
+  )
+  for (const [at, status] of statuses.entries()) {
+    const plugin = waiting.get(status.id)
+    if (status.source === "external" && plugin !== undefined) {
+      statuses[at] = { ...status, waitsForTrust: plugin.state as "new" | "changed" }
+    }
+  }
+  for (const plugin of waiting.values()) {
+    if (plugin.state !== "new") continue
+    statuses.push({
+      id: plugin.id,
+      name: plugin.name,
+      source: "external",
+      ui: "disabled",
+      server: "disabled",
+      permissions: plugin.permissions,
+      installedFrom: plugin.source,
+      waitsForTrust: "new",
+    })
+  }
+  for (const { id, name, reason } of resolvedExternal.refused) {
     statuses.push({
       id,
       name,

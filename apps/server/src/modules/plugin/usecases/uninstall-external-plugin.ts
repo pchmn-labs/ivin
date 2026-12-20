@@ -1,5 +1,6 @@
 import { PluginNotFound } from "@ivin/contracts/plugin"
 import { Effect } from "effect"
+import { isPluginId } from "../rules/manifest.ts"
 import { externalPluginKey } from "../rules/external-plugin.ts"
 import { readManifest } from "../rules/manifest.ts"
 import { ExternalPluginTrustStore } from "./external-plugin-trust-store.ts"
@@ -14,6 +15,7 @@ export const uninstallExternalPlugin = (id: string) =>
   Effect.gen(function* () {
     const external = yield* ExternalPlugins
     const store = yield* ExternalPluginTrustStore
+    if (!isPluginId(id)) return yield* new PluginNotFound({ id })
     if (external === null || store === null) return yield* new PluginNotFound({ id })
     const folder = (yield* external.folders).find((candidate) => candidate.name === id)
     if (folder === undefined && (yield* external.source(id)) === null) {
