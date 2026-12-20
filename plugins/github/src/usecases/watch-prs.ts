@@ -4,16 +4,18 @@ import { issuesNamedIn } from "../rules/body-issues.ts"
 import { classifyGhFailure, failureMessage, GhError } from "../rules/gh-failure.ts"
 import { githubIssueUrl } from "../rules/github-url.ts"
 import { relationHeld, roleHeld, type Holder } from "../rules/session-annotations.ts"
+import { PR_BATCH, prBatchQuery, readPrBatch } from "../rules/pr-batch.ts"
 import {
   isFinished,
   POLL_EVERY,
   POLL_TICK,
   pollEveryFor,
-  PR_VIEW_FIELDS,
   prBodyOf,
   readPrView,
 } from "../rules/pr-status.ts"
-import { gh } from "./gh.ts"
+import { batches } from "../rules/reference-statuses.ts"
+import { runGhWithToken } from "./gh.ts"
+import { envFor } from "./project-account.ts"
 import { prHolders, writePr } from "./pr-annotations.ts"
 import { readReferenceIn } from "./read-reference.ts"
 import { report, type GithubState, type Watch } from "./state.ts"
@@ -74,24 +76,13 @@ const mentionsOf = async (
   return [...found].filter((issue) => !closes.includes(issue))
 }
 
-const readPrStatus = async (github: GithubState, url: string, pr: Watch) => {
-  const now = Date.now()
-  pr.fetchedAt = now
-  pr.dueAt = now + POLL_EVERY
-  const holders = await prHolders(github, url)
-  if (holders.length === 0) {
-    unwatch(github, url)
-    return
-  }
-  let output: string
-  try {
-    output = await gh(github, ["pr", "view", url, "--json", PR_VIEW_FIELDS], holders[0]!.session, {
-      named: true,
-    })
-  } catch (error) {
-    await markError(github, holders, url, error)
-    return
-  }
+interface Target {
+  readonly url: string
+  readonly pr: Watch
+  readonly holders: ReadonlyArray<Holder>
+}
+
+const writeView = async (github: GithubState, { url, pr, holders }: Target, output: string) => {
   const lastMerge = holders
     .flatMap((holder) => holder.annotations)
     .filter((annotation) => annotation.ns === "github")
@@ -128,37 +119,91 @@ const readPrStatus = async (github: GithubState, url: string, pr: Watch) => {
     github.finished.add(url)
     return
   }
-  pr.dueAt = now + pollEveryFor(fields, now - (pr.pushedAt ?? -Infinity))
+  pr.dueAt = pr.fetchedAt + pollEveryFor(fields, pr.fetchedAt - (pr.pushedAt ?? -Infinity))
 }
 
-const fetchPr = async (github: GithubState, url: string, pr: Watch) => {
-  if (pr.fetching) return
-  pr.fetching = true
+// Null, or when the account may read statuses again.
+const readBatch = async (
+  github: GithubState,
+  account: string,
+  targets: ReadonlyArray<Target>,
+): Promise<number | null> => {
+  const query = prBatchQuery(targets.map((target) => target.url))
+  let batch
   try {
-    await readPrStatus(github, url, pr)
+    if (query === null) throw new GhError({ kind: "other", detail: "not a pull request URL" })
+    const result = await runGhWithToken(
+      github,
+      ["api", "-i", "graphql", "-f", `query=${query}`],
+      account,
+    )
+    batch = readPrBatch(result, targets.length, Date.now())
+  } catch (error) {
+    for (const target of targets) await markError(github, target.holders, target.url, error)
+    return null
+  }
+  for (const [index, target] of targets.entries()) {
+    const view = batch.views[index]!
+    if (typeof view === "string") await writeView(github, target, view)
+    else await markError(github, target.holders, target.url, new GhError(view))
+  }
+  return batch.pausedUntil
+}
+
+// One query per account and batch of pull requests, since each account has its own points.
+const fetchPrs = async (github: GithubState, urls: Iterable<string>) => {
+  const claimed = [...new Set(urls)].flatMap((url) => {
+    const pr = github.watched.get(url)
+    if (pr === undefined || pr.fetching) return []
+    pr.fetching = true
+    return [{ url, pr }]
+  })
+  try {
+    const now = Date.now()
+    const byAccount = new Map<string, Target[]>()
+    for (const { url, pr } of claimed) {
+      pr.fetchedAt = now
+      pr.dueAt = now + POLL_EVERY
+      const holders = await prHolders(github, url)
+      if (holders.length === 0) {
+        unwatch(github, url)
+        continue
+      }
+      const account = (await envFor(github, holders[0]!.session.projectPath))?.GH_TOKEN ?? ""
+      byAccount.set(account, [...(byAccount.get(account) ?? []), { url, pr, holders }])
+    }
+    await Promise.all(
+      [...byAccount].map(async ([account, targets]) => {
+        const paused = github.prsPausedUntil.get(account) ?? 0
+        if (now < paused) {
+          for (const target of targets) target.pr.dueAt = paused
+          return
+        }
+        for (const batch of batches(targets, PR_BATCH)) {
+          const until = await readBatch(github, account, batch)
+          if (until === null) continue
+          github.prsPausedUntil.set(account, until)
+          for (const target of targets) target.pr.dueAt = Math.max(target.pr.dueAt, until)
+          return
+        }
+      }),
+    )
   } finally {
-    pr.fetching = false
+    for (const { pr } of claimed) pr.fetching = false
   }
 }
 
 const isFresh = (pr: Watch, now: number) => now - pr.fetchedAt < REFRESH_AFTER
 
-const onPollTick = async (github: GithubState, url: string) => {
-  const pr = github.watched.get(url)
-  if (pr === undefined) return
-  const now = Date.now()
-  // Missed ticks mean the window was hidden, so its status is stale.
-  const missedTicks = now - pr.lastTickAt > 2 * POLL_TICK
-  if ((missedTicks && !isFresh(pr, now)) || now >= pr.dueAt) await fetchPr(github, url, pr)
-}
-
 export const refreshPrs = async (github: GithubState, urls: Iterable<string>) => {
   const now = Date.now()
-  const stale = [...urls].flatMap((url) => {
-    const pr = github.watched.get(url)
-    return pr === undefined || isFresh(pr, now) ? [] : [fetchPr(github, url, pr)]
-  })
-  await Promise.all(stale)
+  await fetchPrs(
+    github,
+    [...urls].filter((url) => {
+      const pr = github.watched.get(url)
+      return pr !== undefined && !isFresh(pr, now)
+    }),
+  )
 }
 
 export const watchPr = (github: GithubState, url: string, pushedAt?: number) => {
@@ -168,24 +213,13 @@ export const watchPr = (github: GithubState, url: string, pushedAt?: number) => 
     return
   }
   if (github.finished.has(url)) return
-  github.watched.set(url, {
-    dueAt: 0,
-    lastTickAt: 0,
-    fetchedAt: 0,
-    pushedAt,
-    fetching: false,
-  })
+  github.watched.set(url, { dueAt: 0, fetchedAt: 0, pushedAt, fetching: false })
   github.prTicker.stop ??= github.ctx.poll(
     PR_POLL,
     async () => {
-      await Promise.all(
-        [...github.watched.keys()].map((watched) =>
-          onPollTick(github, watched).catch((error) => report("pull request poll", error)),
-        ),
-      )
-      // Stamped once every fetch is done, so a slow one does not read as a tick missed.
       const now = Date.now()
-      for (const pr of github.watched.values()) pr.lastTickAt = now
+      const due = [...github.watched].filter(([, pr]) => now >= pr.dueAt).map(([url]) => url)
+      await fetchPrs(github, due).catch((error) => report("pull request poll", error))
     },
     { every: POLL_TICK },
   )

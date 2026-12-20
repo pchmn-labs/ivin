@@ -13,7 +13,6 @@ export interface Cached<T> {
 
 export interface Watch {
   dueAt: number
-  lastTickAt: number
   fetchedAt: number
   pushedAt: number | undefined
   fetching: boolean
@@ -31,6 +30,8 @@ export interface GithubState {
   readonly watched: Map<string, Watch>
   // One poll ticks every watched pull request; null while none is watched.
   readonly prTicker: { stop: (() => void) | null }
+  // By `GH_TOKEN`, "" for gh's active account: no status read before then.
+  readonly prsPausedUntil: Map<string, number>
   readonly finished: Set<string>
   readonly sessionPushedAt: Map<string, number>
   readonly seenBranch: Map<string, string | null>
@@ -62,6 +63,7 @@ export const newState = (ctx: ServerContext): GithubState => ({
   repoFailures: new Map(),
   watched: new Map(),
   prTicker: { stop: null },
+  prsPausedUntil: new Map(),
   finished: new Set(),
   sessionPushedAt: new Map(),
   seenBranch: new Map(),

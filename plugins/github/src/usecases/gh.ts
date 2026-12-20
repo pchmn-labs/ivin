@@ -1,4 +1,4 @@
-import type { Session } from "@ivin/plugin-api/server"
+import type { ExecResult, Session } from "@ivin/plugin-api/server"
 import { readRepoView, type RepoInfo } from "../rules/branch-pr.ts"
 import { classifyGhFailure, GhError } from "../rules/gh-failure.ts"
 import { envFor } from "./project-account.ts"
@@ -10,16 +10,15 @@ const projectFolderOf = (path: string) =>
 
 // Runs as the project's account when it has one. `named`: the arguments name the repository or the
 // URL, so a deleted working folder's command runs in the project folder instead.
-export const gh = async (
+export const runGh = async (
   github: GithubState,
   args: ReadonlyArray<string>,
   session: Session,
   { named = false }: { readonly named?: boolean } = {},
-): Promise<string> => {
+): Promise<ExecResult> => {
   const env = await envFor(github, session.projectPath)
-  let result
   try {
-    result = await github.ctx.exec("gh", args, {
+    return await github.ctx.exec("gh", args, {
       cwd:
         named && session.workingFolderDeleted
           ? projectFolderOf(session.projectPath)
@@ -31,6 +30,30 @@ export const gh = async (
       classifyGhFailure({ rejected: error instanceof Error ? error.message : String(error) }),
     )
   }
+}
+
+// Runs gh without a working folder, for commands that name every repository on the command line.
+export const runGhWithToken = async (
+  github: GithubState,
+  args: ReadonlyArray<string>,
+  token: string,
+): Promise<ExecResult> => {
+  try {
+    return await github.ctx.exec("gh", args, token === "" ? {} : { env: { GH_TOKEN: token } })
+  } catch (error) {
+    throw new GhError(
+      classifyGhFailure({ rejected: error instanceof Error ? error.message : String(error) }),
+    )
+  }
+}
+
+export const gh = async (
+  github: GithubState,
+  args: ReadonlyArray<string>,
+  session: Session,
+  options: { readonly named?: boolean } = {},
+): Promise<string> => {
+  const result = await runGh(github, args, session, options)
   if (result.exitCode !== 0) throw new GhError(classifyGhFailure({ stderr: result.stderr }))
   return result.stdout
 }

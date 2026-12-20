@@ -26,7 +26,7 @@ export const activate = defineUi((ctx) => {
     title: "GitHub",
     description: "Shows each session's pull request and its checks.",
   })
-  ctx.slots.add("window.overlay", RefreshOnFocus, { name: "refreshOnFocus" })
+  ctx.slots.add("session.header", RefreshOnFocus, { name: "refreshOnFocus" })
   ctx.slots.add("session.card", RefreshOnCardOpen, { name: "refreshOnCardOpen" })
   ctx.textReferences.add({ pattern: ISSUE_REFERENCE, component: IssueReferenceChip })
   ctx.textReferences.add({ pattern: ISSUE_URL, component: IssueReferenceChip })

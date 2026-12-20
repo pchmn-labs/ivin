@@ -2,13 +2,14 @@ import { useEffect } from "react"
 import type { Session } from "@ivin/plugin-api/ui"
 import { useRefreshPrs } from "../hooks/use-refresh-prs.ts"
 
-export function RefreshOnFocus() {
+// Rendered in the header of each session on screen: the focus reads only those sessions' PRs.
+export function RefreshOnFocus({ session }: { session: Session }) {
   const refresh = useRefreshPrs()
   useEffect(() => {
-    const onFocus = () => refresh()
+    const onFocus = () => refresh({ sessionId: session.id })
     window.addEventListener("focus", onFocus)
     return () => window.removeEventListener("focus", onFocus)
-  }, [refresh])
+  }, [refresh, session.id])
   return null
 }
 

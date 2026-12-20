@@ -25,8 +25,11 @@ const listed = (fields: Record<string, unknown> = {}) =>
     },
   ])
 
-const view = (fields: Record<string, unknown> = {}) =>
-  JSON.stringify({
+const STATUS = "gh api -i graphql"
+
+// The status query's answer for one PR, from the fields `gh pr view --json` names.
+const view = (fields: Record<string, unknown> = {}) => {
+  const { statusCheckRollup, closingIssuesReferences, ...rest } = {
     state: "OPEN",
     isDraft: false,
     title: "Add the thing",
@@ -35,8 +38,21 @@ const view = (fields: Record<string, unknown> = {}) =>
     mergeable: "MERGEABLE",
     mergeStateStatus: "CLEAN",
     updatedAt: "2026-11-02T10:00:00Z",
+    closingIssuesReferences: [],
     ...fields,
-  })
+  }
+  const pullRequest = {
+    ...rest,
+    closingIssuesReferences: { nodes: closingIssuesReferences },
+    commits: {
+      nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: statusCheckRollup } } } }],
+    },
+  }
+  return `HTTP/2.0 200 OK\nX-Ratelimit-Remaining: 4000\n\n${JSON.stringify({ data: { p0: { pullRequest } } })}`
+}
+
+// How long the status poll waits when gh reports the rate limit without GitHub's reset time.
+const RATE_LIMIT_PAUSE = 5 * 60_000
 
 const pending = [{ __typename: "CheckRun", status: "IN_PROGRESS", conclusion: null }]
 
@@ -71,8 +87,11 @@ afterEach(() => {
 
 const later = (ms: number) => vi.setSystemTime(Date.now() + ms)
 
+const isStatusRead = (call: { args: ReadonlyArray<string> }) =>
+  call.args[0] === "api" && call.args.includes("graphql")
+
 const fetches = (plugin: { calls: ReadonlyArray<{ args: ReadonlyArray<string> }> }) =>
-  plugin.calls.filter((c) => c.args.includes("view")).length
+  plugin.calls.filter(isStatusRead).length
 
 // Runs the status poll at its pace for `ms`, as the scheduler would while the window is shown.
 const tickFor = async (plugin: { tick: (key: string) => Promise<void> }, ms: number) => {
@@ -396,7 +415,7 @@ test("a shortened file write is not read whole, whatever its content", async () 
 })
 
 test("a push in a shortened command still speeds up the session's PR poll", async () => {
-  const plugin = await withCreatedPr({ replies: [[`gh pr view ${PR}`, view()]] })
+  const plugin = await withCreatedPr({ replies: [[STATUS, view()]] })
   await plugin.tick(POLL)
   const command = `echo ${"x".repeat(5000)} && git push origin feat/x`
   plugin.emit(
@@ -417,7 +436,7 @@ test("a push in a shortened command still speeds up the session's PR poll", asyn
     isError: false,
   })
   await settle()
-  plugin.reply(`gh pr view ${PR}`, view({ statusCheckRollup: [] }))
+  plugin.reply(STATUS, view({ statusCheckRollup: [] }))
   await tickFor(plugin, POLL_TICK)
   expect(fetches(plugin)).toBe(2)
 })
@@ -451,7 +470,7 @@ test("PRs the agent only reads, and a failed creation, are ignored", async () =>
 
 test("the status poll writes the PR's fields and fetches more often while checks are pending", async () => {
   const plugin = await withCreatedPr({
-    replies: [[`gh pr view ${PR}`, view({ statusCheckRollup: pending })]],
+    replies: [[STATUS, view({ statusCheckRollup: pending })]],
   })
   expect(plugin.pollKeys()).toContain(POLL)
   await plugin.tick(POLL)
@@ -464,7 +483,7 @@ test("the status poll writes the PR's fields and fetches more often while checks
   })
   await tickFor(plugin, POLL_EVERY_WHILE_PENDING - POLL_TICK)
   expect(fetches(plugin)).toBe(1)
-  plugin.reply(`gh pr view ${PR}`, view())
+  plugin.reply(STATUS, view())
   await tickFor(plugin, POLL_TICK)
   expect(fetches(plugin)).toBe(2)
   expect(plugin.prAnnotations("s1")[0]).toMatchObject({ checks: "passing" })
@@ -475,7 +494,7 @@ test("the status poll writes the PR's fields and fetches more often while checks
 })
 
 test("a push by the agent fetches the session's PR a few seconds later, then often for a while", async () => {
-  const plugin = await withCreatedPr({ replies: [[`gh pr view ${PR}`, view()]] })
+  const plugin = await withCreatedPr({ replies: [[STATUS, view()]] })
   await plugin.tick(POLL)
   plugin.emit(makeSession("s1", { branch: "feat/x" }), {
     type: "tool_call",
@@ -490,7 +509,7 @@ test("a push by the agent fetches the session's PR a few seconds later, then oft
     isError: false,
   })
   await settle()
-  plugin.reply(`gh pr view ${PR}`, view({ statusCheckRollup: [] }))
+  plugin.reply(STATUS, view({ statusCheckRollup: [] }))
   await tickFor(plugin, POLL_TICK)
   expect(fetches(plugin)).toBe(2)
   await tickFor(plugin, POLL_EVERY_WHILE_PENDING)
@@ -502,7 +521,7 @@ test("a PR the agent creates after pushing is fetched often while its checks sta
   const plugin = await startPlugin({
     sessions: [session],
     storage: { "branch:s1": { branch: "feat/x", branches: true } },
-    replies: [[`gh pr view ${PR}`, view({ statusCheckRollup: [] })]],
+    replies: [[STATUS, view({ statusCheckRollup: [] })]],
   })
   for (const event of created(`${PR}\n`)) plugin.emit(session, event)
   await settle()
@@ -512,17 +531,8 @@ test("a PR the agent creates after pushing is fetched often while its checks sta
   expect(fetches(plugin)).toBe(2)
 })
 
-test("the window showing again does not fetch a PR a refresh just fetched", async () => {
-  const plugin = await withCreatedPr({ replies: [[`gh pr view ${PR}`, view()]] })
-  await plugin.tick(POLL)
-  later(3 * POLL_TICK)
-  await plugin.runCommand("github.refresh", null)
-  await plugin.tick(POLL)
-  expect(fetches(plugin)).toBe(2)
-})
-
 test("a failed push changes nothing", async () => {
-  const plugin = await withCreatedPr({ replies: [[`gh pr view ${PR}`, view()]] })
+  const plugin = await withCreatedPr({ replies: [[STATUS, view()]] })
   await plugin.tick(POLL)
   plugin.emit(makeSession("s1", { branch: "feat/x" }), {
     type: "tool_call",
@@ -541,16 +551,16 @@ test("a failed push changes nothing", async () => {
   expect(fetches(plugin)).toBe(1)
 })
 
-test("the first tick after the window was hidden fetches at once", async () => {
-  const plugin = await withCreatedPr({ replies: [[`gh pr view ${PR}`, view()]] })
+test("the first tick after the window was hidden fetches only the PRs that are due", async () => {
+  const plugin = await withCreatedPr({ replies: [[STATUS, view()]] })
   await plugin.tick(POLL)
   later(3 * POLL_TICK)
   await plugin.tick(POLL)
-  expect(fetches(plugin)).toBe(2)
+  expect(fetches(plugin)).toBe(1)
 })
 
 test("a refresh fetches the session's PR at once, unless it was fetched less than 5 s ago", async () => {
-  const plugin = await withCreatedPr({ replies: [[`gh pr view ${PR}`, view()]] })
+  const plugin = await withCreatedPr({ replies: [[STATUS, view()]] })
   await plugin.tick(POLL)
   await plugin.runCommand("github.refresh", { sessionId: "s1" })
   expect(fetches(plugin)).toBe(1)
@@ -564,13 +574,13 @@ test("a refresh fetches the session's PR at once, unless it was fetched less tha
 })
 
 test("a merged PR is written once more, then never fetched again, even after a restart", async () => {
-  const plugin = await withCreatedPr({ replies: [[`gh pr view ${PR}`, view({ state: "MERGED" })]] })
+  const plugin = await withCreatedPr({ replies: [[STATUS, view({ state: "MERGED" })]] })
   await plugin.tick(POLL)
   expect(plugin.prAnnotations("s1")[0]).toMatchObject({ state: "merged" })
   expect(plugin.pollStopped(POLL)).toBe(true)
   await plugin.tick("github:sweep")
   expect(plugin.pollStopped(POLL)).toBe(true)
-  const fetches = plugin.calls.filter((c) => c.args.includes("view")).length
+  const fetches = plugin.calls.filter(isStatusRead).length
 
   const restarted = await startPlugin({
     sessions: [makeSession("s1", { branch: "feat/x" })],
@@ -591,11 +601,11 @@ test("a merged PR is written once more, then never fetched again, even after a r
 
 test("an unknown mergeability keeps the last known value", async () => {
   const plugin = await withCreatedPr({
-    replies: [[`gh pr view ${PR}`, view({ mergeable: "CONFLICTING", mergeStateStatus: "DIRTY" })]],
+    replies: [[STATUS, view({ mergeable: "CONFLICTING", mergeStateStatus: "DIRTY" })]],
   })
   await plugin.tick(POLL)
   expect(plugin.prAnnotations("s1")[0]).toMatchObject({ merge: "conflict" })
-  plugin.reply(`gh pr view ${PR}`, view({ mergeable: "UNKNOWN", mergeStateStatus: "UNKNOWN" }))
+  plugin.reply(STATUS, view({ mergeable: "UNKNOWN", mergeStateStatus: "UNKNOWN" }))
   later(POLL_EVERY)
   await plugin.tick(POLL)
   expect(plugin.prAnnotations("s1")[0]).toMatchObject({ merge: "conflict" })
@@ -627,16 +637,16 @@ test.each([
   "when %s, the message is stored beside the last known fields and the next success clears it",
   async (_name, failure, message) => {
     const plugin = await withCreatedPr({
-      replies: [[`gh pr view ${PR}`, view({ statusCheckRollup: pending })]],
+      replies: [[STATUS, view({ statusCheckRollup: pending })]],
     })
     await plugin.tick(POLL)
-    plugin.reply(`gh pr view ${PR}`, failure)
+    plugin.reply(STATUS, failure)
     later(POLL_EVERY)
     await plugin.tick(POLL)
     expect(plugin.prAnnotations("s1")[0]).toMatchObject({ checks: "pending", error: message })
     expect(plugin.pollStopped(POLL)).toBe(false)
-    plugin.reply(`gh pr view ${PR}`, view())
-    later(POLL_EVERY)
+    plugin.reply(STATUS, view())
+    later(RATE_LIMIT_PAUSE)
     await plugin.tick(POLL)
     expect(plugin.prAnnotations("s1")[0]).not.toHaveProperty("error")
     expect(plugin.prAnnotations("s1")[0]).toMatchObject({ checks: "passing" })
@@ -644,12 +654,101 @@ test.each([
 )
 
 test("a PR the user removed from the session is not written back, and its poll stops", async () => {
-  const plugin = await withCreatedPr({ replies: [[`gh pr view ${PR}`, view()]] })
+  const plugin = await withCreatedPr({ replies: [[STATUS, view()]] })
   plugin.annotations.length = 0
   await plugin.tick(POLL)
   expect(plugin.annotations).toEqual([])
   expect(plugin.pollStopped(POLL)).toBe(true)
-  expect(plugin.calls.some((c) => c.args.includes("view"))).toBe(false)
+  expect(plugin.calls.some(isStatusRead)).toBe(false)
+})
+
+const OTHER = "https://github.com/pchmn-labs/shop/pull/9"
+
+const twoPrs = (replies: NonNullable<Start["replies"]>) =>
+  startPlugin({
+    sessions: [makeSession("s1"), makeSession("s2")],
+    storage: {
+      "branch:s1": { branch: null, branches: true },
+      "branch:s2": { branch: null, branches: true },
+    },
+    annotations: [
+      { ns: "cli", sessionId: "s1", kind: "pr", data: { url: PR, relation: "created" } },
+      { ns: "cli", sessionId: "s2", kind: "pr", data: { url: OTHER, relation: "created" } },
+    ],
+    replies,
+  })
+
+test("the PRs due at a tick are read in one query", async () => {
+  const answer = (number: number) => ({ pullRequest: { state: "OPEN", title: `PR ${number}` } })
+  const plugin = await twoPrs([
+    [STATUS, `HTTP/2.0 200 OK\n\n${JSON.stringify({ data: { p0: answer(5), p1: answer(9) } })}`],
+  ])
+  await plugin.tick("github:sweep")
+  await plugin.tick(POLL)
+  expect(fetches(plugin)).toBe(1)
+  const query = plugin.calls.find(isStatusRead)!.args.at(-1)!
+  expect(query).toContain(
+    'p0: repository(owner: "pchmn-labs", name: "ivin") { pullRequest(number: 5)',
+  )
+  expect(query).toContain(
+    'p1: repository(owner: "pchmn-labs", name: "shop") { pullRequest(number: 9)',
+  )
+  expect(plugin.prAnnotations("s1")[0]).toMatchObject({ title: "PR 5", state: "open" })
+  expect(plugin.prAnnotations("s2")[0]).toMatchObject({ title: "PR 9", state: "open" })
+})
+
+test("a PR GitHub does not show gets the error, and the others of its query their fields", async () => {
+  const plugin = await twoPrs([
+    [
+      STATUS,
+      {
+        exitCode: 1,
+        stdout: JSON.stringify({
+          data: { p0: { pullRequest: null }, p1: { pullRequest: { state: "MERGED" } } },
+          errors: [
+            { type: "NOT_FOUND", path: ["p0", "pullRequest"], message: "Could not resolve" },
+          ],
+        }),
+        stderr: "gh: Could not resolve",
+      },
+    ],
+  ])
+  await plugin.tick("github:sweep")
+  await plugin.tick(POLL)
+  expect(plugin.prAnnotations("s1")[0]).toMatchObject({
+    error: "GitHub does not show this pull request to the account gh uses.",
+  })
+  expect(plugin.prAnnotations("s2")[0]).toMatchObject({ state: "merged" })
+})
+
+test("once GitHub's points run out, no status is read until they come back", async () => {
+  const reset = Math.floor(Date.now() / 1000) + 20 * 60
+  const plugin = await withCreatedPr({
+    replies: [
+      [
+        STATUS,
+        {
+          exitCode: 1,
+          stdout: `HTTP/2.0 200 OK\nX-Ratelimit-Remaining: 0\nX-Ratelimit-Reset: ${reset}\n\n${JSON.stringify(
+            { errors: [{ type: "RATE_LIMIT", message: "API rate limit already exceeded" }] },
+          )}`,
+          stderr: "gh: API rate limit already exceeded",
+        },
+      ],
+    ],
+  })
+  await plugin.tick(POLL)
+  expect(plugin.prAnnotations("s1")[0]).toMatchObject({
+    error: "GitHub's rate limit is reached. The status is read again at the next check.",
+  })
+  plugin.reply(STATUS, view())
+  later(5_000)
+  await plugin.runCommand("github.refresh", { sessionId: "s1" })
+  await tickFor(plugin, 19 * 60_000)
+  expect(fetches(plugin)).toBe(1)
+  await tickFor(plugin, 60_000)
+  expect(fetches(plugin)).toBe(2)
+  expect(plugin.prAnnotations("s1")[0]).not.toHaveProperty("error")
 })
 
 test("a link written by the CLI gets polled, and its status keeps the CLI's relation", async () => {
@@ -659,7 +758,7 @@ test("a link written by the CLI gets polled, and its status keeps the CLI's rela
     annotations: [
       { ns: "cli", sessionId: "s1", kind: "pr", data: { url: PR, relation: "reviewed" } },
     ],
-    replies: [[`gh pr view ${PR}`, view()]],
+    replies: [[STATUS, view()]],
   })
   await plugin.tick("github:sweep")
   expect(plugin.pollKeys()).toContain(POLL)
@@ -678,7 +777,7 @@ test("a PR several sessions hold is polled once and written on each", async () =
       { ns: "cli", sessionId: "s1", kind: "pr", data: { url: PR, relation: "created" } },
       { ns: "cli", sessionId: "s2", kind: "pr", data: { url: PR, relation: "referenced" } },
     ],
-    replies: [[`gh pr view ${PR}`, view()]],
+    replies: [[STATUS, view()]],
   })
   await plugin.tick("github:sweep")
   await plugin.tick("github:sweep")
@@ -1125,17 +1224,17 @@ test("the sweep looks up no branch for a session whose working folder is deleted
     annotations: [
       { ns: "github", sessionId: "s1", kind: "pr", data: { url: PR, relation: "created" } },
     ],
-    replies: [REPO, ["gh pr list", listed()], ["gh pr view", view()]],
+    replies: [REPO, ["gh pr list", listed()], [STATUS, view()]],
   })
   await plugin.tick("github:sweep")
   expect(plugin.calls.filter((c) => c.args[0] === "repo" || c.args[1] === "list")).toEqual([])
   expect(plugin.pollKeys()).toContain(POLL)
   await plugin.tick(POLL)
-  const viewCall = plugin.calls.find((c) => c.args[1] === "view")
-  expect(viewCall?.options?.cwd).toBe("/shop")
+  const viewCall = plugin.calls.find(isStatusRead)
+  expect(viewCall?.options?.cwd).toBeUndefined()
 })
 
-test("a workspace project's deleted worktree polls its PR from the folder holding the workspace file", async () => {
+test("a workspace project's deleted worktree polls its PR without a working folder", async () => {
   const plugin = await startPlugin({
     sessions: [
       makeSession("s1", {
@@ -1147,11 +1246,11 @@ test("a workspace project's deleted worktree polls its PR from the folder holdin
     annotations: [
       { ns: "github", sessionId: "s1", kind: "pr", data: { url: PR, relation: "created" } },
     ],
-    replies: [["gh pr view", view()]],
+    replies: [[STATUS, view()]],
   })
   await plugin.tick("github:sweep")
   await plugin.tick(POLL)
-  expect(plugin.calls.find((c) => c.args[1] === "view")?.options?.cwd).toBe("/shop")
+  expect(plugin.calls.find(isStatusRead)?.options?.cwd).toBeUndefined()
 })
 
 test("a session whose working folder is deleted still lists the references of the folder the composer names", async () => {
@@ -1303,7 +1402,7 @@ test("the status poll writes the issues the PR closes, and those its description
     replies: [
       REPO,
       [
-        `gh pr view ${PR}`,
+        STATUS,
         view({
           closingIssuesReferences: [{ number: 12, url: ISSUE }],
           body: "Closes #12. Part of #8, see #7, https://github.com/pchmn-labs/ivin/issues/9",

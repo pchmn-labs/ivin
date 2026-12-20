@@ -2,9 +2,6 @@ import type { PrAnnotationData } from "@ivin/plugin-api/server"
 import { githubIssueUrl } from "./github-url.ts"
 import { isRecord } from "./is-record.ts"
 
-export const PR_VIEW_FIELDS =
-  "state,isDraft,title,statusCheckRollup,reviewDecision,mergeable,mergeStateStatus,updatedAt,closingIssuesReferences,body,baseRefName,headRefName,isCrossRepository"
-
 export const POLL_EVERY = 180_000
 export const POLL_EVERY_WHILE_PENDING = 30_000
 export const POLL_TICK = 15_000
@@ -123,7 +120,7 @@ export const closedIssuesOf = (references: unknown): ReadonlyArray<string> => {
   return [...new Set(urls)]
 }
 
-// The description of `gh pr view --json <PR_VIEW_FIELDS>`, empty when there is none.
+// The description in a `gh pr view --json` view, empty when there is none.
 export const prBodyOf = (json: string): string => {
   try {
     const view: unknown = JSON.parse(json)
@@ -133,7 +130,7 @@ export const prBodyOf = (json: string): string => {
   }
 }
 
-// The fields of `gh pr view --json <PR_VIEW_FIELDS>`; null when the output is not that.
+// The fields of a `gh pr view --json` view; null when the output is not that.
 export const readPrView = (json: string, lastMerge: PrAnnotationData["merge"]): Fields | null => {
   let view: unknown
   try {
