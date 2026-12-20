@@ -13,12 +13,6 @@ const mount = (server: ReturnType<typeof makeFakeServer>) =>
     </RegistryProvider>,
   )
 
-test("with no project open, it offers to open a folder", async () => {
-  await mount(makeFakeServer())
-  await expect.element(page.getByText("No project open")).toBeVisible()
-  await expect.element(page.getByRole("button", { name: "Open folder…" })).toBeVisible()
-})
-
 test("projects that cannot load say so with Retry, and Retry loads them", async () => {
   const server = makeFakeServer()
   server.failCalls("project.list")

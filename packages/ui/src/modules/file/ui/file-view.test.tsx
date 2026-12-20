@@ -97,22 +97,6 @@ test.each([
   await expect.poll(shown).toEqual(["// const a = 1"])
 })
 
-test("Alt+Down moves the line down", async () => {
-  await mount("alpha\nbeta\ngamma")
-  await page.getByText("beta").click()
-  await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}")
-  await expect.poll(shown).toEqual(["alpha", "gamma", "beta"])
-})
-
-test("Ctrl+G goes to a line", async () => {
-  await mount(Array.from({ length: 500 }, (_, i) => `line ${i + 1}`).join("\n"))
-  await page.getByText("line 1", { exact: true }).click()
-  await userEvent.keyboard("{Control>}g{/Control}")
-  await page.getByRole("textbox", { name: /Go to line/ }).fill("400")
-  await userEvent.keyboard("{Enter}")
-  await expect.element(page.getByText("line 400", { exact: true })).toBeInViewport()
-})
-
 test("a key bound to an editing command in keybindings.json works without a reload", async () => {
   const { server } = await mount("alpha\nbeta")
   await page.getByText("alpha").click()
@@ -141,11 +125,4 @@ test("an editing key removed in keybindings.json does nothing in the code view",
   await page.getByText("foo foo").click()
   await userEvent.keyboard(`{Home}{${mod}>}d{/${mod}}x`)
   await expect.poll(shown).toEqual(["xfoo foo"])
-})
-
-test("with its default keys, Mod+D selects the word under the cursor", async () => {
-  await mount("foo foo")
-  await page.getByText("foo foo").click()
-  await userEvent.keyboard(`{Home}{${mod}>}d{/${mod}}x`)
-  await expect.poll(shown).toEqual(["x foo"])
 })

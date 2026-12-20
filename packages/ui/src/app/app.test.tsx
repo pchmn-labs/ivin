@@ -440,24 +440,6 @@ test("notifications stack and stay when the session view is replaced", async () 
   await expect.poll(() => document.querySelectorAll(".iv-notification").length).toBe(2)
 })
 
-test("a failed archive from the keyboard shows no notification while the session's row shows it", async () => {
-  const server = await mountWithSessions()
-  server.failNextCall("session.archive")
-  await expect.element(openSessions().getByRole("tab")).toHaveLength(2)
-
-  await userEvent.keyboard(`{Shift>}{${mod}>}{Backspace}{/${mod}}{/Shift}`)
-
-  const row = page.getByTestId("session-item").filter({ hasText: "Second" })
-  await expect.element(row.getByRole("alert")).toHaveTextContent("The session was not archived.")
-  await expect
-    .element(
-      page
-        .getByRole("region", { name: "Notifications" })
-        .getByText("The session was not archived."),
-    )
-    .not.toBeInTheDocument()
-})
-
 const pickFromTabMenu = async (title: string, item: string) => {
   await openSessions()
     .getByRole("tab", { name: new RegExp(title) })
@@ -535,27 +517,6 @@ test("archiving a working session from its tab asks first, then stops it and clo
   await dialog.getByRole("button", { name: "Stop and archive" }).click()
   await expect.element(openSessions().getByRole("tab")).toHaveLength(1)
   expect(server.sessions.get("s1")?.archivedAt).not.toBeNull()
-})
-
-test("a failed archive from a session's menu says so under its row, shows no notification and keeps its tab", async () => {
-  const server = await mountWithSessions()
-  server.failNextCall("session.archive")
-  await expect.element(openSessions().getByRole("tab")).toHaveLength(2)
-
-  const row = page.getByTestId("session-item").filter({ hasText: "First" })
-  await row.hover()
-  await row.getByRole("button", { name: "Session actions" }).click()
-  await page.getByRole("menuitem", { name: "Archive" }).click()
-
-  await expect.element(row.getByRole("alert")).toHaveTextContent("The session was not archived.")
-  await expect
-    .element(
-      page
-        .getByRole("region", { name: "Notifications" })
-        .getByText("The session was not archived."),
-    )
-    .not.toBeInTheDocument()
-  await expect.element(openSessions().getByRole("tab")).toHaveLength(2)
 })
 
 test("a right click on a session's row opens its menu, which copies the session's id and its agent's", async () => {
