@@ -24,16 +24,16 @@ const changesDuring = async (
         Stream.runForEach((name) => Effect.sync(() => void names.push(name))),
         Effect.forkChild,
       )
-      yield* Effect.sleep(Duration.millis(200))
+      yield* Effect.sleep(Duration.millis(300))
       yield* Effect.promise(async () => act())
-      yield* Effect.sleep(Duration.millis(600))
+      yield* Effect.sleep(Duration.millis(900))
       yield* Fiber.interrupt(fiber)
       return names
     }),
   )
 }
 
-test("a burst of writes to a plugin's files is one change, named after its folder", async () => {
+test.concurrent("a burst of writes to a plugin's files is one change, named after its folder", async () => {
   const folder = tempFolder()
   mkdirSync(join(folder, "a", "src"), { recursive: true })
 
@@ -46,7 +46,7 @@ test("a burst of writes to a plugin's files is one change, named after its folde
   expect(names).toEqual(["a"])
 })
 
-test("a folder that appears is a change, and its files are watched from then on", async () => {
+test.concurrent("a folder that appears is a change, and its files are watched from then on", async () => {
   const folder = tempFolder()
 
   const names = await changesDuring(folder, async () => {
@@ -58,7 +58,7 @@ test("a folder that appears is a change, and its files are watched from then on"
   expect(names).toEqual(["late", "late"])
 })
 
-test("node_modules and dot folders do not count, and a linked plugin folder is followed", async () => {
+test.concurrent("node_modules and dot folders do not count, and a linked plugin folder is followed", async () => {
   const folder = tempFolder()
   const author = tempFolder()
   mkdirSync(join(folder, "a", "node_modules"), { recursive: true })
@@ -74,7 +74,7 @@ test("node_modules and dot folders do not count, and a linked plugin folder is f
   expect(names).toEqual(["linked"])
 })
 
-test("a plugins folder that does not exist yet is created, so a plugin made later is seen", async () => {
+test.concurrent("a plugins folder that does not exist yet is created, so a plugin made later is seen", async () => {
   const folder = join(tempFolder(), "plugins")
 
   const names = await changesDuring(folder, () => {
@@ -85,7 +85,7 @@ test("a plugins folder that does not exist yet is created, so a plugin made late
   rmSync(folder, { recursive: true })
 })
 
-test("a project's plugins folder is never created, and is watched once it exists", async () => {
+test.concurrent("a project's plugins folder is never created, and is watched once it exists", async () => {
   const project = tempFolder()
   const plugins = join(project, ".ivin", "plugins")
   const watch = (create: boolean) => (folder: string) => pluginFolderChanges(folder, create)
@@ -103,7 +103,7 @@ test("a project's plugins folder is never created, and is watched once it exists
   expect(present).toEqual(["a"])
 })
 
-test("a project's plugins folder created after the watch began is watched, and its plugins announced", async () => {
+test.concurrent("a project's plugins folder created after the watch began is watched, and its plugins announced", async () => {
   const project = tempFolder()
   const plugins = join(project, ".ivin", "plugins")
 

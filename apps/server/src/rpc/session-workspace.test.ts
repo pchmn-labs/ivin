@@ -1,32 +1,15 @@
 import type { WorkingFolderChoice } from "@ivin/contracts/session"
 import type { StartInput } from "@ivin/harness"
 import { Effect } from "effect"
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs"
-import { tmpdir } from "node:os"
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { afterEach, beforeEach, expect, test, vi } from "vitest"
+import { expect, test, vi } from "vitest"
 import { WorktreeCleanup } from "../modules/session/usecases/worktree-cleanup.ts"
-import { commit, git } from "./git-fixture.ts"
+import { commit, git, useFolderTemplate } from "./git-fixture.ts"
 import { newDatabase, withServer as withTestServer, type Client } from "./test-server.ts"
 
 // Real git, several repositories per test.
-vi.setConfig({ testTimeout: 8000 })
-
-let root = ""
-let worktrees = ""
-let workspace = ""
-let apiApp = ""
-let webApp = ""
-let notes = ""
+vi.setConfig({ testTimeout: 10_000 })
 
 const repository = (folder: string) => {
   mkdirSync(folder, { recursive: true })
@@ -34,24 +17,30 @@ const repository = (folder: string) => {
   commit(folder, "first.txt")
 }
 
-beforeEach(() => {
-  root = realpathSync(mkdtempSync(join(tmpdir(), "ivin-workspace-")))
-  worktrees = join(root, "worktrees")
-  apiApp = join(root, "api", "app")
-  webApp = join(root, "web", "app")
-  notes = join(root, "docs", "notes")
+const workspaceAt = (root: string) => ({
+  root,
+  worktrees: join(root, "worktrees"),
+  workspace: join(root, "ivin.code-workspace"),
+  apiApp: join(root, "api", "app"),
+  webApp: join(root, "web", "app"),
+  notes: join(root, "docs", "notes"),
+})
+
+// Each test copies this template: its repositories are made once, not per test.
+const copyOfWorkspace = useFolderTemplate((template) => {
+  const { apiApp, webApp, notes, workspace } = workspaceAt(template)
   repository(apiApp)
   repository(webApp)
   mkdirSync(notes, { recursive: true })
-  workspace = join(root, "ivin.code-workspace")
   writeFileSync(
     workspace,
     JSON.stringify({ folders: [{ path: "api/app" }, { path: "web/app" }, { path: "docs/notes" }] }),
   )
 })
-afterEach(() => rmSync(root, { recursive: true, force: true }))
+const cloneWorkspace = () => workspaceAt(copyOfWorkspace())
 
 const withServer = <A, E>(
+  worktrees: string,
   starts: StartInput[],
   use: (client: Client) => Effect.Effect<A, E, WorktreeCleanup>,
   db = newDatabase({ trusted: false }),
@@ -63,14 +52,16 @@ const withServer = <A, E>(
     scripted: { starts },
   })
 
-const openTrusted = (client: Client) => client["project.open"]({ path: workspace, trust: true })
+const openTrusted = (client: Client, workspace: string) =>
+  client["project.open"]({ path: workspace, trust: true })
 
 test("opening a workspace lists its folders in the file's order, and asks once for those not trusted", async () => {
-  const { refused, opened, afterCancel } = await withServer([], (client) =>
+  const { worktrees, workspace, apiApp, webApp, notes } = cloneWorkspace()
+  const { refused, opened, afterCancel } = await withServer(worktrees, [], (client) =>
     Effect.gen(function* () {
       const refused = yield* client["project.open"]({ path: workspace }).pipe(Effect.flip)
       const afterCancel = yield* client["project.list"]()
-      return { refused, opened: yield* openTrusted(client), afterCancel }
+      return { refused, opened: yield* openTrusted(client, workspace), afterCancel }
     }),
   )
 
@@ -85,9 +76,10 @@ test("opening a workspace lists its folders in the file's order, and asks once f
 })
 
 test("a folder added to the file appears in the project, and a trusted folder is not asked again", async () => {
-  const { reopened, again } = await withServer([], (client) =>
+  const { root, worktrees, workspace, apiApp } = cloneWorkspace()
+  const { reopened, again } = await withServer(worktrees, [], (client) =>
     Effect.gen(function* () {
-      yield* openTrusted(client)
+      yield* openTrusted(client, workspace)
       const extra = join(root, "extra")
       mkdirSync(extra)
       writeFileSync(
@@ -105,10 +97,11 @@ test("a folder added to the file appears in the project, and a trusted folder is
 })
 
 test("the first message creates one worktree per repository on one branch, the colliding name gets -2", async () => {
+  const { worktrees, workspace, apiApp, webApp, notes } = cloneWorkspace()
   const starts: StartInput[] = []
-  const sent = await withServer(starts, (client) =>
+  const sent = await withServer(worktrees, starts, (client) =>
     Effect.gen(function* () {
-      yield* openTrusted(client)
+      yield* openTrusted(client, workspace)
       const session = yield* client["session.create"]({ projectPath: workspace })
       return yield* client["session.sendMessage"]({
         sessionId: session.id,
@@ -136,6 +129,7 @@ test("the first message creates one worktree per repository on one branch, the c
 })
 
 test("each worktree of the working folder gets the ignored files its own project folder's .worktreeinclude lists", async () => {
+  const { worktrees, workspace, apiApp, webApp } = cloneWorkspace()
   for (const [folder, text] of [
     [apiApp, "API=1"],
     [webApp, "WEB=1"],
@@ -144,9 +138,9 @@ test("each worktree of the working folder gets the ignored files its own project
     writeFileSync(join(folder, ".worktreeinclude"), ".env\n")
     writeFileSync(join(folder, ".env"), text)
   }
-  const sent = await withServer([], (client) =>
+  const sent = await withServer(worktrees, [], (client) =>
     Effect.gen(function* () {
-      yield* openTrusted(client)
+      yield* openTrusted(client, workspace)
       const session = yield* client["session.create"]({ projectPath: workspace })
       return yield* client["session.sendMessage"]({
         sessionId: session.id,
@@ -162,14 +156,15 @@ test("each worktree of the working folder gets the ignored files its own project
 })
 
 test("when one worktree cannot be created, no folder is left and the message is not sent", async () => {
+  const { root, worktrees, workspace, apiApp } = cloneWorkspace()
   const empty = join(root, "empty")
   mkdirSync(empty)
   git(empty, "init", "--quiet", "-b", "main")
   writeFileSync(workspace, JSON.stringify({ folders: [{ path: "api/app" }, { path: "empty" }] }))
   const starts: StartInput[] = []
-  const { error, session } = await withServer(starts, (client) =>
+  const { error, session } = await withServer(worktrees, starts, (client) =>
     Effect.gen(function* () {
-      yield* openTrusted(client)
+      yield* openTrusted(client, workspace)
       const created = yield* client["session.create"]({ projectPath: workspace })
       const error = yield* client["session.sendMessage"]({
         sessionId: created.id,
@@ -188,13 +183,14 @@ test("when one worktree cannot be created, no folder is left and the message is 
 })
 
 test("a project folder whose origin cannot be fetched is named in the error and the transcript", async () => {
+  const { root, worktrees, workspace } = cloneWorkspace()
   const broken = join(root, "broken")
   repository(broken)
   git(broken, "remote", "add", "origin", join(root, "missing.git"))
   writeFileSync(workspace, JSON.stringify({ folders: [{ path: "api/app" }, { path: "broken" }] }))
-  const { error, items } = await withServer([], (client) =>
+  const { error, items } = await withServer(worktrees, [], (client) =>
     Effect.gen(function* () {
-      yield* openTrusted(client)
+      yield* openTrusted(client, workspace)
       const created = yield* client["session.create"]({ projectPath: workspace })
       const error = yield* client["session.sendMessage"]({
         sessionId: created.id,
@@ -219,6 +215,7 @@ test("a project folder whose origin cannot be fetched is named in the error and 
 })
 
 test("before the first message, Files shows only the project folders, though they share a parent holding another", async () => {
+  const { root, worktrees, workspace } = cloneWorkspace()
   const shared = join(root, "shared")
   repository(join(shared, "api"))
   repository(join(shared, "web"))
@@ -228,18 +225,25 @@ test("before the first message, Files shows only the project folders, though the
     JSON.stringify({ folders: [{ path: "shared/web" }, { path: "shared/api" }] }),
   )
   const starts: StartInput[] = []
-  const { created, top, inside, file, files, sent } = await withServer(starts, (client) =>
-    Effect.gen(function* () {
-      yield* openTrusted(client)
-      const created = yield* client["session.create"]({ projectPath: workspace })
-      const sessionId = created.id
-      const top = yield* client["file.listFolder"]({ sessionId, path: "" })
-      const inside = yield* client["file.listFolder"]({ sessionId, path: "api" })
-      const file = yield* client["file.readFile"]({ sessionId, path: "web/first.txt" })
-      const files = yield* client["file.listFiles"]({ sessionId })
-      const sent = yield* client["session.sendMessage"]({ sessionId, messageId: "m1", text: "go" })
-      return { created, top, inside, file, files, sent }
-    }),
+  const { created, top, inside, file, files, sent } = await withServer(
+    worktrees,
+    starts,
+    (client) =>
+      Effect.gen(function* () {
+        yield* openTrusted(client, workspace)
+        const created = yield* client["session.create"]({ projectPath: workspace })
+        const sessionId = created.id
+        const top = yield* client["file.listFolder"]({ sessionId, path: "" })
+        const inside = yield* client["file.listFolder"]({ sessionId, path: "api" })
+        const file = yield* client["file.readFile"]({ sessionId, path: "web/first.txt" })
+        const files = yield* client["file.listFiles"]({ sessionId })
+        const sent = yield* client["session.sendMessage"]({
+          sessionId,
+          messageId: "m1",
+          text: "go",
+        })
+        return { created, top, inside, file, files, sent }
+      }),
   )
 
   expect(created).toMatchObject({ workingFolder: workspace, inWorktree: false, branch: null })
@@ -254,9 +258,10 @@ test("before the first message, Files shows only the project folders, though the
 })
 
 test("a first message on the checkout choice still creates the working folder", async () => {
-  const sent = await withServer([], (client) =>
+  const { worktrees, workspace } = cloneWorkspace()
+  const sent = await withServer(worktrees, [], (client) =>
     Effect.gen(function* () {
-      yield* openTrusted(client)
+      yield* openTrusted(client, workspace)
       const created = yield* client["session.create"]({ projectPath: workspace })
       return yield* client["session.sendMessage"]({
         sessionId: created.id,
@@ -271,13 +276,14 @@ test("a first message on the checkout choice still creates the working folder", 
 })
 
 test("a workspace with no repository is no repository in Changes, and starts in its first folder with the others as extra directories", async () => {
+  const { root, worktrees, workspace, notes } = cloneWorkspace()
   const other = join(root, "other")
   mkdirSync(other)
   writeFileSync(workspace, JSON.stringify({ folders: [{ path: "docs/notes" }, { path: "other" }] }))
   const starts: StartInput[] = []
-  const { changes, sent } = await withServer(starts, (client) =>
+  const { changes, sent } = await withServer(worktrees, starts, (client) =>
     Effect.gen(function* () {
-      yield* openTrusted(client)
+      yield* openTrusted(client, workspace)
       const created = yield* client["session.create"]({ projectPath: workspace })
       const changes = yield* client["file.listChanges"]({ sessionId: created.id })
       const sent = yield* client["session.sendMessage"]({
@@ -295,9 +301,10 @@ test("a workspace with no repository is no repository in Changes, and starts in 
 })
 
 test("a turn's edits in two repositories are listed under each repository, and read and discarded there", async () => {
-  const { changes, diff, after, status } = await withServer([], (client) =>
+  const { worktrees, workspace } = cloneWorkspace()
+  const { changes, diff, after, status } = await withServer(worktrees, [], (client) =>
     Effect.gen(function* () {
-      yield* openTrusted(client)
+      yield* openTrusted(client, workspace)
       const session = yield* client["session.create"]({ projectPath: workspace })
       const sent = yield* client["session.sendMessage"]({
         sessionId: session.id,
@@ -327,6 +334,7 @@ test("a turn's edits in two repositories are listed under each repository, and r
 })
 
 test("the commits of each repository are listed under it, with a diff read there", async () => {
+  const { root, worktrees, workspace, apiApp, webApp } = cloneWorkspace()
   for (const repo of [apiApp, webApp]) {
     const bare = `${repo}-origin.git`
     git(root, "init", "--quiet", "--bare", "-b", "main", bare)
@@ -334,9 +342,9 @@ test("the commits of each repository are listed under it, with a diff read there
     git(repo, "push", "--quiet", "origin", "main")
     git(repo, "remote", "set-head", "origin", "main")
   }
-  const { committed, diff } = await withServer([], (client) =>
+  const { committed, diff } = await withServer(worktrees, [], (client) =>
     Effect.gen(function* () {
-      yield* openTrusted(client)
+      yield* openTrusted(client, workspace)
       const session = yield* client["session.create"]({ projectPath: workspace })
       const sent = yield* client["session.sendMessage"]({
         sessionId: session.id,
@@ -364,6 +372,7 @@ test("the commits of each repository are listed under it, with a diff read there
 })
 
 test("each repository is listed with its own branch, and a base picked for one applies to it alone", async () => {
+  const { root, worktrees, workspace, apiApp, webApp } = cloneWorkspace()
   for (const repo of [apiApp, webApp]) {
     const bare = `${repo}-origin.git`
     git(root, "init", "--quiet", "--bare", "-b", "main", bare)
@@ -377,9 +386,9 @@ test("each repository is listed with its own branch, and a base picked for one a
   git(apiApp, "switch", "--quiet", "main")
   commit(apiApp, "later.txt")
   git(apiApp, "push", "--quiet", "origin", "main")
-  const { committed, branch, branches } = await withServer([], (client) =>
+  const { committed, branch, branches } = await withServer(worktrees, [], (client) =>
     Effect.gen(function* () {
-      yield* openTrusted(client)
+      yield* openTrusted(client, workspace)
       const session = yield* client["session.create"]({ projectPath: workspace })
       const sent = yield* client["session.sendMessage"]({
         sessionId: session.id,
@@ -431,14 +440,15 @@ test("each repository is listed with its own branch, and a base picked for one a
 })
 
 test("a repository that cannot list its commits is left out while another can", async () => {
+  const { root, worktrees, workspace, apiApp } = cloneWorkspace()
   const bare = `${apiApp}-origin.git`
   git(root, "init", "--quiet", "--bare", "-b", "main", bare)
   git(apiApp, "remote", "add", "origin", bare)
   git(apiApp, "push", "--quiet", "origin", "main")
   git(apiApp, "remote", "set-head", "origin", "main")
-  const committed = await withServer([], (client) =>
+  const committed = await withServer(worktrees, [], (client) =>
     Effect.gen(function* () {
-      yield* openTrusted(client)
+      yield* openTrusted(client, workspace)
       const session = yield* client["session.create"]({ projectPath: workspace })
       const sent = yield* client["session.sendMessage"]({
         sessionId: session.id,
@@ -457,7 +467,7 @@ test("a repository that cannot list its commits is left out while another can", 
   ])
 })
 
-const withOrigins = () => {
+const withOrigins = (root: string, apiApp: string, webApp: string) => {
   for (const repo of [apiApp, webApp]) {
     const bare = `${repo}-origin.git`
     git(root, "init", "--quiet", "--bare", "-b", "main", bare)
@@ -476,10 +486,11 @@ const sendFirst = (client: Client, sessionId: string, workingFolder?: WorkingFol
   })
 
 test("picking one project folder runs the agent there, with the other project folders as extra directories", async () => {
+  const { root, worktrees, workspace, apiApp, webApp, notes } = cloneWorkspace()
   const starts: StartInput[] = []
-  const { sent, picked, refused } = await withServer(starts, (client) =>
+  const { sent, picked, refused } = await withServer(worktrees, starts, (client) =>
     Effect.gen(function* () {
-      yield* openTrusted(client)
+      yield* openTrusted(client, workspace)
       const first = yield* client["session.create"]({ projectPath: workspace })
       const sent = yield* sendFirst(client, first.id, { kind: "checkout", path: webApp })
       const second = yield* client["session.create"]({ projectPath: workspace })
@@ -508,10 +519,11 @@ test("picking one project folder runs the agent there, with the other project fo
 })
 
 test("the workspace's working folders are listed with their branch, and picking one reuses it", async () => {
+  const { worktrees, workspace, apiApp, notes } = cloneWorkspace()
   const starts: StartInput[] = []
-  const { first, listed, reused, picked } = await withServer(starts, (client) =>
+  const { first, listed, reused, picked } = await withServer(worktrees, starts, (client) =>
     Effect.gen(function* () {
-      yield* openTrusted(client)
+      yield* openTrusted(client, workspace)
       const created = yield* client["session.create"]({ projectPath: workspace })
       const first = yield* sendFirst(client, created.id, { kind: "new_worktree" })
       git(join(first.workingFolder, "app-2"), "switch", "--quiet", "-c", "feat/web")
@@ -558,11 +570,12 @@ test("the workspace's working folders are listed with their branch, and picking 
 })
 
 test("a working folder of several repositories lists the agent commands with its worktrees as extra directories", async () => {
+  const { worktrees, workspace, notes } = cloneWorkspace()
   const asked: (readonly [string, readonly string[]])[] = []
   const session = await withTestServer(
     (client) =>
       Effect.gen(function* () {
-        yield* openTrusted(client)
+        yield* openTrusted(client, workspace)
         const created = yield* client["session.create"]({ projectPath: workspace })
         const sent = yield* sendFirst(client, created.id, { kind: "new_worktree" })
         yield* client["session.listAgentCommands"]({ sessionId: sent.id })
@@ -588,10 +601,11 @@ test("a working folder of several repositories lists the agent commands with its
 })
 
 test("closing the tabs removes a working folder whose worktrees are all merged, and keeps one with an unmerged worktree", async () => {
-  withOrigins()
-  const { merged, unmerged } = await withServer([], (client) =>
+  const { root, worktrees, workspace, apiApp, webApp } = cloneWorkspace()
+  withOrigins(root, apiApp, webApp)
+  const { merged, unmerged } = await withServer(worktrees, [], (client) =>
     Effect.gen(function* () {
-      yield* openTrusted(client)
+      yield* openTrusted(client, workspace)
       const start = Effect.gen(function* () {
         const created = yield* client["session.create"]({ projectPath: workspace })
         yield* client["tab.open"]({ sessionId: created.id })
@@ -620,14 +634,15 @@ test("closing the tabs removes a working folder whose worktrees are all merged, 
 }, 20_000)
 
 test("one project folder offers a project's own choices: a new worktree, an existing worktree, another branch", async () => {
+  const { root, worktrees, workspace, apiApp, webApp, notes } = cloneWorkspace()
   git(webApp, "branch", "feat/older")
   const older = join(root, "web-older")
   git(webApp, "worktree", "add", "--quiet", older, "feat/older")
   git(apiApp, "branch", "feat/api")
   const starts: StartInput[] = []
-  const { created, reused, picked, files } = await withServer(starts, (client) =>
+  const { created, reused, picked, files } = await withServer(worktrees, starts, (client) =>
     Effect.gen(function* () {
-      yield* openTrusted(client)
+      yield* openTrusted(client, workspace)
       const first = yield* client["session.create"]({ projectPath: workspace })
       const created = yield* sendFirst(client, first.id, { kind: "new_worktree", folder: webApp })
       const second = yield* client["session.create"]({ projectPath: workspace })
@@ -661,15 +676,16 @@ test("one project folder offers a project's own choices: a new worktree, an exis
 })
 
 test("closing the tab removes the merged worktree of one project folder, and leaves that folder's other worktrees", async () => {
-  withOrigins()
+  const { root, worktrees, workspace, apiApp, webApp } = cloneWorkspace()
+  withOrigins(root, apiApp, webApp)
   const other = join(webApp, ".worktrees", "other")
   git(webApp, "worktree", "add", "--quiet", "-b", "other", other)
   // Merged and clean: a single-folder project's cleanup would sweep it.
   commit(other, "other.txt")
   git(other, "push", "--quiet", "origin", "HEAD:main")
-  const { session } = await withServer([], (client) =>
+  const { session } = await withServer(worktrees, [], (client) =>
     Effect.gen(function* () {
-      yield* openTrusted(client)
+      yield* openTrusted(client, workspace)
       const created = yield* client["session.create"]({ projectPath: workspace })
       yield* client["tab.open"]({ sessionId: created.id })
       const session = yield* sendFirst(client, created.id, { kind: "new_worktree", folder: webApp })
@@ -687,10 +703,11 @@ test("closing the tab removes the merged worktree of one project folder, and lea
 }, 20_000)
 
 test("the background check of a workspace's project folder, opened alone too, keeps the merged worktree a workspace tab is open on", async () => {
-  withOrigins()
-  const { session } = await withServer([], (client) =>
+  const { root, worktrees, workspace, apiApp, webApp } = cloneWorkspace()
+  withOrigins(root, apiApp, webApp)
+  const { session } = await withServer(worktrees, [], (client) =>
     Effect.gen(function* () {
-      yield* openTrusted(client)
+      yield* openTrusted(client, workspace)
       yield* client["project.open"]({ path: webApp, trust: true })
       const created = yield* client["session.create"]({ projectPath: workspace })
       yield* client["tab.open"]({ sessionId: created.id })
@@ -709,9 +726,10 @@ test("the background check of a workspace's project folder, opened alone too, ke
 const folderName = (path: string) => path.slice(path.lastIndexOf("/") + 1)
 
 test("listing above a workspace starts from the parent of its first project folder", async () => {
-  const listed = await withServer([], (client) =>
+  const { root, worktrees, workspace } = cloneWorkspace()
+  const listed = await withServer(worktrees, [], (client) =>
     Effect.gen(function* () {
-      yield* openTrusted(client)
+      yield* openTrusted(client, workspace)
       const session = yield* client["session.create"]({ projectPath: workspace })
       return yield* client["file.listOutsideFolder"]({ sessionId: session.id, path: "../" })
     }),
@@ -722,11 +740,12 @@ test("listing above a workspace starts from the parent of its first project fold
 })
 
 test("before its first message a workspace session lists the agent commands in its first project folder, or in the one picked", async () => {
+  const { worktrees, workspace, apiApp, webApp, notes } = cloneWorkspace()
   const asked: (readonly [string, readonly string[]])[] = []
   await withTestServer(
     (client) =>
       Effect.gen(function* () {
-        yield* openTrusted(client)
+        yield* openTrusted(client, workspace)
         const created = yield* client["session.create"]({ projectPath: workspace })
         yield* client["session.listAgentCommands"]({ sessionId: created.id })
         yield* client["session.pickWorkingFolder"]({

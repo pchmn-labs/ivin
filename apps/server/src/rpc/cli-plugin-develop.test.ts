@@ -1,13 +1,11 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { beforeAll, expect, test, vi } from "vitest"
-import { buildCli, runCli, withCliServer } from "./cli-server.ts"
+import { expect, test, vi } from "vitest"
+import { runCli, withCliServer } from "./cli-server.ts"
 import { tempDir } from "./plugin-test-server.ts"
 
 // Rolldown and the type checker run for real.
 vi.setConfig({ testTimeout: 60_000 })
-
-beforeAll(buildCli, 60_000)
 
 test("ivin plugin new, check and reload take a plugin from nothing to a loaded one", async () => {
   const ivinHome = tempDir("home")

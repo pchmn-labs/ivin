@@ -50,6 +50,17 @@ test("a turn's usage carries the cache tokens, the context window and the model"
   })
 })
 
+test("usage_update carries the session cost in USD when OpenCode reports one", () => {
+  const context = decodeAcpLines(backgroundSubagent).find((o) => o.type === "context")
+
+  expect(context).toMatchObject({
+    type: "context",
+    tokens: 10466,
+    costUsd: 0.00072414,
+    costSessionId: "ses_d808179e3ffegMXtH6Nughk7iI",
+  })
+})
+
 test("a tool call is stored once its input is known, and its result shares its id", () => {
   const events = stored(decodeAcpLines(toolCall))
   const calls = events.filter((o) => o.type === "tool_call")

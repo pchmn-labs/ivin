@@ -1,9 +1,7 @@
-import { beforeAll, expect, test, vi } from "vitest"
-import { buildCli, runCli, tempSocketPath, withCliServer } from "./cli-server.ts"
+import { expect, test, vi } from "vitest"
+import { runCli, tempSocketPath, withCliServer } from "./cli-server.ts"
 
 vi.setConfig({ testTimeout: 10_000 })
-
-beforeAll(buildCli, 60_000)
 
 test("ivin doctor prints one passing line per check and exits 0 with a healthy app", async () => {
   const run = await withCliServer((socketPath) =>

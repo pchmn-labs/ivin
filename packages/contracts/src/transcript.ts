@@ -201,6 +201,9 @@ const UsageBody = Schema.Struct({
 const ContextBody = Schema.Struct({
   type: Schema.Literal("context"),
   tokens: Schema.Int,
+  // Cumulative cost of one provider session when the harness reports it in session updates rather than per turn.
+  costUsd: Schema.optional(Schema.NullOr(Schema.Number)),
+  costSessionId: Schema.optional(Schema.NullOr(Schema.String)),
 })
 const ErrorBody = Schema.Struct({
   type: Schema.Literal("error"),

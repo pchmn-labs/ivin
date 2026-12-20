@@ -4,10 +4,10 @@ import { Effect, Layer, Stream } from "effect"
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, symlinkSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { beforeEach, expect, test, vi } from "vitest"
+import { expect, test, vi } from "vitest"
 import { WorktreeCleanup } from "../modules/session/usecases/worktree-cleanup.ts"
 import { TerminalLaunchOf } from "../modules/terminal/usecases/terminal-launch.ts"
-import { useClonedProject } from "./git-fixture.ts"
+import { useClonedProjectTemplate } from "./git-fixture.ts"
 import { layerServices } from "./handlers.ts"
 import { newDatabase, withServer as withTestServer, type Client } from "./test-server.ts"
 
@@ -35,15 +35,10 @@ const withServer = <A, E>(
   turns: (typeof turn)[] = [],
 ) => withTestServer(use, { services, turns })
 
-const fixture = useClonedProject()
-let project = ""
-let folder = ""
-beforeEach(() => {
-  project = fixture.project
-  folder = realpathSync(mkdtempSync(join(tmpdir(), "ivin-terminal-")))
-})
+const clone = useClonedProjectTemplate()
+const tempFolder = () => realpathSync(mkdtempSync(join(tmpdir(), "ivin-terminal-")))
 
-const newSession = (client: Client, path = folder) =>
+const newSession = (client: Client, path: string) =>
   Effect.gen(function* () {
     yield* client["project.open"]({ path })
     const { id } = yield* client["session.create"]({ projectPath: path })
@@ -81,10 +76,11 @@ const alive = (pid: number) => {
   }
 }
 
-test("what is typed runs in the session's folder and its output is read back", async () => {
+test.concurrent("what is typed runs in the session's folder and its output is read back", async () => {
+  const folder = tempFolder()
   const { terminal, screen } = await withServer((client) =>
     Effect.gen(function* () {
-      const sessionId = yield* newSession(client)
+      const sessionId = yield* newSession(client, folder)
       const terminal = yield* openTerminal(client, sessionId)
       yield* client["terminal.write"]({ terminalId: terminal.id, data: "echo $((40+2)); pwd\n" })
       return { terminal, screen: yield* screenWith(client, terminal.id, /42\r\n.*\r\n/) }
@@ -95,10 +91,11 @@ test("what is typed runs in the session's folder and its output is read back", a
   expect(screen).toContain(`42\r\n${folder}\r\n`)
 })
 
-test("the shell is told which session it belongs to", async () => {
+test.concurrent("the shell is told which session it belongs to", async () => {
+  const folder = tempFolder()
   const screen = await withServer((client) =>
     Effect.gen(function* () {
-      const sessionId = yield* newSession(client)
+      const sessionId = yield* newSession(client, folder)
       const terminal = yield* openTerminal(client, sessionId)
       yield* client["terminal.write"]({
         terminalId: terminal.id,
@@ -111,10 +108,11 @@ test("the shell is told which session it belongs to", async () => {
   expect(screen.screen).toContain(`id=${screen.sessionId}`)
 })
 
-test("a resize reaches the shell", async () => {
+test.concurrent("a resize reaches the shell", async () => {
+  const folder = tempFolder()
   const screen = await withServer((client) =>
     Effect.gen(function* () {
-      const sessionId = yield* newSession(client)
+      const sessionId = yield* newSession(client, folder)
       const terminal = yield* openTerminal(client, sessionId, 80, 24)
       yield* client["terminal.resize"]({ terminalId: terminal.id, cols: 100, rows: 30 })
       yield* client["terminal.write"]({ terminalId: terminal.id, data: "stty size\n" })
@@ -125,10 +123,11 @@ test("a resize reaches the shell", async () => {
   expect(screen).toContain("30 100\r\n")
 })
 
-test("a terminal keeps the folder it opened in after a cd, and is found again by its session", async () => {
+test.concurrent("a terminal keeps the folder it opened in after a cd, and is found again by its session", async () => {
+  const folder = tempFolder()
   const { opened, listed } = await withServer((client) =>
     Effect.gen(function* () {
-      const sessionId = yield* newSession(client)
+      const sessionId = yield* newSession(client, folder)
       const opened = yield* openTerminal(client, sessionId)
       yield* client["terminal.write"]({ terminalId: opened.id, data: "cd /; echo moved\n" })
       yield* screenWith(client, opened.id, /moved\r\n/)
@@ -140,10 +139,11 @@ test("a terminal keeps the folder it opened in after a cd, and is found again by
   expect(listed[0]?.folder).toBe(folder)
 })
 
-test("closing a terminal ends what runs in it", async () => {
+test.concurrent("closing a terminal ends what runs in it", async ({ expect }) => {
+  const folder = tempFolder()
   const { closed, pid } = await withServer((client) =>
     Effect.gen(function* () {
-      const sessionId = yield* newSession(client)
+      const sessionId = yield* newSession(client, folder)
       const terminal = yield* openTerminal(client, sessionId)
       yield* client["terminal.write"]({
         terminalId: terminal.id,
@@ -167,10 +167,11 @@ test("closing a terminal ends what runs in it", async () => {
   expect(closed).toEqual([])
 })
 
-test("closing an idle terminal ends its shell", async () => {
+test.concurrent("closing an idle terminal ends its shell", async () => {
+  const folder = tempFolder()
   const { pid, closed } = await withServer((client) =>
     Effect.gen(function* () {
-      const sessionId = yield* newSession(client)
+      const sessionId = yield* newSession(client, folder)
       const terminal = yield* openTerminal(client, sessionId)
       yield* client["terminal.write"]({ terminalId: terminal.id, data: "echo shell=$$\n" })
       const screen = yield* screenWith(client, terminal.id, /shell=\d+\r\n/)
@@ -185,10 +186,11 @@ test("closing an idle terminal ends its shell", async () => {
   expect(closed).toBe(false)
 })
 
-test("a shell that exits leaves its terminal exited, and a restart starts a new one", async () => {
+test.concurrent("a shell that exits leaves its terminal exited, and a restart starts a new one", async () => {
+  const folder = tempFolder()
   const { exited, restarted, screen } = await withServer((client) =>
     Effect.gen(function* () {
-      const sessionId = yield* newSession(client)
+      const sessionId = yield* newSession(client, folder)
       const terminal = yield* openTerminal(client, sessionId)
       yield* client["terminal.write"]({ terminalId: terminal.id, data: "exit 3\n" })
       const exited = yield* client["terminal.watch"]({ sessionId }).pipe(
@@ -211,7 +213,8 @@ test("a shell that exits leaves its terminal exited, and a restart starts a new 
   expect(screen).not.toContain("exit 3")
 })
 
-test("a shell that cannot start gives a failed terminal", async () => {
+test.concurrent("a shell that cannot start gives a failed terminal", async () => {
+  const folder = tempFolder()
   const failing = layerServices.pipe(
     Layer.provideMerge(
       Layer.succeed(TerminalLaunchOf)(() => ({ command: "/no/such/shell", args: [], env: {} })),
@@ -220,7 +223,7 @@ test("a shell that cannot start gives a failed terminal", async () => {
   const failed = await withTestServer(
     (client) =>
       Effect.gen(function* () {
-        const sessionId = yield* newSession(client)
+        const sessionId = yield* newSession(client, folder)
         yield* openTerminal(client, sessionId)
         return yield* client["terminal.watch"]({ sessionId }).pipe(
           Stream.filter((terminals) => terminals[0]?.state._tag === "failed"),
@@ -234,10 +237,11 @@ test("a shell that cannot start gives a failed terminal", async () => {
   expect(failed._tag).toBe("Some")
 })
 
-test("a rename replaces the process name until it is cleared", async () => {
+test.concurrent("a rename replaces the process name until it is cleared", async () => {
+  const folder = tempFolder()
   const { renamed, cleared } = await withServer((client) =>
     Effect.gen(function* () {
-      const sessionId = yield* newSession(client)
+      const sessionId = yield* newSession(client, folder)
       const terminal = yield* openTerminal(client, sessionId)
       const renamed = yield* client["terminal.rename"]({ terminalId: terminal.id, title: "server" })
       const cleared = yield* client["terminal.rename"]({ terminalId: terminal.id, title: null })
@@ -249,7 +253,8 @@ test("a rename replaces the process name until it is cleared", async () => {
   expect(cleared).toMatchObject({ title: "sh", renamed: false })
 })
 
-test("a terminal is refused in a folder outside a trusted project", async () => {
+test.concurrent("a terminal is refused in a folder outside a trusted project", async () => {
+  const folder = tempFolder()
   const error = await withTestServer(
     (client) =>
       Effect.gen(function* () {
@@ -262,14 +267,15 @@ test("a terminal is refused in a folder outside a trusted project", async () => 
   expect(error._tag).toBe("ProjectNotTrusted")
 })
 
-test("a terminal opens in a folder inside the working folder, and refuses one outside it", async () => {
+test.concurrent("a terminal opens in a folder inside the working folder, and refuses one outside it", async () => {
+  const folder = tempFolder()
   mkdirSync(join(folder, "inside"), { recursive: true })
   mkdirSync(join(dirname(folder), "outside-of-folder"), { recursive: true })
   symlinkSync(join(dirname(folder), "outside-of-folder"), join(folder, "escape"))
 
   const results = await withServer((client) =>
     Effect.gen(function* () {
-      const sessionId = yield* newSession(client)
+      const sessionId = yield* newSession(client, folder)
       const opened = yield* openTerminal(client, sessionId, 80, 24, "inside")
       const refused = yield* Effect.forEach(["../outside-of-folder", "escape", "/tmp"], (path) =>
         openTerminal(client, sessionId, 80, 24, path).pipe(Effect.flip),
@@ -286,10 +292,11 @@ test("a terminal opens in a folder inside the working folder, and refuses one ou
   })
 })
 
-test("closing a project closes its terminals", async () => {
+test.concurrent("closing a project closes its terminals", async () => {
+  const folder = tempFolder()
   const left = await withServer((client) =>
     Effect.gen(function* () {
-      const sessionId = yield* newSession(client)
+      const sessionId = yield* newSession(client, folder)
       yield* openTerminal(client, sessionId)
       yield* openTerminal(client, sessionId)
       yield* client["project.close"]({ path: folder })
@@ -300,10 +307,11 @@ test("closing a project closes its terminals", async () => {
   expect(left).toEqual([])
 })
 
-test("archiving a session closes its terminals", async () => {
+test.concurrent("archiving a session closes its terminals", async () => {
+  const folder = tempFolder()
   const left = await withServer((client) =>
     Effect.gen(function* () {
-      const sessionId = yield* newSession(client)
+      const sessionId = yield* newSession(client, folder)
       yield* openTerminal(client, sessionId)
       yield* client["session.archive"]({ sessionId })
       return yield* terminalsOf(client, sessionId)
@@ -313,7 +321,7 @@ test("archiving a session closes its terminals", async () => {
   expect(left).toEqual([])
 })
 
-const startInWorktree = (client: Client, workingFolder: WorkingFolderChoice) =>
+const startInWorktree = (client: Client, project: string, workingFolder: WorkingFolderChoice) =>
   Effect.gen(function* () {
     yield* client["project.open"]({ path: project })
     const created = yield* client["session.create"]({ projectPath: project })
@@ -326,11 +334,12 @@ const startInWorktree = (client: Client, workingFolder: WorkingFolderChoice) =>
     })
   })
 
-test("closing a session's tab closes its terminals and lets its merged worktree go", async () => {
+test.concurrent("closing a session's tab closes its terminals and lets its merged worktree go", async () => {
+  const { project } = clone()
   const { left, kept } = await withServer(
     (client) =>
       Effect.gen(function* () {
-        const session = yield* startInWorktree(client, { kind: "new_worktree" })
+        const session = yield* startInWorktree(client, project, { kind: "new_worktree" })
         yield* openTerminal(client, session.id)
         yield* client["tab.close"]({ sessionId: session.id })
         yield* (yield* WorktreeCleanup).settled

@@ -2,7 +2,7 @@ import { Effect } from "effect"
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { expect, test, vi } from "vitest"
-import { git, useClonedProject } from "./git-fixture.ts"
+import { git, useClonedProjectTemplate } from "./git-fixture.ts"
 import { callIn, changesIn, committedChangesIn, committedDiffIn, write } from "./test-file-repo.ts"
 import { withServer } from "./test-server.ts"
 
@@ -14,7 +14,7 @@ const commit = (repo: string, files: Record<string, string>) => {
   git(repo, "commit", "--quiet", "-m", Object.keys(files).join(" "))
 }
 
-const repo = useClonedProject(({ upstream, project }) => {
+const clone = useClonedProjectTemplate(({ upstream, project }) => {
   commit(upstream, { "shared.ts": "one\ntwo\n", "gone.ts": "g\n", "renamed.ts": "r\n" })
   git(upstream, "push", "--quiet", "origin", "main")
   git(project, "pull", "--quiet")
@@ -30,7 +30,7 @@ const committedAgainst = (projectPath: string, base: string, path?: string) =>
   )
 
 // A branch `above`, stacked on `below`, which origin has.
-const stack = () => {
+const stack = (repo: { project: string }) => {
   git(repo.project, "switch", "--quiet", "-c", "below")
   commit(repo.project, { "below.ts": "b\n" })
   git(repo.project, "push", "--quiet", "origin", "below")
@@ -44,6 +44,7 @@ const discardIn = (projectPath: string, ...paths: string[]) =>
   callIn(projectPath, (client, sessionId) => client["file.discardChanges"]({ sessionId, paths }))
 
 test("lists what the branch's commits changed since its merge base with origin's default branch, and leaves the uncommitted changes out", async () => {
+  const repo = clone()
   commit(repo.project, { "feature.ts": "f\n", "shared.ts": "one\n2\n" })
   git(repo.project, "rm", "--quiet", "gone.ts")
   git(repo.project, "commit", "--quiet", "-m", "remove gone.ts")
@@ -66,6 +67,7 @@ test("lists what the branch's commits changed since its merge base with origin's
 })
 
 test("leaves out what origin's default branch gained since, a squash merge included", async () => {
+  const repo = clone()
   commit(repo.project, { "feature.ts": "f\n" })
   commit(repo.upstream, { "other.ts": "o\n" })
   git(repo.upstream, "switch", "--quiet", "-c", "side")
@@ -86,7 +88,8 @@ test("leaves out what origin's default branch gained since, a squash merge inclu
 })
 
 test("lists a stacked branch's own commits against the base asked for, origin's or a local one", async () => {
-  stack()
+  const repo = clone()
+  stack(repo)
   expect(await committedAgainst(repo.project, "origin/below", "below.ts")).toEqual([
     {
       kind: "listed",
@@ -106,7 +109,8 @@ test("lists a stacked branch's own commits against the base asked for, origin's 
 })
 
 test("falls back to origin's default branch, and names the base, when the clone lacks the base asked for", async () => {
-  stack()
+  const repo = clone()
+  stack(repo)
   expect((await committedAgainst(repo.project, "origin/gone"))[0]).toMatchObject({
     kind: "listed",
     base: "origin/main",
@@ -117,7 +121,8 @@ test("falls back to origin's default branch, and names the base, when the clone 
 })
 
 test("falls back the same way when the base asked for shares no commit with the branch", async () => {
-  stack()
+  const repo = clone()
+  stack(repo)
   git(repo.project, "switch", "--quiet", "--orphan", "lone")
   commit(repo.project, { "lone.ts": "l\n" })
   git(repo.project, "switch", "--quiet", "above")
@@ -130,7 +135,8 @@ test("falls back the same way when the base asked for shares no commit with the 
 })
 
 test("lists the branches to compare with, origin's without its name, then the local ones", async () => {
-  stack()
+  const repo = clone()
+  stack(repo)
   git(repo.project, "branch", "--quiet", "-D", "below")
   // Git then names origin's default branch remotes/origin/main.
   git(repo.project, "branch", "--quiet", "origin/main", "main")
@@ -147,7 +153,8 @@ test("lists the branches to compare with, origin's without its name, then the lo
 })
 
 test("compares with the target branch of the branch's pull request, unless another base is asked for", async () => {
-  stack()
+  const repo = clone()
+  stack(repo)
   git(repo.project, "remote", "set-url", "origin", "git@github.com:acme/app.git")
   const listed = await withServer((client) =>
     Effect.gen(function* () {
@@ -185,7 +192,8 @@ test("compares with the target branch of the branch's pull request, unless anoth
 })
 
 test("falls back to origin's default branch when the pull request's target shares no commit with the branch, and a local branch is asked for by its ref", async () => {
-  stack()
+  const repo = clone()
+  stack(repo)
   git(repo.project, "switch", "--quiet", "--orphan", "lone")
   commit(repo.project, { "lone.ts": "l\n" })
   git(repo.project, "push", "--quiet", "origin", "lone")
@@ -229,6 +237,7 @@ test("falls back to origin's default branch when the pull request's target share
 })
 
 test("says when the branch shares no commit with origin's default branch", async () => {
+  const repo = clone()
   git(repo.project, "switch", "--quiet", "--orphan", "lone")
   commit(repo.project, { "lone.ts": "l\n" })
   expect(await committedChangesIn(repo.project)).toEqual({ kind: "no_merge_base" })
@@ -236,6 +245,7 @@ test("says when the branch shares no commit with origin's default branch", async
 })
 
 test("says when the repository has no origin, or origin has no default branch", async () => {
+  const repo = clone()
   git(repo.project, "remote", "set-head", "origin", "--delete")
   expect(await committedChangesIn(repo.project)).toEqual({ kind: "no_default_branch" })
   expect(await committedDiffIn(repo.project, "shared.ts")).toEqual({ kind: "no_default_branch" })
@@ -245,6 +255,7 @@ test("says when the repository has no origin, or origin has no default branch", 
 })
 
 test("discarding fails with git's message when git cannot write the index, and refuses a path outside", async () => {
+  const repo = clone()
   write(join(repo.project, "shared.ts"), "changed\n")
   writeFileSync(join(repo.project, ".git/index.lock"), "")
 
@@ -262,6 +273,7 @@ test("discarding fails with git's message when git cannot write the index, and r
 })
 
 test("discarding several paths restores every tracked file, staged changes and a rename included, deletes every untracked one, and leaves a path it was not given", async () => {
+  const repo = clone()
   write(join(repo.project, "shared.ts"), "changed\n")
   git(repo.project, "add", "shared.ts")
   write(join(repo.project, "shared.ts"), "changed again\n")
@@ -285,6 +297,7 @@ test("discarding several paths restores every tracked file, staged changes and a
 })
 
 test("a path is a file name, not a pattern: discarding [id].ts leaves i.ts", async () => {
+  const repo = clone()
   write(join(repo.project, "[id].ts"), "page\n")
   write(join(repo.project, "i.ts"), "kept\n")
   write(join(repo.project, "s*.ts"), "star\n")
@@ -297,6 +310,7 @@ test("a path is a file name, not a pattern: discarding [id].ts leaves i.ts", asy
 })
 
 test("a branch with no commit yet has no committed changes", async () => {
+  const repo = clone()
   git(repo.project, "switch", "--quiet", "--orphan", "fresh")
   expect(await committedChangesIn(repo.project)).toEqual({
     kind: "listed",
@@ -325,6 +339,7 @@ const pathsOf = (listing: unknown) =>
   (listing as { changes: ReadonlyArray<{ path: string }> }).changes.map((change) => change.path)
 
 test("a new commit gives a new committed listing in the same server", async () => {
+  const repo = clone()
   commit(repo.project, { "first.ts": "1\n" })
 
   const [before, after] = await committedChangesAcross(repo.project, [
@@ -336,6 +351,7 @@ test("a new commit gives a new committed listing in the same server", async () =
 })
 
 test("a fetch that moves origin's default branch gives a new committed listing", async () => {
+  const repo = clone()
   commit(repo.project, { "feature.ts": "f\n" })
 
   const [before, after] = await committedChangesAcross(repo.project, [
@@ -350,6 +366,7 @@ test("a fetch that moves origin's default branch gives a new committed listing",
 })
 
 test("origin's default branch moved to another branch gives a new committed listing", async () => {
+  const repo = clone()
   commit(repo.upstream, { "release.ts": "r\n" })
   git(repo.upstream, "push", "--quiet", "origin", "main:release")
   git(repo.project, "fetch", "--quiet", "origin")

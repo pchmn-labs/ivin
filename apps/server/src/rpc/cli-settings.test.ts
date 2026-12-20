@@ -3,13 +3,11 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileS
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { isDeepStrictEqual } from "node:util"
-import { beforeAll, expect, test } from "vitest"
+import { expect, test } from "vitest"
 import { defaultSettings, type Settings } from "@ivin/contracts/setting"
 import { readSettingsFile } from "../modules/setting/rules/read-settings-file.ts"
 import { CurrentSettings } from "../modules/setting/usecases/current-settings.ts"
-import { buildCli, runCli, withCliServer } from "./cli-server.ts"
-
-beforeAll(buildCli, 60_000)
+import { runCli, withCliServer } from "./cli-server.ts"
 
 const text = `{
     // Keep agents running when their tab closes.

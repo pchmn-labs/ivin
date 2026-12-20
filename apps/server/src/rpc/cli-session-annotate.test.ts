@@ -1,9 +1,7 @@
-import { beforeAll, expect, test } from "vitest"
+import { expect, test } from "vitest"
 import { listAnnotations } from "../modules/annotation/usecases/list-annotations.ts"
 import { createSession } from "../modules/session/usecases/create-session.ts"
-import { buildCli, runCli, withCliServer } from "./cli-server.ts"
-
-beforeAll(buildCli, 60_000)
+import { runCli, withCliServer } from "./cli-server.ts"
 
 // The tests may themselves run in an ivin session's agent.
 const outsideSession = { IVIN_SESSION_ID: "" }
@@ -30,7 +28,7 @@ const annotate = (args: readonly string[], env: Record<string, string> = {}) =>
     }
   })
 
-test("from a session's agent, ivin session annotate stores the annotation on that session", async () => {
+test.concurrent("from a session's agent, ivin session annotate stores the annotation on that session", async () => {
   const run = await annotate(["--kind", "note", "--data", '{"text":"hi"}'], {
     IVIN_SESSION_ID: "$SESSION",
   })
@@ -40,7 +38,7 @@ test("from a session's agent, ivin session annotate stores the annotation on tha
   expect(run.other).toEqual([])
 }, 10_000)
 
-test("--session annotates that session, over the agent's own, and --ns sets the namespace", async () => {
+test.concurrent("--session annotates that session, over the agent's own, and --ns sets the namespace", async () => {
   const run = await annotate(
     ["--kind", "note", "--data", '"hi"', "--session", "$OTHER", "--ns", "mine"],
     { IVIN_SESSION_ID: "$SESSION" },
@@ -51,7 +49,7 @@ test("--session annotates that session, over the agent's own, and --ns sets the 
   expect(run.session).toEqual([])
 }, 10_000)
 
-test("outside an ivin session, --session is required", async () => {
+test.concurrent("outside an ivin session, --session is required", async () => {
   const without = await annotate(["--kind", "note", "--data", "1"])
   const withSession = await annotate(["--kind", "note", "--data", "1", "--session", "$SESSION"])
 
@@ -61,7 +59,7 @@ test("outside an ivin session, --session is required", async () => {
   expect(withSession.session).toHaveLength(1)
 }, 10_000)
 
-test("invalid JSON in --data, or a missing --kind, says what is wrong and exits 2", async () => {
+test.concurrent("invalid JSON in --data, or a missing --kind, says what is wrong and exits 2", async () => {
   const badJson = await annotate(["--kind", "note", "--data", "{text"], {
     IVIN_SESSION_ID: "$SESSION",
   })
@@ -74,7 +72,7 @@ test("invalid JSON in --data, or a missing --kind, says what is wrong and exits 
   expect([...badJson.session, ...noKind.session]).toEqual([])
 }, 10_000)
 
-test("an empty --session or --ns exits 2 rather than falling back to the default", async () => {
+test.concurrent("an empty --session or --ns exits 2 rather than falling back to the default", async () => {
   const env = { IVIN_SESSION_ID: "$SESSION" }
   const noSession = await annotate(["--kind", "note", "--data", "1", "--session", ""], env)
   const noNs = await annotate(["--kind", "note", "--data", "1", "--ns", ""], env)
@@ -85,7 +83,7 @@ test("an empty --session or --ns exits 2 rather than falling back to the default
   expect([...noSession.session, ...noNs.session]).toEqual([])
 }, 10_000)
 
-test("data that does not match a defined kind exits 2", async () => {
+test.concurrent("data that does not match a defined kind exits 2", async () => {
   const run = await annotate(["--kind", "pr", "--data", '{"text":"hi"}'], {
     IVIN_SESSION_ID: "$SESSION",
   })
@@ -94,7 +92,7 @@ test("data that does not match a defined kind exits 2", async () => {
   expect(run.stderr).toContain("does not have the shape of a pr annotation")
 }, 10_000)
 
-test("a pr annotation whose URL is not a pull request exits 2", async () => {
+test.concurrent("a pr annotation whose URL is not a pull request exits 2", async () => {
   const run = await annotate(
     ["--kind", "pr", "--data", '{"url":"https://github.com/o/r/issues/1","relation":"created"}'],
     { IVIN_SESSION_ID: "$SESSION" },
@@ -105,14 +103,14 @@ test("a pr annotation whose URL is not a pull request exits 2", async () => {
   expect(run.session).toEqual([])
 }, 10_000)
 
-test("an unknown session exits 1 and names it", async () => {
+test.concurrent("an unknown session exits 1 and names it", async () => {
   const run = await annotate(["--kind", "note", "--data", "1", "--session", "nope"])
 
   expect(run.code).toBe(1)
   expect(run.stderr).toContain('No session has the id "nope"')
 }, 10_000)
 
-test("--json prints the stored annotation", async () => {
+test.concurrent("--json prints the stored annotation", async () => {
   const run = await annotate(["--kind", "note", "--data", '{"text":"hi"}', "--json"], {
     IVIN_SESSION_ID: "$SESSION",
   })

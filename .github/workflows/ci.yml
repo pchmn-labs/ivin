@@ -35,6 +35,8 @@ jobs:
       - if: github.event_name != 'pull_request'
         run: pnpm vp test run --project node
       - if: github.event_name != 'pull_request'
+        run: pnpm test:stress
+      - if: github.event_name != 'pull_request'
         run: pnpm vp test run --project ui-browser
       - if: github.event_name != 'pull_request'
         run: pnpm test:slow-react
