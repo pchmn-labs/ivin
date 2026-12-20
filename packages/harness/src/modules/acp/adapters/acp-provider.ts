@@ -22,6 +22,7 @@ import {
   acpRunOptions,
   configChange,
   configOptionsOf,
+  currentValue,
 } from "../rules/config-options.ts"
 import { continuationText, folderInPage, historyText } from "../rules/continuation.ts"
 import { acpDecoder } from "../rules/decode-acp.ts"
@@ -64,6 +65,8 @@ export interface AcpAgent extends AgentCommandLine {
   readonly completeText: ((prompt: string) => Effect.Effect<string, HarnessError>) | null
   readonly permissionModes: PermissionModes
   readonly modelName: ModelName
+  // The effort a session runs with on `model`, for an agent that keeps one per model outside ACP.
+  readonly sessionEffort?: (effort: string, model: string) => Effect.Effect<string>
   // The kind of each tool the agent names, for calls stored before this server saw one run.
   readonly toolKinds: Readonly<Record<string, ToolKind>>
   readonly tasks: AcpTaskExtension | null
@@ -443,20 +446,25 @@ export const layerAcp = (
             if (handoff === null) emit([{ type: "provider_session", providerSessionId: session }])
 
             let configOptions = configOptionsOf(opened) ?? []
-            const wanted: [ConfigCategory, string][] = [
-              ["model", options.model],
-              ["thought_level", options.effort],
-              ["mode", mode],
-            ]
-            for (const [category, value] of wanted) {
-              const change = configChange(configOptions, category, value)
-              if (change === null) continue
-              const answer = yield* call("session/set_config_option", {
-                sessionId: session,
-                ...change,
+            const setOption = (category: ConfigCategory, value: string) =>
+              Effect.gen(function* () {
+                const change = configChange(configOptions, category, value)
+                if (change === null) return
+                const answer = yield* call("session/set_config_option", {
+                  sessionId: session,
+                  ...change,
+                })
+                configOptions = configOptionsOf(answer) ?? configOptions
               })
-              configOptions = configOptionsOf(answer) ?? configOptions
-            }
+            yield* setOption("model", options.model)
+            const model = currentValue(configOptions, "model")
+            yield* setOption(
+              "thought_level",
+              agent.sessionEffort && model !== null
+                ? yield* agent.sessionEffort(options.effort, model)
+                : options.effort,
+            )
+            yield* setOption("mode", mode)
 
             let prompting = false
             const queued: UserMessage[] = []
