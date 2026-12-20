@@ -91,3 +91,31 @@ test("status and usage leave the block open, any item-producing event closes it"
   ).toBeNull()
   expect(blockAfterEvent(block, { type: "assistant_text", text: "a", ...raw })).toBeNull()
 })
+
+test("a task that starts or ends, and an approval answered, while the agent writes leave its block open", () => {
+  const block = applyDelta(null, emptyItemState, 0, text("a"), () => "new").block
+  const raw = { raw: null }
+  expect(
+    blockAfterEvent(block, {
+      type: "task_started",
+      taskId: "s",
+      toolCallId: "t",
+      kind: "agent",
+      description: "d",
+      ...raw,
+    }),
+  ).toBe(block)
+  expect(
+    blockAfterEvent(block, {
+      type: "task_ended",
+      taskId: "s",
+      outcome: "completed",
+      summary: "",
+      output: null,
+      ...raw,
+    }),
+  ).toBe(block)
+  expect(
+    blockAfterEvent(block, { type: "approval_decision", requestId: "r", allow: true, ...raw }),
+  ).toBe(block)
+})
