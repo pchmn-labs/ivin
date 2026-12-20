@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "vitest"
 import { page, userEvent } from "vitest/browser"
-import type { FakeServer } from "../core/fake-server-client.ts"
+import type { FakeServer } from "../core/fake-server/types.ts"
 import { storeSidebarTab } from "./stored-sidebar-tab.ts"
 import {
   folder,

@@ -13,7 +13,8 @@ import {
   settingsPageOpenAtom,
   settingsSectionAtom,
 } from "../modules/setting/atoms/settings-page.ts"
-import { fakeRunOptions, makeFakeServer } from "../core/fake-server-client.ts"
+import { makeFakeServer } from "../core/fake-server-client.ts"
+import { fakeRunOptions } from "../core/fake-server/run-options.ts"
 import { serverClientLayerAtom } from "../core/server-client.ts"
 import { AppState, untilKeybindings } from "../core/test-app-state.tsx"
 import { App } from "./app.tsx"
