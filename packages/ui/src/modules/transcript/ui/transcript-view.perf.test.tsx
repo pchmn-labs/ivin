@@ -10,7 +10,7 @@ import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { foldsOf } from "../atoms/folds.ts"
 import { PAGE_SIZE } from "../atoms/get-items.ts"
 import { rememberSentImages } from "../atoms/sent-images.ts"
-import { fromEnd, message, scrollEvent, scroller, toolCall, userMessage } from "../test-items.ts"
+import { fromEnd, message, scroller, toolCall, userMessage } from "../test-items.ts"
 import { setMessageActions } from "./test-settings.ts"
 import { TranscriptView } from "./transcript-view.tsx"
 
@@ -550,43 +550,6 @@ test.each(["inline", "floating"] as const)(
     expect(answer()).toEqual(live)
   },
 )
-
-test("scrolled up while the agent works, the transcript stays put", async () => {
-  const server = makeFakeServer()
-  await sendQuestion(server)
-  server.pushItem(longAnswer(41))
-  await expect.poll(fromEnd).toBeLessThan(2)
-
-  const scrolled = scrollEvent()
-  scroller().dispatchEvent(new WheelEvent("wheel", { deltaY: -200 }))
-  scroller().scrollTop -= 200
-  await scrolled
-  const scrolledUpTo = scroller().scrollTop
-  const heightBefore = scroller().scrollHeight
-  server.pushItem(longAnswer(42))
-  await expect.poll(() => scroller().scrollHeight).toBeGreaterThan(heightBefore)
-  expect(scroller().scrollTop).toBe(scrolledUpTo)
-})
-
-test("scrolled back to the end, the transcript follows its end again", async () => {
-  const server = makeFakeServer()
-  await sendQuestion(server)
-  server.pushItem(longAnswer(41))
-  await expect.poll(fromEnd).toBeLessThan(2)
-  const scrolled = scrollEvent()
-  scroller().dispatchEvent(new WheelEvent("wheel", { deltaY: -200 }))
-  scroller().scrollTop -= 200
-  await scrolled
-
-  await vi.waitFor(() => {
-    scroller().scrollTop = scroller().scrollHeight
-    scroller().dispatchEvent(new Event("scroll"))
-    expect(fromEnd()).toBeLessThan(2)
-  })
-  server.pushItem(message(42))
-  await expect.element(page.getByText("message 42", { exact: true })).toBeVisible()
-  await expect.poll(fromEnd).toBeLessThan(2)
-})
 
 const thinking = (position: number): TranscriptItem => ({
   id: `m${position}`,

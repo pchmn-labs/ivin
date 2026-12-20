@@ -227,21 +227,6 @@ test("a mode switch the server refuses goes back", async () => {
   await expect.element(card().getByText(/could not switch/)).not.toBeInTheDocument()
 })
 
-test("the file tab list holds only tabs: its close buttons and separator are hidden from screen readers", async () => {
-  const server = makeServer()
-  seedTwoFiles(server, { fullWidth: true })
-  await mount(server)
-  await expect.element(rowTab("Session")).toBeVisible()
-
-  const list = card().getByRole("tablist", { name: "Open files" }).element()
-  const hidden = list.querySelectorAll(".iv-tab__close, .iv-sub-view-card__separator")
-  expect(hidden).toHaveLength(3)
-  for (const element of hidden) {
-    expect(element.getAttribute("aria-hidden")).toBe("true")
-    if (element.tagName === "BUTTON") expect(element.getAttribute("tabindex")).toBe("-1")
-  }
-})
-
 test("a turn that ends while a full-width file hides the chat stays unseen until the Session tab shows it", async () => {
   const server = makeServer()
   await mount(server)

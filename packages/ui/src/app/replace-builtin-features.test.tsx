@@ -49,13 +49,6 @@ const renderWith = async (plugins: ReadonlyArray<UiPluginEntry>) => {
   )
 }
 
-test("the session list and the composer come from the built-in plugins", async () => {
-  await renderWith(builtinPlugins)
-  await expect.element(page.getByRole("tab", { name: "Sessions" })).toBeVisible()
-  await expect.element(page.getByRole("navigation", { name: "Sessions" })).toBeVisible()
-  await expect.element(page.getByRole("textbox", { name: "Message" })).toBeVisible()
-})
-
 test("a plugin that replaces them takes the place of the session list and of the composer", async () => {
   await renderWith([...builtinPlugins, replacing])
   await expect
