@@ -23,6 +23,7 @@ import { layerSessionFeed } from "../../modules/session/usecases/session-feed.ts
 import { SessionFileLists } from "../../modules/session/usecases/session-file-lists.ts"
 import { layerSessionRuns } from "../../modules/session/usecases/session-runs.ts"
 import { SessionTabs } from "../../modules/session/usecases/session-tabs.ts"
+import { SessionLanguageServers } from "../../modules/session/usecases/session-language-servers.ts"
 import { SessionTerminals } from "../../modules/session/usecases/session-terminals.ts"
 import { setHarness } from "../../modules/session/usecases/set-harness.ts"
 import { setRunOptions } from "../../modules/session/usecases/set-run-options.ts"
@@ -46,6 +47,7 @@ import { layerWorktreeServices } from "./worktree.ts"
 export const layerSessionAdapters = layerSqliteSessionStore
 
 export const layerSessionOnlyNoopPorts = Layer.mergeAll(
+  Layer.succeed(SessionLanguageServers)({ release: () => Effect.void }),
   Layer.succeed(SessionTabs)({
     remove: () => Effect.void,
     openSessionIds: () => Effect.succeed([]),

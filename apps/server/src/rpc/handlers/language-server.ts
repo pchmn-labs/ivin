@@ -7,6 +7,7 @@ import {
   layerLanguageServers,
 } from "../../modules/language-server/usecases/language-servers.ts"
 import { layerLanguageServerFiles } from "../language-server-files.ts"
+import { SessionLanguageServers } from "../../modules/session/usecases/session-language-servers.ts"
 import { logFailures } from "./log-failures.ts"
 
 export const layerLanguageServerAdapters = Layer.mergeAll(
@@ -15,7 +16,12 @@ export const layerLanguageServerAdapters = Layer.mergeAll(
   layerChildProcessLauncher,
 )
 
-export const layerLanguageServerServices = layerLanguageServers.pipe(
+const layerSessionLanguageServers = Layer.effect(SessionLanguageServers)(
+  LanguageServers.useSync(({ release }) => ({ release })),
+)
+
+export const layerLanguageServerServices = layerSessionLanguageServers.pipe(
+  Layer.provideMerge(layerLanguageServers),
   Layer.provideMerge(layerLanguageServerAdapters),
 )
 

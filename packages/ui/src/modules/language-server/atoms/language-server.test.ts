@@ -80,15 +80,16 @@ test("a server that exits while a view is on screen is connected to again", asyn
   )
 })
 
-test("a server that exits with no view on screen stays disconnected until a view shows again", async () => {
+test("a server that exits with no view on screen drops its state, and connects again when a view shows", async () => {
   const hide = showLanguageServerView(registry, "s1", "view-a")
   await vi.waitFor(() => expect(relayOf("s1")).not.toBeNull())
   hide()
+  const connection = connectionOf("s1")
 
   await vi.waitFor(
     () => {
       fake.emit({ _tag: "exited", reason: "idle" })
-      expect(registry.get(connectionOf("s1")).kind).toBe("ended")
+      expect(registry.getNodes().has(connection)).toBe(false)
     },
     { timeout: 900 },
   )
@@ -159,4 +160,21 @@ test("a server the process no longer knows ends the connection as not found", as
   await vi.waitFor(() =>
     expect(registry.get(connectionOf("s1"))).toEqual({ kind: "ended", reason: "not-found" }),
   )
+})
+
+test("a server that gave up while on screen drops its state when its last view hides", async () => {
+  const hide = showLanguageServerView(registry, "s1", "view-a")
+  await vi.waitFor(() => expect(relayOf("s1")).not.toBeNull())
+  await vi.waitFor(
+    () => {
+      fake.emit({ _tag: "gave-up" })
+      expect(registry.get(connectionOf("s1")).kind).toBe("gave-up")
+    },
+    { timeout: 900 },
+  )
+  const connection = connectionOf("s1")
+
+  hide()
+
+  await vi.waitFor(() => expect(registry.getNodes().has(connection)).toBe(false))
 })

@@ -130,6 +130,18 @@ test("the server is told when the file view is on screen and when it is not", as
   )
 })
 
+test("a file view closed within a moment of opening starts no server", async () => {
+  const { server, screen } = await mount("a.ts", tsServer, answerLikeTsgo)
+  await vi.waitFor(() => expect(server.callsOf("languageServer.resolve")).toBe(1))
+  await new Promise((resolve) => setTimeout(resolve, 50))
+
+  await screen.unmount()
+  await new Promise((resolve) => setTimeout(resolve, 500))
+
+  expect(server.callsOf("languageServer.messages")).toBe(0)
+  expect(server.languageServer.shows).toEqual([])
+})
+
 test("a file the language server does not serve is not resolved", async () => {
   const { server } = await mount("a.json")
   await expect.element(page.getByRole("textbox", { name: "a.json" })).toBeVisible()

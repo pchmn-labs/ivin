@@ -34,8 +34,8 @@ import { until } from "./test-waits.ts"
 
 const LanguageServerTestRpcs = LanguageServerRpcs.merge(ProjectRpcs, SessionRpcs, TabRpcs)
 type Client = ClientOf<typeof LanguageServerTestRpcs>
-const layerServices = layerLanguageServerServices.pipe(
-  Layer.provideMerge(layerTabCore()),
+const layerServices = layerTabCore().pipe(
+  Layer.provideMerge(layerLanguageServerServices),
   Layer.provideMerge(layerFileOnlyServices),
   Layer.provideMerge(
     Layer.mergeAll(
@@ -252,7 +252,7 @@ test("a client that connects to an initialized process gets a new one, which ans
   expect(result.firstAlive).toBe(false)
 })
 
-test("the process stops 2 minutes after the last view goes off screen, and never while one is on", async () => {
+test("the process stops 60 seconds after the last view goes off screen, and never while one is on", async () => {
   const repository = newRepository()
   const result = await withServer((client) =>
     Effect.gen(function* () {
@@ -267,7 +267,7 @@ test("the process stops 2 minutes after the last view goes off screen, and never
       yield* TestClock.adjust("10 minutes")
       const whileOneShown = alive(pid)
       yield* client["languageServer.show"]({ serverId, viewId: "b", shown: false })
-      yield* TestClock.adjust("119 seconds")
+      yield* TestClock.adjust("59 seconds")
       const early = alive(pid)
       yield* TestClock.adjust("1 second")
       yield* until(
@@ -286,7 +286,7 @@ test("the process stops 2 minutes after the last view goes off screen, and never
   })
 })
 
-test("a view that comes back within the 2 minutes keeps the process", async () => {
+test("a view that comes back within the 60 seconds keeps the process", async () => {
   const repository = newRepository()
   const alivePid = await withServer((client) =>
     Effect.gen(function* () {
@@ -295,7 +295,7 @@ test("a view that comes back within the 2 minutes keeps the process", async () =
       const { events } = yield* listen(client, serverId)
       const { pid } = yield* pidOf(client, serverId, events)
       yield* client["languageServer.show"]({ serverId, viewId: "a", shown: false })
-      yield* TestClock.adjust("100 seconds")
+      yield* TestClock.adjust("50 seconds")
       yield* client["languageServer.show"]({ serverId, viewId: "a", shown: true })
       yield* TestClock.adjust("10 minutes")
       return alive(pid)
@@ -305,12 +305,12 @@ test("a view that comes back within the 2 minutes keeps the process", async () =
   expect(alivePid).toBe(true)
 })
 
-test("starting a fourth process stops the least recently used one with no view on screen", async () => {
-  const repositories = [newRepository(), newRepository(), newRepository(), newRepository()]
+test("starting a third process stops the least recently used one with no view on screen", async () => {
+  const repositories = [newRepository(), newRepository(), newRepository()]
   const result = await withServer((client) =>
     Effect.gen(function* () {
       const started: { serverId: string; events: LanguageServerEvent[]; pid: number }[] = []
-      for (const repository of repositories.slice(0, 3)) {
+      for (const repository of repositories.slice(0, 2)) {
         const serverId = yield* serverOf(client, repository)
         const listener = yield* listen(client, serverId)
         const { pid } = yield* pidOf(client, serverId, listener.events)
@@ -323,9 +323,9 @@ test("starting a fourth process stops the least recently used one with no view o
         viewId: "v",
         shown: true,
       })
-      const fourth = yield* serverOf(client, repositories[3]!)
-      const listener = yield* listen(client, fourth)
-      yield* pidOf(client, fourth, listener.events)
+      const third = yield* serverOf(client, repositories[2]!)
+      const listener = yield* listen(client, third)
+      yield* pidOf(client, third, listener.events)
       yield* until(
         Effect.sync(() => alive(started[1]!.pid)),
         (running) => !running,
@@ -337,8 +337,72 @@ test("starting a fourth process stops the least recently used one with no view o
     }),
   )
 
-  expect(result.alive).toEqual([true, false, true])
+  expect(result.alive).toEqual([true, false])
   expect(result.events[1]).toEqual({ _tag: "exited", reason: "evicted" })
+})
+
+test("closing the tab of the last session that used a process stops it at once and forgets it", async () => {
+  const repository = newRepository()
+  const result = await withServer((client) =>
+    Effect.gen(function* () {
+      yield* client["project.open"]({ path: repository })
+      const sessions: string[] = []
+      for (let index = 0; index < 2; index++) {
+        const { id } = yield* client["session.create"]({ projectPath: repository })
+        yield* client["tab.open"]({ sessionId: id })
+        yield* client["languageServer.resolve"]({ sessionId: id, path: "src/a.ts" })
+        sessions.push(id)
+      }
+      yield* client["languageServer.show"]({ serverId: repository, viewId: "v", shown: true })
+      const { events } = yield* listen(client, repository)
+      const { pid } = yield* pidOf(client, repository, events)
+      yield* client["tab.close"]({ sessionId: sessions[0]! })
+      const afterFirst = alive(pid)
+      yield* client["tab.close"]({ sessionId: sessions[1]! })
+      const event = yield* until(
+        Effect.sync(() => exited(events)),
+        (found) => found !== undefined,
+      )
+      yield* until(
+        Effect.sync(() => alive(pid)),
+        (running) => !running,
+      )
+      const forgotten = yield* client["languageServer.send"]({
+        serverId: repository,
+        data: request(2),
+      }).pipe(Effect.flip)
+      return { afterFirst, event, forgotten: forgotten._tag }
+    }),
+  )
+
+  expect(result).toEqual({
+    afterFirst: true,
+    event: { _tag: "exited", reason: "idle" },
+    forgotten: "LanguageServerNotFound",
+  })
+})
+
+test("closing a project stops the processes of its sessions at once", async () => {
+  const repository = newRepository()
+  const result = await withServer((client) =>
+    Effect.gen(function* () {
+      const serverId = yield* serverOf(client, repository)
+      const { events } = yield* listen(client, serverId)
+      const { pid } = yield* pidOf(client, serverId, events)
+      yield* client["project.close"]({ path: repository })
+      const event = yield* until(
+        Effect.sync(() => exited(events)),
+        (found) => found !== undefined,
+      )
+      yield* until(
+        Effect.sync(() => alive(pid)),
+        (running) => !running,
+      )
+      return event
+    }),
+  )
+
+  expect(result).toEqual({ _tag: "exited", reason: "idle" })
 })
 
 test("after 3 exits in 5 minutes it gives up until resolve clears the count", async () => {

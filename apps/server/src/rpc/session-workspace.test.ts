@@ -20,6 +20,7 @@ import { transcriptHandlers } from "./handlers/transcript.ts"
 import { layerWorktreeServices, worktreeHandlers } from "./handlers/worktree.ts"
 import { type ClientOf, newDatabase, testServerFor } from "./test-server.ts"
 import { ProjectTerminals } from "../modules/project/usecases/project-terminals.ts"
+import { SessionLanguageServers } from "../modules/session/usecases/session-language-servers.ts"
 import { SessionTerminals } from "../modules/session/usecases/session-terminals.ts"
 import { OpenTerminals } from "../modules/worktree/usecases/open-terminals.ts"
 
@@ -44,6 +45,7 @@ const layerWorkspaceServices = layerTabCore().pipe(
       }),
       Layer.succeed(OpenTerminals)({ isOpenIn: () => Effect.succeed(false) }),
       Layer.succeed(ProjectTerminals)({ closeAll: () => Effect.void }),
+      Layer.succeed(SessionLanguageServers)({ release: () => Effect.void }),
     ),
   ),
   Layer.provideMerge(layerProjectServices),

@@ -10,6 +10,7 @@ import { dirname, join } from "node:path"
 import { expect, test, vi } from "vitest"
 import { ProjectFileLists } from "../modules/project/usecases/project-file-lists.ts"
 import { SessionFileLists } from "../modules/session/usecases/session-file-lists.ts"
+import { SessionLanguageServers } from "../modules/session/usecases/session-language-servers.ts"
 import { WorktreeCleanup } from "../modules/session/usecases/worktree-cleanup.ts"
 import { TerminalLaunchOf } from "../modules/terminal/usecases/terminal-launch.ts"
 import { useClonedProjectTemplate } from "./git-fixture.ts"
@@ -28,6 +29,7 @@ const layerServices = layerTabCore().pipe(
   Layer.provideMerge(
     Layer.mergeAll(
       Layer.succeed(SessionFileLists)({ forget: () => Effect.void }),
+      Layer.succeed(SessionLanguageServers)({ release: () => Effect.void }),
       Layer.succeed(ProjectFileLists)({ forget: () => Effect.void }),
     ),
   ),

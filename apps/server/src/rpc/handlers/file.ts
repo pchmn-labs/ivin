@@ -36,6 +36,7 @@ import { writeFile } from "../../modules/file/usecases/write-file.ts"
 import { ProjectTabs } from "../../modules/project/usecases/project-tabs.ts"
 import { ProjectTerminals } from "../../modules/project/usecases/project-terminals.ts"
 import { SessionTabs } from "../../modules/session/usecases/session-tabs.ts"
+import { SessionLanguageServers } from "../../modules/session/usecases/session-language-servers.ts"
 import { SessionTerminals } from "../../modules/session/usecases/session-terminals.ts"
 import { OpenTerminals } from "../../modules/worktree/usecases/open-terminals.ts"
 import { logFailures } from "./log-failures.ts"
@@ -61,6 +62,7 @@ export const layerFileOnlyServices = layerFileListPorts.pipe(
 )
 
 const layerFileNoopOtherPorts = Layer.mergeAll(
+  Layer.succeed(SessionLanguageServers)({ release: () => Effect.void }),
   Layer.succeed(SessionTabs)({
     remove: () => Effect.void,
     openSessionIds: () => Effect.succeed([]),
