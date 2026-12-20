@@ -44,8 +44,15 @@ export function OpenCodeMark({ size = 16 }: { size?: MarkSize }) {
 const AGY_PATH =
   "M89.6992 93.695C94.3659 97.195 101.366 94.8617 94.9492 88.445C75.6992 69.7783 79.7825 18.445 55.8659 18.445C31.9492 18.445 36.0325 69.7783 16.7825 88.445C9.78251 95.445 17.3658 97.195 22.0325 93.695C40.1159 81.445 38.9492 59.8617 55.8659 59.8617C72.7825 59.8617 71.6159 81.445 89.6992 93.695Z"
 
+const AGY_GLOWS = [
+  { key: "g", cx: 24, cy: 38, r: 36, color: "#88d353" },
+  { key: "y", cx: 50, cy: 9, r: 44, color: "#f6de2d" },
+  { key: "r", cx: 86, cy: 20, r: 52, color: "#ff4224" },
+] as const
+
 export function AntigravityMark({ size = 16 }: { size?: MarkSize }) {
-  const gradientId = useId()
+  const id = useId()
+  const clipId = `${id}-clip`
   return (
     <svg
       className="iv-harness-mark iv-harness-mark--agy"
@@ -55,14 +62,31 @@ export function AntigravityMark({ size = 16 }: { size?: MarkSize }) {
       aria-hidden="true"
     >
       <defs>
-        <linearGradient id={gradientId} x1="10%" y1="65%" x2="90%" y2="35%">
-          <stop offset="0%" stopColor="#00b95c" />
-          <stop offset="32%" stopColor="#fbbc04" />
-          <stop offset="62%" stopColor="#fc413d" />
-          <stop offset="100%" stopColor="#3186ff" />
-        </linearGradient>
+        <clipPath id={clipId}>
+          <path d={AGY_PATH} />
+        </clipPath>
+        {AGY_GLOWS.map(({ key, cx, cy, r, color }) => (
+          <radialGradient
+            key={key}
+            id={`${id}-${key}`}
+            gradientUnits="userSpaceOnUse"
+            cx={cx}
+            cy={cy}
+            r={r}
+          >
+            <stop offset="0%" stopColor={color} stopOpacity={1} />
+            <stop offset="35%" stopColor={color} stopOpacity={0.65} />
+            <stop offset="70%" stopColor={color} stopOpacity={0.18} />
+            <stop offset="100%" stopColor={color} stopOpacity={0} />
+          </radialGradient>
+        ))}
       </defs>
-      <path d={AGY_PATH} fill={`url(#${gradientId})`} />
+      <g clipPath={`url(#${clipId})`}>
+        <rect x="11" y="12" width="90" height="90" fill="#4e89f5" />
+        {AGY_GLOWS.map(({ key }) => (
+          <rect key={key} x="11" y="12" width="90" height="90" fill={`url(#${id}-${key})`} />
+        ))}
+      </g>
     </svg>
   )
 }
