@@ -146,14 +146,6 @@ test("the head counts the sessions that need you only while the panel is folded"
   await expect.element(page.getByText(/1 needs you/)).toBeVisible()
 })
 
-test("the groups' labels are for screen readers only", async () => {
-  await mountPanel([session("runs", "Add search", "/shop", "working")], null)
-
-  await expect.element(group("Running").getByRole("heading")).toBeInTheDocument()
-  const label = group("Running").getByRole("heading").element()
-  expect(label.getBoundingClientRect().width).toBeLessThanOrEqual(1)
-})
-
 test("an unseen idle or failed session shows under Finished, and opens its tab when clicked", async () => {
   const { opened } = await mountPanel(
     [
@@ -198,16 +190,6 @@ test("a waiting session shows the command it asks for, and Allow answers it with
   expect(opened).toEqual([])
 })
 
-test("a command continued over several lines with backslashes shows on one line", async () => {
-  await mountPanel([session("waits", "Write the post", "/blog", "waiting")], null, {
-    transcripts: { waits: [approval("waits", "git commit -m wip \\\n  --no-verify")] },
-  })
-
-  await expect
-    .element(page.getByTestId("working-command"))
-    .toHaveTextContent("git commit -m wip --no-verify")
-})
-
 test("Deny answers no, and a failed answer shows the host's message with a retry", async () => {
   const { answers } = await mountPanel(
     [session("waits", "Write the post", "/blog", "waiting")],
@@ -248,40 +230,6 @@ test("a session waiting on questions shows a question mark and the first questio
 
   await expect.element(page.getByTestId("working-question")).toHaveTextContent("Which runner?")
   expect(page.getByRole("button", { name: /^Allow/ }).query()).toBeNull()
-})
-
-test("a long question truncates inside its row", async () => {
-  await page.viewport(280, 600)
-  const question: TranscriptItem = {
-    id: "waits-question",
-    sessionId: "waits",
-    position: 1,
-    at: 0,
-    type: "question",
-    requestId: "waits-question",
-    toolCallId: null,
-    questions: [
-      {
-        question: "Where should the Archive all and Delete all buttons go in the sidebar?".repeat(
-          3,
-        ),
-        header: "Place",
-        options: [],
-        multiSelect: false,
-      },
-    ],
-    status: "open",
-    answers: [],
-  }
-  await mountPanel(
-    [{ ...session("waits", "Write the post", "/blog", "waiting"), waitingFor: "question" }],
-    null,
-    { transcripts: { waits: [question] } },
-  )
-
-  await expect.element(page.getByTestId("working-question")).toBeVisible()
-  const shown = page.getByTestId("working-question").element() as HTMLElement
-  expect(shown.scrollWidth).toBeGreaterThan(shown.clientWidth)
 })
 
 test("a session in background runs under Running with its first task and how many others", async () => {

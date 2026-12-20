@@ -1,4 +1,4 @@
-import type { DiffHunks } from "./components.ts"
+import type { DiffHunks } from "./components/files.ts"
 import type { ToolCallFileChange } from "./types.ts"
 
 export interface FileChangeCall {

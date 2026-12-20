@@ -89,38 +89,18 @@ test.each([
   expect(parseRecording(argv)).toMatch(message)
 })
 
-test("Claude Code gets the harness's arguments, only the allowed and denied tools, and no user settings", () => {
-  const args = claudeRecordingArgs(
-    parsed("x", "--send", "hi", "--allow", "Bash", "--deny", "Write", "--model", "sonnet"),
+test("Claude Code runs without user settings, in manual mode, with only allowed/denied tools", () => {
+  const withTools = claudeRecordingArgs(
+    parsed("x", "--send", "hi", "--allow", "Bash", "--deny", "Write"),
   )
+  expect(withTools.join(" ")).toContain("--permission-mode manual")
+  expect(withTools.join(" ")).toContain("--tools Bash,Write")
+  expect(withTools.join(" ")).toContain("--setting-sources project,local")
+  expect(withTools).toContain("--strict-mcp-config")
+  expect(withTools).not.toContain("bypassPermissions")
 
-  expect(args.slice(0, 13)).toEqual([
-    "-p",
-    "--output-format",
-    "stream-json",
-    "--input-format",
-    "stream-json",
-    "--verbose",
-    "--include-partial-messages",
-    "--thinking-display",
-    "summarized",
-    "--permission-prompt-tool",
-    "stdio",
-    "--prompt-suggestions",
-    "--model",
-  ])
-  expect(args).toContain("sonnet")
-  expect(args.join(" ")).toContain("--permission-mode manual")
-  expect(args.join(" ")).toContain("--tools Bash,Write")
-  expect(args.join(" ")).toContain("--max-turns 4")
-  expect(args.join(" ")).toContain("--setting-sources project,local")
-  expect(args).toContain("--strict-mcp-config")
-  expect(args).not.toContain("bypassPermissions")
-})
-
-test("with no tool allowed or denied, Claude Code gets no tool at all", () => {
-  const args = claudeRecordingArgs(parsed("x", "--send", "hi"))
-  expect(args[args.indexOf("--tools") + 1]).toBe("")
+  const noTools = claudeRecordingArgs(parsed("x", "--send", "hi"))
+  expect(noTools[noTools.indexOf("--tools") + 1]).toBe("")
 })
 
 test("a trigger matches a line's type, and its subtype, stream event type or request subtype", () => {

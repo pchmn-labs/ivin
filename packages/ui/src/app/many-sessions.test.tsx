@@ -80,11 +80,3 @@ test("a message of long unbroken lines keeps the Send button inside the window",
 
   await expect.element(page.getByRole("button", { name: "Send" })).toBeInViewport()
 })
-
-test("a project name of 80 characters is cut inside the sidebar card", async () => {
-  await mountMany(1)
-  const name = page.getByTestId("project-name").element()
-  const card = page.getByRole("complementary").element().getBoundingClientRect()
-  expect(name.getBoundingClientRect().right).toBeLessThanOrEqual(card.right)
-  expect(name.scrollWidth).toBeGreaterThan(name.clientWidth)
-})

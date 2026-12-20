@@ -31,16 +31,16 @@ import type {
   ViewParams,
   ViewPlacement,
 } from "./types.ts"
+import type { MenuItem } from "./components/controls.ts"
+import type { HostComponents } from "./components/host-components.ts"
 import type {
   DragReorderOptions,
   ErrorMessageProps,
-  IconName,
-  HarnessChoice,
-  HostComponents,
-  MenuItem,
   ReorderItem,
   ReorderPlacement,
-} from "./components.ts"
+} from "./components/layout.ts"
+import type { HarnessChoice } from "./components/composer.ts"
+import type { IconName } from "./components/marks.ts"
 
 export type EntryKind = "file" | "folder"
 

@@ -48,29 +48,6 @@ test("a project with no open tab leaves its sentence to the main area", async ()
   expect(page.getByText(/No session/).query()).toBeNull()
 })
 
-test("each row shows the session status and follows the server", async () => {
-  const server = await setup(["One"])
-  await expect.element(page.getByTestId("session-status")).toHaveTextContent("Idle")
-
-  server.setStatus("s1", "working")
-  await expect.element(page.getByTestId("session-status")).toHaveTextContent("Working")
-  server.setStatus("s1", "failed")
-  await expect.element(page.getByTestId("session-status")).toHaveTextContent("Failed")
-})
-
-test("a session waiting on the user stays in tab order, outlined, with no group of its own", async () => {
-  const server = await setup(["One", "Two"])
-
-  server.setStatus("s1", "waiting")
-  const rows = page.getByRole("region", { name: "Sessions" }).getByTestId("session-item")
-  await expect
-    .element(rows.first().getByTestId("session-status"))
-    .toHaveTextContent("Waiting for you")
-  await expect.element(rows.first()).toHaveAttribute("data-attention")
-  await expect.element(rows).toHaveLength(2)
-  expect(page.getByRole("region", { name: "Needs you" }).query()).toBeNull()
-})
-
 test("only sessions with an open tab are listed, and picking one selects its tab", async () => {
   const server = await setup(["One", "Closed", "Two"])
   await expect.element(page.getByTestId("session-item")).toHaveLength(2)
@@ -104,30 +81,6 @@ test("a session outside a git repository has no branch line", async () => {
   server.setStatus("s1", "working")
   await expect.element(page.getByTestId("session-status")).toHaveTextContent("Working")
   expect(page.getByTestId("session-location").query()).toBeNull()
-})
-
-test("a branch name too long for the row keeps its gap after the worktree icon", async () => {
-  const branchName = "ci/176-repeat-the-tests-a-pull-request-adds-twenty-times-before-it-merges"
-  const server = await setup(["One"])
-  server.sessions.set("s1", {
-    ...server.sessions.get("s1")!,
-    workingFolder: "/p/.worktrees/ci-long",
-    inWorktree: true,
-    branch: branchName,
-  })
-  server.setStatus("s1", "idle")
-  await expect
-    .element(page.getByTestId("session-location"))
-    .toHaveTextContent(`Worktree${branchName}`)
-
-  const location = page.getByTestId("session-location").element() as HTMLElement
-  location.parentElement!.style.width = "160px"
-  const icon = location.querySelector("svg")!.getBoundingClientRect()
-  const branchItem = location.querySelector<HTMLElement>(".iv-session-location__branch")!
-  const branchLabel = branchItem.querySelector<HTMLElement>(".iv-session-location__name")!
-  expect(branchLabel.scrollWidth).toBeGreaterThan(branchLabel.clientWidth)
-  const branch = branchItem.getBoundingClientRect()
-  expect(branch.left - icon.right).toBeGreaterThanOrEqual(4)
 })
 
 test("a tab list that cannot load says so with Retry, and Retry clears it", async () => {

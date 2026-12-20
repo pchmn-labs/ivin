@@ -40,7 +40,7 @@ A component's styles live in a `.css` file beside it, a screen's in `modules/<su
 - With no `act` in the production build, a browser test waits for what it checks (`expect.element`, `expect.poll`, `vi.waitFor`) and for what a key needs before sending it: `userEvent.keyboard` and `userEvent.tab` wait for nothing, unlike a click on a locator. What shows nowhere on screen is awaited in the app's atoms through `core/test-app-state.tsx`.
 - `pnpm test:slow-react <file>` runs tests with React's work delayed, as on a slow machine, so a test that passes only when React is quick fails every time instead of once in a while on CI. CI runs both; run it on the test files you add or change.
 - In browser tests, lazy components load before their first render and animations last 0 s, so loading on demand and motion are tested in `*.perf.test.tsx`.
-- `*.perf.test.tsx` run on the build the app ships and fail below a frame rate, or when the work for one key takes longer than a frame; a test whose result depends on how fast frames come goes there too. CI runs them only on `main`: run `pnpm vp test run --project ui-perf` before opening a pull request that touches a path they measure.
+- `*.perf.test.tsx` run on the build the app ships and fail below a frame rate, or when the work for one key takes longer than a frame; a test whose result depends on how fast frames come goes there too. CI runs them only on `main`: run `pnpm test:perf` before opening a pull request that touches a path they measure.
 - A browser test that fails saves a capture of the page in `.vitest/attachments/failure-screenshots/<test file>/<test name>.png`, at the root of the checkout or worktree, not in `packages/ui/`.
 
 ## Loading on first use
