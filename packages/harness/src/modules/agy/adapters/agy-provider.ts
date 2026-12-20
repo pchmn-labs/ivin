@@ -21,7 +21,7 @@ export const agyAgent: AcpAgent = {
   modelName: plainModelName,
   toolKinds: AGY_TOOL_KINDS,
   tasks: null,
-  thoughtsHeadSteps: false,
+  thoughtsHeadSteps: true,
   refusesOtherFolder: () => false,
   describeError: describeAgyError,
 }
