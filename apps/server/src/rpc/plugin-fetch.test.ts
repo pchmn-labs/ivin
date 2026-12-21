@@ -63,3 +63,51 @@ test("a UI half's ctx.fetch reaches a declared host, and is refused before any r
   expect(other.paths).toEqual([])
   expect(result.log).toEqual([expect.stringContaining("fetch: 127.0.0.1")])
 })
+
+test("ctx.fetch refuses a request body or a response body over its limit, a streamed one as soon as it passes", async () => {
+  const mb = 1024 * 1024
+  let streamed = 0
+  const server = createServer((request, response) => {
+    request.resume()
+    if (request.url === "/declared") {
+      response.writeHead(200, { "content-length": String(30 * mb) })
+      response.flushHeaders()
+      return
+    }
+    response.writeHead(200)
+    const write = () => {
+      while (streamed < 1000) {
+        streamed++
+        if (!response.write(Buffer.alloc(mb))) return void response.once("drain", write)
+      }
+      response.end()
+    }
+    write()
+  })
+  servers.push(server)
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
+  const port = (server.address() as AddressInfo).port
+  const home = tempDir("home")
+  uiPlugin(home, "getter", ["127.0.0.1"])
+
+  const result = await withServer(home, (client) =>
+    Effect.gen(function* () {
+      yield* client["plugin.list"]().pipe(Stream.take(1), Stream.runDrain)
+      const fetch = (path: string, init?: RequestInit) =>
+        Effect.promise(() => encodeFetchRequest(`http://127.0.0.1:${port}${path}`, init)).pipe(
+          Effect.flatMap((request) => client["plugin.fetch"]({ id: "getter", request })),
+          Effect.flip,
+        )
+      return {
+        declared: yield* fetch("/declared"),
+        streamed: yield* fetch("/streamed"),
+        request: yield* fetch("/declared", { method: "POST", body: Buffer.alloc(11 * mb) }),
+      }
+    }),
+  )
+
+  expect(result.declared.reason).toBe("The response is larger than 25 MB.")
+  expect(result.streamed.reason).toBe("The response is larger than 25 MB.")
+  expect(result.request.reason).toBe("The request is larger than 10 MB.")
+  expect(streamed).toBeLessThan(1000)
+})
