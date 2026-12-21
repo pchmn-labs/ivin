@@ -158,6 +158,11 @@ export const makePluginContext = (
           description: options.description ?? null,
           ...(options.input === undefined ? {} : { input: options.input }),
         })
+        return () => {
+          if (commands.get(command) !== handler) return
+          commands.delete(command)
+          void callServer("commands.unregister", { command }).catch(() => undefined)
+        }
       },
       run: (id, args = null) =>
         callServer("commands.run", { command: commandId(pluginId, id), args }) as Promise<never>,
@@ -180,10 +185,90 @@ export const makePluginContext = (
     },
     settings: {
       get: (key) => optional("settings.get", { key }) as Promise<never>,
+      set: async (key, value) => void (await callServer("settings.set", { key, value })),
       onChange: (handler) => {
         subscribeOnce(settingHandlers, "settings.subscribe")
         settingHandlers.push(handler)
       },
+    },
+    views: {
+      open: async (sessionId, view, params = {}) =>
+        void (await callServer("views.open", { sessionId, view, params })),
+    },
+    webPages: {
+      list: (prefix) => callServer("webPages.drive", { kind: "list", prefix }) as Promise<never>,
+      open: (key, url, options) =>
+        callServer("webPages.drive", {
+          kind: "open",
+          key,
+          url,
+          ...(options?.project === undefined ? {} : { project: options.project }),
+          allowedHosts: [...(options?.allowedHosts ?? [])],
+        }) as Promise<never>,
+      navigate: (key, url, options) =>
+        callServer("webPages.drive", {
+          kind: "navigate",
+          key,
+          url,
+          allowedHosts: [...options.allowedHosts],
+        }) as Promise<never>,
+      close: async (key) => void (await callServer("webPages.drive", { kind: "close", key })),
+      snapshot: (key, options) =>
+        callServer("webPages.drive", {
+          kind: "snapshot",
+          key,
+          allowedHosts: [...options.allowedHosts],
+        }) as Promise<never>,
+      readText: (key, options) =>
+        callServer("webPages.drive", {
+          kind: "read_text",
+          key,
+          allowedHosts: [...options.allowedHosts],
+        }) as Promise<never>,
+      screenshot: (key, options) =>
+        callServer("webPages.drive", {
+          kind: "screenshot",
+          key,
+          allowedHosts: [...options.allowedHosts],
+        }) as Promise<never>,
+      console: (key, options) =>
+        callServer("webPages.drive", {
+          kind: "console",
+          key,
+          allowedHosts: [...options.allowedHosts],
+        }) as Promise<never>,
+      click: (key, ref, options) =>
+        callServer("webPages.drive", {
+          kind: "click",
+          key,
+          ref,
+          allowedHosts: [...options.allowedHosts],
+        }) as Promise<never>,
+      type: (key, ref, text, options) =>
+        callServer("webPages.drive", {
+          kind: "type",
+          key,
+          ref,
+          text,
+          ...(options.clear === undefined ? {} : { clear: options.clear }),
+          ...(options.submit === undefined ? {} : { submit: options.submit }),
+          allowedHosts: [...options.allowedHosts],
+        }) as Promise<never>,
+      press: (key, keyName, options) =>
+        callServer("webPages.drive", {
+          kind: "press",
+          key,
+          keyName,
+          ...(options.ref === undefined ? {} : { ref: options.ref }),
+          allowedHosts: [...options.allowedHosts],
+        }) as Promise<never>,
+      evaluate: (key, expression, options) =>
+        callServer("webPages.drive", {
+          kind: "evaluate",
+          key,
+          expression,
+          allowedHosts: [...options.allowedHosts],
+        }) as Promise<never>,
     },
     exec: async (program, args, options = {}) => {
       await permit({ member: "exec", binary: program })

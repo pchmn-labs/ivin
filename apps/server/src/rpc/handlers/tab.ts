@@ -5,6 +5,7 @@ import { ProjectTerminals } from "../../modules/project/usecases/project-termina
 import { SessionFileLists } from "../../modules/session/usecases/session-file-lists.ts"
 import { layerSessionRuns } from "../../modules/session/usecases/session-runs.ts"
 import { SessionLanguageServers } from "../../modules/session/usecases/session-language-servers.ts"
+import { SessionStore } from "../../modules/session/usecases/session-store.ts"
 import { SessionTerminals } from "../../modules/session/usecases/session-terminals.ts"
 import { layerSqliteTabStore } from "../../modules/tab/adapters/sqlite-tab-store.ts"
 import { closePage } from "../../modules/tab/usecases/close-page.ts"
@@ -78,6 +79,28 @@ export const tabHandlers = TabRpcs.toLayer(
       "tab.watchPushed": () =>
         Stream.unwrap(
           Effect.map(TabPushes, (pushes) => pushes.changes.pipe(Stream.mapEffect(listTabs))),
+        ),
+      "tab.watchPushedSubViews": () =>
+        Stream.unwrap(
+          Effect.gen(function* () {
+            const pushes = yield* TabPushes
+            const sessions = yield* SessionStore
+            return pushes.subViewChanges.pipe(
+              Stream.mapEffect((sessionId) =>
+                Effect.gen(function* () {
+                  const session = yield* sessions.findById(sessionId)
+                  if (session === null) return null
+                  const subViews = yield* listSubViews(sessionId).pipe(
+                    Effect.catchTag("SessionNotFound", () => Effect.succeed(null)),
+                  )
+                  return subViews === null
+                    ? null
+                    : { workingFolder: session.workingFolder, subViews }
+                }),
+              ),
+              Stream.filter((value) => value !== null),
+            )
+          }),
         ),
       "tab.listSubViews": ({ sessionId }) => listSubViews(sessionId),
       "tab.openSubView": ({ sessionId, subView }) => openSubView(sessionId, subView),

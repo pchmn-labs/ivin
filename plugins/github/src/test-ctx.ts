@@ -140,11 +140,31 @@ export const fakeCtx = (start: Start = {}) => {
       set: async (key, value) => void storage.set(key, JSON.parse(JSON.stringify(value)) as Json),
     },
     commands: {
-      register: (id, handler) => void commands.set(id, handler),
+      register: (id, handler) => {
+        commands.set(id, handler)
+        return () => {
+          if (commands.get(id) === handler) commands.delete(id)
+        }
+      },
       run: async () => null as never,
     },
     approvals: { request: async () => null },
-    settings: { get: async () => undefined, onChange: () => {} },
+    settings: { get: async () => undefined, set: async () => {}, onChange: () => {} },
+    views: { open: async () => {} },
+    webPages: {
+      list: async () => [],
+      open: async () => ({ url: "", title: "" }),
+      navigate: async () => ({ url: "", title: "" }),
+      close: async () => {},
+      snapshot: async () => ({ url: "", title: "", snapshot: "" }),
+      readText: async () => ({ url: "", title: "", text: "" }),
+      screenshot: async () => ({ data: "", mimeType: "image/png" }),
+      console: async () => ({ url: "", messages: [] }),
+      click: async () => ({ url: "", title: "" }),
+      type: async () => ({ url: "", title: "" }),
+      press: async () => ({ url: "", title: "" }),
+      evaluate: async () => ({ url: "", result: null }),
+    },
     exec: async (program, args, options) => {
       calls.push({ program, args, options })
       const line = [program, ...args].join(" ")

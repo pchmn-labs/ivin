@@ -32,6 +32,7 @@ import { trustProjectPlugin } from "../../modules/plugin/usecases/trust-project-
 import { uninstallExternalPlugin } from "../../modules/plugin/usecases/uninstall-external-plugin.ts"
 import { updateExternalPlugin } from "../../modules/plugin/usecases/update-external-plugin.ts"
 import { layerUiHalfPermissions } from "../../modules/plugin/usecases/ui-half-permissions.ts"
+import { layerNoWebPageDriver } from "../../modules/plugin/usecases/web-page-driver.ts"
 import { watchExternalPlugins } from "../../modules/plugin/usecases/watch-external-plugins.ts"
 import { watchPlugins } from "../../modules/plugin/usecases/watch-plugins.ts"
 import { watchProjectPlugins } from "../../modules/plugin/usecases/watch-project-plugins.ts"
@@ -41,6 +42,7 @@ import { logFailures } from "./log-failures.ts"
 
 export const layerPluginAdapters = Layer.mergeAll(
   layerPluginBridge,
+  layerNoWebPageDriver,
   layerSqlitePluginStorage,
   layerSqliteProjectPluginTrust,
   layerSqliteExternalPluginTrust,

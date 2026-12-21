@@ -73,6 +73,7 @@ import { moveDatabaseAside } from "./move-database-aside.ts"
 import { openRefusal } from "./open-refusal.ts"
 import { isAppSender } from "./app-sender.ts"
 import { isWebUrl, linkTarget } from "./link-target.ts"
+import type { WebPageDriverRequest } from "@ivin/contracts/web-page"
 import { createWebPages, type WebPages } from "./web-pages.ts"
 import { createMiniAppWindows, type MiniAppWindows } from "./mini-app-windows.ts"
 import { maxLoadedPagesFrom } from "./web-page-sleep.ts"
@@ -144,6 +145,11 @@ process.on("uncaughtException", (error) => {
 type ServerMessage =
   | ({ readonly type: "database-failed" } & DatabaseFailure)
   | { readonly type: "thumbnail-made"; readonly id: number; readonly made: boolean }
+  | {
+      readonly type: "web-page-request"
+      readonly id: number
+      readonly action: WebPageDriverRequest
+    }
   | { readonly type: "ready" }
 
 type ServerState =
@@ -762,6 +768,21 @@ void app.whenReady().then(() => {
     started.on("message", (message: ServerMessage) => {
       if (message.type === "thumbnail-made") {
         thumbnailRequests.get(message.id)?.(message.made)
+        return
+      }
+      if (message.type === "web-page-request") {
+        const { id, action } = message
+        const reply = (payload: { result: unknown } | { error: string }) => {
+          if (server === started) started.postMessage({ type: "web-page-reply", id, ...payload })
+        }
+        if (webPages === null) {
+          reply({ error: "No desktop window is open." })
+          return
+        }
+        void webPages.drive(action).then(
+          (result) => reply({ result }),
+          (error) => reply({ error: error instanceof Error ? error.message : String(error) }),
+        )
         return
       }
       if (message.type === "database-failed") {

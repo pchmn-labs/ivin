@@ -3,6 +3,7 @@ import { AnnotationTarget } from "@ivin/contracts/annotation"
 import { CommandFailed, CommandNotFound, type HostCall } from "@ivin/contracts/plugin"
 import { WorkingFolderChoice } from "@ivin/contracts/session"
 import { ApprovalChoice } from "@ivin/contracts/transcript"
+import type { WebPageDriverRequest } from "@ivin/contracts/web-page"
 import { Cause, Duration, Effect, Option, Queue, Schema, Stream } from "effect"
 import { apiValues } from "../rules/api-values.ts"
 import { settingChanges } from "../rules/plugin-setting-changes.ts"
@@ -334,6 +335,23 @@ export const serveHost = (
               ),
             ),
           )
+        case "settings.set":
+          return stringArg(args, "key").pipe(
+            Effect.flatMap((key) => services.setPluginSetting(id, key, args["value"] ?? null)),
+            Effect.as(null),
+          )
+        case "views.open":
+          return Effect.gen(function* () {
+            const sessionId = yield* stringArg(args, "sessionId")
+            const view = yield* stringArg(args, "view")
+            const params = argsOf(args["params"] ?? null)
+            yield* services.openSubView(sessionId, { view, params })
+            return null
+          })
+        case "webPages.drive":
+          return services
+            .driveWebPage(args as unknown as WebPageDriverRequest)
+            .pipe(Effect.map((result) => (result === undefined ? null : (result as Json))))
         case "commands.register":
           return stringArg(args, "command").pipe(
             Effect.map((command) => {
@@ -347,6 +365,13 @@ export const serveHost = (
                     ? input
                     : undefined,
               })
+              return null
+            }),
+          )
+        case "commands.unregister":
+          return stringArg(args, "command").pipe(
+            Effect.map((command) => {
+              if (commands.get(command)?.owner === id) commands.delete(command)
               return null
             }),
           )

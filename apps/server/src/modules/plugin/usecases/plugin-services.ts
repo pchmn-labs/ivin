@@ -1,7 +1,9 @@
 import type { AnnotationTarget } from "@ivin/contracts/annotation"
 import type { WorkingFolderChoice } from "@ivin/contracts/session"
 import type { PluginSetting } from "@ivin/contracts/setting"
+import type { SubView } from "@ivin/contracts/tab"
 import type { PluginApproval } from "@ivin/contracts/transcript"
+import type { WebPageDriverRequest } from "@ivin/contracts/web-page"
 import { Context, Data, type Effect, type Schema, type Stream } from "effect"
 
 export class PluginCallFailed extends Data.TaggedError("PluginCallFailed")<{
@@ -57,5 +59,17 @@ export class PluginServices extends Context.Service<
     readonly pluginSettings: Effect.Effect<ReadonlyArray<PluginSetting>>
     // The current settings first, then each change.
     readonly pluginSettingChanges: Stream.Stream<ReadonlyArray<PluginSetting>>
+    readonly setPluginSetting: (
+      pluginId: string,
+      key: string,
+      value: Schema.Json,
+    ) => Effect.Effect<void, PluginCallFailed>
+    readonly openSubView: (
+      sessionId: string,
+      subView: SubView,
+    ) => Effect.Effect<void, PluginCallFailed>
+    readonly driveWebPage: (
+      request: WebPageDriverRequest,
+    ) => Effect.Effect<unknown, PluginCallFailed>
   }
 >()("ivin/server/PluginServices") {}
