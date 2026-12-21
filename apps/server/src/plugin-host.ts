@@ -109,12 +109,15 @@ const request = (
   entry: GroupWorker | undefined,
   message: Record<string, unknown>,
   answeredOnStop = true,
+  signal?: AbortSignal,
 ) =>
   new Promise<unknown>((resolve, reject) => {
     if (entry === undefined) return reject(new Error("The plugin is not active."))
     lastRequestId += 1
-    entry.requests.set(lastRequestId, { resolve, reject, answeredOnStop })
-    entry.worker.postMessage({ ...message, requestId: lastRequestId })
+    const requestId = lastRequestId
+    entry.requests.set(requestId, { resolve, reject, answeredOnStop })
+    entry.worker.postMessage({ ...message, requestId })
+    signal?.addEventListener("abort", () => entry.worker.postMessage({ type: "cancel", requestId }))
   })
 
 const workerOf = (id: string) => {
@@ -177,7 +180,8 @@ const handlers = PluginHostRpcs.toLayer(
     "pluginHost.reply": ({ reply: answer }) => Effect.sync(() => reply(answer)),
     "pluginHost.dispatch": ({ id, kind, payload }) =>
       Effect.tryPromise({
-        try: () => request(workerOf(id), { type: "dispatch", id, kind, payload }),
+        try: (signal) =>
+          request(workerOf(id), { type: "dispatch", id, kind, payload }, true, signal),
         catch: (error) =>
           new PluginHandlerFailed({
             reason: error instanceof Error ? error.message : String(error),

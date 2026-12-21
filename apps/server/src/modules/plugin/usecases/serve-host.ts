@@ -19,6 +19,7 @@ import {
 import type { RunningPluginHost } from "./plugin-host.ts"
 import { PluginCallFailed, PluginServices } from "./plugin-services.ts"
 import { PluginStorage } from "./plugin-storage.ts"
+import { makeAgentToolCalls } from "./agent-tool-calls.ts"
 import { makePollScheduler } from "./poll-scheduler.ts"
 import { reportPluginFailure } from "./report-plugin-failure.ts"
 
@@ -85,6 +86,8 @@ export const serveHost = (
       }
     >()
 
+    const toolCalls = yield* makeAgentToolCalls
+
     const timeLimitReason = `It took more than ${Duration.toSeconds(Duration.fromInputUnsafe(plugins.callLimit))} s.`
 
     const dispatch = (
@@ -120,7 +123,8 @@ export const serveHost = (
       command: string,
       args: Json,
       sessionId: string | null,
-    ) => dispatch(owner, "command", { command, args, sessionId })
+      call: string | null = null,
+    ) => dispatch(owner, "command", { command, args, sessionId, call })
 
     const runCommand = (command: string, args: Json, sessionId: string | null) =>
       Effect.gen(function* () {
@@ -141,9 +145,11 @@ export const serveHost = (
       Effect.gen(function* () {
         const tool = commands.get(command)
         if (tool?.input === undefined) return yield* new CommandNotFound({ command })
-        return yield* dispatchCommand(tool.owner, command, args, sessionId).pipe(
-          Effect.catchTag("PluginHandlerFailed", ({ reason }) =>
-            Effect.fail(new CommandFailed({ command, reason })),
+        return yield* toolCalls.run((call) =>
+          dispatchCommand(tool.owner, command, args, sessionId, call).pipe(
+            Effect.catchTag("PluginHandlerFailed", ({ reason }) =>
+              Effect.fail(new CommandFailed({ command, reason })),
+            ),
           ),
         )
       })
@@ -363,12 +369,15 @@ export const serveHost = (
             )
             if (new Set(choices.map((choice) => choice.id)).size < choices.length)
               return yield* fail("each choice needs an id of its own")
-            const choice = yield* services.askApproval(sessionId, {
-              plugin: id,
-              title,
-              detail: typeof detail === "string" ? detail : null,
-              choices,
-            })
+            const choice = yield* toolCalls.untilCancelled(
+              args["call"],
+              services.askApproval(sessionId, {
+                plugin: id,
+                title,
+                detail: typeof detail === "string" ? detail : null,
+                choices,
+              }),
+            )
             return { choice }
           })
         case "poll.register": {

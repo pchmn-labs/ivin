@@ -10,6 +10,7 @@ import type {
 } from "@ivin/plugin-api/server"
 import type { PluginFetchResponse } from "@ivin/contracts/plugin-fetch"
 import { decodeFetchResponse, encodeFetchRequest } from "@ivin/state/plugin-fetch-wire"
+import { AsyncLocalStorage } from "node:async_hooks"
 import { execFile, type ChildProcess } from "node:child_process"
 import { existsSync } from "node:fs"
 
@@ -22,6 +23,12 @@ type PollFunction = () =>
   | void
   | { readonly every: number }
   | Promise<void | { readonly every: number }>
+
+// The agent tool call a command handler runs in, through every await it starts: its approvals belong to it.
+const runningCall = new AsyncLocalStorage<{
+  readonly call: string | null
+  readonly signal: AbortSignal
+}>()
 
 const orNull = (value: Json | void | undefined): Json => (value === undefined ? null : value)
 
@@ -157,7 +164,10 @@ export const makePluginContext = (
     },
     approvals: {
       request: async (sessionId, { title, detail, choices }) => {
+        const running = runningCall.getStore()
+        if (running?.signal.aborted === true) return null
         const answer = (await callServer("approvals.request", {
+          ...(running?.call == null ? {} : { call: running.call }),
           sessionId,
           title,
           detail: detail ?? null,
@@ -257,7 +267,11 @@ export const makePluginContext = (
     // Done when the server knows everything `activate` registered.
     registered: async () => void (await Promise.all(registering.splice(0))),
     // What the server tells the plugin: the handlers' results, or what a handler threw.
-    dispatch: async (kind: string, payload: Json): Promise<Json> => {
+    dispatch: async (
+      kind: string,
+      payload: Json,
+      signal: AbortSignal = new AbortController().signal,
+    ): Promise<Json> => {
       const data = (payload ?? {}) as { [key: string]: Json }
       switch (kind) {
         case "transcript":
@@ -292,10 +306,14 @@ export const makePluginContext = (
           if (handler === undefined)
             throw new Error(`No command named ${data["command"] as string}.`)
           const sessionId = data["sessionId"]
+          const call = data["call"]
           return orNull(
-            await handler(data["args"] ?? null, {
-              sessionId: typeof sessionId === "string" ? sessionId : null,
-            }),
+            await runningCall.run({ call: typeof call === "string" ? call : null, signal }, () =>
+              handler(data["args"] ?? null, {
+                sessionId: typeof sessionId === "string" ? sessionId : null,
+                signal,
+              }),
+            ),
           )
         }
         case "beforeSpawn": {
