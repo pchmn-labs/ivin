@@ -697,7 +697,7 @@
   display: flex;
   align-items: flex-start;
   transition:
-    transform 300ms var(--iv-ease-in-out),
+    transform 450ms var(--iv-ease-in-out),
     opacity var(--iv-duration-slow) var(--iv-ease-out);
 }
 
@@ -724,7 +724,7 @@
   font-size: var(--iv-text-xs);
   font-weight: 600;
   white-space: nowrap;
-  animation: proto-pop 160ms 260ms var(--iv-ease-out) both;
+  animation: proto-pop 180ms 300ms var(--iv-ease-out) both;
 }
 
 .proto-c2-cursor[data-flip] .proto-c2-label {
@@ -747,35 +747,9 @@
   margin: -13px 0 0 -13px;
   border-radius: 50%;
   background: color-mix(in srgb, var(--iv-accent) 35%, transparent);
-  animation: proto-ripple 450ms 280ms var(--iv-ease-out) both;
+  animation: proto-ripple 450ms 420ms var(--iv-ease-out) both;
 }
 
 .proto-root[data-reduced] .proto-c2-press {
   animation: proto-hold-hide 500ms steps(1, end) forwards;
-}
-
-/* C3: the outline lands with the cursor, never before it. */
-.proto-c3-outline {
-  animation: proto-land 1200ms 260ms var(--iv-ease-out) both;
-}
-
-.proto-root[data-reduced] .proto-c3-outline {
-  animation: proto-hold-hide 1200ms steps(1, end) forwards;
-}
-
-@keyframes proto-land {
-  0% {
-    opacity: 0;
-    transform: scale(1.06);
-  }
-  14% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  75% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
 }
