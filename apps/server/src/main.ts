@@ -24,6 +24,7 @@ import { defaultSettingsFor } from "@ivin/contracts/setting"
 import { PluginCallFailed } from "./modules/plugin/usecases/plugin-services.ts"
 import { WebPageDriver } from "./modules/plugin/usecases/web-page-driver.ts"
 import { layerSessionRuns } from "./modules/session/usecases/session-runs.ts"
+import { makeKnownRunOptions } from "./modules/session/adapters/fs-known-run-options.ts"
 import pkg from "../package.json" with { type: "json" }
 import {
   LOGIN_SHELL_TIMEOUT_MS,
@@ -46,7 +47,9 @@ import { layerFsMiniAppFiles } from "./modules/mini-app/adapters/fs-mini-app-fil
 import { layerUnixMiniAppSockets } from "./modules/mini-app/adapters/unix-mini-app-sockets.ts"
 import { layerFsSettingsFile } from "./modules/setting/adapters/fs-settings-file.ts"
 import { SettingDefaults } from "./modules/setting/usecases/setting-defaults.ts"
-import { layerFsSkillInstallation } from "./modules/skill/adapters/fs-skill-install.ts"
+import type { SkillInstall } from "@ivin/contracts/server"
+import { installSkills } from "./modules/skill/adapters/fs-skill-install.ts"
+import { SkillInstallation } from "./modules/skill/usecases/skill-installation.ts"
 import { layerServicesWith } from "./rpc/handlers/services.ts"
 import { finishOnboarding } from "./modules/onboarding/usecases/finish-onboarding.ts"
 import { serveOverClosingPort, serveOverSocket } from "./rpc/serve.ts"
@@ -278,15 +281,19 @@ parentPort.on("message", ({ data, ports: [port] }) => {
   else waiting.push(port)
 })
 
+const knownRunOptions = makeKnownRunOptions(join(ivinHome, "cache", "run-options.json"))
+const RUN_OPTIONS_REFRESH_DELAY = "5 seconds"
+
 // Stores, feeds and runs are built once here: every port, and so every window reload, shares them.
 const startup = Effect.gen(function* () {
   // Read in the background: only git and agents wait for it, through `LoginShellPath`.
   if (onLoginShellPath) yield* Effect.forkScoped(adoptLoginShellPath)
   else yield* Deferred.succeed(loginShellFolders, null)
+  const skillsInstalled = yield* Deferred.make<ReadonlyArray<SkillInstall>>()
   const context = yield* Layer.build(
     Layer.mergeAll(
       layerServicesWith(layerSessionRuns, layerDesktopWebPageDriver),
-      layerFsSkillInstallation(skillsSource),
+      Layer.succeed(SkillInstallation)(Deferred.await(skillsInstalled)),
     ).pipe(
       Layer.provideMerge(
         Layer.mergeAll(
@@ -298,7 +305,9 @@ const startup = Effect.gen(function* () {
           layerFsSessionRecordings(join(dirname(logPath as string), "sessions")),
           layerHarnesses(
             harnessLayers.map((layer) =>
-              layerHarnessAfterLoginShellPath(layer).pipe(Layer.provide(layerLoginShellPath)),
+              knownRunOptions.layer(
+                layerHarnessAfterLoginShellPath(layer).pipe(Layer.provide(layerLoginShellPath)),
+              ),
             ),
           ),
           layerLoginShellPath,
@@ -370,17 +379,27 @@ const startup = Effect.gen(function* () {
     )
   // Main restarts a server that stops, and waits for this before it says the window may connect.
   parentPort.postMessage({ type: "ready" })
-  // Listing an agent's models starts its CLI; warming in the background keeps the first switch fast.
+  yield* Effect.forkScoped(
+    installSkills(skillsSource).pipe(
+      Effect.catchCause((cause) =>
+        Effect.as(Effect.logError("the skill install stopped", cause), []),
+      ),
+      Effect.flatMap((installs) => Deferred.succeed(skillsInstalled, installs)),
+      Effect.provide(context),
+    ),
+  )
+  // Listing an agent's models starts its CLI: one at a time, once the window has loaded, so the launch does not wait on them.
   yield* Effect.forkScoped(
     Effect.gen(function* () {
+      yield* Effect.sleep(RUN_OPTIONS_REFRESH_DELAY)
       const harnesses = yield* Harnesses
       yield* Effect.forEach(
         harnesses.providers,
         (provider) =>
           Effect.gen(function* () {
-            if (yield* harnesses.installed(provider)) yield* provider.runOptions
+            if (yield* harnesses.installed(provider)) yield* knownRunOptions.refresh(provider.id)
           }).pipe(Effect.ignore),
-        { concurrency: "unbounded" },
+        { concurrency: 1 },
       )
     }).pipe(Effect.provide(context)),
   )

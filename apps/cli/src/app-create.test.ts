@@ -57,7 +57,7 @@ const serving = async <T>(folder: string, use: (url: string) => Promise<T>) => {
 const repo = join(import.meta.dirname, "../../..")
 
 test("a mini-app made from the template installs, type-checks, builds and serves its page and its API", async () => {
-  const folder = createMiniApp("demo", { user: true, bare: false }, process.cwd(), {
+  const folder = await createMiniApp("demo", { user: true, bare: false }, process.cwd(), {
     IVIN_HOME: homeFolder(),
   })
   install(folder)
@@ -85,7 +85,7 @@ test("a mini-app made from the template installs, type-checks, builds and serves
 })
 
 test("a bare mini-app has neither the kit nor ivin's stylesheet, and still runs with @ivin/app", async () => {
-  const folder = createMiniApp("demo", { user: true, bare: true }, process.cwd(), {
+  const folder = await createMiniApp("demo", { user: true, bare: true }, process.cwd(), {
     IVIN_HOME: homeFolder(),
   })
   install(folder)
@@ -115,16 +115,16 @@ test("a mini-app name must be a folder-safe slug", () => {
   }
 })
 
-test("creating a mini-app over an existing folder fails and keeps the folder", () => {
+test("creating a mini-app over an existing folder fails and keeps the folder", async () => {
   const ivinHome = homeFolder()
   const options = { user: true, bare: false }
-  createMiniApp("demo", options, process.cwd(), { IVIN_HOME: ivinHome })
-  expect(() => createMiniApp("demo", options, process.cwd(), { IVIN_HOME: ivinHome })).toThrow(
-    "already exists",
-  )
+  await createMiniApp("demo", options, process.cwd(), { IVIN_HOME: ivinHome })
+  await expect(
+    createMiniApp("demo", options, process.cwd(), { IVIN_HOME: ivinHome }),
+  ).rejects.toThrow("already exists")
 })
 
-test("a mini-app goes where ivin keeps the project's mini-apps, except in a git worktree, which keeps its own", () => {
+test("a mini-app goes where ivin keeps the project's mini-apps, except in a git worktree, which keeps its own", async () => {
   const repo = homeFolder()
   const git = (...args: string[]) => execFileSync("git", args, { cwd: repo, stdio: "ignore" })
   git("init", "--quiet", "-b", "main")
@@ -143,8 +143,20 @@ test("a mini-app goes where ivin keeps the project's mini-apps, except in a git 
   git("worktree", "add", "--quiet", "-b", "feature", worktree)
   const projectApps = join(homeFolder(), ".ivin", "apps")
 
-  const fromCheckout = createMiniApp("one", { user: false, bare: true }, repo, {}, projectApps)
-  const fromWorktree = createMiniApp("two", { user: false, bare: true }, worktree, {}, projectApps)
+  const fromCheckout = await createMiniApp(
+    "one",
+    { user: false, bare: true },
+    repo,
+    {},
+    projectApps,
+  )
+  const fromWorktree = await createMiniApp(
+    "two",
+    { user: false, bare: true },
+    worktree,
+    {},
+    projectApps,
+  )
 
   expect(fromCheckout).toBe(join(projectApps, "one"))
   expect(realpathSync(fromWorktree)).toBe(join(realpathSync(worktree), ".ivin", "apps", "two"))

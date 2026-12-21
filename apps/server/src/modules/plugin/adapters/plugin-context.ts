@@ -271,7 +271,10 @@ export const makePluginContext = (
         }) as Promise<never>,
     },
     exec: async (program, args, options = {}) => {
-      await permit({ member: "exec", binary: program })
+      const answer = (await callServer("permission.check", {
+        call: { member: "exec", binary: program },
+      })) as { path?: unknown } | null
+      if (typeof answer?.path === "string") process.env["PATH"] = answer.path
       const timeout = options.timeout ?? EXEC_TIMEOUT
       return new Promise<ExecResult>((resolve, reject) => {
         const child = execFile(

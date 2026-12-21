@@ -3,7 +3,6 @@ import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
-import { templateFiles } from "./app-template.ts"
 import { CommandFailed, type Command, type Input, UsageError } from "./command.ts"
 import { Server, socketPathOf, withServer } from "./connection.ts"
 
@@ -46,8 +45,10 @@ const inLinkedWorktree = (cwd: string) => {
 export const ivinHomeOf = (env: NodeJS.ProcessEnv) => env["IVIN_HOME"] ?? join(homedir(), ".ivin")
 
 // Throws when the folder exists, so that a mini-app is never overwritten.
-const writeMiniApp = (folder: string, name: string, bare: boolean) => {
+const writeMiniApp = async (folder: string, name: string, bare: boolean) => {
   if (existsSync(folder)) throw new Error(`${folder} already exists.`)
+  // Loaded only here: the template is most of the CLI's bundle, which every other command would parse.
+  const { templateFiles } = await import("./app-template.ts")
   for (const { path, content } of templateFiles(bare)) {
     const target = join(folder, path)
     mkdirSync(dirname(target), { recursive: true })
@@ -56,7 +57,7 @@ const writeMiniApp = (folder: string, name: string, bare: boolean) => {
 }
 
 // `projectApps` is where ivin keeps the project's mini-apps for `cwd`, null when ivin does not know.
-export const createMiniApp = (
+export const createMiniApp = async (
   name: string,
   options: { readonly user: boolean; readonly bare: boolean },
   cwd: string,
@@ -69,7 +70,7 @@ export const createMiniApp = (
       ? projectApps
       : join(checkoutOf(cwd), ".ivin", "apps")
   const folder = join(root, name)
-  writeMiniApp(folder, name, options.bare)
+  await writeMiniApp(folder, name, options.bare)
   return folder
 }
 
@@ -116,7 +117,7 @@ export const appCreate: Command = {
       if (name instanceof UsageError) return yield* name
       const user = input.values["user"] === true
       const projectApps = user ? null : yield* projectAppsOf(process.cwd(), input.env)
-      const folder = yield* Effect.try({
+      const folder = yield* Effect.tryPromise({
         try: () =>
           createMiniApp(
             name,

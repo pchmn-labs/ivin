@@ -54,7 +54,7 @@ export const PluginHost = Context.Reference<PluginHostLauncher | null>("ivin/ser
   defaultValue: () => null,
 })
 
-// A plugin worker, in the host process or the server, copies the PATH when it starts, so it waits for the login shell's.
+// The host process copies the PATH when it starts, so it waits for the login shell's; the server's own workers get it before each `exec` instead.
 export const layerPluginHostAfterLoginShellPath = <E, R>(
   host: Layer.Layer<never, E, R>,
 ): Layer.Layer<never, E, R> =>
@@ -66,7 +66,7 @@ export const layerPluginHostAfterLoginShellPath = <E, R>(
         ? null
         : {
             launch: Effect.andThen(ready, inner.launch),
-            launchInServer: Effect.andThen(ready, inner.launchInServer),
+            launchInServer: inner.launchInServer,
           }
     }),
   ).pipe(Layer.provide(host))

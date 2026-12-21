@@ -18,6 +18,7 @@ import {
   type WatchedKind,
 } from "./plugin-bridge.ts"
 import type { RunningPluginHost } from "./plugin-host.ts"
+import { LoginShellPath } from "../../../shared/usecases/login-shell-path.ts"
 import { PluginCallFailed, PluginServices } from "./plugin-services.ts"
 import { PluginStorage } from "./plugin-storage.ts"
 import { makeAgentToolCalls } from "./agent-tool-calls.ts"
@@ -76,6 +77,7 @@ export const serveHost = (
     const bridge = yield* PluginBridge
     const services = yield* PluginServices
     const storage = yield* PluginStorage
+    const loginShellPath = yield* LoginShellPath
     const subscribers = new Map<WatchedKind | "settingChanged" | "beforeSpawn", Set<string>>()
     const commands = new Map<
       string,
@@ -421,12 +423,16 @@ export const serveHost = (
             Effect.flatMap((key) => scheduler.stop(id, key)),
             Effect.as(null),
           )
-        case "permission.check":
-          return checkPluginCall(
-            id,
-            plugins.permissions(id),
-            args["call"] as unknown as PluginCall,
-          ).pipe(Effect.as(null))
+        case "permission.check": {
+          const call = args["call"] as unknown as PluginCall
+          const checked = checkPluginCall(id, plugins.permissions(id), call)
+          if (call?.member !== "exec") return checked.pipe(Effect.as(null))
+          // A worker of the server may have started before the read: it takes the PATH agents get.
+          return checked.pipe(
+            Effect.andThen(loginShellPath.ready),
+            Effect.as({ path: process.env["PATH"] ?? null }),
+          )
+        }
         case "fetch":
           return Option.match(Schema.decodeUnknownOption(PluginFetchRequest)(args["request"]), {
             onNone: () => Effect.fail(fail("request is not a fetch request")),

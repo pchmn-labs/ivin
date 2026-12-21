@@ -80,7 +80,7 @@ import { createMiniAppWindows, type MiniAppWindows } from "./mini-app-windows.ts
 import { maxLoadedPagesFrom } from "./web-page-sleep.ts"
 import { IMAGE_SCHEME, imageRequest } from "./image-protocol.ts"
 import { FILE_SCHEME, signedFilePath } from "@ivin/contracts/file-url"
-import { PLUGIN_SCHEME, pluginFile } from "./plugin-protocol.ts"
+import { createRealpathCache, PLUGIN_SCHEME, pluginFile } from "./plugin-protocol.ts"
 import { PLUGIN_BUNDLE_SCHEME, pluginBundleFile } from "./plugin-bundle-protocol.ts"
 import { mergeDisabledPlugins, pluginsToBlame, type PluginActivity } from "./plugin-blame.ts"
 import { createRestartPolicy } from "./restart-policy.ts"
@@ -134,7 +134,7 @@ const rendererEntry = app.isPackaged
   ? join(app.getAppPath(), "renderer/index.html")
   : join(import.meta.dirname, "../../../packages/ui/dist/index.html")
 const pluginsFolder = app.isPackaged
-  ? join(process.resourcesPath, "plugins")
+  ? join(app.getAppPath(), "plugins")
   : join(import.meta.dirname, "../../../plugins")
 const appPage = devUrl ?? pathToFileURL(rendererEntry).toString()
 
@@ -185,6 +185,8 @@ const askThumbnail = (sessionId: string, imageId: string) =>
     server.postMessage({ type: "make-thumbnail", id, sessionId, imageId })
   })
 
+const IMMUTABLE = "public, max-age=31536000, immutable"
+
 const servedFile = async (file: string, cached = true) => {
   const response = await net.fetch(pathToFileURL(file).toString())
   return new Response(response.body, {
@@ -217,7 +219,13 @@ protocol.registerSchemesAsPrivileged([
   // A module script is fetched with CORS, from the window's own origin.
   {
     scheme: PLUGIN_BUNDLE_SCHEME,
-    privileges: { standard: true, secure: true, corsEnabled: true, supportFetchAPI: true },
+    privileges: {
+      standard: true,
+      secure: true,
+      corsEnabled: true,
+      supportFetchAPI: true,
+      codeCache: true,
+    },
   },
 ])
 
@@ -298,14 +306,15 @@ const reloadWithout = (window: BrowserWindow) => {
 }
 
 const createWindow = async () => {
-  nativeTheme.themeSource = colorSchemeFrom(readSettings())
+  const settings = readSettings()
+  nativeTheme.themeSource = colorSchemeFrom(settings)
   const window = new BrowserWindow({
     width: 960,
     height: 640,
     show: false,
     ...(process.platform === "darwin" && {
       titleBarStyle: "hiddenInset" as const,
-      trafficLightPosition: TRAFFIC_LIGHTS[windowLayoutFrom(readSettings())],
+      trafficLightPosition: TRAFFIC_LIGHTS[windowLayoutFrom(settings)],
     }),
     webPreferences: {
       preload: join(import.meta.dirname, "preload.cjs"),
@@ -562,6 +571,7 @@ const readSettings = () => {
     return null
   }
 }
+const UPDATE_START_DELAY_MS = 30_000
 let relaunchToUpdate = false
 const updater = createUpdater({
   releasesUrl:
@@ -700,9 +710,17 @@ void app.whenReady().then(() => {
     const path = signedFilePath(fileUrlKey, request.url)
     return path === null ? new Response(null, { status: 404 }) : servedFile(path)
   })
+  // A packaged app's plugin assets change only with the app, which an update installs in a new process.
+  const pluginFolders = app.isPackaged ? createRealpathCache() : undefined
   protocol.handle(PLUGIN_SCHEME, async (request) => {
-    const file = await pluginFile(pluginsFolder, request.url)
-    return file ? net.fetch(pathToFileURL(file).toString()) : new Response(null, { status: 404 })
+    const file = await pluginFile(pluginsFolder, request.url, pluginFolders)
+    if (!file) return new Response(null, { status: 404 })
+    const response = await net.fetch(pathToFileURL(file).toString())
+    if (!app.isPackaged) return response
+    return new Response(response.body, {
+      status: response.status,
+      headers: { ...Object.fromEntries(response.headers), "cache-control": IMMUTABLE },
+    })
   })
   const bundleFolder = join(ivinHome, "cache", "plugins")
   protocol.handle(PLUGIN_BUNDLE_SCHEME, async (request) => {
@@ -711,7 +729,12 @@ void app.whenReady().then(() => {
     const response = await net.fetch(pathToFileURL(file).toString())
     return new Response(response.body, {
       status: response.status,
-      headers: { "content-type": "text/javascript", "access-control-allow-origin": "*" },
+      headers: {
+        "content-type": "text/javascript",
+        "access-control-allow-origin": "*",
+        // A bundle's file name is the hash of its content.
+        "cache-control": IMMUTABLE,
+      },
     })
   })
   const cliFolder = join(app.getPath("userData"), "bin")
@@ -813,6 +836,7 @@ void app.whenReady().then(() => {
     })
   }
   startServer()
-  if (updatesEnabled) updater.start()
+  // Off the launch's path: its network request and settings read would compete with the window's first load.
+  if (updatesEnabled) setTimeout(() => updater.start(), UPDATE_START_DELAY_MS)
   return createWindow()
 })

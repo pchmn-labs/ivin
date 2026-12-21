@@ -1,6 +1,6 @@
 import { readdirSync } from "node:fs"
 import { createRequire } from "node:module"
-import { dirname, join, relative } from "node:path"
+import { basename, dirname, join, relative } from "node:path"
 import type { PackUserConfig } from "vite-plus/pack"
 
 const pnpmFolder = dirname(createRequire(import.meta.url).resolve("pnpm"))
@@ -51,13 +51,41 @@ const packageFolder = (from: NodeJS.Require, name: string) => {
     return folder
   }
 }
-const typePackageCopies = typePackages.map((name) => {
+// `folder`'s files that `keep` accepts, copied under `to` with their place in `folder`; one entry per folder.
+const filteredCopy = (folder: string, to: string, keep: (path: string) => boolean) => {
+  const byFolder = Map.groupBy(
+    readdirSync(folder, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => relative(folder, join(entry.parentPath, entry.name)))
+      .filter(keep),
+    (path) => dirname(path),
+  )
+  return [...byFolder].map(([inner, paths]) => ({
+    from: paths.map((path) => join(folder, path)),
+    to: join(to, inner),
+    flatten: true,
+  }))
+}
+
+const typePackageCopies = typePackages.flatMap((name) => {
   const folder = packageFolder(
     name === "@types/react-dom" ? createRequire(import.meta.url) : fromApi,
     name,
   )
   const scope = name.includes("/") ? `/${name.split("/")[0]}` : ""
-  return { from: folder, to: `dist/plugin-tools/plugin-types/modules${scope}` }
+  return filteredCopy(
+    folder,
+    `dist/plugin-tools/plugin-types/modules${scope}/${basename(folder)}`,
+    (path) => basename(path) === "package.json" || /\.d\.[cm]?ts$/.test(path),
+  )
+})
+
+// pnpm ships every platform's reflink binding; the desktop app runs it only on the machine it was built for.
+const reflinkBinding = `reflink-${process.platform}-${process.arch}`
+const pnpmCopies = filteredCopy(pnpmFolder, "dist/pnpm", (path) => {
+  if (/(^|\/)(CHANGELOG|README)\.md$/.test(path)) return false
+  const binding = /(?:^|\/)@reflink\/(reflink-[^/]+)\//.exec(path)?.[1]
+  return binding === undefined || binding.startsWith(reflinkBinding)
 })
 
 // Not under `node_modules`, which electron-builder leaves out of the app.
@@ -98,7 +126,7 @@ const server = {
   // `webp-codec.ts` reads these from `dist/wasm`, `fs-user-plugins.ts` the binding from `dist/native`, `node-pty.ts` the shell library from `dist/node-pty`, the desktop app pnpm from `dist/pnpm`, the desktop app the plugin types from `dist/plugin-tools`, and the desktop app TypeScript 7's native package from `dist/tsgo`.
   copy: [
     { from: rolldownBinding, to: "dist/native", rename: "rolldown-binding.node" },
-    { from: pnpmFolder, to: "dist" },
+    ...pnpmCopies,
     { from: join(tsgoFolder, "package.json"), to: "dist/tsgo" },
     { from: join(tsgoFolder, "lib"), to: "dist/tsgo" },
     { from: join(nodePtyFolder, "package.json"), to: "dist/node-pty" },

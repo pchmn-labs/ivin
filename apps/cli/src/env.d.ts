@@ -1,6 +1,6 @@
 interface ImportMeta {
   glob(
-    pattern: string,
+    pattern: string | readonly string[],
     options: {
       readonly query: string
       readonly import: string
