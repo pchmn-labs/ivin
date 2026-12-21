@@ -34,5 +34,7 @@ test("a result reaches the model as text, as its own parts, or as JSON", () => {
 
 test("instructions mention browser tools only when they are available", () => {
   expect(instructionsOf(new Map())).not.toContain("browser_*")
-  expect(instructionsOf(new Map([["browser_new_page", {}]]))).toContain("browser_*")
+  const withBrowser = instructionsOf(new Map([["browser_new_page", {}]]))
+  expect(withBrowser).toContain("browser_*")
+  expect(withBrowser).toContain("browser_new_page")
 })

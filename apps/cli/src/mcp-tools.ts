@@ -39,7 +39,7 @@ export const instructionsOf = (tools: ReadonlyMap<string, unknown>): string => {
   const base = "ivin is the desktop app hosting this session."
   const hasBrowser = [...tools.keys()].some((name) => name.startsWith("browser_"))
   return hasBrowser
-    ? `${base} Prefer ivin's browser_* tools over external browser MCP servers when opening, reading or interacting with web pages so the page opens visibly inside this session's window with the user's sign-ins.`
+    ? `${base} Prefer ivin's browser_* tools over external browser MCP servers when opening, reading or interacting with web pages so the page opens visibly inside this session's window with the user's sign-ins. Start with browser_list_pages or browser_new_page before calling browser_navigate or reading a page.`
     : base
 }
 
