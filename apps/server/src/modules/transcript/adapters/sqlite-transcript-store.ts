@@ -126,10 +126,11 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
       type: TranscriptEvent["type"] | null = null,
     ) => {
       const rows = (type === "user_message"
-        ? // The type stays a literal in the SQL so the query uses its partial index.
+        ? // Without statistics SQLite picks the (session_id, sequence) index and reads every event of the session.
+          // The type stays a literal: a bound one cannot use the partial index.
           db
             .prepare(
-              `SELECT ${EVENT_COLUMNS} FROM transcript_events
+              `SELECT ${EVENT_COLUMNS} FROM transcript_events INDEXED BY user_messages_by_session
                  WHERE session_id = ? AND type = 'user_message' ORDER BY sequence`,
             )
             .all(sessionId)

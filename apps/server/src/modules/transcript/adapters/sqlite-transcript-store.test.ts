@@ -205,3 +205,31 @@ test("a project's last user messages are found through indexes, without reading 
     plans.filter((plan) => /^SCAN (e|transcript_events|images|s|sessions)\b/.test(plan)),
   ).toEqual([])
 })
+
+test("a session's user messages are read through their partial index in a database without statistics", () => {
+  const db = new DatabaseSync(":memory:")
+  Effect.runSync(runMigrations(db))
+  const plans: string[] = []
+  const recording = new Proxy(db, {
+    get: (target, key) =>
+      key === "prepare"
+        ? (sql: string) => {
+            if (/FROM transcript_events\b[^]*type = 'user_message'/.test(sql))
+              for (const row of db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all("s1"))
+                plans.push(String((row as { detail: string }).detail))
+            return target.prepare(sql)
+          }
+        : Reflect.get(target, key).bind(target),
+  })
+  Effect.runSync(
+    Effect.gen(function* () {
+      yield* (yield* TranscriptStore).userMessages("s1")
+    }).pipe(
+      Effect.provide(
+        layerSqliteTranscriptStore.pipe(Layer.provide(Layer.succeed(Database)(recording))),
+      ),
+    ),
+  )
+
+  expect(plans.join("\n")).toContain("user_messages_by_session")
+})
