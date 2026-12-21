@@ -573,7 +573,7 @@ test("when one of two user plugins blocks, the other is activated again in the n
   expect(state).toBe("active")
 })
 
-test("a worker stuck in a synchronous native call gets the whole host restarted, and the culprit disabled", async () => {
+test("a worker stuck in a synchronous native call gets the host process killed, and the culprit disabled", async () => {
   const ivinHome = home()
   writePlugin(
     ivinHome,
@@ -591,6 +591,64 @@ export const activate = (ctx) => { ctx.setInterval(() => { execFileSync("sleep",
     builtinCore,
   )
   expect(logs.join("\n")).toContain("Disabled for blocking")
+})
+
+test("a built-in plugin that loops forever is disabled, and the other built-in plugin comes back in a new worker of the server", async () => {
+  const logs = await withHost(
+    home(),
+    ({ halves, bridge, logOf }) =>
+      Effect.gen(function* () {
+        yield* until(Effect.map(halves.get("loops"), (state) => state === "disabled"))
+        yield* until(Effect.map(logOf("core"), (log) => coreStarts(log) === 2))
+        yield* until(
+          bridge.runCommand("core.ping", null, null).pipe(
+            Effect.map((value) => value === "pong"),
+            Effect.catch(() => Effect.succeed(false)),
+          ),
+        )
+        return yield* logOf("loops")
+      }),
+    {
+      ...builtinCore,
+      loops: {
+        server: `export const activate = (ctx) => { ctx.setInterval(() => { while (true) {} }, 50) }`,
+      },
+    },
+  )
+  expect(logs.join("\n")).toContain("Disabled for blocking")
+})
+
+test("a built-in plugins' worker stuck in a synchronous native call is left, and their server halves stay off while user plugins keep running", async () => {
+  const ivinHome = home()
+  writePlugin(
+    ivinHome,
+    "fine",
+    `export const activate = (ctx) => { ctx.commands.register("fine.ping", () => "pong") }`,
+  )
+  const logs = await withHost(
+    ivinHome,
+    ({ halves, bridge, logOf }) =>
+      Effect.gen(function* () {
+        yield* until(Effect.map(halves.get("core"), (state) => state === "failed"))
+        expect(yield* halves.get("stuck")).toBe("disabled")
+        yield* until(
+          bridge.runCommand("fine.ping", null, null).pipe(
+            Effect.map((value) => value === "pong"),
+            Effect.catch(() => Effect.succeed(false)),
+          ),
+        )
+        return yield* logOf("core")
+      }),
+    {
+      ...builtinCore,
+      stuck: {
+        server: `import { execFileSync } from "node:child_process"
+export const activate = (ctx) => { ctx.setInterval(() => { execFileSync("sleep", ["2"]) }, 50) }`,
+      },
+    },
+  )
+  expect(coreStarts(logs)).toBe(1)
+  expect(logs.join("\n")).toContain("off until ivin restarts")
 })
 
 test("harness.beforeSpawn merges in load order across the two workers", async () => {

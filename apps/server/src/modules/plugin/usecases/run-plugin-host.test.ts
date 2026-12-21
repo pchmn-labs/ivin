@@ -8,7 +8,7 @@ import { Deferred, Duration, Effect, Fiber, Layer, Queue, Stream } from "effect"
 import { expect, test } from "vitest"
 import { BuiltinPlugins } from "./builtin-plugins.ts"
 import { PluginSwitches, type PluginSwitchesService } from "./plugin-switches.ts"
-import { PluginHost, type RunningPluginHost } from "./plugin-host.ts"
+import { PluginHost, PluginHostNotStarted, type RunningPluginHost } from "./plugin-host.ts"
 import { layerPluginStubs } from "./plugin-stubs.ts"
 import { runPluginHost } from "./run-plugin-host.ts"
 import { builtinKey, layerPluginReloads, PluginReloads } from "./plugin-reloads.ts"
@@ -47,7 +47,15 @@ const setup = (behaviours: Record<string, Behaviour>, builtins: Record<string, B
   const launches: string[][] = []
   const launchTimes: number[] = []
   const workerGroups: PluginGroup[] = []
-  const hosts = { launched: 0 }
+  // `launched` and `closed` count host processes; `inServer` the server's own workers.
+  const hosts = {
+    startDelay: 0,
+    failedStarts: 0,
+    launched: 0,
+    closed: 0,
+    inServer: 0,
+    exits: [] as Deferred.Deferred<{ reason: string }>[],
+  }
   const versions: Record<string, number> = {}
   const failing = new Set<string>()
   const folders = Object.keys(behaviours).map((name) => ({
@@ -90,75 +98,89 @@ const setup = (behaviours: Record<string, Behaviour>, builtins: Record<string, B
     readText: () => Effect.succeed(null),
     readSources: () => Effect.succeed([]),
   }
+  const makeHost = Effect.gen(function* () {
+    const exited = yield* Deferred.make<{ reason: string }>()
+    hosts.exits.push(exited)
+    const out = yield* Queue.unbounded<HostLog>()
+    const stops = yield* Queue.unbounded<HostGroupStopped>()
+    const workers = new Map<
+      PluginGroup,
+      { active: string[]; blocked: boolean; culprit: string | null; stoppable: boolean }
+    >()
+    const workerOf = (group: PluginGroup) => {
+      const running = workers.get(group)
+      if (running !== undefined) return running
+      const started = { active: [], blocked: false, culprit: null, stoppable: true }
+      workers.set(group, started)
+      launches.push(started.active)
+      launchTimes.push(Date.now())
+      workerGroups.push(group)
+      return started
+    }
+    const host: RunningPluginHost = {
+      activate: ({ id, file, group }) =>
+        Effect.gen(function* () {
+          events.push(`activate ${file}`)
+          const worker = workerOf(group)
+          const behaviour = all[id]
+          if (
+            behaviour === "blocks" ||
+            behaviour === "blocks-unstoppable" ||
+            (behaviour === "blocks-in-shared" && group === "shared")
+          ) {
+            worker.blocked = true
+            worker.culprit = id
+            worker.stoppable = behaviour === "blocks"
+            return yield* Effect.never
+          }
+          if (behaviour === "hangs") return yield* Effect.never
+          if (behaviour === "exits") {
+            workers.delete(group)
+            yield* Queue.offer(stops, { group, culprit: id, reason: "exited with code 1" })
+            return yield* Effect.never
+          }
+          if (behaviour === "throws") return yield* new PluginActivateFailed({ reason: "boom" })
+          worker.active.push(id)
+          // Blocks once activated: the worker is stuck in a later call of this plugin, or in code no plugin owns.
+          if (behaviour === "blocks-later")
+            setTimeout(() => ((worker.blocked = true), (worker.culprit = id)), 5)
+          if (behaviour === "blocks-unknown") setTimeout(() => (worker.blocked = true), 5)
+          yield* Queue.offer(out, { id, line: "activated" })
+        }),
+      deactivate: (id) => Effect.sync(() => void events.push(`deactivate ${id}`)),
+      ping: (group) =>
+        Effect.suspend(() => (workers.get(group)?.blocked ? Effect.never : Effect.void)),
+      logs: Stream.fromQueue(out),
+      calls: Stream.empty,
+      reply: () => Effect.void,
+      dispatch: () => Effect.succeed(null),
+      culprit: (group) => Effect.sync(() => workers.get(group)?.culprit ?? null),
+      restartGroup: (group) =>
+        Effect.suspend(() => {
+          events.push(`restart ${group}`)
+          if (workers.get(group)?.stoppable === false) return Effect.never
+          workers.delete(group)
+          return Effect.void
+        }),
+      stopped: Stream.fromQueue(stops),
+      exited: Deferred.await(exited),
+    }
+    return host
+  })
   const launcher = {
     launch: Effect.gen(function* () {
+      yield* Effect.sleep(Duration.millis(hosts.startDelay))
+      if (hosts.failedStarts > 0) {
+        hosts.failedStarts--
+        return yield* new PluginHostNotStarted({ reason: "it did not start" })
+      }
       hosts.launched++
-      const exited = yield* Deferred.make<{ reason: string }>()
-      const out = yield* Queue.unbounded<HostLog>()
-      const stops = yield* Queue.unbounded<HostGroupStopped>()
-      const workers = new Map<
-        PluginGroup,
-        { active: string[]; blocked: boolean; culprit: string | null; stoppable: boolean }
-      >()
-      const workerOf = (group: PluginGroup) => {
-        const running = workers.get(group)
-        if (running !== undefined) return running
-        const started = { active: [], blocked: false, culprit: null, stoppable: true }
-        workers.set(group, started)
-        launches.push(started.active)
-        launchTimes.push(Date.now())
-        workerGroups.push(group)
-        return started
-      }
-      const host: RunningPluginHost = {
-        activate: ({ id, file, group }) =>
-          Effect.gen(function* () {
-            events.push(`activate ${file}`)
-            const worker = workerOf(group)
-            const behaviour = all[id]
-            if (
-              behaviour === "blocks" ||
-              behaviour === "blocks-unstoppable" ||
-              (behaviour === "blocks-in-shared" && group === "shared")
-            ) {
-              worker.blocked = true
-              worker.culprit = id
-              worker.stoppable = behaviour === "blocks"
-              return yield* Effect.never
-            }
-            if (behaviour === "hangs") return yield* Effect.never
-            if (behaviour === "exits") {
-              workers.delete(group)
-              yield* Queue.offer(stops, { group, culprit: id, reason: "exited with code 1" })
-              return yield* Effect.never
-            }
-            if (behaviour === "throws") return yield* new PluginActivateFailed({ reason: "boom" })
-            worker.active.push(id)
-            // Blocks once activated: the worker is stuck in a later call of this plugin, or in code no plugin owns.
-            if (behaviour === "blocks-later")
-              setTimeout(() => ((worker.blocked = true), (worker.culprit = id)), 5)
-            if (behaviour === "blocks-unknown") setTimeout(() => (worker.blocked = true), 5)
-            yield* Queue.offer(out, { id, line: "activated" })
-          }),
-        deactivate: (id) => Effect.sync(() => void events.push(`deactivate ${id}`)),
-        ping: (group) =>
-          Effect.suspend(() => (workers.get(group)?.blocked ? Effect.never : Effect.void)),
-        logs: Stream.fromQueue(out),
-        calls: Stream.empty,
-        reply: () => Effect.void,
-        dispatch: () => Effect.succeed(null),
-        culprit: (group) => Effect.sync(() => workers.get(group)?.culprit ?? null),
-        restartGroup: (group) =>
-          Effect.suspend(() => {
-            events.push(`restart ${group}`)
-            if (workers.get(group)?.stoppable === false) return Effect.never
-            workers.delete(group)
-            return Effect.void
-          }),
-        stopped: Stream.fromQueue(stops),
-        exited: Deferred.await(exited),
-      }
-      return host
+      yield* Effect.addFinalizer(() => Effect.sync(() => void hosts.closed++))
+      return yield* makeHost
+    }),
+    launchInServer: Effect.gen(function* () {
+      hosts.inServer++
+      return yield* makeHost
     }),
   }
   const persisted = new Set<string>()
@@ -300,23 +322,106 @@ test("a user plugin that makes its worker stop leaves the built-in plugins' work
   expect(fixture.hosts.launched).toBe(1)
 })
 
-test("a worker that does not stop when asked gets the whole host restarted, and its culprit disabled", async () => {
+test("a worker that does not stop when asked gets the host process killed, its culprit moved to quarantine, and the built-in plugins keep running", async () => {
   const fixture = setup({ stuck: "blocks-unstoppable", fine: "ok" }, { core: "ok" })
   await run(fixture, (halves) =>
     Effect.gen(function* () {
-      yield* untilState(halves, "stuck", "disabled")
-      yield* until(() => fixture.hosts.launched === 3 && fixture.launches.at(-1)?.[0] === "fine")
+      yield* until(() => fixture.hosts.launched === 2 && fixture.launches.at(-1)?.[0] === "fine")
+      expect(fixture.hosts.closed).toBeGreaterThanOrEqual(1)
       expect(yield* halves.get("core")).toBe("active")
     }),
   )
-  expect(fixture.events.filter((event) => event === "activate /builtin/core.mjs")).toHaveLength(3)
-  expect([...fixture.persisted]).toEqual(["stuck"])
+  expect(fixture.logs.some((line) => /^stuck: .*Moved to quarantine/.test(line))).toBe(true)
+  expect(fixture.events.filter((event) => event === "activate /builtin/core.mjs")).toHaveLength(1)
 })
 
-test("with no user plugin that has a server half, one worker runs", async () => {
+test("a host process slow to start does not count against its first plugin's activate limit", async () => {
+  const fixture = setup({ a: "ok" })
+  fixture.hosts.startDelay = 100
+  await run(fixture, (halves) => untilState(halves, "a", "active"))
+  expect(fixture.persisted.size).toBe(0)
+})
+
+test("a host process that fails to start is started again later, and its plugins activate then", async () => {
+  const fixture = setup({ a: "ok" })
+  fixture.hosts.failedStarts = 2
+  await run(fixture, (halves) => untilState(halves, "a", "active"))
+  expect(fixture.hosts.launched).toBe(1)
+  expect(fixture.logs.some((line) => line.includes("Disabled"))).toBe(false)
+})
+
+test("with only built-in plugins, no host process starts and their worker runs in the server", async () => {
   const fixture = setup({}, { core: "ok", other: "ok" })
   await run(fixture, () => until(() => fixture.launches[0]?.length === 2))
   expect(fixture.workerGroups).toEqual(["builtin"])
+  expect(fixture.hosts).toMatchObject({ launched: 0, inServer: 1 })
+})
+
+test("a built-in plugin that blocks its worker is disabled, and the worker is replaced in the server with the others active", async () => {
+  const fixture = setup({}, { core: "ok", loops: "blocks" })
+  await run(fixture, (halves) =>
+    Effect.gen(function* () {
+      yield* untilState(halves, "loops", "disabled")
+      yield* until(() => fixture.launches[1]?.join() === "core")
+      expect(yield* halves.get("core")).toBe("active")
+    }),
+  )
+  expect(fixture.workerGroups).toEqual(["builtin", "builtin"])
+  expect(fixture.hosts.launched).toBe(0)
+})
+
+test("a built-in plugins' worker that does not stop when asked is left, and their server halves stay off with no new worker", async () => {
+  const fixture = setup({ fine: "ok" }, { core: "ok", stuck: "blocks-unstoppable" })
+  await run(fixture, (halves) =>
+    Effect.gen(function* () {
+      yield* untilState(halves, "stuck", "disabled")
+      yield* untilState(halves, "core", "failed")
+      yield* Effect.sleep(Duration.millis(50))
+      expect(yield* halves.get("fine")).toBe("active")
+    }),
+  )
+  expect(fixture.workerGroups.filter((group) => group === "builtin")).toHaveLength(1)
+  expect(
+    fixture.logs.some((line) => /^core: .*off until ivin restarts.*held by stuck/.test(line)),
+  ).toBe(true)
+  expect(fixture.hosts.launched).toBe(1)
+})
+
+test("the host process stops once the last plugin it ran is gone, and starts again for the next one, with the built-in plugins left alone", async () => {
+  const fixture = setup({ late: "ok" }, { core: "ok" })
+  const folder = fixture.folders[0]!
+  fixture.folders.length = 0
+  await run(fixture, (halves, reloads) =>
+    Effect.gen(function* () {
+      yield* untilState(halves, "core", "active")
+      fixture.folders.push(folder)
+      yield* reloads.request("late")
+      yield* untilState(halves, "late", "active")
+      expect(fixture.hosts.launched).toBe(1)
+      fixture.folders.length = 0
+      yield* reloads.request("late")
+      yield* until(() => fixture.hosts.closed === 1)
+      fixture.folders.push(folder)
+      yield* reloads.request("late")
+      yield* until(() => fixture.hosts.launched === 2)
+      yield* untilState(halves, "late", "active")
+    }),
+  )
+  expect(fixture.events.filter((event) => event === "activate /builtin/core.mjs")).toHaveLength(1)
+})
+
+test("a host process that exits on its own has its plugins activated again in a new one, and the built-in plugins left alone", async () => {
+  const fixture = setup({ a: "ok", b: "ok" }, { core: "ok" })
+  await run(fixture, () =>
+    Effect.gen(function* () {
+      yield* until(() => fixture.launches.some((active) => active.join() === "a,b"))
+      yield* Deferred.succeed(fixture.hosts.exits.at(-1)!, { reason: "signal SIGSEGV" })
+      yield* until(() => fixture.hosts.launched === 2)
+      yield* until(() => fixture.launches.filter((active) => active.join() === "a,b").length === 2)
+    }),
+  )
+  expect(fixture.events.filter((event) => event === "activate /builtin/core.mjs")).toHaveLength(1)
+  expect(fixture.logs.some((line) => line.includes("Disabled"))).toBe(false)
 })
 
 test("a half that blocks its worker after its activate returned is moved to quarantine, and the worker is replaced with the others active", async () => {

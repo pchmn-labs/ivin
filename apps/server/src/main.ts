@@ -31,6 +31,7 @@ import { layerErrorLogFile } from "./modules/log/adapters/error-log-file.ts"
 import { BundledTsgoFolder } from "./modules/language-server/adapters/fs-tsgo-finder.ts"
 import { layerFsKeybindingsFile } from "./modules/keybinding/adapters/fs-keybindings-file.ts"
 import { layerChildPluginHost } from "./modules/plugin/adapters/child-plugin-host.ts"
+import { hasWorkerStillStopping } from "./modules/plugin/adapters/plugin-workers.ts"
 import { watchPluginFolders } from "./modules/plugin/usecases/watch-plugin-folders.ts"
 import { layerPluginHostAfterLoginShellPath } from "./modules/plugin/usecases/plugin-host.ts"
 import { runPluginHost } from "./modules/plugin/usecases/run-plugin-host.ts"
@@ -400,6 +401,9 @@ const shutdown = () => {
       Effect.timeout("3 seconds"),
       Effect.ignore,
     ),
-  ).finally(() => process.exit(0))
+  ).finally(() =>
+    // A plugin worker stuck in a synchronous native call would hold `process.exit` until it returns.
+    hasWorkerStillStopping() ? process.kill(process.pid, "SIGKILL") : process.exit(0),
+  )
 }
 process.on("SIGTERM", shutdown)

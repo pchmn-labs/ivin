@@ -4,11 +4,12 @@ import { readManifest } from "../rules/manifest.ts"
 import { NO_PERMISSIONS, type Permissions } from "../rules/permissions.ts"
 import { PLUGIN_GROUPS, isQuarantine, quarantineGroup } from "../rules/plugin-group.ts"
 import { BuiltinPlugins, type BuiltinPlugin } from "./builtin-plugins.ts"
-import { PluginHost, type RunningPluginHost } from "./plugin-host.ts"
+import { PluginHost } from "./plugin-host.ts"
 import { PluginReloads, builtinKey, builtinKeyId, type ReloadRequest } from "./plugin-reloads.ts"
 import { PluginSwitches, disabledPlugins } from "./plugin-switches.ts"
 import { pluginFolders } from "./project-plugins.ts"
 import { reportPluginFailure } from "./report-plugin-failure.ts"
+import { routePluginHost } from "./route-plugin-host.ts"
 import { serveHost } from "./serve-host.ts"
 import { ServerHalves } from "./server-halves.ts"
 import { UserPlugins, type PluginFolder } from "./user-plugins.ts"
@@ -21,7 +22,7 @@ export interface PluginHostTimings {
   // A host or a worker that stayed up this long starts the next restart delay over.
   readonly stableAfter: Duration.Input
   readonly activateLimit: Duration.Input
-  // How long a worker asked to stop may take before the whole host is killed.
+  // How long a worker asked to stop may take before the host process is killed, or the built-in plugins' worker abandoned.
   readonly stopLimit: Duration.Input
   // For a command a plugin runs and for a `ctx.fetch`.
   readonly callLimit: Duration.Input
@@ -40,7 +41,7 @@ export const defaultPluginHostTimings: PluginHostTimings = {
   activateLimit: Duration.seconds(15),
   stopLimit: Duration.seconds(3),
   callLimit: Duration.seconds(60),
-  maxReloads: 50,
+  maxReloads: 20,
   quarantineFor: Duration.minutes(10),
 }
 
@@ -51,16 +52,11 @@ interface GroupDown {
   readonly culprit: string | null
 }
 
-// `host` tells a past host's leftover from the running one's.
 type Work =
   | { readonly kind: "reload"; readonly request: ReloadRequest }
-  | { readonly kind: "down"; readonly host: RunningPluginHost; readonly down: GroupDown }
-  | { readonly kind: "rested"; readonly host: RunningPluginHost; readonly group: PluginGroup }
+  | { readonly kind: "down"; readonly down: GroupDown }
+  | { readonly kind: "rested"; readonly group: PluginGroup }
   | { readonly kind: "quarantine-over"; readonly id: string; readonly stamp: number }
-
-type Ending =
-  | { readonly kind: "exited"; readonly reason: string }
-  | { readonly kind: "unstoppable"; readonly group: PluginGroup; readonly blamed: boolean }
 
 const seconds = (input: Duration.Input) => Duration.toSeconds(Duration.fromInputUnsafe(input))
 
@@ -253,13 +249,13 @@ const blame = (registry: Registry, down: GroupDown) =>
     return null
   })
 
-const runOnce = (registry: Registry, inbox: Queue.Queue<Work>, timings: PluginHostTimings) =>
+const supervise = (registry: Registry, inbox: Queue.Queue<Work>, timings: PluginHostTimings) =>
   Effect.gen(function* () {
     const states = yield* ServerHalves
     const reloads = yield* PluginReloads
     const launcher = yield* PluginHost
     if (launcher === null) return yield* Effect.never
-    const host = yield* launcher.launch
+    const host = yield* routePluginHost(launcher)
     yield* Effect.forkScoped(
       host.logs.pipe(Stream.runForEach(({ id, line }) => reportPluginFailure(id, line))),
     )
@@ -278,6 +274,8 @@ const runOnce = (registry: Registry, inbox: Queue.Queue<Work>, timings: PluginHo
       delay: number
       startedAt: number
       beating: boolean
+      // Stuck in a synchronous native call: no worker replaces it until the server restarts.
+      abandoned: boolean
     }
     const groups = new Map<PluginGroup, GroupState>()
     const stateOf = (group: PluginGroup) => {
@@ -290,6 +288,7 @@ const runOnce = (registry: Registry, inbox: Queue.Queue<Work>, timings: PluginHo
           delay: millis(timings.restartDelay),
           startedAt,
           beating: false,
+          abandoned: false,
         }
         groups.set(group, state)
       }
@@ -298,7 +297,7 @@ const runOnce = (registry: Registry, inbox: Queue.Queue<Work>, timings: PluginHo
     const groupsInUse = () => new Set<PluginGroup>([...PLUGIN_GROUPS, ...registry.groups.values()])
     const runs = (group: PluginGroup) => {
       const state = stateOf(group)
-      return !state.resting && !Deferred.isDoneUnsafe(state.down)
+      return !state.abandoned && !state.resting && !Deferred.isDoneUnsafe(state.down)
     }
     const membersOf = (group: PluginGroup) =>
       [...registry.files.keys()].filter((id) => registry.groups.get(id) === group)
@@ -311,7 +310,7 @@ const runOnce = (registry: Registry, inbox: Queue.Queue<Work>, timings: PluginHo
       Effect.suspend(() => {
         if (!groups.has(down.group) || !runs(down.group)) return Effect.void
         return Deferred.succeed(stateOf(down.group).down, undefined).pipe(
-          Effect.andThen(Queue.offer(inbox, { kind: "down", host, down })),
+          Effect.andThen(Queue.offer(inbox, { kind: "down", down })),
         )
       })
     const heartbeat = (group: PluginGroup) =>
@@ -362,6 +361,8 @@ const runOnce = (registry: Registry, inbox: Queue.Queue<Work>, timings: PluginHo
         if (file === undefined || group === undefined || registry.disabled.has(id)) return
         if (!runs(group)) return void waiting.add(id)
         yield* beat(group)
+        // Outside the activate limit: a slow host start is no fault of the plugin.
+        if (!(yield* host.prepare(group))) return void waiting.add(id)
         const dataDir = (yield* UserPlugins)?.dataFolder(id) ?? null
         const outcome = yield* host.activate({ id, file, group, dataDir }).pipe(
           Effect.as(null),
@@ -391,6 +392,15 @@ const runOnce = (registry: Registry, inbox: Queue.Queue<Work>, timings: PluginHo
         yield* keepDisabled(id)
       })
 
+    // A plugin outside the built-in group that may still run: the host process stays for it.
+    const needsProcess = Effect.gen(function* () {
+      for (const [id, group] of registry.groups) {
+        if (group === "builtin" || registry.disabled.has(id) || !registry.files.has(id)) continue
+        if ((yield* states.get(id)) !== "failed") return true
+      }
+      return false
+    })
+
     const queueMembers = (group: PluginGroup) =>
       Effect.gen(function* () {
         for (const id of membersOf(group)) {
@@ -399,33 +409,61 @@ const runOnce = (registry: Registry, inbox: Queue.Queue<Work>, timings: PluginHo
         }
       })
 
+    const abandon = (group: PluginGroup, culprit: string | null) =>
+      Effect.gen(function* () {
+        stateOf(group).abandoned = true
+        const held = culprit === null ? "" : `, held by ${culprit}`
+        yield* Effect.logError(
+          `the ${group} plugin worker did not stop within ${seconds(timings.stopLimit)} s${held}: its server halves stay off until ivin restarts`,
+        )
+        for (const id of membersOf(group)) {
+          waiting.delete(id)
+          yield* served.forget(id)
+          if (registry.disabled.has(id)) continue
+          yield* reportPluginFailure(
+            id,
+            `Its server half is off until ivin restarts: the ${group} plugin worker did not stop within ${seconds(timings.stopLimit)} s${held}.`,
+          )
+          yield* states.set(id, "failed")
+        }
+      })
+
+    // Ends the group's worker, or abandons it, when it does not stop in time.
+    const stopGroup = (group: PluginGroup, culprit: string | null) =>
+      Effect.gen(function* () {
+        const stopped = yield* host
+          .restartGroup(group)
+          .pipe(Effect.timeoutOption(timings.stopLimit))
+        if (stopped._tag === "Some") return true
+        if (group === "builtin") {
+          yield* abandon(group, culprit)
+          return false
+        }
+        yield* Effect.logWarning(
+          `the plugin host process is killed: its ${group} worker did not stop within ${seconds(timings.stopLimit)} s`,
+        )
+        yield* host.kill(group, `the plugin host process was killed for its ${group} worker`)
+        return true
+      })
+
     const replace = (group: PluginGroup, down: GroupDown | null) =>
       Effect.gen(function* () {
         const state = stateOf(group)
         const members = membersOf(group)
         const moved = down === null ? null : yield* blame(registry, down)
         if (moved !== null) waiting.add(moved)
-        const stopped = yield* host
-          .restartGroup(group)
-          .pipe(Effect.timeoutOption(timings.stopLimit))
-        if (stopped._tag === "None") {
-          return {
-            kind: "unstoppable",
-            group,
-            blamed: down !== null && down.culprit !== null,
-          } satisfies Ending
-        }
+        if (!(yield* stopGroup(group, down?.culprit ?? null))) return
         for (const id of new Set([...members, ...membersOf(group)])) yield* served.forget(id)
         if (moved !== null) yield* served.forget(moved)
         if (isQuarantine(group) && down?.culprit != null) {
           groups.delete(group)
-          return null
+          return
         }
         state.down = yield* Deferred.make<void>()
         state.reloads = 0
         if (down === null) {
           yield* queueMembers(group)
-          return null
+          return
         }
         const now = yield* Clock.currentTimeMillis
         if (now - state.startedAt >= millis(timings.stableAfter)) {
@@ -434,20 +472,18 @@ const runOnce = (registry: Registry, inbox: Queue.Queue<Work>, timings: PluginHo
         state.resting = true
         yield* Effect.forkScoped(
           Effect.sleep(state.delay).pipe(
-            Effect.andThen(Queue.offer(inbox, { kind: "rested", host, group })),
+            Effect.andThen(Queue.offer(inbox, { kind: "rested", group })),
           ),
         )
         state.delay =
           down.culprit === null
             ? Math.min(state.delay * 2, millis(timings.maxRestartDelay))
             : millis(timings.restartDelay)
-        return null
       })
 
     const reload = (request: ReloadRequest) =>
       Effect.gen(function* () {
         const change: Change = yield* resolve(registry, request)
-        let ending: Ending | null = null
         if (change.drop !== null) {
           waiting.delete(change.drop)
           yield* host.deactivate(change.drop)
@@ -467,33 +503,26 @@ const runOnce = (registry: Registry, inbox: Queue.Queue<Work>, timings: PluginHo
         }
         yield* reloads.complete(request.folder)
         for (const group of groups.keys()) {
-          if (ending === null && isQuarantine(group) && membersOf(group).length === 0) {
-            ending = yield* closeGroup(group)
-          }
+          if (isQuarantine(group) && membersOf(group).length === 0) yield* closeGroup(group)
         }
-        return ending
       })
 
     const closeGroup = (group: PluginGroup) =>
       Effect.gen(function* () {
         groups.delete(group)
-        const stopped = yield* host
-          .restartGroup(group)
-          .pipe(Effect.timeoutOption(timings.stopLimit))
-        if (stopped._tag === "Some") return null
-        return { kind: "unstoppable", group, blamed: false } satisfies Ending
+        yield* stopGroup(group, null)
       })
 
     const quarantineOver = (id: string, stamp: number) =>
       Effect.gen(function* () {
         const group = registry.groups.get(id)
-        if (registry.quarantine.get(id) !== stamp || group === undefined) return null
+        if (registry.quarantine.get(id) !== stamp || group === undefined) return
         yield* registry.leaveQuarantine(id)
         registry.groups.set(id, "shared")
         yield* host.deactivate(id)
         yield* served.forget(id)
         if (!registry.disabled.has(id) && (yield* states.get(id)) !== "failed") waiting.add(id)
-        return membersOf(group).length === 0 ? yield* closeGroup(group) : null
+        if (membersOf(group).length === 0) yield* closeGroup(group)
       })
 
     const supervision = Effect.gen(function* () {
@@ -511,25 +540,19 @@ const runOnce = (registry: Registry, inbox: Queue.Queue<Work>, timings: PluginHo
           (group) => runs(group) && stateOf(group).reloads >= timings.maxReloads,
         )
         if (worn !== undefined && (yield* Queue.size(inbox)) === 0) {
-          const ending = yield* replace(worn, null)
-          if (ending !== null) return ending
+          yield* replace(worn, null)
           continue
         }
+        if (!(yield* needsProcess)) yield* host.stopProcess
         const work = yield* Queue.take(inbox)
         if (work.kind === "reload") {
-          const ending = yield* reload(work.request)
-          if (ending !== null) return ending
+          yield* reload(work.request)
         } else if (work.kind === "quarantine-over") {
-          const ending = yield* quarantineOver(work.id, work.stamp)
-          if (ending !== null) return ending
-        } else if (
-          work.host !== host ||
-          !groups.has(work.kind === "down" ? work.down.group : work.group)
-        ) {
+          yield* quarantineOver(work.id, work.stamp)
+        } else if (!groups.has(work.kind === "down" ? work.down.group : work.group)) {
           continue
         } else if (work.kind === "down") {
-          const ending = yield* replace(work.down.group, work.down)
-          if (ending !== null) return ending
+          yield* replace(work.down.group, work.down)
         } else {
           const state = stateOf(work.group)
           state.resting = false
@@ -538,10 +561,7 @@ const runOnce = (registry: Registry, inbox: Queue.Queue<Work>, timings: PluginHo
         }
       }
     })
-    return yield* Effect.raceFirst(
-      supervision,
-      host.exited.pipe(Effect.map(({ reason }): Ending => ({ kind: "exited", reason }))),
-    )
+    return yield* supervision
   })
 
 export const runPluginHost = (timings: PluginHostTimings = defaultPluginHostTimings) =>
@@ -631,37 +651,5 @@ export const runPluginHost = (timings: PluginHostTimings = defaultPluginHostTimi
         yield* states.set(compiled.id, "failed")
       }
     }
-    let delay = millis(timings.restartDelay)
-    while (true) {
-      const runnable = [...registry.files.keys()].filter((id) => !registry.disabled.has(id))
-      if (runnable.length === 0) {
-        // No process for nothing to run: wait for a plugin that has a server half.
-        const work = yield* Queue.take(inbox)
-        if (work.kind !== "reload") continue
-        yield* resolve(registry, work.request)
-        yield* reloads.complete(work.request.folder)
-        continue
-      }
-      const startedAt = yield* Clock.currentTimeMillis
-      const ending = yield* Effect.scoped(runOnce(registry, inbox, timings)).pipe(
-        Effect.catchTag("PluginHostNotStarted", ({ reason }) =>
-          Effect.logError(`the plugin host did not start: ${reason}`).pipe(
-            Effect.as({ kind: "exited", reason } satisfies Ending),
-          ),
-        ),
-      )
-      yield* Effect.logWarning(
-        ending.kind === "exited"
-          ? `the plugin host stopped with no plugin to blame: ${ending.reason}`
-          : `the plugin host is restarted: its ${ending.group} worker did not stop within ${seconds(timings.stopLimit)} s`,
-      )
-      const blamed = ending.kind === "unstoppable" && ending.blamed
-      if ((yield* Clock.currentTimeMillis) - startedAt >= millis(timings.stableAfter)) {
-        delay = millis(timings.restartDelay)
-      }
-      yield* Effect.sleep(delay)
-      delay = blamed
-        ? millis(timings.restartDelay)
-        : Math.min(delay * 2, millis(timings.maxRestartDelay))
-    }
+    yield* Effect.scoped(supervise(registry, inbox, timings))
   })
