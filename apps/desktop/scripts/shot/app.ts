@@ -4,7 +4,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test"
-import { chmodSync, copyFileSync, mkdirSync } from "node:fs"
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { makeTempDir } from "../../e2e/launch-app.ts"
@@ -60,7 +60,8 @@ export const launch = async (scenario: Scenario, written: string[]) => {
     args: [join(desktopDir, "dist/main.js"), `--user-data-dir=${userDataDir}`],
     env: {
       ...process.env,
-      IVIN_HOME: join(userDataDir, ".ivin"),
+      // Short, so the CLI socket in it fits the 104 bytes of a Unix socket path on macOS.
+      IVIN_HOME: mkdtempSync("/tmp/ivin-home-"),
       IVIN_BACKGROUND: "1",
       IVIN_HARNESS: "scripted-shot",
       ...(scenario.firstLaunch === true ? {} : { IVIN_SKIP_ONBOARDING: "1" }),
