@@ -1,5 +1,5 @@
 import { app, session as electronSession, WebContentsView, type BrowserWindow } from "electron"
-import { chromeClientHints, chromeUserAgent, takesClientHints } from "./browser-identity.ts"
+import { browserRequestHeaders, chromeClientHints, chromeUserAgent } from "./browser-identity.ts"
 import { WEB_PAGE_NEW_WINDOW, WEB_PAGE_STATE } from "./channels.ts"
 import { isWebUrl, pageLinkTarget } from "./link-target.ts"
 import { webPagePartition } from "./web-page-partition.ts"
@@ -76,18 +76,18 @@ export const webPageSession = (project: unknown) => {
   if (setUp.has(partition)) return browserSession
   setUp.add(partition)
   const clientHints = chromeClientHints(process.versions.chrome, process.platform)
+  const electronUserAgent = electronSession.defaultSession.getUserAgent()
+  // Electron sends client hints on subresources only, and Google's sign-in rejects Chrome's UA without Chrome's brands.
   browserSession.webRequest.onBeforeSendHeaders(
-    { urls: ["http://*/*", "https://*/*"], types: ["mainFrame", "subFrame"] },
-    ({ url, requestHeaders }, callback) => {
-      const hasHints = Object.keys(requestHeaders).some(
-        (name) => name.toLowerCase() === "sec-ch-ua",
-      )
-      // Electron sends client hints on subresources only, and some sites refuse a navigation without them.
-      callback(
-        !hasHints && takesClientHints(url)
-          ? { requestHeaders: { ...requestHeaders, ...clientHints } }
-          : {},
-      )
+    { urls: ["http://*/*", "https://*/*"] },
+    ({ url, resourceType, requestHeaders }, callback) => {
+      const next = browserRequestHeaders(requestHeaders, {
+        url,
+        resourceType,
+        clientHints,
+        electronUserAgent,
+      })
+      callback(next === null ? {} : { requestHeaders: next })
     },
   )
   browserSession.setPermissionRequestHandler((_contents, permission, grant) =>
