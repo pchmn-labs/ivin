@@ -52,7 +52,7 @@ CodeRabbit reviews a PR when it opens or leaves draft, not on each push. Fix wha
 
 ### Design
 
-`/prototype` is the user's own skill, launched by the user. An old prototype in git history is never a spec: `DESIGN.md` and the app are the design sources. A new UI library is the user's decision.
+`/prototype` is the user's own skill, launched by the user. Read `docs/design/prototype.md` before building a prototype: its rules win over the skill's. An old prototype in git history is never a spec: `DESIGN.md` and the app are the design sources. A new UI library is the user's decision.
 
 ### Code comments
 
