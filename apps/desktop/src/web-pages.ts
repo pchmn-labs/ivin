@@ -460,7 +460,8 @@ export const createWebPages = (options: {
       cleanup()
       settle({ url: contents.getURL(), title: contents.getTitle() })
     }
-    const onInPage = () => {
+    const onInPage = (_event: Electron.Event, _url: string, isMainFrame: boolean) => {
+      if (!isMainFrame) return
       cleanup()
       settle({ url: contents.getURL(), title: contents.getTitle() })
     }
@@ -480,9 +481,14 @@ export const createWebPages = (options: {
       settle({ url: contents.getURL(), title: contents.getTitle(), redirectedTo: blocked })
     }
     const timer = setTimeout(() => {
-      cleanup()
-      if (page.destroyed || contents.isDestroyed()) fail(new Error("Page was closed."))
-      else settle({ url: contents.getURL(), title: contents.getTitle() })
+      if (page.destroyed || contents.isDestroyed()) {
+        cleanup()
+        fail(new Error("Page was closed."))
+      } else {
+        contents.stop()
+        cleanup()
+        fail(new Error("Navigation timed out."))
+      }
     }, LOAD_TIMEOUT_MS)
     page.guard = { allowedHosts: hostSetOf(allowedHosts), blockedUrl: null, onBlocked }
     contents.on("did-finish-load", onFinish)
@@ -543,7 +549,10 @@ export const createWebPages = (options: {
             cleanup()
             reject(new Error("Page was closed."))
           }
-          const timer = setTimeout(onDone, ACTION_LOAD_TIMEOUT_MS)
+          const timer = setTimeout(() => {
+            if (!contents.isDestroyed()) contents.stop()
+            onDone()
+          }, ACTION_LOAD_TIMEOUT_MS)
           onBlockedWaiter = () => onDone()
           contents.on("did-finish-load", onDone)
           contents.on("did-fail-load", onDone)
@@ -576,6 +585,7 @@ export const createWebPages = (options: {
           return await fn()
         } finally {
           activeDrives.delete(key)
+          enforceCap(key)
         }
       })
     const tracked = run.finally(() => {
