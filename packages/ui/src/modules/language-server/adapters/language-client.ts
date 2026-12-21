@@ -34,6 +34,7 @@ import { completion } from "./completion.ts"
 import { goToDefinition } from "./go-to-definition.ts"
 import type { EditorCommands } from "../../keybinding/adapters/editor-command-keys.ts"
 import { signatureKeys } from "./signature-keys.ts"
+import { sanitizeHTML } from "./sanitize-html.ts"
 import { SharedWorkspace, type WorkspaceHost } from "./shared-workspace.ts"
 
 const SYNC_DELAY_MS = 300
@@ -47,20 +48,6 @@ const HIGHLIGHTED_LANGUAGES: Readonly<Record<string, Language>> = {
   js: javascriptLanguage,
   javascript: javascriptLanguage,
   jsx: jsxLanguage,
-}
-
-const BLOCKED_TAGS = "script, iframe, object, embed, style, link, meta, base, form"
-
-// Hover text carries the JSDoc of project code, which may hold HTML.
-const sanitizeHTML = (html: string): string => {
-  const body = new DOMParser().parseFromString(html, "text/html").body
-  for (const element of body.querySelectorAll(BLOCKED_TAGS)) element.remove()
-  for (const element of body.querySelectorAll("*")) {
-    for (const { name, value } of Array.from(element.attributes)) {
-      if (name.startsWith("on") || /^\s*javascript:/i.test(value)) element.removeAttribute(name)
-    }
-  }
-  return body.innerHTML
 }
 
 interface DiagnosticReport {
