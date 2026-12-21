@@ -36,7 +36,7 @@ export interface PluginHostTimings {
 
 export const defaultPluginHostTimings: PluginHostTimings = {
   heartbeatEvery: Duration.seconds(1),
-  heartbeatIdleEvery: Duration.seconds(10),
+  heartbeatIdleEvery: Duration.seconds(5),
   heartbeatTimeout: Duration.seconds(5),
   restartDelay: Duration.seconds(1),
   maxRestartDelay: Duration.seconds(60),
