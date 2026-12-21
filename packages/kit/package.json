@@ -20,8 +20,8 @@
   "devDependencies": {
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@vitest/browser-playwright": "5.1.1",
-    "vitest": "5.1.1",
+    "@vitest/browser-playwright": "5.1.2",
+    "vitest": "5.1.2",
     "vitest-browser-react": "^2.3.0"
   }
 }
