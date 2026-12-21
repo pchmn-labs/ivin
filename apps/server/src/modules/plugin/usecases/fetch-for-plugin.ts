@@ -23,7 +23,8 @@ const readBounded = (response: Response, limit: number) =>
   Effect.tryPromise({
     try: async () => {
       const declared = Number(response.headers.get("content-length"))
-      if (declared > limit) {
+      // A HEAD answer declares the length of a body it does not send.
+      if (declared > limit && response.body !== null) {
         await response.body?.cancel()
         throw tooLarge("response", limit)
       }
