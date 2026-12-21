@@ -71,6 +71,10 @@
     alternate;
 }
 
+:root[data-window-hidden] .iv-message-marks__cell[data-loading] .iv-message-marks__mark {
+  animation-play-state: paused;
+}
+
 @keyframes iv-message-mark-loading {
   to {
     opacity: 0.3;

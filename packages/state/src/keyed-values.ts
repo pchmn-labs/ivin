@@ -15,7 +15,10 @@ export const makeKeyedValues = <V>(initial: V): KeyedValues<V> => {
         return all.has(key) ? (all.get(key) as V) : initial
       },
       (ctx, value: V) => {
-        const next = new Map(ctx.get(values))
+        const all = ctx.get(values)
+        // An unchanged value keeps the map, so the readers of other keys are not woken.
+        if ((all.has(key) ? all.get(key) : initial) === value) return
+        const next = new Map(all)
         if (value === initial) next.delete(key)
         else next.set(key, value)
         ctx.set(values, next)

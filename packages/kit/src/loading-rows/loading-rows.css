@@ -46,6 +46,11 @@
   animation: iv-loading-rows-pulse 900ms ease-in-out infinite alternate;
 }
 
+:root[data-window-hidden] .iv-loading-rows__row-mark,
+:root[data-window-hidden] .iv-loading-rows__row-line {
+  animation-play-state: paused;
+}
+
 @keyframes iv-loading-rows-pulse {
   from {
     opacity: 0.35;

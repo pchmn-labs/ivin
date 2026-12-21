@@ -9,6 +9,7 @@ import { committedBasesOf } from "../../file/atoms/committed-base.ts"
 import { shownLinesOf } from "../../file/atoms/shown-lines.ts"
 import { closeTabAtom } from "../../tab/atoms/close-tab.ts"
 import { tabsOf } from "../../tab/atoms/list-tabs.ts"
+import { subViewsOf } from "../../tab/atoms/list-sub-views.ts"
 import { openTabAtom } from "../../tab/atoms/open-tab.ts"
 import { fileEditOf } from "../../file/atoms/file-edit.ts"
 import { baseBranchesOf } from "../../file/atoms/list-base-branches.ts"
@@ -23,6 +24,7 @@ import { emptyDraft } from "../rules/draft.ts"
 import { archiveSessionAtom } from "./archive-session.ts"
 import { createSessionAtom } from "./create-session.ts"
 import { draftOf } from "./draft.ts"
+import { recallMessageOf } from "./recall-message.ts"
 import { sendFailureOf } from "./send-failure.ts"
 
 const project = "/project"
@@ -68,6 +70,8 @@ const setup = async () => {
     approval: pendingApprovalOf(sessionId),
     jump: jumpToItemOf(sessionId),
     baseBranches: baseBranchesOf(sessionId, "repo"),
+    recall: recallMessageOf(sessionId),
+    subViews: subViewsOf(sessionId, files),
   }
   const forgotten = () => {
     expect(transcriptOf(sessionId)).not.toBe(caches.transcript)
@@ -76,6 +80,8 @@ const setup = async () => {
     expect(jumpToItemOf(sessionId)).not.toBe(caches.jump)
     expect(registry.get(transcriptOf(sessionId).place)).toBeNull()
     expect(baseBranchesOf(sessionId, "repo")).not.toBe(caches.baseBranches)
+    expect(recallMessageOf(sessionId)).not.toBe(caches.recall)
+    expect(subViewsOf(sessionId, files)).not.toBe(caches.subViews)
     expect(registry.get(fileEditOf(sessionId, files, "clean.ts"))).toBe(noEdit)
     expect(registry.get(sendFailureOf(sessionId))).toBeNull()
     expect(registry.get(foldsOf(sessionId)).size).toBe(0)

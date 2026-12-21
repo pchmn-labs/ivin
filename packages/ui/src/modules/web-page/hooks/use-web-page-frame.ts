@@ -87,15 +87,10 @@ export function useWebPageFrame(
     }
 
     const overlaySizes = new ResizeObserver(schedule)
-    const watchOverlays = (node: Node, observe: boolean) => {
-      if (!(node instanceof Element)) return false
-      const found = [...(node.matches(OVERLAY) ? [node] : []), ...node.querySelectorAll(OVERLAY)]
-      for (const overlay of found)
-        if (observe) overlaySizes.observe(overlay)
-        else overlaySizes.unobserve(overlay)
-      return found.length > 0
+    const WATCHED = {
+      attributes: true,
+      attributeFilter: ["hidden", "data-open", "data-closed", "style", "class"],
     }
-    for (const overlay of document.querySelectorAll(OVERLAY)) overlaySizes.observe(overlay)
     const mutations = new MutationObserver((records) => {
       for (const record of records) {
         if (record.type === "attributes") {
@@ -115,17 +110,44 @@ export function useWebPageFrame(
         if (changed) schedule()
       }
     })
-    mutations.observe(document.body, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ["hidden", "data-open", "data-closed", "style", "class"],
-    })
+    const watchOverlays = (node: Node, observe: boolean) => {
+      if (!(node instanceof Element)) return false
+      const found = [...(node.matches(OVERLAY) ? [node] : []), ...node.querySelectorAll(OVERLAY)]
+      for (const overlay of found) {
+        if (observe) {
+          overlaySizes.observe(overlay)
+          mutations.observe(overlay, { childList: true, subtree: true, ...WATCHED })
+        } else overlaySizes.unobserve(overlay)
+      }
+      return found.length > 0
+    }
+    watchOverlays(document.body, true)
+    // Toasts come and go inside a viewport that sits deep in the app, not on the body.
+    for (const viewport of document.querySelectorAll(".iv-notifications"))
+      mutations.observe(viewport, { childList: true })
+    for (
+      let ancestor = element.current?.parentElement ?? null;
+      ancestor !== null && ancestor !== document.body;
+      ancestor = ancestor.parentElement
+    )
+      mutations.observe(ancestor, WATCHED)
+    mutations.observe(document.body, { childList: true, ...WATCHED })
     const hostSize = new ResizeObserver(schedule)
     if (element.current !== null) hostSize.observe(element.current)
     window.addEventListener("resize", schedule)
     const SIGNALS = ["scroll", "transitionend", "animationend"] as const
-    for (const name of SIGNALS) document.addEventListener(name, schedule, true)
+    const onSignal = (event: Event) => {
+      const host = element.current
+      if (
+        event.type === "scroll" &&
+        host !== null &&
+        event.target instanceof Node &&
+        !event.target.contains(host)
+      )
+        return
+      schedule()
+    }
+    for (const name of SIGNALS) document.addEventListener(name, onSignal, true)
 
     update()
     return () => {
@@ -135,7 +157,7 @@ export function useWebPageFrame(
       overlaySizes.disconnect()
       mutations.disconnect()
       window.removeEventListener("resize", schedule)
-      for (const name of SIGNALS) document.removeEventListener(name, schedule, true)
+      for (const name of SIGNALS) document.removeEventListener(name, onSignal, true)
       bridge.setBounds(key, null)
       setImage(null)
     }

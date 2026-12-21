@@ -3,17 +3,21 @@ import { DateTime, Effect, Stream } from "effect"
 import { Atom } from "effect/reactivity"
 import type { Session } from "@ivin/contracts/session"
 import { makeEntityList } from "@ivin/state/entity-list"
+import { makeKeyedValues } from "@ivin/state/keyed-values"
 import { strongFamily } from "@ivin/state/strong-family"
 import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 
 const newestActivityFirst = (a: Session, b: Session) =>
   DateTime.toEpochMillis(b.lastActivityAt) - DateTime.toEpochMillis(a.lastActivityAt)
 
+// Being archived: a change published while the agent stops must not list it again.
+const archivings = makeKeyedValues<ReadonlyArray<string>>([])
+// The watch feed never completes, and an empty project emits no chunk.
+const loadeds = makeKeyedValues(false)
+
 export const sessionsOf = strongFamily((projectPath: string) => {
-  // Being archived: a change published while the agent stops must not list it again.
-  const archiving = Atom.make<ReadonlyArray<string>>([]).pipe(Atom.keepAlive)
-  // The watch feed never completes, and an empty project emits no chunk.
-  const loaded = Atom.make(false).pipe(Atom.keepAlive)
+  const archiving = archivings.of(projectPath)
+  const loaded = loadeds.of(projectPath)
   const list = makeEntityList({
     id: (session: Session) => session.id,
     compare: newestActivityFirst,
@@ -55,3 +59,13 @@ export const sessionsOf = strongFamily((projectPath: string) => {
   })
   return { ...list, archiving, loaded }
 })
+
+export const dropSessionsOfAtom = Atom.writable(
+  () => undefined,
+  (ctx, projectPath: string) => {
+    const ofProject = (key: string) => key === projectPath
+    sessionsOf.drop(ofProject)
+    ctx.set(archivings.drop, ofProject)
+    ctx.set(loadeds.drop, ofProject)
+  },
+)

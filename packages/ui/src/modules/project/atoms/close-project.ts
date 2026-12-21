@@ -3,8 +3,8 @@ import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { forgetSessionAtom } from "../../session/atoms/forget-session.ts"
-import { sessionsOf } from "../../session/atoms/list-sessions.ts"
-import { tabsOf } from "../../tab/atoms/list-tabs.ts"
+import { dropSessionsOfAtom, sessionsOf } from "../../session/atoms/list-sessions.ts"
+import { dropTabsOfAtom, tabsOf } from "../../tab/atoms/list-tabs.ts"
 import { approvalWaitsOf } from "../../transcript/atoms/approval-waits.ts"
 import { branchesOf } from "../../worktree/atoms/list-branches.ts"
 import { newWorktreeBaseOf, worktreesOf } from "../../worktree/atoms/list-worktrees.ts"
@@ -27,9 +27,10 @@ export const closeProjectAtom = serverRuntime.fn<string>()(
     yield* Effect.sleep(0)
     for (const sessionId of sessionIds)
       yield* Atom.set(forgetSessionAtom, { sessionId, keepDraft: true, keepUnsaved: false })
+    yield* Atom.set(dropSessionsOfAtom, path)
+    yield* Atom.set(dropTabsOfAtom, path)
     const isProject = (key: string) => key === path
     for (const family of [
-      sessionsOf,
       checkoutStatusOf,
       worktreesOf,
       newWorktreeBaseOf,

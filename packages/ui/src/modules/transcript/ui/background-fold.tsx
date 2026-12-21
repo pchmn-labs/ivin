@@ -130,19 +130,16 @@ function TaskRow({ sessionId, task }: { sessionId: string; task: TaskItem }) {
 }
 
 // Under the last turn while the agent rests on tasks it started: a line that lists them.
-export function BackgroundFold({
-  sessionId,
-  tasks,
-}: {
-  sessionId: string
-  tasks: ReadonlyArray<BackgroundTask>
-}) {
+export function BackgroundFold(props: { sessionId: string; tasks: ReadonlyArray<BackgroundTask> }) {
+  return props.tasks.length === 0 ? null : <Fold {...props} />
+}
+
+function Fold({ sessionId, tasks }: { sessionId: string; tasks: ReadonlyArray<BackgroundTask> }) {
   const setFold = useAtomSet(setFoldAtom)
   const items = useAtomValue(tasksOf(sessionId))
   const open = useAtomValue(foldOf(sessionId)(FOLD_KEY)) ?? false
   const running = runningTasks(sessionId, tasks, items)
   const fold = useRef<HTMLDivElement>(null)
-  if (tasks.length === 0) return null
   const toggle = () => {
     setFold({ sessionId, key: FOLD_KEY, open: !open })
     // The fold sits under the last turn, so the tasks it lists would open below the view.

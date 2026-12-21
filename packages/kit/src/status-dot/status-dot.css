@@ -18,6 +18,10 @@
   animation: iv-status-dot-pulse var(--iv-duration-pulse) var(--iv-ease-in-out) infinite alternate;
 }
 
+:root[data-window-hidden] .iv-status-dot[data-tone="busy"] {
+  animation-play-state: paused;
+}
+
 .iv-status-dot[data-tone="danger"] {
   background: var(--iv-danger);
   opacity: 1;

@@ -210,6 +210,17 @@
     opacity: 0;
   }
 
+  & .iv-session-actions[data-placement="side"]::before,
+  & .iv-message-marks__column::before {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    /* The blur goes once the fade out ends, or it would vanish at its start. */
+    transition:
+      opacity var(--iv-duration-base) var(--iv-ease-out),
+      backdrop-filter 0s linear var(--iv-duration-base),
+      -webkit-backdrop-filter 0s linear var(--iv-duration-base);
+  }
+
   & .iv-session-actions[data-placement="side"] .iv-button {
     background: transparent;
   }

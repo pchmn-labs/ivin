@@ -36,7 +36,7 @@ interface Paging {
   readonly hasBefore: boolean
 }
 
-const sameItems = (a: ReadonlyArray<TranscriptItem>, b: ReadonlyArray<TranscriptItem>) =>
+export const sameItems = (a: ReadonlyArray<TranscriptItem>, b: ReadonlyArray<TranscriptItem>) =>
   a.length === b.length && a.every((item, i) => item === b[i])
 
 const unloaded: Paging = { loaded: false, hasBefore: false }

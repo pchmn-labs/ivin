@@ -10,15 +10,12 @@ import {
 } from "react"
 import type { ContributionInfo, SlotComponentProps, SlotName, SlotProps } from "@ivin/plugin-api/ui"
 import { LoadingRows } from "@ivin/kit"
-import {
-  contributionsAtom,
-  declaredSlotsAtom,
-  type Contribution,
-} from "../modules/plugin/atoms/contributions.ts"
-import { isPluginOnInAtom } from "../modules/plugin/atoms/plugins-only-in.ts"
-import { selectedProjectAtom } from "../modules/project/atoms/selected-project.ts"
+import type { Contribution } from "../modules/plugin/atoms/contributions.ts"
 import { reportPluginFailureAtom } from "../modules/plugin/atoms/report-plugin-failure.ts"
-import { isOpenSlot, visibleContributions } from "../modules/plugin/rules/visible-contributions.ts"
+import {
+  projectContributionsOf,
+  visibleContributionsOf,
+} from "../modules/plugin/atoms/visible-contributions.ts"
 
 export class ContributionBoundary extends Component<
   {
@@ -133,18 +130,12 @@ export function ContributionBadge({ contribution }: { contribution: Contribution
   )
 }
 
-// The slot's contributions that show, after `order` and `replaces`; none while the plugin that declares the slot is away.
 export function useVisibleContributions(
   slot: string,
   tool?: string,
   project: string | null = null,
 ) {
-  const contributions = useProjectContributions(project)
-  const declared = useAtomValue(declaredSlotsAtom)
-  return useMemo(() => {
-    const open = isOpenSlot(slot, new Set(declared.map((each) => each.slot)))
-    return open ? visibleContributions(contributions, slot, tool) : []
-  }, [contributions, declared, slot, tool])
+  return useAtomValue(visibleContributionsOf(slot, tool, project))
 }
 
 export function useContributions(slot: string): ReadonlyArray<ContributionInfo> {
@@ -169,16 +160,8 @@ const projectOfProps = (props: unknown): string | null => {
   return typeof session?.projectPath === "string" ? session.projectPath : null
 }
 
-// Filtered before `replaces` applies, so a contribution a plugin off here replaces shows again.
 export function useProjectContributions(project: string | null = null) {
-  const contributions = useAtomValue(contributionsAtom)
-  const isOn = useAtomValue(isPluginOnInAtom)
-  const selected = useAtomValue(selectedProjectAtom)?.path ?? null
-  const shownIn = project ?? selected
-  return useMemo(
-    () => contributions.filter(({ pluginId }) => isOn(pluginId, shownIn)),
-    [contributions, isOn, shownIn],
-  )
+  return useAtomValue(projectContributionsOf(project))
 }
 
 export function Slot<S extends SlotName>({
