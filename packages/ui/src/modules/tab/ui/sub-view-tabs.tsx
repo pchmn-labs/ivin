@@ -17,6 +17,11 @@ import { copyText } from "../../../shared/adapters/clipboard.ts"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
 import { tabMenu, useMoveTo } from "../../view/hooks/use-move-to.ts"
 import { useViewLook } from "../../view/hooks/use-view-look.tsx"
+import {
+  TAB_MARK_PROTOTYPE,
+  TabMarkSwitcher,
+  useTabMarkPrototype,
+} from "../../web-page/prototype/tab-mark-prototype.tsx"
 import { openSubViewAtom } from "../atoms/open-sub-view.ts"
 import { reorderSubViewsAtom } from "../atoms/reorder-sub-views.ts"
 import { moveTab } from "../rules/reorder.ts"
@@ -51,7 +56,9 @@ function SubViewTab({
   onClose: () => Promise<void>
   onCloseMany: (scope: CloseScope) => void
 }) {
-  const { title, detail, label, icon, rename } = useViewLook(sessionId, subView)
+  const viewLook = useViewLook(sessionId, subView)
+  const { detail, label, rename } = viewLook
+  const { title, icon } = useTabMarkPrototype(sessionId, subView, viewLook)
   const moveTo = useMoveTo(sessionId, workingFolder, subView, "subView")
   const [draft, setDraft] = useState<string | null>(null)
   const startRename = rename && (() => setDraft(title))
@@ -179,6 +186,7 @@ export function SubViewTabs({
   })
   return (
     <TabList aria-label="Open files">
+      {TAB_MARK_PROTOTYPE && <TabMarkSwitcher />}
       {fullWidth && (
         <>
           <Tab

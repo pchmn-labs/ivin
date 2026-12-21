@@ -1,0 +1,96 @@
+/* PROTOTYPE for #925, throwaway. */
+.proto-tm-ring {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  color: var(--iv-text-muted);
+}
+
+.proto-tm-ring::before {
+  position: absolute;
+  inset: -2px;
+  border: 1.5px solid color-mix(in srgb, var(--iv-accent) 25%, transparent);
+  border-top-color: var(--iv-accent);
+  border-radius: 50%;
+  content: "";
+  animation: proto-tm-turn 900ms linear infinite;
+}
+
+.proto-tm-robot {
+  display: inline-flex;
+  color: var(--iv-accent);
+}
+
+.proto-tm-dot {
+  position: relative;
+  display: inline-flex;
+}
+
+.proto-tm-dot::after {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--iv-bg);
+  border-radius: 50%;
+  background: var(--iv-accent);
+  content: "";
+  animation: proto-tm-breathe 1400ms var(--iv-ease-in-out) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .proto-tm-ring::before,
+  .proto-tm-dot::after {
+    animation: none;
+  }
+}
+
+@keyframes proto-tm-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes proto-tm-breathe {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* Switcher: not part of the design. */
+.proto-tm-switcher {
+  position: fixed;
+  z-index: 9999;
+  bottom: 16px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #111;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
+  color: #fff;
+  font: 600 13px system-ui;
+  transform: translateX(-50%);
+}
+
+.proto-tm-switcher button {
+  padding: 2px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: #333;
+  color: #fff;
+  cursor: pointer;
+}
+
+.proto-tm-switcher label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 400;
+}
