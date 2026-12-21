@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto"
 import { type Duration, Effect } from "effect"
 import { HarnessError } from "../../../shared/harness-provider.ts"
 import { type ReadLine, boundedLines } from "../../../shared/bounded-lines.ts"
+import { stopGroup } from "../../../shared/stop-group.ts"
 import { addDirArgs } from "../rules/claude-args.ts"
 import { initializeRequestLine } from "../rules/initialize.ts"
 
@@ -31,6 +32,7 @@ export const askInitialize = <A>(
       spawn("claude", [...ARGS, ...addDirArgs(extraDirectories)], {
         cwd,
         stdio: ["pipe", "pipe", "ignore"],
+        detached: true,
       }),
     ),
     (child) =>
@@ -76,7 +78,6 @@ export const askInitialize = <A>(
     (child) =>
       Effect.sync(() => {
         child.stdin.destroy()
-        // Without a pid, kill() would signal this whole process group.
-        if (child.pid !== undefined) child.kill("SIGTERM")
+        stopGroup(child)
       }),
   )

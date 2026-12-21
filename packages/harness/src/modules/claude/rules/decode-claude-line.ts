@@ -479,8 +479,46 @@ const cappedRaw = (line: unknown): unknown => {
     : `${text.slice(0, RAW_LIMIT)}... (${text.length - RAW_LIMIT} more characters)`
 }
 
+interface StreamEventShape {
+  readonly type?: unknown
+  readonly subtype?: unknown
+  readonly parent_tool_use_id?: unknown
+  readonly event?: {
+    readonly type?: unknown
+    readonly delta?: {
+      readonly type?: unknown
+      readonly text?: unknown
+      readonly thinking?: unknown
+    }
+  } | null
+}
+
+// Same output as the Schema path for a well-formed token delta; anything else returns null and takes that path.
+const fastTokenDelta = (line: unknown): HarnessOutput[] | null => {
+  if (typeof line !== "object" || line === null) return null
+  const { type, subtype, parent_tool_use_id, event } = line as StreamEventShape
+  if (type !== "stream_event") return null
+  if (subtype !== undefined && typeof subtype !== "string") return null
+  if (parent_tool_use_id !== undefined && parent_tool_use_id !== null) return null
+  if (typeof event !== "object" || event === null || event.type !== "content_block_delta")
+    return null
+  const delta = event.delta
+  if (typeof delta !== "object" || delta === null) return null
+  if (delta.type === "text_delta" && typeof delta.text === "string" && delta.text !== "")
+    return [{ type: "delta", kind: "assistant_text", text: delta.text }]
+  if (
+    delta.type === "thinking_delta" &&
+    typeof delta.thinking === "string" &&
+    delta.thinking !== ""
+  )
+    return [{ type: "delta", kind: "thinking", text: delta.thinking }]
+  return null
+}
+
 export const decodeParsedLine = (line: unknown): HarnessOutput[] => {
   if (line === undefined) return []
+  const fast = fastTokenDelta(line)
+  if (fast !== null) return fast
   if (isTooLong(line)) {
     return [
       {

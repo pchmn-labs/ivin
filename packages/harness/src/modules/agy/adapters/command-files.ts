@@ -8,7 +8,9 @@ import {
   callsMadeAt,
   commandEndOf,
   commandStartOf,
+  stepOf,
 } from "../rules/background-commands.ts"
+import { ownCompactions } from "../rules/compaction-steps.ts"
 import { AGY_BRAIN, linesAfter, listJson, readJson } from "./brain-files.ts"
 
 const POLL_MS = 1_000
@@ -75,8 +77,9 @@ interface PendingStart {
   tries: number
 }
 
-// Follows the commands a session moves to the background, from its transcript step to the message that ends them.
-export const watchCommands = (
+// Tails a session's transcript once for the commands it moves to the background, which its messages end,
+// and for the compactions Antigravity makes on its own, of which it sends nothing over ACP.
+export const watchTranscript = (
   sessionId: string,
   notify: (notice: TaskNotice) => boolean,
   agentPid: number | undefined,
@@ -102,6 +105,7 @@ export const watchCommands = (
   let pending: PendingStart[] = []
   // Each open task's command, to when its call began.
   const open = new Map<string, number>()
+  const compactionOf = ownCompactions()
   let busy = false
   let stopped = false
 
@@ -125,8 +129,11 @@ export const watchCommands = (
     const lines = await linesAfter(transcript, offset)
     offset = lines.offset
     for (const line of lines.lines) {
-      callsAt = callsMadeAt(line) ?? callsAt
-      const start = commandStartOf(line)
+      const step = stepOf(line)
+      const compaction = compactionOf(step)
+      if (compaction !== null && !stopped) notify({ type: "compacted", ...compaction })
+      callsAt = callsMadeAt(step) ?? callsAt
+      const start = commandStartOf(step)
       if (start === null) continue
       pending.push({ start, calledAt: callsAt ?? start.movedAt, tries: 0 })
       // Antigravity runs a response's calls one after another: the next begins once this one went to the background.
@@ -142,7 +149,7 @@ export const watchCommands = (
   }
 
   const readEnds = async () => {
-    if (earlier === null) return
+    if (earlier === null || open.size === 0) return
     const names = await listJson(messages)
     for (const name of names) {
       if (open.size === 0 || stopped) return

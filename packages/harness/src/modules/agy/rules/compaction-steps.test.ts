@@ -1,8 +1,11 @@
 import { expect, test } from "vitest"
 import { ownCompactions } from "./compaction-steps.ts"
 
-const step = (type: string, fields: Record<string, unknown> = {}) =>
-  JSON.stringify({ type, status: "DONE", ...fields })
+const step = (type: string, fields: Record<string, unknown> = {}) => ({
+  type,
+  status: "DONE",
+  ...fields,
+})
 const userInput = (request: string) =>
   step("USER_INPUT", { content: `<USER_REQUEST>\n${request}\n</USER_REQUEST>` })
 const checkpoint = step("CHECKPOINT", {

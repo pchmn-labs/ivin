@@ -2,6 +2,7 @@ import { spawn } from "node:child_process"
 import { tmpdir } from "node:os"
 import { Duration, Effect } from "effect"
 import { HarnessError } from "../../../shared/harness-provider.ts"
+import { stopGroup } from "../../../shared/stop-group.ts"
 import { completeTextArgs, printResultOf } from "../rules/print-result.ts"
 
 const STDOUT_LIMIT = 1 << 20
@@ -9,7 +10,9 @@ const STDOUT_LIMIT = 1 << 20
 export const completeTextWithClaude = (prompt: string, timeout: Duration.Input) =>
   Effect.acquireUseRelease(
     // A folder with no project, so no CLAUDE.md or project settings come along.
-    Effect.sync(() => spawn("claude", completeTextArgs, { cwd: tmpdir(), stdio: "pipe" })),
+    Effect.sync(() =>
+      spawn("claude", completeTextArgs, { cwd: tmpdir(), stdio: "pipe", detached: true }),
+    ),
     (child) =>
       Effect.callback<string, HarnessError>((resume) => {
         let stdout = ""
@@ -42,9 +45,5 @@ export const completeTextWithClaude = (prompt: string, timeout: Duration.Input) 
             ),
         }),
       ),
-    (child) =>
-      Effect.sync(() => {
-        // Without a pid, kill() would signal this whole process group.
-        if (child.pid !== undefined && child.exitCode === null) child.kill("SIGTERM")
-      }),
+    (child) => Effect.sync(() => stopGroup(child)),
   )

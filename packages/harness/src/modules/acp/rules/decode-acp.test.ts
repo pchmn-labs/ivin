@@ -104,3 +104,41 @@ test("usage_update carries cumulative USD cost on context and ignores other curr
   expect("costUsd" in outputs[1]!).toBe(false)
   expect("costUsd" in outputs[2]!).toBe(false)
 })
+
+test("an ended subagent's late updates add nothing, and its summary still ends the task", () => {
+  const decoder = acpDecoder("", { clientMeta: {}, started: () => null, notice: () => null })
+  decoder.agent({
+    method: "session/update",
+    params: {
+      update: {
+        sessionUpdate: "tool_call",
+        toolCallId: "t1",
+        title: "agent",
+        status: "in_progress",
+      },
+    },
+  })
+  decoder.notice({ type: "started", session: "sub", toolCallId: "t1", description: "Helper" })
+  decoder.notice({
+    type: "update",
+    session: "sub",
+    parent: "sub",
+    update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "found it" } },
+  })
+  const ended = decoder.notice({
+    type: "ended",
+    session: "sub",
+    parent: "sub",
+    outcome: "completed",
+    error: null,
+  })
+  expect(ended.at(-1)).toMatchObject({ type: "task_ended", taskId: "sub", summary: "found it" })
+
+  const late = decoder.notice({
+    type: "update",
+    session: "sub",
+    parent: "sub",
+    update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "more" } },
+  })
+  expect(late).toEqual([])
+})

@@ -632,6 +632,24 @@ test("a subagent followed outside ACP starts as a task, and ends as stopped once
   })
 })
 
+test("a session that is not persisted follows no tasks", async () => {
+  let watched = 0
+  await runTurns(
+    1,
+    (run) => run.send(message("hello")),
+    undefined,
+    { persist: false },
+    {
+      watchTasks: () => {
+        watched++
+        return { stop: () => {} }
+      },
+    },
+  )
+
+  expect(watched).toBe(0)
+})
+
 test("a background command learnt of outside ACP ends its call, and a stop signals its process groups", async () => {
   const daemon = spawn("sleep", ["30"], { detached: true, stdio: "ignore" })
   const outputs = await runTurns(

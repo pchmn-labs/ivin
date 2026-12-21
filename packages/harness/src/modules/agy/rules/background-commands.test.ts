@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { callsMadeAt, commandEndOf, commandStartOf } from "./background-commands.ts"
+import { callsMadeAt, commandEndOf, commandStartOf, stepOf } from "./background-commands.ts"
 import ends from "./fixtures/background-command-ends.jsonl?raw"
 import step from "./fixtures/background-command-step.jsonl?raw"
 
@@ -9,7 +9,7 @@ const [canceled, finished, failed] = ends
   .map((line) => JSON.parse(line) as unknown)
 
 test("a running step that moved a command to the background names its task, command, log and call time", () => {
-  expect(commandStartOf(step.trim())).toEqual({
+  expect(commandStartOf(stepOf(step))).toEqual({
     taskId: "94f163b8-a8d5-4ac5-8bd8-2fec511a4fa8/task-2",
     command: "sleep 30",
     output: expect.stringMatching(/^Tool is running as a background task with task id: /),
@@ -25,15 +25,15 @@ test("a model response that calls tools gives when its calls began", () => {
     created_at: "2026-12-21T13:53:18Z",
     tool_calls: [{ name: "run_command" }],
   }
-  expect(callsMadeAt(JSON.stringify(response))).toBe(Date.parse("2026-12-21T13:53:18Z"))
-  expect(callsMadeAt(JSON.stringify({ ...response, tool_calls: undefined }))).toBeNull()
-  expect(callsMadeAt(step.trim())).toBeNull()
+  expect(callsMadeAt(response)).toBe(Date.parse("2026-12-21T13:53:18Z"))
+  expect(callsMadeAt({ ...response, tool_calls: undefined })).toBeNull()
+  expect(callsMadeAt(stepOf(step))).toBeNull()
 })
 
 test("a step that is not a background command starts nothing", () => {
   const done = { type: "GENERIC", status: "DONE", content: "Command exited with code 0." }
-  expect(commandStartOf(JSON.stringify(done))).toBeNull()
-  expect(commandStartOf("{")).toBeNull()
+  expect(commandStartOf(done)).toBeNull()
+  expect(commandStartOf(stepOf("{"))).toBeNull()
 })
 
 test("a cancelled command ends stopped, a non-zero exit failed, and a zero exit completed with its output", () => {

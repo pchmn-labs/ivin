@@ -69,3 +69,24 @@ test("a process that does not answer in time fails with a timeout, and stops", a
   expect(error).toMatchObject({ _tag: "AccountUsageNotRead", reason: "timeout" })
   expect(closed).toHaveLength(1)
 })
+
+test("concurrent reads for the same harness share one process and its answer", async () => {
+  const starts: StartInput[] = []
+  const texts = await withServer(
+    (client) =>
+      Effect.gen(function* () {
+        const first = yield* client["session.create"]({ projectPath: "/p" })
+        const second = yield* client["session.create"]({ projectPath: "/p" })
+        return yield* Effect.all(
+          [first, second].map((session) =>
+            client["session.readAccountUsage"]({ sessionId: session.id }),
+          ),
+          { concurrency: "unbounded" },
+        )
+      }),
+    { turns: [answered], scripted: { starts } },
+  )
+
+  expect(texts).toEqual([REPORT, REPORT])
+  expect(starts).toHaveLength(1)
+})
