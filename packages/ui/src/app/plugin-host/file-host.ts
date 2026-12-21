@@ -28,134 +28,153 @@ import { useSubViewOnScreen, useWorkingFolderOf } from "./shared.ts"
 const NO_CHANGES: ReadonlyArray<GitStatusEntry> = []
 
 let lastShownLines = 0
+const nextShownLines = () => ++lastShownLines
+
+const useListFolder: UiHost["useListFolder"] = () => {
+  const registry = useContext(RegistryContext)
+  return useCallback(
+    async (sessionId, path, folder) => {
+      const atom = listFolderOf(folderKey(sessionId, path, folder))
+      registry.set(atom, { sessionId, path, ...(folder !== undefined && { folder }) })
+      const exit = await Effect.runPromiseExit(
+        AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true }),
+      )
+      return Exit.isSuccess(exit)
+        ? { kind: "listed", entries: exit.value }
+        : folderListingFailure(Cause.squash(exit.cause), path)
+    },
+    [registry],
+  )
+}
+
+const useOpenFile: UiHost["useOpenFile"] = () => {
+  const registry = useContext(RegistryContext)
+  return useCallback(
+    (sessionId, path, match, folder) => {
+      const shownIn =
+        folder ??
+        registry.get(openSessionsAtom).find((session) => session.id === sessionId)?.workingFolder
+      if (match !== undefined && shownIn !== undefined)
+        registry.set(shownLinesOf(sessionId, shownIn, path), {
+          start: match.line,
+          end: match.line,
+          match: { start: match.start, end: match.end },
+          request: nextShownLines(),
+        })
+      return runOpenView(
+        registry,
+        {
+          sessionId,
+          view: "files/file",
+          params: { path, ...(folder !== undefined && { folder }) },
+        },
+        (error) => openFileFailure(error, path),
+      )
+    },
+    [registry],
+  )
+}
+
+const useListFiles: UiHost["useListFiles"] = () => {
+  const registry = useContext(RegistryContext)
+  return useCallback(
+    async (sessionId, folder) => {
+      const atom = listFilesOf(listFilesKey(sessionId, folder))
+      registry.set(atom, { sessionId, ...(folder !== undefined && { folder }) })
+      const exit = await Effect.runPromiseExit(
+        AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true }),
+      )
+      return Exit.isSuccess(exit)
+        ? { kind: "listed", ...exit.value }
+        : fileListingFailure(Cause.squash(exit.cause))
+    },
+    [registry],
+  )
+}
+
+const useListOutsideFolder: UiHost["useListOutsideFolder"] = () => {
+  const registry = useContext(RegistryContext)
+  return useCallback(
+    async (sessionId, path) => {
+      const atom = listOutsideFolderOf(folderKey(sessionId, path))
+      registry.set(atom, { sessionId, path })
+      const exit = await Effect.runPromiseExit(
+        AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true }),
+      )
+      return Exit.isSuccess(exit)
+        ? { kind: "listed", ...exit.value }
+        : outsideListingFailure(Cause.squash(exit.cause), path)
+    },
+    [registry],
+  )
+}
+
+const useFolderChanges: UiHost["useFolderChanges"] = (sessionId, onChange, folder) => {
+  const registry = useContext(RegistryContext)
+  const workingFolder = useWorkingFolderOf(sessionId)
+  const watched = folder ?? workingFolder
+  const changed = useEffectEvent((paths: ReadonlyArray<string>) => onChange(paths))
+  useEffect(
+    () =>
+      registry.subscribe(folderChangesOf(sessionId, watched), (result) => {
+        if (AsyncResult.isSuccess(result)) changed(result.value.paths)
+      }),
+    [registry, sessionId, watched],
+  )
+}
+
+const useGitStatus: UiHost["useGitStatus"] = (sessionId, folder) => {
+  const workingFolder = useWorkingFolderOf(sessionId)
+  const atom = gitStatusOf(sessionId, folder ?? workingFolder)
+  const result = useAtomValue(atom)
+  const retry = useAtomRefresh(atom)
+  return {
+    entries: AsyncResult.isSuccess(result) ? result.value : NO_CHANGES,
+    failure: AsyncResult.isFailure(result) ? gitStatusFailure(Cause.squash(result.cause)) : null,
+    retry,
+  }
+}
+
+const useFileOnScreen: UiHost["useFileOnScreen"] = (sessionId, folder) => {
+  const workingFolder = useWorkingFolderOf(sessionId)
+  const selected = useSubViewOnScreen(sessionId)
+  const path = selected?.params["path"]
+  const shownFolder = selected?.params["folder"]
+  const shownIn = typeof shownFolder === "string" ? shownFolder : workingFolder
+  return selected?.view === "files/file" &&
+    typeof path === "string" &&
+    shownIn === (folder ?? workingFolder)
+    ? path
+    : null
+}
+
+const useBrowsableFolders: UiHost["useBrowsableFolders"] = (sessionId) => {
+  const atom = browsableFoldersOf(sessionId)
+  const result = useAtomValue(atom)
+  const retry = useAtomRefresh(atom)
+  return {
+    folders: AsyncResult.isSuccess(result) ? result.value : null,
+    failure: AsyncResult.isFailure(result)
+      ? browsableFoldersFailure(Cause.squash(result.cause))
+      : null,
+    retry,
+  }
+}
+
+const useFolderToReveal: UiHost["useFolderToReveal"] = (sessionId) => {
+  const folder = useAtomValue(folderToRevealAtom)
+  return folder?.sessionId === sessionId ? folder : null
+}
 
 export const fileHost = {
-  useListFolder: () => {
-    const registry = useContext(RegistryContext)
-    return useCallback(
-      async (sessionId, path, folder) => {
-        const atom = listFolderOf(folderKey(sessionId, path, folder))
-        registry.set(atom, { sessionId, path, ...(folder !== undefined && { folder }) })
-        const exit = await Effect.runPromiseExit(
-          AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true }),
-        )
-        return Exit.isSuccess(exit)
-          ? { kind: "listed", entries: exit.value }
-          : folderListingFailure(Cause.squash(exit.cause), path)
-      },
-      [registry],
-    )
-  },
-  useOpenFile: () => {
-    const registry = useContext(RegistryContext)
-    return useCallback(
-      (sessionId, path, match, folder) => {
-        const shownIn =
-          folder ??
-          registry.get(openSessionsAtom).find((session) => session.id === sessionId)?.workingFolder
-        if (match !== undefined && shownIn !== undefined)
-          registry.set(shownLinesOf(sessionId, shownIn, path), {
-            start: match.line,
-            end: match.line,
-            match: { start: match.start, end: match.end },
-            request: ++lastShownLines,
-          })
-        return runOpenView(
-          registry,
-          {
-            sessionId,
-            view: "files/file",
-            params: { path, ...(folder !== undefined && { folder }) },
-          },
-          (error) => openFileFailure(error, path),
-        )
-      },
-      [registry],
-    )
-  },
-  useListFiles: () => {
-    const registry = useContext(RegistryContext)
-    return useCallback(
-      async (sessionId, folder) => {
-        const atom = listFilesOf(listFilesKey(sessionId, folder))
-        registry.set(atom, { sessionId, ...(folder !== undefined && { folder }) })
-        const exit = await Effect.runPromiseExit(
-          AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true }),
-        )
-        return Exit.isSuccess(exit)
-          ? { kind: "listed", ...exit.value }
-          : fileListingFailure(Cause.squash(exit.cause))
-      },
-      [registry],
-    )
-  },
-  useListOutsideFolder: () => {
-    const registry = useContext(RegistryContext)
-    return useCallback(
-      async (sessionId, path) => {
-        const atom = listOutsideFolderOf(folderKey(sessionId, path))
-        registry.set(atom, { sessionId, path })
-        const exit = await Effect.runPromiseExit(
-          AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true }),
-        )
-        return Exit.isSuccess(exit)
-          ? { kind: "listed", ...exit.value }
-          : outsideListingFailure(Cause.squash(exit.cause), path)
-      },
-      [registry],
-    )
-  },
+  useListFolder,
+  useOpenFile,
+  useListFiles,
+  useListOutsideFolder,
   useTextSearch,
-  useFolderChanges: (sessionId, onChange, folder) => {
-    const registry = useContext(RegistryContext)
-    const workingFolder = useWorkingFolderOf(sessionId)
-    const watched = folder ?? workingFolder
-    const changed = useEffectEvent((paths: ReadonlyArray<string>) => onChange(paths))
-    useEffect(
-      () =>
-        registry.subscribe(folderChangesOf(sessionId, watched), (result) => {
-          if (AsyncResult.isSuccess(result)) changed(result.value.paths)
-        }),
-      [registry, sessionId, watched],
-    )
-  },
-  useGitStatus: (sessionId, folder) => {
-    const workingFolder = useWorkingFolderOf(sessionId)
-    const atom = gitStatusOf(sessionId, folder ?? workingFolder)
-    const result = useAtomValue(atom)
-    const retry = useAtomRefresh(atom)
-    return {
-      entries: AsyncResult.isSuccess(result) ? result.value : NO_CHANGES,
-      failure: AsyncResult.isFailure(result) ? gitStatusFailure(Cause.squash(result.cause)) : null,
-      retry,
-    }
-  },
-  useFileOnScreen: (sessionId, folder) => {
-    const workingFolder = useWorkingFolderOf(sessionId)
-    const selected = useSubViewOnScreen(sessionId)
-    const path = selected?.params["path"]
-    const shownFolder = selected?.params["folder"]
-    const shownIn = typeof shownFolder === "string" ? shownFolder : workingFolder
-    return selected?.view === "files/file" &&
-      typeof path === "string" &&
-      shownIn === (folder ?? workingFolder)
-      ? path
-      : null
-  },
-  useBrowsableFolders: (sessionId) => {
-    const atom = browsableFoldersOf(sessionId)
-    const result = useAtomValue(atom)
-    const retry = useAtomRefresh(atom)
-    return {
-      folders: AsyncResult.isSuccess(result) ? result.value : null,
-      failure: AsyncResult.isFailure(result)
-        ? browsableFoldersFailure(Cause.squash(result.cause))
-        : null,
-      retry,
-    }
-  },
-  useFolderToReveal: (sessionId) => {
-    const folder = useAtomValue(folderToRevealAtom)
-    return folder?.sessionId === sessionId ? folder : null
-  },
+  useFolderChanges,
+  useGitStatus,
+  useFileOnScreen,
+  useBrowsableFolders,
+  useFolderToReveal,
 } satisfies Partial<UiHost>
