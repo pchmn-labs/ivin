@@ -55,3 +55,58 @@ test("a token streamed into the last block does not render the finished blocks' 
   await expect.element(page.getByText("Next token")).toBeVisible()
   expect(inCodeBlockReads.count).toBe(before)
 })
+
+test("paths show as chips told apart by their folders, and a selection copied from the question gives them as written", async () => {
+  const sessionSlice = fakeSessionSlice()
+  const server = composeFakeServer(
+    fakeProjectSlice(),
+    sessionSlice,
+    fakeFileSlice({ sessions: sessionSlice.sessions }),
+  )
+  server.openProject("/p")
+  const session = await server.call(SessionRpcs, (client) =>
+    client["session.create"]({ projectPath: "/p" }),
+  )
+  for (const path of ["src/ui/index.ts", "src/rules/index.ts", "a.txt"])
+    server.files.set(`${session.workingFolder}/${path}`, { kind: "text", text: "" })
+  const text = "See `src/ui/index.ts`, `src/rules/index.ts:3`, [a.txt](a.txt) and `pnpm check`."
+  await render(
+    <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
+      <AppState />
+      <p>Where?</p>
+      <p style={{ userSelect: "none" }}>12:04</p>
+      <SessionMarkdown text={text} sessionId={session.id} />
+    </RegistryProvider>,
+  )
+  await untilOpenSessions(1)
+  await expect.element(page.getByRole("link", { name: "ui/index.ts" })).toBeVisible()
+  await expect.element(page.getByRole("link", { name: "rules/index.ts:3" })).toBeVisible()
+  await expect.element(page.getByRole("link", { name: "a.txt" })).toBeVisible()
+
+  const question = page.getByText("Where?").element()
+  const range = document.createRange()
+  range.setStartBefore(question)
+  range.setEndAfter(page.getByText(/^See/).element())
+  window.getSelection()!.removeAllRanges()
+  window.getSelection()!.addRange(range)
+  const copy = new ClipboardEvent("copy", {
+    clipboardData: new DataTransfer(),
+    bubbles: true,
+    cancelable: true,
+  })
+  question.dispatchEvent(copy)
+
+  expect(copy.clipboardData!.getData("text/plain")).toBe(
+    "Where?\n\nSee `src/ui/index.ts`, `src/rules/index.ts:3`, a.txt and pnpm check.",
+  )
+
+  const name = page.getByRole("link", { name: "ui/index.ts" }).getByText("ui/index.ts").element()
+  range.selectNodeContents(name)
+  const copyInside = new ClipboardEvent("copy", {
+    clipboardData: new DataTransfer(),
+    bubbles: true,
+    cancelable: true,
+  })
+  name.dispatchEvent(copyInside)
+  expect(copyInside.clipboardData!.getData("text/plain")).toBe("`src/ui/index.ts`")
+})

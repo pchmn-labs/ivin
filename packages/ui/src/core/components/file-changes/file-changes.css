@@ -81,58 +81,6 @@
   gap: var(--iv-space-2);
 }
 
-.iv-change-chip__chip {
-  display: inline-flex;
-  min-width: 0;
-  height: 22px;
-  align-items: center;
-  gap: var(--iv-space-2);
-  padding: 0 var(--iv-space-2);
-  border: 0;
-  border-radius: var(--iv-radius-sm);
-  background: var(--iv-bg-subtle);
-  color: var(--iv-text);
-  font: inherit;
-  font-size: var(--iv-text-sm);
-  cursor: pointer;
-}
-
-.iv-change-chip__chip:focus-visible {
-  outline: 2px solid var(--iv-accent);
-}
-
-.iv-change-chip__icon {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: var(--iv-tree-icon-size);
-  height: var(--iv-tree-icon-size);
-  color: var(--iv-text-faint);
-}
-
-.iv-change-chip__icon img {
-  display: block;
-  width: var(--iv-tree-icon-size);
-  height: var(--iv-tree-icon-size);
-}
-
-.iv-change-chip__name {
-  flex: none;
-}
-
-/* Cut from the left, so the folder nearest the file stays in view. */
-.iv-change-chip__folder {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--iv-text-faint);
-  font-family: var(--iv-font-mono);
-  font-size: var(--iv-text-xs);
-  animation: iv-cut-fade-start linear both;
-  animation-timeline: scroll(self inline);
-  white-space: nowrap;
-  direction: rtl;
-}
-
 .iv-change-card {
   width: 520px;
   max-width: calc(100vw - 16px);

@@ -6,7 +6,6 @@
   min-width: 0;
 }
 
-.iv-file-path__link,
 .iv-file-path__text {
   overflow: hidden;
   color: inherit;
@@ -14,14 +13,4 @@
   animation: iv-cut-fade-end linear both;
   animation-timeline: scroll(self inline);
   white-space: nowrap;
-}
-
-.iv-file-path__link:hover {
-  color: var(--iv-text);
-  text-decoration: underline dotted;
-  text-underline-offset: 3px;
-}
-
-.iv-file-path__link:focus-visible {
-  border-radius: var(--iv-radius-sm);
 }

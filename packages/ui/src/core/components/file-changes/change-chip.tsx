@@ -1,27 +1,16 @@
 import { PreviewCard } from "@base-ui/react/preview-card"
-import { useAtomValue } from "@effect/atom-react"
 import type { ChangeChipProps } from "@ivin/plugin-api/ui"
 import type { MouseEvent } from "react"
 import { useOpenFileLink } from "../../../modules/file/hooks/use-open-file-link.ts"
-import { fileIconsAtom } from "../../../modules/plugin/atoms/contributions.ts"
-import { fileIconOf } from "../../../modules/plugin/rules/file-icon.ts"
-import { ErrorMessage, Icon } from "@ivin/kit"
+import { FileChipContent, useFileIcons } from "../../../modules/file/ui/file-chip.tsx"
+import { ErrorMessage } from "@ivin/kit"
 import { ChangeCard } from "./change-card.tsx"
-import { fileName } from "../../../modules/file/rules/file-name.ts"
 import { LineCounts, folderOf } from "./line-counts.tsx"
 import "./file-changes.css"
 
 export function ChangeChip({ sessionId, path, added, removed, hunks, created }: ChangeChipProps) {
-  const fileIcons = useAtomValue(fileIconsAtom)
+  const fileIcons = useFileIcons()
   const { openLink, failure } = useOpenFileLink(sessionId)
-  const name = fileName(path)
-  const icon = (
-    <span className="iv-change-chip__icon" aria-hidden>
-      {fileIconOf(fileIcons, { name, folder: false, open: false }) ?? (
-        <Icon name="file" size={14} />
-      )}
-    </span>
-  )
   const open = (event: MouseEvent) => {
     // Inside a row that folds, the click opens the file and leaves the row as it is.
     event.stopPropagation()
@@ -33,11 +22,9 @@ export function ChangeChip({ sessionId, path, added, removed, hunks, created }: 
         <PreviewCard.Trigger
           delay={300}
           closeDelay={150}
-          render={<button type="button" className="iv-change-chip__chip" onClick={open} />}
+          render={<button type="button" className="iv-path-chip" onClick={open} />}
         >
-          {icon}
-          <span className="iv-change-chip__name">{name}</span>
-          <span className="iv-change-chip__folder">{folderOf(path)}</span>
+          <FileChipContent icons={fileIcons} path={path} folder={folderOf(path)} />
         </PreviewCard.Trigger>
         <ChangeCard path={path} added={added} removed={removed} hunks={hunks} created={created} />
       </PreviewCard.Root>
