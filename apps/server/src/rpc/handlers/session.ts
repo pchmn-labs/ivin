@@ -24,6 +24,10 @@ import { sendNow } from "../../modules/session/usecases/send-now.ts"
 import { layerSessionFeed } from "../../modules/session/usecases/session-feed.ts"
 import { SessionFileLists } from "../../modules/session/usecases/session-file-lists.ts"
 import { layerSessionRuns } from "../../modules/session/usecases/session-runs.ts"
+import { layerSessionMessageGrants } from "../../modules/session/usecases/session-message-grants.ts"
+import { listOtherSessions } from "../../modules/session/usecases/list-other-sessions.ts"
+import { readMessages } from "../../modules/session/usecases/read-messages.ts"
+import { sendToSession } from "../../modules/session/usecases/send-to-session.ts"
 import { SessionTabs } from "../../modules/session/usecases/session-tabs.ts"
 import { SessionLanguageServers } from "../../modules/session/usecases/session-language-servers.ts"
 import { SessionTerminals } from "../../modules/session/usecases/session-terminals.ts"
@@ -73,6 +77,7 @@ export const layerSessionCore = (sessionRuns: typeof layerSessionRuns = layerSes
   layerFirstMessageReading.pipe(
     Layer.provideMerge(layerWorktreeCleanup),
     Layer.provideMerge(sessionRuns),
+    Layer.provideMerge(layerSessionMessageGrants),
     Layer.provideMerge(layerSettingServices),
     Layer.provideMerge(layerSessionFeed),
     Layer.provideMerge(layerPluginSessionProject),
@@ -106,6 +111,12 @@ export const sessionHandlers = SessionRpcs.toLayer(
       "session.restore": ({ sessionId }) => restoreSession(sessionId),
       "session.delete": ({ sessionId }) => deleteSession(sessionId),
       "session.inspect": ({ sessionId, read, type }) => inspectSession(sessionId, read, type),
+      "session.listOthers": ({ sessionId }) => listOtherSessions(sessionId),
+      "session.readMessages": ({ sessionId, fromSessionId, limit }) =>
+        readMessages(sessionId, fromSessionId, limit),
+      // Accepted, a message is sent even when the client stops waiting; the approval before it is not.
+      "session.sendToSession": ({ sessionId, fromSessionId, text }) =>
+        sendToSession(sessionId, fromSessionId, text),
       "session.rename": ({ sessionId, title, by }) => renameSession(sessionId, title, by),
       "session.markSeen": ({ sessionId, statusChangedAt }) => markSeen(sessionId, statusChangedAt),
       "session.sendMessage": ({ sessionId, messageId, text, images = [], workingFolder }) =>

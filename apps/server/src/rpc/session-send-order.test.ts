@@ -67,6 +67,7 @@ const createWithFirstMessage = (client: Client, text: string) =>
       projectPath: "/p",
       text,
       workingFolder: undefined,
+      sender: { _tag: "plugin", pluginId: "test" },
     })) as { readonly id: string }
     return session.id
   })

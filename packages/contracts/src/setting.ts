@@ -27,6 +27,8 @@ export const Settings = Schema.Struct({
     stopWhenIdleMinutes: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
     promptSuggestions: Schema.Boolean,
     defaultHarness: UserHarness,
+    sessionMessages: Schema.Literals(["ask", "allow"]),
+    sessionMessageDepth: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   }),
   claude: Schema.Struct({ ...RunDefaults.fields, showThinking: Schema.Boolean }),
   opencode: RunDefaults,
@@ -43,7 +45,13 @@ export const defaultSettings: Settings = {
   window: { layout: "plane", surface: "flat", colorScheme: "system", historyButtons: true },
   sidebar: { layout: "strip" },
   transcript: { stepLine: "onHover", messageActions: "inline" },
-  agents: { stopWhenIdleMinutes: 10, promptSuggestions: true, defaultHarness: "claude" },
+  agents: {
+    stopWhenIdleMinutes: 10,
+    promptSuggestions: true,
+    defaultHarness: "claude",
+    sessionMessages: "ask",
+    sessionMessageDepth: 0,
+  },
   claude: { ...noRunDefaults, showThinking: true },
   opencode: noRunDefaults,
   agy: noRunDefaults,
@@ -129,6 +137,23 @@ export const settingSections: ReadonlyArray<SettingSection> = [
         label: "Suggest your next message",
         description:
           "Once a turn ends, the composer offers the message the agent predicts you will send next, which Tab or → takes. Off, the composer shows none, and the agent is not asked for one.",
+      },
+      {
+        path: "agents.sessionMessages",
+        label: "An agent sends a message to another session",
+        description:
+          "An agent can list the other sessions of its project, read their messages and send them one, which starts a turn there. Asking shows each first message toward a session in the sending session, to allow for that session or always.",
+        choices: choicesOf(Settings.fields.agents.fields.sessionMessages, {
+          ask: "After asking",
+          allow: "Without asking",
+        }),
+      },
+      {
+        path: "agents.sessionMessageDepth",
+        label: "Ask after messages between agents",
+        description:
+          "When agents have answered each other this many times without your message in between, the next one asks first, even without asking otherwise. 0 never asks.",
+        count: { min: 0, unit: "messages" },
       },
       {
         path: "worktrees.newSessionFolder",

@@ -4,7 +4,10 @@ import { CommandFailed, UsageError } from "./command.ts"
 import type { Server } from "./connection.ts"
 import { linkArgumentsOf, linkToSession } from "./link.ts"
 import type { McpContent, McpTool } from "./mcp-tools.ts"
+import { listOtherSessions, sessionLines } from "./session-list.ts"
+import { limitOf, messageLines, readMessages } from "./session-read.ts"
 import { renameSessionTo, titleOf } from "./session-rename.ts"
+import { sendArgumentsOf, sendToSession } from "./session-send.ts"
 
 type Arguments = Readonly<Record<string, unknown>>
 
@@ -91,8 +94,77 @@ const renameSession = {
   },
 }
 
+const listSessions = {
+  tool: {
+    name: "list_sessions",
+    description:
+      "Lists the other sessions of this session's project that are not archived: their id, status, branch and title. Call it to find a session to read with read_session or to write to with send_to_session.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  run: (sessionId: string) => resultOf(listOtherSessions(sessionId).pipe(Effect.map(sessionLines))),
+}
+
+const readSession = {
+  tool: {
+    name: "read_session",
+    description:
+      "Reads the last messages of another session of this project, oldest first: what the user or another session wrote to its agent, and what its agent answered.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        sessionId: { type: "string", description: "The session's id, from list_sessions" },
+        limit: { type: "integer", description: "How many messages, 20 by default" },
+      },
+      required: ["sessionId"],
+    },
+  },
+  run: (sessionId: string, args: Arguments) => {
+    const target = textOf(args["sessionId"])
+    const limit = limitOf(args["limit"])
+    return resultOf(
+      target === null || target.trim() === ""
+        ? Effect.fail(new UsageError({ message: "sessionId is required." }))
+        : limit instanceof UsageError
+          ? Effect.fail(limit)
+          : readMessages(target.trim(), sessionId, limit).pipe(Effect.map(messageLines)),
+    )
+  },
+}
+
+const sendToSessionTool = {
+  tool: {
+    name: "send_to_session",
+    description:
+      "Sends a message to another session of this project, whose agent then reads it as a message from this session; it waits behind that agent's running turn. The user may be asked to allow it first. Nothing comes back by itself: that agent answers, if at all, by sending a message of its own.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        sessionId: { type: "string", description: "The session's id, from list_sessions" },
+        text: { type: "string", description: "The message" },
+      },
+      required: ["sessionId", "text"],
+    },
+  },
+  waits: true,
+  run: (sessionId: string, args: Arguments) => {
+    const parsed = sendArgumentsOf(
+      textOf(args["sessionId"]) ?? undefined,
+      textOf(args["text"]) ?? undefined,
+    )
+    return resultOf(
+      parsed instanceof UsageError
+        ? Effect.fail(parsed)
+        : sendToSession(parsed.sessionId, sessionId, parsed.text).pipe(
+            Effect.map((session) => `Sent the message to session ${session.id}.`),
+          ),
+    )
+  },
+}
+
 export interface BuiltInTool {
   readonly tool: McpTool
+  // Waits on the user's answer to an approval, so the call has no time limit.
+  readonly waits?: boolean
   readonly run: (sessionId: string, args: Arguments) => Effect.Effect<ToolResult, unknown, Server>
 }
 
@@ -102,4 +174,7 @@ export const builtInTools: ReadonlyMap<string, BuiltInTool> = new Map<
 >([
   ["link", link],
   ["rename_session", renameSession],
+  ["list_sessions", listSessions],
+  ["read_session", readSession],
+  ["send_to_session", sendToSessionTool],
 ] as const)

@@ -43,7 +43,7 @@ const userMessages = (client: Client, sessionId: string) =>
     Effect.map((items) => items.filter((item) => item.type === "message" && item.role === "user")),
   )
 
-test("a server half sends a message to a session, which starts its turn", async () => {
+test("a server half sends a message to a session, which starts its turn and shows the plugin as its sender", async () => {
   const outcome = await withPluginServer(
     writeCaller(["send"]),
     (client) =>
@@ -60,7 +60,9 @@ test("a server half sends a message to a session, which starts its turn", async 
       }),
     { turns: [[running, idle]] },
   )
-  expect(outcome).toMatchObject([{ text: "hello from a plugin" }])
+  expect(outcome).toMatchObject([
+    { text: "hello from a plugin", sender: { _tag: "plugin", pluginId: "caller" } },
+  ])
 })
 
 test("a server half creates a session with a first message, whose tab opens in its project, and one without the permission is refused", async () => {

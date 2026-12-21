@@ -190,6 +190,20 @@ const read = (text: string | null, defaults: Settings): Settings => {
         Settings.fields.agents.fields.defaultHarness.literals,
         defaults.agents.defaultHarness,
       ),
+      sessionMessages: choiceOf(
+        file,
+        "agents",
+        "sessionMessages",
+        Settings.fields.agents.fields.sessionMessages.literals,
+        defaults.agents.sessionMessages,
+      ),
+      sessionMessageDepth: wholeNumberOf(
+        file,
+        "agents",
+        "sessionMessageDepth",
+        defaults.agents.sessionMessageDepth,
+        0,
+      ),
     },
     claude: {
       ...runDefaultsOf(file, "claude", defaults.claude),

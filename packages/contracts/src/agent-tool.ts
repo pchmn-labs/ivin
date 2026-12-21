@@ -3,7 +3,13 @@ import type { PluginCommand } from "./plugin.ts"
 const MAX_NAME = 64
 
 // The tools `ivin mcp` serves itself, on every session; no plugin command takes their names.
-export const builtInAgentTools = ["link", "rename_session"] as const
+export const builtInAgentTools = [
+  "link",
+  "rename_session",
+  "list_sessions",
+  "read_session",
+  "send_to_session",
+] as const
 
 // MCP tool names allow letters, digits, `_` and `-`, up to 64 characters; a command id has dots.
 const baseName = (command: string) => command.replaceAll(/[^A-Za-z0-9_-]/g, "_").slice(0, MAX_NAME)

@@ -34,6 +34,9 @@ import { pluginUpdate } from "./plugin-update.ts"
 import { runPluginCommand } from "./run.ts"
 import { sessionAnnotate } from "./session-annotate.ts"
 import { sessionInspect } from "./session-inspect.ts"
+import { sessionList } from "./session-list.ts"
+import { sessionRead } from "./session-read.ts"
+import { sessionSend } from "./session-send.ts"
 import { sessionRename } from "./session-rename.ts"
 import { settingsGet } from "./settings-get.ts"
 import { settingsSet } from "./settings-set.ts"
@@ -44,6 +47,9 @@ const commands: readonly Command[] = [
   sessionAnnotate,
   sessionRename,
   sessionInspect,
+  sessionList,
+  sessionRead,
+  sessionSend,
   link,
   mcp,
   appCreate,

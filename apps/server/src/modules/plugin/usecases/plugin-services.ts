@@ -2,7 +2,7 @@ import type { AnnotationTarget } from "@ivin/contracts/annotation"
 import type { WorkingFolderChoice } from "@ivin/contracts/session"
 import type { PluginSetting } from "@ivin/contracts/setting"
 import type { SubView } from "@ivin/contracts/tab"
-import type { PluginApproval } from "@ivin/contracts/transcript"
+import type { MessageSender, PluginApproval } from "@ivin/contracts/transcript"
 import type { WebPageDriverRequest } from "@ivin/contracts/web-page"
 import { Context, Data, type Effect, type Schema, type Stream } from "effect"
 
@@ -49,12 +49,14 @@ export class PluginServices extends Context.Service<
     readonly sendMessage: (
       sessionId: string,
       text: string,
+      sender: MessageSender,
     ) => Effect.Effect<unknown, PluginCallFailed>
     // Resolves once the session exists and its tab is open; `text`, its first message, is sent after.
     readonly createSession: (request: {
       readonly projectPath: string
       readonly text: string | null
       readonly workingFolder: WorkingFolderChoice | undefined
+      readonly sender: MessageSender
     }) => Effect.Effect<unknown, PluginCallFailed>
     readonly pluginSettings: Effect.Effect<ReadonlyArray<PluginSetting>>
     // The current settings first, then each change.

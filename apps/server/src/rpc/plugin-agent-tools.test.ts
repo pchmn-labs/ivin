@@ -1,3 +1,4 @@
+import { builtInAgentTools } from "@ivin/contracts/agent-tool"
 import { scriptedLater, type StartInput } from "@ivin/harness"
 import { Deferred, Effect, Fiber } from "effect"
 import { expect, test, vi } from "vitest"
@@ -108,7 +109,7 @@ test("an agent tool is listed with its input schema, gives the agent an MCP serv
       command: "ivin",
       args: ["mcp"],
       env: expect.objectContaining({ IVIN_SESSION_ID: outcome.sessionId }),
-      tools: ["link", "rename_session", "site_visit"],
+      tools: [...builtInAgentTools, "site_visit"],
     }),
   ])
 })
@@ -117,7 +118,7 @@ test("with no plugin agent tool, the agent still gets the MCP server, for ivin's
   const starts: StartInput[] = []
   await withPluginServer(tempDir("home"), startTurn, { scripted: { starts }, turns: [[running]] })
   expect(starts[0]?.mcpServers).toEqual([
-    expect.objectContaining({ name: "ivin", tools: ["link", "rename_session"] }),
+    expect.objectContaining({ name: "ivin", tools: [...builtInAgentTools] }),
   ])
 })
 

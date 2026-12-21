@@ -6,6 +6,7 @@ import {
 import { layerFirstMessageReading } from "../../modules/session/usecases/first-message-reading.ts"
 import { layerSessionFeed } from "../../modules/session/usecases/session-feed.ts"
 import { layerSessionRuns } from "../../modules/session/usecases/session-runs.ts"
+import { layerSessionMessageGrants } from "../../modules/session/usecases/session-message-grants.ts"
 import { layerWorktreeCleanup } from "../../modules/session/usecases/worktree-cleanup.ts"
 import { layerPluginProjects } from "../plugin-projects.ts"
 import { layerPluginServices } from "../plugin-services.ts"
@@ -43,6 +44,7 @@ const layerServicesBelowPlugins = (sessionRuns: typeof layerSessionRuns) =>
     Layer.provideMerge(layerLanguageServerServices),
     Layer.provideMerge(layerTabBase),
     Layer.provideMerge(sessionRuns),
+    Layer.provideMerge(layerSessionMessageGrants),
     // Below the session runs, which read its session port when an agent moves into a worktree.
     Layer.provideMerge(layerMiniAppCore),
     Layer.provideMerge(layerSettingServices),

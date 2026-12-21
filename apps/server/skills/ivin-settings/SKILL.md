@@ -11,6 +11,8 @@ Every command takes `--help`, and `--json` to print `{ "ok": true, … }` or `{ 
 
 To link a pull request or an issue to this session, or to retitle it, call the `link` and `rename_session` tools of ivin's MCP server. An agent without that server, such as one started in a terminal tab, runs `ivin link <url> --as <relation>` and `ivin session rename "<title>"` instead.
 
+To work with the other sessions of this project, call `list_sessions`, `read_session` and `send_to_session`; without the MCP server, run `ivin session list`, `ivin session read <id>` and `ivin session send <id> "<text>"`. A message you send may wait for the user to allow it, and the other agent answers only by sending one back.
+
 ## Read or change ivin's settings
 
 ```sh

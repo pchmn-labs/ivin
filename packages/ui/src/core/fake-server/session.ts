@@ -408,6 +408,13 @@ export const fakeSessionSlice = (options: FakeSessionOptions = {}) => {
     // The window never inspects a session: only the CLI does.
     "session.inspect": ({ sessionId }: { sessionId: string }) =>
       Effect.fail(new SessionNotFound({ sessionId })),
+    // The window never calls these: only `ivin` and its MCP server do.
+    "session.listOthers": ({ sessionId }: { sessionId: string }) =>
+      Effect.fail(new SessionNotFound({ sessionId })),
+    "session.readMessages": ({ sessionId }: { sessionId: string }) =>
+      Effect.fail(new SessionNotFound({ sessionId })),
+    "session.sendToSession": ({ sessionId }: { sessionId: string }) =>
+      Effect.fail(new SessionNotFound({ sessionId })),
     "session.taskOutput": ({ sessionId, taskId }: { sessionId: string; taskId: string }) =>
       Effect.sync(() => taskOutputs.get(`${sessionId}/${taskId}`) ?? null),
     "session.switchToDefaultBranch": ({ sessionId, localChanges }) =>
