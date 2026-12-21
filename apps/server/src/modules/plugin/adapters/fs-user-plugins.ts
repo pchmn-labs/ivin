@@ -111,6 +111,8 @@ const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === 
 
 // `pnpmFolder` is the pnpm, `toolsFolder` the plugin types and `tsgoFolder` the type checker the desktop app ships; the tests run the ones in node_modules.
 // `safe` loads no user or project plugin and ignores the list of disabled plugins.
+const MAX_LOG_BYTES = 1_000_000
+
 export const layerFsUserPlugins = (
   ivinHome: string,
   pnpmFolder?: string,
@@ -266,6 +268,11 @@ export const layerFsUserPlugins = (
         if (file === null) return
         await mkdir(logFolder, { recursive: true, mode: 0o700 })
         await appendFile(file, `${line.replaceAll("\n", " ")}\n`)
+        if ((await stat(file)).size > MAX_LOG_BYTES) {
+          const text = await readFile(file, "utf8")
+          const tail = text.slice(-MAX_LOG_BYTES / 2)
+          await writeFile(file, tail.slice(tail.indexOf("\n") + 1))
+        }
       }).pipe(
         Effect.catch((error) => Effect.logWarning(`could not write the log of ${id}`, error)),
       ),
