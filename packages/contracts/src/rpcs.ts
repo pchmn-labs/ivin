@@ -60,6 +60,7 @@ const cliSocketTags = [
   "plugin.reload",
   "plugin.run",
   "plugin.setEnabled",
+  "plugin.spec",
   "plugin.status",
   "plugin.uninstall",
   "plugin.update",

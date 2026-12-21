@@ -268,6 +268,46 @@ export const PluginCommand = Schema.Struct({
 })
 export type PluginCommand = typeof PluginCommand.Type
 
+// A component a UI half added to a slot, as the window shows it.
+export const SlotContribution = Schema.Struct({
+  slot: Schema.String,
+  id: Schema.String,
+  pluginId: Schema.String,
+  order: Schema.Number,
+  replaces: Schema.NullOr(Schema.String),
+  tool: Schema.NullOr(Schema.String),
+})
+export type SlotContribution = typeof SlotContribution.Type
+
+export const PluginSpecSlot = Schema.Struct({
+  name: Schema.String,
+  // The plugin that declares the slot; null for one the app draws.
+  plugin: Schema.NullOr(Schema.String),
+  // The props' type as the declaration writes it; null when the manifest lists the slot and no `declare module` types it.
+  props: Schema.NullOr(Schema.String),
+  // The comment above the declaration.
+  doc: Schema.NullOr(Schema.String),
+  // Null while no window is connected.
+  contributions: Schema.NullOr(Schema.Array(SlotContribution)),
+})
+export type PluginSpecSlot = typeof PluginSpecSlot.Type
+
+export const PluginSpec = Schema.Struct({
+  plugins: Schema.Array(PluginStatus),
+  slots: Schema.Array(PluginSpecSlot),
+  commands: Schema.Array(PluginCommand),
+  // Absolute paths of the `@ivin/plugin-api` declaration files; null when the server runs without plugins.
+  types: Schema.NullOr(
+    Schema.Struct({
+      ui: Schema.String,
+      hostContext: Schema.String,
+      server: Schema.String,
+      types: Schema.String,
+    }),
+  ),
+})
+export type PluginSpec = typeof PluginSpec.Type
+
 export const HostLog = Schema.Struct({ id: Schema.String, line: Schema.String })
 export type HostLog = typeof HostLog.Type
 
@@ -297,6 +337,12 @@ export const PluginRpcs = RpcGroup.make(
   // The plugins prebuilt with the app, all at once: the window starts once they are active.
   Rpc.make("plugin.listBuiltin", { success: Schema.Array(UserPlugin) }),
   Rpc.make("plugin.reportFailure", { payload: PluginFailure }),
+  // The window's slot contributions, each time they change.
+  Rpc.make("plugin.reportContributions", {
+    payload: { contributions: Schema.Array(SlotContribution) },
+  }),
+  // `ivin plugin spec`: what a plugin can build on in the running app.
+  Rpc.make("plugin.spec", { success: PluginSpec }),
   // Oldest first; empty when the plugin never failed.
   Rpc.make("plugin.readLog", {
     payload: { id: Schema.String },

@@ -75,6 +75,14 @@ export const fakePluginSlice = () => {
       Effect.fail(new CommandNotFound({ command })),
     "plugin.fetch": () => Effect.fail(new PluginFetchFailed({ reason: "No network in tests." })),
     "plugin.setWindowVisible": () => Effect.void,
+    "plugin.reportContributions": () => Effect.void,
+    "plugin.spec": () =>
+      Effect.sync(() => ({
+        plugins: [...pluginStatuses],
+        slots: [],
+        commands: [],
+        types: null,
+      })),
     "plugin.reload": ({ id }) =>
       userPlugins.some((plugin) => plugin.id === id)
         ? Effect.succeed({

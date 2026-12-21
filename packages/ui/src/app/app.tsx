@@ -1,5 +1,6 @@
 import { AppCovered } from "../core/window/app-covered.ts"
 import type { UiPluginEntry } from "../modules/plugin/atoms/activate-plugin.ts"
+import { useReportContributions } from "../modules/plugin/hooks/use-report-contributions.ts"
 import { useReportWindowVisible } from "../modules/plugin/hooks/use-report-window-visible.ts"
 import { CloseConfirmation } from "../modules/view/ui/close-confirmation.tsx"
 import { CommandPalette } from "../modules/command/ui/command-palette.tsx"
@@ -100,6 +101,7 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
   useAtomMount(tabTranscriptsAtom)
   useReportUncaughtErrors()
   useReportWindowVisible()
+  useReportContributions()
   useWebLinks()
   useCommandHandler("sidebar.toggle", toggleSidebar, projectPath !== null)
   const { step } = useStepProject()
