@@ -39,3 +39,35 @@ export const takesClientHints = (url: string) => {
       /^127\.\d+\.\d+\.\d+$/.test(hostname))
   )
 }
+
+// A Chrome User-Agent without Chrome's brands triggers Google's full sign-in flow, which rejects an embedded browser after the email step; Electron's User-Agent gets the lite flow.
+export const isGoogleSignInUrl = (url: string) => url.startsWith("https://accounts.google.com/")
+
+export const browserRequestHeaders = (
+  requestHeaders: Record<string, string>,
+  {
+    url,
+    resourceType,
+    clientHints,
+    electronUserAgent,
+  }: {
+    readonly url: string
+    readonly resourceType: string
+    readonly clientHints: Record<string, string>
+    readonly electronUserAgent: string
+  },
+): Record<string, string> | null => {
+  let next = requestHeaders
+  if (
+    (resourceType === "mainFrame" || resourceType === "subFrame") &&
+    !Object.keys(requestHeaders).some((name) => name.toLowerCase() === "sec-ch-ua") &&
+    takesClientHints(url)
+  ) {
+    next = { ...next, ...clientHints }
+  }
+  if (isGoogleSignInUrl(url)) {
+    const name = Object.keys(next).find((key) => key.toLowerCase() === "user-agent")
+    if (name !== undefined) next = { ...next, [name]: electronUserAgent }
+  }
+  return next === requestHeaders ? null : next
+}
