@@ -115,8 +115,13 @@ const RETIRED_SKILLS = ["ivin-customize"]
 // True when it removed the folder; one without ivin's marker is the user's and stays.
 export const removeRetiredSkill = (skillsFolder: string, name: string) => {
   const path = join(skillsFolder, name)
+  const prefix = join(skillsFolder, `.${name}-`)
+  if (exists(skillsFolder)) removeLeftovers(skillsFolder, prefix)
   if (markerOf(path) === null) return false
-  rmSync(path, { recursive: true, force: true })
+  // Moved aside first: a removal cut short would otherwise leave a folder without the marker, kept forever.
+  const removing = mkdtempSync(prefix)
+  renameSync(path, join(removing, name))
+  rmSync(removing, { recursive: true, force: true })
   return true
 }
 

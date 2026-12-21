@@ -9,7 +9,7 @@ ivin is the app that started this session. The `ivin` command on your `PATH` tal
 
 Every command takes `--help`, and `--json` to print `{ "ok": true, … }` or `{ "ok": false, "error": { "reason", "message" } }`. Exit codes: 0 ok, 1 failed, 2 invalid usage, 3 ivin is not running. Read the message of a failed command: it says what to fix.
 
-To link a pull request or an issue to this session, or to retitle it, call the `link` and `rename_session` tools of ivin's MCP server.
+To link a pull request or an issue to this session, or to retitle it, call the `link` and `rename_session` tools of ivin's MCP server. An agent without that server, such as one started in a terminal tab, runs `ivin link <url> --as <relation>` and `ivin session rename "<title>"` instead.
 
 ## Read or change ivin's settings
 

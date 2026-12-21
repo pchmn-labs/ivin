@@ -27,7 +27,7 @@ const errorMessageOf = (cause: Cause.Cause<unknown>) => {
 const serve = (env: NodeJS.ProcessEnv) =>
   Effect.callback<void>((resume) => {
     const socketPath = socketPathOf(env)
-    const sessionId = env["IVIN_SESSION_ID"] ?? null
+    const sessionId = env["IVIN_SESSION_ID"] || null
     const send = (message: object) =>
       process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`)
     const ask = <A>(use: Effect.Effect<A, unknown, Server>, seconds?: number | null) =>
