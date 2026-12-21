@@ -663,3 +663,93 @@
     opacity: 0;
   }
 }
+
+/* C1: outline and label, no dimming */
+.proto-c1-outline {
+  position: absolute;
+  border: 2px solid var(--iv-accent);
+  border-radius: 8px;
+  animation: proto-spot 1200ms var(--iv-ease-out) forwards;
+}
+
+.proto-root[data-reduced] .proto-c1-outline {
+  animation: proto-hold-hide 1200ms steps(1, end) forwards;
+}
+
+.proto-c1-label {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: -2px;
+  padding: 2px 7px;
+  border-radius: var(--iv-radius-pill);
+  background: var(--iv-accent);
+  color: var(--iv-accent-contrast);
+  font-size: var(--iv-text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* C2 / C3: the agent's cursor, with the action on a label beside it */
+.proto-c2-cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: flex-start;
+  transition:
+    transform 450ms var(--iv-ease-in-out),
+    opacity var(--iv-duration-slow) var(--iv-ease-out);
+}
+
+.proto-c2-cursor[data-hidden] {
+  opacity: 0;
+}
+
+.proto-c2-cursor svg {
+  flex: none;
+  fill: var(--iv-accent);
+  stroke: var(--iv-accent-contrast);
+  stroke-width: 1.4;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.35));
+}
+
+.proto-c2-label {
+  position: absolute;
+  top: 16px;
+  left: 12px;
+  padding: 2px 7px;
+  border-radius: var(--iv-radius-pill);
+  background: var(--iv-accent);
+  color: var(--iv-accent-contrast);
+  font-size: var(--iv-text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  animation: proto-pop 180ms 300ms var(--iv-ease-out) both;
+}
+
+.proto-c2-cursor[data-flip] .proto-c2-label {
+  right: 2px;
+  left: auto;
+}
+
+.proto-root[data-reduced] .proto-c2-cursor {
+  transition: none;
+}
+
+.proto-root[data-reduced] .proto-c2-label {
+  animation: none;
+}
+
+.proto-c2-press {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--iv-accent) 35%, transparent);
+  animation: proto-ripple 450ms 420ms var(--iv-ease-out) both;
+}
+
+.proto-root[data-reduced] .proto-c2-press {
+  animation: proto-hold-hide 500ms steps(1, end) forwards;
+}
