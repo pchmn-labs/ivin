@@ -1,23 +1,9 @@
 # Prototypes
 
-How a UI prototype is built in ivin, whichever prototype skill is installed. These rules come from the corrections prototypes needed most often.
+What the user expects of a UI prototype, whichever prototype skill is installed.
 
-## The page
-
-- A prototype is a page of its own, `packages/ui/prototype.html`, with its code in `packages/ui/src/prototype/`. The app's own files stay as they are until a variant is chosen.
-- Start the server yourself with `pnpm --filter @ivin/ui dev --port <free port>`, since `pnpm dev` holds port 5173. Then open the page for the user.
-
-## It looks like the app
-
-- Import `tokens.css`, `lit-edge.css` and `base.css` from `@ivin/kit/theme/`, as `packages/ui/src/app/main.tsx` does, and build with the components of `@ivin/kit` and `packages/ui/src/core/components/`. Draw a control by hand only when neither has it.
-- Draw what surrounds the element (sidebar, tabs, transcript, composer) as the app shows it today, not from memory or from an old prototype. Take a capture of that screen with the `launch-ivin` skill and compare it with the prototype before showing it: backgrounds, borders, icons, sizes.
-
-## The variants
-
-- To change an element the app already has, the first variant is the current one, and the others change only what the user questioned. Different directions are for a new element, or when the user asks for them.
-- No helper text, badge or extra information the request does not need. When a variant needs a sentence to be understood, change the variant.
-- Each variant can show the cases that decide between them: long text, many items, a narrow window, light and dark themes, and what else can be open at the same place.
-
-## Before showing it
-
-Zoom in on a capture of each variant and fix what is off: icons and text not centred on each other, uneven spacing, an element that moves or changes size on hover, selection or edit.
+- It is a separate web page, which you serve and open for the user. The app's own code does not change until they choose a variant.
+- It looks like ivin today: its real theme and components, checked against a capture of the app.
+- When the element already exists, show the current one first and stay close to it, unless the user asks for other directions.
+- No helper text or extra information the user did not ask for.
+- Show the cases that could change the choice, such as long text or a narrow window.
