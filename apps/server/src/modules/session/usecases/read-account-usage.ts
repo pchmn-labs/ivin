@@ -38,24 +38,28 @@ const answerText = (outputs: Iterable<HarnessOutput>) => {
 // The usage is the account's, so concurrent reads for one harness share one process.
 const reading = new Map<string, Deferred.Deferred<string, AccountUsageNotRead>>()
 
+// Uninterruptible until the read is forked: a Deferred left in the map would never complete.
 const readOnce = <R>(harness: string, read: Effect.Effect<string, AccountUsageNotRead, R>) =>
-  Effect.gen(function* () {
-    const running = reading.get(harness)
-    if (running !== undefined) return yield* Deferred.await(running)
-    const deferred = yield* Deferred.make<string, AccountUsageNotRead>()
-    reading.set(harness, deferred)
-    // Detached, so a caller that gives up does not stop the read the others wait for.
-    yield* read.pipe(
-      Effect.onExit((exit) =>
-        Effect.suspend(() => {
-          reading.delete(harness)
-          return Deferred.done(deferred, exit)
-        }),
-      ),
-      Effect.forkDetach,
-    )
-    return yield* Deferred.await(deferred)
-  })
+  Effect.uninterruptible(
+    Effect.gen(function* () {
+      const running = reading.get(harness)
+      if (running !== undefined) return running
+      const deferred = Deferred.makeUnsafe<string, AccountUsageNotRead>()
+      reading.set(harness, deferred)
+      // Detached, so a caller that gives up does not stop the read the others wait for.
+      // Interruptible again, or the read's own timeout could not stop it.
+      yield* Effect.interruptible(read).pipe(
+        Effect.onExit((exit) =>
+          Effect.suspend(() => {
+            reading.delete(harness)
+            return Deferred.done(deferred, exit)
+          }),
+        ),
+        Effect.forkDetach,
+      )
+      return deferred
+    }),
+  ).pipe(Effect.flatMap(Deferred.await))
 
 export const readAccountUsage = (sessionId: string, timeout = ACCOUNT_USAGE_TIMEOUT) =>
   Effect.gen(function* () {

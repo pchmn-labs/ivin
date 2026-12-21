@@ -412,7 +412,6 @@ export const layerClaudeWith = (
               interrupt: (turn) =>
                 Effect.sync(() => {
                   if (!turnOpening.stops(turn)) return
-                  openRequests.clear()
                   const request = {
                     type: "control_request",
                     request_id: randomUUID(),

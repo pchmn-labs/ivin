@@ -309,6 +309,8 @@ export const layerAcp = (
             }
             const stoppedCommands = new Set<string>()
             let commandPoll: NodeJS.Timeout | undefined
+            // Messages still arrive while the agent stops, after the finalizer cleared the poll.
+            let closing = false
             const pollCommands = () => {
               for (const { taskId, pid } of decoder.runningCommands())
                 if (!isAlive(pid))
@@ -322,7 +324,7 @@ export const layerAcp = (
             }
             // Ticks only while a command with a PID runs.
             const syncCommandPoll = () => {
-              const running = decoder.runningCommands().length > 0
+              const running = !closing && decoder.runningCommands().length > 0
               if (running && commandPoll === undefined)
                 commandPoll = setInterval(pollCommands, commandPollMs)
               else if (!running && commandPoll !== undefined) {
@@ -332,6 +334,7 @@ export const layerAcp = (
             }
             yield* Effect.addFinalizer(() =>
               Effect.sync(() => {
+                closing = true
                 clearTimeout(quietTimer)
                 clearInterval(commandPoll)
               }),
@@ -511,7 +514,8 @@ export const layerAcp = (
               return yield* new HarnessError({ message: `${agent.name} opened no session` })
             }
             if (handoff === null) emit([{ type: "provider_session", providerSessionId: session }])
-            if (!persist && capabilities.deleteSession)
+            // A resumed conversation is the user's: only one this run opened is deleted.
+            if (!persist && providerSessionId === null && capabilities.deleteSession)
               yield* Effect.addFinalizer(() =>
                 call("session/delete", { sessionId: session }).pipe(
                   Effect.timeout("2 seconds"),

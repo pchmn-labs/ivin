@@ -41,7 +41,10 @@ const parentMessages = (folder: string) => {
   return async (subagent: string) => {
     for (const name of await listJson(folder)) {
       if (sent.has(name)) continue
-      const { sender, timestamp, content } = record(await readJson(join(folder, name)))
+      const message = await readJson(join(folder, name))
+      // Unreadable: maybe still being written, so read again next time.
+      if (message === null) continue
+      const { sender, timestamp, content } = record(message)
       sent.set(
         name,
         typeof content === "string" && typeof timestamp === "string"
@@ -115,7 +118,9 @@ export const watchSubagents = (
         if (tried > START_TRIES) {
           tries.delete(subagent)
           done.add(subagent)
-        } else tries.set(subagent, tried)
+          continue
+        }
+        tries.set(subagent, tried)
         // The message is written just after the subagent is listed, and the call may reach the run after both.
         const start = await startOf(brain, subagent)
         if (start === null) continue
