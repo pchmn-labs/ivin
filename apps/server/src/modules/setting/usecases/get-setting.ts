@@ -8,7 +8,7 @@ import { PluginSettingDeclarations } from "./plugin-setting-declarations.ts"
 export const getSetting = (path: string | null) =>
   Effect.gen(function* () {
     const current = yield* CurrentSettings
-    const declarations = yield* yield* PluginSettingDeclarations
+    const declarations = yield* (yield* PluginSettingDeclarations).current
     const core: Record<string, unknown> = { ...(yield* current.get) }
     const settings: Record<string, unknown> = { ...core }
     for (const [id, values] of Object.entries(pluginSettingValues(yield* current.pluginSettings))) {

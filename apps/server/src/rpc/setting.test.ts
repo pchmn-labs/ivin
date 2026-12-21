@@ -1,6 +1,11 @@
-import { defaultSettingsFor, SettingRpcs } from "@ivin/contracts/setting"
-import { Effect, Layer, Stream } from "effect"
+import {
+  defaultSettingsFor,
+  type PluginSettingDeclaration,
+  SettingRpcs,
+} from "@ivin/contracts/setting"
+import { Effect, Layer, PubSub, Stream } from "effect"
 import { expect, test } from "vitest"
+import { PluginSettingDeclarations } from "../modules/setting/usecases/plugin-setting-declarations.ts"
 import { SettingDefaults } from "../modules/setting/usecases/setting-defaults.ts"
 import { SettingsFile } from "../modules/setting/usecases/settings-file.ts"
 import { layerSettingServices, settingHandlers } from "./handlers/setting.ts"
@@ -13,6 +18,7 @@ const { makeClient, serverLayer } = testBaseServerFor(
   layerSettingServices.pipe(Layer.provideMerge(layerPluginSettingDeclarations)),
 )
 type Client = ClientOf<typeof SettingRpcs>
+const withDeclarations = testBaseServerFor(SettingRpcs, settingHandlers, layerSettingServices)
 
 const withFile = <A, E>(
   text: string | null,
@@ -135,4 +141,61 @@ test("a file that is not JSON is refused with its parse error and left as it is"
     parseError: { code: "CommaExpected", line: 3, column: 3 },
   })
   expect(result.text).toBe(broken)
+})
+
+test("setting.watch sends the plugin settings again each time a plugin is added, changed or removed", async () => {
+  const fold = {
+    pluginId: "prs",
+    pluginName: "Session PRs",
+    key: "fold",
+    type: "number",
+    default: 2,
+    title: "Fold after",
+    description: "Rows before a fold.",
+  } as const
+  const compact = { ...fold, key: "compact", type: "boolean", default: false } as const
+  const versions: ReadonlyArray<ReadonlyArray<PluginSettingDeclaration>> = [
+    [],
+    [fold],
+    [fold, compact],
+    [],
+  ]
+  let current = 0
+  const changed = Effect.runSync(PubSub.unbounded<void>())
+  const declarations = Layer.succeed(PluginSettingDeclarations)({
+    current: Effect.sync(() => versions[current] ?? []),
+    changed: Stream.fromPubSub(changed),
+  })
+  const seen = await Effect.runPromise(
+    Effect.gen(function* () {
+      const client = yield* withDeclarations.makeClient()
+      return yield* client["setting.watch"]().pipe(
+        Stream.map(({ pluginSettings }) =>
+          (pluginSettings ?? [])
+            .map(({ key, value }) => `${key}=${JSON.stringify(value)}`)
+            .join(","),
+        ),
+        Stream.take(versions.length),
+        Stream.tap(() =>
+          Effect.suspend(() => {
+            current += 1
+            return PubSub.publish(changed, undefined)
+          }),
+        ),
+        Stream.runCollect,
+      )
+    }).pipe(
+      Effect.provide(
+        withDeclarations
+          .serverLayer({ settings: [null] })
+          .pipe(
+            Layer.provide(declarations),
+            Layer.provide(Layer.succeed(SettingDefaults)(defaultSettingsFor("1.2.3"))),
+          ),
+      ),
+      Effect.scoped,
+    ),
+  )
+
+  expect([...seen]).toEqual(["", "fold=2", "fold=2,compact=false", ""])
 })
