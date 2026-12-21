@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 import type { SessionUsage } from "@ivin/plugin-api/ui"
-import { formatUsage, usageTooltipLines } from "./total-usage.ts"
+import { contextShare, formatUsage, usageTooltipLines } from "./total-usage.ts"
 
 type Usage = NonNullable<SessionUsage>
 
@@ -38,8 +38,6 @@ test("usageTooltipLines omits the cost when null and drops the footer line when 
   ])
 })
 
-test("after a compaction with no size reported since, the usage says the context was compacted", () => {
-  const compacted = { ...base, contextTokens: null, costUsd: 0.42 }
-  expect(formatUsage(compacted)).toBe("Compacted • $0.42")
-  expect(usageTooltipLines(compacted)[0]).toBe("Context compacted, size known after the next turn")
+test("a context compacted since its last size has no share of the window", () => {
+  expect(contextShare({ ...base, contextTokens: null })).toBeNull()
 })

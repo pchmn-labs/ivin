@@ -375,7 +375,7 @@ export const acpDecoder = (
       // A `/compact` the user sent ends with its turn.
       if (compaction !== null) return []
       compaction = { auto: true, beforeTokens: notice.beforeTokens }
-      return [...flush(), ...compactionEnded("completed", null, raw)]
+      return compactionEnded("completed", null, raw)
     }
     if (notice.type === "ended" && tasks.get(notice.session)?.kind === "command")
       return commandEnded(
@@ -505,7 +505,7 @@ export const acpDecoder = (
     if (step !== null)
       return step.type === "started"
         ? [...flush(), ...compactionStarted(step.auto)]
-        : compactionEnded(step.outcome, null, params)
+        : compactionEnded(step.outcome, step.reason, params)
     const decoded = decodeUpdate(params)
     if (decoded._tag === "None") return []
     const { update } = decoded.value

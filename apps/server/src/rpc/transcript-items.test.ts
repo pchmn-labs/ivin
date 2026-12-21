@@ -493,9 +493,12 @@ test("a session's usage takes the latest cumulative cost per provider session an
 })
 
 test("a session's usage has no context size from a compaction with no size after it until a new size", async () => {
-  const compacted = (afterTokens: number | null): HarnessOutput => ({
+  const compacted = (
+    afterTokens: number | null,
+    outcome: "completed" | "failed" = "completed",
+  ): HarnessOutput => ({
     type: "compaction_ended",
-    outcome: "completed",
+    outcome,
     auto: false,
     beforeTokens: 400,
     afterTokens,
@@ -506,7 +509,14 @@ test("a session's usage has no context size from a compaction with no size after
   const totals = await withServer(
     db,
     [
-      [running, context(400), usage(400, 10, null), compacted(null), idle],
+      [
+        running,
+        context(400),
+        usage(400, 10, null),
+        compacted(null),
+        compacted(null, "failed"),
+        idle,
+      ],
       [running, context(50), usage(50, 5, null), idle],
       [running, compacted(30), idle],
     ],

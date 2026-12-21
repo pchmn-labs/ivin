@@ -353,7 +353,7 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
             costUsd: number | null
           }
           // The type stays a literal in the SQL so the query uses its partial index.
-          const latest = (type: "usage" | "context" | "compaction_ended") =>
+          const latest = (type: "usage" | "context") =>
             db
               .prepare(
                 `SELECT sequence, payload FROM transcript_events
@@ -396,15 +396,18 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
             cacheWriteTokens?: number
           }
           const sizedBy = lastContext ?? usageRow
-          const compaction = latest("compaction_ended")
-          const compactionEnd = (compaction ? JSON.parse(compaction.payload) : {}) as {
-            outcome?: string
-            afterTokens?: number | null
-          }
+          // A failed compaction left the history as it was.
+          const compaction = db
+            .prepare(
+              `SELECT sequence, payload ->> '$.afterTokens' AS afterTokens FROM transcript_events
+               WHERE session_id = ? AND type = 'compaction_ended'
+                 AND payload ->> '$.outcome' = 'completed'
+               ORDER BY sequence DESC LIMIT 1`,
+            )
+            .get(sessionId) as { sequence: number; afterTokens: number | null } | undefined
           const compactedSince =
             compaction !== undefined &&
-            compactionEnd.outcome === "completed" &&
-            compactionEnd.afterTokens == null &&
+            compaction.afterTokens === null &&
             (sizedBy === undefined || compaction.sequence > sizedBy.sequence)
           const contextTokens = compactedSince
             ? null

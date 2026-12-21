@@ -36,6 +36,7 @@ const CompactionUpdate = Schema.Struct({
       "opencode/compaction": Schema.Struct({
         status: Schema.String,
         reason: Schema.optional(Schema.String),
+        error: Schema.optional(Schema.Struct({ message: Schema.optional(Schema.String) })),
       }),
     }),
   }),
@@ -44,13 +45,20 @@ const decodeCompactionUpdate = Schema.decodeUnknownOption(CompactionUpdate)
 
 export type CompactionStep =
   | { readonly type: "started"; readonly auto: boolean }
-  | { readonly type: "ended"; readonly outcome: "completed" | "failed" }
+  | {
+      readonly type: "ended"
+      readonly outcome: "completed" | "failed"
+      readonly reason: string | null
+    }
 
 // OpenCode reports its compactions in an extension of `session_info_update`.
 export const compactionStepOf = (params: unknown): CompactionStep | null => {
   const decoded = decodeCompactionUpdate(params)
   if (decoded._tag === "None") return null
-  const { status, reason } = decoded.value.update._meta["opencode/compaction"]
+  const { status, reason, error } = decoded.value.update._meta["opencode/compaction"]
   if (status === "started") return { type: "started", auto: reason !== "manual" }
-  return { type: "ended", outcome: status === "completed" ? "completed" : "failed" }
+  if (status === "completed") return { type: "ended", outcome: "completed", reason: null }
+  if (status === "failed")
+    return { type: "ended", outcome: "failed", reason: error?.message ?? null }
+  return null
 }
