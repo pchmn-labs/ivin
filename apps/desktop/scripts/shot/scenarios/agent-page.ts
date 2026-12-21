@@ -1,12 +1,11 @@
 import { execFileSync, spawn } from "node:child_process"
-import { writeFileSync } from "node:fs"
 import { createServer } from "node:http"
 import type { AddressInfo } from "node:net"
 import { join } from "node:path"
 import { createInterface } from "node:readline"
 import { DatabaseSync } from "node:sqlite"
 import { sendMessage } from "../../../e2e/session-helpers.ts"
-import { type Scenario, type Shot, openProject, outDir } from "../app.ts"
+import { type Scenario, type Shot, openProject } from "../app.ts"
 
 const SITE = `<!doctype html><title>Northwind Mail</title>
 <body style="font:14px system-ui;margin:0;background:#fff;color:#1d1d1f">
@@ -63,7 +62,8 @@ const startMcp = (userData: string, ivinHome: string, sessionId: string) => {
 }
 
 // The page and the overlay are views of their own, which a capture of the window leaves out.
-const composite = async ({ app, window }: Shot, name: string) => {
+const composite = async (shot: Shot, name: string) => {
+  const { app, window } = shot
   const base = (await window.screenshot()).toString("base64")
   const layers = await app.evaluate(async ({ BrowserWindow, webContents }) => {
     const main = BrowserWindow.getAllWindows()[0]!
@@ -109,9 +109,7 @@ const composite = async ({ app, window }: Shot, name: string) => {
     },
     { base, layers },
   )
-  const path = join(outDir, `agent-page-${name}.png`)
-  writeFileSync(path, Buffer.from(png, "base64"))
-  console.log(path)
+  shot.saveImage(name, Buffer.from(png, "base64"))
 }
 
 const run = async (shot: Shot) => {
@@ -175,7 +173,7 @@ const run = async (shot: Shot) => {
     await mcp.call("browser_new_page", { url: `http://127.0.0.1:${port}/sent` })
     await window.waitForTimeout(800)
     const reading = mcp.call("browser_snapshot", { pageId })
-    await window.locator(".iv-sub-view-card__activity").waitFor()
+    await window.getByRole("tab", { name: /Agent: Reading the page/ }).waitFor()
     // The row is narrow here: it scrolled to the new page's tab, past the first one's icon.
     await window.locator(".iv-sub-view-card__scroll").evaluate((row) => row.scrollTo({ left: 0 }))
     await shot.shoot("hidden-page-tab")

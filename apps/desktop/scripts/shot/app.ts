@@ -4,7 +4,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test"
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs"
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { makeTempDir } from "../../e2e/launch-app.ts"
@@ -23,6 +23,8 @@ export interface Shot {
   readonly box: Locator
   readonly sheet: Locator
   readonly shoot: (name: string) => Promise<void>
+  // Saves a PNG the scenario made itself, such as one that adds the views a window capture leaves out.
+  readonly saveImage: (name: string, png: Buffer) => void
 }
 
 export interface Scenario {
@@ -88,6 +90,12 @@ export const launch = async (scenario: Scenario, written: string[]) => {
       const path = join(outDir, `${scenario.name}-${String(count).padStart(2, "0")}-${name}.png`)
       await settle(window)
       await window.screenshot({ path })
+      written.push(path)
+    },
+    saveImage: (name, png) => {
+      count++
+      const path = join(outDir, `${scenario.name}-${String(count).padStart(2, "0")}-${name}.png`)
+      writeFileSync(path, png)
       written.push(path)
     },
   }
