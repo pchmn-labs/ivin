@@ -9,7 +9,6 @@ import { agentPage } from "./shot/scenarios/agent-page.ts"
 import { approvals } from "./shot/scenarios/approvals.ts"
 import { background } from "./shot/scenarios/background.ts"
 import { browser } from "./shot/scenarios/browser.ts"
-import { agentFeedbackPrototype } from "./shot/scenarios/agent-feedback-prototype.ts"
 import { changes } from "./shot/scenarios/changes.ts"
 import { composer } from "./shot/scenarios/composer.ts"
 import { editor } from "./shot/scenarios/editor.ts"
@@ -56,7 +55,6 @@ const scenarios: readonly Scenario[] = [
   terminal,
   browser,
   agentPage,
-  agentFeedbackPrototype,
   miniApps,
   editor,
   server,
