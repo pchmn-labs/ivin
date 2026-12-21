@@ -81,6 +81,8 @@ interface Page {
   readonly console: WebPageConsoleMessage[]
   refs: Map<string, number>
   guard: NavigationGuard | null
+  // Keeps delayed script navigations after an agent action within allowed hosts until the user interacts.
+  postActionAllowedHosts: ReadonlySet<string> | null
   readonly wakeWaiters: Array<() => void>
 }
 
@@ -90,6 +92,17 @@ const isHostAllowed = (url: string, allowedHosts: ReadonlySet<string>) => {
 }
 
 const hostSetOf = (hosts: ReadonlyArray<string>) => new Set(hosts.map((host) => host.toLowerCase()))
+
+const isBlockedByGuard = (page: Page | undefined, url: string): boolean => {
+  if (page === undefined) return false
+  if (page.guard !== null) {
+    if (isHostAllowed(url, page.guard.allowedHosts)) return false
+    page.guard.blockedUrl = url
+    page.guard.onBlocked(url)
+    return true
+  }
+  return page.postActionAllowedHosts !== null && !isHostAllowed(url, page.postActionAllowedHosts)
+}
 
 // At the page's size in CSS pixels: drawn dimmed under a label, it needs no screen resolution.
 const lookOf = (image: Electron.NativeImage, width: number) => {
@@ -211,21 +224,27 @@ export const createWebPages = (options: {
       console: restore ? [...restore.console] : [],
       refs: new Map(),
       guard: null,
+      postActionAllowedHosts: null,
       wakeWaiters: [],
     })
     window.contentView.addChildView(view)
     const contents = view.webContents
     contents.setBackgroundThrottling(true)
+    contents.on("input-event", (_event, inputEvent) => {
+      if (activeDrives.has(key)) return
+      if (
+        inputEvent.type === "mouseDown" ||
+        inputEvent.type === "keyDown" ||
+        inputEvent.type === "rawKeyDown" ||
+        inputEvent.type === "gestureTap"
+      ) {
+        const page = pages.get(key)
+        if (page !== undefined) page.postActionAllowedHosts = null
+      }
+    })
     contents.setWindowOpenHandler(({ url: opened }) => {
       const target = pageLinkTarget(opened, appPage)
-      const page = pages.get(key)
-      if (
-        target === "web" &&
-        page?.guard != null &&
-        !isHostAllowed(opened, page.guard.allowedHosts)
-      ) {
-        page.guard.blockedUrl = opened
-        page.guard.onBlocked(opened)
+      if (target === "web" && isBlockedByGuard(pages.get(key), opened)) {
         return { action: "deny" }
       }
       // The window picks between this page and the default browser by the user's link rules.
@@ -241,12 +260,7 @@ export const createWebPages = (options: {
         if (target === "system") openInSystem(event.url)
         return
       }
-      const page = pages.get(key)
-      if (page?.guard != null && !isHostAllowed(event.url, page.guard.allowedHosts)) {
-        event.preventDefault()
-        page.guard.blockedUrl = event.url
-        page.guard.onBlocked(event.url)
-      }
+      if (isBlockedByGuard(pages.get(key), event.url)) event.preventDefault()
     })
     contents.on("will-redirect", (event) => {
       if (!event.isMainFrame) return
@@ -254,12 +268,7 @@ export const createWebPages = (options: {
         event.preventDefault()
         return
       }
-      const page = pages.get(key)
-      if (page?.guard != null && !isHostAllowed(event.url, page.guard.allowedHosts)) {
-        event.preventDefault()
-        page.guard.blockedUrl = event.url
-        page.guard.onBlocked(event.url)
-      }
+      if (isBlockedByGuard(pages.get(key), event.url)) event.preventDefault()
     })
     contents.on("console-message", (event) => {
       const page = pages.get(key)
@@ -513,8 +522,9 @@ export const createWebPages = (options: {
     const onStartLoading = () => {
       startedLoading = true
     }
+    const allowedSet = hostSetOf(allowedHosts)
     page.guard = {
-      allowedHosts: hostSetOf(allowedHosts),
+      allowedHosts: allowedSet,
       blockedUrl: null,
       onBlocked: (url) => {
         blockedUrl = url
@@ -564,6 +574,7 @@ export const createWebPages = (options: {
     } finally {
       if (!contents.isDestroyed()) contents.off("did-start-loading", onStartLoading)
       page.guard = null
+      page.postActionAllowedHosts = allowedSet
     }
   }
 
@@ -827,6 +838,8 @@ export const createWebPages = (options: {
     },
     navigate: (key: string, url: unknown) => {
       if (!isWebUrl(url)) return
+      const existing = pages.get(key)
+      if (existing !== undefined) existing.postActionAllowedHosts = null
       const record = sleeping.get(key)
       if (pages.has(key) || record === undefined) return load(key, url)
       // The address replaces the history a sleeping page kept.
@@ -834,12 +847,13 @@ export const createWebPages = (options: {
       create(key, url, record.project)
     },
     act: (key: string, action: unknown) => {
-      const contents = pages.get(key)?.view.webContents
-      if (contents === undefined) return
+      const page = pages.get(key)
+      const contents = page?.view.webContents
+      if (page === undefined || contents === undefined) return
+      page.postActionAllowedHosts = null
       if (action === "back") contents.navigationHistory.goBack()
       else if (action === "forward") contents.navigationHistory.goForward()
       else if (action === "reload") {
-        const page = pages.get(key)!
         page.failure = null
         contents.reload()
       } else if (action === "stop") contents.stop()
