@@ -66,6 +66,8 @@ const mount = async (
       </PluginsProvider>
     </RegistryProvider>,
   )
+  // The composer takes keys only once it has mounted with its session.
+  await expect.element(page.getByRole("button", { name: /^Run options/ })).toBeVisible()
   await field().click()
   return server
 }
