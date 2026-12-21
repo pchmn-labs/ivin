@@ -8,7 +8,7 @@ import { Deferred, Duration, Effect, Fiber, Layer, Queue, Stream } from "effect"
 import { expect, test } from "vitest"
 import { BuiltinPlugins } from "./builtin-plugins.ts"
 import { PluginSwitches, type PluginSwitchesService } from "./plugin-switches.ts"
-import { PluginHost, type RunningPluginHost } from "./plugin-host.ts"
+import { PluginHost, PluginHostNotStarted, type RunningPluginHost } from "./plugin-host.ts"
 import { layerPluginStubs } from "./plugin-stubs.ts"
 import { runPluginHost } from "./run-plugin-host.ts"
 import { builtinKey, layerPluginReloads, PluginReloads } from "./plugin-reloads.ts"
@@ -49,6 +49,8 @@ const setup = (behaviours: Record<string, Behaviour>, builtins: Record<string, B
   const workerGroups: PluginGroup[] = []
   // `launched` and `closed` count host processes; `inServer` the server's own workers.
   const hosts = {
+    startDelay: 0,
+    failedStarts: 0,
     launched: 0,
     closed: 0,
     inServer: 0,
@@ -167,6 +169,11 @@ const setup = (behaviours: Record<string, Behaviour>, builtins: Record<string, B
   })
   const launcher = {
     launch: Effect.gen(function* () {
+      yield* Effect.sleep(Duration.millis(hosts.startDelay))
+      if (hosts.failedStarts > 0) {
+        hosts.failedStarts--
+        return yield* new PluginHostNotStarted({ reason: "it did not start" })
+      }
       hosts.launched++
       yield* Effect.addFinalizer(() => Effect.sync(() => void hosts.closed++))
       return yield* makeHost
@@ -326,6 +333,21 @@ test("a worker that does not stop when asked gets the host process killed, its c
   )
   expect(fixture.logs.some((line) => /^stuck: .*Moved to quarantine/.test(line))).toBe(true)
   expect(fixture.events.filter((event) => event === "activate /builtin/core.mjs")).toHaveLength(1)
+})
+
+test("a host process slow to start does not count against its first plugin's activate limit", async () => {
+  const fixture = setup({ a: "ok" })
+  fixture.hosts.startDelay = 100
+  await run(fixture, (halves) => untilState(halves, "a", "active"))
+  expect(fixture.persisted.size).toBe(0)
+})
+
+test("a host process that fails to start is started again later, and its plugins activate then", async () => {
+  const fixture = setup({ a: "ok" })
+  fixture.hosts.failedStarts = 2
+  await run(fixture, (halves) => untilState(halves, "a", "active"))
+  expect(fixture.hosts.launched).toBe(1)
+  expect(fixture.logs.some((line) => line.includes("Disabled"))).toBe(false)
 })
 
 test("with only built-in plugins, no host process starts and their worker runs in the server", async () => {

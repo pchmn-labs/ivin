@@ -34,6 +34,16 @@ const WORKER_STOPPED = "Its plugin worker stopped."
 
 export type PluginWorkers = ReturnType<typeof makePluginWorkers>
 
+// Asked to stop and not ended yet: Node's `process.exit` waits for each of them.
+const stopping = new Set<Worker>()
+
+export const hasWorkerStillStopping = () => stopping.size > 0
+
+const terminate = (worker: Worker) => {
+  stopping.add(worker)
+  return worker.terminate().finally(() => stopping.delete(worker))
+}
+
 // One worker per group, each running the plugin worker module at `workerFile`.
 export const makePluginWorkers = (workerFile: URL | string, heapLimitMb = HEAP_LIMIT_MB) => {
   const logs = Effect.runSync(Queue.unbounded<HostLog>())
@@ -159,7 +169,7 @@ export const makePluginWorkers = (workerFile: URL | string, heapLimitMb = HEAP_L
       if (entry === undefined) return
       entry.stopRequested = true
       // Settles only once a synchronous native call the worker is in has returned.
-      await entry.worker.terminate()
+      await terminate(entry.worker)
       retire(group, entry, "asked to stop")
     },
     reply: (answer: HostReply) => {
@@ -172,13 +182,15 @@ export const makePluginWorkers = (workerFile: URL | string, heapLimitMb = HEAP_L
     },
     dispatch: ({ id, kind, payload }: HostDispatch) =>
       request(workerOf(id), { type: "dispatch", id, kind, payload }),
-    // Does not wait for a worker stuck in a synchronous native call.
+    // Settles once every worker has ended, which one stuck in a synchronous native call delays.
     stopAll: () => {
-      for (const [group, entry] of workers) {
+      const ending = [...workers].map(([group, entry]) => {
         entry.stopRequested = true
-        void entry.worker.terminate()
+        const ended = terminate(entry.worker)
         retire(group, entry, "asked to stop")
-      }
+        return ended
+      })
+      return Promise.allSettled(ending)
     },
   }
 }

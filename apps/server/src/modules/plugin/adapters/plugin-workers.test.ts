@@ -24,6 +24,6 @@ test("a worker past its heap limit stops, and names the plugin that held it", as
     expect(stop).toMatchObject({ group: "shared", culprit: "hungry" })
     expect(stop.reason).toMatch(/memory/i)
   } finally {
-    workers.stopAll()
+    await workers.stopAll()
   }
 }, 30_000)

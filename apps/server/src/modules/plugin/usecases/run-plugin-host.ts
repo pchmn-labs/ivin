@@ -361,6 +361,8 @@ const supervise = (registry: Registry, inbox: Queue.Queue<Work>, timings: Plugin
         if (file === undefined || group === undefined || registry.disabled.has(id)) return
         if (!runs(group)) return void waiting.add(id)
         yield* beat(group)
+        // Outside the activate limit: a slow host start is no fault of the plugin.
+        if (!(yield* host.prepare(group))) return void waiting.add(id)
         const dataDir = (yield* UserPlugins)?.dataFolder(id) ?? null
         const outcome = yield* host.activate({ id, file, group, dataDir }).pipe(
           Effect.as(null),

@@ -9,6 +9,8 @@ import { Effect, Exit, Queue, Scope, Stream } from "effect"
 import type { PluginHostLauncher, RunningPluginHost } from "./plugin-host.ts"
 
 export interface RoutedPluginHost extends RunningPluginHost {
+  // Starts the host process the group runs in, when it needs one; false when it did not start, and the group is reported stopped.
+  readonly prepare: (group: PluginGroup) => Effect.Effect<boolean>
   // Closes the host process, when one runs; the next activation outside the server starts another.
   readonly stopProcess: Effect.Effect<void>
   // Kills the host process; each of its other groups is reported stopped.
@@ -74,7 +76,11 @@ export const routePluginHost = (launcher: PluginHostLauncher) =>
 
     const startChild = Effect.gen(function* () {
       const scope = yield* Scope.fork(outer)
-      const launched = yield* launcher.launch.pipe(Scope.provide(scope), Effect.result)
+      const launched = yield* launcher.launch.pipe(
+        Scope.provide(scope),
+        Effect.onInterrupt(() => Scope.close(scope, Exit.void)),
+        Effect.result,
+      )
       if (launched._tag === "Failure") {
         yield* Scope.close(scope, Exit.void)
         yield* Effect.logError(`the plugin host did not start: ${launched.failure.reason}`)
@@ -98,18 +104,23 @@ export const routePluginHost = (launcher: PluginHostLauncher) =>
     const sideOf = (group: PluginGroup | undefined) =>
       group === undefined ? null : runsInServer(group) ? own : (child?.host ?? null)
 
+    const prepare = (group: PluginGroup) =>
+      Effect.gen(function* () {
+        if (runsInServer(group)) return own
+        const current = child ?? (yield* startChild)
+        if (typeof current !== "string") return current.host
+        // The supervisor retries once the group has rested.
+        yield* Queue.offer(stops, { group, culprit: null, reason: current })
+        return null
+      })
+
     const host: RoutedPluginHost = {
+      prepare: (group) => Effect.map(prepare(group), (side) => side !== null),
       activate: (plugin) =>
         Effect.gen(function* () {
           groupOf.set(plugin.id, plugin.group)
-          if (runsInServer(plugin.group)) return yield* own.activate(plugin)
-          const current = child ?? (yield* startChild)
-          if (typeof current === "string") {
-            // The supervisor retries once the group has rested.
-            yield* Queue.offer(stops, { group: plugin.group, culprit: null, reason: current })
-            return yield* Effect.never
-          }
-          return yield* current.host.activate(plugin)
+          const side = yield* prepare(plugin.group)
+          return yield* side === null ? Effect.never : side.activate(plugin)
         }),
       deactivate: (id) =>
         Effect.suspend(() => {

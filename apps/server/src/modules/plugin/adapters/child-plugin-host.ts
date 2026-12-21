@@ -20,7 +20,7 @@ const launchInServer = (entry: string) =>
   Effect.gen(function* () {
     const workers = yield* Effect.acquireRelease(
       Effect.sync(() => makePluginWorkers(join(dirname(entry), `plugin-worker${extname(entry)}`))),
-      (workers) => Effect.sync(() => workers.stopAll()),
+      (workers) => Effect.promise(() => workers.stopAll()).pipe(Effect.timeoutOption("1 second")),
     )
     const host: RunningPluginHost = {
       activate: (plugin) =>
