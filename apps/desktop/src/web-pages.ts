@@ -567,6 +567,47 @@ export const createWebPages = (options: {
     }
   }
 
+  const runGuardedRead = async <T>(
+    page: Page,
+    allowedHosts: ReadonlyArray<string>,
+    fn: () => Promise<T>,
+  ): Promise<T> => {
+    const contents = page.view.webContents
+    if (page.destroyed || contents.isDestroyed()) throw new Error("Page was closed.")
+    const allowedSet = hostSetOf(allowedHosts)
+    let blockedUrl: string | null = null
+    let navigated = false
+    const onNavigate = () => {
+      navigated = true
+    }
+    page.guard = {
+      allowedHosts: allowedSet,
+      blockedUrl: null,
+      onBlocked: (url) => {
+        blockedUrl = url
+      },
+    }
+    contents.on("did-navigate", onNavigate)
+    try {
+      const value = await fn()
+      if (page.destroyed || contents.isDestroyed()) throw new Error("Page was closed.")
+      if (blockedUrl !== null) {
+        const host = URL.canParse(blockedUrl) ? new URL(blockedUrl).hostname : blockedUrl
+        throw new Error(`Page redirected to ${host}, which is not allowed.`)
+      }
+      const currentUrl = contents.getURL()
+      if (currentUrl !== "" && !isHostAllowed(currentUrl, allowedSet)) {
+        const host = URL.canParse(currentUrl) ? new URL(currentUrl).hostname : currentUrl
+        throw new Error(`Page is now on ${host}, which is not allowed.`)
+      }
+      if (navigated) throw new Error("Page navigated while reading.")
+      return value
+    } finally {
+      if (!contents.isDestroyed()) contents.off("did-navigate", onNavigate)
+      page.guard = null
+    }
+  }
+
   const refNodeId = (page: Page, ref: string) => {
     const nodeId = page.refs.get(ref)
     if (nodeId === undefined) {
@@ -624,7 +665,9 @@ export const createWebPages = (options: {
       case "snapshot": {
         const page = await ensureAwake(request.key, request.allowedHosts)
         const contents = page.view.webContents
-        const { text, refs } = await cdpSnapshot(contents)
+        const { text, refs } = await runGuardedRead(page, request.allowedHosts, () =>
+          cdpSnapshot(contents),
+        )
         page.refs = refs
         return {
           url: contents.getURL(),
@@ -635,7 +678,7 @@ export const createWebPages = (options: {
       case "read_text": {
         const page = await ensureAwake(request.key, request.allowedHosts)
         const contents = page.view.webContents
-        const text = await cdpReadText(contents)
+        const text = await runGuardedRead(page, request.allowedHosts, () => cdpReadText(contents))
         return {
           url: contents.getURL(),
           title: contents.getTitle(),
@@ -644,7 +687,9 @@ export const createWebPages = (options: {
       }
       case "screenshot": {
         const page = await ensureAwake(request.key, request.allowedHosts)
-        const data = await cdpScreenshot(page.view.webContents)
+        const data = await runGuardedRead(page, request.allowedHosts, () =>
+          cdpScreenshot(page.view.webContents),
+        )
         return { data, mimeType: "image/png" } satisfies WebPageScreenshotResult
       }
       case "console": {
