@@ -93,6 +93,8 @@ interface Page {
   agent: string | null
   agentTimer: ReturnType<typeof setTimeout> | null
   overlay: AgentOverlay | null
+  // Overlays still fading out after the agent's last call, kept at the page's box until gone.
+  readonly fading: Set<AgentOverlay>
   // Keeps delayed script navigations after an agent action within allowed hosts until the user interacts.
   postActionAllowedHosts: ReadonlySet<string> | null
   readonly wakeWaiters: Array<() => void>
@@ -241,6 +243,7 @@ export const createWebPages = (options: {
       agent: null,
       agentTimer: null,
       overlay: null,
+      fading: new Set(),
       postActionAllowedHosts: null,
       wakeWaiters: [],
     })
@@ -349,11 +352,18 @@ export const createWebPages = (options: {
   const destroy = (key: string) => {
     const page = pages.get(key)
     if (page === undefined) return
+    // A page that falls asleep during the linger would otherwise keep its agent state in the window.
+    if (page.agent !== null) {
+      page.agent = null
+      publish(key)
+    }
     page.destroyed = true
     pages.delete(key)
     if (page.agentTimer !== null) clearTimeout(page.agentTimer)
     page.overlay?.destroy()
     page.overlay = null
+    for (const overlay of page.fading) overlay.destroy()
+    page.fading.clear()
     for (const resolve of page.wakeWaiters.splice(0)) resolve()
     if (!page.view.webContents.isDestroyed() && page.view.webContents.debugger.isAttached()) {
       try {
@@ -679,8 +689,12 @@ export const createWebPages = (options: {
     page.agentTimer = setTimeout(() => {
       page.agentTimer = null
       page.agent = null
-      page.overlay?.end()
+      const overlay = page.overlay
       page.overlay = null
+      if (overlay !== null) {
+        page.fading.add(overlay)
+        overlay.end(() => page.fading.delete(overlay))
+      }
       publish(key)
     }, AGENT_LINGER_MS)
   }
@@ -688,7 +702,16 @@ export const createWebPages = (options: {
   const cueFor =
     (page: Page, label: string): BeforeInput =>
     async (box) => {
-      if (onScreen(page)) await page.overlay?.mark({ ...box, label })
+      if (!onScreen(page)) return
+      // The box is in the page's CSS pixels; the overlay draws at zoom 1 over the page's view.
+      const zoom = page.view.webContents.getZoomFactor()
+      await page.overlay?.mark({
+        x: box.x * zoom,
+        y: box.y * zoom,
+        width: box.width * zoom,
+        height: box.height * zoom,
+        label,
+      })
     }
 
   const withPageLock = <T>(key: string, fn: () => Promise<T>): Promise<T> => {
@@ -909,6 +932,8 @@ export const createWebPages = (options: {
         page.visible = false
         page.view.setVisible(false)
         page.overlay?.setBounds(null)
+        for (const overlay of page.fading) overlay.destroy()
+        page.fading.clear()
         return
       }
       const zoom = window.webContents.getZoomFactor()
@@ -925,6 +950,7 @@ export const createWebPages = (options: {
         enforceCap(key)
       }
       showAgent(page)
+      for (const overlay of page.fading) overlay.setBounds(page.view.getBounds())
     },
     navigate: (key: string, url: unknown) => {
       if (!isWebUrl(url)) return

@@ -90,9 +90,15 @@ export const createAgentOverlay = (options: {
       void run("agent.shot()")
     },
     // Fades the cues, then removes the view and gives the mouse back to the page.
-    end: () => {
+    end: (onGone: () => void) => {
       void run("agent.end()")
-      setTimeout(destroy, Math.max(FADE_MS, shotEnds - Date.now()))
+      setTimeout(
+        () => {
+          destroy()
+          onGone()
+        },
+        Math.max(FADE_MS, shotEnds - Date.now()),
+      )
     },
     destroy,
   }
