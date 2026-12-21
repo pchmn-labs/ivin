@@ -1,5 +1,5 @@
 import type { Readable, Writable } from "node:stream"
-import { type ReadLine, boundedLines } from "../../../shared/bounded-lines.ts"
+import { type ReadLine, type TooLongLine, boundedLines } from "../../../shared/bounded-lines.ts"
 import type { AcpMessage, AcpSide } from "../rules/decode-acp.ts"
 
 export class RpcError extends Error {
@@ -54,8 +54,24 @@ export const rpcConnection = (
     if (!closed) input.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`)
   }
   const lines = output.pipe(boundedLines())
+  // The head of a line too long to parse still names its id, so its request or answer gets a reply.
+  const settleTooLong = ({ tooLong, head }: TooLongLine) => {
+    const id = /"id"\s*:\s*(\d+|"(?:[^"\\]|\\.)*")/.exec(head)?.[1]
+    if (id === undefined) return
+    const reason = `The agent sent a message too long to read (${tooLong} bytes).`
+    if (/"method"\s*:/.test(head)) {
+      write({
+        id: id.startsWith('"') ? (JSON.parse(id) as string) : Number(id),
+        error: { code: -32600, message: reason },
+      })
+      return
+    }
+    const key = id.startsWith('"') ? (JSON.parse(id) as string) : id
+    pending.get(key)?.reject(new RpcError(reason))
+    pending.delete(key)
+  }
   lines.on("data", (line: ReadLine) => {
-    if (typeof line !== "string") return
+    if (typeof line !== "string") return settleTooLong(line)
     let message: unknown
     try {
       message = JSON.parse(line)

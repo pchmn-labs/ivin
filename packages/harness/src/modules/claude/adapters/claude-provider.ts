@@ -18,6 +18,7 @@ import { makeTurnOpening } from "../../../shared/turn-opening.ts"
 import {
   approvalResponseLine,
   questionResponseLine,
+  tooLongRequestLine,
   withdrawRequestLine,
   withdrawResponse,
 } from "../rules/control-response.ts"
@@ -322,6 +323,8 @@ export const layerClaudeWith = (
                       commands.learnFromRun(cwd, extraDirectories, line)
                       const answer = withdrawResponse(line)
                       if (answer) withdrawals.get(answer.requestId)?.(answer.result)
+                      const refusal = tooLongRequestLine(line)
+                      if (refusal !== null) child.stdin.write(`${refusal}\n`)
                     }),
                   ),
                   Stream.map(decodeParsedLine),
