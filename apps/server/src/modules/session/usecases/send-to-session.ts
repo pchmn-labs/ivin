@@ -30,14 +30,19 @@ const approvalOf = (title: string, depthLimit: number | null, text: string): Plu
         choices: [{ id: "session", label: "Allow" }, deny],
       }
 
-// Outside a session (`fromSessionId` undefined) the user sends it from their shell: nothing asks.
+// Outside a session (`fromSessionId` undefined) the user sends it from their shell, with no sender.
 export const sendToSession = (sessionId: string, fromSessionId: string | undefined, text: string) =>
   Effect.gen(function* () {
     if (fromSessionId === undefined) {
       return yield* sendMessage(sessionId, crypto.randomUUID(), text, [], undefined)
     }
     const { from, to } = yield* reachSession(fromSessionId, sessionId)
+    const sender = { _tag: "session" as const, sessionId: from.id, title: from.title }
     const runs = yield* SessionRuns
+    // No agent at work: the user sent it from the session's terminal, so nothing asks.
+    if (!(yield* runs.acting(from.id))) {
+      return yield* sendMessage(sessionId, crypto.randomUUID(), text, [], undefined, { sender })
+    }
     const grants = yield* SessionMessageGrants
     const { agents } = yield* (yield* CurrentSettings).get
     let chainDepth = (yield* runs.chainDepth(from.id)) + 1
@@ -60,7 +65,7 @@ export const sendToSession = (sessionId: string, fromSessionId: string | undefin
       if (pastDepth) chainDepth = 1
     }
     return yield* sendMessage(sessionId, crypto.randomUUID(), text, [], undefined, {
-      sender: { _tag: "session", sessionId: from.id, title: from.title },
+      sender,
       chainDepth,
     })
   })

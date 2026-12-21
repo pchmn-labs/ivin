@@ -106,6 +106,8 @@ export class SessionRuns extends Context.Service<
     readonly ask: (sessionId: string, request: PluginApproval) => Effect.Effect<string | null>
     // The chain depth of the message that opened the session's current or last turn; 0 with no run.
     readonly chainDepth: (sessionId: string) => Effect.Effect<number>
+    // True while the session's agent works: a turn or a background task runs.
+    readonly acting: (sessionId: string) => Effect.Effect<boolean>
   }
 >()("ivin/server/SessionRuns") {}
 
@@ -468,6 +470,11 @@ export const layerSessionRunsWith = (
             return run === undefined ? Effect.succeed(null) : run.ask(request)
           }),
         chainDepth: (sessionId) => Effect.sync(() => runs.get(sessionId)?.chainDepth() ?? 0),
+        acting: (sessionId) =>
+          Effect.sync(() => {
+            const run = runs.get(sessionId)
+            return run !== undefined && (run.busy() || run.hasTasks())
+          }),
         record: (session, event) =>
           locked(
             session.id,

@@ -242,3 +242,37 @@ test("read_session gives the last messages, and a message from the user's shell 
   expect(outcome[0]).toMatchObject({ role: "user", text: "two" })
   expect(outcome[0]).not.toHaveProperty("sender")
 })
+
+test("from a session whose agent is not at work, the user sent it from the session's terminal: nothing asks, and it keeps that session as its sender", async () => {
+  const outcome = await withServer(
+    (client) =>
+      Effect.gen(function* () {
+        const from = yield* client["session.create"]({ projectPath: "/p" })
+        yield* client["session.sendMessage"]({
+          sessionId: from.id,
+          messageId: crypto.randomUUID(),
+          text: "done",
+        })
+        yield* untilSession(client, from.id, (s) => s.status === "idle")
+        const to = yield* client["session.create"]({ projectPath: "/p" })
+        yield* client["session.sendToSession"]({
+          sessionId: to.id,
+          fromSessionId: from.id,
+          text: "from the terminal",
+        })
+        return {
+          from,
+          received: yield* userMessagesOf(client, to.id, 1),
+          approvals: (yield* itemsOf(client, from.id)).filter((item) => item.type === "approval"),
+        }
+      }),
+    { turns, scripted: { turnFor, cycle: true } },
+  )
+
+  expect(outcome.approvals).toHaveLength(0)
+  expect(outcome.received[0]?.sender).toEqual({
+    _tag: "session",
+    sessionId: outcome.from.id,
+    title: "done",
+  })
+})
