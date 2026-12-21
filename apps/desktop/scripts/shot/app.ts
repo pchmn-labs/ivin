@@ -4,7 +4,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test"
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync } from "node:fs"
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { makeTempDir } from "../../e2e/launch-app.ts"
@@ -56,12 +56,15 @@ export const launch = async (scenario: Scenario, written: string[]) => {
   copyFileSync(join(desktopDir, "scripts/fake-gh-references.cjs"), join(fakeGh, "gh"))
   chmodSync(join(fakeGh, "gh"), 0o755)
   const userDataDir = makeTempDir("user-data")
+  // Short, so the CLI socket in it fits the 104 bytes of a Unix socket path on macOS; outside the run's
+  // temporary folder, so it is removed on its own.
+  const ivinHome = mkdtempSync("/tmp/ivin-home-")
+  process.once("exit", () => rmSync(ivinHome, { recursive: true, force: true }))
   const app = await electron.launch({
     args: [join(desktopDir, "dist/main.js"), `--user-data-dir=${userDataDir}`],
     env: {
       ...process.env,
-      // Short, so the CLI socket in it fits the 104 bytes of a Unix socket path on macOS.
-      IVIN_HOME: mkdtempSync("/tmp/ivin-home-"),
+      IVIN_HOME: ivinHome,
       IVIN_BACKGROUND: "1",
       IVIN_HARNESS: "scripted-shot",
       ...(scenario.firstLaunch === true ? {} : { IVIN_SKIP_ONBOARDING: "1" }),
