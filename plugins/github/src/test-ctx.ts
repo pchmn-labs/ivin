@@ -234,7 +234,7 @@ export const fakeCtx = (start: Start = {}) => {
       if (next !== undefined && next !== null) poll.every = next.every
     },
     runCommand: async (id: string, args: Json = null) =>
-      commands.get(id)!(args, { sessionId: null }),
+      commands.get(id)!(args, { sessionId: null, signal: new AbortController().signal }),
     beforeSpawn: async (sessionId: string) => {
       const patches = await Promise.all(
         spawns.map((handler) => Promise.resolve(handler({ sessionId, harness: "claude" }))),

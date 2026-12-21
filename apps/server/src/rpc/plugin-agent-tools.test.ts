@@ -10,9 +10,10 @@ import { until } from "./test-waits.ts"
 vi.setConfig({ testTimeout: 60_000 })
 
 const SITE_PLUGIN = `export const activate = (ctx) => {
+  const settled = []
   ctx.commands.register(
     "visit",
-    async ({ host }, { sessionId }) => {
+    async ({ host }, { sessionId, signal }) => {
       const choice = await ctx.approvals.request(sessionId, {
         title: "Allow the agent on " + host + "?",
         detail: "It can read and act on its pages.",
@@ -23,11 +24,13 @@ const SITE_PLUGIN = `export const activate = (ctx) => {
           { id: "block", label: "Block the site", deny: true },
         ],
       })
+      settled.push({ host, choice, aborted: signal.aborted })
       return { sessionId, choice }
     },
     { description: "Visits a site", input: { type: "object", properties: { host: { type: "string" } } } },
   )
   ctx.commands.register("plain", () => "plain")
+  ctx.commands.register("settled", () => settled)
 }`
 
 const writeSitePlugin = () => {
@@ -42,6 +45,23 @@ const writeSitePlugin = () => {
 const untilRegistered = (client: Client) =>
   until(client["plugin.commands"]({}), (commands) =>
     ["site.visit", "site.plain"].every((id) => commands.some(({ command }) => command === id)),
+  )
+
+const approvalsOf = (client: Client, sessionId: string, count: number) =>
+  until(
+    itemsOf(client, sessionId),
+    (items) => items.filter((item) => item.type === "approval").length >= count,
+  ).pipe(Effect.map((items) => items.filter((item) => item.type === "approval")))
+
+const settledOf = (client: Client, count: number) =>
+  until(
+    client["plugin.run"]({ command: "site.settled", args: null }),
+    (settled) => Array.isArray(settled) && settled.length >= count,
+  )
+
+const visit = (client: Client, sessionId: string, host: string) =>
+  client["plugin.callTool"]({ command: "site.visit", args: { host }, sessionId }).pipe(
+    Effect.forkChild,
   )
 
 const approvalOf = (client: Client, sessionId: string) =>
@@ -183,4 +203,75 @@ test("a deny choice is recorded as denied, whatever allow the answer says", asyn
   )
   expect(outcome.result).toMatchObject({ choice: "block" })
   expect(outcome.answered).toMatchObject({ decision: "deny", choice: "block" })
+})
+
+test("cancelling the tool call leaves its approval unanswered, resolves the request with null, aborts the call's signal and refuses a later answer", async () => {
+  const outcome = await withPluginServer(
+    writeSitePlugin(),
+    (client) =>
+      Effect.gen(function* () {
+        yield* untilRegistered(client)
+        const sessionId = yield* startTurn(client)
+        const call = yield* visit(client, sessionId, "example.com")
+        const open = yield* approvalOf(client, sessionId)
+        yield* Fiber.interrupt(call)
+        const settled = yield* settledOf(client, 1)
+        const closed = yield* until(itemsOf(client, sessionId), (items) =>
+          items.some((item) => item.type === "approval" && item.decision === "unanswered"),
+        )
+        const lateAnswer = yield* client["session.answerApproval"]({
+          sessionId,
+          requestId: open.requestId,
+          allow: true,
+          choice: "always",
+        }).pipe(Effect.flip)
+        const working = yield* until(client["session.list"]({ projectPath: "/p" }), (sessions) =>
+          sessions.some((s) => s.id === sessionId && s.status === "working"),
+        )
+        return { settled, closed, lateAnswer, working }
+      }),
+    { turns: [[running]] },
+  )
+  expect(outcome.settled).toEqual([{ host: "example.com", choice: null, aborted: true }])
+  expect(outcome.closed.find((item) => item.type === "approval")).toMatchObject({
+    decision: "unanswered",
+  })
+  expect(outcome.lateAnswer._tag).toBe("ApprovalNotOpen")
+  expect(outcome.working.length).toBeGreaterThan(0)
+})
+
+test("cancelling one of two tool calls closes only the approval it asked for", async () => {
+  const outcome = await withPluginServer(
+    writeSitePlugin(),
+    (client) =>
+      Effect.gen(function* () {
+        yield* untilRegistered(client)
+        const sessionId = yield* startTurn(client)
+        const first = yield* visit(client, sessionId, "first.com")
+        yield* approvalsOf(client, sessionId, 1)
+        const second = yield* visit(client, sessionId, "second.com")
+        const both = yield* approvalsOf(client, sessionId, 2)
+        const firstApproval = both.find((item) => item.asked?.title.includes("first.com"))!
+        const secondApproval = both.find((item) => item.asked?.title.includes("second.com"))!
+        yield* Fiber.interrupt(first)
+        yield* settledOf(client, 1)
+        yield* client["session.answerApproval"]({
+          sessionId,
+          requestId: secondApproval.requestId,
+          allow: true,
+          choice: "session",
+        })
+        const result = yield* Fiber.join(second)
+        const items = yield* approvalsOf(client, sessionId, 2)
+        return {
+          result,
+          first: items.find((item) => item.requestId === firstApproval.requestId),
+          second: items.find((item) => item.requestId === secondApproval.requestId),
+        }
+      }),
+    { turns: [[running]] },
+  )
+  expect(outcome.result).toMatchObject({ choice: "session" })
+  expect(outcome.first).toMatchObject({ decision: "unanswered" })
+  expect(outcome.second).toMatchObject({ decision: "allow", choice: "session" })
 })

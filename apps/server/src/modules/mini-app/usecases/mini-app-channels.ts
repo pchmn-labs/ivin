@@ -32,6 +32,7 @@ import {
   PluginBridge,
   type WatchedKind,
 } from "../../plugin/usecases/plugin-bridge.ts"
+import { makeAgentToolCalls } from "../../plugin/usecases/agent-tool-calls.ts"
 import type { PluginServices } from "../../plugin/usecases/plugin-services.ts"
 import { ProjectStore } from "../../project/usecases/project-store.ts"
 import { SessionStore } from "../../session/usecases/session-store.ts"
@@ -169,6 +170,7 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
     const projects = yield* ProjectStore
     const limit = yield* MiniAppCallTimeout
     const channels = new Set<ChannelState>()
+    const toolCalls = yield* makeAgentToolCalls
     const changes = yield* PubSub.sliding<void>(16)
     const requests = yield* PubSub.unbounded<MiniAppWindowRequest>()
     let windows = 0
@@ -441,12 +443,15 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
                 "choices must be a non-empty list of { id, label, deny? } with ids of their own.",
               )
             }
-            const choice = yield* (yield* servicesReady).askApproval(session.id, {
-              plugin: state.manifest.name,
-              title,
-              detail,
-              choices,
-            })
+            const choice = yield* toolCalls.untilCancelled(
+              params["call"],
+              (yield* servicesReady).askApproval(session.id, {
+                plugin: state.manifest.name,
+                title,
+                detail,
+                choices,
+              }),
+            )
             return { choice }
           }
           case "commands.run": {
@@ -737,6 +742,7 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
       args: Json,
       projectPath: string | undefined,
       limited: boolean,
+      call: string | null = null,
     ): Effect.Effect<Json, CommandNotFound | CommandFailed> =>
       Effect.gen(function* () {
         const state = channelFor(command, projectPath, !limited)
@@ -756,11 +762,22 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
             reason: "The mini-app's channel closed before it answered.",
           })
         }
-        connection.write(requestLine(id, "command.run", { command: declared.id, args }))
+        connection.write(
+          requestLine(id, "command.run", {
+            command: declared.id,
+            args,
+            ...(call === null ? {} : { call }),
+          }),
+        )
         const waited = Deferred.await(deferred).pipe(Effect.map(Option.some))
         const answer = yield* (
           limited ? Effect.timeoutOption(Deferred.await(deferred), limit) : waited
-        ).pipe(Effect.ensuring(Effect.sync(() => state.pending.delete(id))))
+        ).pipe(
+          Effect.onInterrupt(() =>
+            Effect.sync(() => connection.write(notificationLine("command.cancel", { id }))),
+          ),
+          Effect.ensuring(Effect.sync(() => state.pending.delete(id))),
+        )
         if (Option.isNone(answer)) {
           return yield* new CommandFailed({
             command,
@@ -883,7 +900,9 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
               reason: `No session ${sessionId} in an open project.`,
             })
           }
-          return yield* sendCommand(command, args, session?.projectPath, false)
+          return yield* toolCalls.run((call) =>
+            sendCommand(command, args, session?.projectPath, false, call),
+          )
         }),
       windowRequests: Stream.unwrap(
         Effect.gen(function* () {

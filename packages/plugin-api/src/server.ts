@@ -50,6 +50,8 @@ export type AgentToolResult = {
 export interface CommandCall {
   // The session whose agent called the tool, or that `ivin run` ran in; null from another plugin or the UI half.
   readonly sessionId: string | null
+  // Aborted when the agent cancels the tool call, or its MCP server closes, while the handler runs.
+  readonly signal: AbortSignal
 }
 
 export interface ApprovalChoice {
@@ -147,6 +149,7 @@ export interface ServerContext {
   }
   readonly approvals: {
     // Shown in the session's transcript while its agent's turn or a background task runs; resolves with the id of the choice picked, or null when neither runs or the turn ends first.
+    // Asked from an agent tool's handler, it also resolves with null when the agent cancels that call.
     // An answer that names no choice, such as Allow in the Working list, picks the first choice not marked `deny`: put the narrowest first.
     readonly request: (sessionId: string, request: ApprovalRequest) => Promise<string | null>
   }

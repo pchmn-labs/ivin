@@ -117,12 +117,18 @@ const activate = (id: string, file: string, dataDir: string | null) =>
     await context.registered()
   })
 
-const dispatch = (id: string, kind: string, payload: unknown) =>
-  inPlugin(id, async () => {
+// The dispatches still running, each aborted when the host stops waiting for it.
+const dispatches = new Map<number, AbortController>()
+
+const dispatch = (requestId: number, id: string, kind: string, payload: unknown) => {
+  const controller = new AbortController()
+  dispatches.set(requestId, controller)
+  return inPlugin(id, async () => {
     const context = active.get(id)
     if (context === undefined) throw new Error("The plugin is not active.")
-    return context.dispatch(kind, payload as never)
-  })
+    return context.dispatch(kind, payload as never, controller.signal)
+  }).finally(() => dispatches.delete(requestId))
+}
 
 const deactivate = (id: string) =>
   inPlugin(id, () => {
@@ -148,6 +154,7 @@ type Request =
       readonly payload: unknown
     }
   | { readonly type: "ping"; readonly requestId: number }
+  | { readonly type: "cancel"; readonly requestId: number }
   | { readonly type: "reply"; readonly reply: HostReply }
 
 const answer = (requestId: number, run: () => unknown) => {
@@ -172,7 +179,11 @@ port.on("message", (message: Request) => {
     case "deactivate":
       return answer(message.requestId, () => deactivate(message.id))
     case "dispatch":
-      return answer(message.requestId, () => dispatch(message.id, message.kind, message.payload))
+      return answer(message.requestId, () =>
+        dispatch(message.requestId, message.id, message.kind, message.payload),
+      )
+    case "cancel":
+      return dispatches.get(message.requestId)?.abort()
     case "ping":
       return port.postMessage({ type: "result", requestId: message.requestId, ok: true })
     case "reply":

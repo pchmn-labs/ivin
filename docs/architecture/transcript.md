@@ -11,7 +11,7 @@ What the design adds to the [glossary](../../GLOSSARY.md)'s terms in the `transc
 
 - Each item is stored in the same transaction as the event that creates or changes it.
 - Stored items carry the version of the derivation rules (`ITEMS_VERSION`): a change to the rules that alters stored items bumps it, and a session with older items gets them derived again from its events. A tool call's `kind` is computed on each read, so a change to the harness's tool table needs no new version.
-- When a turn or run ends with approvals or questions open, each one is closed as unanswered, and a running tool call an approval was for fails. A session left working or waiting at startup gets the same.
+- When a turn or run ends with approvals or questions open, each one is closed as unanswered, and a running tool call an approval was for fails. A session left working or waiting at startup gets the same. A plugin's approval is also closed as unanswered when the agent cancels the agent tool call that asked for it ([ADR 0042](../adr/0042-a-plugins-approval-belongs-to-the-agent-tool-call-it-was-asked-in.md)).
 - The session's usage is read apart from the pages, so it does not depend on which pages the window holds. ivin keeps no table of model sizes: the context's size and model come from the harness.
 - Claude sends `compacting` twice for one compaction, so a start while one is open adds nothing.
 - A pasted text is part of its message's `text` ([ADR-0023](../adr/0023-a-long-pasted-text-travels-in-the-message-text-and-opens-as-a-view.md)), so an `[Image #N]` inside it stays text.
