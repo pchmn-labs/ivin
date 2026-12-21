@@ -1,5 +1,5 @@
-import { createInterface } from "node:readline"
 import type { Readable, Writable } from "node:stream"
+import { type ReadLine, boundedLines } from "../../../shared/bounded-lines.ts"
 import type { AcpMessage, AcpSide } from "../rules/decode-acp.ts"
 
 export class RpcError extends Error {
@@ -53,8 +53,9 @@ export const rpcConnection = (
     handlers.onMessage?.("client", message)
     if (!closed) input.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`)
   }
-  const lines = createInterface({ input: output, crlfDelay: Infinity })
-  lines.on("line", (line) => {
+  const lines = output.pipe(boundedLines())
+  lines.on("data", (line: ReadLine) => {
+    if (typeof line !== "string") return
     let message: unknown
     try {
       message = JSON.parse(line)
@@ -81,7 +82,7 @@ export const rpcConnection = (
     for (const waiter of pending.values()) waiter.reject(new RpcError(reason))
     pending.clear()
   }
-  lines.on("close", () => close("The agent closed its output"))
+  lines.on("end", () => close("The agent closed its output"))
   input.on("error", (error) => {
     if (closed) return
     close("The agent closed its input")

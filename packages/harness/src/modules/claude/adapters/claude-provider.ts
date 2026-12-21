@@ -3,7 +3,6 @@ import { existsSync } from "node:fs"
 import { readFile, readdir } from "node:fs/promises"
 import { homedir } from "node:os"
 import { randomUUID } from "node:crypto"
-import { createInterface } from "node:readline"
 import type { AgentCommand, HarnessRunOptions, RunOptions } from "@ivin/contracts/session"
 import type { HarnessOutput } from "@ivin/contracts/transcript"
 import type { Duration, Scope } from "effect"
@@ -14,6 +13,7 @@ import {
   type HarnessRun,
   type McpServer,
 } from "../../../shared/harness-provider.ts"
+import { boundedLines } from "../../../shared/bounded-lines.ts"
 import { makeTurnOpening } from "../../../shared/turn-opening.ts"
 import {
   approvalResponseLine,
@@ -129,14 +129,14 @@ const spawnClaude = (
   child.stderr.on("data", (chunk: string) => {
     stderr = (stderr + chunk).slice(-STDERR_LIMIT)
   })
-  const readline = createInterface({ input: child.stdout, crlfDelay: Infinity })
-  // Taken now: an iterator made after the interface closed would never end.
-  const iterator = readline[Symbol.asyncIterator]()
+  const splitter = child.stdout.pipe(boundedLines())
+  // Taken now: an iterator made after the stream ended would never end.
+  const iterator = splitter[Symbol.asyncIterator]()
   const lines = { [Symbol.asyncIterator]: () => iterator }
   const exited = new Promise<ProcessExit>((resolve) => {
     child.once("error", (error) => {
       // A process that never started leaves stdout open, which would stall the stream.
-      readline.close()
+      splitter.end()
       resolve({ error })
     })
     child.once("close", (code, signal) => resolve({ code, signal }))
