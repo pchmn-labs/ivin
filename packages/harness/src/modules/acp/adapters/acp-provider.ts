@@ -41,7 +41,8 @@ import { promptBlocks } from "../rules/prompt-blocks.ts"
 import { replayLog } from "../rules/replay-log.ts"
 import type { AcpTaskExtension, TaskNotice, TaskWatch } from "../rules/task-extension.ts"
 import { acpToolActivity, toolKindOfAcp } from "../rules/tool-kind.ts"
-import { type AgentCommandLine, signalGroup, spawnAgent, stopAgent } from "./agent-process.ts"
+import { signalGroup } from "../../../shared/stop-group.ts"
+import { type AgentCommandLine, spawnAgent, stopAgent } from "./agent-process.ts"
 import { askSession } from "./ask-session.ts"
 import { type SkillFolders, readSkillNames } from "./skill-folders.ts"
 import { RpcError, rpcConnection } from "./json-rpc.ts"
@@ -235,6 +236,7 @@ export const layerAcp = (
           providerSessionId,
           env = {},
           mcpServers = [],
+          persist = true,
           record,
         }) =>
           Effect.gen(function* () {
@@ -306,7 +308,8 @@ export const layerAcp = (
               }, ownTurnQuietMs)
             }
             const stoppedCommands = new Set<string>()
-            const commandPoll = setInterval(() => {
+            let commandPoll: NodeJS.Timeout | undefined
+            const pollCommands = () => {
               for (const { taskId, pid } of decoder.runningCommands())
                 if (!isAlive(pid))
                   emit(
@@ -315,7 +318,18 @@ export const layerAcp = (
                       stoppedCommands.has(taskId) ? "stopped" : "completed",
                     ),
                   )
-            }, commandPollMs)
+              syncCommandPoll()
+            }
+            // Ticks only while a command with a PID runs.
+            const syncCommandPoll = () => {
+              const running = decoder.runningCommands().length > 0
+              if (running && commandPoll === undefined)
+                commandPoll = setInterval(pollCommands, commandPollMs)
+              else if (!running && commandPoll !== undefined) {
+                clearInterval(commandPoll)
+                commandPoll = undefined
+              }
+            }
             yield* Effect.addFinalizer(() =>
               Effect.sync(() => {
                 clearTimeout(quietTimer)
@@ -355,13 +369,13 @@ export const layerAcp = (
               handoff = null
             }
             const rpc = rpcConnection(agentProcess.child.stdin, agentProcess.child.stdout, {
-              onMessage: (side, message) => {
+              onMessage: (side, message, line) => {
                 if (replaying && side === "agent" && message.method === "session/update") {
                   replayed.record(field(message.params, "update"))
                   return
                 }
                 // After the replay check: replayed history would decode as new events.
-                record?.(JSON.stringify({ from: side, message }))
+                record?.(`{"from":"${side}","message":${line}}`)
                 if (side === "agent") handOver(message)
                 const outputs = decoder[side](message)
                 for (const output of outputs)
@@ -371,6 +385,7 @@ export const layerAcp = (
                       toolKindOfAcp(field(output.raw, "kind") as string),
                     )
                 emit(outputs)
+                syncCommandPoll()
                 // A subagent's updates say nothing of the session's own turn.
                 if (side === "agent" && message.method === "session/update") settleOwnTurn()
               },
@@ -496,19 +511,29 @@ export const layerAcp = (
               return yield* new HarnessError({ message: `${agent.name} opened no session` })
             }
             if (handoff === null) emit([{ type: "provider_session", providerSessionId: session }])
-            const watch = agent.watchTasks?.(
-              session,
-              (notice) => {
-                const outputs = decoder.notice(
-                  notice.type === "ended" && stoppedCommands.has(notice.session)
-                    ? { ...notice, outcome: "stopped" }
-                    : notice,
+            if (!persist && capabilities.deleteSession)
+              yield* Effect.addFinalizer(() =>
+                call("session/delete", { sessionId: session }).pipe(
+                  Effect.timeout("2 seconds"),
+                  Effect.ignore,
+                ),
+              )
+            const watch = persist
+              ? agent.watchTasks?.(
+                  session,
+                  (notice) => {
+                    const outputs = decoder.notice(
+                      notice.type === "ended" && stoppedCommands.has(notice.session)
+                        ? { ...notice, outcome: "stopped" }
+                        : notice,
+                    )
+                    emit(outputs)
+                    syncCommandPoll()
+                    return outputs.length > 0
+                  },
+                  agentProcess.child.pid,
                 )
-                emit(outputs)
-                return outputs.length > 0
-              },
-              agentProcess.child.pid,
-            )
+              : undefined
             if (watch) yield* Effect.addFinalizer(() => Effect.sync(watch.stop))
 
             let configOptions = configOptionsOf(opened) ?? []

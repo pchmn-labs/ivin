@@ -661,3 +661,21 @@ test("a line too long to read, and a line that fails to decode, keep only a boun
   expect(failed).toMatchObject({ type: "error" })
   expect(JSON.stringify((failed as { raw: unknown }).raw).length).toBeLessThan(10_000)
 })
+
+test("a token delta decodes the same as a line the fast path leaves to the schema", () => {
+  const delta = (kind: string, key: string, value: unknown) => ({
+    type: "stream_event",
+    event: { type: "content_block_delta", delta: { type: kind, [key]: value } },
+  })
+  expect(decodeParsedLine(delta("text_delta", "text", "hi"))).toEqual([
+    { type: "delta", kind: "assistant_text", text: "hi" },
+  ])
+  expect(decodeParsedLine(delta("thinking_delta", "thinking", "hm"))).toEqual([
+    { type: "delta", kind: "thinking", text: "hm" },
+  ])
+  expect(decodeParsedLine(delta("text_delta", "text", ""))).toEqual([])
+  expect(
+    decodeParsedLine({ ...delta("text_delta", "text", "hi"), parent_tool_use_id: "t" }),
+  ).toEqual([])
+  expect(decodeParsedLine(delta("text_delta", "text", 3))[0]?.type).toBe("error")
+})

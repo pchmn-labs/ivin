@@ -8,8 +8,7 @@ import { agyTasks } from "../rules/subagent-transcript.ts"
 import { AGY_TOOL_KINDS } from "../rules/tool-kinds.ts"
 import { existingPaths } from "../../../shared/existing-paths.ts"
 import { AGY_BRAIN } from "./brain-files.ts"
-import { watchCommands } from "./command-files.ts"
-import { watchCompactions } from "./compaction-files.ts"
+import { watchTranscript } from "./command-files.ts"
 import { watchSubagents } from "./subagent-files.ts"
 import { completeTextWithAgy } from "./complete-text.ts"
 
@@ -33,15 +32,13 @@ export const agyAgent: AcpAgent = {
   tasks: agyTasks,
   watchTasks: (sessionId, notice, agentPid) => {
     const stopSubagents = watchSubagents(sessionId, notice)
-    const commands = watchCommands(sessionId, notice, agentPid)
-    const stopCompactions = watchCompactions(sessionId, notice)
+    const transcript = watchTranscript(sessionId, notice, agentPid)
     return {
       stop: () => {
         stopSubagents()
-        commands.stop()
-        stopCompactions()
+        transcript.stop()
       },
-      groupsOf: commands.groupsOf,
+      groupsOf: transcript.groupsOf,
     }
   },
   thoughtsHeadSteps: true,

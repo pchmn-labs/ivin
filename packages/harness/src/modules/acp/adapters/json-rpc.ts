@@ -14,8 +14,8 @@ export class RpcError extends Error {
 type Id = number | string
 
 export interface RpcHandlers {
-  // Every message of both sides, in the order written; a request's promise settles after it.
-  readonly onMessage?: (side: AcpSide, message: AcpMessage) => void
+  // Every message of both sides, in the order written, with its JSON line; a request's promise settles after it.
+  readonly onMessage?: (side: AcpSide, message: AcpMessage, line: string) => void
   readonly onNotification?: (method: string, params: unknown) => void
   readonly onRequest?: (id: Id, method: string, params: unknown) => void
   // A write failed while the agent may still run: nothing more can reach it.
@@ -51,8 +51,9 @@ export const rpcConnection = (
     { resolve: (value: unknown) => void; reject: (error: RpcError) => void }
   >()
   const write = (message: AcpMessage) => {
-    handlers.onMessage?.("client", message)
-    if (!closed) input.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`)
+    const line = JSON.stringify({ jsonrpc: "2.0", ...message })
+    handlers.onMessage?.("client", message, line)
+    if (!closed) input.write(`${line}\n`)
   }
   const lines = output.pipe(boundedLines())
   // A line too long to parse still gets its request answered, or its answer's request rejected.
@@ -81,7 +82,7 @@ export const rpcConnection = (
     }
     if (typeof message !== "object" || message === null) return
     const { id, method, params, result, error } = message as AcpMessage
-    handlers.onMessage?.("agent", message)
+    handlers.onMessage?.("agent", message, line)
     if (typeof method === "string") {
       if (id != null) handlers.onRequest?.(id, method, params)
       else handlers.onNotification?.(method, params)

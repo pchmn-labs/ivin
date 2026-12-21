@@ -14,6 +14,7 @@ import {
   type McpServer,
 } from "../../../shared/harness-provider.ts"
 import { boundedLines } from "../../../shared/bounded-lines.ts"
+import { signalGroup } from "../../../shared/stop-group.ts"
 import { makeTurnOpening } from "../../../shared/turn-opening.ts"
 import {
   approvalResponseLine,
@@ -62,13 +63,6 @@ const WITHDRAW_TIMEOUT: Duration.Input = "10 seconds"
 
 const isThinking = (output: HarnessOutput) =>
   output.type === "thinking" || (output.type === "delta" && output.kind === "thinking")
-
-// A negative pid signals the group the child leads, with the shells and servers it started.
-const signalGroup = (pid: number, signal: NodeJS.Signals) => {
-  try {
-    process.kill(-pid, signal)
-  } catch {}
-}
 
 // Searched in every project folder: the session may have moved since Claude Code wrote it.
 const sessionFiles = async (providerSessionId: string): Promise<readonly string[]> => {
@@ -334,7 +328,7 @@ export const layerClaudeWith = (
                   Stream.tap((line) =>
                     Effect.sync(() => {
                       commands.learnFromRun(cwd, extraDirectories, line)
-                      const answer = withdrawResponse(line)
+                      const answer = withdrawals.size === 0 ? undefined : withdrawResponse(line)
                       if (answer) withdrawals.get(answer.requestId)?.(answer.result)
                       const refusal = tooLongRequestLine(line)
                       if (refusal !== null) child.stdin.write(`${refusal}\n`)
@@ -344,6 +338,7 @@ export const layerClaudeWith = (
                   Stream.flattenIterable,
                   Stream.tap((output: HarnessOutput) =>
                     Effect.sync(() => {
+                      if (output.type === "status" && output.status === "idle") openRequests.clear()
                       if (output.type === "approval_request")
                         openRequests.set(output.requestId, output.input)
                       if (output.type === "question_request")
@@ -417,6 +412,7 @@ export const layerClaudeWith = (
               interrupt: (turn) =>
                 Effect.sync(() => {
                   if (!turnOpening.stops(turn)) return
+                  openRequests.clear()
                   const request = {
                     type: "control_request",
                     request_id: randomUUID(),

@@ -2,7 +2,7 @@ import { AccountUsageNotRead, SessionNotFound } from "@ivin/contracts/session"
 import type { Session } from "@ivin/contracts/session"
 import type { HarnessOutput } from "@ivin/contracts/transcript"
 import { HarnessError, Harnesses } from "@ivin/harness"
-import { Duration, Effect, Fiber, Stream } from "effect"
+import { Deferred, Duration, Effect, Fiber, Stream } from "effect"
 import { logError } from "../../log/usecases/log-error.ts"
 import { isWorkspaceFile } from "../../project/rules/workspace-file.ts"
 import { ProjectStore } from "../../project/usecases/project-store.ts"
@@ -34,6 +34,28 @@ const answerText = (outputs: Iterable<HarnessOutput>) => {
     ? Effect.fail(new HarnessError({ message: "The agent gave no answer to /usage" }))
     : Effect.succeed(text)
 }
+
+// The usage is the account's, so concurrent reads for one harness share one process.
+const reading = new Map<string, Deferred.Deferred<string, AccountUsageNotRead>>()
+
+const readOnce = <R>(harness: string, read: Effect.Effect<string, AccountUsageNotRead, R>) =>
+  Effect.gen(function* () {
+    const running = reading.get(harness)
+    if (running !== undefined) return yield* Deferred.await(running)
+    const deferred = yield* Deferred.make<string, AccountUsageNotRead>()
+    reading.set(harness, deferred)
+    // Detached, so a caller that gives up does not stop the read the others wait for.
+    yield* read.pipe(
+      Effect.onExit((exit) =>
+        Effect.suspend(() => {
+          reading.delete(harness)
+          return Deferred.done(deferred, exit)
+        }),
+      ),
+      Effect.forkDetach,
+    )
+    return yield* Deferred.await(deferred)
+  })
 
 export const readAccountUsage = (sessionId: string, timeout = ACCOUNT_USAGE_TIMEOUT) =>
   Effect.gen(function* () {
@@ -67,12 +89,15 @@ export const readAccountUsage = (sessionId: string, timeout = ACCOUNT_USAGE_TIME
       return yield* answerText(yield* Fiber.join(outputs))
     }).pipe(Effect.scoped)
 
-    return yield* answer.pipe(
+    const read = answer.pipe(
       Effect.timeoutOrElse({
         duration: timeout,
         orElse: () => Effect.fail(new AccountUsageNotRead({ sessionId, reason: "timeout" })),
       }),
       Effect.tapError((error) => logError("session.readAccountUsage", error)),
       Effect.catchTag("HarnessError", () => Effect.fail(failed)),
+    )
+    return yield* readOnce(session.harness, read).pipe(
+      Effect.mapError(({ reason }) => new AccountUsageNotRead({ sessionId, reason })),
     )
   })

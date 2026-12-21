@@ -72,11 +72,14 @@ const WithdrawResponse = Schema.Struct({
   ]),
 })
 
+const decodeWithdrawResponse = Schema.decodeUnknownOption(WithdrawResponse)
+
 // Undefined: the line answers no withdraw request; a string is Claude Code's refusal.
 export const withdrawResponse = (
   line: unknown,
 ): { readonly requestId: string; readonly result: boolean | string } | undefined => {
-  const decoded = Schema.decodeUnknownOption(WithdrawResponse)(line)
+  if ((line as { type?: unknown } | null | undefined)?.type !== "control_response") return undefined
+  const decoded = decodeWithdrawResponse(line)
   if (decoded._tag === "None") return undefined
   const { response } = decoded.value
   return {

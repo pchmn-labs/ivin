@@ -6,6 +6,22 @@ export const LINE_HEAD_BYTES = 1024
 export type TooLongLine = { readonly tooLong: number; readonly head: string }
 export type ReadLine = string | TooLongLine
 
+// A copy, so the head does not keep the line's chunks alive.
+const headOf = (chunks: readonly Buffer[]) => {
+  const head = Buffer.allocUnsafe(
+    Math.min(
+      LINE_HEAD_BYTES,
+      chunks.reduce((total, chunk) => total + chunk.length, 0),
+    ),
+  )
+  let filled = 0
+  for (const chunk of chunks) {
+    if (filled === head.length) break
+    filled += chunk.copy(head, filled, 0, Math.min(chunk.length, head.length - filled))
+  }
+  return head
+}
+
 // Splits a byte stream on "\n", and holds at most `maxBytes` of a line: a longer one is dropped as it arrives.
 export const boundedLines = (maxBytes = MAX_LINE_BYTES): Transform => {
   let pending: Buffer[] = []
@@ -36,7 +52,7 @@ export const boundedLines = (maxBytes = MAX_LINE_BYTES): Transform => {
     pending.push(part)
     pendingBytes += part.length
     if (pendingBytes > maxBytes) {
-      head = Buffer.concat(pending, pendingBytes).subarray(0, LINE_HEAD_BYTES)
+      head = headOf(pending)
       skipped = pendingBytes
       skipping = true
       pending = []

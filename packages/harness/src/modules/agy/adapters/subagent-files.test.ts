@@ -88,7 +88,9 @@ test("a subagent listed after the watch starts is followed from its call to its 
       summary: "The whole result, which the transcript cuts.",
     }),
   )
+  await new Promise((resolve) => setTimeout(resolve, 50))
   expect(notices.filter((n) => n.type === "ended")).toHaveLength(1)
+  expect(notices.filter((n) => n.type === "started")).toHaveLength(1)
 })
 
 test("a subagent already listed when the watch starts belongs to an earlier run", async () => {

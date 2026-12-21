@@ -138,7 +138,7 @@ interface TaskState {
   readonly pid: number | null
   open: boolean
   // A subagent's own updates, decoded apart from the session's.
-  readonly child: AcpDecoder | null
+  child: AcpDecoder | null
   summary: string
 }
 
@@ -409,16 +409,15 @@ export const acpDecoder = (
     // A subagent the task's subagent started ends inside it.
     if (notice.session !== taskId) return []
     task.open = false
+    const flushed = underTask(task, task.child.flush())
+    const summary = notice.error ?? notice.summary ?? task.summary
+    task.child = null
+    task.summary = ""
+    for (const [session, owner] of taskOfSession)
+      if (owner === taskId) taskOfSession.delete(session)
     return [
-      ...underTask(task, task.child.flush()),
-      {
-        type: "task_ended",
-        taskId,
-        outcome: notice.outcome,
-        summary: notice.error ?? notice.summary ?? task.summary,
-        output: null,
-        raw,
-      },
+      ...flushed,
+      { type: "task_ended", taskId, outcome: notice.outcome, summary, output: null, raw },
     ]
   }
 
@@ -501,6 +500,22 @@ export const acpDecoder = (
   }
 
   const sessionUpdate = (params: unknown): HarnessOutput[] => {
+    // Token deltas skip the Schema decoding; a malformed one still goes the full way.
+    const fast = field(params, "update")
+    const kind = field(fast, "sessionUpdate")
+    if (kind === "agent_message_chunk" || kind === "agent_thought_chunk") {
+      const messageId = field(fast, "messageId")
+      const sessionId = field(params, "sessionId")
+      if (
+        (messageId == null || typeof messageId === "string") &&
+        (sessionId === undefined || typeof sessionId === "string")
+      )
+        return chunk(
+          kind === "agent_message_chunk" ? "assistant_text" : "thinking",
+          messageId ?? null,
+          textOf(field(fast, "content")),
+        )
+    }
     const step = compactionStepOf(params)
     if (step !== null)
       return step.type === "started"

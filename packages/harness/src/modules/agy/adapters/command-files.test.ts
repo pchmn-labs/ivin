@@ -5,7 +5,7 @@ import { afterEach, expect, test, vi } from "vitest"
 import type { TaskNotice } from "../../acp/rules/task-extension.ts"
 import ends from "../rules/fixtures/background-command-ends.jsonl?raw"
 import step from "../rules/fixtures/background-command-step.jsonl?raw"
-import { listProcesses, type ProcessEntry, watchCommands } from "./command-files.ts"
+import { listProcesses, type ProcessEntry, watchTranscript } from "./command-files.ts"
 
 const SESSION = "94f163b8-a8d5-4ac5-8bd8-2fec511a4fa8"
 const TASK = `${SESSION}/task-2`
@@ -46,7 +46,7 @@ const watch = (
   takes: (notice: TaskNotice) => boolean = () => true,
 ) => {
   const notices: TaskNotice[] = []
-  const watcher = watchCommands(
+  const watcher = watchTranscript(
     SESSION,
     (notice) => {
       const took = takes(notice)
@@ -203,6 +203,17 @@ test("the steps and messages already written belong to earlier runs and start or
   await settle()
 
   expect(notices).toEqual([])
+})
+
+test("a checkpoint written after the model answered is a compaction, read from the same transcript tail", async () => {
+  const { brain, append } = await brainWith("")
+  const { notices } = watch(brain, async () => [])
+  await settle()
+  await append(
+    `${response(RESPONSE_AT)}${JSON.stringify({ type: "CHECKPOINT", input_tokens: 10, cache_read_tokens: 5 })}\n`,
+  )
+
+  await vi.waitFor(() => expect(notices).toEqual([{ type: "compacted", beforeTokens: 15 }]))
 })
 
 test("the process list reads this process with its parent and a start in the past", async () => {

@@ -26,7 +26,9 @@ const LOG_LINE = /\n?Log: file:\/\/\S+\s*$/
 const record = (value: unknown): Record<string, unknown> =>
   typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {}
 
-const stepOf = (line: string): Record<string, unknown> => {
+export type TranscriptStep = Readonly<Record<string, unknown>>
+
+export const stepOf = (line: string): TranscriptStep => {
   try {
     return record(JSON.parse(line))
   } catch {
@@ -35,16 +37,14 @@ const stepOf = (line: string): Record<string, unknown> => {
 }
 
 // When a model response that calls tools was written: its calls begin then.
-export const callsMadeAt = (line: string): number | null => {
-  const step = stepOf(line)
+export const callsMadeAt = (step: TranscriptStep): number | null => {
   if (step["type"] !== "PLANNER_RESPONSE" || !Array.isArray(step["tool_calls"])) return null
   const at = typeof step["created_at"] === "string" ? Date.parse(step["created_at"]) : NaN
   return Number.isNaN(at) ? null : at
 }
 
 // A transcript step that says a call's command went on in the background.
-export const commandStartOf = (line: string): CommandStart | null => {
-  const step = stepOf(line)
+export const commandStartOf = (step: TranscriptStep): CommandStart | null => {
   if (step["type"] !== "GENERIC" || step["status"] !== "RUNNING") return null
   const content = step["content"]
   if (typeof content !== "string") return null

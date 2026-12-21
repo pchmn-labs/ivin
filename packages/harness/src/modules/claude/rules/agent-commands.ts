@@ -37,17 +37,21 @@ export const initialFacts: CommandFacts = {
 const isOffered = (name: string, facts: CommandFacts) =>
   !name.startsWith("__") && !facts.terminalOnly.has(name)
 
+const decodeControlResponse = Schema.decodeUnknownOption(ControlResponse)
+const decodeCommandList = Schema.decodeUnknownOption(CommandList)
+const decodeCommandEntry = Schema.decodeUnknownOption(CommandEntry)
+
 // Undefined: the line is not the response to `requestId`.
 export const commandEntriesFromInitialize = (
   line: unknown,
   requestId: string,
 ): CommandEntry[] | undefined => {
-  const control = Schema.decodeUnknownOption(ControlResponse)(line)
+  const control = decodeControlResponse(line)
   if (control._tag === "None" || control.value.response.request_id !== requestId) return undefined
-  const list = Schema.decodeUnknownOption(CommandList)(control.value.response.response)
+  const list = decodeCommandList(control.value.response.response)
   if (list._tag === "None") return []
   return list.value.commands.flatMap((entry) => {
-    const decoded = Schema.decodeUnknownOption(CommandEntry)(entry)
+    const decoded = decodeCommandEntry(entry)
     return decoded._tag === "None" ? [] : [decoded.value]
   })
 }
@@ -85,11 +89,14 @@ export const agentCommands = (
     .filter((entry) => isOffered(entry.name, facts) && !entry.description.startsWith("(removed)"))
     .map((entry) => toAgentCommand(entry, facts))
 
+const decodeRunInitLine = Schema.decodeUnknownOption(RunInitLine)
+
 // Undefined: the line is not a run's first line.
 export const commandsOfRun = (
   line: unknown,
 ): { readonly names: readonly string[]; readonly facts: CommandFacts } | undefined => {
-  const init = Schema.decodeUnknownOption(RunInitLine)(line)
+  if ((line as { type?: unknown } | null | undefined)?.type !== "system") return undefined
+  const init = decodeRunInitLine(line)
   if (init._tag === "None") return undefined
   const facts: CommandFacts = {
     skills: new Set(init.value.skills ?? []),

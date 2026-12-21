@@ -25,19 +25,36 @@ const startOf = async (brain: string, subagent: string) => {
   return null
 }
 
-// What the subagent last sent its parent, whole: its transcript cuts long arguments.
-const resultOf = async (brain: string, parent: string, subagent: string) => {
-  const folder = join(brain, parent, ".system_generated", "messages")
-  let last: { readonly at: number; readonly content: string } | null = null
-  for (const name of await listJson(folder)) {
-    const message = record(await readJson(join(folder, name)))
-    const { sender, timestamp, content } = message
-    if (sender !== subagent || typeof content !== "string" || typeof timestamp !== "string")
-      continue
-    const at = Date.parse(timestamp)
-    if (last === null || at > last.at) last = { at, content }
+interface Sent {
+  readonly sender: unknown
+  readonly at: number
+}
+
+// What a subagent last sent its parent, whole: its transcript cuts long arguments.
+// Each message is read once for who sent it; only the one returned is read again, for its content.
+const parentMessages = (folder: string) => {
+  const sent = new Map<string, Sent | null>()
+  const contentOf = async (name: string) => {
+    const content = record(await readJson(join(folder, name)))["content"]
+    return typeof content === "string" ? content : null
   }
-  return last?.content ?? null
+  return async (subagent: string) => {
+    for (const name of await listJson(folder)) {
+      if (sent.has(name)) continue
+      const { sender, timestamp, content } = record(await readJson(join(folder, name)))
+      sent.set(
+        name,
+        typeof content === "string" && typeof timestamp === "string"
+          ? { sender, at: Date.parse(timestamp) }
+          : null,
+      )
+    }
+    let last: { readonly name: string; readonly at: number } | null = null
+    for (const [name, message] of sent)
+      if (message?.sender === subagent && (last === null || message.at > last.at))
+        last = { name, at: message.at }
+    return last === null ? null : contentOf(last.name)
+  }
 }
 
 interface Followed {
@@ -57,22 +74,29 @@ export const watchSubagents = (
   let earlier: Set<string> | null = null
   const followed = new Map<string, Followed>()
   const tries = new Map<string, number>()
+  // Ended or given up: kept by name only, so their runs are not held.
+  const done = new Set<string>()
+  const resultOf = parentMessages(join(brain, sessionId, ".system_generated", "messages"))
   let busy = false
   let stopped = false
 
   const follow = async (subagent: string) => {
     const entry = followed.get(subagent)
-    if (entry === undefined || entry.run.ended) return
+    if (entry === undefined) return
     const read = await linesAfter(join(entry.folder, "logs", "transcript_full.jsonl"), entry.offset)
     entry.offset = read.offset
     const { run, notices } = readSteps(subagent, entry.run, read.lines)
     entry.run = run
+    if (run.ended) {
+      followed.delete(subagent)
+      done.add(subagent)
+    }
     for (const notice of notices) {
       if (notice.type !== "ended") {
         notify(notice)
         continue
       }
-      const result = await resultOf(brain, sessionId, subagent)
+      const result = await resultOf(subagent)
       notify(result === null ? notice : { ...notice, summary: result })
     }
   }
@@ -85,11 +109,13 @@ export const watchSubagents = (
     }
     for (const subagent of names) {
       if (stopped) return
-      if (earlier.has(subagent)) continue
+      if (earlier.has(subagent) || done.has(subagent)) continue
       if (!followed.has(subagent)) {
-        const tried = tries.get(subagent) ?? 0
-        if (tried >= START_TRIES) continue
-        tries.set(subagent, tried + 1)
+        const tried = (tries.get(subagent) ?? 0) + 1
+        if (tried > START_TRIES) {
+          tries.delete(subagent)
+          done.add(subagent)
+        } else tries.set(subagent, tried)
         // The message is written just after the subagent is listed, and the call may reach the run after both.
         const start = await startOf(brain, subagent)
         if (start === null) continue
@@ -104,6 +130,7 @@ export const watchSubagents = (
           ...(start.prompt === undefined ? {} : { prompt: start.prompt }),
         })
         if (!took) continue
+        tries.delete(subagent)
         followed.set(subagent, {
           folder: join(brain, subagent, ".system_generated"),
           offset: 0,

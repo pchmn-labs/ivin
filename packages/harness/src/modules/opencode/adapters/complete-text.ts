@@ -2,7 +2,7 @@ import { spawn } from "node:child_process"
 import { tmpdir } from "node:os"
 import { Duration, Effect } from "effect"
 import { HarnessError } from "../../../shared/harness-provider.ts"
-import { signalGroup } from "../../acp/adapters/agent-process.ts"
+import { stopGroup } from "../../../shared/stop-group.ts"
 import { CONFIG_VARIABLE } from "../rules/inline-config.ts"
 import { completeTextArgs, completeTextConfig, runResultOf } from "../rules/run-output.ts"
 
@@ -53,8 +53,5 @@ export const completeTextWithOpenCode = (prompt: string, timeout: Duration.Input
             ),
         }),
       ),
-    (child) =>
-      Effect.sync(() => {
-        if (child.pid !== undefined && child.exitCode === null) signalGroup(child.pid, "SIGTERM")
-      }),
+    (child) => Effect.sync(() => stopGroup(child)),
   )

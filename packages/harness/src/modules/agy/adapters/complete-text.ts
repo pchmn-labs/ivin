@@ -2,7 +2,7 @@ import { spawn } from "node:child_process"
 import { tmpdir } from "node:os"
 import { Duration, Effect } from "effect"
 import { HarnessError } from "../../../shared/harness-provider.ts"
-import { signalGroup } from "../../acp/adapters/agent-process.ts"
+import { stopGroup } from "../../../shared/stop-group.ts"
 import { completeTextArgs, printResultOf } from "../rules/print-output.ts"
 
 const STDOUT_LIMIT = 1 << 20
@@ -47,8 +47,5 @@ export const completeTextWithAgy = (prompt: string, timeout: Duration.Input) =>
             ),
         }),
       ),
-    (child) =>
-      Effect.sync(() => {
-        if (child.pid !== undefined && child.exitCode === null) signalGroup(child.pid, "SIGTERM")
-      }),
+    (child) => Effect.sync(() => stopGroup(child)),
   )
