@@ -183,8 +183,8 @@ function AgentCursor({ active, highlight, cursor }: OverlayProps) {
       data-flip={cursor.flip || undefined}
       style={{ transform: `translate(${cursor.x}px, ${cursor.y}px)` }}
     >
-      <svg width="20" height="22" viewBox="0 0 20 22" aria-hidden>
-        <path d="M3 2.2v15.6c0 .5.6.8 1 .4l3.6-3.3 2.4 5.6c.2.4.6.6 1 .4l1.9-.8c.4-.2.6-.6.4-1l-2.4-5.5h4.9c.5 0 .8-.6.4-1L4 1.8c-.4-.3-1-.1-1 .4Z" />
+      <svg width="14" height="22" viewBox="0 0 14 22" aria-hidden>
+        <path d="M1.5 1.5V16.2L5 12.9L7.5 18.8L9.6 17.9L7.1 12.1H11.9Z" />
       </svg>
       {onElement(highlight) && (
         <span key={highlight.id} className="proto-c2-label">
