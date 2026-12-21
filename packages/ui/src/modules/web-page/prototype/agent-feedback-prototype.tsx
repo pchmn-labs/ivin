@@ -35,6 +35,7 @@ interface Highlight {
 }
 
 const LINGER_MS = 1200
+const GLIDE_MS = 300
 const STORAGE_KEY = "ivin-prototype-925"
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
@@ -182,12 +183,13 @@ function AgentCursor({ active, highlight, cursor }: OverlayProps) {
       data-flip={cursor.flip || undefined}
       style={{ transform: `translate(${cursor.x}px, ${cursor.y}px)` }}
     >
-      <svg width="16" height="20" viewBox="0 0 18 22" aria-hidden>
-        <path d="M1 1 L1 17 L5.5 13 L8.5 20.5 L11.5 19.2 L8.6 12 L14.5 12 Z" />
+      <svg width="20" height="22" viewBox="0 0 20 22" aria-hidden>
+        <path d="M3 2.2v15.6c0 .5.6.8 1 .4l3.6-3.3 2.4 5.6c.2.4.6.6 1 .4l1.9-.8c.4-.2.6-.6.4-1l-2.4-5.5h4.9c.5 0 .8-.6.4-1L4 1.8c-.4-.3-1-.1-1 .4Z" />
       </svg>
       {onElement(highlight) && (
         <span key={highlight.id} className="proto-c2-label">
-          {actionText(highlight)}
+          <span className="proto-c2-label__dot" />
+          {highlight.kind === "click" ? "Clicking" : highlight.kind === "press" ? "Pressing Enter" : "Typing"}
         </span>
       )}
     </div>
@@ -351,7 +353,7 @@ export function AgentFeedbackPrototype({ url }: { url: string }) {
     click: async () => {
       begin("click", "Clicking “Compose”")
       mark("click", "compose")
-      await sleep(reduced ? 300 : 450)
+      await sleep(reduced ? 0 : GLIDE_MS)
       setComposeOpen((open) => !open)
       await sleep(500)
     },
@@ -359,6 +361,7 @@ export function AgentFeedbackPrototype({ url }: { url: string }) {
       const text = "invoice march"
       begin("type", "Typing in “Search mail”")
       mark("type", "search", text)
+      await sleep(reduced ? 0 : GLIDE_MS)
       setQuery("")
       for (let i = 1; i <= text.length; i++) {
         setQuery(text.slice(0, i))
