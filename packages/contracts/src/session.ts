@@ -1,6 +1,14 @@
 import { Effect, Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
-import { ImageData, ImageRef, QuestionAnswer, RunOption, TaskKind } from "./transcript.ts"
+import {
+  ImageData,
+  ImageRef,
+  QuestionAnswer,
+  RunOption,
+  TaskKind,
+  TranscriptEvent,
+  TranscriptItem,
+} from "./transcript.ts"
 import { Harness } from "./harness.ts"
 import { ProjectNotTrusted } from "./project.ts"
 
@@ -277,6 +285,17 @@ export const Session = Schema.Struct({
 })
 export type Session = typeof Session.Type
 
+export const SessionInspection = Schema.Struct({
+  session: Session,
+  // What the harness exchanged with the agent, one message per line; null when nothing was recorded.
+  recording: Schema.NullOr(Schema.String),
+  // The files and folders the agent itself keeps for the conversation.
+  providerFiles: Schema.Array(Schema.String),
+  events: Schema.NullOr(Schema.Array(TranscriptEvent)),
+  items: Schema.NullOr(Schema.Array(TranscriptItem)),
+})
+export type SessionInspection = typeof SessionInspection.Type
+
 // `removed`: the session was archived or deleted.
 export const SessionChange = Schema.Union([
   Schema.TaggedStruct("changed", { session: Session }),
@@ -327,6 +346,16 @@ export const SessionRpcs = RpcGroup.make(
     },
     success: Session,
     error: Schema.Union([SessionNotFound, SessionTitleChosenByUser]),
+  }),
+  // For an agent debugging a past session; `read` adds its events or items, of `type` alone when given.
+  Rpc.make("session.inspect", {
+    payload: {
+      sessionId: Schema.String,
+      read: Schema.optional(Schema.Literals(["events", "items"])),
+      type: Schema.optional(Schema.String),
+    },
+    success: SessionInspection,
+    error: SessionNotFound,
   }),
   // The renderer picks `messageId`, so its optimistic message and the stored event share an id.
   // `workingFolder` is read on the first message only; the checkout when absent.

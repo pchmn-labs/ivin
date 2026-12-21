@@ -36,6 +36,8 @@ export interface StartInput {
   readonly thinkingText?: boolean
   // False keeps the conversation out of the harness's own history. Left out means true.
   readonly persist?: boolean
+  // Called with each message exchanged with the agent, before decoding, as one line of the harness's fixture format.
+  readonly record?: (line: string) => void
 }
 
 export interface UserMessage {
@@ -111,6 +113,8 @@ export class HarnessProvider extends Context.Service<
     readonly start: (input: StartInput) => Effect.Effect<HarnessRun, HarnessError, Scope.Scope>
     // The end of a file the agent writes a background task's output to; empty when it cannot be read.
     readonly readTaskOutput: (path: string) => Effect.Effect<string>
+    // The files and folders the agent itself keeps for this conversation, those that exist.
+    readonly providerFiles: (providerSessionId: string) => Effect.Effect<readonly string[]>
     readonly toolActivity: (call: ToolUse, result: ToolOutcome) => ToolActivity
     readonly toolKind: (name: string) => ToolKind
   }

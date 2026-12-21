@@ -27,6 +27,7 @@ import { resumePoint } from "../rules/resume-point.ts"
 import { claudeRunOptions } from "../rules/run-options.ts"
 import { completeTextWithClaude } from "./complete-text.ts"
 import { findOnPath } from "../../../shared/find-on-path.ts"
+import { existingPaths } from "../../../shared/existing-paths.ts"
 import { readTail } from "../../../shared/read-tail.ts"
 import { listClaudeModels } from "./list-models.ts"
 import {
@@ -70,16 +71,15 @@ const signalGroup = (pid: number, signal: NodeJS.Signals) => {
 }
 
 // Searched in every project folder: the session may have moved since Claude Code wrote it.
-const readSessionFile = async (providerSessionId: string): Promise<string | null> => {
+const sessionFiles = async (providerSessionId: string): Promise<readonly string[]> => {
   const projects = `${claudeConfigFolder(process.env, homedir())}/projects`
   const folders = await readdir(projects).catch(() => [])
-  for (const folder of folders) {
-    const file = await readFile(`${projects}/${folder}/${providerSessionId}.jsonl`, "utf8").catch(
-      () => null,
-    )
-    if (file !== null) return file
-  }
-  return null
+  return existingPaths(folders.map((folder) => `${projects}/${folder}/${providerSessionId}.jsonl`))
+}
+
+const readSessionFile = async (providerSessionId: string): Promise<string | null> => {
+  const [path] = await sessionFiles(providerSessionId)
+  return path === undefined ? null : readFile(path, "utf8").catch(() => null)
 }
 
 interface Resume {
@@ -108,6 +108,7 @@ const spawnClaude = (
   thinkingText: boolean,
   mcpServers: readonly McpServer[],
   persist: boolean,
+  record: ((line: string) => void) | undefined,
 ) => {
   const args = claudeArgs(
     options,
@@ -133,7 +134,16 @@ const spawnClaude = (
   const splitter = child.stdout.pipe(boundedLines())
   // Taken now: an iterator made after the stream ended would never end.
   const iterator = splitter[Symbol.asyncIterator]()
-  const lines = { [Symbol.asyncIterator]: () => iterator }
+  // A line too long to keep is not recorded: the decoder reports it.
+  const recorded = {
+    next: async () => {
+      const line = await iterator.next()
+      if (!line.done && typeof line.value === "string") record?.(line.value)
+      return line
+    },
+    return: () => iterator.return!(),
+  }
+  const lines = { [Symbol.asyncIterator]: () => (record ? recorded : iterator) }
   const exited = new Promise<ProcessExit>((resolve) => {
     child.once("error", (error) => {
       // A process that never started leaves stdout open, which would stall the stream.
@@ -230,6 +240,7 @@ export const layerClaudeWith = (
         listCommands: commands.list,
         forgetFolder: commands.forgetFolder,
         readTaskOutput: (path) => Effect.promise(() => readTail(path).catch(() => "")),
+        providerFiles: (providerSessionId) => Effect.promise(() => sessionFiles(providerSessionId)),
         toolActivity,
         toolKind,
         start: ({
@@ -244,6 +255,7 @@ export const layerClaudeWith = (
           promptSuggestions = true,
           thinkingText = true,
           persist = true,
+          record,
         }) =>
           Effect.gen(function* () {
             // spawn reports a missing cwd as ENOENT, the same as a missing binary.
@@ -270,6 +282,7 @@ export const layerClaudeWith = (
                   thinkingText,
                   mcpServers,
                   persist,
+                  record,
                 ),
               ),
               ({ child, exited }) =>

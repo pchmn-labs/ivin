@@ -6,6 +6,7 @@ import { clearReviewComments } from "../../review-comment/usecases/clear-review-
 import { ImageStore } from "../../transcript/usecases/image-store.ts"
 import { AttachedFileStore } from "../../transcript/usecases/attached-file-store.ts"
 import { SessionFeed } from "./session-feed.ts"
+import { SessionRecordings } from "./session-recordings.ts"
 import { SessionRuns } from "./session-runs.ts"
 import { SessionStore } from "./session-store.ts"
 import { SessionMiniApps } from "./session-mini-apps.ts"
@@ -36,6 +37,7 @@ export const deleteSession = (sessionId: string) =>
     yield* removeTargetAnnotations({ _tag: "session", sessionId })
     yield* clearReviewComments(sessionId)
     yield* (yield* SessionFileLists).forget(sessionId)
+    yield* (yield* SessionRecordings).remove(sessionId)
     yield* (yield* SessionFeed).publishRemoved(projectPath, sessionId)
     yield* (yield* PluginBridge).publishLife({ kind: "sessionDeleted", sessionId, projectPath })
     yield* (yield* WorktreeCleanup).afterTabsClosed(projectPath, [sessionId], [session])

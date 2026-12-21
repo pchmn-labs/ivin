@@ -11,6 +11,7 @@ import {
   type StartInput,
 } from "../../../shared/harness-provider.ts"
 import { agentModes, plainModelName } from "../rules/config-options.ts"
+import { decodeAcpLines } from "../rules/decode-acp.ts"
 import { type AcpAgent, layerAcp } from "./acp-provider.ts"
 
 // Answers by the prompt's text: "hello" replies, "refuse" fails the prompt, "wait" runs until cancelled, "ask" asks to run a command, "who" names the session.
@@ -160,6 +161,7 @@ const fakeAgent = (overrides: Partial<AcpAgent> = {}): AcpAgent => {
     },
     thoughtsHeadSteps: false,
     refusesOtherFolder: (error) => error.code === -32602,
+    providerFiles: async () => [],
     ...overrides,
   }
 }
@@ -229,6 +231,18 @@ test("a message is answered with streamed text, usage and idle, in a new session
     "status",
   ])
   expect(texts(outputs)).toEqual(["you said hello"])
+})
+
+test("the recorded lines decode to the run's own events, as a fixture does", async () => {
+  const lines: string[] = []
+  const outputs = await runTurns(1, (run) => run.send(message("hello")), undefined, {
+    record: (line) => lines.push(line),
+  })
+
+  // The run adds what only it knows: the conversation's id and which message the agent read.
+  const ownOutputs = new Set(["delta", "provider_session", "message_read"])
+  const decoded = decodeAcpLines(lines.join("\n")).filter((o) => !ownOutputs.has(o.type))
+  expect(decoded).toEqual(outputs.filter((o) => !ownOutputs.has(o.type)))
 })
 
 test("a run resumes the stored conversation with the session's run options and environment", async () => {

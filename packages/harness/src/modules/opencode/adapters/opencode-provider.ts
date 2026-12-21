@@ -1,4 +1,7 @@
+import { homedir } from "node:os"
+import { join } from "node:path"
 import { type Duration, Effect } from "effect"
+import { existingPaths } from "../../../shared/existing-paths.ts"
 import { type AcpAgent, layerAcp } from "../../acp/adapters/acp-provider.ts"
 import { refusesOtherFolder } from "../rules/folder-refusal.ts"
 import { openCodeModelName } from "../rules/model-name.ts"
@@ -31,6 +34,15 @@ export const openCodeAgent: AcpAgent = {
   tasks: openCodeTasks,
   thoughtsHeadSteps: true,
   refusesOtherFolder,
+  // OpenCode keeps every session in one database.
+  providerFiles: () =>
+    existingPaths([
+      join(
+        process.env["XDG_DATA_HOME"] || join(homedir(), ".local", "share"),
+        "opencode",
+        "opencode.db",
+      ),
+    ]),
 }
 
 export const layerOpenCode = layerAcp(openCodeAgent)

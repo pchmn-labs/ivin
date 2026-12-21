@@ -33,6 +33,7 @@ import { pluginUninstall } from "./plugin-uninstall.ts"
 import { pluginUpdate } from "./plugin-update.ts"
 import { runPluginCommand } from "./run.ts"
 import { sessionAnnotate } from "./session-annotate.ts"
+import { sessionInspect } from "./session-inspect.ts"
 import { sessionRename } from "./session-rename.ts"
 import { settingsGet } from "./settings-get.ts"
 import { settingsSet } from "./settings-set.ts"
@@ -42,6 +43,7 @@ const commands: readonly Command[] = [
   runPluginCommand,
   sessionAnnotate,
   sessionRename,
+  sessionInspect,
   link,
   mcp,
   appCreate,

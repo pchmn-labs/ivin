@@ -410,6 +410,13 @@ export const TranscriptEvent = Schema.Union([
 ])
 export type TranscriptEvent = typeof TranscriptEvent.Type
 
+const typesOf = <T extends string>(union: { readonly members: readonly unknown[] }) =>
+  union.members.map(
+    (member) => (member as { fields: { type: { literal: T } } }).fields.type.literal,
+  )
+
+export const transcriptEventTypes = typesOf<TranscriptEvent["type"]>(TranscriptEvent)
+
 const itemFields = {
   id: Schema.String,
   sessionId: Schema.String,
@@ -573,6 +580,8 @@ export const TranscriptItem = Schema.Union([
   TaskStopItem,
 ])
 export type TranscriptItem = typeof TranscriptItem.Type
+
+export const transcriptItemTypes = typesOf<TranscriptItem["type"]>(TranscriptItem)
 
 export const UserMessageEntry = Schema.Struct({
   id: Schema.String,

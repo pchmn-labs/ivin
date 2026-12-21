@@ -184,6 +184,32 @@ const fs = require("node:fs")
 process.stdin.on("data", (d) => fs.appendFileSync(process.env.FAKE_LOG ?? "stdin.log", d))
 `
 
+test("each line Claude Code writes is recorded as written, a line it cannot decode included", async () => {
+  const lines: string[] = []
+  await withFakeClaude(
+    `console.log('{"type":"system","subtype":"status","status":"requesting"}')
+console.log("not json")
+setInterval(() => {}, 1000)`,
+    (dir) =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          const harness = yield* (yield* HarnessProvider).start({
+            sessionId: "s1",
+            cwd: dir,
+            options: { model: "haiku", effort: "low", permissionMode: "manual" },
+            extraDirectories: [],
+            providerSessionId: null,
+            record: (line) => lines.push(line),
+          })
+          yield* Stream.runDrain(harness.events).pipe(Effect.ignore, Effect.forkScoped)
+          yield* Effect.promise(() => vi.waitFor(() => expect(lines).toHaveLength(2)))
+        }).pipe(Effect.provide(layerClaude), Effect.scoped),
+      ),
+  )
+
+  expect(lines).toEqual(['{"type":"system","subtype":"status","status":"requesting"}', "not json"])
+})
+
 test("answering a request that is not open fails with a HarnessError", async () => {
   const error = await withFakeClaude("setInterval(() => {}, 1000)", (dir) =>
     Effect.runPromise(

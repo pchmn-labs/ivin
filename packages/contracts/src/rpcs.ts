@@ -65,6 +65,7 @@ const cliSocketTags = [
   "plugin.uninstall",
   "plugin.update",
   "server.doctor",
+  "session.inspect",
   "session.rename",
   "setting.get",
   "setting.set",

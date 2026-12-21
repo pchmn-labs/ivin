@@ -8,6 +8,7 @@ import { createSession } from "../../modules/session/usecases/create-session.ts"
 import { deleteSession } from "../../modules/session/usecases/delete-session.ts"
 import { fastForward } from "../../modules/session/usecases/fast-forward.ts"
 import { layerFirstMessageReading } from "../../modules/session/usecases/first-message-reading.ts"
+import { inspectSession } from "../../modules/session/usecases/inspect-session.ts"
 import { interruptSession } from "../../modules/session/usecases/interrupt-session.ts"
 import { listAgentCommands } from "../../modules/session/usecases/list-agent-commands.ts"
 import { readAccountUsage } from "../../modules/session/usecases/read-account-usage.ts"
@@ -104,6 +105,7 @@ export const sessionHandlers = SessionRpcs.toLayer(
       "session.archive": ({ sessionId }) => archiveSession(sessionId),
       "session.restore": ({ sessionId }) => restoreSession(sessionId),
       "session.delete": ({ sessionId }) => deleteSession(sessionId),
+      "session.inspect": ({ sessionId, read, type }) => inspectSession(sessionId, read, type),
       "session.rename": ({ sessionId, title, by }) => renameSession(sessionId, title, by),
       "session.markSeen": ({ sessionId, statusChangedAt }) => markSeen(sessionId, statusChangedAt),
       "session.sendMessage": ({ sessionId, messageId, text, images = [], workingFolder }) =>

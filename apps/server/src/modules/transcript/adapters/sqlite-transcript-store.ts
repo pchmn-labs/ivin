@@ -332,6 +332,18 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
             .get(eventId) as EventRow | undefined
           return row === undefined ? undefined : toEvent(row, report)
         }),
+      events: (sessionId, type) => decoding((report) => readEvents(report, sessionId, type)),
+      items: (sessionId, type) =>
+        decoding((report) =>
+          readItems(
+            report,
+            `SELECT id, payload FROM transcript_items
+             WHERE session_id = ? AND (? IS NULL OR type = ?) ORDER BY position`,
+            sessionId,
+            type,
+            type,
+          ),
+        ),
       usageTotal: (sessionId) =>
         Effect.sync(() => {
           const sums = db

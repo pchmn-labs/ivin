@@ -1,11 +1,13 @@
 import { homedir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import type { Duration } from "effect"
 import { type AcpAgent, layerAcp } from "../../acp/adapters/acp-provider.ts"
 import { agentModes, plainModelName } from "../../acp/rules/config-options.ts"
 import { describeAgyError } from "../rules/describe-error.ts"
 import { agyTasks } from "../rules/subagent-transcript.ts"
 import { AGY_TOOL_KINDS } from "../rules/tool-kinds.ts"
+import { existingPaths } from "../../../shared/existing-paths.ts"
+import { AGY_BRAIN } from "./brain-files.ts"
 import { watchCommands } from "./command-files.ts"
 import { watchSubagents } from "./subagent-files.ts"
 import { completeTextWithAgy } from "./complete-text.ts"
@@ -42,6 +44,11 @@ export const agyAgent: AcpAgent = {
   thoughtsHeadSteps: true,
   refusesOtherFolder: () => false,
   describeError: describeAgyError,
+  providerFiles: (providerSessionId) =>
+    existingPaths([
+      join(AGY_BRAIN, providerSessionId),
+      join(dirname(AGY_BRAIN), "conversations", `${providerSessionId}.db`),
+    ]),
 }
 
 export const layerAgy = layerAcp(agyAgent)
