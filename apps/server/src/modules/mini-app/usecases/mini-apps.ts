@@ -27,6 +27,7 @@ import {
 } from "effect"
 import { decideTrust } from "../../plugin/rules/project-plugin-trust.ts"
 import { PluginSwitches } from "../../plugin/usecases/plugin-switches.ts"
+import { ProjectPluginUpdates } from "../../plugin/usecases/project-plugin-updates.ts"
 import { ProjectPluginTrustStore } from "../../plugin/usecases/project-plugin-trust-store.ts"
 import { folderHoldingProject, isWorkspaceFile } from "../../project/rules/workspace-file.ts"
 import { projectTrusted } from "../../project/usecases/project-trusted.ts"
@@ -229,9 +230,9 @@ export const layerMiniApps = Layer.effect(MiniApps)(
 
     const sendOutput = (run: Run) => {
       run.flush = null
-      if (runs.get(runKey(run)) !== run) return
       const data = run.unsent
       const dropped = run.droppedSinceSent
+      if (data === "" && !dropped) return
       run.unsent = ""
       run.droppedSinceSent = false
       for (const reader of outputs.get(runKey(run)) ?? []) {
@@ -244,6 +245,11 @@ export const layerMiniApps = Layer.effect(MiniApps)(
           Queue.offerUnsafe(reader.queue, { _tag: "data", data })
         }
       }
+    }
+
+    const flushOutput = (run: Run) => {
+      if (run.flush !== null) clearTimeout(run.flush)
+      sendOutput(run)
     }
 
     const append = (run: Run, text: string) => {
@@ -315,7 +321,10 @@ export const layerMiniApps = Layer.effect(MiniApps)(
       Effect.gen(function* () {
         if (watchedRoots.has(root)) return
         const watcher = yield* files!
-          .changes(root, () => void readyRoots.add(root))
+          .changes(root, () => {
+            readyRoots.add(root)
+            requestBackground()
+          })
           .pipe(
             Stream.runForEach(({ name, hash }) =>
               Effect.gen(function* () {
@@ -341,6 +350,7 @@ export const layerMiniApps = Layer.effect(MiniApps)(
         if (wanted.has(root)) continue
         watchedRoots.delete(root)
         readyRoots.delete(root)
+        hashEpoch++
         yield* Fiber.interrupt(watcher)
         for (const folder of Array.from(hashes.keys()))
           if (folder.startsWith(`${root}/`)) hashes.delete(folder)
@@ -835,6 +845,7 @@ export const layerMiniApps = Layer.effect(MiniApps)(
       Effect.gen(function* () {
         if (runs.get(runKey(run)) !== run) return
         note(run, "stopped")
+        flushOutput(run)
         runs.delete(runKey(run))
         yield* halt(run)
         yield* closeChannel(run)
@@ -916,6 +927,8 @@ export const layerMiniApps = Layer.effect(MiniApps)(
       if (files === null || launcher === null || safe) return
       const sources = [...(yield* openProjects), null]
       for (const project of sources) {
+        // Watched even when empty, so an app created there later starts a pass.
+        yield* watchRootsOf(project)
         // The user's folder is scanned with the `null` source alone.
         for (const app of (yield* snapshot(project, project === null)).apps) {
           if (app.display !== "background" || app.trust !== "trusted") continue
@@ -948,6 +961,9 @@ export const layerMiniApps = Layer.effect(MiniApps)(
         ),
       )
       yield* removeGoneData.pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("removing gone mini-app data failed", cause),
+        ),
         Effect.andThen(Effect.sleep(GONE_SWEEP_EVERY)),
         Effect.forever,
         Effect.forkIn(scope),
@@ -961,6 +977,13 @@ export const layerMiniApps = Layer.effect(MiniApps)(
         Effect.forkIn(scope),
       )
       requestBackground()
+      // Full trust turned on makes more mini-apps trusted.
+      yield* (yield* ProjectPluginUpdates).subscribe.pipe(
+        Effect.flatMap(
+          Stream.runForEach(() => Effect.andThen(notify, Effect.sync(requestBackground))),
+        ),
+        Effect.forkIn(scope),
+      )
       // Closing a project drops its watchers; opening or trusting one may start its background mini-apps.
       yield* projects.changes.pipe(
         Stream.runForEach(() =>

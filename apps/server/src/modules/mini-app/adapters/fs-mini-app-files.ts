@@ -31,9 +31,7 @@ const isExcluded = (path: string) =>
         part === ".git" || part === ".DS_Store" || (index === 0 && TOP_EXCLUDED.has(part)),
     )
 
-// `dist` stays watched below the top: only the hash leaves out the top-level one.
-const isWatchIgnored = (path: string) =>
-  isExcluded(path) || path.split(/[/\\]/).some((part) => part === "node_modules")
+const isWatchIgnored = isExcluded
 
 const filesOf = async (folder: string) => {
   const found: string[] = []

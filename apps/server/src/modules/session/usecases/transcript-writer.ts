@@ -1,7 +1,7 @@
 import type { Session } from "@ivin/contracts/session"
 import type { HarnessDelta, HarnessEvent, PluginApproval } from "@ivin/contracts/transcript"
 import type { ApprovalDecision, HarnessError, RequestAnswer } from "@ivin/harness"
-import { Clock, DateTime, Deferred, Duration, Effect, Semaphore } from "effect"
+import { Clock, DateTime, Deferred, Duration, Effect, Fiber, Semaphore } from "effect"
 import { PluginBridge, type PluginEvent } from "../../plugin/usecases/plugin-bridge.ts"
 import { guarded, logError } from "../../log/usecases/log-error.ts"
 import {
@@ -70,6 +70,7 @@ export const openTranscriptWriter = (session: Session) =>
     // Publishes at most once per window for events that only move `last_activity_at`; the last one is never dropped.
     let publishedAt = Number.NEGATIVE_INFINITY
     let trailing = false
+    let trailingFiber: Fiber.Fiber<void> | null = null
     const publishNow = Effect.gen(function* () {
       publishedAt = yield* Clock.currentTimeMillis
       yield* sessionFeed.publish(session.id)
@@ -80,10 +81,18 @@ export const openTranscriptWriter = (session: Session) =>
         publishedAt + Duration.toMillis(ACTIVITY_PUBLISH_EVERY) - (yield* Clock.currentTimeMillis)
       if (wait <= 0) return yield* publishNow
       trailing = true
-      yield* Effect.sleep(wait).pipe(
+      trailingFiber = yield* Effect.sleep(wait).pipe(
         Effect.andThen(Effect.suspend(() => ((trailing = false), publishNow))),
         Effect.forkDetach,
       )
+    })
+    // Ends the run's pending publish, sent now so the last activity is not dropped.
+    const closeActivity = Effect.suspend(() => {
+      const fiber = trailingFiber
+      trailingFiber = null
+      if (!trailing || fiber === null) return Effect.void
+      trailing = false
+      return Fiber.interrupt(fiber).pipe(Effect.andThen(publishNow))
     })
 
     const write = (event: HarnessEvent, id?: string, { touch = true } = {}) =>
@@ -358,6 +367,7 @@ export const openTranscriptWriter = (session: Session) =>
       openTask,
       hasOpenTasks,
       closeRequests,
+      closeActivity,
       hasOpenRequests,
       fail,
     }
