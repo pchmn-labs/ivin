@@ -37,3 +37,9 @@ test("usageTooltipLines omits the cost when null and drops the footer line when 
     "$0.42 · gemini-4-neon",
   ])
 })
+
+test("after a compaction with no size reported since, the usage says the context was compacted", () => {
+  const compacted = { ...base, contextTokens: null, costUsd: 0.42 }
+  expect(formatUsage(compacted)).toBe("Compacted • $0.42")
+  expect(usageTooltipLines(compacted)[0]).toBe("Context compacted, size known after the next turn")
+})

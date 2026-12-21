@@ -459,6 +459,10 @@ export const migrations: readonly Migration[] = [
     version: 45,
     sql: "ALTER TABLE sessions ADD COLUMN turn INTEGER NOT NULL DEFAULT 0",
   },
+  {
+    version: 46,
+    sql: "CREATE INDEX compaction_ends_by_session ON transcript_events (session_id, sequence) WHERE type = 'compaction_ended'",
+  },
 ]
 
 const inTransaction = <A, E>(db: DatabaseSync, body: Effect.Effect<A, E>) =>

@@ -601,7 +601,8 @@ export type TranscriptPage = typeof TranscriptPage.Type
 // Null while the session has no model request. Input, output, cache and cost sum its `usage` events.
 export const SessionUsage = Schema.NullOr(
   Schema.Struct({
-    contextTokens: Schema.Int,
+    // Null when the agent compacted its context after it last reported the size.
+    contextTokens: Schema.NullOr(Schema.Int),
     contextSize: Schema.NullOr(Schema.Int),
     model: Schema.NullOr(Schema.String),
     inputTokens: Schema.Int,

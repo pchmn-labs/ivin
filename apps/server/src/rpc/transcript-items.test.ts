@@ -492,6 +492,45 @@ test("a session's usage takes the latest cumulative cost per provider session an
   expect(totals.third).toEqual([expect.objectContaining({ contextTokens: 30, costUsd: 0.5 })])
 })
 
+test("a session's usage has no context size from a compaction with no size after it until a new size", async () => {
+  const compacted = (afterTokens: number | null): HarnessOutput => ({
+    type: "compaction_ended",
+    outcome: "completed",
+    auto: false,
+    beforeTokens: 400,
+    afterTokens,
+    reason: null,
+    raw: null,
+  })
+  const db = newDatabase()
+  const totals = await withServer(
+    db,
+    [
+      [running, context(400), usage(400, 10, null), compacted(null), idle],
+      [running, context(50), usage(50, 5, null), idle],
+      [running, compacted(30), idle],
+    ],
+    (client) =>
+      Effect.gen(function* () {
+        const { id } = yield* client["session.create"]({ projectPath: "/p" })
+        const after = (text: string) =>
+          Effect.gen(function* () {
+            yield* client["session.sendMessage"]({ sessionId: id, messageId: text, text })
+            yield* untilStatus(client, id, "idle")
+            return yield* client["transcript.watchUsage"]({ sessionId: id }).pipe(
+              Stream.take(1),
+              Stream.runCollect,
+            )
+          })
+        return { compacted: yield* after("a"), next: yield* after("b"), sized: yield* after("c") }
+      }),
+  )
+
+  expect(totals.compacted).toEqual([expect.objectContaining({ contextTokens: null })])
+  expect(totals.next).toEqual([expect.objectContaining({ contextTokens: 50 })])
+  expect(totals.sized).toEqual([expect.objectContaining({ contextTokens: 50 })])
+})
+
 test("a session's usage leaves costUsd null when no event reports a cost", async () => {
   const db = newDatabase()
   const total = await withServer(

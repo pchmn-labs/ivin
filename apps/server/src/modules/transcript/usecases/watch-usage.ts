@@ -22,7 +22,8 @@ export const watchUsage = (sessionId: string) =>
               (change) =>
                 change.type === "page" ||
                 change.type === "context" ||
-                (change.type === "upsert" && change.item.type === "usage"),
+                (change.type === "upsert" &&
+                  (change.item.type === "usage" || change.item.type === "compaction")),
             ),
             Stream.mapEffect(() => total),
           ),

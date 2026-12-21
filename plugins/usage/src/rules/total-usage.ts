@@ -13,26 +13,32 @@ export const formatTokens = (tokens: number): string => {
 export const formatCost = (costUsd: number): string => `$${costUsd.toFixed(2)}`
 
 export const contextShare = (usage: Usage): number | null =>
-  usage.contextSize ? usage.contextTokens / usage.contextSize : null
+  usage.contextSize && usage.contextTokens !== null ? usage.contextTokens / usage.contextSize : null
+
+const contextText = (usage: Usage, share: number | null): string => {
+  if (usage.contextTokens === null) return "Compacted"
+  const tokens = `${formatTokens(usage.contextTokens)} tokens`
+  return share === null ? tokens : `${tokens} (${Math.round(share * 100)}%)`
+}
 
 export const formatUsage = (usage: Usage): string => {
-  const share = contextShare(usage)
-  const tokens =
-    share === null
-      ? `${formatTokens(usage.contextTokens)} tokens`
-      : `${formatTokens(usage.contextTokens)} tokens (${Math.round(share * 100)}%)`
-  return usage.costUsd === null ? tokens : `${tokens} • ${formatCost(usage.costUsd)}`
+  const context = contextText(usage, contextShare(usage))
+  return usage.costUsd === null ? context : `${context} • ${formatCost(usage.costUsd)}`
+}
+
+const contextLine = (usage: Usage, share: number | null): string => {
+  if (usage.contextTokens === null) return "Context compacted, size known after the next turn"
+  return share === null
+    ? `Context ${formatTokens(usage.contextTokens)}`
+    : `Context ${formatTokens(usage.contextTokens)} / ${formatTokens(usage.contextSize!)} (${Math.round(share * 100)}%)`
 }
 
 export const usageTooltipLines = (usage: Usage): string[] => {
-  const share = contextShare(usage)
   const footer = [usage.costUsd === null ? null : formatCost(usage.costUsd), usage.model]
     .filter(Boolean)
     .join(" · ")
   return [
-    share === null
-      ? `Context ${formatTokens(usage.contextTokens)}`
-      : `Context ${formatTokens(usage.contextTokens)} / ${formatTokens(usage.contextSize!)} (${Math.round(share * 100)}%)`,
+    contextLine(usage, contextShare(usage)),
     `Input ${formatTokens(usage.inputTokens)} · Output ${formatTokens(usage.outputTokens)} · Cache read ${formatTokens(usage.cacheReadTokens)} · Cache write ${formatTokens(usage.cacheWriteTokens)}`,
     ...(footer ? [footer] : []),
   ]
