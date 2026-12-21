@@ -12,10 +12,8 @@ import {
 import { AGY_BRAIN, linesAfter, listJson, readJson } from "./brain-files.ts"
 
 const POLL_MS = 1_000
-// A step whose call has not reached the run yet is retried for this many polls.
-const START_TRIES = 10
-// `ps` gives a start time to the second, and the transcript a call's time to the second too.
-const CLOCK_SLACK_MS = 1_000
+// A step whose call has not reached the run yet, or an end whose start is not read yet, is retried for this many polls.
+const TRIES = 10
 
 export interface ProcessEntry {
   readonly pid: number
@@ -60,16 +58,15 @@ const sizeOf = async (path: string) => {
 }
 
 // Antigravity runs each command of a command line as its own child, leading its own process group.
-// Each such child belongs to the open task whose call began last before it started.
-const ownerOf = (startedAt: number, open: ReadonlyMap<string, number>) => {
-  let owner: string | null = null
-  let latest = -Infinity
-  for (const [taskId, calledAt] of open)
-    if (calledAt - CLOCK_SLACK_MS <= startedAt && calledAt > latest) {
-      owner = taskId
-      latest = calledAt
-    }
-  return owner
+// Each such child belongs to the open task whose call began last before it started. Times are known to the second:
+// call times cut to it, `ps` start times rounded up to it, so a child within a second of a call may be its previous task's.
+const ownersOf = (startedAt: number, open: ReadonlyMap<string, number>) => {
+  const before = [...open].filter(([, calledAt]) => calledAt <= startedAt)
+  const times = [...new Set(before.map(([, calledAt]) => calledAt))].sort((a, b) => b - a)
+  const [latest, previous] = times
+  if (latest === undefined) return []
+  const kept = startedAt - latest < 1_000 && previous !== undefined ? [latest, previous] : [latest]
+  return before.filter(([, calledAt]) => kept.includes(calledAt)).map(([taskId]) => taskId)
 }
 
 interface PendingStart {
@@ -100,6 +97,7 @@ export const watchCommands = (
   let offset: number | null = null
   let earlier: Set<string> | null = null
   const read = new Set<string>()
+  const unmatched = new Map<string, number>()
   let callsAt: number | null = null
   let pending: PendingStart[] = []
   // Each open task's command, to when its call began.
@@ -127,14 +125,17 @@ export const watchCommands = (
     for (const line of lines.lines) {
       callsAt = callsMadeAt(line) ?? callsAt
       const start = commandStartOf(line)
-      if (start !== null) pending.push({ start, calledAt: callsAt ?? start.movedAt, tries: 0 })
+      if (start === null) continue
+      pending.push({ start, calledAt: callsAt ?? start.movedAt, tries: 0 })
+      // Antigravity runs a response's calls one after another: the next begins once this one went to the background.
+      callsAt = start.movedAt
     }
     pending = pending.filter((entry) => {
       if (offer(entry)) {
         open.set(entry.start.taskId, entry.calledAt)
         return false
       }
-      return ++entry.tries < START_TRIES
+      return ++entry.tries < TRIES
     })
   }
 
@@ -149,11 +150,16 @@ export const watchCommands = (
       if (earlier.has(name) || read.has(name)) continue
       const end = commandEndOf(await readJson(join(messages, name)))
       if (stopped) return
-      const waiting = end !== null && pending.some((entry) => entry.start.taskId === end.taskId)
-      // An end may be read before its call reached the run: it is read again until then.
-      if (waiting) continue
+      if (end !== null && !open.has(end.taskId)) {
+        // Its start may not be read yet, or its call not reached the run.
+        const tries = (unmatched.get(name) ?? 0) + 1
+        const waiting = pending.some((entry) => entry.start.taskId === end.taskId)
+        if (waiting || tries < TRIES) unmatched.set(name, tries)
+        else read.add(name)
+        continue
+      }
       read.add(name)
-      if (end !== null && !open.has(end.taskId)) continue
+      unmatched.delete(name)
       if (end === null) continue
       open.delete(end.taskId)
       notify({
@@ -168,22 +174,23 @@ export const watchCommands = (
     }
   }
 
-  const groupsOf = async (taskId: string): Promise<readonly number[]> => {
-    if (agentPid === undefined || !open.has(taskId)) return []
+  const groupsOf = async (taskId: string): Promise<readonly number[] | null> => {
+    if (agentPid === undefined || !open.has(taskId)) return null
     let entries: readonly ProcessEntry[]
     try {
       entries = await processes()
     } catch {
-      return []
+      return null
     }
-    return entries
-      .filter(
-        (entry) =>
-          entry.ppid === agentPid &&
-          entry.pgid === entry.pid &&
-          ownerOf(entry.startedAt, open) === taskId,
-      )
-      .map((entry) => entry.pid)
+    const groups: number[] = []
+    for (const entry of entries) {
+      if (entry.ppid !== agentPid || entry.pgid !== entry.pid) continue
+      const owners = ownersOf(entry.startedAt, open)
+      if (!owners.includes(taskId)) continue
+      if (owners.length > 1) return null
+      groups.push(entry.pid)
+    }
+    return groups
   }
 
   const tick = () => {

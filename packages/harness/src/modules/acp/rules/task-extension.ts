@@ -74,6 +74,6 @@ export interface AcpTaskExtension {
 // What follows the tasks a session starts outside ACP.
 export interface TaskWatch {
   readonly stop: () => void
-  // The process groups a command task runs in now, which a stop signals.
-  readonly groupsOf?: (taskId: string) => Promise<readonly number[]>
+  // The process groups a command task runs in now, which a stop signals; null when they cannot be told.
+  readonly groupsOf?: (taskId: string) => Promise<readonly number[] | null>
 }

@@ -621,8 +621,9 @@ export const layerAcp = (
                     return
                   }
                   if (decoder.taskKind(taskId) === "command" && watch?.groupsOf) {
-                    stoppedCommands.add(taskId)
                     void watch.groupsOf(taskId).then((groups) => {
+                      if (groups === null) return
+                      stoppedCommands.add(taskId)
                       for (const group of groups) signalGroup(group, "SIGTERM")
                       // With no process left to signal, no end will come from the agent.
                       if (groups.length === 0) emit(decoder.commandEnded(taskId, "stopped"))

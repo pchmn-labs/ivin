@@ -128,7 +128,7 @@ test("a task's process groups are Antigravity's children that started since its 
 
   expect(await groupsOf(TASK)).toEqual([601, 602])
   expect(await groupsOf(`${SESSION}/task-5`)).toEqual([606])
-  expect(await groupsOf("unknown")).toEqual([])
+  expect(await groupsOf("unknown")).toBeNull()
 })
 
 test("a step whose call has not reached the run yet is offered again, and its end read once it starts", async () => {
@@ -150,14 +150,50 @@ test("a step whose call has not reached the run yet is offered again, and its en
   )
 })
 
-test("a process list that fails gives no group to signal", async () => {
+test("the calls of one response begin one after another, and a child within a second of a call belongs to no task for sure", async () => {
+  const { brain, append } = await brainWith("")
+  // The fixture's step went to the background three seconds after the response.
+  const moved = RESPONSE_AT + 3_000
+  const processes = [child(601, RESPONSE_AT + 1_000), child(602, moved + 7_000)]
+  const { notices, groupsOf } = watch(brain, async () => processes)
+  await settle()
+  await append(response(RESPONSE_AT) + stepOf("task-2", "pnpm dev") + stepOf("task-3", "pnpm api"))
+  await vi.waitFor(() => expect(notices).toHaveLength(2))
+
+  expect(await groupsOf(TASK)).toEqual([601])
+  expect(await groupsOf(`${SESSION}/task-3`)).toEqual([602])
+  processes.push(child(603, moved + 500))
+  expect(await groupsOf(TASK)).toBeNull()
+  expect(await groupsOf(`${SESSION}/task-3`)).toBeNull()
+})
+
+test("an end read before its start is read again until the task starts", async () => {
+  const { brain, own, append } = await brainWith("")
+  const { notices } = watch(brain, async () => [])
+  await settle()
+  await append(response(RESPONSE_AT) + stepOf("task-9", "pnpm api"))
+  await vi.waitFor(() => expect(notices).toHaveLength(1))
+  await writeFile(join(own, "messages", "end.json"), canceled)
+  await settle()
+  await append(step)
+
+  await vi.waitFor(() =>
+    expect(notices.map((notice) => notice.type)).toEqual([
+      "command_started",
+      "command_started",
+      "ended",
+    ]),
+  )
+})
+
+test("a process list that fails leaves the groups unknown", async () => {
   const { brain, append } = await brainWith("")
   const { notices, groupsOf } = watch(brain, () => Promise.reject(new Error("ps failed")))
   await settle()
   await append(response(RESPONSE_AT) + step)
   await vi.waitFor(() => expect(notices).toHaveLength(1))
 
-  expect(await groupsOf(TASK)).toEqual([])
+  expect(await groupsOf(TASK)).toBeNull()
 })
 
 test("the steps and messages already written belong to earlier runs and start or end nothing", async () => {

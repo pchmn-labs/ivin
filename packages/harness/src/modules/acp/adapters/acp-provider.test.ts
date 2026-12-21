@@ -711,3 +711,51 @@ test("a background command stopped with no process left to signal ends as stoppe
     outcome: "stopped",
   })
 })
+
+test("a background command whose processes cannot be told is not stopped, and ends as Antigravity reports it", async () => {
+  const outputs = await runTurns(
+    1,
+    (run) => run.send(message("daemon")),
+    (run, output) => (output.type === "task_started" ? run.stopTask(output.taskId) : Effect.void),
+    {},
+    {
+      tasks: {
+        clientMeta: {},
+        started: () => null,
+        notice: () => null,
+        commandOf: (input) => (input as { CommandLine: string }).CommandLine,
+      },
+      watchTasks: (_session, notice) => {
+        const timers = [
+          setTimeout(
+            () =>
+              notice({
+                type: "command_started",
+                taskId: "task-2",
+                command: "sleep 30",
+                output: "",
+                outputFile: null,
+              }),
+            50,
+          ),
+          setTimeout(
+            () =>
+              notice({
+                type: "ended",
+                session: "task-2",
+                parent: "task-2",
+                outcome: "completed",
+                error: null,
+              }),
+            250,
+          ),
+        ]
+        return { stop: () => timers.forEach(clearTimeout), groupsOf: async () => null }
+      },
+    },
+  )
+
+  expect(outputs.filter((o) => o.type === "task_ended")).toMatchObject([
+    { taskId: "task-2", outcome: "completed" },
+  ])
+})
