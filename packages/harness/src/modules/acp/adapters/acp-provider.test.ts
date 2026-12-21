@@ -601,7 +601,7 @@ test("a subagent followed outside ACP starts as a task, and ends as stopped once
             notice({ type: "started", session: "sub-1", toolCallId: "t3", description: "Helper" }),
           50,
         )
-        return () => clearTimeout(timer)
+        return { stop: () => clearTimeout(timer) }
       },
     },
   )
@@ -641,7 +641,6 @@ test("a background command learnt of outside ACP ends its call, and a stop signa
               command: "sleep 30",
               output: "Tool is running as a background task with task id: task-2",
               outputFile: "/tmp/task-2.log",
-              groups: [daemon.pid!],
             }),
           50,
         )
@@ -656,7 +655,7 @@ test("a background command learnt of outside ACP ends its call, and a stop signa
             summary: "Command exited with code 143.",
           }),
         )
-        return () => clearTimeout(timer)
+        return { stop: () => clearTimeout(timer), groupsOf: async () => [daemon.pid!] }
       },
     },
   )
@@ -675,4 +674,40 @@ test("a background command learnt of outside ACP ends its call, and a stop signa
     outcome: "stopped",
   })
   expect(daemon.signalCode).toBe("SIGTERM")
+})
+
+test("a background command stopped with no process left to signal ends as stopped", async () => {
+  const outputs = await runTurns(
+    1,
+    (run) => run.send(message("daemon")),
+    (run, output) => (output.type === "task_started" ? run.stopTask(output.taskId) : Effect.void),
+    {},
+    {
+      tasks: {
+        clientMeta: {},
+        started: () => null,
+        notice: () => null,
+        commandOf: (input) => (input as { CommandLine: string }).CommandLine,
+      },
+      watchTasks: (_session, notice) => {
+        const timer = setTimeout(
+          () =>
+            notice({
+              type: "command_started",
+              taskId: "task-2",
+              command: "sleep 30",
+              output: "",
+              outputFile: null,
+            }),
+          50,
+        )
+        return { stop: () => clearTimeout(timer), groupsOf: async () => [] }
+      },
+    },
+  )
+
+  expect(outputs.find((o) => o.type === "task_ended")).toMatchObject({
+    taskId: "task-2",
+    outcome: "stopped",
+  })
 })

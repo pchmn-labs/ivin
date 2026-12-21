@@ -39,7 +39,7 @@ import {
 } from "../rules/elicitation.ts"
 import { promptBlocks } from "../rules/prompt-blocks.ts"
 import { replayLog } from "../rules/replay-log.ts"
-import type { AcpTaskExtension, TaskNotice } from "../rules/task-extension.ts"
+import type { AcpTaskExtension, TaskNotice, TaskWatch } from "../rules/task-extension.ts"
 import { acpToolActivity, toolKindOfAcp } from "../rules/tool-kind.ts"
 import { type AgentCommandLine, signalGroup, spawnAgent, stopAgent } from "./agent-process.ts"
 import { askSession } from "./ask-session.ts"
@@ -82,12 +82,12 @@ export interface AcpAgent extends AgentCommandLine {
   // The kind of each tool the agent names, for calls stored before this server saw one run.
   readonly toolKinds: Readonly<Record<string, ToolKind>>
   readonly tasks: AcpTaskExtension | null
-  // Follows the tasks a session starts from outside ACP; `notice` answers whether the run took it. Returns the stop.
+  // Follows the tasks a session starts from outside ACP; `notice` answers whether the run took it.
   readonly watchTasks?: (
     sessionId: string,
     notice: (notice: TaskNotice) => boolean,
     agentPid: number | undefined,
-  ) => () => void
+  ) => TaskWatch
   // Each of its thoughts heads its own step in a turn's work, as its sentences do.
   readonly thoughtsHeadSteps: boolean
   // True for the error the agent answers a resume with when the session started in another folder.
@@ -490,7 +490,7 @@ export const layerAcp = (
               return yield* new HarnessError({ message: `${agent.name} opened no session` })
             }
             if (handoff === null) emit([{ type: "provider_session", providerSessionId: session }])
-            const stopWatching = agent.watchTasks?.(
+            const watch = agent.watchTasks?.(
               session,
               (notice) => {
                 const outputs = decoder.notice(
@@ -503,7 +503,7 @@ export const layerAcp = (
               },
               agentProcess.child.pid,
             )
-            if (stopWatching) yield* Effect.addFinalizer(() => Effect.sync(stopWatching))
+            if (watch) yield* Effect.addFinalizer(() => Effect.sync(watch.stop))
 
             let configOptions = configOptionsOf(opened) ?? []
             const setOption = (category: ConfigCategory, value: string) =>
@@ -620,10 +620,13 @@ export const layerAcp = (
                     signalCommand(command.pid)
                     return
                   }
-                  const groups = decoder.commandGroups(taskId)
-                  if (groups.length > 0) {
+                  if (decoder.taskKind(taskId) === "command" && watch?.groupsOf) {
                     stoppedCommands.add(taskId)
-                    for (const group of groups) signalGroup(group, "SIGTERM")
+                    void watch.groupsOf(taskId).then((groups) => {
+                      for (const group of groups) signalGroup(group, "SIGTERM")
+                      // With no process left to signal, no end will come from the agent.
+                      if (groups.length === 0) emit(decoder.commandEnded(taskId, "stopped"))
+                    })
                     return
                   }
                   // Closing a subagent's session interrupts it; the agent then reports its end.

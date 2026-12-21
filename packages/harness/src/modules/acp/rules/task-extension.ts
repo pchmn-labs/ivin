@@ -43,8 +43,6 @@ export type TaskNotice =
       // What the agent told the model when the command went to the background.
       readonly output: string
       readonly outputFile: string | null
-      // The process groups the command runs in, which a stop signals.
-      readonly groups: readonly number[]
     }
   | {
       readonly type: "ended"
@@ -71,4 +69,11 @@ export interface AcpTaskExtension {
   readonly commandOf?: (input: unknown) => string | null
   // The agent reports no end for a subagent whose session ivin closed.
   readonly closeEndsSilently?: boolean
+}
+
+// What follows the tasks a session starts outside ACP.
+export interface TaskWatch {
+  readonly stop: () => void
+  // The process groups a command task runs in now, which a stop signals.
+  readonly groupsOf?: (taskId: string) => Promise<readonly number[]>
 }

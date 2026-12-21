@@ -5,8 +5,8 @@ export interface CommandStart {
   readonly command: string
   readonly output: string
   readonly outputFile: string
-  // When the call began, in milliseconds.
-  readonly calledAt: number
+  // When the command went to the background, in milliseconds.
+  readonly movedAt: number
 }
 
 export interface CommandEnd {
@@ -26,26 +26,37 @@ const LOG_LINE = /\n?Log: file:\/\/\S+\s*$/
 const record = (value: unknown): Record<string, unknown> =>
   typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {}
 
+const stepOf = (line: string): Record<string, unknown> => {
+  try {
+    return record(JSON.parse(line))
+  } catch {
+    return {}
+  }
+}
+
+// When a model response that calls tools was written: its calls begin then.
+export const callsMadeAt = (line: string): number | null => {
+  const step = stepOf(line)
+  if (step["type"] !== "PLANNER_RESPONSE" || !Array.isArray(step["tool_calls"])) return null
+  const at = typeof step["created_at"] === "string" ? Date.parse(step["created_at"]) : NaN
+  return Number.isNaN(at) ? null : at
+}
+
 // A transcript step that says a call's command went on in the background.
 export const commandStartOf = (line: string): CommandStart | null => {
-  let step: Record<string, unknown>
-  try {
-    step = record(JSON.parse(line))
-  } catch {
-    return null
-  }
+  const step = stepOf(line)
   if (step["type"] !== "GENERIC" || step["status"] !== "RUNNING") return null
   const content = step["content"]
   if (typeof content !== "string") return null
   const match = STARTED.exec(content)
   if (match === null) return null
-  const [, calledAt, output, taskId, command, outputFile] = match
+  const [, movedAt, output, taskId, command, outputFile] = match
   return {
     taskId: taskId!,
     command: command!,
     output: output!,
     outputFile: outputFile!,
-    calledAt: Date.parse(calledAt!),
+    movedAt: Date.parse(movedAt!),
   }
 }
 

@@ -29,8 +29,15 @@ export const agyAgent: AcpAgent = {
   toolKinds: AGY_TOOL_KINDS,
   tasks: agyTasks,
   watchTasks: (sessionId, notice, agentPid) => {
-    const stops = [watchSubagents(sessionId, notice), watchCommands(sessionId, notice, agentPid)]
-    return () => stops.forEach((stop) => stop())
+    const stopSubagents = watchSubagents(sessionId, notice)
+    const commands = watchCommands(sessionId, notice, agentPid)
+    return {
+      stop: () => {
+        stopSubagents()
+        commands.stop()
+      },
+      groupsOf: commands.groupsOf,
+    }
   },
   thoughtsHeadSteps: true,
   refusesOtherFolder: () => false,

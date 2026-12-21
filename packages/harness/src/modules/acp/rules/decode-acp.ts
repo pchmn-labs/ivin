@@ -135,7 +135,6 @@ interface TaskState {
   readonly toolCallId: string
   readonly kind: TaskKind
   readonly pid: number | null
-  readonly groups: readonly number[]
   open: boolean
   // A subagent's own updates, decoded apart from the session's.
   readonly child: AcpDecoder | null
@@ -152,8 +151,6 @@ export interface AcpDecoder {
   // Called once that turn's updates stopped: ends it, unless a call of it still runs.
   readonly endOwnTurn: () => HarnessOutput[]
   readonly runningCommands: () => ReadonlyArray<{ readonly taskId: string; readonly pid: number }>
-  // The process groups a command task without a pid runs in.
-  readonly commandGroups: (taskId: string) => readonly number[]
   readonly commandEnded: (taskId: string, outcome: TaskOutcome) => HarnessOutput[]
   readonly taskKind: (taskId: string) => TaskKind | undefined
   // A notice about a task that came from outside ACP.
@@ -285,19 +282,13 @@ export const acpDecoder = (
     output: outputOf(call.output),
   })
 
-  const taskStarted = (
-    toolCallId: string,
-    raw: unknown,
-    task: StartedTask,
-    groups: readonly number[] = [],
-  ): HarnessOutput[] => {
+  const taskStarted = (toolCallId: string, raw: unknown, task: StartedTask): HarnessOutput[] => {
     // A subagent the agent sends more work keeps its session, so its task starts again.
     if (tasks.get(task.taskId)?.open) return []
     tasks.set(task.taskId, {
       toolCallId,
       kind: task.kind,
       pid: task.pid,
-      groups,
       open: true,
       child: task.kind === "agent" ? acpDecoder(requestPrefix, null, [], thoughtsHeadSteps) : null,
       summary: "",
@@ -332,7 +323,8 @@ export const acpDecoder = (
     raw: unknown,
   ): HarnessOutput[] => {
     if (tasks.has(notice.taskId)) return []
-    const call = [...calls.values()].find(
+    // The newest: an older call with the same command line may have been left open.
+    const call = [...calls.values()].findLast(
       (open) =>
         !reportedApart(open.toolCallId) && extension?.commandOf?.(open.input) === notice.command,
     )
@@ -350,18 +342,13 @@ export const acpDecoder = (
         isError: false,
         raw,
       },
-      ...taskStarted(
-        call.toolCallId,
-        raw,
-        {
-          taskId: notice.taskId,
-          kind: "command",
-          description: notice.command,
-          outputFile: notice.outputFile,
-          pid: null,
-        },
-        notice.groups,
-      ),
+      ...taskStarted(call.toolCallId, raw, {
+        taskId: notice.taskId,
+        kind: "command",
+        description: notice.command,
+        outputFile: notice.outputFile,
+        pid: null,
+      }),
     ]
   }
 
@@ -583,7 +570,6 @@ export const acpDecoder = (
       [...tasks.entries()].flatMap(([taskId, task]) =>
         task.open && task.pid !== null ? [{ taskId, pid: task.pid }] : [],
       ),
-    commandGroups: (taskId) => tasks.get(taskId)?.groups ?? [],
     commandEnded: (taskId, outcome) => commandEnded(taskId, outcome, "", null, null),
     taskKind: (taskId) => tasks.get(taskId)?.kind,
     notice: (notice) => taskNotice(notice, notice),

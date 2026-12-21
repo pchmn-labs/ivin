@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { commandEndOf, commandStartOf } from "./background-commands.ts"
+import { callsMadeAt, commandEndOf, commandStartOf } from "./background-commands.ts"
 import ends from "./fixtures/background-command-ends.jsonl?raw"
 import step from "./fixtures/background-command-step.jsonl?raw"
 
@@ -15,8 +15,19 @@ test("a running step that moved a command to the background names its task, comm
     output: expect.stringMatching(/^Tool is running as a background task with task id: /),
     outputFile:
       "/home/user/.gemini/antigravity-cli/brain/94f163b8-a8d5-4ac5-8bd8-2fec511a4fa8/.system_generated/tasks/task-2.log",
-    calledAt: Date.parse("2026-12-21T14:53:21+01:00"),
+    movedAt: Date.parse("2026-12-21T14:53:21+01:00"),
   })
+})
+
+test("a model response that calls tools gives when its calls began", () => {
+  const response = {
+    type: "PLANNER_RESPONSE",
+    created_at: "2026-12-21T13:53:18Z",
+    tool_calls: [{ name: "run_command" }],
+  }
+  expect(callsMadeAt(JSON.stringify(response))).toBe(Date.parse("2026-12-21T13:53:18Z"))
+  expect(callsMadeAt(JSON.stringify({ ...response, tool_calls: undefined }))).toBeNull()
+  expect(callsMadeAt(step.trim())).toBeNull()
 })
 
 test("a step that is not a background command starts nothing", () => {

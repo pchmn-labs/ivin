@@ -2,11 +2,18 @@ import { execFile } from "node:child_process"
 import { stat } from "node:fs/promises"
 import { join } from "node:path"
 import { promisify } from "node:util"
-import type { TaskNotice } from "../../acp/rules/task-extension.ts"
-import { commandEndOf, commandStartOf } from "../rules/background-commands.ts"
+import type { TaskNotice, TaskWatch } from "../../acp/rules/task-extension.ts"
+import {
+  type CommandStart,
+  callsMadeAt,
+  commandEndOf,
+  commandStartOf,
+} from "../rules/background-commands.ts"
 import { AGY_BRAIN, linesAfter, listJson, readJson } from "./brain-files.ts"
 
 const POLL_MS = 1_000
+// A step whose call has not reached the run yet is retried for this many polls.
+const START_TRIES = 10
 // `ps` gives a start time to the second, and the transcript a call's time to the second too.
 const CLOCK_SLACK_MS = 1_000
 
@@ -53,15 +60,23 @@ const sizeOf = async (path: string) => {
 }
 
 // Antigravity runs each command of a command line as its own child, leading its own process group.
-const groupsOf = (processes: readonly ProcessEntry[], agentPid: number, since: number) =>
-  processes
-    .filter(
-      (entry) =>
-        entry.ppid === agentPid &&
-        entry.pgid === entry.pid &&
-        entry.startedAt >= since - CLOCK_SLACK_MS,
-    )
-    .map((entry) => entry.pid)
+// Each such child belongs to the open task whose call began last before it started.
+const ownerOf = (startedAt: number, open: ReadonlyMap<string, number>) => {
+  let owner: string | null = null
+  let latest = -Infinity
+  for (const [taskId, calledAt] of open)
+    if (calledAt - CLOCK_SLACK_MS <= startedAt && calledAt > latest) {
+      owner = taskId
+      latest = calledAt
+    }
+  return owner
+}
+
+interface PendingStart {
+  readonly start: CommandStart
+  readonly calledAt: number
+  tries: number
+}
 
 // Follows the commands a session moves to the background, from its transcript step to the message that ends them.
 export const watchCommands = (
@@ -77,58 +92,69 @@ export const watchCommands = (
     pollMs?: number
     processes?: () => Promise<readonly ProcessEntry[]>
   } = {},
-): (() => void) => {
+): Required<TaskWatch> => {
   const folder = join(brain, sessionId, ".system_generated")
   const transcript = join(folder, "logs", "transcript_full.jsonl")
   const messages = join(folder, "messages")
   // What is already written belongs to earlier runs, whose commands ended with their process.
   let offset: number | null = null
-  let seen: Set<string> | null = null
-  const open = new Set<string>()
-  const held = new Set<number>()
+  let earlier: Set<string> | null = null
+  const read = new Set<string>()
+  let callsAt: number | null = null
+  let pending: PendingStart[] = []
+  // Each open task's command, to when its call began.
+  const open = new Map<string, number>()
   let busy = false
   let stopped = false
+
+  const offer = (entry: PendingStart) =>
+    !stopped &&
+    notify({
+      type: "command_started",
+      taskId: entry.start.taskId,
+      command: entry.start.command,
+      output: entry.start.output,
+      outputFile: entry.start.outputFile,
+    })
 
   const readStarts = async () => {
     if (offset === null) {
       offset = await sizeOf(transcript)
       return
     }
-    const read = await linesAfter(transcript, offset)
-    offset = read.offset
-    for (const line of read.lines) {
+    const lines = await linesAfter(transcript, offset)
+    offset = lines.offset
+    for (const line of lines.lines) {
+      callsAt = callsMadeAt(line) ?? callsAt
       const start = commandStartOf(line)
-      if (start === null || stopped) continue
-      const groups =
-        agentPid === undefined
-          ? []
-          : groupsOf(await processes(), agentPid, start.calledAt).filter((pid) => !held.has(pid))
-      const took = notify({
-        type: "command_started",
-        taskId: start.taskId,
-        command: start.command,
-        output: start.output,
-        outputFile: start.outputFile,
-        groups,
-      })
-      if (!took) continue
-      open.add(start.taskId)
-      for (const pid of groups) held.add(pid)
+      if (start !== null) pending.push({ start, calledAt: callsAt ?? start.movedAt, tries: 0 })
     }
+    pending = pending.filter((entry) => {
+      if (offer(entry)) {
+        open.set(entry.start.taskId, entry.calledAt)
+        return false
+      }
+      return ++entry.tries < START_TRIES
+    })
   }
 
   const readEnds = async () => {
     const names = await listJson(messages)
-    if (seen === null) {
-      seen = new Set(names)
+    if (earlier === null) {
+      earlier = new Set(names)
       return
     }
-    if (open.size === 0) return
     for (const name of names) {
-      if (seen.has(name) || stopped) continue
-      seen.add(name)
+      if (open.size === 0 || stopped) return
+      if (earlier.has(name) || read.has(name)) continue
       const end = commandEndOf(await readJson(join(messages, name)))
-      if (end === null || !open.has(end.taskId)) continue
+      if (stopped) return
+      const waiting = end !== null && pending.some((entry) => entry.start.taskId === end.taskId)
+      // An end may be read before its call reached the run: it is read again until then.
+      if (waiting) continue
+      read.add(name)
+      if (end !== null && !open.has(end.taskId)) continue
+      if (end === null) continue
       open.delete(end.taskId)
       notify({
         type: "ended",
@@ -142,6 +168,24 @@ export const watchCommands = (
     }
   }
 
+  const groupsOf = async (taskId: string): Promise<readonly number[]> => {
+    if (agentPid === undefined || !open.has(taskId)) return []
+    let entries: readonly ProcessEntry[]
+    try {
+      entries = await processes()
+    } catch {
+      return []
+    }
+    return entries
+      .filter(
+        (entry) =>
+          entry.ppid === agentPid &&
+          entry.pgid === entry.pid &&
+          ownerOf(entry.startedAt, open) === taskId,
+      )
+      .map((entry) => entry.pid)
+  }
+
   const tick = () => {
     if (busy || stopped) return
     busy = true
@@ -152,8 +196,11 @@ export const watchCommands = (
   }
   const timer = setInterval(tick, pollMs)
   tick()
-  return () => {
-    stopped = true
-    clearInterval(timer)
+  return {
+    stop: () => {
+      stopped = true
+      clearInterval(timer)
+    },
+    groupsOf,
   }
 }

@@ -191,7 +191,6 @@ test("a daemon call left running after its turn ends with its task's start, and 
     command: "sleep 30",
     output: "Tool is running as a background task",
     outputFile: "/tmp/task-2.log",
-    groups: [601],
   })
   expect(types(started)).toEqual(["tool_result", "task_started", "task_output_file"])
   expect(started[1]).toMatchObject({
@@ -199,7 +198,6 @@ test("a daemon call left running after its turn ends with its task's start, and 
     toolCallId: call!.type === "tool_call" && call!.toolCallId,
     kind: "command",
   })
-  expect(decoder.commandGroups(taskId)).toEqual([601])
   // Antigravity may still end the call itself once the command is done.
   expect(
     decoder.agent({
@@ -245,6 +243,33 @@ test("a daemon call left running after its turn ends with its task's start, and 
   ).toEqual([])
 })
 
+test("a background command whose command line two open calls share ends the newer call", () => {
+  const decoder = acpDecoder("", agyTasks)
+  const call = (toolCallId: string) =>
+    decoder.agent({
+      method: "session/update",
+      params: {
+        sessionId: "s",
+        update: {
+          sessionUpdate: "tool_call",
+          toolCallId,
+          status: "in_progress",
+          rawInput: { CommandLine: "pnpm dev" },
+        },
+      },
+    })
+  call("old")
+  call("new")
+  const started = decoder.notice({
+    type: "command_started",
+    taskId: "t",
+    command: "pnpm dev",
+    output: "",
+    outputFile: null,
+  })
+  expect(started.find((o) => o.type === "tool_result")).toMatchObject({ toolCallId: "new" })
+})
+
 test("a background command no open call runs starts no task", () => {
   const decoder = acpDecoder("", agyTasks)
   expect(
@@ -254,7 +279,6 @@ test("a background command no open call runs starts no task", () => {
       command: "sleep 30",
       output: "",
       outputFile: null,
-      groups: [],
     }),
   ).toEqual([])
 })
