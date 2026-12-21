@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { withOverrides } from "./git-overrides.ts"
+import { gitEnv, withOverrides } from "./git-overrides.ts"
 
 test("a read command runs with no fsmonitor and no hooks", () => {
   expect(withOverrides(["--no-optional-locks", "status", "--porcelain"])).toEqual([
@@ -46,4 +46,16 @@ test("a setting given before the command is not taken for the command", () => {
   expect(withOverrides(["-c", "grep.column=false", "grep", "-e", "x"])).toContain(
     "core.hooksPath=/dev/null",
   )
+})
+
+test("git's environment drops every inherited GIT_ variable and never prompts", () => {
+  expect(
+    gitEnv({
+      PATH: "/bin",
+      GIT_DIR: "/x",
+      git_work_tree: "/y",
+      GIT_CONFIG_COUNT: "1",
+      GIT_TERMINAL_PROMPT: "1",
+    }),
+  ).toEqual({ PATH: "/bin", GIT_TERMINAL_PROMPT: "0" })
 })

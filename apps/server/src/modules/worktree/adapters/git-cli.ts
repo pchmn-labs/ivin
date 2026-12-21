@@ -17,7 +17,7 @@ import {
   LoginShellPath,
   type LoginShellPathService,
 } from "../../../shared/usecases/login-shell-path.ts"
-import { commandOf, withOverrides } from "../rules/git-overrides.ts"
+import { commandOf, gitEnv, withOverrides } from "../rules/git-overrides.ts"
 import { type GitTimeLimit, timeLimitOf } from "../rules/git-time-limit.ts"
 import { hasOwnCommits, isSquashMerged, mergeAddsNothing } from "../rules/merge-state.ts"
 import { type CommitRange, Git, GitError, type GrepRequest } from "../usecases/git.ts"
@@ -94,7 +94,7 @@ const spawnGit = (
       "git",
       withOverrides(args),
       // A fetch must never wait on a credential prompt nobody can answer.
-      { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }, maxBuffer },
+      { cwd, env: gitEnv(process.env), maxBuffer },
       (error, stdout) => {
         if (!error) return resume(Effect.succeed(stdout))
         const failure = error as ExecFailure
@@ -150,7 +150,7 @@ const grepStream = (cwd: string, args: readonly string[]) =>
       Effect.sync(() => {
         const child = spawn("git", withOverrides(args), {
           cwd,
-          env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+          env: gitEnv(process.env),
           stdio: ["ignore", "pipe", "pipe"],
         })
         let rest = ""
@@ -198,7 +198,7 @@ const streamPaths = (
     return yield* Effect.callback<string[], GitError>((resume, signal) => {
       const child = spawn("git", withOverrides(args), {
         cwd,
-        env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+        env: gitEnv(process.env),
         stdio: ["ignore", "pipe", "pipe"],
       })
       const paths: string[] = []
