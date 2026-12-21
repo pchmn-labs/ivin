@@ -590,6 +590,8 @@ export interface UiHost {
   ) => void
   // Keeps the page of the `WebPage` with this `pageKey` while the calling component is mounted, shown or not.
   readonly useKeepWebPage: (pageKey: string) => void
+  // What the agent does on the page with this `pageKey`, until a moment after its last call; null otherwise.
+  readonly useWebPageAgent: (pageKey: string) => string | null
   // The slot's contributions that show, in order, after `replaces`; none while the plugin that
   // declares the slot is missing, off or failed.
   readonly useContributions: (slot: string) => ReadonlyArray<ContributionInfo>

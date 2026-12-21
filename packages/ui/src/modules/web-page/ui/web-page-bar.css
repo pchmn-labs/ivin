@@ -74,5 +74,6 @@
 .iv-web-page-bar__agent-action {
   overflow: hidden;
   color: var(--iv-text);
-  text-overflow: ellipsis;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
 }
