@@ -71,16 +71,16 @@ test("a kept copy that does not hash to its name is missing, and keeping it agai
 
 test("a plugin's log keeps its last lines once it passes 1 MB", async () => {
   const { run } = setup()
-  const line = "x".repeat(999)
+  const line = "x".repeat(9_999)
 
   const lines = await run((plugins) =>
     Effect.gen(function* () {
-      for (let i = 0; i < 1200; i++) yield* plugins.appendLog("demo", `${i} ${line}`)
+      for (let i = 0; i < 120; i++) yield* plugins.appendLog("demo", `${i} ${line}`)
       return yield* plugins.readLog("demo")
     }),
   )
 
-  expect(lines.length).toBeLessThan(1000)
-  expect(lines.at(-1)).toMatch(/^1199 /)
+  expect(lines.length).toBeLessThan(100)
+  expect(lines.at(-1)).toMatch(/^119 /)
   expect(lines[0]).toMatch(/^\d+ x+$/)
 })
