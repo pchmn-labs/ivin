@@ -84,6 +84,18 @@ const parseClaudeUsage = (text: string): UsageReport | null => {
 const AGY_GROUP = /^- \*\*(.+)\*\*$/
 // agy gives what is left: "Weekly Limit Remaining: 82% (resets 2026-12-27 20:35 CET)".
 const AGY_LIMIT = /^- (.+?) Limit Remaining: (\d+)%(?: \((resets .+)\))?$/
+// Its time is this machine's wall clock, so dropping the zone keeps the same instant.
+const AGY_RESET = /^resets \d{4}-(\d{2})-(\d{2}) (\d{1,2}):(\d{2})(?: [A-Z]{2,5})?$/
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+// Claude's form: "resets Dec 27 at 8:35pm".
+const claudeReset = (reset: string) => {
+  const match = AGY_RESET.exec(reset)
+  if (!match) return reset
+  const [month, day, hour, minute] = match.slice(1).map(Number) as [number, number, number, number]
+  const clock = `${hour % 12 || 12}${minute === 0 ? "" : `:${String(minute).padStart(2, "0")}`}`
+  return `resets ${MONTHS[month - 1]} ${day} at ${clock}${hour < 12 ? "am" : "pm"}`
+}
 
 // Its "Session" section is left out: the composer status already shows the context.
 const parseAntigravityUsage = (text: string): UsageReport | null => {
@@ -103,7 +115,7 @@ const parseAntigravityUsage = (text: string): UsageReport | null => {
         // The meter's label is cut to its width: the limit's kind comes first.
         label: `${capitalize(limit[1]!.toLowerCase())} · ${group.replace(/ models$/i, "")}`,
         percent: Math.max(0, 100 - Number(limit[2])),
-        reset: limit[3],
+        reset: limit[3] === undefined ? undefined : claudeReset(limit[3]),
         timeZone: undefined,
       })
     }

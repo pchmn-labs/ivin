@@ -39,12 +39,3 @@ test("an unknown time zone falls back to this machine's", () => {
     timeUntilReset(meter("resets Dec 2 at 7:49pm"), now),
   )
 })
-
-test("an Antigravity reset with a full date reads in this machine's time zone", () => {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  const now = Date.parse("2026-12-20T12:00:00Z")
-  expect(timeUntilReset(meter("resets 2026-12-21 01:35 CET"), now)).toEqual(
-    timeUntilReset(meter("resets Dec 21 at 1:35am", zone), now),
-  )
-  expect(timeUntilReset(meter("resets 2026-12-19 01:35 CET"), now)).toBeUndefined()
-})

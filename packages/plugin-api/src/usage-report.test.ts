@@ -124,13 +124,13 @@ test("Antigravity's usage gives a row per model group, the hourly limit first, e
         {
           label: "Five hour · Gemini",
           percent: 71,
-          reset: "resets 2026-12-21 01:35 CET",
+          reset: "resets Dec 21 at 1:35am",
           timeZone: undefined,
         },
         {
           label: "Weekly · Gemini",
           percent: 18,
-          reset: "resets 2026-12-27 20:35 CET",
+          reset: "resets Dec 27 at 8:35pm",
           timeZone: undefined,
         },
       ],
