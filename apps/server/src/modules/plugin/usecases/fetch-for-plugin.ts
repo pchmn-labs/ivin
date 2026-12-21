@@ -13,6 +13,9 @@ const REDIRECTS = [301, 302, 303, 307, 308]
 
 const megabytes = (bytes: number) => `${bytes / 1024 / 1024} MB`
 
+const base64Bytes = (text: string) =>
+  (text.length / 4) * 3 - (text.endsWith("==") ? 2 : text.endsWith("=") ? 1 : 0)
+
 const tooLarge = (what: "request" | "response", limit: number) =>
   new PluginCallFailed({ reason: `The ${what} is larger than ${megabytes(limit)}.` })
 
@@ -20,7 +23,10 @@ const readBounded = (response: Response, limit: number) =>
   Effect.tryPromise({
     try: async () => {
       const declared = Number(response.headers.get("content-length"))
-      if (declared > limit) throw tooLarge("response", limit)
+      if (declared > limit) {
+        await response.body?.cancel()
+        throw tooLarge("response", limit)
+      }
       const chunks: Uint8Array[] = []
       let size = 0
       for await (const chunk of response.body ?? []) {
@@ -47,8 +53,7 @@ export const fetchForPlugin = (id: string, permissions: Permissions, request: Pl
 
 const fetchWithRedirects = (id: string, permissions: Permissions, request: PluginFetchRequest) =>
   Effect.gen(function* () {
-    // Base64 text is 4 characters for 3 bytes.
-    if (request.body !== null && request.body.length > (MAX_REQUEST_BYTES * 4) / 3)
+    if (request.body !== null && base64Bytes(request.body) > MAX_REQUEST_BYTES)
       return yield* tooLarge("request", MAX_REQUEST_BYTES)
     let { url, method, headers, body } = decodeFetchRequest(request)
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {

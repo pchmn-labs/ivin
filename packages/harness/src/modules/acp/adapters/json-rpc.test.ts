@@ -24,3 +24,12 @@ test("a request too long to read gets an error answer", async () => {
   output.write(tooLong(`{"jsonrpc":"2.0","id":"a","method":"session/request_permission","params":`))
   expect(JSON.parse(await written)).toMatchObject({ id: "a", error: { code: -32600 } })
 })
+
+test("an answer whose id is past the cut rejects the pending requests", async () => {
+  const input = new PassThrough()
+  const output = new PassThrough()
+  const connection = rpcConnection(input, output, {})
+  const answer = connection.request("session/prompt", {})
+  output.write(tooLong(`{"jsonrpc":"2.0","result":{"method":"x","text":`))
+  await expect(answer).rejects.toThrow("too long to read")
+})
