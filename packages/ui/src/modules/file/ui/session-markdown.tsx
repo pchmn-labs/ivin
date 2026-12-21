@@ -229,7 +229,10 @@ function LinkedMarkdown({ text, sessionId }: { text: string; sessionId: string }
     }
     return [...paths].join("\n")
   }, [text, targetOf, workingFolder, homeFolder])
-  const labels = useMemo(() => chipLabels(chipPaths === "" ? [] : chipPaths.split("\n")), [chipPaths])
+  const labels = useMemo(
+    () => chipLabels(chipPaths === "" ? [] : chipPaths.split("\n")),
+    [chipPaths],
+  )
   const fileIcons = useFileIcons()
   const links = useMemo<Links>(
     () => ({

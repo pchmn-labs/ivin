@@ -8,11 +8,17 @@ export const linesText = (lines: LineRange | undefined): string =>
       ? `:${lines.start}`
       : `:${lines.start}-${lines.end}`
 
-const parentFolders = (path: string) => path.split("/").slice(0, -1).filter((part) => part !== "")
+const parentFolders = (path: string) =>
+  path
+    .split("/")
+    .slice(0, -1)
+    .filter((part) => part !== "")
 
 const withFolders = (path: string, depth: number) => {
   const folders = parentFolders(path)
-  return [...folders.slice(folders.length - Math.min(depth, folders.length)), fileName(path)].join("/")
+  return [...folders.slice(folders.length - Math.min(depth, folders.length)), fileName(path)].join(
+    "/",
+  )
 }
 
 // Each path's name, with as many parent folders as it takes to tell apart paths of the same name.
