@@ -65,10 +65,32 @@ const latestRuns = (rollup: unknown[]): Record<string, unknown>[] => {
   return [...latest.values(), ...others]
 }
 
+const runIdOf = (item: Record<string, unknown>): number | null => {
+  const id = /\/actions\/runs\/(\d+)\//.exec(text(item.detailsUrl))?.[1]
+  return id === undefined ? null : Number(id)
+}
+
+// A newer run of the workflow cancelled it, and may not have created all its jobs yet.
+const withoutCancelledByNewerRun = (rollup: unknown[]): unknown[] => {
+  const newest = new Map<string, number>()
+  for (const item of rollup) {
+    if (!isRecord(item)) continue
+    const id = runIdOf(item)
+    if (id === null) continue
+    const workflow = text(item.workflowName)
+    newest.set(workflow, Math.max(id, newest.get(workflow) ?? 0))
+  }
+  return rollup.filter((item) => {
+    if (!isRecord(item) || text(item.conclusion) !== "CANCELLED") return true
+    const id = runIdOf(item)
+    return id === null || id >= (newest.get(text(item.workflowName)) ?? 0)
+  })
+}
+
 export const checksOf = (rollup: unknown): Pick<Fields, "checks" | "checkCounts"> => {
   if (!Array.isArray(rollup) || rollup.length === 0) return {}
   const counts = { passed: 0, failed: 0, pending: 0 }
-  for (const item of latestRuns(rollup)) counts[outcomeOf(item)] += 1
+  for (const item of latestRuns(withoutCancelledByNewerRun(rollup))) counts[outcomeOf(item)] += 1
   if (counts.passed + counts.failed + counts.pending === 0) return {}
   const checks = counts.failed > 0 ? "failing" : counts.pending > 0 ? "pending" : "passing"
   return { checks, checkCounts: counts }
