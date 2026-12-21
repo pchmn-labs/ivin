@@ -9,6 +9,7 @@ test("a manifest with an id and a UI entry is valid, and its name defaults to it
     manifest: {
       id: "hello-world",
       name: "hello-world",
+      description: null,
       ui: "src/ui.tsx",
       server: null,
       permissions: { harness: [], exec: [], fetch: [], sessions: [] },
@@ -19,6 +20,28 @@ test("a manifest with an id and a UI entry is valid, and its name defaults to it
       slots: [],
       style: null,
     },
+  })
+})
+
+test("a manifest's description is ivin.description, else package.json's description", () => {
+  const read = (json: object) => readManifest(JSON.stringify(json))
+  expect(
+    read({ description: "Top", ivin: { id: "x", ui: "a.tsx", description: "Own" } }),
+  ).toMatchObject({ kind: "valid", manifest: { description: "Own" } })
+  expect(read({ description: "Top", ivin: { id: "x", ui: "a.tsx" } })).toMatchObject({
+    kind: "valid",
+    manifest: { description: "Top" },
+  })
+  expect(
+    read({ description: "Top", ivin: { id: "x", ui: "a.tsx", description: " " } }),
+  ).toMatchObject({ kind: "valid", manifest: { description: "Top" } })
+  expect(read({ ivin: { id: "x", ui: "a.tsx", description: 3 } })).toMatchObject({
+    kind: "invalid",
+    reason: expect.stringContaining("ivin.description"),
+  })
+  expect(read({ description: ["a"], ivin: { id: "x", ui: "a.tsx" } })).toMatchObject({
+    kind: "invalid",
+    reason: expect.stringContaining("description in package.json"),
   })
 })
 

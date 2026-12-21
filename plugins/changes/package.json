@@ -8,6 +8,7 @@
   "ivin": {
     "id": "changes",
     "name": "Changes",
+    "description": "The sidebar's Changes tab and the diff views of a session's uncommitted and committed changes.",
     "ui": "src/ui.tsx",
     "views": {
       "diff": {

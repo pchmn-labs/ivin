@@ -12,6 +12,8 @@ import { resolveProjectPlugins, sourcedPluginFolders } from "./project-plugins.t
 import { ServerHalves } from "./server-halves.ts"
 import { UserPlugins } from "./user-plugins.ts"
 
+const describe = (description: string | null) => (description === null ? {} : { description })
+
 export const listPluginStatus = Effect.gen(function* () {
   const plugins = yield* UserPlugins
   if (plugins === null) return []
@@ -35,6 +37,7 @@ export const listPluginStatus = Effect.gen(function* () {
       continue
     }
     const { id, name, ui, server, permissions } = reading.manifest
+    const about = describe(reading.manifest.description)
     const group =
       server === null
         ? {}
@@ -45,6 +48,7 @@ export const listPluginStatus = Effect.gen(function* () {
       statuses.push({
         id,
         name,
+        ...about,
         source,
         ui: "disabled",
         server: "disabled",
@@ -70,6 +74,7 @@ export const listPluginStatus = Effect.gen(function* () {
     statuses.push({
       id,
       name,
+      ...about,
       source,
       ui: uiState,
       server: serverState,
@@ -83,11 +88,13 @@ export const listPluginStatus = Effect.gen(function* () {
     const reading = readManifest(builtin.manifest)
     if (reading.kind !== "valid" || listed.has(reading.manifest.id)) continue
     const { id, name, permissions } = reading.manifest
+    const about = describe(reading.manifest.description)
     const group = builtin.server === null ? {} : { group: groupOfSource("builtin") }
     if (disabled.has(id)) {
       statuses.push({
         id,
         name,
+        ...about,
         source: "builtin",
         ui: "disabled",
         server: "disabled",
@@ -104,6 +111,7 @@ export const listPluginStatus = Effect.gen(function* () {
     statuses.push({
       id,
       name,
+      ...about,
       source: "builtin",
       ui: builtin.ui === null ? "none" : "active",
       server: serverState,

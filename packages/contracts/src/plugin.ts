@@ -234,6 +234,8 @@ export type PluginGroup = typeof PluginGroup.Type
 export const PluginStatus = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
+  // One line saying what the plugin does; absent when its manifest gives none.
+  description: Schema.optional(Schema.String),
   source: PluginSource,
   ui: PluginHalfState,
   server: PluginHalfState,

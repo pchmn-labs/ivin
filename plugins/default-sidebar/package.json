@@ -8,6 +8,7 @@
   "ivin": {
     "id": "default-sidebar",
     "name": "Sidebar",
+    "description": "The sidebar's project rail or strip, project column and panels.",
     "ui": "src/ui.tsx",
     "style": "src/style.css",
     "slots": [

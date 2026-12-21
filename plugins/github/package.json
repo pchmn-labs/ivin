@@ -8,6 +8,7 @@
   "ivin": {
     "id": "github",
     "name": "GitHub",
+    "description": "Finds each session's GitHub pull requests, picks each project's gh account and turns #45 into a chip.",
     "icon": "github",
     "server": "src/server.ts",
     "ui": "src/ui.tsx",

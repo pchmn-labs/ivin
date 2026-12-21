@@ -8,6 +8,7 @@
   "ivin": {
     "id": "pins",
     "name": "Pins",
+    "description": "Pins a message, or a part of one, to find it again in the session's transcript.",
     "server": "src/server.ts",
     "ui": "src/ui.tsx"
   }

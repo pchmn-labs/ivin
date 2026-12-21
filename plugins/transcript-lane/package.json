@@ -8,6 +8,7 @@
   "ivin": {
     "id": "transcript-lane",
     "name": "Transcript lane",
+    "description": "The session actions and the column of turn marks beside the transcript.",
     "ui": "src/ui.tsx"
   }
 }

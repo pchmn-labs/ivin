@@ -8,6 +8,7 @@
   "ivin": {
     "id": "mini-apps",
     "name": "Mini-apps",
+    "description": "Lists the mini-apps of the project and of ~/.ivin/apps, and shows a running one.",
     "icon": "layout",
     "ui": "src/ui.tsx",
     "views": {

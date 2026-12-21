@@ -8,6 +8,7 @@
   "ivin": {
     "id": "file-icons",
     "name": "File icons",
+    "description": "Gives each file in the Files tab an icon from a VS Code file icon theme.",
     "ui": "src/ui.tsx"
   }
 }

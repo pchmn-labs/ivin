@@ -8,6 +8,7 @@
   "ivin": {
     "id": "default-tab-bar",
     "name": "Tab bar",
+    "description": "The tab bar's history buttons, tabs and end slot.",
     "ui": "src/ui.tsx",
     "style": "src/style.css",
     "slots": [
