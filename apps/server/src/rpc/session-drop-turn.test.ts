@@ -22,6 +22,7 @@ import {
   typesOf,
   untilClosed,
   untilSession,
+  interruptShown,
 } from "./test-scripts.ts"
 import { type ClientOf, newDatabase, testServerFor } from "./test-server.ts"
 import { until } from "./test-waits.ts"
@@ -65,7 +66,7 @@ test("interrupting with messages waiting gives them back and lets the turn go on
         yield* untilSession(client, id, (s) => s.status === "waiting")
         yield* client["session.sendMessage"]({ sessionId: id, messageId: "m2", text: "two" })
         yield* client["session.sendMessage"]({ sessionId: id, messageId: "m3", text: "three" })
-        const withdrawn = yield* client["session.interrupt"]({ sessionId: id })
+        const withdrawn = yield* interruptShown(client, id)
         yield* client["session.answerApproval"]({ sessionId: id, requestId: "r1", allow: true })
         yield* untilSession(client, id, (s) => s.status === "idle")
         return { id, withdrawn, items: yield* shown(client, id) }
@@ -99,7 +100,7 @@ test("interrupting a turn that has only thought and written drops it and gives i
         yield* untilSession(client, id, (s) => s.status === "idle")
         yield* client["session.sendMessage"]({ sessionId: id, messageId: "m2", text: "second" })
         yield* untilSaid(client, id, "partial")
-        yield* client["session.interrupt"]({ sessionId: id })
+        yield* interruptShown(client, id)
         yield* untilClosed(closed, id)
         const dropped = yield* sessionOf(client, id)
         const afterDrop = yield* shown(client, id)
@@ -125,7 +126,7 @@ test("the agent resumes without a dropped turn until it reads a message, across 
       const { id } = yield* client["session.create"]({ projectPath: "/p" })
       yield* client["session.sendMessage"]({ sessionId: id, messageId: "m1", text: "first" })
       yield* untilSaid(client, id, "partial")
-      yield* client["session.interrupt"]({ sessionId: id })
+      yield* interruptShown(client, id)
       yield* untilSession(client, id, (s) => s.unreadMessages.length === 1)
       return id
     }),
@@ -158,7 +159,7 @@ test("interrupting a turn once the agent has called a tool stops it and keeps it
         const { id } = yield* client["session.create"]({ projectPath: "/p" })
         yield* client["session.sendMessage"]({ sessionId: id, messageId: "m1", text: "go" })
         yield* until(shown(client, id), (items) => items.includes("tool_call"))
-        yield* client["session.interrupt"]({ sessionId: id })
+        yield* interruptShown(client, id)
         const items = yield* until(shown(client, id), (items) => items.at(-1) === "interruption")
         return { items, session: yield* untilSession(client, id, (s) => s.status === "idle") }
       }),
@@ -178,10 +179,7 @@ test("a drop the client stops waiting for still gives the prompt back and leaves
         const { id } = yield* client["session.create"]({ projectPath: "/p" })
         yield* client["session.sendMessage"]({ sessionId: id, messageId: "m1", text: "go" })
         yield* untilSaid(client, id, "partial")
-        yield* client["session.interrupt"]({ sessionId: id }).pipe(
-          Effect.timeout("50 millis"),
-          Effect.ignore,
-        )
+        yield* interruptShown(client, id).pipe(Effect.timeout("50 millis"), Effect.ignore)
         return yield* until(sessionOf(client, id), (s) => s.unreadMessages.length === 1, 600)
       }),
     { closed, closeDelay: "300 millis" },
@@ -201,9 +199,7 @@ test("a dropped turn gives its prompt back before the agent's process has exited
         const { id } = yield* client["session.create"]({ projectPath: "/p" })
         yield* client["session.sendMessage"]({ sessionId: id, messageId: "m1", text: "go" })
         yield* untilSaid(client, id, "partial")
-        const interrupt = yield* client["session.interrupt"]({ sessionId: id }).pipe(
-          Effect.forkChild,
-        )
+        const interrupt = yield* interruptShown(client, id).pipe(Effect.forkChild)
         const session = yield* untilSession(client, id, (s) => s.unreadMessages.length === 1)
         const closedWhenShown = [...closed]
         const items = yield* shown(client, id)

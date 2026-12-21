@@ -45,6 +45,7 @@ import { type AgentCommandLine, spawnAgent, stopAgent } from "./agent-process.ts
 import { askSession } from "./ask-session.ts"
 import { type SkillFolders, readSkillNames } from "./skill-folders.ts"
 import { RpcError, rpcConnection } from "./json-rpc.ts"
+import { makeTurnOpening } from "../../../shared/turn-opening.ts"
 
 const DEFAULT_KILL_GRACE: Duration.Input = "2 seconds"
 const ASK_TIMEOUT: Duration.Input = "20 seconds"
@@ -272,8 +273,12 @@ export const layerAcp = (
               ),
             )
 
+            const turnOpening = makeTurnOpening()
             const emit = (outputs: readonly HarnessOutput[]) => {
-              for (const output of outputs) Queue.offerUnsafe(queue, output)
+              for (const output of outputs) {
+                turnOpening.observe(output)
+                Queue.offerUnsafe(queue, output)
+              }
             }
             // The agent counts its requests from 0 in each process; a stale answer must not reach the next run's request.
             const requestPrefix = `${randomUUID()}:`
@@ -577,22 +582,24 @@ export const layerAcp = (
                     new HarnessError({ message: `No request is open for ${requestId}` }),
                   )
                 }),
-              interrupt: Effect.sync(() => {
-                rpc.notify("session/cancel", { sessionId: session })
-                // ACP asks the client to answer what is still open with a cancelled outcome.
-                for (const [requestId, open] of permissions) {
-                  rpc.respond(open.id, CANCELLED_OUTCOME)
-                  cancelled.add(requestId)
-                  emit([{ type: "request_unanswered", requestId, raw: null }])
-                }
-                permissions.clear()
-                for (const [requestId, open] of questions) {
-                  rpc.respond(open.id, CANCELLED_ELICITATION)
-                  cancelled.add(requestId)
-                  emit([{ type: "request_unanswered", requestId, raw: null }])
-                }
-                questions.clear()
-              }),
+              interrupt: (turnMessageId) =>
+                Effect.sync(() => {
+                  if (!turnOpening.stops(turnMessageId)) return
+                  rpc.notify("session/cancel", { sessionId: session })
+                  // ACP asks the client to answer what is still open with a cancelled outcome.
+                  for (const [requestId, open] of permissions) {
+                    rpc.respond(open.id, CANCELLED_OUTCOME)
+                    cancelled.add(requestId)
+                    emit([{ type: "request_unanswered", requestId, raw: null }])
+                  }
+                  permissions.clear()
+                  for (const [requestId, open] of questions) {
+                    rpc.respond(open.id, CANCELLED_ELICITATION)
+                    cancelled.add(requestId)
+                    emit([{ type: "request_unanswered", requestId, raw: null }])
+                  }
+                  questions.clear()
+                }),
               stopTask: (taskId) =>
                 Effect.sync(() => {
                   const command = decoder.runningCommands().find((task) => task.taskId === taskId)

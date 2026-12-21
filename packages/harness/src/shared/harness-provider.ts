@@ -78,7 +78,8 @@ export interface HarnessRun {
   readonly events: Stream.Stream<HarnessOutput, HarnessError>
   readonly send: (message: UserMessage) => Effect.Effect<void, HarnessError>
   readonly respond: (answer: RequestAnswer) => Effect.Effect<void, HarnessError>
-  readonly interrupt: Effect.Effect<void>
+  // Interrupts the turn the message opened, null for one the agent opened; nothing once a later turn started.
+  readonly interrupt: (turnMessageId: string | null) => Effect.Effect<void>
   // Stops one background task and keeps the turn and the other tasks.
   readonly stopTask: (taskId: string) => Effect.Effect<void>
   // Takes a sent message out of the agent's queue; false when the agent already read it.

@@ -455,6 +455,10 @@ export const migrations: readonly Migration[] = [
       permissions TEXT NOT NULL
     )`,
   },
+  {
+    version: 45,
+    sql: "ALTER TABLE sessions ADD COLUMN turn INTEGER NOT NULL DEFAULT 0",
+  },
 ]
 
 const inTransaction = <A, E>(db: DatabaseSync, body: Effect.Effect<A, E>) =>

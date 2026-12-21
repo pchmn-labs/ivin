@@ -13,11 +13,12 @@ export const interruptSessionAtom = serverRuntime.fn<{
   Effect.fnUntraced(function* ({ projectPath, sessionId }) {
     const client = yield* rpcClient(SessionRpcs)
     const askedAt = Date.now()
-    const session = yield* client["session.interrupt"]({ sessionId })
     const before = yield* Atom.get(sessionsOf(projectPath).item(sessionId))
+    if (before === undefined) return undefined
+    const session = yield* client["session.interrupt"]({ sessionId, turn: before.turn })
     yield* sessionsOf(projectPath).upsert([session])
     // Messages given back mean the turn goes on: only they were taken out.
-    const gaveBack = session.unreadMessages.length > (before?.unreadMessages.length ?? 0)
+    const gaveBack = session.unreadMessages.length > before.unreadMessages.length
     if (isAgentBusy(session.status) && !gaveBack) yield* Atom.set(stopAskedAtOf(sessionId), askedAt)
     return session
   }),

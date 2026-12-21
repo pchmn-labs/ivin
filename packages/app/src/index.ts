@@ -105,6 +105,8 @@ export interface IvinSession {
   readonly lastActivityAt: UtcDateTime
   readonly archivedAt: UtcDateTime | null
   readonly lastImageNumber: number
+  // The turns the agent has started, 0 before the first.
+  readonly turn: number
   // Whether the session has a tab open in ivin's window.
   readonly tabOpen: boolean
 }

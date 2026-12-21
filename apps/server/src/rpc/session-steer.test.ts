@@ -20,6 +20,7 @@ import {
   itemsOf as items,
   sessionOf,
   untilSession,
+  interruptShown,
 } from "./test-scripts.ts"
 import { type ClientOf, newDatabase, testServerFor } from "./test-server.ts"
 import { until } from "./test-waits.ts"
@@ -228,7 +229,7 @@ test("the next message clears the unread messages", async () => {
     (client) =>
       Effect.gen(function* () {
         const id = yield* startWithSteers(client, ["m2"])
-        yield* client["session.interrupt"]({ sessionId: id })
+        yield* interruptShown(client, id)
         yield* untilSession(client, id, (s) => s.unreadMessages.length === 1)
         const after = yield* client["session.sendMessage"]({
           sessionId: id,

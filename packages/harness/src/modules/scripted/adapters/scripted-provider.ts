@@ -74,6 +74,8 @@ export interface ScriptedOptions {
   readonly program?: HarnessProgram | null
   readonly sent?: ScriptedSend[]
   readonly interrupted?: string[]
+  // Receives the message each interrupt names as opening its turn.
+  readonly interruptedTurns?: (string | null)[]
   // Receives `<sessionId>/<taskId>` for each task stopped.
   readonly stoppedTasks?: string[]
   // Receives the sessionId when a run's scope closes, which is when its agent process would stop.
@@ -137,6 +139,7 @@ export const layerScripted = (
     program = null,
     sent = [],
     interrupted = [],
+    interruptedTurns = [],
     stoppedTasks = [],
     closed = [],
     starts = [],
@@ -280,20 +283,22 @@ export const layerScripted = (
                 if (at !== -1) waiting.splice(at, 1)
                 return at !== -1
               }),
-            interrupt: Effect.suspend(() => {
-              interrupted.push(sessionId)
-              if (ignoreInterrupt) return Effect.void
-              paused = null
-              return Queue.offerAll(queue, [
-                { type: "interruption", raw: null },
-                { type: "status", status: "idle", raw: null },
-              ]).pipe(
-                Effect.andThen(turnEnded),
-                // A real harness reports a failed next turn on its events, not to the interrupt.
-                Effect.catch((error) => Queue.fail(queue, error)),
-                Effect.asVoid,
-              )
-            }),
+            interrupt: (turnMessageId) =>
+              Effect.suspend(() => {
+                interrupted.push(sessionId)
+                interruptedTurns.push(turnMessageId)
+                if (ignoreInterrupt) return Effect.void
+                paused = null
+                return Queue.offerAll(queue, [
+                  { type: "interruption", raw: null },
+                  { type: "status", status: "idle", raw: null },
+                ]).pipe(
+                  Effect.andThen(turnEnded),
+                  // A real harness reports a failed next turn on its events, not to the interrupt.
+                  Effect.catch((error) => Queue.fail(queue, error)),
+                  Effect.asVoid,
+                )
+              }),
           }
           return run
         }),

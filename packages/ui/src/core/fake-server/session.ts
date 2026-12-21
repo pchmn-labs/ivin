@@ -207,6 +207,7 @@ export const fakeSessionSlice = (options: FakeSessionOptions = {}) => {
           lastActivityAt: at,
           archivedAt: null,
           lastImageNumber: 0,
+          turn: 0,
           waitingFor: null,
         }
         sessions.set(session.id, session)
@@ -310,7 +311,7 @@ export const fakeSessionSlice = (options: FakeSessionOptions = {}) => {
           }),
         )
       }),
-    "session.interrupt": ({ sessionId }: { sessionId: string }) =>
+    "session.interrupt": ({ sessionId }: { sessionId: string; turn: number }) =>
       Effect.sync(() => {
         const waiting = sessions.get(sessionId)!
         if (waiting.pendingMessages.length > 0)

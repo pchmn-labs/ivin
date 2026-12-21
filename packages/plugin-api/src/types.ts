@@ -366,6 +366,8 @@ export interface Session {
   readonly lastActivityAt: UtcDateTime
   readonly archivedAt: UtcDateTime | null
   readonly lastImageNumber: number
+  // The turns the agent has started, 0 before the first.
+  readonly turn: number
 }
 
 // Null until the session has any usage.

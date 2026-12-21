@@ -160,7 +160,11 @@ const buildRun = (
     // The file each running task writes its output to, until the run ends.
     const taskFiles = new Map<string, string>()
     let busy = false
-    let turn = 0
+    let turn = session.turn
+    // Null for a turn the agent opened itself.
+    let opening: string | null = null
+    // Sent while idle: it opens the next turn, which the agent may report before reading it.
+    let nextOpening: string | null = null
     let started = false
     let turnEndedSinceLastMessage = false
     let droppable: UserMessage | PendingMessage | null = null
@@ -243,7 +247,11 @@ const buildRun = (
         Effect.gen(function* () {
           // Mid-turn, a worktree the agent just made would be taken for one that was already there.
           if (!busy) yield* follower.turnStarted
-          if (!busy) droppable = message
+          if (!busy) {
+            droppable = message
+            opening = message.id
+            nextOpening = message.id
+          }
           yield* writer.record(userMessageEvent(message), message.id)
           yield* send(message)
         }),
@@ -260,7 +268,7 @@ const buildRun = (
         ),
       // A background task may call a tool once the turn has ended.
       ask: (request) => writer.ask(request, () => busy || writer.hasOpenTasks()),
-      interrupt: harness.interrupt,
+      interrupt: Effect.suspend(() => harness.interrupt(opening)),
       detach,
       end,
       stop,
@@ -278,8 +286,13 @@ const buildRun = (
         const steer = busy
         droppable = steer ? null : message
         busy = true
-        if (!steer) turn += 1
-        if (!steer) yield* follower.turnStarted
+        if (!steer) {
+          turn += 1
+          opening = message.id
+          nextOpening = null
+          yield* sessions.setTurn(session.id, turn)
+          yield* follower.turnStarted
+        }
         yield* writer.record(userMessageEvent(message, steer), message.id)
         if (!steer) yield* clearSuggestion
         if (!steer) yield* setStatus(session.id, "working")
@@ -337,19 +350,31 @@ const buildRun = (
           )
       }
       // A compaction can open a turn with no running status, and the agent queues what it is sent meanwhile.
-      if (output.type === "compaction_started" && !busy) {
+      const opensTurn =
+        !busy &&
+        (output.type === "compaction_started" ||
+          (output.type === "status" && output.status === "running"))
+      if (opensTurn) {
         turn += 1
-        busy = true
+        opening = nextOpening
+        nextOpening = null
       }
+      if (output.type === "compaction_started") busy = true
       if (output.type === "status") {
-        if (output.status === "running" && !busy) turn += 1
         busy = output.status === "running"
         if (output.status === "idle") turnEndedSinceLastMessage = true
       }
       if (output.type === "error" && firstTurn !== null) firstTurn.error ??= output.message
       const turnEnded = output.type === "status" && output.status === "idle"
       const turnStarted = output.type === "status" && output.status === "running"
-      return (turnEnded ? endFirstTurn : turnStarted ? clearSuggestion : Effect.void).pipe(
+      // A running status publishes the turn with the working status; a compaction sets none.
+      const savedTurn = opensTurn
+        ? sessions
+            .setTurn(session.id, turn)
+            .pipe(Effect.andThen(output.type === "compaction_started" ? publish : Effect.void))
+        : Effect.void
+      return savedTurn.pipe(
+        Effect.andThen(turnEnded ? endFirstTurn : turnStarted ? clearSuggestion : Effect.void),
         Effect.andThen(writer.record(output)),
         Effect.andThen(output.type === "status" ? writer.turnStatus(output.status) : Effect.void),
         Effect.andThen(follower.observe(output)),

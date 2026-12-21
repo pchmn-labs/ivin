@@ -19,6 +19,7 @@ import {
   typesOf,
   untilClosed,
   untilSession,
+  interruptShown,
 } from "./test-scripts.ts"
 import { type ClientOf, newDatabase, testServerFor } from "./test-server.ts"
 import { until } from "./test-waits.ts"
@@ -169,7 +170,7 @@ test("an interrupt the agent ignores stops its process, records an interruption 
       const session = yield* client["session.create"]({ projectPath: "/p" })
       yield* send(client, session.id, "m1")
       yield* untilTypes(db, session.id, "assistant_text")
-      yield* client["session.interrupt"]({ sessionId: session.id })
+      yield* interruptShown(client, session.id)
       yield* untilClosed(closed, session.id)
       const stopped = yield* untilSession(client, session.id, (s) => s.status === "idle")
       return { status: stopped.status, last: typesOf(db, session.id).at(-1) }
@@ -191,7 +192,7 @@ test("an interrupt the agent honours does not stop its process", async () => {
         const session = yield* client["session.create"]({ projectPath: "/p" })
         yield* send(client, session.id, "m1")
         yield* untilTypes(db, session.id, "assistant_text")
-        yield* client["session.interrupt"]({ sessionId: session.id })
+        yield* interruptShown(client, session.id)
         yield* untilTypes(db, session.id, "interruption")
         yield* untilSession(client, session.id, (s) => s.status === "idle")
         yield* TestClock.adjust("500 millis")
@@ -199,4 +200,55 @@ test("an interrupt the agent honours does not stop its process", async () => {
       }),
   )
   expect(result).toEqual({ closed: 0, interrupted: 1 })
+})
+
+test("a Stop naming a turn that ended leaves the next turn running and arms no deadline", async () => {
+  const db = newDatabase()
+  const closed: string[] = []
+  const interrupted: string[] = []
+  const result = await withTestClock(
+    db,
+    [[running, said("one"), calledTool, idle], working],
+    { closed, interrupted, deadline: "250 millis" },
+    (client) =>
+      Effect.gen(function* () {
+        const session = yield* client["session.create"]({ projectPath: "/p" })
+        yield* send(client, session.id, "m1")
+        const seen = yield* untilSession(
+          client,
+          session.id,
+          (s) => s.status === "idle" && s.turn > 0,
+        )
+        yield* send(client, session.id, "m2")
+        yield* untilSession(client, session.id, (s) => s.turn > seen.turn)
+        yield* client["session.interrupt"]({ sessionId: session.id, turn: seen.turn })
+        yield* TestClock.adjust("500 millis")
+        const after = yield* untilSession(client, session.id, () => true)
+        return {
+          seen: seen.turn,
+          status: after.status,
+          interrupted: interrupted.length,
+          closed: closed.length,
+        }
+      }),
+  )
+  expect(result).toEqual({ seen: 1, status: "working", interrupted: 0, closed: 0 })
+})
+
+test("an interrupt names to the agent the message that opened the turn", async () => {
+  const db = newDatabase()
+  const interruptedTurns: (string | null)[] = []
+  await withServer(
+    db,
+    [working],
+    { interruptedTurns, ignoreInterrupt: true, deadline: "10 seconds" },
+    (client) =>
+      Effect.gen(function* () {
+        const session = yield* client["session.create"]({ projectPath: "/p" })
+        yield* send(client, session.id, "m1")
+        yield* untilTypes(db, session.id, "assistant_text")
+        yield* interruptShown(client, session.id)
+      }),
+  )
+  expect(interruptedTurns).toEqual(["m1"])
 })
