@@ -42,10 +42,19 @@ test("a burst of events that only move the last activity is published once, afte
           )
           yield* send(client, session.id, "m1")
           yield* untilSession(client, session.id, (s) => s.status === "idle")
+          // Watch updates reach the client through real I/O, after the publish.
+          const settled = Effect.gen(function* () {
+            let seen = -1
+            while (seen !== changes) {
+              seen = changes
+              yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 100)))
+            }
+            return seen
+          })
           const types = typesOf(db, session.id)
-          const duringTurn = changes
+          const duringTurn = yield* settled
           yield* TestClock.adjust("2 seconds")
-          const afterWindow = changes
+          const afterWindow = yield* settled
           yield* Fiber.interrupt(watching)
           return { types, duringTurn, afterWindow }
         }),
