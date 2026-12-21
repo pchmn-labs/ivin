@@ -60,6 +60,7 @@ export const layerDatabase = (path: string, known: readonly Migration[] = migrat
             db.exec("PRAGMA journal_mode = WAL")
             // NORMAL under WAL can lose the last commits on power loss, never corrupt the file.
             db.exec("PRAGMA synchronous = NORMAL")
+            db.exec("PRAGMA temp_store = MEMORY")
             // Reads the file, so a file that is not a database fails here.
             schemaVersion(db)
           } catch (error) {
@@ -76,7 +77,14 @@ export const layerDatabase = (path: string, known: readonly Migration[] = migrat
             damaged: [11, 26].includes((error as { errcode?: number }).errcode ?? 0),
           }),
       }),
-      (db) => Effect.sync(() => db.close()),
+      (db) =>
+        Effect.sync(() => {
+          try {
+            db.exec("PRAGMA optimize")
+          } finally {
+            db.close()
+          }
+        }),
     ).pipe(
       Effect.tap((db) =>
         Effect.try({

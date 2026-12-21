@@ -6,7 +6,9 @@ import { join } from "node:path"
 const SETTLE_MS = 100
 
 const isPluginPathIgnored = (path: string) =>
-  path.split(/[/\\]/).some((part) => part.startsWith(".") || part === "node_modules")
+  path
+    .split(/[/\\]/)
+    .some((part) => part.startsWith(".") || part === "node_modules" || part === "dist")
 
 const isFolder = (path: string) =>
   stat(path).then(
@@ -69,7 +71,7 @@ const watchChanges = (
         try {
           watchers.set(
             name,
-            watch(join(pluginsFolder, name), { recursive: true }, (_, file) => {
+            watch(join(pluginsFolder, name), { recursive: true, ignore: isIgnored }, (_, file) => {
               if (file === null || !isIgnored(file)) changed(name)
             }).on("error", () => {
               watchers.get(name)?.close()

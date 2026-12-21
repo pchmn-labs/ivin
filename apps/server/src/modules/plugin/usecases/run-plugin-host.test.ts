@@ -47,6 +47,7 @@ const setup = (behaviours: Record<string, Behaviour>, builtins: Record<string, B
   const launches: string[][] = []
   const launchTimes: number[] = []
   const workerGroups: PluginGroup[] = []
+  const pings: PluginGroup[] = []
   // `launched` and `closed` count host processes; `inServer` the server's own workers.
   const hosts = {
     startDelay: 0,
@@ -149,7 +150,10 @@ const setup = (behaviours: Record<string, Behaviour>, builtins: Record<string, B
         }),
       deactivate: (id) => Effect.sync(() => void events.push(`deactivate ${id}`)),
       ping: (group) =>
-        Effect.suspend(() => (workers.get(group)?.blocked ? Effect.never : Effect.void)),
+        Effect.suspend(() => {
+          pings.push(group)
+          return workers.get(group)?.blocked ? Effect.never : Effect.void
+        }),
       logs: Stream.fromQueue(out),
       calls: Stream.empty,
       reply: () => Effect.void,
@@ -203,6 +207,7 @@ const setup = (behaviours: Record<string, Behaviour>, builtins: Record<string, B
     launches,
     launchTimes,
     workerGroups,
+    pings,
     hosts,
     builtinPlugins,
     userPlugins,
@@ -718,4 +723,33 @@ test("a built-in plugin is never put in quarantine", async () => {
     }),
   )
   expect(fixture.workerGroups).toEqual(["builtin"])
+})
+
+test("a group with no activation or dispatch in flight is pinged less often", async () => {
+  const idle = setup({ calm: "ok" })
+  const idleTimings = { ...timings, heartbeatIdleEvery: Duration.millis(200) }
+  await run(
+    idle,
+    (halves) =>
+      Effect.gen(function* () {
+        yield* untilState(halves, "calm", "active")
+        idle.pings.length = 0
+        yield* Effect.sleep(Duration.millis(150))
+      }),
+    idleTimings,
+  )
+  expect(idle.pings.length).toBeLessThanOrEqual(2)
+
+  const busy = setup({ slow: "hangs" })
+  await run(
+    busy,
+    () =>
+      Effect.gen(function* () {
+        yield* until(() => busy.events.includes("activate /cache/slow-1.mjs"))
+        busy.pings.length = 0
+        yield* Effect.sleep(Duration.millis(100))
+      }),
+    { ...idleTimings, activateLimit: Duration.seconds(5) },
+  )
+  expect(busy.pings.length).toBeGreaterThan(5)
 })

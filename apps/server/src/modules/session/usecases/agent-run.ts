@@ -201,6 +201,7 @@ const buildRun = (
         .pipe(
           Effect.andThen(guarded("stop agent", Scope.close(scope, Exit.void))),
           Effect.andThen(guarded("close open requests", writer.closeRequests)),
+          Effect.andThen(guarded("publish last activity", writer.closeActivity)),
           Effect.andThen(
             guarded("move pending messages to unread", sessions.markPendingUnread(session.id)),
           ),

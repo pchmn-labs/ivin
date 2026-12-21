@@ -319,6 +319,12 @@ test("a process a server half started with ctx.exec is killed when the plugin is
 }`,
     (host, lines) =>
       Effect.gen(function* () {
+        // A second active plugin keeps the worker alive to log the exit.
+        const keeper = join(mkdtempSync(join(tmpdir(), "ivin-keeper-")), "keeper.mjs")
+        writeFileSync(keeper, "export const activate = () => {}")
+        yield* host
+          .activate({ id: "keeper", file: keeper, group: "shared", dataDir: null })
+          .pipe(Effect.orDie)
         yield* Effect.sleep(Duration.millis(100))
         yield* host.deactivate("runs")
         yield* until(Effect.sync(() => lines.length > 0))

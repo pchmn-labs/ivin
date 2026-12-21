@@ -1,7 +1,7 @@
 import type { Session } from "@ivin/contracts/session"
 import type { HarnessDelta, HarnessEvent, PluginApproval } from "@ivin/contracts/transcript"
 import type { ApprovalDecision, HarnessError, RequestAnswer } from "@ivin/harness"
-import { DateTime, Deferred, Effect, Semaphore } from "effect"
+import { Clock, DateTime, Deferred, Duration, Effect, Fiber, Semaphore } from "effect"
 import { PluginBridge, type PluginEvent } from "../../plugin/usecases/plugin-bridge.ts"
 import { guarded, logError } from "../../log/usecases/log-error.ts"
 import {
@@ -25,6 +25,17 @@ import { setSessionStatus } from "./session-status.ts"
 import { SessionStore } from "./session-store.ts"
 
 export type TranscriptWriter = Effect.Success<ReturnType<typeof openTranscriptWriter>>
+
+// Events that change what the session list shows besides its place in the order.
+const SESSION_VISIBLE = new Set<HarnessEvent["type"]>([
+  "user_message",
+  "approval_request",
+  "question_request",
+  "task_started",
+  "task_ended",
+])
+
+const ACTIVITY_PUBLISH_EVERY = Duration.seconds(1)
 
 export const openTranscriptWriter = (session: Session) =>
   Effect.gen(function* () {
@@ -55,6 +66,34 @@ export const openTranscriptWriter = (session: Session) =>
         asked.delete(requestId)
         return Deferred.succeed(open.answer, choice)
       })
+
+    // Publishes at most once per window for events that only move `last_activity_at`; the last one is never dropped.
+    let publishedAt = Number.NEGATIVE_INFINITY
+    let trailing = false
+    let trailingFiber: Fiber.Fiber<void> | null = null
+    const publishNow = Effect.gen(function* () {
+      publishedAt = yield* Clock.currentTimeMillis
+      yield* sessionFeed.publish(session.id)
+    })
+    const publishActivity = Effect.gen(function* () {
+      if (trailing) return
+      const wait =
+        publishedAt + Duration.toMillis(ACTIVITY_PUBLISH_EVERY) - (yield* Clock.currentTimeMillis)
+      if (wait <= 0) return yield* publishNow
+      trailing = true
+      trailingFiber = yield* Effect.sleep(wait).pipe(
+        Effect.andThen(Effect.suspend(() => ((trailing = false), publishNow))),
+        Effect.forkDetach,
+      )
+    })
+    // Ends the run's pending publish, sent now so the last activity is not dropped.
+    const closeActivity = Effect.suspend(() => {
+      const fiber = trailingFiber
+      trailingFiber = null
+      if (!trailing || fiber === null) return Effect.void
+      trailing = false
+      return Fiber.interrupt(fiber).pipe(Effect.andThen(publishNow))
+    })
 
     const write = (event: HarnessEvent, id?: string, { touch = true } = {}) =>
       Effect.gen(function* () {
@@ -88,14 +127,17 @@ export const openTranscriptWriter = (session: Session) =>
         if (next.item) yield* feed.publish({ type: "upsert", item: shortenItem(next.item) })
         else if (event.type === "context")
           yield* feed.publish({ type: "context", sessionId: session.id })
-        const current = yield* sessionFeed.publish(session.id)
+        if (SESSION_VISIBLE.has(event.type)) yield* publishNow
+        else if (touch) yield* publishActivity
         yield* bridge.publish(
           "transcript",
-          Effect.sync((): PluginEvent => ({
-            kind: "transcript",
-            session: current ?? session,
-            event: shortenEvent(stored),
-          })),
+          sessions.findById(session.id).pipe(
+            Effect.map((current): PluginEvent => ({
+              kind: "transcript",
+              session: current ?? session,
+              event: shortenEvent(stored),
+            })),
+          ),
         )
       })
 
@@ -325,6 +367,7 @@ export const openTranscriptWriter = (session: Session) =>
       openTask,
       hasOpenTasks,
       closeRequests,
+      closeActivity,
       hasOpenRequests,
       fail,
     }

@@ -1,6 +1,6 @@
 import type { ProjectDefaults } from "@ivin/contracts/harness"
 import type { OpenProjects, Project, ProjectIcon } from "@ivin/contracts/project"
-import { Context, type Effect } from "effect"
+import { Context, type Effect, type Stream } from "effect"
 
 export class ProjectStore extends Context.Service<
   ProjectStore,
@@ -25,5 +25,7 @@ export class ProjectStore extends Context.Service<
     readonly saveDefaults: (path: string, defaults: ProjectDefaults) => Effect.Effect<void>
     readonly trust: (path: string) => Effect.Effect<void>
     readonly trustedProjects: Effect.Effect<ReadonlyArray<string>>
+    // Emits after a project opens, closes or is trusted; only changes made by this server.
+    readonly changes: Stream.Stream<void>
   }
 >()("ivin/server/ProjectStore") {}

@@ -125,13 +125,24 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
       sessionId: string,
       type: TranscriptEvent["type"] | null = null,
     ) => {
-      const rows = db
-        .prepare(
-          `SELECT ${EVENT_COLUMNS} FROM transcript_events
-           WHERE session_id = ? AND (? IS NULL OR type = ?) ORDER BY sequence`,
-        )
-        .all(sessionId, type, type) as unknown as EventRow[]
-      const images = storedImages(db, { sessionId })
+      const rows = (type === "user_message"
+        ? // The type stays a literal in the SQL so the query uses its partial index.
+          db
+            .prepare(
+              `SELECT ${EVENT_COLUMNS} FROM transcript_events
+                 WHERE session_id = ? AND type = 'user_message' ORDER BY sequence`,
+            )
+            .all(sessionId)
+        : db
+            .prepare(
+              `SELECT ${EVENT_COLUMNS} FROM transcript_events
+                 WHERE session_id = ? AND (? IS NULL OR type = ?) ORDER BY sequence`,
+            )
+            .all(sessionId, type, type)) as unknown as EventRow[]
+      const images =
+        type === null || type === "user_message"
+          ? storedImages(db, { sessionId })
+          : (refs: readonly ImageRef[]) => refs
       return rows
         .map((row) => toEvent(row, report))
         .filter((event) => event !== undefined)
@@ -374,13 +385,17 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
               .get(sessionId) as { sequence: number; payload: string } | undefined
           const usageRow = latest("usage")
           // A turn that reports no size (an aborted one) keeps the last size reported.
-          const sized = db
-            .prepare(
-              `SELECT payload FROM transcript_events
-               WHERE session_id = ? AND type = 'usage' AND payload ->> '$.contextSize' IS NOT NULL
-               ORDER BY sequence DESC LIMIT 1`,
-            )
-            .get(sessionId) as { payload: string } | undefined
+          const sized =
+            usageRow !== undefined &&
+            (JSON.parse(usageRow.payload) as { contextSize?: number | null }).contextSize != null
+              ? usageRow
+              : (db
+                  .prepare(
+                    `SELECT payload FROM transcript_events
+                     WHERE session_id = ? AND type = 'usage' AND payload ->> '$.contextSize' IS NOT NULL
+                     ORDER BY sequence DESC LIMIT 1`,
+                  )
+                  .get(sessionId) as { payload: string } | undefined)
           const sizedUsage = (sized ? JSON.parse(sized.payload) : {}) as {
             contextSize?: number | null
             model?: string | null

@@ -463,6 +463,10 @@ export const migrations: readonly Migration[] = [
     version: 46,
     sql: "CREATE INDEX compaction_ends_by_session ON transcript_events (session_id, sequence) WHERE type = 'compaction_ended'",
   },
+  {
+    version: 47,
+    sql: "CREATE INDEX project_plugin_changes_by_project ON project_plugin_changes (project, id)",
+  },
 ]
 
 const inTransaction = <A, E>(db: DatabaseSync, body: Effect.Effect<A, E>) =>

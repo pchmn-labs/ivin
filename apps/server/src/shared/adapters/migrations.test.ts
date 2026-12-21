@@ -388,3 +388,19 @@ test("a session's usage and context events are read through an index", () => {
     ),
   ).toContain("USING INDEX context_events_by_session")
 })
+
+test("a project's plugin changes and a session's user messages are read through an index", () => {
+  const db = new DatabaseSync(":memory:")
+  Effect.runSync(runMigrations(db, migrations))
+  const plan = (sql: string) =>
+    (db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all() as { detail: string }[])
+      .map((row) => row.detail)
+      .join("\n")
+
+  expect(plan("SELECT plugin FROM project_plugin_changes WHERE project = ? ORDER BY id")).toContain(
+    "USING INDEX project_plugin_changes_by_project",
+  )
+  expect(
+    plan("SELECT payload FROM transcript_events WHERE session_id = ? AND type = 'user_message'"),
+  ).toContain("user_messages_by_session")
+})

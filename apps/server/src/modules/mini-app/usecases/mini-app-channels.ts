@@ -113,6 +113,7 @@ const refuse = (code: number, message: string) => Effect.fail(new CallRefused({ 
 
 const sameJson = <A>(a: A, b: A) => JSON.stringify(a) === JSON.stringify(b)
 
+const MAX_CALLS_PER_CONNECTION = 32
 type Services = PluginServices["Service"]
 
 const BRIDGE_KINDS: Readonly<Record<string, ReadonlyArray<WatchedKind>>> = {
@@ -172,7 +173,7 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
     const channels = new Set<ChannelState>()
     const toolCalls = yield* makeAgentToolCalls
     const changes = yield* PubSub.sliding<void>(16)
-    const requests = yield* PubSub.unbounded<MiniAppWindowRequest>()
+    const requests = yield* PubSub.sliding<MiniAppWindowRequest>(256)
     let windows = 0
     let theme: MiniAppTheme | null = null
     let connections = 0
@@ -600,6 +601,7 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
     const serve = (state: ChannelState) => (connection: MiniAppConnection) =>
       Effect.gen(function* () {
         let accepted = false
+        let inFlight = 0
         yield* connection.lines.pipe(
           Stream.runForEach((line) =>
             Effect.gen(function* () {
@@ -663,6 +665,13 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
                 connection.write(errorLine(message.id, check.code, check.message))
                 return
               }
+              if (inFlight >= MAX_CALLS_PER_CONNECTION) {
+                connection.write(
+                  errorLine(message.id, ErrorCode.failed, "Too many calls at once: wait for one."),
+                )
+                return
+              }
+              inFlight++
               // Apart from the line loop: an approval waits for the user, and a command's answer
               // from this same connection must still be read meanwhile.
               yield* call(state, message.method, message.params).pipe(
@@ -678,6 +687,7 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
                     ),
                   ).pipe(Effect.andThen(Effect.logWarning("a mini-app's call failed", cause))),
                 ),
+                Effect.ensuring(Effect.sync(() => void inFlight--)),
                 Effect.forkDetach,
               )
             }),

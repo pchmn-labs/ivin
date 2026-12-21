@@ -14,6 +14,8 @@ import {
 
 // A longer line closes the connection.
 const MAX_LINE = 1024 * 1024
+// A reader that lets this much pile up is not reading: its connection closes.
+const MAX_UNSENT = 8 * 1024 * 1024
 
 const connectionOf = (socket: Socket): MiniAppConnection => {
   const lines = Effect.runSync(Queue.unbounded<string, Cause.Done>())
@@ -37,7 +39,9 @@ const connectionOf = (socket: Socket): MiniAppConnection => {
   return {
     lines: Stream.fromQueue(lines),
     write: (line) => {
-      if (!socket.destroyed) socket.write(line)
+      if (socket.destroyed) return
+      if (socket.writableLength > MAX_UNSENT) return socket.destroy()
+      socket.write(line)
     },
     close: () => void socket.end(),
   }

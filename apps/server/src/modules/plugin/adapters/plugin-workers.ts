@@ -25,6 +25,8 @@ interface GroupWorker {
   // Read by this thread, which runs no plugin code, while the worker is stuck.
   readonly running: SharedArrayBuffer
   readonly requests: Map<number, Waiting>
+  // The plugins activated, or being activated, in it: the worker ends with the last one.
+  readonly active: Set<string>
   // False while the worker loads its own modules, before it reads its first message.
   ready: boolean
   stopRequested: boolean
@@ -70,6 +72,15 @@ export const makePluginWorkers = (workerFile: URL | string, heapLimitMb = HEAP_L
     }
   }
 
+  const release = (group: PluginGroup, entry: GroupWorker, id: string) => {
+    entry.active.delete(id)
+    if (entry.active.size > 0 || workers.get(group) !== entry) return
+    entry.stopRequested = true
+    // Retired first, so an activation that follows starts a new worker.
+    retire(group, entry, "no active plugin")
+    void terminate(entry.worker)
+  }
+
   const start = (group: PluginGroup): GroupWorker => {
     const running = makeRunningBuffer()
     const worker = new Worker(workerFile, {
@@ -80,6 +91,7 @@ export const makePluginWorkers = (workerFile: URL | string, heapLimitMb = HEAP_L
       worker,
       running,
       requests: new Map(),
+      active: new Set(),
       ready: false,
       stopRequested: false,
     }
@@ -149,22 +161,30 @@ export const makePluginWorkers = (workerFile: URL | string, heapLimitMb = HEAP_L
       readonly dataDir: string | null
     }) => {
       groupOf.set(plugin.id, plugin.group)
+      const entry = workers.get(plugin.group) ?? start(plugin.group)
+      entry.active.add(plugin.id)
       return request(
-        workers.get(plugin.group) ?? start(plugin.group),
+        entry,
         { type: "activate", id: plugin.id, file: plugin.file, dataDir: plugin.dataDir },
         false,
-      )
+      ).catch((error: unknown) => {
+        release(plugin.group, entry, plugin.id)
+        throw error
+      })
     },
     deactivate: async (id: string) => {
       const entry = workerOf(id)
+      const group = groupOf.get(id)
       groupOf.delete(id)
       await request(entry, { type: "deactivate", id }).catch(() => undefined)
+      if (entry !== undefined && group !== undefined) release(group, entry, id)
     },
     // No plugin code runs in a group with no worker, or with one that is still starting.
     ping: async (group: PluginGroup) => {
       const entry = workers.get(group)
       if (entry?.ready === true) await request(entry, { type: "ping" }).catch(() => undefined)
     },
+    isRunning: (group: PluginGroup) => workers.has(group),
     culprit: (group: PluginGroup) => {
       const entry = workers.get(group)
       return entry === undefined ? null : readRunning(entry.running)

@@ -29,6 +29,7 @@ import {
   type MiniAppListeners,
 } from "../modules/mini-app/usecases/mini-app-launcher.ts"
 import { PluginSwitches } from "../modules/plugin/usecases/plugin-switches.ts"
+import { ProjectPluginUpdates } from "../modules/plugin/usecases/project-plugin-updates.ts"
 import { SessionStore } from "../modules/session/usecases/session-store.ts"
 import { layerMiniAppServices as layerServices, miniAppHandlers } from "./handlers/mini-app.ts"
 import { projectHandlers } from "./handlers/project.ts"
@@ -928,6 +929,25 @@ test("a background mini-app of an open project starts with the server only once 
   expect(world.launcher.spawns.map((spawn) => spawn.cwd)).toEqual([id])
 })
 
+test("a background mini-app starts as soon as the user trusts it, with no clock moving", async () => {
+  const { world, project, apps } = projectWorld()
+  const id = writeApp(apps, "bg", { name: "Bg", start: "node bg.js", display: "background" })
+  await withApps(
+    (client) =>
+      Effect.gen(function* () {
+        yield* openProject(client, project)
+        const shown = appOf(yield* listIn(client, project), id)
+        yield* realSleep(100)
+        expect(world.launcher.spawns).toHaveLength(0)
+        yield* client["miniApp.trust"]({ appId: id, hash: shown.hash })
+        yield* spawned(world, 1)
+      }),
+    world,
+  )
+
+  expect(world.launcher.spawns.map((spawn) => spawn.cwd)).toEqual([id])
+})
+
 test("edit mode runs the edit command from the session's working folder without asking for trust", async () => {
   const { world, project, id } = projectWorld()
   const worktree = realFolder("ivin-apps-worktree-")
@@ -1220,10 +1240,30 @@ test("a trusted background mini-app starts when its project opens, unless the us
       Effect.gen(function* () {
         yield* spawned(world, 0)
         yield* openProject(client, project)
-        yield* spawned(world, 1, "3 seconds")
+        yield* spawned(world, 1)
         yield* client["miniApp.stop"]({ appId: id })
         yield* TestClock.adjust("10 seconds")
         yield* realSleep(100)
+      }),
+    world,
+  )
+
+  expect(world.launcher.spawns.map((spawn) => spawn.cwd)).toEqual([id])
+})
+
+test("a background mini-app starts when full trust makes it trusted", async () => {
+  const { world, project, apps } = projectWorld()
+  const id = writeApp(apps, "bg", { name: "Bg", start: "node bg.js", display: "background" })
+  await withApps(
+    (client) =>
+      Effect.gen(function* () {
+        yield* openProject(client, project)
+        yield* listIn(client, project)
+        yield* realSleep(100)
+        expect(world.launcher.spawns).toHaveLength(0)
+        world.db.prepare("INSERT INTO project_plugin_full_trust (project) VALUES (?)").run(project)
+        yield* (yield* ProjectPluginUpdates).publish
+        yield* spawned(world, 1)
       }),
     world,
   )
@@ -1351,6 +1391,36 @@ test("output of a stopped run never reaches the next run's readers", async () =>
   expect(events.map((event) => event.data).join("")).not.toContain("old")
 })
 
+test("a stop reaches the readers with the output written just before it", async () => {
+  const world = newWorld()
+  const id = userApp(world)
+  const text = await withApps(
+    (client) =>
+      Effect.gen(function* () {
+        yield* client["miniApp.start"]({ appId: id })
+        yield* spawned(world, 1)
+        const seen: MiniAppOutput[] = []
+        yield* client["miniApp.output"]({ appId: id }).pipe(
+          Stream.runForEach((event) => Effect.sync(() => void seen.push(event))),
+          Effect.forkChild,
+        )
+        yield* eventually(
+          Effect.sync(() => seen.length),
+          (count) => count >= 1,
+        )
+        world.launcher.spawns[0]!.listeners.onData("last words\n")
+        yield* client["miniApp.stop"]({ appId: id })
+        return yield* eventually(
+          Effect.sync(() => seen.map((event) => event.data).join("")),
+          (joined) => joined.includes("[ivin] stopped"),
+        )
+      }),
+    world,
+  )
+
+  expect(text).toContain("last words")
+})
+
 test("a restart waits for the previous process to be killed before it spawns", async () => {
   const world = newWorld()
   const id = userApp(world)
@@ -1467,6 +1537,7 @@ test("a project mini-app writes to a data folder outside its own, starts again w
         const marked = yield* eventually(
           Effect.sync(() => existsSync(join(dataDir, "..", "gone"))),
           (gone) => gone,
+          "1 hour",
         )
         return { dataDir, again, trust, marked, kept: existsSync(join(dataDir, "notes.json")) }
       }),

@@ -22,9 +22,12 @@ export interface MiniAppFilesService {
   // Hash of the files git lists for the folder (tracked, and untracked but not ignored), or of all its files outside git,
   // less the top-level `node_modules/` and `dist/`; null when the folder is gone.
   readonly hash: (folder: string) => Effect.Effect<string | null>
-  // The names of the mini-app folders under `root` that changed, once per burst.
+  // The mini-app folders under `root` that changed, once per burst, with their new hash.
   // `onReady` is called once the watcher is open: a change before it is not announced.
-  readonly changes: (root: string, onReady?: () => void) => Stream.Stream<string>
+  readonly changes: (
+    root: string,
+    onReady?: () => void,
+  ) => Stream.Stream<{ readonly name: string; readonly hash: string | null }>
   readonly manifestChanges: (folder: string) => Stream.Stream<void>
   // Null when the folder has no package.json.
   readonly installState: (folder: string) => Effect.Effect<InstallState | null>
