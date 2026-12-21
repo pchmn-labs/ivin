@@ -1,7 +1,8 @@
 import { Logger, LogLevel, References } from "effect"
-import { appendFileSync, mkdirSync } from "node:fs"
-import { dirname } from "node:path"
+import { appendToLog } from "../../../shared/adapters/archived-log-file.ts"
 import { errorLine, type ErrorSource } from "../rules/error-line.ts"
+
+const MAX_LOG_BYTES = 5_000_000
 
 const errorLogFile = (path: string) =>
   Logger.make(({ message, logLevel, fiber, date }) => {
@@ -11,8 +12,7 @@ const errorLogFile = (path: string) =>
     const action = typeof annotations["action"] === "string" ? annotations["action"] : "unknown"
     const error = Array.isArray(message) ? message[0] : message
     try {
-      mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
-      appendFileSync(path, `${errorLine(date, source, action, error)}\n`)
+      appendToLog(path, errorLine(date, source, action, error), MAX_LOG_BYTES)
     } catch {}
   })
 

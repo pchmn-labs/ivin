@@ -69,7 +69,7 @@ test("a kept copy that does not hash to its name is missing, and keeping it agai
   expect(result.again).toBe(result.kept)
 })
 
-test("a plugin's log keeps its last lines once it passes 1 MB", async () => {
+test("a plugin's log becomes an archive past 1 MB, and reading it gives the archive's lines then the new ones", async () => {
   const { run } = setup()
   const line = "x".repeat(9_999)
 
@@ -80,7 +80,7 @@ test("a plugin's log keeps its last lines once it passes 1 MB", async () => {
     }),
   )
 
-  expect(lines.length).toBeLessThan(100)
+  expect(lines).toHaveLength(120)
+  expect(lines[0]).toMatch(/^0 /)
   expect(lines.at(-1)).toMatch(/^119 /)
-  expect(lines[0]).toMatch(/^\d+ x+$/)
 })

@@ -2,7 +2,6 @@ import { PluginNotLocked } from "@ivin/contracts/plugin"
 import { Effect, Layer } from "effect"
 import { createHash } from "node:crypto"
 import {
-  appendFile,
   copyFile,
   mkdir,
   mkdtemp,
@@ -27,6 +26,7 @@ import {
   UserPlugins,
   type PluginFolder,
 } from "../usecases/user-plugins.ts"
+import { appendToLog, readLog } from "../../../shared/adapters/archived-log-file.ts"
 import { pluginFolderChanges } from "./plugin-folder-changes.ts"
 import { pluginApiFiles, pluginTypePaths } from "./plugin-types.ts"
 import { checkTypes } from "./ts-check.ts"
@@ -263,24 +263,16 @@ export const layerFsUserPlugins = (
         catch: (error) => new PluginNotLocked({ reason: messageOf(error) }),
       }),
     appendLog: (id, line) =>
-      Effect.tryPromise(async () => {
+      Effect.try(() => {
         const file = logFile(id)
-        if (file === null) return
-        await mkdir(logFolder, { recursive: true, mode: 0o700 })
-        await appendFile(file, `${line.replaceAll("\n", " ")}\n`)
-        if ((await stat(file)).size > MAX_LOG_BYTES) {
-          const text = await readFile(file, "utf8")
-          const tail = text.slice(-MAX_LOG_BYTES / 2)
-          await writeFile(file, tail.slice(tail.indexOf("\n") + 1))
-        }
+        if (file !== null) appendToLog(file, line.replaceAll("\n", " "), MAX_LOG_BYTES)
       }).pipe(
         Effect.catch((error) => Effect.logWarning(`could not write the log of ${id}`, error)),
       ),
     readLog: (id) =>
-      Effect.promise(async () => {
+      Effect.sync(() => {
         const file = logFile(id)
-        const text = file === null ? null : await readText(file)
-        return text === null ? [] : text.split("\n").filter((line) => line !== "")
+        return file === null ? [] : readLog(file)
       }),
   })
   return Layer.mergeAll(
