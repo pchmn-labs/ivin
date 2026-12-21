@@ -17,8 +17,8 @@ test.each([
     leader.stdout.resume()
     stopGroup(leader)
     // `sleep` holds the leader's stdout, so it closes only once `sleep` is gone.
-    await closed
-    expect(signalGroup(leader.pid!, "SIGTERM")).toBe(false)
+    // The group itself may still take signals: on Linux a dead child stays in it until it is reaped.
+    await expect(closed).resolves.toBeDefined()
   } finally {
     signalGroup(leader.pid!, "SIGKILL")
   }

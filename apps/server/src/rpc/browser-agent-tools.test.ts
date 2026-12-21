@@ -72,12 +72,26 @@ const makeFakeWebPageDriver = () => {
   return { layer, requests, pages }
 }
 
+const BROWSER_TOOLS = [
+  "list_pages",
+  "new_page",
+  "navigate",
+  "snapshot",
+  "read_text",
+  "screenshot",
+  "console",
+  "click",
+  "type",
+  "press",
+  "evaluate",
+]
+
+// The plugin registers its tools one by one, so one of them present says nothing of the others.
 const untilBrowserTools = (client: Client, expected: boolean) =>
-  until(client["plugin.commands"]({}), (commands) =>
-    expected
-      ? commands.some(({ command }) => command === "browser.new_page")
-      : !commands.some(({ command }) => command === "browser.new_page"),
-  )
+  until(client["plugin.commands"]({}), (commands) => {
+    const registered = new Set(commands.map(({ command }) => command))
+    return BROWSER_TOOLS.every((tool) => registered.has(`browser.${tool}`) === expected)
+  })
 
 const startTurn = (client: Client) =>
   Effect.gen(function* () {
@@ -158,19 +172,7 @@ test("browser plugin exposes its 11 agent tools, asks site approval, opens brows
   )
 
   expect(starts[0]?.mcpServers?.[0]?.tools).toEqual(
-    expect.arrayContaining([
-      "browser_list_pages",
-      "browser_new_page",
-      "browser_navigate",
-      "browser_snapshot",
-      "browser_read_text",
-      "browser_screenshot",
-      "browser_console",
-      "browser_click",
-      "browser_type",
-      "browser_press",
-      "browser_evaluate",
-    ]),
+    expect.arrayContaining(BROWSER_TOOLS.map((tool) => `browser_${tool}`)),
   )
   expect(outcome.firstApproval.asked?.title).toBe("Allow the agent on example.com?")
   expect(outcome.opened.url).toBe("https://example.com/app")
