@@ -259,9 +259,9 @@ test("a project that is not trusted offers and runs nothing", async () => {
 })
 
 test("a project opened and trusted while the server runs offers its plugins to a window that already listens", async () => {
-  const { home, project: written, db } = setup()
+  const { home, project: written } = setup()
   const project = realpathSync(written)
-  db.prepare("DELETE FROM trusted_projects WHERE path = ?").run(project)
+  const db = newDatabase({ trusted: false })
   const offered = await withServer(
     home,
     (client) =>
