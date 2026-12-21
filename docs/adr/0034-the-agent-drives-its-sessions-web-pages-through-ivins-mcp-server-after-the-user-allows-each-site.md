@@ -1,6 +1,6 @@
 # The agent drives its session's web pages through ivin's MCP server, after the user allows each site
 
-ivin gives every agent one MCP server, `ivin mcp`, whose tools are the commands a plugin's server half marks as agent tools. The `browser` plugin's agent tools let the agent open, read and act on its session's web pages, in the storage where the user signed in to sites, so it works as the user would, and the user sees each page in the session's views and can take it over.
+ivin gives every agent one MCP server, `ivin mcp`, whose tools are ivin's own `link` and `rename_session` and the commands a plugin's server half marks as agent tools. The `browser` plugin's agent tools let the agent open, read and act on its session's web pages, in the storage where the user signed in to sites, so it works as the user would, and the user sees each page in the session's views and can take it over.
 
 The agent acts on a page only on a site the user allowed: the exact host name, allowed for the session or always. Each action on a host not allowed yet, reading included, and each navigation to one, waits for an approval the `browser` plugin's server half asks for in the session's transcript. ivin allows its own MCP server's tools in the harness, so the site approval is the only question the user answers. Reading a page where the user is signed in is already sensitive, so reading asks too. Running JavaScript in the page is one of the tools: on an allowed host it reaches nothing that clicking and typing cannot.
 

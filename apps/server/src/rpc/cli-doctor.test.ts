@@ -29,16 +29,16 @@ test("ivin doctor prints one passing line per check and exits 0 with a healthy a
 })
 
 test.each([
-  ["installed", "✓ Installed the ivin-customize skill at /home/.claude/skills/ivin-customize"],
-  ["updated", "✓ Updated the ivin-customize skill at /home/.claude/skills/ivin-customize"],
-  ["upToDate", "✓ The ivin-customize skill at /home/.claude/skills/ivin-customize is up to date"],
+  ["installed", "✓ Installed the ivin-settings skill at /home/.claude/skills/ivin-settings"],
+  ["updated", "✓ Updated the ivin-settings skill at /home/.claude/skills/ivin-settings"],
+  ["upToDate", "✓ The ivin-settings skill at /home/.claude/skills/ivin-settings is up to date"],
   [
     "notOurs",
-    "✓ /home/.claude/skills/ivin-customize is not ivin's: ivin left it as it is. Remove it to get ivin's ivin-customize skill at the next launch",
+    "✓ /home/.claude/skills/ivin-settings is not ivin's: ivin left it as it is. Remove it to get ivin's ivin-settings skill at the next launch",
   ],
 ] as const)("ivin doctor reports a skill install that %s", async (status, line) => {
   const run = await withCliServer((socketPath) => runCli(["doctor"], { IVIN_SOCKET: socketPath }), {
-    skills: [{ name: "ivin-customize", path: "/home/.claude/skills/ivin-customize", status }],
+    skills: [{ name: "ivin-settings", path: "/home/.claude/skills/ivin-settings", status }],
   })
 
   expect(run.code).toBe(0)
@@ -48,26 +48,26 @@ test.each([
 test("ivin doctor reports a failed skill install and exits 1", async () => {
   const run = await withCliServer((socketPath) => runCli(["doctor"], { IVIN_SOCKET: socketPath }), {
     skills: [
-      { name: "ivin-customize", path: "/home/.claude/skills/ivin-customize", status: "failed" },
+      { name: "ivin-settings", path: "/home/.claude/skills/ivin-settings", status: "failed" },
     ],
   })
 
   expect(run.code).toBe(1)
   expect(run.stdout).toContain(
-    "✗ Could not install the ivin-customize skill at /home/.claude/skills/ivin-customize; the error is in ~/.ivin/logs/ivin.log",
+    "✗ Could not install the ivin-settings skill at /home/.claude/skills/ivin-settings; the error is in ~/.ivin/logs/ivin.log",
   )
 })
 
 test("ivin doctor reports the install of each skill, one line each", async () => {
   const run = await withCliServer((socketPath) => runCli(["doctor"], { IVIN_SOCKET: socketPath }), {
     skills: [
-      { name: "ivin-customize", path: "/home/.claude/skills/ivin-customize", status: "upToDate" },
+      { name: "ivin-settings", path: "/home/.claude/skills/ivin-settings", status: "upToDate" },
       { name: "ivin-plugin", path: "/home/.claude/skills/ivin-plugin", status: "installed" },
     ],
   })
 
   expect(run.stdout.trim().split("\n").slice(-2)).toEqual([
-    "✓ The ivin-customize skill at /home/.claude/skills/ivin-customize is up to date",
+    "✓ The ivin-settings skill at /home/.claude/skills/ivin-settings is up to date",
     "✓ Installed the ivin-plugin skill at /home/.claude/skills/ivin-plugin",
   ])
 })

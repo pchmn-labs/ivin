@@ -71,9 +71,9 @@ const untilSocket = (userDataDir: string) =>
   expect.poll(() => existsSync(join(userDataDir, ".ivin/run/ivin.sock"))).toBe(true)
 
 const skillFolderOf = (userDataDir: string) =>
-  join(claudeConfigDir(userDataDir), "skills/ivin-customize")
+  join(claudeConfigDir(userDataDir), "skills/ivin-settings")
 
-test("the first launch installs the ivin-customize skill into Claude, and the next one replaces an older one", async () => {
+test("the first launch installs the ivin-settings skill into Claude, and the next one replaces an older one", async () => {
   const userDataDir = makeTempDir("user-data")
   const skillFolder = skillFolderOf(userDataDir)
   const fakeClaudeBin = makeFakeClaudeBin()
@@ -82,10 +82,10 @@ test("the first launch installs the ivin-customize skill into Claude, and the ne
   try {
     await app.firstWindow()
     await expect.poll(() => existsSync(join(skillFolder, "SKILL.md"))).toBe(true)
-    expect(readFileSync(join(skillFolder, "SKILL.md"), "utf8")).toContain("name: ivin-customize")
+    expect(readFileSync(join(skillFolder, "SKILL.md"), "utf8")).toContain("name: ivin-settings")
     await untilSocket(userDataDir)
     const doctor = await runIvin(userDataDir, ["doctor"])
-    expect(doctor.output).toContain(`✓ Installed the ivin-customize skill at ${skillFolder}`)
+    expect(doctor.output).toContain(`✓ Installed the ivin-settings skill at ${skillFolder}`)
     const pluginSkillFolder = join(claudeConfigDir(userDataDir), "skills/ivin-plugin")
     expect(readFileSync(join(pluginSkillFolder, "SKILL.md"), "utf8")).toContain("name: ivin-plugin")
     expect(doctor.output).toContain(`✓ Installed the ivin-plugin skill at ${pluginSkillFolder}`)
@@ -100,17 +100,17 @@ test("the first launch installs the ivin-customize skill into Claude, and the ne
     await app.firstWindow()
     await expect
       .poll(() => readFileSync(join(skillFolder, "SKILL.md"), "utf8"))
-      .toContain("name: ivin-customize")
+      .toContain("name: ivin-settings")
     await untilSocket(userDataDir)
     expect((await runIvin(userDataDir, ["doctor"])).output).toContain(
-      `✓ Updated the ivin-customize skill at ${skillFolder}`,
+      `✓ Updated the ivin-settings skill at ${skillFolder}`,
     )
   } finally {
     await app.close()
   }
 })
 
-test("a launch leaves an ivin-customize skill the user made as it is, and ivin doctor says so", async () => {
+test("a launch leaves an ivin-settings skill the user made as it is, and ivin doctor says so", async () => {
   const userDataDir = makeTempDir("user-data")
   const skillFolder = skillFolderOf(userDataDir)
   mkdirSync(skillFolder, { recursive: true })

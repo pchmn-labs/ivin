@@ -98,7 +98,7 @@ A comment the user writes on lines of a diff, kept per session until sent to the
 _Avoid_: annotation (which is metadata written by plugins, the CLI or the agent)
 
 **Skill**:
-A folder of instructions an agent reads when its task calls for it. ivin ships its own, `ivin-customize` and `ivin-plugin`.
+A folder of instructions an agent reads when its task calls for it. ivin ships its own, `ivin-settings`, `ivin-plugin` and `ivin-app`.
 
 **Agent command**:
 A skill or a command of the harness itself that the user runs by starting a message with `/name`, such as `/compact`. The harness runs it, not ivin.
@@ -162,7 +162,7 @@ One thing a plugin adds to ivin: a component in a slot, a command, a keybinding,
 An action with an id and a title that the user, a keybinding, the CLI or a plugin can run.
 
 **Agent tool**:
-A **command** of a plugin's server half that the agent can call, through the MCP server ivin gives every agent.
+A tool the agent can call through the MCP server ivin gives every agent: ivin's own `link` and `rename_session`, or a **command** of a plugin's server half.
 _Avoid_: MCP tool (which also names the harness's own), agent command (which is the harness's)
 
 **Log**:

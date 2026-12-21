@@ -11,8 +11,12 @@ import { annotateSession, sessionIdOf, sessionOption, stringOf } from "./session
 
 const kindNames = { pr: "a pull request", issue: "an issue" } as const
 
-const argumentsOf = (input: Input) => {
-  const [text] = input.positionals
+// Shared with the `link` tool of `ivin mcp`, so both check the same rules and say the same things.
+export const linkArgumentsOf = (
+  text: string | undefined,
+  relation: string | null,
+  given: string | null,
+) => {
   if (text === undefined) {
     return new UsageError({ message: "ivin link needs the URL of a pull request or an issue." })
   }
@@ -29,21 +33,40 @@ const argumentsOf = (input: Input) => {
     })
   }
   const relations: readonly string[] = forgeRelations[link.kind].filter((r) => r !== "branch")
-  const relation = stringOf(input.values["as"])
   if (relation === null || !relations.includes(relation)) {
     const [first, second, third] = relations
     return new UsageError({
       message: `--as must be ${first}, ${second} or ${third} for ${kindNames[link.kind]}.`,
     })
   }
-  const given = stringOf(input.values["role"])
   const role = annotationRoles.find((value) => value === given)
   if (given !== null && role === undefined) {
     return new UsageError({ message: "--role must be subject or related." })
   }
+  return { ...link, relation, role: role ?? roleOf({ relation }) }
+}
+
+export const linkToSession = (
+  sessionId: string,
+  { kind, url, relation, role }: Exclude<ReturnType<typeof linkArgumentsOf>, UsageError>,
+) =>
+  annotateSession(sessionId, "cli", kind, { url, relation, role }).pipe(
+    Effect.map((annotation) => ({
+      text: `Linked ${url} to session ${sessionId} as ${relation}.`,
+      annotation,
+    })),
+  )
+
+const argumentsOf = (input: Input) => {
+  const link = linkArgumentsOf(
+    input.positionals[0],
+    stringOf(input.values["as"]),
+    stringOf(input.values["role"]),
+  )
+  if (link instanceof UsageError) return link
   const sessionId = sessionIdOf(input)
   if (sessionId instanceof UsageError) return sessionId
-  return { ...link, relation, role: role ?? roleOf({ relation }), sessionId }
+  return { link, sessionId }
 }
 
 export const link: Command = {
@@ -74,12 +97,7 @@ export const link: Command = {
     Effect.gen(function* () {
       const parsed = argumentsOf(input)
       if (parsed instanceof UsageError) return yield* parsed
-      const { kind, url, relation, role, sessionId } = parsed
-      const annotation = yield* annotateSession(sessionId, "cli", kind, { url, relation, role })
-      return {
-        ok: true,
-        text: `Linked ${url} to session ${sessionId} as ${relation}.`,
-        json: { annotation: Schema.encodeSync(Annotation)(annotation) },
-      }
+      const { text, annotation } = yield* linkToSession(parsed.sessionId, parsed.link)
+      return { ok: true, text, json: { annotation: Schema.encodeSync(Annotation)(annotation) } }
     }).pipe(Effect.catchTag("RpcClientError", Effect.die)),
 }
