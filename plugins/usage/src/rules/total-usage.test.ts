@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 import type { SessionUsage } from "@ivin/plugin-api/ui"
-import { formatUsage, usageTooltipLines } from "./total-usage.ts"
+import { contextShare, formatUsage, usageTooltipLines } from "./total-usage.ts"
 
 type Usage = NonNullable<SessionUsage>
 
@@ -36,4 +36,8 @@ test("usageTooltipLines omits the cost when null and drops the footer line when 
     "Input 50k · Output 1.2k · Cache read 10k · Cache write 0",
     "$0.42 · gemini-4-neon",
   ])
+})
+
+test("a context compacted since its last size has no share of the window", () => {
+  expect(contextShare({ ...base, contextTokens: null })).toBeNull()
 })

@@ -9,6 +9,7 @@ import questionAnswer from "./fixtures/question-answer.jsonl?raw"
 import toolCall from "./fixtures/tool-call.jsonl?raw"
 import subagent from "./fixtures/subagent.jsonl?raw"
 import backgroundCommand from "./fixtures/background-command.jsonl?raw"
+import compaction from "./fixtures/compaction.jsonl?raw"
 import { agyTasks } from "./subagent-transcript.ts"
 
 const stored = (outputs: HarnessOutput[]) =>
@@ -281,4 +282,34 @@ test("a background command no open call runs starts no task", () => {
       outputFile: null,
     }),
   ).toEqual([])
+})
+
+test("a /compact turn is a compaction that ends with the turn, without the size the turn reports", () => {
+  const outputs = decodeAcpLines(compaction)
+  const compactTurn = outputs.slice(outputs.findIndex((o) => o.type === "compaction_started"))
+  expect(compactTurn.map((o) => o.type)).toEqual([
+    "compaction_started",
+    "usage",
+    "compaction_ended",
+    "status",
+  ])
+  expect(compactTurn.find((o) => o.type === "compaction_ended")).toMatchObject({
+    outcome: "completed",
+    auto: false,
+    beforeTokens: 3127 + 11_459,
+    afterTokens: null,
+  })
+})
+
+test("a compaction Antigravity made on its own ends at once, and one left by /compact waits for its turn", () => {
+  const decoder = acpDecoder()
+  expect(decoder.notice({ type: "compacted", beforeTokens: 500 })).toMatchObject([
+    { type: "compaction_ended", outcome: "completed", auto: true, beforeTokens: 500 },
+  ])
+  decoder.client({
+    id: 1,
+    method: "session/prompt",
+    params: { sessionId: "s", prompt: [{ type: "text", text: "/compact" }] },
+  })
+  expect(decoder.notice({ type: "compacted", beforeTokens: 500 })).toEqual([])
 })

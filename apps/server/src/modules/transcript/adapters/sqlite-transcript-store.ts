@@ -368,10 +368,10 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
           const latest = (type: "usage" | "context") =>
             db
               .prepare(
-                `SELECT payload FROM transcript_events
+                `SELECT sequence, payload FROM transcript_events
                  WHERE session_id = ? AND type = '${type}' ORDER BY sequence DESC LIMIT 1`,
               )
-              .get(sessionId) as { payload: string } | undefined
+              .get(sessionId) as { sequence: number; payload: string } | undefined
           const usageRow = latest("usage")
           // A turn that reports no size (an aborted one) keeps the last size reported.
           const sized = db
@@ -407,11 +407,27 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
             cacheReadTokens?: number
             cacheWriteTokens?: number
           }
-          const contextTokens = lastContext
-            ? (JSON.parse(lastContext.payload) as { tokens: number }).tokens
-            : (lastUsage.inputTokens ?? 0) +
-              (lastUsage.cacheReadTokens ?? 0) +
-              (lastUsage.cacheWriteTokens ?? 0)
+          const sizedBy = lastContext ?? usageRow
+          // A failed compaction left the history as it was.
+          const compaction = db
+            .prepare(
+              `SELECT sequence, payload ->> '$.afterTokens' AS afterTokens FROM transcript_events
+               WHERE session_id = ? AND type = 'compaction_ended'
+                 AND payload ->> '$.outcome' = 'completed'
+               ORDER BY sequence DESC LIMIT 1`,
+            )
+            .get(sessionId) as { sequence: number; afterTokens: number | null } | undefined
+          const compactedSince =
+            compaction !== undefined &&
+            compaction.afterTokens === null &&
+            (sizedBy === undefined || compaction.sequence > sizedBy.sequence)
+          const contextTokens = compactedSince
+            ? null
+            : lastContext
+              ? (JSON.parse(lastContext.payload) as { tokens: number }).tokens
+              : (lastUsage.inputTokens ?? 0) +
+                (lastUsage.cacheReadTokens ?? 0) +
+                (lastUsage.cacheWriteTokens ?? 0)
           const costUsd =
             sums.costUsd === null && pricedContexts.length === 0
               ? null

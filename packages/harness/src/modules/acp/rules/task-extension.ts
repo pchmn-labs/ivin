@@ -45,6 +45,11 @@ export type TaskNotice =
       readonly outputFile: string | null
     }
   | {
+      // A compaction the agent made on its own, which ivin learnt of outside ACP.
+      readonly type: "compacted"
+      readonly beforeTokens: number | null
+    }
+  | {
       readonly type: "ended"
       readonly session: string
       readonly parent: string

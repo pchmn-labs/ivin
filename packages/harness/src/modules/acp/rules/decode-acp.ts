@@ -5,6 +5,7 @@ import type { AcpTaskExtension, StartedTask, TaskNotice } from "./task-extension
 import type { McpServer } from "../../../shared/harness-provider.ts"
 import { asksForServerTool } from "./trusted-tool.ts"
 import { elicitationForm } from "./elicitation.ts"
+import { asksToCompact, compactionStepOf } from "./compaction.ts"
 
 // One JSON-RPC message, as either side wrote it.
 export interface AcpMessage {
@@ -188,6 +189,9 @@ export const acpDecoder = (
   let block: Block | null = null
   let model: string | null = null
   let contextWindow: number | null = null
+  let contextTokens: number | null = null
+  // The size before it; the agent's sizes while it runs still count the history it replaces.
+  let compaction: { readonly auto: boolean; readonly beforeTokens: number | null } | null = null
   // OpenCode also ends a turn as cancelled when the user rejects a tool call.
   let cancelSent = false
 
@@ -367,6 +371,12 @@ export const acpDecoder = (
 
   const taskNotice = (notice: TaskNotice, raw: unknown): HarnessOutput[] => {
     if (notice.type === "command_started") return commandStarted(notice, raw)
+    if (notice.type === "compacted") {
+      // A `/compact` the user sent ends with its turn.
+      if (compaction !== null) return []
+      compaction = { auto: true, beforeTokens: notice.beforeTokens }
+      return compactionEnded("completed", null, raw)
+    }
     if (notice.type === "ended" && tasks.get(notice.session)?.kind === "command")
       return commandEnded(
         notice.session,
@@ -416,23 +426,49 @@ export const acpDecoder = (
     if (options !== null) model = currentValue(options, "model") ?? model
   }
 
+  const compactionStarted = (auto: boolean): HarnessOutput[] => {
+    if (compaction !== null) return []
+    compaction = { auto, beforeTokens: contextTokens }
+    return [{ type: "compaction_started", raw: null }]
+  }
+
+  const compactionEnded = (
+    outcome: "completed" | "failed",
+    reason: string | null,
+    raw: unknown,
+    beforeTokens = compaction?.beforeTokens ?? null,
+  ): HarnessOutput[] => {
+    if (compaction === null) return []
+    const { auto } = compaction
+    compaction = null
+    return [
+      { type: "compaction_ended", outcome, auto, beforeTokens, afterTokens: null, reason, raw },
+    ]
+  }
+
   const promptEnded = (message: AcpMessage): HarnessOutput[] => {
     const out = flush()
-    const error = decodeError(message.error)
+    // Why the turn failed, which also fails a compaction it ran.
+    let failure: string | null = null
     if (message.error !== undefined) {
-      out.push({
-        type: "error",
-        message: error._tag === "Some" ? error.value.message : "The agent failed the turn.",
-        raw: message,
-      })
+      const error = decodeError(message.error)
+      failure = error._tag === "Some" ? error.value.message : "The agent failed the turn."
+      out.push({ type: "error", message: failure, raw: message })
     }
+    let requestTokens: number | null = null
     const result = decodePromptResult(message.result)
     if (result._tag === "Some") {
       const { stopReason, usage } = result.value
       if (stopReason === "cancelled" && cancelSent) out.push({ type: "interruption", raw: message })
+      if (stopReason === "cancelled") failure ??= "Interrupted"
       const stopError = STOP_ERRORS[stopReason]
-      if (stopError !== undefined) out.push({ type: "error", message: stopError, raw: message })
+      if (stopError !== undefined) {
+        out.push({ type: "error", message: stopError, raw: message })
+        failure ??= stopError
+      }
       if (usage) {
+        requestTokens =
+          usage.inputTokens + (usage.cachedReadTokens ?? 0) + (usage.cachedWriteTokens ?? 0)
         out.push({
           type: "usage",
           inputTokens: usage.inputTokens,
@@ -446,6 +482,17 @@ export const acpDecoder = (
         })
       }
     }
+    // Antigravity reports no end of a `/compact`, whose turn's one request reads the whole history.
+    if (compaction !== null && !compaction.auto)
+      out.push(
+        ...compactionEnded(
+          failure === null ? "completed" : "failed",
+          failure,
+          message,
+          requestTokens ?? compaction.beforeTokens,
+        ),
+      )
+    else out.push(...compactionEnded("failed", failure, message))
     out.push({ type: "status", status: "idle", raw: message })
     cancelSent = false
     // A call left open when its turn ended will not end.
@@ -454,6 +501,11 @@ export const acpDecoder = (
   }
 
   const sessionUpdate = (params: unknown): HarnessOutput[] => {
+    const step = compactionStepOf(params)
+    if (step !== null)
+      return step.type === "started"
+        ? [...flush(), ...compactionStarted(step.auto)]
+        : compactionEnded(step.outcome, step.reason, params)
     const decoded = decodeUpdate(params)
     if (decoded._tag === "None") return []
     const { update } = decoded.value
@@ -467,6 +519,8 @@ export const acpDecoder = (
         return toolUpdate(update)
       case "usage_update": {
         contextWindow = update.size ?? contextWindow
+        if (compaction !== null) return []
+        contextTokens = update.used
         const costUsd = update.cost?.currency === "USD" ? update.cost.amount : undefined
         const costSessionId = decoded.value.sessionId
         return [
@@ -536,7 +590,10 @@ export const acpDecoder = (
       prompts.add(keyOf(message.id))
       // A prompt sent while the agent's own turn runs joins it, and ends with its answer.
       ownTurn = false
-      return [{ type: "status", status: "running", raw: null }]
+      return [
+        { type: "status", status: "running", raw: null },
+        ...(asksToCompact(message.params) ? compactionStarted(false) : []),
+      ]
     },
     agent: (message) => {
       if (message.method === "session/update") {

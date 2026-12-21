@@ -1,6 +1,7 @@
 import type { HarnessOutput } from "@ivin/contracts/transcript"
 import { expect, test } from "vitest"
 import { acpDecoder, decodeAcpLines, type AcpMessage } from "../../acp/rules/decode-acp.ts"
+import compaction from "./fixtures/compaction.jsonl?raw"
 import { openCodeTasks } from "./background-tasks.ts"
 import backgroundShell from "./fixtures/background-shell.jsonl?raw"
 import backgroundSubagent from "./fixtures/background-subagent.jsonl?raw"
@@ -227,5 +228,21 @@ test("a question call is a Question tied to the call, headed by each question's 
       },
       { question: "Which fruit do you prefer?", header: "Fruit", multiSelect: false },
     ],
+  })
+})
+
+test("a /compact turn reports the compaction OpenCode announces, with the size before it", () => {
+  const outputs = stored(decodeAcpLines(compaction))
+  expect(types(decodeAcpLines(compaction)).slice(-4)).toEqual([
+    "status",
+    "compaction_started",
+    "compaction_ended",
+    "status",
+  ])
+  expect(outputs.find((o) => o.type === "compaction_ended")).toMatchObject({
+    outcome: "completed",
+    auto: false,
+    beforeTokens: 19_583,
+    afterTokens: null,
   })
 })

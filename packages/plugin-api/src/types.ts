@@ -372,7 +372,8 @@ export interface Session {
 
 // Null until the session has any usage.
 export type SessionUsage = {
-  readonly contextTokens: number
+  // Null when the agent compacted its context after it last reported the size.
+  readonly contextTokens: number | null
   readonly contextSize: number | null
   readonly model: string | null
   readonly inputTokens: number

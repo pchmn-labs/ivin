@@ -9,6 +9,7 @@ import { AGY_TOOL_KINDS } from "../rules/tool-kinds.ts"
 import { existingPaths } from "../../../shared/existing-paths.ts"
 import { AGY_BRAIN } from "./brain-files.ts"
 import { watchCommands } from "./command-files.ts"
+import { watchCompactions } from "./compaction-files.ts"
 import { watchSubagents } from "./subagent-files.ts"
 import { completeTextWithAgy } from "./complete-text.ts"
 
@@ -33,10 +34,12 @@ export const agyAgent: AcpAgent = {
   watchTasks: (sessionId, notice, agentPid) => {
     const stopSubagents = watchSubagents(sessionId, notice)
     const commands = watchCommands(sessionId, notice, agentPid)
+    const stopCompactions = watchCompactions(sessionId, notice)
     return {
       stop: () => {
         stopSubagents()
         commands.stop()
+        stopCompactions()
       },
       groupsOf: commands.groupsOf,
     }
