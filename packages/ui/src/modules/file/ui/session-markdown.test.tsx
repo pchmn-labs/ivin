@@ -99,4 +99,14 @@ test("paths show as chips told apart by their folders, and a selection copied fr
   expect(copy.clipboardData!.getData("text/plain")).toBe(
     "Where?\n\nSee `src/ui/index.ts`, `src/rules/index.ts:3`, a.txt and pnpm check.",
   )
+
+  const name = page.getByRole("link", { name: "ui/index.ts" }).getByText("ui/index.ts").element()
+  range.selectNodeContents(name)
+  const copyInside = new ClipboardEvent("copy", {
+    clipboardData: new DataTransfer(),
+    bubbles: true,
+    cancelable: true,
+  })
+  name.dispatchEvent(copyInside)
+  expect(copyInside.clipboardData!.getData("text/plain")).toBe("`src/ui/index.ts`")
 })

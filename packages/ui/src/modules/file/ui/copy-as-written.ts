@@ -2,9 +2,13 @@ import { useEffect } from "react"
 
 const UNSELECTABLE = "data-copy-skip"
 
-const intersecting = (range: Range, selector: string) => {
+const scopeOf = (range: Range) => {
   const root = range.commonAncestorContainer
-  const scope = root instanceof Element ? root : root.parentElement
+  return root instanceof Element ? root : root.parentElement
+}
+
+const intersecting = (range: Range, selector: string) => {
+  const scope = scopeOf(range)
   if (scope === null) return []
   const found = [...scope.querySelectorAll(selector)].filter((el) => range.intersectsNode(el))
   const own = scope.closest(selector)
@@ -26,6 +30,9 @@ const copyAsWritten = (event: ClipboardEvent) => {
   const fragment = range.cloneContents()
   for (const el of skipped) el.removeAttribute(UNSELECTABLE)
   for (const el of fragment.querySelectorAll(`[${UNSELECTABLE}]`)) el.remove()
+  // A selection inside one chip clones its text without the chip itself.
+  const enclosing = scopeOf(range)?.closest("[data-copy]")
+  if (enclosing) fragment.replaceChildren(enclosing.getAttribute("data-copy") ?? "")
   for (const chip of fragment.querySelectorAll("[data-copy]"))
     chip.replaceWith(chip.getAttribute("data-copy") ?? "")
   // `innerText` breaks lines between blocks only for an element in the page.
