@@ -65,7 +65,7 @@ function FolderButtons({ status }: { status: PluginStatus }) {
   const { openPath } = useOpenFolder()
   const closeSettings = useAtomSet(settingsPageOpenAtom)
   const folder = status.folder
-  if (folder === undefined) return null
+  if (folder === undefined || status.source !== "user") return null
   return (
     <>
       <Button

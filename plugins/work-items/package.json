@@ -8,6 +8,7 @@
   "ivin": {
     "id": "work-items",
     "name": "Issues and pull requests",
+    "description": "Shows a session's issues and pull requests on its row, its tab and its card.",
     "ui": "src/ui.tsx"
   }
 }

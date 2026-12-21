@@ -8,6 +8,7 @@ import type { Permissions } from "./permissions.ts"
 export interface UiManifest {
   readonly id: string
   readonly name: string
+  readonly description: string | null
   // The halves' entries, relative to the plugin's folder; null for a half the plugin lacks.
   readonly ui: string | null
   readonly server: string | null
@@ -92,6 +93,17 @@ export const readManifest = (text: string | null): ManifestReading => {
   if (name !== undefined && typeof name !== "string") {
     return invalid("ivin.name in package.json must be a string.")
   }
+  for (const [key, value] of [
+    ["ivin.description", ivin["description"]],
+    ["description", (json as Record<string, unknown>)["description"]],
+  ] as const) {
+    if (value !== undefined && typeof value !== "string") {
+      return invalid(`${key} in package.json must be a string.`)
+    }
+  }
+  const description = (ivin["description"] ?? (json as Record<string, unknown>)["description"]) as
+    | string
+    | undefined
   for (const [key, entry] of [
     ["ui", ui],
     ["server", server],
@@ -131,6 +143,7 @@ export const readManifest = (text: string | null): ManifestReading => {
     manifest: {
       id,
       name: name ?? id,
+      description: description ?? null,
       ui: (ui as string | undefined) ?? null,
       server: (server as string | undefined) ?? null,
       permissions: reading.permissions,

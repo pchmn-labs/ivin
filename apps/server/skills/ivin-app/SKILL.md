@@ -7,9 +7,11 @@ description: Write, change or debug an ivin mini-app: a folder with an `app.json
 
 A mini-app is a folder with `app.json`, a page and a backend. ivin starts it, finds its port and shows its page in a tab.
 
-## Before creating one
+## Before creating or changing one
 
-Ask the user, in one round of questions, each of these that their request does not answer:
+Run `ivin app list --json` first. It lists the mini-apps of the project and of `~/.ivin/apps/`, each with its `description` and `folder`. When one already does what the user asks, or most of it, extend that one instead of creating another, and tell the user which one you changed.
+
+Then, for a new one, ask the user, in one round of questions, each of these that their request does not answer:
 
 - User or project: see below.
 - Display: in a tab (`page`), in its own window (`window`), or with no page (`background`).
@@ -26,7 +28,7 @@ Ask the user, in one round of questions, each of these that their request does n
 2. `ivin app start <name>` starts it and returns once its page answers, printing its address (`--json` gives `port` and `url`); a failed start prints the last lines of its output. A first start runs `pnpm install` and can take a few minutes. `ivin app restart <name>` stops it and starts it again, after a change to `server/app.ts` in normal mode. `ivin app stop <name>` stops it.
 3. Check the page: open the address in a browser tool when the session has one, to read it and click through it, or take a screenshot of ivin with the page in a tab with the `launch-ivin` skill when the session has it. A start that succeeds proves only that the port answers.
 4. `ivin app logs <name>` prints the process's output (`--follow` keeps reading).
-5. `ivin app list` shows the mini-apps of the project and of `~/.ivin/apps/`, with their runs.
+5. `ivin app list` shows the mini-apps of the project and of `~/.ivin/apps/`, with their description and runs.
 
 Every command takes `--json`. ivin runs `pnpm install --frozen-lockfile` before a start when `pnpm-lock.yaml` changed, and never rewrites it: after editing `package.json`, run `pnpm install` in the folder to regenerate it.
 

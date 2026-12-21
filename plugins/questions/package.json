@@ -8,6 +8,7 @@
   "ivin": {
     "id": "questions",
     "name": "Questions",
+    "description": "Shows the agent's questions on the composer and sends the user's answers.",
     "ui": "src/ui.tsx"
   }
 }

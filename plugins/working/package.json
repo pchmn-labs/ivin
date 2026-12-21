@@ -8,6 +8,7 @@
   "ivin": {
     "id": "working",
     "name": "Working",
+    "description": "Lists, at the bottom of the sidebar, the sessions that run or wait for an approval.",
     "ui": "src/ui.tsx"
   }
 }

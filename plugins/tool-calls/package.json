@@ -8,6 +8,7 @@
   "ivin": {
     "id": "tool-calls",
     "name": "Tool calls",
+    "description": "Renders the transcript's tool calls.",
     "ui": "src/ui.tsx",
     "views": {
       "task": {

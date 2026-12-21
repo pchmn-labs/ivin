@@ -9,7 +9,7 @@ export const appList: Command = {
   summary: "List the mini-apps of the project and of ~/.ivin/apps, with their runs",
   usage: "ivin app list",
   description:
-    "Prints one line per mini-app: its name, its scope (project or user), and whether it is stopped or the state of each of its runs with the folder it runs from. A project mini-app the user has not trusted says so. Under each mini-app, the ivin commands it declares, which `ivin run` runs while it is connected. Folders under .ivin/apps whose app.json is invalid are listed after, with what is wrong.",
+    "Prints one line per mini-app: its name, its scope (project or user), and whether it is stopped or the state of each of its runs with the folder it runs from. A project mini-app the user has not trusted says so. Under each mini-app, the description its app.json gives, then the ivin commands it declares, which `ivin run` runs while it is connected. Folders under .ivin/apps whose app.json is invalid are listed after, with what is wrong. With --json, each mini-app also has its folder.",
   options: {},
   maxArguments: 0,
   run: () =>
@@ -25,14 +25,15 @@ export const appList: Command = {
           const commands = app.commands.map(
             ({ id, title }) => `\n  app.${basename(app.id)}.${id}  ${title}`,
           )
-          return line + commands.join("")
+          const about = app.description === "" ? "" : `\n  ${app.description}`
+          return line + about + commands.join("")
         }),
         ...invalid.map(({ folder, message }) => `invalid  ${folder}: ${message}`),
       ]
       return {
         ok: true,
         text: lines.length === 0 ? "No mini-app." : lines.join("\n"),
-        json: { apps, invalid },
+        json: { apps: apps.map((app) => ({ ...app, folder: app.id })), invalid },
       }
     }).pipe(Effect.catchTag("RpcClientError", Effect.die)),
 }

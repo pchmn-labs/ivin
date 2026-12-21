@@ -8,6 +8,7 @@
   "ivin": {
     "id": "inactive-sessions",
     "name": "Inactive sessions",
+    "description": "Lists the project's sessions that have no open tab, to reopen, archive or delete them.",
     "ui": "src/ui.tsx",
     "style": "src/style.css"
   }

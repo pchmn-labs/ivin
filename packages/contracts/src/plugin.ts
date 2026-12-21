@@ -234,6 +234,8 @@ export type PluginGroup = typeof PluginGroup.Type
 export const PluginStatus = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
+  // One line saying what the plugin does; absent when its manifest gives none.
+  description: Schema.optional(Schema.String),
   source: PluginSource,
   ui: PluginHalfState,
   server: PluginHalfState,
@@ -241,7 +243,7 @@ export const PluginStatus = Schema.Struct({
   group: Schema.optional(PluginGroup),
   // Why a project plugin does not run at all: it uses the id of a built-in or user plugin.
   refusal: Schema.optional(Schema.String),
-  // Absolute path of a user plugin's folder; absent for the others.
+  // Absolute path of the plugin's folder; absent for a built-in plugin and one not fetched yet.
   folder: Schema.optional(Schema.String),
   // The projects the plugin is on in; absent when it is on in every project.
   projects: Schema.optional(Schema.Array(Schema.String)),

@@ -8,6 +8,7 @@
   "ivin": {
     "id": "messages",
     "name": "Messages",
+    "description": "Renders the transcript's messages and thinking.",
     "ui": "src/ui.tsx",
     "views": {
       "pasted-text": {

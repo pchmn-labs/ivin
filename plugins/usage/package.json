@@ -8,6 +8,7 @@
   "ivin": {
     "id": "usage",
     "name": "Usage",
+    "description": "Shows how full the agent's context is and the account's usage under the composer.",
     "ui": "src/ui.tsx"
   }
 }

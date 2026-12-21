@@ -8,6 +8,7 @@
   "ivin": {
     "id": "sessions",
     "name": "Sessions",
+    "description": "The sidebar's Sessions tab, listing the project's sessions that have an open tab.",
     "ui": "src/ui.tsx"
   }
 }
