@@ -429,6 +429,7 @@ handleFromApp(
 )
 onFromApp(LAUNCH_SETTLED, () => {
   if (!launchRecord.settled) saveLaunchRecord({ settled: true })
+  startUpdates()
 })
 
 onFromApp(WEB_PAGE_OPEN, (event, key: unknown, url: unknown, project: unknown) => {
@@ -571,7 +572,14 @@ const readSettings = () => {
     return null
   }
 }
-const UPDATE_START_DELAY_MS = 30_000
+// Off the launch's path: the first check starts once the window has settled, or after this at the latest.
+const UPDATE_START_LIMIT_MS = 60_000
+let updatesStarted = false
+const startUpdates = () => {
+  if (!updatesEnabled || updatesStarted) return
+  updatesStarted = true
+  updater.start()
+}
 let relaunchToUpdate = false
 const updater = createUpdater({
   releasesUrl:
@@ -836,7 +844,6 @@ void app.whenReady().then(() => {
     })
   }
   startServer()
-  // Off the launch's path: its network request and settings read would compete with the window's first load.
-  if (updatesEnabled) setTimeout(() => updater.start(), UPDATE_START_DELAY_MS)
+  setTimeout(startUpdates, UPDATE_START_LIMIT_MS)
   return createWindow()
 })

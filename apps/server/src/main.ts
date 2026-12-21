@@ -24,7 +24,6 @@ import { defaultSettingsFor } from "@ivin/contracts/setting"
 import { PluginCallFailed } from "./modules/plugin/usecases/plugin-services.ts"
 import { WebPageDriver } from "./modules/plugin/usecases/web-page-driver.ts"
 import { layerSessionRuns } from "./modules/session/usecases/session-runs.ts"
-import { makeKnownRunOptions } from "./modules/session/adapters/fs-known-run-options.ts"
 import pkg from "../package.json" with { type: "json" }
 import {
   LOGIN_SHELL_TIMEOUT_MS,
@@ -281,8 +280,7 @@ parentPort.on("message", ({ data, ports: [port] }) => {
   else waiting.push(port)
 })
 
-const knownRunOptions = makeKnownRunOptions(join(ivinHome, "cache", "run-options.json"))
-const RUN_OPTIONS_REFRESH_DELAY = "5 seconds"
+const RUN_OPTIONS_WARM_DELAY = "5 seconds"
 
 // Stores, feeds and runs are built once here: every port, and so every window reload, shares them.
 const startup = Effect.gen(function* () {
@@ -305,9 +303,7 @@ const startup = Effect.gen(function* () {
           layerFsSessionRecordings(join(dirname(logPath as string), "sessions")),
           layerHarnesses(
             harnessLayers.map((layer) =>
-              knownRunOptions.layer(
-                layerHarnessAfterLoginShellPath(layer).pipe(Layer.provide(layerLoginShellPath)),
-              ),
+              layerHarnessAfterLoginShellPath(layer).pipe(Layer.provide(layerLoginShellPath)),
             ),
           ),
           layerLoginShellPath,
@@ -388,16 +384,16 @@ const startup = Effect.gen(function* () {
       Effect.provide(context),
     ),
   )
-  // Listing an agent's models starts its CLI: one at a time, once the window has loaded, so the launch does not wait on them.
+  // Listing an agent's models starts its CLI: one at a time, after the launch; the window's own ask lists its harness at once.
   yield* Effect.forkScoped(
     Effect.gen(function* () {
-      yield* Effect.sleep(RUN_OPTIONS_REFRESH_DELAY)
+      yield* Effect.sleep(RUN_OPTIONS_WARM_DELAY)
       const harnesses = yield* Harnesses
       yield* Effect.forEach(
         harnesses.providers,
         (provider) =>
           Effect.gen(function* () {
-            if (yield* harnesses.installed(provider)) yield* knownRunOptions.refresh(provider.id)
+            if (yield* harnesses.installed(provider)) yield* provider.runOptions
           }).pipe(Effect.ignore),
         { concurrency: 1 },
       )
