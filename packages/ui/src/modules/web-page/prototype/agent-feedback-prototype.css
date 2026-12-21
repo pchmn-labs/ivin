@@ -707,48 +707,29 @@
 
 .proto-c2-cursor svg {
   flex: none;
-  margin: -2px 0 0 -3px;
   fill: var(--iv-accent);
-  /* The page is a third-party site in its own colours: a white edge reads on any of them. */
-  stroke: white;
-  stroke-width: 1.5;
-  stroke-linejoin: round;
-  paint-order: stroke;
-  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.3));
+  stroke: var(--iv-accent-contrast);
+  stroke-width: 1.4;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.35));
 }
 
 .proto-c2-label {
   position: absolute;
-  top: 20px;
+  top: 16px;
   left: 12px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px var(--iv-space-2) 2px 7px;
-  border: 1px solid var(--iv-border-strong);
-  border-radius: var(--iv-radius-sm);
-  background: var(--iv-bg-raised);
-  box-shadow: var(--iv-shadow-overlay);
-  color: var(--iv-text);
+  padding: 2px 7px;
+  border-radius: var(--iv-radius-pill);
+  background: var(--iv-accent);
+  color: var(--iv-accent-contrast);
   font-size: var(--iv-text-xs);
-  line-height: var(--iv-text-xs-lh);
-  font-weight: var(--iv-weight-medium);
+  font-weight: 600;
   white-space: nowrap;
-  transform-origin: top left;
   animation: proto-pop 160ms 260ms var(--iv-ease-out) both;
 }
 
-.proto-c2-label__dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--iv-accent);
-}
-
 .proto-c2-cursor[data-flip] .proto-c2-label {
-  right: 4px;
+  right: 2px;
   left: auto;
-  transform-origin: top right;
 }
 
 .proto-root[data-reduced] .proto-c2-cursor {
