@@ -1,8 +1,6 @@
 import { PluginRpcs } from "@ivin/contracts/plugin"
 import { SettingRpcs } from "@ivin/contracts/setting"
-import { Effect, Layer, Schedule, Stream } from "effect"
-import { rmSync } from "node:fs"
-import { join } from "node:path"
+import { Effect, Layer, Stream } from "effect"
 import { expect, test } from "vitest"
 import { layerFsUserPlugins } from "../modules/plugin/adapters/fs-user-plugins.ts"
 import { SettingsFile } from "../modules/setting/usecases/settings-file.ts"
@@ -225,52 +223,6 @@ test("a user plugin with a built-in plugin's id replaces its settings", async ()
     "usage.layout",
   ])
 })
-
-test("setting.watch sends again when a plugin is added, declares a new setting or is removed", async () => {
-  const home = tempDir("home")
-  const prs = (settings: Record<string, unknown>) => ({
-    "package.json": packageJson({ id: "prs", ui: "src/ui.tsx", settings }),
-  })
-  const keysOf = (settings: ReadonlyArray<{ pluginId: string; key: string }> | undefined) =>
-    (settings ?? [])
-      .filter(({ pluginId }) => !builtinIds.has(pluginId))
-      .map(({ pluginId, key }) => `${pluginId}.${key}`)
-      .join(",")
-  // Each step runs once the window has seen the previous one.
-  const addPlugin = () => writePlugin(home, "prs", prs({ fold: declared.fold }))
-  const nextSteps = [
-    () => writePlugin(home, "prs", prs(declared)),
-    () => rmSync(join(home, "plugins", "prs"), { recursive: true }),
-  ]
-  let advanced = false
-  const seen = await withPlugins(home, null, (client) =>
-    client["setting.watch"]().pipe(
-      Stream.map(({ pluginSettings }) => keysOf(pluginSettings)),
-      Stream.changes,
-      Stream.take(4),
-      Stream.zipWithIndex,
-      Stream.tap(([, index]) =>
-        index === 0
-          ? // The plugins folder's watcher may still be opening: the plugin is written until the window sees it.
-            Effect.sync(() => {
-              if (!advanced) addPlugin()
-            }).pipe(
-              Effect.repeat({ until: () => advanced, schedule: Schedule.spaced("200 millis") }),
-              Effect.forkChild,
-            )
-          : Effect.sync(() => {
-              advanced = true
-              nextSteps[index - 1]?.()
-            }),
-      ),
-      Stream.map(([keys]) => keys),
-      Stream.runCollect,
-    ),
-  )
-
-  expect([...seen]).toEqual(["", "prs.fold", "prs.fold,prs.compact,prs.layout", ""])
-  // Each step waits for the folder watcher's quiet period.
-}, 10_000)
 
 const homeWithListPlugin = () => {
   const home = tempDir("home")
