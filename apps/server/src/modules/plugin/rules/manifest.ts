@@ -101,9 +101,9 @@ export const readManifest = (text: string | null): ManifestReading => {
       return invalid(`${key} in package.json must be a string.`)
     }
   }
-  const description = (ivin["description"] ?? (json as Record<string, unknown>)["description"]) as
-    | string
-    | undefined
+  const description = [ivin["description"], (json as Record<string, unknown>)["description"]].find(
+    (value): value is string => typeof value === "string" && value.trim() !== "",
+  )
   for (const [key, entry] of [
     ["ui", ui],
     ["server", server],

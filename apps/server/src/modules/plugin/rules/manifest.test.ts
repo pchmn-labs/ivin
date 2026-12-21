@@ -32,6 +32,9 @@ test("a manifest's description is ivin.description, else package.json's descript
     kind: "valid",
     manifest: { description: "Top" },
   })
+  expect(
+    read({ description: "Top", ivin: { id: "x", ui: "a.tsx", description: " " } }),
+  ).toMatchObject({ kind: "valid", manifest: { description: "Top" } })
   expect(read({ ivin: { id: "x", ui: "a.tsx", description: 3 } })).toMatchObject({
     kind: "invalid",
     reason: expect.stringContaining("ivin.description"),

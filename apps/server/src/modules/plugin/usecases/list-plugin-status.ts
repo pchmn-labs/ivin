@@ -28,7 +28,8 @@ export const listPluginStatus = Effect.gen(function* () {
       source === "external" && external !== null
         ? yield* external.source(folder.label ?? folder.name)
         : null
-    const where = { folder: folder.path, ...(installedFrom === null ? {} : { installedFrom }) }
+    const where =
+      source === "user" ? { folder: folder.path } : installedFrom === null ? {} : { installedFrom }
     const reading = readManifest(folder.manifest)
     if (reading.kind === "invalid") {
       const id = folder.label ?? folder.name
