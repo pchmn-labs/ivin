@@ -651,3 +651,13 @@ test("the prompt Claude Code suggests after a turn is read as a prompt suggestio
   ])
   expect(decodeClaudeLine(line("  "))).toEqual([])
 })
+
+test("a line too long to read, and a line that fails to decode, keep only a bounded part of themselves", () => {
+  const big = "x".repeat(100_000)
+  const [skipped] = decodeParsedLine({ tooLong: 30_000_000, head: "abc" })
+  expect(skipped).toMatchObject({ type: "error", raw: "abc" })
+
+  const [failed] = decodeParsedLine({ type: "system", subtype: "init", note: big })
+  expect(failed).toMatchObject({ type: "error" })
+  expect(JSON.stringify((failed as { raw: unknown }).raw).length).toBeLessThan(10_000)
+})

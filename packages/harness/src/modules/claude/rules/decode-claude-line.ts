@@ -1,5 +1,6 @@
 import type { HarnessEvent, HarnessOutput } from "@ivin/contracts/transcript"
 import * as Schema from "effect/Schema"
+import type { ReadLine, TooLongLine } from "../../../shared/bounded-lines.ts"
 
 const Envelope = Schema.Struct({
   type: Schema.String,
@@ -453,8 +454,12 @@ const fromPromptSuggestion = (line: unknown): HarnessOutput[] => {
   return text === "" ? [] : [{ type: "prompt_suggestion", text }]
 }
 
+const isTooLong = (line: unknown): line is TooLongLine =>
+  typeof line === "object" && line !== null && "tooLong" in line
+
 // Undefined: the line is not JSON.
-export const parseClaudeLine = (text: string): unknown => {
+export const parseClaudeLine = (text: ReadLine): unknown => {
+  if (typeof text !== "string") return text
   try {
     return JSON.parse(text) as unknown
   } catch {
@@ -465,8 +470,26 @@ export const parseClaudeLine = (text: string): unknown => {
 export const decodeClaudeLine = (text: string): HarnessOutput[] =>
   decodeParsedLine(parseClaudeLine(text))
 
+const RAW_LIMIT = 8_000
+
+const cappedRaw = (line: unknown): unknown => {
+  const text = JSON.stringify(line) ?? ""
+  return text.length <= RAW_LIMIT
+    ? line
+    : `${text.slice(0, RAW_LIMIT)}... (${text.length - RAW_LIMIT} more characters)`
+}
+
 export const decodeParsedLine = (line: unknown): HarnessOutput[] => {
   if (line === undefined) return []
+  if (isTooLong(line)) {
+    return [
+      {
+        type: "error",
+        message: `A line of the claude output was too long to read (${line.tooLong} bytes) and was skipped`,
+        raw: line.head,
+      },
+    ]
+  }
   try {
     const { type, subtype, parent_tool_use_id } = decodeEnvelope(line)
     // Only the steps of a subagent are kept; its streamed text and other lines are not.
@@ -495,8 +518,8 @@ export const decodeParsedLine = (line: unknown): HarnessOutput[] => {
     return [
       {
         type: "error",
-        message: `Could not read a line of the claude output: ${String(cause)}`,
-        raw: line,
+        message: `Could not read a line of the claude output: ${String(cause).slice(0, 500)}`,
+        raw: cappedRaw(line),
       },
     ]
   }

@@ -1,6 +1,8 @@
 import { Clock, Effect, Fiber, Option, type Scope, Stream, SubscriptionRef } from "effect"
 
 const STALE_AFTER = 15_000
+const MIN_EVERY = 1_000
+const atLeastMin = (every: number) => Math.max(every, MIN_EVERY)
 
 interface Registrant {
   readonly plugin: string
@@ -40,7 +42,7 @@ export const makePollScheduler = (
           if (owner === undefined) return
           const startedAt = yield* Clock.currentTimeMillis
           const next = yield* run(owner.plugin, key)
-          if (next !== null && next > 0) owner.every = next
+          if (next !== null && next > 0) owner.every = atLeastMin(next)
           const shownAgain = SubscriptionRef.changes(visible).pipe(
             Stream.zipWithPrevious,
             Stream.filter(([before, now]) => now && Option.getOrNull(before) === false),
@@ -68,11 +70,11 @@ export const makePollScheduler = (
           const existing = polls.get(key)
           if (existing !== undefined) {
             if (!existing.registrants.some((r) => r.plugin === plugin)) {
-              existing.registrants.push({ plugin, every })
+              existing.registrants.push({ plugin, every: atLeastMin(every) })
             }
             return
           }
-          const registrants: Registrant[] = [{ plugin, every }]
+          const registrants: Registrant[] = [{ plugin, every: atLeastMin(every) }]
           const fiber = yield* Effect.forkIn(loop(key, registrants), scope)
           polls.set(key, { registrants, fiber })
         }),

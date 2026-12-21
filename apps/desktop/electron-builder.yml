@@ -64,6 +64,8 @@ asarUnpack:
   - "**/wasm/*.wasm"
   - "**/rolldown-binding.node"
   - "**/node-pty/**"
+electronFuses:
+  enableNodeOptionsEnvironmentVariable: false
 extraMetadata:
   main: main.js
 mac:

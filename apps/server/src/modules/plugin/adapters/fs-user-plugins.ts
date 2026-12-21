@@ -2,7 +2,6 @@ import { PluginNotLocked } from "@ivin/contracts/plugin"
 import { Effect, Layer, Stream } from "effect"
 import { createHash } from "node:crypto"
 import {
-  appendFile,
   copyFile,
   mkdir,
   mkdtemp,
@@ -27,6 +26,7 @@ import {
   UserPlugins,
   type PluginFolder,
 } from "../usecases/user-plugins.ts"
+import { appendToLog, readLog } from "../../../shared/adapters/archived-log-file.ts"
 import { pluginFolderChanges } from "./plugin-folder-changes.ts"
 import { pluginApiFiles, pluginTypePaths } from "./plugin-types.ts"
 import { checkTypes } from "./ts-check.ts"
@@ -111,6 +111,8 @@ const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === 
 
 // `pnpmFolder` is the pnpm, `toolsFolder` the plugin types and `tsgoFolder` the type checker the desktop app ships; the tests run the ones in node_modules.
 // `safe` loads no user or project plugin and ignores the list of disabled plugins.
+const MAX_LOG_BYTES = 1_000_000
+
 export const layerFsUserPlugins = (
   ivinHome: string,
   pnpmFolder?: string,
@@ -269,19 +271,16 @@ export const layerFsUserPlugins = (
             catch: (error) => new PluginNotLocked({ reason: messageOf(error) }),
           }),
         appendLog: (id, line) =>
-          Effect.tryPromise(async () => {
+          Effect.try(() => {
             const file = logFile(id)
-            if (file === null) return
-            await mkdir(logFolder, { recursive: true, mode: 0o700 })
-            await appendFile(file, `${line.replaceAll("\n", " ")}\n`)
+            if (file !== null) appendToLog(file, line.replaceAll("\n", " "), MAX_LOG_BYTES)
           }).pipe(
             Effect.catch((error) => Effect.logWarning(`could not write the log of ${id}`, error)),
           ),
         readLog: (id) =>
-          Effect.promise(async () => {
+          Effect.sync(() => {
             const file = logFile(id)
-            const text = file === null ? null : await readText(file)
-            return text === null ? [] : text.split("\n").filter((line) => line !== "")
+            return file === null ? [] : readLog(file)
           }),
       }
     }),

@@ -17,6 +17,11 @@ test("the renderer fetches only from its own origin and the sent images", () => 
   expect(directives.get("connect-src")).toEqual(["'self'", "ivin-image:"])
 })
 
+test("a page cannot rebase its URLs or submit a form", () => {
+  expect(directives.get("base-uri")).toEqual(["'none'"])
+  expect(directives.get("form-action")).toEqual(["'none'"])
+})
+
 test("no directive allows a remote origin or any origin", () => {
   for (const sources of directives.values()) {
     expect(sources.filter((source) => /^(\*|https?:|wss?:)/.test(source))).toEqual([])

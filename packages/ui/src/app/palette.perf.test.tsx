@@ -10,8 +10,8 @@ import { builtinPlugins } from "../core/test-builtin-plugins.ts"
 import { makeTestSession } from "../core/test-session.ts"
 import { App } from "./app.tsx"
 
-// Shared CI runners render the backdrop blur on CPU at 22-36 fps; a real stall falls far below 20.
-const MIN_FPS = 20
+// Shared CI runners render the backdrop blur on CPU at 19-36 fps; a real stall falls well below 15.
+const MIN_FPS = 15
 const TURNS = 25
 const STREAMED_TOKENS = 2_000
 const TOKENS_PER_FRAME = 25
