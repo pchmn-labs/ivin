@@ -171,6 +171,15 @@ const run = async (shot: Shot) => {
     await composite(shot, "screenshot")
     await window.waitForTimeout(3000)
     await composite(shot, "after")
+    // A second page takes the screen: the first one's tab carries the mark while the agent reads it.
+    await mcp.call("browser_new_page", { url: `http://127.0.0.1:${port}/sent` })
+    await window.waitForTimeout(800)
+    const reading = mcp.call("browser_snapshot", { pageId })
+    await window.locator(".iv-sub-view-card__activity").waitFor()
+    // The row is narrow here: it scrolled to the new page's tab, past the first one's icon.
+    await window.locator(".iv-sub-view-card__scroll").evaluate((row) => row.scrollTo({ left: 0 }))
+    await shot.shoot("hidden-page-tab")
+    await reading
   } finally {
     mcp.close()
     site.close()
