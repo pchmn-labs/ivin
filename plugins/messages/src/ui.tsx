@@ -19,6 +19,8 @@ import type {
   WorkingFolderItem,
 } from "@ivin/plugin-api/ui"
 
+import { SenderLine } from "./ui/sender-line.tsx"
+
 const PastedTextView = lazy(() =>
   import("./ui/pasted-text-view.tsx").then((m) => ({ default: m.PastedTextView })),
 )
@@ -180,11 +182,18 @@ function Message({ item, sessionId }: SlotProps["transcript.message"]) {
     )
   }
   if (item.role === "user") {
-    return (
+    const bubble = (
       <Block tone="bubble">
         <MessageImages sessionId={sessionId} images={item.images} />
         <MessageText sessionId={sessionId} itemId={item.id} text={item.text} images={item.images} />
       </Block>
+    )
+    if (item.sender === undefined) return bubble
+    return (
+      <Stack gap={1} align={item.steer ? "start" : "end"}>
+        <SenderLine sender={item.sender} />
+        {bubble}
+      </Stack>
     )
   }
   const usage = item.parentToolCallId === undefined ? parseUsageReport(item.text) : null

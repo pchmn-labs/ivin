@@ -60,7 +60,8 @@ export const launch = async (scenario: Scenario, written: string[]) => {
     args: [join(desktopDir, "dist/main.js"), `--user-data-dir=${userDataDir}`],
     env: {
       ...process.env,
-      IVIN_HOME: join(userDataDir, ".ivin"),
+      // Its own short folder: a CLI socket path past 104 bytes is never served on macOS.
+      IVIN_HOME: makeTempDir("home"),
       IVIN_BACKGROUND: "1",
       IVIN_HARNESS: "scripted-shot",
       ...(scenario.firstLaunch === true ? {} : { IVIN_SKIP_ONBOARDING: "1" }),

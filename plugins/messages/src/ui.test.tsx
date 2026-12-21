@@ -6,10 +6,14 @@ import { UiHostProvider } from "@ivin/plugin-api/ui"
 import type { SlotProps } from "@ivin/plugin-api/ui"
 import { activate } from "./ui.tsx"
 
-const mount = async (item: SlotProps["transcript.message"]["item"]) => {
+const mount = async (
+  item: SlotProps["transcript.message"]["item"],
+  overrides: Partial<typeof testUiHost> = {},
+) => {
   const Message = activatePlugin(activate, "messages")("transcript.message")
   const host = {
     ...testUiHost,
+    ...overrides,
   }
   await render(
     <UiHostProvider host={host}>
@@ -45,6 +49,29 @@ test("a user message shows its images as thumbnails, and each marker in its text
   await expect.element(page.getByText("it fails here:", { exact: false })).toBeVisible()
   expect(page.getByRole("button", { name: "View image #2" }).elements()).toHaveLength(2)
   expect(document.body.textContent).not.toContain("[Image #2]")
+})
+
+test("a message another session sent names that session by its current title, which opens it", async () => {
+  const opened: string[] = []
+  await mount(
+    {
+      ...base,
+      type: "message",
+      role: "user",
+      text: "the tab bar is done",
+      images: [],
+      sender: { _tag: "session", sessionId: "s2", title: "Tab bar" },
+    },
+    {
+      useSessions: () => [{ id: "s2", title: "Refactor the tab bar" }] as never,
+      useOpenTab: () => (sessionId: string) => void opened.push(sessionId),
+    },
+  )
+  await expect
+    .element(page.getByTestId("message-sender"))
+    .toHaveTextContent("From sessionRefactor the tab bar")
+  await page.getByRole("button", { name: "Refactor the tab bar" }).click()
+  expect(opened).toEqual(["s2"])
 })
 
 const worktree = {
