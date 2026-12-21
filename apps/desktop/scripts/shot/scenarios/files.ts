@@ -99,6 +99,17 @@ const run = async (shot: Shot) => {
   await card.getByRole("tab", { name: "Session", exact: true }).click()
   await window.getByRole("textbox", { name: "Message" }).waitFor()
   await shoot("full-width-session")
+  await window.evaluate(() => {
+    document.documentElement.setAttribute("data-theme", "forest-dark")
+    document.documentElement.setAttribute("data-surface", "relief")
+    document.querySelector(".iv-app:not([hidden])")?.setAttribute("data-window-layout", "panels")
+  })
+  await shoot("full-width-session-panels-relief-dark")
+  await window.evaluate(() => {
+    document.documentElement.removeAttribute("data-theme")
+    document.documentElement.setAttribute("data-surface", "flat")
+    document.querySelector(".iv-app:not([hidden])")?.setAttribute("data-window-layout", "plane")
+  })
   await window.getByRole("button", { name: "Toggle sidebar" }).click()
   await shoot("sidebar-hidden")
   await window.getByRole("button", { name: "Toggle sidebar" }).click()

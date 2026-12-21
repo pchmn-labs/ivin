@@ -101,7 +101,7 @@
 }
 
 .iv-app[data-window-layout="panels"] .iv-tab-view__split[data-full-width] .iv-sub-view-card {
-  border-left: 1px solid var(--iv-border);
+  border-left: 1px solid transparent;
 }
 
 /* On the ground, the selected tab takes the shadow and highlight of the card it shows, a lit edge of its own, and in dark a lighter fill so it stands out. */
