@@ -9,10 +9,9 @@ import "./agent-feedback-prototype.css"
 export const AGENT_FEEDBACK_PROTOTYPE = true
 
 const VARIANTS = [
-  { key: "C", name: "Spotlight (first round)" },
-  { key: "C1", name: "Outline and label" },
-  { key: "C2", name: "Cursor and label" },
-  { key: "C3", name: "Cursor and outline" },
+  { key: "A", name: "Comets ring" },
+  { key: "B", name: "Agent cursor" },
+  { key: "C", name: "Spotlight and strip" },
 ] as const
 type VariantKey = (typeof VARIANTS)[number]["key"]
 
@@ -105,7 +104,7 @@ function Bar({
 }) {
   const { host, rest } = addressParts(url)
   const on = activity !== null
-  const agentMark = false
+  const agentMark = on && variant !== "C"
   return (
     <div className="iv-web-page-bar proto-bar" data-variant={variant} data-on={on || undefined}>
       <IconButton icon="arrow-left" label="Back" size="sm" disabled onClick={() => {}} />
@@ -114,7 +113,7 @@ function Bar({
       <span className="iv-web-page-bar__mark proto-bar__mark" data-agent={agentMark || undefined}>
         <Icon name={agentMark ? "robot" : "globe"} size={14} />
       </span>
-      {on ? (
+      {variant === "C" && on ? (
         <span className="iv-web-page-bar__address proto-bar__agent-line" role="status">
           <Icon name="robot" size={14} />
           <span>Agent</span>
@@ -126,6 +125,12 @@ function Bar({
           <span className="iv-web-page-bar__rest">{rest}</span>
         </span>
       )}
+      {variant === "A" && (
+        <span className="proto-bar__chip" data-on={on || undefined} role="status">
+          {on ? activity.label : lastLabel}
+        </span>
+      )}
+      {variant === "B" && <span className="proto-sr" role="status">{on ? `Agent: ${activity.label}` : ""}</span>}
       <IconButton icon="external-link" label="Open in default browser" size="sm" onClick={() => {}} />
     </div>
   )
@@ -140,88 +145,74 @@ function rectStyle(rect: Rect, pad = 0): CSSProperties {
   }
 }
 
-function actionText(highlight: Highlight) {
-  if (highlight.kind === "click") return "Click"
-  if (highlight.kind === "press") return "Press Enter"
-  return `Type “${highlight.text}”`
-}
-
-const onElement = (highlight: Highlight | null): highlight is Highlight =>
-  highlight !== null && highlight.kind !== "screenshot" && highlight.kind !== "read"
-
-function ShotCard({ shot }: { shot: number | null }) {
-  if (shot === null) return null
-  return (
-    <div key={shot} className="proto-c-shot">
-      <Icon name="eye" size={14} />
-      <span>Screenshot sent to the agent</span>
-    </div>
-  )
-}
-
-function OverlayC1({ active, highlight, shot }: OverlayProps) {
+function OverlayA({ active, highlight, shot }: OverlayProps) {
   return (
     <>
-      {active && <div className="proto-c-strip" />}
-      {onElement(highlight) && (
-        <div key={highlight.id} className="proto-c1-outline" style={rectStyle(highlight.rect, 4)}>
-          <span className="proto-c1-label">{actionText(highlight)}</span>
+      {active && (
+        <div className="proto-a-ring">
+          <div className="proto-a-ring__ring">
+            <div className="proto-a-ring__sweep" />
+          </div>
         </div>
       )}
-      <ShotCard shot={shot} />
+      {highlight !== null && highlight.kind !== "screenshot" && highlight.kind !== "read" && (
+        <div key={highlight.id} className="proto-a-hl" style={rectStyle(highlight.rect, 4)} />
+      )}
+      {shot !== null && <div key={shot} className="proto-a-flash" />}
     </>
   )
 }
 
-function AgentCursor({ active, highlight, cursor }: OverlayProps) {
-  if (cursor === null) return null
-  return (
-    <div
-      className="proto-c2-cursor"
-      data-hidden={!active || undefined}
-      data-flip={cursor.flip || undefined}
-      style={{ transform: `translate(${cursor.x}px, ${cursor.y}px)` }}
-    >
-      <svg width="16" height="20" viewBox="0 0 18 22" aria-hidden>
-        <path d="M1 1 L1 17 L5.5 13 L8.5 20.5 L11.5 19.2 L8.6 12 L14.5 12 Z" />
-      </svg>
-      {onElement(highlight) && (
-        <span key={highlight.id} className="proto-c2-label">
-          {actionText(highlight)}
-        </span>
-      )}
-    </div>
-  )
-}
-
-function OverlayC2(props: OverlayProps) {
-  const { active, highlight, shot } = props
+function OverlayB({ active, highlight, shot, cursor }: OverlayProps) {
   return (
     <>
-      {active && <div className="proto-c-strip" />}
-      <AgentCursor {...props} />
+      {active && (
+        <>
+          <div className="proto-b-edge" />
+          <div className="proto-b-badge">
+            <span className="proto-b-badge__dot" />
+            <Icon name="robot" size={12} />
+            Agent
+          </div>
+        </>
+      )}
+      {cursor !== null && (
+        <svg
+          className="proto-b-cursor"
+          data-hidden={!active || undefined}
+          style={{ transform: `translate(${cursor.x}px, ${cursor.y}px)` }}
+          width="18"
+          height="22"
+          viewBox="0 0 18 22"
+          aria-hidden
+        >
+          <path d="M1 1 L1 17 L5.5 13 L8.5 20.5 L11.5 19.2 L8.6 12 L14.5 12 Z" />
+        </svg>
+      )}
       {highlight !== null && highlight.kind === "click" && (
         <div
           key={highlight.id}
-          className="proto-c2-press"
+          className="proto-b-ripple"
           style={{ left: highlight.rect.x + highlight.rect.w / 2, top: highlight.rect.y + highlight.rect.h / 2 }}
         />
       )}
-      <ShotCard shot={shot} />
-    </>
-  )
-}
-
-function OverlayC3(props: OverlayProps) {
-  const { active, highlight, shot } = props
-  return (
-    <>
-      {active && <div className="proto-c-strip" />}
-      {onElement(highlight) && (
-        <div key={highlight.id} className="proto-c1-outline" style={rectStyle(highlight.rect, 4)} />
+      {highlight !== null && (highlight.kind === "type" || highlight.kind === "press") && (
+        <div
+          key={highlight.id}
+          className="proto-b-keycap"
+          style={{ left: highlight.rect.x + highlight.rect.w / 2, top: highlight.rect.y + highlight.rect.h + 8 }}
+        >
+          {highlight.kind === "press" ? <kbd>↵ Enter</kbd> : <kbd>{highlight.text}</kbd>}
+        </div>
       )}
-      <AgentCursor {...props} />
-      <ShotCard shot={shot} />
+      {shot !== null && (
+        <div key={shot} className="proto-b-finder">
+          <i />
+          <i />
+          <i />
+          <i />
+        </div>
+      )}
     </>
   )
 }
@@ -234,7 +225,11 @@ function OverlayC({ active, highlight, shot }: OverlayProps) {
       {lit && (
         <div key={highlight.id} className="proto-c-spot" style={rectStyle(highlight.rect, 6)}>
           <span className="proto-c-callout">
-            {actionText(highlight)}
+            {highlight.kind === "click"
+              ? "Click"
+              : highlight.kind === "press"
+                ? "Press Enter"
+                : `Type “${highlight.text}”`}
           </span>
         </div>
       )}
@@ -252,7 +247,7 @@ interface OverlayProps {
   readonly active: boolean
   readonly highlight: Highlight | null
   readonly shot: number | null
-  readonly cursor: { x: number; y: number; flip: boolean } | null
+  readonly cursor: { x: number; y: number } | null
 }
 
 function readStored(): { variant: VariantKey; reduced: boolean } {
@@ -261,9 +256,9 @@ function readStored(): { variant: VariantKey; reduced: boolean } {
       variant?: VariantKey
       reduced?: boolean
     }
-    return { variant: VARIANTS.some((v) => v.key === raw.variant) ? raw.variant! : "C1", reduced: raw.reduced ?? false }
+    return { variant: raw.variant ?? "A", reduced: raw.reduced ?? false }
   } catch {
-    return { variant: "C1", reduced: false }
+    return { variant: "A", reduced: false }
   }
 }
 
@@ -279,7 +274,7 @@ export function AgentFeedbackPrototype({ url }: { url: string }) {
   const [lastLabel, setLastLabel] = useState("Idle")
   const [highlight, setHighlight] = useState<Highlight | null>(null)
   const [shot, setShot] = useState<number | null>(null)
-  const [cursor, setCursor] = useState<{ x: number; y: number; flip: boolean } | null>(null)
+  const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null)
   const [query, setQuery] = useState("")
   const [composeOpen, setComposeOpen] = useState(false)
   const page = useRef<HTMLDivElement>(null)
@@ -335,8 +330,7 @@ export function AgentFeedbackPrototype({ url }: { url: string }) {
     if (rect === null) return
     counter.current += 1
     setHighlight({ id: counter.current, kind, rect, text })
-    const x = rect.x + rect.w / 2
-    setCursor({ x, y: rect.y + rect.h / 2, flip: x > (page.current?.clientWidth ?? 0) - 190 })
+    setCursor({ x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 })
   }
 
   const steps: Record<Kind, () => Promise<void>> = {
@@ -402,10 +396,9 @@ export function AgentFeedbackPrototype({ url }: { url: string }) {
       <div ref={page} className="iv-web-page__page proto-page">
         <FakeSite query={query} composeOpen={composeOpen} />
         <div className="proto-overlay" aria-hidden>
+          {variant === "A" && <OverlayA {...overlayProps} />}
+          {variant === "B" && <OverlayB {...overlayProps} />}
           {variant === "C" && <OverlayC {...overlayProps} />}
-          {variant === "C1" && <OverlayC1 {...overlayProps} />}
-          {variant === "C2" && <OverlayC2 {...overlayProps} />}
-          {variant === "C3" && <OverlayC3 {...overlayProps} />}
         </div>
       </div>
       <div className="proto-switcher">
