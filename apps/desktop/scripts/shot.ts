@@ -29,6 +29,7 @@ import { usage } from "./shot/scenarios/usage.ts"
 import { workingPanel } from "./shot/scenarios/working-panel.ts"
 import { workspace } from "./shot/scenarios/workspace.ts"
 import { worktree } from "./shot/scenarios/worktree.ts"
+import { prototypeFileChip } from "./shot/scenarios/prototype-file-chip.ts"
 
 const scenarios: readonly Scenario[] = [
   onboarding,
@@ -56,6 +57,7 @@ const scenarios: readonly Scenario[] = [
   miniApps,
   editor,
   server,
+  prototypeFileChip,
 ]
 
 const names = process.argv.slice(2)

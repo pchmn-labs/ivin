@@ -25,6 +25,8 @@ export const makeRepo = (dir: string) => {
     "src/orders/total.ts",
     "src/orders/total.test.ts",
     "src/main.ts",
+    "src/orders/index.ts",
+    "src/ui/index.ts",
     "dist/out.js",
     "package.json",
     "tsconfig.json",

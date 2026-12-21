@@ -32,6 +32,8 @@ import {
   pathsToCheck,
   type InlineCodeTarget,
 } from "../rules/file-link.ts"
+import { PrototypeFileChip, PrototypeFileChipBar, prototypeLabels } from "./prototype-file-chip.tsx"
+import { fileLink, type LineRange } from "../rules/file-link.ts"
 import "./session-markdown.css"
 
 interface Links {
@@ -40,6 +42,10 @@ interface Links {
   readonly openLink: (href: string) => boolean
   readonly revealFolder: (path: string) => void
   readonly openImage: (src: string, alt: string) => void
+  // PROTOTYPE
+  readonly chipOf: (
+    target: string,
+  ) => { path: string; lines: LineRange | undefined; label: string } | null
 }
 
 const LinksContext = createContext<Links>({
@@ -47,14 +53,18 @@ const LinksContext = createContext<Links>({
   openLink: () => false,
   revealFolder: () => {},
   openImage: () => {},
+  chipOf: () => null,
 })
 const InLink = createContext(false)
 
 function SessionLink({ href = "", node: _node, ...rest }: ComponentProps<"a"> & ExtraProps) {
-  const { openLink } = useContext(LinksContext)
+  const { openLink, chipOf } = useContext(LinksContext)
   const follow = (event: MouseEvent) => {
     if (openLink(href)) event.preventDefault()
   }
+  // PROTOTYPE: a link whose text is its path becomes a chip.
+  const chip = rest.children === href ? chipOf(href) : null
+  if (chip) return <PrototypeFileChip href={href} {...chip} onOpen={follow} />
   return (
     <InLink.Provider value={true}>
       <a
@@ -68,7 +78,7 @@ function SessionLink({ href = "", node: _node, ...rest }: ComponentProps<"a"> & 
 }
 
 function SessionInlineCode({ node: _node, ...props }: ComponentProps<"code"> & ExtraProps) {
-  const { targetOf, openLink, revealFolder } = useContext(LinksContext)
+  const { targetOf, openLink, revealFolder, chipOf } = useContext(LinksContext)
   const inLink = useContext(InLink)
   const inBlock = useInCodeBlock()
   const text = typeof props.children === "string" ? props.children : null
@@ -87,6 +97,9 @@ function SessionInlineCode({ node: _node, ...props }: ComponentProps<"code"> & E
     if (target.kind === "folder") revealFolder(target.path)
     else openLink(text)
   }
+  // PROTOTYPE
+  const chip = target.kind === "file" ? chipOf(text) : null
+  if (chip) return <PrototypeFileChip href={text} {...chip} onOpen={follow} />
   return (
     <a
       className="iv-session-markdown__path"
@@ -159,21 +172,32 @@ function LinkedMarkdown({ text, sessionId }: { text: string; sessionId: string }
     }),
     [sessionId],
   )
+  const labels = useMemo(
+    () => (workingFolder === undefined ? new Map<string, string>() : prototypeLabels(text, workingFolder, homeFolder)),
+    [text, workingFolder, homeFolder],
+  )
   const links = useMemo<Links>(
     () => ({
       ...handlers,
+      chipOf: (target) => {
+        if (workingFolder === undefined) return null
+        const link = fileLink(target, workingFolder, homeFolder)
+        if (link.kind === "none") return null
+        return { path: link.path, lines: link.lines, label: labels.get(link.path) ?? link.path }
+      },
       targetOf: (code) =>
         workingFolder === undefined
           ? { kind: "code" }
           : inlineCodeTarget(code, workingFolder, files, checked, commandNames, homeFolder),
     }),
-    [handlers, workingFolder, files, checked, commandNames, homeFolder],
+    [handlers, workingFolder, files, checked, commandNames, homeFolder, labels],
   )
   return (
     <LinksContext.Provider value={links}>
       <ReferenceSession.Provider value={sessionId}>
         <Markdown text={text} linkRendering={linkRendering} textReferences={textReferences} />
       </ReferenceSession.Provider>
+      <PrototypeFileChipBar />
       {failure && (
         <div className="iv-session-markdown__failure">
           <ErrorMessage message={failure.text} {...(failure.retry && { onRetry: failure.retry })} />

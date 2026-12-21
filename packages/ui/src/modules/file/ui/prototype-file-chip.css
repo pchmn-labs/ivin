@@ -1,0 +1,125 @@
+/* PROTOTYPE — throwaway styles for prototype-file-chip.tsx. */
+.iv-markdown .prototype-file-chip {
+  color: var(--iv-text);
+}
+.prototype-file-chip {
+  display: inline-flex;
+  max-width: 100%;
+  /* The chip's baseline is its name's, not the icon's bottom edge. */
+  align-items: baseline;
+  gap: 4px;
+  color: inherit;
+  text-decoration: none;
+  vertical-align: baseline;
+}
+
+.prototype-file-chip__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  align-self: center;
+}
+
+.prototype-file-chip__icon img,
+.prototype-file-chip__icon svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+.prototype-file-chip__lines {
+  color: var(--iv-text-faint);
+  font-family: var(--iv-font-mono);
+  font-size: 0.85em;
+}
+
+.prototype-file-chip__folder {
+  overflow: hidden;
+  color: var(--iv-text-faint);
+  font-family: var(--iv-font-mono);
+  font-size: var(--iv-text-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* A: the inline code box, an icon at its start. */
+.prototype-file-chip[data-variant="A"] {
+  padding: 1px var(--iv-space-1);
+  border-radius: var(--iv-radius-sm);
+  background: var(--iv-bg-active);
+  font-family: var(--iv-font-mono);
+  font-size: 0.92em;
+}
+.prototype-file-chip[data-variant="A"]:hover .prototype-file-chip__name {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+/* B: a pill in the prose font, as ChangeChip is drawn. */
+.prototype-file-chip[data-variant="B"],
+.prototype-file-chip[data-variant="D"] {
+  padding: 0 6px;
+  border: 1px solid var(--iv-border);
+  border-radius: var(--iv-radius-sm);
+  background: var(--iv-bg-subtle);
+  font-size: var(--iv-text-sm);
+  line-height: 20px;
+}
+.prototype-file-chip[data-variant="B"]:hover,
+.prototype-file-chip[data-variant="D"]:hover {
+  background: var(--iv-bg-active);
+}
+.prototype-file-chip[data-variant="B"] .prototype-file-chip__name,
+.prototype-file-chip[data-variant="D"] .prototype-file-chip__name {
+  font-weight: 500;
+}
+
+/* C: no box, the name in the accent colour. */
+.iv-markdown .prototype-file-chip[data-variant="C"] {
+  color: var(--iv-accent);
+}
+.prototype-file-chip[data-variant="C"]:hover .prototype-file-chip__name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.prototype-file-chip-bar {
+  position: fixed;
+  z-index: 9999;
+  bottom: 12px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #111;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
+  color: #fff;
+  font: 13px system-ui;
+  transform: translateX(-50%);
+}
+
+.prototype-file-chip-bar button {
+  border: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* E: A's code box and mono font, at B's size. */
+.prototype-file-chip[data-variant="E"] {
+  padding: 0 6px;
+  border-radius: var(--iv-radius-sm);
+  background: var(--iv-bg-active);
+  font-family: var(--iv-font-mono);
+  font-size: var(--iv-text-xs);
+  line-height: 20px;
+}
+.prototype-file-chip[data-variant="E"]:hover .prototype-file-chip__name {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
