@@ -7,6 +7,7 @@ export interface BrowserState {
   readonly ctx: ServerContext
   readonly sessionAllowed: Map<string, Set<string>>
   alwaysAllowed: Set<string>
+  readonly pendingAlwaysAllowed: Map<string, number>
   readonly pendingApprovals: Map<string, Promise<ApprovalOutcome>>
   settingsWrite: Promise<void>
   storagePerProject: boolean
@@ -16,25 +17,35 @@ export const createState = (ctx: ServerContext): BrowserState => ({
   ctx,
   sessionAllowed: new Map(),
   alwaysAllowed: new Set(),
+  pendingAlwaysAllowed: new Map(),
   pendingApprovals: new Map(),
   settingsWrite: Promise.resolve(),
   storagePerProject: false,
 })
 
 export const setAlwaysAllowed = (state: BrowserState, value: unknown) => {
-  state.alwaysAllowed = new Set(allowedHostsFromSetting(value))
+  const next = new Set(allowedHostsFromSetting(value))
+  for (const host of state.pendingAlwaysAllowed.keys()) next.add(host)
+  state.alwaysAllowed = next
 }
 
 export const persistAlwaysAllowed = (state: BrowserState, host: string): Promise<void> => {
+  state.pendingAlwaysAllowed.set(host, (state.pendingAlwaysAllowed.get(host) ?? 0) + 1)
   state.alwaysAllowed.add(host)
   const write = state.settingsWrite
     .catch(() => undefined)
-    .then(() =>
-      state.ctx.settings.set(
+    .then(() => {
+      state.alwaysAllowed.add(host)
+      return state.ctx.settings.set(
         "allowedSites",
         [...state.alwaysAllowed].map((entry) => ({ host: entry })),
-      ),
-    )
+      )
+    })
+    .finally(() => {
+      const remaining = (state.pendingAlwaysAllowed.get(host) ?? 1) - 1
+      if (remaining <= 0) state.pendingAlwaysAllowed.delete(host)
+      else state.pendingAlwaysAllowed.set(host, remaining)
+    })
   state.settingsWrite = write
   return write
 }

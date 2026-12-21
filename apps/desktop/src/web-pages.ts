@@ -78,7 +78,6 @@ interface Page {
   waking: boolean
   falling: boolean
   destroyed: boolean
-  activeDriveCount: number
   readonly console: WebPageConsoleMessage[]
   refs: Map<string, number>
   guard: NavigationGuard | null
@@ -156,6 +155,7 @@ export const createWebPages = (options: {
   const pages = new Map<string, Page>()
   const sleeping = new Map<string, Slept>()
   const pageLocks = new Map<string, Promise<unknown>>()
+  const activeDrives = new Set<string>()
   let clock = 0
 
   presentPagesAsChrome()
@@ -208,7 +208,6 @@ export const createWebPages = (options: {
       waking: restore !== undefined,
       falling: false,
       destroyed: false,
-      activeDriveCount: 0,
       console: restore ? [...restore.console] : [],
       refs: new Map(),
       guard: null,
@@ -287,6 +286,7 @@ export const createWebPages = (options: {
       if (page !== undefined) {
         page.failure = null
         page.refs.clear()
+        page.console.length = 0
       }
       publish(key)
     })
@@ -351,11 +351,11 @@ export const createWebPages = (options: {
 
   const fallAsleep = async (key: string) => {
     const page = pages.get(key)
-    if (page === undefined || page.activeDriveCount > 0) return
+    if (page === undefined || activeDrives.has(key)) return
     page.falling = true
     // A hidden view still captures its last frame.
     const image = await page.view.webContents.capturePage().catch(() => null)
-    if (pages.get(key) !== page || page.visible || page.activeDriveCount > 0) {
+    if (pages.get(key) !== page || page.visible || activeDrives.has(key)) {
       page.falling = false
       // Shown again while capturing: the show counted without this page.
       if (pages.get(key) === page) enforceCap(key)
@@ -571,22 +571,18 @@ export const createWebPages = (options: {
     const run = previous
       .catch(() => undefined)
       .then(async () => {
-        const existing = pages.get(key)
-        if (existing !== undefined) existing.activeDriveCount += 1
+        activeDrives.add(key)
         try {
           return await fn()
         } finally {
-          const current = pages.get(key)
-          if (current !== undefined && current === existing) {
-            current.activeDriveCount = Math.max(0, current.activeDriveCount - 1)
-          }
+          activeDrives.delete(key)
         }
       })
     const tracked = run.finally(() => {
       if (pageLocks.get(key) === tracked) pageLocks.delete(key)
     })
     pageLocks.set(key, tracked)
-    return run
+    return tracked
   }
 
   const driveKeyed = async (request: Exclude<WebPageDriverRequest, { kind: "list" }>) => {
@@ -600,14 +596,9 @@ export const createWebPages = (options: {
           create(request.key, null, request.project)
         }
         const page = await ensureAwake(request.key)
-        page.activeDriveCount += 1
-        try {
-          const result = await loadGuarded(request.key, page, request.url, request.allowedHosts)
-          publish(request.key)
-          return result
-        } finally {
-          page.activeDriveCount = Math.max(0, page.activeDriveCount - 1)
-        }
+        const result = await loadGuarded(request.key, page, request.url, request.allowedHosts)
+        publish(request.key)
+        return result
       }
       case "navigate": {
         const record = sleeping.get(request.key)
@@ -616,14 +607,9 @@ export const createWebPages = (options: {
           create(request.key, null, record.project)
         }
         const page = await ensureAwake(request.key)
-        page.activeDriveCount += 1
-        try {
-          const result = await loadGuarded(request.key, page, request.url, request.allowedHosts)
-          publish(request.key)
-          return result
-        } finally {
-          page.activeDriveCount = Math.max(0, page.activeDriveCount - 1)
-        }
+        const result = await loadGuarded(request.key, page, request.url, request.allowedHosts)
+        publish(request.key)
+        return result
       }
       case "snapshot": {
         const page = await ensureAwake(request.key, request.allowedHosts)
@@ -744,7 +730,7 @@ export const createWebPages = (options: {
   const enforceCap = (keep: string) => {
     const loaded = [...pages]
       // A waking page has not committed its restored history yet, and a page being driven stays awake.
-      .filter(([, page]) => !page.falling && !page.waking && page.activeDriveCount === 0)
+      .filter(([key, page]) => !page.falling && !page.waking && !activeDrives.has(key))
       .map(([key, page]) => ({ key, visible: page.visible, shownAt: page.shownAt }))
     for (const key of pagesToSleep(loaded, maxLoaded(), keep)) void fallAsleep(key)
   }

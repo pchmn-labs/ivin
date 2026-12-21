@@ -11,6 +11,7 @@ import { activate } from "./server.ts"
 const makeFakeContext = (options?: {
   initialSettings?: Record<string, Json>
   approve?: (sessionId: string, request: ApprovalRequest) => Promise<string | null>
+  onSetSetting?: (key: string, value: Json, apply: () => void) => Promise<void>
 }) => {
   const settings = new Map<string, Json>(Object.entries(options?.initialSettings ?? {}))
   const settingListeners: Array<(key: string, value: Json) => void> = []
@@ -114,8 +115,12 @@ const makeFakeContext = (options?: {
     settings: {
       get: async <T extends Json = Json>(key: string) => settings.get(key) as T | undefined,
       set: async (key: string, value: Json) => {
-        settings.set(key, value)
-        for (const fn of settingListeners) fn(key, value)
+        const apply = () => {
+          settings.set(key, value)
+          for (const fn of settingListeners) fn(key, value)
+        }
+        if (options?.onSetSetting) await options.onSetSetting(key, value, apply)
+        else apply()
       },
       onChange: (fn) => void settingListeners.push(fn),
     },
@@ -285,4 +290,37 @@ test("screenshot returns an image AgentToolResult", async () => {
   expect(shot).toEqual({
     content: [{ type: "image", data: "iVBORw0KGgo=", mimeType: "image/png" }],
   })
+})
+
+test("concurrent Always allow approvals keep both hosts when settings.onChange fires mid-queue", async () => {
+  let markFirstEntered!: () => void
+  const firstEntered = new Promise<void>((resolve) => {
+    markFirstEntered = resolve
+  })
+  let releaseFirst!: () => void
+  let setCalls = 0
+  const fake = makeFakeContext({
+    approve: async () => "always",
+    onSetSetting: async (_key, _value, apply) => {
+      setCalls += 1
+      if (setCalls === 1) {
+        markFirstEntered()
+        await new Promise<void>((resolve) => {
+          releaseFirst = resolve
+        })
+      }
+      apply()
+    },
+  })
+  await activate(fake.ctx)
+
+  const first = fake.callTool("new_page", { url: "https://a.example" }, "s1")
+  await firstEntered
+  const second = fake.callTool("new_page", { url: "https://b.example" }, "s1")
+  // Wait for B's approval to queue its write behind A before releasing A.
+  await vi.waitFor(() => expect(fake.approvals).toHaveLength(2))
+  releaseFirst()
+  await Promise.all([first, second])
+
+  expect(fake.settings.get("allowedSites")).toEqual([{ host: "a.example" }, { host: "b.example" }])
 })
