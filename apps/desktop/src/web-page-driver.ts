@@ -96,12 +96,32 @@ export const cdpReadText = async (contents: WebContents): Promise<string> => {
   return typeof result?.value === "string" ? result.value : ""
 }
 
-export const cdpScreenshot = async (contents: WebContents): Promise<string> => {
-  const { data } = await send<{ data: string }>(contents, "Page.captureScreenshot", {
-    format: "png",
+const CAPTURE_RESEND_MS = 300
+const CAPTURE_TIMEOUT_MS = 10_000
+
+// Chromium leaves a capture unanswered when the page has no new frame to draw; the next one gets through.
+export const cdpScreenshot = (contents: WebContents): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const settle = (finish: () => void) => {
+      clearInterval(resend)
+      clearTimeout(timeout)
+      finish()
+    }
+    const capture = () => {
+      if (contents.isDestroyed()) return settle(() => reject(new Error("Page was closed.")))
+      send<{ data: string }>(contents, "Page.captureScreenshot", { format: "png" }).then(
+        ({ data }) => settle(() => resolve(data)),
+        (error: unknown) =>
+          settle(() => reject(error instanceof Error ? error : new Error(String(error)))),
+      )
+    }
+    const resend = setInterval(capture, CAPTURE_RESEND_MS)
+    const timeout = setTimeout(
+      () => settle(() => reject(new Error("The page could not be captured."))),
+      CAPTURE_TIMEOUT_MS,
+    )
+    capture()
   })
-  return data
-}
 
 export const cdpClick = async (
   contents: WebContents,

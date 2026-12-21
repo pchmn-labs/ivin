@@ -145,17 +145,19 @@ test("the agent opens a web page in the session, gets site approval, fills a for
     ) as { messages: Array<{ text: string }> }
     expect(consoleData.messages.some((m) => m.text.includes("form-ready"))).toBe(true)
 
-    // Screenshot returns an image
-    const shotResp = await mcp.request("tools/call", {
-      name: "browser_screenshot",
-      arguments: { pageId: opened.pageId },
-    })
-    const shotPart = (
-      shotResp["result"] as { content: Array<{ type: string; mimeType?: string; data?: string }> }
-    ).content[0]!
-    expect(shotPart.type).toBe("image")
-    expect(shotPart.mimeType).toBe("image/png")
-    expect((shotPart.data ?? "").length).toBeGreaterThan(100)
+    // Several in a row: Chromium can leave a capture of an unchanged page unanswered
+    for (let shot = 0; shot < 3; shot++) {
+      const shotResp = await mcp.request("tools/call", {
+        name: "browser_screenshot",
+        arguments: { pageId: opened.pageId },
+      })
+      const shotPart = (
+        shotResp["result"] as { content: Array<{ type: string; mimeType?: string; data?: string }> }
+      ).content[0]!
+      expect(shotPart.type).toBe("image")
+      expect(shotPart.mimeType).toBe("image/png")
+      expect((shotPart.data ?? "").length).toBeGreaterThan(100)
+    }
 
     // Navigating to a new host asks approval; denying leaves the page untouched
     const navPromise = mcp.request("tools/call", {
