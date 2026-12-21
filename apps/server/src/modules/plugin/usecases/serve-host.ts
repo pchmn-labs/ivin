@@ -430,7 +430,7 @@ export const serveHost = (
           // A worker of the server may have started before the read: it takes the PATH agents get.
           return checked.pipe(
             Effect.andThen(loginShellPath.ready),
-            Effect.as({ path: process.env["PATH"] ?? null }),
+            Effect.map(() => ({ path: process.env["PATH"] ?? null })),
           )
         }
         case "fetch":

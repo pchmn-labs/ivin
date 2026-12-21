@@ -1,9 +1,10 @@
-import { Duration, Effect, Fiber, Layer, Stream } from "effect"
+import { Deferred, Duration, Effect, Fiber, Layer, Stream } from "effect"
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { expect, inject, test, vi } from "vitest"
 import type {} from "../../../../../../tools/test-setup/cli-global-setup.ts"
+import { LoginShellPath } from "../../../shared/usecases/login-shell-path.ts"
 import { NO_PERMISSIONS } from "../rules/permissions.ts"
 import { BuiltinPlugins } from "../usecases/builtin-plugins.ts"
 import { PluginBridge } from "../usecases/plugin-bridge.ts"
@@ -62,6 +63,7 @@ const withHost = <A>(
     readonly reload: (folder: string) => Effect.Effect<void>
   }) => Effect.Effect<A>,
   builtins: Parameters<typeof builtinPlugins>[0] = {},
+  loginShellPath: Layer.Layer<never> = Layer.empty,
 ) =>
   Effect.runPromise(
     Effect.gen(function* () {
@@ -94,6 +96,7 @@ const withHost = <A>(
           layerPluginReloads,
           layerFsUserPlugins(ivinHome),
           builtinPlugins(builtins),
+          loginShellPath,
           layerChildPluginHost(process.execPath, hostEntry),
         ),
       ),
@@ -122,6 +125,35 @@ export const activate = defineServer(() => { console.log("hello from activate") 
     }),
   )
   expect(lines.join("\n")).toContain("hello from activate")
+})
+
+test("a built-in plugin's exec, asked before the login shell's PATH is read, runs with that PATH", async () => {
+  const before = process.env["PATH"]
+  const asked = Effect.runSync(Deferred.make<void>())
+  const read = Effect.runSync(Deferred.make<null>())
+  const server = `export const activate = (ctx) => {
+  void ctx.exec(process.execPath, ["-p", "process.env.PATH"]).then(({ stdout }) => console.log(stdout.trim()))
+}`
+  try {
+    const lines = await withHost(
+      home(),
+      ({ logOf }) =>
+        Effect.gen(function* () {
+          yield* Deferred.await(asked)
+          process.env["PATH"] = "/from-login-shell"
+          yield* Deferred.succeed(read, null)
+          yield* until(Effect.map(logOf("runs"), (log) => log.length > 0))
+          return yield* logOf("runs")
+        }),
+      { runs: { server, permissions: { exec: [process.execPath] } } },
+      Layer.succeed(LoginShellPath)({
+        ready: Effect.andThen(Deferred.succeed(asked, undefined), Deferred.await(read)),
+      }),
+    )
+    expect(lines.join("\n")).toContain("/from-login-shell")
+  } finally {
+    process.env["PATH"] = before
+  }
 })
 
 test("a server half that loops forever in activate is disabled for blocking, and the others come back active", async () => {
