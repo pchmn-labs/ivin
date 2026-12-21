@@ -1,10 +1,8 @@
 import type { AgentCommandListing, Session, UsageMeter, UsageReport } from "@ivin/plugin-api/ui"
 
-// The fullest limit of the last answer to `/usage`, kept for the harness's account.
+// The last answer to `/usage` that ivin draws as limits, kept for the harness's account.
 export interface LastRead {
-  readonly label: string
-  readonly percent: number
-  readonly reset: string | null
+  readonly text: string
   readonly readAt: number
 }
 
@@ -17,28 +15,23 @@ export const offersAccountUsage = (listing: AgentCommandListing) =>
 
 export const lastReadKey = (harness: Session["harness"]) => `ivin.usage.last-read.${harness}`
 
-export const fullestLimit = (report: UsageReport, readAt: number): LastRead | null => {
-  const top = report.rows
+export const fullestLimit = (report: UsageReport) =>
+  report.rows
     .flat()
     .reduce<UsageMeter | undefined>(
       (fullest, meter) =>
         fullest === undefined || meter.percent > fullest.percent ? meter : fullest,
       undefined,
     )
-  return top === undefined
-    ? null
-    : { label: top.label, percent: top.percent, reset: top.reset ?? null, readAt }
-}
 
 export const decodeLastRead = (raw: string | null): LastRead | null => {
   if (raw === null) return null
   try {
     const value: unknown = JSON.parse(raw)
     if (typeof value !== "object" || value === null) return null
-    const { label, percent, reset, readAt } = value as Record<string, unknown>
-    if (typeof label !== "string" || typeof percent !== "number" || typeof readAt !== "number")
-      return null
-    return { label, percent, reset: typeof reset === "string" ? reset : null, readAt }
+    const { text, readAt } = value as Record<string, unknown>
+    if (typeof text !== "string" || typeof readAt !== "number") return null
+    return { text, readAt }
   } catch {
     return null
   }
@@ -54,8 +47,8 @@ export const readAgo = (readAt: number, now: number) => {
   return `Read ${Math.floor(elapsed / DAY)} d ago`
 }
 
-export const lastReadLines = (lastRead: LastRead, now: number) => [
-  `${lastRead.label} · ${lastRead.percent}% used`,
-  ...(lastRead.reset === null ? [] : [capitalize(lastRead.reset)]),
-  readAgo(lastRead.readAt, now),
+export const lastReadLines = (limit: UsageMeter, readAt: number, now: number) => [
+  `${limit.label} · ${limit.percent}% used`,
+  ...(limit.reset === undefined ? [] : [capitalize(limit.reset)]),
+  readAgo(readAt, now),
 ]

@@ -73,6 +73,7 @@
       .iv-change-card,
       .iv-session-actions__card,
       .iv-message-marks__card,
+      .iv-status-popover,
       .cm-tooltip.cm-tooltip
     ) {
     border-color: transparent;

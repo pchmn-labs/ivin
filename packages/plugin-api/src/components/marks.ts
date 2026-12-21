@@ -67,6 +67,7 @@ export type IconName =
   | "lock"
   | "eye-slash"
   | "clock"
+  | "chart-pie-slice"
   | "diff"
   | "question"
   | "exclamation"
