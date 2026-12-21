@@ -10,8 +10,8 @@ export const makeTurnOpening = () => {
     observe: (output: HarnessOutput) => {
       if (output.type === "message_read") {
         read.add(output.messageId)
-        // Only the first message read while idle opens a turn; the server takes the next ones as steers.
-        if (!inTurn && !opened) {
+        // The first message read opens the turn, even after its running status; the server takes the next ones as steers.
+        if (!opened) {
           opening = output.messageId
           opened = true
         }

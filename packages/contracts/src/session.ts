@@ -393,9 +393,9 @@ export const SessionRpcs = RpcGroup.make(
   }),
   // Stops the running turn; the agent keeps its process and the events received so far.
   // A session in background has no turn: the agent stops, which ends its tasks.
-  // Does nothing once the agent has started a turn after `turn`.
+  // Does nothing once the agent has started a turn after `turn`; without it, stops the running one.
   Rpc.make("session.interrupt", {
-    payload: { sessionId: Schema.String, turn: Schema.Int },
+    payload: { sessionId: Schema.String, turn: Schema.optional(Schema.Int) },
     success: Session,
     error: SessionNotFound,
   }),

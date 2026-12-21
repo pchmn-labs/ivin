@@ -311,7 +311,7 @@ export const fakeSessionSlice = (options: FakeSessionOptions = {}) => {
           }),
         )
       }),
-    "session.interrupt": ({ sessionId }: { sessionId: string; turn: number }) =>
+    "session.interrupt": ({ sessionId }: { sessionId: string }) =>
       Effect.sync(() => {
         const waiting = sessions.get(sessionId)!
         if (waiting.pendingMessages.length > 0)

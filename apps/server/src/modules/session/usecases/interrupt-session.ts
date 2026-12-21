@@ -3,7 +3,7 @@ import { Effect } from "effect"
 import { SessionRuns } from "./session-runs.ts"
 import { SessionStore } from "./session-store.ts"
 
-export const interruptSession = (sessionId: string, turn: number) =>
+export const interruptSession = (sessionId: string, turn: number | undefined) =>
   Effect.gen(function* () {
     const store = yield* SessionStore
     const runs = yield* SessionRuns
