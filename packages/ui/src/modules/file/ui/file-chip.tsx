@@ -14,13 +14,13 @@ export const useFileIcons = () => useAtomValue(fileIconsAtom)
 
 export function FileIcon({ icons, name }: { icons: FileIcons; name: string }) {
   return (
-    <span className="iv-file-chip__icon" aria-hidden>
+    <span className="iv-path-chip__icon" aria-hidden>
       {fileIconOf(icons, { name, folder: false, open: false }) ?? <Icon name="file" size={14} />}
     </span>
   )
 }
 
-// What goes inside an element with the `iv-file-chip` class: the icon, the label, its lines, its folder.
+// What goes inside an element with the `iv-path-chip` class: the icon, the label, its lines, its folder.
 export function FileChipContent({
   icons,
   path,
@@ -37,11 +37,11 @@ export function FileChipContent({
   return (
     <>
       <FileIcon icons={icons} name={fileName(path)} />
-      <span className="iv-file-chip__name">
+      <span className="iv-path-chip__name">
         {label}
-        {lines && <span className="iv-file-chip__lines">{linesText(lines)}</span>}
+        {lines && <span className="iv-path-chip__lines">{linesText(lines)}</span>}
       </span>
-      {folder !== undefined && <span className="iv-file-chip__folder">{folder}</span>}
+      {folder !== undefined && <span className="iv-path-chip__folder">{folder}</span>}
     </>
   )
 }

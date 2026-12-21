@@ -22,7 +22,7 @@ export function ChangeChip({ sessionId, path, added, removed, hunks, created }: 
         <PreviewCard.Trigger
           delay={300}
           closeDelay={150}
-          render={<button type="button" className="iv-file-chip" onClick={open} />}
+          render={<button type="button" className="iv-path-chip" onClick={open} />}
         >
           <FileChipContent icons={fileIcons} path={path} folder={folderOf(path)} />
         </PreviewCard.Trigger>

@@ -23,7 +23,7 @@ export function FilePath({ sessionId, path }: FilePathProps) {
   return (
     <span className="iv-file-path">
       <a
-        className="iv-file-chip"
+        className="iv-path-chip"
         data-copy={path}
         href={path}
         title={link.path + linesText(link.lines)}

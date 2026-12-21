@@ -83,7 +83,7 @@ function TextChip({
   const { fileIcons } = useContext(LinksContext)
   return (
     <a
-      className="iv-file-chip"
+      className="iv-path-chip"
       data-in="text"
       data-copy={copy}
       href={href}

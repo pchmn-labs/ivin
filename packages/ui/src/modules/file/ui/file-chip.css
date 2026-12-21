@@ -1,49 +1,54 @@
-.iv-file-chip {
+/* The inline code box, with the file's icon: the same in an answer's text and in a tool row. */
+.iv-path-chip {
   display: inline-flex;
   min-width: 0;
-  height: 22px;
+  max-width: 100%;
   align-items: center;
-  gap: var(--iv-space-2);
-  padding: 0 var(--iv-space-2);
+  gap: var(--iv-space-1);
+  padding: 0 6px;
   border: 0;
   border-radius: var(--iv-radius-sm);
-  background: var(--iv-bg-subtle);
+  background: var(--iv-bg-active);
   color: var(--iv-text);
   font: inherit;
-  font-size: var(--iv-text-sm);
+  font-family: var(--iv-font-mono);
+  font-size: var(--iv-text-xs);
+  line-height: 20px;
   text-decoration: none;
   cursor: pointer;
 }
 
-.iv-file-chip:focus-visible {
+.iv-path-chip:focus-visible {
   outline: 2px solid var(--iv-accent);
 }
 
-.iv-file-chip__icon {
+.iv-path-chip__icon {
   display: inline-grid;
   flex: none;
   place-items: center;
-  width: var(--iv-tree-icon-size);
-  height: var(--iv-tree-icon-size);
+  width: 14px;
+  height: 14px;
   color: var(--iv-text-faint);
 }
 
-.iv-file-chip__icon img {
+/* Above `.iv-markdown img`, which would size and round it as a picture. */
+.iv-path-chip .iv-path-chip__icon img {
   display: block;
-  width: var(--iv-tree-icon-size);
-  height: var(--iv-tree-icon-size);
+  width: 14px;
+  height: 14px;
+  border-radius: 0;
 }
 
-.iv-file-chip__name {
+.iv-path-chip__name {
   flex: none;
 }
 
-.iv-file-chip__lines {
+.iv-path-chip__lines {
   color: var(--iv-text-faint);
 }
 
 /* Cut from the left, so the folder nearest the file stays in view. */
-.iv-file-chip__folder {
+.iv-path-chip__folder {
   min-width: 0;
   overflow: hidden;
   color: var(--iv-text-faint);
@@ -55,35 +60,21 @@
   direction: rtl;
 }
 
-/* In an answer's text: the inline code box, sitting on the line's baseline by its name. */
-.iv-file-chip[data-in="text"] {
-  max-width: 100%;
-  height: auto;
+/* In an answer's text, the chip sits on the line's baseline by its name. */
+.iv-path-chip[data-in="text"] {
   align-items: baseline;
-  gap: var(--iv-space-1);
-  padding: 0 6px;
-  background: var(--iv-bg-active);
-  font-family: var(--iv-font-mono);
-  font-size: var(--iv-text-xs);
-  line-height: 20px;
   vertical-align: baseline;
 }
 
-.iv-markdown .iv-file-chip[data-in="text"] {
+.iv-markdown .iv-path-chip[data-in="text"] {
   color: var(--iv-text);
 }
 
-.iv-file-chip[data-in="text"] .iv-file-chip__icon,
-.iv-file-chip[data-in="text"] .iv-file-chip__icon img {
-  width: 14px;
-  height: 14px;
-}
-
-.iv-file-chip[data-in="text"] .iv-file-chip__icon {
+.iv-path-chip[data-in="text"] .iv-path-chip__icon {
   align-self: center;
 }
 
-.iv-file-chip[data-in="text"] .iv-file-chip__name {
+.iv-path-chip[data-in="text"] .iv-path-chip__name {
   flex: initial;
   min-width: 0;
   overflow: hidden;
@@ -92,7 +83,7 @@
   white-space: nowrap;
 }
 
-.iv-file-chip[data-in="text"]:hover .iv-file-chip__name {
+.iv-path-chip:hover .iv-path-chip__name {
   text-decoration: underline dotted;
   text-underline-offset: 3px;
 }
