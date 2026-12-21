@@ -48,18 +48,27 @@ const useOpenView = (): ReturnType<UiHost["useOpenView"]> => {
   )
 }
 
+const useSelectedSessionId: UiHost["useSelectedSessionId"] = () =>
+  useAtomValue(selectedSessionIdAtom)
+
+const useTabs: UiHost["useTabs"] = () => useAtomValue(tabsOf(useProjectPath()).apiTabs)
+
+const useOpenTab: UiHost["useOpenTab"] = () => {
+  const openTab = useAtomSet(openTabAtom)
+  return (sessionId) => openTab({ sessionId })
+}
+
+const useHostMoveTab: UiHost["useMoveTab"] = () => {
+  const move = useMoveTab(useProjectPath())
+  return (tab, target, placement) => move(apiTabKey(tab), apiTabKey(target), placement)
+}
+
 export const tabHost = {
-  useSelectedSessionId: () => useAtomValue(selectedSessionIdAtom),
-  useTabs: () => useAtomValue(tabsOf(useProjectPath()).apiTabs),
+  useSelectedSessionId,
+  useTabs,
   useSessionListStatus,
-  useOpenTab: () => {
-    const openTab = useAtomSet(openTabAtom)
-    return (sessionId) => openTab({ sessionId })
-  },
-  useMoveTab: () => {
-    const move = useMoveTab(useProjectPath())
-    return (tab, target, placement) => move(apiTabKey(tab), apiTabKey(target), placement)
-  },
+  useOpenTab,
+  useMoveTab: useHostMoveTab,
   useDragReorder,
   useOpenView,
 } satisfies Partial<UiHost>

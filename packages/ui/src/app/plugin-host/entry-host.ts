@@ -44,58 +44,68 @@ const useDesktopEntry = () => {
   }
 }
 
+const useCreateEntry: UiHost["useCreateEntry"] = () => {
+  const createFile = useAtomSet(createFileAtom, { mode: "promiseExit" })
+  const createFolder = useAtomSet(createFolderAtom, { mode: "promiseExit" })
+  return async (sessionId, path, kind, folder) =>
+    failureOf(
+      await (kind === "file" ? createFile : createFolder)({
+        sessionId,
+        path,
+        ...(folder !== undefined && { folder }),
+      }),
+      (error) => entryFailure(error, { kind: "create", path, entry: kind }),
+    )
+}
+
+const useMoveEntry: UiHost["useMoveEntry"] = () => {
+  const move = useAtomSet(moveEntryAtom, { mode: "promiseExit" })
+  return async (sessionId, from, to, folder) =>
+    failureOf(
+      await move({ sessionId, from, to, ...(folder !== undefined && { folder }) }),
+      (error) => entryFailure(error, { kind: "move", from, to }),
+    )
+}
+
+const useCopyEntry: UiHost["useCopyEntry"] = () => {
+  const copy = useAtomSet(copyEntryAtom, { mode: "promiseExit" })
+  return async (sessionId, from, to, folder) =>
+    failureOf(
+      await copy({ sessionId, from, to, ...(folder !== undefined && { folder }) }),
+      (error) => entryFailure(error, { kind: "copy", from, to }),
+    )
+}
+
+const useTrashEntry: UiHost["useTrashEntry"] = () => {
+  const onDesktop = useDesktopEntry()
+  const platform = desktopPlatform()
+  if (onDesktop === null || platform === undefined) return null
+  return (sessionId, path, folder) =>
+    onDesktop(sessionId, path, folder, "Move to trash", moveToTrash, {
+      text: `Couldn't move “${fileName(path)}” to ${trashName(platform)}. Check that it still exists and that you may delete it, then retry.`,
+      retryable: true,
+    })
+}
+
+const useRevealEntry: UiHost["useRevealEntry"] = () => {
+  const onDesktop = useDesktopEntry()
+  const platform = desktopPlatform()
+  if (onDesktop === null || platform === undefined) return null
+  const label = showInFolderLabel(platform)
+  return {
+    label,
+    reveal: (sessionId, path, folder) =>
+      onDesktop(sessionId, path, folder, label, showInFolder, {
+        text: `“${fileName(path)}” could not be shown: it no longer exists.`,
+        retryable: false,
+      }),
+  }
+}
+
 export const entryHost = {
-  useCreateEntry: () => {
-    const createFile = useAtomSet(createFileAtom, { mode: "promiseExit" })
-    const createFolder = useAtomSet(createFolderAtom, { mode: "promiseExit" })
-    return async (sessionId, path, kind, folder) =>
-      failureOf(
-        await (kind === "file" ? createFile : createFolder)({
-          sessionId,
-          path,
-          ...(folder !== undefined && { folder }),
-        }),
-        (error) => entryFailure(error, { kind: "create", path, entry: kind }),
-      )
-  },
-  useMoveEntry: () => {
-    const move = useAtomSet(moveEntryAtom, { mode: "promiseExit" })
-    return async (sessionId, from, to, folder) =>
-      failureOf(
-        await move({ sessionId, from, to, ...(folder !== undefined && { folder }) }),
-        (error) => entryFailure(error, { kind: "move", from, to }),
-      )
-  },
-  useCopyEntry: () => {
-    const copy = useAtomSet(copyEntryAtom, { mode: "promiseExit" })
-    return async (sessionId, from, to, folder) =>
-      failureOf(
-        await copy({ sessionId, from, to, ...(folder !== undefined && { folder }) }),
-        (error) => entryFailure(error, { kind: "copy", from, to }),
-      )
-  },
-  useTrashEntry: () => {
-    const onDesktop = useDesktopEntry()
-    const platform = desktopPlatform()
-    if (onDesktop === null || platform === undefined) return null
-    return (sessionId, path, folder) =>
-      onDesktop(sessionId, path, folder, "Move to trash", moveToTrash, {
-        text: `Couldn't move “${fileName(path)}” to ${trashName(platform)}. Check that it still exists and that you may delete it, then retry.`,
-        retryable: true,
-      })
-  },
-  useRevealEntry: () => {
-    const onDesktop = useDesktopEntry()
-    const platform = desktopPlatform()
-    if (onDesktop === null || platform === undefined) return null
-    const label = showInFolderLabel(platform)
-    return {
-      label,
-      reveal: (sessionId, path, folder) =>
-        onDesktop(sessionId, path, folder, label, showInFolder, {
-          text: `“${fileName(path)}” could not be shown: it no longer exists.`,
-          retryable: false,
-        }),
-    }
-  },
+  useCreateEntry,
+  useMoveEntry,
+  useCopyEntry,
+  useTrashEntry,
+  useRevealEntry,
 } satisfies Partial<UiHost>

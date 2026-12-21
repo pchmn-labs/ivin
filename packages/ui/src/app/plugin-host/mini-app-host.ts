@@ -24,66 +24,85 @@ import {
 import { runKey } from "../../modules/mini-app/rules/run-key.ts"
 import { failureOf } from "./shared.ts"
 
+const useMiniApps: UiHost["useMiniApps"] = (projectPath) => {
+  const result = useAtomValue(miniAppsOf(projectPath))
+  return AsyncResult.isSuccess(result) ? result.value : undefined
+}
+
+const useMiniAppOutput: UiHost["useMiniAppOutput"] = (appId, folder, projectPath) => {
+  const result = useAtomValue(miniAppOutputOf(runKey(appId, folder, projectPath)))
+  return AsyncResult.isSuccess(result) ? result.value : ""
+}
+
+const useStartMiniApp: UiHost["useStartMiniApp"] = () => {
+  const start = useAtomSet(startMiniAppAtom, { mode: "promiseExit" })
+  return async (appId, folder, projectPath) =>
+    failureOf(
+      await start({
+        appId,
+        ...(folder !== undefined && { folder }),
+        ...(projectPath !== undefined && { projectPath }),
+      }),
+      startMiniAppFailure,
+    )
+}
+
+const useStopMiniApp: UiHost["useStopMiniApp"] = () => {
+  const stop = useAtomSet(stopMiniAppAtom, { mode: "promiseExit" })
+  return async (appId, folder, projectPath) =>
+    failureOf(
+      await stop({
+        appId,
+        ...(folder !== undefined && { folder }),
+        ...(projectPath !== undefined && { projectPath }),
+      }),
+      stopMiniAppFailure,
+    )
+}
+
+const useRestartMiniApp: UiHost["useRestartMiniApp"] = () => {
+  const restart = useAtomSet(restartMiniAppAtom, { mode: "promiseExit" })
+  return async (appId, folder, projectPath) =>
+    failureOf(
+      await restart({
+        appId,
+        ...(folder !== undefined && { folder }),
+        ...(projectPath !== undefined && { projectPath }),
+      }),
+      startMiniAppFailure,
+    )
+}
+
+const useTrustMiniApp: UiHost["useTrustMiniApp"] = () => {
+  const trust = useAtomSet(trustMiniAppAtom, { mode: "promiseExit" })
+  return async (appId, hash) => failureOf(await trust({ appId, hash }), trustMiniAppFailure)
+}
+
+const useTrustProjectFully: UiHost["useTrustProjectFully"] = () => {
+  const trust = useAtomSet(trustProjectFullyAtom, { mode: "promiseExit" })
+  return async (projectPath) => failureOf(await trust(projectPath), () => trustProjectFullyFailure)
+}
+
+const useStartMiniAppEdit: UiHost["useStartMiniAppEdit"] = () => {
+  const startEdit = useAtomSet(startMiniAppEditAtom, { mode: "promiseExit" })
+  return async (appId, sessionId) =>
+    failureOf(await startEdit({ appId, sessionId }), startMiniAppEditFailure)
+}
+
+const useOpenMiniAppWindow: UiHost["useOpenMiniAppWindow"] = () => openMiniAppWindow
+
+const useCloseMiniAppWindow: UiHost["useCloseMiniAppWindow"] = () => closeMiniAppWindow
+
 export const miniAppHost = {
-  useMiniApps: (projectPath) => {
-    const result = useAtomValue(miniAppsOf(projectPath))
-    return AsyncResult.isSuccess(result) ? result.value : undefined
-  },
+  useMiniApps,
   useMiniAppRun,
-  useMiniAppOutput: (appId, folder, projectPath) => {
-    const result = useAtomValue(miniAppOutputOf(runKey(appId, folder, projectPath)))
-    return AsyncResult.isSuccess(result) ? result.value : ""
-  },
-  useStartMiniApp: () => {
-    const start = useAtomSet(startMiniAppAtom, { mode: "promiseExit" })
-    return async (appId, folder, projectPath) =>
-      failureOf(
-        await start({
-          appId,
-          ...(folder !== undefined && { folder }),
-          ...(projectPath !== undefined && { projectPath }),
-        }),
-        startMiniAppFailure,
-      )
-  },
-  useStopMiniApp: () => {
-    const stop = useAtomSet(stopMiniAppAtom, { mode: "promiseExit" })
-    return async (appId, folder, projectPath) =>
-      failureOf(
-        await stop({
-          appId,
-          ...(folder !== undefined && { folder }),
-          ...(projectPath !== undefined && { projectPath }),
-        }),
-        stopMiniAppFailure,
-      )
-  },
-  useRestartMiniApp: () => {
-    const restart = useAtomSet(restartMiniAppAtom, { mode: "promiseExit" })
-    return async (appId, folder, projectPath) =>
-      failureOf(
-        await restart({
-          appId,
-          ...(folder !== undefined && { folder }),
-          ...(projectPath !== undefined && { projectPath }),
-        }),
-        startMiniAppFailure,
-      )
-  },
-  useTrustMiniApp: () => {
-    const trust = useAtomSet(trustMiniAppAtom, { mode: "promiseExit" })
-    return async (appId, hash) => failureOf(await trust({ appId, hash }), trustMiniAppFailure)
-  },
-  useTrustProjectFully: () => {
-    const trust = useAtomSet(trustProjectFullyAtom, { mode: "promiseExit" })
-    return async (projectPath) =>
-      failureOf(await trust(projectPath), () => trustProjectFullyFailure)
-  },
-  useStartMiniAppEdit: () => {
-    const startEdit = useAtomSet(startMiniAppEditAtom, { mode: "promiseExit" })
-    return async (appId, sessionId) =>
-      failureOf(await startEdit({ appId, sessionId }), startMiniAppEditFailure)
-  },
-  useOpenMiniAppWindow: () => openMiniAppWindow,
-  useCloseMiniAppWindow: () => closeMiniAppWindow,
+  useMiniAppOutput,
+  useStartMiniApp,
+  useStopMiniApp,
+  useRestartMiniApp,
+  useTrustMiniApp,
+  useTrustProjectFully,
+  useStartMiniAppEdit,
+  useOpenMiniAppWindow,
+  useCloseMiniAppWindow,
 } satisfies Partial<UiHost>

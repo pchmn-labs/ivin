@@ -13,42 +13,55 @@ import { readToolCallOf } from "../../modules/transcript/atoms/read-tool-call.ts
 import { toolCallFailure } from "../../modules/transcript/rules/tool-call-failure.ts"
 import { useTaskOutput } from "../../modules/transcript/hooks/use-task-output.ts"
 
+const useAnnotations: UiHost["useAnnotations"] = (sessionId, kind) => {
+  const annotations = useAtomValue(sessionAnnotationsOf(sessionId).items)
+  return useMemo(() => annotations.filter((a) => a.kind === kind), [annotations, kind])
+}
+
+const useRemoveAnnotation: UiHost["useRemoveAnnotation"] = () => {
+  const remove = useAtomSet(removeAnnotationAtom, { mode: "promiseExit" })
+  return async (id) => {
+    const exit = await remove({ id })
+    return Exit.isFailure(exit) ? removeAnnotationFailure(Cause.squash(exit.cause)) : undefined
+  }
+}
+
+const useHostJumpToItem: UiHost["useJumpToItem"] = () => {
+  const jump = useJumpToItem()
+  return useCallback(
+    (sessionId, itemId, options) => jump(sessionId, itemId, undefined, options?.light),
+    [jump],
+  )
+}
+
+const useReadToolCall: UiHost["useReadToolCall"] = () => {
+  const registry = useContext(RegistryContext)
+  return useCallback(
+    async (sessionId, itemId) => {
+      const atom = readToolCallOf(`${sessionId}\n${itemId}`)
+      registry.set(atom, { sessionId, itemId })
+      const exit = await Effect.runPromiseExit(
+        AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true }),
+      )
+      return Exit.isSuccess(exit)
+        ? { item: exit.value }
+        : { failure: toolCallFailure(Cause.squash(exit.cause)) }
+    },
+    [registry],
+  )
+}
+
+const useTask: UiHost["useTask"] = (sessionId, taskId) => useAtomValue(taskOf(sessionId)(taskId))
+
+const useTranscriptItems: UiHost["useTranscriptItems"] = (sessionId, itemIds) =>
+  useAtomValue(transcriptItemsOf(sessionId, itemIds))
+
 export const transcriptHost = {
-  useAnnotations: (sessionId, kind) => {
-    const annotations = useAtomValue(sessionAnnotationsOf(sessionId).items)
-    return useMemo(() => annotations.filter((a) => a.kind === kind), [annotations, kind])
-  },
-  useRemoveAnnotation: () => {
-    const remove = useAtomSet(removeAnnotationAtom, { mode: "promiseExit" })
-    return async (id) => {
-      const exit = await remove({ id })
-      return Exit.isFailure(exit) ? removeAnnotationFailure(Cause.squash(exit.cause)) : undefined
-    }
-  },
-  useJumpToItem: () => {
-    const jump = useJumpToItem()
-    return useCallback(
-      (sessionId, itemId, options) => jump(sessionId, itemId, undefined, options?.light),
-      [jump],
-    )
-  },
-  useReadToolCall: () => {
-    const registry = useContext(RegistryContext)
-    return useCallback(
-      async (sessionId, itemId) => {
-        const atom = readToolCallOf(`${sessionId}\n${itemId}`)
-        registry.set(atom, { sessionId, itemId })
-        const exit = await Effect.runPromiseExit(
-          AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true }),
-        )
-        return Exit.isSuccess(exit)
-          ? { item: exit.value }
-          : { failure: toolCallFailure(Cause.squash(exit.cause)) }
-      },
-      [registry],
-    )
-  },
-  useTask: (sessionId, taskId) => useAtomValue(taskOf(sessionId)(taskId)),
-  useTranscriptItems: (sessionId, itemIds) => useAtomValue(transcriptItemsOf(sessionId, itemIds)),
+  useAnnotations,
+  useRemoveAnnotation,
+  useJumpToItem: useHostJumpToItem,
+  useReadToolCall,
+  useTask,
+  useTranscriptItems,
   useTaskOutput,
 } satisfies Partial<UiHost>
