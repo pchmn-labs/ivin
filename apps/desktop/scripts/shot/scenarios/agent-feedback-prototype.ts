@@ -10,7 +10,7 @@ const run = async (shot: Shot) => {
   // A capture waits for animations to end, so the passing cues are frozen at full strength.
   await window.addStyleTag({
     content:
-      ".proto-a-hl,.proto-a-flash,.proto-b-ripple,.proto-b-keycap,.proto-b-finder,.proto-c-spot,.proto-c-shot,.proto-c1-outline,.proto-c2-label,.proto-c2-press{animation:none!important}.proto-a-flash{opacity:.5}",
+      ".proto-a-hl,.proto-a-flash,.proto-b-ripple,.proto-b-keycap,.proto-b-finder,.proto-c-spot,.proto-c-shot,.proto-c1-outline,.proto-c3-outline,.proto-c2-label,.proto-c2-press{animation:none!important}.proto-a-flash{opacity:.5}",
   })
   const button = (name: string) =>
     window.locator(".proto-switcher button", { hasText: new RegExp(`^${name}$`) })
