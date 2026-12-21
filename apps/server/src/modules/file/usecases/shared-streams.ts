@@ -10,8 +10,6 @@ interface Shared<A> {
 
 // One stream per key, opened with the first reader and closed with the last; it ends for every
 // reader when it fails.
-const PUBSUB_CAPACITY = 1024
-
 // `failureItem` turns the error that stopped the source into a last item, sent before the end.
 export const makeSharedStreams = <A, E>(
   open: (key: string) => Effect.Effect<Stream.Stream<A, unknown>, E, Scope.Scope>,
@@ -23,7 +21,7 @@ export const makeSharedStreams = <A, E>(
   const start = (key: string) =>
     Effect.gen(function* () {
       const scope = yield* Scope.make()
-      const items = yield* PubSub.bounded<A | null>(PUBSUB_CAPACITY)
+      const items = yield* PubSub.unbounded<A | null>()
       const source = yield* open(key).pipe(
         Effect.provideService(Scope.Scope, scope),
         Effect.onError(() => Scope.close(scope, Exit.void)),

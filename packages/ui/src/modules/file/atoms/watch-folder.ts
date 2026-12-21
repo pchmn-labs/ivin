@@ -14,7 +14,7 @@ const announceStopped = (folder: string, announcedHere: Set<string>) =>
     announced.add(folder)
     announcedHere.add(folder)
     notifyUntilClosed({
-      message: `ivin can no longer watch ${fileName(folder)}, so the Changes and Files tabs stop updating for it. Restart ivin to bring them back.`,
+      message: `ivin can no longer watch ${fileName(folder)}, so the Changes and Files tabs stop updating for it. Close and reopen the session's tab to try again.`,
     })
   })
 

@@ -1,4 +1,4 @@
-import { Effect, Fiber, Layer, PubSub, Stream } from "effect"
+import { Effect, Layer, PubSub, Stream } from "effect"
 import { expect, test, vi } from "vitest"
 import { Git } from "../../worktree/usecases/git.ts"
 import { ChangeFeed, layerChangeFeed } from "./change-feed.ts"
@@ -76,18 +76,3 @@ test.each(["on open", "while watching"] as const)(
     expect(seen).toEqual([{ watchStopped: true, folder: ROOT }])
   },
 )
-
-test("paths the watcher dropped make readers list everything again", () => {
-  const fake = makeFake()
-  return Effect.runPromise(
-    Effect.gen(function* () {
-      const feed = yield* ChangeFeed
-      const changes = yield* feed.subscribe(ROOT)
-      const first = yield* changes.pipe(Stream.take(1), Stream.runCollect, Effect.forkScoped)
-      const before = yield* feed.generationOf(ROOT)
-      yield* PubSub.publish(fake.source, "")
-      expect(yield* Fiber.join(first)).toEqual([{ paths: [] }])
-      expect(yield* feed.generationOf(ROOT)).not.toBe(before)
-    }).pipe(Effect.provide(fake.layer), Effect.scoped),
-  )
-})

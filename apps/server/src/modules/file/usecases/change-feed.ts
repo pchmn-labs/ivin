@@ -17,7 +17,6 @@ import { makeSharedStreams } from "./shared-streams.ts"
 
 const BATCH_WINDOW = "100 millis"
 const BATCH_SIZE = 50_000
-const ROOT_PATHS_CAPACITY = 10_000
 
 interface Feed {
   batch: number
@@ -126,9 +125,7 @@ export const layerChangeFeed = Layer.effect(ChangeFeed)(
         yield* learnIgnoredFolders(false)
         const isCovered = (path: string) =>
           ancestorsOf(path).some((name) => ignoredFolders.has(name))
-        const rootPaths = yield* Queue.bounded<string | FolderWatchFailed, Cause.Done>(
-          ROOT_PATHS_CAPACITY,
-        )
+        const rootPaths = yield* Queue.unbounded<string | FolderWatchFailed, Cause.Done>()
         const watchRoot = Effect.gen(function* () {
           const scope = yield* Scope.make()
           const paths = yield* watchFolderAt(root, isCovered).pipe(
@@ -210,23 +207,20 @@ export const layerChangeFeed = Layer.effect(ChangeFeed)(
         const changeOf = (batch: ReadonlyArray<string | FolderWatchFailed>) =>
           Effect.gen(function* () {
             const failed = batch.some((item) => item instanceof FolderWatchFailed)
-            const all = [
+            const paths = [
               ...new Set(batch.filter((item): item is string => typeof item === "string")),
             ]
-            // "": the watcher dropped paths, so any of them may have changed.
-            const rescan = all.includes("")
-            const paths = all.filter((path) => path !== "")
-            const ignoreFileChanged = rescan || paths.some(isIgnoreFile)
+            const ignoreFileChanged = paths.some(isIgnoreFile)
             if (
               (ignoreFileChanged || paths.some(isGitStateChange)) &&
               (yield* learnIgnoredFolders(ignoreFileChanged))
             )
               yield* rewatchRoot
             const kept = yield* withoutIgnored(paths.filter((path) => !isUnderGit(path)))
-            if (rescan || (yield* changesFileList([...kept, ...paths.filter(isUnderGit)])))
+            if (yield* changesFileList([...kept, ...paths.filter(isUnderGit)]))
               feed.files = ++lastFiles
             const changes: Array<FolderChange | FolderWatchStopped> =
-              rescan || kept.length > 0 || paths.some(isGitStateChange) ? [{ paths: kept }] : []
+              kept.length > 0 || paths.some(isGitStateChange) ? [{ paths: kept }] : []
             if (failed && !stopped) {
               stopped = true
               changes.push({ watchStopped: true, folder: root })
