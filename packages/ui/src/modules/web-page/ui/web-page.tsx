@@ -62,7 +62,7 @@ export function WebPage({ url, pageKey, project, bar, onStateChange, ref }: WebP
   })
   useEffect(() => {
     if (state === undefined) return
-    const { failure: failed, waking: _waking, ...rest } = state
+    const { failure: failed, waking: _waking, agent: _agent, ...rest } = state
     reportState.current?.({ ...rest, failed: failed !== null })
   }, [state])
 
@@ -76,6 +76,7 @@ export function WebPage({ url, pageKey, project, bar, onStateChange, ref }: WebP
       {bar && bridge !== null && (
         <WebPageBar
           url={shownUrl}
+          agent={state?.agent ?? null}
           loading={state?.loading ?? !blank}
           canGoBack={state?.canGoBack ?? false}
           canGoForward={state?.canGoForward ?? false}

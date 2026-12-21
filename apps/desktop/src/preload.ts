@@ -31,6 +31,7 @@ import {
   WEB_PAGE_BOUNDS,
   WEB_PAGE_CAPTURE,
   WEB_PAGE_CLOSE,
+  WEB_PAGE_LOOK,
   WEB_PAGE_NAVIGATE,
   WEB_PAGE_OPEN,
   WEB_PAGE_STATE,
@@ -111,6 +112,7 @@ contextBridge.exposeInMainWorld("ivin", {
     act: (key: string, action: string): void => ipcRenderer.send(WEB_PAGE_ACT, key, action),
     capture: (key: string): Promise<string | null> => ipcRenderer.invoke(WEB_PAGE_CAPTURE, key),
     close: (key: string): void => ipcRenderer.send(WEB_PAGE_CLOSE, key),
+    setLook: (look: Record<string, string>): void => ipcRenderer.send(WEB_PAGE_LOOK, look),
     onState: (listener: (key: string, state: unknown) => void): (() => void) => {
       const relay = (_event: unknown, key: string, state: unknown) => listener(key, state)
       ipcRenderer.on(WEB_PAGE_STATE, relay)

@@ -102,3 +102,8 @@
   animation-timeline: scroll(self block);
   animation-range: 0 var(--iv-space-6);
 }
+
+.iv-sub-view-card__activity {
+  display: flex;
+  color: var(--iv-accent);
+}

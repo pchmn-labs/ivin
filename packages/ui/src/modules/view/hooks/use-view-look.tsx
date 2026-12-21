@@ -31,6 +31,7 @@ export function useViewLook(sessionId: string, view: SubView) {
   const detail = liveTitle === undefined ? viewDetail(registration, view) : null
   return {
     rename: live?.rename,
+    activity: live?.activity,
     title,
     detail,
     // The title and its detail as one text, for a label or a dialog's title.

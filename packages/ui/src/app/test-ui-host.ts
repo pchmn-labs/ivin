@@ -92,6 +92,7 @@ export const testUiHost: UiHost = {
   useOpenMiniAppWindow: () => () => undefined,
   useCloseMiniAppWindow: () => () => {},
   useKeepWebPage: () => {},
+  useWebPageAgent: () => null,
   useContributions: () => [],
   useSelectProject: () => () => {},
   useOpenFolder: () => () => {},

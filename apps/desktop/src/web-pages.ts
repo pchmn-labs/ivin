@@ -11,6 +11,10 @@ import type {
   WebPageTextResult,
 } from "@ivin/contracts/web-page"
 import { app, session as electronSession, WebContentsView, type BrowserWindow } from "electron"
+import { agentLabel, cursorLabel } from "./agent-label.ts"
+import { createAgentOverlay, type AgentOverlay } from "./agent-overlay.ts"
+import { agentOverlayLookOf, type AgentOverlayLook } from "./agent-overlay-page.ts"
+import type { AxRef } from "./ax-tree.ts"
 import { browserRequestHeaders, chromeClientHints, chromeUserAgent } from "./browser-identity.ts"
 import { WEB_PAGE_NEW_WINDOW, WEB_PAGE_STATE } from "./channels.ts"
 import { isWebUrl, pageLinkTarget } from "./link-target.ts"
@@ -22,6 +26,7 @@ import {
   cdpScreenshot,
   cdpSnapshot,
   cdpType,
+  type BeforeInput,
 } from "./web-page-driver.ts"
 import { webPagePartition } from "./web-page-partition.ts"
 import { pagesToSleep } from "./web-page-sleep.ts"
@@ -45,6 +50,8 @@ export interface WebPageState {
   readonly failure: string | null
   // Loading again after sleeping; the view stays hidden until it loads, so the window draws the page's last look.
   readonly waking: boolean
+  // What the agent does on the page, shown until a moment after its last call.
+  readonly agent: string | null
 }
 
 const MAX_CONSOLE_MESSAGES = 200
@@ -52,6 +59,8 @@ const LOAD_TIMEOUT_MS = 30_000
 const ACTION_SETTLE_MS = 100
 const ACTION_LOAD_TIMEOUT_MS = 15_000
 const HEADLESS_BOUNDS = { x: 0, y: 0, width: 1280, height: 800 }
+// Keeps the agent's cues between calls, so a run of calls reads as one.
+const AGENT_LINGER_MS = 1_200
 
 interface NavigationGuard {
   readonly allowedHosts: ReadonlySet<string>
@@ -79,8 +88,13 @@ interface Page {
   falling: boolean
   destroyed: boolean
   readonly console: WebPageConsoleMessage[]
-  refs: Map<string, number>
+  refs: Map<string, AxRef>
   guard: NavigationGuard | null
+  agent: string | null
+  agentTimer: ReturnType<typeof setTimeout> | null
+  overlay: AgentOverlay | null
+  // Overlays still fading out after the agent's last call, kept at the page's box until gone.
+  readonly fading: Set<AgentOverlay>
   // Keeps delayed script navigations after an agent action within allowed hosts until the user interacts.
   postActionAllowedHosts: ReadonlySet<string> | null
   readonly wakeWaiters: Array<() => void>
@@ -170,6 +184,7 @@ export const createWebPages = (options: {
   const pageLocks = new Map<string, Promise<unknown>>()
   const activeDrives = new Set<string>()
   let clock = 0
+  let look: AgentOverlayLook = {}
 
   presentPagesAsChrome()
 
@@ -185,6 +200,7 @@ export const createWebPages = (options: {
       loading: contents.isLoading(),
       failure: page.failure,
       waking: page.waking,
+      agent: page.agent,
     }
   }
   const publish = (key: string) => {
@@ -224,6 +240,10 @@ export const createWebPages = (options: {
       console: restore ? [...restore.console] : [],
       refs: new Map(),
       guard: null,
+      agent: null,
+      agentTimer: null,
+      overlay: null,
+      fading: new Set(),
       postActionAllowedHosts: null,
       wakeWaiters: [],
     })
@@ -324,6 +344,7 @@ export const createWebPages = (options: {
     page.waking = false
     page.look = null
     page.view.setVisible(page.visible)
+    showAgent(page)
     for (const resolve of page.wakeWaiters.splice(0)) resolve()
     enforceCap(key)
   }
@@ -331,8 +352,18 @@ export const createWebPages = (options: {
   const destroy = (key: string) => {
     const page = pages.get(key)
     if (page === undefined) return
+    // A page that falls asleep during the linger would otherwise keep its agent state in the window.
+    if (page.agent !== null) {
+      page.agent = null
+      publish(key)
+    }
     page.destroyed = true
     pages.delete(key)
+    if (page.agentTimer !== null) clearTimeout(page.agentTimer)
+    page.overlay?.destroy()
+    page.overlay = null
+    for (const overlay of page.fading) overlay.destroy()
+    page.fading.clear()
     for (const resolve of page.wakeWaiters.splice(0)) resolve()
     if (!page.view.webContents.isDestroyed() && page.view.webContents.debugger.isAttached()) {
       try {
@@ -622,13 +653,66 @@ export const createWebPages = (options: {
     }
   }
 
-  const refNodeId = (page: Page, ref: string) => {
-    const nodeId = page.refs.get(ref)
-    if (nodeId === undefined) {
+  const refOf = (page: Page, ref: string) => {
+    const found = page.refs.get(ref)
+    if (found === undefined) {
       throw new Error(`Unknown element ref "${ref}". Call snapshot first to get current refs.`)
     }
-    return nodeId
+    return found
   }
+
+  const onScreen = (page: Page) => page.visible && !page.waking && !page.destroyed
+
+  // The overlay exists while the agent acts on a page on screen, and is shown at the page's box.
+  const showAgent = (page: Page) => {
+    if (page.agent === null) return
+    if (!onScreen(page)) return page.overlay?.setBounds(null)
+    if (page.overlay === null) {
+      page.overlay = createAgentOverlay({ window, page: page.view.webContents, look })
+    }
+    page.overlay.setBounds(page.view.getBounds())
+  }
+
+  const agentBegins = (key: string, page: Page, label: string) => {
+    if (page.agentTimer !== null) clearTimeout(page.agentTimer)
+    page.agentTimer = null
+    page.agent = label
+    page.overlay?.begin()
+    showAgent(page)
+    publish(key)
+  }
+
+  const agentEnds = (key: string) => {
+    const page = pages.get(key)
+    if (page === undefined || page.agent === null) return
+    if (page.agentTimer !== null) clearTimeout(page.agentTimer)
+    page.agentTimer = setTimeout(() => {
+      page.agentTimer = null
+      page.agent = null
+      const overlay = page.overlay
+      page.overlay = null
+      if (overlay !== null) {
+        page.fading.add(overlay)
+        overlay.end(() => page.fading.delete(overlay))
+      }
+      publish(key)
+    }, AGENT_LINGER_MS)
+  }
+
+  const cueFor =
+    (page: Page, label: string): BeforeInput =>
+    async (box) => {
+      if (!onScreen(page)) return
+      // The box is in the page's CSS pixels; the overlay draws at zoom 1 over the page's view.
+      const zoom = page.view.webContents.getZoomFactor()
+      await page.overlay?.mark({
+        x: box.x * zoom,
+        y: box.y * zoom,
+        width: box.width * zoom,
+        height: box.height * zoom,
+        label,
+      })
+    }
 
   const withPageLock = <T>(key: string, fn: () => Promise<T>): Promise<T> => {
     const previous = pageLocks.get(key) ?? Promise.resolve()
@@ -639,6 +723,7 @@ export const createWebPages = (options: {
         try {
           return await fn()
         } finally {
+          agentEnds(key)
           activeDrives.delete(key)
           enforceCap(key)
         }
@@ -661,6 +746,7 @@ export const createWebPages = (options: {
           create(request.key, null, request.project)
         }
         const page = await ensureAwake(request.key)
+        agentBegins(request.key, page, agentLabel(request))
         const result = await loadGuarded(request.key, page, request.url, request.allowedHosts)
         publish(request.key)
         return result
@@ -672,12 +758,14 @@ export const createWebPages = (options: {
           create(request.key, null, record.project)
         }
         const page = await ensureAwake(request.key)
+        agentBegins(request.key, page, agentLabel(request))
         const result = await loadGuarded(request.key, page, request.url, request.allowedHosts)
         publish(request.key)
         return result
       }
       case "snapshot": {
         const page = await ensureAwake(request.key, request.allowedHosts)
+        agentBegins(request.key, page, agentLabel(request))
         const contents = page.view.webContents
         const { text, refs } = await runGuardedRead(page, request.allowedHosts, () =>
           cdpSnapshot(contents),
@@ -691,6 +779,7 @@ export const createWebPages = (options: {
       }
       case "read_text": {
         const page = await ensureAwake(request.key, request.allowedHosts)
+        agentBegins(request.key, page, agentLabel(request))
         const contents = page.view.webContents
         const text = await runGuardedRead(page, request.allowedHosts, () => cdpReadText(contents))
         return {
@@ -701,13 +790,17 @@ export const createWebPages = (options: {
       }
       case "screenshot": {
         const page = await ensureAwake(request.key, request.allowedHosts)
+        agentBegins(request.key, page, agentLabel(request))
         const data = await runGuardedRead(page, request.allowedHosts, () =>
           cdpScreenshot(page.view.webContents),
         )
+        // After the capture, so the card is never in the image.
+        if (onScreen(page)) page.overlay?.shot()
         return { data, mimeType: "image/png" } satisfies WebPageScreenshotResult
       }
       case "console": {
         const page = await ensureAwake(request.key, request.allowedHosts)
+        agentBegins(request.key, page, agentLabel(request))
         return {
           url: page.view.webContents.getURL(),
           messages: [...page.console],
@@ -715,9 +808,10 @@ export const createWebPages = (options: {
       }
       case "click": {
         const page = await ensureAwake(request.key, request.allowedHosts)
-        const nodeId = refNodeId(page, request.ref)
+        const target = refOf(page, request.ref)
+        agentBegins(request.key, page, agentLabel(request, target.name))
         const { navigatedTo } = await runGuardedAction(page, request.allowedHosts, () =>
-          cdpClick(page.view.webContents, nodeId),
+          cdpClick(page.view.webContents, target.nodeId, cueFor(page, cursorLabel(request))),
         )
         const contents = page.view.webContents
         return {
@@ -728,12 +822,19 @@ export const createWebPages = (options: {
       }
       case "type": {
         const page = await ensureAwake(request.key, request.allowedHosts)
-        const nodeId = refNodeId(page, request.ref)
+        const target = refOf(page, request.ref)
+        agentBegins(request.key, page, agentLabel(request, target.name))
         const { navigatedTo } = await runGuardedAction(page, request.allowedHosts, () =>
-          cdpType(page.view.webContents, nodeId, request.text, {
-            ...(request.clear !== undefined ? { clear: request.clear } : {}),
-            ...(request.submit !== undefined ? { submit: request.submit } : {}),
-          }),
+          cdpType(
+            page.view.webContents,
+            target.nodeId,
+            request.text,
+            {
+              ...(request.clear !== undefined ? { clear: request.clear } : {}),
+              ...(request.submit !== undefined ? { submit: request.submit } : {}),
+            },
+            cueFor(page, cursorLabel(request)),
+          ),
         )
         const contents = page.view.webContents
         return {
@@ -744,9 +845,15 @@ export const createWebPages = (options: {
       }
       case "press": {
         const page = await ensureAwake(request.key, request.allowedHosts)
-        const nodeId = request.ref !== undefined ? refNodeId(page, request.ref) : undefined
+        const target = request.ref !== undefined ? refOf(page, request.ref) : undefined
+        agentBegins(request.key, page, agentLabel(request, target?.name))
         const { navigatedTo } = await runGuardedAction(page, request.allowedHosts, () =>
-          cdpPress(page.view.webContents, request.keyName, nodeId),
+          cdpPress(
+            page.view.webContents,
+            request.keyName,
+            target?.nodeId,
+            cueFor(page, cursorLabel(request)),
+          ),
         )
         const contents = page.view.webContents
         return {
@@ -757,6 +864,7 @@ export const createWebPages = (options: {
       }
       case "evaluate": {
         const page = await ensureAwake(request.key, request.allowedHosts)
+        agentBegins(request.key, page, agentLabel(request))
         const { value, navigatedTo } = await runGuardedAction(page, request.allowedHosts, () =>
           cdpEvaluate(page.view.webContents, request.expression),
         )
@@ -823,6 +931,9 @@ export const createWebPages = (options: {
       if (!shown) {
         page.visible = false
         page.view.setVisible(false)
+        page.overlay?.setBounds(null)
+        for (const overlay of page.fading) overlay.destroy()
+        page.fading.clear()
         return
       }
       const zoom = window.webContents.getZoomFactor()
@@ -838,6 +949,8 @@ export const createWebPages = (options: {
         page.visible = true
         enforceCap(key)
       }
+      showAgent(page)
+      for (const overlay of page.fading) overlay.setBounds(page.view.getBounds())
     },
     navigate: (key: string, url: unknown) => {
       if (!isWebUrl(url)) return
@@ -869,6 +982,11 @@ export const createWebPages = (options: {
       if (page.waking) return page.look
       const image = await page.view.webContents.capturePage().catch(() => null)
       return image === null || image.isEmpty() ? null : image.toDataURL()
+    },
+    // The window's tokens the agent's overlays draw with.
+    setLook: (value: unknown) => {
+      look = agentOverlayLookOf(value)
+      for (const page of pages.values()) page.overlay?.setLook(look)
     },
     close,
     closeAll: () => {

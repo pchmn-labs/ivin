@@ -449,6 +449,8 @@ export interface ViewLive {
   readonly closing?: ViewClosing
   // The web address the view shows now: a web link the user clicks to it selects this view.
   readonly url?: string
+  // Drawn in place of the tab's icon, in the accent colour, while the view is not on screen: something happens in it.
+  readonly activity?: { readonly icon: IconName; readonly label: string }
 }
 
 export interface ViewOptions {
@@ -769,6 +771,7 @@ export const useStartMiniAppEdit = () => useHost().useStartMiniAppEdit()
 export const useOpenMiniAppWindow = () => useHost().useOpenMiniAppWindow()
 export const useCloseMiniAppWindow = () => useHost().useCloseMiniAppWindow()
 export const useKeepWebPage = (pageKey: string) => useHost().useKeepWebPage(pageKey)
+export const useWebPageAgent = (pageKey: string) => useHost().useWebPageAgent(pageKey)
 export const useContributions = (slot: SlotName) => useHost().useContributions(slot)
 export const useSelectProject = () => useHost().useSelectProject()
 export const useOpenFolder = () => useHost().useOpenFolder()
