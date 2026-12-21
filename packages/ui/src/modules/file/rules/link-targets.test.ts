@@ -14,7 +14,8 @@ test("streamed a few characters at a time, the targets are those of the whole te
 })
 
 test("a finished block keeps its targets while the last one grows", () => {
-  const first = extendBlockTargets(NO_BLOCK_TARGETS, "See `src/a.ts`.\n\nThen `src")
+  const start = extendBlockTargets(NO_BLOCK_TARGETS, "See `src/a.ts`.\n\nThen")
+  const first = extendBlockTargets(start, "See `src/a.ts`.\n\nThen `src")
   const next = extendBlockTargets(first, "See `src/a.ts`.\n\nThen `src/b.ts`")
   expect(next.targets[0]).toBe(first.targets[0])
   expect(next.targets.flat()).toEqual(["src/a.ts", "src/b.ts"])

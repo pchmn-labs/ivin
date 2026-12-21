@@ -29,7 +29,9 @@ const subscribe = (key: string, listener: () => void) => {
 const remember = (key: string, entry: Entry) => {
   entries.delete(key)
   entries.set(key, entry)
-  if (entries.size > MAX_ENTRIES) entries.delete(entries.keys().next().value!)
+  if (entries.size <= MAX_ENTRIES) return
+  // A key still drawn keeps its entry: its reader would show nothing and not ask again.
+  for (const old of entries.keys()) if (!listeners.has(old)) return void entries.delete(old)
 }
 
 // Null until the server answers, and for a number that is not the repository's or a URL gh cannot read.

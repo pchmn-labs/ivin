@@ -1,5 +1,6 @@
 import { useEffect, useState, type RefObject } from "react"
 import type { DesktopWebPageBounds } from "../../../core/desktop-bridge.ts"
+import { watchNotificationViewports } from "../../../core/components/notification/notification.tsx"
 import { webPagesBridge } from "../adapters/web-pages.ts"
 import { isEmptyBox, isPageCovered, type Box } from "../rules/page-overlap.ts"
 
@@ -122,9 +123,12 @@ export function useWebPageFrame(
       return found.length > 0
     }
     watchOverlays(document.body, true)
-    // Toasts come and go inside a viewport that sits deep in the app, not on the body.
-    for (const viewport of document.querySelectorAll(".iv-notifications"))
+    // Toasts are not on the body: they come and go inside a viewport.
+    const stopViewports = watchNotificationViewports((viewport) => {
       mutations.observe(viewport, { childList: true })
+      watchOverlays(viewport, true)
+      schedule()
+    })
     for (
       let ancestor = element.current?.parentElement ?? null;
       ancestor !== null && ancestor !== document.body;
@@ -156,6 +160,7 @@ export function useWebPageFrame(
       hostSize.disconnect()
       overlaySizes.disconnect()
       mutations.disconnect()
+      stopViewports()
       window.removeEventListener("resize", schedule)
       for (const name of SIGNALS) document.removeEventListener(name, onSignal, true)
       bridge.setBounds(key, null)
