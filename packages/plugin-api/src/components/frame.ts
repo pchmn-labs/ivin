@@ -64,7 +64,7 @@ export interface ProjectIconPickerProps {
   readonly onClose: () => void
 }
 
-// `compact` keeps it an icon; otherwise a downloaded update reads "Update".
+// ivin's update and the agents'. `compact` keeps icons; otherwise a downloaded update of ivin alone reads "Update".
 export interface UpdateButtonProps {
   readonly compact?: boolean
 }

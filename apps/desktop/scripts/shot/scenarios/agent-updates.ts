@@ -22,9 +22,19 @@ const run = async (shot: Shot) => {
   await shoot("settings-agents-update-failed")
   await window.getByRole("button", { name: "Back to sessions" }).click()
   await sendUpdateState(app, { kind: "idle", current: "0.3.2" })
-  await window.getByRole("button", { name: "Agent updates available" }).hover()
-  await window.getByText(/is available \(2\.1\.0 installed\)/).waitFor()
+  const agents = window.getByRole("button", { name: "Agent updates: Claude" })
+  await agents.waitFor()
   await shoot("sidebar-agent-update")
+  await sendUpdateState(app, {
+    kind: "ready",
+    current: "0.3.2",
+    version: "0.4.0",
+    notes: "",
+    url: "https://github.com/pchmn-labs/ivin/releases/tag/v0.4.0",
+  })
+  await agents.click()
+  await window.getByText(/Claude was not updated/).waitFor()
+  await shoot("sidebar-agent-update-failed")
 }
 
 export const agentUpdates: Scenario = { name: "agent-updates", fakeClaude, run }

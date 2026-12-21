@@ -403,12 +403,10 @@ const outdatedClaude: HarnessVersion = {
   failure: null,
 }
 
-test("an agent's update shows in the sidebar, which opens Agents, where Update runs it and a failure stays with the offer", async () => {
-  const server = await mountApp()
+test("Update in Agents updates an agent, and a failure stays with the offer", async () => {
+  const server = await mountAgents()
   server.setHarnessVersions([outdatedClaude])
 
-  await page.getByRole("button", { name: "Agent updates available" }).click()
-  await expect.element(page.getByRole("heading", { name: "Agents" })).toBeVisible()
   const row = page.getByTestId("agent-defaults-claude")
   await expect.element(row.getByText("Claude 2.1.354 is available.")).toBeVisible()
 

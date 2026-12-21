@@ -5,9 +5,10 @@ import { ErrorMessage, Icon, type IconName } from "@ivin/kit"
 import { Markdown } from "../../../core/components/markdown/markdown.tsx"
 import { checkForUpdates } from "../adapters/desktop-update.ts"
 import { updateStateAtom } from "../atoms/update-state.ts"
+import { useAgentUpdates } from "../hooks/use-agent-updates.ts"
 import { useRestartToUpdate } from "../hooks/use-restart-to-update.ts"
 import { failureMessage } from "../rules/update-message.ts"
-import { AgentUpdateButton } from "./agent-update-button.tsx"
+import { AgentUpdatesButton } from "./agent-updates-button.tsx"
 import { RestartDialog } from "./restart-dialog.tsx"
 import "./update-button.css"
 
@@ -63,12 +64,22 @@ function Card({ state, onRetry }: { state: UpdateState; onRetry: () => void }) {
   )
 }
 
-// `compact` keeps it an icon in the rail; elsewhere a ready update reads "Update".
+// `compact` keeps it an icon in the rail; elsewhere a ready update of ivin alone reads "Update".
 export function UpdateButton({ compact = false }: { compact?: boolean }) {
+  const agents = useAgentUpdates()
+  const showAgents = agents.open || agents.pending
+  return (
+    <>
+      {showAgents && <AgentUpdatesButton updates={agents} compact={compact} />}
+      <IvinUpdateButton compact={compact || showAgents} />
+    </>
+  )
+}
+
+function IvinUpdateButton({ compact }: { compact: boolean }) {
   const state = useAtomValue(updateStateAtom)
   const restart = useRestartToUpdate()
-  if (state === null || state.kind === "idle" || state.kind === "unavailable")
-    return <AgentUpdateButton />
+  if (state === null || state.kind === "idle" || state.kind === "unavailable") return null
 
   const retry = () => void checkForUpdates()
   const onClick = () => {

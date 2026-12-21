@@ -468,7 +468,7 @@
         "packages/ui/src/modules/transcript/ui/pasted-text.tsx",
         "packages/ui/src/modules/transcript/ui/selection-menu-popup.tsx",
         "packages/ui/src/modules/transcript/ui/turn-work.tsx",
-        "packages/ui/src/modules/update/ui/agent-update-button.tsx",
+        "packages/ui/src/modules/update/ui/agent-updates-button.tsx",
         "packages/ui/src/modules/update/ui/update-button.tsx",
         "packages/ui/src/modules/view/ui/view-dialog.tsx",
         "packages/ui/src/modules/view/ui/window-view.tsx",

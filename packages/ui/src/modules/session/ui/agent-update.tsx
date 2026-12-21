@@ -7,31 +7,12 @@ import {
   checkHarnessUpdatesAtom,
   harnessVersionsAtom,
   readHarnessVersionsAtom,
-  updateHarnessOf,
 } from "../../server/atoms/harness-versions.ts"
+import { useHarnessUpdate } from "../hooks/use-harness-update.ts"
 import "./agent-update.css"
 
-const failureOf = (name: string, { failure, installed }: HarnessVersion) => {
-  switch (failure) {
-    case "read":
-      return `Could not read which version of ${name} is installed. Run it in a terminal to see why.`
-    case "check":
-      return `Could not find out whether ${name} has an update. Check your connection, then check again.`
-    case "update":
-      return `${name} was not updated. Try again, or update it from a terminal to see why.`
-    case "unchanged":
-      return `The update ended, but ${name} is still at ${installed}. Update it the way you installed it.`
-    case null:
-      return null
-  }
-}
-
 export function AgentUpdate({ name, version }: { name: string; version: HarnessVersion }) {
-  const update = useAtomSet(updateHarnessOf(version.harness))
-  const starting = useAtomValue(updateHarnessOf(version.harness))
-  const failure = AsyncResult.isFailure(starting)
-    ? failureOf(name, { ...version, failure: "update" })
-    : failureOf(name, version)
+  const { update, failure } = useHarnessUpdate(version)
   if (version.updating)
     return (
       <span className="iv-agent-update" role="status">
@@ -49,7 +30,7 @@ export function AgentUpdate({ name, version }: { name: string; version: HarnessV
           <Text size="sm" tone="accent">
             {name} {version.available} is available.
           </Text>
-          <Button size="sm" aria-label={`Update ${name}`} onClick={() => update()}>
+          <Button size="sm" aria-label={`Update ${name}`} onClick={update}>
             Update
           </Button>
         </span>
@@ -58,8 +39,7 @@ export function AgentUpdate({ name, version }: { name: string; version: HarnessV
         <ErrorMessage
           message={failure}
           // An update that broke the program leaves no Update button to try again with.
-          {...(version.failure === "update" &&
-            version.available === null && { onRetry: () => update() })}
+          {...(version.failure === "update" && version.available === null && { onRetry: update })}
         />
       )}
     </>
