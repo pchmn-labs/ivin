@@ -52,6 +52,7 @@ function SubViewTab({
   onCloseMany: (scope: CloseScope) => void
 }) {
   const { title, detail, label, icon, activity, rename } = useViewLook(sessionId, subView)
+  const showActivity = !selected && activity !== undefined
   const moveTo = useMoveTo(sessionId, workingFolder, subView, "subView")
   const [draft, setDraft] = useState<string | null>(null)
   const startRename = rename && (() => setDraft(title))
@@ -107,8 +108,9 @@ function SubViewTab({
         {...reorder}
         look="row"
         selected={selected}
+        labelledIcon={showActivity}
         icon={
-          !selected && activity !== undefined ? (
+          showActivity ? (
             <span className="iv-sub-view-card__activity">
               <Icon name={activity.icon} size={14} label={activity.label} />
             </span>
