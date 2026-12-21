@@ -49,6 +49,7 @@ interface SessionRow {
   last_activity_at: number
   archived_at: number | null
   last_image_number: number
+  turn: number
 }
 
 const decodeMessages = rowDecoder(Schema.Array(PendingMessage), "session messages")
@@ -114,11 +115,12 @@ const toSession = (row: SessionRow, report: Report): Session => ({
   lastActivityAt: DateTime.makeUnsafe(row.last_activity_at),
   archivedAt: row.archived_at === null ? null : DateTime.makeUnsafe(row.archived_at),
   lastImageNumber: row.last_image_number,
+  turn: row.turn,
 })
 
 const columns = `id, project_path, working_folder, in_worktree, working_folder_deleted, branch, title, harness, provider_session_id, model,
   effort, permission_mode, relaunch_failure, first_message_failure, pending_messages, unread_messages, prompt_suggestion, status,
-  waiting_for, background_tasks, status_changed_at, unseen, created_at, last_activity_at, archived_at, EXISTS (
+  waiting_for, background_tasks, status_changed_at, unseen, created_at, last_activity_at, archived_at, turn, EXISTS (
     SELECT 1 FROM transcript_events e WHERE e.session_id = sessions.id AND e.type = 'user_message'
   ) AS started,
   (SELECT COALESCE(MAX(number), 0) FROM images i WHERE i.session_id = sessions.id) AS last_image_number`
@@ -241,6 +243,10 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
       setDroppedTurn: (id, messageId) =>
         Effect.sync(() => {
           db.prepare("UPDATE sessions SET dropped_turn = ? WHERE id = ?").run(messageId, id)
+        }),
+      setTurn: (id, turn) =>
+        Effect.sync(() => {
+          db.prepare("UPDATE sessions SET turn = ? WHERE id = ?").run(turn, id)
         }),
       setRunOptions: (id, { model, effort, permissionMode }) =>
         Effect.sync(() => {

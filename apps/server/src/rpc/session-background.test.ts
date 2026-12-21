@@ -15,7 +15,7 @@ import {
   tabHandlers,
 } from "./handlers/tab.ts"
 import { transcriptHandlers } from "./handlers/transcript.ts"
-import { idle, running, said, untilSession } from "./test-scripts.ts"
+import { idle, running, said, untilSession, interruptShown } from "./test-scripts.ts"
 import { type ClientOf, newDatabase, testServerFor } from "./test-server.ts"
 import { until } from "./test-waits.ts"
 
@@ -302,7 +302,7 @@ test("archiving a session in background stops its agent and ends its tasks", asy
 test.each([
   {
     trigger: "interrupting",
-    stop: (client: Client, id: string) => client["session.interrupt"]({ sessionId: id }),
+    stop: (client: Client, id: string) => interruptShown(client, id),
   },
   {
     trigger: "closing the tab of",

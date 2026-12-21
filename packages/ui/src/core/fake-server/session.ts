@@ -207,6 +207,7 @@ export const fakeSessionSlice = (options: FakeSessionOptions = {}) => {
           lastActivityAt: at,
           archivedAt: null,
           lastImageNumber: 0,
+          turn: 0,
           waitingFor: null,
         }
         sessions.set(session.id, session)

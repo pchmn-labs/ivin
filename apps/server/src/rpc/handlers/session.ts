@@ -116,7 +116,7 @@ export const sessionHandlers = SessionRpcs.toLayer(
       "session.answerQuestion": ({ sessionId, requestId, answers }) =>
         answerQuestion(sessionId, requestId, answers),
       "session.pickBranch": ({ sessionId, name, remote }) => pickBranch(sessionId, name, remote),
-      "session.interrupt": ({ sessionId }) => interruptSession(sessionId),
+      "session.interrupt": ({ sessionId, turn }) => interruptSession(sessionId, turn),
       "session.stopTask": ({ sessionId, taskId }) => stopTask(sessionId, taskId),
       "session.taskOutput": ({ sessionId, taskId }) => taskOutput(sessionId, taskId),
       "session.listAgentCommands": ({ sessionId }) => listAgentCommands(sessionId),

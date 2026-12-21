@@ -59,7 +59,7 @@ export class SessionRuns extends Context.Service<
     ) => Effect.Effect<void, QuestionNotOpen>
     // No-op with no run. Gives back the pending messages, else drops the turn, else stops it;
     // with only background tasks running, stops the agent and so its tasks.
-    readonly interrupt: (sessionId: string) => Effect.Effect<void>
+    readonly interrupt: (sessionId: string, turn: number | undefined) => Effect.Effect<void>
     // No-op with no run or no such listed task; else records the stop, then asks the agent.
     readonly stopTask: (sessionId: string, taskId: string) => Effect.Effect<void>
     // Stops the turn so the agent takes the pending messages as the next one; no-op without any.
@@ -293,7 +293,7 @@ export const layerSessionRunsWith = (
           withdraw(sessionId, run, message.id).pipe(
             Effect.catchTag("MessageNotWithdrawn", () => Effect.succeed(false)),
           ),
-        ).pipe(Effect.map((withdrawn) => withdrawn.includes(true)))
+        )
 
       const dropTurn = (sessionId: string, run: AgentRun, prompt: UserMessage | PendingMessage) =>
         Effect.gen(function* () {
@@ -368,18 +368,22 @@ export const layerSessionRunsWith = (
             answer,
             new QuestionNotOpen({ sessionId: session.id, requestId: answer.requestId }),
           ),
-        interrupt: (sessionId) =>
+        interrupt: (sessionId, turn) =>
           locked(
             sessionId,
             Effect.gen(function* () {
               const run = runs.get(sessionId)
-              if (!run) return
+              // The agent may already run the turn after the one the user saw.
+              if (!run || (turn !== undefined && run.turn() !== turn)) return
               // No turn to stop: the tasks run in the agent, so the agent stops.
               if (!run.busy() && run.hasTasks()) return yield* run.stopInterrupted
               const pending = yield* sessions.pendingMessages(sessionId)
-              if (pending.length > 0 && (yield* withdrawAll(sessionId, run, pending))) return
+              const withdrawn = yield* withdrawAll(sessionId, run, pending)
+              if (withdrawn.includes(true)) return
               const prompt = run.droppable()
-              if (prompt !== null) return yield* dropTurn(sessionId, run, prompt)
+              // A pending message the agent already took may have started the next turn: ending the run would kill it.
+              if (prompt !== null && !withdrawn.includes(false))
+                return yield* dropTurn(sessionId, run, prompt)
               yield* interruptTurn(sessionId, run)
             }),
           ),

@@ -7,7 +7,7 @@ import { expect, test } from "vitest"
 import { migrations, runMigrations } from "../shared/adapters/migrations.ts"
 import { layerSessionServices, sessionHandlers } from "./handlers/session.ts"
 import { transcriptHandlers } from "./handlers/transcript.ts"
-import { idle, running, said } from "./test-scripts.ts"
+import { idle, running, said, interruptShown } from "./test-scripts.ts"
 import { type ClientOf, newDatabase, testServerFor } from "./test-server.ts"
 import { until } from "./test-waits.ts"
 import { trustEveryFolder } from "./trust-every-folder.ts"
@@ -136,7 +136,7 @@ const scriptedSession = (db: DatabaseSync) =>
       yield* untilStatus(client, id, "idle")
       yield* client["session.sendMessage"]({ sessionId: id, messageId: "m4", text: "more" })
       yield* untilStatus(client, id, "waiting")
-      yield* client["session.interrupt"]({ sessionId: id })
+      yield* interruptShown(client, id)
       yield* untilStatus(client, id, "idle")
       // New options start a second run, which carries on from the items the first one stored.
       yield* client["session.setRunOptions"]({
@@ -269,7 +269,7 @@ test("stopping a session that waits for an approval leaves the approval unanswer
         const { id } = yield* client["session.create"]({ projectPath: "/p" })
         yield* client["session.sendMessage"]({ sessionId: id, messageId: "m1", text: "go" })
         yield* untilStatus(client, id, "waiting")
-        yield* client["session.interrupt"]({ sessionId: id })
+        yield* interruptShown(client, id)
         const page = yield* until(
           everything(client, id),
           (page) =>

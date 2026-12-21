@@ -10,6 +10,7 @@ export {
   type ToolActivity,
   type ToolOutcome,
   type ToolUse,
+  type TurnRef,
   type UserMessage,
 } from "./shared/harness-provider.ts"
 export { Harnesses, harnessesOf, layerHarnesses, type Provider } from "./shared/harnesses.ts"

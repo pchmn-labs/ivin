@@ -13,12 +13,18 @@ export const interruptSessionAtom = serverRuntime.fn<{
   Effect.fnUntraced(function* ({ projectPath, sessionId }) {
     const client = yield* rpcClient(SessionRpcs)
     const askedAt = Date.now()
-    const session = yield* client["session.interrupt"]({ sessionId })
     const before = yield* Atom.get(sessionsOf(projectPath).item(sessionId))
+    const session = yield* client["session.interrupt"]({
+      sessionId,
+      ...(before !== undefined && { turn: before.turn }),
+    })
     yield* sessionsOf(projectPath).upsert([session])
     // Messages given back mean the turn goes on: only they were taken out.
     const gaveBack = session.unreadMessages.length > (before?.unreadMessages.length ?? 0)
-    if (isAgentBusy(session.status) && !gaveBack) yield* Atom.set(stopAskedAtOf(sessionId), askedAt)
+    // A later turn runs: the server ignored the Stop.
+    const sameTurn = before === undefined || session.turn === before.turn
+    if (isAgentBusy(session.status) && !gaveBack && sameTurn)
+      yield* Atom.set(stopAskedAtOf(sessionId), askedAt)
     return session
   }),
   // A second Escape would otherwise cut short the first, which may be stopping the agent.

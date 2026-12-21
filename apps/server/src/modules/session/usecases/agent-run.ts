@@ -160,7 +160,13 @@ const buildRun = (
     // The file each running task writes its output to, until the run ends.
     const taskFiles = new Map<string, string>()
     let busy = false
-    let turn = 0
+    let turn = session.turn
+    // Null for a turn the agent opened itself, named instead by the last message read before it.
+    let opening: string | null = null
+    let openedAfter: string | null = null
+    let lastRead: string | null = null
+    // Sent while idle: it opens the next turn, which the agent may report before reading it.
+    let nextOpening: string | null = null
     let started = false
     let turnEndedSinceLastMessage = false
     let droppable: UserMessage | PendingMessage | null = null
@@ -243,7 +249,11 @@ const buildRun = (
         Effect.gen(function* () {
           // Mid-turn, a worktree the agent just made would be taken for one that was already there.
           if (!busy) yield* follower.turnStarted
-          if (!busy) droppable = message
+          if (!busy) {
+            droppable = message
+            opening = message.id
+            nextOpening = message.id
+          }
           yield* writer.record(userMessageEvent(message), message.id)
           yield* send(message)
         }),
@@ -265,7 +275,9 @@ const buildRun = (
           () => busy || writer.hasOpenTasks(),
           () => busy,
         ),
-      interrupt: harness.interrupt,
+      interrupt: Effect.suspend(() =>
+        harness.interrupt(opening === null ? { after: openedAfter } : { openedBy: opening }),
+      ),
       detach,
       end,
       stop,
@@ -283,8 +295,13 @@ const buildRun = (
         const steer = busy
         droppable = steer ? null : message
         busy = true
-        if (!steer) turn += 1
-        if (!steer) yield* follower.turnStarted
+        if (!steer) {
+          turn += 1
+          opening = message.id
+          nextOpening = null
+          yield* sessions.setTurn(session.id, turn)
+          yield* follower.turnStarted
+        }
         yield* writer.record(userMessageEvent(message, steer), message.id)
         if (!steer) yield* clearSuggestion
         if (!steer) yield* setStatus(session.id, "working")
@@ -305,8 +322,10 @@ const buildRun = (
       })
     const handle = (output: HarnessOutput) => {
       if (!keepsTurnDroppable(output)) droppable = null
-      if (output.type === "message_read")
+      if (output.type === "message_read") {
+        lastRead = output.messageId
         return forgetDroppedTurn.pipe(Effect.andThen(readMessage(output.messageId)))
+      }
       if (output.type === "delta") return writer.stream(output)
       if (output.type === "task_output_file") {
         taskFiles.set(output.taskId, output.path)
@@ -342,19 +361,32 @@ const buildRun = (
           )
       }
       // A compaction can open a turn with no running status, and the agent queues what it is sent meanwhile.
-      if (output.type === "compaction_started" && !busy) {
+      const opensTurn =
+        !busy &&
+        (output.type === "compaction_started" ||
+          (output.type === "status" && output.status === "running"))
+      if (opensTurn) {
         turn += 1
-        busy = true
+        opening = nextOpening
+        openedAfter = lastRead
+        nextOpening = null
       }
+      if (output.type === "compaction_started") busy = true
       if (output.type === "status") {
-        if (output.status === "running" && !busy) turn += 1
         busy = output.status === "running"
         if (output.status === "idle") turnEndedSinceLastMessage = true
       }
       if (output.type === "error" && firstTurn !== null) firstTurn.error ??= output.message
       const turnEnded = output.type === "status" && output.status === "idle"
       const turnStarted = output.type === "status" && output.status === "running"
-      return (turnEnded ? endFirstTurn : turnStarted ? clearSuggestion : Effect.void).pipe(
+      // A running status publishes the turn with the working status; a compaction sets none.
+      const savedTurn = opensTurn
+        ? sessions
+            .setTurn(session.id, turn)
+            .pipe(Effect.andThen(output.type === "compaction_started" ? publish : Effect.void))
+        : Effect.void
+      return savedTurn.pipe(
+        Effect.andThen(turnEnded ? endFirstTurn : turnStarted ? clearSuggestion : Effect.void),
         Effect.andThen(writer.record(output)),
         Effect.andThen(output.type === "status" ? writer.turnStatus(output.status) : Effect.void),
         Effect.andThen(follower.observe(output)),

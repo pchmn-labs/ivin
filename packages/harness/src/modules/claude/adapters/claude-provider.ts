@@ -14,6 +14,7 @@ import {
   type HarnessRun,
   type McpServer,
 } from "../../../shared/harness-provider.ts"
+import { makeTurnOpening } from "../../../shared/turn-opening.ts"
 import {
   approvalResponseLine,
   questionResponseLine,
@@ -307,6 +308,7 @@ export const layerClaudeWith = (
             )
             const openRequests = new Map<string, unknown>()
             const withdrawals = new Map<string, (result: boolean | string) => void>()
+            const turnOpening = makeTurnOpening()
             const events = Stream.unwrap(
               Effect.sync(() => {
                 let lastStatus: string | undefined
@@ -342,6 +344,10 @@ export const layerClaudeWith = (
                     lastStatus = output.status
                     return !repeated
                   }),
+                  // Ahead of the buffer, so it sees what the agent does before the server reads it.
+                  Stream.tap((output: HarnessOutput) =>
+                    Effect.sync(() => turnOpening.observe(output)),
+                  ),
                   Stream.concat(ended),
                   Stream.buffer({ capacity: EVENT_BUFFER }),
                 )
@@ -392,14 +398,16 @@ export const layerClaudeWith = (
                     )
                   })
                 }),
-              interrupt: Effect.sync(() => {
-                const request = {
-                  type: "control_request",
-                  request_id: randomUUID(),
-                  request: { subtype: "interrupt" },
-                }
-                child.stdin.write(`${JSON.stringify(request)}\n`)
-              }),
+              interrupt: (turn) =>
+                Effect.sync(() => {
+                  if (!turnOpening.stops(turn)) return
+                  const request = {
+                    type: "control_request",
+                    request_id: randomUUID(),
+                    request: { subtype: "interrupt" },
+                  }
+                  child.stdin.write(`${JSON.stringify(request)}\n`)
+                }),
               stopTask: (taskId) =>
                 Effect.sync(() => {
                   const request = {

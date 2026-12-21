@@ -41,6 +41,7 @@ export const createSession = (projectPath: string) =>
       lastActivityAt: now,
       archivedAt: null,
       lastImageNumber: 0,
+      turn: 0,
     }
     yield* store.insert(session)
     yield* (yield* PluginBridge).publishLife({ kind: "sessionCreated", session })

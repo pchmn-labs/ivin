@@ -75,6 +75,10 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
     const text = params.prompt.map((block) => block.text ?? "").join(" ")
     if (text.endsWith("refuse")) return write({ id, error: { code: -32603, message: "refused" } })
     if (text === "wait") { running = id; return say("waiting") }
+    if (text === "slow") {
+      running = id
+      return setTimeout(() => { if (running === id) { say("slow done"); end(id, "end_turn") } }, 300)
+    }
     if (text === "ask") {
       running = id
       update({ sessionUpdate: "tool_call", toolCallId: "t1", title: "rm", kind: "execute", status: "pending", rawInput: { command: "rm x" } })
@@ -261,7 +265,7 @@ test("an interrupted turn ends with an interruption, then idle", async () => {
   const outputs = await runTurns(
     1,
     (run) => run.send(message("wait")),
-    (run, output) => (output.type === "delta" ? run.interrupt : Effect.void),
+    (run, output) => (output.type === "delta" ? run.interrupt({ openedBy: "wait" }) : Effect.void),
   )
 
   expect(outputs.slice(-3).map((o) => o.type)).toEqual(["interruption", "usage", "status"])
@@ -342,9 +346,9 @@ test("an interrupt cancels an open question, and its late answer is ignored", as
     (run) => run.send(message("question")),
     (run, output) =>
       output.type === "question_request"
-        ? run.interrupt.pipe(
-            Effect.andThen(run.respond({ requestId: output.requestId, answers: [] })),
-          )
+        ? run
+            .interrupt({ openedBy: "question" })
+            .pipe(Effect.andThen(run.respond({ requestId: output.requestId, answers: [] })))
         : Effect.void,
   )
 
@@ -360,7 +364,9 @@ test("a message sent during a turn waits for its end, is read, then runs as the 
     (run) => run.send(message("wait")),
     (run, output) =>
       output.type === "delta" && output.text === "waiting"
-        ? run.send(message("hello", "second")).pipe(Effect.andThen(run.interrupt))
+        ? run
+            .send(message("hello", "second"))
+            .pipe(Effect.andThen(run.interrupt({ openedBy: "wait" })))
         : Effect.void,
   )
 
@@ -368,6 +374,29 @@ test("a message sent during a turn waits for its end, is read, then runs as the 
   expect(outputs[read]).toEqual({ type: "message_read", messageId: "second" })
   expect(read).toBeGreaterThan(outputs.findIndex(idle))
   expect(texts(outputs)).toEqual(["waiting", "you said hello"])
+})
+
+test("a Stop for a turn that ended leaves the queued turn the agent started next running", async () => {
+  const outputs = await runTurns(
+    2,
+    (run) => run.send(message("wait", "first")),
+    (run, output) => {
+      if (output.type === "delta" && output.text === "waiting")
+        return run
+          .send(message("slow", "second"))
+          .pipe(Effect.andThen(run.interrupt({ openedBy: "first" })))
+      // The user's Stop for the first turn, reaching the agent once it runs the queued message.
+      if (output.type === "message_read" && output.messageId === "second")
+        return run.interrupt({ openedBy: "first" })
+      return Effect.void
+    },
+  )
+
+  const second = outputs.slice(
+    outputs.findIndex((o) => o.type === "message_read" && o.messageId === "second"),
+  )
+  expect(second.some((o) => o.type === "interruption")).toBe(false)
+  expect(texts(second)).toEqual(["slow done"])
 })
 
 test("a message withdrawn before the turn ends is never sent", async () => {
@@ -380,7 +409,7 @@ test("a message withdrawn before the turn ends is never sent", async () => {
         return run.send(message("gone", "second")).pipe(
           Effect.andThen(run.withdraw("second")),
           Effect.tap((withdrawn) => Effect.sync(() => expect(withdrawn).toBe(true))),
-          Effect.andThen(run.interrupt),
+          Effect.andThen(run.interrupt({ openedBy: "wait" })),
         )
       return idle(output) && ++idles === 1 ? run.send(message("hello", "third")) : Effect.void
     },
@@ -396,9 +425,9 @@ test("an approval the user answers after an interrupt cancelled it is ignored, n
     (run) => run.send(message("ask")),
     (run, output) =>
       output.type === "approval_request"
-        ? run.interrupt.pipe(
-            Effect.andThen(run.respond({ requestId: output.requestId, allow: true })),
-          )
+        ? run
+            .interrupt({ openedBy: "ask" })
+            .pipe(Effect.andThen(run.respond({ requestId: output.requestId, allow: true })))
         : Effect.void,
   )
 

@@ -30,7 +30,7 @@ import { migrations, runMigrations } from "../shared/adapters/migrations.ts"
 import { layerSessionServices as layerServices, sessionHandlers } from "./handlers/session.ts"
 import { settingHandlers } from "./handlers/setting.ts"
 import { transcriptHandlers } from "./handlers/transcript.ts"
-import { calledTool } from "./test-scripts.ts"
+import { calledTool, interruptShown } from "./test-scripts.ts"
 import { testServerInfo } from "./test-server-info.ts"
 import { type ClientOf, newDatabase, testServerFor } from "./test-server.ts"
 import { forkWatch, until } from "./test-waits.ts"
@@ -505,7 +505,7 @@ test("interrupting reaches the provider, stores an interruption, and the session
         })
         yield* until(endOfTranscript(client, session.id), (p) => p.items.length === 3)
         const before = yield* statusOf(client, "/p", session.id)
-        const returned = yield* client["session.interrupt"]({ sessionId: session.id })
+        const returned = yield* interruptShown(client, session.id)
         const status = yield* until(statusOf(client, "/p", session.id), (s) => s === "idle")
         const page = yield* until(endOfTranscript(client, session.id), (p) => p.items.length === 4)
         return { id: session.id, page, status, before: [sent.status, before, returned.id] }
@@ -534,8 +534,8 @@ test("interrupting a session with no run does nothing, and an unknown session is
       Effect.gen(function* () {
         const created = yield* client["session.create"]({ projectPath: "/p" })
         return {
-          session: yield* client["session.interrupt"]({ sessionId: created.id }),
-          error: yield* Effect.flip(client["session.interrupt"]({ sessionId: "nope" })),
+          session: yield* interruptShown(client, created.id),
+          error: yield* Effect.flip(client["session.interrupt"]({ sessionId: "nope", turn: 0 })),
         }
       }),
     { interrupted },
@@ -853,7 +853,7 @@ test("a run started by one client is seen, interrupted and continued by another,
       return yield* as((b) =>
         Effect.gen(function* () {
           const status = yield* statusOf(b, "/p", id)
-          yield* b["session.interrupt"]({ sessionId: id })
+          yield* interruptShown(b, id)
           yield* until(endOfTranscript(b, id), (p) => p.items.length === 4)
           yield* b["session.sendMessage"]({ sessionId: id, messageId: "m2", text: "more" })
           const page = yield* until(endOfTranscript(b, id), (p) => p.items.length === 6)

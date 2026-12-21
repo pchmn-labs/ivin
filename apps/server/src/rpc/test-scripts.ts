@@ -5,7 +5,10 @@ import { Effect } from "effect"
 import type { ClientOf } from "./test-server.ts"
 import { until } from "./test-waits.ts"
 
-type SessionClient = Pick<ClientOf<typeof SessionRpcs>, "session.list" | "session.sendMessage">
+type SessionClient = Pick<
+  ClientOf<typeof SessionRpcs>,
+  "session.list" | "session.sendMessage" | "session.interrupt"
+>
 type TranscriptClient = Pick<ClientOf<typeof TranscriptRpcs>, "transcript.getItems">
 
 export const said = (text: string): HarnessOutput => ({
@@ -41,6 +44,16 @@ export const sessionOf = (
 ) =>
   client["session.list"]({ projectPath }).pipe(
     Effect.map((sessions) => sessions.find((s) => s.id === id)!),
+  )
+
+// Stops the turn the session shows, as the user's Stop does.
+export const interruptShown = (
+  client: Pick<SessionClient, "session.list" | "session.interrupt">,
+  id: string,
+  projectPath = "/p",
+) =>
+  sessionOf(client, id, projectPath).pipe(
+    Effect.flatMap((session) => client["session.interrupt"]({ sessionId: id, turn: session.turn })),
   )
 
 export const untilSession = (

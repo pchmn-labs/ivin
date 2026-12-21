@@ -58,8 +58,9 @@ real(
           extraDirectories: [],
           providerSessionId: null,
         })
+        const id = crypto.randomUUID()
         yield* harness.send({
-          id: crypto.randomUUID(),
+          id,
           text: "Count from 1 to 500, one number per line.",
           images: [],
         })
@@ -70,7 +71,7 @@ real(
             Effect.suspend(() => {
               seen.push(output)
               return output.type === "delta" && seen.filter((o) => o.type === "delta").length === 1
-                ? harness.interrupt
+                ? harness.interrupt({ openedBy: id })
                 : Effect.void
             }),
         )
@@ -218,7 +219,7 @@ setInterval(() => {}, 1000)`,
             extraDirectories: [],
             providerSessionId: null,
           })
-          yield* harness.interrupt
+          yield* harness.interrupt({ after: null })
           yield* Effect.promise(() =>
             vi.waitFor(() => expect(existsSync(log) && readFileSync(log, "utf8")).toContain("\n"), {
               timeout: 800,
@@ -236,6 +237,61 @@ setInterval(() => {}, 1000)`,
     },
   )
 })
+
+test("a Stop for a turn that ended sends no interrupt once the agent started the queued message", async () => {
+  await withFakeClaude(
+    `const fs = require("node:fs")
+const result = { type: "result", subtype: "success", is_error: false, result: "" }
+const requesting = { type: "system", subtype: "status", status: "requesting" }
+let turns = 0
+require("node:readline").createInterface({ input: process.stdin }).on("line", (text) => {
+  fs.appendFileSync(process.env.FAKE_LOG, text + "\\n")
+  const line = JSON.parse(text)
+  if (line.type !== "user") return
+  turns += 1
+  const started = { type: "command_lifecycle", command_uuid: line.uuid, state: "started" }
+  if (turns === 2) console.log(JSON.stringify(result))
+  console.log(JSON.stringify(started))
+  console.log(JSON.stringify(requesting))
+})`,
+    async (dir) => {
+      const log = join(dir, "stdin.log")
+      process.env["FAKE_LOG"] = log
+      await Effect.runPromise(
+        Effect.gen(function* () {
+          const harness = yield* (yield* HarnessProvider).start({
+            sessionId: "s1",
+            cwd: dir,
+            options: { model: "haiku", effort: "low", permissionMode: "manual" },
+            extraDirectories: [],
+            providerSessionId: null,
+          })
+          yield* harness.send({ id: "first", text: "one", images: [] })
+          yield* harness.send({ id: "second", text: "two", images: [] })
+          yield* Stream.runDrain(
+            Stream.takeUntil(
+              harness.events,
+              (o) => o.type === "message_read" && o.messageId === "second",
+            ),
+          ).pipe(Effect.timeout("3 seconds"))
+          yield* harness.interrupt({ openedBy: "first" })
+          yield* harness.interrupt({ openedBy: "second" })
+          yield* Effect.promise(() =>
+            vi.waitFor(() => expect(readFileSync(log, "utf8")).toContain("interrupt"), {
+              timeout: 800,
+            }),
+          )
+        }).pipe(Effect.provide(layerClaude), Effect.scoped),
+      )
+
+      const interrupts = readFileSync(log, "utf8")
+        .trim()
+        .split("\n")
+        .filter((line) => JSON.parse(line).request?.subtype === "interrupt")
+      expect(interrupts).toHaveLength(1)
+    },
+  )
+}, 10_000)
 
 test("stopTask writes a stop_task control request for the task to stdin", async () => {
   await withFakeClaude(
