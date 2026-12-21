@@ -707,22 +707,20 @@
 
 .proto-c2-cursor svg {
   flex: none;
-  overflow: visible;
-  margin: -1.5px 0 0 -1.5px;
+  margin: -2px 0 0 -3px;
   fill: var(--iv-accent);
   /* The page is a third-party site in its own colours: a white edge reads on any of them. */
   stroke: white;
-  stroke-width: 1.6;
-  stroke-linejoin: miter;
-  stroke-miterlimit: 10;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
   paint-order: stroke;
-  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.45));
+  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.3));
 }
 
 .proto-c2-label {
   position: absolute;
   top: 20px;
-  left: 10px;
+  left: 12px;
   display: flex;
   align-items: center;
   gap: 6px;
