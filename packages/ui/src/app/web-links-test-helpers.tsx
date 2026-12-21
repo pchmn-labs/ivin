@@ -59,6 +59,7 @@ export const fakeDesktop = () => {
         loading: false,
         failure: null,
         waking: false,
+        agent: null,
         ...state,
       }),
     unroutedLink: (url: string, otherPlace = false) => linkListener?.({ url, otherPlace }),

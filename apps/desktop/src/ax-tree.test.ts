@@ -49,7 +49,7 @@ test("formatAxTree renders hierarchy, assigns refs to interactive and named elem
       '  button [e2] "Submit"',
     ].join("\n"),
   )
-  expect(refs.get("e1")).toBe(42)
-  expect(refs.get("e2")).toBe(99)
+  expect(refs.get("e1")?.nodeId).toBe(42)
+  expect(refs.get("e2")?.nodeId).toBe(99)
   expect(refs.size).toBe(2)
 })

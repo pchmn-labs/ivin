@@ -15,7 +15,25 @@ const send = <T = Record<string, unknown>>(
   return contents.debugger.sendCommand(method, params) as Promise<T>
 }
 
-const centerOf = async (contents: WebContents, backendNodeId: number) => {
+export interface ElementBox {
+  readonly x: number
+  readonly y: number
+  readonly width: number
+  readonly height: number
+}
+
+// Called with the element's box in the page's CSS pixels before the input is sent to it.
+export type BeforeInput = (box: ElementBox) => Promise<void>
+
+const boxOfQuad = (quad: ReadonlyArray<number>): ElementBox => {
+  const xs = [quad[0]!, quad[2]!, quad[4]!, quad[6]!]
+  const ys = [quad[1]!, quad[3]!, quad[5]!, quad[7]!]
+  const x = Math.min(...xs)
+  const y = Math.min(...ys)
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }
+}
+
+const boxOf = async (contents: WebContents, backendNodeId: number): Promise<ElementBox> => {
   await send(contents, "DOM.scrollIntoViewIfNeeded", { backendNodeId }).catch(() => undefined)
   const quads = await send<{ quads?: ReadonlyArray<ReadonlyArray<number>> }>(
     contents,
@@ -23,12 +41,7 @@ const centerOf = async (contents: WebContents, backendNodeId: number) => {
     { backendNodeId },
   ).catch(() => null)
   const quad = quads?.quads?.[0]
-  if (quad !== undefined && quad.length >= 8) {
-    return {
-      x: (quad[0]! + quad[2]! + quad[4]! + quad[6]!) / 4,
-      y: (quad[1]! + quad[3]! + quad[5]! + quad[7]!) / 4,
-    }
-  }
+  if (quad !== undefined && quad.length >= 8) return boxOfQuad(quad)
   const box = await send<{ model?: { content?: ReadonlyArray<number> } }>(
     contents,
     "DOM.getBoxModel",
@@ -38,10 +51,14 @@ const centerOf = async (contents: WebContents, backendNodeId: number) => {
   if (content === undefined || content.length < 8) {
     throw new Error("The element has no visible box on screen.")
   }
-  return {
-    x: (content[0]! + content[2]! + content[4]! + content[6]!) / 4,
-    y: (content[1]! + content[3]! + content[5]! + content[7]!) / 4,
-  }
+  return boxOfQuad(content)
+}
+
+// The element's box, once the cue for it has played; null when it has no box to show.
+const landOn = async (contents: WebContents, backendNodeId: number, before?: BeforeInput) => {
+  const box = await boxOf(contents, backendNodeId).catch(() => null)
+  if (box !== null) await before?.(box)
+  return box
 }
 
 const dispatchKey = async (contents: WebContents, keyName: string) => {
@@ -86,8 +103,15 @@ export const cdpScreenshot = async (contents: WebContents): Promise<string> => {
   return data
 }
 
-export const cdpClick = async (contents: WebContents, backendNodeId: number) => {
-  const { x, y } = await centerOf(contents, backendNodeId)
+export const cdpClick = async (
+  contents: WebContents,
+  backendNodeId: number,
+  before?: BeforeInput,
+) => {
+  const box = await boxOf(contents, backendNodeId)
+  await before?.(box)
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
   await send(contents, "Input.dispatchMouseEvent", { type: "mouseMoved", x, y })
   await send(contents, "Input.dispatchMouseEvent", {
     type: "mousePressed",
@@ -110,8 +134,9 @@ export const cdpType = async (
   backendNodeId: number,
   text: string,
   options: { readonly clear?: boolean; readonly submit?: boolean },
+  before?: BeforeInput,
 ) => {
-  await send(contents, "DOM.scrollIntoViewIfNeeded", { backendNodeId }).catch(() => undefined)
+  await landOn(contents, backendNodeId, before)
   await send(contents, "DOM.focus", { backendNodeId }).catch(async () => {
     await cdpClick(contents, backendNodeId)
   })
@@ -138,9 +163,14 @@ export const cdpType = async (
   if (options.submit) await dispatchKey(contents, "Enter")
 }
 
-export const cdpPress = async (contents: WebContents, keyName: string, backendNodeId?: number) => {
+export const cdpPress = async (
+  contents: WebContents,
+  keyName: string,
+  backendNodeId?: number,
+  before?: BeforeInput,
+) => {
   if (backendNodeId !== undefined) {
-    await send(contents, "DOM.scrollIntoViewIfNeeded", { backendNodeId }).catch(() => undefined)
+    await landOn(contents, backendNodeId, before)
     await send(contents, "DOM.focus", { backendNodeId }).catch(() => undefined)
   }
   await dispatchKey(contents, keyName)

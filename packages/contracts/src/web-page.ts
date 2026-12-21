@@ -116,3 +116,23 @@ export interface WebPageEvaluateResult {
 export type WebPageDriverReply =
   | { readonly type: "web-page-reply"; readonly id: number; readonly result: unknown }
   | { readonly type: "web-page-reply"; readonly id: number; readonly error: string }
+
+// The window's tokens the agent's overlay over a web page draws with, sent by the window as it themes.
+export const AGENT_OVERLAY_TOKENS = [
+  "--iv-accent",
+  "--iv-agent-cursor",
+  "--iv-bg-raised",
+  "--iv-border-strong",
+  "--iv-text",
+  "--iv-shadow-overlay",
+  "--iv-font-sans",
+  "--iv-text-xs",
+  "--iv-text-xs-lh",
+  "--iv-text-sm",
+  "--iv-weight-medium",
+  "--iv-radius-sm",
+  "--iv-radius-md",
+  "--iv-duration-slow",
+  "--iv-ease-out",
+  "--iv-ease-in-out",
+] as const

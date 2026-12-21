@@ -52,6 +52,7 @@ import {
   WEB_PAGE_BOUNDS,
   WEB_PAGE_CAPTURE,
   WEB_PAGE_CLOSE,
+  WEB_PAGE_LOOK,
   WEB_PAGE_NAVIGATE,
   WEB_PAGE_OPEN,
   MINI_APP_WINDOW_OPEN,
@@ -435,6 +436,9 @@ onFromApp(WEB_PAGE_ACT, (event, key: string, action: unknown) => {
 })
 onFromApp(WEB_PAGE_CLOSE, (event, key: string) => {
   webPages?.close(key)
+})
+onFromApp(WEB_PAGE_LOOK, (event, look: unknown) => {
+  webPages?.setLook(look)
 })
 handleFromApp(WEB_PAGE_CAPTURE, (event, key: string) => webPages?.capture(key) ?? null)
 onFromApp(MINI_APP_WINDOW_OPEN, (event, entry: unknown) => {
