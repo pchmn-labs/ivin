@@ -218,3 +218,18 @@ test("a relaunch failure over a draft keeps the draft, shows the failed text and
   await sheet.getByRole("button", { name: "Copy message" }).click()
   await expect.element(sheet.getByText("The message could not be copied. Retry.")).toBeVisible()
 })
+
+test("the same relaunch failure again, after a retry, puts its text back again", async () => {
+  const server = await mount()
+  const failure = { previous: PREVIOUS, message: "retry me", error: "boom" }
+  server.failRelaunch("s1", failure)
+  await vi.waitFor(() => expect(composerText()).toBe("retry me"))
+
+  await page.getByRole("textbox", { name: "Message" }).click()
+  await userEvent.keyboard("{Enter}")
+  await expect.element(page.getByTestId("composer-relaunch-failure")).not.toBeInTheDocument()
+  await vi.waitFor(() => expect(composerText().trim()).toBe(""))
+  server.failRelaunch("s1", failure)
+
+  await vi.waitFor(() => expect(composerText()).toBe("retry me"))
+})
