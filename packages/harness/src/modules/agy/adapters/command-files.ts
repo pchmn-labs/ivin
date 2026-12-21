@@ -117,6 +117,8 @@ export const watchCommands = (
 
   const readStarts = async () => {
     if (offset === null) {
+      // The messages first: an end written between the two must not count as an earlier run's.
+      earlier = new Set(await listJson(messages))
       offset = await sizeOf(transcript)
       return
     }
@@ -140,11 +142,8 @@ export const watchCommands = (
   }
 
   const readEnds = async () => {
+    if (earlier === null) return
     const names = await listJson(messages)
-    if (earlier === null) {
-      earlier = new Set(names)
-      return
-    }
     for (const name of names) {
       if (open.size === 0 || stopped) return
       if (earlier.has(name) || read.has(name)) continue
