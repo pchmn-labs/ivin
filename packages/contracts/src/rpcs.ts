@@ -66,7 +66,11 @@ const cliSocketTags = [
   "plugin.update",
   "server.doctor",
   "session.inspect",
+  "session.list",
+  "session.listOthers",
+  "session.readMessages",
   "session.rename",
+  "session.sendToSession",
   "setting.get",
   "setting.set",
 ] as const satisfies ReadonlyArray<AnyRpc["_tag"]>

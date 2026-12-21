@@ -1,3 +1,4 @@
+import type { MessageSender } from "@ivin/contracts/transcript"
 import { Effect, Layer, Stream } from "effect"
 import { ProjectStore } from "../modules/project/usecases/project-store.ts"
 import { createSession } from "../modules/session/usecases/create-session.ts"
@@ -42,9 +43,11 @@ export const layerPluginServices = Layer.effect(PluginServices)(
       | ProjectStore
       | SessionFeed
     >()
-    const send = (sessionId: string, text: string) =>
+    const send = (sessionId: string, text: string, sender: MessageSender) =>
       // Accepted, a message is sent even when the caller stops waiting.
-      Effect.uninterruptible(sendMessage(sessionId, crypto.randomUUID(), text, [], undefined))
+      Effect.uninterruptible(
+        sendMessage(sessionId, crypto.randomUUID(), text, [], undefined, { sender }),
+      )
     const failing = <A, E extends { readonly _tag: string }>(
       effect: Effect.Effect<A, E, AnnotationStore | AnnotationFeed>,
     ) =>
@@ -96,13 +99,13 @@ export const layerPluginServices = Layer.effect(PluginServices)(
           .event(eventId)
           .pipe(Effect.map((event) => (event === undefined ? null : apiValues(event)))),
       askApproval: runs.ask,
-      sendMessage: (sessionId, text) =>
-        send(sessionId, text).pipe(
+      sendMessage: (sessionId, text, sender) =>
+        send(sessionId, text, sender).pipe(
           Effect.provideContext(sessionContext),
           Effect.map(apiValues),
           Effect.mapError((error) => new PluginCallFailed({ reason: reason(error) })),
         ),
-      createSession: ({ projectPath, text, workingFolder }) =>
+      createSession: ({ projectPath, text, workingFolder, sender }) =>
         Effect.gen(function* () {
           const open = yield* (yield* ProjectStore).listOpen
           if (!open.projects.some((project) => project.path === projectPath)) {
@@ -117,7 +120,9 @@ export const layerPluginServices = Layer.effect(PluginServices)(
           }
           const session = yield* createSession(projectPath)
           // Before the tab shows the session to the user, who could send a message of their own.
-          if (text !== null) yield* forkFirstMessage(session.id, text, workingFolder)
+          if (text !== null) {
+            yield* forkFirstMessage(session.id, text, workingFolder, { sender })
+          }
           // Before the tab: the window draws a tab only for a session it knows.
           yield* (yield* SessionFeed).publish(session.id)
           yield* addTab(session.id, projectPath)

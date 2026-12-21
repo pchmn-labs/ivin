@@ -50,7 +50,7 @@ const serve = (env: NodeJS.ProcessEnv) =>
     }
 
     const callBuiltIn = async (
-      { run }: NonNullable<ReturnType<typeof builtInTools.get>>,
+      { run, waits }: NonNullable<ReturnType<typeof builtInTools.get>>,
       args: Schema.Json | undefined,
       signal: AbortSignal,
     ) => {
@@ -63,7 +63,7 @@ const serve = (env: NodeJS.ProcessEnv) =>
         typeof args === "object" && args !== null && !Array.isArray(args)
           ? (args as Readonly<Record<string, unknown>>)
           : {}
-      const exit = await ask(run(sessionId, given), undefined, signal)
+      const exit = await ask(run(sessionId, given), waits === true ? null : undefined, signal)
       return Exit.isSuccess(exit)
         ? exit.value
         : { content: [{ type: "text", text: errorMessageOf(exit.cause) }], isError: true }
@@ -182,7 +182,7 @@ export const mcp: Command = {
   summary: "Serve ivin's and the plugins' agent tools to the agent, as an MCP server over stdio",
   usage: "ivin mcp",
   description:
-    "Speaks the Model Context Protocol on stdin and stdout, serving to the agent of the session IVIN_SESSION_ID names the link and rename_session tools, which do what ivin link and ivin session rename do, and each agent tool the plugins registered. ivin starts it with every agent; you need not run it yourself.",
+    "Speaks the Model Context Protocol on stdin and stdout, serving to the agent of the session IVIN_SESSION_ID the link, rename_session, list_sessions, read_session and send_to_session tools, which do what ivin link, ivin session rename, list, read and send do, and each agent tool the plugins registered. ivin starts it with every agent; you need not run it yourself.",
   options: {},
   maxArguments: 0,
   local: true,

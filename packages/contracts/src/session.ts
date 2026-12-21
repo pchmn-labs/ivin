@@ -3,8 +3,10 @@ import { Rpc, RpcGroup } from "effect/rpc"
 import {
   ImageData,
   ImageRef,
+  MessageItem,
   QuestionAnswer,
   RunOption,
+  SentBy,
   TaskKind,
   TranscriptEvent,
   TranscriptItem,
@@ -100,12 +102,24 @@ export const PendingMessage = Schema.Struct({
   id: Schema.String,
   text: Schema.String,
   images: Schema.Array(ImageRef),
+  ...SentBy,
 })
 export type PendingMessage = typeof PendingMessage.Type
 
 export class SessionNotFound extends Schema.TaggedError<SessionNotFound>()("SessionNotFound", {
   sessionId: Schema.String,
 }) {}
+
+// What an agent cannot read or send a message to: a session of another project, an archived one, or its own.
+export class SessionOutOfReach extends Schema.TaggedError<SessionOutOfReach>()(
+  "SessionOutOfReach",
+  { sessionId: Schema.String, reason: Schema.Literals(["otherProject", "archived", "itself"]) },
+) {}
+
+export class SessionMessageDenied extends Schema.TaggedError<SessionMessageDenied>()(
+  "SessionMessageDenied",
+  { sessionId: Schema.String },
+) {}
 
 export class RunOptionNotOffered extends Schema.TaggedError<RunOptionNotOffered>()(
   "RunOptionNotOffered",
@@ -356,6 +370,33 @@ export const SessionRpcs = RpcGroup.make(
     },
     success: SessionInspection,
     error: SessionNotFound,
+  }),
+  // The sessions an agent reaches: its project's, archived ones and its own left out.
+  Rpc.make("session.listOthers", {
+    payload: { sessionId: Schema.String },
+    success: Schema.Array(Session),
+    error: SessionNotFound,
+  }),
+  // The last `limit` user and assistant messages; `fromSessionId` is the reading agent's session.
+  Rpc.make("session.readMessages", {
+    payload: {
+      sessionId: Schema.String,
+      fromSessionId: Schema.optional(Schema.String),
+      limit: Schema.Int,
+    },
+    success: Schema.Array(MessageItem),
+    error: Schema.Union([SessionNotFound, SessionOutOfReach]),
+  }),
+  // From an agent when `fromSessionId` is given, which may wait for the user's approval in that
+  // session; from the user's own shell otherwise.
+  Rpc.make("session.sendToSession", {
+    payload: {
+      sessionId: Schema.String,
+      fromSessionId: Schema.optional(Schema.String),
+      text: Schema.String,
+    },
+    success: Session,
+    error: Schema.Union([SendMessageError, SessionOutOfReach, SessionMessageDenied]),
   }),
   // The renderer picks `messageId`, so its optimistic message and the stored event share an id.
   // `workingFolder` is read on the first message only; the checkout when absent.

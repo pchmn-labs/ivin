@@ -20,6 +20,7 @@ import { onboarding } from "./shot/scenarios/onboarding.ts"
 import { palette } from "./shot/scenarios/palette.ts"
 import { questions } from "./shot/scenarios/questions.ts"
 import { server } from "./shot/scenarios/server.ts"
+import { sessionMessages } from "./shot/scenarios/session-messages.ts"
 import { sessions } from "./shot/scenarios/sessions.ts"
 import { settings } from "./shot/scenarios/settings.ts"
 import { terminal } from "./shot/scenarios/terminal.ts"
@@ -44,6 +45,7 @@ const scenarios: readonly Scenario[] = [
   workingPanel,
   background,
   sessions,
+  sessionMessages,
   files,
   changes,
   settings,

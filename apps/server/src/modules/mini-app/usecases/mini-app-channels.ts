@@ -350,7 +350,7 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
             const session = yield* sessionInScope(owner, params["sessionId"])
             const text = yield* textParam(params, "text")
             yield* (yield* servicesReady)
-              .sendMessage(session.id, text)
+              .sendMessage(session.id, text, { _tag: "miniApp", name: state.manifest.name })
               .pipe(Effect.mapError(failed))
             return yield* view((yield* sessions.findById(session.id)) ?? session)
           }
@@ -378,7 +378,12 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
               )
             }
             const created = (yield* (yield* servicesReady)
-              .createSession({ projectPath, text, workingFolder })
+              .createSession({
+                projectPath,
+                text,
+                workingFolder,
+                sender: { _tag: "miniApp", name: state.manifest.name },
+              })
               .pipe(Effect.mapError(failed))) as { readonly id: string }
             const session = yield* sessions.findById(created.id)
             return session === null ? created : yield* view(session)

@@ -61,7 +61,13 @@ test("ivin mcp lists link and rename_session with no plugin, and runs them on it
     }
   })
   const [list, linked, renamed] = outcome.answers as [{ tools: { name: string }[] }, object, object]
-  expect(list.tools.map(({ name }) => name)).toEqual(["link", "rename_session"])
+  expect(list.tools.map(({ name }) => name)).toEqual([
+    "link",
+    "rename_session",
+    "list_sessions",
+    "read_session",
+    "send_to_session",
+  ])
   expect(linked).not.toHaveProperty("isError")
   expect(outcome.annotations).toMatchObject([
     {

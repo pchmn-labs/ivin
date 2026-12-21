@@ -284,7 +284,10 @@ export const serveHost = (
             yield* checkPluginCall(id, plugins.permissions(id), { member: "sessions.send" })
             const sessionId = yield* stringArg(args, "sessionId")
             const text = yield* stringArg(args, "text")
-            return (yield* services.sendMessage(sessionId, text)) as Json
+            return (yield* services.sendMessage(sessionId, text, {
+              _tag: "plugin",
+              pluginId: id,
+            })) as Json
           })
         case "sessions.create":
           return Effect.gen(function* () {
@@ -306,6 +309,7 @@ export const serveHost = (
               projectPath,
               text,
               workingFolder: decoded,
+              sender: { _tag: "plugin", pluginId: id },
             })) as Json
           })
         case "transcript.getEvent":

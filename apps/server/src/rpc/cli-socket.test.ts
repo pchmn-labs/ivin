@@ -57,7 +57,7 @@ test("the socket answers an RPC the ivin command calls", async () => {
 test("the socket refuses an RPC only the window calls", async () => {
   const answer = await withCliServer(async (socketPath) => {
     const socket = await open(socketPath)
-    socket.write(request("1", "session.list", { projectPath: "/p" }))
+    socket.write(request("1", "session.listArchived", { projectPath: "/p" }))
     const line = await nextLine(socket)
     socket.destroy()
     return line

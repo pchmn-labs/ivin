@@ -67,12 +67,27 @@ export class AttachedFileRefused extends Schema.TaggedError<AttachedFileRefused>
   },
 ) {}
 
+// `title` is the sending session's at the time it sent, for when it is gone.
+export const MessageSender = Schema.Union([
+  Schema.TaggedStruct("session", { sessionId: Schema.String, title: Schema.String }),
+  Schema.TaggedStruct("plugin", { pluginId: Schema.String }),
+  Schema.TaggedStruct("miniApp", { name: Schema.String }),
+])
+export type MessageSender = typeof MessageSender.Type
+
+// A message the user typed has neither `sender` nor `chainDepth`.
+export const SentBy = {
+  sender: Schema.optional(MessageSender),
+  chainDepth: Schema.optional(Schema.Int),
+}
+
 const UserMessageBody = Schema.Struct({
   type: Schema.Literal("user_message"),
   text: Schema.String,
   // Absent on messages stored before images existed.
   images: Schema.optional(Schema.Array(ImageRef)),
   steer: Schema.optional(Schema.Boolean),
+  ...SentBy,
 })
 // A step of a background subagent names the tool call that started it, and joins that task's run.
 const parentToolCallId = { parentToolCallId: Schema.optional(Schema.String) }
@@ -445,6 +460,7 @@ export const MessageItem = Schema.Struct({
   text: Schema.String,
   images: Schema.Array(ImageRef),
   steer: Schema.Boolean,
+  sender: Schema.optional(MessageSender),
 })
 export const ThinkingItem = Schema.Struct({
   ...itemFields,

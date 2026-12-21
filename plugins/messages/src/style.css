@@ -1,0 +1,14 @@
+.sender-session {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sender-session:hover,
+.sender-session:focus-visible {
+  text-decoration-line: underline;
+  text-underline-offset: 2px;
+}

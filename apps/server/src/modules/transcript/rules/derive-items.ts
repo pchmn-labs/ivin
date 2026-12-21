@@ -66,6 +66,7 @@ export const applyEvent = (
         text: event.text,
         images: event.images ?? [],
         steer: event.steer ?? false,
+        ...(event.sender === undefined ? {} : { sender: event.sender }),
       }
       return { state: { ...state, openMessage: null, failedCompactionReason: null }, item }
     }

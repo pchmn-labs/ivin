@@ -104,6 +104,10 @@ export class SessionRuns extends Context.Service<
     readonly record: (session: Session, event: HarnessEvent) => Effect.Effect<void>
     // An approval a plugin asks for while the session's turn or a background task runs: the id of the choice picked; null otherwise, or when the run ends first.
     readonly ask: (sessionId: string, request: PluginApproval) => Effect.Effect<string | null>
+    // The chain depth of the message that opened the session's current or last turn; 0 with no run.
+    readonly chainDepth: (sessionId: string) => Effect.Effect<number>
+    // True while the session's agent works: a turn or a background task runs.
+    readonly acting: (sessionId: string) => Effect.Effect<boolean>
   }
 >()("ivin/server/SessionRuns") {}
 
@@ -464,6 +468,12 @@ export const layerSessionRunsWith = (
           Effect.suspend(() => {
             const run = runs.get(sessionId)
             return run === undefined ? Effect.succeed(null) : run.ask(request)
+          }),
+        chainDepth: (sessionId) => Effect.sync(() => runs.get(sessionId)?.chainDepth() ?? 0),
+        acting: (sessionId) =>
+          Effect.sync(() => {
+            const run = runs.get(sessionId)
+            return run !== undefined && (run.busy() || run.hasTasks())
           }),
         record: (session, event) =>
           locked(

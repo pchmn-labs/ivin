@@ -197,6 +197,8 @@ export interface Settings {
     readonly stopWhenIdleMinutes: number
     readonly promptSuggestions: boolean
     readonly defaultHarness: "claude" | "opencode" | "agy"
+    readonly sessionMessages: "ask" | "allow"
+    readonly sessionMessageDepth: number
   }
   readonly claude: {
     readonly model: string | null
@@ -283,10 +285,18 @@ export interface ImageData extends ImageRef {
   readonly base64: string
 }
 
+// Who sent a user message the user did not type; `title` is the sending session's when it sent.
+export type MessageSender =
+  | { readonly _tag: "session"; readonly sessionId: string; readonly title: string }
+  | { readonly _tag: "plugin"; readonly pluginId: string }
+  | { readonly _tag: "miniApp"; readonly name: string }
+
 export interface PendingMessage {
   readonly id: string
   readonly text: string
   readonly images: ReadonlyArray<ImageRef>
+  readonly sender?: MessageSender | undefined
+  readonly chainDepth?: number | undefined
 }
 
 export interface RelaunchFailure {
@@ -531,6 +541,7 @@ export interface MessageItem extends ItemFields {
   readonly text: string
   readonly images: ReadonlyArray<ImageRef>
   readonly steer: boolean
+  readonly sender?: MessageSender | undefined
 }
 
 export interface ThinkingItem extends ItemFields {

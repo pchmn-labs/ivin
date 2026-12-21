@@ -38,8 +38,8 @@ export interface Command {
   readonly description: string
   readonly options: Readonly<Record<string, Option>>
   readonly maxArguments: number
-  // How long the app may take to answer; 30 when absent.
-  readonly timeLimitSeconds?: number
+  // How long the app may take to answer; 30 when absent, no limit when null.
+  readonly timeLimitSeconds?: number | null
   // Runs without ivin: `Server` is not available to `run`, which may still try the socket itself.
   readonly local?: boolean
   // Speaks on stdin and stdout itself, so nothing is printed once it ends.

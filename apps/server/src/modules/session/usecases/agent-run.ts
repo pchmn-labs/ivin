@@ -8,7 +8,7 @@ import { guarded, logError } from "../../log/usecases/log-error.ts"
 import { type FirstTurn, firstTurnOutcome, runOptionsOf } from "../rules/run-options.ts"
 import { agentToolNames, builtInAgentTools } from "@ivin/contracts/agent-tool"
 import { ivinMcpServers } from "../rules/ivin-mcp-server.ts"
-import { type UserMessage, userMessageEvent } from "../rules/user-message.ts"
+import { type UserMessage, agentTextOf, userMessageEvent } from "../rules/user-message.ts"
 import { followAgentWorktree } from "./follow-agent-worktree.ts"
 import { SessionFeed } from "./session-feed.ts"
 import { SessionRecordings } from "./session-recordings.ts"
@@ -22,6 +22,8 @@ export interface AgentRun {
   readonly options: RunOptions
   readonly busy: () => boolean
   readonly turn: () => number
+  // The chain depth of the message that opened the current or last turn; 0 for one the user typed.
+  readonly chainDepth: () => number
   readonly hasTasks: () => boolean
   // The prompt of the current turn while the agent has only thought and written; null otherwise.
   readonly droppable: () => UserMessage | PendingMessage | null
@@ -165,6 +167,7 @@ const buildRun = (
     const taskFiles = new Map<string, string>()
     let busy = false
     let turn = session.turn
+    let chainDepth = 0
     // Null for a turn the agent opened itself, named instead by the last message read before it.
     let opening: string | null = null
     let openedAfter: string | null = null
@@ -231,7 +234,9 @@ const buildRun = (
         if (!started) firstTurn = { message: message.text, error: null }
         started = true
         turnEndedSinceLastMessage = false
-        return clearSuggestion.pipe(Effect.andThen(harness.send(message)))
+        return clearSuggestion.pipe(
+          Effect.andThen(harness.send({ ...message, text: agentTextOf(message) })),
+        )
       }).pipe(Effect.catchTag("HarnessError", fail))
 
     const run: AgentRun = {
@@ -240,6 +245,7 @@ const buildRun = (
       options,
       busy: () => busy,
       turn: () => turn,
+      chainDepth: () => chainDepth,
       hasTasks: writer.hasOpenTasks,
       droppable: () => droppable,
       taskOutput: (taskId) =>
@@ -257,6 +263,7 @@ const buildRun = (
             droppable = message
             opening = message.id
             nextOpening = message.id
+            chainDepth = message.chainDepth ?? 0
           }
           yield* writer.record(userMessageEvent(message), message.id)
           yield* send(message)
@@ -301,6 +308,7 @@ const buildRun = (
         busy = true
         if (!steer) {
           turn += 1
+          chainDepth = message.chainDepth ?? 0
           opening = message.id
           nextOpening = null
           yield* sessions.setTurn(session.id, turn)
