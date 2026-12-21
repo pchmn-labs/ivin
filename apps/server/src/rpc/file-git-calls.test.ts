@@ -149,7 +149,9 @@ test("changes in a folder outside a repository run no git process, node_modules 
       const { id: sessionId } = yield* client["session.create"]({ projectPath: plain })
       const seen: string[] = []
       yield* client["file.watch"]({ sessionId }).pipe(
-        Stream.runForEach((batch) => Effect.sync(() => void seen.push(...batch.paths))),
+        Stream.runForEach((batch) =>
+          Effect.sync(() => void ("paths" in batch && seen.push(...batch.paths))),
+        ),
         Effect.forkScoped,
       )
       yield* until(() => {
@@ -204,7 +206,7 @@ const readFilesOnChange = (client: Client, sessionId: string) =>
     const batches = client["file.watch"]({ sessionId }).pipe(
       Stream.tap((batch) =>
         Effect.sync(() => {
-          for (const path of batch.paths) reader.changed.add(path)
+          for (const path of "paths" in batch ? batch.paths : []) reader.changed.add(path)
           reader.batches++
         }),
       ),
