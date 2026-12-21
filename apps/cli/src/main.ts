@@ -28,6 +28,7 @@ import { pluginLock } from "./plugin-lock.ts"
 import { pluginLogs } from "./plugin-logs.ts"
 import { pluginNew } from "./plugin-new.ts"
 import { pluginReload } from "./plugin-reload.ts"
+import { pluginSpec } from "./plugin-spec.ts"
 import { pluginUninstall } from "./plugin-uninstall.ts"
 import { pluginUpdate } from "./plugin-update.ts"
 import { runPluginCommand } from "./run.ts"
@@ -51,6 +52,7 @@ const commands: readonly Command[] = [
   appLogs,
   pluginList,
   pluginCommands,
+  pluginSpec,
   pluginLock,
   pluginLogs,
   pluginReload,

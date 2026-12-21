@@ -28,7 +28,7 @@ import {
   type PluginFolder,
 } from "../usecases/user-plugins.ts"
 import { pluginFolderChanges } from "./plugin-folder-changes.ts"
-import { pluginTypePaths } from "./plugin-types.ts"
+import { pluginApiFiles, pluginTypePaths } from "./plugin-types.ts"
 import { checkTypes } from "./ts-check.ts"
 import { makePluginDependencies } from "./plugin-dependencies.ts"
 import { bundle, filesOf, hashOf } from "./plugin-bundler.ts"
@@ -166,6 +166,19 @@ export const layerFsUserPlugins = (
       }),
     bundlePath: (name) => join(cacheFolder, name),
     root: pluginsFolder,
+    // Resolving the source checkout's package throws in a bundle without plugin types.
+    apiFiles: Effect.sync(() => pluginApiFiles(toolsFolder)).pipe(
+      Effect.catchDefect(() => Effect.succeed(null)),
+    ),
+    readText: (path) => Effect.promise(() => readText(path)),
+    readSources: (folder) =>
+      Effect.promise(async () => {
+        const files = await filesOf(folder).catch(() => [])
+        const texts = await Promise.all(
+          files.filter((file) => /\.tsx?$/.test(file)).map((file) => readText(join(folder, file))),
+        )
+        return texts.filter((text) => text !== null)
+      }),
     dataFolder: (id) => join(dataRoot, id),
     removeData: (id) =>
       Effect.promise(() => rm(join(dataRoot, id), { recursive: true, force: true })),

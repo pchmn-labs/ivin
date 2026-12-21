@@ -2,6 +2,7 @@ import { existsSync } from "node:fs"
 import { createRequire } from "node:module"
 import { dirname, join } from "node:path"
 import type { TypePaths } from "../rules/plugin-template.ts"
+import type { PluginApiFiles } from "../usecases/user-plugins.ts"
 
 // The desktop app ships these in a folder of its own (`tsdown.config.ts`, `electron-builder.yml`) and names it to the server; without it, a source checkout reads its own packages.
 const shippedIn = (toolsFolder: string | undefined) =>
@@ -39,6 +40,17 @@ export const pluginTypePaths = (toolsFolder: string | undefined): TypePaths => {
   const reactDom = packageFolder(api, "@types/react-dom")
   if (reactDom !== null) paths["react-dom"] = [reactDom]
   return paths
+}
+
+export const pluginApiFiles = (toolsFolder: string | undefined): PluginApiFiles => {
+  const [pattern = ""] = pluginTypePaths(toolsFolder)["@ivin/plugin-api/*"] ?? []
+  const file = (name: string) => pattern.replace("*", name)
+  return {
+    ui: file("ui"),
+    hostContext: file("host-context"),
+    server: file("server"),
+    types: file("types"),
+  }
 }
 
 export const tscFile = (tsgoFolder: string | undefined) => {

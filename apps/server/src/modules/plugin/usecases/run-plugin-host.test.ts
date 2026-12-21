@@ -86,6 +86,9 @@ const setup = (behaviours: Record<string, Behaviour>, builtins: Record<string, B
     appendLog: (id, line) => Effect.sync(() => void logs.push(`${id}: ${line}`)),
     readLog: () => Effect.succeed([]),
     readStyle: () => Effect.succeed(""),
+    apiFiles: Effect.succeed(null),
+    readText: () => Effect.succeed(null),
+    readSources: () => Effect.succeed([]),
   }
   const launcher = {
     launch: Effect.gen(function* () {
