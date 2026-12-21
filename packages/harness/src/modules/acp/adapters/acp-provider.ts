@@ -13,7 +13,7 @@ import {
   type HarnessRun,
   type UserMessage,
 } from "../../../shared/harness-provider.ts"
-import { commandsOfUpdate } from "../rules/agent-commands.ts"
+import { commandsOfUpdate, labelCommands } from "../rules/agent-commands.ts"
 import { capabilitiesOf, initializeParams, sessionParams } from "../rules/capabilities.ts"
 import {
   type ConfigCategory,
@@ -43,6 +43,7 @@ import type { AcpTaskExtension, TaskNotice } from "../rules/task-extension.ts"
 import { acpToolActivity, toolKindOfAcp } from "../rules/tool-kind.ts"
 import { type AgentCommandLine, spawnAgent, stopAgent } from "./agent-process.ts"
 import { askSession } from "./ask-session.ts"
+import { type SkillFolders, readSkillNames } from "./skill-folders.ts"
 import { RpcError, rpcConnection } from "./json-rpc.ts"
 
 const DEFAULT_KILL_GRACE: Duration.Input = "2 seconds"
@@ -70,6 +71,8 @@ export interface AcpAgent extends AgentCommandLine {
   readonly name: string
   readonly install: string
   readonly skillsFolder: string | null
+  // Where the agent reads skills: ACP lists them as commands, with nothing that tells them apart.
+  readonly skillFolders: SkillFolders
   readonly completeText: ((prompt: string) => Effect.Effect<string, HarnessError>) | null
   readonly permissionModes: PermissionModes
   readonly modelName: ModelName
@@ -170,7 +173,7 @@ export const layerAcp = (
       })
 
       const commandsByFolders = folderCache<readonly AgentCommand[], HarnessError>(scope)
-      const listCommands = (cwd: string, extraDirectories: readonly string[]) =>
+      const listedCommands = (cwd: string, extraDirectories: readonly string[]) =>
         Effect.suspend(() => {
           const key = commandsByFolders.keyOf(cwd, extraDirectories)
           const listed = commandsByFolders.get(key)
@@ -188,6 +191,14 @@ export const layerAcp = (
             ),
           )
         })
+      // The skill folders are read on each listing, so a skill added since shows as one.
+      const listCommands = (cwd: string, extraDirectories: readonly string[]) =>
+        Effect.zipWith(
+          listedCommands(cwd, extraDirectories),
+          readSkillNames(agent.skillFolders, cwd),
+          labelCommands,
+          { concurrent: true },
+        )
 
       const learnedKinds = new Map<string, ToolKind>()
       const toolKind = (name: string): ToolKind =>

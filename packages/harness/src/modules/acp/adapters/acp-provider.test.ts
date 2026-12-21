@@ -132,6 +132,7 @@ const fakeAgent = (overrides: Partial<AcpAgent> = {}): AcpAgent => {
     args: [script],
     install: "",
     skillsFolder: null,
+    skillFolders: { project: [], home: [] },
     completeText: null,
     permissionModes: agentModes,
     modelName: plainModelName,
