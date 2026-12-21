@@ -96,7 +96,7 @@ test("the agent opens a web page in the session, gets site approval, fills a for
       arguments: { url: url1 },
     })
     await expect(sheet.getByText("Allow the agent on 127.0.0.1?")).toBeVisible()
-    await sheet.getByRole("button", { name: "Allow for this session" }).click()
+    await sheet.getByRole("radio", { name: "Allow for this session" }).click()
     const openResp = await openPromise
     const openText = (openResp["result"] as { content: Array<{ text: string }> }).content[0]!.text
     const opened = JSON.parse(openText) as { pageId: string; url: string; title: string }
@@ -163,7 +163,7 @@ test("the agent opens a web page in the session, gets site approval, fills a for
       arguments: { pageId: opened.pageId, url: url2 },
     })
     await expect(sheet.getByText("Allow the agent on localhost?")).toBeVisible()
-    await sheet.getByRole("button", { name: "Deny" }).click()
+    await sheet.getByRole("radio", { name: /^Deny/ }).click()
     const navResp = await navPromise
     expect((navResp["result"] as { isError?: boolean }).isError).toBe(true)
 
