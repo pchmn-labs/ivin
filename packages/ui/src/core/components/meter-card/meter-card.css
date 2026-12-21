@@ -33,8 +33,9 @@
 
 .iv-meter-card__value {
   color: var(--iv-text);
-  font-size: var(--iv-text-xl);
-  line-height: var(--iv-text-xl-lh);
+  font-size: var(--iv-text-md);
+  font-weight: var(--iv-weight-medium);
+  line-height: var(--iv-text-md-lh);
   font-variant-numeric: tabular-nums;
 }
 

@@ -65,6 +65,7 @@ const ICON_NAMES = {
   lock: true,
   "eye-slash": true,
   clock: true,
+  "chart-pie-slice": true,
   diff: true,
   question: true,
   exclamation: true,

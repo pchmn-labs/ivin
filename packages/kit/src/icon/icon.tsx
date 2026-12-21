@@ -40,6 +40,7 @@ import stack from "@phosphor-icons/core/assets/regular/stack.svg?raw"
 import robot from "@phosphor-icons/core/assets/regular/robot.svg?raw"
 import arrowsOut from "@phosphor-icons/core/assets/regular/arrows-out.svg?raw"
 import clock from "@phosphor-icons/core/assets/regular/clock.svg?raw"
+import chartPieSlice from "@phosphor-icons/core/assets/regular/chart-pie-slice.svg?raw"
 import gitDiff from "@phosphor-icons/core/assets/regular/git-diff.svg?raw"
 import questionFill from "@phosphor-icons/core/assets/fill/question-fill.svg?raw"
 import arrowsDownUp from "@phosphor-icons/core/assets/regular/arrows-down-up.svg?raw"
@@ -144,6 +145,7 @@ const eagerIcons = {
   robot: robot,
   "arrows-out": arrowsOut,
   clock: clock,
+  "chart-pie-slice": chartPieSlice,
   diff: gitDiff,
   question: questionFill,
   "arrow-right": arrowRight,

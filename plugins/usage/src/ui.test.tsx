@@ -62,18 +62,32 @@ test("reading the usage shows the account's limits, and keeps the fullest for th
   await expect.element(button).toHaveTextContent("92%")
   expect(button.element().getAttribute("data-tone")).toBe("danger")
   expect(JSON.parse(localStorage.getItem("ivin.usage.last-read.agy")!)).toMatchObject({
-    percent: 92,
+    text: AGY,
   })
 })
 
+const keep = (harness: string, text: string) =>
+  localStorage.setItem(
+    `ivin.usage.last-read.${harness}`,
+    JSON.stringify({ text, readAt: Date.now() }),
+  )
+
 test("a new session shows the last read of its own harness before any read", async () => {
-  const lastRead = { label: "Weekly limit", percent: 64, reset: null, readAt: Date.now() }
-  localStorage.setItem("ivin.usage.last-read.claude", JSON.stringify({ ...lastRead, percent: 12 }))
-  localStorage.setItem("ivin.usage.last-read.agy", JSON.stringify(lastRead))
+  keep("claude", "Current session: 12% used\nCurrent week: 5% used")
+  keep("agy", "Current session: 64% used\nCurrent week: 5% used")
   await mount({})
   const button = page.getByTestId("account-usage")
   await expect.element(button).toHaveTextContent("64%")
   expect(button.element().getAttribute("data-tone")).toBe("attention")
+})
+
+test("while reading again, the popup shows the last read's limits", async () => {
+  keep("agy", AGY)
+  await mount({})
+  await page.getByTestId("account-usage").click()
+  await expect.element(page.getByText("Five hour · Gemini")).toBeVisible()
+  expect(page.getByText("Reading the usage…", { exact: true }).query()).toBeNull()
+  await expect.element(page.getByRole("button", { name: "Reading the usage…" })).toBeDisabled()
 })
 
 test("a failed read offers Retry, which reads again", async () => {

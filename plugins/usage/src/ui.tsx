@@ -19,13 +19,8 @@ import {
   usageTone,
 } from "@ivin/plugin-api/ui"
 import type { Session, SlotProps } from "@ivin/plugin-api/ui"
-import { keepLastRead, useLastRead } from "./last-read.ts"
-import {
-  type LastRead,
-  fullestLimit,
-  lastReadLines,
-  offersAccountUsage,
-} from "./rules/account-usage.ts"
+import { type LastReport, keepLastRead, useLastReport } from "./last-read.ts"
+import { fullestLimit, lastReadLines, offersAccountUsage } from "./rules/account-usage.ts"
 import { contextShare, formatUsage, usageTooltipLines } from "./rules/total-usage.ts"
 
 const RING_SIZE = 12
@@ -88,19 +83,21 @@ function UsageStatus({ sessionId }: SlotProps["composer.status"]) {
 function AccountUsagePanel({
   sessionId,
   harness,
+  lastReport,
 }: {
   sessionId: string
   harness: Session["harness"]
+  lastReport: LastReport | null
 }) {
   const { reading, refresh } = useAccountUsage(sessionId)
   const text = reading.kind === "read" ? reading.text : null
   const report = text === null ? null : parseUsageReport(text)
   useEffect(() => {
-    if (report === null) return
-    const lastRead = fullestLimit(report, Date.now())
-    if (lastRead !== null) keepLastRead(harness, lastRead)
+    if (text === null || report === null || fullestLimit(report) === undefined) return
+    keepLastRead(harness, { text, readAt: Date.now() })
     // `text` stands for `report`, which is a new object on each render.
   }, [text, harness])
+  const loading = reading.kind === "loading"
   return (
     <Stack gap={2}>
       <Stack direction="row" align="center" gap={1}>
@@ -110,14 +107,16 @@ function AccountUsagePanel({
           </Text>
         </div>
         <IconButton
-          icon="restart"
-          label="Read again"
+          icon={loading ? "loader" : "restart"}
+          label={loading ? "Reading the usage…" : "Read again"}
           size="sm"
           onClick={refresh}
-          disabled={reading.kind === "loading"}
+          disabled={loading}
         />
       </Stack>
-      {reading.kind === "loading" ? (
+      {loading && lastReport !== null ? (
+        <UsageReportCard report={{ ...lastReport.report, groups: [] }} sessionId={sessionId} />
+      ) : loading ? (
         <Stack direction="row" gap={2} align="center">
           <Icon name="loader" size={14} />
           <Text size="sm" tone="muted" shimmer>
@@ -138,27 +137,30 @@ function AccountUsagePanel({
   )
 }
 
-function LastReadTooltip({ lastRead }: { lastRead: LastRead }) {
+function LastReadTooltip({ lastReport }: { lastReport: LastReport }) {
   const now = useNow(30_000)
-  return lastReadLines(lastRead, now).map((line) => <div key={line}>{line}</div>)
+  return lastReadLines(lastReport.limit, lastReport.readAt, now).map((line) => (
+    <div key={line}>{line}</div>
+  ))
 }
 
 function AccountUsage({ sessionId }: SlotProps["composer.status"]) {
   const session = useSession(sessionId)
   const { listing } = useAgentCommands(sessionId)
-  const lastRead = useLastRead(session?.harness)
+  const lastReport = useLastReport(session?.harness)
   if (!session || !offersAccountUsage(listing)) return null
-  const tone = lastRead === null ? undefined : usageTone(lastRead.percent)
+  const percent = lastReport?.limit.percent
+  const tone = percent === undefined ? undefined : usageTone(percent)
   return (
     <StatusPopover
       label="Account usage"
-      icon="clock"
-      text={lastRead === null ? "Usage" : `${lastRead.percent}%`}
+      icon="chart-pie-slice"
+      text={percent === undefined ? "Usage" : `${percent}%`}
       {...(tone !== undefined && { tone })}
-      tooltip={lastRead === null ? "Account usage" : <LastReadTooltip lastRead={lastRead} />}
+      tooltip={lastReport === null ? "Account usage" : <LastReadTooltip lastReport={lastReport} />}
       data-testid="account-usage"
     >
-      <AccountUsagePanel sessionId={sessionId} harness={session.harness} />
+      <AccountUsagePanel sessionId={sessionId} harness={session.harness} lastReport={lastReport} />
     </StatusPopover>
   )
 }
