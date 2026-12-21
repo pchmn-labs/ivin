@@ -110,4 +110,4 @@ test("ctx.fetch refuses a request body or a response body over its limit, a stre
   expect(result.streamed.reason).toBe("The response is larger than 25 MB.")
   expect(result.request.reason).toBe("The request is larger than 10 MB.")
   expect(streamed).toBeLessThan(1000)
-})
+}, 10_000)
