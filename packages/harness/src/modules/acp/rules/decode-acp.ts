@@ -317,7 +317,64 @@ export const acpDecoder = (
       return [{ ...output, parentToolCallId: task.toolCallId } as HarnessOutput]
     })
 
+  // The call ends with what the agent told the model, and its command runs on as a task.
+  const commandStarted = (
+    notice: Extract<TaskNotice, { type: "command_started" }>,
+    raw: unknown,
+  ): HarnessOutput[] => {
+    if (tasks.has(notice.taskId)) return []
+    // The newest: an older call with the same command line may have been left open.
+    const call = [...calls.values()].findLast(
+      (open) =>
+        !reportedApart(open.toolCallId) && extension?.commandOf?.(open.input) === notice.command,
+    )
+    if (call === undefined) return []
+    const out = start(call)
+    calls.delete(call.toolCallId)
+    endedCalls.add(call.toolCallId)
+    turnCalls.delete(call.toolCallId)
+    return [
+      ...out,
+      {
+        type: "tool_result",
+        toolCallId: call.toolCallId,
+        output: notice.output,
+        isError: false,
+        raw,
+      },
+      ...taskStarted(call.toolCallId, raw, {
+        taskId: notice.taskId,
+        kind: "command",
+        description: notice.command,
+        outputFile: notice.outputFile,
+        pid: null,
+      }),
+    ]
+  }
+
+  const commandEnded = (
+    taskId: string,
+    outcome: TaskOutcome,
+    summary: string,
+    output: string | null,
+    raw: unknown,
+  ): HarnessOutput[] => {
+    const task = tasks.get(taskId)
+    if (task === undefined || !task.open) return []
+    task.open = false
+    return [{ type: "task_ended", taskId, outcome, summary, output, raw }]
+  }
+
   const taskNotice = (notice: TaskNotice, raw: unknown): HarnessOutput[] => {
+    if (notice.type === "command_started") return commandStarted(notice, raw)
+    if (notice.type === "ended" && tasks.get(notice.session)?.kind === "command")
+      return commandEnded(
+        notice.session,
+        notice.outcome,
+        notice.error ?? notice.summary ?? "",
+        notice.output ?? null,
+        raw,
+      )
     // A call of an earlier run of the agent started no task in this one.
     if (notice.type === "started")
       return endedCalls.has(notice.toolCallId) || calls.has(notice.toolCallId)
@@ -513,12 +570,7 @@ export const acpDecoder = (
       [...tasks.entries()].flatMap(([taskId, task]) =>
         task.open && task.pid !== null ? [{ taskId, pid: task.pid }] : [],
       ),
-    commandEnded: (taskId, outcome) => {
-      const task = tasks.get(taskId)
-      if (task === undefined || !task.open) return []
-      task.open = false
-      return [{ type: "task_ended", taskId, outcome, summary: "", output: null, raw: null }]
-    },
+    commandEnded: (taskId, outcome) => commandEnded(taskId, outcome, "", null, null),
     taskKind: (taskId) => tasks.get(taskId)?.kind,
     notice: (notice) => taskNotice(notice, notice),
     heldCalls: () => calls.size,

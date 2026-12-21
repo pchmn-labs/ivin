@@ -112,6 +112,30 @@ test("a queued re-run replaces the superseded run", () => {
   expect(checksOf([old, queued]).checks).toBe("pending")
 })
 
+test("a cancelled run of a workflow is ignored once a newer run of it exists", () => {
+  const job = (runId: number, name: string, status: string, conclusion: string | null) => ({
+    ...run(status, conclusion),
+    workflowName: "CI",
+    name,
+    startedAt: "2026-12-21T14:07:00Z",
+    detailsUrl: `https://github.com/o/r/actions/runs/${runId}/job/1`,
+  })
+  expect(
+    checksOf([
+      job(100, "Unit tests", "COMPLETED", "CANCELLED"),
+      job(100, "Required gate", "COMPLETED", "CANCELLED"),
+      job(101, "Unit tests", "IN_PROGRESS", null),
+    ]),
+  ).toEqual({ checks: "pending", checkCounts: { passed: 0, failed: 0, pending: 1 } })
+  expect(
+    checksOf([
+      job(100, "Required gate", "COMPLETED", "FAILURE"),
+      job(101, "Unit tests", "IN_PROGRESS", null),
+    ]).checks,
+  ).toBe("failing")
+  expect(checksOf([job(101, "Required gate", "COMPLETED", "CANCELLED")]).checks).toBe("failing")
+})
+
 test("commit statuses count like check runs", () => {
   expect(checksOf([context("PENDING")]).checks).toBe("pending")
   expect(checksOf([context("EXPECTED")]).checks).toBe("pending")

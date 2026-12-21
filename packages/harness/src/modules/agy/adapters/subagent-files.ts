@@ -1,32 +1,14 @@
-import { open, readdir, readFile } from "node:fs/promises"
-import { homedir } from "node:os"
 import { join } from "node:path"
 import type { TaskNotice } from "../../acp/rules/task-extension.ts"
+import { AGY_BRAIN, linesAfter, listJson, readJson } from "./brain-files.ts"
 import { NEW_RUN, readSteps, type SubagentRun } from "../rules/subagent-transcript.ts"
 
-const AGY_BRAIN = join(homedir(), ".gemini", "antigravity-cli", "brain")
 const POLL_MS = 1_000
 // A subagent whose start names no call this run knows, such as one a workflow started, is given up after this many polls.
 const START_TRIES = 30
 
 const record = (value: unknown): Record<string, unknown> =>
   typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {}
-
-const readJson = async (path: string): Promise<unknown> => {
-  try {
-    return JSON.parse(await readFile(path, "utf8")) as unknown
-  } catch {
-    return null
-  }
-}
-
-const listJson = async (folder: string): Promise<string[]> => {
-  try {
-    return (await readdir(folder)).filter((name) => name.endsWith(".json"))
-  } catch {
-    return []
-  }
-}
 
 // The parent's first message to the subagent names the invoke_subagent call that sent it.
 const startOf = async (brain: string, subagent: string) => {
@@ -56,32 +38,6 @@ const resultOf = async (brain: string, parent: string, subagent: string) => {
     if (last === null || at > last.at) last = { at, content }
   }
   return last?.content ?? null
-}
-
-// The complete lines written after `offset`, and the offset after the last of them.
-const linesAfter = async (path: string, offset: number) => {
-  let file
-  try {
-    file = await open(path, "r")
-  } catch {
-    return { lines: [], offset }
-  }
-  try {
-    const { size } = await file.stat()
-    if (size <= offset) return { lines: [], offset }
-    const buffer = Buffer.alloc(size - offset)
-    await file.read(buffer, 0, buffer.length, offset)
-    const end = buffer.lastIndexOf(0x0a)
-    if (end === -1) return { lines: [], offset }
-    const lines = buffer
-      .subarray(0, end)
-      .toString("utf8")
-      .split("\n")
-      .filter((line) => line !== "")
-    return { lines, offset: offset + end + 1 }
-  } finally {
-    await file.close()
-  }
 }
 
 interface Followed {

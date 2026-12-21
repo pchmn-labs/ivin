@@ -1,5 +1,6 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
+import { spawn } from "node:child_process"
 import { dirname, join } from "node:path"
 import type { HarnessOutput, QuestionAnswer } from "@ivin/contracts/transcript"
 import { Effect, Stream } from "effect"
@@ -16,6 +17,7 @@ import { type AcpAgent, layerAcp } from "./acp-provider.ts"
 // "question" asks a form elicitation shaped as OpenCode's, then replies with the answer it got.
 // "background" leaves a short command running, "background long" a long one, and reports their end in a turn of its own.
 // "subagent" starts one with call t3 and ends its turn a little later; closing a session answers and reports nothing.
+// "daemon" leaves call t4 running, as Antigravity leaves a command it moved to the background, and ends its turn a little later.
 // Session "elsewhere-1" started in /tmp: it resumes nowhere else, and loads there with its history.
 // "elsewhere-2" is listed in /usr, where it fails to load; "elsewhere-3" is listed nowhere; "elsewhere-4" in a deleted folder.
 const FAKE_AGENT = `
@@ -102,6 +104,10 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
         rawOutput: { metadata: { status: "running", shellID: "sh_1", pid: child.pid } } })
       child.on("exit", () => say("done"))
       return end(id, "end_turn")
+    }
+    if (text === "daemon") {
+      update({ sessionUpdate: "tool_call", toolCallId: "t4", title: "sleep 30", kind: "execute", status: "in_progress", rawInput: { CommandLine: "sleep 30" } })
+      return setTimeout(() => end(id, "end_turn"), 400)
     }
     if (text === "subagent") {
       update({ sessionUpdate: "tool_call", toolCallId: "t3", title: "invoke_subagent", status: "in_progress", rawInput: {} })
@@ -595,7 +601,7 @@ test("a subagent followed outside ACP starts as a task, and ends as stopped once
             notice({ type: "started", session: "sub-1", toolCallId: "t3", description: "Helper" }),
           50,
         )
-        return () => clearTimeout(timer)
+        return { stop: () => clearTimeout(timer) }
       },
     },
   )
@@ -610,4 +616,146 @@ test("a subagent followed outside ACP starts as a task, and ends as stopped once
     taskId: "sub-1",
     outcome: "stopped",
   })
+})
+
+test("a background command learnt of outside ACP ends its call, and a stop signals its process groups", async () => {
+  const daemon = spawn("sleep", ["30"], { detached: true, stdio: "ignore" })
+  const outputs = await runTurns(
+    1,
+    (run) => run.send(message("daemon")),
+    (run, output) => (output.type === "task_started" ? run.stopTask(output.taskId) : Effect.void),
+    {},
+    {
+      tasks: {
+        clientMeta: {},
+        started: () => null,
+        notice: () => null,
+        commandOf: (input) => (input as { CommandLine: string }).CommandLine,
+      },
+      watchTasks: (_session, notice) => {
+        const timer = setTimeout(
+          () =>
+            notice({
+              type: "command_started",
+              taskId: "task-2",
+              command: "sleep 30",
+              output: "Tool is running as a background task with task id: task-2",
+              outputFile: "/tmp/task-2.log",
+            }),
+          50,
+        )
+        // Antigravity reports a command it did not cancel itself as finished.
+        daemon.once("exit", () =>
+          notice({
+            type: "ended",
+            session: "task-2",
+            parent: "task-2",
+            outcome: "completed",
+            error: null,
+            summary: "Command exited with code 143.",
+          }),
+        )
+        return { stop: () => clearTimeout(timer), groupsOf: async () => [daemon.pid!] }
+      },
+    },
+  )
+
+  expect(outputs.find((o) => o.type === "tool_result")).toMatchObject({
+    toolCallId: "t4",
+    output: "Tool is running as a background task with task id: task-2",
+  })
+  expect(outputs.find((o) => o.type === "task_started")).toMatchObject({
+    taskId: "task-2",
+    toolCallId: "t4",
+    kind: "command",
+  })
+  expect(outputs.find((o) => o.type === "task_ended")).toMatchObject({
+    taskId: "task-2",
+    outcome: "stopped",
+  })
+  expect(daemon.signalCode).toBe("SIGTERM")
+})
+
+test("a background command stopped with no process left to signal ends as stopped", async () => {
+  const outputs = await runTurns(
+    1,
+    (run) => run.send(message("daemon")),
+    (run, output) => (output.type === "task_started" ? run.stopTask(output.taskId) : Effect.void),
+    {},
+    {
+      tasks: {
+        clientMeta: {},
+        started: () => null,
+        notice: () => null,
+        commandOf: (input) => (input as { CommandLine: string }).CommandLine,
+      },
+      watchTasks: (_session, notice) => {
+        const timer = setTimeout(
+          () =>
+            notice({
+              type: "command_started",
+              taskId: "task-2",
+              command: "sleep 30",
+              output: "",
+              outputFile: null,
+            }),
+          50,
+        )
+        return { stop: () => clearTimeout(timer), groupsOf: async () => [] }
+      },
+    },
+  )
+
+  expect(outputs.find((o) => o.type === "task_ended")).toMatchObject({
+    taskId: "task-2",
+    outcome: "stopped",
+  })
+})
+
+test("a background command whose processes cannot be told is not stopped, and ends as Antigravity reports it", async () => {
+  const outputs = await runTurns(
+    1,
+    (run) => run.send(message("daemon")),
+    (run, output) => (output.type === "task_started" ? run.stopTask(output.taskId) : Effect.void),
+    {},
+    {
+      tasks: {
+        clientMeta: {},
+        started: () => null,
+        notice: () => null,
+        commandOf: (input) => (input as { CommandLine: string }).CommandLine,
+      },
+      watchTasks: (_session, notice) => {
+        const timers = [
+          setTimeout(
+            () =>
+              notice({
+                type: "command_started",
+                taskId: "task-2",
+                command: "sleep 30",
+                output: "",
+                outputFile: null,
+              }),
+            50,
+          ),
+          setTimeout(
+            () =>
+              notice({
+                type: "ended",
+                session: "task-2",
+                parent: "task-2",
+                outcome: "completed",
+                error: null,
+              }),
+            250,
+          ),
+        ]
+        return { stop: () => timers.forEach(clearTimeout), groupsOf: async () => null }
+      },
+    },
+  )
+
+  expect(outputs.filter((o) => o.type === "task_ended")).toMatchObject([
+    { taskId: "task-2", outcome: "completed" },
+  ])
 })

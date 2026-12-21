@@ -6,6 +6,7 @@ import { agentModes, plainModelName } from "../../acp/rules/config-options.ts"
 import { describeAgyError } from "../rules/describe-error.ts"
 import { agyTasks } from "../rules/subagent-transcript.ts"
 import { AGY_TOOL_KINDS } from "../rules/tool-kinds.ts"
+import { watchCommands } from "./command-files.ts"
 import { watchSubagents } from "./subagent-files.ts"
 import { completeTextWithAgy } from "./complete-text.ts"
 
@@ -27,7 +28,17 @@ export const agyAgent: AcpAgent = {
   modelName: plainModelName,
   toolKinds: AGY_TOOL_KINDS,
   tasks: agyTasks,
-  watchTasks: (sessionId, notice) => watchSubagents(sessionId, notice),
+  watchTasks: (sessionId, notice, agentPid) => {
+    const stopSubagents = watchSubagents(sessionId, notice)
+    const commands = watchCommands(sessionId, notice, agentPid)
+    return {
+      stop: () => {
+        stopSubagents()
+        commands.stop()
+      },
+      groupsOf: commands.groupsOf,
+    }
+  },
   thoughtsHeadSteps: true,
   refusesOtherFolder: () => false,
   describeError: describeAgyError,
