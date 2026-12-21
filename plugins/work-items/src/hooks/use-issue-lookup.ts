@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from "react"
+import { useEffect, useSyncExternalStore } from "react"
 import { useRunServerCommand } from "@ivin/plugin-api/ui"
 import type { IssueAnnotationData } from "@ivin/plugin-api/ui"
 
@@ -37,10 +37,6 @@ const readIssue = (value: unknown): IssueLookup | null => {
 // For an issue the session does not link, so it has no annotation. Null until the forge's plugin answers.
 export const useIssueLookup = (sessionId: string, url: string, needed: boolean) => {
   const run = useRunServerCommand()
-  const latest = useRef(run)
-  useEffect(() => {
-    latest.current = run
-  })
   const key = `${sessionId} ${url}`
   const entry = useSyncExternalStore(subscribe, () => entries.get(key))
   useEffect(() => {
@@ -48,7 +44,7 @@ export const useIssueLookup = (sessionId: string, url: string, needed: boolean) 
     const known = entries.get(key)
     if (known !== undefined && Date.now() - known.at < known.keepFor) return
     loading.add(key)
-    void latest.current("github.reference", { sessionId, url }).then((result) => {
+    void run("github.reference", { sessionId, url }).then((result) => {
       loading.delete(key)
       // A failed lookup keeps the last answer and asks again sooner.
       entries.set(
@@ -59,6 +55,6 @@ export const useIssueLookup = (sessionId: string, url: string, needed: boolean) 
       )
       for (const listener of listeners) listener()
     })
-  }, [key, sessionId, url, needed])
+  }, [key, sessionId, url, needed, run])
   return entry?.issue ?? null
 }

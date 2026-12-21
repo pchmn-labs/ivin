@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from "react"
+import { useEffect, useSyncExternalStore } from "react"
 import { useRunServerCommand } from "@ivin/plugin-api/ui"
 import type { FoundReference } from "../rules/issue-reference.ts"
 
@@ -23,10 +23,6 @@ const subscribe = (listener: () => void) => {
 // Null until the server answers, and for a number that is not the repository's or a URL gh cannot read.
 export const useIssueReference = (sessionId: string, target: number | string | null) => {
   const run = useRunServerCommand()
-  const latest = useRef(run)
-  useEffect(() => {
-    latest.current = run
-  })
   const key = `${sessionId} ${target}`
   const entry = useSyncExternalStore(subscribe, () => entries.get(key))
   useEffect(() => {
@@ -36,7 +32,7 @@ export const useIssueReference = (sessionId: string, target: number | string | n
     loading.add(key)
     const args =
       typeof target === "number" ? { sessionId, number: target } : { sessionId, url: target }
-    void latest.current("github.reference", args).then((result) => {
+    void run("github.reference", args).then((result) => {
       loading.delete(key)
       // A failed lookup keeps the last answer and asks again sooner.
       entries.set(
@@ -47,6 +43,6 @@ export const useIssueReference = (sessionId: string, target: number | string | n
       )
       for (const listener of listeners) listener()
     })
-  }, [key, sessionId, target])
+  }, [key, sessionId, target, run])
   return entry?.reference ?? null
 }
