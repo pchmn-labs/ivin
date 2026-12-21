@@ -709,8 +709,7 @@
   flex: none;
   overflow: visible;
   margin: -1.5px 0 0 -1.5px;
-  /* One green in both themes, between the two accents: the pale one fades into the white edge. */
-  fill: color-mix(in srgb, #a9d9a0 40%, #2f6a3c);
+  fill: var(--iv-accent);
   /* The page is a third-party site in its own colours: a white edge reads on any of them. */
   stroke: white;
   stroke-width: 1.6;
