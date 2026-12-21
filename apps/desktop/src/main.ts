@@ -239,6 +239,7 @@ let nextLoadNotice: StartupNotice | null = null
 let currentNotice: StartupNotice | null = null
 let activity: PluginActivity[] = []
 const unresponsiveReloads = createRestartPolicy()
+const crashReloads = createRestartPolicy()
 
 const launchFile = () => join(ivinHome, "launch.json")
 const disabledPluginsFile = () => join(ivinHome, "disabled-plugins.json")
@@ -342,6 +343,11 @@ const createWindow = async () => {
     activity = []
   })
   window.on("unresponsive", () => reloadWithout(window))
+  window.webContents.on("render-process-gone", (_event, { reason, exitCode }) => {
+    console.error(`the window's renderer is gone: ${reason} (exit code ${exitCode})`)
+    if (reason === "clean-exit" || crashReloads(Date.now(), true) === "give-up") return
+    window.webContents.reload()
+  })
   window.on("focus", () => window.webContents.send(WINDOW_FOCUS, true))
   window.on("blur", () => window.webContents.send(WINDOW_FOCUS, false))
   window.webContents.on("will-navigate", (event) => {
