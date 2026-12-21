@@ -166,7 +166,10 @@ export const layerFsUserPlugins = (
       }),
     bundlePath: (name) => join(cacheFolder, name),
     root: pluginsFolder,
-    apiFiles: pluginApiFiles(toolsFolder),
+    // Resolving the source checkout's package throws in a bundle without plugin types.
+    apiFiles: Effect.sync(() => pluginApiFiles(toolsFolder)).pipe(
+      Effect.catchDefect(() => Effect.succeed(null)),
+    ),
     readText: (path) => Effect.promise(() => readText(path)),
     readSources: (folder) =>
       Effect.promise(async () => {

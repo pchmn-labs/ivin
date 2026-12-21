@@ -78,7 +78,7 @@ const dedent = (props: string, by: number) =>
 
 // A newline ends a member's type unless the type goes on, as a union written one member per line does.
 const continues = (type: string, rest: string) =>
-  /(\||&|=>|:|,|\?)\s*$/.test(type) || /^\s*(\||&|=>|\?|:|\.)/.test(rest)
+  /(\||&|=>|:|,|\?)\s*$/.test(type) || /^\s*(\||&|=>|\?|:|\.|extends\b)/.test(rest)
 
 const membersOf = (body: string): SlotDeclaration[] => {
   const members: SlotDeclaration[] = []

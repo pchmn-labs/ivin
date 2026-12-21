@@ -71,6 +71,8 @@ declare module "@ivin/plugin-api/ui" {
     // Under the shown panel.
     "my-plugin.panel-end": Record<string, never>
     "my-plugin.row": { readonly id: string }
+    "my-plugin.cond": T
+      extends string ? { readonly a: 1 } : never
   }
 }
 
@@ -85,6 +87,11 @@ declare module '@ivin/plugin-api/ui' {
   expect(pluginSlotDeclarations(source)).toEqual([
     { name: "my-plugin.panel-end", props: "Record<string, never>", doc: "Under the shown panel." },
     { name: "my-plugin.row", props: "{ readonly id: string }", doc: null },
+    {
+      name: "my-plugin.cond",
+      props: "T\n  extends string ? { readonly a: 1 } : never",
+      doc: null,
+    },
     { name: "my-plugin.other", props: "number", doc: null },
   ])
 })

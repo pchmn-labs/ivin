@@ -50,10 +50,11 @@ export const pluginSpec = Effect.gen(function* () {
     contributions === null
       ? null
       : contributions.filter((contribution) => contribution.slot === slot)
+  const apiFiles = plugins === null ? null : yield* plugins.apiFiles
   const native =
-    plugins === null
+    plugins === null || apiFiles === null
       ? []
-      : nativeSlotDeclarations((yield* plugins.readText(plugins.apiFiles.ui)) ?? "")
+      : nativeSlotDeclarations((yield* plugins.readText(apiFiles.ui)) ?? "")
   const active = yield* activePlugins(
     new Set(statuses.flatMap(({ id, ui }) => (ui === "active" ? [id] : []))),
   )
@@ -85,6 +86,6 @@ export const pluginSpec = Effect.gen(function* () {
     plugins: statuses,
     slots,
     commands,
-    types: plugins === null ? null : plugins.apiFiles,
+    types: apiFiles,
   } satisfies PluginSpec
 })

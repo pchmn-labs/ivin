@@ -296,7 +296,7 @@ export const PluginSpec = Schema.Struct({
   plugins: Schema.Array(PluginStatus),
   slots: Schema.Array(PluginSpecSlot),
   commands: Schema.Array(PluginCommand),
-  // Absolute paths of the `@ivin/plugin-api` declaration files; null when the server runs without plugins.
+  // Absolute paths of the `@ivin/plugin-api` declaration files; null when the server runs without plugins or cannot find them.
   types: Schema.NullOr(
     Schema.Struct({
       ui: Schema.String,

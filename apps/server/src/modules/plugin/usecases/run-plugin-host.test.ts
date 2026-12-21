@@ -86,12 +86,7 @@ const setup = (behaviours: Record<string, Behaviour>, builtins: Record<string, B
     appendLog: (id, line) => Effect.sync(() => void logs.push(`${id}: ${line}`)),
     readLog: () => Effect.succeed([]),
     readStyle: () => Effect.succeed(""),
-    apiFiles: {
-      ui: "/api/ui.ts",
-      hostContext: "/api/host-context.ts",
-      server: "/api/server.ts",
-      types: "/api/types.ts",
-    },
+    apiFiles: Effect.succeed(null),
     readText: () => Effect.succeed(null),
     readSources: () => Effect.succeed([]),
   }

@@ -61,8 +61,8 @@ export interface UserPluginsService {
   readonly check: (path: string) => Effect.Effect<ReadonlyArray<string>, PluginNotChecked>
   // Writes the starting files of a plugin in its own new folder and returns the folder's path.
   readonly create: (id: string) => Effect.Effect<string, PluginNotMade>
-  // The `@ivin/plugin-api` declaration files the plugins' tsconfig.json resolves to.
-  readonly apiFiles: PluginApiFiles
+  // The `@ivin/plugin-api` declaration files the plugins' tsconfig.json resolves to; null when they cannot be found.
+  readonly apiFiles: Effect.Effect<PluginApiFiles | null>
   // Null when the file cannot be read.
   readonly readText: (path: string) => Effect.Effect<string | null>
   // The text of each TypeScript file in the folder, outside `node_modules`.

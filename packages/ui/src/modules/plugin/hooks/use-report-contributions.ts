@@ -1,5 +1,6 @@
 import { RegistryContext } from "@effect/atom-react"
 import { useContext, useEffect } from "react"
+import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { contributionsAtom } from "../atoms/contributions.ts"
 import { reportContributionsAtom } from "../atoms/report-contributions.ts"
 
@@ -31,8 +32,11 @@ export function useReportContributions() {
     send()
     // Read without rendering, so a plugin's activation does not re-render the window.
     const stop = registry.subscribe(contributionsAtom, schedule)
+    // A restarted server starts with no contributions, and plugins do not activate again.
+    const stopClient = registry.subscribe(serverClientLayerAtom, schedule)
     return () => {
       stop()
+      stopClient()
       clearTimeout(timer)
     }
   }, [registry])
