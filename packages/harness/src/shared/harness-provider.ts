@@ -91,12 +91,22 @@ export interface HarnessRun {
   readonly withdraw: (messageId: string) => Effect.Effect<boolean, HarnessError>
 }
 
+export interface ProgramUpdates {
+  readonly installedVersion: Effect.Effect<string, HarnessError>
+  // The version `update` would bring to a program now at `installed`.
+  readonly latestVersion: (installed: string) => Effect.Effect<string, HarnessError>
+  // Runs the harness's own update command.
+  readonly update: Effect.Effect<void, HarnessError>
+}
+
 export class HarnessProvider extends Context.Service<
   HarnessProvider,
   {
     readonly id: Harness
     readonly runOptions: Effect.Effect<HarnessRunOptions>
     readonly program: Effect.Effect<HarnessProgram | null>
+    // Null for a harness that runs no program.
+    readonly updates: ProgramUpdates | null
     // The folder the harness reads the user's skills from; null for a harness that takes none.
     readonly skillsFolder: string | null
     // One prompt, one reply, from a small model, outside any session; null for a harness that has none.

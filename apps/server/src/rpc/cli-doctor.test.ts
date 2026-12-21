@@ -1,13 +1,17 @@
 import { ServerRpcs } from "@ivin/contracts/server"
 import { layerHarnesses, layerScripted } from "@ivin/harness"
+import { Layer } from "effect"
 import { expect, test, vi } from "vitest"
 import { cliServerFor, runCli, tempSocketPath } from "./cli-server.ts"
-import { serverHandlers } from "./handlers/server.ts"
+import { layerSettingServices } from "./handlers/setting.ts"
+import { layerServerServices, serverHandlers } from "./handlers/server.ts"
 
 const { withCliServer } = cliServerFor(
   ServerRpcs,
   serverHandlers,
-  layerHarnesses([layerScripted([])]),
+  layerServerServices.pipe(
+    Layer.provideMerge(Layer.merge(layerSettingServices, layerHarnesses([layerScripted([])]))),
+  ),
 )
 
 vi.setConfig({ testTimeout: 10_000 })

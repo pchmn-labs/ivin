@@ -46,6 +46,7 @@ import { layerFsMiniAppFiles } from "./modules/mini-app/adapters/fs-mini-app-fil
 import { layerUnixMiniAppSockets } from "./modules/mini-app/adapters/unix-mini-app-sockets.ts"
 import { layerFsSettingsFile } from "./modules/setting/adapters/fs-settings-file.ts"
 import { SettingDefaults } from "./modules/setting/usecases/setting-defaults.ts"
+import { HarnessVersions } from "./modules/server/usecases/harness-versions.ts"
 import type { SkillInstall } from "@ivin/contracts/server"
 import { installSkills } from "./modules/skill/adapters/fs-skill-install.ts"
 import { SkillInstallation } from "./modules/skill/usecases/skill-installation.ts"
@@ -398,6 +399,15 @@ const startup = Effect.gen(function* () {
         { concurrency: 1 },
       )
     }).pipe(Effect.provide(context)),
+  )
+  // After the agents' models are listed, so their programs do not all start at once.
+  yield* Effect.forkScoped(
+    Effect.flatMap(HarnessVersions, (versions) =>
+      versions.checkRegularly({ firstAfter: "30 seconds", every: "3 hours" }),
+    ).pipe(
+      Effect.provide(context),
+      Effect.catchCause((cause) => Effect.logError("the harness update check stopped", cause)),
+    ),
   )
   // Fetching origin for every project is slow, so it starts once the window has had time to show.
   yield* Effect.forkScoped(

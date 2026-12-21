@@ -9,6 +9,7 @@ import { openCodePermissionModes } from "../rules/permission-modes.ts"
 import { openCodeTasks } from "../rules/background-tasks.ts"
 import { OPENCODE_TOOL_KINDS } from "../rules/tool-kinds.ts"
 import { sessionEffort } from "../rules/tui-effort.ts"
+import { openCodeUpdates } from "./updates.ts"
 import { completeTextWithOpenCode } from "./complete-text.ts"
 import { readTuiState } from "./tui-state.ts"
 
@@ -20,6 +21,7 @@ export const openCodeAgent: AcpAgent = {
   command: "opencode",
   args: ["acp"],
   install: "npm install -g opencode-ai",
+  updates: openCodeUpdates,
   skillsFolder: null,
   skillFolders: {
     project: [".opencode/skills", ".opencode/skill", ".claude/skills", ".agents/skills"],

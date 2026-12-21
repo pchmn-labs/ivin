@@ -48,6 +48,7 @@ import { folderCache } from "../../../shared/folder-cache.ts"
 import { askInitialize } from "./ask-initialize.ts"
 import { describeExit, type ProcessExit } from "../rules/describe-exit.ts"
 import { claudeConfigFolder } from "../rules/config-folder.ts"
+import { claudeUpdates } from "./updates.ts"
 import { claudeSkillsFolder } from "../rules/skills-folder.ts"
 import { toolActivity } from "../rules/tool-activity.ts"
 import { toolKind } from "../rules/tool-kind.ts"
@@ -229,6 +230,7 @@ export const layerClaudeWith = (
           path: findOnPath("claude"),
           install: "npm install -g @anthropic-ai/claude-code",
         })),
+        updates: claudeUpdates,
         skillsFolder: claudeSkillsFolder(process.env, homedir()),
         completeText: (prompt) => completeTextWithClaude(prompt, COMPLETE_TEXT_TIMEOUT),
         listCommands: commands.list,

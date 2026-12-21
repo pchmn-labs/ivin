@@ -7,6 +7,7 @@ import { checkForUpdates } from "../adapters/desktop-update.ts"
 import { updateStateAtom } from "../atoms/update-state.ts"
 import { useRestartToUpdate } from "../hooks/use-restart-to-update.ts"
 import { failureMessage } from "../rules/update-message.ts"
+import { AgentUpdateButton } from "./agent-update-button.tsx"
 import { RestartDialog } from "./restart-dialog.tsx"
 import "./update-button.css"
 
@@ -66,7 +67,8 @@ function Card({ state, onRetry }: { state: UpdateState; onRetry: () => void }) {
 export function UpdateButton({ compact = false }: { compact?: boolean }) {
   const state = useAtomValue(updateStateAtom)
   const restart = useRestartToUpdate()
-  if (state === null || state.kind === "idle" || state.kind === "unavailable") return null
+  if (state === null || state.kind === "idle" || state.kind === "unavailable")
+    return <AgentUpdateButton />
 
   const retry = () => void checkForUpdates()
   const onClick = () => {

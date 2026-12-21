@@ -20,6 +20,7 @@ import { layerOnboardingServices } from "./onboarding.ts"
 import { layerPluginAdapters, layerPluginState } from "./plugin.ts"
 import { layerProjectServices } from "./project.ts"
 import { layerReviewCommentServices } from "./review-comment.ts"
+import { layerServerServices } from "./server.ts"
 import { layerSessionAdapters } from "./session.ts"
 import { layerSettingServices } from "./setting.ts"
 import { layerTabAdapters, layerTabAfterSession, layerTabBase } from "./tab.ts"
@@ -47,6 +48,7 @@ const layerServicesBelowPlugins = (sessionRuns: typeof layerSessionRuns) =>
     Layer.provideMerge(layerSessionMessageGrants),
     // Below the session runs, which read its session port when an agent moves into a worktree.
     Layer.provideMerge(layerMiniAppCore),
+    Layer.provideMerge(layerServerServices),
     Layer.provideMerge(layerSettingServices),
     Layer.provideMerge(layerPluginSettingDeclarations),
     Layer.provideMerge(layerPluginProjects),

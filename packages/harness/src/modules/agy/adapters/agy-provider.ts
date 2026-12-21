@@ -10,6 +10,7 @@ import { existingPaths } from "../../../shared/existing-paths.ts"
 import { AGY_BRAIN } from "./brain-files.ts"
 import { watchTranscript } from "./command-files.ts"
 import { watchSubagents } from "./subagent-files.ts"
+import { agyUpdates } from "./updates.ts"
 import { completeTextWithAgy } from "./complete-text.ts"
 
 const COMPLETE_TEXT_TIMEOUT: Duration.Input = "30 seconds"
@@ -20,6 +21,7 @@ export const agyAgent: AcpAgent = {
   command: "agy",
   args: ["acp"],
   install: "curl -fsSL https://antigravity.google/cli/install.sh | bash",
+  updates: agyUpdates,
   skillsFolder: join(homedir(), ".agents", "skills"),
   skillFolders: {
     project: [".agents/skills", "_agents/skills"],

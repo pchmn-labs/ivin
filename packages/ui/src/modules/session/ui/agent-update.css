@@ -1,0 +1,15 @@
+.iv-agent-update {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-1);
+  margin-top: var(--iv-space-1);
+  color: var(--iv-text-muted);
+}
+
+.iv-agent-update[data-tone="accent"] {
+  color: var(--iv-accent);
+}
+
+.iv-agent-update .iv-button {
+  margin-left: var(--iv-space-1);
+}

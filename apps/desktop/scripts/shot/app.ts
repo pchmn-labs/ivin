@@ -31,6 +31,8 @@ export interface Scenario {
   readonly name: string
   // Plays the first launch itself, where every other scenario starts on a session of a trusted project.
   readonly firstLaunch?: boolean
+  // Runs this program as `claude`, in place of the scripted harness.
+  readonly fakeClaude?: string
   readonly run: (shot: Shot) => Promise<void>
 }
 
@@ -57,6 +59,8 @@ export const launch = async (scenario: Scenario, written: string[]) => {
   const fakeGh = makeTempDir("gh")
   copyFileSync(join(desktopDir, "scripts/fake-gh-references.cjs"), join(fakeGh, "gh"))
   chmodSync(join(fakeGh, "gh"), 0o755)
+  const { fakeClaude } = scenario
+  if (fakeClaude !== undefined) writeFileSync(join(fakeGh, "claude"), fakeClaude, { mode: 0o755 })
   const userDataDir = makeTempDir("user-data")
   // Short, so the CLI socket in it fits the 104 bytes of a Unix socket path on macOS; outside the run's
   // temporary folder, so it is removed on its own.
@@ -68,7 +72,10 @@ export const launch = async (scenario: Scenario, written: string[]) => {
       ...process.env,
       IVIN_HOME: ivinHome,
       IVIN_BACKGROUND: "1",
-      IVIN_HARNESS: "scripted-shot",
+      ...(fakeClaude === undefined
+        ? { IVIN_HARNESS: "scripted-shot" }
+        : // ivin installs its skills there: never in the real ~/.claude.
+          { IVIN_HARNESS: "claude", CLAUDE_CONFIG_DIR: makeTempDir("claude") }),
       ...(scenario.firstLaunch === true ? {} : { IVIN_SKIP_ONBOARDING: "1" }),
       PATH: `${fakeGh}:${process.env.PATH ?? ""}`,
     },
