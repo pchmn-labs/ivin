@@ -34,6 +34,7 @@ pnpm install
 pnpm dev        # builds the server and the CLI, then starts the UI and the desktop app
 pnpm test       # runs the tests; pass paths to run only some
 pnpm check      # lint, format and type-check; the CI also runs the tests
+pnpm bench <before> <after>   # compares the speed, CPU, memory and size of two versions, on macOS (docs/benchmark.md)
 ```
 
 Before writing code, read [AGENTS.md](AGENTS.md) and [docs/conventions/](docs/conventions/README.md).

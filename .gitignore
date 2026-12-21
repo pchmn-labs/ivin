@@ -12,3 +12,4 @@ playwright-report/
 .DS_Store
 .vitest/
 apps/desktop/shots/
+apps/desktop/bench-traces/

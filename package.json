@@ -22,7 +22,8 @@
     "dev": "vp run --filter @ivin/server --filter @ivin/cli build && vp run --parallel --filter @ivin/ui --filter @ivin/desktop dev",
     "package": "pnpm build && pnpm --filter @ivin/desktop package",
     "install-app": "node apps/desktop/scripts/install-app.ts",
-    "e2e": "pnpm --filter @ivin/desktop e2e"
+    "e2e": "pnpm --filter @ivin/desktop e2e",
+    "bench": "node apps/desktop/bench/main.ts"
   },
   "devDependencies": {
     "@ivin/plugin-api": "workspace:*",
