@@ -118,7 +118,7 @@ const isBlockedByGuard = (page: Page | undefined, url: string): boolean => {
   return page.postActionAllowedHosts !== null && !isHostAllowed(url, page.postActionAllowedHosts)
 }
 
-// At the page's size in CSS pixels: drawn dimmed under a label, it needs no screen resolution.
+// At the page's size in CSS pixels: shown only while something covers the page or it wakes, it needs no screen resolution.
 const lookOf = (image: Electron.NativeImage, width: number) => {
   const scaled = width > 0 && image.getSize().width > width ? image.resize({ width }) : image
   return `data:image/jpeg;base64,${scaled.toJPEG(70).toString("base64")}`
@@ -975,13 +975,13 @@ export const createWebPages = (options: {
       } else if (action === "stop") contents.stop()
       else if (action === "focus") contents.focus()
     },
-    // A PNG data URL of what the page shows, drawn in its place while an overlay of the window covers it.
+    // A data URL of what the page shows, drawn in its place while an overlay of the window covers it.
     capture: async (key: string): Promise<string | null> => {
       const page = pages.get(key)
       if (page === undefined) return null
       if (page.waking) return page.look
       const image = await page.view.webContents.capturePage().catch(() => null)
-      return image === null || image.isEmpty() ? null : image.toDataURL()
+      return image === null || image.isEmpty() ? null : lookOf(image, page.view.getBounds().width)
     },
     // The window's tokens the agent's overlays draw with.
     setLook: (value: unknown) => {

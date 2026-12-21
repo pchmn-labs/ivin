@@ -72,7 +72,7 @@ const layerCliBase = ({
     Layer.succeed(WorkingFolderRoot)({ path: mkdtempSync(join(tmpdir(), "ivin-worktrees-")) }),
     ivinHome === undefined ? layerSettingsFileOf([settings]) : layerFsSettingsFile(ivinHome),
     layerKeybindingsFileOf([keybindings]),
-    Layer.succeed(SkillInstallation)(skills),
+    Layer.succeed(SkillInstallation)(Effect.succeed(skills)),
     ivinHome === undefined ? Layer.empty : layerFsUserPlugins(ivinHome),
     pluginHostEntry === undefined
       ? Layer.empty

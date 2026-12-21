@@ -17,7 +17,7 @@ export const doctor = Effect.gen(function* () {
   const settingsFile = yield* SettingsFile
   const keybindingsFile = yield* KeybindingsFile
   const { providers } = yield* Harnesses
-  const skills = yield* SkillInstallation
+  const skills = yield* yield* SkillInstallation
   const [settingsText, keybindingsText, harnesses] = yield* Effect.all(
     [
       currentText(settingsFile.contents),

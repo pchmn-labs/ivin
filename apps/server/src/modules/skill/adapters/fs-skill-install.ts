@@ -1,6 +1,6 @@
 import type { SkillInstall } from "@ivin/contracts/server"
 import { Harnesses } from "@ivin/harness"
-import { Effect, Layer } from "effect"
+import { Effect } from "effect"
 import { createHash } from "node:crypto"
 import {
   lstatSync,
@@ -15,7 +15,6 @@ import {
 import { basename, dirname, join, relative } from "node:path"
 import { logError } from "../../log/usecases/log-error.ts"
 import { skillInstallStatus } from "../rules/skill-install-status.ts"
-import { SkillInstallation } from "../usecases/skill-installation.ts"
 
 export const SKILL_MARKER = ".installed-by-ivin"
 
@@ -60,17 +59,33 @@ const removeLeftovers = (skillsFolder: string, prefix: string) => {
   }
 }
 
-export const installSkill = (
-  source: string,
+interface SourceSkill {
+  readonly name: string
+  readonly read:
+    | { readonly files: SkillFile[]; readonly version: string }
+    | { readonly cause: unknown }
+}
+
+const readSkill = (source: string): SourceSkill => {
+  const name = basename(source)
+  try {
+    const files = filesOf(source)
+    return { name, read: { files, version: versionOf(files) } }
+  } catch (cause) {
+    return { name, read: { cause } }
+  }
+}
+
+const installReadSkill = (
+  { name, read }: SourceSkill,
   skillsFolder: string,
 ): SkillInstall & { readonly cause?: unknown } => {
-  const name = basename(source)
   const path = join(skillsFolder, name)
+  if ("cause" in read) return { name, path, status: "failed", cause: read.cause }
+  const { files, version } = read
   const stagingPrefix = join(skillsFolder, `.${name}-`)
   let staging: string | null = null
   try {
-    const files = filesOf(source)
-    const version = versionOf(files)
     if (exists(skillsFolder)) removeLeftovers(skillsFolder, stagingPrefix)
     const status = skillInstallStatus(
       { exists: exists(path), markerVersion: markerOf(path) },
@@ -110,6 +125,9 @@ export const installSkill = (
   }
 }
 
+export const installSkill = (source: string, skillsFolder: string) =>
+  installReadSkill(readSkill(source), skillsFolder)
+
 const RETIRED_SKILLS = ["ivin-customize"]
 
 // True when it removed the folder; one without ivin's marker is the user's and stays.
@@ -126,32 +144,32 @@ export const removeRetiredSkill = (skillsFolder: string, name: string) => {
 }
 
 // Each folder of `source` is a skill.
-export const layerFsSkillInstallation = (source: string) =>
-  Layer.effect(SkillInstallation)(
-    Effect.gen(function* () {
-      const { providers } = yield* Harnesses
-      const folders = new Set(providers.flatMap(({ skillsFolder }) => skillsFolder ?? []))
-      const installs: SkillInstall[] = []
-      for (const skillsFolder of folders) {
-        for (const name of RETIRED_SKILLS) {
-          try {
-            if (removeRetiredSkill(skillsFolder, name))
-              yield* Effect.logInfo(`removed the retired ${name} skill from ${skillsFolder}`)
-          } catch (cause) {
-            yield* logError("retired skill removal", cause)
-          }
-        }
-        for (const entry of readdirSync(source, { withFileTypes: true })) {
-          if (!entry.isDirectory()) continue
-          const { cause, ...install } = installSkill(join(source, entry.name), skillsFolder)
-          if (install.status === "failed") {
-            yield* logError("skill install", cause)
-          } else {
-            yield* Effect.logInfo(`the ${install.name} skill at ${install.path}: ${install.status}`)
-          }
-          installs.push(install)
+export const installSkills = (source: string) =>
+  Effect.gen(function* () {
+    const { providers } = yield* Harnesses
+    const folders = new Set(providers.flatMap(({ skillsFolder }) => skillsFolder ?? []))
+    const skills = readdirSync(source, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => readSkill(join(source, entry.name)))
+    const installs: SkillInstall[] = []
+    for (const skillsFolder of folders) {
+      for (const name of RETIRED_SKILLS) {
+        try {
+          if (removeRetiredSkill(skillsFolder, name))
+            yield* Effect.logInfo(`removed the retired ${name} skill from ${skillsFolder}`)
+        } catch (cause) {
+          yield* logError("retired skill removal", cause)
         }
       }
-      return installs
-    }),
-  )
+      for (const skill of skills) {
+        const { cause, ...install } = installReadSkill(skill, skillsFolder)
+        if (install.status === "failed") {
+          yield* logError("skill install", cause)
+        } else {
+          yield* Effect.logInfo(`the ${install.name} skill at ${install.path}: ${install.status}`)
+        }
+        installs.push(install)
+      }
+    }
+    return installs
+  })
