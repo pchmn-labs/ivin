@@ -16,6 +16,8 @@ import { UserPlugins, type PluginFolder } from "./user-plugins.ts"
 
 export interface PluginHostTimings {
   readonly heartbeatEvery: Duration.Input
+  // The ping interval of a group with no activation or dispatch in flight; `heartbeatEvery` when left out.
+  readonly heartbeatIdleEvery?: Duration.Input
   readonly heartbeatTimeout: Duration.Input
   readonly restartDelay: Duration.Input
   readonly maxRestartDelay: Duration.Input
@@ -34,6 +36,7 @@ export interface PluginHostTimings {
 
 export const defaultPluginHostTimings: PluginHostTimings = {
   heartbeatEvery: Duration.seconds(1),
+  heartbeatIdleEvery: Duration.seconds(10),
   heartbeatTimeout: Duration.seconds(5),
   restartDelay: Duration.seconds(1),
   maxRestartDelay: Duration.seconds(60),
@@ -255,7 +258,21 @@ const supervise = (registry: Registry, inbox: Queue.Queue<Work>, timings: Plugin
     const reloads = yield* PluginReloads
     const launcher = yield* PluginHost
     if (launcher === null) return yield* Effect.never
-    const host = yield* routePluginHost(launcher)
+    const routed = yield* routePluginHost(launcher)
+    const inFlight = new Map<PluginGroup, number>()
+    const tracking = <A, E, R>(group: PluginGroup | undefined, work: Effect.Effect<A, E, R>) =>
+      group === undefined
+        ? work
+        : Effect.acquireUseRelease(
+            Effect.sync(() => inFlight.set(group, (inFlight.get(group) ?? 0) + 1)),
+            () => work,
+            () => Effect.sync(() => inFlight.set(group, (inFlight.get(group) ?? 1) - 1)),
+          )
+    const host: typeof routed = {
+      ...routed,
+      activate: (plugin) => tracking(plugin.group, routed.activate(plugin)),
+      dispatch: (dispatch) => tracking(registry.groups.get(dispatch.id), routed.dispatch(dispatch)),
+    }
     yield* Effect.forkScoped(
       host.logs.pipe(Stream.runForEach(({ id, line }) => reportPluginFailure(id, line))),
     )
@@ -316,9 +333,21 @@ const supervise = (registry: Registry, inbox: Queue.Queue<Work>, timings: Plugin
     const heartbeat = (group: PluginGroup) =>
       Effect.gen(function* () {
         const own = stateOf(group)
+        const idleTicks = Math.max(
+          1,
+          Math.round(
+            millis(timings.heartbeatIdleEvery ?? timings.heartbeatEvery) /
+              millis(timings.heartbeatEvery),
+          ),
+        )
+        let idleSince = 0
         while (groups.get(group) === own) {
           yield* Effect.sleep(timings.heartbeatEvery)
           if (groups.get(group) !== own || !runs(group) || !hasLoaded(group)) continue
+          // A call that starts during an idle stretch is pinged on the next tick.
+          idleSince += 1
+          if ((inFlight.get(group) ?? 0) === 0 && idleSince < idleTicks) continue
+          idleSince = 0
           const pinged = stateOf(group).down
           const answered = yield* host
             .ping(group)
