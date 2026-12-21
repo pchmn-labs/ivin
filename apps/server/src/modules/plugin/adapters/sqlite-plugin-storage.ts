@@ -25,13 +25,16 @@ export const layerSqlitePluginStorage = Layer.effect(PluginStorage)(
             return yield* new PluginCallFailed({
               reason: `storage value for "${key}" is over ${MAX_VALUE_BYTES} bytes`,
             })
-          const { others } = db
+          const { others, current } = db
             .prepare(
-              `SELECT COALESCE(SUM(LENGTH(CAST(key AS BLOB)) + LENGTH(CAST(value AS BLOB))), 0) AS others
-               FROM plugin_storage WHERE plugin = ? AND key != ?`,
+              `SELECT
+                 COALESCE(SUM(CASE WHEN key != ?1 THEN LENGTH(CAST(key AS BLOB)) + LENGTH(CAST(value AS BLOB)) END), 0) AS others,
+                 COALESCE(SUM(CASE WHEN key = ?1 THEN LENGTH(CAST(key AS BLOB)) + LENGTH(CAST(value AS BLOB)) END), 0) AS current
+               FROM plugin_storage WHERE plugin = ?2`,
             )
-            .get(plugin, key) as { others: number }
-          if (others + size > MAX_PLUGIN_BYTES)
+            .get(key, plugin) as { others: number; current: number }
+          // A plugin already past the quota can still shrink a value.
+          if (others + size > MAX_PLUGIN_BYTES && size > current)
             return yield* new PluginCallFailed({
               reason: `storage of ${plugin} would pass ${MAX_PLUGIN_BYTES} bytes`,
             })

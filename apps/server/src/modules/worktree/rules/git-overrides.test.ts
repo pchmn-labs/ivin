@@ -48,7 +48,7 @@ test("a setting given before the command is not taken for the command", () => {
   )
 })
 
-test("git's environment drops every inherited GIT_ variable and never prompts", () => {
+test("git's environment drops the inherited GIT_ variables that choose a repository and never prompts", () => {
   expect(
     gitEnv({
       PATH: "/bin",
@@ -56,6 +56,13 @@ test("git's environment drops every inherited GIT_ variable and never prompts", 
       git_work_tree: "/y",
       GIT_CONFIG_COUNT: "1",
       GIT_TERMINAL_PROMPT: "1",
+      GIT_SSH_COMMAND: "ssh -i key",
+      GIT_AUTHOR_NAME: "Ada",
     }),
-  ).toEqual({ PATH: "/bin", GIT_TERMINAL_PROMPT: "0" })
+  ).toEqual({
+    PATH: "/bin",
+    GIT_SSH_COMMAND: "ssh -i key",
+    GIT_AUTHOR_NAME: "Ada",
+    GIT_TERMINAL_PROMPT: "0",
+  })
 })

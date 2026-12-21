@@ -126,7 +126,7 @@ export interface ServerContext {
       kind?: string,
     ) => Promise<ReadonlyArray<Annotation>>
   }
-  // Kept per plugin across restarts.
+  // Kept per plugin across restarts. `set` rejects a value over 1 MB, key included, or one that takes the plugin past 10 MB.
   readonly storage: {
     readonly get: (key: string) => Promise<Json | undefined>
     readonly set: (key: string, value: Json) => Promise<void>
@@ -166,7 +166,7 @@ export interface ServerContext {
     args: ReadonlyArray<string>,
     options?: ExecOptions,
   ) => Promise<ExecResult>
-  // Made by the server, to a host the manifest's `permissions.fetch` declares, also after each redirect.
+  // Made by the server, to a host the manifest's `permissions.fetch` declares, also after each redirect. Rejects a request body over 10 MB, a response body over 25 MB, or after 60 s.
   readonly fetch: (input: string | URL | Request, init?: RequestInit) => Promise<Response>
   // One run of `fn` per key across plugins, paused while the window is hidden, and run at once when the window shows again after 15 s; `fn` may return `{ every }` to change its interval. The returned function stops it.
   readonly poll: (
