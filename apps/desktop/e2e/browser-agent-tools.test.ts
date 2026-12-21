@@ -1,22 +1,11 @@
 import { expect, test } from "@playwright/test"
-import { execFile, spawn } from "node:child_process"
+import { spawn } from "node:child_process"
 import { createServer } from "node:http"
 import type { AddressInfo } from "node:net"
 import { join } from "node:path"
 import { createInterface } from "node:readline"
 import { launchPackagedApp, makeFakeClaudeBin, makeTempDir } from "./launch-app.ts"
 import { sendMessage, startSession } from "./session-helpers.ts"
-
-const runIvin = (userDataDir: string, args: string[]) =>
-  new Promise<{ code: number; output: string }>((resolve) => {
-    execFile(
-      join(userDataDir, "bin", "ivin"),
-      args,
-      { env: { ...process.env, IVIN_SOCKET: join(userDataDir, ".ivin/run/ivin.sock") } },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? Number(error.code) : 0, output: stdout + stderr }),
-    )
-  })
 
 const startMcp = (userDataDir: string, sessionId: string) => {
   const child = spawn(join(userDataDir, "bin", "ivin"), ["mcp"], {
@@ -91,14 +80,13 @@ test("the agent opens a web page in the session, gets site approval, fills a for
   let mcp: ReturnType<typeof startMcp> | null = null
   try {
     const window = await startSession(app)
-    await sendMessage(window, "use browser")
-    await expect(window.getByTestId("composer-session-status")).toHaveText("Working")
-    const listed = await runIvin(userDataDir, ["session", "list", "--json"])
-    expect(listed.code).toBe(0)
-    const sessions = JSON.parse(listed.output) as Array<{ id: string }>
-    const sessionId = sessions[0]!.id
+    await sendMessage(window, "run: echo SESSION_ID=$IVIN_SESSION_ID")
+    const answer = window.getByTestId("turn-step").filter({ hasText: /SESSION_ID=\S+/ })
+    await expect(answer).toBeVisible()
+    const sessionId = (await answer.textContent())?.match(/SESSION_ID=(\S+)/)?.[1]
+    expect(sessionId).toBeTruthy()
 
-    mcp = startMcp(userDataDir, sessionId)
+    mcp = startMcp(userDataDir, sessionId!)
     await mcp.request("initialize", { protocolVersion: "2025-06-18" })
 
     // Open page -> triggers site approval for 127.0.0.1
