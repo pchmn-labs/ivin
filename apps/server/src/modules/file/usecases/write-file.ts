@@ -1,7 +1,7 @@
 import { FileChangedOnDisk, FileNotWritten, PathOutsideWorkingFolder } from "@ivin/contracts/file"
 import { Effect } from "effect"
 import { sessionIn } from "./session-in.ts"
-import { isWithin, relativeNames } from "../../../shared/rules/folder-path.ts"
+import { isInsideGitFolder, isWithin, relativeNames } from "../../../shared/rules/folder-path.ts"
 import { contentVersion } from "./content-version.ts"
 import { FileReader } from "./file-reader.ts"
 import { FileWriter } from "./file-writer.ts"
@@ -30,6 +30,8 @@ export const writeFile = (
     const file = existing ?? (parent === null ? null : `${parent}/${names.at(-1)}`)
     if (file === null) return yield* new FileNotWritten({ sessionId, path, reason: "missing" })
     if (!isWithin(root, file)) return yield* new PathOutsideWorkingFolder({ sessionId, path })
+    if (isInsideGitFolder(root, file))
+      return yield* new FileNotWritten({ sessionId, path, reason: "unwritable" })
 
     if (expectedVersion !== null) {
       const onDisk = yield* (yield* FileReader).read(file).pipe(
