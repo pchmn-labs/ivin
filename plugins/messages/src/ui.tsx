@@ -4,8 +4,6 @@ import {
   Disclosure,
   Icon,
   Markdown,
-  MessageImages,
-  MessageText,
   Stack,
   Text,
   UsageReportCard,
@@ -18,6 +16,8 @@ import type {
   SlotProps,
   WorkingFolderItem,
 } from "@ivin/plugin-api/ui"
+
+import { SenderPrototype, SenderPrototypeSwitcher } from "./ui/sender-prototype.tsx"
 
 const PastedTextView = lazy(() =>
   import("./ui/pasted-text-view.tsx").then((m) => ({ default: m.PastedTextView })),
@@ -181,10 +181,10 @@ function Message({ item, sessionId }: SlotProps["transcript.message"]) {
   }
   if (item.role === "user") {
     return (
-      <Block tone="bubble">
-        <MessageImages sessionId={sessionId} images={item.images} />
-        <MessageText sessionId={sessionId} itemId={item.id} text={item.text} images={item.images} />
-      </Block>
+      <>
+        <SenderPrototype item={item} sessionId={sessionId} />
+        <SenderPrototypeSwitcher />
+      </>
     )
   }
   const usage = item.parentToolCallId === undefined ? parseUsageReport(item.text) : null

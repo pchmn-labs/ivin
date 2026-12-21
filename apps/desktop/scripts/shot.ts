@@ -19,6 +19,7 @@ import { onboarding } from "./shot/scenarios/onboarding.ts"
 import { palette } from "./shot/scenarios/palette.ts"
 import { questions } from "./shot/scenarios/questions.ts"
 import { server } from "./shot/scenarios/server.ts"
+import { senderPrototype } from "./shot/scenarios/sender-prototype.ts"
 import { sessions } from "./shot/scenarios/sessions.ts"
 import { settings } from "./shot/scenarios/settings.ts"
 import { terminal } from "./shot/scenarios/terminal.ts"
@@ -31,6 +32,7 @@ import { workspace } from "./shot/scenarios/workspace.ts"
 import { worktree } from "./shot/scenarios/worktree.ts"
 
 const scenarios: readonly Scenario[] = [
+  senderPrototype,
   onboarding,
   composer,
   accountUsage,
