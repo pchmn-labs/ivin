@@ -92,5 +92,21 @@ export const fresh = <T>(
   return hit !== undefined && Date.now() - hit.at < maxAge ? hit.value : undefined
 }
 
+// Every `fresh` read keeps an entry at most CACHE_FOR, so an older one is never read again.
+export const dropExpired = (github: GithubState, now = Date.now()) => {
+  const caches: ReadonlyArray<Map<string, Cached<unknown>>> = [
+    github.projectAccounts,
+    github.tokens,
+    github.repos,
+    github.repoFailures,
+    github.issueReferences,
+    github.references,
+    github.statuses,
+  ]
+  for (const cache of caches) {
+    for (const [key, { at }] of cache) if (now - at >= CACHE_FOR) cache.delete(key)
+  }
+}
+
 export const report = (what: string, error: unknown) =>
   console.warn(`github: ${what}: ${error instanceof Error ? error.message : String(error)}`)

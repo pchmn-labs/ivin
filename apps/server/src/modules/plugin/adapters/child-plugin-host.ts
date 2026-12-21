@@ -1,19 +1,55 @@
-import { PluginHostRpcs } from "@ivin/contracts/plugin"
+import { PluginActivateFailed, PluginHandlerFailed, PluginHostRpcs } from "@ivin/contracts/plugin"
 import { layerClientProtocolMessagePort } from "@ivin/state/rpc-client-protocol"
-import { Deferred, Effect, Layer, Stream } from "effect"
+import { Deferred, Effect, Layer, Stream, type Schema } from "effect"
 import { RpcClient } from "effect/rpc"
 import { spawn } from "node:child_process"
+import { dirname, extname, join } from "node:path"
 import {
   PluginHost,
   PluginHostNotStarted,
   type RunningPluginHost,
 } from "../usecases/plugin-host.ts"
+import { makePluginWorkers } from "./plugin-workers.ts"
 
 const START_TIMEOUT = "15 seconds"
+
+const reason = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
+// The plugin host's own workers, run by the server's process: the host's bundle sits beside its worker's.
+const launchInServer = (entry: string) =>
+  Effect.gen(function* () {
+    const workers = yield* Effect.acquireRelease(
+      Effect.sync(() => makePluginWorkers(join(dirname(entry), `plugin-worker${extname(entry)}`))),
+      (workers) => Effect.sync(() => workers.stopAll()),
+    )
+    const host: RunningPluginHost = {
+      activate: (plugin) =>
+        Effect.tryPromise({
+          try: () => workers.activate(plugin),
+          catch: (error) => new PluginActivateFailed({ reason: reason(error) }),
+        }).pipe(Effect.asVoid),
+      deactivate: (id) => Effect.promise(() => workers.deactivate(id)),
+      ping: (group) => Effect.promise(() => workers.ping(group)),
+      logs: Stream.fromQueue(workers.logs),
+      calls: Stream.fromQueue(workers.calls),
+      reply: (reply) => Effect.sync(() => workers.reply(reply)),
+      dispatch: (dispatch) =>
+        Effect.tryPromise({
+          try: () => workers.dispatch(dispatch) as Promise<Schema.Json>,
+          catch: (error) => new PluginHandlerFailed({ reason: reason(error) }),
+        }),
+      culprit: (group) => Effect.sync(() => workers.culprit(group)),
+      restartGroup: (group) => Effect.promise(() => workers.restartGroup(group)),
+      stopped: Stream.fromQueue(workers.stops),
+      exited: Effect.never,
+    }
+    return host
+  })
 
 // `runtime` runs `entry` as Node: the Electron binary in the desktop app, which `ELECTRON_RUN_AS_NODE` turns into Node.
 export const layerChildPluginHost = (runtime: string, entry: string) =>
   Layer.succeed(PluginHost)({
+    launchInServer: launchInServer(entry),
     launch: Effect.gen(function* () {
       const child = yield* Effect.acquireRelease(
         Effect.sync(() =>

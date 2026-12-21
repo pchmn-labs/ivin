@@ -45,6 +45,8 @@ export interface RunningPluginHost {
 export interface PluginHostLauncher {
   // Ready when it answers a ping; killed when the scope closes.
   readonly launch: Effect.Effect<RunningPluginHost, PluginHostNotStarted, Scope.Scope>
+  // The same workers run in the server's own process, for the built-in plugins; it never exits.
+  readonly launchInServer: Effect.Effect<RunningPluginHost, never, Scope.Scope>
 }
 
 // Null when the server runs without a plugin host: no server half loads.
@@ -52,7 +54,7 @@ export const PluginHost = Context.Reference<PluginHostLauncher | null>("ivin/ser
   defaultValue: () => null,
 })
 
-// The host process copies the server's PATH when it starts, so it waits for the login shell's.
+// A plugin worker, in the host process or the server, copies the PATH when it starts, so it waits for the login shell's.
 export const layerPluginHostAfterLoginShellPath = <E, R>(
   host: Layer.Layer<never, E, R>,
 ): Layer.Layer<never, E, R> =>
@@ -60,6 +62,11 @@ export const layerPluginHostAfterLoginShellPath = <E, R>(
     Effect.gen(function* () {
       const inner = yield* PluginHost
       const { ready } = yield* LoginShellPath
-      return inner === null ? null : { launch: Effect.andThen(ready, inner.launch) }
+      return inner === null
+        ? null
+        : {
+            launch: Effect.andThen(ready, inner.launch),
+            launchInServer: Effect.andThen(ready, inner.launchInServer),
+          }
     }),
   ).pipe(Layer.provide(host))

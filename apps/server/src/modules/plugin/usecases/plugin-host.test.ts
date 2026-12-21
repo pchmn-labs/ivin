@@ -7,15 +7,14 @@ import {
   type RunningPluginHost,
 } from "./plugin-host.ts"
 
-test("the plugin host starts only once the login shell's PATH is read", async () => {
+test("the plugin workers start only once the login shell's PATH is read, in the host or in the server", async () => {
   let launched = 0
   const gate = Effect.runSync(Deferred.make<void>())
-  const host = Layer.succeed(PluginHost)({
-    launch: Effect.sync(() => {
-      launched++
-      return {} as RunningPluginHost
-    }),
+  const launch = Effect.sync(() => {
+    launched++
+    return {} as RunningPluginHost
   })
+  const host = Layer.succeed(PluginHost)({ launch, launchInServer: launch })
   const pathRead = Layer.succeed(LoginShellPath)({
     ready: Deferred.await(gate).pipe(Effect.as(null)),
   })
@@ -23,13 +22,16 @@ test("the plugin host starts only once the login shell's PATH is read", async ()
   await Effect.runPromise(
     Effect.gen(function* () {
       const launcher = yield* PluginHost
-      const launching = yield* launcher!.launch.pipe(Effect.scoped, Effect.forkChild)
+      const launching = yield* Effect.all([launcher!.launch, launcher!.launchInServer]).pipe(
+        Effect.scoped,
+        Effect.forkChild,
+      )
       yield* Effect.yieldNow
       expect(launched).toBe(0)
 
       yield* Deferred.succeed(gate, undefined)
       yield* Fiber.join(launching)
-      expect(launched).toBe(1)
+      expect(launched).toBe(2)
     }).pipe(Effect.provide(layerPluginHostAfterLoginShellPath(host).pipe(Layer.provide(pathRead)))),
   )
 })
