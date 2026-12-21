@@ -81,15 +81,13 @@ const step = Effect.fnUntraced(function* (
 // One step at a time, so each press of a key moves one message even while the last one loads.
 export const recallMessageOf = strongFamily((sessionId: string) => {
   const oneAtATime = Semaphore.makeUnsafe(1)
-  return serverRuntime
-    .fn<{
-      readonly projectPath: string
-      readonly lastImageNumber: number
-      readonly direction: RecallDirection
-    }>()(
-      ({ projectPath, lastImageNumber, direction }) =>
-        oneAtATime.withPermits(1)(step(sessionId, projectPath, lastImageNumber, direction)),
-      { concurrent: true },
-    )
-    .pipe(Atom.keepAlive)
+  return serverRuntime.fn<{
+    readonly projectPath: string
+    readonly lastImageNumber: number
+    readonly direction: RecallDirection
+  }>()(
+    ({ projectPath, lastImageNumber, direction }) =>
+      oneAtATime.withPermits(1)(step(sessionId, projectPath, lastImageNumber, direction)),
+    { concurrent: true },
+  )
 })

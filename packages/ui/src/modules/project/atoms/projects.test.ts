@@ -93,7 +93,10 @@ test("closing a project drops its per-project caches", async () => {
   const { registry, paths } = setup()
   registry.set(openProjectAtom, { path: "/a" })
   await vi.waitFor(() => expect(paths()).toEqual(["/a"]))
+  registry.set(tabsOf("/a").closing, ["tab"])
+  registry.set(sessionsOf("/a").archiving, ["session-1"])
   const families = [
+    tabsOf,
     sessionsOf,
     checkoutStatusOf,
     worktreesOf,
@@ -109,4 +112,6 @@ test("closing a project drops its per-project caches", async () => {
     expect(paths()).toEqual([])
     families.forEach((family, index) => expect(family("/a")).not.toBe(before[index]))
   })
+  expect(registry.get(tabsOf("/a").closing)).toEqual([])
+  expect(registry.get(sessionsOf("/a").archiving)).toEqual([])
 })

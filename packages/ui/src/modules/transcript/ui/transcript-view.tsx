@@ -76,7 +76,7 @@ export function TranscriptView({
       : undefined
   const lifted = folderLineId !== undefined
   const folderLineDecision = folderLineId !== undefined ? decisions.get(folderLineId) : undefined
-  const shown = lifted ? allShown.slice(1) : allShown
+  const shown = useMemo(() => (lifted ? allShown.slice(1) : allShown), [allShown, lifted])
   const folderLineCame = firstItem?.type === "working_folder"
   // The session's status leaves preparing_worktree before the folder line reaches the transcript.
   const [folderLineAwaited, setFolderLineAwaited] = useState(false)

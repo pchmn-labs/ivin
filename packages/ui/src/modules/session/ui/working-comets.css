@@ -53,6 +53,10 @@
   animation: iv-working-comets-turn 3600ms linear infinite;
 }
 
+:root[data-window-hidden] .iv-working-comets__sweep {
+  animation-play-state: paused;
+}
+
 @keyframes iv-working-comets-turn {
   to {
     transform: translate(-50%, -50%) rotate(360deg);

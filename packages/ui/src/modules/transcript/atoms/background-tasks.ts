@@ -11,7 +11,7 @@ import { backgroundTasksOf, workingFolderOf } from "../../session/atoms/open-ses
 import { subViewsOf } from "../../tab/atoms/list-sub-views.ts"
 import { sheetViewsOf } from "../../view/atoms/overlay-views.ts"
 import type { SubView } from "@ivin/contracts/tab"
-import { transcriptOf } from "./get-items.ts"
+import { sameItems, transcriptOf } from "./get-items.ts"
 
 // The loaded page's tasks, running or ended, in the order they started.
 export const tasksOf = strongFamily((sessionId: string) =>
@@ -19,7 +19,7 @@ export const tasksOf = strongFamily((sessionId: string) =>
     get(transcriptOf(sessionId).list.items).filter(
       (item): item is TaskItem => item.type === "task",
     ),
-  ),
+  ).pipe(Atom.withEquality(sameItems)),
 )
 
 export const taskOf = strongFamily((sessionId: string) =>
@@ -74,7 +74,7 @@ export const taskStepsOf = strongFamily((sessionId: string) =>
       for (const item of get(transcriptOf(sessionId).list.items).filter(isStepOf(toolCallId)))
         byId.set(item.id, item)
       return [...byId.values()].toSorted((a, b) => a.position - b.position)
-    })
+    }).pipe(Atom.withEquality(sameItems))
   }),
 )
 

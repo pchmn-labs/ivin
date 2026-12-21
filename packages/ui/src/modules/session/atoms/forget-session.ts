@@ -1,5 +1,6 @@
 import { Atom } from "effect/reactivity"
 import { sessionAnnotationsOf } from "../../annotation/atoms/list-annotations.ts"
+import { dropCheckedFilesOfAtom } from "../../file/atoms/checked-files.ts"
 import { committedBases } from "../../file/atoms/committed-base.ts"
 import { dropBaseBranchesOf } from "../../file/atoms/list-base-branches.ts"
 import { dropSessionEditsAtom } from "../../file/atoms/file-edit.ts"
@@ -7,7 +8,7 @@ import { fileScrolls } from "../../file/atoms/file-scroll.ts"
 import { shownLines } from "../../file/atoms/shown-lines.ts"
 import { isKeyOfSession } from "../../file/rules/file-key.ts"
 import { reviewCommentsOf } from "../../review-comment/atoms/list-review-comments.ts"
-import { dropSubViewsOf } from "../../tab/atoms/list-sub-views.ts"
+import { dropSubViewsOfAtom } from "../../tab/atoms/list-sub-views.ts"
 import { terminalsOf } from "../../terminal/atoms/watch-terminals.ts"
 import {
   tasksOf,
@@ -22,7 +23,7 @@ import { pendingApprovalOf, pendingQuestionOf } from "../../transcript/atoms/get
 import { jumpToItemOf } from "../../transcript/atoms/jump-to-item.ts"
 import { jumpTargets, lights } from "../../transcript/atoms/jump-target.ts"
 import { drafts } from "./draft.ts"
-import { recallFailures, recalls } from "./recall-message.ts"
+import { recallFailures, recallMessageOf, recalls } from "./recall-message.ts"
 import { renameFailures } from "./rename-session.ts"
 import { sendFailures } from "./send-failure.ts"
 import { sendNowFailures } from "./send-now.ts"
@@ -77,7 +78,8 @@ export const forgetSessionAtom = Atom.fnSync(
     sessionAnnotationsOf.drop(ofSession)
     reviewCommentsOf.drop(ofSession)
     terminalsOf.drop(ofSession)
-    dropSubViewsOf(sessionId)
+    get.set(dropSubViewsOfAtom, sessionId)
+    get.set(dropCheckedFilesOfAtom, sessionId)
     for (const family of [
       transcriptOf,
       tasksOf,
@@ -88,6 +90,7 @@ export const forgetSessionAtom = Atom.fnSync(
       pendingApprovalOf,
       pendingQuestionOf,
       jumpToItemOf,
+      recallMessageOf,
     ])
       family.drop(ofSession)
     dropBaseBranchesOf(sessionId)

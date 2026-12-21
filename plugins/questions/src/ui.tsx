@@ -17,6 +17,7 @@ import { OTHER, answersOf, emptyDrafts, isAnswered, nextStep, type Draft } from 
 
 // By request id, so a session switch or a closed tab does not lose what the user picked.
 const progress = new Map<string, { drafts: ReadonlyArray<Draft>; step: number }>()
+const MAX_PROGRESS = 50
 
 const KEYS = [
   { key: "↑↓", label: "Navigate" },
@@ -101,7 +102,9 @@ function PendingSheet({
   )
   const [step, setStep] = useState(kept?.step ?? 0)
   useEffect(() => {
+    progress.delete(item.requestId)
     progress.set(item.requestId, { drafts, step })
+    if (progress.size > MAX_PROGRESS) progress.delete(progress.keys().next().value!)
   }, [item.requestId, drafts, step])
   const [sending, setSending] = useState(false)
   const [failure, setFailure] = useState<

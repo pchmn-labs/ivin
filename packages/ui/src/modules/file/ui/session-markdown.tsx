@@ -32,13 +32,12 @@ import {
   fileLink,
   hasFileScheme,
   inlineCodeTarget,
-  inlineCodesOf,
   outsideFileShaped,
-  pathLinksOf,
-  pathsToCheck,
+  pathsToCheckAmong,
   type InlineCodeTarget,
   type LineRange,
 } from "../rules/file-link.ts"
+import { extendBlockTargets, NO_BLOCK_TARGETS } from "../rules/link-targets.ts"
 import { useCopyAsWritten } from "./copy-as-written.ts"
 import { FileChipContent, useFileIcons, type FileIcons } from "./file-chip.tsx"
 import "./session-markdown.css"
@@ -176,9 +175,14 @@ const linkRendering: MarkdownLinkRendering = {
 function LinkedMarkdown({ text, sessionId }: { text: string; sessionId: string }) {
   const { openLink, revealFolder, failure, workingFolder, homeFolder } = useOpenFileLink(sessionId)
   const files = useListedFiles(sessionId, workingFolder ?? "")
+  const blockTargets = useRef(NO_BLOCK_TARGETS)
+  blockTargets.current = extendBlockTargets(blockTargets.current, text)
+  // Joined in a string, so a streamed token that adds no target leaves what is derived from them as it is.
+  const targetKey = blockTargets.current.targets.flat().join("\0")
+  const targets = useMemo(() => (targetKey === "" ? [] : targetKey.split("\0")), [targetKey])
   const toCheck = useMemo(
-    () => (workingFolder === undefined ? [] : pathsToCheck(text, workingFolder, files)),
-    [text, workingFolder, files],
+    () => (workingFolder === undefined ? [] : pathsToCheckAmong(targets, workingFolder, files)),
+    [targets, workingFolder, files],
   )
   const checked = useCheckedFiles(sessionId, workingFolder ?? "", toCheck)
   const patterns = useAtomValue(textReferencePatternsAtom)
@@ -220,14 +224,14 @@ function LinkedMarkdown({ text, sessionId }: { text: string; sessionId: string }
   const chipPaths = useMemo(() => {
     if (workingFolder === undefined) return ""
     const paths = new Set<string>()
-    for (const target of [...inlineCodesOf(text), ...pathLinksOf(text)]) {
+    for (const target of targets) {
       if (targetOf(target).kind !== "file") continue
       const link = fileLink(target, workingFolder, homeFolder)
       if (link.kind === "file" || (link.kind === "outside" && outsideFileShaped(target)))
         paths.add(link.path)
     }
     return [...paths].join("\n")
-  }, [text, targetOf, workingFolder, homeFolder])
+  }, [targets, targetOf, workingFolder, homeFolder])
   const labels = useMemo(
     () => chipLabels(chipPaths === "" ? [] : chipPaths.split("\n")),
     [chipPaths],

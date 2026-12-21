@@ -132,6 +132,12 @@ export interface CheckedFiles {
   readonly folders: ReadonlySet<string>
 }
 
+const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>) =>
+  a.size === b.size && [...a].every((path) => b.has(path))
+
+export const sameCheckedFiles = (a: CheckedFiles, b: CheckedFiles) =>
+  sameSet(a.asked, b.asked) && sameSet(a.existing, b.existing) && sameSet(a.folders, b.folders)
+
 export const NOTHING_CHECKED: CheckedFiles = {
   asked: new Set(),
   existing: new Set(),
@@ -182,13 +188,21 @@ export const pathLinksOf = (markdown: string): ReadonlyArray<string> =>
     .filter(([, text, href]) => text === href)
     .map(([, , href = ""]) => href)
 
-export const pathsToCheck = (
-  markdown: string,
+export const linkTargetsOf = (markdown: string): ReadonlyArray<string> => [
+  ...inlineCodesOf(markdown),
+  ...pathLinksOf(markdown),
+]
+
+export const pathsToCheck = (markdown: string, workingFolder: string, files: ListedFiles) =>
+  pathsToCheckAmong(linkTargetsOf(markdown), workingFolder, files)
+
+export const pathsToCheckAmong = (
+  targets: ReadonlyArray<string>,
   workingFolder: string,
   files: ListedFiles,
 ): ReadonlyArray<string> => {
   const paths = new Set<string>()
-  for (const code of [...inlineCodesOf(markdown), ...pathLinksOf(markdown)]) {
+  for (const code of targets) {
     const path = pathToCheck(code, workingFolder, files)
     if (path !== null) paths.add(path)
   }

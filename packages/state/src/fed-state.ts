@@ -15,8 +15,10 @@ export const makeFedState = <A, R, ER, E>(options: {
   readonly initial: A
   readonly runtime: Atom.AtomRuntime<R, ER>
   readonly load: Effect.Effect<A, E, R | AtomRegistry.AtomRegistry>
+  // A per-key fed state passes `KeyedValues.of(key)`: a kept-alive atom per key is never freed.
+  readonly state?: Atom.Writable<A | null>
 }): FedState<A> => {
-  const state = Atom.keepAlive(Atom.make<A | null>(null))
+  const state = options.state ?? Atom.keepAlive(Atom.make<A | null>(null))
   const feed = options.runtime.atom(
     Effect.yieldNow.pipe(
       Effect.andThen(options.load),

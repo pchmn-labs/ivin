@@ -537,6 +537,10 @@
   animation: iv-turn-dash-blink var(--iv-duration-pulse) ease-in-out infinite;
 }
 
+:root[data-window-hidden] .iv-turn__call[data-running]::before {
+  animation-play-state: paused;
+}
+
 @keyframes iv-turn-dash-blink {
   50% {
     opacity: 0.25;

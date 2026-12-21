@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import {
   Button,
   Disclosure,
@@ -43,7 +43,7 @@ function Detail({
 }: {
   harness: Session["harness"]
   project: string
-  text: string
+  text: ReactNode
   testId?: string
   mono?: boolean
 }) {
@@ -166,7 +166,11 @@ function WaitingRow({ session, project }: { session: Session; project: string })
   )
 }
 
-function RunningRow({ session, project, now }: { session: Session; project: string; now: number }) {
+function WorkingFor({ since }: { since: number }) {
+  return <>{workingFor(since, useNow(15_000))}</>
+}
+
+function RunningRow({ session, project }: { session: Session; project: string }) {
   const openTab = useOpenTab()
   return (
     <Stack as="li">
@@ -195,7 +199,7 @@ function RunningRow({ session, project, now }: { session: Session; project: stri
             <Detail
               harness={session.harness}
               project={project}
-              text={workingFor(session.statusChangedAt.epochMilliseconds, now)}
+              text={<WorkingFor since={session.statusChangedAt.epochMilliseconds} />}
             />
           )
         }
@@ -245,7 +249,6 @@ function Panel({
   finished: ReadonlyArray<Session>
   projectNames: ReadonlyMap<string, string>
 }) {
-  const now = useNow(15_000)
   const project = (session: Session) => projectNames.get(session.projectPath) ?? ""
   return (
     <Disclosure
@@ -274,7 +277,7 @@ function Panel({
       {running.length > 0 && (
         <ListSection label="Running" count={running.length} hideLabel>
           {running.map((session) => (
-            <RunningRow key={session.id} session={session} project={project(session)} now={now} />
+            <RunningRow key={session.id} session={session} project={project(session)} />
           ))}
         </ListSection>
       )}

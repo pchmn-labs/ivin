@@ -1,5 +1,5 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
-import { memo, useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { memo, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { useNow } from "@ivin/plugin-api/ui"
 import { Slot } from "../../../app/slot-renderer.tsx"
 import type { TranscriptItem } from "@ivin/contracts/transcript"
@@ -155,12 +155,21 @@ export const StepView = memo(function StepView({
   const filters = useAtomValue(transcriptFilterListAtom)
   const setFold = useAtomSet(setFoldAtom)
   const onToggle = () => setFold({ sessionId, key: foldKey, open: !open })
-  const shown = step.calls.length === 0 || open ? step.children : pinnedCalls(step)
+  const shown = useMemo(
+    () => (step.calls.length === 0 || open ? step.children : pinnedCalls(step)),
+    [step, open],
+  )
   const scrolls = live && open && shown.length > SHOWN_CALLS_WHILE_LIVE
   const follow = useFollowEnd<HTMLDivElement>(scrolls ? shown : null)
   const decide = (item: TranscriptItem) =>
     filters.length === 0 ? "show" : filterDecision(item, filters)
-  const drawn = filters.length === 0 ? shown : shown.filter((item) => decide(item) !== "hide")
+  const drawn = useMemo(
+    () =>
+      filters.length === 0
+        ? shown
+        : shown.filter((item) => filterDecision(item, filters) !== "hide"),
+    [shown, filters],
+  )
   const maybeFold = (item: TranscriptItem, content: ReactNode) =>
     decide(item) === "fold" ? (
       <FoldedRow sessionId={sessionId} item={item}>
