@@ -85,6 +85,7 @@ export const layerPluginProjects = Layer.effect(PluginProjects)(
         return byKey
       }),
       known: store.listKnown,
+      changes: store.changes,
     }
   }),
 )

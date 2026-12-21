@@ -1,4 +1,4 @@
-import { Context, type Effect } from "effect"
+import { Context, type Effect, type Stream } from "effect"
 
 export interface PluginProjectsService {
   // The folders of the trusted projects.
@@ -9,6 +9,8 @@ export interface PluginProjectsService {
   readonly holders: Effect.Effect<ReadonlyMap<string, ReadonlyArray<string>>>
   // Every project ivin knows, by path.
   readonly known: Effect.Effect<ReadonlyArray<string>>
+  // Emits after a project opens, closes or is trusted.
+  readonly changes: Stream.Stream<void>
 }
 
 // Null when the server has no projects: no project plugin loads.

@@ -69,7 +69,7 @@ const watchChanges = (
         try {
           watchers.set(
             name,
-            watch(join(pluginsFolder, name), { recursive: true }, (_, file) => {
+            watch(join(pluginsFolder, name), { recursive: true, ignore: isIgnored }, (_, file) => {
               if (file === null || !isIgnored(file)) changed(name)
             }).on("error", () => {
               watchers.get(name)?.close()
