@@ -114,7 +114,6 @@ export const sessionHandlers = SessionRpcs.toLayer(
       "session.listOthers": ({ sessionId }) => listOtherSessions(sessionId),
       "session.readMessages": ({ sessionId, fromSessionId, limit }) =>
         readMessages(sessionId, fromSessionId, limit),
-      // Accepted, a message is sent even when the client stops waiting; the approval before it is not.
       "session.sendToSession": ({ sessionId, fromSessionId, text }) =>
         sendToSession(sessionId, fromSessionId, text),
       "session.rename": ({ sessionId, title, by }) => renameSession(sessionId, title, by),

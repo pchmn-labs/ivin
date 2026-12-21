@@ -9,6 +9,9 @@ const argumentsOf = ({ values, env }: Input) => {
   const project = stringOf(values["project"])
   const caller = callerOf(env)
   if (project === "") return new UsageError({ message: "--project needs a project folder." })
+  if (project !== null && caller !== undefined) {
+    return new UsageError({ message: "--project works only outside an ivin session." })
+  }
   if (project === null && caller === undefined) {
     return new UsageError({ message: "--project <path> is required outside an ivin session." })
   }

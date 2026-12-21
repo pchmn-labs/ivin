@@ -21,7 +21,7 @@ const run = async (shot: Shot) => {
     .getByText(/^Worked for .* tool calls/)
     .waitFor()
   const home = await app.evaluate(() => process.env["IVIN_HOME"] as string)
-  const env = { ...process.env, IVIN_SOCKET: join(home, "run", "ivin.sock") }
+  const env = { ...process.env, IVIN_SOCKET: join(home, "run", "ivin.sock"), IVIN_SESSION_ID: "" }
   const idOf = (title: string) =>
     execFileSync("node", [cli, "session", "list", "--project", repo], { env, encoding: "utf8" })
       .split("\n")
