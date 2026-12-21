@@ -49,6 +49,14 @@ _Avoid_: message (for anything but a user or assistant message), log entry
 The file of each message a session's harness exchanged with its agent, before ivin decoded it into events, in the format of the harness's test fixtures.
 _Avoid_: raw log, wire log
 
+**Sender**:
+Who sent a user message that the user did not type: another **session**, a plugin or a mini-app.
+_Avoid_: origin, source, author
+
+**Chain depth**:
+How many messages between sessions led to a message: one more than the message that opened the sending **turn**, which is zero for a message the user typed.
+_Avoid_: hop count, loop count
+
 **Image marker**:
 `[Image #N]` in a user message's text: where the session's image N stands.
 _Avoid_: attachment, placeholder
@@ -166,7 +174,7 @@ One thing a plugin adds to ivin: a component in a slot, a command, a keybinding,
 An action with an id and a title that the user, a keybinding, the CLI or a plugin can run.
 
 **Agent tool**:
-A tool the agent can call through the MCP server ivin gives every agent: ivin's own `link` and `rename_session`, or a **command** of a plugin's server half.
+A tool the agent can call through the MCP server ivin gives every agent: one of ivin's own, such as `link`, or a **command** of a plugin's server half.
 _Avoid_: MCP tool (which also names the harness's own), agent command (which is the harness's)
 
 **Log**:
