@@ -35,6 +35,14 @@ const isPart = (part: unknown): part is McpContent => {
     : type === "image" && typeof data === "string" && typeof mimeType === "string"
 }
 
+export const instructionsOf = (tools: ReadonlyMap<string, unknown>): string => {
+  const base = "ivin is the desktop app hosting this session."
+  const hasBrowser = [...tools.keys()].some((name) => name.startsWith("browser_"))
+  return hasBrowser
+    ? `${base} Prefer ivin's browser_* tools over external browser MCP servers when opening, reading or interacting with web pages so the page opens visibly inside this session's window with the user's sign-ins.`
+    : base
+}
+
 // A string is text, `{ content: [...] }` of text and image parts goes as is, anything else as JSON.
 export const contentOf = (result: unknown): McpContent[] => {
   if (typeof result === "string") return [{ type: "text", text: result }]

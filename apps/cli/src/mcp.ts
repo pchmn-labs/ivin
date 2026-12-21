@@ -3,7 +3,7 @@ import { createInterface } from "node:readline"
 import { CommandFailed, type Command } from "./command.ts"
 import { Server, socketPathOf, withServer } from "./connection.ts"
 import { builtInTools } from "./mcp-built-in-tools.ts"
-import { contentOf, toolsOf } from "./mcp-tools.ts"
+import { contentOf, instructionsOf, toolsOf } from "./mcp-tools.ts"
 
 const PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
 
@@ -92,6 +92,7 @@ const serve = (env: NodeJS.ProcessEnv) =>
       switch (method) {
         case "initialize": {
           const asked = params["protocolVersion"]
+          const tools = await listTools()
           return {
             protocolVersion:
               typeof asked === "string" && PROTOCOL_VERSIONS.includes(asked)
@@ -99,6 +100,7 @@ const serve = (env: NodeJS.ProcessEnv) =>
                 : PROTOCOL_VERSIONS[0],
             capabilities: { tools: {} },
             serverInfo: { name: "ivin", version: "1" },
+            instructions: instructionsOf(tools),
           }
         }
         case "ping":
