@@ -265,6 +265,7 @@ export interface UiHost {
   // Removes an annotation of any namespace, or returns why it could not.
   readonly useRemoveAnnotation: () => (id: string) => Promise<ActionFailure | undefined>
   // Runs a command a server half registered, as `ivin run` does; `R` is what the caller expects, not checked.
+  // The function stays the same across renders, so an effect may list it in its dependencies.
   readonly useRunServerCommand: () => <R = Json>(
     command: string,
     args?: Json,
