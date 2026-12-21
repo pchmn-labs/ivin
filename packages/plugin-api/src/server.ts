@@ -73,6 +73,7 @@ export interface ApprovalRequest {
 }
 
 export interface PollOptions {
+  // In milliseconds; below 1000, ivin runs it every 1000.
   readonly every: number
 }
 
