@@ -102,6 +102,9 @@ export function useReadingPlace({
     if (!following.current) goBack(filtersChanged)
   }, [firstIndex, rows, filters])
 
+  // Before the first paint, so the view never opens on text that is behind.
+  useLayoutEffect(() => transcriptOf(sessionId).enter(), [sessionId])
+
   useEffect(
     () => () => {
       const place = {

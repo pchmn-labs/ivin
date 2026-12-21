@@ -25,6 +25,7 @@ import { filterDecision } from "../rules/filter-rows.ts"
 import { jumpTargetOf } from "./jump-target.ts"
 
 export const PAGE_SIZE = 50
+export const OFF_SCREEN_FLUSH_MS = 250
 
 const scheduleFrame = (run: () => void): void => {
   if (typeof requestAnimationFrame === "function") requestAnimationFrame(run)
@@ -81,11 +82,12 @@ export const transcriptOf = strongFamily((sessionId: string) => {
     registry.set(leftAt, registry.get(list.items).at(-1)?.position ?? null)
     yield* trim
   })
+  const isShown = (registry: AtomRegistry.AtomRegistry) => registry.getNodes().has(view)
   // The view on screen is never trimmed: rows above the viewport would move under the reader.
   const trimOffScreen = Effect.gen(function* () {
-    const registry = yield* AtomRegistry.AtomRegistry
-    if (!registry.getNodes().has(view)) yield* trim
+    if (!isShown(yield* AtomRegistry.AtomRegistry)) yield* trim
   })
+  let applyWaitingDeltas = () => {}
   const list: EntityList<TranscriptItem> = makeEntityList({
     id: (item: TranscriptItem) => item.id,
     compare: (a, b) => a.position - b.position,
@@ -96,7 +98,11 @@ export const transcriptOf = strongFamily((sessionId: string) => {
           const client = yield* rpcClient(TranscriptRpcs)
           const registry = yield* AtomRegistry.AtomRegistry
           const deltas = makeFrameBatch<TranscriptDelta>({
-            schedule: scheduleFrame,
+            // A frame recalculates the style of every running spinner, so text no one sees asks for none.
+            schedule: (run) => {
+              if (isShown(registry)) scheduleFrame(run)
+              else setTimeout(run, OFF_SCREEN_FLUSH_MS)
+            },
             flush: (batch) =>
               Effect.runFork(
                 applyDeltas(writer, batch).pipe(
@@ -105,6 +111,7 @@ export const transcriptOf = strongFamily((sessionId: string) => {
                 ),
               ),
           })
+          applyWaitingDeltas = deltas.flushNow
           // Stored items replace the provisional text, so their pending deltas are stale.
           const dropDeltasOf = (items: ReadonlyArray<TranscriptItem>) => {
             const ids = new Set(items.map((item) => item.id))
@@ -146,6 +153,8 @@ export const transcriptOf = strongFamily((sessionId: string) => {
                 Effect.andThen(Atom.set(leftAt, null)),
               ),
             ),
+            // A feed started again can bring the finished item, whose text these deltas would repeat.
+            Effect.ensuring(Effect.sync(() => deltas.drop(() => true))),
           )
         }),
     },
@@ -218,5 +227,15 @@ export const transcriptOf = strongFamily((sessionId: string) => {
       })
     }),
   )
-  return { list, paging, place, view, work, lastTurnRow, decisions, leave }
+  return {
+    list,
+    paging,
+    place,
+    view,
+    work,
+    lastTurnRow,
+    decisions,
+    leave,
+    enter: () => applyWaitingDeltas(),
+  }
 })
