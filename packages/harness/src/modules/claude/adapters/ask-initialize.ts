@@ -1,8 +1,8 @@
 import { spawn } from "node:child_process"
 import { randomUUID } from "node:crypto"
-import { createInterface } from "node:readline"
 import { type Duration, Effect } from "effect"
 import { HarnessError } from "../../../shared/harness-provider.ts"
+import { type ReadLine, boundedLines } from "../../../shared/bounded-lines.ts"
 import { addDirArgs } from "../rules/claude-args.ts"
 import { initializeRequestLine } from "../rules/initialize.ts"
 
@@ -36,15 +36,16 @@ export const askInitialize = <A>(
     (child) =>
       Effect.callback<A, HarnessError>((resume) => {
         const requestId = randomUUID()
-        const lines = createInterface({ input: child.stdout, crlfDelay: Infinity })
+        const lines = child.stdout.pipe(boundedLines())
         let answered = false
         const answer = (result: Effect.Effect<A, HarnessError>) => {
           if (answered) return
           answered = true
-          lines.close()
+          lines.destroy()
           resume(result)
         }
-        lines.on("line", (text) => {
+        lines.on("data", (text: ReadLine) => {
+          if (typeof text !== "string") return
           let line: unknown
           try {
             line = JSON.parse(text)

@@ -35,6 +35,20 @@ export const questionResponseLine = (
         },
   )
 
+// A control request too long to read still names its request id in its head, so Claude is not left waiting.
+export const tooLongRequestLine = (line: unknown): string | null => {
+  if (typeof line !== "object" || line === null || !("tooLong" in line) || !("head" in line))
+    return null
+  const head = String(line.head)
+  if (!/"type"\s*:\s*"control_request"/.test(head)) return null
+  const requestId = /"request_id"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(head)?.[1]
+  if (requestId === undefined) return null
+  return responseLine(
+    JSON.parse(`"${requestId}"`) as string,
+    deny(`ivin could not read this request: it was ${String(line.tooLong)} bytes long.`),
+  )
+}
+
 export const withdrawRequestLine = (requestId: string, messageId: string): string =>
   JSON.stringify({
     type: "control_request",

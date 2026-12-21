@@ -1,5 +1,10 @@
 import { expect, test } from "vitest"
-import { approvalResponseLine, questionResponseLine, withdrawResponse } from "./control-response.ts"
+import {
+  approvalResponseLine,
+  questionResponseLine,
+  tooLongRequestLine,
+  withdrawResponse,
+} from "./control-response.ts"
 
 test("allowing replies with the original input", () => {
   expect(JSON.parse(approvalResponseLine("r1", true, { command: "ls" }))).toEqual({
@@ -84,4 +89,13 @@ test("an answer to another control request is not a withdraw answer", () => {
   expect(
     withdrawResponse(answer({ subtype: "success", request_id: "i1", response: { models: [] } })),
   ).toBeUndefined()
+})
+
+test("a control request too long to read is denied, and another too-long line gets no answer", () => {
+  const head = `{"type":"control_request","request_id":"r9","request":{"subtype":"can_use_tool","input":`
+  expect(JSON.parse(tooLongRequestLine({ tooLong: 20_000_000, head }) ?? "")).toMatchObject({
+    type: "control_response",
+    response: { request_id: "r9", response: { behavior: "deny" } },
+  })
+  expect(tooLongRequestLine({ tooLong: 20_000_000, head: `{"type":"user","message":` })).toBeNull()
 })

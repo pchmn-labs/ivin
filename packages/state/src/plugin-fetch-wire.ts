@@ -27,15 +27,16 @@ export const decodeFetchRequest = (request: PluginFetchRequest) => ({
   body: request.body === null ? null : fromBase64(request.body),
 })
 
-export const encodeFetchResponse = async (
+export const encodeFetchResponse = (
   url: string,
   response: Response,
-): Promise<PluginFetchResponse> => ({
+  body: Uint8Array,
+): PluginFetchResponse => ({
   url,
   status: response.status,
   statusText: response.statusText,
   headers: [...response.headers],
-  body: toBase64(new Uint8Array(await response.arrayBuffer())),
+  body: toBase64(body),
 })
 
 export const decodeFetchResponse = (answer: PluginFetchResponse): Response => {

@@ -1,4 +1,9 @@
-import { FILE_LIST_LIMIT, type FileList, type FolderChange } from "@ivin/contracts/file"
+import {
+  FILE_LIST_LIMIT,
+  type FileList,
+  type FolderChange,
+  type FolderWatchStopped,
+} from "@ivin/contracts/file"
 import { type Cause, Context, Effect, Exit, Fiber, Layer, Queue, Scope, Stream } from "effect"
 import { type ChangeListing, Git, type GitError } from "../../worktree/usecases/git.ts"
 import { isWithin } from "../../../shared/rules/folder-path.ts"
@@ -6,6 +11,7 @@ import { isSortedUnique } from "../rules/file-list.ts"
 import { rememberedLists } from "../rules/remembered-lists.ts"
 import { ancestorsOf, isGitStateChange, isIgnoreFile, isUnderGit } from "../rules/watched-paths.ts"
 import { FolderReader } from "./folder-reader.ts"
+import { FolderWatchFailed } from "./folder-watcher.ts"
 import { SharedFolderWatch } from "./shared-folder-watch.ts"
 import { makeSharedStreams } from "./shared-streams.ts"
 
@@ -53,10 +59,10 @@ export class ChangeFeed extends Context.Service<
   ChangeFeed,
   {
     // The changes in the working folder at real path `root` that git does not ignore, one feed
-    // per folder shared by every reader.
+    // per folder shared by every reader. When a watch fails the feed says so once, then ends.
     readonly subscribe: (
       root: string,
-    ) => Effect.Effect<Stream.Stream<FolderChange>, never, Scope.Scope>
+    ) => Effect.Effect<Stream.Stream<FolderChange | FolderWatchStopped>, never, Scope.Scope>
     // `Git.listChanges`, run once per batch of the feed while it has a reader.
     readonly listChanges: (root: string) => Effect.Effect<ChangeListing | null, GitError>
     // `Git.listFiles`, run again only after a batch that created or deleted a file or changed an
@@ -93,7 +99,7 @@ export const layerChangeFeed = Layer.effect(ChangeFeed)(
     const watchFolderAt = (folder: string, skip?: (path: string) => boolean) =>
       folders.subscribe(folder, skip).pipe(
         Effect.tapError((error) => Effect.logWarning(`could not watch ${folder}`, error)),
-        Effect.orElseSucceed((): Stream.Stream<string> => Stream.empty),
+        Effect.catch((error) => Effect.succeed(Stream.make<[string | FolderWatchFailed]>(error))),
       )
 
     const open = (root: string) =>
@@ -119,7 +125,7 @@ export const layerChangeFeed = Layer.effect(ChangeFeed)(
         yield* learnIgnoredFolders(false)
         const isCovered = (path: string) =>
           ancestorsOf(path).some((name) => ignoredFolders.has(name))
-        const rootPaths = yield* Queue.unbounded<string, Cause.Done>()
+        const rootPaths = yield* Queue.unbounded<string | FolderWatchFailed, Cause.Done>()
         const watchRoot = Effect.gen(function* () {
           const scope = yield* Scope.make()
           const paths = yield* watchFolderAt(root, isCovered).pipe(
@@ -142,7 +148,9 @@ export const layerChangeFeed = Layer.effect(ChangeFeed)(
         const gitRaw =
           gitDir === null || isWithin(root, gitDir)
             ? Stream.empty
-            : (yield* watchFolderAt(gitDir)).pipe(Stream.map((path) => `.git/${path}`))
+            : (yield* watchFolderAt(gitDir)).pipe(
+                Stream.map((path) => (path instanceof FolderWatchFailed ? path : `.git/${path}`)),
+              )
         const feed: Feed = { batch: ++lastBatch, files: ++lastFiles }
         feedsByRoot.set(root, feed)
         const end = Effect.sync(() => {
@@ -195,9 +203,13 @@ export const layerChangeFeed = Layer.effect(ChangeFeed)(
             return moved.some(Boolean)
           })
 
-        const changeOf = (batch: ReadonlyArray<string>) =>
+        let stopped = false
+        const changeOf = (batch: ReadonlyArray<string | FolderWatchFailed>) =>
           Effect.gen(function* () {
-            const paths = [...new Set(batch)]
+            const failed = batch.some((item) => item instanceof FolderWatchFailed)
+            const paths = [
+              ...new Set(batch.filter((item): item is string => typeof item === "string")),
+            ]
             const ignoreFileChanged = paths.some(isIgnoreFile)
             if (
               (ignoreFileChanged || paths.some(isGitStateChange)) &&
@@ -207,9 +219,13 @@ export const layerChangeFeed = Layer.effect(ChangeFeed)(
             const kept = yield* withoutIgnored(paths.filter((path) => !isUnderGit(path)))
             if (yield* changesFileList([...kept, ...paths.filter(isUnderGit)]))
               feed.files = ++lastFiles
-            return kept.length > 0 || paths.some(isGitStateChange)
-              ? ([{ paths: kept }] satisfies FolderChange[])
-              : []
+            const changes: Array<FolderChange | FolderWatchStopped> =
+              kept.length > 0 || paths.some(isGitStateChange) ? [{ paths: kept }] : []
+            if (failed && !stopped) {
+              stopped = true
+              changes.push({ watchStopped: true, folder: root })
+            }
+            return changes
           })
 
         return Stream.merge(raw, gitRaw).pipe(

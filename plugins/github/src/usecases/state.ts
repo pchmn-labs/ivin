@@ -3,6 +3,7 @@ import type { RepoInfo } from "../rules/branch-pr.ts"
 import type { IssueReference } from "../rules/issue-reference.ts"
 import type { PrStatus } from "../rules/reference-statuses.ts"
 import type { Reference } from "../rules/references.ts"
+import { onceADay } from "../rules/repeated-failures.ts"
 
 const CACHE_FOR = 5 * 60_000
 
@@ -108,5 +109,7 @@ export const dropExpired = (github: GithubState, now = Date.now()) => {
   }
 }
 
+const warn = onceADay((line) => console.warn(line))
+
 export const report = (what: string, error: unknown) =>
-  console.warn(`github: ${what}: ${error instanceof Error ? error.message : String(error)}`)
+  warn(`github: ${what}: ${error instanceof Error ? error.message : String(error)}`)

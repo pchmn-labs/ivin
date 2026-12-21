@@ -19,9 +19,11 @@ export const watchFolder = (sessionId: string, folder?: string) =>
           if (root === null) continue
           streams.push(
             (yield* feed.subscribe(root)).pipe(
-              Stream.map((change) => ({
-                paths: change.paths.map((path) => prefixed(projectFolder, path)),
-              })),
+              Stream.map((change) =>
+                "watchStopped" in change
+                  ? { ...change, folder: projectFolder.folder }
+                  : { paths: change.paths.map((path) => prefixed(projectFolder, path)) },
+              ),
             ),
           )
         }

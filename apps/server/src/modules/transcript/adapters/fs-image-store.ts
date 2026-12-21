@@ -18,6 +18,7 @@ import {
   isDecodable,
   isThumbnailSource,
   toThumbnailOffThread,
+  ImageTooLarge,
   toWebpOffThread,
 } from "./webp-encoder.ts"
 
@@ -154,11 +155,16 @@ export const layerFsImageStore = Layer.effect(ImageStore)(
           const mediaType = row.media_type
           const original = join(sessionFolder(sessionId), imageFileName(imageId, mediaType))
           const bytes = readFileSync(original)
-          const webp = await toWebpOffThread(bytes, mediaType)
-          if (isDeleted(imageId)) return
           const markCompressed = db.prepare(
             "UPDATE images SET compressed_media_type = ? WHERE id = ?",
           )
+          const webp = await toWebpOffThread(bytes, mediaType).catch((error: unknown) => {
+            if (error instanceof ImageTooLarge) return null
+            throw error
+          })
+          if (isDeleted(imageId)) return
+          // Too large to decode: the original stays, and is not tried again.
+          if (webp === null) return void markCompressed.run(mediaType, imageId)
           // Marked even when the original stays, so the next close does not encode it again.
           if (webp.byteLength >= bytes.byteLength)
             return void markCompressed.run(mediaType, imageId)
