@@ -33,3 +33,11 @@ export const withOverrides = (args: ReadonlyArray<string>): ReadonlyArray<string
     ...args,
   ]
 }
+
+// No inherited GIT_* variable (GIT_DIR, GIT_CONFIG_*...) may redirect git away from the folder whose trust was checked.
+export const gitEnv = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => ({
+  ...Object.fromEntries(
+    Object.entries(env).filter(([name]) => !name.toUpperCase().startsWith("GIT_")),
+  ),
+  GIT_TERMINAL_PROMPT: "0",
+})

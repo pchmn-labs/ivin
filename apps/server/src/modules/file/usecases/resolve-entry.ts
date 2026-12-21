@@ -1,7 +1,7 @@
 import { EntryNotChanged, PathOutsideWorkingFolder } from "@ivin/contracts/file"
 import { entryNameProblem } from "@ivin/plugin-api/file-name"
 import { Effect } from "effect"
-import { isWithin, relativeNames } from "../../../shared/rules/folder-path.ts"
+import { isInsideGitFolder, isWithin, relativeNames } from "../../../shared/rules/folder-path.ts"
 import { sessionIn } from "./session-in.ts"
 import type { EntryUnchanged } from "./file-entries.ts"
 import { FolderReader } from "./folder-reader.ts"
@@ -25,7 +25,10 @@ export const resolveEntry = (sessionId: string, path: string, folder?: string) =
     const parent = yield* (yield* FolderReader).realPath([root, ...names.slice(0, -1)].join("/"))
     if (parent === null) return yield* new EntryNotChanged({ sessionId, path, reason: "missing" })
     if (!isWithin(root, parent)) return yield* new PathOutsideWorkingFolder({ sessionId, path })
-    return { entry: `${parent}/${name}` }
+    const entry = `${parent}/${name}`
+    if (isInsideGitFolder(root, entry))
+      return yield* new EntryNotChanged({ sessionId, path, reason: "unwritable" })
+    return { entry }
   })
 
 export const entryRefused = (sessionId: string, path: string) => (error: EntryUnchanged) =>
