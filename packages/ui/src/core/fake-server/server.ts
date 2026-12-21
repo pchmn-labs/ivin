@@ -43,6 +43,7 @@ export const fakeServerSlice = (options: FakeServerOptions = {}) => {
       Effect.succeed(harnesses.find(({ id }) => id === asked)?.runOptions ?? null),
     "server.getHomeFolder": () => Effect.succeed({ path: "/Users/me" }),
     "server.watchHarnessVersions": () => SubscriptionRef.changes(versions),
+    "server.readHarnessVersions": () => SubscriptionRef.get(versions),
     "server.checkHarnessUpdates": () =>
       Effect.gen(function* () {
         checks.count++

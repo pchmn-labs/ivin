@@ -22,6 +22,8 @@ export const serverHandlers = ServerRpcs.toLayer(
       "server.getHomeFolder": () => getHomeFolder,
       "server.watchHarnessVersions": () =>
         Stream.unwrap(Effect.map(HarnessVersions, ({ changes }) => changes)),
+      "server.readHarnessVersions": () =>
+        Effect.flatMap(HarnessVersions, ({ readInstalled }) => readInstalled),
       "server.checkHarnessUpdates": () => Effect.flatMap(HarnessVersions, ({ check }) => check),
       "server.updateHarness": ({ harness }) =>
         Effect.flatMap(HarnessVersions, ({ update }) => update(harness)),

@@ -1,13 +1,20 @@
-import { useAtomSet, useAtomValue } from "@effect/atom-react"
+import { useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { HarnessVersion } from "@ivin/contracts/server"
 import { Button, ErrorMessage, Icon } from "@ivin/kit"
 import { AsyncResult } from "effect/reactivity"
 import { Text } from "../../../core/components/text/text.tsx"
-import { checkHarnessUpdatesAtom, updateHarnessOf } from "../../server/atoms/harness-versions.ts"
+import {
+  checkHarnessUpdatesAtom,
+  harnessVersionsAtom,
+  readHarnessVersionsAtom,
+  updateHarnessOf,
+} from "../../server/atoms/harness-versions.ts"
 import "./agent-update.css"
 
 const failureOf = (name: string, { failure, installed }: HarnessVersion) => {
   switch (failure) {
+    case "read":
+      return `Could not read which version of ${name} is installed. Run it in a terminal to see why.`
     case "check":
       return `Could not find out whether ${name} has an update. Check your connection, then check again.`
     case "update":
@@ -47,7 +54,14 @@ export function AgentUpdate({ name, version }: { name: string; version: HarnessV
           </Button>
         </span>
       )}
-      {failure !== null && <ErrorMessage message={failure} />}
+      {failure !== null && (
+        <ErrorMessage
+          message={failure}
+          // An update that broke the program leaves no Update button to try again with.
+          {...(version.failure === "update" &&
+            version.available === null && { onRetry: () => update() })}
+        />
+      )}
     </>
   )
 }
@@ -55,11 +69,15 @@ export function AgentUpdate({ name, version }: { name: string; version: HarnessV
 export function AgentUpdatesRow() {
   const check = useAtomSet(checkHarnessUpdatesAtom)
   const result = useAtomValue(checkHarnessUpdatesAtom)
+  useAtomMount(readHarnessVersionsAtom)
+  const versions = useAtomValue(harnessVersionsAtom)
+  const checked = AsyncResult.isSuccess(result) && !result.waiting
+  const noneInstalled =
+    checked && versions.every(({ installed, failure }) => installed === null && failure === null)
   const upToDate =
-    AsyncResult.isSuccess(result) &&
-    !result.waiting &&
-    result.value.some(({ installed }) => installed !== null) &&
-    result.value.every(
+    checked &&
+    versions.some(({ installed }) => installed !== null) &&
+    versions.every(
       ({ available, failure, updating }) => available === null && failure === null && !updating,
     )
   return (
@@ -83,6 +101,10 @@ export function AgentUpdatesRow() {
               Your agents are up to date.
             </Text>
           </span>
+        ) : noneInstalled ? (
+          <Text size="sm" tone="muted">
+            No agent is installed.
+          </Text>
         ) : (
           AsyncResult.isFailure(result) && (
             <ErrorMessage message="Could not check for updates." onRetry={() => check()} />

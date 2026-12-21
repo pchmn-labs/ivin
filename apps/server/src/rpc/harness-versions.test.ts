@@ -95,6 +95,47 @@ test("an update that fails, or installs nothing newer, says so and can be tried 
   })
 })
 
+test("an update after which the program tells no version failed", async () => {
+  let broken = false
+  const { scripted } = fakeProgram({
+    installedVersion: Effect.suspend(() => (broken ? offline : Effect.succeed("1.0.0"))),
+    update: Effect.sync(() => void (broken = true)),
+  })
+  expect(await updateAndWait(scripted)).toEqual({
+    ...outdated,
+    installed: null,
+    available: null,
+    failure: "update",
+  })
+})
+
+test("an update to a version short of the latest is no failure", async () => {
+  const { scripted, state } = fakeProgram({
+    update: Effect.sync(() => void (state.installed = "1.0.5")),
+  })
+  expect(await updateAndWait(scripted)).toEqual({ ...outdated, installed: "1.0.5" })
+})
+
+test("an automatic check that succeeds clears the failure of an earlier check", async () => {
+  let online = true
+  const { scripted } = fakeProgram({
+    latestVersion: () => Effect.suspend(() => (online ? Effect.succeed("1.1.0") : offline)),
+  })
+  await withServer(
+    (client) =>
+      Effect.gen(function* () {
+        yield* client["server.checkHarnessUpdates"]()
+        online = false
+        expect(yield* client["server.checkHarnessUpdates"]()).toEqual([
+          { ...outdated, failure: "check" },
+        ])
+        online = true
+        expect(yield* (yield* HarnessVersions).checkAutomatically).toEqual([outdated])
+      }),
+    { scripted },
+  )
+})
+
 test("a second update asked for while one runs starts nothing", async () => {
   let runs = 0
   const started = Deferred.makeUnsafe<void>()

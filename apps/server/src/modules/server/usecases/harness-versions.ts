@@ -25,7 +25,7 @@ export class HarnessVersions extends Context.Service<
       readonly firstAfter: Duration.Input
       readonly every: Duration.Input
     }) => Effect.Effect<never>
-    // Returns once the update started, which goes on when the window that asked is gone.
+    // Returns once the update started. It outlives a window reload, not the server.
     readonly update: (harness: Harness) => Effect.Effect<void>
   }
 >()("ivin/server/HarnessVersions") {}
@@ -82,21 +82,22 @@ export const layerHarnessVersions = Layer.effect(HarnessVersions)(
         if (!read.found)
           return yield* patch(id, { installed: null, available: null, failure: null })
         const { version: installed, updates } = read
-        let failed = installed === null
+        let failure: HarnessVersion["failure"] = installed === null ? "read" : null
         if (installed !== null && ask !== "installedOnly") {
           const answer = yield* updates.latestVersion(installed).pipe(
             Effect.tapCause((cause) => logFailure(`read the latest version of ${id}`, cause)),
             Effect.orElseSucceed(() => null),
           )
-          if (answer === null) failed = true
+          if (answer === null) failure = "check"
           else latest.set(id, answer)
         }
         const available = newerThan(id, installed)
-        const before = (yield* of(id))?.failure ?? null
+        const before = (yield* of(id))?.failure
+        const updateFailure = before === "update" || before === "unchanged" ? before : null
         yield* patch(id, {
           installed,
           available,
-          failure: ask === "user" ? (failed ? "check" : null) : available === null ? null : before,
+          failure: ask === "user" ? failure : available === null ? null : updateFailure,
         })
       })
 
@@ -119,6 +120,7 @@ export const layerHarnessVersions = Layer.effect(HarnessVersions)(
       Effect.gen(function* () {
         const { id, updates } = provider
         if (updates === null) return
+        const before = (yield* of(id))?.installed
         const succeeded = yield* updates.update.pipe(
           Effect.as(true),
           Effect.tapCause((cause) => logFailure(`update ${id}`, cause)),
@@ -130,7 +132,12 @@ export const layerHarnessVersions = Layer.effect(HarnessVersions)(
         yield* patch(id, {
           installed,
           available,
-          failure: !succeeded ? "update" : available !== null ? "unchanged" : null,
+          failure:
+            !succeeded || installed === null
+              ? "update"
+              : available !== null && installed === before
+                ? "unchanged"
+                : null,
         })
       })
 

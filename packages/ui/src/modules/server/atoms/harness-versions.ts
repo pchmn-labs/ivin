@@ -24,6 +24,11 @@ export const harnessVersionOf = Atom.family((harness: Harness) =>
   ),
 )
 
+// Mounted while the versions are on screen, so one changed outside ivin shows right.
+export const readHarnessVersionsAtom = serverRuntime.atom(
+  Effect.flatMap(rpcClient(ServerRpcs), (client) => client["server.readHarnessVersions"]()),
+)
+
 export const checkHarnessUpdatesAtom = serverRuntime.fn<void>()(() =>
   Effect.flatMap(rpcClient(ServerRpcs), (client) => client["server.checkHarnessUpdates"]()),
 )

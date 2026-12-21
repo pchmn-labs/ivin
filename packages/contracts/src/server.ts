@@ -37,8 +37,8 @@ export const HarnessVersion = Schema.Struct({
   // A version newer than `installed`, found by the last check.
   available: Schema.NullOr(Schema.String),
   updating: Schema.Boolean,
-  // Of what the user last asked for. `unchanged`: the update ended well and installed nothing newer.
-  failure: Schema.NullOr(Schema.Literals(["check", "update", "unchanged"])),
+  // Of what the user last asked for. `read`: the program did not tell its version. `unchanged`: the update ended well and installed nothing newer.
+  failure: Schema.NullOr(Schema.Literals(["read", "check", "update", "unchanged"])),
 })
 export type HarnessVersion = typeof HarnessVersion.Type
 
@@ -78,6 +78,8 @@ export const ServerRpcs = RpcGroup.make(
     success: Schema.Array(HarnessVersion),
     stream: true,
   }),
+  // Reads the installed versions again and sends no request.
+  Rpc.make("server.readHarnessVersions", { success: Schema.Array(HarnessVersion) }),
   // Asks for each harness's latest version now, and answers once all are known or failed.
   Rpc.make("server.checkHarnessUpdates", { success: Schema.Array(HarnessVersion) }),
   // Answers once the update started: `server.watchHarnessVersions` tells how it ends.
