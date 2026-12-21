@@ -110,6 +110,21 @@ export const installSkill = (
   }
 }
 
+const RETIRED_SKILLS = ["ivin-customize"]
+
+// True when it removed the folder; one without ivin's marker is the user's and stays.
+export const removeRetiredSkill = (skillsFolder: string, name: string) => {
+  const path = join(skillsFolder, name)
+  const prefix = join(skillsFolder, `.${name}-`)
+  if (exists(skillsFolder)) removeLeftovers(skillsFolder, prefix)
+  if (markerOf(path) === null) return false
+  // Moved aside first: a removal cut short would otherwise leave a folder without the marker, kept forever.
+  const removing = mkdtempSync(prefix)
+  renameSync(path, join(removing, name))
+  rmSync(removing, { recursive: true, force: true })
+  return true
+}
+
 // Each folder of `source` is a skill.
 export const layerFsSkillInstallation = (source: string) =>
   Layer.effect(SkillInstallation)(
@@ -118,6 +133,14 @@ export const layerFsSkillInstallation = (source: string) =>
       const folders = new Set(providers.flatMap(({ skillsFolder }) => skillsFolder ?? []))
       const installs: SkillInstall[] = []
       for (const skillsFolder of folders) {
+        for (const name of RETIRED_SKILLS) {
+          try {
+            if (removeRetiredSkill(skillsFolder, name))
+              yield* Effect.logInfo(`removed the retired ${name} skill from ${skillsFolder}`)
+          } catch (cause) {
+            yield* logError("retired skill removal", cause)
+          }
+        }
         for (const entry of readdirSync(source, { withFileTypes: true })) {
           if (!entry.isDirectory()) continue
           const { cause, ...install } = installSkill(join(source, entry.name), skillsFolder)

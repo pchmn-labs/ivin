@@ -2,6 +2,7 @@ import { Cause, Effect, Exit, Option, type Schema } from "effect"
 import { createInterface } from "node:readline"
 import { CommandFailed, type Command } from "./command.ts"
 import { Server, socketPathOf, withServer } from "./connection.ts"
+import { builtInTools } from "./mcp-built-in-tools.ts"
 import { contentOf, toolsOf } from "./mcp-tools.ts"
 
 const PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
@@ -26,7 +27,7 @@ const errorMessageOf = (cause: Cause.Cause<unknown>) => {
 const serve = (env: NodeJS.ProcessEnv) =>
   Effect.callback<void>((resume) => {
     const socketPath = socketPathOf(env)
-    const sessionId = env["IVIN_SESSION_ID"] ?? null
+    const sessionId = env["IVIN_SESSION_ID"] || null
     const send = (message: object) =>
       process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`)
     const ask = <A>(use: Effect.Effect<A, unknown, Server>, seconds?: number | null) =>
@@ -42,7 +43,28 @@ const serve = (env: NodeJS.ProcessEnv) =>
       return Exit.isSuccess(exit) ? toolsOf(exit.value) : (new Map() as ReturnType<typeof toolsOf>)
     }
 
+    const callBuiltIn = async (
+      { run }: NonNullable<ReturnType<typeof builtInTools.get>>,
+      args: Schema.Json | undefined,
+    ) => {
+      if (sessionId === null)
+        return {
+          content: [{ type: "text", text: "This agent runs in no ivin session." }],
+          isError: true,
+        }
+      const given =
+        typeof args === "object" && args !== null && !Array.isArray(args)
+          ? (args as Readonly<Record<string, unknown>>)
+          : {}
+      const exit = await ask(run(sessionId, given))
+      return Exit.isSuccess(exit)
+        ? exit.value
+        : { content: [{ type: "text", text: errorMessageOf(exit.cause) }], isError: true }
+    }
+
     const callTool = async (name: string, args: Schema.Json | undefined) => {
+      const builtIn = builtInTools.get(name)
+      if (builtIn !== undefined) return callBuiltIn(builtIn, args)
       const command = (await listTools()).get(name)?.command
       if (command === undefined || sessionId === null)
         return { content: [{ type: "text", text: `No tool named ${name}.` }], isError: true }
@@ -74,7 +96,12 @@ const serve = (env: NodeJS.ProcessEnv) =>
         case "ping":
           return {}
         case "tools/list":
-          return { tools: [...(await listTools()).values()].map(({ tool }) => tool) }
+          return {
+            tools: [
+              ...[...builtInTools.values()].map(({ tool }) => tool),
+              ...[...(await listTools()).values()].map(({ tool }) => tool),
+            ],
+          }
         case "tools/call":
           return callTool(String(params["name"]), params["arguments"] as Schema.Json | undefined)
         default:
@@ -121,10 +148,10 @@ const serve = (env: NodeJS.ProcessEnv) =>
 
 export const mcp: Command = {
   name: "mcp",
-  summary: "Serve the plugins' agent tools to the agent, as an MCP server over stdio",
+  summary: "Serve ivin's and the plugins' agent tools to the agent, as an MCP server over stdio",
   usage: "ivin mcp",
   description:
-    "Speaks the Model Context Protocol on stdin and stdout, serving each agent tool the plugins registered to the agent of the session IVIN_SESSION_ID names. ivin starts it with every agent; you need not run it yourself.",
+    "Speaks the Model Context Protocol on stdin and stdout, serving to the agent of the session IVIN_SESSION_ID names the link and rename_session tools, which do what ivin link and ivin session rename do, and each agent tool the plugins registered. ivin starts it with every agent; you need not run it yourself.",
   options: {},
   maxArguments: 0,
   local: true,

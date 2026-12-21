@@ -27,3 +27,10 @@ test("a command with no input schema is no tool, and a name stays within 64 char
   expect(names.every((name) => name.length <= 64)).toBe(true)
   expect(new Set(names).size).toBe(2)
 })
+
+test("a command named like a built-in tool gets a number instead of its name", () => {
+  expect([...agentToolNames([tool("link"), tool("rename.session")]).keys()]).toEqual([
+    "link_2",
+    "rename_session_2",
+  ])
+})

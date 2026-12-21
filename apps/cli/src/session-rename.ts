@@ -3,13 +3,35 @@ import { CommandFailed, type Command, type Input, UsageError } from "./command.t
 import { Server } from "./connection.ts"
 import { sessionIdOf, sessionNotFound, sessionOption } from "./session-annotation.ts"
 
+export const titleOf = (text: string | undefined) => {
+  const title = text?.trim() ?? ""
+  return title === "" ? new UsageError({ message: "ivin session rename needs a title." }) : title
+}
+
 const argumentsOf = (input: Input) => {
-  const title = input.positionals[0]?.trim() ?? ""
-  if (title === "") return new UsageError({ message: "ivin session rename needs a title." })
+  const title = titleOf(input.positionals[0])
+  if (title instanceof UsageError) return title
   const sessionId = sessionIdOf(input)
   if (sessionId instanceof UsageError) return sessionId
   return { title, sessionId }
 }
+
+export const renameSessionTo = (sessionId: string, title: string) =>
+  Effect.gen(function* () {
+    const { client } = yield* Server
+    return yield* client["session.rename"]({ sessionId, title, by: "agent" }).pipe(
+      Effect.catchTags({
+        SessionNotFound: () => sessionNotFound(sessionId),
+        SessionTitleChosenByUser: () =>
+          Effect.fail(
+            new CommandFailed({
+              reason: "titleChosenByUser",
+              message: "The user named this session, so its title stays as it is.",
+            }),
+          ),
+      }),
+    )
+  })
 
 export const sessionRename: Command = {
   name: "session rename",
@@ -28,19 +50,7 @@ export const sessionRename: Command = {
       const parsed = argumentsOf(input)
       if (parsed instanceof UsageError) return yield* parsed
       const { title, sessionId } = parsed
-      const { client } = yield* Server
-      const session = yield* client["session.rename"]({ sessionId, title, by: "agent" }).pipe(
-        Effect.catchTags({
-          SessionNotFound: () => sessionNotFound(sessionId),
-          SessionTitleChosenByUser: () =>
-            Effect.fail(
-              new CommandFailed({
-                reason: "titleChosenByUser",
-                message: "The user named this session, so its title stays as it is.",
-              }),
-            ),
-        }),
-      )
+      const session = yield* renameSessionTo(sessionId, title)
       return {
         ok: true,
         text: `Renamed session ${sessionId} to "${session.title}".`,
