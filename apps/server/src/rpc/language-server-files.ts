@@ -35,6 +35,7 @@ export const layerLanguageServerFiles = Layer.effect(LanguageServerFiles)(
         Stream.unwrap(
           Effect.map(feed.subscribe(root), (changes) =>
             changes.pipe(
+              Stream.filter((change) => "paths" in change),
               Stream.mapEffect(({ paths }) =>
                 Effect.forEach(
                   paths,

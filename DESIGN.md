@@ -173,7 +173,7 @@ Only the user's message is a bubble, and a subagent's prompt at the top of its d
 
 ### Notification
 
-A temporary message for what has no place on screen: a command run from a key that failed with its target hidden, or something a plugin tells the user. It stacks centred on the session's chat above the composer, the newest in front. The pointer or the focus on the stack holds every timer. A failure is announced to screen readers at once, the other kinds politely. F6 puts the focus on the stack and Escape closes the focused one.
+A temporary message for what has no place on screen: a command run from a key that failed with its target hidden, a folder whose watch failed (once per folder while the session's tab stays open), or something a plugin tells the user. It stacks centred on the session's chat above the composer, the newest in front. The pointer or the focus on the stack holds every timer. A failure is announced to screen readers at once, the other kinds politely. F6 puts the focus on the stack and Escape closes the focused one.
 
 Two things are announced through live regions with nothing drawn: the start of the agent's last message when a turn ends in the session on screen (never while it streams), and a session of the selected project asking for an approval, once per approval.
 

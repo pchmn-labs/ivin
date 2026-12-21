@@ -10,8 +10,10 @@ interface Shared<A> {
 
 // One stream per key, opened with the first reader and closed with the last; it ends for every
 // reader when it fails.
+// `failureItem` turns the error that stopped the source into a last item, sent before the end.
 export const makeSharedStreams = <A, E>(
   open: (key: string) => Effect.Effect<Stream.Stream<A, unknown>, E, Scope.Scope>,
+  failureItem?: (error: unknown) => A,
 ) => {
   const streams = new Map<string, Shared<A>>()
   const lock = Semaphore.makeUnsafe(1)
@@ -26,7 +28,13 @@ export const makeSharedStreams = <A, E>(
       )
       const shared: Shared<A> = { readers: 0, ended: false, items, scope }
       yield* Stream.runForEach(source, (item) => PubSub.publish(items, item)).pipe(
-        Effect.catch((error) => Effect.logWarning(`stopped reading ${key}`, error)),
+        Effect.catch((error) =>
+          Effect.logWarning(`stopped reading ${key}`, error).pipe(
+            Effect.andThen(
+              failureItem === undefined ? Effect.void : PubSub.publish(items, failureItem(error)),
+            ),
+          ),
+        ),
         Effect.ensuring(
           Effect.suspend(() => {
             shared.ended = true

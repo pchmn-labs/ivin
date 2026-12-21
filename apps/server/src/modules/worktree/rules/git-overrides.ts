@@ -33,3 +33,17 @@ export const withOverrides = (args: ReadonlyArray<string>): ReadonlyArray<string
     ...args,
   ]
 }
+
+// The user's identity and transport settings, which say nothing about which repository git opens.
+const KEPT = /^GIT_(AUTHOR_|COMMITTER_|SSH$|SSH_COMMAND$|SSH_VARIANT$|ASKPASS$|SSL_)/
+
+// No other inherited GIT_* variable (GIT_DIR, GIT_CONFIG_*...) may redirect git away from the folder whose trust was checked.
+export const gitEnv = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => ({
+  ...Object.fromEntries(
+    Object.entries(env).filter(([name]) => {
+      const upper = name.toUpperCase()
+      return !upper.startsWith("GIT_") || KEPT.test(upper)
+    }),
+  ),
+  GIT_TERMINAL_PROMPT: "0",
+})

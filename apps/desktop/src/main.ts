@@ -71,6 +71,7 @@ import {
 import type { DatabaseFailure } from "@ivin/contracts/server"
 import { moveDatabaseAside } from "./move-database-aside.ts"
 import { openRefusal } from "./open-refusal.ts"
+import { isAppSender } from "./app-sender.ts"
 import { isWebUrl, linkTarget } from "./link-target.ts"
 import { createWebPages, type WebPages } from "./web-pages.ts"
 import { createMiniAppWindows, type MiniAppWindows } from "./mini-app-windows.ts"
@@ -238,6 +239,7 @@ let nextLoadNotice: StartupNotice | null = null
 let currentNotice: StartupNotice | null = null
 let activity: PluginActivity[] = []
 const unresponsiveReloads = createRestartPolicy()
+const crashReloads = createRestartPolicy()
 
 const launchFile = () => join(ivinHome, "launch.json")
 const disabledPluginsFile = () => join(ivinHome, "disabled-plugins.json")
@@ -341,6 +343,11 @@ const createWindow = async () => {
     activity = []
   })
   window.on("unresponsive", () => reloadWithout(window))
+  window.webContents.on("render-process-gone", (_event, { reason, exitCode }) => {
+    console.error(`the window's renderer is gone: ${reason} (exit code ${exitCode})`)
+    if (reason === "clean-exit" || crashReloads(Date.now(), true) === "give-up") return
+    window.webContents.reload()
+  })
   window.on("focus", () => window.webContents.send(WINDOW_FOCUS, true))
   window.on("blur", () => window.webContents.send(WINDOW_FOCUS, false))
   window.webContents.on("will-navigate", (event) => {
@@ -359,8 +366,26 @@ const createWindow = async () => {
   }
 }
 
+type Sender = Electron.IpcMainEvent | Electron.IpcMainInvokeEvent
+const fromApp = (event: Sender) => isAppSender(event, appContents, appPage)
+const onFromApp = (
+  channel: string,
+  listener: (event: Electron.IpcMainEvent, ...args: any[]) => void,
+) =>
+  ipcMain.on(channel, (event, ...args) => {
+    if (fromApp(event)) listener(event, ...args)
+  })
+const handleFromApp = (
+  channel: string,
+  listener: (event: Electron.IpcMainInvokeEvent, ...args: any[]) => unknown,
+) =>
+  ipcMain.handle(channel, (event, ...args) => {
+    if (!fromApp(event)) throw new Error(`${channel} is served to the app's own page only`)
+    return listener(event, ...args)
+  })
+
 // One channel per request: the renderer asks again after each reload.
-ipcMain.on(RPC_PORT_REQUEST, (event, id: unknown) => {
+onFromApp(RPC_PORT_REQUEST, (event, id: unknown) => {
   // The window asks again once the restarted server is back.
   if (!server) return
   const { port1, port2 } = new MessageChannelMain()
@@ -368,71 +393,63 @@ ipcMain.on(RPC_PORT_REQUEST, (event, id: unknown) => {
   event.sender.postMessage(RPC_PORT_REPLY, id, [port2])
 })
 
-ipcMain.handle(GET_STARTUP_NOTICE, () => currentNotice)
-ipcMain.on(PLUGIN_ACTIVITY, (_event, value: { id?: unknown; phase?: unknown }) => {
+handleFromApp(GET_STARTUP_NOTICE, () => currentNotice)
+onFromApp(PLUGIN_ACTIVITY, (_event, value: { id?: unknown; phase?: unknown }) => {
   if (typeof value?.id !== "string") return
   if (value.phase !== "activating" && value.phase !== "activated") return
   activity.push({ at: Date.now(), id: value.id, phase: value.phase })
   if (activity.length > 500) activity.splice(0, activity.length - 500)
 })
-ipcMain.on(WINDOW_LAYOUT, (event, layout: unknown) => {
+onFromApp(WINDOW_LAYOUT, (event, layout: unknown) => {
   if (process.platform !== "darwin" || !isWindowLayout(layout)) return
   BrowserWindow.fromWebContents(event.sender)?.setWindowButtonPosition(TRAFFIC_LIGHTS[layout])
 })
-ipcMain.on(COLOR_SCHEME, (_event, scheme: unknown) => {
+onFromApp(COLOR_SCHEME, (_event, scheme: unknown) => {
   if (isColorScheme(scheme)) nativeTheme.themeSource = scheme
 })
-ipcMain.handle(
+handleFromApp(
   GET_WINDOW_FOCUS,
   (event) => BrowserWindow.fromWebContents(event.sender)?.isFocused() ?? false,
 )
-ipcMain.on(LAUNCH_SETTLED, () => {
+onFromApp(LAUNCH_SETTLED, () => {
   if (!launchRecord.settled) saveLaunchRecord({ settled: true })
 })
 
-// Only the window's own page drives the pages laid over it.
-const fromWindow = (event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent) =>
-  webPages !== null && event.sender === appContents
-ipcMain.on(WEB_PAGE_OPEN, (event, key: unknown, url: unknown, project: unknown) => {
-  if (fromWindow(event)) webPages?.open(key, url, project)
+onFromApp(WEB_PAGE_OPEN, (event, key: unknown, url: unknown, project: unknown) => {
+  webPages?.open(key, url, project)
 })
-ipcMain.on(WEB_PAGE_BOUNDS, (event, key: string, bounds: unknown) => {
-  if (fromWindow(event)) webPages?.setBounds(key, bounds)
+onFromApp(WEB_PAGE_BOUNDS, (event, key: string, bounds: unknown) => {
+  webPages?.setBounds(key, bounds)
 })
-ipcMain.on(WEB_PAGE_NAVIGATE, (event, key: string, url: unknown) => {
-  if (fromWindow(event)) webPages?.navigate(key, url)
+onFromApp(WEB_PAGE_NAVIGATE, (event, key: string, url: unknown) => {
+  webPages?.navigate(key, url)
 })
-ipcMain.on(WEB_PAGE_ACT, (event, key: string, action: unknown) => {
-  if (fromWindow(event)) webPages?.act(key, action)
+onFromApp(WEB_PAGE_ACT, (event, key: string, action: unknown) => {
+  webPages?.act(key, action)
 })
-ipcMain.on(WEB_PAGE_CLOSE, (event, key: string) => {
-  if (fromWindow(event)) webPages?.close(key)
+onFromApp(WEB_PAGE_CLOSE, (event, key: string) => {
+  webPages?.close(key)
 })
-ipcMain.handle(WEB_PAGE_CAPTURE, (event, key: string) =>
-  fromWindow(event) ? (webPages?.capture(key) ?? null) : null,
-)
-ipcMain.on(MINI_APP_WINDOW_OPEN, (event, entry: unknown) => {
-  if (fromWindow(event)) miniAppWindows?.open(entry)
+handleFromApp(WEB_PAGE_CAPTURE, (event, key: string) => webPages?.capture(key) ?? null)
+onFromApp(MINI_APP_WINDOW_OPEN, (event, entry: unknown) => {
+  miniAppWindows?.open(entry)
 })
-ipcMain.on(MINI_APP_WINDOW_SHOW, (event, key: unknown, content: unknown) => {
-  if (fromWindow(event)) miniAppWindows?.show(key, content)
+onFromApp(MINI_APP_WINDOW_SHOW, (event, key: unknown, content: unknown) => {
+  miniAppWindows?.show(key, content)
 })
-ipcMain.on(MINI_APP_WINDOW_CLOSE, (event, key: unknown) => {
-  if (fromWindow(event)) miniAppWindows?.close(key)
+onFromApp(MINI_APP_WINDOW_CLOSE, (event, key: unknown) => {
+  miniAppWindows?.close(key)
 })
-ipcMain.handle(MINI_APP_WINDOWS_GET, (event) =>
-  fromWindow(event) ? (miniAppWindows?.list() ?? []) : [],
-)
-ipcMain.handle(OPEN_EXTERNAL, async (event, url: unknown) => {
-  if (!fromWindow(event) || !isWebUrl(url))
-    return "Only a web address opens in the default browser."
+handleFromApp(MINI_APP_WINDOWS_GET, () => miniAppWindows?.list() ?? [])
+handleFromApp(OPEN_EXTERNAL, async (event, url: unknown) => {
+  if (!isWebUrl(url)) return "Only a web address opens in the default browser."
   return shell.openExternal(url).then(
     () => null,
     (error: unknown) => String(error),
   )
 })
 
-ipcMain.handle(PICK_FOLDER, async (event) => {
+handleFromApp(PICK_FOLDER, async (event) => {
   const window = BrowserWindow.fromWebContents(event.sender)
   // Only macOS picks a folder or a file in one dialog; elsewhere it would lose the folders.
   const options =
@@ -448,7 +465,7 @@ ipcMain.handle(PICK_FOLDER, async (event) => {
   return result.canceled ? null : (result.filePaths[0] ?? null)
 })
 
-ipcMain.handle(PICK_IMAGE, async (event) => {
+handleFromApp(PICK_IMAGE, async (event) => {
   const window = BrowserWindow.fromWebContents(event.sender)
   const options = {
     properties: ["openFile" as const],
@@ -502,14 +519,14 @@ const setServerState = (state: ServerState) => {
   serverState = state
   for (const window of BrowserWindow.getAllWindows()) window.webContents.send(SERVER_STATE, state)
 }
-ipcMain.handle(GET_SERVER_STATE, () => serverState)
-ipcMain.handle(RESTART_SERVER, () => {
+handleFromApp(GET_SERVER_STATE, () => serverState)
+handleFromApp(RESTART_SERVER, () => {
   if (serverState.kind !== "gave-up") return
   setServerState({ kind: "restarting" })
   startServer({ manual: true })
 })
 
-ipcMain.handle(MOVE_DATABASE_ASIDE, () => {
+handleFromApp(MOVE_DATABASE_ASIDE, () => {
   if (serverState.kind !== "gave-up" || serverState.database?.kind !== "unreadable") {
     return "The database cannot be moved aside now."
   }
@@ -550,12 +567,12 @@ const updater = createUpdater({
 })
 const shownUpdateState = (): UpdateState =>
   updatesEnabled ? updater.state() : { kind: "unavailable", current: app.getVersion() }
-ipcMain.handle(GET_UPDATE_STATE, shownUpdateState)
-ipcMain.handle(CHECK_FOR_UPDATES, async () => {
+handleFromApp(GET_UPDATE_STATE, shownUpdateState)
+handleFromApp(CHECK_FOR_UPDATES, async () => {
   if (updatesEnabled) await updater.check({ manual: true })
   return shownUpdateState()
 })
-ipcMain.handle(RESTART_TO_UPDATE, () => {
+handleFromApp(RESTART_TO_UPDATE, () => {
   if (updater.state().kind !== "ready") return
   relaunchToUpdate = true
   app.quit()
@@ -588,8 +605,8 @@ const openIvinFile = async (name: string, empty: string): Promise<string | null>
   return failure === "" ? null : `could not open ${file}: ${failure}`
 }
 
-ipcMain.handle(OPEN_SETTINGS_FILE, () => openIvinFile("settings.json", "{}\n"))
-ipcMain.handle(OPEN_KEYBINDINGS_FILE, () => openIvinFile("keybindings.json", "[]\n"))
+handleFromApp(OPEN_SETTINGS_FILE, () => openIvinFile("settings.json", "{}\n"))
+handleFromApp(OPEN_KEYBINDINGS_FILE, () => openIvinFile("keybindings.json", "[]\n"))
 
 // Null when `path` is an absolute path to an existing file, or to a folder when `folders` is set.
 const fileProblem = async (path: unknown, folders = false): Promise<string | null> => {
@@ -604,13 +621,13 @@ const fileProblem = async (path: unknown, folders = false): Promise<string | nul
     : `Could not open ${path}: it is not a ${folders ? "file or folder" : "file"} that exists.`
 }
 
-ipcMain.handle(SHOW_IN_FOLDER, async (_event, path: string) => {
+handleFromApp(SHOW_IN_FOLDER, async (_event, path: string) => {
   const problem = await fileProblem(path, true)
   if (problem === null) shell.showItemInFolder(path)
   return problem
 })
 
-ipcMain.handle(OPEN_PATH, async (_event, path: string) => {
+handleFromApp(OPEN_PATH, async (_event, path: string) => {
   const problem = await fileProblem(path)
   if (problem !== null) return problem
   const refusal = await openRefusal(path)
@@ -619,7 +636,7 @@ ipcMain.handle(OPEN_PATH, async (_event, path: string) => {
   return failure === "" ? null : `could not open ${path}: ${failure}`
 })
 
-ipcMain.handle(OPEN_FOLDER, async (_event, path: unknown): Promise<boolean | string> => {
+handleFromApp(OPEN_FOLDER, async (_event, path: unknown): Promise<boolean | string> => {
   if (typeof path !== "string" || !isAbsolute(path)) return false
   const isFolder = await stat(path).then(
     (entry) => entry.isDirectory(),
@@ -631,7 +648,7 @@ ipcMain.handle(OPEN_FOLDER, async (_event, path: unknown): Promise<boolean | str
   return failure === "" ? true : `Could not open ${path}: ${failure}`
 })
 
-ipcMain.handle(TRASH_PATH, async (_event, path: unknown) => {
+handleFromApp(TRASH_PATH, async (_event, path: unknown) => {
   if (typeof path !== "string" || !isAbsolute(path))
     return "Could not move to the trash: the path is not absolute."
   // lstat, so a symlink is trashed itself and a dangling one still counts.

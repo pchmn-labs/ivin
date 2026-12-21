@@ -1,6 +1,6 @@
 # ivin — architecture
 
-ivin is a desktop app to run and supervise coding agents (Claude Code, Codex, ACP agents), built so that **the user's agents can change it**: through files and a CLI for anything declarative, and through TypeScript plugins for anything else.
+ivin is a desktop app to run and supervise coding agents (Claude Code, OpenCode, Antigravity, ACP agents), built so that **the user's agents can change it**: through files and a CLI for anything declarative, and through TypeScript plugins for anything else.
 
 The terms are in [`GLOSSARY.md`](../../GLOSSARY.md), the decisions in [`docs/adr/`](../adr/), how code is written in [`docs/conventions/`](../conventions/README.md), the UI in [`DESIGN.md`](../../DESIGN.md).
 
@@ -62,7 +62,7 @@ Transcript events are written to SQLite as they stream, never re-read from the p
 ## Performance and memory
 
 - **Transcripts are paged, not loaded.** The renderer holds a window of pages around the viewport. Sent images are files beside the database, with a row each that keeps their session and number ([ADR-0005](../adr/0005-sent-images-are-files-served-to-the-window-by-the-desktop-app.md)).
-- **Atoms die with their readers.** No `keepAlive` by default. The exception is the transcript of a session with an open tab, so switching tabs is instant; off screen, it keeps only its last page, or the pages around the place it was left scrolled back to. What the window keeps per session (draft, folds, failures, the files' text) is dropped when the session's tab closes, except a draft with text and unsaved edits, and all of it when the session is archived or deleted.
+- **Atoms die with their readers.** No `keepAlive` by default: only state the whole window shares (settings, the session list, plugin contributions, keybindings) and actions that must finish once started stay alive. The other exception is the transcript of a session with an open tab, so switching tabs is instant; off screen, it keeps only its last page, or the pages around the place it was left scrolled back to. What the window keeps per session (draft, folds, failures, the files' text) is dropped when the session's tab closes, except a draft with text and unsaved edits, and all of it when the session is archived or deleted.
 - **Stopping an agent stops its process group**, so the shells and dev servers it started stop too.
 - **Everything long-lived is scoped** to an Effect `Scope` or the plugin's `ctx`.
 - **Bounded streams.** Each watcher of a server feed has its own bounded buffer that never makes the writer wait. A watcher whose buffer overflows has the buffer dropped, stays subscribed and gets the current state again: a slow renderer falls back to a snapshot instead of queuing events.

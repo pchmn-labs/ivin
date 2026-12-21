@@ -102,3 +102,15 @@ test("a poll runs at once when the window shows again after more than 15 s, not 
       expect(runs).toHaveLength(2)
     }),
   ))
+
+test("a poll asking for less than a second runs once a second", () =>
+  withScheduler((scheduler, { runs }) =>
+    Effect.gen(function* () {
+      yield* scheduler.register("a", "k", 1)
+      yield* TestClock.adjust("0 millis")
+      yield* TestClock.adjust("500 millis")
+      expect(runs).toHaveLength(1)
+      yield* TestClock.adjust("500 millis")
+      expect(runs).toHaveLength(2)
+    }),
+  ))

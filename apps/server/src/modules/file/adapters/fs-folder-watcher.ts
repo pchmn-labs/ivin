@@ -16,6 +16,7 @@ export const layerFsFolderWatcher = Layer.succeed(FolderWatcher)({
             // On Linux, Node walks the folder and watches each subfolder that `ignore` lets through.
             watch(folder, { recursive: true, ignore: skip }, (_, name) => {
               if (name === null || queued.has(name) || skip(name)) return
+              // Holds each path once until read, so it grows with the folder, not with its events.
               queued.add(name)
               Queue.offerUnsafe(paths, name)
             }).on("error", (error) => Queue.failCauseUnsafe(paths, Cause.fail(failed(error)))),

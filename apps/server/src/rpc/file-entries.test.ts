@@ -185,3 +185,46 @@ test("a folder that cannot be written is reported as unwritable", async () => {
 
   expect(result).toBe("EntryNotChanged:unwritable")
 })
+
+test("refuses to write, create, move or copy into a .git entry at any depth, but not to read one", async () => {
+  write(join(project, ".git/config"), "[core]")
+  mkdirSync(join(project, ".git/hooks"))
+  write(join(project, "pkg/.git"), "gitdir: ../elsewhere")
+  write(join(project, "a.md"), "keep")
+
+  const results = await callIn(project, (client, sessionId) =>
+    Effect.gen(function* () {
+      return [
+        yield* outcome(
+          client["file.writeFile"]({
+            sessionId,
+            path: ".git/hooks/pre-commit",
+            text: "x",
+            expectedVersion: null,
+          }),
+        ),
+        yield* outcome(
+          client["file.writeFile"]({
+            sessionId,
+            path: "pkg/.git",
+            text: "x",
+            expectedVersion: null,
+          }),
+        ),
+        yield* outcome(client["file.createFile"]({ sessionId, path: ".git/hooks/post-commit" })),
+        yield* outcome(client["file.moveEntry"]({ sessionId, from: "a.md", to: ".git/a.md" })),
+        yield* outcome(client["file.moveEntry"]({ sessionId, from: "pkg/.git", to: "moved" })),
+        yield* outcome(client["file.copyEntry"]({ sessionId, from: "a.md", to: "pkg/.git/a.md" })),
+        yield* outcome(client["file.copyEntry"]({ sessionId, from: ".git/config", to: "config" })),
+      ]
+    }),
+  )
+
+  expect(results).toEqual([
+    "FileNotWritten:unwritable",
+    "FileNotWritten:unwritable",
+    ...Array(5).fill("EntryNotChanged:unwritable"),
+  ])
+  expect(readFileSync(join(project, "pkg/.git"), "utf8")).toBe("gitdir: ../elsewhere")
+  expect(readdirSync(join(project, ".git/hooks"))).toEqual([])
+})

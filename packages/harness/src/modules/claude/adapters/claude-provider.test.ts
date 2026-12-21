@@ -193,7 +193,7 @@ setInterval(() => {}, 1000)`,
     (dir) =>
       Effect.runPromise(
         Effect.gen(function* () {
-          yield* (yield* HarnessProvider).start({
+          const harness = yield* (yield* HarnessProvider).start({
             sessionId: "s1",
             cwd: dir,
             options: { model: "haiku", effort: "low", permissionMode: "manual" },
@@ -201,6 +201,7 @@ setInterval(() => {}, 1000)`,
             providerSessionId: null,
             record: (line) => lines.push(line),
           })
+          yield* Stream.runDrain(harness.events).pipe(Effect.ignore, Effect.forkScoped)
           yield* Effect.promise(() => vi.waitFor(() => expect(lines).toHaveLength(2)))
         }).pipe(Effect.provide(layerClaude), Effect.scoped),
       ),
