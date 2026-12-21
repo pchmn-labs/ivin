@@ -1,6 +1,6 @@
 import { PluginRpcs } from "@ivin/contracts/plugin"
 import { SettingRpcs } from "@ivin/contracts/setting"
-import { Duration, Effect, Layer, Stream } from "effect"
+import { Effect, Layer, Schedule, Stream } from "effect"
 import { rmSync } from "node:fs"
 import { join } from "node:path"
 import { expect, test } from "vitest"
@@ -237,11 +237,12 @@ test("setting.watch sends again when a plugin is added, declares a new setting o
       .map(({ pluginId, key }) => `${pluginId}.${key}`)
       .join(",")
   // Each step runs once the window has seen the previous one.
-  const steps = [
-    () => writePlugin(home, "prs", prs({ fold: declared.fold })),
+  const addPlugin = () => writePlugin(home, "prs", prs({ fold: declared.fold }))
+  const nextSteps = [
     () => writePlugin(home, "prs", prs(declared)),
     () => rmSync(join(home, "plugins", "prs"), { recursive: true }),
   ]
+  let advanced = false
   const seen = await withPlugins(home, null, (client) =>
     client["setting.watch"]().pipe(
       Stream.map(({ pluginSettings }) => keysOf(pluginSettings)),
@@ -249,10 +250,18 @@ test("setting.watch sends again when a plugin is added, declares a new setting o
       Stream.take(4),
       Stream.zipWithIndex,
       Stream.tap(([, index]) =>
-        // The plugins folder's watcher may still be opening when the first value arrives.
-        Effect.sleep(Duration.millis(index === 0 ? 300 : 0)).pipe(
-          Effect.andThen(Effect.sync(() => steps[index]?.())),
-        ),
+        index === 0
+          ? // The plugins folder's watcher may still be opening: the plugin is written until the window sees it.
+            Effect.sync(() => {
+              if (!advanced) addPlugin()
+            }).pipe(
+              Effect.repeat({ until: () => advanced, schedule: Schedule.spaced("200 millis") }),
+              Effect.forkChild,
+            )
+          : Effect.sync(() => {
+              advanced = true
+              nextSteps[index - 1]?.()
+            }),
       ),
       Stream.map(([keys]) => keys),
       Stream.runCollect,
