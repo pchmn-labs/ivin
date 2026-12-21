@@ -1,3 +1,4 @@
+import { resolve } from "node:path"
 import type { Session } from "@ivin/contracts/session"
 import { Effect } from "effect"
 import { type Command, type Input, UsageError } from "./command.ts"
@@ -15,7 +16,7 @@ const argumentsOf = ({ values, env }: Input) => {
   if (project === null && caller === undefined) {
     return new UsageError({ message: "--project <path> is required outside an ivin session." })
   }
-  return project === null ? { caller: caller as string } : { project }
+  return project === null ? { caller: caller as string } : { project: resolve(project) }
 }
 
 export interface ListedSession {
