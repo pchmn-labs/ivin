@@ -115,7 +115,7 @@ test("a change to a git-ignored file is not announced, and one to a listed file 
       yield* files
         .changes(root, () => void (ready = true))
         .pipe(
-          Stream.runForEach((name) => Effect.sync(() => void seen.push(name))),
+          Stream.runForEach(({ name }) => Effect.sync(() => void seen.push(name))),
           Effect.forkChild,
         )
       const wait = (ms: number) => Effect.promise(() => new Promise((r) => setTimeout(r, ms)))

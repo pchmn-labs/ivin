@@ -34,7 +34,7 @@ import { ProjectStore } from "../../project/usecases/project-store.ts"
 import { ProjectTrust } from "../../project/usecases/project-trust.ts"
 import { SessionMiniApps } from "../../session/usecases/session-mini-apps.ts"
 import { SessionStore } from "../../session/usecases/session-store.ts"
-import { trimScrollback } from "../../terminal/rules/scrollback.ts"
+import { type Scrollback, scrollback } from "../../terminal/rules/scrollback.ts"
 import {
   type Checkout,
   checkoutOf,
@@ -58,7 +58,9 @@ const READY_POLL = "200 millis"
 const RESTART_DELAY = "1 second"
 const DETACH_GRACE = "5 seconds"
 const MAX_RESTARTS = 3
-const BACKGROUND_LOOK_EVERY = "3 seconds"
+const OUTPUT_BEHIND_LIMIT = 1024 * 1024
+const OUTPUT_BATCH_MS = 16
+const GONE_SWEEP_EVERY = "1 hour"
 
 interface Run {
   readonly appId: string
@@ -73,7 +75,12 @@ interface Run {
   state: MiniAppRunState
   restarts: number
   exits: number[]
-  output: string
+  readonly output: Scrollback
+  // Output not yet sent to readers: sent once per OUTPUT_BATCH_MS.
+  size: number
+  unsent: string
+  droppedSinceSent: boolean
+  flush: NodeJS.Timeout | null
   pinned: boolean
   driver: Fiber.Fiber<void> | null
   grace: Fiber.Fiber<void> | null
@@ -167,6 +174,16 @@ const stoppedRun = (folder: string, projectPath: string | null): MiniAppRun => (
   state: { _tag: "stopped" },
 })
 
+interface OutputReader {
+  readonly queue: Queue.Queue<MiniAppOutput, Cause.Done>
+  queued: number
+}
+
+// A null project is a change every project's mini-apps show.
+interface Update {
+  readonly project: string | null
+}
+
 const sameJson = <A>(a: A, b: A) => JSON.stringify(a) === JSON.stringify(b)
 
 export const layerMiniApps = Layer.effect(MiniApps)(
@@ -183,38 +200,63 @@ export const layerMiniApps = Layer.effect(MiniApps)(
     const safe = switches?.safe === true
     const scope = yield* Effect.scope
     const runs = new Map<string, Run>()
-    const updates = yield* PubSub.sliding<void>(16)
+    const updates = yield* PubSub.sliding<Update>(16)
     const lock = Semaphore.makeUnsafe(1)
     const installLocks = new Map<string, Semaphore.Semaphore>()
-    const outputs = new Map<string, Set<Queue.Queue<MiniAppOutput, Cause.Done>>>()
+    const outputs = new Map<string, Set<OutputReader>>()
     const userStopped = new Set<string>()
     const attached = new Map<string, number>()
     const pendingKills = new Map<string, Set<Deferred.Deferred<void>>>()
     const hashes = new Map<string, string | null>()
-    const watchedRoots = new Set<string>()
+    const watchedRoots = new Map<string, Fiber.Fiber<void>>()
     const readyRoots = new Set<string>()
     let hashEpoch = 0
 
-    const notify = Effect.sync(() => void PubSub.publishUnsafe(updates, undefined))
+    const notifyIn = (project: string | null) =>
+      Effect.sync(() => void PubSub.publishUnsafe(updates, { project }))
+    const notify = notifyIn(null)
+    const isAffected = (update: Update, project: string | null) =>
+      update.project === null || update.project === project
+    // Coalesced: triggers that arrive during a pass ask for one more pass.
+    const backgroundRequests = yield* Queue.sliding<void>(1)
+    const requestBackground = () => void Queue.offerUnsafe(backgroundRequests, undefined)
 
     const setState = (run: Run, state: MiniAppRunState) =>
       Effect.sync(() => {
         run.state = state
-        PubSub.publishUnsafe(updates, undefined)
+        PubSub.publishUnsafe(updates, { project: projectOfRun(run) })
       })
+
+    const sendOutput = (run: Run) => {
+      run.flush = null
+      if (runs.get(runKey(run)) !== run) return
+      const data = run.unsent
+      const dropped = run.droppedSinceSent
+      run.unsent = ""
+      run.droppedSinceSent = false
+      for (const reader of outputs.get(runKey(run)) ?? []) {
+        if (dropped || reader.queued + data.length > OUTPUT_BEHIND_LIMIT) {
+          Effect.runSync(Queue.clear(reader.queue))
+          reader.queued = 0
+          Queue.offerUnsafe(reader.queue, { _tag: "reset", data: run.output.read() })
+        } else {
+          reader.queued += data.length
+          Queue.offerUnsafe(reader.queue, { _tag: "data", data })
+        }
+      }
+    }
 
     const append = (run: Run, text: string) => {
       // A stopped run's process and install keep writing until their kill lands.
       if (text === "" || runs.get(runKey(run)) !== run) return
-      const joined = run.output + text
-      run.output = trimScrollback(joined, OUTPUT_LIMIT)
-      const event: MiniAppOutput =
-        run.output.length === joined.length
-          ? { _tag: "data", data: text }
-          : { _tag: "reset", data: run.output }
-      for (const queue of outputs.get(runKey(run)) ?? []) {
-        Queue.offerUnsafe(queue, event)
+      run.output.append(text)
+      run.size += text.length
+      if (run.size > OUTPUT_LIMIT) {
+        run.droppedSinceSent = true
+        run.size = run.output.read().length
       }
+      run.unsent += text
+      run.flush ??= setTimeout(() => sendOutput(run), OUTPUT_BATCH_MS)
     }
 
     const note = (run: Run, text: string) => append(run, `[ivin] ${text}\n`)
@@ -268,24 +310,50 @@ export const layerMiniApps = Layer.effect(MiniApps)(
       files === null ? Effect.void : files.removeDataOfGoneFolders(now),
     )
 
-    // Reads the folder again only after the watcher saw it change.
+    // The watcher hashes a changed folder itself, so the cache is filled without a second read.
     const watchRoot = (root: string) =>
       Effect.gen(function* () {
         if (watchedRoots.has(root)) return
-        watchedRoots.add(root)
-        yield* files!
+        const watcher = yield* files!
           .changes(root, () => void readyRoots.add(root))
           .pipe(
-            Stream.runForEach((name) =>
-              Effect.sync(() => {
+            Stream.runForEach(({ name, hash }) =>
+              Effect.gen(function* () {
                 hashEpoch++
-                hashes.delete(`${root}/${name}`)
-              }).pipe(Effect.andThen(notify), Effect.andThen(removeGoneData)),
+                hashes.set(`${root}/${name}`, hash)
+                yield* notifyIn(root === files!.userRoot ? null : yield* projectOfFolder(root))
+                requestBackground()
+              }),
             ),
             Effect.ignore,
             Effect.forkIn(scope),
           )
+        watchedRoots.set(root, watcher)
       })
+
+    // Drops what belongs to a root no open project or session reaches any more.
+    const pruneRoots = Effect.gen(function* () {
+      if (files === null) return
+      const wanted = new Set<string>([files.userRoot])
+      for (const { path } of (yield* projects.listOpen).projects) wanted.add(projectAppsRoot(path))
+      for (const session of yield* sessions.listAll) wanted.add(sessionAppsRoot(session))
+      for (const [root, watcher] of Array.from(watchedRoots)) {
+        if (wanted.has(root)) continue
+        watchedRoots.delete(root)
+        readyRoots.delete(root)
+        yield* Fiber.interrupt(watcher)
+        for (const folder of Array.from(hashes.keys()))
+          if (folder.startsWith(`${root}/`)) hashes.delete(folder)
+        for (const folder of Array.from(installLocks.keys())) {
+          if (
+            folder.startsWith(`${root}/`) &&
+            !Array.from(runs.values()).some((run) => run.folder === folder)
+          ) {
+            installLocks.delete(folder)
+          }
+        }
+      }
+    })
 
     const hashOf = (folder: string) =>
       Effect.gen(function* () {
@@ -319,7 +387,7 @@ export const layerMiniApps = Layer.effect(MiniApps)(
         return decision
       })
 
-    const snapshot = (project: string | null) =>
+    const snapshot = (project: string | null, withUser = true) =>
       Effect.gen(function* () {
         const apps: MiniApp[] = []
         const invalid: InvalidMiniApp[] = []
@@ -333,7 +401,7 @@ export const layerMiniApps = Layer.effect(MiniApps)(
         ) {
           sources.push({ root: projectAppsRoot(project), project })
         }
-        sources.push({ root: files.userRoot, project: null })
+        if (withUser) sources.push({ root: files.userRoot, project: null })
         for (const source of sources) {
           for (const folder of yield* files.appsIn(source.root)) {
             const reading = readMiniAppManifest(folder.manifest)
@@ -740,7 +808,11 @@ export const layerMiniApps = Layer.effect(MiniApps)(
         state: { _tag: "starting", restarts: 0 },
         restarts: 0,
         exits: [],
-        output: "",
+        output: scrollback(OUTPUT_LIMIT),
+        size: 0,
+        unsent: "",
+        droppedSinceSent: false,
+        flush: null,
         pinned: false,
         driver: null,
         grace: null,
@@ -752,8 +824,9 @@ export const layerMiniApps = Layer.effect(MiniApps)(
         port: null,
       }
       runs.set(runKey(run), run)
-      for (const queue of outputs.get(runKey(run)) ?? []) {
-        Queue.offerUnsafe(queue, { _tag: "reset", data: "" })
+      for (const reader of outputs.get(runKey(run)) ?? []) {
+        reader.queued = 0
+        Queue.offerUnsafe(reader.queue, { _tag: "reset", data: "" })
       }
       return run
     }
@@ -765,7 +838,7 @@ export const layerMiniApps = Layer.effect(MiniApps)(
         runs.delete(runKey(run))
         yield* halt(run)
         yield* closeChannel(run)
-        yield* notify
+        yield* notifyIn(projectOfRun(run))
       })
 
     // Holders follow the key: a tab attached before a stop holds the run started after it.
@@ -824,7 +897,7 @@ export const layerMiniApps = Layer.effect(MiniApps)(
             userStopped.delete(key)
           }
           yield* cancelGrace(run)
-          yield* notify
+          yield* notifyIn(target.project ?? actsIn)
           return run
         }),
       )
@@ -843,10 +916,9 @@ export const layerMiniApps = Layer.effect(MiniApps)(
       if (files === null || launcher === null || safe) return
       const sources = [...(yield* openProjects), null]
       for (const project of sources) {
-        for (const app of (yield* snapshot(project)).apps) {
+        // The user's folder is scanned with the `null` source alone.
+        for (const app of (yield* snapshot(project, project === null)).apps) {
           if (app.display !== "background" || app.trust !== "trusted") continue
-          // The user's mini-apps come with the `null` source alone.
-          if (app.scope === "user" && project !== null) continue
           const key = keyOf(app.id, app.id, null)
           if (runs.has(key) || userStopped.has(key)) continue
           yield* acquire(app.id, undefined, undefined, "start").pipe(
@@ -875,11 +947,25 @@ export const layerMiniApps = Layer.effect(MiniApps)(
           ),
         ),
       )
-      yield* removeGoneData.pipe(Effect.forkIn(scope))
-      yield* startBackground.pipe(
-        Effect.catchCause((cause) => Effect.logWarning("background mini-apps stopped", cause)),
-        Effect.andThen(Effect.sleep(BACKGROUND_LOOK_EVERY)),
+      yield* removeGoneData.pipe(
+        Effect.andThen(Effect.sleep(GONE_SWEEP_EVERY)),
         Effect.forever,
+        Effect.forkIn(scope),
+      )
+      yield* Stream.fromQueue(backgroundRequests).pipe(
+        Stream.runForEach(() =>
+          startBackground.pipe(
+            Effect.catchCause((cause) => Effect.logWarning("background mini-apps stopped", cause)),
+          ),
+        ),
+        Effect.forkIn(scope),
+      )
+      requestBackground()
+      // Closing a project drops its watchers; opening or trusting one may start its background mini-apps.
+      yield* projects.changes.pipe(
+        Stream.runForEach(() =>
+          pruneRoots.pipe(Effect.andThen(notify), Effect.andThen(Effect.sync(requestBackground))),
+        ),
         Effect.forkIn(scope),
       )
     }
@@ -888,7 +974,9 @@ export const layerMiniApps = Layer.effect(MiniApps)(
       Effect.gen(function* () {
         if (files === null) return
         yield* watchRoot(files.userRoot)
-        if (project !== null) yield* watchRoot(projectAppsRoot(project))
+        if (project !== null && (yield* isProjectTrusted(project))) {
+          yield* watchRoot(projectAppsRoot(project))
+        }
       })
 
     return {
@@ -900,6 +988,7 @@ export const layerMiniApps = Layer.effect(MiniApps)(
             return Stream.fromEffect(snapshot(projectPath)).pipe(
               Stream.concat(
                 Stream.fromSubscription(subscription).pipe(
+                  Stream.filter((update) => isAffected(update, projectPath)),
                   Stream.mapEffect(() => snapshot(projectPath)),
                 ),
               ),
@@ -981,7 +1070,10 @@ export const layerMiniApps = Layer.effect(MiniApps)(
             })
             return Stream.fromEffect(current).pipe(
               Stream.concat(
-                Stream.fromSubscription(subscription).pipe(Stream.mapEffect(() => current)),
+                Stream.fromSubscription(subscription).pipe(
+                  Stream.filter((update) => isAffected(update, projectOfRun(run))),
+                  Stream.mapEffect(() => current),
+                ),
               ),
               Stream.changesWith(sameJson),
             )
@@ -997,18 +1089,33 @@ export const layerMiniApps = Layer.effect(MiniApps)(
               return yield* new MiniAppRunNotFound({ appId, folder: at })
             }
             const key = runKey(run)
-            const queue = yield* Queue.unbounded<MiniAppOutput, Cause.Done>()
-            Queue.offerUnsafe(queue, { _tag: "reset", data: run.output })
-            const queues = outputs.get(key) ?? new Set()
-            queues.add(queue)
-            outputs.set(key, queues)
+            const reader: OutputReader = {
+              queue: yield* Queue.unbounded<MiniAppOutput, Cause.Done>(),
+              queued: 0,
+            }
+            if (run.flush !== null) {
+              clearTimeout(run.flush)
+              sendOutput(run)
+            }
+            Queue.offerUnsafe(reader.queue, { _tag: "reset", data: run.output.read() })
+            const readers = outputs.get(key) ?? new Set()
+            readers.add(reader)
+            outputs.set(key, readers)
             yield* Effect.addFinalizer(() =>
               Effect.sync(() => {
-                queues.delete(queue)
-                if (queues.size === 0 && outputs.get(key) === queues) outputs.delete(key)
+                readers.delete(reader)
+                if (readers.size === 0 && outputs.get(key) === readers) outputs.delete(key)
               }),
             )
-            return Stream.fromQueue(queue)
+            return Stream.fromQueue(reader.queue).pipe(
+              Stream.map((event) => {
+                reader.queued = Math.max(
+                  0,
+                  reader.queued - (event._tag === "data" ? event.data.length : 0),
+                )
+                return event
+              }),
+            )
           }),
         ),
       stopEdits: (sessionId, outside) =>
@@ -1033,7 +1140,8 @@ export const layerMiniApps = Layer.effect(MiniApps)(
             hash,
             permissions: permissionList(reading.manifest),
           })
-          yield* notify
+          yield* notifyIn(target.project)
+          requestBackground()
         }),
       startEdit: (appId, sessionId) =>
         lock.withPermits(1)(
@@ -1069,7 +1177,7 @@ export const layerMiniApps = Layer.effect(MiniApps)(
             run.pinned = true
             if (existing === undefined) yield* launch(run)
             else yield* relaunch(run)
-            yield* notify
+            yield* notifyIn(target.project)
             return snapshotRun(run)
           }),
         ),

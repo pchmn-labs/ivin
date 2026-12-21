@@ -928,6 +928,25 @@ test("a background mini-app of an open project starts with the server only once 
   expect(world.launcher.spawns.map((spawn) => spawn.cwd)).toEqual([id])
 })
 
+test("a background mini-app starts as soon as the user trusts it, with no clock moving", async () => {
+  const { world, project, apps } = projectWorld()
+  const id = writeApp(apps, "bg", { name: "Bg", start: "node bg.js", display: "background" })
+  await withApps(
+    (client) =>
+      Effect.gen(function* () {
+        yield* openProject(client, project)
+        const shown = appOf(yield* listIn(client, project), id)
+        yield* realSleep(100)
+        expect(world.launcher.spawns).toHaveLength(0)
+        yield* client["miniApp.trust"]({ appId: id, hash: shown.hash })
+        yield* spawned(world, 1)
+      }),
+    world,
+  )
+
+  expect(world.launcher.spawns.map((spawn) => spawn.cwd)).toEqual([id])
+})
+
 test("edit mode runs the edit command from the session's working folder without asking for trust", async () => {
   const { world, project, id } = projectWorld()
   const worktree = realFolder("ivin-apps-worktree-")
@@ -1220,7 +1239,7 @@ test("a trusted background mini-app starts when its project opens, unless the us
       Effect.gen(function* () {
         yield* spawned(world, 0)
         yield* openProject(client, project)
-        yield* spawned(world, 1, "3 seconds")
+        yield* spawned(world, 1)
         yield* client["miniApp.stop"]({ appId: id })
         yield* TestClock.adjust("10 seconds")
         yield* realSleep(100)
@@ -1467,6 +1486,7 @@ test("a project mini-app writes to a data folder outside its own, starts again w
         const marked = yield* eventually(
           Effect.sync(() => existsSync(join(dataDir, "..", "gone"))),
           (gone) => gone,
+          "1 hour",
         )
         return { dataDir, again, trust, marked, kept: existsSync(join(dataDir, "notes.json")) }
       }),

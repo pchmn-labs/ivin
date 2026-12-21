@@ -31,6 +31,10 @@ const isExcluded = (path: string) =>
         part === ".git" || part === ".DS_Store" || (index === 0 && TOP_EXCLUDED.has(part)),
     )
 
+// `dist` stays watched below the top: only the hash leaves out the top-level one.
+const isWatchIgnored = (path: string) =>
+  isExcluded(path) || path.split(/[/\\]/).some((part) => part === "node_modules")
+
 const filesOf = async (folder: string) => {
   const found: string[] = []
   const walk = async (dir: string, prefix: string): Promise<boolean> => {
@@ -120,15 +124,15 @@ const manifestChanges = (folder: string) =>
 const changesOf = (root: string, onReady?: () => void) =>
   Stream.suspend(() => {
     const seen = new Map<string, string | null>()
-    return pluginFolderChanges(root, false, undefined, isExcluded, onReady).pipe(
-      Stream.filterEffect((name) =>
-        Effect.promise(async () => {
-          const hash = await hashOf(join(root, name))
-          const changed = !seen.has(name) || seen.get(name) !== hash
-          seen.set(name, hash)
-          return changed
-        }),
+    return pluginFolderChanges(root, false, undefined, isWatchIgnored, onReady).pipe(
+      Stream.mapEffect((name) =>
+        Effect.promise(async () => ({ name, hash: await hashOf(join(root, name)) })),
       ),
+      Stream.filter(({ name, hash }) => {
+        const changed = !seen.has(name) || seen.get(name) !== hash
+        seen.set(name, hash)
+        return changed
+      }),
     )
   })
 
