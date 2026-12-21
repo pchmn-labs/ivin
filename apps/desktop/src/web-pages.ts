@@ -445,6 +445,7 @@ export const createWebPages = (options: {
     if (!isWebUrl(url)) throw new Error("Invalid web URL.")
     const contents = page.view.webContents
     if (page.destroyed || contents.isDestroyed()) throw new Error("Page was closed.")
+    const allowedSet = hostSetOf(allowedHosts)
     let settle!: (result: WebPageNavigationResult) => void
     let fail!: (error: Error) => void
     const done = new Promise<WebPageNavigationResult>((resolve, reject) => {
@@ -453,6 +454,7 @@ export const createWebPages = (options: {
     })
     const cleanup = () => {
       clearTimeout(timer)
+      page.postActionAllowedHosts = allowedSet
       page.guard = null
       if (!contents.isDestroyed()) {
         contents.off("did-finish-load", onFinish)
@@ -499,7 +501,7 @@ export const createWebPages = (options: {
         fail(new Error("Navigation timed out."))
       }
     }, LOAD_TIMEOUT_MS)
-    page.guard = { allowedHosts: hostSetOf(allowedHosts), blockedUrl: null, onBlocked }
+    page.guard = { allowedHosts: allowedSet, blockedUrl: null, onBlocked }
     contents.on("did-finish-load", onFinish)
     contents.on("did-navigate-in-page", onInPage)
     contents.on("did-fail-load", onFail)
@@ -615,6 +617,7 @@ export const createWebPages = (options: {
       return value
     } finally {
       if (!contents.isDestroyed()) contents.off("did-navigate", onNavigate)
+      page.postActionAllowedHosts = allowedSet
       page.guard = null
     }
   }
