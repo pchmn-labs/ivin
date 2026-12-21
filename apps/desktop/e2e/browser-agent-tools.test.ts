@@ -90,12 +90,13 @@ test("the agent opens a web page in the session, gets site approval, fills a for
     await mcp.request("initialize", { protocolVersion: "2025-06-18" })
 
     // Open page -> triggers site approval for 127.0.0.1
+    const sheet = window.getByTestId("approval-sheet")
     const openPromise = mcp.request("tools/call", {
       name: "browser_new_page",
       arguments: { url: url1 },
     })
-    await expect(window.getByText("Allow the agent on 127.0.0.1?")).toBeVisible()
-    await window.getByRole("button", { name: "Allow for this session" }).click()
+    await expect(sheet.getByText("Allow the agent on 127.0.0.1?")).toBeVisible()
+    await sheet.getByRole("button", { name: "Allow for this session" }).click()
     const openResp = await openPromise
     const openText = (openResp["result"] as { content: Array<{ text: string }> }).content[0]!.text
     const opened = JSON.parse(openText) as { pageId: string; url: string; title: string }
@@ -161,8 +162,8 @@ test("the agent opens a web page in the session, gets site approval, fills a for
       name: "browser_navigate",
       arguments: { pageId: opened.pageId, url: url2 },
     })
-    await expect(window.getByText("Allow the agent on localhost?")).toBeVisible()
-    await window.getByRole("button", { name: "Deny" }).click()
+    await expect(sheet.getByText("Allow the agent on localhost?")).toBeVisible()
+    await sheet.getByRole("button", { name: "Deny" }).click()
     const navResp = await navPromise
     expect((navResp["result"] as { isError?: boolean }).isError).toBe(true)
 
