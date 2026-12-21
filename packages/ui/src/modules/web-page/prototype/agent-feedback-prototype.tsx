@@ -218,11 +218,7 @@ function OverlayC3(props: OverlayProps) {
     <>
       {active && <div className="proto-c-strip" />}
       {onElement(highlight) && (
-        <div
-          key={highlight.id}
-          className="proto-c1-outline proto-c3-outline"
-          style={rectStyle(highlight.rect, 4)}
-        />
+        <div key={highlight.id} className="proto-c1-outline" style={rectStyle(highlight.rect, 4)} />
       )}
       <AgentCursor {...props} />
       <ShotCard shot={shot} />
