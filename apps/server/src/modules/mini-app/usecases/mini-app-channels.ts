@@ -774,7 +774,9 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
           limited ? Effect.timeoutOption(Deferred.await(deferred), limit) : waited
         ).pipe(
           Effect.onInterrupt(() =>
-            Effect.sync(() => connection.write(notificationLine("command.cancel", { id }))),
+            Effect.sync(() => {
+              if (call !== null) connection.write(notificationLine("command.cancel", { id }))
+            }),
           ),
           Effect.ensuring(Effect.sync(() => state.pending.delete(id))),
         )

@@ -68,6 +68,14 @@ const startMcp = (env: Record<string, string>) => {
   return { answers, closed, send, end: () => child.stdin.end() }
 }
 
+// The plugin registers its commands one host call each, in no set order.
+const untilRegistered = (env: Record<string, string>) =>
+  expect
+    .poll(async () => (await runCli(["plugin", "commands", "--json"], env)).stdout, {
+      timeout: 30_000,
+    })
+    .toMatch(/slow\.calls[\s\S]*slow\.wait|slow\.wait[\s\S]*slow\.calls/)
+
 const callsOf = async (env: Record<string, string>) => {
   const ran = await runCli(["run", "slow.calls"], env)
   return ran.code === 0 ? (JSON.parse(ran.stdout) as Array<{ aborted: boolean }>) : []
@@ -77,7 +85,7 @@ test("ivin mcp passes the agent's cancel on to the tool call, aborting its signa
   const outcome = await withCliServer(
     async (socketPath) => {
       const env = { IVIN_SOCKET: socketPath, IVIN_SESSION_ID: "s1" }
-      await expect.poll(() => callsOf(env), { timeout: 30_000 }).toEqual([])
+      await untilRegistered(env)
       const mcp = startMcp(env)
       mcp.send({ id: 1, method: "tools/call", params: { name: "slow_wait", arguments: {} } })
       await expect.poll(() => callsOf(env), patience).toEqual([{ aborted: false }])
@@ -98,7 +106,7 @@ test("ivin mcp closing while a tool call runs aborts the call's signal", async (
   const calls = await withCliServer(
     async (socketPath) => {
       const env = { IVIN_SOCKET: socketPath, IVIN_SESSION_ID: "s1" }
-      await expect.poll(() => callsOf(env), { timeout: 30_000 }).toEqual([])
+      await untilRegistered(env)
       const mcp = startMcp(env)
       mcp.send({ id: 1, method: "tools/call", params: { name: "slow_wait", arguments: {} } })
       await expect.poll(() => callsOf(env), patience).toEqual([{ aborted: false }])

@@ -117,12 +117,14 @@ const activate = (id: string, file: string, dataDir: string | null) =>
     await context.registered()
   })
 
-// The dispatches still running, each aborted when the host stops waiting for it.
+// The agent tool calls still running, by the host's request id.
 const dispatches = new Map<number, AbortController>()
 
 const dispatch = (requestId: number, id: string, kind: string, payload: unknown) => {
   const controller = new AbortController()
-  dispatches.set(requestId, controller)
+  // Only an agent tool call, which carries a call token, is aborted when the host stops waiting.
+  const call = (payload as { call?: unknown } | null)?.call
+  if (kind === "command" && typeof call === "string") dispatches.set(requestId, controller)
   return inPlugin(id, async () => {
     const context = active.get(id)
     if (context === undefined) throw new Error("The plugin is not active.")

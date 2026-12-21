@@ -118,7 +118,9 @@ const serve = (env: NodeJS.ProcessEnv) =>
             String(params["name"]),
             params["arguments"] as Schema.Json | undefined,
             controller.signal,
-          ).finally(() => running.delete(id))
+          ).finally(() => {
+            if (running.get(id) === controller) running.delete(id)
+          })
           // A cancelled request gets no response.
           return controller.signal.aborted ? undefined : result
         }
