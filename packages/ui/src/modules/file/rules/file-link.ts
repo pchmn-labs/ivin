@@ -171,13 +171,24 @@ export const pathToCheck = (
 const INLINE_CODE = /`([^`\n]+)`/g
 const FENCED_CODE = /```[\s\S]*?(?:```|$)/g
 
+const PATH_LINK = /\[([^\]\n]+)\]\(([^)\s]+)\)/g
+
+export const inlineCodesOf = (markdown: string): ReadonlyArray<string> =>
+  Array.from(markdown.replace(FENCED_CODE, "").matchAll(INLINE_CODE), ([, code = ""]) => code)
+
+// Links written `[src/a.ts](src/a.ts)`, whose text is their target.
+export const pathLinksOf = (markdown: string): ReadonlyArray<string> =>
+  Array.from(markdown.replace(FENCED_CODE, "").matchAll(PATH_LINK))
+    .filter(([, text, href]) => text === href)
+    .map(([, , href = ""]) => href)
+
 export const pathsToCheck = (
   markdown: string,
   workingFolder: string,
   files: ListedFiles,
 ): ReadonlyArray<string> => {
   const paths = new Set<string>()
-  for (const [, code = ""] of markdown.replace(FENCED_CODE, "").matchAll(INLINE_CODE)) {
+  for (const code of inlineCodesOf(markdown)) {
     const path = pathToCheck(code, workingFolder, files)
     if (path !== null) paths.add(path)
   }

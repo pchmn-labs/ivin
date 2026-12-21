@@ -167,7 +167,8 @@ Only the user's message is a bubble, and a subagent's prompt at the top of its d
 - An approval leaves a trace only when denied ("Denied:") or left unanswered ("Not answered:").
 - **A subagent's steps and a background task never show among the turns:** they show in the task view and under the call the turn waits for. Stopping the agent stops its tasks, and asks first while a turn is running; with only background tasks left, Escape stops them without asking.
 - **Code blocks** show at most a fixed number of lines, then say how many are cut; Copy still copies all. A folded disclosure's content is not in the page until unfolded.
-- **A path in an agent's answer** opens its file beside the chat; inline code naming a file is a link, and so is a domain (opened as a web link).
+- **A path in an agent's answer** opens its file beside the chat. Inline code naming a file, and a link whose text is its path, show as a chip on the line's baseline: the file's icon, then its name in the inline code box, with its lines (`a.ts:12-20`) and the full path in its tooltip. Two files of the same name in one answer show the parent folders that tell them apart (`ui/index.ts`). A selection copied with the mouse gives each path as the agent wrote it. Inline code naming a folder opens it, and a domain opens as a web link.
+- **A tool row that names a file** without changing it (a read, a grep) shows it as a chip: icon, name, folder dimmed. The row checks nothing, so the chip shows whether or not the file exists.
 - **After a call of the harness's edit or write tool** (a shell command that writes a file shows nothing), the row shows its file as a chip with the counts, and an ended turn with such calls closes on a "Changed N files" card. A stopped or failed turn shows no card.
 - **Compaction** is one faint line, not an error, even when it did not happen.
 

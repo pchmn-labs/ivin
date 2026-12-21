@@ -2,7 +2,7 @@ import type { TextSearchFile, TextSearchLine } from "../types.ts"
 import type { ChangeKind } from "../host-context.ts"
 import { hostComponent } from "./define-component.ts"
 
-// A file path that opens the file beside the session's chat, as a file link in an answer does: a
+// A file path drawn as a chip (icon, name, folder) that opens the file beside the session's chat: a
 // path relative to the working folder, or absolute, with an optional line (`a.ts:42`).
 export interface FilePathProps {
   readonly sessionId: string

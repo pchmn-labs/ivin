@@ -1,0 +1,97 @@
+.iv-file-chip {
+  display: inline-flex;
+  min-width: 0;
+  height: 22px;
+  align-items: center;
+  gap: var(--iv-space-2);
+  padding: 0 var(--iv-space-2);
+  border: 0;
+  border-radius: var(--iv-radius-sm);
+  background: var(--iv-bg-subtle);
+  color: var(--iv-text);
+  font: inherit;
+  font-size: var(--iv-text-sm);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.iv-file-chip:focus-visible {
+  outline: 2px solid var(--iv-accent);
+}
+
+.iv-file-chip__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--iv-tree-icon-size);
+  height: var(--iv-tree-icon-size);
+  color: var(--iv-text-faint);
+}
+
+.iv-file-chip__icon img {
+  display: block;
+  width: var(--iv-tree-icon-size);
+  height: var(--iv-tree-icon-size);
+}
+
+.iv-file-chip__name {
+  flex: none;
+}
+
+.iv-file-chip__lines {
+  color: var(--iv-text-faint);
+}
+
+/* Cut from the left, so the folder nearest the file stays in view. */
+.iv-file-chip__folder {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--iv-text-faint);
+  font-family: var(--iv-font-mono);
+  font-size: var(--iv-text-xs);
+  animation: iv-cut-fade-start linear both;
+  animation-timeline: scroll(self inline);
+  white-space: nowrap;
+  direction: rtl;
+}
+
+/* In an answer's text: the inline code box, sitting on the line's baseline by its name. */
+.iv-file-chip[data-in="text"] {
+  max-width: 100%;
+  height: auto;
+  align-items: baseline;
+  gap: var(--iv-space-1);
+  padding: 0 6px;
+  background: var(--iv-bg-active);
+  font-family: var(--iv-font-mono);
+  font-size: var(--iv-text-xs);
+  line-height: 20px;
+  vertical-align: baseline;
+}
+
+.iv-markdown .iv-file-chip[data-in="text"] {
+  color: var(--iv-text);
+}
+
+.iv-file-chip[data-in="text"] .iv-file-chip__icon,
+.iv-file-chip[data-in="text"] .iv-file-chip__icon img {
+  width: 14px;
+  height: 14px;
+}
+
+.iv-file-chip[data-in="text"] .iv-file-chip__icon {
+  align-self: center;
+}
+
+.iv-file-chip[data-in="text"] .iv-file-chip__name {
+  flex: initial;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iv-file-chip[data-in="text"]:hover .iv-file-chip__name {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}

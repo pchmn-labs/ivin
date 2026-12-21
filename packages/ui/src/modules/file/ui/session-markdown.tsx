@@ -4,6 +4,7 @@ import { useAtomValue } from "@effect/atom-react"
 import { AsyncResult } from "effect/reactivity"
 import {
   createContext,
+  useCallback,
   useContext,
   useLayoutEffect,
   useMemo,
@@ -26,15 +27,26 @@ import { imageViewerAtom } from "../../transcript/atoms/image-viewer.ts"
 import { useCheckedFiles } from "../hooks/use-checked-files.ts"
 import { useListedFiles } from "../hooks/use-listed-files.ts"
 import { useOpenFileLink } from "../hooks/use-open-file-link.ts"
+import { chipLabels, linesText } from "../rules/file-chip-label.ts"
 import {
+  fileLink,
   hasFileScheme,
   inlineCodeTarget,
+  inlineCodesOf,
+  pathLinksOf,
   pathsToCheck,
   type InlineCodeTarget,
+  type LineRange,
 } from "../rules/file-link.ts"
-import { PrototypeFileChip, PrototypeFileChipBar, prototypeLabels } from "./prototype-file-chip.tsx"
-import { fileLink, type LineRange } from "../rules/file-link.ts"
+import { copyAsWritten } from "./copy-as-written.ts"
+import { FileChipContent, useFileIcons, type FileIcons } from "./file-chip.tsx"
 import "./session-markdown.css"
+
+interface Chip {
+  readonly path: string
+  readonly lines: LineRange | undefined
+  readonly label: string
+}
 
 interface Links {
   readonly targetOf: (code: string) => InlineCodeTarget
@@ -42,10 +54,8 @@ interface Links {
   readonly openLink: (href: string) => boolean
   readonly revealFolder: (path: string) => void
   readonly openImage: (src: string, alt: string) => void
-  // PROTOTYPE
-  readonly chipOf: (
-    target: string,
-  ) => { path: string; lines: LineRange | undefined; label: string } | null
+  readonly chipOf: (target: string) => Chip | null
+  readonly fileIcons: FileIcons
 }
 
 const LinksContext = createContext<Links>({
@@ -54,17 +64,44 @@ const LinksContext = createContext<Links>({
   revealFolder: () => {},
   openImage: () => {},
   chipOf: () => null,
+  fileIcons: [],
 })
 const InLink = createContext(false)
+
+function TextChip({
+  chip,
+  href,
+  copy,
+  onOpen,
+}: {
+  chip: Chip
+  href: string
+  copy: string
+  onOpen: (event: MouseEvent) => void
+}) {
+  const { fileIcons } = useContext(LinksContext)
+  return (
+    <a
+      className="iv-file-chip"
+      data-in="text"
+      data-copy={copy}
+      href={href}
+      title={chip.path + linesText(chip.lines)}
+      onClick={onOpen}
+      onAuxClick={(event) => event.button === 1 && onOpen(event)}
+    >
+      <FileChipContent icons={fileIcons} {...chip} />
+    </a>
+  )
+}
 
 function SessionLink({ href = "", node: _node, ...rest }: ComponentProps<"a"> & ExtraProps) {
   const { openLink, chipOf } = useContext(LinksContext)
   const follow = (event: MouseEvent) => {
     if (openLink(href)) event.preventDefault()
   }
-  // PROTOTYPE: a link whose text is its path becomes a chip.
   const chip = rest.children === href ? chipOf(href) : null
-  if (chip) return <PrototypeFileChip href={href} {...chip} onOpen={follow} />
+  if (chip) return <TextChip chip={chip} href={href} copy={href} onOpen={follow} />
   return (
     <InLink.Provider value={true}>
       <a
@@ -97,9 +134,8 @@ function SessionInlineCode({ node: _node, ...props }: ComponentProps<"code"> & E
     if (target.kind === "folder") revealFolder(target.path)
     else openLink(text)
   }
-  // PROTOTYPE
   const chip = target.kind === "file" ? chipOf(text) : null
-  if (chip) return <PrototypeFileChip href={text} {...chip} onOpen={follow} />
+  if (chip) return <TextChip chip={chip} href={text} copy={`\`${text}\``} onOpen={follow} />
   return (
     <a
       className="iv-session-markdown__path"
@@ -172,32 +208,51 @@ function LinkedMarkdown({ text, sessionId }: { text: string; sessionId: string }
     }),
     [sessionId],
   )
-  const labels = useMemo(
-    () => (workingFolder === undefined ? new Map<string, string>() : prototypeLabels(text, workingFolder, homeFolder)),
-    [text, workingFolder, homeFolder],
+  const targetOf = useCallback(
+    (code: string): InlineCodeTarget =>
+      workingFolder === undefined
+        ? { kind: "code" }
+        : inlineCodeTarget(code, workingFolder, files, checked, commandNames, homeFolder),
+    [workingFolder, files, checked, commandNames, homeFolder],
   )
+  // Joined in a string, so a streamed token that adds no chip leaves the labels, and the context, as they are.
+  const chipPaths = useMemo(() => {
+    if (workingFolder === undefined) return ""
+    const targets = [
+      ...inlineCodesOf(text).filter((code) => targetOf(code).kind === "file"),
+      ...pathLinksOf(text),
+    ]
+    const paths = new Set<string>()
+    for (const target of targets) {
+      const link = fileLink(target, workingFolder, homeFolder)
+      if (link.kind !== "none") paths.add(link.path)
+    }
+    return [...paths].join("\n")
+  }, [text, targetOf, workingFolder, homeFolder])
+  const labels = useMemo(() => chipLabels(chipPaths === "" ? [] : chipPaths.split("\n")), [chipPaths])
+  const fileIcons = useFileIcons()
   const links = useMemo<Links>(
     () => ({
       ...handlers,
+      targetOf,
+      fileIcons,
       chipOf: (target) => {
-        if (workingFolder === undefined) return null
-        const link = fileLink(target, workingFolder, homeFolder)
-        if (link.kind === "none") return null
-        return { path: link.path, lines: link.lines, label: labels.get(link.path) ?? link.path }
+        const link =
+          workingFolder === undefined ? null : fileLink(target, workingFolder, homeFolder)
+        if (link === null || link.kind === "none") return null
+        const label = labels.get(link.path)
+        return label === undefined ? null : { path: link.path, lines: link.lines, label }
       },
-      targetOf: (code) =>
-        workingFolder === undefined
-          ? { kind: "code" }
-          : inlineCodeTarget(code, workingFolder, files, checked, commandNames, homeFolder),
     }),
-    [handlers, workingFolder, files, checked, commandNames, homeFolder, labels],
+    [handlers, targetOf, fileIcons, workingFolder, homeFolder, labels],
   )
   return (
     <LinksContext.Provider value={links}>
       <ReferenceSession.Provider value={sessionId}>
-        <Markdown text={text} linkRendering={linkRendering} textReferences={textReferences} />
+        <div className="iv-session-markdown" onCopy={copyAsWritten}>
+          <Markdown text={text} linkRendering={linkRendering} textReferences={textReferences} />
+        </div>
       </ReferenceSession.Provider>
-      <PrototypeFileChipBar />
       {failure && (
         <div className="iv-session-markdown__failure">
           <ErrorMessage message={failure.text} {...(failure.retry && { onRetry: failure.retry })} />

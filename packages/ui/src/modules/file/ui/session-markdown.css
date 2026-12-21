@@ -30,3 +30,7 @@
 .iv-session-markdown__image img {
   display: block;
 }
+
+.iv-session-markdown {
+  display: contents;
+}
