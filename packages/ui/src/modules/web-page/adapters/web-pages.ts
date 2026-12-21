@@ -1,3 +1,4 @@
+import { AGENT_OVERLAY_TOKENS } from "@ivin/contracts/web-page"
 import type { DesktopWebPageState } from "../../../core/desktop-bridge.ts"
 import "../../../core/desktop-bridge.ts"
 
@@ -16,15 +17,43 @@ const holders = new Map<string, number>()
 const closing = new Map<string, ReturnType<typeof setTimeout>>()
 let listening: { readonly bridge: Bridge; readonly stop: () => void } | null = null
 
+const readLook = () => {
+  const style = getComputedStyle(document.documentElement)
+  return Object.fromEntries(
+    AGENT_OVERLAY_TOKENS.map((name) => [name, style.getPropertyValue(name).trim()]),
+  )
+}
+
+// The agent's cues over a page are drawn by the desktop app, in the window's theme.
+const followTheme = (bridge: Bridge) => {
+  const send = () => bridge.setLook?.(readLook())
+  send()
+  const theme = new MutationObserver(send)
+  theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] })
+  const scheme = matchMedia("(prefers-color-scheme: dark)")
+  scheme.addEventListener("change", send)
+  return () => {
+    theme.disconnect()
+    scheme.removeEventListener("change", send)
+  }
+}
+
 const listen = (bridge: Bridge) => {
   if (listening?.bridge === bridge) return
   listening?.stop()
-  const stop = bridge.onState((key, state) => {
+  const stopState = bridge.onState((key, state) => {
     if (!holders.has(key)) return
     states.set(key, state)
     for (const listener of listeners.get(key) ?? []) listener()
   })
-  listening = { bridge, stop }
+  const stopTheme = followTheme(bridge)
+  listening = {
+    bridge,
+    stop: () => {
+      stopState()
+      stopTheme()
+    },
+  }
 }
 
 export const webPageState = (key: string): DesktopWebPageState | undefined => states.get(key)

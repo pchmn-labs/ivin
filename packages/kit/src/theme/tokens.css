@@ -7,6 +7,8 @@
   --iv-attention-outline: color-mix(in srgb, var(--iv-attention) 60%, transparent);
   --iv-attention-subtle: color-mix(in srgb, var(--iv-attention) 8%, transparent);
   --iv-attention-hover: color-mix(in srgb, var(--iv-attention) 13%, transparent);
+  /* The agent's cursor over a web page, between the two themes' accents: it is drawn on a site's own colours. */
+  --iv-agent-cursor: #609664;
 
   --iv-syntax-keyword: var(--iv-project-hue-3);
   --iv-syntax-string: var(--iv-project-hue-0);

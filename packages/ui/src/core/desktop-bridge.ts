@@ -21,6 +21,8 @@ export interface DesktopWebPageState {
   readonly failure: string | null
   // Loading again after sleeping: the page's view stays hidden, and `capture` gives its last look.
   readonly waking: boolean
+  // What the agent does on the page, until a moment after its last call; null when it does nothing.
+  readonly agent: string | null
 }
 
 export interface DesktopWebPageBounds {
@@ -133,6 +135,8 @@ declare global {
         // A PNG data URL of what the page shows, or null.
         readonly capture: (key: string) => Promise<string | null>
         readonly close: (key: string) => void
+        // The window's tokens the agent's cues over a page draw with.
+        readonly setLook?: (look: Record<string, string>) => void
         readonly onState: (
           listener: (key: string, state: DesktopWebPageState) => void,
         ) => () => void

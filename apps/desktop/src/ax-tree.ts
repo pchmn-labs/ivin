@@ -65,7 +65,13 @@ const formatProps = (properties?: ReadonlyArray<AxProperty>) => {
   return parts.length > 0 ? ` (${parts.join(", ")})` : ""
 }
 
-// Formats a CDP Accessibility.getFullAXTree result into an indented text tree and ref -> backendDOMNodeId map.
+export interface AxRef {
+  readonly nodeId: number
+  // The element's accessible name, empty when it has none.
+  readonly name: string
+}
+
+// Formats a CDP Accessibility.getFullAXTree result into an indented text tree and ref -> element map.
 export const formatAxTree = (nodes: ReadonlyArray<AxNode>) => {
   const byId = new Map<string, AxNode>()
   const referenced = new Set<string>()
@@ -75,7 +81,7 @@ export const formatAxTree = (nodes: ReadonlyArray<AxNode>) => {
   }
   const roots = nodes.filter((node) => !referenced.has(node.nodeId))
   const lines: string[] = []
-  const refs = new Map<string, number>()
+  const refs = new Map<string, AxRef>()
   let nextRef = 1
 
   const visit = (nodeId: string, depth: number) => {
@@ -102,7 +108,7 @@ export const formatAxTree = (nodes: ReadonlyArray<AxNode>) => {
           (role !== "StaticText" && role !== "RootWebArea" && name !== ""))
       ) {
         const ref = `e${nextRef++}`
-        refs.set(ref, node.backendDOMNodeId)
+        refs.set(ref, { nodeId: node.backendDOMNodeId, name })
         refTag = ` [${ref}]`
       }
       const namePart = name !== "" ? ` ${JSON.stringify(name)}` : ""

@@ -17,7 +17,11 @@ import {
 } from "../prototype/agent-feedback-prototype.tsx"
 
 export function WebPage(props: WebPageProps) {
-  return AGENT_FEEDBACK_PROTOTYPE ? <AgentFeedbackPrototype url={props.url} /> : <LiveWebPage {...props} />
+  return AGENT_FEEDBACK_PROTOTYPE ? (
+    <AgentFeedbackPrototype url={props.url} />
+  ) : (
+    <LiveWebPage {...props} />
+  )
 }
 
 function LiveWebPage({ url, pageKey, project, bar, onStateChange, ref }: WebPageProps) {
@@ -70,7 +74,7 @@ function LiveWebPage({ url, pageKey, project, bar, onStateChange, ref }: WebPage
   })
   useEffect(() => {
     if (state === undefined) return
-    const { failure: failed, waking: _waking, ...rest } = state
+    const { failure: failed, waking: _waking, agent: _agent, ...rest } = state
     reportState.current?.({ ...rest, failed: failed !== null })
   }, [state])
 
@@ -84,6 +88,7 @@ function LiveWebPage({ url, pageKey, project, bar, onStateChange, ref }: WebPage
       {bar && bridge !== null && (
         <WebPageBar
           url={shownUrl}
+          agent={state?.agent ?? null}
           loading={state?.loading ?? !blank}
           canGoBack={state?.canGoBack ?? false}
           canGoForward={state?.canGoForward ?? false}
