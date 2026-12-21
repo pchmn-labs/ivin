@@ -52,6 +52,14 @@ export const layerCurrentSettings = Layer.effect(CurrentSettings)(
       ),
       Effect.forkScoped,
     )
+    const declared = yield* SubscriptionRef.make(yield* declarations.current)
+    const readDeclarations = Effect.flatMap(declarations.current, (next) =>
+      SubscriptionRef.set(declared, next),
+    )
+    yield* declarations.changed.pipe(
+      Stream.runForEach(() => readDeclarations),
+      Effect.forkScoped,
+    )
     const withPlugins = (declared: ReadonlyArray<PluginSettingDeclaration>) => (state: State) =>
       ({
         ...state.user,
@@ -60,12 +68,19 @@ export const layerCurrentSettings = Layer.effect(CurrentSettings)(
     return {
       get: SubscriptionRef.get(ref).pipe(Effect.map(({ user }) => user.settings)),
       pluginSettings: Effect.gen(function* () {
-        const declared = yield* declarations
-        return withPlugins(declared)(yield* SubscriptionRef.get(ref)).pluginSettings
+        const current = yield* declarations.current
+        return withPlugins(current)(yield* SubscriptionRef.get(ref)).pluginSettings
       }),
       changes: Stream.unwrap(
-        Effect.map(declarations, (declared) =>
-          SubscriptionRef.changes(ref).pipe(Stream.map(withPlugins(declared))),
+        Effect.as(
+          readDeclarations,
+          Stream.zipLatest(
+            SubscriptionRef.changes(ref),
+            // As JSON: each read of the manifests gives new arrays, though most edits change no setting.
+            SubscriptionRef.changes(declared).pipe(
+              Stream.changesWith((a, b) => JSON.stringify(a) === JSON.stringify(b)),
+            ),
+          ).pipe(Stream.map(([state, current]) => withPlugins(current)(state))),
         ),
       ),
     }

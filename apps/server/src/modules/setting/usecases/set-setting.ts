@@ -12,7 +12,7 @@ import { SettingsFile } from "./settings-file.ts"
 
 export const setSetting = (path: string, value: Schema.Json) =>
   Effect.gen(function* () {
-    const declarations = yield* yield* PluginSettingDeclarations
+    const declarations = yield* (yield* PluginSettingDeclarations).current
     const core = checkSetting(path, value)
     const check =
       core.ok || core.reason === "invalidValue"

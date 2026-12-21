@@ -1,9 +1,14 @@
 import type { PluginSettingDeclaration } from "@ivin/contracts/setting"
-import { Context, Effect } from "effect"
+import { Context, Effect, Stream } from "effect"
 
-// Read when a window subscribes and when a setting is read or written, so a plugin added later shows.
-export const PluginSettingDeclarations = Context.Reference<
-  Effect.Effect<ReadonlyArray<PluginSettingDeclaration>>
->("ivin/server/PluginSettingDeclarations", {
-  defaultValue: () => Effect.succeed([]),
-})
+export interface PluginSettingDeclarationsService {
+  // Read fresh on each call.
+  readonly current: Effect.Effect<ReadonlyArray<PluginSettingDeclaration>>
+  // Emits each time a plugin is added, removed or edited, so `current` may have changed.
+  readonly changed: Stream.Stream<unknown>
+}
+
+export const PluginSettingDeclarations = Context.Reference<PluginSettingDeclarationsService>(
+  "ivin/server/PluginSettingDeclarations",
+  { defaultValue: () => ({ current: Effect.succeed([]), changed: Stream.empty }) },
+)
