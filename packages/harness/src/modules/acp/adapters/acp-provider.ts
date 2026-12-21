@@ -100,6 +100,7 @@ export interface AcpAgent extends AgentCommandLine {
     readonly code: number | null
     readonly message: string
   }) => string | null
+  readonly providerFiles: (providerSessionId: string) => Promise<readonly string[]>
 }
 
 export interface AcpTimings {
@@ -222,6 +223,8 @@ export const layerAcp = (
         listCommands,
         forgetFolder: commandsByFolders.forgetFolder,
         readTaskOutput: (path) => Effect.promise(() => readTail(path).catch(() => "")),
+        providerFiles: (providerSessionId) =>
+          Effect.promise(() => agent.providerFiles(providerSessionId).catch(() => [])),
         toolActivity: acpToolActivity(toolKind),
         toolKind,
         start: ({
@@ -232,6 +235,7 @@ export const layerAcp = (
           providerSessionId,
           env = {},
           mcpServers = [],
+          record,
         }) =>
           Effect.gen(function* () {
             // spawn reports a missing cwd as ENOENT, the same as a missing binary.
@@ -352,6 +356,7 @@ export const layerAcp = (
             }
             const rpc = rpcConnection(agentProcess.child.stdin, agentProcess.child.stdout, {
               onMessage: (side, message) => {
+                record?.(JSON.stringify({ from: side, message }))
                 if (replaying && side === "agent" && message.method === "session/update") {
                   replayed.record(field(message.params, "update"))
                   return

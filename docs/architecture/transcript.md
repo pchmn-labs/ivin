@@ -6,6 +6,7 @@ What the design adds to the [glossary](../../GLOSSARY.md)'s terms in the `transc
 
 - Codex and ACP have no equivalent of Claude's JSONL, and annotations and plugins need event ids that don't depend on a provider's file. Plugins, search and the UI read one store with one shape, and ivin keeps events providers drop or rewrite (approvals, steering, interruptions, timings).
 - Providers keep their own files for resuming: ivin stores the provider's session id and resumes through it. ivin's copy is for display and plugins, never fed back to the agent. When the two diverge (a session resumed in a terminal, a Claude `/compact`), the provider's files win for the agent.
+- A session's recording is for an agent debugging ivin: nothing reads it back to derive events or items, or to resume the agent. It is written beside the log, outside the database the UI reads, and kept within a size limit per file and for the folder.
 
 ## Stored items
 

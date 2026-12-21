@@ -107,6 +107,7 @@ export interface ScriptedOptions {
   ) => Effect.Effect<readonly AgentCommand[], HarnessError>
   // What reading a task's output file gives, by path.
   readonly taskOutputs?: Readonly<Record<string, string>>
+  readonly providerFiles?: readonly string[]
 }
 
 const offered = (value: string, name: string, description: string | null = null) => ({
@@ -157,6 +158,7 @@ export const layerScripted = (
     completeText,
     listCommands,
     taskOutputs = {},
+    providerFiles = [],
   }: ScriptedOptions = {},
 ) =>
   Layer.sync(HarnessProvider)(() => {
@@ -171,6 +173,7 @@ export const layerScripted = (
       listCommands: listCommands ?? null,
       forgetFolder: () => Effect.void,
       readTaskOutput: (path) => Effect.succeed(taskOutputs[path] ?? ""),
+      providerFiles: () => Effect.succeed(providerFiles),
       // Scripts replay recorded Claude output.
       toolActivity,
       toolKind,
@@ -241,6 +244,7 @@ export const layerScripted = (
                 Effect.asVoid,
               )
             }
+            input.record?.(JSON.stringify(element))
             return Queue.offer(queue, element).pipe(
               Effect.andThen(() => {
                 if (element.type === "compaction_started") open = true

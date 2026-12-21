@@ -26,6 +26,7 @@ import { resumePoint } from "../rules/resume-point.ts"
 import { claudeRunOptions } from "../rules/run-options.ts"
 import { completeTextWithClaude } from "./complete-text.ts"
 import { findOnPath } from "../../../shared/find-on-path.ts"
+import { existingPaths } from "../../../shared/existing-paths.ts"
 import { readTail } from "../../../shared/read-tail.ts"
 import { listClaudeModels } from "./list-models.ts"
 import {
@@ -69,16 +70,15 @@ const signalGroup = (pid: number, signal: NodeJS.Signals) => {
 }
 
 // Searched in every project folder: the session may have moved since Claude Code wrote it.
-const readSessionFile = async (providerSessionId: string): Promise<string | null> => {
+const sessionFiles = async (providerSessionId: string): Promise<readonly string[]> => {
   const projects = `${claudeConfigFolder(process.env, homedir())}/projects`
   const folders = await readdir(projects).catch(() => [])
-  for (const folder of folders) {
-    const file = await readFile(`${projects}/${folder}/${providerSessionId}.jsonl`, "utf8").catch(
-      () => null,
-    )
-    if (file !== null) return file
-  }
-  return null
+  return existingPaths(folders.map((folder) => `${projects}/${folder}/${providerSessionId}.jsonl`))
+}
+
+const readSessionFile = async (providerSessionId: string): Promise<string | null> => {
+  const [path] = await sessionFiles(providerSessionId)
+  return path === undefined ? null : readFile(path, "utf8").catch(() => null)
 }
 
 interface Resume {
@@ -107,6 +107,7 @@ const spawnClaude = (
   thinkingText: boolean,
   mcpServers: readonly McpServer[],
   persist: boolean,
+  record: ((line: string) => void) | undefined,
 ) => {
   const args = claudeArgs(
     options,
@@ -130,6 +131,7 @@ const spawnClaude = (
     stderr = (stderr + chunk).slice(-STDERR_LIMIT)
   })
   const readline = createInterface({ input: child.stdout, crlfDelay: Infinity })
+  if (record) readline.on("line", record)
   // Taken now: an iterator made after the interface closed would never end.
   const iterator = readline[Symbol.asyncIterator]()
   const lines = { [Symbol.asyncIterator]: () => iterator }
@@ -229,6 +231,7 @@ export const layerClaudeWith = (
         listCommands: commands.list,
         forgetFolder: commands.forgetFolder,
         readTaskOutput: (path) => Effect.promise(() => readTail(path).catch(() => "")),
+        providerFiles: (providerSessionId) => Effect.promise(() => sessionFiles(providerSessionId)),
         toolActivity,
         toolKind,
         start: ({
@@ -243,6 +246,7 @@ export const layerClaudeWith = (
           promptSuggestions = true,
           thinkingText = true,
           persist = true,
+          record,
         }) =>
           Effect.gen(function* () {
             // spawn reports a missing cwd as ENOENT, the same as a missing binary.
@@ -269,6 +273,7 @@ export const layerClaudeWith = (
                   thinkingText,
                   mcpServers,
                   persist,
+                  record,
                 ),
               ),
               ({ child, exited }) =>

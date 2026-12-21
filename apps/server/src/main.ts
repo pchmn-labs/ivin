@@ -17,7 +17,7 @@ import {
 import { WorktreeCleanup } from "./modules/session/usecases/worktree-cleanup.ts"
 import { Cause, Deferred, Effect, Fiber, Layer } from "effect"
 import { homedir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { parseArgs } from "node:util"
 import { defaultSettingsFor } from "@ivin/contracts/setting"
 import pkg from "../package.json" with { type: "json" }
@@ -52,6 +52,7 @@ import {
 } from "./shared/usecases/login-shell-path.ts"
 import { layerDatabase } from "./shared/adapters/database.ts"
 import { WorkingFolderRoot } from "./modules/project/usecases/working-folder-root.ts"
+import { layerFsSessionRecordings } from "./modules/session/adapters/fs-session-recordings.ts"
 import { ImageFolder } from "./modules/transcript/usecases/image-folder.ts"
 import { ImageStore } from "./modules/transcript/usecases/image-store.ts"
 import { FileFolder } from "./modules/transcript/usecases/file-folder.ts"
@@ -240,6 +241,7 @@ const startup = Effect.gen(function* () {
           Layer.succeed(FileFolder)({ path: fileFolder }),
           Layer.succeed(ProjectIconFolder)({ path: join(ivinHome, "project-icons") }),
           Layer.succeed(WorkingFolderRoot)({ path: join(ivinHome, "worktrees") }),
+          layerFsSessionRecordings(join(dirname(logPath as string), "sessions")),
           layerHarnesses(
             harnessLayers.map((layer) =>
               layerHarnessAfterLoginShellPath(layer).pipe(Layer.provide(layerLoginShellPath)),

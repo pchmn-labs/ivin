@@ -45,6 +45,10 @@ _Avoid_: history, log, conversation
 One normalised entry of a transcript, such as a user message, a tool call or an approval request. A streamed token is not an event.
 _Avoid_: message (for anything but a user or assistant message), log entry
 
+**Recording**:
+The file of each message a session's harness exchanged with its agent, before ivin decoded it into events, in the format of the harness's test fixtures.
+_Avoid_: raw log, wire log
+
 **Image marker**:
 `[Image #N]` in a user message's text: where the session's image N stands.
 _Avoid_: attachment, placeholder

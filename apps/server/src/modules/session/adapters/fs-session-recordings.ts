@@ -1,0 +1,93 @@
+import { access, appendFile, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises"
+import { join } from "node:path"
+import { Effect, Layer } from "effect"
+import { type RecordingFile, recordingTail, recordingsToDelete } from "../rules/recording-limits.ts"
+import { SessionRecordings } from "../usecases/session-recordings.ts"
+
+export interface RecordingLimits {
+  readonly fileBytes: number
+  readonly folderBytes: number
+  readonly flushMs: number
+}
+
+const defaultLimits: RecordingLimits = {
+  fileBytes: 20 * 1024 * 1024,
+  folderBytes: 500 * 1024 * 1024,
+  flushMs: 1000,
+}
+
+const EXTENSION = ".jsonl"
+
+export const layerFsSessionRecordings = (folder: string, limits: RecordingLimits = defaultLimits) =>
+  Layer.effect(SessionRecordings)(
+    Effect.gen(function* () {
+      const pathOf = (sessionId: string) => join(folder, `${sessionId}${EXTENSION}`)
+      const pending = new Map<string, string[]>()
+      let timer: NodeJS.Timeout | null = null
+      // Writes run one after another, so a trim never races an append to the same file.
+      let writing: Promise<void> = Promise.resolve()
+
+      const write = async (sessionId: string, lines: readonly string[]) => {
+        const path = pathOf(sessionId)
+        await mkdir(folder, { recursive: true, mode: 0o700 })
+        await appendFile(path, `${lines.join("\n")}\n`, { mode: 0o600 })
+        if ((await stat(path)).size <= limits.fileBytes) return
+        // Down to half, so a long session is not rewritten at each flush.
+        await writeFile(path, recordingTail(await readFile(path), limits.fileBytes / 2))
+      }
+      const flush = () => {
+        if (timer !== null) clearTimeout(timer)
+        timer = null
+        const batch = [...pending]
+        pending.clear()
+        writing = writing.then(async () => {
+          for (const [sessionId, lines] of batch) await write(sessionId, lines).catch(() => {})
+        })
+        return writing
+      }
+      yield* Effect.addFinalizer(() => Effect.promise(flush))
+
+      const listFiles = async (): Promise<RecordingFile[]> => {
+        const names = (await readdir(folder).catch(() => [])).filter((name) =>
+          name.endsWith(EXTENSION),
+        )
+        const files = await Promise.all(
+          names.map((name) =>
+            stat(join(folder, name)).then(
+              ({ size, mtimeMs }) => ({ name, size, modifiedAt: mtimeMs }),
+              () => null,
+            ),
+          ),
+        )
+        return files.filter((file) => file !== null)
+      }
+
+      return {
+        append: (sessionId, line) => {
+          const lines = pending.get(sessionId)
+          if (lines) lines.push(line)
+          else pending.set(sessionId, [line])
+          timer ??= setTimeout(() => void flush(), limits.flushMs)
+        },
+        prune: Effect.promise(async () => {
+          await writing
+          const deleted = recordingsToDelete(await listFiles(), limits.folderBytes)
+          await Promise.all(deleted.map((name) => rm(join(folder, name), { force: true })))
+        }),
+        find: (sessionId) =>
+          Effect.promise(async () => {
+            await flush()
+            return access(pathOf(sessionId)).then(
+              () => pathOf(sessionId),
+              () => null,
+            )
+          }),
+        remove: (sessionId) =>
+          Effect.promise(async () => {
+            pending.delete(sessionId)
+            await writing
+            await rm(pathOf(sessionId), { force: true })
+          }),
+      }
+    }),
+  )

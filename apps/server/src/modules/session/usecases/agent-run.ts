@@ -11,6 +11,7 @@ import { ivinMcpServers } from "../rules/ivin-mcp-server.ts"
 import { type UserMessage, userMessageEvent } from "../rules/user-message.ts"
 import { followAgentWorktree } from "./follow-agent-worktree.ts"
 import { SessionFeed } from "./session-feed.ts"
+import { SessionRecordings } from "./session-recordings.ts"
 import { setSessionStatus } from "./session-status.ts"
 import { SessionStore } from "./session-store.ts"
 import type { TranscriptWriter } from "./transcript-writer.ts"
@@ -139,6 +140,8 @@ const buildRun = (
     const agentTools = [...builtInAgentTools, ...agentToolNames(yield* bridge.listCommands).keys()]
     for (const warning of spawn.warnings)
       yield* writer.record({ type: "error", message: warning, raw: null })
+    const recordings = yield* SessionRecordings
+    yield* recordings.prune
     const harness = yield* provider
       .start({
         sessionId: session.id,
@@ -151,6 +154,7 @@ const buildRun = (
         mcpServers: ivinMcpServers(session.id, agentTools),
         promptSuggestions: yield* hooks.promptSuggestions,
         thinkingText: yield* hooks.thinkingText,
+        record: (line) => recordings.append(session.id, line),
       })
       .pipe(Scope.provide(scope))
 

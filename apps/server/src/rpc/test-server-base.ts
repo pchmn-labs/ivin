@@ -7,6 +7,7 @@ import { DatabaseSync } from "node:sqlite"
 import { layerKeybindingsFileOf } from "../modules/keybinding/usecases/keybindings-file.ts"
 import { ProjectIconFolder } from "../modules/project/usecases/project-icon-files.ts"
 import { WorkingFolderRoot } from "../modules/project/usecases/working-folder-root.ts"
+import { layerFsSessionRecordings } from "../modules/session/adapters/fs-session-recordings.ts"
 import { ServerInfo } from "../modules/server/usecases/server-info.ts"
 import { layerSettingsFileOf } from "../modules/setting/usecases/settings-file.ts"
 import { FileFolder } from "../modules/transcript/usecases/file-folder.ts"
@@ -32,6 +33,7 @@ export interface BaseServerOptions<Services = never> {
   readonly imageFolder?: string
   readonly projectIconFolder?: string
   readonly workingFolderRoot?: string
+  readonly recordingFolder?: string
   readonly services?: Services
 }
 
@@ -43,6 +45,7 @@ export const layerTestInfra = ({
   fileFolder = mkdtempSync(join(tmpdir(), "ivin-files-")),
   projectIconFolder = mkdtempSync(join(tmpdir(), "ivin-project-icons-")),
   workingFolderRoot = mkdtempSync(join(tmpdir(), "ivin-worktrees-")),
+  recordingFolder = mkdtempSync(join(tmpdir(), "ivin-recordings-")),
 }: Omit<BaseServerOptions, "services"> = {}) =>
   Layer.mergeAll(
     Layer.succeed(ServerInfo)(testServerInfo),
@@ -51,6 +54,7 @@ export const layerTestInfra = ({
     Layer.succeed(FileFolder)({ path: fileFolder }),
     Layer.succeed(ProjectIconFolder)({ path: projectIconFolder }),
     Layer.succeed(WorkingFolderRoot)({ path: workingFolderRoot }),
+    layerFsSessionRecordings(recordingFolder),
     layerKeybindingsFileOf(keybindings),
     layerSettingsFileOf(settings),
   )

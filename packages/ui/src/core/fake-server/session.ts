@@ -405,6 +405,9 @@ export const fakeSessionSlice = (options: FakeSessionOptions = {}) => {
             return accountUsage
           })
         : Effect.fail(new SessionNotFound({ sessionId })),
+    // The window never inspects a session: only the CLI does.
+    "session.inspect": ({ sessionId }: { sessionId: string }) =>
+      Effect.fail(new SessionNotFound({ sessionId })),
     "session.taskOutput": ({ sessionId, taskId }: { sessionId: string; taskId: string }) =>
       Effect.sync(() => taskOutputs.get(`${sessionId}/${taskId}`) ?? null),
     "session.switchToDefaultBranch": ({ sessionId, localChanges }) =>

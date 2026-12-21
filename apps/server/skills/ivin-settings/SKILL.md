@@ -1,6 +1,6 @@
 ---
 name: ivin-settings
-description: Use the `ivin` command to read or change the settings of ivin, the app this session runs in, to attach a fact to this session, and to find why ivin misbehaves. Use when the user asks to read or change an ivin setting, when you want to attach a fact to this session other than a pull request or an issue, or when an `ivin` command or tool fails.
+description: Use the `ivin` command to read or change the settings of ivin, the app this session runs in, to attach a fact to this session, to read what ivin kept of a past session, and to find why ivin misbehaves. Use when the user asks to read or change an ivin setting, when you want to attach a fact to this session other than a pull request or an issue, when the user asks about a past ivin session or what its transcript showed, or when an `ivin` command or tool fails.
 ---
 
 # The `ivin` command
@@ -28,6 +28,16 @@ ivin session annotate --kind <kind> --data '<json>' [--ns <ns>]
 ```
 
 An annotation is a typed piece of data on the session, which ivin and its plugins read. `--kind` names what it is (`note`, for instance), `--data` holds it as JSON, and `--ns` defaults to `cli`. Use the `link` tool for pull requests and issues: it checks the URL for you.
+
+## Read a past session
+
+```sh
+ivin session inspect <session id>                           # harness, run options, folders, status, files
+ivin session inspect <session id> --events --type tool_call # its events of one type, one JSON object per line
+ivin session inspect <session id> --items                   # what its transcript shows
+```
+
+`Recording` is a file of each message the harness exchanged with the agent, one JSON line each, before ivin decoded it. When the transcript lacks something the agent did, compare the recording with the events: a message in the recording with no event is one the decoder dropped. A recording has the format of the harness's test fixtures, so it can become one. `Provider files` are the agent's own files for the conversation. A session that ran before recordings existed, or in a terminal, has none.
 
 ## When something fails
 
