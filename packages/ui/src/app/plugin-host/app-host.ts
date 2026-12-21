@@ -15,12 +15,16 @@ export const appHost = {
   useProjects: () => useAtomValue(projectsAtom.value),
   useRunServerCommand: () => {
     const registry = useContext(RegistryContext)
-    return async (command, args = null) => {
-      const exit = await runServerCommand(registry, command, args)
-      return Exit.isSuccess(exit)
-        ? { value: exit.value as never }
-        : { failure: commandFailureMessage(Cause.squash(exit.cause), command) }
-    }
+    // Plugins put it in effect dependencies: a new function on each render reruns their gh calls in a loop.
+    return useCallback<ReturnType<UiHost["useRunServerCommand"]>>(
+      async (command, args = null) => {
+        const exit = await runServerCommand(registry, command, args)
+        return Exit.isSuccess(exit)
+          ? { value: exit.value as never }
+          : { failure: commandFailureMessage(Cause.squash(exit.cause), command) }
+      },
+      [registry],
+    )
   },
   useCommandHandler,
   useKeyHint,
