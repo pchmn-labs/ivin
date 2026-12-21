@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs"
-import { readdir, stat } from "node:fs/promises"
+import { readFile, readdir, stat } from "node:fs/promises"
 import { homedir } from "node:os"
-import { dirname, join } from "node:path"
+import { basename, dirname, join } from "node:path"
 import { Effect } from "effect"
 import type { SkillNames } from "../rules/agent-commands.ts"
 
@@ -20,6 +20,15 @@ const isFolder = (path: string) =>
     () => false,
   )
 
+// The agent lists a skill under the `name` of its SKILL.md, which may differ from its folder's.
+const FRONTMATTER_NAME = /^---\r?\n(?:.*\r?\n)*?name:\s*["']?([^"'\r\n]+?)["']?\s*\r?\n/
+
+const skillName = (folder: string) =>
+  readFile(join(folder, "SKILL.md"), "utf8").then(
+    (text) => FRONTMATTER_NAME.exec(text)?.[1] ?? basename(folder),
+    () => null,
+  )
+
 const collectSkills = async (folder: string, depth: number, names: Set<string>): Promise<void> => {
   const entries = await readdir(folder).catch(() => [])
   await Promise.all(
@@ -29,13 +38,8 @@ const collectSkills = async (folder: string, depth: number, names: Set<string>):
         const path = join(folder, entry)
         // stat, not the entry's type, so a link into another skills folder counts.
         if (!(await isFolder(path))) return
-        if (
-          await stat(join(path, "SKILL.md")).then(
-            () => true,
-            () => false,
-          )
-        )
-          names.add(entry)
+        const name = await skillName(path)
+        if (name !== null) names.add(name)
         else if (depth > 1) await collectSkills(path, depth - 1, names)
       }),
   )
@@ -47,25 +51,34 @@ const skillsIn = async (folders: readonly string[]) => {
   return names
 }
 
-// The agents read the skills of every folder from the working folder up to the git root.
-const projectFolders = (cwd: string) => {
-  const folders = [cwd]
+// The agents read the skills of every folder from the working folder up to the git root; the home's are the user's.
+const projectFolders = (cwd: string, home: string) => {
+  let folders = [cwd]
   for (let folder = cwd; !existsSync(join(folder, ".git"));) {
     const parent = dirname(folder)
-    if (parent === folder) return [cwd]
+    if (parent === folder) {
+      folders = [cwd]
+      break
+    }
     folders.push(parent)
     folder = parent
   }
-  return folders
+  return folders.filter((folder) => folder !== home)
 }
 
-export const readSkillNames = (folders: SkillFolders, cwd: string): Effect.Effect<SkillNames> =>
+export const readSkillNames = (
+  folders: SkillFolders,
+  cwd: string,
+  home = homedir(),
+): Effect.Effect<SkillNames> =>
   Effect.promise(async () => {
     const [project, user] = await Promise.all([
       skillsIn(
-        projectFolders(cwd).flatMap((root) => folders.project.map((path) => join(root, path))),
+        projectFolders(cwd, home).flatMap((root) =>
+          folders.project.map((path) => join(root, path)),
+        ),
       ),
-      skillsIn(folders.home.map((path) => join(homedir(), path))),
+      skillsIn(folders.home.map((path) => join(home, path))),
     ])
     return { project, user }
   })
