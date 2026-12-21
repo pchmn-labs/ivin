@@ -2,6 +2,7 @@ import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { Worker } from "node:worker_threads"
 import type { DecodableMediaType, ThumbnailSourceType } from "./webp-codec.ts"
+import { exceedsPixelLimit } from "../rules/image-size.ts"
 import type { WebpResult, WebpTask } from "./webp-worker.ts"
 
 const DECODABLE: readonly string[] = ["image/png", "image/jpeg"] satisfies DecodableMediaType[]
@@ -29,6 +30,8 @@ const workerFile = () => {
   return existsSync(bundled) ? bundled : join(import.meta.dirname, "webp-worker.ts")
 }
 
+export class ImageTooLarge extends Error {}
+
 type Pending = { resolve: (bytes: Uint8Array) => void; reject: (error: Error) => void }
 
 let worker: Worker | null = null
@@ -43,7 +46,9 @@ const failAll = (error: Error) => {
 
 const started = () => {
   if (worker) return worker
-  const created = new Worker(workerFile())
+  const created = new Worker(workerFile(), {
+    resourceLimits: { maxOldGenerationSizeMb: 512 },
+  })
   created.on("message", (result: WebpResult) => {
     const waiting = pending.get(result.id)
     pending.delete(result.id)
@@ -73,6 +78,7 @@ const started = () => {
 
 const runOffThread = (task: Omit<WebpTask, "id">) =>
   new Promise<Uint8Array>((resolve, reject) => {
+    if (exceedsPixelLimit(task.bytes, task.mediaType)) return reject(new ImageTooLarge())
     clearTimeout(idle)
     const id = nextId++
     pending.set(id, { resolve, reject })
