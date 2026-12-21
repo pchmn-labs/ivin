@@ -56,6 +56,13 @@ export type FileListUnchanged = typeof FileListUnchanged.Type
 export const FolderChange = Schema.Struct({ paths: Schema.Array(Schema.String) })
 export type FolderChange = typeof FolderChange.Type
 
+// The watch of `folder` failed: no change in it reaches the stream any more. The raw error is in the server's log.
+export const FolderWatchStopped = Schema.Struct({
+  watchStopped: Schema.Literal(true),
+  folder: Schema.String,
+})
+export type FolderWatchStopped = typeof FolderWatchStopped.Type
+
 // `path` as the client sent it, relative to the session's working folder.
 export class PathOutsideWorkingFolder extends Schema.TaggedError<PathOutsideWorkingFolder>()(
   "PathOutsideWorkingFolder",
@@ -478,7 +485,7 @@ export const FileRpcs = RpcGroup.make(
   // The paths created, changed or deleted on disk, a batch at a time; what git ignores is left out.
   Rpc.make("file.watch", {
     payload: { folder: Schema.optionalKey(Schema.String), sessionId: Schema.String },
-    success: FolderChange,
+    success: Schema.Union([FolderChange, FolderWatchStopped]),
     error: Schema.Union([FolderNotBrowsable, SessionNotFound, WorkingFolderDeleted]),
     stream: true,
   }),

@@ -571,7 +571,9 @@ const watchIn = <A, E>(
       const { id } = yield* client["session.create"]({ projectPath })
       const pull = yield* Stream.toPull(client["file.watch"]({ sessionId: id }))
       const next = pull.pipe(
-        Effect.map((changes) => changes.map((change) => change.paths)),
+        Effect.map((changes) =>
+          changes.flatMap((change) => ("paths" in change ? [change.paths] : [])),
+        ),
         Effect.timeout("10 seconds"),
       )
       const probes = Effect.gen(function* () {
