@@ -11,6 +11,7 @@ import {
   HarnessError,
   HarnessProvider,
   type HarnessRun,
+  type ProgramUpdates,
   type UserMessage,
 } from "../../../shared/harness-provider.ts"
 import { commandsOfUpdate, labelCommands } from "../rules/agent-commands.ts"
@@ -72,6 +73,7 @@ export interface AcpAgent extends AgentCommandLine {
   // As the user reads it in messages: "OpenCode".
   readonly name: string
   readonly install: string
+  readonly updates: ProgramUpdates
   readonly skillsFolder: string | null
   // Where the agent reads skills: ACP lists them as commands, with nothing that tells them apart.
   readonly skillFolders: SkillFolders
@@ -219,6 +221,7 @@ export const layerAcp = (
           path: findOnPath(agent.command),
           install: agent.install,
         })),
+        updates: agent.updates,
         skillsFolder: agent.skillsFolder,
         completeText: agent.completeText,
         listCommands,

@@ -1,5 +1,6 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import { UserHarness, type ProjectDefaults, type RunDefaults } from "@ivin/contracts/harness"
+import type { HarnessVersion } from "@ivin/contracts/server"
 import type { HarnessRunOptions, RunOptions } from "@ivin/contracts/session"
 import type { RunOption } from "@ivin/contracts/transcript"
 import { AsyncResult } from "effect/reactivity"
@@ -11,10 +12,12 @@ import { Text } from "../../../core/components/text/text.tsx"
 import { projectsAtom } from "../../project/atoms/list-projects.ts"
 import { projectDefaultsOf, setProjectDefaultsOf } from "../../project/atoms/project-defaults.ts"
 import { isInstalled, listHarnessesAtom, runOptionsOf } from "../../server/atoms/list-harnesses.ts"
+import { harnessVersionOf } from "../../server/atoms/harness-versions.ts"
 import { setSettingOf, shownSettingOf } from "../../setting/atoms/set-setting.ts"
 import { HARNESSES } from "../rules/harnesses.ts"
 import { columnsFor } from "../rules/run-option-columns.ts"
 import { RUN_OPTIONS, shownRunOptions } from "../rules/run-options.ts"
+import { AgentUpdate, AgentUpdatesRow } from "./agent-update.tsx"
 import { RunOptionsTrigger } from "./run-options-menu.tsx"
 import "./agents-section.css"
 
@@ -146,6 +149,7 @@ function AgentRow({
   offered,
   loading,
   isDefault,
+  version = null,
   values,
   fallback,
   tag,
@@ -161,6 +165,7 @@ function AgentRow({
   offered: HarnessRunOptions | null
   loading: boolean
   isDefault: boolean
+  version?: HarnessVersion | null
   values: RunDefaults
   // What an unset value becomes.
   fallback: RunOptions | null
@@ -190,6 +195,11 @@ function AgentRow({
         <span className="iv-agents-section__title">
           <HarnessMark mark={HARNESSES[harness].mark} size={16} />
           <Text weight="medium">{nameOf(harness)}</Text>
+          {version !== null && version.installed !== null && (
+            <Text size="xs" tone="faint">
+              {version.installed}
+            </Text>
+          )}
           {isDefault && <Pill tone="muted">Default</Pill>}
         </span>
         <Text size="sm" tone="muted">
@@ -267,8 +277,10 @@ function SettingsAgentRow({
 }) {
   const { offered, loading } = useRunOptions(harness)
   const { values, save, failed } = useSettingsRunDefaults(harness)
+  const version = useAtomValue(harnessVersionOf(harness))
   return (
     <AgentRow
+      version={version}
       harness={harness}
       offered={offered}
       loading={loading}
@@ -282,7 +294,12 @@ function SettingsAgentRow({
           : `A new ${nameOf(harness)} session starts with ${nameOf(harness)}'s own defaults.`
       }
       path
-      below={failed && <ErrorMessage message="The change was not saved." />}
+      below={
+        <>
+          {version !== null && <AgentUpdate name={nameOf(harness)} version={version} />}
+          {failed && <ErrorMessage message="The change was not saved." />}
+        </>
+      }
       resetLabel={`Use ${nameOf(harness)}'s defaults`}
       save={save}
       reset={() => RUN_OPTIONS.forEach((option) => save(option, null))}
@@ -312,6 +329,7 @@ function SettingsLevel({
         below={shown.failure !== null && <ErrorMessage message={shown.failure} />}
         disabled={disabled}
       />
+      <AgentUpdatesRow />
       {UserHarness.literals.map((choice) => (
         <Fragment key={choice}>
           <SettingsAgentRow harness={choice} isDefault={choice === harness} disabled={disabled} />

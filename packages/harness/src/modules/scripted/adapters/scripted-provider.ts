@@ -7,6 +7,7 @@ import {
   HarnessError,
   HarnessProvider,
   type HarnessRun,
+  type ProgramUpdates,
   type TurnRef,
   type RequestAnswer,
   type StartInput,
@@ -73,6 +74,7 @@ export interface ScriptedOptions {
   readonly id?: Harness
   // A program whose `path` is null makes the harness not installed.
   readonly program?: HarnessProgram | null
+  readonly updates?: ProgramUpdates
   readonly sent?: ScriptedSend[]
   readonly interrupted?: string[]
   // Receives the message each interrupt names as opening its turn.
@@ -139,6 +141,7 @@ export const layerScripted = (
   {
     id = "scripted",
     program = null,
+    updates,
     sent = [],
     interrupted = [],
     interruptedTurns = [],
@@ -168,6 +171,7 @@ export const layerScripted = (
       id,
       runOptions: Effect.as(beforeRunOptions, runOptions),
       program: Effect.succeed(program),
+      updates: updates ?? null,
       skillsFolder: null,
       completeText: completeText ?? null,
       listCommands: listCommands ?? null,

@@ -6,6 +6,7 @@ import type { ElectronApplication } from "@playwright/test"
 import { type Scenario, launch, outDir } from "./shot/app.ts"
 import { accountUsage } from "./shot/scenarios/account-usage.ts"
 import { agentPage } from "./shot/scenarios/agent-page.ts"
+import { agentUpdates } from "./shot/scenarios/agent-updates.ts"
 import { approvals } from "./shot/scenarios/approvals.ts"
 import { background } from "./shot/scenarios/background.ts"
 import { browser } from "./shot/scenarios/browser.ts"
@@ -51,6 +52,7 @@ const scenarios: readonly Scenario[] = [
   settings,
   layout,
   updates,
+  agentUpdates,
   worktree,
   gitFailure,
   workspace,

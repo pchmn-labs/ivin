@@ -32,6 +32,7 @@
     "./terminal": "./src/terminal.ts",
     "./transcript": "./src/transcript.ts",
     "./update": "./src/update.ts",
+    "./version": "./src/version.ts",
     "./web-page": "./src/web-page.ts",
     "./worktree": "./src/worktree.ts"
   },

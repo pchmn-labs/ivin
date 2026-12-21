@@ -177,7 +177,7 @@ export const settingSections: ReadonlyArray<SettingSection> = [
     key: "harnesses",
     title: "Agents",
     description:
-      "The agent a new session runs on, the model, effort and permission mode it starts with, and whether Claude Code sends its thinking.",
+      "The agent a new session runs on, the model, effort and permission mode it starts with, whether Claude Code sends its thinking, and each agent's version.",
     settings: [
       {
         path: "agents.defaultHarness",
@@ -364,13 +364,14 @@ export const settingSections: ReadonlyArray<SettingSection> = [
   {
     key: "updates",
     title: "Updates",
-    description: "How ivin gets a new version of itself.",
+    description:
+      "How ivin gets a new version of itself, and learns of new versions of your agents.",
     settings: [
       {
         path: "updates.automaticCheck",
         label: "Check for updates automatically",
         description:
-          "ivin looks for a new release when it starts and every hour, downloads it in the background and replaces itself when you restart. Off, ivin sends no request until you run Check for updates.",
+          "ivin looks for a new release when it starts and every hour, downloads it in the background and replaces itself when you restart. It also looks for new versions of your agents every 3 hours, and installs one only when you click Update in Agents. Off, ivin sends no request until you run Check for updates.",
       },
       {
         path: "updates.beta",

@@ -1,4 +1,5 @@
 import { ShellCommandNotOurs, ShellFoldersRefused } from "@ivin/contracts/cli"
+import type { HarnessVersion } from "@ivin/contracts/server"
 import { defaultSettings } from "@ivin/contracts/setting"
 import { afterEach, expect, test, vi } from "vitest"
 import { page, userEvent } from "vitest/browser"
@@ -392,4 +393,41 @@ test("Agents shows a loading state while an agent's models are still loading ins
 
   getOptions.release()
   await expect.element(row.getByRole("button", { name: "Claude run options" })).toBeVisible()
+})
+
+const outdatedClaude: HarnessVersion = {
+  harness: "claude",
+  installed: "2.1.300",
+  available: "2.1.354",
+  updating: false,
+  failure: null,
+}
+
+test("Update in Agents updates an agent, and a failure stays with the offer", async () => {
+  const server = await mountAgents()
+  server.setHarnessVersions([outdatedClaude])
+
+  const row = page.getByTestId("agent-defaults-claude")
+  await expect.element(row.getByText("Claude 2.1.354 is available.")).toBeVisible()
+
+  await row.getByRole("button", { name: "Update Claude" }).click()
+  await vi.waitFor(() => expect(server.updatedHarnesses).toEqual(["claude"]))
+
+  server.setHarnessVersions([{ ...outdatedClaude, updating: true }])
+  await expect.element(row.getByText("Updating Claude…")).toBeVisible()
+  await expect.element(row.getByRole("button", { name: "Update Claude" })).not.toBeInTheDocument()
+
+  server.setHarnessVersions([{ ...outdatedClaude, failure: "update" }])
+  await expect.element(row.getByText(/Claude was not updated/)).toBeVisible()
+  await expect.element(row.getByRole("button", { name: "Update Claude" })).toBeVisible()
+})
+
+test("Check for updates in Agents says when every agent is up to date", async () => {
+  const server = await mountAgents()
+  server.harnessChecks.answer = [{ ...outdatedClaude, installed: "2.1.354", available: null }]
+
+  await page.getByRole("button", { name: "Check for updates" }).click()
+
+  await expect.element(page.getByText("Your agents are up to date.")).toBeVisible()
+  expect(server.harnessChecks.count).toBe(1)
 })
