@@ -38,6 +38,9 @@ const makeFakeContext = (options?: {
       pages.set(key, { key, url, title: `Title of ${url}`, sleeping: false })
       return { url, title: `Title of ${url}` }
     }),
+    close: vi.fn(async (key: string) => {
+      pages.delete(key)
+    }),
     snapshot: vi.fn(async (key: string) => {
       const page = pages.get(key)!
       return { url: page.url, title: page.title, snapshot: 'button [e1] "Go"' }
@@ -268,6 +271,8 @@ test("redirect to another host asks approval before loading the new host", async
     "Allow the agent on b.com?",
   ])
   expect(fake.webPages.navigate).not.toHaveBeenCalled()
+  expect(fake.webPages.close).toHaveBeenCalledTimes(1)
+  expect(fake.openedViews).toHaveLength(0)
 })
 
 test("screenshot returns an image AgentToolResult", async () => {

@@ -155,6 +155,7 @@ export const fakeCtx = (start: Start = {}) => {
       list: async () => [],
       open: async () => ({ url: "", title: "" }),
       navigate: async () => ({ url: "", title: "" }),
+      close: async () => {},
       snapshot: async () => ({ url: "", title: "", snapshot: "" }),
       readText: async () => ({ url: "", title: "", text: "" }),
       screenshot: async () => ({ data: "", mimeType: "image/png" }),

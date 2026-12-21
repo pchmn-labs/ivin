@@ -27,10 +27,23 @@ export type WebPageDriverRequest =
       readonly url: string
       readonly allowedHosts: ReadonlyArray<string>
     }
-  | { readonly kind: "snapshot"; readonly key: string }
-  | { readonly kind: "read_text"; readonly key: string }
-  | { readonly kind: "screenshot"; readonly key: string }
-  | { readonly kind: "console"; readonly key: string }
+  | { readonly kind: "close"; readonly key: string }
+  | {
+      readonly kind: "snapshot"
+      readonly key: string
+      readonly allowedHosts: ReadonlyArray<string>
+    }
+  | {
+      readonly kind: "read_text"
+      readonly key: string
+      readonly allowedHosts: ReadonlyArray<string>
+    }
+  | {
+      readonly kind: "screenshot"
+      readonly key: string
+      readonly allowedHosts: ReadonlyArray<string>
+    }
+  | { readonly kind: "console"; readonly key: string; readonly allowedHosts: ReadonlyArray<string> }
   | {
       readonly kind: "click"
       readonly key: string

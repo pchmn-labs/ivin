@@ -77,6 +77,8 @@ interface Page {
   look: string | null
   waking: boolean
   falling: boolean
+  destroyed: boolean
+  activeDriveCount: number
   readonly console: WebPageConsoleMessage[]
   refs: Map<string, number>
   guard: NavigationGuard | null
@@ -153,6 +155,7 @@ export const createWebPages = (options: {
   const { window, appPage, openInSystem, maxLoaded } = options
   const pages = new Map<string, Page>()
   const sleeping = new Map<string, Slept>()
+  const pageLocks = new Map<string, Promise<unknown>>()
   let clock = 0
 
   presentPagesAsChrome()
@@ -204,6 +207,8 @@ export const createWebPages = (options: {
       look: restore?.look ?? null,
       waking: restore !== undefined,
       falling: false,
+      destroyed: false,
+      activeDriveCount: 0,
       console: restore ? [...restore.console] : [],
       refs: new Map(),
       guard: null,
@@ -245,6 +250,7 @@ export const createWebPages = (options: {
       }
     })
     contents.on("will-redirect", (event) => {
+      if (!event.isMainFrame) return
       if (pageLinkTarget(event.url, appPage) !== "web") {
         event.preventDefault()
         return
@@ -316,9 +322,10 @@ export const createWebPages = (options: {
   const destroy = (key: string) => {
     const page = pages.get(key)
     if (page === undefined) return
+    page.destroyed = true
     pages.delete(key)
     for (const resolve of page.wakeWaiters.splice(0)) resolve()
-    if (page.view.webContents.debugger.isAttached()) {
+    if (!page.view.webContents.isDestroyed() && page.view.webContents.debugger.isAttached()) {
       try {
         page.view.webContents.debugger.detach()
       } catch {
@@ -326,7 +333,7 @@ export const createWebPages = (options: {
       }
     }
     if (!window.isDestroyed()) window.contentView.removeChildView(page.view)
-    page.view.webContents.close()
+    if (!page.view.webContents.isDestroyed()) page.view.webContents.close()
   }
 
   const close = (key: string) => {
@@ -344,11 +351,11 @@ export const createWebPages = (options: {
 
   const fallAsleep = async (key: string) => {
     const page = pages.get(key)
-    if (page === undefined) return
+    if (page === undefined || page.activeDriveCount > 0) return
     page.falling = true
     // A hidden view still captures its last frame.
     const image = await page.view.webContents.capturePage().catch(() => null)
-    if (pages.get(key) !== page || page.visible) {
+    if (pages.get(key) !== page || page.visible || page.activeDriveCount > 0) {
       page.falling = false
       // Shown again while capturing: the show counted without this page.
       if (pages.get(key) === page) enforceCap(key)
@@ -371,18 +378,50 @@ export const createWebPages = (options: {
     destroy(key)
   }
 
-  const ensureAwake = async (key: string): Promise<Page> => {
+  const ensureAwake = async (key: string, allowedHosts?: ReadonlyArray<string>): Promise<Page> => {
+    const allowedSet = allowedHosts ? hostSetOf(allowedHosts) : null
     if (!pages.has(key) && sleeping.has(key)) wake(key, null)
     const page = pages.get(key)
-    if (page === undefined) throw new Error("Page not found.")
+    if (page === undefined || page.destroyed || page.view.webContents.isDestroyed()) {
+      throw new Error("Page not found.")
+    }
     if (page.waking) {
-      await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, LOAD_TIMEOUT_MS)
-        page.wakeWaiters.push(() => {
-          clearTimeout(timer)
-          resolve()
+      let wakeBlocked: string | null = null
+      if (allowedSet !== null) {
+        page.guard = {
+          allowedHosts: allowedSet,
+          blockedUrl: null,
+          onBlocked: (url) => {
+            wakeBlocked = url
+          },
+        }
+      }
+      try {
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, LOAD_TIMEOUT_MS)
+          page.wakeWaiters.push(() => {
+            clearTimeout(timer)
+            resolve()
+          })
         })
-      })
+      } finally {
+        if (allowedSet !== null) page.guard = null
+      }
+      if (wakeBlocked !== null) {
+        throw new Error(
+          `Page redirected to ${new URL(wakeBlocked).hostname}, which is not allowed.`,
+        )
+      }
+    }
+    if (page.destroyed || page.view.webContents.isDestroyed()) {
+      throw new Error("Page was closed.")
+    }
+    if (allowedSet !== null) {
+      const currentUrl = page.view.webContents.getURL()
+      if (currentUrl !== "" && !isHostAllowed(currentUrl, allowedSet)) {
+        const host = URL.canParse(currentUrl) ? new URL(currentUrl).hostname : currentUrl
+        throw new Error(`Page is now on ${host}, which is not allowed.`)
+      }
     }
     page.shownAt = ++clock
     return page
@@ -396,6 +435,7 @@ export const createWebPages = (options: {
   ): Promise<WebPageNavigationResult> => {
     if (!isWebUrl(url)) throw new Error("Invalid web URL.")
     const contents = page.view.webContents
+    if (page.destroyed || contents.isDestroyed()) throw new Error("Page was closed.")
     let settle!: (result: WebPageNavigationResult) => void
     let fail!: (error: Error) => void
     const done = new Promise<WebPageNavigationResult>((resolve, reject) => {
@@ -405,9 +445,16 @@ export const createWebPages = (options: {
     const cleanup = () => {
       clearTimeout(timer)
       page.guard = null
-      contents.off("did-finish-load", onFinish)
-      contents.off("did-navigate-in-page", onInPage)
-      contents.off("did-fail-load", onFail)
+      if (!contents.isDestroyed()) {
+        contents.off("did-finish-load", onFinish)
+        contents.off("did-navigate-in-page", onInPage)
+        contents.off("did-fail-load", onFail)
+        contents.off("destroyed", onDestroyed)
+      }
+    }
+    const onDestroyed = () => {
+      cleanup()
+      fail(new Error("Page was closed."))
     }
     const onFinish = () => {
       cleanup()
@@ -434,12 +481,14 @@ export const createWebPages = (options: {
     }
     const timer = setTimeout(() => {
       cleanup()
-      settle({ url: contents.getURL(), title: contents.getTitle() })
+      if (page.destroyed || contents.isDestroyed()) fail(new Error("Page was closed."))
+      else settle({ url: contents.getURL(), title: contents.getTitle() })
     }, LOAD_TIMEOUT_MS)
     page.guard = { allowedHosts: hostSetOf(allowedHosts), blockedUrl: null, onBlocked }
     contents.on("did-finish-load", onFinish)
     contents.on("did-navigate-in-page", onInPage)
     contents.on("did-fail-load", onFail)
+    contents.once("destroyed", onDestroyed)
     page.failure = null
     void contents.loadURL(url).catch(() => undefined)
     return done
@@ -451,6 +500,7 @@ export const createWebPages = (options: {
     fn: () => Promise<T>,
   ): Promise<{ readonly value: T; readonly navigatedTo?: string }> => {
     const contents = page.view.webContents
+    if (page.destroyed || contents.isDestroyed()) throw new Error("Page was closed.")
     let startedLoading = false
     let blockedUrl: string | null = null
     let onBlockedWaiter: ((url: string) => void) | null = null
@@ -468,31 +518,42 @@ export const createWebPages = (options: {
     contents.on("did-start-loading", onStartLoading)
     try {
       const value = await fn()
+      if (page.destroyed || contents.isDestroyed()) throw new Error("Page was closed.")
       if (blockedUrl === null) {
         await new Promise((resolve) => setTimeout(resolve, ACTION_SETTLE_MS))
       }
+      if (page.destroyed || contents.isDestroyed()) throw new Error("Page was closed.")
       if (blockedUrl !== null) return { value, navigatedTo: blockedUrl }
       if (startedLoading && contents.isLoading()) {
-        await new Promise<void>((resolve) => {
+        await new Promise<void>((resolve, reject) => {
           const cleanup = () => {
             clearTimeout(timer)
-            contents.off("did-finish-load", onDone)
-            contents.off("did-fail-load", onDone)
+            if (!contents.isDestroyed()) {
+              contents.off("did-finish-load", onDone)
+              contents.off("did-fail-load", onDone)
+              contents.off("destroyed", onDestroyed)
+            }
             onBlockedWaiter = null
           }
           const onDone = () => {
             cleanup()
             resolve()
           }
+          const onDestroyed = () => {
+            cleanup()
+            reject(new Error("Page was closed."))
+          }
           const timer = setTimeout(onDone, ACTION_LOAD_TIMEOUT_MS)
           onBlockedWaiter = () => onDone()
           contents.on("did-finish-load", onDone)
           contents.on("did-fail-load", onDone)
+          contents.once("destroyed", onDestroyed)
         })
       }
+      if (page.destroyed || contents.isDestroyed()) throw new Error("Page was closed.")
       return blockedUrl !== null ? { value, navigatedTo: blockedUrl } : { value }
     } finally {
-      contents.off("did-start-loading", onStartLoading)
+      if (!contents.isDestroyed()) contents.off("did-start-loading", onStartLoading)
       page.guard = null
     }
   }
@@ -505,39 +566,48 @@ export const createWebPages = (options: {
     return nodeId
   }
 
-  const drive = async (request: WebPageDriverRequest): Promise<unknown> => {
+  const withPageLock = <T>(key: string, fn: () => Promise<T>): Promise<T> => {
+    const previous = pageLocks.get(key) ?? Promise.resolve()
+    const run = previous
+      .catch(() => undefined)
+      .then(async () => {
+        const existing = pages.get(key)
+        if (existing !== undefined) existing.activeDriveCount += 1
+        try {
+          return await fn()
+        } finally {
+          const current = pages.get(key)
+          if (current !== undefined && current === existing) {
+            current.activeDriveCount = Math.max(0, current.activeDriveCount - 1)
+          }
+        }
+      })
+    const tracked = run.finally(() => {
+      if (pageLocks.get(key) === tracked) pageLocks.delete(key)
+    })
+    pageLocks.set(key, tracked)
+    return run
+  }
+
+  const driveKeyed = async (request: Exclude<WebPageDriverRequest, { kind: "list" }>) => {
     switch (request.kind) {
-      case "list": {
-        const result: WebPageInfo[] = []
-        for (const [key, page] of pages) {
-          if (!key.startsWith(request.prefix)) continue
-          result.push({
-            key,
-            url: page.view.webContents.getURL(),
-            title: page.view.webContents.getTitle(),
-            sleeping: false,
-          })
-        }
-        for (const [key, record] of sleeping) {
-          if (!key.startsWith(request.prefix)) continue
-          const entry = record.entries[record.index]
-          result.push({
-            key,
-            url: entry?.url ?? "",
-            title: entry?.title ?? "",
-            sleeping: true,
-          })
-        }
-        return result
+      case "close": {
+        close(request.key)
+        return null
       }
       case "open": {
         if (!pages.has(request.key) && !wake(request.key, null)) {
           create(request.key, null, request.project)
         }
         const page = await ensureAwake(request.key)
-        const result = await loadGuarded(request.key, page, request.url, request.allowedHosts)
-        publish(request.key)
-        return result
+        page.activeDriveCount += 1
+        try {
+          const result = await loadGuarded(request.key, page, request.url, request.allowedHosts)
+          publish(request.key)
+          return result
+        } finally {
+          page.activeDriveCount = Math.max(0, page.activeDriveCount - 1)
+        }
       }
       case "navigate": {
         const record = sleeping.get(request.key)
@@ -546,12 +616,17 @@ export const createWebPages = (options: {
           create(request.key, null, record.project)
         }
         const page = await ensureAwake(request.key)
-        const result = await loadGuarded(request.key, page, request.url, request.allowedHosts)
-        publish(request.key)
-        return result
+        page.activeDriveCount += 1
+        try {
+          const result = await loadGuarded(request.key, page, request.url, request.allowedHosts)
+          publish(request.key)
+          return result
+        } finally {
+          page.activeDriveCount = Math.max(0, page.activeDriveCount - 1)
+        }
       }
       case "snapshot": {
-        const page = await ensureAwake(request.key)
+        const page = await ensureAwake(request.key, request.allowedHosts)
         const contents = page.view.webContents
         const { text, refs } = await cdpSnapshot(contents)
         page.refs = refs
@@ -562,7 +637,7 @@ export const createWebPages = (options: {
         } satisfies WebPageSnapshotResult
       }
       case "read_text": {
-        const page = await ensureAwake(request.key)
+        const page = await ensureAwake(request.key, request.allowedHosts)
         const contents = page.view.webContents
         const text = await cdpReadText(contents)
         return {
@@ -572,19 +647,19 @@ export const createWebPages = (options: {
         } satisfies WebPageTextResult
       }
       case "screenshot": {
-        const page = await ensureAwake(request.key)
+        const page = await ensureAwake(request.key, request.allowedHosts)
         const data = await cdpScreenshot(page.view.webContents)
         return { data, mimeType: "image/png" } satisfies WebPageScreenshotResult
       }
       case "console": {
-        const page = await ensureAwake(request.key)
+        const page = await ensureAwake(request.key, request.allowedHosts)
         return {
           url: page.view.webContents.getURL(),
           messages: [...page.console],
         } satisfies WebPageConsoleResult
       }
       case "click": {
-        const page = await ensureAwake(request.key)
+        const page = await ensureAwake(request.key, request.allowedHosts)
         const nodeId = refNodeId(page, request.ref)
         const { navigatedTo } = await runGuardedAction(page, request.allowedHosts, () =>
           cdpClick(page.view.webContents, nodeId),
@@ -597,7 +672,7 @@ export const createWebPages = (options: {
         } satisfies WebPageActionResult
       }
       case "type": {
-        const page = await ensureAwake(request.key)
+        const page = await ensureAwake(request.key, request.allowedHosts)
         const nodeId = refNodeId(page, request.ref)
         const { navigatedTo } = await runGuardedAction(page, request.allowedHosts, () =>
           cdpType(page.view.webContents, nodeId, request.text, {
@@ -613,7 +688,7 @@ export const createWebPages = (options: {
         } satisfies WebPageActionResult
       }
       case "press": {
-        const page = await ensureAwake(request.key)
+        const page = await ensureAwake(request.key, request.allowedHosts)
         const nodeId = request.ref !== undefined ? refNodeId(page, request.ref) : undefined
         const { navigatedTo } = await runGuardedAction(page, request.allowedHosts, () =>
           cdpPress(page.view.webContents, request.keyName, nodeId),
@@ -626,7 +701,7 @@ export const createWebPages = (options: {
         } satisfies WebPageActionResult
       }
       case "evaluate": {
-        const page = await ensureAwake(request.key)
+        const page = await ensureAwake(request.key, request.allowedHosts)
         const { value, navigatedTo } = await runGuardedAction(page, request.allowedHosts, () =>
           cdpEvaluate(page.view.webContents, request.expression),
         )
@@ -639,10 +714,37 @@ export const createWebPages = (options: {
     }
   }
 
+  const drive = async (request: WebPageDriverRequest): Promise<unknown> => {
+    if (request.kind === "list") {
+      const result: WebPageInfo[] = []
+      for (const [key, page] of pages) {
+        if (!key.startsWith(request.prefix)) continue
+        result.push({
+          key,
+          url: page.view.webContents.getURL(),
+          title: page.view.webContents.getTitle(),
+          sleeping: false,
+        })
+      }
+      for (const [key, record] of sleeping) {
+        if (!key.startsWith(request.prefix)) continue
+        const entry = record.entries[record.index]
+        result.push({
+          key,
+          url: entry?.url ?? "",
+          title: entry?.title ?? "",
+          sleeping: true,
+        })
+      }
+      return result
+    }
+    return withPageLock(request.key, () => driveKeyed(request))
+  }
+
   const enforceCap = (keep: string) => {
     const loaded = [...pages]
-      // A waking page has not committed its restored history yet.
-      .filter(([, page]) => !page.falling && !page.waking)
+      // A waking page has not committed its restored history yet, and a page being driven stays awake.
+      .filter(([, page]) => !page.falling && !page.waking && page.activeDriveCount === 0)
       .map(([key, page]) => ({ key, visible: page.visible, shownAt: page.shownAt }))
     for (const key of pagesToSleep(loaded, maxLoaded(), keep)) void fallAsleep(key)
   }

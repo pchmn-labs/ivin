@@ -32,6 +32,9 @@ const makeFakeWebPageDriver = () => {
         switch (request.kind) {
           case "list":
             return [...pages.values()].filter((page) => page.key.startsWith(request.prefix))
+          case "close":
+            pages.delete(request.key)
+            return null
           case "open":
           case "navigate": {
             const info: WebPageInfo = {

@@ -212,11 +212,31 @@ export const makePluginContext = (
           url,
           allowedHosts: [...options.allowedHosts],
         }) as Promise<never>,
-      snapshot: (key) => callServer("webPages.drive", { kind: "snapshot", key }) as Promise<never>,
-      readText: (key) => callServer("webPages.drive", { kind: "read_text", key }) as Promise<never>,
-      screenshot: (key) =>
-        callServer("webPages.drive", { kind: "screenshot", key }) as Promise<never>,
-      console: (key) => callServer("webPages.drive", { kind: "console", key }) as Promise<never>,
+      close: async (key) => void (await callServer("webPages.drive", { kind: "close", key })),
+      snapshot: (key, options) =>
+        callServer("webPages.drive", {
+          kind: "snapshot",
+          key,
+          allowedHosts: [...options.allowedHosts],
+        }) as Promise<never>,
+      readText: (key, options) =>
+        callServer("webPages.drive", {
+          kind: "read_text",
+          key,
+          allowedHosts: [...options.allowedHosts],
+        }) as Promise<never>,
+      screenshot: (key, options) =>
+        callServer("webPages.drive", {
+          kind: "screenshot",
+          key,
+          allowedHosts: [...options.allowedHosts],
+        }) as Promise<never>,
+      console: (key, options) =>
+        callServer("webPages.drive", {
+          kind: "console",
+          key,
+          allowedHosts: [...options.allowedHosts],
+        }) as Promise<never>,
       click: (key, ref, options) =>
         callServer("webPages.drive", {
           kind: "click",

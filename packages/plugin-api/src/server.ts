@@ -236,10 +236,23 @@ export interface ServerContext {
       url: string,
       options: { readonly allowedHosts: ReadonlyArray<string> },
     ) => Promise<WebPageNavigationResult>
-    readonly snapshot: (key: string) => Promise<WebPageSnapshotResult>
-    readonly readText: (key: string) => Promise<WebPageTextResult>
-    readonly screenshot: (key: string) => Promise<WebPageScreenshotResult>
-    readonly console: (key: string) => Promise<WebPageConsoleResult>
+    readonly close: (key: string) => Promise<void>
+    readonly snapshot: (
+      key: string,
+      options: { readonly allowedHosts: ReadonlyArray<string> },
+    ) => Promise<WebPageSnapshotResult>
+    readonly readText: (
+      key: string,
+      options: { readonly allowedHosts: ReadonlyArray<string> },
+    ) => Promise<WebPageTextResult>
+    readonly screenshot: (
+      key: string,
+      options: { readonly allowedHosts: ReadonlyArray<string> },
+    ) => Promise<WebPageScreenshotResult>
+    readonly console: (
+      key: string,
+      options: { readonly allowedHosts: ReadonlyArray<string> },
+    ) => Promise<WebPageConsoleResult>
     readonly click: (
       key: string,
       ref: string,

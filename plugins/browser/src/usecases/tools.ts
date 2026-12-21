@@ -41,12 +41,12 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
     id: string,
     description: string,
     input: { readonly [key: string]: Json },
-    run: (args: Args, sessionId: string) => Promise<Json>,
+    run: (args: Args, sessionId: string, signal: AbortSignal) => Promise<Json>,
   ) => {
     disposers.push(
       ctx.commands.register(
         id,
-        (raw, { sessionId }) => run(argsOf(raw), requireSession(sessionId)),
+        (raw, { sessionId, signal }) => run(argsOf(raw), requireSession(sessionId), signal),
         {
           description,
           input,
@@ -70,9 +70,9 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
       properties: { url: { type: "string", description: "The http or https URL to open." } },
       required: ["url"],
     },
-    async (args, sessionId) => {
+    async (args, sessionId, signal) => {
       const url = requireString(args, "url")
-      await ensureSiteAllowed(state, sessionId, url)
+      await ensureSiteAllowed(state, sessionId, url, signal)
       const pageId = crypto.randomUUID()
       const { key } = pageKeyOfParams(sessionId, { url, pageId })
       let project: string | undefined
@@ -80,12 +80,19 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
         const session = await ctx.sessions.get(sessionId)
         project = session?.projectPath
       }
+      // Open and guard the page before mounting the UI view, so a redirect cannot bypass site approval.
+      let landed: { readonly url: string; readonly title: string }
+      try {
+        const opened = await ctx.webPages.open(key, url, {
+          ...(project === undefined ? {} : { project }),
+          allowedHosts: allowedHostsFor(state, sessionId),
+        })
+        landed = await followRedirects(state, sessionId, key, opened, signal)
+      } catch (error) {
+        await ctx.webPages.close(key).catch(() => undefined)
+        throw error
+      }
       await ctx.views.open(sessionId, "browser/page", { url, pageId })
-      const opened = await ctx.webPages.open(key, url, {
-        ...(project === undefined ? {} : { project }),
-        allowedHosts: allowedHostsFor(state, sessionId),
-      })
-      const landed = await followRedirects(state, sessionId, key, opened)
       return { pageId, url: landed.url, title: landed.title }
     },
   )
@@ -101,14 +108,14 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
       },
       required: ["url"],
     },
-    async (args, sessionId) => {
+    async (args, sessionId, signal) => {
       const url = requireString(args, "url")
       const page = await resolveSessionPage(state, sessionId, optionalString(args, "pageId"))
-      await ensureSiteAllowed(state, sessionId, url)
+      await ensureSiteAllowed(state, sessionId, url, signal)
       const nav = await ctx.webPages.navigate(page.key, url, {
         allowedHosts: allowedHostsFor(state, sessionId),
       })
-      const landed = await followRedirects(state, sessionId, page.key, nav)
+      const landed = await followRedirects(state, sessionId, page.key, nav, signal)
       return { pageId: pageIdOfKey(sessionId, page.key), url: landed.url, title: landed.title }
     },
   )
@@ -122,10 +129,12 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
         pageId: { type: "string", description: "Page id from browser_list_pages." },
       },
     },
-    async (args, sessionId) => {
+    async (args, sessionId, signal) => {
       const page = await resolveSessionPage(state, sessionId, optionalString(args, "pageId"))
-      await ensureSiteAllowed(state, sessionId, page.url)
-      const result = await ctx.webPages.snapshot(page.key)
+      await ensureSiteAllowed(state, sessionId, page.url, signal)
+      const result = await ctx.webPages.snapshot(page.key, {
+        allowedHosts: allowedHostsFor(state, sessionId),
+      })
       return {
         pageId: pageIdOfKey(sessionId, page.key),
         url: result.url,
@@ -144,10 +153,12 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
         pageId: { type: "string", description: "Page id from browser_list_pages." },
       },
     },
-    async (args, sessionId) => {
+    async (args, sessionId, signal) => {
       const page = await resolveSessionPage(state, sessionId, optionalString(args, "pageId"))
-      await ensureSiteAllowed(state, sessionId, page.url)
-      const result = await ctx.webPages.readText(page.key)
+      await ensureSiteAllowed(state, sessionId, page.url, signal)
+      const result = await ctx.webPages.readText(page.key, {
+        allowedHosts: allowedHostsFor(state, sessionId),
+      })
       return {
         pageId: pageIdOfKey(sessionId, page.key),
         url: result.url,
@@ -166,10 +177,12 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
         pageId: { type: "string", description: "Page id from browser_list_pages." },
       },
     },
-    async (args, sessionId): Promise<AgentToolResult> => {
+    async (args, sessionId, signal): Promise<AgentToolResult> => {
       const page = await resolveSessionPage(state, sessionId, optionalString(args, "pageId"))
-      await ensureSiteAllowed(state, sessionId, page.url)
-      const image = await ctx.webPages.screenshot(page.key)
+      await ensureSiteAllowed(state, sessionId, page.url, signal)
+      const image = await ctx.webPages.screenshot(page.key, {
+        allowedHosts: allowedHostsFor(state, sessionId),
+      })
       return {
         content: [{ type: "image", data: image.data, mimeType: image.mimeType }],
       }
@@ -185,10 +198,12 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
         pageId: { type: "string", description: "Page id from browser_list_pages." },
       },
     },
-    async (args, sessionId) => {
+    async (args, sessionId, signal) => {
       const page = await resolveSessionPage(state, sessionId, optionalString(args, "pageId"))
-      await ensureSiteAllowed(state, sessionId, page.url)
-      const result = await ctx.webPages.console(page.key)
+      await ensureSiteAllowed(state, sessionId, page.url, signal)
+      const result = await ctx.webPages.console(page.key, {
+        allowedHosts: allowedHostsFor(state, sessionId),
+      })
       return {
         pageId: pageIdOfKey(sessionId, page.key),
         url: result.url,
@@ -213,14 +228,20 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
       },
       required: ["ref"],
     },
-    async (args, sessionId) => {
+    async (args, sessionId, signal) => {
       const ref = requireString(args, "ref")
       const page = await resolveSessionPage(state, sessionId, optionalString(args, "pageId"))
-      await ensureSiteAllowed(state, sessionId, page.url)
+      await ensureSiteAllowed(state, sessionId, page.url, signal)
       const result = await ctx.webPages.click(page.key, ref, {
         allowedHosts: allowedHostsFor(state, sessionId),
       })
-      const landed = await finishNavigationIfBlocked(state, sessionId, page.key, result.navigatedTo)
+      const landed = await finishNavigationIfBlocked(
+        state,
+        sessionId,
+        page.key,
+        signal,
+        result.navigatedTo,
+      )
       return {
         pageId: pageIdOfKey(sessionId, page.key),
         url: landed?.url ?? result.url,
@@ -243,18 +264,24 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
       },
       required: ["ref", "text"],
     },
-    async (args, sessionId) => {
+    async (args, sessionId, signal) => {
       const ref = requireString(args, "ref")
       const text = typeof args["text"] === "string" ? args["text"] : null
       if (text === null) throw new Error('Missing required string argument "text".')
       const page = await resolveSessionPage(state, sessionId, optionalString(args, "pageId"))
-      await ensureSiteAllowed(state, sessionId, page.url)
+      await ensureSiteAllowed(state, sessionId, page.url, signal)
       const result = await ctx.webPages.type(page.key, ref, text, {
         ...(args["clear"] === true ? { clear: true } : {}),
         ...(args["submit"] === true ? { submit: true } : {}),
         allowedHosts: allowedHostsFor(state, sessionId),
       })
-      const landed = await finishNavigationIfBlocked(state, sessionId, page.key, result.navigatedTo)
+      const landed = await finishNavigationIfBlocked(
+        state,
+        sessionId,
+        page.key,
+        signal,
+        result.navigatedTo,
+      )
       return {
         pageId: pageIdOfKey(sessionId, page.key),
         url: landed?.url ?? result.url,
@@ -275,16 +302,22 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
       },
       required: ["key"],
     },
-    async (args, sessionId) => {
+    async (args, sessionId, signal) => {
       const keyName = requireString(args, "key")
       const ref = optionalString(args, "ref")
       const page = await resolveSessionPage(state, sessionId, optionalString(args, "pageId"))
-      await ensureSiteAllowed(state, sessionId, page.url)
+      await ensureSiteAllowed(state, sessionId, page.url, signal)
       const result = await ctx.webPages.press(page.key, keyName, {
         ...(ref === undefined ? {} : { ref }),
         allowedHosts: allowedHostsFor(state, sessionId),
       })
-      const landed = await finishNavigationIfBlocked(state, sessionId, page.key, result.navigatedTo)
+      const landed = await finishNavigationIfBlocked(
+        state,
+        sessionId,
+        page.key,
+        signal,
+        result.navigatedTo,
+      )
       return {
         pageId: pageIdOfKey(sessionId, page.key),
         url: landed?.url ?? result.url,
@@ -304,14 +337,20 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
       },
       required: ["expression"],
     },
-    async (args, sessionId) => {
+    async (args, sessionId, signal) => {
       const expression = requireString(args, "expression")
       const page = await resolveSessionPage(state, sessionId, optionalString(args, "pageId"))
-      await ensureSiteAllowed(state, sessionId, page.url)
+      await ensureSiteAllowed(state, sessionId, page.url, signal)
       const result = await ctx.webPages.evaluate(page.key, expression, {
         allowedHosts: allowedHostsFor(state, sessionId),
       })
-      const landed = await finishNavigationIfBlocked(state, sessionId, page.key, result.navigatedTo)
+      const landed = await finishNavigationIfBlocked(
+        state,
+        sessionId,
+        page.key,
+        signal,
+        result.navigatedTo,
+      )
       return {
         pageId: pageIdOfKey(sessionId, page.key),
         url: landed?.url ?? result.url,

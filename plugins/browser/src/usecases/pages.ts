@@ -42,11 +42,12 @@ export const followRedirects = async (
   sessionId: string,
   key: string,
   initial: WebPageNavigationResult,
+  signal: AbortSignal,
 ): Promise<{ readonly url: string; readonly title: string }> => {
   let current = initial
   for (let hop = 0; hop < MAX_REDIRECTS && current.redirectedTo !== undefined; hop += 1) {
     const target = current.redirectedTo
-    await ensureSiteAllowed(state, sessionId, target)
+    await ensureSiteAllowed(state, sessionId, target, signal)
     current = await state.ctx.webPages.navigate(key, target, {
       allowedHosts: allowedHostsFor(state, sessionId),
     })
@@ -61,12 +62,13 @@ export const finishNavigationIfBlocked = async (
   state: BrowserState,
   sessionId: string,
   key: string,
+  signal: AbortSignal,
   navigatedTo?: string,
 ): Promise<{ readonly url: string; readonly title: string } | null> => {
   if (navigatedTo === undefined) return null
-  await ensureSiteAllowed(state, sessionId, navigatedTo)
+  await ensureSiteAllowed(state, sessionId, navigatedTo, signal)
   const nav = await state.ctx.webPages.navigate(key, navigatedTo, {
     allowedHosts: allowedHostsFor(state, sessionId),
   })
-  return followRedirects(state, sessionId, key, nav)
+  return followRedirects(state, sessionId, key, nav, signal)
 }
