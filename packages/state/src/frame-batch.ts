@@ -2,6 +2,8 @@ export interface FrameBatch<A> {
   readonly push: (value: A) => void
   // Removes pending values that match, so a later flush does not apply them.
   readonly drop: (matches: (value: A) => boolean) => void
+  // Flushes the pending values without waiting for the scheduled run.
+  readonly flushNow: () => void
 }
 
 export const makeFrameBatch = <A>(options: {
@@ -22,5 +24,6 @@ export const makeFrameBatch = <A>(options: {
     drop: (matches) => {
       pending = pending.filter((value) => !matches(value))
     },
+    flushNow: run,
   }
 }

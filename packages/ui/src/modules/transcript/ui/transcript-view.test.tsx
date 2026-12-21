@@ -15,7 +15,7 @@ import { fakeSettingSlice } from "../../../core/fake-server/setting.ts"
 import { fakeTranscriptSlice } from "../../../core/fake-server/transcript.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
-import { PAGE_SIZE, transcriptOf } from "../atoms/get-items.ts"
+import { OFF_SCREEN_FLUSH_MS, PAGE_SIZE, transcriptOf } from "../atoms/get-items.ts"
 import { loadItemsBeforeAtom } from "../atoms/load-items-before.ts"
 import { fromEnd, message, scrollEvent, scroller, toolCall, userMessage } from "../test-items.ts"
 import { type FirstWorktree, TranscriptView } from "./transcript-view.tsx"
@@ -197,6 +197,38 @@ test("a transcript left at its end opens again at its end, with the items that c
   })
 
   await expect.element(page.getByText("message 44", { exact: true })).toBeVisible()
+})
+
+test("a streaming transcript opens with the text that came while it was off screen", async () => {
+  const server = makeFakeServer()
+  server.seedItems("s1", fortyMessages())
+  const screen = await render(switchableView(server, true))
+  await expect.element(page.getByText("message 39", { exact: true })).toBeVisible()
+  const setTimer = window.setTimeout.bind(window)
+  // The off-screen timer never fires, so only opening the view can apply the text.
+  const timers = vi
+    .spyOn(window, "setTimeout")
+    .mockImplementation(((run: TimerHandler, ms?: number, ...args: unknown[]) =>
+      ms === OFF_SCREEN_FLUSH_MS ? 0 : setTimer(run, ms, ...args)) as typeof window.setTimeout)
+  try {
+    await screen.rerender(switchableView(server, false))
+    await expect.element(page.getByTestId("transcript")).not.toBeInTheDocument()
+    server.pushChange({
+      type: "delta",
+      sessionId: "s1",
+      itemId: "streamed",
+      position: 40,
+      kind: "message",
+      text: "still streaming",
+    })
+    await expect
+      .poll(() => timers.mock.calls.some(([, ms]) => ms === OFF_SCREEN_FLUSH_MS))
+      .toBe(true)
+    await screen.rerender(switchableView(server, true))
+    await expect.element(page.getByText("still streaming", { exact: true })).toBeVisible()
+  } finally {
+    timers.mockRestore()
+  }
 })
 
 let registry!: AtomRegistry.AtomRegistry
