@@ -514,21 +514,6 @@ const demoAntigravityUsageTurn: readonly HarnessOutput[] = [
   { type: "status", status: "idle", raw: null },
 ]
 
-// PROTOTYPE: an answer full of paths, for the file chip variants (#902).
-const demoPrototypeChipsTurn: readonly HarnessOutput[] = [
-  { type: "status", status: "running", raw: null },
-  {
-    type: "tool_call",
-    toolCallId: "demo-chips-read",
-    name: "Read",
-    input: { file_path: "src/orders/total.ts" },
-    raw: null,
-  },
-  { type: "tool_result", toolCallId: "demo-chips-read", output: "export const total = …", isError: false, raw: null },
-  { type: "assistant_text", text: "The total is computed in `src/orders/total.ts:3-5`, in cents, and its tests are in `src/orders/total.test.ts`. Both lists are exported twice: once from `src/orders/index.ts` for the checkout, and once from `src/ui/index.ts` for the shared components. The entry point [src/main.ts](src/main.ts) imports the first one; [the order list](src/orders/list.tsx) renders it.\n\n- `package.json` pins the build scripts.\n- Your shell config `~/.zshrc` is not read.\n- The branch `origin/main` has none of this yet.", raw: null },
-  { type: "status", status: "idle", raw: null },
-]
-
 export const demoShotScript: readonly (readonly ScriptedElement[])[] = [
   demoTurn,
   demoWorkTurn,
@@ -541,7 +526,6 @@ export const demoShotScript: readonly (readonly ScriptedElement[])[] = [
   demoThoughtRowsTurn,
   demoThoughtHeadingsTurn,
   demoAntigravityUsageTurn,
-  demoPrototypeChipsTurn,
 ]
 
 // The shot scenarios start each turn in a fresh session, by the message that asks for it.
@@ -557,7 +541,6 @@ const demoShotTurns: ReadonlyArray<readonly [RegExp, readonly ScriptedElement[]]
   [/^Think between the calls/, demoThoughtRowsTurn],
   [/^Think with titles/, demoThoughtHeadingsTurn],
   [/^\/usage$/, demoAntigravityUsageTurn],
-  [/^Where is the order total/, demoPrototypeChipsTurn],
 ]
 
 export const demoShotTurnFor = (text: string): number | undefined => {
