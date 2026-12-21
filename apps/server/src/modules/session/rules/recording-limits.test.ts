@@ -17,7 +17,9 @@ test("a recording past its limit keeps its last whole lines", () => {
   const text = Buffer.from("first\nsecond\nthird\n")
 
   expect(recordingTail(text, 100).toString()).toBe("first\nsecond\nthird\n")
-  expect(recordingTail(text, 13).toString()).toBe("third\n")
+  expect(recordingTail(text, 13).toString()).toBe("second\nthird\n")
+  expect(recordingTail(text, 12).toString()).toBe("third\n")
+  expect(recordingTail(text, 6).toString()).toBe("third\n")
   expect(recordingTail(text, 3).toString()).toBe("")
 })
 

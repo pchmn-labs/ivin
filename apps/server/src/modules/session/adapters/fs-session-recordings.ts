@@ -28,11 +28,15 @@ export const layerFsSessionRecordings = (folder: string, limits: RecordingLimits
       let timer: NodeJS.Timeout | null = null
       // Writes run one after another, so a trim never races an append to the same file.
       let writing: Promise<void> = Promise.resolve()
+      // A long run would otherwise keep the folder past its limit until the next run starts.
+      let writtenSincePrune = 0
 
       const write = async (sessionId: string, lines: readonly string[]) => {
         const path = pathOf(sessionId)
         await mkdir(folder, { recursive: true, mode: 0o700 })
-        await appendFile(path, `${lines.join("\n")}\n`, { mode: 0o600 })
+        const text = `${lines.join("\n")}\n`
+        await appendFile(path, text, { mode: 0o600 })
+        writtenSincePrune += Buffer.byteLength(text)
         if ((await stat(path)).size <= limits.fileBytes) return
         // Down to half, so a long session is not rewritten at each flush.
         await writeFile(path, recordingTail(await readFile(path), limits.fileBytes / 2))
@@ -44,6 +48,7 @@ export const layerFsSessionRecordings = (folder: string, limits: RecordingLimits
         pending.clear()
         writing = writing.then(async () => {
           for (const [sessionId, lines] of batch) await write(sessionId, lines).catch(() => {})
+          if (writtenSincePrune > limits.folderBytes / 10) await pruneFolder().catch(() => {})
         })
         return writing
       }
@@ -64,6 +69,12 @@ export const layerFsSessionRecordings = (folder: string, limits: RecordingLimits
         return files.filter((file) => file !== null)
       }
 
+      const pruneFolder = async () => {
+        writtenSincePrune = 0
+        const deleted = recordingsToDelete(await listFiles(), limits.folderBytes)
+        await Promise.all(deleted.map((name) => rm(join(folder, name), { force: true })))
+      }
+
       return {
         append: (sessionId, line) => {
           if (removed.has(sessionId)) return
@@ -74,8 +85,7 @@ export const layerFsSessionRecordings = (folder: string, limits: RecordingLimits
         },
         prune: Effect.promise(async () => {
           await writing
-          const deleted = recordingsToDelete(await listFiles(), limits.folderBytes)
-          await Promise.all(deleted.map((name) => rm(join(folder, name), { force: true })))
+          await pruneFolder()
         }).pipe(Effect.ignoreCause({ log: "Warn" })),
         find: (sessionId) =>
           Effect.promise(async () => {

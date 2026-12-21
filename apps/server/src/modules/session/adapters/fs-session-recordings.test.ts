@@ -75,6 +75,24 @@ test("prune deletes the least recently written files past the folder's limit, an
   expect(left.afterRemove).toEqual(["mid.jsonl"])
 })
 
+test("writing past a tenth of the folder's limit prunes the folder without waiting for a run", async () => {
+  const left = await withRecordings(
+    (recordings, folder) =>
+      Effect.gen(function* () {
+        const old = join(folder, "old.jsonl")
+        writeFileSync(old, "x".repeat(900))
+        const at = Date.now() / 1000 - 300
+        utimesSync(old, at, at)
+        recordings.append("s1", "y".repeat(150))
+        yield* recordings.find("s1")
+        return readdirSync(folder)
+      }),
+    { fileBytes: 1000, folderBytes: 1000, flushMs: 10 },
+  )
+
+  expect(left).toEqual(["s1.jsonl"])
+})
+
 test("a session with no recording is found as null", async () => {
   expect(await withRecordings((recordings) => recordings.find("none"))).toBeNull()
 })

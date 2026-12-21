@@ -22,7 +22,9 @@ export const recordingsToDelete = (
 // The end of `text` that fits in `limit` bytes, from the start of a line.
 export const recordingTail = (text: Buffer, limit: number): Buffer => {
   if (text.length <= limit) return text
-  const cut = text.indexOf(0x0a, text.length - limit)
+  const start = text.length - limit
+  if (text[start - 1] === 0x0a) return text.subarray(start)
+  const cut = text.indexOf(0x0a, start)
   if (cut !== -1 && cut < text.length - 1) return text.subarray(cut + 1)
   // The last line alone passes the limit: it goes, and the lines before it stay.
   const before = text.lastIndexOf(0x0a, text.length - 2)
