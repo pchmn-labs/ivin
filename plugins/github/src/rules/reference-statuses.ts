@@ -7,7 +7,7 @@ export const STATUS_BATCH = 25
 
 export const ROLLUP_FIELDS = `commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes {
   __typename
-  ... on CheckRun { name status conclusion startedAt checkSuite { workflowRun { workflow { name } } } }
+  ... on CheckRun { name status conclusion startedAt detailsUrl checkSuite { workflowRun { workflow { name } } } }
   ... on StatusContext { state }
 } } } } } }`
 
