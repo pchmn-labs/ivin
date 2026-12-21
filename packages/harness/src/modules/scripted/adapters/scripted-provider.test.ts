@@ -194,7 +194,7 @@ test("interrupt is recorded and offers an interruption then an idle status", asy
   const events = await Effect.runPromise(
     Effect.gen(function* () {
       const harness = yield* startS1(yield* HarnessProvider)
-      yield* harness.interrupt(null)
+      yield* harness.interrupt({ after: null })
       return yield* Stream.runCollect(Stream.take(harness.events, 2))
     }).pipe(Effect.provide(layerScripted([], { interrupted })), Effect.scoped),
   )
@@ -306,7 +306,7 @@ test("an interrupt ends the turn, and a waiting message starts the next one", as
         const harness = yield* startS1(provider)
         yield* harness.send({ id: "m1", text: "go", images: [] })
         yield* harness.send({ id: "m2", text: "also", images: [] })
-        yield* harness.interrupt(null)
+        yield* harness.interrupt({ after: null })
         return yield* Stream.runCollect(Stream.take(harness.events, 7))
       }),
   )

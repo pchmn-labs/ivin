@@ -1,8 +1,12 @@
 import type { HarnessOutput } from "@ivin/contracts/transcript"
+import type { TurnRef } from "./harness-provider.ts"
 
 // Fed the agent's outputs as it emits them, ahead of the server, which reads them later.
 export const makeTurnOpening = () => {
   let opening: string | null = null
+  // The last message read when the agent opened the current turn itself.
+  let after: string | null = null
+  let lastRead: string | null = null
   let inTurn = false
   let opened = false
   const read = new Set<string>()
@@ -15,15 +19,25 @@ export const makeTurnOpening = () => {
           opening = output.messageId
           opened = true
         }
+        lastRead = output.messageId
       }
+      const opensTurn =
+        output.type === "compaction_started" ||
+        (output.type === "status" && output.status === "running")
+      if (opensTurn && !inTurn && !opened) {
+        opening = null
+        after = lastRead
+      }
+      if (output.type === "compaction_started") inTurn = true
       if (output.type === "status") {
-        if (output.status === "running" && !inTurn && !opened) opening = null
         inTurn = output.status === "running"
         if (!inTurn) opened = false
       }
     },
-    // False once the agent has read the message and started a turn after it.
-    stops: (messageId: string | null) =>
-      messageId === null || messageId === opening || !read.has(messageId),
+    // False once the agent has started a turn after the one named.
+    stops: (turn: TurnRef) =>
+      "openedBy" in turn
+        ? turn.openedBy === opening || !read.has(turn.openedBy)
+        : opening === null && after === turn.after,
   }
 }

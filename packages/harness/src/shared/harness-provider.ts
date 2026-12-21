@@ -74,12 +74,15 @@ export type ToolActivity =
   | { readonly type: "shell"; readonly command: string }
   | { readonly type: "other"; readonly text: string }
 
+// A turn a message opened, or one the agent opened itself, named by the last message read before it.
+export type TurnRef = { readonly openedBy: string } | { readonly after: string | null }
+
 export interface HarnessRun {
   readonly events: Stream.Stream<HarnessOutput, HarnessError>
   readonly send: (message: UserMessage) => Effect.Effect<void, HarnessError>
   readonly respond: (answer: RequestAnswer) => Effect.Effect<void, HarnessError>
-  // Interrupts the turn the message opened, null for one the agent opened; nothing once a later turn started.
-  readonly interrupt: (turnMessageId: string | null) => Effect.Effect<void>
+  // Does nothing once the agent has started a turn after `turn`.
+  readonly interrupt: (turn: TurnRef) => Effect.Effect<void>
   // Stops one background task and keeps the turn and the other tasks.
   readonly stopTask: (taskId: string) => Effect.Effect<void>
   // Takes a sent message out of the agent's queue; false when the agent already read it.

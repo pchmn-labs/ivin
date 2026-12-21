@@ -161,8 +161,10 @@ const buildRun = (
     const taskFiles = new Map<string, string>()
     let busy = false
     let turn = session.turn
-    // Null for a turn the agent opened itself.
+    // Null for a turn the agent opened itself, named instead by the last message read before it.
     let opening: string | null = null
+    let openedAfter: string | null = null
+    let lastRead: string | null = null
     // Sent while idle: it opens the next turn, which the agent may report before reading it.
     let nextOpening: string | null = null
     let started = false
@@ -268,7 +270,9 @@ const buildRun = (
         ),
       // A background task may call a tool once the turn has ended.
       ask: (request) => writer.ask(request, () => busy || writer.hasOpenTasks()),
-      interrupt: Effect.suspend(() => harness.interrupt(opening)),
+      interrupt: Effect.suspend(() =>
+        harness.interrupt(opening === null ? { after: openedAfter } : { openedBy: opening }),
+      ),
       detach,
       end,
       stop,
@@ -313,8 +317,10 @@ const buildRun = (
       })
     const handle = (output: HarnessOutput) => {
       if (!keepsTurnDroppable(output)) droppable = null
-      if (output.type === "message_read")
+      if (output.type === "message_read") {
+        lastRead = output.messageId
         return forgetDroppedTurn.pipe(Effect.andThen(readMessage(output.messageId)))
+      }
       if (output.type === "delta") return writer.stream(output)
       if (output.type === "task_output_file") {
         taskFiles.set(output.taskId, output.path)
@@ -357,6 +363,7 @@ const buildRun = (
       if (opensTurn) {
         turn += 1
         opening = nextOpening
+        openedAfter = lastRead
         nextOpening = null
       }
       if (output.type === "compaction_started") busy = true

@@ -582,9 +582,9 @@ export const layerAcp = (
                     new HarnessError({ message: `No request is open for ${requestId}` }),
                   )
                 }),
-              interrupt: (turnMessageId) =>
+              interrupt: (turn) =>
                 Effect.sync(() => {
-                  if (!turnOpening.stops(turnMessageId)) return
+                  if (!turnOpening.stops(turn)) return
                   rpc.notify("session/cancel", { sessionId: session })
                   // ACP asks the client to answer what is still open with a cancelled outcome.
                   for (const [requestId, open] of permissions) {

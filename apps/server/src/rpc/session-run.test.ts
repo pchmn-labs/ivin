@@ -1,5 +1,5 @@
 import { SessionRpcs } from "@ivin/contracts/session"
-import type { ScriptedElement, ScriptedOptions } from "@ivin/harness"
+import type { ScriptedElement, ScriptedOptions, TurnRef } from "@ivin/harness"
 import { Deferred, type Duration, Effect, Fiber } from "effect"
 import { TestClock } from "effect/testing"
 import type { DatabaseSync } from "node:sqlite"
@@ -237,7 +237,7 @@ test("a Stop naming a turn that ended leaves the next turn running and arms no d
 
 test("an interrupt names to the agent the message that opened the turn", async () => {
   const db = newDatabase()
-  const interruptedTurns: (string | null)[] = []
+  const interruptedTurns: TurnRef[] = []
   await withServer(
     db,
     [working],
@@ -250,5 +250,5 @@ test("an interrupt names to the agent the message that opened the turn", async (
         yield* interruptShown(client, session.id)
       }),
   )
-  expect(interruptedTurns).toEqual(["m1"])
+  expect(interruptedTurns).toEqual([{ openedBy: "m1" }])
 })

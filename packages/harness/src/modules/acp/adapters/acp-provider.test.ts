@@ -265,7 +265,7 @@ test("an interrupted turn ends with an interruption, then idle", async () => {
   const outputs = await runTurns(
     1,
     (run) => run.send(message("wait")),
-    (run, output) => (output.type === "delta" ? run.interrupt(null) : Effect.void),
+    (run, output) => (output.type === "delta" ? run.interrupt({ openedBy: "wait" }) : Effect.void),
   )
 
   expect(outputs.slice(-3).map((o) => o.type)).toEqual(["interruption", "usage", "status"])
@@ -347,7 +347,7 @@ test("an interrupt cancels an open question, and its late answer is ignored", as
     (run, output) =>
       output.type === "question_request"
         ? run
-            .interrupt(null)
+            .interrupt({ openedBy: "question" })
             .pipe(Effect.andThen(run.respond({ requestId: output.requestId, answers: [] })))
         : Effect.void,
   )
@@ -364,7 +364,9 @@ test("a message sent during a turn waits for its end, is read, then runs as the 
     (run) => run.send(message("wait")),
     (run, output) =>
       output.type === "delta" && output.text === "waiting"
-        ? run.send(message("hello", "second")).pipe(Effect.andThen(run.interrupt(null)))
+        ? run
+            .send(message("hello", "second"))
+            .pipe(Effect.andThen(run.interrupt({ openedBy: "wait" })))
         : Effect.void,
   )
 
@@ -380,10 +382,12 @@ test("a Stop for a turn that ended leaves the queued turn the agent started next
     (run) => run.send(message("wait", "first")),
     (run, output) => {
       if (output.type === "delta" && output.text === "waiting")
-        return run.send(message("slow", "second")).pipe(Effect.andThen(run.interrupt("first")))
+        return run
+          .send(message("slow", "second"))
+          .pipe(Effect.andThen(run.interrupt({ openedBy: "first" })))
       // The user's Stop for the first turn, reaching the agent once it runs the queued message.
       if (output.type === "message_read" && output.messageId === "second")
-        return run.interrupt("first")
+        return run.interrupt({ openedBy: "first" })
       return Effect.void
     },
   )
@@ -405,7 +409,7 @@ test("a message withdrawn before the turn ends is never sent", async () => {
         return run.send(message("gone", "second")).pipe(
           Effect.andThen(run.withdraw("second")),
           Effect.tap((withdrawn) => Effect.sync(() => expect(withdrawn).toBe(true))),
-          Effect.andThen(run.interrupt(null)),
+          Effect.andThen(run.interrupt({ openedBy: "wait" })),
         )
       return idle(output) && ++idles === 1 ? run.send(message("hello", "third")) : Effect.void
     },
@@ -422,7 +426,7 @@ test("an approval the user answers after an interrupt cancelled it is ignored, n
     (run, output) =>
       output.type === "approval_request"
         ? run
-            .interrupt(null)
+            .interrupt({ openedBy: "ask" })
             .pipe(Effect.andThen(run.respond({ requestId: output.requestId, allow: true })))
         : Effect.void,
   )

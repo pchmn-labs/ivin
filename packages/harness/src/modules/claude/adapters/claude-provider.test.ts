@@ -58,8 +58,9 @@ real(
           extraDirectories: [],
           providerSessionId: null,
         })
+        const id = crypto.randomUUID()
         yield* harness.send({
-          id: crypto.randomUUID(),
+          id,
           text: "Count from 1 to 500, one number per line.",
           images: [],
         })
@@ -70,7 +71,7 @@ real(
             Effect.suspend(() => {
               seen.push(output)
               return output.type === "delta" && seen.filter((o) => o.type === "delta").length === 1
-                ? harness.interrupt(null)
+                ? harness.interrupt({ openedBy: id })
                 : Effect.void
             }),
         )
@@ -218,7 +219,7 @@ setInterval(() => {}, 1000)`,
             extraDirectories: [],
             providerSessionId: null,
           })
-          yield* harness.interrupt(null)
+          yield* harness.interrupt({ after: null })
           yield* Effect.promise(() =>
             vi.waitFor(() => expect(existsSync(log) && readFileSync(log, "utf8")).toContain("\n"), {
               timeout: 800,
@@ -273,8 +274,8 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (t
               (o) => o.type === "message_read" && o.messageId === "second",
             ),
           ).pipe(Effect.timeout("3 seconds"))
-          yield* harness.interrupt("first")
-          yield* harness.interrupt("second")
+          yield* harness.interrupt({ openedBy: "first" })
+          yield* harness.interrupt({ openedBy: "second" })
           yield* Effect.promise(() =>
             vi.waitFor(() => expect(readFileSync(log, "utf8")).toContain("interrupt"), {
               timeout: 800,

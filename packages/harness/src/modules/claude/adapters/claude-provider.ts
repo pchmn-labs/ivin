@@ -398,9 +398,9 @@ export const layerClaudeWith = (
                     )
                   })
                 }),
-              interrupt: (turnMessageId) =>
+              interrupt: (turn) =>
                 Effect.sync(() => {
-                  if (!turnOpening.stops(turnMessageId)) return
+                  if (!turnOpening.stops(turn)) return
                   const request = {
                     type: "control_request",
                     request_id: randomUUID(),

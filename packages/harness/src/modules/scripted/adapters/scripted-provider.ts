@@ -7,6 +7,7 @@ import {
   HarnessError,
   HarnessProvider,
   type HarnessRun,
+  type TurnRef,
   type RequestAnswer,
   type StartInput,
 } from "../../../shared/harness-provider.ts"
@@ -75,7 +76,7 @@ export interface ScriptedOptions {
   readonly sent?: ScriptedSend[]
   readonly interrupted?: string[]
   // Receives the message each interrupt names as opening its turn.
-  readonly interruptedTurns?: (string | null)[]
+  readonly interruptedTurns?: TurnRef[]
   // Receives `<sessionId>/<taskId>` for each task stopped.
   readonly stoppedTasks?: string[]
   // Receives the sessionId when a run's scope closes, which is when its agent process would stop.
@@ -283,10 +284,10 @@ export const layerScripted = (
                 if (at !== -1) waiting.splice(at, 1)
                 return at !== -1
               }),
-            interrupt: (turnMessageId) =>
+            interrupt: (turn) =>
               Effect.suspend(() => {
                 interrupted.push(sessionId)
-                interruptedTurns.push(turnMessageId)
+                interruptedTurns.push(turn)
                 if (ignoreInterrupt) return Effect.void
                 paused = null
                 return Queue.offerAll(queue, [
