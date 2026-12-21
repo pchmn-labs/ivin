@@ -23,6 +23,8 @@ export const layerFsSessionRecordings = (folder: string, limits: RecordingLimits
     Effect.gen(function* () {
       const pathOf = (sessionId: string) => join(folder, `${sessionId}${EXTENSION}`)
       const pending = new Map<string, string[]>()
+      // An agent killed with its session may still flush lines it had written.
+      const removed = new Set<string>()
       let timer: NodeJS.Timeout | null = null
       // Writes run one after another, so a trim never races an append to the same file.
       let writing: Promise<void> = Promise.resolve()
@@ -64,6 +66,7 @@ export const layerFsSessionRecordings = (folder: string, limits: RecordingLimits
 
       return {
         append: (sessionId, line) => {
+          if (removed.has(sessionId)) return
           const lines = pending.get(sessionId)
           if (lines) lines.push(line)
           else pending.set(sessionId, [line])
@@ -73,7 +76,7 @@ export const layerFsSessionRecordings = (folder: string, limits: RecordingLimits
           await writing
           const deleted = recordingsToDelete(await listFiles(), limits.folderBytes)
           await Promise.all(deleted.map((name) => rm(join(folder, name), { force: true })))
-        }),
+        }).pipe(Effect.ignoreCause({ log: "Warn" })),
         find: (sessionId) =>
           Effect.promise(async () => {
             await flush()
@@ -84,10 +87,11 @@ export const layerFsSessionRecordings = (folder: string, limits: RecordingLimits
           }),
         remove: (sessionId) =>
           Effect.promise(async () => {
+            removed.add(sessionId)
             pending.delete(sessionId)
             await writing
             await rm(pathOf(sessionId), { force: true })
-          }),
+          }).pipe(Effect.ignoreCause({ log: "Warn" })),
       }
     }),
   )

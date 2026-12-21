@@ -356,11 +356,12 @@ export const layerAcp = (
             }
             const rpc = rpcConnection(agentProcess.child.stdin, agentProcess.child.stdout, {
               onMessage: (side, message) => {
-                record?.(JSON.stringify({ from: side, message }))
                 if (replaying && side === "agent" && message.method === "session/update") {
                   replayed.record(field(message.params, "update"))
                   return
                 }
+                // After the replay check: replayed history would decode as new events.
+                record?.(JSON.stringify({ from: side, message }))
                 if (side === "agent") handOver(message)
                 const outputs = decoder[side](message)
                 for (const output of outputs)

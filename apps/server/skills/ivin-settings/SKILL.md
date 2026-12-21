@@ -37,7 +37,7 @@ ivin session inspect <session id> --events --type tool_call # its events of one 
 ivin session inspect <session id> --items                   # what its transcript shows
 ```
 
-`Recording` is a file of each message the harness exchanged with the agent, one JSON line each, before ivin decoded it. When the transcript lacks something the agent did, compare the recording with the events: a message in the recording with no event is one the decoder dropped. A recording has the format of the harness's test fixtures, so it can become one. `Provider files` are the agent's own files for the conversation. A session that ran before recordings existed, or in a terminal, has none.
+`Recording` is a file of each message the harness exchanged with the agent, one JSON line each, before ivin decoded it. When the transcript lacks something the agent did, compare the recording with the events: a message in the recording with no event is one the decoder dropped. A recording has the format of the harness's test fixtures but is not redacted: it holds paths, commands and images as the agent sent them. `Provider files` are the agent's own files for the conversation. A session that ran before recordings existed, or in a terminal, has none.
 
 ## When something fails
 

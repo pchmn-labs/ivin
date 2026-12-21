@@ -1,4 +1,5 @@
 import { SessionInspection } from "@ivin/contracts/session"
+import { transcriptEventTypes, transcriptItemTypes } from "@ivin/contracts/transcript"
 import { Effect, Schema } from "effect"
 import { type Command, type Input, UsageError } from "./command.ts"
 import { Server } from "./connection.ts"
@@ -19,6 +20,12 @@ const argumentsOf = ({ positionals, values, env }: Input) => {
   const type = stringOf(values["type"]) ?? undefined
   if (type !== undefined && read === undefined) {
     return new UsageError({ message: "--type goes with --events or --items." })
+  }
+  const types: readonly string[] = read === "items" ? transcriptItemTypes : transcriptEventTypes
+  if (type !== undefined && !types.includes(type)) {
+    return new UsageError({
+      message: `--type takes one of the ${read} types: ${types.join(", ")}.`,
+    })
   }
   return { sessionId, read, type } as const
 }
@@ -48,7 +55,7 @@ export const sessionInspect: Command = {
   summary: "Print what ivin keeps of a session, to debug it",
   usage: "ivin session inspect [<session id>] [--events | --items] [--type <type>]",
   description:
-    "Prints the session's harness, run options, provider session id, working folder, status and dates, the file where ivin recorded each message the harness exchanged with the agent before decoding it, and the files the agent itself keeps for the conversation. Comparing the recording with the events finds what the decoder dropped. --events adds the session's transcript events and --items its transcript items, in order, of one type with --type (tool_call, user_message…). The session is the one whose agent runs the command when no id is given.",
+    "Prints the session's harness, run options, provider session id, working folder, status and dates, the file where ivin recorded each message the harness exchanged with the agent before decoding it, and the files the agent itself keeps for the conversation. Comparing the recording with the events finds what the decoder dropped. --events adds the session's transcript events and --items its transcript items, in order, of one type with --type (tool_call, assistant_text…); an unknown type lists the valid ones. Without --type, a long session's answer can be very large. The session is the one whose agent runs the command when no id is given.",
   options: {
     events: { type: "boolean", description: "Print the session's transcript events" },
     items: { type: "boolean", description: "Print the session's transcript items" },

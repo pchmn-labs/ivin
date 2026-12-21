@@ -36,11 +36,14 @@ test("--events --json prints the session's events", async () => {
   expect(JSON.parse(run.stdout)).toMatchObject({ ok: true, events: [], items: null })
 }, 10_000)
 
-test("an unknown session exits 1, and --type without --events or --items exits 2", async () => {
+test("an unknown session exits 1, and a --type alone or unknown to what is read exits 2", async () => {
   const unknown = await inspect(() => ["nope"])
   const typeAlone = await inspect((id) => [id, "--type", "tool_call"])
+  const itemOfEventType = await inspect((id) => [id, "--items", "--type", "user_message"])
 
   expect(unknown.code).toBe(1)
   expect(unknown.stderr).toContain('No session has the id "nope"')
   expect(typeAlone.code).toBe(2)
+  expect(itemOfEventType.code).toBe(2)
+  expect(itemOfEventType.stderr).toContain("message, thinking, tool_call")
 }, 10_000)
