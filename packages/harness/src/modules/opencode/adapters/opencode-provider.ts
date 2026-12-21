@@ -18,6 +18,10 @@ export const openCodeAgent: AcpAgent = {
   args: ["acp"],
   install: "npm install -g opencode-ai",
   skillsFolder: null,
+  skillFolders: {
+    project: [".opencode/skills", ".opencode/skill", ".claude/skills", ".agents/skills"],
+    home: [".config/opencode/skills", ".config/opencode/skill", ".claude/skills", ".agents/skills"],
+  },
   completeText: (prompt) => completeTextWithOpenCode(prompt, COMPLETE_TEXT_TIMEOUT),
   permissionModes: openCodePermissionModes,
   modelName: openCodeModelName,
