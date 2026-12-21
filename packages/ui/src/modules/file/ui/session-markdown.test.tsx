@@ -56,7 +56,7 @@ test("a token streamed into the last block does not render the finished blocks' 
   expect(inCodeBlockReads.count).toBe(before)
 })
 
-test("paths show as chips told apart by their folders, and a copied selection gives them as written", async () => {
+test("paths show as chips told apart by their folders, and a selection copied from the question gives them as written", async () => {
   const sessionSlice = fakeSessionSlice()
   const server = composeFakeServer(
     fakeProjectSlice(),
@@ -73,6 +73,8 @@ test("paths show as chips told apart by their folders, and a copied selection gi
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
       <AppState />
+      <p>Where?</p>
+      <p style={{ userSelect: "none" }}>12:04</p>
       <SessionMarkdown text={text} sessionId={session.id} />
     </RegistryProvider>,
   )
@@ -81,9 +83,10 @@ test("paths show as chips told apart by their folders, and a copied selection gi
   await expect.element(page.getByRole("link", { name: "rules/index.ts:3" })).toBeVisible()
   await expect.element(page.getByRole("link", { name: "a.txt" })).toBeVisible()
 
-  const paragraph = page.getByText(/^See/).element()
+  const question = page.getByText("Where?").element()
   const range = document.createRange()
-  range.selectNodeContents(paragraph)
+  range.setStartBefore(question)
+  range.setEndAfter(page.getByText(/^See/).element())
   window.getSelection()!.removeAllRanges()
   window.getSelection()!.addRange(range)
   const copy = new ClipboardEvent("copy", {
@@ -91,9 +94,9 @@ test("paths show as chips told apart by their folders, and a copied selection gi
     bubbles: true,
     cancelable: true,
   })
-  paragraph.dispatchEvent(copy)
+  question.dispatchEvent(copy)
 
   expect(copy.clipboardData!.getData("text/plain")).toBe(
-    "See `src/ui/index.ts`, `src/rules/index.ts:3`, a.txt and pnpm check.",
+    "Where?\n\nSee `src/ui/index.ts`, `src/rules/index.ts:3`, a.txt and pnpm check.",
   )
 })

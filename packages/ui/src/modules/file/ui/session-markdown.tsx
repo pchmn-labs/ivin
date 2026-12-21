@@ -33,12 +33,13 @@ import {
   hasFileScheme,
   inlineCodeTarget,
   inlineCodesOf,
+  outsideFileShaped,
   pathLinksOf,
   pathsToCheck,
   type InlineCodeTarget,
   type LineRange,
 } from "../rules/file-link.ts"
-import { copyAsWritten } from "./copy-as-written.ts"
+import { useCopyAsWritten } from "./copy-as-written.ts"
 import { FileChipContent, useFileIcons, type FileIcons } from "./file-chip.tsx"
 import "./session-markdown.css"
 
@@ -218,14 +219,12 @@ function LinkedMarkdown({ text, sessionId }: { text: string; sessionId: string }
   // Joined in a string, so a streamed token that adds no chip leaves the labels, and the context, as they are.
   const chipPaths = useMemo(() => {
     if (workingFolder === undefined) return ""
-    const targets = [
-      ...inlineCodesOf(text).filter((code) => targetOf(code).kind === "file"),
-      ...pathLinksOf(text),
-    ]
     const paths = new Set<string>()
-    for (const target of targets) {
+    for (const target of [...inlineCodesOf(text), ...pathLinksOf(text)]) {
+      if (targetOf(target).kind !== "file") continue
       const link = fileLink(target, workingFolder, homeFolder)
-      if (link.kind !== "none") paths.add(link.path)
+      if (link.kind === "file" || (link.kind === "outside" && outsideFileShaped(target)))
+        paths.add(link.path)
     }
     return [...paths].join("\n")
   }, [text, targetOf, workingFolder, homeFolder])
@@ -234,6 +233,7 @@ function LinkedMarkdown({ text, sessionId }: { text: string; sessionId: string }
     [chipPaths],
   )
   const fileIcons = useFileIcons()
+  useCopyAsWritten()
   const links = useMemo<Links>(
     () => ({
       ...handlers,
@@ -252,9 +252,7 @@ function LinkedMarkdown({ text, sessionId }: { text: string; sessionId: string }
   return (
     <LinksContext.Provider value={links}>
       <ReferenceSession.Provider value={sessionId}>
-        <div className="iv-session-markdown" onCopy={copyAsWritten}>
-          <Markdown text={text} linkRendering={linkRendering} textReferences={textReferences} />
-        </div>
+        <Markdown text={text} linkRendering={linkRendering} textReferences={textReferences} />
       </ReferenceSession.Provider>
       {failure && (
         <div className="iv-session-markdown__failure">

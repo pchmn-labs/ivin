@@ -188,11 +188,17 @@ export const pathsToCheck = (
   files: ListedFiles,
 ): ReadonlyArray<string> => {
   const paths = new Set<string>()
-  for (const code of inlineCodesOf(markdown)) {
+  for (const code of [...inlineCodesOf(markdown), ...pathLinksOf(markdown)]) {
     const path = pathToCheck(code, workingFolder, files)
     if (path !== null) paths.add(path)
   }
   return [...paths]
+}
+
+// Nothing checks a path outside the working folder, so only a name with an extension passes for a file there.
+export const outsideFileShaped = (code: string): boolean => {
+  const target = code.replace(LINE_TAIL, "")
+  return EXTENSION.test(target.slice(target.lastIndexOf("/") + 1))
 }
 
 export const inlineCodeTarget = (

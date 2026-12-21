@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { chipLabels, linesText } from "./file-chip-label.ts"
+import { chipLabels } from "./file-chip-label.ts"
 
 test("a path whose name is unique in the message shows only its name", () => {
   expect([...chipLabels(["src/orders/total.ts", "package.json", "/Users/me/.zshrc"])]).toEqual([
@@ -27,10 +27,4 @@ test("an outside path and an inside one with the same folders keep their full pa
   const labels = chipLabels(["/etc/hosts", "etc/hosts"])
   expect(labels.get("/etc/hosts")).toBe("/etc/hosts")
   expect(labels.get("etc/hosts")).toBe("etc/hosts")
-})
-
-test("lines show as one line or a range", () => {
-  expect(linesText(undefined)).toBe("")
-  expect(linesText({ start: 12, end: 12 })).toBe(":12")
-  expect(linesText({ start: 12, end: 20 })).toBe(":12-20")
 })

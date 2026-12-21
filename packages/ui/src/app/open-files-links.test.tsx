@@ -121,7 +121,7 @@ test("inline code naming a folder outside the working folder opens it in the fil
     server.files.set("/Users/me/.zshrc", { kind: "text", text: "alias gs=git\n" })
     server.seedItems("s1", [answer("See `/etc` and `/Users/me/.zshrc`.")])
     await mount(server)
-    await transcriptLink("etc").click()
+    await transcriptLink("/etc").click()
     expect(openFolder).toHaveBeenCalledWith("/etc")
     await expect.element(outsideBar()).not.toBeInTheDocument()
     await transcriptLink(".zshrc").click()
