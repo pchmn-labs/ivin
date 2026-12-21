@@ -8,6 +8,7 @@ import permissionDeny from "./fixtures/permission-deny.jsonl?raw"
 import questionAnswer from "./fixtures/question-answer.jsonl?raw"
 import toolCall from "./fixtures/tool-call.jsonl?raw"
 import subagent from "./fixtures/subagent.jsonl?raw"
+import backgroundCommand from "./fixtures/background-command.jsonl?raw"
 import { agyTasks } from "./subagent-transcript.ts"
 
 const stored = (outputs: HarnessOutput[]) =>
@@ -167,4 +168,117 @@ test("a subagent's call waiting for its approval keeps the agent's own turn open
   expect(decoder.endOwnTurn()).toEqual([])
   decoder.agent(update("completed"))
   expect(decoder.endOwnTurn()).toMatchObject([{ type: "status", status: "idle" }])
+})
+
+test("a daemon call left running after its turn ends with its task's start, and the task ends with Antigravity's message", () => {
+  const decoder = acpDecoder("", agyTasks)
+  const turn = backgroundCommand
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .flatMap((line) => {
+      const { from, message } = JSON.parse(line) as { from: "client" | "agent"; message: object }
+      return decoder[from](message)
+    })
+  const call = turn.find((o) => o.type === "tool_call")
+  expect(call).toMatchObject({ name: "run_command", input: { CommandLine: "sleep 30" } })
+  expect(types(turn)).not.toContain("tool_result")
+  expect(types(turn).at(-1)).toBe("status")
+
+  const taskId = "94f163b8-a8d5-4ac5-8bd8-2fec511a4fa8/task-2"
+  const started = decoder.notice({
+    type: "command_started",
+    taskId,
+    command: "sleep 30",
+    output: "Tool is running as a background task",
+    outputFile: "/tmp/task-2.log",
+  })
+  expect(types(started)).toEqual(["tool_result", "task_started", "task_output_file"])
+  expect(started[1]).toMatchObject({
+    taskId,
+    toolCallId: call!.type === "tool_call" && call!.toolCallId,
+    kind: "command",
+  })
+  // Antigravity may still end the call itself once the command is done.
+  expect(
+    decoder.agent({
+      method: "session/update",
+      params: {
+        sessionId: "s",
+        update: {
+          sessionUpdate: "tool_call_update",
+          toolCallId: call!.type === "tool_call" ? call!.toolCallId : "",
+          status: "completed",
+        },
+      },
+    }),
+  ).toEqual([])
+
+  const ended = decoder.notice({
+    type: "ended",
+    session: taskId,
+    parent: taskId,
+    outcome: "failed",
+    error: null,
+    summary: "Command exited with code 1.",
+    output: "boom",
+  })
+  expect(ended).toEqual([
+    {
+      type: "task_ended",
+      taskId,
+      outcome: "failed",
+      summary: "Command exited with code 1.",
+      output: "boom",
+      raw: expect.anything(),
+    },
+  ])
+  expect(
+    decoder.notice({
+      type: "ended",
+      session: taskId,
+      parent: taskId,
+      outcome: "completed",
+      error: null,
+    }),
+  ).toEqual([])
+})
+
+test("a background command whose command line two open calls share ends the newer call", () => {
+  const decoder = acpDecoder("", agyTasks)
+  const call = (toolCallId: string) =>
+    decoder.agent({
+      method: "session/update",
+      params: {
+        sessionId: "s",
+        update: {
+          sessionUpdate: "tool_call",
+          toolCallId,
+          status: "in_progress",
+          rawInput: { CommandLine: "pnpm dev" },
+        },
+      },
+    })
+  call("old")
+  call("new")
+  const started = decoder.notice({
+    type: "command_started",
+    taskId: "t",
+    command: "pnpm dev",
+    output: "",
+    outputFile: null,
+  })
+  expect(started.find((o) => o.type === "tool_result")).toMatchObject({ toolCallId: "new" })
+})
+
+test("a background command no open call runs starts no task", () => {
+  const decoder = acpDecoder("", agyTasks)
+  expect(
+    decoder.notice({
+      type: "command_started",
+      taskId: "t",
+      command: "sleep 30",
+      output: "",
+      outputFile: null,
+    }),
+  ).toEqual([])
 })

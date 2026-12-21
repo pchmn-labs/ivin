@@ -9,6 +9,10 @@ export const agyTasks: AcpTaskExtension = {
   started: () => null,
   notice: () => null,
   reportedApart: (toolCallId) => SUBAGENT_CALL.test(toolCallId),
+  commandOf: (input) => {
+    const command = record(input)["CommandLine"]
+    return typeof command === "string" ? command : null
+  },
   closeEndsSilently: true,
 }
 

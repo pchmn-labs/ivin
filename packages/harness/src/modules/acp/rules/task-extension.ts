@@ -35,12 +35,24 @@ export type TaskNotice =
       readonly update: unknown
     }
   | {
+      // A command the agent moved to the background, which ivin learnt of outside ACP.
+      readonly type: "command_started"
+      readonly taskId: string
+      // The command line, as the call's input names it.
+      readonly command: string
+      // What the agent told the model when the command went to the background.
+      readonly output: string
+      readonly outputFile: string | null
+    }
+  | {
       readonly type: "ended"
       readonly session: string
       readonly parent: string
       readonly outcome: TaskOutcome
       readonly error: string | null
       readonly summary?: string
+      // A command's output as it stood at the end.
+      readonly output?: string
     }
 
 // What an agent's ACP extensions say about the tasks it runs in the background.
@@ -53,6 +65,15 @@ export interface AcpTaskExtension {
   readonly notice: (method: string, params: unknown) => TaskNotice | null
   // A subagent's call the agent also reports in its own session; only its approval shows there.
   readonly reportedApart?: (toolCallId: string) => boolean
+  // The command line a call runs, for a call a `command_started` notice may name.
+  readonly commandOf?: (input: unknown) => string | null
   // The agent reports no end for a subagent whose session ivin closed.
   readonly closeEndsSilently?: boolean
+}
+
+// What follows the tasks a session starts outside ACP.
+export interface TaskWatch {
+  readonly stop: () => void
+  // The process groups a command task runs in now, which a stop signals; null when they cannot be told.
+  readonly groupsOf?: (taskId: string) => Promise<readonly number[] | null>
 }
