@@ -11,8 +11,16 @@ import { pageFailureMessage } from "../rules/page-failure.ts"
 import { isWebLink } from "../rules/web-link.ts"
 import { WebPageBar } from "./web-page-bar.tsx"
 import "./web-page.css"
+import {
+  AGENT_FEEDBACK_PROTOTYPE,
+  AgentFeedbackPrototype,
+} from "../prototype/agent-feedback-prototype.tsx"
 
-export function WebPage({ url, pageKey, project, bar, onStateChange, ref }: WebPageProps) {
+export function WebPage(props: WebPageProps) {
+  return AGENT_FEEDBACK_PROTOTYPE ? <AgentFeedbackPrototype url={props.url} /> : <LiveWebPage {...props} />
+}
+
+function LiveWebPage({ url, pageKey, project, bar, onStateChange, ref }: WebPageProps) {
   const [ownKey] = useState(() => `page:${crypto.randomUUID()}`)
   const key = pageKey ?? ownKey
   const bridge = webPagesBridge()
