@@ -19,7 +19,11 @@ import { Cause, Deferred, Effect, Fiber, Layer } from "effect"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 import { parseArgs } from "node:util"
+import type { WebPageDriverReply, WebPageDriverRequest } from "@ivin/contracts/web-page"
 import { defaultSettingsFor } from "@ivin/contracts/setting"
+import { PluginCallFailed } from "./modules/plugin/usecases/plugin-services.ts"
+import { WebPageDriver } from "./modules/plugin/usecases/web-page-driver.ts"
+import { layerSessionRuns } from "./modules/session/usecases/session-runs.ts"
 import pkg from "../package.json" with { type: "json" }
 import {
   LOGIN_SHELL_TIMEOUT_MS,
@@ -43,7 +47,7 @@ import { layerUnixMiniAppSockets } from "./modules/mini-app/adapters/unix-mini-a
 import { layerFsSettingsFile } from "./modules/setting/adapters/fs-settings-file.ts"
 import { SettingDefaults } from "./modules/setting/usecases/setting-defaults.ts"
 import { layerFsSkillInstallation } from "./modules/skill/adapters/fs-skill-install.ts"
-import { layerServices } from "./rpc/handlers.ts"
+import { layerServicesWith } from "./rpc/handlers/services.ts"
 import { finishOnboarding } from "./modules/onboarding/usecases/finish-onboarding.ts"
 import { serveOverClosingPort, serveOverSocket } from "./rpc/serve.ts"
 import {
@@ -213,9 +217,56 @@ const isThumbnailRequest = (
 ): data is { type: "make-thumbnail"; id: number; sessionId: string; imageId: string } =>
   (data as { type?: unknown } | null)?.type === "make-thumbnail"
 
+const isWebPageReply = (data: unknown): data is WebPageDriverReply =>
+  (data as { type?: unknown } | null)?.type === "web-page-reply"
+
+let nextWebPageRequest = 0
+const webPageRequests = new Map<
+  number,
+  { readonly resolve: (value: unknown) => void; readonly reject: (error: PluginCallFailed) => void }
+>()
+
+const WEB_PAGE_TIMEOUT_MS = 45_000
+
+const layerDesktopWebPageDriver = Layer.succeed(WebPageDriver)({
+  drive: (action: WebPageDriverRequest) =>
+    Effect.callback<unknown, PluginCallFailed>((resume) => {
+      const id = nextWebPageRequest++
+      const timer = setTimeout(() => {
+        webPageRequests.delete(id)
+        resume(
+          Effect.fail(new PluginCallFailed({ reason: "The web page did not answer in time." })),
+        )
+      }, WEB_PAGE_TIMEOUT_MS)
+      webPageRequests.set(id, {
+        resolve: (value) => {
+          clearTimeout(timer)
+          resume(Effect.succeed(value))
+        },
+        reject: (error) => {
+          clearTimeout(timer)
+          resume(Effect.fail(error))
+        },
+      })
+      parentPort.postMessage({ type: "web-page-request", id, action })
+      return Effect.sync(() => {
+        clearTimeout(timer)
+        webPageRequests.delete(id)
+      })
+    }),
+})
+
 // Each port main hands over is one client; a window reload brings a new one.
 parentPort.on("message", ({ data, ports: [port] }) => {
   if ((data as { type?: unknown } | null)?.type === "shutdown") return shutdown()
+  if (isWebPageReply(data)) {
+    const pending = webPageRequests.get(data.id)
+    if (pending === undefined) return
+    webPageRequests.delete(data.id)
+    if ("error" in data) pending.reject(new PluginCallFailed({ reason: data.error }))
+    else pending.resolve(data.result)
+    return
+  }
   if (isThumbnailRequest(data)) {
     const { id, sessionId, imageId } = data
     const made = makeThumbnail ? makeThumbnail(sessionId, imageId) : Promise.resolve(false)
@@ -233,7 +284,10 @@ const startup = Effect.gen(function* () {
   if (onLoginShellPath) yield* Effect.forkScoped(adoptLoginShellPath)
   else yield* Deferred.succeed(loginShellFolders, null)
   const context = yield* Layer.build(
-    Layer.mergeAll(layerServices, layerFsSkillInstallation(skillsSource)).pipe(
+    Layer.mergeAll(
+      layerServicesWith(layerSessionRuns, layerDesktopWebPageDriver),
+      layerFsSkillInstallation(skillsSource),
+    ).pipe(
       Layer.provideMerge(
         Layer.mergeAll(
           layerDatabase(path),

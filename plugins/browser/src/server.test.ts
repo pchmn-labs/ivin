@@ -1,0 +1,283 @@
+import type {
+  ApprovalRequest,
+  CommandCall,
+  Json,
+  ServerContext,
+  WebPageInfo,
+} from "@ivin/plugin-api/server"
+import { expect, test, vi } from "vitest"
+import { activate } from "./server.ts"
+
+const makeFakeContext = (options?: {
+  initialSettings?: Record<string, Json>
+  approve?: (sessionId: string, request: ApprovalRequest) => Promise<string | null>
+}) => {
+  const settings = new Map<string, Json>(Object.entries(options?.initialSettings ?? {}))
+  const settingListeners: Array<(key: string, value: Json) => void> = []
+  const deletedListeners: Array<(sessionId: string) => void> = []
+  const commands = new Map<
+    string,
+    {
+      handler: (args: Json, call: CommandCall) => Json | Promise<Json | void> | void
+      input?: { readonly [key: string]: Json }
+    }
+  >()
+  const openedViews: Array<{ sessionId: string; view: string; params: Record<string, Json> }> = []
+  const approvals: Array<{ sessionId: string; request: ApprovalRequest }> = []
+  const pages = new Map<string, WebPageInfo>()
+
+  const webPages: ServerContext["webPages"] = {
+    list: vi.fn(async (prefix: string) =>
+      [...pages.values()].filter((page) => page.key.startsWith(prefix)),
+    ),
+    open: vi.fn(async (key: string, url: string) => {
+      pages.set(key, { key, url, title: `Title of ${url}`, sleeping: false })
+      return { url, title: `Title of ${url}` }
+    }),
+    navigate: vi.fn(async (key: string, url: string) => {
+      pages.set(key, { key, url, title: `Title of ${url}`, sleeping: false })
+      return { url, title: `Title of ${url}` }
+    }),
+    snapshot: vi.fn(async (key: string) => {
+      const page = pages.get(key)!
+      return { url: page.url, title: page.title, snapshot: 'button [e1] "Go"' }
+    }),
+    readText: vi.fn(async (key: string) => {
+      const page = pages.get(key)!
+      return { url: page.url, title: page.title, text: "Hello world" }
+    }),
+    screenshot: vi.fn(async () => ({ data: "iVBORw0KGgo=", mimeType: "image/png" as const })),
+    console: vi.fn(async (key: string) => ({
+      url: pages.get(key)!.url,
+      messages: [{ level: "info", text: "booted", source: "app.js", line: 1 }],
+    })),
+    click: vi.fn(async (key: string) => {
+      const page = pages.get(key)!
+      return { url: page.url, title: page.title }
+    }),
+    type: vi.fn(async (key: string) => {
+      const page = pages.get(key)!
+      return { url: page.url, title: page.title }
+    }),
+    press: vi.fn(async (key: string) => {
+      const page = pages.get(key)!
+      return { url: page.url, title: page.title }
+    }),
+    evaluate: vi.fn(async (key: string) => ({
+      url: pages.get(key)!.url,
+      result: 42,
+    })),
+  }
+
+  const ctx: ServerContext = {
+    signal: new AbortController().signal,
+    dataDir: "",
+    transcript: { onEvent: () => {}, getEvent: async () => undefined },
+    sessions: {
+      onCreated: () => {},
+      onStarted: () => {},
+      onArchived: () => {},
+      onRestored: () => {},
+      onDeleted: (fn) => void deletedListeners.push(fn),
+      onChanged: () => {},
+      list: async () => [],
+      get: async () => undefined,
+      send: async () => null as never,
+      create: async () => null as never,
+    },
+    tabs: { onOpened: () => {}, onClosed: () => {} },
+    annotations: {
+      add: async () => null as never,
+      remove: async () => {},
+      list: async () => [],
+      listAll: async () => [],
+    },
+    storage: { get: async () => undefined, set: async () => {} },
+    commands: {
+      register: (id, handler, opts) => {
+        commands.set(id, { handler, ...(opts?.input ? { input: opts.input } : {}) })
+        return () => {
+          if (commands.get(id)?.handler === handler) commands.delete(id)
+        }
+      },
+      run: async () => null as never,
+    },
+    approvals: {
+      request: async (sessionId, request) => {
+        approvals.push({ sessionId, request })
+        return options?.approve ? options.approve(sessionId, request) : "session"
+      },
+    },
+    settings: {
+      get: async <T extends Json = Json>(key: string) => settings.get(key) as T | undefined,
+      set: async (key: string, value: Json) => {
+        settings.set(key, value)
+        for (const fn of settingListeners) fn(key, value)
+      },
+      onChange: (fn) => void settingListeners.push(fn),
+    },
+    views: {
+      open: async (sessionId, view, params = {}) => {
+        openedViews.push({ sessionId, view, params })
+      },
+    },
+    webPages,
+    exec: async () => ({ stdout: "", stderr: "", exitCode: 0 }),
+    fetch: async () => new Response(),
+    poll: () => () => {},
+    setInterval: () => {},
+    harness: { beforeSpawn: () => {} },
+  }
+
+  const callTool = async (id: string, args: Json, sessionId: string) => {
+    const cmd = commands.get(id)
+    if (!cmd) throw new Error(`Tool ${id} not registered`)
+    return cmd.handler(args, { sessionId, signal: new AbortController().signal })
+  }
+
+  const emitSetting = (key: string, value: Json) => {
+    settings.set(key, value)
+    for (const fn of settingListeners) fn(key, value)
+  }
+
+  const deleteSession = (sessionId: string) => {
+    for (const fn of deletedListeners) fn(sessionId)
+  }
+
+  return {
+    ctx,
+    commands,
+    openedViews,
+    approvals,
+    pages,
+    webPages,
+    settings,
+    callTool,
+    emitSetting,
+    deleteSession,
+  }
+}
+
+test("registers all 11 agent tools by default and toggles them with agentTools setting", async () => {
+  const fake = makeFakeContext()
+  await activate(fake.ctx)
+  expect([...fake.commands.keys()].toSorted()).toEqual([
+    "click",
+    "console",
+    "evaluate",
+    "list_pages",
+    "navigate",
+    "new_page",
+    "press",
+    "read_text",
+    "screenshot",
+    "snapshot",
+    "type",
+  ])
+
+  fake.emitSetting("agentTools", false)
+  expect(fake.commands.size).toBe(0)
+
+  fake.emitSetting("agentTools", true)
+  expect(fake.commands.size).toBe(11)
+})
+
+test("starts with no tools when agentTools setting is off", async () => {
+  const fake = makeFakeContext({ initialSettings: { agentTools: false } })
+  await activate(fake.ctx)
+  expect(fake.commands.size).toBe(0)
+})
+
+test("allow for this session asks once per session, always allow persists to settings and removing it asks again", async () => {
+  const choices = ["session", "always", "deny"]
+  const fake = makeFakeContext({
+    approve: async () => choices.shift() ?? "deny",
+  })
+  await activate(fake.ctx)
+
+  // Session 1: first open asks -> "session"
+  const opened1 = (await fake.callTool("new_page", { url: "https://example.com" }, "s1")) as {
+    pageId: string
+  }
+  expect(fake.approvals).toHaveLength(1)
+  expect(fake.approvals[0]?.request.title).toContain("example.com")
+  expect(fake.openedViews).toHaveLength(1)
+  expect(fake.openedViews[0]?.view).toBe("browser/page")
+
+  // Session 1: subsequent read does not ask again
+  await fake.callTool("read_text", { pageId: opened1.pageId }, "s1")
+  expect(fake.approvals).toHaveLength(1)
+
+  // Session 2: asks again -> "always"
+  await fake.callTool("new_page", { url: "https://example.com/about" }, "s2")
+  expect(fake.approvals).toHaveLength(2)
+  expect(fake.settings.get("allowedSites")).toEqual([{ host: "example.com" }])
+
+  // Session 3: always allowed, does not ask
+  await fake.callTool("new_page", { url: "https://example.com/docs" }, "s3")
+  expect(fake.approvals).toHaveLength(2)
+
+  // Removing from settings makes it ask again -> "deny"
+  fake.emitSetting("allowedSites", [])
+  await expect(
+    fake.callTool("new_page", { url: "https://example.com/secret" }, "s3"),
+  ).rejects.toThrow("The user denied access to example.com.")
+  expect(fake.approvals).toHaveLength(3)
+})
+
+test("denied site leaves page untouched and agents see only their own session's pages", async () => {
+  const fake = makeFakeContext({
+    approve: async (_sessionId, req) => (req.title.includes("allowed.com") ? "session" : "deny"),
+  })
+  await activate(fake.ctx)
+
+  const page = (await fake.callTool("new_page", { url: "https://allowed.com" }, "s1")) as {
+    pageId: string
+  }
+
+  // Denied navigation leaves page untouched
+  await expect(
+    fake.callTool("navigate", { pageId: page.pageId, url: "https://blocked.com" }, "s1"),
+  ).rejects.toThrow("The user denied access to blocked.com.")
+  expect(fake.webPages.navigate).not.toHaveBeenCalled()
+
+  // Session 2 cannot list or access session 1's page
+  const s2Pages = await fake.callTool("list_pages", {}, "s2")
+  expect(s2Pages).toEqual({ pages: [] })
+  await expect(fake.callTool("read_text", { pageId: page.pageId }, "s2")).rejects.toThrow(
+    "No open page",
+  )
+})
+
+test("redirect to another host asks approval before loading the new host", async () => {
+  const fake = makeFakeContext({
+    approve: async (_sessionId, req) => (req.title.includes("a.com") ? "session" : "deny"),
+  })
+  vi.mocked(fake.webPages.open).mockResolvedValueOnce({
+    url: "https://a.com/start",
+    title: "A",
+    redirectedTo: "https://b.com/target",
+  })
+  await activate(fake.ctx)
+
+  await expect(fake.callTool("new_page", { url: "https://a.com/start" }, "s1")).rejects.toThrow(
+    "The user denied access to b.com.",
+  )
+  expect(fake.approvals.map((a) => a.request.title)).toEqual([
+    "Allow the agent on a.com?",
+    "Allow the agent on b.com?",
+  ])
+  expect(fake.webPages.navigate).not.toHaveBeenCalled()
+})
+
+test("screenshot returns an image AgentToolResult", async () => {
+  const fake = makeFakeContext({ approve: async () => "session" })
+  await activate(fake.ctx)
+  const page = (await fake.callTool("new_page", { url: "https://example.com" }, "s1")) as {
+    pageId: string
+  }
+  const shot = await fake.callTool("screenshot", { pageId: page.pageId }, "s1")
+  expect(shot).toEqual({
+    content: [{ type: "image", data: "iVBORw0KGgo=", mimeType: "image/png" }],
+  })
+})

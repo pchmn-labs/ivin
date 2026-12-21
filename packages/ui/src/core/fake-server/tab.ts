@@ -75,6 +75,7 @@ export const fakeTabSlice = (options: FakeTabOptions = {}) => {
 
   const handlers = TabRpcs.of({
     "tab.watchPushed": () => Stream.never,
+    "tab.watchPushedSubViews": () => Stream.never,
     "tab.list": ({ projectPath }: { projectPath: string }) =>
       Effect.promise(async () => {
         await holdTabList

@@ -1,4 +1,8 @@
 import { Layer } from "effect"
+import {
+  layerNoWebPageDriver,
+  type WebPageDriver,
+} from "../../modules/plugin/usecases/web-page-driver.ts"
 import { layerFirstMessageReading } from "../../modules/session/usecases/first-message-reading.ts"
 import { layerSessionFeed } from "../../modules/session/usecases/session-feed.ts"
 import { layerSessionRuns } from "../../modules/session/usecases/session-runs.ts"
@@ -22,11 +26,14 @@ import { layerTerminalServices } from "./terminal.ts"
 import { layerTranscriptServices } from "./transcript.ts"
 import { layerWorktreeServices } from "./worktree.ts"
 
-export const layerServicesWith = (sessionRuns: typeof layerSessionRuns) =>
+export const layerServicesWith = (
+  sessionRuns: typeof layerSessionRuns,
+  webPageDriver: Layer.Layer<WebPageDriver> = layerNoWebPageDriver,
+) =>
   // Above the first message reading, which a session created for a plugin or a mini-app uses.
   layerMiniAppConnectServices.pipe(
     Layer.provideMerge(layerPluginServices),
-    Layer.provideMerge(layerServicesBelowPlugins(sessionRuns)),
+    Layer.provideMerge(Layer.merge(layerServicesBelowPlugins(sessionRuns), webPageDriver)),
   )
 
 const layerServicesBelowPlugins = (sessionRuns: typeof layerSessionRuns) =>

@@ -23,5 +23,8 @@ export const layerPluginStubs = Layer.mergeAll(
     createSession: () => Effect.succeed(null),
     pluginSettings: Effect.succeed([]),
     pluginSettingChanges: Stream.empty,
+    setPluginSetting: () => Effect.void,
+    openSubView: () => Effect.void,
+    driveWebPage: () => Effect.succeed(null),
   }),
 )

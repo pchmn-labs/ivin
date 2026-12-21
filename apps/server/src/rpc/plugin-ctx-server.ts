@@ -17,6 +17,10 @@ import {
   defaultPluginHostTimings,
   runPluginHost,
 } from "../modules/plugin/usecases/run-plugin-host.ts"
+import {
+  layerNoWebPageDriver,
+  type WebPageDriver,
+} from "../modules/plugin/usecases/web-page-driver.ts"
 import { watchPluginFolders } from "../modules/plugin/usecases/watch-plugin-folders.ts"
 import { runMigrations } from "../shared/adapters/migrations.ts"
 import { annotationHandlers } from "./handlers/annotation.ts"
@@ -44,26 +48,30 @@ const PluginCtxRpcs = PluginRpcs.merge(
 
 export type PluginCtxClient = ClientOf<typeof PluginCtxRpcs>
 
-const layerPluginCtxServices = layerPluginServices.pipe(
-  Layer.provideMerge(layerTabServices),
-  Layer.provideMerge(layerPluginSettingDeclarations),
-  Layer.provideMerge(layerPluginProjects),
-  Layer.provideMerge(layerProjectServices),
-)
+const layerPluginCtxServicesWith = (
+  webPageDriver: Layer.Layer<WebPageDriver> = layerNoWebPageDriver,
+) =>
+  layerPluginServices.pipe(
+    Layer.provideMerge(Layer.merge(layerTabServices, webPageDriver)),
+    Layer.provideMerge(layerPluginSettingDeclarations),
+    Layer.provideMerge(layerPluginProjects),
+    Layer.provideMerge(layerProjectServices),
+  )
 
-const { makeClient, serverLayer } = testServerFor(
-  PluginCtxRpcs,
-  Layer.mergeAll(
-    pluginHandlers,
-    sessionHandlers,
-    projectHandlers,
-    tabHandlers,
-    annotationHandlers,
-    settingHandlers,
-    transcriptHandlers,
-  ),
-  layerPluginCtxServices,
-)
+const serverFor = (webPageDriver?: Layer.Layer<WebPageDriver>) =>
+  testServerFor(
+    PluginCtxRpcs,
+    Layer.mergeAll(
+      pluginHandlers,
+      sessionHandlers,
+      projectHandlers,
+      tabHandlers,
+      annotationHandlers,
+      settingHandlers,
+      transcriptHandlers,
+    ),
+    layerPluginCtxServicesWith(webPageDriver),
+  )
 
 export interface PluginServerOptions {
   // The database file, kept by a test that starts a second server on the same data.
@@ -76,6 +84,7 @@ export interface PluginServerOptions {
   readonly trusted?: ReadonlyArray<string>
   readonly safe?: boolean
   readonly watchFolders?: boolean
+  readonly webPageDriver?: Layer.Layer<WebPageDriver>
 }
 
 // A server whose plugin host runs the server halves of the plugins in `home`.
@@ -90,8 +99,10 @@ export const withPluginServer = <A, E>(
     trusted = [],
     safe = false,
     watchFolders = false,
+    webPageDriver,
   }: PluginServerOptions = {},
 ) => {
+  const { makeClient, serverLayer } = serverFor(webPageDriver)
   const db = new DatabaseSync(database)
   Effect.runSync(runMigrations(db))
   for (const folder of ["/", ...trusted]) {

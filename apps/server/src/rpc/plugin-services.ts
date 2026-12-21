@@ -4,15 +4,19 @@ import { createSession } from "../modules/session/usecases/create-session.ts"
 import { SessionFeed } from "../modules/session/usecases/session-feed.ts"
 import { forkFirstMessage, sendMessage } from "../modules/session/usecases/send-message.ts"
 import { addTab } from "../modules/tab/usecases/add-tab.ts"
+import { openSubView } from "../modules/tab/usecases/open-sub-view.ts"
+import { TabPushes } from "../modules/tab/usecases/tab-pushes.ts"
 import { addAnnotation } from "../modules/annotation/usecases/add-annotation.ts"
 import { AnnotationStore } from "../modules/annotation/usecases/annotation-store.ts"
 import { listAnnotations } from "../modules/annotation/usecases/list-annotations.ts"
 import { removeAnnotation } from "../modules/annotation/usecases/remove-annotation.ts"
 import { apiValues } from "../modules/plugin/rules/api-values.ts"
 import { PluginCallFailed, PluginServices } from "../modules/plugin/usecases/plugin-services.ts"
+import { WebPageDriver } from "../modules/plugin/usecases/web-page-driver.ts"
 import { SessionRuns } from "../modules/session/usecases/session-runs.ts"
 import { SessionStore } from "../modules/session/usecases/session-store.ts"
 import { CurrentSettings } from "../modules/setting/usecases/current-settings.ts"
+import { setSetting } from "../modules/setting/usecases/set-setting.ts"
 import { AnnotationFeed } from "../modules/annotation/usecases/annotation-feed.ts"
 import { TranscriptStore } from "../modules/transcript/usecases/transcript-store.ts"
 
@@ -26,7 +30,11 @@ export const layerPluginServices = Layer.effect(PluginServices)(
     const settings = yield* CurrentSettings
     const transcript = yield* TranscriptStore
     const runs = yield* SessionRuns
+    const tabPushes = yield* TabPushes
+    const webPages = yield* WebPageDriver
     const context = yield* Effect.context<AnnotationStore | AnnotationFeed>()
+    const settingContext = yield* Effect.context<Effect.Services<ReturnType<typeof setSetting>>>()
+    const subViewContext = yield* Effect.context<Effect.Services<ReturnType<typeof openSubView>>>()
     const sessionContext = yield* Effect.context<
       | Effect.Services<ReturnType<typeof sendMessage>>
       | Effect.Services<ReturnType<typeof createSession>>
@@ -124,6 +132,18 @@ export const layerPluginServices = Layer.effect(PluginServices)(
         ),
       pluginSettings: settings.pluginSettings,
       pluginSettingChanges: settings.changes.pipe(Stream.map((user) => user.pluginSettings ?? [])),
+      setPluginSetting: (pluginId, key, value) =>
+        setSetting(`${pluginId}.${key}`, value).pipe(
+          Effect.provideContext(settingContext),
+          Effect.mapError((error) => new PluginCallFailed({ reason: reason(error) })),
+        ),
+      openSubView: (sessionId, subView) =>
+        openSubView(sessionId, subView).pipe(
+          Effect.provideContext(subViewContext),
+          Effect.andThen(tabPushes.publishSubViews(sessionId)),
+          Effect.mapError((error) => new PluginCallFailed({ reason: reason(error) })),
+        ),
+      driveWebPage: (request) => webPages.drive(request),
     }
   }),
 )

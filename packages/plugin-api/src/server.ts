@@ -77,6 +77,60 @@ export interface PollOptions {
   readonly every: number
 }
 
+export interface WebPageInfo {
+  readonly key: string
+  readonly url: string
+  readonly title: string
+  readonly sleeping: boolean
+}
+
+export interface WebPageConsoleMessage {
+  readonly level: string
+  readonly text: string
+  readonly source: string
+  readonly line: number
+}
+
+export interface WebPageNavigationResult {
+  readonly url: string
+  readonly title: string
+  readonly redirectedTo?: string
+}
+
+export interface WebPageActionResult {
+  readonly url: string
+  readonly title: string
+  readonly navigatedTo?: string
+}
+
+export interface WebPageSnapshotResult {
+  readonly url: string
+  readonly title: string
+  readonly snapshot: string
+}
+
+export interface WebPageTextResult {
+  readonly url: string
+  readonly title: string
+  readonly text: string
+}
+
+export interface WebPageScreenshotResult {
+  readonly data: string
+  readonly mimeType: "image/png"
+}
+
+export interface WebPageConsoleResult {
+  readonly url: string
+  readonly messages: ReadonlyArray<WebPageConsoleMessage>
+}
+
+export interface WebPageEvaluateResult {
+  readonly url: string
+  readonly result: Json
+  readonly navigatedTo?: string
+}
+
 export interface ServerContext {
   // Aborted when the plugin is deactivated.
   readonly signal: AbortSignal
@@ -137,6 +191,7 @@ export interface ServerContext {
     // An id with no dot is registered as `<plugin id>.<id>`, the id another plugin, the UI half and `ivin run` run it by.
     // `description` says what it takes and returns, for `ivin plugin commands` and the agent.
     // `input`, the JSON schema of `args`, makes it an agent tool; a string result reaches the model as text, an `AgentToolResult` as is, anything else as JSON.
+    // Returns a function that unregisters the command.
     readonly register: (
       id: string,
       handler: (args: Json, call: CommandCall) => Json | Promise<Json | void> | void,
@@ -144,7 +199,7 @@ export interface ServerContext {
         readonly description?: string
         readonly input?: { readonly [key: string]: Json }
       },
-    ) => void
+    ) => () => void
     // A command with its result; an id with no dot is this plugin's own. `R` is what the caller expects, not checked.
     readonly run: <R = Json>(id: string, args?: Json) => Promise<R>
   }
@@ -158,7 +213,58 @@ export interface ServerContext {
   readonly settings: {
     // `T` is what the caller expects, not checked.
     readonly get: <T extends Json = Json>(key: string) => Promise<T | undefined>
+    readonly set: (key: string, value: Json) => Promise<void>
     readonly onChange: (handler: (key: string, value: Json) => void) => void
+  }
+  readonly views: {
+    // Opens a sub-view in the session and pushes the update to the window.
+    readonly open: (
+      sessionId: string,
+      view: string,
+      params?: { readonly [key: string]: Json },
+    ) => Promise<void>
+  }
+  readonly webPages: {
+    readonly list: (prefix: string) => Promise<ReadonlyArray<WebPageInfo>>
+    readonly open: (
+      key: string,
+      url: string,
+      options?: { readonly project?: string; readonly allowedHosts: ReadonlyArray<string> },
+    ) => Promise<WebPageNavigationResult>
+    readonly navigate: (
+      key: string,
+      url: string,
+      options: { readonly allowedHosts: ReadonlyArray<string> },
+    ) => Promise<WebPageNavigationResult>
+    readonly snapshot: (key: string) => Promise<WebPageSnapshotResult>
+    readonly readText: (key: string) => Promise<WebPageTextResult>
+    readonly screenshot: (key: string) => Promise<WebPageScreenshotResult>
+    readonly console: (key: string) => Promise<WebPageConsoleResult>
+    readonly click: (
+      key: string,
+      ref: string,
+      options: { readonly allowedHosts: ReadonlyArray<string> },
+    ) => Promise<WebPageActionResult>
+    readonly type: (
+      key: string,
+      ref: string,
+      text: string,
+      options: {
+        readonly clear?: boolean
+        readonly submit?: boolean
+        readonly allowedHosts: ReadonlyArray<string>
+      },
+    ) => Promise<WebPageActionResult>
+    readonly press: (
+      key: string,
+      keyName: string,
+      options: { readonly ref?: string; readonly allowedHosts: ReadonlyArray<string> },
+    ) => Promise<WebPageActionResult>
+    readonly evaluate: (
+      key: string,
+      expression: string,
+      options: { readonly allowedHosts: ReadonlyArray<string> },
+    ) => Promise<WebPageEvaluateResult>
   }
   // Rejects with a message that starts with `Working folder not found:` when `cwd` does not exist.
   readonly exec: (
