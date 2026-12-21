@@ -6,7 +6,7 @@ import { SessionRpcs } from "@ivin/contracts/session"
 import { TabRpcs } from "@ivin/contracts/tab"
 import { TranscriptRpcs } from "@ivin/contracts/transcript"
 import type { ScriptedElement } from "@ivin/harness"
-import { Effect, Layer, type Scope, Stream } from "effect"
+import { Effect, Fiber, Layer, type Scope, Stream } from "effect"
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -25,7 +25,7 @@ import { projectHandlers } from "./handlers/project.ts"
 import { sessionHandlers } from "./handlers/session.ts"
 import { tabHandlers } from "./handlers/tab.ts"
 import { transcriptHandlers } from "./handlers/transcript.ts"
-import { idle, running, sessionOf } from "./test-scripts.ts"
+import { idle, itemsOf, running, sessionOf } from "./test-scripts.ts"
 import { type ClientOf, testServerFor } from "./test-server.ts"
 import { until as waitUntil } from "./test-waits.ts"
 
@@ -732,4 +732,52 @@ test("a user mini-app opened from two projects runs once in each, and each run a
       .toSorted(byProject),
   )
   expect(result.removal?.message).toBe("The annotation is on another project.")
+})
+
+test("cancelling a mini-app's tool call leaves the approval its handler asked for unanswered and aborts the handler's signal", async () => {
+  const world = newWorld({
+    permissions: { approvals: ["request"] },
+    commands: [{ id: "drop", title: "Drop the pod", input: { type: "object" } }],
+  })
+  const project = realFolder("ivin-ch-project-")
+  const settled: Array<{ readonly choice: string | null; readonly aborted: boolean }> = []
+  const result = await withChannel(
+    world,
+    (client, env) =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* client["project.open"]({ path: project })
+          const { id } = yield* client["session.create"]({ projectPath: project })
+          yield* client["session.sendMessage"]({ sessionId: id, messageId: "m1", text: "go" })
+          yield* waitUntil(sessionOf(client, id, project), (s) => s.status === "working")
+          yield* connected(env, async (app) => {
+            app.onCommand("drop", async (_args, { signal }) => {
+              const choice = await app.approvals.request(id, {
+                title: "Drop the pod?",
+                choices: [{ id: "yes", label: "Yes" }],
+              })
+              settled.push({ choice, aborted: signal.aborted })
+            })
+          })
+          yield* waitUntil(client["plugin.commands"]({}), (list) => list.length > 0)
+          const call = yield* client["plugin.callTool"]({
+            command: "app.demo.drop",
+            args: {},
+            sessionId: id,
+          }).pipe(Effect.forkChild)
+          yield* waitUntil(itemsOf(client, id), (items) =>
+            items.some((item) => item.type === "approval"),
+          )
+          yield* Fiber.interrupt(call)
+          const items = yield* waitUntil(itemsOf(client, id), (items) =>
+            items.some((item) => item.type === "approval" && item.decision === "unanswered"),
+          )
+          yield* promise(() => until(() => settled[0]))
+          return { approval: items.find((item) => item.type === "approval") }
+        }),
+      ),
+    { turns: [[running]] },
+  )
+  expect(result.approval).toMatchObject({ decision: "unanswered" })
+  expect(settled).toEqual([{ choice: null, aborted: true }])
 })

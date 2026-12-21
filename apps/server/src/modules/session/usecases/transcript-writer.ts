@@ -133,30 +133,36 @@ export const openTranscriptWriter = (session: Session) =>
       )
 
     // Waits until the user picks one of the request's choices; null when `isOpen` is false as it is recorded, or when the turn ends first.
-    const ask = (request: PluginApproval, isOpen: () => boolean) =>
-      Effect.gen(function* () {
-        const requestId = `plugin-${crypto.randomUUID()}`
-        const answer = yield* Deferred.make<string | null>()
-        // Under the permit, so a turn that ends meanwhile either sees the request or is seen by it.
-        const recorded = yield* writing.withPermits(1)(
-          Effect.gen(function* () {
-            if (!isOpen()) return false
-            asked.set(requestId, { request, answer })
-            yield* write({
-              type: "approval_request",
-              requestId,
-              toolCallId: null,
-              name: request.title,
-              input: request.detail ?? "",
-              asked: request,
-              raw: null,
-            })
-            yield* setStatus(session.id, "waiting", "approval")
-            return true
-          }),
-        )
-        return recorded ? yield* Deferred.await(answer) : null
-      })
+    // Interrupted, it leaves the request unanswered.
+    const ask = (request: PluginApproval, isOpen: () => boolean, turnOpen: () => boolean) =>
+      Effect.uninterruptibleMask((restore) =>
+        Effect.gen(function* () {
+          const requestId = `plugin-${crypto.randomUUID()}`
+          const answer = yield* Deferred.make<string | null>()
+          // Under the permit, so a turn that ends meanwhile either sees the request or is seen by it.
+          const recorded = yield* writing.withPermits(1)(
+            Effect.gen(function* () {
+              if (!isOpen()) return false
+              asked.set(requestId, { request, answer })
+              yield* write({
+                type: "approval_request",
+                requestId,
+                toolCallId: null,
+                name: request.title,
+                input: request.detail ?? "",
+                asked: request,
+                raw: null,
+              })
+              yield* setStatus(session.id, "waiting", "approval")
+              return true
+            }),
+          )
+          if (!recorded) return null
+          return yield* restore(Deferred.await(answer)).pipe(
+            Effect.onInterrupt(() => leaveUnanswered(requestId, turnOpen())),
+          )
+        }),
+      )
 
     // The choice decides allow or deny; an answer that names none takes the first choice of its side.
     const pluginDecision = (request: PluginApproval, answer: ApprovalDecision) => {
@@ -171,6 +177,20 @@ export const openTranscriptWriter = (session: Session) =>
       if (turnOpen) return setStatus(session.id, "working")
       return setStatus(session.id, itemState.openTasks.size > 0 ? "in_background" : "idle")
     }
+
+    const leaveUnanswered = (requestId: string, turnOpen: boolean) =>
+      writing.withPermits(1)(
+        Effect.suspend(() =>
+          !asked.has(requestId) || !itemState.openRequests.has(requestId)
+            ? Effect.void
+            : write({ type: "request_unanswered", requestId, raw: null }, undefined, {
+                touch: false,
+              }).pipe(
+                Effect.andThen(Effect.suspend(() => statusAfterAnswers(turnOpen))),
+                Effect.andThen(settleAsked(requestId, null)),
+              ),
+        ),
+      )
 
     // Check, decision and status share one permit so a turn-ending idle cannot land between them.
     // Null when no request of the answer's kind is open, or the answer fits none of a plugin's choices; "plugin" when a plugin asked for it.
