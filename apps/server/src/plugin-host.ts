@@ -30,7 +30,7 @@ const handlers = PluginHostRpcs.toLayer(
     "pluginHost.reply": ({ reply }) => Effect.sync(() => workers.reply(reply)),
     "pluginHost.dispatch": (dispatch) =>
       Effect.tryPromise({
-        try: () => workers.dispatch(dispatch),
+        try: (signal) => workers.dispatch(dispatch, signal),
         catch: (error) => new PluginHandlerFailed({ reason: reason(error) }),
       }) as Effect.Effect<never, PluginHandlerFailed>,
   }),

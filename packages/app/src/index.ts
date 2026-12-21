@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks"
 import { connect, type Socket } from "node:net"
 
 // Kept to erasable TypeScript with no dependency: a mini-app's Node runs this file as it is.
@@ -165,7 +166,18 @@ export type IvinWorkingFolder =
   | { readonly kind: "new_worktree"; readonly folder?: string }
   | { readonly kind: "existing_worktree"; readonly path: string }
 
-export type IvinCommandHandler = (args: unknown) => unknown
+export interface IvinCommandCall {
+  // Aborted when the agent cancels the tool call, or its MCP server closes, while the handler runs.
+  readonly signal: AbortSignal
+}
+
+export type IvinCommandHandler = (args: unknown, call: IvinCommandCall) => unknown
+
+// The agent tool call a command handler runs in, through every await it starts: its approvals belong to it.
+const runningCall = new AsyncLocalStorage<{
+  readonly call: string | null
+  readonly signal: AbortSignal
+}>()
 
 type Unsubscribe = () => void
 
@@ -242,7 +254,8 @@ export interface IvinApp {
     ) => Promise<ReadonlyArray<IvinAnnotation>>
   }
   // `approvals.request`: shown in the session's transcript while its agent's turn runs; resolves
-  // with the id of the choice picked, or null when no turn runs or it ends first.
+  // with the id of the choice picked, or null when no turn runs, it ends first, or the agent
+  // cancels the tool call whose handler asked.
   readonly approvals: {
     readonly request: (sessionId: string, request: IvinApprovalRequest) => Promise<string | null>
   }
@@ -368,21 +381,36 @@ export const connectToIvin = (env: NodeJS.ProcessEnv = process.env): IvinApp => 
     socket.end()
   })
 
+  // The commands still running, by the id of ivin's request.
+  const running = new Map<number | string, AbortController>()
+
   const answerCommand = async (id: number | string, params: unknown) => {
-    const { command, args } = (params ?? {}) as { command?: string; args?: unknown }
+    const { command, args, call } = (params ?? {}) as {
+      command?: string
+      args?: unknown
+      call?: unknown
+    }
     const handler = command === undefined ? undefined : commands.get(command)
     if (handler === undefined) {
       write({ id, error: { code: -32601, message: `No handler for the command ${command}.` } })
       return
     }
+    const controller = new AbortController()
+    running.set(id, controller)
+    const { signal } = controller
     try {
-      const result = await handler(args ?? null)
+      const result = await runningCall.run(
+        { call: typeof call === "string" ? call : null, signal },
+        () => handler(args ?? null, { signal }),
+      )
       write({ id, result: result === undefined ? null : result })
     } catch (error) {
       write({
         id,
         error: { code: -32000, message: error instanceof Error ? error.message : String(error) },
       })
+    } finally {
+      running.delete(id)
     }
   }
 
@@ -406,6 +434,11 @@ export const connectToIvin = (env: NodeJS.ProcessEnv = process.env): IvinApp => 
     }
     if (message.method === "command.run" && message.id !== undefined && message.id !== null) {
       void answerCommand(message.id, message.params)
+      return
+    }
+    if (message.method === "command.cancel") {
+      const { id } = (message.params ?? {}) as { id?: number | string }
+      if (id !== undefined) running.get(id)?.abort()
       return
     }
     if (message.method === "theme.changed") {
@@ -532,13 +565,18 @@ export const connectToIvin = (env: NodeJS.ProcessEnv = process.env): IvinApp => 
         }) as Promise<ReadonlyArray<IvinAnnotation>>,
     },
     approvals: {
-      request: (sessionId, { title, detail, choices }) =>
-        request("approvals.request", {
+      request: async (sessionId, { title, detail, choices }) => {
+        const current = runningCall.getStore()
+        if (current?.signal.aborted === true) return null
+        const answer = await request("approvals.request", {
+          ...(current?.call == null ? {} : { call: current.call }),
           sessionId,
           title,
           ...(detail !== undefined && { detail }),
           choices,
-        }).then((answer) => (answer as { choice: string | null }).choice),
+        })
+        return (answer as { choice: string | null }).choice
+      },
     },
     commands: {
       run: <R>(id: string, args: Json = null) =>

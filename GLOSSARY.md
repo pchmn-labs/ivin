@@ -83,7 +83,7 @@ The message the harness predicts the user will send next, offered in the empty c
 _Avoid_: ghost text, autocomplete
 
 **Approval**:
-A request the user allows or denies in a session, together with that decision: the agent's, to run a tool, or a plugin's, such as an **allowed site**. One still open when its turn ends stays unanswered.
+A request the user allows or denies in a session, together with that decision: the agent's, to run a tool, or a plugin's, such as an **allowed site**. One still open when its turn ends, or when the agent cancels the **agent tool** call that asked for it, stays unanswered.
 _Avoid_: permission, permission prompt
 
 **Question**:

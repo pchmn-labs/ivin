@@ -259,7 +259,12 @@ const buildRun = (
           Effect.map((asker) => asker !== null),
         ),
       // A background task may call a tool once the turn has ended.
-      ask: (request) => writer.ask(request, () => busy || writer.hasOpenTasks()),
+      ask: (request) =>
+        writer.ask(
+          request,
+          () => busy || writer.hasOpenTasks(),
+          () => busy,
+        ),
       interrupt: harness.interrupt,
       detach,
       end,

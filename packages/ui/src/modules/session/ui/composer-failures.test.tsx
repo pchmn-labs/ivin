@@ -183,3 +183,53 @@ test("a failed rename shows its message under the session's row, and Retry renam
   await vi.waitFor(() => expect(server.sessions.get("s1")?.title).toBe("Plan"))
   await expect.element(page.getByRole("alert")).not.toBeInTheDocument()
 })
+
+const PREVIOUS = { model: "sonnet", effort: "high", permissionMode: "manual" } as const
+
+test("a relaunch failure's text the user removed stays removed across tab switches", async () => {
+  const server = await mount()
+  server.failRelaunch("s1", { previous: PREVIOUS, message: "rename the module", error: null })
+  await vi.waitFor(() => expect(composerText()).toBe("rename the module"))
+  await page.getByRole("textbox", { name: "Message" }).fill("")
+
+  await page.getByRole("button", { name: "Show s2" }).click()
+  await page.getByRole("button", { name: "Show s1" }).click()
+
+  await expect.element(page.getByTestId("composer-relaunch-failure")).toBeVisible()
+  expect(composerText().trim()).toBe("")
+})
+
+test("a relaunch failure over a draft keeps the draft, shows the failed text and copies it", async () => {
+  const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue()
+  const server = await mount()
+  await page.getByRole("textbox", { name: "Message" }).fill("my draft")
+  server.failRelaunch("s1", { previous: PREVIOUS, message: "split the tests", error: null })
+
+  const sheet = page.getByTestId("composer-relaunch-failure")
+  await expect.element(sheet.getByText("split the tests")).toBeVisible()
+  await expect.element(sheet.getByText("Your draft is kept.")).toBeVisible()
+  expect(composerText()).toBe("my draft")
+
+  await sheet.getByRole("button", { name: "Copy message" }).click()
+  expect(writeText).toHaveBeenCalledWith("split the tests")
+  await expect.element(sheet.getByText("Copied. Your draft is kept.")).toBeVisible()
+
+  writeText.mockRejectedValueOnce(new Error("denied"))
+  await sheet.getByRole("button", { name: "Copy message" }).click()
+  await expect.element(sheet.getByText("The message could not be copied. Retry.")).toBeVisible()
+})
+
+test("the same relaunch failure again, after a retry, puts its text back again", async () => {
+  const server = await mount()
+  const failure = { previous: PREVIOUS, message: "retry me", error: "boom" }
+  server.failRelaunch("s1", failure)
+  await vi.waitFor(() => expect(composerText()).toBe("retry me"))
+
+  await page.getByRole("textbox", { name: "Message" }).click()
+  await userEvent.keyboard("{Enter}")
+  await expect.element(page.getByTestId("composer-relaunch-failure")).not.toBeInTheDocument()
+  await vi.waitFor(() => expect(composerText().trim()).toBe(""))
+  server.failRelaunch("s1", failure)
+
+  await vi.waitFor(() => expect(composerText()).toBe("retry me"))
+})

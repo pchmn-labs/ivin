@@ -35,7 +35,7 @@ const launchInServer = (entry: string) =>
       reply: (reply) => Effect.sync(() => workers.reply(reply)),
       dispatch: (dispatch) =>
         Effect.tryPromise({
-          try: () => workers.dispatch(dispatch) as Promise<Schema.Json>,
+          try: (signal) => workers.dispatch(dispatch, signal) as Promise<Schema.Json>,
           catch: (error) => new PluginHandlerFailed({ reason: reason(error) }),
         }),
       culprit: (group) => Effect.sync(() => workers.culprit(group)),

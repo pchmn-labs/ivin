@@ -120,12 +120,17 @@ export const makePluginWorkers = (workerFile: URL | string, heapLimitMb = HEAP_L
     entry: GroupWorker | undefined,
     message: Record<string, unknown>,
     answeredOnStop = true,
+    signal?: AbortSignal,
   ) =>
     new Promise<unknown>((resolve, reject) => {
       if (entry === undefined) return reject(new Error("The plugin is not active."))
       lastRequestId += 1
-      entry.requests.set(lastRequestId, { resolve, reject, answeredOnStop })
-      entry.worker.postMessage({ ...message, requestId: lastRequestId })
+      const requestId = lastRequestId
+      entry.requests.set(requestId, { resolve, reject, answeredOnStop })
+      entry.worker.postMessage({ ...message, requestId })
+      signal?.addEventListener("abort", () =>
+        entry.worker.postMessage({ type: "cancel", requestId }),
+      )
     })
 
   const workerOf = (id: string) => {
@@ -180,8 +185,8 @@ export const makePluginWorkers = (workerFile: URL | string, heapLimitMb = HEAP_L
         reply: { ...answer, callId: caller.callId },
       })
     },
-    dispatch: ({ id, kind, payload }: HostDispatch) =>
-      request(workerOf(id), { type: "dispatch", id, kind, payload }),
+    dispatch: ({ id, kind, payload }: HostDispatch, signal?: AbortSignal) =>
+      request(workerOf(id), { type: "dispatch", id, kind, payload }, true, signal),
     // Settles once every worker has ended, which one stuck in a synchronous native call delays.
     stopAll: () => {
       const ending = [...workers].map(([group, entry]) => {

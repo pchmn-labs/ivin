@@ -30,10 +30,16 @@ const serve = (env: NodeJS.ProcessEnv) =>
     const sessionId = env["IVIN_SESSION_ID"] || null
     const send = (message: object) =>
       process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`)
-    const ask = <A>(use: Effect.Effect<A, unknown, Server>, seconds?: number | null) =>
+    const ask = <A>(
+      use: Effect.Effect<A, unknown, Server>,
+      seconds?: number | null,
+      signal?: AbortSignal,
+    ) =>
       socketPath === null
         ? Promise.resolve(Exit.fail("noSocket") as Exit.Exit<A, unknown>)
-        : Effect.runPromiseExit(withServer(socketPath, use, seconds))
+        : Effect.runPromiseExit(withServer(socketPath, use, seconds), { signal })
+    // The tool calls still running, by request id; aborting one ends it in ivin too.
+    const running = new Map<string | number, AbortController>()
 
     const listTools = async () => {
       if (sessionId === null) return new Map() as ReturnType<typeof toolsOf>
@@ -46,6 +52,7 @@ const serve = (env: NodeJS.ProcessEnv) =>
     const callBuiltIn = async (
       { run }: NonNullable<ReturnType<typeof builtInTools.get>>,
       args: Schema.Json | undefined,
+      signal: AbortSignal,
     ) => {
       if (sessionId === null)
         return {
@@ -56,15 +63,15 @@ const serve = (env: NodeJS.ProcessEnv) =>
         typeof args === "object" && args !== null && !Array.isArray(args)
           ? (args as Readonly<Record<string, unknown>>)
           : {}
-      const exit = await ask(run(sessionId, given))
+      const exit = await ask(run(sessionId, given), undefined, signal)
       return Exit.isSuccess(exit)
         ? exit.value
         : { content: [{ type: "text", text: errorMessageOf(exit.cause) }], isError: true }
     }
 
-    const callTool = async (name: string, args: Schema.Json | undefined) => {
+    const callTool = async (name: string, args: Schema.Json | undefined, signal: AbortSignal) => {
       const builtIn = builtInTools.get(name)
-      if (builtIn !== undefined) return callBuiltIn(builtIn, args)
+      if (builtIn !== undefined) return callBuiltIn(builtIn, args, signal)
       const command = (await listTools()).get(name)?.command
       if (command === undefined || sessionId === null)
         return { content: [{ type: "text", text: `No tool named ${name}.` }], isError: true }
@@ -74,6 +81,7 @@ const serve = (env: NodeJS.ProcessEnv) =>
         ),
         // An agent tool may wait on the user's answer to an approval.
         null,
+        signal,
       )
       return Exit.isSuccess(exit)
         ? { content: contentOf(exit.value) }
@@ -102,8 +110,20 @@ const serve = (env: NodeJS.ProcessEnv) =>
               ...[...(await listTools()).values()].map(({ tool }) => tool),
             ],
           }
-        case "tools/call":
-          return callTool(String(params["name"]), params["arguments"] as Schema.Json | undefined)
+        case "tools/call": {
+          if (id === undefined || id === null) return undefined
+          const controller = new AbortController()
+          running.set(id, controller)
+          const result = await callTool(
+            String(params["name"]),
+            params["arguments"] as Schema.Json | undefined,
+            controller.signal,
+          ).finally(() => {
+            if (running.get(id) === controller) running.delete(id)
+          })
+          // A cancelled request gets no response.
+          return controller.signal.aborted ? undefined : result
+        }
         default:
           return id === undefined
             ? undefined
@@ -114,8 +134,14 @@ const serve = (env: NodeJS.ProcessEnv) =>
     const reply = async (message: unknown) => {
       if (typeof message !== "object" || message === null || Array.isArray(message))
         return { id: null, error: { code: -32600, message: "Invalid request" } }
-      const { id } = message as Message
-      // A notification, such as notifications/initialized or notifications/cancelled, gets no answer.
+      const { id, method, params } = message as Message
+      if (method === "notifications/cancelled") {
+        const cancelled = params?.["requestId"]
+        if (typeof cancelled === "string" || typeof cancelled === "number")
+          running.get(cancelled)?.abort()
+        return undefined
+      }
+      // A notification, such as notifications/initialized, gets no answer.
       if (id === undefined || id === null) return undefined
       const result = await answer(message)
       if (result === undefined) return undefined
@@ -143,7 +169,10 @@ const serve = (env: NodeJS.ProcessEnv) =>
           )
       })
     })
-    lines.on("close", () => resume(Effect.void))
+    lines.on("close", () => {
+      for (const controller of running.values()) controller.abort()
+      resume(Effect.void)
+    })
   })
 
 export const mcp: Command = {
