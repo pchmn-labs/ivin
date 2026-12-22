@@ -1,8 +1,8 @@
-import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs"
-import { availableParallelism, tmpdir } from "node:os"
-import { basename, join, relative } from "node:path"
+import { tmpdir } from "node:os"
+import { join, relative } from "node:path"
 import type { ElectronApplication } from "@playwright/test"
+import { reducedCopy, runSeveral } from "../../../tools/capture/capture.ts"
 import { type Scenario, launch, outDir } from "./shot/app.ts"
 import { accountUsage } from "./shot/scenarios/account-usage.ts"
 import { agentPage } from "./shot/scenarios/agent-page.ts"
@@ -90,10 +90,6 @@ for (const dir of [outDir, smallDir])
     )
       rmSync(join(dir, file))
 
-// Each scenario launches its own app, so several run at once.
-const asked = Math.floor(Number(process.env["SHOT_JOBS"]))
-const jobs = asked >= 1 ? asked : Math.max(1, Math.min(4, Math.floor(availableParallelism() / 2)))
-
 // The apps, repositories and their data of one run, removed once it ends.
 const runDir = mkdtempSync(join(tmpdir(), "ivin-shot-"))
 process.env["TMPDIR"] = runDir
@@ -130,26 +126,14 @@ const play = async (scenario: Scenario) => {
   }
 }
 
-const queue = [...chosen]
-await Promise.all(
-  Array.from({ length: Math.min(jobs, queue.length) }, async () => {
-    for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
-      await play(next).catch((error: unknown) => failures.push({ name: next.name, error }))
-    }
+// Each scenario launches its own app, so several run at once.
+await runSeveral(chosen, (scenario) =>
+  play(scenario).catch((error: unknown) => {
+    failures.push({ name: scenario.name, error })
   }),
 )
 
-for (const path of written.toSorted()) {
-  // Only macOS has sips, and only an agent on macOS reads the reduced copies.
-  if (process.platform !== "darwin") {
-    console.log(relative(process.cwd(), path))
-    continue
-  }
-  const small = join(smallDir, basename(path))
-  // An agent reads this copy: the Retina capture costs it 2 to 4 times the tokens.
-  execFileSync("sips", ["-Z", "1200", path, "--out", small], { stdio: "ignore" })
-  console.log(relative(process.cwd(), small))
-}
+for (const path of written.toSorted()) console.log(relative(process.cwd(), reducedCopy(path)))
 
 for (const { name, error } of failures) {
   console.error(

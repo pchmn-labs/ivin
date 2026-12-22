@@ -1,13 +1,7 @@
 import { mkdirSync } from "node:fs"
 import { sendMessage } from "../../../e2e/session-helpers.ts"
-import {
-  type Scenario,
-  type Shot,
-  openProject,
-  askHowManyFiles,
-  scrollUpTo,
-  settle,
-} from "../app.ts"
+import { settle } from "../../../../../tools/capture/capture.ts"
+import { type Scenario, type Shot, openProject, askHowManyFiles, scrollUpTo } from "../app.ts"
 
 const run = async (shot: Shot) => {
   const { window, shoot } = shot

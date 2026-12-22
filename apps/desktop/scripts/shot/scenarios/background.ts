@@ -1,11 +1,11 @@
 import { sendMessage } from "../../../e2e/session-helpers.ts"
+import { settle } from "../../../../../tools/capture/capture.ts"
 import {
   type Scenario,
   type Shot,
   openProject,
   newSession,
   closeTab,
-  settle,
   startRunningSession,
 } from "../app.ts"
 

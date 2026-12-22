@@ -1,12 +1,6 @@
 import type { Locator } from "@playwright/test"
-import {
-  type Scenario,
-  type Shot,
-  openProject,
-  closeTab,
-  startRunningSession,
-  settle,
-} from "../app.ts"
+import { settle } from "../../../../../tools/capture/capture.ts"
+import { type Scenario, type Shot, openProject, closeTab, startRunningSession } from "../app.ts"
 
 const run = async (shot: Shot) => {
   const { window, sidebar, shoot } = shot
