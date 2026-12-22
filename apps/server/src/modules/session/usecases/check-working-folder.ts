@@ -20,6 +20,15 @@ const markDeleted = (deleted: readonly Session[]) =>
     return new Set(deleted.map((session) => session.id))
   })
 
+// Before the folder is removed, so that no agent runs in one left half removed.
+export const markWorkingFolderLost = (path: string) =>
+  Effect.gen(function* () {
+    const sessions = yield* (yield* SessionStore).listAll
+    yield* markDeleted(
+      sessions.filter((session) => session.workingFolder === path && !session.workingFolderDeleted),
+    )
+  })
+
 // Sessions of one project, so one `git worktree list` answers for all of them.
 export const checkWorkingFolders = (projectPath: string, sessions: readonly Session[]) =>
   Effect.gen(function* () {

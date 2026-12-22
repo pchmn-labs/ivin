@@ -3,7 +3,7 @@ export interface SessionUse {
   readonly inWorktree: boolean
   readonly workingFolderDeleted: boolean
   readonly tabJustClosed: boolean
-  // It has an open tab or a running agent.
+  // It has an open tab, a running agent or a worktree being prepared.
   readonly inUse: boolean
 }
 
@@ -26,6 +26,12 @@ export const isInside = (folder: string, path: string) =>
 
 export const isInUse = (path: string, sessions: readonly SessionUse[]) =>
   sessions.some((session) => session.inUse && isInside(session.workingFolder, path))
+
+// A removal marks a folder's sessions before it starts, so such a folder was cut short.
+export const isRemovalCutShort = (path: string, sessions: readonly SessionUse[]) => {
+  const inFolder = sessions.filter((session) => session.workingFolder === path)
+  return inFolder.length > 0 && inFolder.every((session) => session.workingFolderDeleted)
+}
 
 // Skips the checkout even when `worktrees` lists it; sweeps the worktrees under `sweptFolder`, none
 // when it is null.

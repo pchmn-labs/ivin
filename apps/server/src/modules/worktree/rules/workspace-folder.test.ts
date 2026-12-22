@@ -3,6 +3,7 @@ import {
   checkoutStart,
   freeWorkspaceBranch,
   subfolderNames,
+  isUneditedAgentsFile,
   workingFolderAgentsFile,
   workingFolderPath,
   workingFoldersOf,
@@ -63,4 +64,19 @@ test("the AGENTS.md names the branch and lists each subfolder with its project f
     "- `app`: worktree of `/a/app`",
     "- `app-2`: worktree of `/b/app`",
   ])
+})
+
+test("an AGENTS.md is unedited whatever the order of its subfolders, and never when the branches differ", () => {
+  const app = { repository: "/a/app", path: "/w/ws/f/app", branch: "ivin/a" }
+  const other = { repository: "/b/app", path: "/w/ws/f/app-2", branch: "ivin/a" }
+  const folder = { path: "/w/ws/f", branch: "ivin/a", worktrees: [app, other] }
+  const text = workingFolderAgentsFile("ivin/a", [
+    { name: "app-2", repository: "/b/app" },
+    { name: "app", repository: "/a/app" },
+  ])
+
+  expect(isUneditedAgentsFile(text, folder)).toBe(true)
+  expect(isUneditedAgentsFile(`${text}more\n`, folder)).toBe(false)
+  expect(isUneditedAgentsFile(text, { ...folder, worktrees: [app] })).toBe(false)
+  expect(isUneditedAgentsFile(text, { ...folder, branch: null })).toBe(false)
 })
