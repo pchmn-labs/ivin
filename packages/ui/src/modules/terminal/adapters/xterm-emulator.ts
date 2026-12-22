@@ -8,6 +8,10 @@ import "@xterm/xterm/css/xterm.css"
 import type { TerminalEmulator, TerminalEmulatorOptions } from "../rules/terminal-emulator.ts"
 import { blinkUntilQuiet } from "./cursor-blink.ts"
 import { mixHex, searchColors } from "../rules/search-colors.ts"
+import { wheelLines } from "../rules/wheel-lines.ts"
+
+// What Option+Enter sends: zsh and the agents' CLIs read it as a line break.
+const NEWLINE = "\x1b\r"
 
 const tokenReader = (element: Element) => (name: string) =>
   getComputedStyle(element).getPropertyValue(name).trim()
@@ -36,6 +40,37 @@ const themeFromTokens = (token: (name: string) => string): ITheme => ({
   brightWhite: token("--iv-text"),
 })
 
+// xterm.js slows a trackpad to a third and reports one line per event to a program that reads the wheel.
+const scrollProgramsByLine = (term: Terminal) => {
+  let rest = 0
+  term.attachCustomWheelEventHandler((event) => {
+    const readsWheel = !["none", "x10"].includes(term.modes.mouseTrackingMode)
+    const programScrolls = readsWheel || term.buffer.active.type === "alternate"
+    const screen = term.element?.querySelector(".xterm-screen")
+    // The line events dispatched below come back here and go through.
+    if (!programScrolls || !screen || event.shiftKey) return true
+    if (event.deltaMode !== WheelEvent.DOM_DELTA_PIXEL || event.deltaY === 0) return true
+    event.preventDefault()
+    const moved = wheelLines(rest, event.deltaY, screen.clientHeight / term.rows)
+    rest = moved.rest
+    for (let line = 0; line < Math.abs(moved.lines); line++) {
+      screen.dispatchEvent(
+        new WheelEvent("wheel", {
+          bubbles: true,
+          cancelable: true,
+          deltaMode: WheelEvent.DOM_DELTA_LINE,
+          deltaY: Math.sign(moved.lines),
+          clientX: event.clientX,
+          clientY: event.clientY,
+          ctrlKey: event.ctrlKey,
+          altKey: event.altKey,
+        }),
+      )
+    }
+    return false
+  })
+}
+
 export const createXtermEmulator = ({
   routeKey,
   openLink,
@@ -50,6 +85,16 @@ export const createXtermEmulator = ({
     allowProposedApi: true,
     macOptionIsMeta: true,
     scrollback: 5_000,
+    // A program set for a light terminal writes in black, which a dark theme would hide.
+    minimumContrastRatio: 4.5,
+    linkHandler: {
+      activate: (event, url) => openLink(url, event),
+      // The text of such a link can hide another address.
+      hover: (_event, url) => {
+        if (term.element) term.element.title = url
+      },
+      leave: () => term.element?.removeAttribute("title"),
+    },
     theme: themeFromTokens(token),
   })
   const fit = new FitAddon()
@@ -62,9 +107,11 @@ export const createXtermEmulator = ({
   term.attachCustomKeyEventHandler((event) => {
     if (event.type !== "keydown") return routeKey(event) === "terminal"
     const route = routeKey(event)
-    if (route === "handled") event.preventDefault()
+    if (route === "handled" || route === "newline") event.preventDefault()
+    if (route === "newline") term.input(NEWLINE)
     return route === "terminal"
   })
+  scrollProgramsByLine(term)
   const cursor = blinkUntilQuiet((blink) => {
     if (term.options.cursorBlink !== blink) term.options.cursorBlink = blink
   })

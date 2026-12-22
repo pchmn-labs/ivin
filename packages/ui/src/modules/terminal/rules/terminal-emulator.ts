@@ -23,8 +23,9 @@ export interface TerminalEmulator {
   readonly dispose: () => void
 }
 
-// `app`: a key the window's keybindings take; `handled`: the key does something else and goes nowhere.
-export type KeyRoute = "terminal" | "app" | "handled"
+// `app`: a key the window's keybindings take; `handled`: the key does something else and goes nowhere;
+// `newline`: the program gets a line break instead of Enter.
+export type KeyRoute = "terminal" | "app" | "handled" | "newline"
 
 export interface TerminalEmulatorOptions {
   readonly routeKey: (event: KeyboardEvent) => KeyRoute

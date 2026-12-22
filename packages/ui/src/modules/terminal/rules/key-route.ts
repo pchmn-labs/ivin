@@ -6,6 +6,10 @@ const isControlCharacter = (
 ) =>
   event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && /^[a-z]$/i.test(event.key)
 
+const isShiftEnter = (
+  event: Pick<KeyboardEvent, "metaKey" | "ctrlKey" | "shiftKey" | "altKey" | "key">,
+) => event.key === "Enter" && event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey
+
 // Keys with ⌘ or Ctrl that a keybinding of the window takes go to it; every other key goes to the shell.
 export const routeKey = (
   event: Pick<KeyboardEvent, "metaKey" | "ctrlKey" | "shiftKey" | "altKey" | "key">,
@@ -14,5 +18,6 @@ export const routeKey = (
 ): KeyRoute => {
   if (enterWhileExited && event.key === "Enter") return "handled"
   if (isControlCharacter(event)) return "terminal"
+  if (isShiftEnter(event)) return "newline"
   return (event.metaKey || event.ctrlKey) && boundToWindow ? "app" : "terminal"
 }
