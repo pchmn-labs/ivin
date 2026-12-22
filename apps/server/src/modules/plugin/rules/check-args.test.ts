@@ -41,6 +41,7 @@ test("a schema with an id compiles again, and one naming another dialect is read
   expect(argsCheck({ ...schema })("x")).toEqual([])
 })
 
-test("a schema that is none is refused", () => {
+test("a schema that is none, or that ajv would check in a promise, is refused", () => {
+  expect(() => argsCheck({ $async: true, type: "object" })).toThrow("$async")
   expect(() => argsCheck({ type: "strin" })).toThrow("type")
 })

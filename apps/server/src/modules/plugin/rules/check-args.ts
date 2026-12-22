@@ -40,6 +40,8 @@ export const argsCheck = (schema: { readonly [key: string]: Json }) => {
   ajv ??= newAjv()
   // Only one dialect is compiled, and naming another would be refused.
   const { $schema: _, ...body } = schema
+  // ajv's own keyword: it would check in a promise, after the handler ran.
+  if (body["$async"]) throw new Error("$async is not a JSON Schema keyword")
   const validate = ajv.compile(body)
   // A reload compiles the same `$id` again, which the kept one would refuse.
   ajv.removeSchema(body)
