@@ -154,6 +154,19 @@ test("the sheet follows the tasks as they end, and leaves with the last one", as
   await expect.element(page.getByTestId("background-tasks-sheet")).not.toBeInTheDocument()
 })
 
+test("a task being stopped still says so after the list is folded and unfolded", async () => {
+  await mount([tests])
+  await line().click()
+  await rows().hover()
+  await page.getByRole("button", { name: "Stop End-to-end tests" }).click()
+  await expect.element(page.getByTestId("task-stopping")).toBeVisible()
+
+  await line().click()
+  await expect.element(rows()).not.toBeInTheDocument()
+  await line().click()
+  await expect.element(page.getByTestId("task-stopping")).toBeVisible()
+})
+
 test("an approval folds the list, which the user can unfold while the agent waits", async () => {
   const server = await mount([review, tests])
   await line().click()

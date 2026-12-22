@@ -50,7 +50,17 @@ function TaskMeta({ sessionId, task }: { sessionId: string; task: TaskItem }) {
   )
 }
 
-function TaskRow({ sessionId, task }: { sessionId: string; task: TaskItem }) {
+function TaskRow({
+  sessionId,
+  task,
+  stopping,
+  onStop,
+}: {
+  sessionId: string
+  task: TaskItem
+  stopping: boolean
+  onStop: () => void
+}) {
   const setFold = useAtomSet(setFoldAtom)
   const key = useFoldKey(sessionId, `task:${task.taskId}`)
   const open = useAtomValue(foldOf(sessionId)(key)) ?? false
@@ -67,15 +77,6 @@ function TaskRow({ sessionId, task }: { sessionId: string; task: TaskItem }) {
       (error) => openViewFailure(error, TASK_VIEW),
     )
     if (failure !== undefined) notify({ message: failure.text })
-  }
-  const stopTask = useAtomSet(stopTaskAtom, { mode: "promiseExit" })
-  const [stopping, setStopping] = useState(false)
-  const stop = async () => {
-    setStopping(true)
-    const exit = await stopTask({ sessionId, taskId: task.taskId })
-    if (Exit.isSuccess(exit)) return
-    setStopping(false)
-    notify({ message: `Could not stop “${task.description}”.` })
   }
   return (
     <div className="iv-task" data-active={active || undefined} data-testid="background-task">
@@ -106,7 +107,7 @@ function TaskRow({ sessionId, task }: { sessionId: string; task: TaskItem }) {
               size="xs"
               data-testid="task-stop"
               aria-label={`Stop ${task.description}`}
-              onClick={() => void stop()}
+              onClick={onStop}
             >
               Stop
             </Button>
@@ -138,7 +139,7 @@ function TaskRow({ sessionId, task }: { sessionId: string; task: TaskItem }) {
 
 export function BackgroundTasksSheet({ sessionId }: { sessionId: string }) {
   const tasks = useAtomValue(backgroundTasksOf(sessionId)) ?? []
-  return tasks.length === 0 ? null : <Sheet sessionId={sessionId} tasks={tasks} />
+  return tasks.length === 0 ? null : <Sheet key={sessionId} sessionId={sessionId} tasks={tasks} />
 }
 
 // Each wait has folds of its own, closed at first: the approval or the question gets the room.
@@ -155,6 +156,16 @@ function Sheet({ sessionId, tasks }: { sessionId: string; tasks: ReadonlyArray<B
   const key = useFoldKey(sessionId, FOLD_KEY)
   const open = useAtomValue(foldOf(sessionId)(key)) ?? false
   const running = runningTasks(sessionId, tasks, items)
+  const stopTask = useAtomSet(stopTaskAtom, { mode: "promiseExit" })
+  // Held here, not in the row, which folding the list unmounts.
+  const [stopping, setStopping] = useState<ReadonlySet<string>>(new Set())
+  const stop = async ({ taskId, description }: TaskItem) => {
+    setStopping((ids) => new Set(ids).add(taskId))
+    const exit = await stopTask({ sessionId, taskId })
+    if (Exit.isSuccess(exit)) return
+    setStopping((ids) => new Set([...ids].filter((id) => id !== taskId)))
+    notify({ message: `Could not stop “${description}”.` })
+  }
   const label = `${tasks.length} background ${tasks.length === 1 ? "task" : "tasks"}`
 
   return (
@@ -183,7 +194,13 @@ function Sheet({ sessionId, tasks }: { sessionId: string; tasks: ReadonlyArray<B
       {open && (
         <div className="iv-tasks-sheet__list">
           {running.map((task) => (
-            <TaskRow key={task.taskId} sessionId={sessionId} task={task} />
+            <TaskRow
+              key={task.taskId}
+              sessionId={sessionId}
+              task={task}
+              stopping={stopping.has(task.taskId)}
+              onStop={() => void stop(task)}
+            />
           ))}
         </div>
       )}
