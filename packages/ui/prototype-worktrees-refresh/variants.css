@@ -1,0 +1,113 @@
+.wt-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-3);
+  height: 100%;
+}
+
+.wt-body .proto-split {
+  flex: 1;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.wt-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-3);
+  min-width: 0;
+  min-height: 0;
+}
+
+.wt-row {
+  border-radius: var(--iv-radius-md);
+}
+
+.wt-row[data-shown] {
+  background: var(--iv-bg-active);
+}
+
+/* Under the row's text, past its check box. */
+.wt-below {
+  padding: 0 var(--iv-space-2) var(--iv-space-2) calc(var(--iv-space-2) + 13px + var(--iv-space-3));
+}
+
+.wt-loss {
+  flex: 1;
+  align-self: center;
+  color: var(--iv-text-muted);
+  font-size: var(--iv-text-sm);
+  text-align: right;
+}
+
+.wt-status {
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-sm);
+  white-space: nowrap;
+}
+
+.wt-status[data-failed] {
+  color: var(--iv-danger);
+}
+
+/* Placed from the dialog, on its title's line. */
+.wt-corner {
+  position: absolute;
+  top: var(--iv-space-5);
+  right: var(--iv-space-5);
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+  height: var(--iv-text-xl-lh);
+}
+
+.wt-spinner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--iv-control-sm);
+  height: var(--iv-control-sm);
+  color: var(--iv-text-muted);
+}
+
+.wt-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--iv-space-3);
+  padding: 0 0 var(--iv-space-2) var(--iv-space-2);
+  border-bottom: 1px solid var(--iv-border);
+  color: var(--iv-text-muted);
+  font-size: var(--iv-text-sm);
+}
+
+.wt-bar[data-failed] {
+  color: var(--iv-danger);
+}
+
+.wt-bar__icon {
+  display: inline-flex;
+}
+
+.wt-bar__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.wt-problem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--iv-space-1);
+  color: var(--iv-danger);
+}
+
+.wt-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+}
+
+/* The columns scroll, so nothing overflows, and a focus outline at the edge is not cut. */
+.iv-dialog:has(.wt-body) .iv-dialog__body {
+  overflow: visible;
+}
