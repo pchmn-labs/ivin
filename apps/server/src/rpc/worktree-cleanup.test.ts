@@ -10,7 +10,7 @@ import type { DatabaseSync } from "node:sqlite"
 import { expect, test, vi } from "vitest"
 import { SessionRuns } from "../modules/session/usecases/session-runs.ts"
 import { WorktreeCleanup } from "../modules/session/usecases/worktree-cleanup.ts"
-import { commit, git, useClonedProjectTemplate } from "./git-fixture.ts"
+import { commit, git, mergeOnOrigin, useClonedProjectTemplate } from "./git-fixture.ts"
 import { projectHandlers } from "./handlers/project.ts"
 import { sessionHandlers } from "./handlers/session.ts"
 import { settingHandlers } from "./handlers/setting.ts"
@@ -38,18 +38,6 @@ const working: readonly HarnessOutput[] = [{ type: "status", status: "running", 
 const clone = useClonedProjectTemplate(({ project }) => {
   writeFileSync(join(project, ".git", "info", "exclude"), ".worktrees/\n")
 })
-
-// Lands `branch` on origin's main the way a pull request does, from another clone.
-const mergeOnOrigin = (upstream: string, branch: string, how: "merge" | "squash") => {
-  git(upstream, "pull", "--quiet", "origin", "main")
-  git(upstream, "fetch", "--quiet", "origin", branch)
-  if (how === "merge") git(upstream, "merge", "--quiet", "--no-ff", "-m", "merge", "FETCH_HEAD")
-  else {
-    git(upstream, "merge", "--quiet", "--squash", "FETCH_HEAD")
-    git(upstream, "commit", "--quiet", "-m", "squash")
-  }
-  git(upstream, "push", "--quiet", "origin", "main")
-}
 
 const withServer = <A, E>(
   use: (client: Client) => Effect.Effect<A, E, WorktreeCleanup | SessionRuns>,
@@ -122,6 +110,7 @@ test("a worktree whose branch was merged is removed when its tab closes, and its
 
   expect(existsSync(worktree)).toBe(false)
   expect(git(project, "worktree", "list")).not.toContain(worktree)
+  expect(git(project, "branch", "--format=%(refname:short)")).toBe("main")
   expect(closed.workingFolderDeleted).toBe(true)
 })
 
@@ -135,6 +124,28 @@ test("a worktree whose branch was squash merged is removed, even after main edit
   })
 
   expect(existsSync(worktree)).toBe(false)
+  expect(git(project, "branch", "--format=%(refname:short)")).toBe("main")
+})
+
+test("a removed worktree on the default branch leaves that branch", async () => {
+  const { project } = clone()
+  git(project, "checkout", "--quiet", "-b", "elsewhere")
+  const onMain = join(project, ".worktrees", "on-main")
+  git(project, "worktree", "add", "--quiet", onMain, "main")
+
+  await withServer((client) =>
+    Effect.gen(function* () {
+      yield* client["project.open"]({ path: project })
+      const session = yield* startSession(project, client, {
+        kind: "existing_worktree",
+        path: onMain,
+      })
+      yield* closeTab(project, client, session.id)
+    }),
+  )
+
+  expect(existsSync(onMain)).toBe(false)
+  expect(git(project, "branch", "--format=%(refname:short)").split("\n")).toContain("main")
 })
 
 test("a merged worktree with local changes is kept", async () => {
@@ -187,7 +198,10 @@ test("a merged worktree is kept while another session with an open tab uses it",
         })
         commitAndPush(first.workingFolder, first.branch!)
         mergeOnOrigin(upstream, first.branch!, "merge")
-        return { worktree: first.workingFolder, closed: yield* closeTab(project, client, first.id) }
+        return {
+          worktree: first.workingFolder,
+          closed: yield* closeTab(project, client, first.id),
+        }
       }),
     { turns: [turn] },
   )

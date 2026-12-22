@@ -464,7 +464,36 @@ const methods: Untrusted = {
       Effect.map((out) => out.trim() === ""),
     ),
   isMergedInto,
-  removeWorktree: (repo, path) => git(repo, ["worktree", "remove", path]).pipe(Effect.asVoid),
+  // A single `--force` still refuses a locked worktree.
+  removeWorktree: (repo, path, options) =>
+    git(repo, [
+      "worktree",
+      "remove",
+      ...(options?.discardChanges === true ? ["--force"] : []),
+      path,
+    ]).pipe(Effect.asVoid),
+  deleteBranch: (repo, branch, commit) =>
+    Effect.gen(function* () {
+      const tip = (yield* git(repo, ["rev-parse", "--verify", `refs/heads/${branch}`])).trim()
+      if (tip !== commit)
+        return yield* new GitError({ message: `${branch} moved to ${tip} from ${commit}` })
+      // `-d` refuses a squash-merged branch.
+      yield* git(repo, ["branch", "--quiet", "-D", "--", branch])
+    }),
+  commitsOnNoOtherBranch: (folder, branch) =>
+    git(folder, [
+      "rev-list",
+      "--count",
+      "HEAD",
+      "--not",
+      ...(branch === null ? [] : [`--exclude=${branch}`]),
+      "--branches",
+      "--remotes",
+    ]).pipe(Effect.map((out) => Number(out.trim()))),
+  lastCommitAt: (folder) =>
+    orNull(git(folder, ["log", "-1", "--no-show-signature", "--format=%ct"])).pipe(
+      Effect.map((out) => (out?.trim() ? Number(out.trim()) * 1000 : null)),
+    ),
   stash: (folder, message) =>
     Effect.gen(function* () {
       const latest = orNull(git(folder, ["rev-parse", "--quiet", "--verify", "refs/stash"]))

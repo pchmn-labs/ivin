@@ -21,7 +21,8 @@ export interface WorktreeState {
   readonly hasCommits: boolean
 }
 
-const isInside = (folder: string, path: string) => folder === path || folder.startsWith(`${path}/`)
+export const isInside = (folder: string, path: string) =>
+  folder === path || folder.startsWith(`${path}/`)
 
 export const isInUse = (path: string, sessions: readonly SessionUse[]) =>
   sessions.some((session) => session.inUse && isInside(session.workingFolder, path))

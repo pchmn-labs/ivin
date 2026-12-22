@@ -13,6 +13,16 @@ export class WorkingFolders extends Context.Service<
     readonly realFolder: (path: string) => Effect.Effect<string | null>
     // The names in the folder; none when it is gone.
     readonly entries: (path: string) => Effect.Effect<readonly string[]>
+    // Every file under the folder's entries other than `skipped`, relative to it; links not followed.
+    readonly filesOutside: (
+      path: string,
+      skipped: ReadonlySet<string>,
+    ) => Effect.Effect<readonly string[]>
+    // Epoch milliseconds of the latest change among the files; null when none is on disk.
+    readonly lastChangeAt: (
+      folder: string,
+      files: readonly string[],
+    ) => Effect.Effect<number | null>
     // Replaces the file; a failure to write it is not an error.
     readonly write: (path: string, content: string) => Effect.Effect<void>
     // Creates the missing folders above `to`; a file already at `to` is kept.

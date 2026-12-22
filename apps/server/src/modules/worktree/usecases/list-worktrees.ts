@@ -11,7 +11,7 @@ import {
 } from "../rules/workspace-folder.ts"
 import { Git } from "./git.ts"
 
-const linkedWorktreesOf = (repository: string) =>
+export const linkedWorktreesOf = (repository: string) =>
   Effect.gen(function* () {
     const entries = yield* (yield* Git)
       .listWorktrees(repository)

@@ -4,6 +4,8 @@ const LONG = new Set([
   // These write the working tree through smudge filters, such as Git LFS's, which can take minutes.
   "checkout",
   "worktree add",
+  // Deleting a worktree's installed packages is slow too.
+  "worktree remove",
   "stash",
   "commit",
   "merge",
