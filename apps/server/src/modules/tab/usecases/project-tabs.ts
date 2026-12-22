@@ -34,7 +34,9 @@ export const layerProjectTabs = Layer.effect(ProjectTabs)(
           const open = yield* tabs.listByProject(projectPath)
           const closing = open.flatMap((tab) => (tab.kind === "session" ? [tab.sessionId] : []))
           yield* tabs.removeByProject(projectPath)
-          yield* Effect.forEach(open, (tab) => publishTabEvent("tabClosed", tab), { discard: true })
+          yield* Effect.forEach(open, (tab) => publishTabEvent("tab.closed", tab), {
+            discard: true,
+          })
           yield* afterTabsClosed(projectPath, closing)
         }).pipe(Effect.provideContext(context)),
     }

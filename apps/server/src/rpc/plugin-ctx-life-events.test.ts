@@ -38,14 +38,14 @@ test("a server half hears a session start once, its changes with the previous st
   const home = tempDir("home")
   listener(
     home,
-    `ctx.sessions.onStarted((s) => log.push("started"))
-  ctx.sessions.onChanged((s, previous) => {
+    `ctx.events.on("session.started", () => log.push("started"))
+  ctx.events.on("session.changed", ({ session: s, previous }) => {
     if (s.title !== previous.title) log.push("renamed " + previous.title + " -> " + s.title)
     else log.push("changed")
   })
-  ctx.sessions.onArchived((s) => log.push("archived " + (s.archivedAt !== null)))
-  ctx.sessions.onRestored((s) => log.push("restored " + (s.archivedAt === null)))
-  ctx.sessions.onDeleted((id) => log.push("deleted " + id))`,
+  ctx.events.on("session.archived", ({ session: s }) => log.push("archived " + (s.archivedAt !== null)))
+  ctx.events.on("session.restored", ({ session: s }) => log.push("restored " + (s.archivedAt === null)))
+  ctx.events.on("session.deleted", (event) => log.push("deleted " + JSON.stringify(event)))`,
   )
   const { log, sessionId } = await withPluginServer(
     home,
@@ -77,7 +77,7 @@ test("a server half hears a session start once, its changes with the previous st
     "renamed First -> Renamed",
     "archived true",
     "restored true",
-    `deleted ${sessionId}`,
+    `deleted ${JSON.stringify({ sessionId })}`,
   ])
 })
 
@@ -86,8 +86,8 @@ test("a server half hears each tab open and close, a session's and a page's, how
   listener(
     home,
     `const name = (tab) => "sessionId" in tab ? tab.sessionId : tab.view + " " + JSON.stringify(tab.params)
-  ctx.tabs.onOpened((tab) => log.push("opened " + name(tab)))
-  ctx.tabs.onClosed((tab) => log.push("closed " + name(tab)))`,
+  ctx.events.on("tab.opened", ({ tab }) => log.push("opened " + name(tab)))
+  ctx.events.on("tab.closed", ({ tab }) => log.push("closed " + name(tab)))`,
   )
   const { log, ids } = await withPluginServer(home, (client) =>
     Effect.gen(function* () {

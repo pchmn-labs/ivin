@@ -14,18 +14,18 @@ import {
 } from "effect"
 
 export type PluginEvent =
-  | { readonly kind: "transcript"; readonly session: Session; readonly event: unknown }
-  | { readonly kind: "sessionChanged"; readonly session: Session; readonly previous: Session }
-  | { readonly kind: "sessionStarted"; readonly session: Session }
+  | { readonly kind: "transcript.event"; readonly session: Session; readonly event: unknown }
+  | { readonly kind: "session.changed"; readonly session: Session; readonly previous: Session }
+  | { readonly kind: "session.started"; readonly session: Session }
   | SessionLifeEvent
-  | { readonly kind: "tabOpened" | "tabClosed"; readonly tab: Tab }
+  | { readonly kind: "tab.opened" | "tab.closed"; readonly tab: Tab }
 
 export type SessionLifeEvent =
   | {
-      readonly kind: "sessionCreated" | "sessionArchived" | "sessionRestored"
+      readonly kind: "session.created" | "session.archived" | "session.restored"
       readonly session: Session
     }
-  | { readonly kind: "sessionDeleted"; readonly sessionId: string; readonly projectPath: string }
+  | { readonly kind: "session.deleted"; readonly sessionId: string; readonly projectPath: string }
 
 export type WatchedKind = PluginEvent["kind"]
 
@@ -40,7 +40,7 @@ export const NO_SPAWN_CHANGE: SpawnOutcome = { env: {}, warnings: [] }
 export interface PluginBridgeService {
   // Builds the event only when a plugin watches its kind.
   readonly publish: (kind: WatchedKind, build: Effect.Effect<PluginEvent>) => Effect.Effect<void>
-  // Also fires `sessionStarted` when the session's `started` turns true.
+  // Also fires `session.started` when the session's `started` turns true.
   readonly publishChanged: (session: Session) => Effect.Effect<void>
   readonly publishLife: (event: SessionLifeEvent) => Effect.Effect<void>
   // The sessions as they are when the server starts, the `previous` of their first change.
@@ -108,7 +108,7 @@ export const layerPluginBridge = Layer.effect(PluginBridge)(
       publish,
       publishChanged: (session) =>
         Effect.suspend(() => {
-          if (!wanted("sessionChanged") && !wanted("sessionStarted")) {
+          if (!wanted("session.changed") && !wanted("session.started")) {
             lastGiven.set(session.id, session)
             return Effect.void
           }
@@ -118,19 +118,19 @@ export const layerPluginBridge = Layer.effect(PluginBridge)(
             return Effect.void
           lastGiven.set(session.id, session)
           const changed = publish(
-            "sessionChanged",
-            Effect.succeed({ kind: "sessionChanged", session, previous }),
+            "session.changed",
+            Effect.succeed({ kind: "session.changed", session, previous }),
           )
           if (previous.started || !session.started) return changed
           return publish(
-            "sessionStarted",
-            Effect.succeed({ kind: "sessionStarted", session }),
+            "session.started",
+            Effect.succeed({ kind: "session.started", session }),
           ).pipe(Effect.andThen(changed))
         }),
       publishLife: (event) =>
         Effect.suspend(() => {
-          if (event.kind === "sessionDeleted") lastGiven.delete(event.sessionId)
-          else if (event.kind === "sessionArchived") lastGiven.delete(event.session.id)
+          if (event.kind === "session.deleted") lastGiven.delete(event.sessionId)
+          else if (event.kind === "session.archived") lastGiven.delete(event.session.id)
           else lastGiven.set(event.session.id, event.session)
           return publish(event.kind, Effect.succeed(event))
         }),

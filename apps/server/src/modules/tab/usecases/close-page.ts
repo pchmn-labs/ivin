@@ -13,7 +13,7 @@ export const closePage = (projectPath: string, page: SubView) =>
     const selected = yield* store.selectedOf(projectPath)
     yield* store.removePage(projectPath, page)
     const closed = tabs.find((tab) => tab.kind === "page" && sameSubView(tab.page, page))
-    if (closed) yield* publishTabEvent("tabClosed", closed)
+    if (closed) yield* publishTabEvent("tab.closed", closed)
     if (selected?.kind === "page" && sameSubView(selected.page, page)) {
       const next = selectionAfterRemoval(tabs.map(tabKey), pageTabKey(page))
       yield* store.select(projectPath, refOfKey(tabs, next))

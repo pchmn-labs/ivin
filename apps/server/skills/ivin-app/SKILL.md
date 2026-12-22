@@ -101,17 +101,30 @@ The SDK offers what a plugin's server `ctx` offers, less `exec`, `fetch` and `ha
 
 - `notify: ["show"]`: `notify(message)`.
 - `composer: ["propose"]`: `proposeToComposer(text, { sessionId? })` puts the text in a session's composer without sending it (without `sessionId`: the most recently active session with an open tab, else the most recently active session) and resolves with `{ sessionId }`.
-- `sessions: ["read"]`: `sessions.list()` and `sessions.get(id)`, each session whole with `lastActivityAt`, `started` and `tabOpen`; the events `sessions.onCreated`, `onStarted`, `onChanged(session, previous)`, `onStatusChanged`, `onArchived`, `onRestored`, `onDeleted(sessionId)`.
+- `sessions: ["read"]`: `sessions.list()` and `sessions.get(id)`, each session whole with `lastActivityAt`, `started` and `tabOpen`; the `session.` events.
 - `sessions: ["send"]`: `sessions.send(sessionId, text)` sends the text to the agent; while its turn runs, the message waits as one from the composer.
 - `sessions: ["create"]`: `sessions.create({ projectPath?, text?, workingFolder? })` opens the session's tab at the end of the project's bar and resolves once it exists; `text` is its first message. `projectPath` defaults to the mini-app's project.
-- `tabs: ["read"]`: `tabs.onOpened(tab)`, `tabs.onClosed(tab)`.
-- `transcript: ["read"]`: `transcript.onEvent(session, event)`, `transcript.getEvent(id)`.
+- `tabs: ["read"]`: the `tab.` events.
+- `transcript: ["read"]`: `transcript.getEvent(id)` and `transcript.event`.
 - `annotations: ["read"]` and `["write"]`: `annotations.list`, `listAll`, and `add`, `remove` in the namespace `app.<folder name>`, on targets of the mini-app's project.
 - `approvals: ["request"]`: `approvals.request(sessionId, { title, detail?, choices })`, shown in the session's transcript while its turn runs; it resolves with null when the turn ends first or, asked from an agent tool's handler, when the agent cancels that call.
 - `commands: ["run"]`: `commands.run(id, args?)` runs a plugin's or a mini-app's command; the window's own commands are not reachable.
 - No permission: `onThemeChanged(handler)` gives ivin's theme (`tokens` of `--iv-*`, `surface`, `colorScheme`) now and at each change; the default template's page applies it with `style.setProperty`; a `--bare` page does not.
 
-Every call and event covers the mini-app's project only. An event comes only while the connection lasts, from the first listener on. A listener without its permission gets no event, and the refusal is printed to the process's output.
+`events.on(name, handler)` listens to an event and returns a function that stops the handler, which receives one object:
+
+| Event | Object |
+|---|---|
+| `session.created`, `session.started` (its first message is stored), `session.archived`, `session.restored` | `{ session }` |
+| `session.changed` | `{ session, previous }` |
+| `session.statusChanged` | `{ sessionId, title, status, projectPath }` |
+| `session.deleted` | `{ sessionId }` |
+| `tab.opened`, `tab.closed` | `{ tab }` |
+| `transcript.event` | `{ session, event }` |
+
+`events.on("transcript.event", { type: "tool_call" }, handler)` gets the transcript events of one type only: use it rather than testing `event.type`, since ivin then sends no other. An event can be missed, while the mini-app is not connected or when too many wait: a mini-app that needs the exact state reads it when it starts, with `sessions.list()`, after it called `events.on`.
+
+Every call and event covers the mini-app's project only. A handler without its permission gets no event, and the refusal is printed to the process's output.
 
 A command `{ id, title }` in `commands` (an `id` of letters, digits, `-` and `_`) becomes the ivin command `app.<folder name>.<id>` while the mini-app is connected: the palette lists it and `ivin run app.<folder>.<id> [--args '<json>']` runs it. Answer it with `onCommand(id, handler)`, whose handler gets `(args, { signal })`; ivin fails it after 10 seconds without an answer. With `description` and `input` (the JSON schema of its arguments) it is also a tool of the agent of each session in the run's project, every open project's for a `background` user mini-app, with no time limit; `signal` aborts when the agent cancels the call. A tool, a hook or an event answers only while the mini-app runs: make one that must always answer `background`.
 

@@ -483,21 +483,7 @@ export type HostReply = typeof HostReply.Type
 // What the server tells a plugin's half happened, or asks of it.
 export const HostDispatch = Schema.Struct({
   id: Schema.String,
-  kind: Schema.Literals([
-    "transcript",
-    "sessionCreated",
-    "sessionChanged",
-    "sessionStarted",
-    "sessionArchived",
-    "sessionRestored",
-    "sessionDeleted",
-    "tabOpened",
-    "tabClosed",
-    "settingChanged",
-    "command",
-    "beforeSpawn",
-    "poll",
-  ]),
+  kind: Schema.Literals(["event", "command", "beforeSpawn", "poll"]),
   payload: Schema.Json,
 })
 export type HostDispatch = typeof HostDispatch.Type

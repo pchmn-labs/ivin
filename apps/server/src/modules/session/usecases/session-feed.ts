@@ -52,7 +52,7 @@ export const layerSessionFeed = Layer.effect(SessionFeed)(
       publish: (sessionId) => publishWith(sessionId, bridge.publishChanged),
       publishRestored: (sessionId) =>
         publishWith(sessionId, (session) =>
-          bridge.publishLife({ kind: "sessionRestored", session }),
+          bridge.publishLife({ kind: "session.restored", session }),
         ),
       publishRemoved,
       watch: feed.watch,

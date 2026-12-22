@@ -2,6 +2,7 @@ import type {
   ApprovalRequest,
   CommandCall,
   Json,
+  PluginEvents,
   ServerContext,
   WebPageInfo,
 } from "@ivin/plugin-api/server"
@@ -14,8 +15,10 @@ const makeFakeContext = (options?: {
   onSetSetting?: (key: string, value: Json, apply: () => void) => Promise<void>
 }) => {
   const settings = new Map<string, Json>(Object.entries(options?.initialSettings ?? {}))
-  const settingListeners: Array<(key: string, value: Json) => void> = []
-  const deletedListeners: Array<(sessionId: string) => void> = []
+  const listeners: Array<{ name: string; handler: (event: never) => void }> = []
+  const send = <E extends keyof PluginEvents>(name: E, event: PluginEvents[E]) => {
+    for (const listener of listeners) if (listener.name === name) listener.handler(event as never)
+  }
   const commands = new Map<
     string,
     {
@@ -76,20 +79,19 @@ const makeFakeContext = (options?: {
   const ctx: ServerContext = {
     signal: new AbortController().signal,
     dataDir: "",
-    transcript: { onEvent: () => {}, getEvent: async () => undefined },
+    events: {
+      on: (name: string, handler: unknown) => {
+        listeners.push({ name, handler: handler as (event: never) => void })
+        return () => {}
+      },
+    },
+    transcript: { getEvent: async () => undefined },
     sessions: {
-      onCreated: () => {},
-      onStarted: () => {},
-      onArchived: () => {},
-      onRestored: () => {},
-      onDeleted: (fn) => void deletedListeners.push(fn),
-      onChanged: () => {},
       list: async () => [],
       get: async () => undefined,
       send: async () => null as never,
       create: async () => null as never,
     },
-    tabs: { onOpened: () => {}, onClosed: () => {} },
     annotations: {
       add: async () => null as never,
       remove: async () => {},
@@ -117,12 +119,11 @@ const makeFakeContext = (options?: {
       set: async (key: string, value: Json) => {
         const apply = () => {
           settings.set(key, value)
-          for (const fn of settingListeners) fn(key, value)
+          send("setting.changed", { key, value })
         }
         if (options?.onSetSetting) await options.onSetSetting(key, value, apply)
         else apply()
       },
-      onChange: (fn) => void settingListeners.push(fn),
     },
     views: {
       open: async (sessionId, view, params = {}) => {
@@ -145,11 +146,11 @@ const makeFakeContext = (options?: {
 
   const emitSetting = (key: string, value: Json) => {
     settings.set(key, value)
-    for (const fn of settingListeners) fn(key, value)
+    send("setting.changed", { key, value })
   }
 
   const deleteSession = (sessionId: string) => {
-    for (const fn of deletedListeners) fn(sessionId)
+    send("session.deleted", { sessionId })
   }
 
   return {
@@ -292,7 +293,7 @@ test("screenshot returns an image AgentToolResult", async () => {
   })
 })
 
-test("concurrent Always allow approvals keep both hosts when settings.onChange fires mid-queue", async () => {
+test("concurrent Always allow approvals keep both hosts when setting.changed comes mid-queue", async () => {
   let markFirstEntered!: () => void
   const firstEntered = new Promise<void>((resolve) => {
     markFirstEntered = resolve

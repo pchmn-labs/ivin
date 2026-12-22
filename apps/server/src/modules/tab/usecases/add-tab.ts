@@ -10,6 +10,6 @@ export const addTab = (sessionId: string, projectPath: string) =>
     if (yield* store.find(sessionId)) return
     const tab = { kind: "session", sessionId, projectPath } as const
     yield* store.append(tab)
-    yield* publishTabEvent("tabOpened", tab)
+    yield* publishTabEvent("tab.opened", tab)
     yield* (yield* TabPushes).publish(projectPath)
   })

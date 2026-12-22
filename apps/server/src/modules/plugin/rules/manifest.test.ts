@@ -85,6 +85,7 @@ test.each([
     manifest({ id: "x", ui: "src/ui.tsx", permissions: { harness: ["*"] } }),
     "ivin.permissions.harness",
   ],
+  [manifest({ id: "session", server: "src/server.ts" }), "ivin's own events"],
   [manifest({ id: "x" }), "ivin.ui or ivin.server"],
   [manifest({ id: "x", server: 3 }), "ivin.server"],
   [manifest({ id: "x", ui: "" }), "ivin.ui"],

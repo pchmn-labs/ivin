@@ -131,23 +131,45 @@ export interface WebPageEvaluateResult {
   readonly navigatedTo?: string
 }
 
+// The events of `ctx.events.on`, each with the object its handler gets.
+export interface PluginEvents {
+  readonly "session.created": { readonly session: Session }
+  // When its first user message is stored; comes along with that write's `session.changed`.
+  readonly "session.started": { readonly session: Session }
+  // `previous` is the session as last given to plugins; an archive, restore or delete sends only its own event.
+  readonly "session.changed": { readonly session: Session; readonly previous: Session }
+  readonly "session.archived": { readonly session: Session }
+  readonly "session.restored": { readonly session: Session }
+  readonly "session.deleted": { readonly sessionId: string }
+  // Selecting a tab sends neither.
+  readonly "tab.opened": { readonly tab: Tab }
+  // Once per tab, however it closed: its ×, a Close all, its project closing, its session archived or deleted.
+  readonly "tab.closed": { readonly tab: Tab }
+  readonly "transcript.event": { readonly session: Session; readonly event: TranscriptEvent }
+  // A setting the plugin's own manifest declares.
+  readonly "setting.changed": { readonly key: string; readonly value: Json }
+}
+
 export interface ServerContext {
   // Aborted when the plugin is deactivated.
   readonly signal: AbortSignal
+  readonly events: {
+    // Returns a function that stops the handler. Events can be missed, while the plugin is off or when too many wait: read the exact state in `activate`.
+    readonly on: {
+      // Only the transcript events of that `type`; ivin sends the plugin no other.
+      (
+        name: "transcript.event",
+        filter: { readonly type: string },
+        handler: (event: PluginEvents["transcript.event"]) => void,
+      ): () => void
+      <E extends keyof PluginEvents>(name: E, handler: (event: PluginEvents[E]) => void): () => void
+    }
+  }
   readonly transcript: {
-    readonly onEvent: (handler: (session: Session, event: TranscriptEvent) => void) => void
     // The event as stored, with its whole output and input; undefined when the transcript no longer holds it.
     readonly getEvent: (eventId: string) => Promise<TranscriptEvent | undefined>
   }
   readonly sessions: {
-    readonly onCreated: (handler: (session: Session) => void) => void
-    // When its first user message is stored; fires along with that write's `onChanged`.
-    readonly onStarted: (handler: (session: Session) => void) => void
-    readonly onArchived: (handler: (session: Session) => void) => void
-    readonly onRestored: (handler: (session: Session) => void) => void
-    readonly onDeleted: (handler: (sessionId: string) => void) => void
-    // `previous` is the session as last given to plugins; an archive, restore or delete fires only its own event.
-    readonly onChanged: (handler: (session: Session, previous: Session) => void) => void
     // The sessions of every project, archived ones left out.
     readonly list: () => Promise<ReadonlyArray<Session>>
     readonly get: (sessionId: string) => Promise<Session | undefined>
@@ -159,12 +181,6 @@ export interface ServerContext {
       readonly text?: string
       readonly workingFolder?: WorkingFolder
     }) => Promise<Session>
-  }
-  // Selecting a tab fires neither.
-  readonly tabs: {
-    readonly onOpened: (handler: (tab: Tab) => void) => void
-    // Once per tab, however it closed: its ×, a Close all, its project closing, its session archived or deleted.
-    readonly onClosed: (handler: (tab: Tab) => void) => void
   }
   // In the plugin's own namespace.
   readonly annotations: {
@@ -214,7 +230,6 @@ export interface ServerContext {
     // `T` is what the caller expects, not checked.
     readonly get: <T extends Json = Json>(key: string) => Promise<T | undefined>
     readonly set: (key: string, value: Json) => Promise<void>
-    readonly onChange: (handler: (key: string, value: Json) => void) => void
   }
   readonly views: {
     // Opens a sub-view in the session and pushes the update to the window.

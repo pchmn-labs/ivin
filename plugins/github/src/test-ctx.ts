@@ -4,6 +4,7 @@ import type {
   ExecOptions,
   ExecResult,
   Json,
+  PluginEvents,
   ServerContext,
   Session,
   SpawnPatch,
@@ -51,9 +52,15 @@ export interface Start {
 
 export const fakeCtx = (start: Start = {}) => {
   const sessions = new Map<string, Session>(start.sessions?.map((s) => [s.id, s]))
-  const created: Array<(session: Session) => void> = []
-  const changed: Array<(session: Session, previous: Session) => void> = []
-  const transcript: Array<(session: Session, event: TranscriptEvent) => void> = []
+  const listeners: Array<{ name: string; type: string | null; handler: (event: never) => void }> =
+    []
+  const send = <E extends keyof PluginEvents>(name: E, event: PluginEvents[E]) => {
+    const type = "event" in event ? event.event.type : null
+    for (const listener of listeners) {
+      if (listener.name === name && (listener.type === null || listener.type === type))
+        listener.handler(event as never)
+    }
+  }
   const fullEvents = new Map<string, TranscriptEvent>()
   let nextEvent = 1
   const spawns: Array<
@@ -74,23 +81,29 @@ export const fakeCtx = (start: Start = {}) => {
     signal: new AbortController().signal,
     dataDir: "/tmp/ivin-test-plugin-data",
     fetch: () => Promise.reject(new Error("The github plugin reads GitHub through gh, not fetch.")),
+    events: {
+      on: (
+        name: string,
+        filter: { readonly type: string } | ((event: never) => void),
+        handler?: (event: never) => void,
+      ) => {
+        listeners.push(
+          typeof filter === "function"
+            ? { name, type: null, handler: filter }
+            : { name, type: filter.type, handler: handler! },
+        )
+        return () => {}
+      },
+    },
     transcript: {
-      onEvent: (handler) => void transcript.push(handler),
       getEvent: async (eventId) => fullEvents.get(eventId),
     },
     sessions: {
-      onCreated: (handler) => void created.push(handler),
-      onStarted: () => undefined,
-      onArchived: () => undefined,
-      onRestored: () => undefined,
-      onDeleted: () => undefined,
-      onChanged: (handler) => void changed.push(handler),
       list: async () => [...sessions.values()],
       get: async (id) => sessions.get(id),
       send: () => Promise.reject(new Error("not in these tests")),
       create: () => Promise.reject(new Error("not in these tests")),
     },
-    tabs: { onOpened: () => undefined, onClosed: () => undefined },
     annotations: {
       add: async (target, annotation) => {
         const data = JSON.parse(JSON.stringify(annotation.data)) as Json
@@ -149,7 +162,7 @@ export const fakeCtx = (start: Start = {}) => {
       run: async () => null as never,
     },
     approvals: { request: async () => null },
-    settings: { get: async () => undefined, set: async () => {}, onChange: () => {} },
+    settings: { get: async () => undefined, set: async () => {} },
     views: { open: async () => {} },
     webPages: {
       list: async () => [],
@@ -220,12 +233,10 @@ export const fakeCtx = (start: Start = {}) => {
       const previous = sessions.get(id)!
       const session = { ...previous, ...fields }
       sessions.set(id, session)
-      for (const handler of changed) handler(session, previous)
+      send("session.changed", { session, previous })
       return session
     },
-    sessionCreated: (session: Session) => {
-      for (const handler of created) handler(session)
-    },
+    sessionCreated: (session: Session) => send("session.created", { session }),
     // Every `gh`/`git` call whose command line starts with `prefix` gets `reply`; the latest rule wins.
     reply: (prefix: string, reply: Reply | string) =>
       void replies.push({ prefix, reply: typeof reply === "string" ? ok(reply) : reply }),
@@ -242,7 +253,7 @@ export const fakeCtx = (start: Start = {}) => {
       const base = { id, sessionId: session.id, sequence: 0, at: 0 }
       const shown = { ...base, ...event }
       fullEvents.set(id, { ...base, ...(full ?? event) } as unknown as TranscriptEvent)
-      for (const handler of transcript) handler(session, shown as unknown as TranscriptEvent)
+      send("transcript.event", { session, event: shown as unknown as TranscriptEvent })
     },
     pollKeys: () => [...polls.entries()].filter(([, p]) => !p.stopped).map(([key]) => key),
     pollStopped: (key: string) => polls.get(key)?.stopped ?? true,
