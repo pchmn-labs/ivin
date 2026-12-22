@@ -2,6 +2,8 @@
 
 What a change to ivin can break that `pnpm lint` and the tests do not show. The `code-review` skill reads this file.
 
+The linter, the type-checker and the tests already run outside the review: run a test file only when reading cannot settle a finding.
+
 - **Transcript rows.** The transcript draws every loaded row ([ADR-0026](../adr/0026-the-transcript-draws-every-loaded-row-and-the-browser-skips-those-away-from-the-view.md)), so work added per row (a hook, a subscription, a measure, a scan of the text) is paid on every row of every open session.
 - **Plugins blocking the host.** A plugin's UI half runs on the window's thread, and its server half in a worker that the server replaces when it misses a heartbeat. Synchronous or unbounded work in either freezes the window or gets the plugin quarantined.
 - **Plugin API.** Plugins outside the repo import `@ivin/plugin-api`: a removed or renamed export, hook, prop or slot breaks them with no error in this repo. At 0.x a break is allowed, but the PR names it ([ADR-0014](../adr/0014-the-plugin-api-declares-its-own-types-and-one-hook-per-piece-of-data.md)).

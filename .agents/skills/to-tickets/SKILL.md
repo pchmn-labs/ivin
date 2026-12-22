@@ -32,7 +32,7 @@ Break the work into **tracer bullet** tickets.
 - A completed slice is demoable or verifiable on its own
 - Each slice is sized to fit in a single fresh context window
 - Any prefactoring should be done first
-- A ticket needs a validated prototype when it adds something the user sees or operates that neither the repo's design of record nor the app shows yet: a control, a screen state, or a piece of information on screen. Restyling, relabelling, or reusing a component where the design of record already places it needs none. In the quiz, ask the user when its prototype is made: now, on the ticket's branch, or at implementation. The ticket says it on one line: `Prototype: on branch <branch>` or `Prototype: at implementation`
+- In the quiz, tell the user what each ticket adds on screen that neither the app, the design of record nor a prototype shows, and agree on each: a prototype, or a copy of something that exists. Write what was agreed on the ticket
 
 </vertical-slice-rules>
 
@@ -66,7 +66,7 @@ The body follows the ticket template the tracker doc names. With none, it says w
 
 Work the **frontier**: any ticket whose blockers are all done. For a purely linear chain that means top to bottom.
 
-A ticket whose prototype is made now gets its branch right after it is published, since the branch name may need the ticket's number: cut it as the repo's Branching convention says, ask the user to run `/prototype` on it, commit the prototype with the chosen variant without promoting it into the code, push the branch, and write its name on the ticket's `Prototype:` line.
+A prototype made now is committed on the ticket's branch, not promoted into the code, and the ticket names the branch: `implement` starts from it.
 
 Do NOT close or modify any parent issue.
 
