@@ -1,3 +1,4 @@
+import { Effect } from "effect"
 import type { ProgramUpdates } from "../../../shared/harness-provider.ts"
 import { fetchVersion, readInstalledVersion, runUpdate } from "../../../shared/program-version.ts"
 
@@ -5,8 +6,8 @@ import { fetchVersion, readInstalledVersion, runUpdate } from "../../../shared/p
 const MANIFESTS = "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests"
 const ARCH = process.arch === "x64" ? "amd64" : process.arch
 
-export const agyUpdates: ProgramUpdates = {
-  installedVersion: readInstalledVersion("agy"),
+export const agyUpdates = (env: Effect.Effect<NodeJS.ProcessEnv>): ProgramUpdates => ({
+  installedVersion: Effect.flatMap(env, (env) => readInstalledVersion("agy", env)),
   latestVersion: () => fetchVersion(`${MANIFESTS}/${process.platform}_${ARCH}.json`),
-  update: runUpdate("agy", ["update"]),
-}
+  update: Effect.flatMap(env, (env) => runUpdate("agy", ["update"], env)),
+})

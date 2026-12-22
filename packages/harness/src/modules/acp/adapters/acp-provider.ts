@@ -1,12 +1,14 @@
 import { randomUUID } from "node:crypto"
 import { existsSync } from "node:fs"
 import { tmpdir } from "node:os"
-import type { AgentCommand, Harness, HarnessRunOptions } from "@ivin/contracts/session"
+import type { AgentCommand, Harness } from "@ivin/contracts/session"
 import type { HarnessOutput, ToolKind } from "@ivin/contracts/transcript"
-import { Cause, Deferred, type Duration, Effect, Layer, Queue, Stream } from "effect"
+import { Cause, type Duration, Effect, Layer, Queue, Stream } from "effect"
 import { findOnPath } from "../../../shared/find-on-path.ts"
 import { folderCache } from "../../../shared/folder-cache.ts"
+import { HarnessVariables, type Variables, processEnv } from "../../../shared/harness-variables.ts"
 import { readTail } from "../../../shared/read-tail.ts"
+import { listedOptions } from "../../../shared/listed-options.ts"
 import {
   HarnessError,
   HarnessProvider,
@@ -70,21 +72,27 @@ const TURN_UPDATES = new Set([
   "plan",
 ])
 
-// What a harness module tells the ACP provider about its agent.
+// What a harness module tells the ACP provider about its agent; an `env` is the agent's whole environment.
 export interface AcpAgent extends AgentCommandLine {
   readonly id: Harness
   // As the user reads it in messages: "OpenCode".
   readonly name: string
   readonly install: string
-  readonly updates: ProgramUpdates
+  readonly updates: (env: Effect.Effect<NodeJS.ProcessEnv>) => ProgramUpdates
   readonly skillsFolder: string | null
   // Where the agent reads skills: ACP lists them as commands, with nothing that tells them apart.
-  readonly skillFolders: SkillFolders
-  readonly completeText: ((prompt: string) => Effect.Effect<string, HarnessError>) | null
+  readonly skillFolders: (env: NodeJS.ProcessEnv) => SkillFolders
+  readonly completeText:
+    | ((prompt: string, env: NodeJS.ProcessEnv) => Effect.Effect<string, HarnessError>)
+    | null
   readonly permissionModes: PermissionModes
   readonly modelName: ModelName
   // The effort a session runs with on `model`, for an agent that keeps one per model outside ACP.
-  readonly sessionEffort?: (effort: string, model: string) => Effect.Effect<string>
+  readonly sessionEffort?: (
+    effort: string,
+    model: string,
+    env: NodeJS.ProcessEnv,
+  ) => Effect.Effect<string>
   // The kind of each tool the agent names, for calls stored before this server saw one run.
   readonly toolKinds: Readonly<Record<string, ToolKind>>
   readonly todoChange: (call: ToolUse, result: ToolOutcome) => TodoChange | null
@@ -107,7 +115,10 @@ export interface AcpAgent extends AgentCommandLine {
     readonly code: number | null
     readonly message: string
   }) => string | null
-  readonly providerFiles: (providerSessionId: string) => Promise<readonly string[]>
+  readonly providerFiles: (
+    providerSessionId: string,
+    env: NodeJS.ProcessEnv,
+  ) => Promise<readonly string[]>
 }
 
 export interface AcpTimings {
@@ -154,46 +165,43 @@ export const layerAcp = (
   Layer.effect(HarnessProvider)(
     Effect.gen(function* () {
       const scope = yield* Effect.scope
-      const ask = (cwd: string, extraDirectories: readonly string[], waitForCommands = true) =>
-        askSession(agent, cwd, extraDirectories, askTimeout, killGrace, waitForCommands)
+      const userVariables = (yield* HarnessVariables)(agent.id)
+      const userEnv = Effect.map(userVariables, processEnv)
+      const { completeText } = agent
+      const ask = (
+        cwd: string,
+        extraDirectories: readonly string[],
+        variables: Variables,
+        waitForCommands = true,
+      ) =>
+        askSession(agent, cwd, extraDirectories, askTimeout, killGrace, variables, waitForCommands)
 
-      let offered: HarnessRunOptions | null = null
-      let askingOptions: Deferred.Deferred<HarnessRunOptions> | null = null
-      const runOptions = Effect.suspend(() => {
-        if (offered) return Effect.succeed(offered)
-        if (askingOptions) return Deferred.await(askingOptions)
-        const deferred = Deferred.makeUnsafe<HarnessRunOptions>()
-        askingOptions = deferred
-        return ask(tmpdir(), [], false).pipe(
-          Effect.map(({ configOptions }) => {
-            const options = acpRunOptions(configOptions, agent.permissionModes, agent.modelName)
+      const runOptions = listedOptions(
+        userVariables,
+        (variables) =>
+          ask(tmpdir(), [], variables, false).pipe(
+            Effect.map(({ configOptions }) =>
+              acpRunOptions(configOptions, agent.permissionModes, agent.modelName),
+            ),
+            Effect.catch(() =>
+              Effect.succeed(acpRunOptions([], agent.permissionModes, agent.modelName)),
+            ),
             // Keeping an empty answer would leave no model until ivin restarts.
-            if (options.model.values.length > 0) offered = options
-            return options
-          }),
-          Effect.catch(() =>
-            Effect.succeed(acpRunOptions([], agent.permissionModes, agent.modelName)),
+            Effect.map((options) => ({ options, keep: options.model.values.length > 0 })),
           ),
-          Effect.onExit((exit) =>
-            Effect.sync(() => {
-              askingOptions = null
-              Deferred.doneUnsafe(deferred, exit)
-            }),
-          ),
-          Effect.forkIn(scope),
-          Effect.andThen(Deferred.await(deferred)),
-        )
-      })
+        scope,
+      )
 
       const commandsByFolders = folderCache<readonly AgentCommand[], HarnessError>(scope)
       const listedCommands = (cwd: string, extraDirectories: readonly string[]) =>
-        Effect.suspend(() => {
-          const key = commandsByFolders.keyOf(cwd, extraDirectories)
+        Effect.flatMap(userVariables, (variables) => {
+          commandsByFolders.keepOnly(variables)
+          const key = commandsByFolders.keyOf(cwd, extraDirectories, variables)
           const listed = commandsByFolders.get(key)
           if (listed) return Effect.succeed(listed)
           return commandsByFolders.once(
             key,
-            ask(cwd, extraDirectories).pipe(
+            ask(cwd, extraDirectories, variables).pipe(
               Effect.map(({ commands }) => {
                 // A run that listed its commands meanwhile knows better; a session that listed none is asked again.
                 const live = commandsByFolders.get(key)
@@ -208,7 +216,7 @@ export const layerAcp = (
       const listCommands = (cwd: string, extraDirectories: readonly string[]) =>
         Effect.zipWith(
           listedCommands(cwd, extraDirectories),
-          readSkillNames(agent.skillFolders, cwd),
+          Effect.flatMap(userEnv, (env) => readSkillNames(agent.skillFolders(env), cwd)),
           labelCommands,
           { concurrent: true },
         )
@@ -225,14 +233,19 @@ export const layerAcp = (
           path: findOnPath(agent.command),
           install: agent.install,
         })),
-        updates: agent.updates,
-        skillsFolder: agent.skillsFolder,
-        completeText: agent.completeText,
+        updates: agent.updates(userEnv),
+        skillsFolder: Effect.succeed(agent.skillsFolder),
+        completeText:
+          completeText === null
+            ? null
+            : (prompt) => Effect.flatMap(userEnv, (env) => completeText(prompt, env)),
         listCommands,
         forgetFolder: commandsByFolders.forgetFolder,
         readTaskOutput: (path) => Effect.promise(() => readTail(path).catch(() => "")),
         providerFiles: (providerSessionId) =>
-          Effect.promise(() => agent.providerFiles(providerSessionId).catch(() => [])),
+          Effect.flatMap(userEnv, (env) =>
+            Effect.promise(() => agent.providerFiles(providerSessionId, env).catch(() => [])),
+          ),
         toolActivity: acpToolActivity(toolKind),
         toolKind,
         todoChange: agent.todoChange,
@@ -254,15 +267,22 @@ export const layerAcp = (
                 message: `The working folder does not exist: ${cwd}`,
               })
             }
+            const variables = yield* userVariables
             const { mode, env: modeEnv } = agent.permissionModes.apply(options.permissionMode, {
               ...process.env,
               ...env,
+              ...variables,
             })
             const queue = yield* Queue.unbounded<HarnessOutput, HarnessError | Cause.Done>()
             let stoppedByIvin = false
             const agentProcess = yield* Effect.acquireRelease(
               Effect.sync(() =>
-                spawnAgent(agent, cwd, { ...env, ...modeEnv, IVIN_SESSION_ID: sessionId }),
+                spawnAgent(agent, cwd, {
+                  ...env,
+                  ...variables,
+                  ...modeEnv,
+                  IVIN_SESSION_ID: sessionId,
+                }),
               ),
               (agentProcess) =>
                 Effect.suspend(() => {
@@ -403,7 +423,10 @@ export const layerAcp = (
               onNotification: (method, params) => {
                 const commands = method === "session/update" ? commandsOfUpdate(params) : null
                 if (commands)
-                  commandsByFolders.set(commandsByFolders.keyOf(cwd, extraDirectories), commands)
+                  commandsByFolders.set(
+                    commandsByFolders.keyOf(cwd, extraDirectories, variables),
+                    commands,
+                  )
               },
               onClosed: (cause) =>
                 Queue.failCauseUnsafe(
@@ -563,7 +586,7 @@ export const layerAcp = (
             const model = currentValue(configOptions, "model")
             const effort =
               agent.sessionEffort && model !== null
-                ? yield* agent.sessionEffort(options.effort, model)
+                ? yield* agent.sessionEffort(options.effort, model, processEnv(variables))
                 : options.effort
             // An effort the model does not offer must not keep the one a resumed session had.
             const offered = offeredValues(configOptions, "thought_level").some(

@@ -9,15 +9,17 @@ import { releaseChannel } from "../rules/release-channel.ts"
 
 const DIST_TAGS = "https://registry.npmjs.org/-/package/@anthropic-ai/claude-code/dist-tags"
 
-const readSettings = Effect.promise(() =>
-  readFile(join(claudeConfigFolder(process.env, homedir()), "settings.json"), "utf8").catch(
-    () => null,
-  ),
-)
+const readSettings = (env: NodeJS.ProcessEnv) =>
+  Effect.promise(() =>
+    readFile(join(claudeConfigFolder(env, homedir()), "settings.json"), "utf8").catch(() => null),
+  )
 
-export const claudeUpdates: ProgramUpdates = {
-  installedVersion: readInstalledVersion("claude"),
+export const claudeUpdates = (env: Effect.Effect<NodeJS.ProcessEnv>): ProgramUpdates => ({
+  installedVersion: Effect.flatMap(env, (env) => readInstalledVersion("claude", env)),
   latestVersion: () =>
-    Effect.flatMap(readSettings, (settings) => fetchVersion(DIST_TAGS, releaseChannel(settings))),
-  update: runUpdate("claude", ["update"]),
-}
+    env.pipe(
+      Effect.flatMap(readSettings),
+      Effect.flatMap((settings) => fetchVersion(DIST_TAGS, releaseChannel(settings))),
+    ),
+  update: Effect.flatMap(env, (env) => runUpdate("claude", ["update"], env)),
+})

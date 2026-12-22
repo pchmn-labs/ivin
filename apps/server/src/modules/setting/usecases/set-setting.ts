@@ -29,6 +29,7 @@ export const setSetting = (path: string, value: Schema.Json) =>
             expected: check.expected,
             ...(check.allowed !== undefined && { allowed: check.allowed }),
             ...(check.items !== undefined && { items: check.items }),
+            ...("variable" in check && { variable: check.variable }),
           })
     }
     const file = yield* SettingsFile

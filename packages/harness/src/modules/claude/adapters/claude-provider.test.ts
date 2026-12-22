@@ -3,10 +3,11 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { HarnessRunOptions } from "@ivin/contracts/session"
 import type { HarnessOutput } from "@ivin/contracts/transcript"
-import { Effect, Fiber, Stream } from "effect"
+import { Context, Effect, Fiber, Layer, Stream } from "effect"
 import { TestClock } from "effect/testing"
 import { expect, test, vi } from "vitest"
 import { HarnessProvider } from "../../../shared/harness-provider.ts"
+import { HarnessVariables, type Variables } from "../../../shared/harness-variables.ts"
 import { FALLBACK_MODELS } from "../rules/run-options.ts"
 import { layerClaude, layerClaudeWith } from "./claude-provider.ts"
 import { withFakeClaude } from "./test-fake-claude.ts"
@@ -776,6 +777,37 @@ test("a run that lists other names makes the next listing ask Claude again", asy
     )
 
     expect(names).toEqual([["review"], ["review", "added"]])
+  })
+})
+
+test("the models and commands are asked again once the user's variables change, and again when they change back", async () => {
+  let variables: Variables = {}
+  const layer = layerClaude.pipe(
+    Layer.provide(
+      Layer.succeedContext(Context.make(HarnessVariables, () => Effect.sync(() => variables))),
+    ),
+  )
+  // Asks twice with each value, and gives the starts there were after each.
+  const startsAfterEach = <A, E>(dir: string, ask: Effect.Effect<A, E, HarnessProvider>) =>
+    Effect.runPromise(
+      Effect.forEach([{}, { ACCOUNT: "work" }, {}], (next) =>
+        Effect.gen(function* () {
+          variables = next
+          yield* ask
+          yield* ask
+          return readFileSync(join(dir, "starts.log"), "utf8").trim().split("\n").length
+        }),
+      ).pipe(Effect.provide(layer)),
+    )
+
+  await withFakeClaude(answerInitialize, async (dir) => {
+    process.env["FAKE_LOG"] = join(dir, "starts.log")
+    const models = Effect.flatMap(HarnessProvider, ({ runOptions }) => runOptions)
+    expect(await startsAfterEach(dir, models)).toEqual([1, 2, 3])
+  })
+  await withFakeCommands(async (dir, list) => {
+    list("review")
+    expect(await startsAfterEach(dir, listCommandsIn(dir))).toEqual([1, 2, 3])
   })
 })
 

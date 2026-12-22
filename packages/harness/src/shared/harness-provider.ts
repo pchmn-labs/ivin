@@ -33,7 +33,7 @@ export interface StartInput {
   readonly providerSessionId: string | null
   // A user message whose turn the conversation forgets: the agent resumes as it was before it.
   readonly dropTurn?: string | null
-  // Added to the agent's process environment.
+  // Added to the agent's process environment, under the variables the user set for the harness.
   readonly env?: Readonly<Record<string, string>>
   readonly mcpServers?: readonly McpServer[]
   // Left out means true.
@@ -130,7 +130,7 @@ export class HarnessProvider extends Context.Service<
     // Null for a harness that runs no program.
     readonly updates: ProgramUpdates | null
     // The folder the harness reads the user's skills from; null for a harness that takes none.
-    readonly skillsFolder: string | null
+    readonly skillsFolder: Effect.Effect<string | null>
     // One prompt, one reply, from a small model, outside any session; null for a harness that has none.
     readonly completeText: ((prompt: string) => Effect.Effect<string, HarnessError>) | null
     // What the user can send as `/name` in `cwd` with these extra directories, kept until a run with both lists other names; null for a harness that has none.

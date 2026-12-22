@@ -1,3 +1,4 @@
+import { variableNameProblem } from "@ivin/contracts/environment-variable"
 import {
   choicesText,
   defaultSettings,
@@ -27,6 +28,7 @@ const takes = (path: string) => {
   if (typeof value === "string") return "a string"
   // Only a string setting defaults to null.
   if (value === null) return "a string, or null"
+  if (path.endsWith(".env")) return "an object of variable names and strings"
   return "an object of settings"
 }
 
@@ -34,6 +36,12 @@ export const settingsProblemMessage = ({ reason, setting }: SettingsFileProblem)
   if (reason === "notJson") return `${SETTINGS_FILE} is not valid JSON.`
   if (reason === "notAnObject") return `${SETTINGS_FILE} does not hold an object.`
   if (setting === null) return `${SETTINGS_FILE} holds a setting of the wrong type.`
+  const variable = /^(\w+\.env)\.(.*)$/s.exec(setting)
+  if (variable !== null) {
+    const [, path, name] = variable as unknown as [string, string, string]
+    const problem = variableNameProblem(name) ?? "Its value must be a string."
+    return `${path} in ${SETTINGS_FILE} cannot hold ${JSON.stringify(name)}. ${problem}`
+  }
   return `${setting} in ${SETTINGS_FILE} takes ${takes(setting)}.`
 }
 

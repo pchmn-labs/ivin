@@ -1,3 +1,4 @@
+import { type EnvironmentVariables, invalidVariable } from "@ivin/contracts/environment-variable"
 import type { RunDefaults } from "@ivin/contracts/harness"
 import { Settings, type SettingsFileProblem, type UserSettings } from "@ivin/contracts/setting"
 import { parseJsonc } from "@ivin/contracts/jsonc"
@@ -84,6 +85,20 @@ const runDefaultsOf = (
   effort: nullableTextOf(file, section, "effort", fallback.effort),
   permissionMode: nullableTextOf(file, section, "permissionMode", fallback.permissionMode),
 })
+
+const variablesOf = (
+  file: Record<string, unknown>,
+  section: string,
+  fallback: EnvironmentVariables,
+): EnvironmentVariables => {
+  const value = sectionOf(file, section)["env"]
+  if (value === undefined) return fallback
+  if (!isObject(value)) throw new Invalid({ reason: "invalidSetting", setting: `${section}.env` })
+  const invalid = invalidVariable(value)
+  if (invalid !== null)
+    throw new Invalid({ reason: "invalidSetting", setting: `${section}.env.${invalid.name}` })
+  return value as EnvironmentVariables
+}
 
 const read = (text: string | null, defaults: Settings): Settings => {
   if (text === null || text.trim() === "") return defaults
@@ -208,9 +223,16 @@ const read = (text: string | null, defaults: Settings): Settings => {
     claude: {
       ...runDefaultsOf(file, "claude", defaults.claude),
       showThinking: booleanOf(file, "claude", "showThinking", defaults.claude.showThinking),
+      env: variablesOf(file, "claude", defaults.claude.env),
     },
-    opencode: runDefaultsOf(file, "opencode", defaults.opencode),
-    agy: runDefaultsOf(file, "agy", defaults.agy),
+    opencode: {
+      ...runDefaultsOf(file, "opencode", defaults.opencode),
+      env: variablesOf(file, "opencode", defaults.opencode.env),
+    },
+    agy: {
+      ...runDefaultsOf(file, "agy", defaults.agy),
+      env: variablesOf(file, "agy", defaults.agy.env),
+    },
     updates: {
       automaticCheck: booleanOf(file, "updates", "automaticCheck", defaults.updates.automaticCheck),
       beta: booleanOf(file, "updates", "beta", defaults.updates.beta),

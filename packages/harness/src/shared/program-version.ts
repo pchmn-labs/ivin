@@ -10,10 +10,16 @@ const UPDATE_TIMEOUT: Duration.Input = "10 minutes"
 const OUTPUT_LIMIT = 1 << 16
 const VERSION = /\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?/
 
-const run = (command: string, args: readonly string[], timeout: Duration.Input) =>
+const run = (
+  command: string,
+  args: readonly string[],
+  timeout: Duration.Input,
+  env: NodeJS.ProcessEnv,
+) =>
   Effect.callback<string, HarnessError>((resume) => {
     const child = spawn(command, args, {
       cwd: tmpdir(),
+      env,
       // No terminal to answer in, so a program that asks a question ends instead of waiting.
       stdio: ["ignore", "pipe", "pipe"],
       detached: true,
@@ -51,16 +57,16 @@ const run = (command: string, args: readonly string[], timeout: Duration.Input) 
     }),
   )
 
-export const readInstalledVersion = (command: string) =>
-  Effect.flatMap(run(command, ["--version"], VERSION_TIMEOUT), (output) => {
+export const readInstalledVersion = (command: string, env = process.env) =>
+  Effect.flatMap(run(command, ["--version"], VERSION_TIMEOUT, env), (output) => {
     const version = VERSION.exec(output)?.[0]
     return version === undefined
       ? Effect.fail(new HarnessError({ message: `${command} --version named no version` }))
       : Effect.succeed(version)
   })
 
-export const runUpdate = (command: string, args: readonly string[]) =>
-  Effect.asVoid(run(command, args, UPDATE_TIMEOUT))
+export const runUpdate = (command: string, args: readonly string[], env = process.env) =>
+  Effect.asVoid(run(command, args, UPDATE_TIMEOUT, env))
 
 // The string under `key` of the JSON object at `url`.
 export const fetchVersion = (url: string, key = "version") =>

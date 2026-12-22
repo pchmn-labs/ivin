@@ -69,7 +69,7 @@ test("a setting in the file replaces its default, and one left out falls back to
         sessionMessageDepth: 6,
       },
       claude: defaultSettings.claude,
-      opencode: { model: "anthropic/sonnet", effort: null, permissionMode: null },
+      opencode: { model: "anthropic/sonnet", effort: null, permissionMode: null, env: {} },
       agy: defaultSettings.agy,
       updates: { automaticCheck: true, beta: false },
       webPages: { maxLoaded: 3 },
@@ -138,4 +138,21 @@ test("a beta install reads betas as on until the file sets them", () => {
     reason: "invalidSetting",
     setting: "updates.beta",
   })
+})
+
+test("each agent has its own variables, and a refused one is named and keeps the last valid settings", () => {
+  const valid = readWithDefaults(initial, '{ "opencode": { "env": { "OPENCODE_FLAGS": "todo" } } }')
+  expect(valid.settings.opencode.env).toEqual({ OPENCODE_FLAGS: "todo" })
+  expect(valid.settings.claude.env).toEqual({})
+
+  for (const [env, setting] of [
+    ['{ "PATH": "/bin" }', "opencode.env.PATH"],
+    ['{ "A": 1 }', "opencode.env.A"],
+    ['["A"]', "opencode.env"],
+  ]) {
+    expect(readWithDefaults(valid, `{ "opencode": { "env": ${env} } }`)).toEqual({
+      settings: valid.settings,
+      problem: { reason: "invalidSetting", setting },
+    })
+  }
 })

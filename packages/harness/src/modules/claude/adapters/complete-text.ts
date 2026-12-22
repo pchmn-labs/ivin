@@ -7,11 +7,15 @@ import { completeTextArgs, printResultOf } from "../rules/print-result.ts"
 
 const STDOUT_LIMIT = 1 << 20
 
-export const completeTextWithClaude = (prompt: string, timeout: Duration.Input) =>
+export const completeTextWithClaude = (
+  prompt: string,
+  timeout: Duration.Input,
+  env = process.env,
+) =>
   Effect.acquireUseRelease(
     // A folder with no project, so no CLAUDE.md or project settings come along.
     Effect.sync(() =>
-      spawn("claude", completeTextArgs, { cwd: tmpdir(), stdio: "pipe", detached: true }),
+      spawn("claude", completeTextArgs, { cwd: tmpdir(), env, stdio: "pipe", detached: true }),
     ),
     (child) =>
       Effect.callback<string, HarnessError>((resume) => {

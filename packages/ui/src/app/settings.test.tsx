@@ -61,7 +61,9 @@ test("the keyboard alone reaches each section and changes its setting", async ()
 
   await userEvent.keyboard("{ArrowUp}")
   await expect.element(sections().getByRole("button", { name: "Sessions" })).toHaveFocus()
+  await expect.element(removeWorktree()).toBeEnabled()
   ;(removeWorktree().element() as HTMLElement).focus()
+  await expect.element(removeWorktree()).toHaveFocus()
   await userEvent.keyboard(" ")
   await expect.element(removeWorktree()).not.toBeChecked()
 
@@ -430,4 +432,115 @@ test("Check for updates in Agents says when every agent is up to date", async ()
 
   await expect.element(page.getByText("Your agents are up to date.")).toBeVisible()
   expect(server.harnessChecks.count).toBe(1)
+})
+
+const variablesOfClaude = () => page.getByRole("button", { name: /^Environment variables/ }).first()
+
+test("an agent's variables are added, changed and removed with the keyboard alone", async () => {
+  const server = await mountAgents()
+  const env = () => server.userSettings().claude.env
+  const toggle = variablesOfClaude()
+  await expect.poll(() => toggle.element().textContent).toContain("No env vars")
+  ;(toggle.element() as HTMLElement).focus()
+  await userEvent.keyboard("{Enter}")
+  const add = page.getByRole("button", { name: "Add a variable" })
+  await expect.element(add).toBeEnabled()
+
+  await userEvent.tab()
+  await expect.element(add).toHaveFocus()
+  await userEvent.keyboard("{Enter}")
+  await expect.element(page.getByRole("textbox", { name: "Name" })).toHaveFocus()
+  await userEvent.keyboard("FIRST")
+  await userEvent.tab()
+  await userEvent.keyboard("1{Enter}")
+  await vi.waitFor(() => expect(env()).toEqual({ FIRST: "1" }))
+
+  const line = page.getByRole("button", { name: "Edit FIRST: 1" })
+  await expect.element(line).toHaveFocus()
+  await userEvent.keyboard("{Enter}")
+  await expect.element(page.getByRole("textbox", { name: "Name" })).toHaveFocus()
+  await userEvent.tab()
+  await userEvent.keyboard("2{Enter}")
+  await vi.waitFor(() => expect(Object.keys(env())).toEqual(["FIRST"]))
+  expect(env()["FIRST"]).toContain("2")
+
+  await expect.element(page.getByRole("button", { name: /^Edit FIRST/ })).toHaveFocus()
+  await userEvent.tab()
+  await userEvent.keyboard("{Enter}")
+  await vi.waitFor(() => expect(env()).toEqual({}))
+  await expect.element(add).toHaveFocus()
+})
+
+test("a refused or duplicate name shows next to the variable, keeps what was typed and saves nothing", async () => {
+  const server = await mountAgents()
+  server.setUserSettings({
+    settings: { ...defaultSettings, claude: { ...defaultSettings.claude, env: { TAKEN: "1" } } },
+    problem: null,
+  })
+  await expect.poll(() => variablesOfClaude().element().textContent).toContain("1 env var")
+  await variablesOfClaude().click()
+  await page.getByRole("button", { name: "Add a variable" }).click()
+  const name = page.getByRole("textbox", { name: "Name" })
+
+  await name.fill("PATH")
+  await userEvent.keyboard("{Enter}")
+  await expect.element(page.getByText(/^ivin sets PATH itself/)).toBeVisible()
+  await name.fill("TAKEN")
+  await expect.element(page.getByText("TAKEN is already in the list.")).toBeVisible()
+
+  await variablesOfClaude().click()
+  await variablesOfClaude().click()
+  await expect.element(name).toHaveValue("TAKEN")
+  expect(server.userSettings().claude.env).toEqual({ TAKEN: "1" })
+})
+
+test("a variable removed from the file while it is edited keeps what was typed, and Done adds it back", async () => {
+  const server = await mountAgents()
+  const withVariables = (env: Record<string, string>) =>
+    server.setUserSettings({
+      settings: { ...defaultSettings, claude: { ...defaultSettings.claude, env } },
+      problem: null,
+    })
+  withVariables({ EDITED: "old", OTHER: "1" })
+  await variablesOfClaude().click()
+  await page.getByRole("button", { name: "Edit EDITED: old" }).click()
+  await page.getByRole("textbox", { name: "Value" }).fill("typed")
+
+  withVariables({})
+  await expect.element(page.getByRole("button", { name: "Edit OTHER: 1" })).not.toBeInTheDocument()
+  await expect.element(page.getByRole("textbox", { name: "Value" })).toHaveValue("typed")
+
+  await page.getByRole("button", { name: "Done" }).click()
+  await vi.waitFor(() => expect(server.userSettings().claude.env).toEqual({ EDITED: "typed" }))
+})
+
+test("a failed save of the variables shows its message, keeps them, and Retry saves them", async () => {
+  const server = await mountAgents()
+  await variablesOfClaude().click()
+  await page.getByRole("button", { name: "Add a variable" }).click()
+  await page.getByRole("textbox", { name: "Name" }).fill("KEPT")
+  server.failNextCall("setting.set")
+  await userEvent.keyboard("{Enter}")
+
+  await expect.element(page.getByText("The setting was not saved.")).toBeVisible()
+  await expect.element(page.getByRole("button", { name: "Edit KEPT: empty" })).toBeVisible()
+  expect(server.userSettings().claude.env).toEqual({})
+
+  await page.getByRole("button", { name: "Retry" }).click()
+  await vi.waitFor(() => expect(server.userSettings().claude.env).toEqual({ KEPT: "" }))
+  await expect.element(page.getByText("The setting was not saved.")).not.toBeInTheDocument()
+})
+
+test("the models are asked for again once the agent's variables change", async () => {
+  const server = await mountAgents()
+  await expect.element(page.getByRole("button", { name: "Claude run options" })).toBeVisible()
+  const asked = () => server.callsOf("server.getRunOptions")
+  const before = asked()
+
+  server.setUserSettings({
+    settings: { ...defaultSettings, claude: { ...defaultSettings.claude, env: { A: "1" } } },
+    problem: null,
+  })
+
+  await vi.waitFor(() => expect(asked()).toBe(before + 1))
 })

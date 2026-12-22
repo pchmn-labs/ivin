@@ -19,6 +19,7 @@ const expectedText = ({ expected, allowed, items }: SettingValueInvalid) =>
           wholeNumber: "a whole number, 0 or more",
           stringOrNull: "a string, or null",
           string: "a string",
+          variables: "an object of variable names and strings",
         }[expected]
 
 export const settingFailed = (
@@ -32,6 +33,12 @@ export const settingFailed = (
         message: `No setting is named "${error.path}". The settings are: ${error.knownPaths.join(", ")}.`,
       })
     case "SettingValueInvalid":
+      if (error.variable !== undefined) {
+        return new CommandFailed({
+          reason: "invalidValue",
+          message: `${error.path} cannot hold ${JSON.stringify(error.variable.name)}: ${error.variable.problem}`,
+        })
+      }
       return new CommandFailed({
         reason: "invalidValue",
         message: `${error.path} takes ${expectedText(error)}, not ${JSON.stringify(value)}.`,

@@ -1,3 +1,4 @@
+import { Effect } from "effect"
 import type { ProgramUpdates } from "../../../shared/harness-provider.ts"
 import { fetchVersion, readInstalledVersion, runUpdate } from "../../../shared/program-version.ts"
 
@@ -5,8 +6,8 @@ import { fetchVersion, readInstalledVersion, runUpdate } from "../../../shared/p
 const LATEST_1 = "https://registry.npmjs.org/opencode-ai/latest"
 const LATEST = "https://opencode.ai/update/api/latest/cli/npm"
 
-export const openCodeUpdates: ProgramUpdates = {
-  installedVersion: readInstalledVersion("opencode"),
+export const openCodeUpdates = (env: Effect.Effect<NodeJS.ProcessEnv>): ProgramUpdates => ({
+  installedVersion: Effect.flatMap(env, (env) => readInstalledVersion("opencode", env)),
   latestVersion: (installed) => fetchVersion(installed.startsWith("1.") ? LATEST_1 : LATEST),
-  update: runUpdate("opencode", ["upgrade"]),
-}
+  update: Effect.flatMap(env, (env) => runUpdate("opencode", ["upgrade"], env)),
+})

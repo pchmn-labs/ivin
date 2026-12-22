@@ -143,11 +143,16 @@ export const removeRetiredSkill = (skillsFolder: string, name: string) => {
   return true
 }
 
+// Where each harness reads the user's skills from now, which its environment variables can move.
+export const skillsFolders = Effect.gen(function* () {
+  const { providers } = yield* Harnesses
+  const folders = yield* Effect.forEach(providers, ({ skillsFolder }) => skillsFolder)
+  return new Set(folders.filter((folder) => folder !== null))
+})
+
 // Each folder of `source` is a skill.
-export const installSkills = (source: string) =>
+export const installSkills = (source: string, folders: ReadonlySet<string>) =>
   Effect.gen(function* () {
-    const { providers } = yield* Harnesses
-    const folders = new Set(providers.flatMap(({ skillsFolder }) => skillsFolder ?? []))
     const skills = readdirSync(source, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => readSkill(join(source, entry.name)))

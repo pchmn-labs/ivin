@@ -24,11 +24,11 @@ export const agyAgent: AcpAgent = {
   install: "curl -fsSL https://antigravity.google/cli/install.sh | bash",
   updates: agyUpdates,
   skillsFolder: join(homedir(), ".agents", "skills"),
-  skillFolders: {
+  skillFolders: () => ({
     project: [".agents/skills", "_agents/skills"],
     home: [".agents/skills", ".gemini/config/skills"],
-  },
-  completeText: (prompt) => completeTextWithAgy(prompt, COMPLETE_TEXT_TIMEOUT),
+  }),
+  completeText: (prompt, env) => completeTextWithAgy(prompt, COMPLETE_TEXT_TIMEOUT, env),
   permissionModes: agentModes,
   modelName: plainModelName,
   toolKinds: AGY_TOOL_KINDS,

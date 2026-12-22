@@ -1,3 +1,4 @@
+import { invalidVariable } from "@ivin/contracts/environment-variable"
 import { Settings, type SettingValueInvalid } from "@ivin/contracts/setting"
 import * as Schema from "effect/Schema"
 
@@ -5,6 +6,7 @@ interface Expected {
   readonly expected: SettingValueInvalid["expected"]
   readonly allowed?: ReadonlyArray<string>
   readonly items?: SettingValueInvalid["items"]
+  readonly variable?: SettingValueInvalid["variable"]
 }
 
 interface Leaf extends Expected {
@@ -12,9 +14,14 @@ interface Leaf extends Expected {
   readonly is: (value: unknown) => boolean
 }
 
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+
 const expectedOf = (schema: Schema.Struct.Fields[string], path: string): Expected => {
   const { ast } = schema
   switch (ast._tag) {
+    case "Objects":
+      return { expected: "variables" }
     case "Boolean":
       return { expected: "boolean" }
     case "Number":
@@ -70,11 +77,13 @@ export const checkSetting = (
   const leaf = leaves.get(path)
   if (leaf === undefined) return { ok: false, reason: "unknownPath" }
   if (leaf.is(value)) return { ok: true }
+  const variable = leaf.expected === "variables" && isObject(value) ? invalidVariable(value) : null
   return {
     ok: false,
     reason: "invalidValue",
     expected: leaf.expected,
     ...(leaf.allowed !== undefined && { allowed: leaf.allowed }),
+    ...(variable !== null && { variable }),
   }
 }
 

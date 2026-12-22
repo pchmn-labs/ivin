@@ -3,16 +3,18 @@ import { existsSync } from "node:fs"
 import { readFile, readdir } from "node:fs/promises"
 import { homedir } from "node:os"
 import { randomUUID } from "node:crypto"
-import type { AgentCommand, HarnessRunOptions, RunOptions } from "@ivin/contracts/session"
+import type { AgentCommand, RunOptions } from "@ivin/contracts/session"
 import type { HarnessOutput } from "@ivin/contracts/transcript"
 import type { Duration, Scope } from "effect"
-import { Deferred, Effect, Layer, Stream } from "effect"
+import { Effect, Layer, Stream } from "effect"
 import {
   HarnessError,
   HarnessProvider,
   type HarnessRun,
   type McpServer,
 } from "../../../shared/harness-provider.ts"
+import { HarnessVariables, type Variables, processEnv } from "../../../shared/harness-variables.ts"
+import { listedOptions } from "../../../shared/listed-options.ts"
 import { boundedLines } from "../../../shared/bounded-lines.ts"
 import { signalGroup } from "../../../shared/stop-group.ts"
 import { makeTurnOpening } from "../../../shared/turn-opening.ts"
@@ -67,14 +69,20 @@ const isThinking = (output: HarnessOutput) =>
   output.type === "thinking" || (output.type === "delta" && output.kind === "thinking")
 
 // Searched in every project folder: the session may have moved since Claude Code wrote it.
-const sessionFiles = async (providerSessionId: string): Promise<readonly string[]> => {
-  const projects = `${claudeConfigFolder(process.env, homedir())}/projects`
+const sessionFiles = async (
+  providerSessionId: string,
+  env: NodeJS.ProcessEnv,
+): Promise<readonly string[]> => {
+  const projects = `${claudeConfigFolder(env, homedir())}/projects`
   const folders = await readdir(projects).catch(() => [])
   return existingPaths(folders.map((folder) => `${projects}/${folder}/${providerSessionId}.jsonl`))
 }
 
-const readSessionFile = async (providerSessionId: string): Promise<string | null> => {
-  const [path] = await sessionFiles(providerSessionId)
+const readSessionFile = async (
+  providerSessionId: string,
+  env: NodeJS.ProcessEnv,
+): Promise<string | null> => {
+  const [path] = await sessionFiles(providerSessionId, env)
   return path === undefined ? null : readFile(path, "utf8").catch(() => null)
 }
 
@@ -83,8 +91,12 @@ interface Resume {
   readonly at: string | null
 }
 
-const resumeWithout = async (providerSessionId: string, dropTurn: string): Promise<Resume> => {
-  const file = await readSessionFile(providerSessionId)
+const resumeWithout = async (
+  providerSessionId: string,
+  dropTurn: string,
+  env: NodeJS.ProcessEnv,
+): Promise<Resume> => {
+  const file = await readSessionFile(providerSessionId, env)
   const point = file === null ? { type: "as_is" as const } : resumePoint(file, dropTurn)
   if (point.type === "fresh") return { providerSessionId: null, at: null }
   return {
@@ -157,58 +169,45 @@ const spawnClaude = (
   return { child, lines, exited, started, stderr: () => stderr.trim() }
 }
 
-const listedRunOptions = (timeout: Duration.Input, scope: Scope.Scope) => {
-  let listed: HarnessRunOptions | null = null
-  let asking: Deferred.Deferred<HarnessRunOptions> | null = null
-  return Effect.suspend(() => {
-    if (listed) return Effect.succeed(listed)
-    if (asking) return Deferred.await(asking)
-    const deferred = Deferred.makeUnsafe<HarnessRunOptions>()
-    asking = deferred
-    return listClaudeModels(timeout).pipe(
-      Effect.map((models) => {
-        const options = claudeRunOptions(models)
-        // Keeping an empty answer would pin the four aliases until ivin restarts.
-        if (models.length > 0) listed = options
-        return options
-      }),
-      Effect.onExit((exit) =>
-        Effect.sync(() => {
-          asking = null
-          Deferred.doneUnsafe(deferred, exit)
-        }),
-      ),
-      Effect.forkIn(scope),
-      Effect.andThen(Deferred.await(deferred)),
-    )
-  })
-}
-
-const listedCommands = (timeout: Duration.Input, scope: Scope.Scope) => {
+const listedCommands = (
+  timeout: Duration.Input,
+  scope: Scope.Scope,
+  userVariables: Effect.Effect<Variables>,
+) => {
   let facts = initialFacts
   const entriesByFolders = folderCache<readonly CommandEntry[], HarnessError>(scope)
   const list = (
     cwd: string,
     extraDirectories: readonly string[],
   ): Effect.Effect<readonly AgentCommand[], HarnessError> =>
-    Effect.suspend(() => {
-      const key = entriesByFolders.keyOf(cwd, extraDirectories)
+    Effect.flatMap(userVariables, (variables) => {
+      entriesByFolders.keepOnly(variables)
+      const key = entriesByFolders.keyOf(cwd, extraDirectories, variables)
       const entries = entriesByFolders.get(key)
       if (entries) return Effect.succeed(agentCommands(entries, facts))
       return entriesByFolders
         .once(
           key,
-          askInitialize(cwd, commandEntriesFromInitialize, timeout, extraDirectories).pipe(
-            Effect.tap((listed) => Effect.sync(() => entriesByFolders.set(key, listed))),
-          ),
+          askInitialize(
+            cwd,
+            commandEntriesFromInitialize,
+            timeout,
+            processEnv(variables),
+            extraDirectories,
+          ).pipe(Effect.tap((listed) => Effect.sync(() => entriesByFolders.set(key, listed)))),
         )
         .pipe(Effect.map((listed) => agentCommands(listed, facts)))
     })
-  const learnFromRun = (cwd: string, extraDirectories: readonly string[], line: unknown) => {
+  const learnFromRun = (
+    cwd: string,
+    extraDirectories: readonly string[],
+    variables: Variables,
+    line: unknown,
+  ) => {
     const run = commandsOfRun(line)
     if (!run) return
     facts = run.facts
-    const key = entriesByFolders.keyOf(cwd, extraDirectories)
+    const key = entriesByFolders.keyOf(cwd, extraDirectories, variables)
     const entries = entriesByFolders.get(key)
     if (entries && !runListsSameNames(entries, run)) entriesByFolders.delete(key)
   }
@@ -222,22 +221,39 @@ export const layerClaudeWith = (
   Layer.effect(HarnessProvider)(
     Effect.gen(function* () {
       const scope = yield* Effect.scope
-      const commands = listedCommands(LIST_COMMANDS_TIMEOUT, scope)
+      const userVariables = (yield* HarnessVariables)("claude")
+      const userEnv = Effect.map(userVariables, processEnv)
+      const commands = listedCommands(LIST_COMMANDS_TIMEOUT, scope, userVariables)
       return HarnessProvider.of({
         id: "claude",
-        runOptions: listedRunOptions(listTimeout, scope),
+        runOptions: listedOptions(
+          userVariables,
+          (variables) =>
+            Effect.map(listClaudeModels(listTimeout, processEnv(variables)), (models) => ({
+              options: claudeRunOptions(models),
+              // Keeping an empty answer would pin the four aliases until ivin restarts.
+              keep: models.length > 0,
+            })),
+          scope,
+        ),
         program: Effect.sync(() => ({
           name: "claude",
           path: findOnPath("claude"),
           install: "npm install -g @anthropic-ai/claude-code",
         })),
-        updates: claudeUpdates,
-        skillsFolder: claudeSkillsFolder(process.env, homedir()),
-        completeText: (prompt) => completeTextWithClaude(prompt, COMPLETE_TEXT_TIMEOUT),
+        updates: claudeUpdates(userEnv),
+        skillsFolder: Effect.map(userEnv, (env) => claudeSkillsFolder(env, homedir())),
+        completeText: (prompt) =>
+          Effect.flatMap(userEnv, (env) =>
+            completeTextWithClaude(prompt, COMPLETE_TEXT_TIMEOUT, env),
+          ),
         listCommands: commands.list,
         forgetFolder: commands.forgetFolder,
         readTaskOutput: (path) => Effect.promise(() => readTail(path).catch(() => "")),
-        providerFiles: (providerSessionId) => Effect.promise(() => sessionFiles(providerSessionId)),
+        providerFiles: (providerSessionId) =>
+          Effect.flatMap(userEnv, (env) =>
+            Effect.promise(() => sessionFiles(providerSessionId, env)),
+          ),
         toolActivity,
         todoChange,
         toolKind,
@@ -262,10 +278,13 @@ export const layerClaudeWith = (
                 message: `The working folder does not exist: ${cwd}`,
               })
             }
+            const variables = yield* userVariables
             const resume =
               providerSessionId === null || dropTurn === null
                 ? { providerSessionId, at: null }
-                : yield* Effect.promise(() => resumeWithout(providerSessionId, dropTurn))
+                : yield* Effect.promise(() =>
+                    resumeWithout(providerSessionId, dropTurn, processEnv(variables)),
+                  )
             let stoppedByIvin = false
             const { child, lines, exited, started, stderr } = yield* Effect.acquireRelease(
               Effect.sync(() =>
@@ -275,7 +294,7 @@ export const layerClaudeWith = (
                   options,
                   resume,
                   extraDirectories,
-                  env,
+                  { ...env, ...variables },
                   promptSuggestions,
                   thinkingText,
                   mcpServers,
@@ -331,7 +350,7 @@ export const layerClaudeWith = (
                   Stream.map(parseClaudeLine),
                   Stream.tap((line) =>
                     Effect.sync(() => {
-                      commands.learnFromRun(cwd, extraDirectories, line)
+                      commands.learnFromRun(cwd, extraDirectories, variables, line)
                       const answer = withdrawals.size === 0 ? undefined : withdrawResponse(line)
                       if (answer) withdrawals.get(answer.requestId)?.(answer.result)
                       const refusal = tooLongRequestLine(line)
