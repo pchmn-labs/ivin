@@ -8,6 +8,7 @@ import type { StartInput } from "@ivin/harness"
 import { Effect, Layer, Option, Stream } from "effect"
 import {
   appendFileSync,
+  chmodSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -737,20 +738,39 @@ test("a merged working folder whose AGENTS.md was edited is kept, and one as ivi
   expect(existsSync(untouched.workingFolder)).toBe(false)
 }, 20_000)
 
-test("a working folder left half removed runs no agent, and the next check finishes it", async () => {
+test("a merged working folder git would refuse to remove is left whole, its session still in it", async () => {
   const { root, worktrees, workspace, apiApp, webApp } = cloneWorkspace()
   withOrigins(root, apiApp, webApp)
-  const starts: StartInput[] = []
-  const { session, left, listed, refused } = await withServer(worktrees, starts, (client) =>
+  const { session, listed } = await withServer(worktrees, [], (client) =>
     Effect.gen(function* () {
       yield* openTrusted(client, workspace)
       const session = yield* startWithTab(client, workspace)
       git(webApp, "worktree", "lock", join(session.workingFolder, "app-2"))
       yield* closeTab(client, session.id)
+      return { session, listed: yield* client["session.list"]({ projectPath: workspace }) }
+    }),
+  )
+
+  expect(readdirSync(session.workingFolder).sort()).toEqual(["AGENTS.md", "app", "app-2"])
+  expect(listed).toMatchObject([{ id: session.id, workingFolderDeleted: false }])
+}, 20_000)
+
+test("a removal that fails partway leaves a folder no agent runs in, and the next check finishes it", async () => {
+  const { root, worktrees, workspace, apiApp, webApp } = cloneWorkspace()
+  withOrigins(root, apiApp, webApp)
+  // Git deletes the worktree's files, then fails to forget it.
+  const gitWorktrees = join(apiApp, ".git", "worktrees")
+  const starts: StartInput[] = []
+  const { session, left, listed, refused } = await withServer(worktrees, starts, (client) =>
+    Effect.gen(function* () {
+      yield* openTrusted(client, workspace)
+      const session = yield* startWithTab(client, workspace)
+      chmodSync(gitWorktrees, 0o555)
+      yield* closeTab(client, session.id)
       const left = readdirSync(session.workingFolder)
       const listed = yield* client["session.list"]({ projectPath: workspace })
       const refused = yield* sendFirst(client, session.id).pipe(Effect.flip)
-      git(webApp, "worktree", "unlock", join(session.workingFolder, "app-2"))
+      chmodSync(gitWorktrees, 0o755)
       yield* (yield* WorktreeCleanup).checkAllProjects(0)
       return { session, left, listed, refused }
     }),

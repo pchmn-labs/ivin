@@ -24,6 +24,7 @@ import {
   listWorktreesOrNone,
   workspaceWorkingFolders,
 } from "../../worktree/usecases/list-worktrees.ts"
+import { lockReasonOf } from "../../worktree/usecases/lock-reason.ts"
 import { newWorktreeBase } from "../../worktree/usecases/new-worktree-base.ts"
 import { OpenTerminals } from "../../worktree/usecases/open-terminals.ts"
 import { OriginFetch } from "../../worktree/usecases/origin-fetch.ts"
@@ -190,6 +191,16 @@ const holdsOnlyWhatIvinMade = (folder: WorkingFolder) =>
     return agentsFile === null || isUneditedAgentsFile(agentsFile, folder)
   })
 
+// Asked before the sessions are marked: git would refuse at every check.
+const gitWouldRefuse = (folder: WorkingFolder) =>
+  Effect.gen(function* () {
+    const git = yield* Git
+    if ((yield* lockReasonOf(folder.worktrees)) !== null) return true
+    for (const { path } of folder.worktrees)
+      if (yield* git.hasInitializedSubmodules(path)) return true
+    return false
+  })
+
 // What a removal cut short leaves once its worktrees are gone: no `git worktree list` names it.
 const removeEmptyWorkingFolders = (workspaceFolder: string, uses: SessionUses) =>
   Effect.gen(function* () {
@@ -266,6 +277,7 @@ const removeMergedWorkingFolders = (workspace: string, uses: SessionUses, scope:
         }
         const judgedAs = isRemovalCutShort(path, sessions) ? "closedSession" : origin
         if (!isRemovable(judgedAs, workingFolderState(states))) return
+        if (yield* gitWouldRefuse(folder)) return
         if (!(yield* holdsOnlyWhatIvinMade(folder))) return
         if (isInUse(path, yield* uses) || (yield* terminalOpenIn(path))) return
         yield* markWorkingFolderLost(path)

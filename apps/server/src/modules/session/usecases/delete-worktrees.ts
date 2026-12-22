@@ -10,6 +10,7 @@ import {
 } from "../../worktree/rules/worktree-deletion.ts"
 import type { WorkingFolderWorktree } from "../../worktree/rules/workspace-folder.ts"
 import { Git } from "../../worktree/usecases/git.ts"
+import { lockReasonOf } from "../../worktree/usecases/lock-reason.ts"
 import { WorkingFolders } from "../../worktree/usecases/working-folders.ts"
 import { checkWorkingFolders } from "./check-working-folder.ts"
 import { forgetFolder } from "./forget-folder.ts"
@@ -66,18 +67,6 @@ const readNow = (folder: DeletableFolder) =>
   Effect.gen(function* () {
     const bases = yield* basesOf(folder.worktrees.map((w) => w.repository))
     return yield* readWorktreeState(folder, bases, yield* placedActivities())
-  })
-
-// Asked before any is removed, so that a working folder is not left with half its worktrees.
-const lockReasonOf = (worktrees: readonly WorkingFolderWorktree[]) =>
-  Effect.gen(function* () {
-    const git = yield* Git
-    for (const { repository, path } of worktrees) {
-      const entries = yield* git.listWorktrees(repository)
-      const reason = entries.find((entry) => entry.path === path)?.lockReason ?? null
-      if (reason !== null) return reason
-    }
-    return null
   })
 
 const deleteWorktree = (projectPath: string, agreed: AgreedDeletion) =>

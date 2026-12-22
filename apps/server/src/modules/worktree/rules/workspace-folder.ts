@@ -69,13 +69,16 @@ export interface WorkingFolder {
 
 const sortedLines = (text: string) => text.split("\n").toSorted().join("\n")
 
+// The folder is named after the branch it was created on, which the agent may have renamed since.
+const createdOnBranch = (path: string) => nameOf(path).replace(/^ivin-/, "ivin/")
+
 export const isUneditedAgentsFile = (text: string, { path, branch, worktrees }: WorkingFolder) =>
   branch !== null &&
   // The workspace's folders may have been reordered since the file was written.
   sortedLines(text) ===
     sortedLines(
       workingFolderAgentsFile(
-        branch,
+        createdOnBranch(path),
         worktrees.map((w) => ({ name: w.path.slice(path.length + 1), repository: w.repository })),
       ),
     )

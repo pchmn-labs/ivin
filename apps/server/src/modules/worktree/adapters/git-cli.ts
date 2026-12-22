@@ -483,10 +483,13 @@ const methods: Untrusted = {
       // The upstream `branch -D` would forget; most branches have none.
       yield* orNull(git(repo, ["config", "--local", "--remove-section", `branch.${branch}`]))
     }),
+  hasInitializedSubmodules: (folder) =>
+    methods
+      .gitDir(folder)
+      .pipe(Effect.map((gitDir) => gitDir !== null && existsSync(join(gitDir, "modules")))),
   holdsSubmodules: (folder) =>
     Effect.gen(function* () {
-      const gitDir = yield* methods.gitDir(folder)
-      if (gitDir !== null && existsSync(join(gitDir, "modules"))) return true
+      if (yield* methods.hasInitializedSubmodules(folder)) return true
       const isSubmodule = (entry: string) => entry.startsWith("160000 ")
       return (yield* streamPaths(folder, ["ls-files", "-z", "--stage"], 1, isSubmodule)).length > 0
     }),
