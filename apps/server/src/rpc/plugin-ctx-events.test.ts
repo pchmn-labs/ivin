@@ -13,8 +13,8 @@ test("a server half hears of a session's creation and of each event of its trans
     "package.json": packageJson({ id: "listener", server: "src/server.ts" }),
     "src/server.ts": `export const activate = (ctx) => {
   const seen = []
-  ctx.sessions.onCreated(() => seen.push("created"))
-  ctx.transcript.onEvent((_session, event) => seen.push(event.type))
+  ctx.events.on("session.created", () => seen.push("created"))
+  ctx.events.on("transcript.event", ({ event }) => seen.push(event.type))
   ctx.commands.register("listener.seen", () => seen)
 }`,
   })
@@ -58,7 +58,7 @@ test("a server half gets a tool call's long input and output shortened on the wa
     "src/server.ts": `export const activate = (ctx) => {
   const seen = []
   let resultId = null
-  ctx.transcript.onEvent((_session, event) => {
+  ctx.events.on("transcript.event", ({ event }) => {
     if (event.type === "tool_call")
       seen.push({
         type: "call",
@@ -127,4 +127,21 @@ test("a server half gets a tool call's long input and output shortened on the wa
     { type: "result", outputLength: SHORT_TEXT_LIMIT, outputSize: output.length },
   ])
   expect(fullOutputLength).toBe(output.length)
+})
+
+test("an event name ivin does not have is an error in the plugin's log, and the plugin still runs", async () => {
+  const home = tempDir("home")
+  writePlugin(home, "listener", {
+    "package.json": packageJson({ id: "listener", server: "src/server.ts" }),
+    "src/server.ts": `export const activate = (ctx) => {
+  ctx.events.on("session.renamed", () => {})
+}`,
+  })
+  const log = await withPluginServer(home, (client) =>
+    Effect.gen(function* () {
+      yield* until(client["plugin.status"](), (s) => s.some((p) => p.server === "active"))
+      return yield* client["plugin.readLog"]({ id: "listener" })
+    }),
+  )
+  expect(log).toContainEqual(expect.stringContaining("ivin has no event named session.renamed."))
 })

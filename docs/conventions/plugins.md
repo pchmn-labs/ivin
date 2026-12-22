@@ -33,4 +33,4 @@ The halves are tested with a fake `ctx`. A UI half is activated against a test h
 
 ## The plugin API
 
-A change to `@ivin/plugin-api` follows [ADR-0014](../adr/0014-the-plugin-api-declares-its-own-types-and-one-hook-per-piece-of-data.md): its own types, one hook per piece of data.
+A change to `@ivin/plugin-api` follows [ADR-0014](../adr/0014-the-plugin-api-declares-its-own-types-and-one-hook-per-piece-of-data.md): its own types, one hook per piece of data. A new event is a name of `ctx.events.on`, never a hook ([ADR-0049](../adr/0049-plugins-and-mini-apps-listen-to-ivins-events-through-one-function-events-on.md)).

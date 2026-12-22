@@ -28,6 +28,6 @@ export const archiveSession = (sessionId: string) =>
     yield* (yield* SessionFeed).publish(sessionId)
     const archived = yield* store.findById(sessionId)
     if (archived)
-      yield* (yield* PluginBridge).publishLife({ kind: "sessionArchived", session: archived })
+      yield* (yield* PluginBridge).publishLife({ kind: "session.archived", session: archived })
     yield* (yield* WorktreeCleanup).afterTabsClosed(session.projectPath, [sessionId])
   })

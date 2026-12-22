@@ -20,9 +20,13 @@ export const activate = defineServer(async (ctx: ServerContext) => {
     lookUpBranchPr(github, session).catch((error) => report("branch lookup", error))
   }
 
-  ctx.sessions.onCreated(lookUpBranch)
-  ctx.sessions.onChanged(lookUpBranch)
-  ctx.transcript.onEvent((session, event) => followToolCalls(github, session, event))
+  ctx.events.on("session.created", ({ session }) => lookUpBranch(session))
+  ctx.events.on("session.changed", ({ session }) => lookUpBranch(session))
+  for (const type of ["tool_call", "tool_result"]) {
+    ctx.events.on("transcript.event", { type }, ({ session, event }) =>
+      followToolCalls(github, session, event),
+    )
+  }
 
   ctx.commands.register("github.accounts", () => listAccounts(github), {
     description:

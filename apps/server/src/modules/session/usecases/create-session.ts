@@ -44,6 +44,6 @@ export const createSession = (projectPath: string) =>
       turn: 0,
     }
     yield* store.insert(session)
-    yield* (yield* PluginBridge).publishLife({ kind: "sessionCreated", session })
+    yield* (yield* PluginBridge).publishLife({ kind: "session.created", session })
     return session
   })

@@ -95,7 +95,7 @@ const shortenToolCall = (item: ToolCallItem): ToolCallItem => {
 export const shortenItem = (item: TranscriptItem): TranscriptItem =>
   item.type === "tool_call" ? shortenToolCall(item) : item
 
-// The event as a plugin's `transcript.onEvent` sees it: stored whole, shortened on the way out.
+// The event as a plugin's `transcript.event` handler gets it: stored whole, shortened on the way out.
 export const shortenEvent = (event: TranscriptEvent): TranscriptEvent => {
   if (event.type === "tool_call") {
     return { ...event, ...shortenInput(event.input) }

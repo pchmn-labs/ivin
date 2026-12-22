@@ -3,9 +3,7 @@ import type {
   ExecResult,
   Json,
   ServerContext,
-  Session,
   SpawnPatch,
-  Tab,
   TranscriptEvent,
 } from "@ivin/plugin-api/server"
 import type { PluginFetchResponse } from "@ivin/contracts/plugin-fetch"
@@ -19,6 +17,11 @@ const EXEC_TIMEOUT = 30_000
 export type CallServer = (method: string, args: Json) => Promise<Json>
 
 type CommandHandler = Parameters<ServerContext["commands"]["register"]>[1]
+interface EventListener {
+  // The transcript events it wants; null for every one, and for the other events.
+  readonly type: string | null
+  readonly handler: (event: { readonly [key: string]: Json }) => void
+}
 type PollFunction = () =>
   | void
   | { readonly every: number }
@@ -45,11 +48,7 @@ export const makePluginContext = (
   const disposers: Array<() => void> = []
   // Registrations the server must know before `activate` is done: `ivin run` may come right after.
   const registering: Promise<unknown>[] = []
-  const transcriptHandlers: Array<(session: Session, event: TranscriptEvent) => void> = []
-  const sessionHandlers: Array<(session: Session) => void> = []
-  const sessionChangedHandlers: Array<(session: Session, previous: Session) => void> = []
-  const eventHandlers = new Map<string, Array<(payload: { [key: string]: Json }) => void>>()
-  const settingHandlers: Array<(key: string, value: Json) => void> = []
+  const eventListeners = new Map<string, Set<EventListener>>()
   const commands = new Map<string, CommandHandler>()
   const polls = new Map<string, PollFunction>()
   const spawnHandlers: Array<
@@ -73,44 +72,43 @@ export const makePluginContext = (
     const answer = (await callServer(method, args)) as { value?: Json } | null
     return answer !== null && "value" in answer ? answer.value : undefined
   }
-  const subscribeOnce = (handlers: unknown[], method: string) => {
-    if (handlers.length === 0) void announce(method)
-  }
-  const on =
-    <A>(kind: string, read: (payload: { [key: string]: Json }) => A) =>
-    (handler: (value: A) => void) => {
-      const handlers = eventHandlers.get(kind) ?? []
-      if (handlers.length === 0) void announce("events.subscribe", { kind })
-      eventHandlers.set(kind, [...handlers, (payload) => handler(read(payload))])
+  const listen = (name: string, { type, handler }: EventListener) => {
+    const listeners = eventListeners.get(name) ?? new Set()
+    eventListeners.set(name, listeners)
+    const subscribed = () => [...listeners].some((other) => other.type === type)
+    if (!subscribed()) void announce("events.subscribe", { name, type })
+    const listener = { type, handler }
+    listeners.add(listener)
+    return () => {
+      if (!listeners.delete(listener) || subscribed()) return
+      // After a reload, the subscription under this id is the new version's.
+      if (controller.signal.aborted) return
+      void callServer("events.unsubscribe", { name, type }).catch(() => undefined)
     }
-  const sessionOf = (payload: { [key: string]: Json }) => payload["session"] as unknown as Session
-  const tabOf = (payload: { [key: string]: Json }) => payload["tab"] as unknown as Tab
+  }
   const permit = async (call: Json) => void (await callServer("permission.check", { call }))
 
   const ctx: ServerContext = {
     signal: controller.signal,
     dataDir,
+    events: {
+      on: ((
+        name: string,
+        filter: { readonly type: string } | EventListener["handler"],
+        handler?: EventListener["handler"],
+      ) =>
+        typeof filter === "function"
+          ? listen(name, { type: null, handler: filter })
+          : listen(name, {
+              type: filter.type,
+              handler: handler!,
+            })) as ServerContext["events"]["on"],
+    },
     transcript: {
-      onEvent: (handler) => {
-        subscribeOnce(transcriptHandlers, "transcript.subscribe")
-        transcriptHandlers.push(handler)
-      },
       getEvent: (eventId) =>
         optional("transcript.getEvent", { eventId }) as Promise<TranscriptEvent | undefined>,
     },
     sessions: {
-      onCreated: (handler) => {
-        subscribeOnce(sessionHandlers, "sessions.subscribe")
-        sessionHandlers.push(handler)
-      },
-      onStarted: on("sessionStarted", sessionOf),
-      onArchived: on("sessionArchived", sessionOf),
-      onRestored: on("sessionRestored", sessionOf),
-      onDeleted: on("sessionDeleted", (payload) => payload["sessionId"] as string),
-      onChanged: (handler) => {
-        subscribeOnce(sessionChangedHandlers, "sessions.subscribeChanged")
-        sessionChangedHandlers.push(handler)
-      },
       list: () => callServer("sessions.list", null) as Promise<never>,
       get: (sessionId) => optional("sessions.get", { sessionId }) as Promise<never>,
       send: async (sessionId, text) => {
@@ -125,10 +123,6 @@ export const makePluginContext = (
           ...(workingFolder === undefined ? {} : { workingFolder }),
         })) as never
       },
-    },
-    tabs: {
-      onOpened: on("tabOpened", tabOf),
-      onClosed: on("tabClosed", tabOf),
     },
     annotations: {
       add: (target, { kind, data }) =>
@@ -186,10 +180,6 @@ export const makePluginContext = (
     settings: {
       get: (key) => optional("settings.get", { key }) as Promise<never>,
       set: async (key, value) => void (await callServer("settings.set", { key, value })),
-      onChange: (handler) => {
-        subscribeOnce(settingHandlers, "settings.subscribe")
-        settingHandlers.push(handler)
-      },
     },
     views: {
       open: async (sessionId, view, params = {}) =>
@@ -362,33 +352,19 @@ export const makePluginContext = (
     ): Promise<Json> => {
       const data = (payload ?? {}) as { [key: string]: Json }
       switch (kind) {
-        case "transcript":
-          for (const handler of transcriptHandlers) {
-            handler(
-              data["session"] as unknown as Session,
-              data["event"] as unknown as TranscriptEvent,
-            )
+        case "event": {
+          const event = data["event"] as { readonly [key: string]: Json }
+          const transcriptType = (event["event"] as { readonly type?: Json } | undefined)?.type
+          const listeners = eventListeners.get(data["name"] as string) ?? new Set()
+          const matching = [...listeners].filter(
+            ({ type }) => type === null || type === transcriptType,
+          )
+          for (const listener of matching) {
+            // An earlier handler of this event may have stopped this one.
+            if (listeners.has(listener)) listener.handler(event)
           }
           return null
-        case "sessionCreated":
-          for (const handler of sessionHandlers) handler(data["session"] as unknown as Session)
-          return null
-        case "sessionChanged":
-          for (const handler of sessionChangedHandlers)
-            handler(sessionOf(data), data["previous"] as unknown as Session)
-          return null
-        case "sessionStarted":
-        case "sessionArchived":
-        case "sessionRestored":
-        case "sessionDeleted":
-        case "tabOpened":
-        case "tabClosed":
-          for (const handler of eventHandlers.get(kind) ?? []) handler(data)
-          return null
-        case "settingChanged":
-          for (const handler of settingHandlers)
-            handler(data["key"] as string, data["value"] as Json)
-          return null
+        }
         case "command": {
           const handler = commands.get(data["command"] as string)
           if (handler === undefined)

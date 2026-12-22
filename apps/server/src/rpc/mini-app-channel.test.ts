@@ -8,8 +8,10 @@ import { TranscriptRpcs } from "@ivin/contracts/transcript"
 import type { ScriptedElement } from "@ivin/harness"
 import { Effect, Fiber, Layer, type Scope, Stream } from "effect"
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { connect } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { createInterface } from "node:readline"
 import { afterAll, expect, test, vi } from "vitest"
 import { layerFsMiniAppFiles } from "../modules/mini-app/adapters/fs-mini-app-files.ts"
 import { layerUnixMiniAppSockets } from "../modules/mini-app/adapters/unix-mini-app-sockets.ts"
@@ -459,8 +461,8 @@ test("a mini-app lists its project's sessions with their last activity and open 
         const created: string[] = []
         const opened: unknown[] = []
         const app = yield* connected(env, async (connecting) => {
-          connecting.sessions.onCreated((session) => void created.push(session.id))
-          connecting.tabs.onOpened((tab) => void opened.push(tab))
+          connecting.events.on("session.created", ({ session }) => void created.push(session.id))
+          connecting.events.on("tab.opened", ({ tab }) => void opened.push(tab))
         })
         const listed = yield* promise(() => app.sessions.list())
         const second = yield* client["session.create"]({ projectPath: project })
@@ -498,7 +500,7 @@ test("a message a mini-app sends starts the agent's turn, and the mini-app hears
           const { id } = yield* client["session.create"]({ projectPath: project })
           const events: string[] = []
           const app = yield* connected(env, async (connecting) => {
-            connecting.transcript.onEvent((_session, event) => void events.push(event.type))
+            connecting.events.on("transcript.event", ({ event }) => void events.push(event.type))
           })
           yield* promise(() => app.sessions.send(id, "Look at the failing pod"))
           yield* waitUntil(sessionOf(client, id, project), (s) => s.started && s.status === "idle")
@@ -512,6 +514,115 @@ test("a message a mini-app sends starts the agent's turn, and the mini-app hears
   expect(result.messages).toEqual(["Look at the failing pod"])
   expect(result.events.length).toBeGreaterThan(0)
   expect(result.event).toBeUndefined()
+})
+
+test("a mini-app hears of a session's whole life and its tab's closing, a stopped handler apart", async () => {
+  const world = newWorld({ permissions: { sessions: ["read"], tabs: ["read"] } })
+  const project = realFolder("ivin-ch-project-")
+  const result = await withChannel(world, (client, env) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* client["project.open"]({ path: project })
+        const log: string[] = []
+        const stopped: string[] = []
+        let stop = () => {}
+        const app = yield* connected(env, async ({ events }) => {
+          events.on("session.created", () => log.push("created"))
+          stop = events.on("session.changed", ({ session }) => stopped.push(session.title))
+          events.on("session.changed", ({ session, previous }) => {
+            if (session.title !== previous.title) log.push(`renamed ${session.title}`)
+          })
+          events.on("session.archived", ({ session }) => log.push(`archived ${session.id}`))
+          events.on("session.restored", ({ session }) => log.push(`restored ${session.id}`))
+          events.on("session.deleted", (event) => log.push(`deleted ${JSON.stringify(event)}`))
+          events.on("tab.closed", ({ tab }) => log.push(`closed ${JSON.stringify(tab)}`))
+        })
+        yield* promise(() => app.sessions.list())
+        const { id, projectPath } = yield* client["session.create"]({ projectPath: project })
+        const heard = (line: string) =>
+          promise(() => until(() => (log.some((l) => l.startsWith(line)) ? true : undefined)))
+        yield* client["session.rename"]({ sessionId: id, title: "One", by: "user" })
+        yield* heard("renamed One")
+        stop()
+        yield* client["session.rename"]({ sessionId: id, title: "Two", by: "user" })
+        yield* heard("renamed Two")
+        yield* client["tab.open"]({ sessionId: id })
+        yield* client["tab.close"]({ sessionId: id })
+        yield* heard("closed")
+        yield* client["session.archive"]({ sessionId: id })
+        yield* heard("archived")
+        yield* client["session.restore"]({ sessionId: id })
+        yield* heard("restored")
+        yield* client["session.delete"]({ sessionId: id })
+        yield* heard("deleted")
+        return { id, projectPath, log, stopped }
+      }),
+    ),
+  )
+  const { id, projectPath } = result
+  expect(result.log).toEqual([
+    "created",
+    "renamed One",
+    "renamed Two",
+    `closed ${JSON.stringify({ projectPath, sessionId: id })}`,
+    `archived ${id}`,
+    `restored ${id}`,
+    `deleted ${JSON.stringify({ sessionId: id })}`,
+  ])
+  expect(result.stopped).toContain("One")
+  expect(result.stopped).not.toContain("Two")
+})
+
+test("a connection with a type filter is sent no transcript event of another type, and none once it unsubscribed", async () => {
+  const world = newWorld({ permissions: { transcript: ["read"] } })
+  const project = realFolder("ivin-ch-project-")
+  const lines = await withChannel(
+    world,
+    (client, env) =>
+      Effect.gen(function* () {
+        yield* client["project.open"]({ path: project })
+        const { id } = yield* client["session.create"]({ projectPath: project })
+        const received: Array<{ id?: number; params?: { event: { type: string } } }> = []
+        // The SDK drops what its handlers did not ask for, so only the raw lines show what ivin sends.
+        const socket = connect(env["IVIN_APP_SOCKET"]!)
+        createInterface({ input: socket }).on("line", (line) => received.push(JSON.parse(line)))
+        const request = (requestId: number, method: string, params: object) =>
+          promise(async () => {
+            socket.write(`${JSON.stringify({ jsonrpc: "2.0", id: requestId, method, params })}\n`)
+            await until(() => received.find((message) => message.id === requestId))
+          })
+        const filter = { event: "transcript.event", type: "tool_call" }
+        const turn = (messageId: string) =>
+          client["session.sendMessage"]({ sessionId: id, messageId, text: messageId }).pipe(
+            Effect.andThen(
+              waitUntil(sessionOf(client, id, project), (s) => s.turn > 0 && s.status === "idle"),
+            ),
+          )
+        yield* request(1, "hello", { token: env["IVIN_APP_TOKEN"] })
+        yield* request(2, "events.subscribe", filter)
+        const sent = () =>
+          received.flatMap(({ params }) => (params?.event ? [params.event.type] : []))
+        yield* turn("m1")
+        yield* promise(() => until(() => (sent().length > 0 ? true : undefined)))
+        yield* request(3, "events.unsubscribe", filter)
+        yield* turn("m2")
+        yield* waitUntil(itemsOf(client, id), (items) =>
+          items.some((item) => item.type === "tool_call" && item.toolCallId === "t2"),
+        )
+        yield* request(4, "events.unsubscribe", filter)
+        socket.destroy()
+        return sent()
+      }),
+    {
+      turns: ["t1", "t2"].map((toolCallId) => [
+        running,
+        { type: "tool_call" as const, toolCallId, name: "Bash", input: {}, raw: null },
+        { type: "tool_result" as const, toolCallId, output: "", isError: false, raw: null },
+        idle,
+      ]),
+    },
+  )
+  expect(lines).toEqual(["tool_call"])
 })
 
 test("a session a mini-app creates with a first message shows in its project's tab bar and sends it", async () => {

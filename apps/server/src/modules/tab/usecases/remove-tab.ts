@@ -14,7 +14,7 @@ export const removeTab = (sessionId: string) =>
     const tabs = yield* store.listByProject(tab.projectPath)
     const selected = yield* store.selectedOf(tab.projectPath)
     yield* store.remove(sessionId)
-    yield* publishTabEvent("tabClosed", tab)
+    yield* publishTabEvent("tab.closed", tab)
     if (selected?.kind === "session" && selected.sessionId === sessionId) {
       const next = selectionAfterRemoval(tabs.map(tabKey), sessionId)
       yield* store.select(tab.projectPath, refOfKey(tabs, next))

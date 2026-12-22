@@ -17,7 +17,7 @@ export const openPage = (projectPath: string, page: SubView) =>
     if (!tabs.some((tab) => tab.kind === "page" && sameSubView(tab.page, page))) {
       const tab = { kind: "page", page, projectPath } as const
       yield* store.append(tab)
-      yield* publishTabEvent("tabOpened", tab)
+      yield* publishTabEvent("tab.opened", tab)
     }
     yield* store.select(projectPath, { kind: "page", page })
     return yield* listTabs(projectPath)

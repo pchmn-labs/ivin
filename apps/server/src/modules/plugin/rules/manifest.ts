@@ -34,6 +34,14 @@ const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
 export const isPluginId = (id: string) => ID.test(id)
 
+const EVENT_PREFIXES = ["session", "tab", "transcript", "setting", "annotation"]
+
+// Why ivin keeps the id for itself; null for an id a plugin can take.
+export const reservedIdReason = (id: string): string | null =>
+  EVENT_PREFIXES.includes(id)
+    ? `"${id}" starts the names of ivin's own events, such as "session.created"; pick another id.`
+    : null
+
 const invalid = (reason: string): ManifestReading => ({ kind: "invalid", reason })
 
 const SLOT_NAME = /^[A-Za-z0-9]+([.-][A-Za-z0-9]+)*$/
@@ -90,6 +98,8 @@ export const readManifest = (text: string | null): ManifestReading => {
   if (typeof id !== "string" || !ID.test(id)) {
     return invalid("ivin.id in package.json must be lowercase letters, digits and dashes.")
   }
+  const reserved = reservedIdReason(id)
+  if (reserved !== null) return invalid(`ivin.id in package.json: ${reserved}`)
   if (name !== undefined && typeof name !== "string") {
     return invalid("ivin.name in package.json must be a string.")
   }

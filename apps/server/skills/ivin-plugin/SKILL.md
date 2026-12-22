@@ -45,7 +45,7 @@ src/server.ts   the server half, runs in the plugin host process
 }
 ```
 
-`ivin.id` and at least one of `ivin.ui` and `ivin.server` are required. A plugin with the id of a built-in plugin replaces it. Further `ivin` keys: `description` (one line saying what the plugin does, which `ivin plugin list` shows; without it, the top-level `description` of `package.json`), `settings` (each setting has a `type` of `boolean`, `number`, `string` or `list`, a `default`, a `title` and a `description`, and a `string` may list its allowed `values`; a `list` declares its items' fields under `items`, each with a `type` of `boolean`, `number` or `string`, a `title`, optional `values`, `"format": "regex"` for a string the settings page checks as a JavaScript regex, and on such a field `tryLabel`, the label of a field above the list that marks the first item matching what the user types; the list's `itemName` (such as `"rule"`) names one item in the page's buttons, and its `default` is a list of such objects; read and written with `ivin settings`, as `<id>.<key>`) `settingsSection` (one of `sessions`, `appearance`, `files`, `views`, `storage`, `updates` or `commandLine`: the settings page shows the plugin's settings in that section of the app rather than in an entry of its own under Plugins), `icon` (an icon name for that entry, such as `globe`), `views` (see "Views"), `permissions` (see "Permissions"), `slots` and `style` (see "Slots of your own" and "A stylesheet").
+`ivin.id` and at least one of `ivin.ui` and `ivin.server` are required. The id may not be `session`, `tab`, `transcript`, `setting` or `annotation`, which start the names of ivin's own events. A plugin with the id of a built-in plugin replaces it. Further `ivin` keys: `description` (one line saying what the plugin does, which `ivin plugin list` shows; without it, the top-level `description` of `package.json`), `settings` (each setting has a `type` of `boolean`, `number`, `string` or `list`, a `default`, a `title` and a `description`, and a `string` may list its allowed `values`; a `list` declares its items' fields under `items`, each with a `type` of `boolean`, `number` or `string`, a `title`, optional `values`, `"format": "regex"` for a string the settings page checks as a JavaScript regex, and on such a field `tryLabel`, the label of a field above the list that marks the first item matching what the user types; the list's `itemName` (such as `"rule"`) names one item in the page's buttons, and its `default` is a list of such objects; read and written with `ivin settings`, as `<id>.<key>`) `settingsSection` (one of `sessions`, `appearance`, `files`, `views`, `storage`, `updates` or `commandLine`: the settings page shows the plugin's settings in that section of the app rather than in an entry of its own under Plugins), `icon` (an icon name for that entry, such as `globe`), `views` (see "Views"), `permissions` (see "Permissions"), `slots` and `style` (see "Slots of your own" and "A stylesheet").
 
 Imports: relative files, `react`, `react-dom`, `@ivin/plugin-api/ui`, `@ivin/plugin-api/server` and `@ivin/plugin-api/editor` are the only ones that need nothing. Any other package goes under `dependencies` in `package.json`, then `ivin plugin lock <id>` writes the `pnpm-lock.yaml` ivin installs from; a plugin with dependencies loads only with a lockfile that matches them. Run it after each change to the dependencies. The plugin's own sources go in `src/`; put one component per file in `src/ui/`, one hook per file in `src/hooks/` and pure logic in `src/rules/`, and keep `ui.tsx` to `activate`.
 
@@ -193,7 +193,25 @@ ctx.commands.register(
 
 `ctx.approvals.request(sessionId, { title, detail?, choices })` asks the user in the session's transcript while its agent's turn or a background task runs, and resolves with the `id` of the choice picked; Escape picks the one marked `deny`, and Allow in the Working list the first one not marked `deny`, so put the narrowest first. It resolves with null when neither runs, when the turn ends before the user answers, or, asked from an agent tool's handler, when the agent cancels that call: the transcript then shows it as not answered.
 
-A session's `projectPath` is the project's folder, or the path of its `.code-workspace` file for a workspace project; `workingFolder` is where its agent works. To keep data per session, clean it up in `ctx.sessions.onDeleted(sessionId)`; `onArchived` and `onRestored` tell the rest of a session's life, `onStarted` its first message, and `onChanged(session, previous)` each change of a session that exists, with the state given before. To run something beside a session's tab, start and stop it in `ctx.tabs.onOpened(tab)` and `ctx.tabs.onClosed(tab)`: they fire once per tab however it opens or closes, and a tab is `{ projectPath, sessionId }` for a session's or `{ projectPath, view, params }` for a page's.
+A session's `projectPath` is the project's folder, or the path of its `.code-workspace` file for a workspace project; `workingFolder` is where its agent works.
+
+`ctx.events.on(name, handler)` listens to what happens in ivin and returns a function that stops the handler, which receives one object:
+
+| Event | Object |
+|---|---|
+| `session.created`, `session.started` (its first message is stored), `session.archived`, `session.restored` | `{ session }` |
+| `session.changed` (each change of a session that exists; `previous` is the state given before) | `{ session, previous }` |
+| `session.deleted` | `{ sessionId }` |
+| `tab.opened`, `tab.closed` | `{ tab }` |
+| `transcript.event` | `{ session, event }` |
+| `setting.changed` (one of the plugin's own settings) | `{ key, value }` |
+
+```ts
+ctx.events.on("session.deleted", ({ sessionId }) => forget(sessionId));
+const stop = ctx.events.on("transcript.event", { type: "tool_call" }, ({ session, event }) => {});
+```
+
+`transcript.event` takes the filter `{ type }`: use it rather than testing `event.type`, since ivin then sends the plugin no other. An unknown name is a type error, and an error in `ivin plugin logs <id>`. An event can be missed, while the plugin is off or when too many wait: a plugin that needs the exact state reads it when it starts (`ctx.sessions.list()`, `ctx.settings.get(key)`), after it called `ctx.events.on`. To keep data per session, clean it up in `session.deleted`; `ctx.sessions.get` finding no session does not mean it was deleted, since it leaves out archived ones too. To run something beside a session's tab, start and stop it in `tab.opened` and `tab.closed`: they come once per tab however it opens or closes, and a tab is `{ projectPath, sessionId }` for a session's or `{ projectPath, view, params }` for a page's.
 
 `ctx.sessions.send(sessionId, text)` sends a message to a session as the composer does, so it waits behind a running turn, and `ctx.sessions.create({ projectPath, text?, workingFolder? })` creates a session of an open project, opens its tab at the end of the project's bar without selecting it, and resolves once the session exists, before its worktree is ready; `text` is its first message. Both resolve with the session.
 

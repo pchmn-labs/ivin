@@ -15,13 +15,13 @@ export const activate = defineServer(async (ctx) => {
     }
   }
 
-  ctx.settings.onChange((key, value) => {
+  ctx.events.on("setting.changed", ({ key, value }) => {
     if (key === "allowedSites") setAlwaysAllowed(state, value)
     else if (key === "storagePerProject") state.storagePerProject = value === true
     else if (key === "agentTools") syncTools(value !== false)
   })
 
-  ctx.sessions.onDeleted((sessionId) => {
+  ctx.events.on("session.deleted", ({ sessionId }) => {
     state.sessionAllowed.delete(sessionId)
   })
 

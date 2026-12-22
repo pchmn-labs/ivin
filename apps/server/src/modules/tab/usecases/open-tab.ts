@@ -30,7 +30,7 @@ export const openTab = (sessionId: string, after?: string) =>
         const order = (yield* store.listByProject(projectPath)).map(tabKey)
         yield* store.setOrder(projectPath, insertAfter(order, sessionId, after))
       }
-      yield* publishTabEvent("tabOpened", tab)
+      yield* publishTabEvent("tab.opened", tab)
     }
     yield* store.select(projectPath, { kind: "session", sessionId })
     return yield* listTabs(projectPath)

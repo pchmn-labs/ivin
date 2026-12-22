@@ -35,7 +35,7 @@ test("a server half's annotation, added on every created session, shows in annot
     home,
     "noter",
     `export const activate = (ctx) => {
-  ctx.sessions.onCreated(async (session) => {
+  ctx.events.on("session.created", async ({ session }) => {
     await ctx.annotations.add({ _tag: "session", sessionId: session.id }, { kind: "note", data: { text: "hi" } })
   })
 }`,
@@ -214,14 +214,14 @@ test("ctx.storage values survive a relaunch", async () => {
   expect(await launch()).toBe(2)
 })
 
-test("settings.get and settings.onChange see the plugin's declared settings", async () => {
+test("settings.get and setting.changed see the plugin's declared settings", async () => {
   const home = tempDir("home")
   serverPlugin(
     home,
     "tuned",
     `export const activate = async (ctx) => {
   const seen = []
-  ctx.settings.onChange((key, value) => seen.push([key, value]))
+  ctx.events.on("setting.changed", ({ key, value }) => seen.push([key, value]))
   ctx.commands.register("tuned.read", async () => ({ now: await ctx.settings.get("limit"), seen }))
 }`,
     {

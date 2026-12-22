@@ -75,7 +75,7 @@ export const activate = defineUi((ctx) => {
     `import { defineServer } from "@ivin/plugin-api/server"
 const url = "https://github.com/o/r/pull/12"
 export const activate = defineServer((ctx) => {
-  ctx.sessions.onChanged(async (session) => {
+  ctx.events.on("session.changed", async ({ session }) => {
     if (!session.title.startsWith("How many files are there?")) return
     const target = { _tag: "session", sessionId: session.id } as const
     if ((await ctx.annotations.list(target, "pr")).length > 0) return

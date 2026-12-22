@@ -131,10 +131,10 @@ export const openTranscriptWriter = (session: Session) =>
         if (SESSION_VISIBLE.has(event.type)) yield* publishNow
         else if (touch) yield* publishActivity
         yield* bridge.publish(
-          "transcript",
+          "transcript.event",
           sessions.findById(session.id).pipe(
             Effect.map((current): PluginEvent => ({
-              kind: "transcript",
+              kind: "transcript.event",
               session: current ?? session,
               event: shortenEvent(stored),
             })),

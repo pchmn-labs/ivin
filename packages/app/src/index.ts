@@ -183,6 +183,27 @@ const runningCall = new AsyncLocalStorage<{
 
 type Unsubscribe = () => void
 
+// The events of `events.on`, each with the object its handler gets and the permission it needs.
+export interface IvinEvents {
+  // `sessions.read`, as are all the `session.` events.
+  readonly "session.created": { readonly session: IvinSession }
+  // When its first message is stored.
+  readonly "session.started": { readonly session: IvinSession }
+  readonly "session.changed": { readonly session: IvinSession; readonly previous: IvinSession }
+  readonly "session.statusChanged": IvinSessionStatusChange
+  readonly "session.archived": { readonly session: IvinSession }
+  readonly "session.restored": { readonly session: IvinSession }
+  readonly "session.deleted": { readonly sessionId: string }
+  // `tabs.read`; selecting a tab sends neither.
+  readonly "tab.opened": { readonly tab: IvinTab }
+  readonly "tab.closed": { readonly tab: IvinTab }
+  // `transcript.read`.
+  readonly "transcript.event": {
+    readonly session: IvinSession
+    readonly event: IvinTranscriptEvent
+  }
+}
+
 // Each call names the permission of app.json it needs, as `group.call`.
 export interface IvinApp {
   // False outside ivin: every call then rejects, and no handler or listener is ever called.
@@ -198,8 +219,21 @@ export interface IvinApp {
     text: string,
     options?: { readonly sessionId?: string },
   ) => Promise<{ readonly sessionId: string }>
+  readonly events: {
+    // Returns a function that stops the handler. Events can be missed, while the mini-app is not
+    // connected or when too many wait: read the exact state when it starts.
+    readonly on: {
+      // Only the transcript events of that `type`; ivin sends the mini-app no other.
+      (
+        name: "transcript.event",
+        filter: { readonly type: string },
+        handler: (event: IvinEvents["transcript.event"]) => void,
+      ): Unsubscribe
+      <E extends keyof IvinEvents>(name: E, handler: (event: IvinEvents[E]) => void): Unsubscribe
+    }
+  }
   readonly sessions: {
-    // Archived ones left out; `sessions.read`, as are the events below.
+    // Archived ones left out; `sessions.read`.
     readonly list: () => Promise<ReadonlyArray<IvinSession>>
     readonly get: (sessionId: string) => Promise<IvinSession | undefined>
     // Sends `text` to the agent; while its turn runs, the message waits as one from the composer.
@@ -214,27 +248,9 @@ export interface IvinApp {
       readonly text?: string
       readonly workingFolder?: IvinWorkingFolder
     }) => Promise<IvinSession>
-    readonly onCreated: (listener: (session: IvinSession) => void) => Unsubscribe
-    // When its first message is stored.
-    readonly onStarted: (listener: (session: IvinSession) => void) => Unsubscribe
-    readonly onChanged: (
-      listener: (session: IvinSession, previous: IvinSession) => void,
-    ) => Unsubscribe
-    readonly onStatusChanged: (listener: (change: IvinSessionStatusChange) => void) => Unsubscribe
-    readonly onArchived: (listener: (session: IvinSession) => void) => Unsubscribe
-    readonly onRestored: (listener: (session: IvinSession) => void) => Unsubscribe
-    readonly onDeleted: (listener: (sessionId: string) => void) => Unsubscribe
-  }
-  // `tabs.read`; selecting a tab fires neither.
-  readonly tabs: {
-    readonly onOpened: (listener: (tab: IvinTab) => void) => Unsubscribe
-    readonly onClosed: (listener: (tab: IvinTab) => void) => Unsubscribe
   }
   // `transcript.read`.
   readonly transcript: {
-    readonly onEvent: (
-      listener: (session: IvinSession, event: IvinTranscriptEvent) => void,
-    ) => Unsubscribe
     // The event as stored; undefined when the transcript no longer holds it.
     readonly getEvent: (eventId: string) => Promise<IvinTranscriptEvent | undefined>
   }
@@ -287,6 +303,12 @@ export class IvinError extends Error {
 
 export const NOT_IN_IVIN = -32010
 
+interface EventListener {
+  // The transcript events it wants; null for every one, and for the other events.
+  readonly type: string | null
+  readonly handler: (event: never) => void
+}
+
 interface Pending {
   readonly resolve: (value: unknown) => void
   readonly reject: (error: IvinError) => void
@@ -313,21 +335,14 @@ const outside = (): IvinApp => {
     projectPath: null,
     notify: refuse,
     proposeToComposer: refuse,
+    events: { on: none },
     sessions: {
       list: refuse,
       get: refuse,
       send: refuse,
       create: refuse,
-      onCreated: none,
-      onStarted: none,
-      onChanged: none,
-      onStatusChanged: none,
-      onArchived: none,
-      onRestored: none,
-      onDeleted: none,
     },
-    tabs: { onOpened: none, onClosed: none },
-    transcript: { onEvent: none, getEvent: refuse },
+    transcript: { getEvent: refuse },
     annotations: { add: refuse, remove: refuse, list: refuse, listAll: refuse },
     approvals: { request: refuse },
     commands: { run: refuse },
@@ -346,8 +361,7 @@ export const connectToIvin = (env: NodeJS.ProcessEnv = process.env): IvinApp => 
   const pending = new Map<number, Pending>()
   const commands = new Map<string, IvinCommandHandler>()
   const themeListeners = new Set<(theme: IvinTheme) => void>()
-  // By event name, each listener taking the notification's params.
-  const eventListeners = new Map<string, Set<(params: never) => void>>()
+  const eventListeners = new Map<string, Set<EventListener>>()
   let theme: IvinTheme | null = null
   let nextId = 1
   let closedWith: IvinError | null = null
@@ -450,7 +464,12 @@ export const connectToIvin = (env: NodeJS.ProcessEnv = process.env): IvinApp => 
     }
     const listeners = eventListeners.get(message.method)
     if (listeners !== undefined && (message.id === undefined || message.id === null)) {
-      for (const listener of listeners) listener(message.params as never)
+      const type = (message.params as { event?: { type?: string } }).event?.type
+      const matching = [...listeners].filter((other) => other.type === null || other.type === type)
+      for (const listener of matching) {
+        // An earlier handler of this event may have stopped this one.
+        if (listeners.has(listener)) listener.handler(message.params as never)
+      }
       return
     }
     if (message.id !== undefined && message.id !== null) {
@@ -487,17 +506,22 @@ export const connectToIvin = (env: NodeJS.ProcessEnv = process.env): IvinApp => 
     return () => void set.delete(listener)
   }
 
-  // The first listener of an event subscribes the connection to it.
-  const on = <P>(event: string, listener: (params: P) => void): Unsubscribe => {
-    let set = eventListeners.get(event)
-    if (set === undefined) {
-      set = new Set()
-      eventListeners.set(event, set)
-      request("events.subscribe", { event }).catch((error: IvinError) => {
+  const on = (event: string, { type, handler }: EventListener): Unsubscribe => {
+    const listeners = eventListeners.get(event) ?? new Set()
+    eventListeners.set(event, listeners)
+    const subscribed = () => [...listeners].some((other) => other.type === type)
+    const params = { event, ...(type !== null && { type }) }
+    if (!subscribed()) {
+      request("events.subscribe", params).catch((error: IvinError) => {
         if (closedWith === null) console.error(`ivin refused ${event}: ${error.message}`)
       })
     }
-    return listen(set as Set<(params: P) => void>, listener)
+    const listener = { type, handler }
+    listeners.add(listener)
+    return () => {
+      if (!listeners.delete(listener) || subscribed()) return
+      request("events.unsubscribe", params).catch(() => {})
+    }
   }
 
   const missingAsUndefined = (value: unknown) => (value === null ? undefined : value)
@@ -511,6 +535,16 @@ export const connectToIvin = (env: NodeJS.ProcessEnv = process.env): IvinApp => 
         text,
         ...(options?.sessionId !== undefined && { sessionId: options.sessionId }),
       }) as Promise<{ sessionId: string }>,
+    events: {
+      on: (
+        name: string,
+        filter: { readonly type: string } | EventListener["handler"],
+        handler?: EventListener["handler"],
+      ) =>
+        typeof filter === "function"
+          ? on(name, { type: null, handler: filter })
+          : on(name, { type: filter.type, handler: handler! }),
+    },
     sessions: {
       list: () => request("sessions.list", {}) as Promise<ReadonlyArray<IvinSession>>,
       get: (sessionId) =>
@@ -520,33 +554,8 @@ export const connectToIvin = (env: NodeJS.ProcessEnv = process.env): IvinApp => 
       send: (sessionId, text) =>
         request("sessions.send", { sessionId, text }) as Promise<IvinSession>,
       create: (options = {}) => request("sessions.create", options) as Promise<IvinSession>,
-      onCreated: (listener) =>
-        on<{ session: IvinSession }>("session.created", ({ session }) => listener(session)),
-      onStarted: (listener) =>
-        on<{ session: IvinSession }>("session.started", ({ session }) => listener(session)),
-      onChanged: (listener) =>
-        on<{ session: IvinSession; previous: IvinSession }>(
-          "session.changed",
-          ({ session, previous }) => listener(session, previous),
-        ),
-      onStatusChanged: (listener) => on("session.statusChanged", listener),
-      onArchived: (listener) =>
-        on<{ session: IvinSession }>("session.archived", ({ session }) => listener(session)),
-      onRestored: (listener) =>
-        on<{ session: IvinSession }>("session.restored", ({ session }) => listener(session)),
-      onDeleted: (listener) =>
-        on<{ sessionId: string }>("session.deleted", ({ sessionId }) => listener(sessionId)),
-    },
-    tabs: {
-      onOpened: (listener) => on<{ tab: IvinTab }>("tab.opened", ({ tab }) => listener(tab)),
-      onClosed: (listener) => on<{ tab: IvinTab }>("tab.closed", ({ tab }) => listener(tab)),
     },
     transcript: {
-      onEvent: (listener) =>
-        on<{ session: IvinSession; event: IvinTranscriptEvent }>(
-          "transcript.event",
-          ({ session, event }) => listener(session, event),
-        ),
       getEvent: (eventId) =>
         request("transcript.getEvent", { eventId }).then(missingAsUndefined) as Promise<
           IvinTranscriptEvent | undefined

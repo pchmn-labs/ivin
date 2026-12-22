@@ -138,14 +138,21 @@ export const checkChannelCall = (
   params: Record<string, unknown>,
   permissions: ReadonlyArray<MiniAppPermission>,
 ): CallCheck => {
-  if (method === "events.subscribe") {
-    const event = params["event"]
+  if (method === "events.subscribe" || method === "events.unsubscribe") {
+    const { event, type } = params
     const permission = typeof event === "string" ? EVENT_PERMISSION.get(event) : undefined
     if (permission === undefined) {
       return {
         kind: "refused",
         code: ErrorCode.invalidParams,
         message: `ivin has no event named ${JSON.stringify(event)}.`,
+      }
+    }
+    if (type !== undefined && (event !== "transcript.event" || typeof type !== "string")) {
+      return {
+        kind: "refused",
+        code: ErrorCode.invalidParams,
+        message: `${String(event)} takes no such filter: only transcript.event takes { type }.`,
       }
     }
     return permissions.includes(permission)

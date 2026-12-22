@@ -28,19 +28,33 @@ import { reportPluginFailure } from "./report-plugin-failure.ts"
 const BEFORE_SPAWN_LIMIT = Duration.seconds(2)
 
 const BRIDGE_KINDS = [
-  "transcript",
-  "sessionCreated",
-  "sessionChanged",
-  "sessionStarted",
-  "sessionArchived",
-  "sessionRestored",
-  "sessionDeleted",
-  "tabOpened",
-  "tabClosed",
+  "transcript.event",
+  "session.created",
+  "session.changed",
+  "session.started",
+  "session.archived",
+  "session.restored",
+  "session.deleted",
+  "tab.opened",
+  "tab.closed",
 ] as const satisfies ReadonlyArray<WatchedKind>
 
-const payloadOf = (event: PluginEvent) =>
-  Object.fromEntries(Object.entries(event).filter(([key]) => key !== "kind"))
+type EventName = WatchedKind | "setting.changed"
+
+const isBridgeKind = (name: string): name is WatchedKind =>
+  (BRIDGE_KINDS as ReadonlyArray<string>).includes(name)
+
+const isEventName = (name: string): name is EventName =>
+  name === "setting.changed" || isBridgeKind(name)
+
+const objectOf = (event: PluginEvent): object => {
+  if (event.kind === "session.deleted") return { sessionId: event.sessionId }
+  const { kind: _kind, ...object } = event
+  return object
+}
+
+const transcriptTypeOf = (event: PluginEvent) =>
+  event.kind === "transcript.event" ? (event.event as { readonly type: string }).type : null
 
 type Json = Schema.Json
 type Args = { readonly [key: string]: Json }
@@ -78,7 +92,9 @@ export const serveHost = (
     const services = yield* PluginServices
     const storage = yield* PluginStorage
     const loginShellPath = yield* LoginShellPath
-    const subscribers = new Map<WatchedKind | "settingChanged" | "beforeSpawn", Set<string>>()
+    // By event then plugin id: the transcript event types the plugin asked for, null for every event.
+    const subscriptions = new Map<EventName, Map<string, Set<string | null>>>()
+    const spawnHooks = new Set<string>()
     const commands = new Map<
       string,
       {
@@ -99,15 +115,29 @@ export const serveHost = (
       payload: Json,
     ) => host.dispatch({ id, kind, payload })
 
-    const isBridgeKind = (kind: string): kind is WatchedKind =>
-      (BRIDGE_KINDS as ReadonlyArray<string>).includes(kind)
-    const subscribe = (id: string, kind: WatchedKind | "settingChanged" | "beforeSpawn") => {
-      const set = subscribers.get(kind) ?? new Set<string>()
-      subscribers.set(kind, set.add(id))
-      if (isBridgeKind(kind)) bridge.watch(kind, true)
+    const dispatchEvent = (id: string, name: EventName, event: Json) =>
+      dispatch(id, "event", { name, event })
+
+    const subscribe = (id: string, name: EventName, type: string | null) => {
+      const byPlugin = subscriptions.get(name) ?? new Map<string, Set<string | null>>()
+      subscriptions.set(name, byPlugin)
+      byPlugin.set(id, (byPlugin.get(id) ?? new Set()).add(type))
+      if (isBridgeKind(name)) bridge.watch(name, true)
     }
-    const subscribersOf = (kind: WatchedKind | "settingChanged" | "beforeSpawn") =>
-      plugins.order().filter((id) => subscribers.get(kind)?.has(id))
+    const dropPlugin = (id: string, name: EventName) => {
+      const byPlugin = subscriptions.get(name)
+      if (byPlugin?.delete(id) === true && byPlugin.size === 0 && isBridgeKind(name))
+        bridge.watch(name, false)
+    }
+    const unsubscribe = (id: string, name: EventName, type: string | null) => {
+      const types = subscriptions.get(name)?.get(id)
+      if (types?.delete(type) === true && types.size === 0) dropPlugin(id, name)
+    }
+    const subscribersOf = (event: PluginEvent) =>
+      plugins.order().filter((id) => {
+        const types = subscriptions.get(event.kind)?.get(id)
+        return types !== undefined && (types.has(null) || types.has(transcriptTypeOf(event)))
+      })
 
     const scheduler = yield* makePollScheduler(bridge.windowVisible, (plugin, key) =>
       dispatch(plugin, "poll", { key }).pipe(
@@ -161,7 +191,7 @@ export const serveHost = (
       Effect.gen(function* () {
         let env: Record<string, string> = {}
         const warnings: string[] = []
-        for (const id of subscribersOf("beforeSpawn")) {
+        for (const id of plugins.order().filter((plugin) => spawnHooks.has(plugin))) {
           const answer = yield* dispatch(id, "beforeSpawn", { sessionId, harness }).pipe(
             Effect.timeoutOption(BEFORE_SPAWN_LIMIT),
             Effect.map(
@@ -221,32 +251,28 @@ export const serveHost = (
       const { id, method } = call
       const args = argsOf(call.args)
       switch (method) {
-        case "transcript.subscribe":
-        case "sessions.subscribe":
-        case "sessions.subscribeChanged":
-        case "settings.subscribe":
-        case "beforeSpawn.subscribe": {
-          const kind = {
-            "transcript.subscribe": "transcript",
-            "sessions.subscribe": "sessionCreated",
-            "sessions.subscribeChanged": "sessionChanged",
-            "settings.subscribe": "settingChanged",
-            "beforeSpawn.subscribe": "beforeSpawn",
-          }[method] as WatchedKind | "settingChanged" | "beforeSpawn"
+        case "beforeSpawn.subscribe":
           return Effect.sync(() => {
-            subscribe(id, kind)
+            spawnHooks.add(id)
             return null
           })
-        }
         case "events.subscribe":
-          return stringArg(args, "kind").pipe(
-            Effect.flatMap((kind) =>
-              (BRIDGE_KINDS as ReadonlyArray<string>).includes(kind)
-                ? Effect.sync(() => {
-                    subscribe(id, kind as WatchedKind)
-                    return null
-                  })
-                : Effect.fail(fail(`No event named ${kind}.`)),
+        case "events.unsubscribe":
+          return Effect.gen(function* () {
+            const name = yield* stringArg(args, "name")
+            const type = args["type"] ?? null
+            if (!isEventName(name)) return yield* fail(`ivin has no event named ${name}.`)
+            if (type !== null && (name !== "transcript.event" || typeof type !== "string"))
+              return yield* fail(
+                `${name} takes no such filter: only transcript.event takes { type }.`,
+              )
+            const change = method === "events.subscribe" ? subscribe : unsubscribe
+            change(id, name, type)
+            return null
+          }).pipe(
+            // `events.on` returns no promise, so the plugin's code never sees the refusal.
+            Effect.tapError(({ reason }) =>
+              method === "events.subscribe" ? reportPluginFailure(id, reason) : Effect.void,
             ),
           )
         case "annotations.add":
@@ -477,9 +503,9 @@ export const serveHost = (
     yield* Queue.take(bridge.events).pipe(
       Effect.flatMap((event) =>
         Effect.forEach(
-          subscribersOf(event.kind),
+          subscribersOf(event),
           (id) =>
-            dispatch(id, event.kind, apiValues(payloadOf(event)) as Json).pipe(
+            dispatchEvent(id, event.kind, apiValues(objectOf(event)) as Json).pipe(
               Effect.catchTag("PluginHandlerFailed", ({ reason }) =>
                 reportPluginFailure(id, reason),
               ),
@@ -506,8 +532,8 @@ export const serveHost = (
           before = current
           if (previous === null) return
           for (const change of settingChanges(previous, current)) {
-            if (!subscribers.get("settingChanged")?.has(change.pluginId)) continue
-            yield* dispatch(change.pluginId, "settingChanged", {
+            if (!subscriptions.get("setting.changed")?.has(change.pluginId)) continue
+            yield* dispatchEvent(change.pluginId, "setting.changed", {
               key: change.key,
               value: change.value,
             }).pipe(
@@ -525,8 +551,8 @@ export const serveHost = (
       // What a plugin registered goes with its deactivation: its handlers die in the host.
       forget: (id: string) =>
         Effect.suspend(() => {
-          for (const [kind, set] of subscribers)
-            if (set.delete(id) && set.size === 0 && isBridgeKind(kind)) bridge.watch(kind, false)
+          for (const name of subscriptions.keys()) dropPlugin(id, name)
+          spawnHooks.delete(id)
           for (const [command, { owner }] of commands) if (owner === id) commands.delete(command)
           return scheduler.stopPlugin(id)
         }),

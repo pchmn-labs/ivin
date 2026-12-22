@@ -168,6 +168,10 @@ The state of a user or project plugin whose server half runs alone in a worker o
 The steps ivin shows on a first launch, before any project was opened.
 _Avoid_: setup wizard, welcome screen
 
+**Plugin event**:
+Something that happened in ivin, such as a session created or a tab closed, that ivin tells the plugins and mini-apps listening to it by name. The arrival of an **event** of a transcript is one of them, `transcript.event`.
+_Avoid_: event (alone, which is an entry of a transcript), hook
+
 **Slot**:
 A named place in the UI where plugins render their components, such as a session's badges.
 

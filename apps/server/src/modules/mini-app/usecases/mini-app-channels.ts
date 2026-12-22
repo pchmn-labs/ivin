@@ -101,6 +101,8 @@ interface ChannelState {
   readonly pending: Map<RequestId, Deferred.Deferred<Answer>>
   // The connection's event subscriptions, by event name.
   readonly watchers: Map<string, Fiber.Fiber<void>>
+  // By event name, the transcript event types the connection asked for, null for every event.
+  readonly wanted: Map<string, Set<string | null>>
   readonly lock: Semaphore.Semaphore
 }
 
@@ -116,18 +118,9 @@ const sameJson = <A>(a: A, b: A) => JSON.stringify(a) === JSON.stringify(b)
 const MAX_CALLS_PER_CONNECTION = 32
 type Services = PluginServices["Service"]
 
-const BRIDGE_KINDS: Readonly<Record<string, ReadonlyArray<WatchedKind>>> = {
-  "session.created": ["sessionCreated"],
-  "session.started": ["sessionStarted"],
-  "session.changed": ["sessionChanged"],
-  "session.statusChanged": ["sessionChanged"],
-  "session.archived": ["sessionArchived"],
-  "session.restored": ["sessionRestored"],
-  "session.deleted": ["sessionDeleted"],
-  "tab.opened": ["tabOpened"],
-  "tab.closed": ["tabClosed"],
-  "transcript.event": ["transcript"],
-}
+// `name` is one `checkChannelCall` let through.
+const watchedKindOf = (name: string) =>
+  name === "session.statusChanged" ? "session.changed" : (name as WatchedKind)
 
 const annotationNs = (dir: string) => `app.${dir}`
 
@@ -480,7 +473,18 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
             )
           }
           case "events.subscribe":
-            yield* subscribe(state, params["event"] as string)
+            yield* subscribe(
+              state,
+              params["event"] as string,
+              (params["type"] as string | undefined) ?? null,
+            )
+            return null
+          case "events.unsubscribe":
+            yield* unsubscribe(
+              state,
+              params["event"] as string,
+              (params["type"] as string | undefined) ?? null,
+            )
             return null
           default:
             return yield* refuse(ErrorCode.methodNotFound, `ivin has no call named ${method}.`)
@@ -495,14 +499,14 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
     ): Effect.Effect<unknown> =>
       Effect.gen(function* () {
         // The bridge sends every listened kind to each listener.
-        if (!BRIDGE_KINDS[name]?.includes(event.kind)) return null
+        if (event.kind !== watchedKindOf(name)) return null
         switch (event.kind) {
-          case "sessionDeleted":
+          case "session.deleted":
             return (yield* inScope(owner, event.projectPath))
               ? { sessionId: event.sessionId }
               : null
-          case "tabOpened":
-          case "tabClosed":
+          case "tab.opened":
+          case "tab.closed":
             return (yield* inScope(owner, event.tab.projectPath)) ? { tab: event.tab } : null
           default:
             break
@@ -510,9 +514,7 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
         const { session } = event
         if (!(yield* inScope(owner, session.projectPath))) return null
         switch (event.kind) {
-          case "sessionCreated":
-            return name === "session.created" ? { session: yield* view(session) } : null
-          case "sessionChanged":
+          case "session.changed":
             if (name === "session.statusChanged") {
               return event.previous.status === session.status
                 ? null
@@ -524,7 +526,7 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
                   }
             }
             return { session: yield* view(session), previous: yield* view(event.previous) }
-          case "transcript":
+          case "transcript.event":
             return { session: yield* view(session), event: apiValues(event.event) }
           default:
             return { session: yield* view(session) }
@@ -532,20 +534,29 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
       })
 
     // Sends the event to the connection until it drops; a reconnect subscribes again from now.
-    const subscribe = (state: ChannelState, name: string) =>
+    const subscribe = (state: ChannelState, name: string, type: string | null) =>
       Effect.gen(function* () {
         const connection = state.connection
-        if (connection === null || state.watchers.has(name)) return
+        if (connection === null) return
+        state.wanted.set(name, (state.wanted.get(name) ?? new Set()).add(type))
+        if (state.watchers.has(name)) return
+        const wants = (event: PluginEvent) => {
+          const types = state.wanted.get(name)
+          if (types === undefined || types.has(null)) return types !== undefined
+          return (
+            event.kind === "transcript.event" &&
+            types.has((event.event as { readonly type: string }).type)
+          )
+        }
         // Subscribed before the call answers, so an event right after the answer is not missed.
         const scope = yield* Scope.make()
-        const subscription = yield* bridge
-          .listen(BRIDGE_KINDS[name] ?? [])
-          .pipe(Scope.provide(scope))
+        const subscription = yield* bridge.listen([watchedKindOf(name)]).pipe(Scope.provide(scope))
         // A restart or a newer hello may have dropped the connection while this waited.
         if (state.connection !== connection || state.watchers.has(name)) {
           return yield* Scope.close(scope, Exit.void)
         }
         const fiber = yield* Stream.fromSubscription(subscription).pipe(
+          Stream.filter(wants),
           Stream.runForEach((event) =>
             eventParams(state.owner, name, event).pipe(
               Effect.map((params) => {
@@ -559,11 +570,25 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
           Effect.ensuring(Scope.close(scope, Exit.void)),
           Effect.forkDetach,
         )
-        // The connection may have dropped while the feed forked: its watchers are cleared already.
-        if (state.connection !== connection || state.watchers.has(name)) {
+        // While the feed forked, the connection may have dropped or unsubscribed.
+        if (
+          state.connection !== connection ||
+          state.watchers.has(name) ||
+          !state.wanted.has(name)
+        ) {
           return yield* Fiber.interrupt(fiber)
         }
         state.watchers.set(name, fiber)
+      })
+
+    const unsubscribe = (state: ChannelState, name: string, type: string | null) =>
+      Effect.gen(function* () {
+        const types = state.wanted.get(name)
+        if (types?.delete(type) !== true || types.size > 0) return
+        state.wanted.delete(name)
+        const watcher = state.watchers.get(name)
+        state.watchers.delete(name)
+        if (watcher !== undefined) yield* Fiber.interrupt(watcher)
       })
 
     const dropConnection = (state: ChannelState, connection: MiniAppConnection) =>
@@ -579,6 +604,7 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
         state.pending.clear()
         const watchers = [...state.watchers.values()]
         state.watchers.clear()
+        state.wanted.clear()
         yield* Effect.forEach(watchers, Fiber.interrupt, { discard: true })
         changed()
       })
@@ -823,6 +849,7 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
             nextId: 1,
             pending: new Map(),
             watchers: new Map(),
+            wanted: new Map(),
             lock: Semaphore.makeUnsafe(1),
           }
           const listening = yield* sockets

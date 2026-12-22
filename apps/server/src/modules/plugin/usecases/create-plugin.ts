@@ -1,6 +1,6 @@
 import { PluginNotCreated } from "@ivin/contracts/plugin"
 import { Effect } from "effect"
-import { isPluginId, readManifest } from "../rules/manifest.ts"
+import { isPluginId, readManifest, reservedIdReason } from "../rules/manifest.ts"
 import { UserPlugins } from "./user-plugins.ts"
 
 export const createPlugin = (id: string) =>
@@ -13,6 +13,8 @@ export const createPlugin = (id: string) =>
         reason: "A plugin id is lowercase letters, digits and dashes.",
       })
     }
+    const reserved = reservedIdReason(id)
+    if (reserved !== null) return yield* new PluginNotCreated({ reason: reserved })
     for (const folder of yield* plugins.folders) {
       const reading = readManifest(folder.manifest)
       if (folder.name === id || (reading.kind === "valid" && reading.manifest.id === id)) {

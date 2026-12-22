@@ -59,14 +59,14 @@ test("ctx.exec adds env for the run only, and kills a program that runs over its
   expect(slow).toBe("sleep ran over its 200 ms limit and was killed.")
 })
 
-test("ctx.sessions lists open sessions, gets one, and calls onChanged when one is renamed", async () => {
+test("ctx.sessions lists open sessions, gets one, and session.changed comes when one is renamed", async () => {
   const home = tempDir("home")
   serverPlugin(
     home,
     "watcher",
     `export const activate = (ctx) => {
   const changes = []
-  ctx.sessions.onChanged((session) => changes.push(session.title))
+  ctx.events.on("session.changed", ({ session }) => changes.push(session.title))
   ctx.commands.register("watcher.read", async (args) => ({
     changes,
     listed: (await ctx.sessions.list()).map((s) => s.id),
