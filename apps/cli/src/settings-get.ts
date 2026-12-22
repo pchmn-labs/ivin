@@ -1,3 +1,4 @@
+import { defaultSettings } from "@ivin/contracts/setting"
 import { Effect } from "effect"
 import { type Command } from "./command.ts"
 import { Server } from "./connection.ts"
@@ -6,8 +7,15 @@ import { settingFailed } from "./settings-failure.ts"
 const isSection = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
+// A setting of ivin's own is one line even when its value is an object, such as an agent's variables; a plugin's dotted key nests.
+const isSetting = (path: string) => {
+  const [section = "", key = "", ...rest] = path.split(".")
+  const own: Readonly<Record<string, object>> = defaultSettings
+  return rest.length === 0 && Object.hasOwn(own, section) && Object.hasOwn(own[section]!, key)
+}
+
 const linesOf = (value: unknown, path: string): string[] =>
-  isSection(value)
+  isSection(value) && !isSetting(path)
     ? Object.entries(value).flatMap(([key, inner]) =>
         linesOf(inner, path === "" ? key : `${path}.${key}`),
       )
@@ -30,7 +38,10 @@ export const settingsGet: Command = {
       )
       return {
         ok: true,
-        text: isSection(value) ? linesOf(value, path ?? "").join("\n") : JSON.stringify(value),
+        text:
+          isSection(value) && !isSetting(path ?? "")
+            ? linesOf(value, path ?? "").join("\n")
+            : JSON.stringify(value),
         json: { path, value },
       }
     }).pipe(Effect.catchTag("RpcClientError", Effect.die)),

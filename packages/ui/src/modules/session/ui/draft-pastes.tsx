@@ -1,4 +1,4 @@
-import { Icon } from "../../../core/components/icon/icon.tsx"
+import { Icon } from "@ivin/kit"
 import { PastedTile } from "../../transcript/ui/pasted-text.tsx"
 import { pastedLabel } from "../../transcript/rules/pasted-text.ts"
 import "./draft-images.css"

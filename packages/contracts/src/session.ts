@@ -1,6 +1,16 @@
 import { Effect, Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
-import { ImageData, ImageRef, QuestionAnswer, RunOption, TaskKind } from "./transcript.ts"
+import {
+  ImageData,
+  ImageRef,
+  MessageItem,
+  QuestionAnswer,
+  RunOption,
+  SentBy,
+  TaskKind,
+  TranscriptEvent,
+  TranscriptItem,
+} from "./transcript.ts"
 import { Harness } from "./harness.ts"
 import { ProjectNotTrusted } from "./project.ts"
 
@@ -92,53 +102,24 @@ export const PendingMessage = Schema.Struct({
   id: Schema.String,
   text: Schema.String,
   images: Schema.Array(ImageRef),
+  ...SentBy,
 })
 export type PendingMessage = typeof PendingMessage.Type
-
-export const Session = Schema.Struct({
-  id: Schema.String,
-  projectPath: Schema.String,
-  workingFolder: Schema.String,
-  inWorktree: Schema.Boolean,
-  // Null outside a git repository and on a detached HEAD.
-  branch: Schema.NullOr(Schema.String),
-  // The first user message is stored.
-  started: Schema.Boolean,
-  workingFolderDeleted: Schema.Boolean,
-  title: Schema.String,
-  harness: Harness,
-  // The harness's own id for the conversation; null before the agent first starts.
-  providerSessionId: Schema.NullOr(Schema.String),
-  model: Schema.String,
-  effort: Schema.String,
-  permissionMode: Schema.String,
-  relaunchFailure: Schema.NullOr(RelaunchFailure),
-  pendingMessages: Schema.Array(PendingMessage),
-  unreadMessages: Schema.Array(PendingMessage),
-  promptSuggestion: Schema.NullOr(Schema.String),
-  status: SessionStatus,
-  waitingFor: WaitingFor,
-  // In the order they started; empty once the agent stops.
-  backgroundTasks: Schema.Array(BackgroundTask),
-  statusChangedAt: Schema.DateTimeUtcFromMillis,
-  createdAt: Schema.DateTimeUtcFromMillis,
-  lastActivityAt: Schema.DateTimeUtcFromMillis,
-  archivedAt: Schema.NullOr(Schema.DateTimeUtcFromMillis),
-  // 0 before the first image; the next pasted image takes the number after it.
-  lastImageNumber: Schema.Int,
-})
-export type Session = typeof Session.Type
-
-// `removed`: the session was archived or deleted.
-export const SessionChange = Schema.Union([
-  Schema.TaggedStruct("changed", { session: Session }),
-  Schema.TaggedStruct("removed", { sessionId: Schema.String, projectPath: Schema.String }),
-])
-export type SessionChange = typeof SessionChange.Type
 
 export class SessionNotFound extends Schema.TaggedError<SessionNotFound>()("SessionNotFound", {
   sessionId: Schema.String,
 }) {}
+
+// What an agent cannot read or send a message to: a session of another project, an archived one, or its own.
+export class SessionOutOfReach extends Schema.TaggedError<SessionOutOfReach>()(
+  "SessionOutOfReach",
+  { sessionId: Schema.String, reason: Schema.Literals(["otherProject", "archived", "itself"]) },
+) {}
+
+export class SessionMessageDenied extends Schema.TaggedError<SessionMessageDenied>()(
+  "SessionMessageDenied",
+  { sessionId: Schema.String },
+) {}
 
 export class RunOptionNotOffered extends Schema.TaggedError<RunOptionNotOffered>()(
   "RunOptionNotOffered",
@@ -257,6 +238,85 @@ export class AgentCommandsNotListed extends Schema.TaggedError<AgentCommandsNotL
   { sessionId: Schema.String },
 ) {}
 
+// `timeout`: the agent's process gave no answer in time.
+export class AccountUsageNotRead extends Schema.TaggedError<AccountUsageNotRead>()(
+  "AccountUsageNotRead",
+  { sessionId: Schema.String, reason: Schema.Literals(["timeout", "failed"]) },
+) {}
+
+export const SendMessageError = Schema.Union([
+  SessionNotFound,
+  WorktreeNotCreated,
+  WorkingFolderDeleted,
+  ProjectNotTrusted,
+  HarnessNotInstalled,
+])
+export type SendMessageError = typeof SendMessageError.Type
+
+// `message`: the text that was not sent, for the composer to put back.
+// `error`: as `session.sendMessage` fails with it, encoded; null for an unexpected failure.
+export const FirstMessageFailure = Schema.Struct({
+  message: Schema.String,
+  error: Schema.NullOr(Schema.toEncoded(SendMessageError)),
+})
+export type FirstMessageFailure = typeof FirstMessageFailure.Type
+
+export const Session = Schema.Struct({
+  id: Schema.String,
+  projectPath: Schema.String,
+  workingFolder: Schema.String,
+  inWorktree: Schema.Boolean,
+  // Null outside a git repository and on a detached HEAD.
+  branch: Schema.NullOr(Schema.String),
+  // The first user message is stored.
+  started: Schema.Boolean,
+  workingFolderDeleted: Schema.Boolean,
+  title: Schema.String,
+  harness: Harness,
+  // The harness's own id for the conversation; null before the agent first starts.
+  providerSessionId: Schema.NullOr(Schema.String),
+  model: Schema.String,
+  effort: Schema.String,
+  permissionMode: Schema.String,
+  relaunchFailure: Schema.NullOr(RelaunchFailure),
+  firstMessageFailure: Schema.NullOr(FirstMessageFailure),
+  pendingMessages: Schema.Array(PendingMessage),
+  unreadMessages: Schema.Array(PendingMessage),
+  promptSuggestion: Schema.NullOr(Schema.String),
+  status: SessionStatus,
+  waitingFor: WaitingFor,
+  // In the order they started; empty once the agent stops.
+  backgroundTasks: Schema.Array(BackgroundTask),
+  statusChangedAt: Schema.DateTimeUtcFromMillis,
+  unseen: Schema.Boolean,
+  createdAt: Schema.DateTimeUtcFromMillis,
+  lastActivityAt: Schema.DateTimeUtcFromMillis,
+  archivedAt: Schema.NullOr(Schema.DateTimeUtcFromMillis),
+  // 0 before the first image; the next pasted image takes the number after it.
+  lastImageNumber: Schema.Int,
+  // The turns the agent has started, 0 before the first; a Stop names the one it saw.
+  turn: Schema.Int,
+})
+export type Session = typeof Session.Type
+
+export const SessionInspection = Schema.Struct({
+  session: Session,
+  // What the harness exchanged with the agent, one message per line; null when nothing was recorded.
+  recording: Schema.NullOr(Schema.String),
+  // The files and folders the agent itself keeps for the conversation.
+  providerFiles: Schema.Array(Schema.String),
+  events: Schema.NullOr(Schema.Array(TranscriptEvent)),
+  items: Schema.NullOr(Schema.Array(TranscriptItem)),
+})
+export type SessionInspection = typeof SessionInspection.Type
+
+// `removed`: the session was archived or deleted.
+export const SessionChange = Schema.Union([
+  Schema.TaggedStruct("changed", { session: Session }),
+  Schema.TaggedStruct("removed", { sessionId: Schema.String, projectPath: Schema.String }),
+])
+export type SessionChange = typeof SessionChange.Type
+
 export const SessionRpcs = RpcGroup.make(
   Rpc.make("session.create", {
     payload: { projectPath: Schema.String },
@@ -287,6 +347,11 @@ export const SessionRpcs = RpcGroup.make(
     payload: { sessionId: Schema.String },
     error: SessionNotFound,
   }),
+  // `statusChangedAt` is the session's as the client saw it unseen.
+  Rpc.make("session.markSeen", {
+    payload: { sessionId: Schema.String, statusChangedAt: Schema.DateTimeUtcFromMillis },
+    error: SessionNotFound,
+  }),
   Rpc.make("session.rename", {
     payload: {
       sessionId: Schema.String,
@@ -295,6 +360,43 @@ export const SessionRpcs = RpcGroup.make(
     },
     success: Session,
     error: Schema.Union([SessionNotFound, SessionTitleChosenByUser]),
+  }),
+  // For an agent debugging a past session; `read` adds its events or items, of `type` alone when given.
+  Rpc.make("session.inspect", {
+    payload: {
+      sessionId: Schema.String,
+      read: Schema.optional(Schema.Literals(["events", "items"])),
+      type: Schema.optional(Schema.String),
+    },
+    success: SessionInspection,
+    error: SessionNotFound,
+  }),
+  // The sessions an agent reaches: its project's, archived ones and its own left out.
+  Rpc.make("session.listOthers", {
+    payload: { sessionId: Schema.String },
+    success: Schema.Array(Session),
+    error: SessionNotFound,
+  }),
+  // The last `limit` user and assistant messages; `fromSessionId` is the reading agent's session.
+  Rpc.make("session.readMessages", {
+    payload: {
+      sessionId: Schema.String,
+      fromSessionId: Schema.optional(Schema.String),
+      limit: Schema.Int,
+    },
+    success: Schema.Array(MessageItem),
+    error: Schema.Union([SessionNotFound, SessionOutOfReach]),
+  }),
+  // From an agent when `fromSessionId` is given, which may wait for the user's approval in that
+  // session; from the user's own shell otherwise.
+  Rpc.make("session.sendToSession", {
+    payload: {
+      sessionId: Schema.String,
+      fromSessionId: Schema.optional(Schema.String),
+      text: Schema.String,
+    },
+    success: Session,
+    error: Schema.Union([SendMessageError, SessionOutOfReach, SessionMessageDenied]),
   }),
   // The renderer picks `messageId`, so its optimistic message and the stored event share an id.
   // `workingFolder` is read on the first message only; the checkout when absent.
@@ -307,13 +409,7 @@ export const SessionRpcs = RpcGroup.make(
       workingFolder: Schema.optional(WorkingFolderChoice),
     },
     success: Session,
-    error: Schema.Union([
-      SessionNotFound,
-      WorktreeNotCreated,
-      WorkingFolderDeleted,
-      ProjectNotTrusted,
-      HarnessNotInstalled,
-    ]),
+    error: SendMessageError,
   }),
   // Before the first message only; the run options become the new harness's defaults.
   Rpc.make("session.setHarness", {
@@ -339,7 +435,13 @@ export const SessionRpcs = RpcGroup.make(
     error: Schema.Union([SessionNotFound, SessionWorking, WorktreeNotCreated]),
   }),
   Rpc.make("session.answerApproval", {
-    payload: { sessionId: Schema.String, requestId: Schema.String, allow: Schema.Boolean },
+    payload: {
+      sessionId: Schema.String,
+      requestId: Schema.String,
+      allow: Schema.Boolean,
+      // The choice picked on an approval a plugin asked for.
+      choice: Schema.optional(Schema.String),
+    },
     success: Session,
     error: Schema.Union([SessionNotFound, ApprovalNotOpen]),
   }),
@@ -361,14 +463,21 @@ export const SessionRpcs = RpcGroup.make(
   }),
   // Stops the running turn; the agent keeps its process and the events received so far.
   // A session in background has no turn: the agent stops, which ends its tasks.
+  // Does nothing once the agent has started a turn after `turn`; without it, stops the running one.
   Rpc.make("session.interrupt", {
-    payload: { sessionId: Schema.String },
+    payload: { sessionId: Schema.String, turn: Schema.optional(Schema.Int) },
     success: Session,
     error: SessionNotFound,
   }),
   // Stops one background task; the agent reports its end, which removes it from the session's list.
   Rpc.make("session.stopTask", {
     payload: { sessionId: Schema.String, taskId: Schema.String },
+    success: Schema.Void,
+    error: SessionNotFound,
+  }),
+  // Hides the main agent's to-do list as tool call `toolCallId` left it, until the agent changes it.
+  Rpc.make("session.closeTodoList", {
+    payload: { sessionId: Schema.String, toolCallId: Schema.String },
     success: Schema.Void,
     error: SessionNotFound,
   }),
@@ -383,6 +492,13 @@ export const SessionRpcs = RpcGroup.make(
     payload: { sessionId: Schema.String },
     success: Schema.NullOr(Schema.Array(AgentCommand)),
     error: Schema.Union([SessionNotFound, AgentCommandsNotListed]),
+  }),
+  // What the session's harness answers `/usage` with, from a process of its own started in the
+  // project folder and stopped after the answer: the session's run and transcript stay as they are.
+  Rpc.make("session.readAccountUsage", {
+    payload: { sessionId: Schema.String },
+    success: Schema.String,
+    error: Schema.Union([SessionNotFound, AccountUsageNotRead]),
   }),
   // Stops the running turn so the agent starts a new one with the pending messages.
   Rpc.make("session.sendNow", {

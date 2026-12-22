@@ -129,14 +129,18 @@ const mount = async ({
   return server
 }
 
-const details = (name: string) =>
-  page.getByTestId("background-task").filter({ hasText: name }).getByTestId("task-details")
+// A row draws its actions only under the pointer or the focus.
+const openDetails = async (name: string) => {
+  const row = page.getByTestId("background-task").filter({ hasText: name })
+  await row.hover()
+  await row.getByTestId("task-details").click()
+}
 const sheet = () => page.getByTestId("view-sheet")
 const card = () => page.getByRole("region", { name: "Open files" })
 
 test("a task's pill opens its view in the sheet, following the subagent's new steps", async () => {
   const server = await mount()
-  await details("Review the diff").click()
+  await openDetails("Review the diff")
 
   await expect.element(sheet().getByRole("tab", { name: "Review the diff" })).toBeVisible()
   await expect.element(sheet().getByText("I read the session runner first.")).toBeVisible()
@@ -148,7 +152,7 @@ test("a task's pill opens its view in the sheet, following the subagent's new st
 
 test("with the placement setting on subView, a task opens beside the chat and follows its steps", async () => {
   const server = await mount({ placement: "subView" })
-  await details("Review the diff").click()
+  await openDetails("Review the diff")
 
   await expect.element(card().getByRole("tab", { name: "Review the diff" })).toBeVisible()
   expect(sheet().query()).toBeNull()
@@ -161,8 +165,8 @@ test("with the placement setting on subView, a task opens beside the chat and fo
 
 test("each task opens in a tab of its own, and a command's output follows live", async () => {
   const server = await mount()
-  await details("Review the diff").click()
-  await details("End-to-end tests").click()
+  await openDetails("Review the diff")
+  await openDetails("End-to-end tests")
 
   await expect.element(sheet().getByRole("tab", { name: "Review the diff" })).toBeVisible()
   await expect
@@ -178,7 +182,7 @@ test("each task opens in a tab of its own, and a command's output follows live",
 
 test("Escape closes the task's sheet before it interrupts the agent", async () => {
   await mount({ session: { status: "working" } })
-  await details("Review the diff").click()
+  await openDetails("Review the diff")
   await expect.element(sheet()).toBeVisible()
 
   await userEvent.keyboard("{Escape}")

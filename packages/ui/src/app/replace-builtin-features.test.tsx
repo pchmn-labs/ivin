@@ -11,7 +11,7 @@ import { SessionView } from "../modules/session/ui/session-view.tsx"
 import type { UiPluginEntry } from "../modules/plugin/atoms/activate-plugin.ts"
 import { builtinPlugins } from "../core/test-builtin-plugins.ts"
 import { PluginsProvider } from "./plugin-host.tsx"
-import { SidebarTabs } from "./sidebar-tabs.tsx"
+import { SidebarPanels } from "./test-sidebar-panels.tsx"
 
 function BranchGroups() {
   return <p>{useSessions().length} sessions by branch</p>
@@ -42,19 +42,12 @@ const renderWith = async (plugins: ReadonlyArray<UiPluginEntry>) => {
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
       <PluginsProvider plugins={plugins}>
-        <SidebarTabs />
+        <SidebarPanels />
         <SessionView projectPath="/p" sessionId="s1" />
       </PluginsProvider>
     </RegistryProvider>,
   )
 }
-
-test("the session list and the composer come from the built-in plugins", async () => {
-  await renderWith(builtinPlugins)
-  await expect.element(page.getByRole("tab", { name: "Sessions" })).toBeVisible()
-  await expect.element(page.getByRole("navigation", { name: "Sessions" })).toBeVisible()
-  await expect.element(page.getByRole("textbox", { name: "Message" })).toBeVisible()
-})
 
 test("a plugin that replaces them takes the place of the session list and of the composer", async () => {
   await renderWith([...builtinPlugins, replacing])

@@ -58,3 +58,22 @@
   animation: iv-cut-fade-end linear both;
   animation-timeline: scroll(self inline);
 }
+
+.iv-web-page-bar__agent {
+  gap: var(--iv-space-2);
+  color: var(--iv-accent);
+  cursor: default;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .iv-web-page-bar__agent:hover {
+    background: none;
+  }
+}
+
+.iv-web-page-bar__agent-action {
+  overflow: hidden;
+  color: var(--iv-text);
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
+}

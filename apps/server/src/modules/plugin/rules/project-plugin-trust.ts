@@ -1,3 +1,4 @@
+import { folderHoldingProject } from "../../project/rules/workspace-file.ts"
 import type { ProjectPluginState } from "@ivin/contracts/plugin"
 import type { Permissions } from "./permissions.ts"
 
@@ -15,7 +16,7 @@ export interface TrustDecision {
 
 // The permissions as one sorted list of `kind: entry`, to compare two manifests.
 export const permissionList = (permissions: Permissions): ReadonlyArray<string> =>
-  (["harness", "exec", "fetch"] as const)
+  (["harness", "exec", "fetch", "sessions"] as const)
     .flatMap((kind) => permissions[kind].map((entry) => `${kind}: ${entry}`))
     .toSorted()
 
@@ -40,8 +41,10 @@ export const decideTrust = ({
   return { state: trusted === null ? "new" : "changed", permissionsChanged, adopt: false }
 }
 
-export const projectPluginsRoot = (project: string) =>
-  `${project.endsWith("/") ? project.slice(0, -1) : project}/.ivin/plugins`
+export const projectPluginsRoot = (project: string) => {
+  const folder = folderHoldingProject(project)
+  return `${folder.endsWith("/") ? folder.slice(0, -1) : folder}/.ivin/plugins`
+}
 
 // The name the reload machinery knows a project plugin's folder by.
 export const projectPluginKey = (project: string, folderName: string) =>

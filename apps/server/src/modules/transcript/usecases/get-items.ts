@@ -1,5 +1,6 @@
 import { Effect } from "effect"
-import { sessionToolKind } from "./session-tool-kind.ts"
+import { shortenItem } from "../rules/shorten-tool-call.ts"
+import { sessionTools } from "./session-tools.ts"
 import { ensureItems } from "./ensure-items.ts"
 import { TranscriptStore } from "./transcript-store.ts"
 
@@ -11,14 +12,14 @@ export const getItems = (
 ) =>
   Effect.gen(function* () {
     const store = yield* TranscriptStore
-    const toolKind = yield* sessionToolKind(sessionId)
+    const { toolKind } = yield* sessionTools(sessionId)
     yield* ensureItems(sessionId)
     const page = yield* store.itemsPage(sessionId, position, before, after)
-    // The harness's tool table may have changed since the item was stored.
     return {
       ...page,
       items: page.items.map((item) =>
-        item.type === "tool_call" ? { ...item, kind: toolKind(item.name) } : item,
+        // The harness's tool table may have changed since the item was stored.
+        shortenItem(item.type === "tool_call" ? { ...item, kind: toolKind(item.name) } : item),
       ),
     }
   })

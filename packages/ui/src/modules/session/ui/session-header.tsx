@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react"
 import type { Session } from "@ivin/contracts/session"
-import { IconButton } from "../../../core/components/button/button.tsx"
-import { Menu } from "../../../core/components/menu/menu.tsx"
+import { Slot } from "../../../app/slot-renderer.tsx"
+import { IconButton, Menu } from "@ivin/kit"
 import { projectsAtom } from "../../project/atoms/list-projects.ts"
 import { SessionActions } from "../../transcript/ui/session-actions.tsx"
 import { useSessionActions } from "../hooks/use-session-actions.ts"
@@ -29,7 +29,9 @@ export function SessionHeader({ session }: { session: Session }) {
         trigger={<IconButton icon="ellipsis" label="Session menu" size="sm" tooltipSide="bottom" />}
         items={actions.items}
       />
-      <span className="iv-session-header__fill" />
+      <div className="iv-session-header__fill">
+        <Slot slot="session.header" props={{ session }} />
+      </div>
       <SessionActions sessionId={session.id} placement="header" />
     </header>
   )

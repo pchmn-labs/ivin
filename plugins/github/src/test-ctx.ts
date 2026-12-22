@@ -54,13 +54,15 @@ export const fakeCtx = (start: Start = {}) => {
   const created: Array<(session: Session) => void> = []
   const changed: Array<(session: Session, previous: Session) => void> = []
   const transcript: Array<(session: Session, event: TranscriptEvent) => void> = []
+  const fullEvents = new Map<string, TranscriptEvent>()
+  let nextEvent = 1
   const spawns: Array<
     (spawn: {
       sessionId: string
       harness: "claude"
     }) => SpawnPatch | Promise<SpawnPatch | void> | void
   > = []
-  const commands = new Map<string, (args: Json) => Json | Promise<Json | void> | void>()
+  const commands = new Map<string, Parameters<ServerContext["commands"]["register"]>[1]>()
   const polls = new Map<string, Poll>()
   const storage = new Map<string, Json>(Object.entries(start.storage ?? {}))
   const annotations: Annotation[] = []
@@ -72,7 +74,10 @@ export const fakeCtx = (start: Start = {}) => {
     signal: new AbortController().signal,
     dataDir: "/tmp/ivin-test-plugin-data",
     fetch: () => Promise.reject(new Error("The github plugin reads GitHub through gh, not fetch.")),
-    transcript: { onEvent: (handler) => void transcript.push(handler) },
+    transcript: {
+      onEvent: (handler) => void transcript.push(handler),
+      getEvent: async (eventId) => fullEvents.get(eventId),
+    },
     sessions: {
       onCreated: (handler) => void created.push(handler),
       onStarted: () => undefined,
@@ -82,6 +87,8 @@ export const fakeCtx = (start: Start = {}) => {
       onChanged: (handler) => void changed.push(handler),
       list: async () => [...sessions.values()],
       get: async (id) => sessions.get(id),
+      send: () => Promise.reject(new Error("not in these tests")),
+      create: () => Promise.reject(new Error("not in these tests")),
     },
     tabs: { onOpened: () => undefined, onClosed: () => undefined },
     annotations: {
@@ -133,10 +140,31 @@ export const fakeCtx = (start: Start = {}) => {
       set: async (key, value) => void storage.set(key, JSON.parse(JSON.stringify(value)) as Json),
     },
     commands: {
-      register: (id, handler) => void commands.set(id, handler),
-      run: async () => null,
+      register: (id, handler) => {
+        commands.set(id, handler)
+        return () => {
+          if (commands.get(id) === handler) commands.delete(id)
+        }
+      },
+      run: async () => null as never,
     },
-    settings: { get: async () => undefined, onChange: () => {} },
+    approvals: { request: async () => null },
+    settings: { get: async () => undefined, set: async () => {}, onChange: () => {} },
+    views: { open: async () => {} },
+    webPages: {
+      list: async () => [],
+      open: async () => ({ url: "", title: "" }),
+      navigate: async () => ({ url: "", title: "" }),
+      close: async () => {},
+      snapshot: async () => ({ url: "", title: "", snapshot: "" }),
+      readText: async () => ({ url: "", title: "", text: "" }),
+      screenshot: async () => ({ data: "", mimeType: "image/png" }),
+      console: async () => ({ url: "", messages: [] }),
+      click: async () => ({ url: "", title: "" }),
+      type: async () => ({ url: "", title: "" }),
+      press: async () => ({ url: "", title: "" }),
+      evaluate: async () => ({ url: "", result: null }),
+    },
     exec: async (program, args, options) => {
       calls.push({ program, args, options })
       const line = [program, ...args].join(" ")
@@ -209,9 +237,12 @@ export const fakeCtx = (start: Start = {}) => {
         kind,
         data,
       } as Annotation),
-    emit: (session: Session, event: Record<string, Json>) => {
-      const full = { id: "e", sessionId: session.id, sequence: 0, at: 0, ...event }
-      for (const handler of transcript) handler(session, full as unknown as TranscriptEvent)
+    emit: (session: Session, event: Record<string, Json>, full?: Record<string, Json>) => {
+      const id = `e${nextEvent++}`
+      const base = { id, sessionId: session.id, sequence: 0, at: 0 }
+      const shown = { ...base, ...event }
+      fullEvents.set(id, { ...base, ...(full ?? event) } as unknown as TranscriptEvent)
+      for (const handler of transcript) handler(session, shown as unknown as TranscriptEvent)
     },
     pollKeys: () => [...polls.entries()].filter(([, p]) => !p.stopped).map(([key]) => key),
     pollStopped: (key: string) => polls.get(key)?.stopped ?? true,
@@ -222,7 +253,8 @@ export const fakeCtx = (start: Start = {}) => {
       const next = await poll.fn()
       if (next !== undefined && next !== null) poll.every = next.every
     },
-    runCommand: async (id: string, args: Json = null) => commands.get(id)!(args),
+    runCommand: async (id: string, args: Json = null) =>
+      commands.get(id)!(args, { sessionId: null, signal: new AbortController().signal }),
     beforeSpawn: async (sessionId: string) => {
       const patches = await Promise.all(
         spawns.map((handler) => Promise.resolve(handler({ sessionId, harness: "claude" }))),

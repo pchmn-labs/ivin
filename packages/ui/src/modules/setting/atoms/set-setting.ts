@@ -1,7 +1,8 @@
-import type { PluginSettingValue } from "@ivin/contracts/setting"
+import type { EnvironmentVariables } from "@ivin/contracts/environment-variable"
+import { SettingRpcs, type PluginSettingValue } from "@ivin/contracts/setting"
 import { Cause, Effect } from "effect"
 import { Atom, AsyncResult } from "effect/reactivity"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { shownSetting, type SettingChoice } from "../rules/setting-choice.ts"
 import { saveFailureMessage } from "../rules/setting-message.ts"
 import { settingValue } from "../rules/setting-value.ts"
@@ -13,9 +14,9 @@ const choiceOf = Atom.family((_path: string) =>
 
 // One per setting, so a change to one does not interrupt the save of another.
 export const setSettingOf = Atom.family((path: string) =>
-  serverRuntime.fn<PluginSettingValue | null>()((value) =>
+  serverRuntime.fn<PluginSettingValue | EnvironmentVariables | null>()((value) =>
     Effect.gen(function* () {
-      const client = yield* ServerClient
+      const client = yield* rpcClient(SettingRpcs)
       const watched = yield* Atom.get(watchedSettingsAtom)
       const fileVersion = AsyncResult.isSuccess(watched) ? watched.value.version : 0
       const choice = { value, fileVersion, failure: null }

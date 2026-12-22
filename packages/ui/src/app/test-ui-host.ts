@@ -4,6 +4,8 @@ import { useDragReorder } from "../core/components/drag-reorder/drag-reorder.ts"
 import { emptyDraft } from "../modules/session/rules/draft.ts"
 import { hostComponents } from "./host-components.ts"
 
+const runServerCommand = async () => ({ value: null as never })
+
 // A host with no session, project or file, for a plugin test to spread and override.
 export const testUiHost: UiHost = {
   useSession: () => undefined,
@@ -20,7 +22,7 @@ export const testUiHost: UiHost = {
   useUsage: () => null,
   useAnnotations: () => [],
   useRemoveAnnotation: () => async () => undefined,
-  useRunServerCommand: () => async () => ({ value: null }),
+  useRunServerCommand: () => runServerCommand,
   useAnswerApproval: () => async () => undefined,
   useAnswerQuestion: () => async () => undefined,
   useSessionActions: () => ({ items: [], failure: null }),
@@ -29,6 +31,7 @@ export const testUiHost: UiHost = {
   useSessionLocation: () => ({ kind: "folder", label: "", branch: null }),
   useDraft: () => [emptyDraft, () => {}],
   useSendMessage: () => ({ send: () => {}, failure: null }),
+  useFirstMessageFailure: () => null,
   useRecallMessage: () => ({ recall: () => {}, recalling: false, failure: null }),
   useTakeUnreadMessages: () => {},
   useInterruptSession: () => () => {},
@@ -55,11 +58,16 @@ export const testUiHost: UiHost = {
   useListOutsideFolder: () => async () => ({ kind: "listed", folder: "/", entries: [] }),
   useFolderChanges: () => {},
   useAgentCommands: () => ({ listing: { kind: "none" }, refresh: () => {} }),
+  useAccountUsage: () => ({ reading: { kind: "loading" }, refresh: () => {} }),
   useGitStatus: () => ({ entries: [], failure: null, retry: () => {} }),
   useFileOnScreen: () => null,
   useBrowsableFolders: () => ({ folders: null, failure: null, retry: () => {} }),
   useFolderToReveal: () => null,
+  useReadToolCall: () => async () => ({
+    failure: { text: "The tool call could not be loaded. Try again.", retryable: true },
+  }),
   useTask: () => undefined,
+  useTranscriptItems: () => [],
   useTaskOutput: () => "",
   useChanges: () => ({ listing: { kind: "loading" }, retry: () => {} }),
   useOpenDiff: () => async () => undefined,
@@ -72,6 +80,35 @@ export const testUiHost: UiHost = {
   useRestartTerminal: () => async () => undefined,
   useRenameTerminal: () => async () => undefined,
   useCloseTerminal: () => async () => undefined,
+  useMiniApps: () => undefined,
+  useMiniAppRun: () => ({ run: undefined, failure: undefined }),
+  useMiniAppOutput: () => "",
+  useStartMiniApp: () => async () => undefined,
+  useStopMiniApp: () => async () => undefined,
+  useRestartMiniApp: () => async () => undefined,
+  useTrustMiniApp: () => async () => undefined,
+  useTrustProjectFully: () => async () => undefined,
+  useStartMiniAppEdit: () => async () => undefined,
+  useOpenMiniAppWindow: () => () => undefined,
+  useCloseMiniAppWindow: () => () => {},
   useKeepWebPage: () => {},
+  useWebPageAgent: () => null,
+  useContributions: () => [],
+  useSelectProject: () => () => {},
+  useOpenFolder: () => () => {},
+  useCloseProject: () => () => {},
+  useSetProjectIcon: () => async () => undefined,
+  useWaitingCounts: () => ({}),
+  useSidebarPanel: () => ({
+    shown: null,
+    show: () => {},
+    focusRequested: false,
+    takeFocusRequest: () => {},
+  }),
+  useShowArchivedSessions: () => () => {},
+  useArchivedSessionsShown: () => false,
+  useAvailableUpdate: () => null,
+  useCloseTab: () => () => {},
+  useSelectPageTab: () => () => {},
   components: hostComponents,
 }

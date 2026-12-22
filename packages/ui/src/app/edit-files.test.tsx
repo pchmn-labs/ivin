@@ -1,7 +1,8 @@
 import { DateTime } from "effect"
 import { afterEach, beforeEach, expect, test } from "vitest"
 import { page, userEvent } from "vitest/browser"
-import { makeFakeServer, type FakeServer } from "../core/fake-server-client.ts"
+import { makeFakeServer } from "../core/fake-server-client.ts"
+import type { FakeServer } from "../core/fake-server/types.ts"
 import { makeTestSession } from "../core/test-session.ts"
 import { storeSidebarTab } from "./stored-sidebar-tab.ts"
 import { fileView, folder, mountApp, seedSubViews } from "./test-app.tsx"
@@ -287,7 +288,6 @@ test("confirming an archive from the tab's menu drops the edits, and a restore d
   await userEvent.keyboard("{Enter}")
   await expect.poll(() => server.sessions.get("s1")?.archivedAt).toBeNull()
   await userEvent.keyboard("{Escape}")
-  await page.getByText(/^Inactive sessions/).click()
   await page.getByTestId("inactive-sessions").getByText("Checkout flow").click()
   await expect.element(code("README.md")).toHaveTextContent("# Shop")
   await expect.element(fileTab("README.md")).not.toHaveAccessibleDescription("Unsaved edits")

@@ -1,0 +1,89 @@
+/* The inline code box, with the file's icon: the same in an answer's text and in a tool row. */
+.iv-path-chip {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: var(--iv-space-1);
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--iv-radius-sm);
+  background: var(--iv-bg-active);
+  color: var(--iv-text);
+  font: inherit;
+  font-family: var(--iv-font-mono);
+  font-size: var(--iv-text-xs);
+  line-height: 20px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.iv-path-chip:focus-visible {
+  outline: 2px solid var(--iv-accent);
+}
+
+.iv-path-chip__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  color: var(--iv-text-faint);
+}
+
+/* Above `.iv-markdown img`, which would size and round it as a picture. */
+.iv-path-chip .iv-path-chip__icon img {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 0;
+}
+
+.iv-path-chip__name {
+  flex: none;
+}
+
+.iv-path-chip__lines {
+  color: var(--iv-text-faint);
+}
+
+/* Cut from the left, so the folder nearest the file stays in view. */
+.iv-path-chip__folder {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--iv-text-faint);
+  font-family: var(--iv-font-mono);
+  font-size: var(--iv-text-xs);
+  animation: iv-cut-fade-start linear both;
+  animation-timeline: scroll(self inline);
+  white-space: nowrap;
+  direction: rtl;
+}
+
+/* In an answer's text, the chip sits on the line's baseline by its name. */
+.iv-path-chip[data-in="text"] {
+  align-items: baseline;
+  vertical-align: baseline;
+}
+
+.iv-markdown .iv-path-chip[data-in="text"] {
+  color: var(--iv-text);
+}
+
+.iv-path-chip[data-in="text"] .iv-path-chip__icon {
+  align-self: center;
+}
+
+.iv-path-chip[data-in="text"] .iv-path-chip__name {
+  flex: initial;
+  min-width: 0;
+  overflow: hidden;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
+  white-space: nowrap;
+}
+
+.iv-path-chip:hover .iv-path-chip__name {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}

@@ -8,6 +8,7 @@
   "ivin": {
     "id": "approvals",
     "name": "Approvals",
+    "description": "Asks the user to allow or deny a tool call on the composer, and records the answer in the transcript.",
     "ui": "src/ui.tsx"
   }
 }

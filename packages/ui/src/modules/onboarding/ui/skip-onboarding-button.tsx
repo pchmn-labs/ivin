@@ -1,4 +1,4 @@
-import { Button } from "../../../core/components/button/button.tsx"
+import { Button } from "@ivin/kit"
 import { useFinishOnboarding } from "../hooks/use-finish-onboarding.ts"
 
 export function SkipOnboardingButton() {

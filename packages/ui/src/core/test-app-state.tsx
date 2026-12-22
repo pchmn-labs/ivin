@@ -37,3 +37,8 @@ export const untilOpenSessions = (count: number) =>
 
 export const untilKeybindings = (check: (commands: ReadonlyArray<string>) => void) =>
   until(keybindingsOf(isMac()), (keybindings) => check(keybindings.map((k) => k.command)))
+
+export const untilKeybinding = (written: string, command: string) =>
+  until(keybindingsOf(isMac()), (keybindings) =>
+    expect(keybindings).toContainEqual(expect.objectContaining({ written, command })),
+  )

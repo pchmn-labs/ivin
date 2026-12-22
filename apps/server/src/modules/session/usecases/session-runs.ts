@@ -8,7 +8,7 @@ import {
   type PendingMessage,
   type Session,
 } from "@ivin/contracts/session"
-import type { HarnessEvent } from "@ivin/contracts/transcript"
+import type { HarnessEvent, PluginApproval } from "@ivin/contracts/transcript"
 import {
   type Harnesses,
   type ApprovalDecision,
@@ -59,7 +59,7 @@ export class SessionRuns extends Context.Service<
     ) => Effect.Effect<void, QuestionNotOpen>
     // No-op with no run. Gives back the pending messages, else drops the turn, else stops it;
     // with only background tasks running, stops the agent and so its tasks.
-    readonly interrupt: (sessionId: string) => Effect.Effect<void>
+    readonly interrupt: (sessionId: string, turn: number | undefined) => Effect.Effect<void>
     // No-op with no run or no such listed task; else records the stop, then asks the agent.
     readonly stopTask: (sessionId: string, taskId: string) => Effect.Effect<void>
     // Stops the turn so the agent takes the pending messages as the next one; no-op without any.
@@ -83,18 +83,68 @@ export class SessionRuns extends Context.Service<
     ) => Effect.Effect<A, E, R>
     // The end of a running background command's output, as the agent writes it; null with no such task.
     readonly taskOutput: (sessionId: string, taskId: string) => Effect.Effect<string | null>
-    // True from the agent's start until it stops, idle between turns included.
+    // The sends of one session run one at a time, in the order they came, until the agent has the message.
+    readonly inSendOrder: <A, E, R>(
+      sessionId: string,
+      effect: Effect.Effect<A, E, R>,
+    ) => Effect.Effect<A, E, R>
+    // Takes the session's next place in that order before returning, and runs `effect` in it in the background.
+    readonly forkInSendOrder: <R>(
+      sessionId: string,
+      effect: Effect.Effect<void, never, R>,
+    ) => Effect.Effect<void, never, R>
+    // Counts as running while `effect` runs: a message being sent before the agent starts.
+    readonly starting: <A, E, R>(
+      sessionId: string,
+      effect: Effect.Effect<A, E, R>,
+    ) => Effect.Effect<A, E, R>
+    // True while starting, then until the agent stops, idle between turns included.
     readonly isRunning: (sessionId: string) => Effect.Effect<boolean>
     // Appends to the transcript with or without a run.
     readonly record: (session: Session, event: HarnessEvent) => Effect.Effect<void>
+    // An approval a plugin asks for while the session's turn or a background task runs: the id of the choice picked; null otherwise, or when the run ends first.
+    readonly ask: (sessionId: string, request: PluginApproval) => Effect.Effect<string | null>
+    // The chain depth of the message that opened the session's current or last turn; 0 with no run.
+    readonly chainDepth: (sessionId: string) => Effect.Effect<number>
+    // True while the session's agent works: a turn or a background task runs.
+    readonly acting: (sessionId: string) => Effect.Effect<boolean>
   }
 >()("ivin/server/SessionRuns") {}
+
+interface KeyedLock {
+  readonly lock: Semaphore.Semaphore
+  users: number
+}
+
+// A lock is dropped once no caller holds or waits for it, so a session that went keeps none.
+const keyedLocks = () => {
+  const locks = new Map<string, KeyedLock>()
+  const enter = (key: string) => {
+    const entry = locks.get(key) ?? { lock: Semaphore.makeUnsafe(1), users: 0 }
+    entry.users++
+    locks.set(key, entry)
+    return entry
+  }
+  const leave = (key: string, entry: KeyedLock) =>
+    Effect.sync(() => {
+      if (--entry.users === 0) locks.delete(key)
+    })
+  const withLock = <A, E, R>(key: string, effect: Effect.Effect<A, E, R>) =>
+    Effect.suspend(() => {
+      const entry = enter(key)
+      return entry.lock
+        .withPermits(1)(effect)
+        .pipe(Effect.ensuring(leave(key, entry)))
+    })
+  return { enter, leave, withLock }
+}
 
 // `idleLimit` is read each time a turn ends; 0 never stops the agent.
 export const layerSessionRunsWith = (
   interruptDeadline: Duration.Input,
   idleLimit: Effect.Effect<Duration.Input> = Effect.succeed(0),
   promptSuggestions: Effect.Effect<boolean> = Effect.succeed(true),
+  thinkingText: Effect.Effect<boolean> = Effect.succeed(true),
 ) =>
   Layer.effect(SessionRuns)(
     Effect.gen(function* () {
@@ -115,14 +165,18 @@ export const layerSessionRunsWith = (
       const transcript = yield* TranscriptStore
       const itemFeed = yield* ItemFeed
       const runs = new Map<string, AgentRun>()
-      const layerScope = yield* Effect.scope
-      const locks = new Map<string, Semaphore.Semaphore>()
-      const locked = <A, E, R>(sessionId: string, effect: Effect.Effect<A, E, R>) =>
-        Effect.suspend(() => {
-          const lock = locks.get(sessionId) ?? Semaphore.makeUnsafe(1)
-          locks.set(sessionId, lock)
-          return lock.withPermits(1)(effect)
+      const startingCount = new Map<string, number>()
+      const addStarting = (sessionId: string, by: number) =>
+        Effect.sync(() => {
+          const count = (startingCount.get(sessionId) ?? 0) + by
+          if (count === 0) startingCount.delete(sessionId)
+          else startingCount.set(sessionId, count)
         })
+      const layerScope = yield* Effect.scope
+      const locks = keyedLocks()
+      const locked = <A, E, R>(sessionId: string, effect: Effect.Effect<A, E, R>) =>
+        locks.withLock(sessionId, effect)
+      const sendOrder = keyedLocks()
 
       const openWriter = (session: Session) =>
         openTranscriptWriter(session).pipe(Effect.provideContext(context))
@@ -159,6 +213,7 @@ export const layerSessionRunsWith = (
       const startRun = (session: Session, writer: TranscriptWriter) =>
         startAgentRun(session, writer, {
           promptSuggestions,
+          thinkingText,
           turnEnded: (run) => idleStop.start(session.id, run, writer),
           ended: (run) =>
             Effect.suspend(() => {
@@ -242,7 +297,7 @@ export const layerSessionRunsWith = (
           withdraw(sessionId, run, message.id).pipe(
             Effect.catchTag("MessageNotWithdrawn", () => Effect.succeed(false)),
           ),
-        ).pipe(Effect.map((withdrawn) => withdrawn.includes(true)))
+        )
 
       const dropTurn = (sessionId: string, run: AgentRun, prompt: UserMessage | PendingMessage) =>
         Effect.gen(function* () {
@@ -277,6 +332,9 @@ export const layerSessionRunsWith = (
               }
               if (!(yield* sessionFolderTrusted(session).pipe(Effect.provideContext(context))))
                 return yield* new ProjectNotTrusted({ path: session.workingFolder })
+              // Only once the message is accepted, so a refused send keeps the text not sent.
+              if (session.firstMessageFailure !== null)
+                yield* sessions.setFirstMessageFailure(session.id, null)
               const working = runs.get(session.id)
               if (working?.busy()) {
                 yield* sessions.addPendingMessage(session.id, unsent(message))
@@ -314,18 +372,22 @@ export const layerSessionRunsWith = (
             answer,
             new QuestionNotOpen({ sessionId: session.id, requestId: answer.requestId }),
           ),
-        interrupt: (sessionId) =>
+        interrupt: (sessionId, turn) =>
           locked(
             sessionId,
             Effect.gen(function* () {
               const run = runs.get(sessionId)
-              if (!run) return
+              // The agent may already run the turn after the one the user saw.
+              if (!run || (turn !== undefined && run.turn() !== turn)) return
               // No turn to stop: the tasks run in the agent, so the agent stops.
               if (!run.busy() && run.hasTasks()) return yield* run.stopInterrupted
               const pending = yield* sessions.pendingMessages(sessionId)
-              if (pending.length > 0 && (yield* withdrawAll(sessionId, run, pending))) return
+              const withdrawn = yield* withdrawAll(sessionId, run, pending)
+              if (withdrawn.includes(true)) return
               const prompt = run.droppable()
-              if (prompt !== null) return yield* dropTurn(sessionId, run, prompt)
+              // A pending message the agent already took may have started the next turn: ending the run would kill it.
+              if (prompt !== null && !withdrawn.includes(false))
+                return yield* dropTurn(sessionId, run, prompt)
               yield* interruptTurn(sessionId, run)
             }),
           ),
@@ -373,7 +435,46 @@ export const layerSessionRunsWith = (
         exclusive: (sessionId, effect) => locked(sessionId, effect),
         taskOutput: (sessionId, taskId) =>
           Effect.suspend(() => runs.get(sessionId)?.taskOutput(taskId) ?? Effect.succeed(null)),
-        isRunning: (sessionId) => Effect.sync(() => runs.has(sessionId)),
+        inSendOrder: (sessionId, effect) => sendOrder.withLock(sessionId, effect),
+        forkInSendOrder: (sessionId, effect) =>
+          Effect.uninterruptibleMask((restore) =>
+            Effect.suspend(() => {
+              const entry = sendOrder.enter(sessionId)
+              const leave = sendOrder.leave(sessionId, entry)
+              return restore(entry.lock.take(1)).pipe(
+                Effect.onInterrupt(() => leave),
+                Effect.andThen(
+                  Effect.forkIn(
+                    Effect.interruptible(effect).pipe(
+                      Effect.ensuring(entry.lock.release(1).pipe(Effect.andThen(leave))),
+                    ),
+                    layerScope,
+                  ),
+                ),
+                Effect.asVoid,
+              )
+            }),
+          ),
+        starting: (sessionId, effect) =>
+          Effect.acquireUseRelease(
+            addStarting(sessionId, 1),
+            () => effect,
+            () => addStarting(sessionId, -1),
+          ),
+        isRunning: (sessionId) =>
+          Effect.sync(() => runs.has(sessionId) || startingCount.has(sessionId)),
+        // Not under the session's lock, which the answer takes.
+        ask: (sessionId, request) =>
+          Effect.suspend(() => {
+            const run = runs.get(sessionId)
+            return run === undefined ? Effect.succeed(null) : run.ask(request)
+          }),
+        chainDepth: (sessionId) => Effect.sync(() => runs.get(sessionId)?.chainDepth() ?? 0),
+        acting: (sessionId) =>
+          Effect.sync(() => {
+            const run = runs.get(sessionId)
+            return run !== undefined && (run.busy() || run.hasTasks())
+          }),
         record: (session, event) =>
           locked(
             session.id,
@@ -394,6 +495,7 @@ export const layerSessionRuns = Layer.unwrap(
       "10 seconds",
       settings.get.pipe(Effect.map(({ agents }) => Duration.minutes(agents.stopWhenIdleMinutes))),
       settings.get.pipe(Effect.map(({ agents }) => agents.promptSuggestions)),
+      settings.get.pipe(Effect.map(({ claude }) => claude.showThinking)),
     )
   }),
 )

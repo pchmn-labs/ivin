@@ -1,0 +1,212 @@
+import { Effect, PubSub, Stream, type Schema } from "effect"
+import { PluginFetchFailed } from "@ivin/contracts/plugin-fetch"
+import {
+  CommandNotFound,
+  PluginContentChanged,
+  PluginNotFound,
+  PluginRpcs,
+  type ExternalPlugin,
+  type PluginFailure,
+  type PluginStatus,
+  type PluginOnlyIn,
+  type ProjectPlugins,
+  type UserPlugin,
+} from "@ivin/contracts/plugin"
+
+export const fakePluginSlice = () => {
+  const pluginCommands = new Map<string, (args: Schema.Json) => Promise<Schema.Json | void>>()
+  const userPlugins: Array<UserPlugin> = []
+  const builtinPlugins: Array<UserPlugin> = []
+  const laterPlugins = Effect.runSync(PubSub.unbounded<UserPlugin>())
+  const pluginFailures: Array<PluginFailure> = []
+  const pluginStatuses: Array<PluginStatus> = []
+  const projectPlugins: Array<ProjectPlugins> = []
+  const projectPluginChanges = Effect.runSync(PubSub.unbounded<ReadonlyArray<ProjectPlugins>>())
+  const publishProjectPlugins = () =>
+    Effect.runSync(PubSub.publish(projectPluginChanges, [...projectPlugins]))
+  const changeProject = (project: string, change: (state: ProjectPlugins) => ProjectPlugins) => {
+    const at = projectPlugins.findIndex((state) => state.project === project)
+    if (at !== -1) projectPlugins[at] = change(projectPlugins[at]!)
+    publishProjectPlugins()
+  }
+  const pluginTrusts: Array<{ project: string; id: string; hash: string }> = []
+  const externalPlugins: Array<ExternalPlugin> = []
+  const externalPluginChanges = Effect.runSync(PubSub.unbounded<ReadonlyArray<ExternalPlugin>>())
+  const externalTrusts: Array<{ id: string; hash: string }> = []
+  const pluginsOnlyIn: Array<PluginOnlyIn> = []
+  const pluginsOnlyInChanges = Effect.runSync(PubSub.unbounded<ReadonlyArray<PluginOnlyIn>>())
+  const publishPluginsOnlyIn = () =>
+    Effect.runSync(PubSub.publish(pluginsOnlyInChanges, [...pluginsOnlyIn]))
+  const pluginSwitches: Array<{ id: string; enabled: boolean; project?: string }> = []
+  const handlers = PluginRpcs.of({
+    "plugin.list": () =>
+      Stream.unwrap(
+        Effect.map(PubSub.subscribe(laterPlugins), (subscription) =>
+          Stream.fromIterable([...userPlugins]).pipe(
+            Stream.concat(Stream.fromSubscription(subscription)),
+          ),
+        ),
+      ),
+    "plugin.listBuiltin": () => Effect.sync(() => [...builtinPlugins]),
+    "plugin.reportFailure": (failure: PluginFailure) =>
+      Effect.sync(() => void pluginFailures.push(failure)),
+    "plugin.lock": ({ id }) =>
+      userPlugins.some((plugin) => plugin.id === id)
+        ? Effect.void
+        : Effect.fail(new PluginNotFound({ id })),
+    "plugin.readLog": ({ id }: { id: string }) =>
+      Effect.sync(() => pluginFailures.filter((f) => f.id === id).map((f) => f.reason)),
+    "plugin.status": () => Effect.sync(() => [...pluginStatuses]),
+    "plugin.commands": () =>
+      Effect.sync(() =>
+        [...pluginCommands.keys()].toSorted().map((command) => ({
+          command,
+          plugin: command.split(".")[0] ?? command,
+          description: null,
+        })),
+      ),
+    "plugin.run": ({ command, args }: { command: string; args: Schema.Json }) => {
+      const handler = pluginCommands.get(command)
+      return handler === undefined
+        ? Effect.fail(new CommandNotFound({ command }))
+        : Effect.promise(async () => (await handler(args)) ?? null)
+    },
+    "plugin.callTool": ({ command }: { command: string }) =>
+      Effect.fail(new CommandNotFound({ command })),
+    "plugin.fetch": () => Effect.fail(new PluginFetchFailed({ reason: "No network in tests." })),
+    "plugin.setWindowVisible": () => Effect.void,
+    "plugin.reportContributions": () => Effect.void,
+    "plugin.spec": () =>
+      Effect.sync(() => ({
+        plugins: [...pluginStatuses],
+        slots: [],
+        commands: [],
+        types: null,
+      })),
+    "plugin.reload": ({ id }) =>
+      userPlugins.some((plugin) => plugin.id === id)
+        ? Effect.succeed({
+            id,
+            name: id,
+            source: "user" as const,
+            ui: "active" as const,
+            server: "none" as const,
+          })
+        : Effect.fail(new PluginNotFound({ id })),
+    "plugin.check": ({ id }) =>
+      userPlugins.some((plugin) => plugin.id === id)
+        ? Effect.succeed([])
+        : Effect.fail(new PluginNotFound({ id })),
+    "plugin.create": ({ id }) => Effect.succeed(`~/.ivin/plugins/${id}`),
+    "plugin.setEnabled": ({ id, enabled, project }) =>
+      Effect.sync(
+        () => void pluginSwitches.push({ id, enabled, ...(project !== undefined && { project }) }),
+      ),
+    "plugin.onlyIn": () =>
+      Stream.unwrap(
+        Effect.map(PubSub.subscribe(pluginsOnlyInChanges), (subscription) =>
+          Stream.make([...pluginsOnlyIn]).pipe(
+            Stream.concat(Stream.fromSubscription(subscription)),
+          ),
+        ),
+      ),
+    "plugin.projectPlugins": () =>
+      Stream.unwrap(
+        Effect.map(PubSub.subscribe(projectPluginChanges), (subscription) =>
+          Stream.make([...projectPlugins]).pipe(
+            Stream.concat(Stream.fromSubscription(subscription)),
+          ),
+        ),
+      ),
+    "plugin.trust": ({ project, id, hash }) =>
+      Effect.suspend((): Effect.Effect<void, PluginNotFound | PluginContentChanged> => {
+        const plugin = projectPlugins
+          .find((state) => state.project === project)
+          ?.plugins.find((candidate) => candidate.id === id)
+        if (plugin === undefined) return Effect.fail(new PluginNotFound({ id }))
+        if (plugin.hash !== hash) return Effect.fail(new PluginContentChanged({ id }))
+        pluginTrusts.push({ project, id, hash })
+        changeProject(project, (state) => ({
+          ...state,
+          plugins: state.plugins.map((candidate) =>
+            candidate.id === id
+              ? { ...candidate, state: "trusted" as const, files: [], diff: "" }
+              : candidate,
+          ),
+        }))
+        return Effect.void
+      }),
+    "plugin.setFullTrust": ({ project, enabled }) =>
+      Effect.sync(() =>
+        changeProject(project, (state) => ({
+          ...state,
+          fullTrust: enabled,
+          // Full trust takes the files on disk, but never a change to the permissions.
+          plugins: enabled
+            ? state.plugins.map((plugin) =>
+                plugin.permissionsChanged
+                  ? plugin
+                  : { ...plugin, state: "trusted" as const, files: [], diff: "" },
+              )
+            : state.plugins,
+        })),
+      ),
+    "plugin.externalPlugins": () =>
+      Stream.unwrap(
+        Effect.map(PubSub.subscribe(externalPluginChanges), (subscription) =>
+          Stream.make([...externalPlugins]).pipe(
+            Stream.concat(Stream.fromSubscription(subscription)),
+          ),
+        ),
+      ),
+    "plugin.trustExternal": ({ id, hash }) =>
+      Effect.suspend((): Effect.Effect<void, PluginNotFound | PluginContentChanged> => {
+        const at = externalPlugins.findIndex((candidate) => candidate.id === id)
+        if (at === -1) return Effect.fail(new PluginNotFound({ id }))
+        if (externalPlugins[at]!.hash !== hash) return Effect.fail(new PluginContentChanged({ id }))
+        externalTrusts.push({ id, hash })
+        externalPlugins[at] = { ...externalPlugins[at]!, state: "trusted", files: [], diff: "" }
+        Effect.runSync(PubSub.publish(externalPluginChanges, [...externalPlugins]))
+        return Effect.void
+      }),
+    "plugin.install": ({ url }) =>
+      Effect.succeed({ id: url, name: url, commit: "0000000000000000000000000000000000000000" }),
+    "plugin.update": ({ id }) => Effect.fail(new PluginNotFound({ id })),
+    "plugin.uninstall": ({ id }) => Effect.fail(new PluginNotFound({ id })),
+    "plugin.markChangesSeen": ({ project }) =>
+      Effect.sync(() =>
+        changeProject(project, (state) => ({
+          ...state,
+          changes: state.changes.map((change) => ({ ...change, seen: true })),
+        })),
+      ),
+  })
+  return {
+    group: PluginRpcs,
+    handlers,
+    controls: {
+      userPlugins,
+      builtinPlugins,
+      // Streams one more plugin to `plugin.list`, as the server does once its dependencies install.
+      addUserPlugin: (plugin: UserPlugin) =>
+        void Effect.runSync(PubSub.publish(laterPlugins, plugin)),
+      pluginFailures,
+      pluginStatuses,
+      // What `plugin.projectPlugins` streams; `plugin.trust`, `setFullTrust` and `markChangesSeen` change it as the server would.
+      projectPlugins,
+      // Streams `projectPlugins` again, as after a change to a project's plugin files.
+      publishProjectPlugins,
+      pluginTrusts,
+      // What `plugin.externalPlugins` streams; `plugin.trustExternal` marks one trusted and records it in `externalTrusts`.
+      externalPlugins,
+      externalTrusts,
+      // What `plugin.onlyIn` streams; `publishPluginsOnlyIn` streams it again after a change.
+      pluginsOnlyIn,
+      publishPluginsOnlyIn,
+      // Each `plugin.setEnabled` call, in order.
+      pluginSwitches,
+      // The commands `plugin.run` answers, as a server half registers them; any other is not found.
+      pluginCommands,
+    },
+  }
+}

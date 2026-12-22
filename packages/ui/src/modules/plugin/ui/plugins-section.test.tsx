@@ -2,12 +2,14 @@ import { RegistryProvider } from "@effect/atom-react"
 import { expect, test } from "vitest"
 import { render } from "vitest-browser-react"
 import { page } from "vitest/browser"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakePluginSlice } from "../../../core/fake-server/plugin.ts"
+import { fakeProjectSlice } from "../../../core/fake-server/project.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { PluginsSection } from "./plugins-section.tsx"
 
 const mount = async (fullTrust: boolean) => {
-  const server = makeFakeServer()
+  const server = composeFakeServer(fakePluginSlice(), fakeProjectSlice())
   server.projectPlugins.push({
     project: "/dev/shop",
     projectName: "shop",
@@ -22,7 +24,7 @@ const mount = async (fullTrust: boolean) => {
         files: [{ path: "server.ts", status: "M" }],
         diff: "",
         permissionsChanged: false,
-        permissions: { harness: [], exec: [], fetch: [] },
+        permissions: { harness: [], exec: [], fetch: [], sessions: [] },
         hasServer: false,
       },
     ],
@@ -77,7 +79,7 @@ test("a plugin waiting for trust is trusted from the page, with the hash it show
 })
 
 test("a plugin stream that fails shows a message with a retry", async () => {
-  const server = makeFakeServer()
+  const server = composeFakeServer(fakePluginSlice(), fakeProjectSlice())
   server.failNextCall("plugin.projectPlugins")
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>

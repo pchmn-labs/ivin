@@ -1,10 +1,19 @@
-import type { HarnessOutput, ImageData } from "@ivin/contracts/transcript"
-import { Effect } from "effect"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { type HarnessOutput, type ImageData, TranscriptRpcs } from "@ivin/contracts/transcript"
+import { Effect, Layer } from "effect"
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { expect, test } from "vitest"
-import { newDatabase, withServer } from "./test-server.ts"
+import { layerSessionServices, sessionHandlers } from "./handlers/session.ts"
+import { transcriptHandlers } from "./handlers/transcript.ts"
+import { newDatabase, testServerFor } from "./test-server.ts"
+
+const { withServer } = testServerFor(
+  SessionRpcs.merge(TranscriptRpcs),
+  Layer.mergeAll(sessionHandlers, transcriptHandlers),
+  layerSessionServices,
+)
 
 const turn: readonly HarnessOutput[] = [
   { type: "status", status: "running", raw: null },

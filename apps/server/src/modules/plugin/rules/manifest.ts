@@ -1,5 +1,5 @@
 import type { PluginSettingDeclaration } from "@ivin/contracts/setting"
-import type { ViewDeclaration } from "@ivin/contracts/plugin"
+import { HOST_SLOT_PREFIXES, type ViewDeclaration } from "@ivin/contracts/plugin"
 import { placementSettings, readManifestViews } from "./manifest-views.ts"
 import { readManifestSettings } from "./manifest-settings.ts"
 import { readPermissions } from "./permissions.ts"
@@ -8,6 +8,7 @@ import type { Permissions } from "./permissions.ts"
 export interface UiManifest {
   readonly id: string
   readonly name: string
+  readonly description: string | null
   // The halves' entries, relative to the plugin's folder; null for a half the plugin lacks.
   readonly ui: string | null
   readonly server: string | null
@@ -19,6 +20,10 @@ export interface UiManifest {
   readonly settingsSection: string | null
   // An icon name, as written; the window draws the plugin's settings entry with it when it knows it.
   readonly icon: string | null
+  // The slots other plugins can add to, each `<id>.<name>`.
+  readonly slots: ReadonlyArray<string>
+  // The stylesheet, relative to the plugin's folder; null when the plugin has none.
+  readonly style: string | null
 }
 
 export type ManifestReading =
@@ -31,8 +36,33 @@ export const isPluginId = (id: string) => ID.test(id)
 
 const invalid = (reason: string): ManifestReading => ({ kind: "invalid", reason })
 
+const SLOT_NAME = /^[A-Za-z0-9]+([.-][A-Za-z0-9]+)*$/
+
+const readSlots = (id: string, slots: unknown): ReadonlyArray<string> | string => {
+  if (slots === undefined) return []
+  if (!Array.isArray(slots)) return "ivin.slots in package.json must be an array of slot names."
+  for (const slot of slots) {
+    if (typeof slot !== "string" || !slot.startsWith(`${id}.`) || !SLOT_NAME.test(slot)) {
+      return `ivin.slots in package.json: ${JSON.stringify(slot)} must start with the plugin's id and a dot, as "${id}.row-end".`
+    }
+  }
+  if (new Set(slots).size !== slots.length) return "ivin.slots in package.json names a slot twice."
+  return slots as ReadonlyArray<string>
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
+
+// The id a manifest gives, valid or not, so a command can name a plugin whose manifest it refuses.
+export const declaredId = (text: string | null): string | null => {
+  try {
+    const ivin: unknown = (JSON.parse(text ?? "null") as { ivin?: unknown } | null)?.ivin
+    const id = isRecord(ivin) ? ivin["id"] : undefined
+    return typeof id === "string" ? id : null
+  } catch {
+    return null
+  }
+}
 
 export const readManifest = (text: string | null): ManifestReading => {
   if (text === null) return invalid("The plugin's folder has no package.json.")
@@ -44,13 +74,36 @@ export const readManifest = (text: string | null): ManifestReading => {
   }
   const ivin = isRecord(json) ? json["ivin"] : undefined
   if (!isRecord(ivin)) return invalid("package.json has no ivin key, which holds the manifest.")
-  const { id, name, ui, server, permissions, settings, views, settingsSection, icon } = ivin
+  const {
+    id,
+    name,
+    ui,
+    server,
+    permissions,
+    settings,
+    views,
+    settingsSection,
+    icon,
+    slots,
+    style,
+  } = ivin
   if (typeof id !== "string" || !ID.test(id)) {
     return invalid("ivin.id in package.json must be lowercase letters, digits and dashes.")
   }
   if (name !== undefined && typeof name !== "string") {
     return invalid("ivin.name in package.json must be a string.")
   }
+  for (const [key, value] of [
+    ["ivin.description", ivin["description"]],
+    ["description", (json as Record<string, unknown>)["description"]],
+  ] as const) {
+    if (value !== undefined && typeof value !== "string") {
+      return invalid(`${key} in package.json must be a string.`)
+    }
+  }
+  const description = [ivin["description"], (json as Record<string, unknown>)["description"]].find(
+    (value): value is string => typeof value === "string" && value.trim() !== "",
+  )
   for (const [key, entry] of [
     ["ui", ui],
     ["server", server],
@@ -70,6 +123,17 @@ export const readManifest = (text: string | null): ManifestReading => {
   if (icon !== undefined && (typeof icon !== "string" || icon === "")) {
     return invalid("ivin.icon in package.json must be a non-empty string.")
   }
+  if (style !== undefined && (typeof style !== "string" || !style.endsWith(".css"))) {
+    return invalid("ivin.style in package.json must name a .css file.")
+  }
+  const declaredSlots = readSlots(id, slots)
+  if (typeof declaredSlots === "string") return invalid(declaredSlots)
+  // Its slots' names would start like the app's; without slots the id stays free, as the built-in composer's.
+  if (declaredSlots.length > 0 && (HOST_SLOT_PREFIXES as ReadonlyArray<string>).includes(id)) {
+    return invalid(
+      `ivin.id in package.json: "${id}" starts the app's own slot names, so it cannot declare slots; pick another id.`,
+    )
+  }
   const declared = readManifestSettings(id, name ?? id, settings)
   if (declared.kind === "invalid") return invalid(declared.reason)
   const declaredViews = readManifestViews(views)
@@ -79,6 +143,7 @@ export const readManifest = (text: string | null): ManifestReading => {
     manifest: {
       id,
       name: name ?? id,
+      description: description ?? null,
       ui: (ui as string | undefined) ?? null,
       server: (server as string | undefined) ?? null,
       permissions: reading.permissions,
@@ -86,6 +151,8 @@ export const readManifest = (text: string | null): ManifestReading => {
       views: declaredViews.views,
       settingsSection: settingsSection ?? null,
       icon: icon ?? null,
+      slots: declaredSlots,
+      style: style ?? null,
     },
   }
 }

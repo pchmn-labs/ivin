@@ -1,3 +1,9 @@
+import {
+  DECLINED_ELICITATION,
+  elicitationAnswer,
+  elicitationForm,
+} from "../../packages/harness/src/modules/acp/rules/elicitation.ts"
+
 export type Action = { type: "send"; text: string } | { type: "interrupt" }
 // A wait names a delay, or the `sessionUpdate` of an update to see after the previous step.
 export type Wait = { ms: number } | { update: string }
@@ -6,6 +12,8 @@ export type Step = { wait: Wait | null; action: Action }
 export type Recording = {
   name: string
   steps: Step[]
+  // A wait after the last step: what the agent writes once every turn has ended.
+  after: Wait | null
   allow: string[]
   model: string | null
   effort: string | null
@@ -18,13 +26,15 @@ export const USAGE = `pnpm record:opencode <fixture-name> [steps and options]
 Runs \`opencode acp\` as the harness does, in a new temporary folder holding a note.txt,
 and writes every JSON-RPC message, with the side that wrote it, to
 packages/harness/src/modules/opencode/rules/fixtures/<fixture-name>.jsonl.
-The run ends when every message sent has its answer.
+The run ends when every message sent has its answer. A question the agent asks
+is answered with the first option of each question.
 
 Steps, sent in order:
   --send <text>          a user message, as one prompt
   --interrupt            a session/cancel
   --wait <trigger>       before the next step: <n>ms, or the sessionUpdate of an update
-                         to see after the previous step (tool_call, agent_message_chunk…)
+                         to see after the previous step (tool_call, agent_message_chunk…);
+                         after the last step, before the run ends
 
 Options:
   --allow <tool>         allow the tool when OpenCode asks (repeatable); every other ask is rejected
@@ -57,6 +67,7 @@ export const parseRecording = (argv: readonly string[]): Recording | string => {
   const recording: Recording = {
     name,
     steps: [],
+    after: null,
     allow: [],
     model: null,
     effort: null,
@@ -104,6 +115,7 @@ export const parseRecording = (argv: readonly string[]): Recording | string => {
       }
     }
   }
+  recording.after = pendingWait
   if (!recording.steps.some((step) => step.action.type === "send"))
     return `A recording sends at least one message.\n\n${USAGE}`
   return recording
@@ -155,3 +167,16 @@ const redactValue = (value: unknown, redaction: Redaction): unknown => {
 // Fixtures are public: null drops a message that lists the user's own commands.
 export const redactMessage = (message: unknown, redaction: Redaction): unknown =>
   updateKind(message) === "available_commands_update" ? null : redactValue(message, redaction)
+
+// The answer to an elicitation/create: each question's first option, or its own words when it offers none.
+export const firstOptions = (params: unknown) => {
+  const form = elicitationForm(params)
+  if (form === null) return DECLINED_ELICITATION
+  return elicitationAnswer(
+    form,
+    form.questions.map((question) => ({
+      question: question.question,
+      choices: [question.options[0]?.label ?? "recorded"],
+    })),
+  )
+}

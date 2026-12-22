@@ -14,13 +14,14 @@ const KINDS: Readonly<Record<string, ToolKind>> = {
 export const toolKindOfAcp = (kind: string | null | undefined): ToolKind =>
   (kind != null && KINDS[kind]) || "other"
 
-const commandOf = (input: unknown) =>
-  typeof input === "object" &&
-  input !== null &&
-  "command" in input &&
-  typeof input.command === "string"
-    ? input.command
-    : null
+const commandOf = (input: unknown) => {
+  if (typeof input !== "object" || input === null) return null
+  for (const key of ["command", "CommandLine"] as const) {
+    const value = (input as Record<string, unknown>)[key]
+    if (typeof value === "string") return value
+  }
+  return null
+}
 
 export const acpToolActivity =
   (toolKind: (name: string) => ToolKind) =>

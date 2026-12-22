@@ -1,12 +1,12 @@
 import { RegistryProvider, useAtomMount } from "@effect/atom-react"
+import { AnnotationRpcs } from "@ivin/contracts/annotation"
 import type { AnnotationTarget, Json, ServerContext } from "@ivin/plugin-api/server"
-import { Effect } from "effect"
 import { expect, test } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { activate as activatePinsServer } from "../../../../plugins/pins/src/server.ts"
 import { makeFakeServer } from "../core/fake-server-client.ts"
-import { ServerClient, serverClientLayerAtom } from "../core/server-client.ts"
+import { serverClientLayerAtom } from "../core/server-client.ts"
 import { builtinPlugins } from "../core/test-builtin-plugins.ts"
 import { transcriptOf } from "../modules/transcript/atoms/get-items.ts"
 import { message, userMessage } from "../modules/transcript/test-items.ts"
@@ -28,19 +28,18 @@ function KeptTranscript() {
 
 // The pins plugin's server half, its annotations kept by the fake server.
 const serveThePinsCommands = (server: ReturnType<typeof makeFakeServer>) => {
-  const rpc = <A,>(call: (client: ServerClient["Service"]) => Effect.Effect<A, unknown>) =>
-    Effect.runPromise(
-      Effect.gen(function* () {
-        return yield* call(yield* ServerClient)
-      }).pipe(Effect.provide(server.layer)),
-    )
   const ctx = {
     annotations: {
       add: (target: AnnotationTarget, { kind, data }: { kind: string; data: Json }) =>
-        rpc((client) => client["annotation.add"]({ target, ns: "pins", kind, data })),
-      remove: (id: string) => rpc((client) => client["annotation.remove"]({ id })),
+        server.call(AnnotationRpcs, (client) =>
+          client["annotation.add"]({ target, ns: "pins", kind, data }),
+        ),
+      remove: (id: string) =>
+        server.call(AnnotationRpcs, (client) => client["annotation.remove"]({ id })),
       list: (target: AnnotationTarget, kind?: string) =>
-        rpc((client) => client["annotation.list"]({ target, kind: kind ?? null })),
+        server.call(AnnotationRpcs, (client) =>
+          client["annotation.list"]({ target, kind: kind ?? null }),
+        ),
     },
     commands: {
       register: (id: string, handler: (args: Json) => Promise<Json | void>) =>

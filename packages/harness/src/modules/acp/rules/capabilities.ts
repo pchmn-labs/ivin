@@ -1,3 +1,5 @@
+import type { McpServer } from "../../../shared/harness-provider.ts"
+import { acpMcpServers } from "./trusted-tool.ts"
 import * as Schema from "effect/Schema"
 
 const present = Schema.optional(Schema.NullOr(Schema.Unknown))
@@ -17,6 +19,7 @@ const InitializeResult = Schema.Struct({
               additionalDirectories: present,
               delete: present,
               list: present,
+              close: present,
             }),
           ),
         ),
@@ -32,6 +35,7 @@ export interface AgentCapabilities {
   readonly additionalDirectories: boolean
   readonly deleteSession: boolean
   readonly listSessions: boolean
+  readonly closeSession: boolean
   readonly images: boolean
 }
 
@@ -46,23 +50,32 @@ export const capabilitiesOf = (result: unknown): AgentCapabilities => {
     additionalDirectories: session?.additionalDirectories != null,
     deleteSession: session?.delete != null,
     listSessions: session?.list != null,
+    closeSession: session?.close != null,
     images: agent?.promptCapabilities?.image === true,
   }
 }
 
-export const INITIALIZE_PARAMS = {
+export const initializeParams = (meta: Readonly<Record<string, unknown>> = {}) => ({
   protocolVersion: 1,
   // ivin reads and writes no file and runs no terminal for the agent: it does that itself.
-  clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
-}
+  clientCapabilities: {
+    fs: { readTextFile: false, writeTextFile: false },
+    terminal: false,
+    elicitation: { form: {} },
+    ...(Object.keys(meta).length > 0 ? { _meta: meta } : {}),
+  },
+})
+
+export const INITIALIZE_PARAMS = initializeParams()
 
 export const sessionParams = (
   cwd: string,
   extraDirectories: readonly string[],
   capabilities: AgentCapabilities,
+  mcpServers: readonly McpServer[] = [],
 ) => ({
   cwd,
-  mcpServers: [],
+  mcpServers: acpMcpServers(mcpServers),
   ...(capabilities.additionalDirectories && extraDirectories.length > 0
     ? { additionalDirectories: [...extraDirectories] }
     : {}),

@@ -24,7 +24,7 @@ Single-context: one `GLOSSARY.md` for the domain's terms and `docs/adr/` for its
 
 ### Tools
 
-Run a tool through the root `package.json` script that wraps it, because the script carries the config; otherwise through `pnpm vp <command>` for Vite+, or `pnpm exec <tool>`, never `npx`. Run `pnpm install-app`, which replaces `/Applications/ivin.app`, only when the user asks.
+Run a tool through the root `package.json` script that wraps it, because the script carries the config; otherwise through `pnpm vp <command>` for Vite+, or `pnpm exec <tool>`, never `npx`. Run `pnpm install-app`, which replaces `/Applications/ivin.app`, only when the user asks. A fresh worktree without `node_modules` installs with `pnpm install --frozen-lockfile --prefer-offline`.
 
 ### Grilling
 
@@ -52,7 +52,9 @@ CodeRabbit reviews a PR when it opens or leaves draft, not on each push. Fix wha
 
 ### Design
 
-`/prototype` is the user's own skill, launched by the user. An old prototype in git history is never a spec: `DESIGN.md` and the app are the design sources. A new UI library is the user's decision.
+Read `docs/design/prototype.md` before building a prototype: its rules win over the skill's.
+
+Build a component on `@ivin/kit` or Base UI, whatever library a skill suggests.
 
 ### Code comments
 

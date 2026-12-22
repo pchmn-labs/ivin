@@ -2,14 +2,12 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react"
 import type { TranscriptItem } from "@ivin/contracts/transcript"
 import { Effect } from "effect"
 import { useContext, useEffect, useRef, useState, type KeyboardEvent } from "react"
-import { IconButton } from "../../../core/components/button/button.tsx"
-import type { IconName } from "../../../core/components/icon/icon.tsx"
+import { IconButton, type IconName, Menu } from "@ivin/kit"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
-import { Menu } from "../../../core/components/menu/menu.tsx"
 import { copyText, copyTextAndHtml } from "../../../shared/adapters/clipboard.ts"
 import { readStoredImage } from "../../session/atoms/read-stored-image.ts"
 import {
-  transcriptActionsAtom,
+  shownTranscriptActionsAtom,
   type TranscriptActionContribution,
 } from "../../plugin/atoms/contributions.ts"
 import { runTranscriptAction } from "../../plugin/atoms/run-transcript-action.ts"
@@ -56,7 +54,7 @@ interface Button {
 
 // An action's `usePressed` is a hook: a new key when plugins come or go keeps the hook order fixed per mount.
 export function MessageActions({ sessionId, item }: { sessionId: string; item: MessageItem }) {
-  const all = useAtomValue(transcriptActionsAtom)
+  const all = useAtomValue(shownTranscriptActionsAtom)
   const contributions = all.filter(
     (contribution) =>
       contribution.action.on === "message" &&

@@ -8,6 +8,7 @@
   "ivin": {
     "id": "composer",
     "name": "Composer",
+    "description": "The field under each transcript where the user writes, sends and interrupts.",
     "ui": "src/ui.tsx"
   }
 }

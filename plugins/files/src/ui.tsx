@@ -3,6 +3,7 @@ import { defineUi } from "@ivin/plugin-api/ui"
 import type { PluginState } from "./rules/plugin-state.ts"
 import { nameOf } from "./rules/paths.ts"
 import { FileViewOf } from "./ui/file-view.tsx"
+import { ForgetClosedSessions } from "./ui/forget-closed-sessions.tsx"
 import { GoToFileHost } from "./ui/go-to-file-host.tsx"
 
 const FilesPanel = lazy(() =>
@@ -34,6 +35,9 @@ export const activate = defineUi((ctx) => {
     command: "files.show",
   })
   ctx.slots.add("window.overlay", () => <GoToFileHost state={state} />, { name: "goToFile" })
+  ctx.slots.add("window.overlay", () => <ForgetClosedSessions state={state} />, {
+    name: "forgetClosedSessions",
+  })
   ctx.commands.register("files.show", {
     title: "Show files",
     run: () => ctx.sidebar.showPanel("panel"),

@@ -1,7 +1,17 @@
-import { Effect, Fiber, Stream } from "effect"
+import { ReviewCommentRpcs } from "@ivin/contracts/review-comment"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { Effect, Fiber, Layer, Stream } from "effect"
 import { expect, test } from "vitest"
-import { newDatabase, withServer } from "./test-server.ts"
+import { reviewCommentHandlers } from "./handlers/review-comment.ts"
+import { layerSessionServices, sessionHandlers } from "./handlers/session.ts"
+import { newDatabase, testServerFor } from "./test-server.ts"
 import { forkWatch } from "./test-waits.ts"
+
+const { withServer } = testServerFor(
+  ReviewCommentRpcs.merge(SessionRpcs),
+  Layer.mergeAll(reviewCommentHandlers, sessionHandlers),
+  layerSessionServices,
+)
 
 const fields = (sessionId: string, text = "Rename this") => ({
   sessionId,

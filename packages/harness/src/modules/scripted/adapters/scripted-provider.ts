@@ -7,9 +7,12 @@ import {
   HarnessError,
   HarnessProvider,
   type HarnessRun,
+  type ProgramUpdates,
+  type TurnRef,
   type RequestAnswer,
   type StartInput,
 } from "../../../shared/harness-provider.ts"
+import { todoChange } from "../../claude/rules/todo-change.ts"
 import { toolActivity } from "../../claude/rules/tool-activity.ts"
 import { toolKind } from "../../claude/rules/tool-kind.ts"
 
@@ -72,13 +75,18 @@ export interface ScriptedOptions {
   readonly id?: Harness
   // A program whose `path` is null makes the harness not installed.
   readonly program?: HarnessProgram | null
+  readonly updates?: ProgramUpdates
   readonly sent?: ScriptedSend[]
   readonly interrupted?: string[]
+  // Receives the message each interrupt names as opening its turn.
+  readonly interruptedTurns?: TurnRef[]
   // Receives `<sessionId>/<taskId>` for each task stopped.
   readonly stoppedTasks?: string[]
   // Receives the sessionId when a run's scope closes, which is when its agent process would stop.
   readonly closed?: string[]
   readonly cycle?: boolean
+  // The turn a message plays, by its text; undefined plays the session's next turn.
+  readonly turnFor?: (text: string) => number | undefined
   readonly closeDelay?: Duration.Input
   readonly startFailure?: string
   // `start` completes `reached` once its process exists, then waits for `release`.
@@ -102,6 +110,7 @@ export interface ScriptedOptions {
   ) => Effect.Effect<readonly AgentCommand[], HarnessError>
   // What reading a task's output file gives, by path.
   readonly taskOutputs?: Readonly<Record<string, string>>
+  readonly providerFiles?: readonly string[]
 }
 
 const offered = (value: string, name: string, description: string | null = null) => ({
@@ -133,13 +142,16 @@ export const layerScripted = (
   {
     id = "scripted",
     program = null,
+    updates,
     sent = [],
     interrupted = [],
+    interruptedTurns = [],
     stoppedTasks = [],
     closed = [],
     starts = [],
     responded = [],
     cycle = false,
+    turnFor,
     closeDelay = 0,
     startFailure,
     startGate,
@@ -150,6 +162,7 @@ export const layerScripted = (
     completeText,
     listCommands,
     taskOutputs = {},
+    providerFiles = [],
   }: ScriptedOptions = {},
 ) =>
   Layer.sync(HarnessProvider)(() => {
@@ -159,12 +172,16 @@ export const layerScripted = (
       id,
       runOptions: Effect.as(beforeRunOptions, runOptions),
       program: Effect.succeed(program),
-      skillsFolder: null,
+      updates: updates ?? null,
+      skillsFolder: Effect.succeed(null),
       completeText: completeText ?? null,
       listCommands: listCommands ?? null,
+      forgetFolder: () => Effect.void,
       readTaskOutput: (path) => Effect.succeed(taskOutputs[path] ?? ""),
+      providerFiles: () => Effect.succeed(providerFiles),
       // Scripts replay recorded Claude output.
       toolActivity,
+      todoChange,
       toolKind,
       start: (input) =>
         Effect.gen(function* () {
@@ -195,24 +212,32 @@ export const layerScripted = (
           // Between a scripted running status or compaction start and the idle status; a turn with neither never opens.
           let open = false
           const waiting: string[] = []
-          const readWaiting = Effect.suspend(() =>
-            Queue.offerAll(
+          const waitingText = new Map<string, string>()
+          const readWaiting = Effect.suspend(() => {
+            waitingText.clear()
+            return Queue.offerAll(
               queue,
               waiting.splice(0).map((messageId) => ({ type: "message_read" as const, messageId })),
-            ),
-          )
-          const nextTurn: Effect.Effect<void, HarnessError> = Effect.suspend(() => {
-            const next = played.get(sessionId) ?? 0
-            played.set(sessionId, next + 1)
-            const turn = turns[cycle ? next % turns.length : next]
-            return turn
-              ? play(turn)
-              : Effect.fail(new HarnessError({ message: "The scripted harness has no turn left" }))
+            )
           })
+          const nextTurn = (text?: string): Effect.Effect<void, HarnessError> =>
+            Effect.suspend(() => {
+              const picked = text === undefined ? undefined : turnFor?.(text)
+              const next = picked ?? played.get(sessionId) ?? 0
+              played.set(sessionId, next + 1)
+              const turn = turns[cycle ? next % turns.length : next]
+              return turn
+                ? play(turn)
+                : Effect.fail(
+                    new HarnessError({ message: "The scripted harness has no turn left" }),
+                  )
+            })
           // Claude Code starts the messages still queued at a turn's end as the next turn.
           const turnEnded = Effect.suspend(() => {
             open = false
-            return waiting.length === 0 ? Effect.void : readWaiting.pipe(Effect.andThen(nextTurn))
+            if (waiting.length === 0) return Effect.void
+            const text = waitingText.get(waiting[0]!)
+            return readWaiting.pipe(Effect.andThen(nextTurn(text)))
           })
           const offer = (element: ScriptedElement): Effect.Effect<void, HarnessError> => {
             if (isFailure(element))
@@ -225,6 +250,7 @@ export const layerScripted = (
                 Effect.asVoid,
               )
             }
+            input.record?.(JSON.stringify(element))
             return Queue.offer(queue, element).pipe(
               Effect.andThen(() => {
                 if (element.type === "compaction_started") open = true
@@ -246,8 +272,9 @@ export const layerScripted = (
             send: ({ id, text, images }) =>
               Effect.suspend(() => {
                 sent.push({ sessionId, id, text, images })
-                if (!open) return nextTurn
+                if (!open) return nextTurn(text)
                 waiting.push(id)
+                waitingText.set(id, text)
                 return Effect.void
               }),
             respond: (answer) =>
@@ -267,20 +294,22 @@ export const layerScripted = (
                 if (at !== -1) waiting.splice(at, 1)
                 return at !== -1
               }),
-            interrupt: Effect.suspend(() => {
-              interrupted.push(sessionId)
-              if (ignoreInterrupt) return Effect.void
-              paused = null
-              return Queue.offerAll(queue, [
-                { type: "interruption", raw: null },
-                { type: "status", status: "idle", raw: null },
-              ]).pipe(
-                Effect.andThen(turnEnded),
-                // A real harness reports a failed next turn on its events, not to the interrupt.
-                Effect.catch((error) => Queue.fail(queue, error)),
-                Effect.asVoid,
-              )
-            }),
+            interrupt: (turn) =>
+              Effect.suspend(() => {
+                interrupted.push(sessionId)
+                interruptedTurns.push(turn)
+                if (ignoreInterrupt) return Effect.void
+                paused = null
+                return Queue.offerAll(queue, [
+                  { type: "interruption", raw: null },
+                  { type: "status", status: "idle", raw: null },
+                ]).pipe(
+                  Effect.andThen(turnEnded),
+                  // A real harness reports a failed next turn on its events, not to the interrupt.
+                  Effect.catch((error) => Queue.fail(queue, error)),
+                  Effect.asVoid,
+                )
+              }),
           }
           return run
         }),

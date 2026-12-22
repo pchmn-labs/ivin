@@ -14,7 +14,7 @@ import {
   rowDecoder,
   type Report,
 } from "../../../shared/adapters/row-decoding.ts"
-import type { ItemState } from "../rules/derive-items.ts"
+import { MAIN_AGENT, type ItemState } from "../rules/derive-items.ts"
 import { TranscriptStore } from "../usecases/transcript-store.ts"
 
 interface EventRow {
@@ -56,7 +56,7 @@ const toItem = (row: { id: string; payload: string }, report: Report) => {
 }
 
 type UserMessageEvent = Extract<TranscriptEvent, { type: "user_message" }>
-type OpenToolCall = Extract<TranscriptItem, { type: "tool_call" }>
+type ToolCallItem = Extract<TranscriptItem, { type: "tool_call" }>
 type OpenRequest = Extract<TranscriptItem, { type: "approval" | "question" }>
 type OpenTask = Extract<TranscriptItem, { type: "task" }>
 type OpenCompaction = Extract<TranscriptItem, { type: "compaction" }>
@@ -125,13 +125,25 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
       sessionId: string,
       type: TranscriptEvent["type"] | null = null,
     ) => {
-      const rows = db
-        .prepare(
-          `SELECT ${EVENT_COLUMNS} FROM transcript_events
-           WHERE session_id = ? AND (? IS NULL OR type = ?) ORDER BY sequence`,
-        )
-        .all(sessionId, type, type) as unknown as EventRow[]
-      const images = storedImages(db, { sessionId })
+      const rows = (type === "user_message"
+        ? // Without statistics SQLite picks the (session_id, sequence) index and reads every event of the session.
+          // The type stays a literal: a bound one cannot use the partial index.
+          db
+            .prepare(
+              `SELECT ${EVENT_COLUMNS} FROM transcript_events INDEXED BY user_messages_by_session
+                 WHERE session_id = ? AND type = 'user_message' ORDER BY sequence`,
+            )
+            .all(sessionId)
+        : db
+            .prepare(
+              `SELECT ${EVENT_COLUMNS} FROM transcript_events
+                 WHERE session_id = ? AND (? IS NULL OR type = ?) ORDER BY sequence`,
+            )
+            .all(sessionId, type, type)) as unknown as EventRow[]
+      const images =
+        type === null || type === "user_message"
+          ? storedImages(db, { sessionId })
+          : (refs: readonly ImageRef[]) => refs
       return rows
         .map((row) => toEvent(row, report))
         .filter((event) => event !== undefined)
@@ -148,7 +160,7 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
         .filter((item) => item !== undefined)
 
     return {
-      append: ({ id, sessionId, sequence, at, ...body }, { item, openMessageId }, touchedAt) =>
+      append: ({ id, sessionId, sequence, at, ...body }, { items, openMessageId }, touchedAt) =>
         Effect.sync(() =>
           inTransaction(db, () => {
             db.prepare(
@@ -161,7 +173,7 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
               DateTime.toEpochMillis(at),
               JSON.stringify(body),
             )
-            if (item) writeItem(item)
+            for (const item of items) writeItem(item)
             db.prepare(
               "UPDATE transcript_item_states SET open_message_id = ? WHERE session_id = ?",
             ).run(openMessageId, sessionId)
@@ -315,6 +327,35 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
             toolCallId,
           ),
         ),
+      item: (sessionId, itemId) =>
+        decoding(
+          (report) =>
+            readItems(
+              report,
+              "SELECT id, payload FROM transcript_items WHERE session_id = ? AND id = ?",
+              sessionId,
+              itemId,
+            )[0],
+        ),
+      event: (eventId) =>
+        decoding((report) => {
+          const row = db
+            .prepare(`SELECT ${EVENT_COLUMNS} FROM transcript_events WHERE id = ?`)
+            .get(eventId) as EventRow | undefined
+          return row === undefined ? undefined : toEvent(row, report)
+        }),
+      events: (sessionId, type) => decoding((report) => readEvents(report, sessionId, type)),
+      items: (sessionId, type) =>
+        decoding((report) =>
+          readItems(
+            report,
+            `SELECT id, payload FROM transcript_items
+             WHERE session_id = ? AND (? IS NULL OR type = ?) ORDER BY position`,
+            sessionId,
+            type,
+            type,
+          ),
+        ),
       usageTotal: (sessionId) =>
         Effect.sync(() => {
           const sums = db
@@ -324,7 +365,7 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
                       COALESCE(SUM(payload ->> '$.outputTokens'), 0) AS outputTokens,
                       COALESCE(SUM(payload ->> '$.cacheReadTokens'), 0) AS cacheReadTokens,
                       COALESCE(SUM(payload ->> '$.cacheWriteTokens'), 0) AS cacheWriteTokens,
-                      COALESCE(SUM(payload ->> '$.costUsd'), 0) AS costUsd
+                      SUM(payload ->> '$.costUsd') AS costUsd
                FROM transcript_events WHERE session_id = ? AND type = 'usage'`,
             )
             .get(sessionId) as {
@@ -333,40 +374,80 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
             outputTokens: number
             cacheReadTokens: number
             cacheWriteTokens: number
-            costUsd: number
+            costUsd: number | null
           }
-          const latest = (type: string) =>
+          // The type stays a literal in the SQL so the query uses its partial index.
+          const latest = (type: "usage" | "context") =>
             db
               .prepare(
-                `SELECT payload FROM transcript_events
-                 WHERE session_id = ? AND type = ? ORDER BY sequence DESC LIMIT 1`,
+                `SELECT sequence, payload FROM transcript_events
+                 WHERE session_id = ? AND type = '${type}' ORDER BY sequence DESC LIMIT 1`,
               )
-              .get(sessionId, type) as { payload: string } | undefined
+              .get(sessionId) as { sequence: number; payload: string } | undefined
           const usageRow = latest("usage")
           // A turn that reports no size (an aborted one) keeps the last size reported.
-          const sized = db
-            .prepare(
-              `SELECT payload FROM transcript_events
-               WHERE session_id = ? AND type = 'usage' AND payload ->> '$.contextSize' IS NOT NULL
-               ORDER BY sequence DESC LIMIT 1`,
-            )
-            .get(sessionId) as { payload: string } | undefined
+          const sized =
+            usageRow !== undefined &&
+            (JSON.parse(usageRow.payload) as { contextSize?: number | null }).contextSize != null
+              ? usageRow
+              : (db
+                  .prepare(
+                    `SELECT payload FROM transcript_events
+                     WHERE session_id = ? AND type = 'usage' AND payload ->> '$.contextSize' IS NOT NULL
+                     ORDER BY sequence DESC LIMIT 1`,
+                  )
+                  .get(sessionId) as { payload: string } | undefined)
           const sizedUsage = (sized ? JSON.parse(sized.payload) : {}) as {
             contextSize?: number | null
             model?: string | null
           }
           const lastContext = latest("context")
           if (!usageRow && !lastContext) return null
+          const pricedContexts = db
+            .prepare(
+              `SELECT payload ->> '$.costUsd' AS costUsd,
+                      payload ->> '$.costSessionId' AS costSessionId
+               FROM transcript_events
+               WHERE session_id = ? AND type = 'context' AND payload ->> '$.costUsd' IS NOT NULL
+               ORDER BY sequence ASC`,
+            )
+            .all(sessionId) as Array<{ costUsd: number; costSessionId: string | null }>
+          const contextCostBySession = new Map<string, number>()
+          for (const row of pricedContexts) {
+            contextCostBySession.set(row.costSessionId ?? "", row.costUsd)
+          }
+          let contextCostUsd = 0
+          for (const cost of contextCostBySession.values()) contextCostUsd += cost
           const lastUsage = (usageRow ? JSON.parse(usageRow.payload) : {}) as {
             inputTokens?: number
             cacheReadTokens?: number
             cacheWriteTokens?: number
           }
-          const contextTokens = lastContext
-            ? (JSON.parse(lastContext.payload) as { tokens: number }).tokens
-            : (lastUsage.inputTokens ?? 0) +
-              (lastUsage.cacheReadTokens ?? 0) +
-              (lastUsage.cacheWriteTokens ?? 0)
+          const sizedBy = lastContext ?? usageRow
+          // A failed compaction left the history as it was.
+          const compaction = db
+            .prepare(
+              `SELECT sequence, payload ->> '$.afterTokens' AS afterTokens FROM transcript_events
+               WHERE session_id = ? AND type = 'compaction_ended'
+                 AND payload ->> '$.outcome' = 'completed'
+               ORDER BY sequence DESC LIMIT 1`,
+            )
+            .get(sessionId) as { sequence: number; afterTokens: number | null } | undefined
+          const compactedSince =
+            compaction !== undefined &&
+            compaction.afterTokens === null &&
+            (sizedBy === undefined || compaction.sequence > sizedBy.sequence)
+          const contextTokens = compactedSince
+            ? null
+            : lastContext
+              ? (JSON.parse(lastContext.payload) as { tokens: number }).tokens
+              : (lastUsage.inputTokens ?? 0) +
+                (lastUsage.cacheReadTokens ?? 0) +
+                (lastUsage.cacheWriteTokens ?? 0)
+          const costUsd =
+            sums.costUsd === null && pricedContexts.length === 0
+              ? null
+              : (sums.costUsd ?? 0) + contextCostUsd
           return {
             contextTokens,
             contextSize: sizedUsage.contextSize ?? null,
@@ -375,7 +456,7 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
             outputTokens: sums.outputTokens,
             cacheReadTokens: sums.cacheReadTokens,
             cacheWriteTokens: sums.cacheWriteTokens,
-            costUsd: sums.costUsd,
+            costUsd,
           }
         }),
       itemState: (sessionId) =>
@@ -397,11 +478,26 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
              JOIN transcript_items i ON i.id = s.open_message_id WHERE s.session_id = ?`,
             sessionId,
           )
+          // Read by the partial index only when its condition is written the same way.
+          const todoLists = readItems(
+            report,
+            `SELECT id, payload, MAX(position) FROM transcript_items
+             WHERE session_id = ? AND type = 'tool_call' AND payload ->> '$.todos' IS NOT NULL
+             GROUP BY parent_tool_call_id`,
+            sessionId,
+          ).filter((item): item is ToolCallItem => item.type === "tool_call")
+          const turn = db
+            .prepare(
+              `SELECT sequence FROM transcript_events
+               WHERE session_id = ? AND type = 'user_message' AND payload ->> '$.steer' IS NOT 1
+               ORDER BY at DESC, sequence DESC LIMIT 1`,
+            )
+            .get(sessionId) as { sequence: number } | undefined
           return {
             openMessage: openMessage?.type === "message" ? openMessage : null,
             openToolCalls: new Map(
               open
-                .filter((item): item is OpenToolCall => item.type === "tool_call")
+                .filter((item): item is ToolCallItem => item.type === "tool_call")
                 .map((item) => [item.toolCallId, item]),
             ),
             openRequests: new Map(
@@ -420,6 +516,10 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
             openCompaction:
               open.findLast((item): item is OpenCompaction => item.type === "compaction") ?? null,
             failedCompactionReason: null,
+            todoLists: new Map(
+              todoLists.map((item) => [item.parentToolCallId ?? MAIN_AGENT, item]),
+            ),
+            turnAt: turn?.sequence ?? 0,
           }
         }),
     }

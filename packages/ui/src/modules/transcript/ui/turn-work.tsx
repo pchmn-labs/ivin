@@ -1,13 +1,23 @@
-import { useAtom, useAtomValue } from "@effect/atom-react"
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { useAtomSet, useAtomValue } from "@effect/atom-react"
+import { memo, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { useNow } from "@ivin/plugin-api/ui"
 import { Slot } from "../../../app/slot-renderer.tsx"
-import { Icon, type IconName } from "../../../core/components/icon/icon.tsx"
+import type { TranscriptItem } from "@ivin/contracts/transcript"
+import { Icon, type IconName } from "@ivin/kit"
+import { Disclosure } from "../../../core/components/disclosure/disclosure.tsx"
+import { Text } from "../../../core/components/text/text.tsx"
+import { SessionMarkdown } from "../../file/ui/session-markdown.tsx"
+import { transcriptFilterListAtom } from "../../plugin/atoms/contributions.ts"
+import { filterDecision } from "../rules/filter-rows.ts"
+import { EarlierStepsLine, Failed } from "./earlier-steps-line.tsx"
+import { FoldedRow } from "./folded-row.tsx"
+import { TodosLeft } from "./todo-list.tsx"
+import { TurnTodos } from "./turn-todos.tsx"
 import { ItemSlot } from "./transcript-row.tsx"
 import { transcriptOf } from "../atoms/get-items.ts"
 import { settingsAtom } from "../../setting/atoms/settings.ts"
 import { stopAskedAtOf } from "../../session/atoms/stop-asked-at.ts"
-import { foldsOf } from "../atoms/folds.ts"
+import { foldOf, setFoldAtom } from "../atoms/folds.ts"
 import { useFollowEnd } from "../hooks/use-follow-end.ts"
 import { useLeavingIds } from "../hooks/use-leaving-ids.ts"
 import {
@@ -18,12 +28,16 @@ import {
   earlierStepsKey,
   pinnedCalls,
   stepOpenByDefault,
+  thinkingBody,
+  thinkingTitle,
+  thoughtKey,
   turnOpenByDefault,
   turnVerb,
   type Outcome,
   type Step,
   type TurnWork as Work,
 } from "../rules/turns.ts"
+import { todoCount, todosLeft } from "../rules/todo-outline.ts"
 import "./turn-work.css"
 
 export function ElapsedClock({ since }: { since: number }) {
@@ -41,50 +55,155 @@ export function LiveDot({ quiet = false }: { quiet?: boolean }) {
   )
 }
 
-export function Failed({ count }: { count: number }) {
-  if (count === 0) return null
+type ThinkingItem = Extract<TranscriptItem, { type: "thinking" }>
+
+// The brain says the step's heading is the agent's thinking, not what it wrote.
+function ThoughtHeading({
+  item,
+  sessionId,
+  streaming,
+}: {
+  item: ThinkingItem
+  sessionId: string
+  streaming: boolean
+}) {
+  const setFold = useAtomSet(setFoldAtom)
+  const key = thoughtKey(item.id)
+  const open = useAtomValue(foldOf(sessionId)(key)) ?? false
   return (
-    <>
-      <span className="iv-turn__dot"> · </span>
-      <span className="iv-turn__failed">{count} failed</span>
-    </>
+    <div data-item-id={item.id}>
+      <button
+        type="button"
+        className="iv-turn__sentence iv-turn__heading"
+        aria-expanded={open}
+        data-testid="thought-heading"
+        onClick={() => setFold({ sessionId, key, open: !open })}
+      >
+        <span className="iv-turn__brain">
+          <Icon name="brain" size={14} />
+        </span>
+        <span className="iv-turn__title">
+          <span className={streaming ? "iv-shimmer" : undefined}>{thinkingTitle(item.text)}</span>
+        </span>
+        <span className="iv-turn__heading-chevron">
+          <Icon name="chevron-right" size={12} />
+        </span>
+      </button>
+      {open && (
+        <div className="iv-turn__thought iv-turn__thought--heading">
+          <SessionMarkdown text={thinkingBody(item.text)} sessionId={sessionId} />
+        </div>
+      )}
+    </div>
   )
 }
 
-export function StepView({
+function ThinkingRow({
+  item,
+  sessionId,
+  streaming,
+}: {
+  item: ThinkingItem
+  sessionId: string
+  streaming: boolean
+}) {
+  const setFold = useAtomSet(setFoldAtom)
+  const key = thoughtKey(item.id)
+  const folded = useAtomValue(foldOf(sessionId)(key)) ?? false
+  return (
+    <Disclosure
+      variant="row"
+      data-testid="thinking"
+      open={folded}
+      onOpenChange={(open) => setFold({ sessionId, key, open })}
+      lead={<Icon name="brain" size={12} />}
+      summary={
+        <Text size="sm" tone="muted" lines={1} shimmer={streaming}>
+          {thinkingTitle(item.text)}
+        </Text>
+      }
+    >
+      <div className="iv-turn__thought">
+        <SessionMarkdown text={item.text} sessionId={sessionId} />
+      </div>
+    </Disclosure>
+  )
+}
+
+export const StepView = memo(function StepView({
   step,
   sessionId,
-  open,
+  foldKey,
+  openByDefault,
   current,
   live,
-  onToggle,
 }: {
   step: Step
   sessionId: string
-  open: boolean
+  foldKey: string
+  openByDefault: boolean
   current: boolean
   live: boolean
-  onToggle: () => void
 }) {
-  const shown = step.calls.length === 0 || open ? step.children : pinnedCalls(step)
+  const open = useAtomValue(foldOf(sessionId)(foldKey)) ?? openByDefault
+  const filters = useAtomValue(transcriptFilterListAtom)
+  const setFold = useAtomSet(setFoldAtom)
+  const onToggle = () => setFold({ sessionId, key: foldKey, open: !open })
+  const shown = useMemo(
+    () => (step.calls.length === 0 || open ? step.children : pinnedCalls(step)),
+    [step, open],
+  )
   const scrolls = live && open && shown.length > SHOWN_CALLS_WHILE_LIVE
   const follow = useFollowEnd<HTMLDivElement>(scrolls ? shown : null)
+  const decide = (item: TranscriptItem) =>
+    filters.length === 0 ? "show" : filterDecision(item, filters)
+  const drawn = useMemo(
+    () =>
+      filters.length === 0
+        ? shown
+        : shown.filter((item) => filterDecision(item, filters) !== "hide"),
+    [shown, filters],
+  )
+  const maybeFold = (item: TranscriptItem, content: ReactNode) =>
+    decide(item) === "fold" ? (
+      <FoldedRow sessionId={sessionId} item={item}>
+        {content}
+      </FoldedRow>
+    ) : (
+      content
+    )
   return (
     <div
       className="iv-turn__step"
       data-testid="turn-step"
       data-failed={step.failed > 0 || undefined}
     >
-      {step.steer && (
+      {step.steer && decide(step.steer) !== "hide" && (
         <div className="iv-turn__steer" data-testid="turn-steer" data-item-id={step.steer.id}>
-          <Slot slot="transcript.message" props={{ item: step.steer, sessionId }} />
+          {maybeFold(
+            step.steer,
+            <Slot slot="transcript.message" props={{ item: step.steer, sessionId }} />,
+          )}
         </div>
       )}
-      {step.sentence && (
+      {step.sentence && decide(step.sentence) !== "hide" && (
         <div className="iv-turn__sentence" data-item-id={step.sentence.id}>
-          <Slot slot="transcript.message" props={{ item: step.sentence, sessionId }} />
+          {maybeFold(
+            step.sentence,
+            <Slot slot="transcript.message" props={{ item: step.sentence, sessionId }} />,
+          )}
         </div>
       )}
+      {step.thought &&
+        decide(step.thought) !== "hide" &&
+        maybeFold(
+          step.thought,
+          <ThoughtHeading
+            item={step.thought}
+            sessionId={sessionId}
+            streaming={current && step.children.length === 0}
+          />,
+        )}
       {step.calls.length > 0 && (
         <button
           type="button"
@@ -109,7 +228,7 @@ export function StepView({
           </span>
         </button>
       )}
-      {shown.length > 0 && (
+      {drawn.length > 0 && (
         <div
           ref={follow.ref}
           className="iv-turn__calls"
@@ -117,21 +236,33 @@ export function StepView({
           onScroll={scrolls ? follow.onScroll : undefined}
           onWheel={scrolls ? follow.onWheel : undefined}
         >
-          {shown.map((item) => (
+          {drawn.map((item) => (
             <div
               key={item.id}
               className="iv-turn__call"
               data-item-id={item.id}
               data-running={(item.type === "tool_call" && item.status === "running") || undefined}
+              data-thinking={item.type === "thinking" || undefined}
             >
-              <ItemSlot item={item} sessionId={sessionId} />
+              {maybeFold(
+                item,
+                item.type === "thinking" ? (
+                  <ThinkingRow
+                    item={item}
+                    sessionId={sessionId}
+                    streaming={current && item === step.children.at(-1)}
+                  />
+                ) : (
+                  <ItemSlot item={item} sessionId={sessionId} />
+                ),
+              )}
             </div>
           ))}
         </div>
       )}
     </div>
   )
-}
+})
 
 const MARKS: Record<Outcome, IconName> = {
   answered: "check",
@@ -186,66 +317,19 @@ function TurnLine({
             {work.calls} {work.calls === 1 ? "tool call" : "tool calls"}
           </>
         )}
+        {live && work.outline !== null && (
+          <>
+            <span className="iv-turn__dot"> · </span>
+            {todoCount(work.outline.todos)} {work.outline.todos.length === 1 ? "to-do" : "to-dos"}
+          </>
+        )}
         <Failed count={work.failed} />
       </span>
     </>
   )
 }
 
-export function EarlierStepsLine({
-  steps,
-  open,
-  fresh = false,
-  onToggle,
-}: {
-  steps: ReadonlyArray<Step>
-  open: boolean
-  fresh?: boolean
-  onToggle: () => void
-}) {
-  const [enters] = useState(fresh)
-  const [counted, setCounted] = useState({ steps: steps.length, flashes: fresh ? 1 : 0 })
-  if (steps.length !== counted.steps) {
-    setCounted({
-      steps: steps.length,
-      flashes: steps.length > counted.steps ? counted.flashes + 1 : counted.flashes,
-    })
-  }
-  return (
-    <div className="iv-turn__earlier" data-fresh={enters || undefined}>
-      <button
-        type="button"
-        className="iv-turn__earlier-line"
-        aria-expanded={open}
-        data-testid="earlier-steps"
-        onClick={onToggle}
-      >
-        <span className="iv-turn__lead">
-          <span className="iv-turn__ellipsis">
-            <Icon name="ellipsis" size={14} />
-          </span>
-        </span>
-        <span>
-          {open && "Hide "}
-          <span
-            key={counted.flashes}
-            className="iv-turn__count"
-            data-flash={counted.flashes > 0 || undefined}
-          >
-            {steps.length}
-          </span>{" "}
-          {steps.length === 1 ? "earlier step" : "earlier steps"}
-          <Failed count={steps.reduce((sum, step) => sum + step.failed, 0)} />
-        </span>
-        <span className="iv-turn__chevron">
-          <Icon name="chevron-right" size={12} />
-        </span>
-      </button>
-    </div>
-  )
-}
-
-export function TurnWork({
+export const TurnWork = memo(function TurnWork({
   sessionId,
   rowId,
   live,
@@ -258,8 +342,9 @@ export function TurnWork({
   const stepLine = useAtomValue(settingsAtom).transcript.stepLine
   const stopAskedAt = useAtomValue(stopAskedAtOf(sessionId))
   const stopping = live && work !== null && stopAskedAt !== null && stopAskedAt >= work.startAt
-  const [folds, setFolds] = useAtom(foldsOf(sessionId))
-  const earlierOpen = folds.get(earlierStepsKey(rowId)) ?? false
+  const setFold = useAtomSet(setFoldAtom)
+  const earlierOpen = useAtomValue(foldOf(sessionId)(earlierStepsKey(rowId))) ?? false
+  const turnFold = useAtomValue(foldOf(sessionId)(rowId))
   const earlier = work === null ? [] : earlierSteps(work, live)
   const firstShown = earlierOpen ? 0 : earlier.length
   const leaving = useLeavingIds(
@@ -267,8 +352,24 @@ export function TurnWork({
     earlierOpen,
   )
   if (work === null) return null
-  const toggle = (key: string, open: boolean) => setFolds(new Map(folds).set(key, !open))
-  const open = folds.get(rowId) ?? turnOpenByDefault(work, live)
+  const toggle = (key: string, open: boolean) => setFold({ sessionId, key, open: !open })
+  const open = turnFold ?? turnOpenByDefault(work, live)
+  const hasSteps = work.steps.length > 0 || work.outline !== null
+  const left = live ? null : work.todoList
+  const stepView = (step: Step) => {
+    const index = work.steps.indexOf(step)
+    return (
+      <StepView
+        key={step.id}
+        step={step}
+        sessionId={sessionId}
+        foldKey={step.id}
+        openByDefault={stepOpenByDefault(work, index, live)}
+        current={live && index === work.steps.length - 1}
+        live={live}
+      />
+    )
+  }
 
   return (
     <div
@@ -279,7 +380,7 @@ export function TurnWork({
       data-outcome={live ? undefined : work.outcome}
       data-step-line={live ? stepLine : undefined}
     >
-      {work.steps.length === 0 ? (
+      {!hasSteps ? (
         <div className="iv-turn__line">
           <TurnLine work={work} live={live} stopping={stopping} />
         </div>
@@ -294,7 +395,19 @@ export function TurnWork({
           <TurnLine work={work} live={live} stopping={stopping} />
         </button>
       )}
-      {open && work.steps.length > 0 && (
+      {left && !left.closed && todosLeft(left.todos) > 0 && (
+        <TodosLeft sessionId={sessionId} toolCallId={left.toolCallId} todos={left.todos} />
+      )}
+      {open && work.outline !== null && (
+        <TurnTodos
+          sessionId={sessionId}
+          rowId={rowId}
+          outline={work.outline}
+          live={live}
+          stepView={stepView}
+        />
+      )}
+      {open && work.outline === null && work.steps.length > 0 && (
         <div className="iv-turn__steps">
           {earlier.length > 0 && (
             <EarlierStepsLine
@@ -307,18 +420,7 @@ export function TurnWork({
           {work.steps.map((step, index) => {
             const gone = index < firstShown
             if (gone && !leaving.has(step.id)) return null
-            const stepOpen = folds.get(step.id) ?? stepOpenByDefault(work, index, live)
-            const view = (
-              <StepView
-                key={step.id}
-                step={step}
-                sessionId={sessionId}
-                open={stepOpen}
-                current={live && index === work.steps.length - 1}
-                live={live}
-                onToggle={() => toggle(step.id, stepOpen)}
-              />
-            )
+            const view = stepView(step)
             return gone ? (
               <div key={step.id} className="iv-turn__leaving">
                 <div className="iv-turn__leaving-body">{view}</div>
@@ -331,7 +433,7 @@ export function TurnWork({
       )}
     </div>
   )
-}
+})
 
 export function PromptBubble({ prompt }: { prompt: string }) {
   const [open, setOpen] = useState(false)

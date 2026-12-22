@@ -56,3 +56,7 @@
 .iv-run-options-menu__value[data-changed] {
   color: var(--iv-danger);
 }
+
+.iv-run-options-menu__placeholder {
+  color: var(--iv-text-faint);
+}

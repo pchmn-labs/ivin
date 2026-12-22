@@ -5,14 +5,30 @@ import { render } from "vitest-browser-react"
 import type { ImageData, ToolKind, TranscriptItem } from "@ivin/contracts/transcript"
 import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
 import { PluginsProvider } from "../../../app/plugin-host.tsx"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakeAnnotationSlice } from "../../../core/fake-server/annotation.ts"
+import { fakePluginSlice } from "../../../core/fake-server/plugin.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
+import { fakeSettingSlice } from "../../../core/fake-server/setting.ts"
+import { fakeTranscriptSlice } from "../../../core/fake-server/transcript.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { foldsOf } from "../atoms/folds.ts"
 import { PAGE_SIZE } from "../atoms/get-items.ts"
 import { rememberSentImages } from "../atoms/sent-images.ts"
-import { fromEnd, message, scrollEvent, scroller, toolCall, userMessage } from "../test-items.ts"
+import { fromEnd, message, scroller, toolCall, userMessage } from "../test-items.ts"
 import { setMessageActions } from "./test-settings.ts"
 import { TranscriptView } from "./transcript-view.tsx"
+
+const makeFakeServer = () => {
+  const transcript = fakeTranscriptSlice()
+  return composeFakeServer(
+    fakeSessionSlice({ transcript: transcript.shared }),
+    transcript,
+    fakeSettingSlice(),
+    fakeAnnotationSlice(),
+    fakePluginSlice(),
+  )
+}
 
 // Below 30 frames a second, the transcript visibly stutters; headless Chromium caps rAF at 60.
 const MIN_FPS = 30
@@ -211,6 +227,63 @@ test(
 
     expect(lastAnswer.query()).not.toBeNull()
     await expectFps(annotate, "scrolling", fps)
+  },
+)
+
+// `transcript`, whose every turn first makes a list of 10 to-dos, then checks one off after each call.
+const transcriptWithTodos = (turns: number) => {
+  const withLists = transcript(turns).items.flatMap((item): TranscriptItem[] => {
+    const list = (id: string, done: number): TranscriptItem => ({
+      ...itemFields(id, 0),
+      type: "tool_call",
+      toolCallId: id,
+      name: "TodoWrite",
+      kind: "todo",
+      input: {},
+      status: "done",
+      output: "",
+      todos: Array.from({ length: 10 }, (_, index) => ({
+        id: `${index}`,
+        text: `Change part ${index} of the transcript`,
+        status: index < done ? "completed" : index === done ? "in_progress" : "pending",
+      })),
+    })
+    if (item.type === "message" && item.role === "user") return [item, list(`l${item.id}`, 0)]
+    if (item.type === "tool_call")
+      return [item, list(`l${item.id}`, Number(item.id.split("-")[1]) + 1)]
+    return [item]
+  })
+  return withLists.map((item, position): TranscriptItem => ({
+    ...item,
+    position,
+    at: position * 1000,
+  }))
+}
+
+test(
+  "scrolling 100 turns that each have a to-do list keeps the frame rate",
+  { timeout: 120_000 },
+  async ({ annotate }) => {
+    const unfolded = new Map(
+      Array.from({ length: TURNS }, (_, turn) => [`work:u${turn}`, true] as const),
+    )
+    await mount(transcriptWithTodos(TURNS), { folds: unfolded })
+    await expect.element(page.getByText(`Step ${TURNS - 1}: what changed`)).toBeVisible()
+    await vi.waitFor(
+      async () => {
+        scroller().scrollTop = 0
+        for (let frame = 0; frame < 4; frame++) await nextFrame()
+        expect(document.querySelector('[data-row-id="u0"]')).not.toBeNull()
+      },
+      { timeout: 60_000, interval: 0 },
+    )
+
+    const fps = await measureFps(SCROLL_FRAMES, (frame) => {
+      const list = scroller()
+      list.scrollTop = ((list.scrollHeight - list.clientHeight) * frame) / SCROLL_FRAMES
+    })
+
+    await expectFps(annotate, "scrolling with to-do lists", fps)
   },
 )
 
@@ -550,43 +623,6 @@ test.each(["inline", "floating"] as const)(
     expect(answer()).toEqual(live)
   },
 )
-
-test("scrolled up while the agent works, the transcript stays put", async () => {
-  const server = makeFakeServer()
-  await sendQuestion(server)
-  server.pushItem(longAnswer(41))
-  await expect.poll(fromEnd).toBeLessThan(2)
-
-  const scrolled = scrollEvent()
-  scroller().dispatchEvent(new WheelEvent("wheel", { deltaY: -200 }))
-  scroller().scrollTop -= 200
-  await scrolled
-  const scrolledUpTo = scroller().scrollTop
-  const heightBefore = scroller().scrollHeight
-  server.pushItem(longAnswer(42))
-  await expect.poll(() => scroller().scrollHeight).toBeGreaterThan(heightBefore)
-  expect(scroller().scrollTop).toBe(scrolledUpTo)
-})
-
-test("scrolled back to the end, the transcript follows its end again", async () => {
-  const server = makeFakeServer()
-  await sendQuestion(server)
-  server.pushItem(longAnswer(41))
-  await expect.poll(fromEnd).toBeLessThan(2)
-  const scrolled = scrollEvent()
-  scroller().dispatchEvent(new WheelEvent("wheel", { deltaY: -200 }))
-  scroller().scrollTop -= 200
-  await scrolled
-
-  await vi.waitFor(() => {
-    scroller().scrollTop = scroller().scrollHeight
-    scroller().dispatchEvent(new Event("scroll"))
-    expect(fromEnd()).toBeLessThan(2)
-  })
-  server.pushItem(message(42))
-  await expect.element(page.getByText("message 42", { exact: true })).toBeVisible()
-  await expect.poll(fromEnd).toBeLessThan(2)
-})
 
 const thinking = (position: number): TranscriptItem => ({
   id: `m${position}`,

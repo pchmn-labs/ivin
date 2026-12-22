@@ -37,8 +37,98 @@ export interface ExecResult {
   readonly exitCode: number | null
 }
 
+// What an agent tool returns to the model: text and images, as the MCP server ivin gives the agent passes them on.
+// A type, not an interface, so that it is a `Json` a handler can return.
+export type AgentToolResult = {
+  readonly content: ReadonlyArray<
+    | { readonly type: "text"; readonly text: string }
+    // `data` is the image in base64.
+    | { readonly type: "image"; readonly data: string; readonly mimeType: string }
+  >
+}
+
+export interface CommandCall {
+  // The session whose agent called the tool, or that `ivin run` ran in; null from another plugin or the UI half.
+  readonly sessionId: string | null
+  // Aborted when the agent cancels the tool call, or its MCP server closes, while the handler runs.
+  readonly signal: AbortSignal
+}
+
+export interface ApprovalChoice {
+  readonly id: string
+  readonly label: string
+  // The choice Escape picks; the transcript shows it as denied.
+  readonly deny?: boolean
+}
+
+export type WorkingFolder =
+  | { readonly kind: "checkout"; readonly path?: string }
+  | { readonly kind: "new_worktree"; readonly folder?: string }
+  | { readonly kind: "existing_worktree"; readonly path: string }
+
+export interface ApprovalRequest {
+  readonly title: string
+  readonly detail?: string
+  readonly choices: ReadonlyArray<ApprovalChoice>
+}
+
 export interface PollOptions {
+  // In milliseconds; below 1000, ivin runs it every 1000.
   readonly every: number
+}
+
+export interface WebPageInfo {
+  readonly key: string
+  readonly url: string
+  readonly title: string
+  readonly sleeping: boolean
+}
+
+export interface WebPageConsoleMessage {
+  readonly level: string
+  readonly text: string
+  readonly source: string
+  readonly line: number
+}
+
+export interface WebPageNavigationResult {
+  readonly url: string
+  readonly title: string
+  readonly redirectedTo?: string
+}
+
+export interface WebPageActionResult {
+  readonly url: string
+  readonly title: string
+  readonly navigatedTo?: string
+}
+
+export interface WebPageSnapshotResult {
+  readonly url: string
+  readonly title: string
+  readonly snapshot: string
+}
+
+export interface WebPageTextResult {
+  readonly url: string
+  readonly title: string
+  readonly text: string
+}
+
+export interface WebPageScreenshotResult {
+  readonly data: string
+  readonly mimeType: "image/png"
+}
+
+export interface WebPageConsoleResult {
+  readonly url: string
+  readonly messages: ReadonlyArray<WebPageConsoleMessage>
+}
+
+export interface WebPageEvaluateResult {
+  readonly url: string
+  readonly result: Json
+  readonly navigatedTo?: string
 }
 
 export interface ServerContext {
@@ -46,6 +136,8 @@ export interface ServerContext {
   readonly signal: AbortSignal
   readonly transcript: {
     readonly onEvent: (handler: (session: Session, event: TranscriptEvent) => void) => void
+    // The event as stored, with its whole output and input; undefined when the transcript no longer holds it.
+    readonly getEvent: (eventId: string) => Promise<TranscriptEvent | undefined>
   }
   readonly sessions: {
     readonly onCreated: (handler: (session: Session) => void) => void
@@ -59,6 +151,14 @@ export interface ServerContext {
     // The sessions of every project, archived ones left out.
     readonly list: () => Promise<ReadonlyArray<Session>>
     readonly get: (sessionId: string) => Promise<Session | undefined>
+    // Waits behind a running turn, as a message from the composer does. Needs `permissions.sessions: ["send"]`.
+    readonly send: (sessionId: string, text: string) => Promise<Session>
+    // Opens the session's tab at the end of its project's bar without selecting it; resolves once the session exists, before its worktree is ready. `workingFolder` goes with `text`, its first message. Needs `permissions.sessions: ["create"]`.
+    readonly create: (options: {
+      readonly projectPath: string
+      readonly text?: string
+      readonly workingFolder?: WorkingFolder
+    }) => Promise<Session>
   }
   // Selecting a tab fires neither.
   readonly tabs: {
@@ -80,7 +180,7 @@ export interface ServerContext {
       kind?: string,
     ) => Promise<ReadonlyArray<Annotation>>
   }
-  // Kept per plugin across restarts.
+  // Kept per plugin across restarts. `set` rejects a value over 1 MB, key included, or one that takes the plugin past 10 MB.
   readonly storage: {
     readonly get: (key: string) => Promise<Json | undefined>
     readonly set: (key: string, value: Json) => Promise<void>
@@ -88,17 +188,96 @@ export interface ServerContext {
   // The plugin's own folder, `<ivin home>/data/<plugin id>/`, for data too big for `storage`. It exists before `activate`, only the user can read it, and ivin deletes it when the user removes the plugin.
   readonly dataDir: string
   readonly commands: {
+    // An id with no dot is registered as `<plugin id>.<id>`, the id another plugin, the UI half and `ivin run` run it by.
+    // `description` says what it takes and returns, for `ivin plugin commands` and the agent.
+    // `input`, the JSON schema of `args`, makes it an agent tool; a string result reaches the model as text, an `AgentToolResult` as is, anything else as JSON.
+    // Returns a function that unregisters the command.
     readonly register: (
       id: string,
-      handler: (args: Json) => Json | Promise<Json | void> | void,
-    ) => void
-    // Another plugin's command, with its result.
-    readonly run: (id: string, args?: Json) => Promise<Json>
+      handler: (args: Json, call: CommandCall) => Json | Promise<Json | void> | void,
+      options?: {
+        readonly description?: string
+        readonly input?: { readonly [key: string]: Json }
+      },
+    ) => () => void
+    // A command with its result; an id with no dot is this plugin's own. `R` is what the caller expects, not checked.
+    readonly run: <R = Json>(id: string, args?: Json) => Promise<R>
+  }
+  readonly approvals: {
+    // Shown in the session's transcript while its agent's turn or a background task runs; resolves with the id of the choice picked, or null when neither runs or the turn ends first.
+    // Asked from an agent tool's handler, it also resolves with null when the agent cancels that call.
+    // An answer that names no choice, such as Allow in the Working list, picks the first choice not marked `deny`: put the narrowest first.
+    readonly request: (sessionId: string, request: ApprovalRequest) => Promise<string | null>
   }
   // The settings the plugin's manifest declares.
   readonly settings: {
-    readonly get: (key: string) => Promise<Json | undefined>
+    // `T` is what the caller expects, not checked.
+    readonly get: <T extends Json = Json>(key: string) => Promise<T | undefined>
+    readonly set: (key: string, value: Json) => Promise<void>
     readonly onChange: (handler: (key: string, value: Json) => void) => void
+  }
+  readonly views: {
+    // Opens a sub-view in the session and pushes the update to the window.
+    readonly open: (
+      sessionId: string,
+      view: string,
+      params?: { readonly [key: string]: Json },
+    ) => Promise<void>
+  }
+  readonly webPages: {
+    readonly list: (prefix: string) => Promise<ReadonlyArray<WebPageInfo>>
+    readonly open: (
+      key: string,
+      url: string,
+      options?: { readonly project?: string; readonly allowedHosts: ReadonlyArray<string> },
+    ) => Promise<WebPageNavigationResult>
+    readonly navigate: (
+      key: string,
+      url: string,
+      options: { readonly allowedHosts: ReadonlyArray<string> },
+    ) => Promise<WebPageNavigationResult>
+    readonly close: (key: string) => Promise<void>
+    readonly snapshot: (
+      key: string,
+      options: { readonly allowedHosts: ReadonlyArray<string> },
+    ) => Promise<WebPageSnapshotResult>
+    readonly readText: (
+      key: string,
+      options: { readonly allowedHosts: ReadonlyArray<string> },
+    ) => Promise<WebPageTextResult>
+    readonly screenshot: (
+      key: string,
+      options: { readonly allowedHosts: ReadonlyArray<string> },
+    ) => Promise<WebPageScreenshotResult>
+    readonly console: (
+      key: string,
+      options: { readonly allowedHosts: ReadonlyArray<string> },
+    ) => Promise<WebPageConsoleResult>
+    readonly click: (
+      key: string,
+      ref: string,
+      options: { readonly allowedHosts: ReadonlyArray<string> },
+    ) => Promise<WebPageActionResult>
+    readonly type: (
+      key: string,
+      ref: string,
+      text: string,
+      options: {
+        readonly clear?: boolean
+        readonly submit?: boolean
+        readonly allowedHosts: ReadonlyArray<string>
+      },
+    ) => Promise<WebPageActionResult>
+    readonly press: (
+      key: string,
+      keyName: string,
+      options: { readonly ref?: string; readonly allowedHosts: ReadonlyArray<string> },
+    ) => Promise<WebPageActionResult>
+    readonly evaluate: (
+      key: string,
+      expression: string,
+      options: { readonly allowedHosts: ReadonlyArray<string> },
+    ) => Promise<WebPageEvaluateResult>
   }
   // Rejects with a message that starts with `Working folder not found:` when `cwd` does not exist.
   readonly exec: (
@@ -106,7 +285,7 @@ export interface ServerContext {
     args: ReadonlyArray<string>,
     options?: ExecOptions,
   ) => Promise<ExecResult>
-  // Made by the server, to a host the manifest's `permissions.fetch` declares, also after each redirect.
+  // Made by the server, to a host the manifest's `permissions.fetch` declares, also after each redirect. Rejects a request body over 10 MB, a response body over 25 MB, or after 60 s.
   readonly fetch: (input: string | URL | Request, init?: RequestInit) => Promise<Response>
   // One run of `fn` per key across plugins, paused while the window is hidden, and run at once when the window shows again after 15 s; `fn` may return `{ every }` to change its interval. The returned function stops it.
   readonly poll: (

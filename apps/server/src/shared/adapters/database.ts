@@ -16,14 +16,18 @@ export class Database extends Context.Service<Database, DatabaseSync>()("ivin/se
 // Some SQL is built per call (variable lists), so the cache must not grow without bound.
 const STATEMENT_CACHE_SIZE = 256
 
-const cachePreparedStatements = (db: DatabaseSync) => {
+export const cachePreparedStatements = (db: DatabaseSync, size = STATEMENT_CACHE_SIZE) => {
   const prepare = db.prepare.bind(db)
   const cache = new Map<string, StatementSync>()
   db.prepare = (sql: string) => {
     const cached = cache.get(sql)
-    if (cached) return cached
+    if (cached) {
+      cache.delete(sql)
+      cache.set(sql, cached)
+      return cached
+    }
     const statement = prepare(sql)
-    if (cache.size >= STATEMENT_CACHE_SIZE) cache.delete(cache.keys().next().value as string)
+    if (cache.size >= size) cache.delete(cache.keys().next().value as string)
     cache.set(sql, statement)
     return statement
   }
@@ -56,6 +60,7 @@ export const layerDatabase = (path: string, known: readonly Migration[] = migrat
             db.exec("PRAGMA journal_mode = WAL")
             // NORMAL under WAL can lose the last commits on power loss, never corrupt the file.
             db.exec("PRAGMA synchronous = NORMAL")
+            db.exec("PRAGMA temp_store = MEMORY")
             // Reads the file, so a file that is not a database fails here.
             schemaVersion(db)
           } catch (error) {
@@ -72,7 +77,14 @@ export const layerDatabase = (path: string, known: readonly Migration[] = migrat
             damaged: [11, 26].includes((error as { errcode?: number }).errcode ?? 0),
           }),
       }),
-      (db) => Effect.sync(() => db.close()),
+      (db) =>
+        Effect.sync(() => {
+          try {
+            db.exec("PRAGMA optimize")
+          } finally {
+            db.close()
+          }
+        }),
     ).pipe(
       Effect.tap((db) =>
         Effect.try({

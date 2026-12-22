@@ -1,8 +1,6 @@
 import type { ActionFailure } from "@ivin/plugin-api/ui"
 import { useState } from "react"
-import { Button } from "../../../core/components/button/button.tsx"
-import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
-import { TextArea } from "../../../core/components/text-field/text-field.tsx"
+import { Button, ErrorMessage, TextArea } from "@ivin/kit"
 import "./review-comment.css"
 
 export function DraftEditor({

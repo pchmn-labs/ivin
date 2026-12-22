@@ -6,11 +6,27 @@ import { defaultSettings } from "@ivin/contracts/setting"
 import type { ToolKind, TranscriptItem } from "@ivin/contracts/transcript"
 import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
 import { PluginsProvider } from "../../../app/plugin-host.tsx"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakeAnnotationSlice } from "../../../core/fake-server/annotation.ts"
+import { fakePluginSlice } from "../../../core/fake-server/plugin.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
+import { fakeSettingSlice } from "../../../core/fake-server/setting.ts"
+import { fakeTranscriptSlice } from "../../../core/fake-server/transcript.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { stopAskedAtOf } from "../../session/atoms/stop-asked-at.ts"
 import { PromptBubble } from "./turn-work.tsx"
 import { TranscriptView } from "./transcript-view.tsx"
+
+const makeFakeServer = () => {
+  const transcript = fakeTranscriptSlice()
+  return composeFakeServer(
+    fakeSessionSlice({ transcript: transcript.shared }),
+    transcript,
+    fakeSettingSlice(),
+    fakeAnnotationSlice(),
+    fakePluginSlice(),
+  )
+}
 
 const items = (origin = 0) => {
   let position = 0
@@ -52,6 +68,12 @@ const items = (origin = 0) => {
       output: status === "running" ? null : `output ${id}`,
     }),
     interruption: (id: string): TranscriptItem => ({ ...base(id), type: "interruption" }),
+    thinking: (id: string, text: string, headsStep = true): TranscriptItem => ({
+      ...base(id),
+      type: "thinking",
+      text,
+      ...(headsStep ? { headsStep } : {}),
+    }),
   }
 }
 
@@ -327,6 +349,75 @@ test("unfolded earlier steps stay unfolded after a session switch", async () => 
 
   await expect.element(earlierLine()).toHaveAttribute("aria-expanded", "true")
   expect(page.getByTestId("turn-step").all()).toHaveLength(13)
+})
+
+test("an unmarked thought is a row among the calls: its first sentence shimmers while it streams, and it unfolds the whole text", async () => {
+  const { user, call, thinking } = items(Date.now())
+  const server = await mount(
+    [user("u1"), call("c1"), thinking("k1", "Looking for the **rules**. Then\nSecond line", false)],
+    true,
+  )
+  const row = page.getByTestId("thinking")
+  const preview = row.getByText("Looking for the rules.", { exact: true })
+  await expect.element(preview).toHaveClass(/iv-shimmer/)
+  expect(row.element().closest(".iv-turn__call")).not.toBeNull()
+  expect(page.getByTestId("thought-heading").all()).toHaveLength(0)
+  expect(page.getByTestId("turn-step").all()).toHaveLength(1)
+
+  server.pushItem(call("c2"))
+  await expect.element(preview).not.toHaveClass(/iv-shimmer/)
+  await preview.click()
+  await vi.waitFor(() =>
+    expect(row.element().querySelector(".iv-turn__thought")?.textContent).toContain("Second line"),
+  )
+})
+
+test("a thought heads its step: its title shimmers while it streams, and its text stays unfolded after a session switch", async () => {
+  const { user, call, thinking } = items(Date.now())
+  const server = makeFakeServer()
+  server.seedItems("s1", [
+    user("u1"),
+    call("c1"),
+    thinking("k1", "**Reading the rules**\n\nThe turns come first"),
+  ])
+  server.seedItems("s2", [items().user("other", "Another session")])
+  const screen = await render(view(server, { live: true }))
+  const heading = page.getByTestId("thought-heading")
+  const title = heading.getByText("Reading the rules")
+  const body = () => document.querySelector(".iv-turn__thought")
+  await expect.element(title).toHaveClass(/iv-shimmer/)
+  expect(page.getByTestId("turn-step").all()).toHaveLength(2)
+
+  server.pushItem(call("c2"))
+  await expect.element(title).not.toHaveClass(/iv-shimmer/)
+  expect(body()).toBeNull()
+  await heading.click()
+  await vi.waitFor(() => expect(body()?.textContent).toBe("The turns come first"))
+
+  await screen.rerender(view(server, { sessionId: "s2", live: true }))
+  await expect.element(page.getByText("Another session")).toBeVisible()
+  await screen.rerender(view(server, { live: true }))
+  await vi.waitFor(() => expect(body()).not.toBeNull())
+})
+
+test("a thought without a title heads its step with its first sentence, and unfolds the whole text", async () => {
+  const { user, call, thinking, text } = items()
+  await mount([
+    user("u1"),
+    thinking("k1", "Looking for the **rules**. Then the turns\nSecond line"),
+    call("c1"),
+    text("a1", "Done"),
+  ])
+  await turnLine().click()
+  const heading = page.getByTestId("thought-heading")
+  await vi.waitFor(() => expect(heading.element().textContent).toBe("Looking for the rules."))
+  expect(page.getByTestId("turn-step").all()).toHaveLength(1)
+
+  await heading.click()
+  await expect.element(heading).toHaveAttribute("aria-expanded", "true")
+  await vi.waitFor(() =>
+    expect(document.querySelector(".iv-turn__thought")?.textContent).toContain("Second line"),
+  )
 })
 
 test("while the turn runs, a step that leaves the last 3 goes, and the earlier line counts it", async () => {

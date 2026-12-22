@@ -51,8 +51,15 @@ const installed = ({ program }: Diagnosis["harnesses"][number]) =>
   program === null || program.path !== null
 
 // A missing program fails the check only when no harness is left to run sessions on.
-const harnessChecks = ({ harnesses }: Diagnosis): readonly Check[] => {
+const harnessChecks = ({ harnesses, versions }: Diagnosis): readonly Check[] => {
   const someInstalled = harnesses.some(installed)
+  const versionOf = (id: string) => {
+    const version = versions.find(({ harness }) => harness === id)
+    if (version === undefined || version.installed === null) return ""
+    return version.available === null
+      ? `, version ${version.installed}`
+      : `, version ${version.installed}; ${version.available} is available`
+  }
   return harnesses.map(({ id, program }): Check => {
     if (program === null)
       return { check: "harness", ok: true, message: `The ${id} harness runs no program` }
@@ -62,7 +69,11 @@ const harnessChecks = ({ harnesses }: Diagnosis): readonly Check[] => {
           ok: someInstalled,
           message: `${program.name} is not on the PATH ivin starts agents with; install it with \`${program.install}\`, or add its folder to that PATH`,
         }
-      : { check: "harness", ok: true, message: `${program.name} found at ${program.path}` }
+      : {
+          check: "harness",
+          ok: true,
+          message: `${program.name} found at ${program.path}${versionOf(id)}`,
+        }
   })
 }
 
@@ -115,7 +126,7 @@ export const doctor: Command = {
   summary: "Check that ivin, its files and the agents' programs are healthy",
   usage: "ivin doctor [--json]",
   description:
-    "Prints one line per check: the app's version, the socket, settings.json, keybindings.json, the program of each agent and the install of ivin's skills for them. Exits 1 when a check fails.",
+    "Prints one line per check: the app's version, the socket, settings.json, keybindings.json, the program and version of each agent and the install of ivin's skills for them. Exits 1 when a check fails.",
   options: {},
   maxArguments: 0,
   run: () =>

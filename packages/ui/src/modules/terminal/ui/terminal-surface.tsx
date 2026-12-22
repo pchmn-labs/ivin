@@ -107,7 +107,9 @@ export function TerminalSurface({
       term.onMatches((matches) => latest.current.onMatches?.(matches))
 
       const fit = () => {
-        if (element.offsetParent === null) return
+        const visible = element.offsetParent !== null
+        term.setVisible(visible)
+        if (!visible) return
         const size = term.fit()
         if (sent?.cols === size.cols && sent.rows === size.rows) return
         sent = size

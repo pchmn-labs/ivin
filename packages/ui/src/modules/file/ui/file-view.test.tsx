@@ -1,19 +1,35 @@
 import { RegistryProvider } from "@effect/atom-react"
-import { Effect } from "effect"
+import { SessionRpcs } from "@ivin/contracts/session"
 import { expect, test, vi } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
-import { ServerClient, serverClientLayerAtom } from "../../../core/server-client.ts"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakeFileSlice } from "../../../core/fake-server/file.ts"
+import { fakeKeybindingSlice } from "../../../core/fake-server/keybinding.ts"
+import { fakeLanguageServerSlice } from "../../../core/fake-server/language-server.ts"
+import { fakeProjectSlice } from "../../../core/fake-server/project.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
+import { fakeSettingSlice } from "../../../core/fake-server/setting.ts"
+import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { AppState, untilKeybindings } from "../../../core/test-app-state.tsx"
 import { FileView } from "./file-view.tsx"
 
-const mount = async (text: string, path = "a.txt", server = makeFakeServer()) => {
+const makeFileViewServer = () => {
+  const session = fakeSessionSlice()
+  return composeFakeServer(
+    fakeProjectSlice(),
+    session,
+    fakeFileSlice({ sessions: session.sessions }),
+    fakeLanguageServerSlice(),
+    fakeKeybindingSlice(),
+    fakeSettingSlice(),
+  )
+}
+
+const mount = async (text: string, path = "a.txt", server = makeFileViewServer()) => {
   server.openProject("/p")
-  const session = await Effect.runPromise(
-    Effect.gen(function* () {
-      return yield* (yield* ServerClient)["session.create"]({ projectPath: "/p" })
-    }).pipe(Effect.provide(server.layer)),
+  const session = await server.call(SessionRpcs, (client) =>
+    client["session.create"]({ projectPath: "/p" }),
   )
   const file = `${session.workingFolder}/${path}`
   server.files.set(file, { kind: "text", text })
@@ -97,22 +113,6 @@ test.each([
   await expect.poll(shown).toEqual(["// const a = 1"])
 })
 
-test("Alt+Down moves the line down", async () => {
-  await mount("alpha\nbeta\ngamma")
-  await page.getByText("beta").click()
-  await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}")
-  await expect.poll(shown).toEqual(["alpha", "gamma", "beta"])
-})
-
-test("Ctrl+G goes to a line", async () => {
-  await mount(Array.from({ length: 500 }, (_, i) => `line ${i + 1}`).join("\n"))
-  await page.getByText("line 1", { exact: true }).click()
-  await userEvent.keyboard("{Control>}g{/Control}")
-  await page.getByRole("textbox", { name: /Go to line/ }).fill("400")
-  await userEvent.keyboard("{Enter}")
-  await expect.element(page.getByText("line 400", { exact: true })).toBeInViewport()
-})
-
 test("a key bound to an editing command in keybindings.json works without a reload", async () => {
   const { server } = await mount("alpha\nbeta")
   await page.getByText("alpha").click()
@@ -128,7 +128,7 @@ test("a key bound to an editing command in keybindings.json works without a relo
 })
 
 test("an editing key removed in keybindings.json does nothing in the code view", async () => {
-  const server = makeFakeServer()
+  const server = makeFileViewServer()
   server.setUserKeybindings({
     keybindings: [{ key: "mod+d", command: "-editor.selectNextOccurrence", when: "editor" }],
     problem: null,
@@ -141,11 +141,4 @@ test("an editing key removed in keybindings.json does nothing in the code view",
   await page.getByText("foo foo").click()
   await userEvent.keyboard(`{Home}{${mod}>}d{/${mod}}x`)
   await expect.poll(shown).toEqual(["xfoo foo"])
-})
-
-test("with its default keys, Mod+D selects the word under the cursor", async () => {
-  await mount("foo foo")
-  await page.getByText("foo foo").click()
-  await userEvent.keyboard(`{Home}{${mod}>}d{/${mod}}x`)
-  await expect.poll(shown).toEqual(["x foo"])
 })

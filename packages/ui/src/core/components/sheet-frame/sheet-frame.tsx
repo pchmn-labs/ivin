@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from "react"
-import { Icon } from "../icon/icon.tsx"
+import { Icon } from "@ivin/kit"
 import { ResizeHandle } from "../resize-handle/resize-handle.tsx"
 import "./sheet-frame.css"
 

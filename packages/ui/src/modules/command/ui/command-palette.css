@@ -40,3 +40,54 @@
 .iv-command-palette__session {
   color: var(--iv-text-muted);
 }
+
+.iv-command-palette__chips {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--iv-space-1);
+  min-width: 0;
+  max-width: 65%;
+  overflow: hidden;
+}
+
+.iv-command-palette__chip {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 0;
+  height: 22px;
+  padding: 0 var(--iv-space-2);
+  overflow: hidden;
+  border-radius: var(--iv-radius-md);
+  background: var(--iv-bg-active);
+  color: var(--iv-text);
+  font-size: var(--iv-text-sm);
+  white-space: nowrap;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
+}
+
+.iv-command-palette__notices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-2);
+}
+
+.iv-command-palette__listing {
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-sm);
+}
+
+.iv-command-palette__session-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--iv-space-3);
+}
+
+.iv-command-palette__age {
+  min-width: 36px;
+  color: var(--iv-text-faint);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,10 @@
+{
+  "name": "__NAME__",
+  "icon": "layout-dashboard",
+  "description": "A mini-app that ivin runs beside its window.",
+  "display": "page",
+  "start": "node scripts/start.mjs",
+  "edit": "node scripts/edit.mjs",
+  "permissions": { "notify": ["show"], "composer": ["propose"] },
+  "commands": [{ "id": "greet", "title": "Say hello" }]
+}

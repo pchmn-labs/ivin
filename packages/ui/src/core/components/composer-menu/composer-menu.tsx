@@ -1,6 +1,5 @@
 import { lazy, type ComponentType, type ReactElement, type ReactNode } from "react"
-import type { IconName } from "../icon/icon.tsx"
-import { LazyPopup, type OpenedBy } from "../lazy-popup/lazy-popup.tsx"
+import { type IconName, LazyPopup, type OpenedBy } from "@ivin/kit"
 
 export interface ComposerMenuItem<T> {
   readonly value: T

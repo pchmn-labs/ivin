@@ -2,21 +2,15 @@ import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { ProjectPlugin, ProjectPluginChange, ProjectPlugins } from "@ivin/contracts/plugin"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
-import { Button } from "../../../core/components/button/button.tsx"
+import { Button, EmptyMessage, ErrorMessage, LoadingRows, Switch, relativeTime } from "@ivin/kit"
 import { Disclosure } from "../../../core/components/disclosure/disclosure.tsx"
-import { EmptyMessage } from "../../../core/components/empty-message/empty-message.tsx"
-import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
-import { LoadingRows } from "../../../core/components/loading-rows/loading-rows.tsx"
-import { Switch } from "../../../core/components/switch/switch.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
 import { useNow } from "@ivin/plugin-api/ui"
-import { relativeTime } from "../../session/rules/relative-time.ts"
 import { markChangesSeenOf } from "../atoms/mark-changes-seen.ts"
 import { projectPluginsAtom } from "../atoms/project-plugins.ts"
 import { useSetFullTrust, useTrustProjectPlugin } from "../hooks/use-trust-project-plugin.ts"
 import { FULL_TRUST_WARNING } from "../rules/full-trust-copy.ts"
 import { unseenChanges } from "../rules/project-plugin-queue.ts"
-import { permissionWords } from "../rules/permission-words.ts"
 import { PluginReview } from "./plugin-review.tsx"
 import "./plugins-section.css"
 
@@ -62,7 +56,8 @@ export function WaitingPlugin({ project, plugin }: { project: string; plugin: Pr
           heading={isNew ? "Files it would run" : "What changed since you trusted it"}
           files={plugin.files}
           diff={plugin.diff}
-          permissions={permissionWords(plugin.permissions, plugin.hasServer)}
+          permissions={plugin.permissions}
+          hasServer={plugin.hasServer}
         />
       )}
       {own.failure !== null && <ErrorMessage message={own.failure} onRetry={own.trust} />}

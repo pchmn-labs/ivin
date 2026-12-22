@@ -7,15 +7,26 @@ description: Write, change or debug an ivin plugin: a TypeScript folder in `~/.i
 
 A plugin is a folder in `~/.ivin/plugins/<folder>/`. ivin compiles it when it loads and again each time a file in it changes, with no build step and no window reload: the window keeps its open tabs and drafts.
 
+## Before you start
+
+Run `ivin plugin spec --json` first. It reads the running app and prints the plugins with their state, description and folder; every slot, the app's and those active plugins declare, with the type of its props, its comment and the contributions the window shows in it (their `id` is what `replaces` takes, such as `tool-calls/default` or `default-sidebar/sidebar.body`; `contributions` is null while no window is connected); the server halves' commands; and the paths of the `@ivin/plugin-api` declaration files. `--slots` prints only the slots, `--plugin <id>` only what concerns one plugin.
+
+When a plugin listed there already does what the user asks or most of it, change that plugin instead of writing a new one: edit a user plugin in its folder, and copy an external plugin into `~/.ivin/plugins/` first (see "A plugin from a git repository").
+
 ## The loop
 
 1. `ivin plugin new <id>` creates the folder with a working plugin (skip it to change an existing plugin). `<id>` is lowercase letters, digits and dashes.
 2. Edit the files. ivin reloads the plugin by itself within a second.
 3. `ivin plugin check <id>` prints the type errors, `file(line,column): error TSxxxx: message`, and exits 1 when there is one. A type error does not stop the plugin from loading, so run it after each edit.
-4. `ivin plugin logs <id>` prints what the plugin logged: its `console` output, an error it threw, a compile error, a type error found by a reload. Oldest first, each with its time.
-5. `ivin plugin reload <id>` forces a reload when you need one without an edit. `ivin plugin list` shows each half as `active`, `failed`, `disabled` (ivin stopped it for blocking the plugin host) or `none`.
+4. `ivin plugin logs <id>` prints what the plugin logged: its `console` output, an error it threw, a compile error, a line per reload with its type errors. Oldest first, each with its time.
+5. `ivin plugin reload <id>` forces a reload when you need one without an edit. `ivin plugin list` shows each half as `active`, `failed`, `disabled` (ivin stopped it for blocking the plugin host) or `none`, and a server half's worker: `builtin`, `shared`, or `quarantine:<id>`, a worker of its own where a user or project plugin runs for 10 minutes after its latest edit or reload, or after it blocked or stopped the shared worker. It ends with the projects the plugin is on in: `ivin plugin disable <id> --project <path>` and `ivin plugin enable <id> --project <path>` change them for a built-in or user plugin, and a project plugin is on in the projects that ship it.
+6. `ivin run <command> --args '<json>'` runs a server half's command and prints its result: test the server half with it, without the window.
 
 Every command takes `--json`. A failed compile keeps the previous version running: read the log to see why the new one did not load.
+
+## A plugin from a git repository
+
+`ivin plugin install <git-url> [--path <subfolder>] [--ref <branch|tag|commit>]` installs someone else's plugin as an external plugin, in `~/.ivin/external-plugins/<id>/`, not in `~/.ivin/plugins/`. git runs with the user's config and credentials and fails instead of asking for a password. The plugin does not run until the user trusts it in the ivin app, which shows its permissions; after `ivin plugin update <id>` the version trusted before runs until the user trusts the new one. No command trusts it: tell the user to answer in the app. `ivin plugin uninstall <id>` removes it but keeps its `ctx.dataDir`. `ivin plugin list` shows it as `external`, with its source and commit. Do not edit its files: `update` overwrites them, and each edit waits for the user's trust. To change it, copy it into `~/.ivin/plugins/` under another id.
 
 ## The files
 
@@ -34,32 +45,69 @@ src/server.ts   the server half, runs in the plugin host process
 }
 ```
 
-`ivin.id` and at least one of `ivin.ui` and `ivin.server` are required. A plugin with the id of a built-in plugin replaces it. Further `ivin` keys: `settings` (each setting has a `type` of `boolean`, `number`, `string` or `list`, a `default`, a `title` and a `description`, and a `string` may list its allowed `values`; a `list` declares its items' fields under `items`, each with a `type` of `boolean`, `number` or `string`, a `title`, optional `values`, `"format": "regex"` for a string the settings page checks as a JavaScript regex, and on such a field `tryLabel`, the label of a field above the list that marks the first item matching what the user types; the list's `itemName` (such as `"rule"`) names one item in the page's buttons, and its `default` is a list of such objects; read and written with `ivin settings`, as `<id>.<key>`) `settingsSection` (one of `sessions`, `appearance`, `files`, `views`, `storage`, `updates` or `commandLine`: the settings page shows the plugin's settings in that section of the app rather than in an entry of its own under Plugins), `icon` (an icon name for that entry, such as `globe`), `views` (see "Views") and `permissions` (see "Permissions").
+`ivin.id` and at least one of `ivin.ui` and `ivin.server` are required. A plugin with the id of a built-in plugin replaces it. Further `ivin` keys: `description` (one line saying what the plugin does, which `ivin plugin list` shows; without it, the top-level `description` of `package.json`), `settings` (each setting has a `type` of `boolean`, `number`, `string` or `list`, a `default`, a `title` and a `description`, and a `string` may list its allowed `values`; a `list` declares its items' fields under `items`, each with a `type` of `boolean`, `number` or `string`, a `title`, optional `values`, `"format": "regex"` for a string the settings page checks as a JavaScript regex, and on such a field `tryLabel`, the label of a field above the list that marks the first item matching what the user types; the list's `itemName` (such as `"rule"`) names one item in the page's buttons, and its `default` is a list of such objects; read and written with `ivin settings`, as `<id>.<key>`) `settingsSection` (one of `sessions`, `appearance`, `files`, `views`, `storage`, `updates` or `commandLine`: the settings page shows the plugin's settings in that section of the app rather than in an entry of its own under Plugins), `icon` (an icon name for that entry, such as `globe`), `views` (see "Views"), `permissions` (see "Permissions"), `slots` and `style` (see "Slots of your own" and "A stylesheet").
 
 Imports: relative files, `react`, `react-dom`, `@ivin/plugin-api/ui`, `@ivin/plugin-api/server` and `@ivin/plugin-api/editor` are the only ones that need nothing. Any other package goes under `dependencies` in `package.json`, then `ivin plugin lock <id>` writes the `pnpm-lock.yaml` ivin installs from; a plugin with dependencies loads only with a lockfile that matches them. Run it after each change to the dependencies. The plugin's own sources go in `src/`; put one component per file in `src/ui/`, one hook per file in `src/hooks/` and pure logic in `src/rules/`, and keep `ui.tsx` to `activate`.
 
 ## The UI half
 
 ```tsx
-import { defineUi } from "@ivin/plugin-api/ui"
+import { defineUi } from "@ivin/plugin-api/ui";
 
 export const activate = defineUi((ctx) => {
-  ctx.slots.add("sidebar.bottom", Hello)
-  ctx.commands.register("demo.hello", { title: "Say hello", run: () => ctx.notify({ kind: "info", message: "Hello" }) })
-  ctx.keybindings.add({ key: "mod+shift+h", command: "demo.hello" })
-})
+  ctx.slots.add("sidebar.bottom", Hello);
+  ctx.commands.register("demo.hello", {
+    title: "Say hello",
+    run: () => ctx.notify({ kind: "info", message: "Hello" }),
+  });
+  ctx.keybindings.add({ key: "mod+shift+h", command: "demo.hello" });
+});
 ```
 
 `activate(ctx)` registers everything the plugin adds, right away. A reload removes what the old version registered before the new one registers its own. Heavy code (a panel, an overlay) goes in another file loaded with `import()` from the slot's component.
 
 - `ctx.slots.add(slot, Component, { order, name, replaces, tool, title, badge, icon, command })`: a React component for a slot. A contribution is named `<id>/<name>`; `replaces` takes over a built-in one (a `transcript.toolCall` renderer for `Bash` sets `tool: "Bash"` and `replaces: "tool-calls/default"`).
-- Slots: `transcript.message`, `transcript.toolCall`, `transcript.approval`, `transcript.question` (transcript items, rendered once per item: keep them cheap), `session.composer`, `composer.status`, `composer.above`, `sidebar.section`, `sidebar.bottom`, `sidebar.panel` (a tab of the sidebar: an icon in the project row, `icon` or `puzzle-piece`, with `title` and the key of `command` in its tooltip, and `badge` on its corner), `window.overlay`, `settings.section`.
+- Slots: `SlotProps` in `@ivin/plugin-api/ui` lists every slot, the props its component gets, and where it renders; `ivin plugin spec --slots` prints them with those active plugins declare. The transcript ones (`transcript.message`, `transcript.toolCall`, `transcript.turnEnd`, `transcript.approval`, `transcript.question`) render once per item: keep them cheap; `transcript.turnEnd`'s `isLast` is true only under the session's last turn. Around the rows, every slot gets `{ sessionId }`: `transcript.top` and `transcript.bottom` are bands outside the scroll, under the session header and above the composer; `transcript.start` and `transcript.end` scroll with the rows, before the first message (only once the oldest page is loaded) and after the last row; `transcript.left` and `transcript.right` are narrow lanes beside the rows that show a dot at rest, open on hover or keyboard focus, and are hidden when the session view is too narrow. The turn marks (`TurnMarks`) and the session's buttons (`SessionActions`) are the built-in `transcript-lane` plugin's contributions to `transcript.right`. `sidebar.panel` is a tab of the sidebar: an icon in the project row, `icon` or `puzzle-piece`, with `title` and the key of `command` in its tooltip, and `badge` on its corner. `session.header` is a flex row one line high that gets only the width the title leaves, down to none, so keep contents to one line and let them truncate; a failing contribution renders nothing there.
 - `ctx.commands.register(id, { title, run?, hideInPalette?, choices? })`: the command palette (⇧⌘P) lists it under the plugin's name while it has a handler, unless `hideInPalette` is true. Without `run`, a component runs it with `useCommandHandler`. `choices` returns `{ placeholder, items: [{ id, label, detail?, current? }], pick(id) }`, or null to leave it out of the palette, which then lists the items in place of running it.
+- `ctx.transcript.addFilter(item => "show" | "hide" | "fold")`: decides how the transcript draws each item, and returns a function that removes the filter. It must be pure and synchronous, since it runs on every item each time the list changes. A hidden item is not drawn; a folded one shows as a one-line row the user opens. With several filters, `hide` wins over `fold`, and `fold` over `show`. A filter that throws is turned off and its error goes to `ivin plugin logs <id>`.
 - `ctx.keybindings.add({ key, command, when? })`, `ctx.notify({ kind?, message, action? })`, `ctx.fileIcons.add(row => node | null)`, `ctx.editorExtensions.add(extension)` (build it from `@ivin/plugin-api/editor`), `ctx.fileUrl(path)` for an `<img>` of a file of the plugin's folder.
-- Hooks, imported from `@ivin/plugin-api/ui` and called in components: `useSession`, `useSessions`, `useProjects`, `useTabs`, `useAnnotations`, `useUsage`, `useDraft`, `useSendMessage`, `useOpenFile`, `useOpenView` and the others its types list. Read the declarations in `@ivin/plugin-api/ui` rather than guessing a name.
-- Components such as `Button` and `Slot` also come from `@ivin/plugin-api/ui`: use them so the plugin looks like the app.
+- Hooks, imported from `@ivin/plugin-api/ui` and called in components: `useSession`, `useSessions`, `useProjects`, `useTabs`, `useAnnotations`, `useUsage`, `useDraft`, `useSendMessage`, `useOpenFile`, `useOpenView`, `useRunServerCommand` (runs a server half's command) and the others its types list. Read the declarations rather than guessing a name: they are in the folder the plugin's `tsconfig.json` maps `@ivin/plugin-api/*` to, where `ui.ts` lists what a UI half imports, `host-context.ts` says what each hook does, `components/` holds the components and `types.ts` `Session` and the other shapes.
+- Components such as `Button` and `Slot` also come from `@ivin/plugin-api/ui`; `HostComponents` in `components/host-components.ts` lists them all.
 
 A throw while rendering is contained to the plugin's slot; an error in an event handler goes to `ivin plugin logs <id>`.
+
+## Slots of your own
+
+A plugin can offer places where other plugins add to it. List them in the manifest, each named after the plugin's id and a dot, and type their props by augmenting `SlotProps`:
+
+```json
+"ivin": { "id": "my-plugin", "ui": "src/ui.tsx", "slots": ["my-plugin.row-end"] }
+```
+
+```ts
+declare module "@ivin/plugin-api/ui" {
+  interface SlotProps { "my-plugin.row-end": { readonly sessionId: string } }
+}
+```
+
+Draw it with `<Slot slot="my-plugin.row-end" props={{ sessionId }} />`. Another plugin adds to it with `ctx.slots.add("my-plugin.row-end", Component)`, after the same `declare module`. While the declaring plugin is missing, off or failed, those contributions show nothing and log nothing; a contribution to a slot that no active plugin declares is written once to `ivin plugin logs`. `useContributions(slot)` lists what a slot shows, after `order` and `replaces` (`{ id, pluginId, title, icon, badge, command }`), and `<Slot slot={...} props={...} only={id} />` draws one of them, as the sidebar draws the shown panel. `ivin plugin check` refuses a slot name without the id prefix. Your slot names and their props are what other plugins rely on: rename them as you would a public API.
+
+## Replacing the sidebar or the tab bar
+
+The window keeps the sidebar's card (width, resize handle, hide button, top row) and the tab bar's row, and draws inside them the first contribution of `sidebar.body` and of `tabBar.body`, the built-in `default-sidebar` and `default-tab-bar` plugins' unless one replaces them: `ctx.slots.add("sidebar.body", MySidebar, { replaces: "default-sidebar/sidebar.body" })`. When the replacement throws, the built-in one shows in its place. Read `plugins/default-sidebar` and `plugins/default-tab-bar` in ivin's repository for a full example. The tab model and the sidebar's commands stay in the app: `useSidebarPanel()` gives the shown `sidebar.panel` (`shown`, `show(id)`) and the focus requests the sidebar's keys make (`focusRequested`, `takeFocusRequest()`); `useTabs`, `useMoveTab`, `useCloseTab`, `useSelectPageTab` and the `Tab` and `TabList` components cover the tab bar; `ProjectSelect`, `ProjectStrip`, `ProjectRail`, `ProjectActionsMenu`, `ProjectIconPicker`, `ArchivedSessions`, `UpdateButton`, `SettingsButton` and `HistoryButtons`, with `useSelectProject`, `useOpenFolder`, `useCloseProject`, `useSetProjectIcon`, `useWaitingCounts`, `useShowArchivedSessions`, `useArchivedSessionsShown` and `useAvailableUpdate`, cover the sidebar.
+
+## A stylesheet
+
+For a layout the components do not draw, use `Split` (two panes, resized with the pointer or the arrow keys), `ResizeHandle`, `Collapsible`, and one stylesheet the manifest names: `"style": "src/style.css"`. Its rules apply only to the plugin's own elements: the window wraps each of its contributions and views in an element with `data-plugin="<id>"` and `display: contents`, and loads the file inside `@scope`, which stops at any other plugin's contribution drawn inside yours. Selectors need no prefix; to follow the window's layout, write `[data-window-layout="panels"] :scope .row`. `ivin plugin check` refuses colours, fonts and shadows written as raw values (use `var(--iv-…)`), `@import` and `url()`; lengths and layout are free. A saved change reloads with the plugin. A `Dialog`, `Menu`, `Select` or `Tooltip` draws its content outside your element, where the stylesheet does not reach, and a `@keyframes` name applies to the whole window, so start it with your id.
+
+## Looking like ivin
+
+By default, a plugin looks like the rest of ivin. This is a recommendation: when the user asks for a look of their own, follow the user.
+
+- Build the UI from the components of `@ivin/plugin-api/ui`, and lay it out with `Stack` and `Block`. They already carry ivin's colours, spacing and type, and they follow the user's theme.
+- Pick the component by what the user sees: a list of items to open or act on is `ListRow` in a `ListSection`; a short status is `Pill`; a pull request's or issue's state is `StatusTile`; steps in order are `Steps`; a choice is `ChoiceList` or `OptionList`; an empty list is `EmptyMessage`; a failure is `ErrorMessage`; secondary detail is a `Disclosure`; code or output is `CodeBlock`.
+- Colour means something in ivin: green marks focus, selection and the primary action; amber marks only what waits on the user; red marks only what failed. Give status a colour through `StatusMark` or `Pill`, and keep everything else in the neutral tones.
+- A style the components do not cover uses the `--iv-` CSS variables (`var(--iv-text-muted)`, `var(--iv-space-2)`), so it still follows the theme.
 
 ## Views
 
@@ -78,10 +126,10 @@ A view that belongs to no session, such as notes, declares `page` (a tab of the 
 ```
 
 ```tsx
-import { defineUi, WindowViewLayout, type OutsideSessionViewProps } from "@ivin/plugin-api/ui"
+import { defineUi, WindowViewLayout, type OutsideSessionViewProps } from "@ivin/plugin-api/ui";
 
 function Notes({ params, placement }: OutsideSessionViewProps) {
-  const body = <p>Note {String(params["id"])}</p>
+  const body = <p>Note {String(params["id"])}</p>;
   // In the whole window, a resizable left column beside the main area; its width is kept per view.
   return placement === "window" ? (
     <WindowViewLayout sidebar={<NoteList />} sidebarLabel="Notes">
@@ -89,16 +137,16 @@ function Notes({ params, placement }: OutsideSessionViewProps) {
     </WindowViewLayout>
   ) : (
     body
-  )
+  );
 }
 
 export const activate = defineUi((ctx) => {
-  ctx.views.register("notes", { component: Notes, title: ({ id }) => `Note ${String(id)}` })
+  ctx.views.register("notes", { component: Notes, title: ({ id }) => `Note ${String(id)}` });
   ctx.commands.register("open", {
     title: "Open notes",
     run: () => void ctx.views.openOutsideSession("<id>/notes", { id: 1 }, { placement: "page" }),
-  })
-})
+  });
+});
 ```
 
 `ctx.views.open` refuses such a view, and `ctx.views.openOutsideSession` a session's view, with a message that names the other. A `page` tab is stored with the project's tabs and comes back after a relaunch unless the view declares `restore: false`; a `window` view never does. The user moves a view between the two from its "Move to" menu.
@@ -106,29 +154,60 @@ export const activate = defineUi((ctx) => {
 ## The server half
 
 ```ts
-import { defineServer } from "@ivin/plugin-api/server"
+import { defineServer } from "@ivin/plugin-api/server";
 
 export const activate = defineServer((ctx) => {
-  console.log("started")
-  ctx.signal.addEventListener("abort", () => console.log("stopped"))
-})
+  console.log("started");
+  ctx.signal.addEventListener("abort", () => console.log("stopped"));
+});
 ```
 
-It runs in the plugin host, a process of its own: a plugin that loops or crashes takes the host down, not ivin, and ivin restarts the host without it (`ivin plugin list` shows it as `disabled`). `console` output and errors go to `ivin plugin logs <id>`. `ctx.signal` aborts when the plugin is deactivated, which a reload does before the new version's `activate` runs: anything started outside `ctx` (a timer, a socket) keeps running until you stop it on `abort`. Read the declarations in `@ivin/plugin-api/server` for the rest of `ctx`.
+It runs in the plugin host, a process of its own: a plugin that loops, crashes or passes 512 MB of heap takes its worker down, not ivin, and ivin restarts the worker without it (`ivin plugin list` shows it as `disabled`). `console` output and errors go to `ivin plugin logs <id>`. `ctx.commands.register("status", handler)` registers `<id>.status`, the id the UI half passes to `useRunServerCommand()` and `ivin run` takes; an id with a dot is kept as given. `ctx.signal` aborts when the plugin is deactivated, which a reload does before the new version's `activate` runs: anything started outside `ctx` (a timer, a socket) keeps running until you stop it on `abort`. Read the declarations in `@ivin/plugin-api/server` for the rest of `ctx`.
 
-To keep data per session, clean it up in `ctx.sessions.onDeleted(sessionId)`; `onArchived` and `onRestored` tell the rest of a session's life, `onStarted` its first message, and `onChanged(session, previous)` each change of a session that exists, with the state given before. To run something beside a session's tab, start and stop it in `ctx.tabs.onOpened(tab)` and `ctx.tabs.onClosed(tab)`: they fire once per tab however it opens or closes, and a tab is `{ projectPath, sessionId }` for a session's or `{ projectPath, view, params }` for a page's.
+Another plugin runs a server command with `ctx.commands.run(id, args)`. Give `register` a third argument, `{ description }`, that says what the command takes and returns: `ivin plugin commands` lists each registered command with its plugin and description. Read that list before writing what a built-in plugin already does. A description reads like `{ projectPath }. Returns { login }.`. To call GitHub, run `gh` as the project's account, as the `github` plugin does: `github.projectAccount` with `{ projectPath }` returns the login, `gh auth token --user <login>` its token, and `GH_TOKEN` in `ctx.exec`'s `env` makes `gh` use it.
 
-Keep small values in `ctx.storage` (`get`, `set`: JSON, kept per plugin). Keep anything bigger, such as Markdown files or your own SQLite database, in `ctx.dataDir`: the absolute path of a folder that is yours, `<ivin home>/data/<id>/`. It exists before `activate` runs, only the user can read it, it survives a reload, an update and a relaunch, and ivin deletes it when the user removes the plugin. Open a database with `node:sqlite` under it. A synchronous query runs on the plugin host's worker, and one that holds it past 5 seconds gets the plugin disabled for blocking, so keep queries short.
+To give the agent a tool, add `input`, the JSON schema of the arguments, to that third argument: the command becomes an agent tool, which ivin serves to every session's agent through its MCP server, `ivin mcp`, without asking the agent's approval. The handler's second argument, `{ sessionId, signal }`, names the session whose agent called it; `signal` aborts when the agent cancels the call or its `ivin mcp` closes: stop what the handler started on `abort`, since its result reaches no one. A string result reaches the model as text, `{ content: [{ type: "text", text }, { type: "image", data, mimeType }] }` as these parts (`data` in base64), and anything else as JSON. A tool started when no tool existed reaches only the sessions whose agent starts after it.
+
+```ts
+ctx.commands.register(
+  "lookup",
+  async (args, { sessionId }) => {
+    // `input` tells the agent the shape, but `args` is still any JSON.
+    const query = typeof args === "object" && args !== null && "query" in args ? args.query : null;
+    if (typeof query !== "string" || sessionId === null) return "Give a query.";
+    const choice = await ctx.approvals.request(sessionId, {
+      title: `Look up ${query}?`,
+      choices: [
+        { id: "once", label: "Allow" },
+        { id: "deny", label: "Deny", deny: true },
+      ],
+    });
+    return choice === "once" ? `Results for ${query}` : "The user denied it.";
+  },
+  {
+    description: "Looks a word up. { query }.",
+    input: { type: "object", properties: { query: { type: "string" } }, required: ["query"] },
+  },
+);
+```
+
+`ctx.approvals.request(sessionId, { title, detail?, choices })` asks the user in the session's transcript while its agent's turn or a background task runs, and resolves with the `id` of the choice picked; Escape picks the one marked `deny`, and Allow in the Working list the first one not marked `deny`, so put the narrowest first. It resolves with null when neither runs, when the turn ends before the user answers, or, asked from an agent tool's handler, when the agent cancels that call: the transcript then shows it as not answered.
+
+A session's `projectPath` is the project's folder, or the path of its `.code-workspace` file for a workspace project; `workingFolder` is where its agent works. To keep data per session, clean it up in `ctx.sessions.onDeleted(sessionId)`; `onArchived` and `onRestored` tell the rest of a session's life, `onStarted` its first message, and `onChanged(session, previous)` each change of a session that exists, with the state given before. To run something beside a session's tab, start and stop it in `ctx.tabs.onOpened(tab)` and `ctx.tabs.onClosed(tab)`: they fire once per tab however it opens or closes, and a tab is `{ projectPath, sessionId }` for a session's or `{ projectPath, view, params }` for a page's.
+
+`ctx.sessions.send(sessionId, text)` sends a message to a session as the composer does, so it waits behind a running turn, and `ctx.sessions.create({ projectPath, text?, workingFolder? })` creates a session of an open project, opens its tab at the end of the project's bar without selecting it, and resolves once the session exists, before its worktree is ready; `text` is its first message. Both resolve with the session.
+
+Keep small values in `ctx.storage` (`get`, `set`: JSON, kept per plugin). Keep anything bigger, such as Markdown files or your own SQLite database, in `ctx.dataDir`: the absolute path of a folder that is yours, `<ivin home>/data/<id>/`. It exists before `activate` runs, only the user can read it, it survives a reload, an update and a relaunch, and ivin deletes it when the user removes the plugin, except an external plugin's, which `ivin plugin uninstall` keeps. Open a database with `node:sqlite` under it. A synchronous query runs on the plugin host's worker, and one that holds it past 5 seconds gets the plugin disabled for blocking, so keep queries short.
 
 ## Permissions
 
-`ctx.exec` and `ctx.harness.beforeSpawn` in the server half, and `ctx.fetch` in either half, fail unless `ivin.permissions` declares the call, with the missing permission in `ivin plugin logs <id>`:
+`ctx.exec`, `ctx.harness.beforeSpawn`, `ctx.sessions.send` and `ctx.sessions.create` in the server half, and `ctx.fetch` in either half, fail unless `ivin.permissions` declares the call, with the missing permission in `ivin plugin logs <id>`:
 
 ```json
-"permissions": { "harness": ["beforeSpawn"], "exec": ["gh", "git"], "fetch": ["api.github.com", "*.example.com"] }
+"permissions": { "harness": ["beforeSpawn"], "exec": ["gh", "git"], "fetch": ["api.github.com", "*.example.com"], "sessions": ["send", "create"] }
 ```
 
-`exec` names a program as passed to `ctx.exec` (a path matches only itself), `fetch` a host, both take `"*"` for any. The UI half reaches no other origin with the window's own `fetch`: use `ctx.fetch`. The user sees the permissions when asked to trust a project plugin, and is asked again when they change.
+`exec` names a program as passed to `ctx.exec` (a path matches only itself), `fetch` a host, both take `"*"` for any. `sessions` lists `send` and `create`, which reach the sessions of every project, a project plugin's too. The UI half reaches no other origin with the window's own `fetch`: use `ctx.fetch`. The user sees them as written in the manifest, in Settings > Installed for every plugin and when asked to trust a project or external plugin, who is asked again when they change.
 
 ## When something fails
 

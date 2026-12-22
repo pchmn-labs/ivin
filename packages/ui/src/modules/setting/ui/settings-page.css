@@ -34,6 +34,13 @@
   border-top: 1px solid var(--iv-border);
 }
 
+/* A setting of the row above, such as one agent's own option. */
+.iv-settings-page__setting[data-nested] {
+  padding-top: 0;
+  padding-left: calc(16px + var(--iv-space-2));
+  border-top: 0;
+}
+
 .iv-settings-page__setting-text {
   display: flex;
   flex: 1;

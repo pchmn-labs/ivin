@@ -1,11 +1,15 @@
 import { RegistryProvider } from "@effect/atom-react"
+import type { HarnessVersion } from "@ivin/contracts/server"
 import type { SessionStatus } from "@ivin/contracts/session"
 import type { UpdateState } from "@ivin/contracts/update"
 import { DateTime } from "effect"
 import { afterEach, expect, test, vi } from "vitest"
-import { page } from "vitest/browser"
+import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakeProjectSlice } from "../../../core/fake-server/project.ts"
+import { fakeServerSlice } from "../../../core/fake-server/server.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
 import { updateStateAtom } from "../atoms/update-state.ts"
@@ -32,9 +36,13 @@ afterEach(() => {
 
 const show = async (state: UpdateState | null, agents: ReadonlyArray<SessionStatus> = []) => {
   Object.assign(window, { ivin: desktop })
-  const server = makeFakeServer({
-    project: { path: "/p", name: "p", lastOpenedAt: DateTime.makeUnsafe(0) },
-  })
+  const server = composeFakeServer(
+    fakeProjectSlice({
+      project: { path: "/p", name: "p", lastOpenedAt: DateTime.makeUnsafe(0) },
+    }),
+    fakeSessionSlice(),
+    fakeServerSlice(),
+  )
   agents.forEach((status, index) =>
     server.sessions.set(
       `s${index}`,
@@ -54,53 +62,18 @@ const show = async (state: UpdateState | null, agents: ReadonlyArray<SessionStat
   )
   // The click reads the running agents, which nothing on screen shows.
   await untilOpenSessions(agents.length)
+  return server
 }
 
-test("nothing shows before an update is known, or when the app is up to date", async () => {
-  await show(null)
-  await expect.element(page.getByRole("button")).not.toBeInTheDocument()
-})
-
-test("a ready update shows Restart to update, with the release notes on hover", async () => {
-  await show(ready)
+test("a ready update shows Restart to update, with the release notes on hover, and clicking restarts", async () => {
+  await show(ready, ["idle"])
   const button = page.getByRole("button", { name: "Restart to update" })
 
   await button.hover()
-
   await expect.element(page.getByText("ivin 0.4.0 is ready. Restart to update.")).toBeVisible()
   await expect.element(page.getByText("background tasks")).toBeVisible()
-  await expect.element(page.getByRole("link", { name: "View release on GitHub" })).toBeVisible()
-})
 
-test("with no agent running, the click restarts at once", async () => {
-  await show(ready, ["idle"])
-
-  await page.getByRole("button", { name: "Restart to update" }).click()
-
-  await vi.waitFor(() => expect(desktop.restartToUpdate).toHaveBeenCalledOnce())
-})
-
-test("with agents running, the click asks first, names them, and Cancel restarts nothing", async () => {
-  await show(ready, ["working", "in_background", "idle"])
-
-  await page.getByRole("button", { name: "Restart to update" }).click()
-
-  const dialog = page.getByRole("dialog", { name: "Restart ivin to update to 0.4.0?" })
-  await expect.element(dialog).toBeVisible()
-  await expect.element(dialog.getByText(/2 agents are running/)).toBeVisible()
-  await expect.element(dialog.getByText("Session 0")).toBeVisible()
-  await expect.element(dialog.getByText("Session 1")).toBeVisible()
-  await page.getByRole("button", { name: "Cancel" }).click()
-  await expect.element(dialog).not.toBeInTheDocument()
-  expect(desktop.restartToUpdate).not.toHaveBeenCalled()
-})
-
-test("confirming the restart with agents running restarts", async () => {
-  await show(ready, ["working"])
-
-  await page.getByRole("button", { name: "Restart to update" }).click()
-  await page.getByRole("button", { name: "Restart and update" }).click()
-
+  await button.click()
   await vi.waitFor(() => expect(desktop.restartToUpdate).toHaveBeenCalledOnce())
 })
 
@@ -114,10 +87,42 @@ test("a failed update says why and offers Retry, which checks again", async () =
   await vi.waitFor(() => expect(desktop.checkForUpdates).toHaveBeenCalledOnce())
 })
 
-test("a download in progress shows its percentage", async () => {
-  await show({ ...ready, kind: "downloading", percent: 73 })
+const claude: HarnessVersion = {
+  harness: "claude",
+  installed: "2.1.340",
+  available: "2.1.354",
+  updating: false,
+  failure: null,
+}
 
-  await page.getByRole("button", { name: "Downloading ivin 0.4.0…" }).hover()
+test("an agent's update turns ivin's into an icon until the list it was updated from closes", async () => {
+  const server = await show(ready)
+  const ivin = page.getByRole("button", { name: "Restart to update" })
+  await expect.element(ivin).toHaveTextContent("Update")
 
-  await expect.element(page.getByText("Downloading ivin 0.4.0 (73%)")).toBeVisible()
+  server.setHarnessVersions([claude])
+  await page.getByRole("button", { name: "Agent updates: Claude" }).click()
+  await expect.element(ivin).not.toHaveTextContent("Update")
+  await page.getByRole("button", { name: "Update Claude" }).click()
+  await vi.waitFor(() => expect(server.updatedHarnesses).toEqual(["claude"]))
+
+  server.setHarnessVersions([{ ...claude, installed: "2.1.354", available: null }])
+  await expect.element(page.getByRole("img", { name: "Claude is up to date" })).toBeVisible()
+  await expect.element(ivin).not.toHaveTextContent("Update")
+
+  await userEvent.keyboard("{Escape}")
+  await expect.element(ivin).toHaveTextContent("Update")
+  await expect.element(page.getByRole("button", { name: /Agent updates/ })).not.toBeInTheDocument()
+})
+
+test("an update that broke the agent says so in the list and can be tried again", async () => {
+  const server = await show(null)
+  server.setHarnessVersions([claude])
+  await page.getByRole("button", { name: "Agent updates: Claude" }).click()
+
+  server.setHarnessVersions([{ ...claude, installed: null, available: null, failure: "update" }])
+
+  await expect.element(page.getByText(/Claude was not updated/)).toBeVisible()
+  await page.getByRole("button", { name: "Update Claude" }).click()
+  await vi.waitFor(() => expect(server.updatedHarnesses).toEqual(["claude"]))
 })

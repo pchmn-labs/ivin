@@ -8,7 +8,7 @@ import {
   useRef,
 } from "react"
 import type { CardAnchor } from "../../transcript/ui/agent-command-card.tsx"
-import { innerOf } from "../../../core/components/icon/icon.tsx"
+import { innerOf } from "@ivin/kit"
 import file from "@phosphor-icons/core/assets/regular/file.svg?raw"
 import { imageDataUrl } from "../../transcript/rules/image-url.ts"
 import { escapeHtml, imageMarker, messageParts } from "../../transcript/rules/message-parts.ts"

@@ -1,14 +1,47 @@
-import type { WorkingFolderChoice } from "@ivin/contracts/session"
-import type { HarnessOutput } from "@ivin/contracts/transcript"
+import { MiniAppRpcs } from "@ivin/contracts/mini-app"
+import { ProjectRpcs } from "@ivin/contracts/project"
+import { SessionRpcs, type WorkingFolderChoice } from "@ivin/contracts/session"
+import { TabRpcs } from "@ivin/contracts/tab"
+import { type HarnessOutput, TranscriptRpcs } from "@ivin/contracts/transcript"
+import { WorktreeRpcs } from "@ivin/contracts/worktree"
 import type { ScriptedElement, StartInput } from "@ivin/harness"
-import { Effect, Fiber, Stream } from "effect"
+import { Effect, Fiber, Layer, Stream } from "effect"
 import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { beforeEach, expect, test, vi } from "vitest"
-import { git, commit, useClonedProject } from "./git-fixture.ts"
-import { withServer as withTestServer, type Client } from "./test-server.ts"
+import { layerFsMiniAppFiles } from "../modules/mini-app/adapters/fs-mini-app-files.ts"
+import { MiniAppLauncher } from "../modules/mini-app/usecases/mini-app-launcher.ts"
+import { commit, git, useClonedProject } from "./git-fixture.ts"
+import { layerMiniAppServices as layerServices, miniAppHandlers } from "./handlers/mini-app.ts"
+import { projectHandlers } from "./handlers/project.ts"
+import { sessionHandlers } from "./handlers/session.ts"
+import { tabHandlers } from "./handlers/tab.ts"
+import { transcriptHandlers } from "./handlers/transcript.ts"
+import { worktreeHandlers } from "./handlers/worktree.ts"
+import { type ClientOf, testServerFor } from "./test-server.ts"
 import { forkWatch, until } from "./test-waits.ts"
+
+const SessionWorkingFolderRpcs = MiniAppRpcs.merge(
+  ProjectRpcs,
+  SessionRpcs,
+  TabRpcs,
+  TranscriptRpcs,
+  WorktreeRpcs,
+)
+type Client = ClientOf<typeof SessionWorkingFolderRpcs>
+const { withServer: withTestServer } = testServerFor(
+  SessionWorkingFolderRpcs,
+  Layer.mergeAll(
+    miniAppHandlers,
+    projectHandlers,
+    sessionHandlers,
+    tabHandlers,
+    transcriptHandlers,
+    worktreeHandlers,
+  ),
+  layerServices,
+)
 
 // Real git: over 1 s when the suite runs other git tests beside it.
 vi.setConfig({ testTimeout: 5000 })
@@ -667,13 +700,14 @@ test("picking a folder that is not one of the project's worktrees keeps the sess
   expect(session?.workingFolderDeleted).toBe(true)
 })
 
-test("a session whose own new worktree was deleted gets another new worktree, on a branch of its own", async () => {
+test("a session whose own new worktree was deleted gets another new worktree, on a branch of its own, and preparing it ends no turn", async () => {
   const starts: StartInput[] = []
   const { sessionId, picked, status, items } = await withServer(starts, (client) =>
     Effect.gen(function* () {
       yield* client["project.open"]({ path: project })
       const created = yield* client["session.create"]({ projectPath: project })
       const first = yield* sendFirst(client, created.id, { kind: "new_worktree" })
+      yield* until(sessionOf(client, created.id), (s) => s.status === "idle" && s.unseen)
       rmSync(first.workingFolder, { recursive: true, force: true })
       yield* client["tab.open"]({ sessionId: created.id })
       const picked = yield* client["session.pickWorkingFolder"]({
@@ -690,7 +724,12 @@ test("a session whose own new worktree was deleted gets another new worktree, on
   )
 
   const branch = `ivin/${sessionId.slice(0, 8)}-2`
-  expect(picked).toMatchObject({ branch, inWorktree: true, workingFolderDeleted: false })
+  expect(picked).toMatchObject({
+    branch,
+    inWorktree: true,
+    workingFolderDeleted: false,
+    unseen: false,
+  })
   expect(existsSync(join(picked.workingFolder, "ahead.txt"))).toBe(true)
   expect(items.filter((i) => i.type === "working_folder").at(-1)).toMatchObject({
     path: picked.workingFolder,
@@ -751,6 +790,27 @@ test("a session follows its worktree when the agent moves it with paths relative
     path: moved,
     cause: "adoption",
   })
+})
+
+test("a session takes the branch its agent checks out in its worktree, without moving", async () => {
+  const path = addWorktree("first")
+  const session = await withServer(
+    [],
+    (client) =>
+      Effect.gen(function* () {
+        const sessionId = yield* startInWorktree(client, path)
+        yield* untilStatus(client, sessionId, "idle")
+        yield* client["session.sendMessage"]({ sessionId, messageId: "m2", text: "branch" })
+        yield* untilStatus(client, sessionId, "waiting")
+        git(path, "checkout", "--quiet", "-b", "fix/second")
+        yield* client["session.answerApproval"]({ sessionId, requestId: "r1", allow: true })
+        yield* untilStatus(client, sessionId, "idle")
+        return yield* sessionOf(client, sessionId)
+      }),
+    [turn, approvalTurn("git checkout -b fix/second")],
+  )
+
+  expect(session).toMatchObject({ workingFolder: path, inWorktree: true, branch: "fix/second" })
 })
 
 const removeDuringRun = (
@@ -857,4 +917,61 @@ test("picking a working folder while the agent works is refused, and the run goe
   expect(closedDuringTurn).toEqual([])
   expect(session).toMatchObject({ workingFolder: path })
   expect(items.at(-1)).toMatchObject({ type: "message", role: "assistant" })
+})
+
+test("an edit-mode run from the checkout stops when the agent follows into a worktree", async () => {
+  const path = addWorktree("follow")
+  const app = join(project, ".ivin", "apps", "demo")
+  writeIn(app, "app.json", JSON.stringify({ name: "Demo", start: "node a.js", edit: "vite" }))
+  const spawned: string[] = []
+  const killed: string[] = []
+  const launcher = Layer.succeed(MiniAppLauncher)({
+    spawn: (command) =>
+      Effect.sync(() => {
+        spawned.push(command)
+        return { kill: Effect.sync(() => void killed.push(command)) }
+      }),
+    freePort: () => Effect.succeed(41_000),
+    portAccepts: () => Effect.succeed(false),
+    install: () => Effect.succeed({ done: Effect.succeed(true), kill: Effect.void }),
+  })
+
+  const result = await withTestServer(
+    (client) =>
+      Effect.gen(function* () {
+        yield* client["project.open"]({ path: project })
+        const created = yield* client["session.create"]({ projectPath: project })
+        yield* sendFirst(client, created.id, { kind: "checkout" })
+        yield* untilStatus(client, created.id, "idle")
+        yield* client["miniApp.startEdit"]({ appId: app, sessionId: created.id })
+        // A stop before the spawn kills no process.
+        yield* until(Effect.succeed(spawned), (list) => list.length > 0)
+        yield* client["session.sendMessage"]({
+          sessionId: created.id,
+          messageId: "m2",
+          text: "move",
+        })
+        yield* untilStatus(client, created.id, "waiting")
+        yield* client["session.answerApproval"]({
+          sessionId: created.id,
+          requestId: "r1",
+          allow: true,
+        })
+        yield* untilStatus(client, created.id, "idle")
+        return {
+          session: yield* sessionOf(client, created.id),
+          killed: yield* until(Effect.succeed(killed), (list) => list.length > 0),
+        }
+      }),
+    {
+      turns: [turn, approvalTurn("cd .worktrees/follow", [])],
+      scripted: { starts: [], closed: [], reportSession: true },
+      services: layerServices.pipe(
+        Layer.provideMerge(Layer.mergeAll(launcher, layerFsMiniAppFiles(join(root, "home")))),
+      ),
+    },
+  )
+
+  expect(result.session).toMatchObject({ workingFolder: path })
+  expect(result.killed).toEqual(["vite"])
 })

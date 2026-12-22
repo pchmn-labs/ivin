@@ -16,10 +16,10 @@ const argumentsOf = ({ positionals, values }: Input) => {
 
 export const runPluginCommand: Command = {
   name: "run",
-  summary: "Run a plugin's command",
+  summary: "Run a plugin's or a mini-app's command",
   usage: "ivin run <command> [--args <json>]",
   description:
-    "Runs a command a plugin registered, with the JSON given to --args, and prints its result as JSON.",
+    "Runs a command a plugin registered, or a running mini-app declared (app.<folder>.<id>), with the JSON given to --args, and prints its result as JSON.",
   options: {
     args: { type: "string", value: "json", description: "The command's arguments, as JSON" },
   },
@@ -35,13 +35,18 @@ export const runPluginCommand: Command = {
       if (parsed instanceof UsageError) return yield* parsed
       const { command, args } = parsed
       const { client } = yield* Server
-      const result = yield* client["plugin.run"]({ command, args }).pipe(
+      const sessionId = input.env["IVIN_SESSION_ID"]
+      const result = yield* client["plugin.run"]({
+        command,
+        args,
+        ...(sessionId === undefined || sessionId === "" ? {} : { sessionId }),
+      }).pipe(
         Effect.catchTags({
           CommandNotFound: () =>
             Effect.fail(
               new CommandFailed({
                 reason: "commandNotFound",
-                message: `No plugin registered the command ${command}.`,
+                message: `No plugin registered the command ${command}, and no running mini-app declares it.`,
               }),
             ),
           CommandFailed: ({ reason }) =>

@@ -1,7 +1,7 @@
 import { RegistryContext } from "@effect/atom-react"
 import { useContext } from "react"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
-import { Icon } from "../../../core/components/icon/icon.tsx"
+import { Icon } from "@ivin/kit"
 import { openViewFailure } from "../../tab/rules/sub-view-failure.ts"
 import { runOpenView } from "../../view/atoms/open-view.ts"
 import { pastedLabel, pastedSize } from "../rules/pasted-text.ts"
@@ -11,10 +11,11 @@ const PASTED_TEXT_VIEW = "messages/pasted-text"
 
 export const useOpenPastedText = (sessionId: string) => {
   const registry = useContext(RegistryContext)
-  return async (text: string) => {
+  // From a sent message, the view reads the text from its item rather than carry a copy.
+  return async (text: string, from?: { readonly itemId: string; readonly index: number }) => {
     const failure = await runOpenView(
       registry,
-      { sessionId, view: PASTED_TEXT_VIEW, params: { text } },
+      { sessionId, view: PASTED_TEXT_VIEW, params: from ?? { text } },
       (error) => openViewFailure(error, PASTED_TEXT_VIEW),
     )
     if (failure !== undefined) notify({ message: failure.text })

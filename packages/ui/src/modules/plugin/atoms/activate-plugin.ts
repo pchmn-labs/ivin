@@ -14,11 +14,14 @@ import { pluginFileUrl } from "../rules/plugin-file-url.ts"
 import {
   completionContributionsAtom,
   contributionsAtom,
+  declaredSlotsAtom,
+  pluginStylesAtom,
   editorContributionsAtom,
   fileIconContributionsAtom,
   textReferencesAtom,
   sessionActionsAtom,
   transcriptActionsAtom,
+  transcriptFiltersAtom,
   transcriptMarksAtom,
   messageMarksAtom,
   highlightsAtom,
@@ -32,6 +35,9 @@ export interface UiPluginEntry {
     readonly id: string
     readonly name?: string
     readonly views?: ReadonlyArray<ViewDeclaration>
+    readonly slots?: ReadonlyArray<string>
+    // The text of its stylesheet.
+    readonly style?: string
   }
   readonly activate: UiPlugin
 }
@@ -60,6 +66,8 @@ export const activatePlugin = (
   let active = true
   const removeOwn = () => {
     active = false
+    removeFrom(pluginStylesAtom)
+    removeFrom(declaredSlotsAtom)
     removeFrom(contributionsAtom)
     removeFrom(commandsAtom)
     removeFrom(commandHandlersAtom)
@@ -68,6 +76,7 @@ export const activatePlugin = (
     removeFrom(fileIconContributionsAtom)
     removeFrom(textReferencesAtom)
     removeFrom(transcriptActionsAtom)
+    removeFrom(transcriptFiltersAtom)
     removeFrom(sessionActionsAtom)
     removeFrom(transcriptMarksAtom)
     removeFrom(messageMarksAtom)
@@ -77,6 +86,16 @@ export const activatePlugin = (
     removeFrom(registeredViewsAtom)
     removeFrom(viewLaunchersAtom)
   }
+  if (manifest.slots !== undefined && manifest.slots.length > 0)
+    registry.set(declaredSlotsAtom, [
+      ...registry.get(declaredSlotsAtom),
+      ...manifest.slots.map((slot) => ({ pluginId, slot })),
+    ])
+  if (manifest.style !== undefined)
+    registry.set(pluginStylesAtom, [
+      ...registry.get(pluginStylesAtom),
+      { pluginId, css: manifest.style },
+    ])
   const declared = manifest.views ?? []
   registry.set(declaredViewsAtom, [
     ...registry.get(declaredViewsAtom),
@@ -194,6 +213,35 @@ export const activatePlugin = (
           ...registry.get(transcriptActionsAtom),
           { pluginId, action },
         ])
+      },
+    },
+    transcript: {
+      addFilter: (filter) => {
+        if (!active) return () => undefined
+        let broken = false
+        const remove = () => {
+          const current = registry.get(transcriptFiltersAtom)
+          if (!current.includes(entry)) return
+          registry.set(
+            transcriptFiltersAtom,
+            current.filter((each) => each !== entry),
+          )
+        }
+        const guarded: typeof filter = (item) => {
+          if (broken) return "show"
+          try {
+            const decision = filter(item)
+            return decision === "hide" || decision === "fold" ? decision : "show"
+          } catch (error) {
+            broken = true
+            reportFailure("transcript filter threw", error)
+            queueMicrotask(remove)
+            return "show"
+          }
+        }
+        const entry = { pluginId, filter: guarded }
+        registry.set(transcriptFiltersAtom, [...registry.get(transcriptFiltersAtom), entry])
+        return remove
       },
     },
     transcriptMarks: {

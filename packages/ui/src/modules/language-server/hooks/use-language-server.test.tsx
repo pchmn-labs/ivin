@@ -1,26 +1,42 @@
 import { RegistryProvider } from "@effect/atom-react"
-import { Effect } from "effect"
+import type { LanguageServerResolution } from "@ivin/contracts/language-server"
+import { SessionRpcs } from "@ivin/contracts/session"
 import { expect, test, vi } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
-import { makeFakeServer, type FakeServer } from "../../../core/fake-server-client.ts"
-import { ServerClient, serverClientLayerAtom } from "../../../core/server-client.ts"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakeFileSlice } from "../../../core/fake-server/file.ts"
+import { fakeKeybindingSlice } from "../../../core/fake-server/keybinding.ts"
+import { fakeLanguageServerSlice } from "../../../core/fake-server/language-server.ts"
+import { fakeProjectSlice } from "../../../core/fake-server/project.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
+import { fakeSettingSlice } from "../../../core/fake-server/setting.ts"
+import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { FileView } from "../../file/ui/file-view.tsx"
 
-type Resolution = Parameters<FakeServer["languageServer"]["resolutions"]["set"]>[1]
+const makeLspServer = () => {
+  const session = fakeSessionSlice()
+  return composeFakeServer(
+    fakeProjectSlice(),
+    session,
+    fakeFileSlice({ sessions: session.sessions }),
+    fakeLanguageServerSlice(),
+    fakeKeybindingSlice(),
+    fakeSettingSlice(),
+  )
+}
+type LspServer = ReturnType<typeof makeLspServer>
 
 const mount = async (
   path: string,
-  resolution?: Resolution,
-  before?: (s: FakeServer) => void,
+  resolution?: LanguageServerResolution,
+  before?: (s: LspServer) => void,
   text = "const a: number = 'x'\n",
 ) => {
-  const server = makeFakeServer()
+  const server = makeLspServer()
   server.openProject("/p")
-  const session = await Effect.runPromise(
-    Effect.gen(function* () {
-      return yield* (yield* ServerClient)["session.create"]({ projectPath: "/p" })
-    }).pipe(Effect.provide(server.layer)),
+  const session = await server.call(SessionRpcs, (client) =>
+    client["session.create"]({ projectPath: "/p" }),
   )
   const absolute = path.startsWith("/") ? path : `${session.workingFolder}/${path}`
   server.files.set(absolute, { kind: "text", text })
@@ -39,7 +55,7 @@ const mount = async (
 const tsServer = { _tag: "server", serverId: "s1", root: "/p", bundledVersion: null } as const
 
 // Answers the way tsgo does: it pulls diagnostics and publishes none.
-const answerLikeTsgo = (server: FakeServer) => {
+const answerLikeTsgo = (server: LspServer) => {
   const { languageServer } = server
   languageServer.onSend = (data) => {
     const message = JSON.parse(data)
@@ -112,6 +128,18 @@ test("the server is told when the file view is on screen and when it is not", as
   await vi.waitFor(() =>
     expect(server.languageServer.shows).toMatchObject([{ shown: true }, { shown: false }]),
   )
+})
+
+test("a file view closed within a moment of opening starts no server", async () => {
+  const { server, screen } = await mount("a.ts", tsServer, answerLikeTsgo)
+  await vi.waitFor(() => expect(server.callsOf("languageServer.resolve")).toBe(1))
+  await new Promise((resolve) => setTimeout(resolve, 50))
+
+  await screen.unmount()
+  await new Promise((resolve) => setTimeout(resolve, 500))
+
+  expect(server.callsOf("languageServer.messages")).toBe(0)
+  expect(server.languageServer.shows).toEqual([])
 })
 
 test("a file the language server does not serve is not resolved", async () => {
@@ -208,7 +236,7 @@ test("files changed on disk make the client ask for the errors again", async () 
 })
 
 const lspAnswers = (
-  server: FakeServer,
+  server: LspServer,
   answers: Readonly<Record<string, (params: any) => unknown>>,
 ) => {
   const { languageServer } = server
@@ -235,7 +263,7 @@ const lspAnswers = (
 const documentText = () => document.querySelector(".cm-content")?.textContent ?? ""
 
 // A key typed before the client opens the file sends no request, so its popup never comes.
-const fileOpened = (server: FakeServer) =>
+const fileOpened = (server: LspServer) =>
   vi.waitFor(() =>
     expect(server.languageServer.sent.map((data) => JSON.parse(data).method)).toContain(
       "textDocument/didOpen",

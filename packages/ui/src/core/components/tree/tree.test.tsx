@@ -6,13 +6,18 @@ import { render } from "vitest-browser-react"
 import { defaultSettings } from "@ivin/contracts/setting"
 import type { TreeRow } from "@ivin/plugin-api/ui"
 import { useKeyboardHandler } from "../../../modules/keybinding/hooks/use-keyboard-handler.ts"
-import { makeFakeServer, type FakeServer } from "../../fake-server-client.ts"
+import { composeFakeServer } from "../../fake-server/core.ts"
+import { fakeKeybindingSlice } from "../../fake-server/keybinding.ts"
+import { fakeSettingSlice } from "../../fake-server/setting.ts"
 import { serverClientLayerAtom } from "../../server-client.ts"
 import { Tree } from "./tree.tsx"
 
+const makeTreeServer = () => composeFakeServer(fakeSettingSlice(), fakeKeybindingSlice())
+type TreeServer = ReturnType<typeof makeTreeServer>
+
 // The tree's keys are commands, run by the window's keyboard handler.
-function WithKeys({ children, server: given }: { children: ReactNode; server?: FakeServer }) {
-  const [server] = useState(() => given ?? makeFakeServer())
+function WithKeys({ children, server: given }: { children: ReactNode; server?: TreeServer }) {
+  const [server] = useState(() => given ?? makeTreeServer())
   return (
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
       <KeyboardHandler />
@@ -68,7 +73,7 @@ function Harness({
   data = nodes,
 }: {
   onOpen?: (id: string) => void
-  server?: FakeServer
+  server?: TreeServer
   data?: ReadonlyArray<Node>
 }) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
@@ -103,6 +108,7 @@ const active = () => {
 
 test("a click on a folder opens and closes it", async () => {
   await render(<Harness />)
+  await expect.element(item("src")).toBeVisible()
   await item("src").click()
   await expect.element(item("main.ts")).toBeVisible()
   await expect.element(item("src")).toHaveAttribute("aria-expanded", "true")
@@ -121,7 +127,7 @@ test("a file's icon starts where the icons of the folders beside it do", async (
 })
 
 test("with folder icons off, a file's icon takes the place of the folders' chevrons, and file and folder names start together", async () => {
-  const server = makeFakeServer()
+  const server = makeTreeServer()
   server.setUserSettings({
     settings: { ...defaultSettings, files: { folderIcons: false } },
     problem: null,
@@ -169,6 +175,7 @@ test("the arrows move, open and close, and the active row stays visible", async 
 
 test("a click makes the row active", async () => {
   await render(<Harness />)
+  await expect.element(item("README.md")).toBeVisible()
   await item("README.md").click()
   await expect.poll(active).toBe("README.md")
   await expect.element(item("README.md")).toHaveAttribute("aria-selected", "true")
@@ -201,8 +208,9 @@ test("no row looks active until the tree takes the focus or a row is clicked", a
 test("a click, Enter or Space on a file opens it; on a folder it does not", async () => {
   const opened: string[] = []
   await render(<Harness onOpen={(id) => opened.push(id)} />)
-  await page.getByRole("treeitem", { name: "README.md" }).click()
-  await page.getByRole("treeitem", { name: "docs" }).click()
+  await expect.element(item("README.md")).toBeVisible()
+  await item("README.md").click()
+  await item("docs").click()
   await userEvent.keyboard("{ArrowDown}{Enter}{ }")
   await expect.poll(() => opened).toEqual(["README.md", "docs/guide.md", "docs/guide.md"])
 })
@@ -210,6 +218,7 @@ test("a click, Enter or Space on a file opens it; on a folder it does not", asyn
 test("the rows carry their level, and the active row shows a focus ring while the tree has the keyboard focus", async () => {
   await render(<Harness />)
   await expect.element(tree()).toHaveAttribute("aria-multiselectable", "true")
+  await expect.element(item("src")).toBeVisible()
   await item("src").click()
   await expect.element(item("lib")).toHaveAttribute("aria-level", "2")
   await expect.element(item("src")).toHaveAttribute("aria-level", "1")
@@ -342,6 +351,7 @@ test("Shift-click extends the selection and ⌘-click adds or removes a row, wit
   const mod = navigator.platform.includes("Mac") ? "Meta" : "Control"
   const opened: string[] = []
   await focusLongTree((id) => opened.push(id))
+  await expect.element(item("file-01.ts")).toBeVisible()
   await item("file-01.ts").click({ modifiers: [mod] })
   await item("file-01.ts").click({ modifiers: [mod] })
   await item("file-00.ts").click({ modifiers: [mod] })

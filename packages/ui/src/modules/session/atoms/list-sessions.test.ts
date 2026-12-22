@@ -1,4 +1,6 @@
 import { expect, test, vi } from "vitest"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
 import { makeTestRegistry } from "../../../core/test-registry.ts"
 import { makeTestSession, testDateTime } from "../../../core/test-session.ts"
 import { createSessionAtom } from "./create-session.ts"
@@ -9,7 +11,7 @@ import { sendMessageAtom } from "./send-message.ts"
 const project = "/project"
 
 const setup = async () => {
-  const { registry, server } = makeTestRegistry()
+  const { registry, server } = makeTestRegistry(composeFakeServer(fakeSessionSlice()))
   const sessions = sessionsOf(project)
   registry.mount(sessions.ids)
   registry.mount(createSessionAtom)
@@ -50,7 +52,7 @@ test("a rename shows at once and is kept once the server answers", async () => {
 })
 
 test("the sessions a project already has reach the list a chunk at a time, newest activity first", async () => {
-  const { registry, server } = makeTestRegistry()
+  const { registry, server } = makeTestRegistry(composeFakeServer(fakeSessionSlice()))
   for (let i = 0; i < 50; i++) {
     const id = `s${i}`
     server.sessions.set(

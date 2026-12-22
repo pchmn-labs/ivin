@@ -1,6 +1,7 @@
 import { playwright } from "@vitest/browser-playwright"
 import { configDefaults, defineConfig } from "vitest/config"
 import { lazyDeps } from "./lazy-deps.ts"
+import { openPrototype } from "./open-prototype.ts"
 import { parkPointer } from "./park-pointer.ts"
 import { waitForTestFrame } from "./wait-for-test-frame.ts"
 
@@ -20,18 +21,23 @@ export default defineConfig({
       "./src/core/test-speedups.ts",
       "./src/core/test-render.tsx",
       "./src/core/test-frame-setup.ts",
-      "./src/core/theme/tokens.css",
-      "./src/core/theme/lit-edge.css",
-      "./src/core/theme/base.css",
+      "../kit/src/theme/tokens.css",
+      "../kit/src/theme/lit-edge.css",
+      "../kit/src/theme/base.css",
     ],
-    include: ["src/**/*.test.tsx", "../../plugins/**/*.test.tsx"],
+    include: [
+      "src/**/*.test.tsx",
+      "prototype-starter/*.test.tsx",
+      "../kit/src/**/*.test.tsx",
+      "../../plugins/**/*.test.tsx",
+    ],
     exclude: [...configDefaults.exclude, "src/**/*.perf.test.tsx"],
     browser: {
       enabled: true,
       headless: true,
       provider: playwright(),
       instances: [{ browser: "chromium" }],
-      commands: { waitForTestFrame, parkPointer },
+      commands: { waitForTestFrame, parkPointer, openPrototype },
     },
   },
 })

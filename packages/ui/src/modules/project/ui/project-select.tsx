@@ -1,7 +1,6 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { Project } from "@ivin/contracts/project"
-import { Icon } from "../../../core/components/icon/icon.tsx"
-import { Menu } from "../../../core/components/menu/menu.tsx"
+import { Icon, Menu } from "@ivin/kit"
 import { projectsAtom } from "../atoms/list-projects.ts"
 import { selectProjectAtom } from "../atoms/select-project.ts"
 import { waitingCountsAtom } from "../atoms/waiting-counts.ts"

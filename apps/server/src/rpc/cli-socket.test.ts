@@ -1,6 +1,16 @@
+import { CliSocketRpcs } from "@ivin/contracts/rpcs"
+import { layerHarnesses, layerScripted } from "@ivin/harness"
+import { Layer } from "effect"
 import { connect, type Socket } from "node:net"
 import { expect, test } from "vitest"
-import { withCliServer } from "./cli-server.ts"
+import { cliServerFor } from "./cli-server.ts"
+import { handlers, layerServices } from "./handlers.ts"
+
+const { withCliServer } = cliServerFor(
+  CliSocketRpcs,
+  handlers,
+  layerServices.pipe(Layer.provideMerge(layerHarnesses([layerScripted([])]))),
+)
 
 const open = (socketPath: string) =>
   new Promise<Socket>((resolve, reject) => {
@@ -47,7 +57,7 @@ test("the socket answers an RPC the ivin command calls", async () => {
 test("the socket refuses an RPC only the window calls", async () => {
   const answer = await withCliServer(async (socketPath) => {
     const socket = await open(socketPath)
-    socket.write(request("1", "session.list", { projectPath: "/p" }))
+    socket.write(request("1", "session.listArchived", { projectPath: "/p" }))
     const line = await nextLine(socket)
     socket.destroy()
     return line

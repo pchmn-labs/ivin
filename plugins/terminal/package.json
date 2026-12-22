@@ -8,6 +8,7 @@
   "ivin": {
     "id": "terminal",
     "name": "Terminal",
+    "description": "A shell in the session's working folder, as a sub-view or a dialog.",
     "ui": "src/ui.tsx",
     "views": {
       "shell": {

@@ -1,7 +1,6 @@
 import { useAtom } from "@effect/atom-react"
 import { useRef } from "react"
-import { Button } from "../../../core/components/button/button.tsx"
-import { Dialog } from "../../../core/components/dialog/dialog.tsx"
+import { Button, Dialog } from "@ivin/kit"
 import { Text } from "../../../core/components/text/text.tsx"
 import { projectToTrustAtom } from "../atoms/project-to-trust.ts"
 import { useOpenFolder } from "../hooks/use-open-folder.ts"

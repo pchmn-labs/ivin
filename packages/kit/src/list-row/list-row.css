@@ -1,0 +1,169 @@
+.iv-list-row {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--iv-radius-md);
+  transition: background-color var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-list-row:hover {
+  background: var(--iv-bg-hover);
+}
+
+.iv-list-row[data-attention] {
+  outline: 1px dashed var(--iv-attention-outline);
+  outline-offset: -1px;
+  background: var(--iv-attention-subtle);
+}
+
+.iv-list-row[data-attention]:not([data-selected]):hover {
+  background: var(--iv-attention-hover);
+}
+
+.iv-list-row[data-selected] {
+  background: var(--iv-bg-active);
+}
+
+.iv-list-row[data-muted] .iv-list-row__leading {
+  opacity: 0.45;
+  transition: opacity var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-list-row[data-muted] .iv-list-row__title {
+  color: var(--iv-text-muted);
+  transition: color var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-list-row[data-muted]:hover .iv-list-row__leading {
+  opacity: 0.9;
+}
+
+.iv-list-row[data-muted]:hover .iv-list-row__title {
+  color: var(--iv-text);
+}
+
+.iv-list-row__line {
+  display: flex;
+  align-items: center;
+  min-height: var(--iv-row-height);
+}
+
+.iv-list-row__below {
+  display: flex;
+  gap: var(--iv-space-1);
+  padding: 0 var(--iv-space-2) var(--iv-space-2) var(--iv-space-9);
+}
+
+.iv-list-row__body {
+  flex: 1;
+  min-width: 0;
+  padding: var(--iv-space-2) 0;
+}
+
+.iv-list-row:has(> .iv-list-row__line .iv-list-row__body) > .iv-list-row__below {
+  padding-left: var(--iv-space-2);
+}
+
+.iv-list-row__main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--iv-space-3);
+  min-width: 0;
+  min-height: var(--iv-row-height);
+  padding: 0 var(--iv-space-2);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--iv-text);
+  text-align: left;
+  cursor: default;
+}
+
+.iv-list-row[data-selected] .iv-list-row__main {
+  font-weight: var(--iv-weight-medium);
+}
+
+.iv-list-row__leading {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.iv-list-row__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
+  white-space: nowrap;
+}
+
+.iv-list-row__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--iv-space-half);
+  min-width: 0;
+  padding: var(--iv-space-2) 0;
+}
+
+.iv-list-row__text-line {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-3);
+  min-width: 0;
+}
+
+.iv-list-row__text-line > .iv-list-row__subtitle {
+  flex: 1;
+}
+
+.iv-list-row__text-line:has(> .iv-list-row__subtitle) {
+  min-height: var(--iv-status-tile-size);
+}
+
+.iv-list-row__subtitle {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--iv-weight-regular);
+}
+
+.iv-list-row__meta {
+  flex: none;
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A slot whose contributions render nothing leaves no gap; each sits in an iv-plugin element. */
+.iv-list-row__meta:empty,
+.iv-list-row__meta:has(> iv-plugin):not(:has(> :not(iv-plugin), > iv-plugin:not(:empty))) {
+  display: none;
+}
+
+.iv-list-row__actions {
+  display: none;
+  flex: none;
+  align-items: center;
+  padding-right: var(--iv-space-1);
+}
+
+.iv-list-row:hover .iv-list-row__actions,
+.iv-list-row:focus-within .iv-list-row__actions,
+/* A hidden trigger leaves its open menu anchored to the window's top-left corner. */
+.iv-list-row__actions:has([data-popup-open]) {
+  display: flex;
+}
+
+.iv-list-row__main--link {
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* A status tile leads the title line, not the middle of a title with a subtitle under it. */
+.iv-list-row__main:has(.iv-list-row__subtitle) > .iv-list-row__leading:has(> .iv-status-tile) {
+  align-self: flex-start;
+  margin-top: calc(var(--iv-space-2) + (var(--iv-text-md-lh) - var(--iv-status-tile-size)) / 2);
+}

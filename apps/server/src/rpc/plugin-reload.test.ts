@@ -1,11 +1,11 @@
 import { Duration, Effect, Fiber, Stream } from "effect"
-import { writeFileSync } from "node:fs"
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { expect, test, vi } from "vitest"
 import { watchPluginFolders } from "../modules/plugin/usecases/watch-plugin-folders.ts"
 import { packageJson, tempDir, withServer, writePlugin } from "./plugin-test-server.ts"
 
-// Rolldown starts its native binding on the first compile, and each check starts the compiler.
+// Rolldown starts its native binding on the first compile, and each check starts the type checker.
 vi.setConfig({ testTimeout: 60_000 })
 
 const hello = (text: string) => ({
@@ -46,7 +46,7 @@ test("ivin plugin new refuses an id that is taken or malformed", async () => {
   ])
 })
 
-test("a type error shows in the check and in the log after a reload, and the plugin still loads", async () => {
+test("each reload writes its type errors to the log, and the plugin still loads", async () => {
   const home = tempDir("home")
   writePlugin(home, "demo", {})
   const result = await withServer(home, (client) =>
@@ -59,16 +59,79 @@ test("a type error shows in the check and in the log after a reload, and the plu
       const errors = yield* client["plugin.check"]({ id: "demo" })
       const status = yield* client["plugin.reload"]({ id: "demo" })
       const listed = yield* client["plugin.list"]().pipe(Stream.take(1), Stream.runCollect)
-      return { errors, status, log: yield* client["plugin.readLog"]({ id: "demo" }), listed }
+      const log = yield* client["plugin.readLog"]({ id: "demo" })
+      writeFileSync(
+        join(home, "plugins", "demo", "src", "server.ts"),
+        "export const activate = () => {}\n",
+      )
+      yield* client["plugin.reload"]({ id: "demo" })
+      const fixedLog = yield* client["plugin.readLog"]({ id: "demo" })
+      return { errors, status, log, listed, fixedLog }
     }),
   )
 
   expect(result.errors).toEqual([
     expect.stringMatching(/^src\/server\.ts\(1,\d+\): error TS2322: .*string.*number/),
   ])
+  expect(result.log.join("\n")).toContain("reload: 1 type error")
   expect(result.log.join("\n")).toContain("type error: src/server.ts(1,")
   expect(result.status).toMatchObject({ id: "demo", ui: "active" })
   expect(result.listed).toMatchObject([{ _tag: "compiled", id: "demo" }])
+  expect(result.fixedLog.at(-1)).toMatch(/ reload: no type error$/)
+})
+
+test("the check keeps the paths a plugin's tsconfig.json inherits, and gives each error one line", async () => {
+  const home = tempDir("home")
+  const errors = await withServer(home, (client) =>
+    Effect.gen(function* () {
+      const folder = yield* client["plugin.create"]({ id: "demo" })
+      const config = JSON.parse(readFileSync(join(folder, "tsconfig.json"), "utf8"))
+      delete config.compilerOptions.paths
+      config.extends = "./config/base.json"
+      writeFileSync(join(folder, "tsconfig.json"), JSON.stringify(config))
+      mkdirSync(join(folder, "config"))
+      writeFileSync(
+        join(folder, "config", "base.json"),
+        JSON.stringify({ compilerOptions: { paths: { "~/*": ["../src/*"] } } }),
+      )
+      writeFileSync(join(folder, "src", "answer.ts"), "export const answer = 42\n")
+      writeFileSync(
+        join(folder, "src", "server.ts"),
+        'import { answer } from "~/answer.ts"\nexport const activate = (log: (a: number) => void = (a: string) => {}) => log(answer)\n',
+      )
+      return yield* client["plugin.check"]({ id: "demo" })
+    }),
+  )
+
+  expect(errors).toEqual([
+    expect.stringMatching(/^src\/server\.ts\(2,\d+\): error TS2322: .* Types of parameters/),
+  ])
+})
+
+test("a tsconfig.json with no include checks the plugin's folder and prints only its errors, and one that does not parse cannot be checked", async () => {
+  const home = tempDir("home")
+  const result = await withServer(home, (client) =>
+    Effect.gen(function* () {
+      const folder = yield* client["plugin.create"]({ id: "demo" })
+      const config = JSON.parse(readFileSync(join(folder, "tsconfig.json"), "utf8"))
+      delete config.include
+      config.compilerOptions.listFiles = true
+      writeFileSync(join(folder, "tsconfig.json"), JSON.stringify(config))
+      writeFileSync(join(folder, "src", "server.ts"), 'export const answer: number = "42"\n')
+      const errors = yield* client["plugin.check"]({ id: "demo" })
+      writeFileSync(join(folder, "tsconfig.json"), '{ "compilerOptions": { oops } }')
+      const failure = yield* client["plugin.check"]({ id: "demo" }).pipe(Effect.flip)
+      const left = readdirSync(folder).filter((name) => name.startsWith(".ivin-check"))
+      return { errors, failure, left }
+    }),
+  )
+
+  expect(result.errors).toEqual([expect.stringMatching(/^src\/server\.ts\(1,\d+\): error TS2322/)])
+  expect(result.failure).toMatchObject({
+    _tag: "PluginCheckFailed",
+    reason: expect.stringContaining("tsconfig.json: "),
+  })
+  expect(result.left).toEqual([])
 })
 
 test("a plugin with no tsconfig.json cannot be checked, and says why", async () => {

@@ -1,27 +1,33 @@
+import { AnnotationRpcs } from "@ivin/contracts/annotation"
+import { FileRpcs } from "@ivin/contracts/file"
 import { Effect, Equal, Stream } from "effect"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import type { RpcClient, RpcClientError } from "effect/rpc"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
+import { folderWatch } from "./watch-folder.ts"
+
+type FileRpcClient = RpcClient.FromGroup<typeof FileRpcs, RpcClientError.RpcClientError>
 
 // Runs `read` once, then again after each batch of changes on disk in `folder`; with
 // `pullRequests`, also after each change to the session's annotations, which hold them.
 export const rereadOnChange = <A, E>(
   sessionId: string,
   folder: string,
-  read: (client: ServerClient["Service"]) => Effect.Effect<A, E>,
+  read: (client: FileRpcClient) => Effect.Effect<A, E>,
   { pullRequests = false }: { readonly pullRequests?: boolean } = {},
 ) =>
-  serverRuntime.atom(
+  serverRuntime.atom((get) =>
     Stream.unwrap(
       Effect.gen(function* () {
-        const client = yield* ServerClient
-        const changes = Stream.merge(
-          Stream.make(undefined),
-          client["file.watch"]({ sessionId, folder }),
-        )
+        const client = yield* rpcClient(FileRpcs)
+        const batches = yield* folderWatch(get, sessionId, folder)
+        const changes = Stream.merge(Stream.make(undefined), batches)
         return (
           pullRequests
             ? Stream.merge(
                 changes,
-                client["annotation.watch"]({ target: { _tag: "session", sessionId } }),
+                (yield* rpcClient(AnnotationRpcs))["annotation.watch"]({
+                  target: { _tag: "session", sessionId },
+                }),
               )
             : changes
         ).pipe(

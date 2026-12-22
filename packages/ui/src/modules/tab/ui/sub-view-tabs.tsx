@@ -4,9 +4,8 @@ import { useState } from "react"
 import type { ReorderItem } from "@ivin/plugin-api/ui"
 import { useDragReorder } from "../../../core/components/drag-reorder/drag-reorder.ts"
 import { HarnessMark, type MarkName } from "../../../core/components/harness-mark/harness-mark.tsx"
-import { ContextMenu } from "../../../core/components/menu/menu.tsx"
+import { ContextMenu, Icon, TextField } from "@ivin/kit"
 import { Tab, TabList } from "../../../core/components/tab/tab.tsx"
-import { TextField } from "../../../core/components/text-field/text-field.tsx"
 import {
   openWithDefaultApp,
   desktopPlatform,
@@ -52,7 +51,8 @@ function SubViewTab({
   onClose: () => Promise<void>
   onCloseMany: (scope: CloseScope) => void
 }) {
-  const { title, detail, label, icon, rename } = useViewLook(sessionId, subView)
+  const { title, detail, label, icon, activity, rename } = useViewLook(sessionId, subView)
+  const showActivity = !selected && activity !== undefined
   const moveTo = useMoveTo(sessionId, workingFolder, subView, "subView")
   const [draft, setDraft] = useState<string | null>(null)
   const startRename = rename && (() => setDraft(title))
@@ -108,7 +108,16 @@ function SubViewTab({
         {...reorder}
         look="row"
         selected={selected}
-        icon={icon}
+        labelledIcon={showActivity}
+        icon={
+          showActivity ? (
+            <span className="iv-sub-view-card__activity">
+              <Icon name={activity.icon} size={14} label={activity.label} />
+            </span>
+          ) : (
+            icon
+          )
+        }
         title={title}
         detail={detail}
         hint={pathOf(subView) ?? title}

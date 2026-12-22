@@ -9,12 +9,13 @@ export function MeterCard({ meters, children, "data-testid": testId }: MeterCard
   return (
     <div className="iv-meter-card" data-testid={testId}>
       <div className="iv-meter-card__meters">
-        {meters.map(({ label, value, valueLabel, detail }, index) => (
+        {meters.map(({ label, value, valueLabel, detail, tone }, index) => (
           <div className="iv-meter-card__meter" key={index}>
             <span className="iv-meter-card__label">{label}</span>
             <span className="iv-meter-card__value">{valueLabel}</span>
             <meter
               className="iv-meter-card__track"
+              data-tone={tone}
               aria-label={label}
               aria-describedby={detail !== undefined ? `${id}-${index}` : undefined}
               min={0}

@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process"
 import type { Duration } from "effect"
 import { Effect } from "effect"
+import { signalGroup } from "../../../shared/stop-group.ts"
 import type { ProcessExit } from "../rules/describe-exit.ts"
 
 const STDERR_LIMIT = 8_192
@@ -8,13 +9,6 @@ const STDERR_LIMIT = 8_192
 export interface AgentCommandLine {
   readonly command: string
   readonly args: readonly string[]
-}
-
-// A negative pid signals the group the child leads, with the shells and servers it started.
-export const signalGroup = (pid: number, signal: NodeJS.Signals) => {
-  try {
-    process.kill(-pid, signal)
-  } catch {}
 }
 
 export const spawnAgent = (

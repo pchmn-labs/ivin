@@ -28,7 +28,7 @@ const mount = async (
     useProjects: () => ({ projects, selectedPath: "/shop" }),
     useRunServerCommand: () => async (command, args) => {
       calls.push({ command, args })
-      return answers[command]!(args ?? null)
+      return answers[command]!(args ?? null) as never
     },
   }
   await render(

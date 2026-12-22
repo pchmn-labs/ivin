@@ -1,6 +1,6 @@
 import { noProjectDefaults, ProjectDefaults } from "@ivin/contracts/harness"
 import type { ProjectIcon, ProjectIconMediaType } from "@ivin/contracts/project"
-import { DateTime, Effect, Layer } from "effect"
+import { DateTime, Effect, Layer, PubSub, Stream } from "effect"
 import { readFileSync } from "node:fs"
 import { Database } from "../../../shared/adapters/database.ts"
 import { makeRowDecoding, parseJson, rowDecoder } from "../../../shared/adapters/row-decoding.ts"
@@ -48,6 +48,8 @@ export const layerSqliteProjectStore = Layer.effect(ProjectStore)(
   Effect.gen(function* () {
     const db = yield* Database
     const decoding = makeRowDecoding()
+    const changed = yield* PubSub.sliding<void>(1)
+    const publishChange = PubSub.publish(changed, undefined)
     return {
       save: (project) =>
         Effect.sync(() => {
@@ -62,6 +64,11 @@ export const layerSqliteProjectStore = Layer.effect(ProjectStore)(
           () => db.prepare("SELECT 1 FROM projects WHERE path = ?").get(path) !== undefined,
         ),
       anyKnown: Effect.sync(() => db.prepare("SELECT 1 FROM projects LIMIT 1").get() !== undefined),
+      listKnown: Effect.sync(() =>
+        (db.prepare("SELECT path FROM projects").all() as unknown as { path: string }[]).map(
+          (row) => row.path,
+        ),
+      ),
       listOpen: Effect.sync(() => {
         const rows = db
           .prepare(
@@ -96,11 +103,11 @@ export const layerSqliteProjectStore = Layer.effect(ProjectStore)(
             `INSERT OR IGNORE INTO open_projects (path, position)
              VALUES (?, (SELECT COALESCE(MAX(position) + 1, 0) FROM open_projects))`,
           ).run(path)
-        }),
+        }).pipe(Effect.andThen(publishChange)),
       removeOpen: (path) =>
         Effect.sync(() => {
           db.prepare("DELETE FROM open_projects WHERE path = ?").run(path)
-        }),
+        }).pipe(Effect.andThen(publishChange)),
       select: (path) =>
         Effect.sync(() => {
           db.prepare(
@@ -159,12 +166,13 @@ export const layerSqliteProjectStore = Layer.effect(ProjectStore)(
       trust: (path) =>
         Effect.sync(() => {
           db.prepare("INSERT OR IGNORE INTO trusted_projects (path) VALUES (?)").run(path)
-        }),
+        }).pipe(Effect.andThen(publishChange)),
       trustedProjects: Effect.sync(() =>
         (
           db.prepare("SELECT path FROM trusted_projects").all() as unknown as { path: string }[]
         ).map((row) => row.path),
       ),
+      changes: Stream.fromPubSub(changed).pipe(Stream.map(() => undefined)),
     }
   }),
 )

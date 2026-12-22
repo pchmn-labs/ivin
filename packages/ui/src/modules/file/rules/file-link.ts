@@ -132,6 +132,12 @@ export interface CheckedFiles {
   readonly folders: ReadonlySet<string>
 }
 
+const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>) =>
+  a.size === b.size && [...a].every((path) => b.has(path))
+
+export const sameCheckedFiles = (a: CheckedFiles, b: CheckedFiles) =>
+  sameSet(a.asked, b.asked) && sameSet(a.existing, b.existing) && sameSet(a.folders, b.folders)
+
 export const NOTHING_CHECKED: CheckedFiles = {
   asked: new Set(),
   existing: new Set(),
@@ -171,17 +177,42 @@ export const pathToCheck = (
 const INLINE_CODE = /`([^`\n]+)`/g
 const FENCED_CODE = /```[\s\S]*?(?:```|$)/g
 
-export const pathsToCheck = (
-  markdown: string,
+const PATH_LINK = /\[([^\]\n]+)\]\(([^)\s]+)\)/g
+
+export const inlineCodesOf = (markdown: string): ReadonlyArray<string> =>
+  Array.from(markdown.replace(FENCED_CODE, "").matchAll(INLINE_CODE), ([, code = ""]) => code)
+
+// Links written `[src/a.ts](src/a.ts)`, whose text is their target.
+export const pathLinksOf = (markdown: string): ReadonlyArray<string> =>
+  Array.from(markdown.replace(FENCED_CODE, "").matchAll(PATH_LINK))
+    .filter(([, text, href]) => text === href)
+    .map(([, , href = ""]) => href)
+
+export const linkTargetsOf = (markdown: string): ReadonlyArray<string> => [
+  ...inlineCodesOf(markdown),
+  ...pathLinksOf(markdown),
+]
+
+export const pathsToCheck = (markdown: string, workingFolder: string, files: ListedFiles) =>
+  pathsToCheckAmong(linkTargetsOf(markdown), workingFolder, files)
+
+export const pathsToCheckAmong = (
+  targets: ReadonlyArray<string>,
   workingFolder: string,
   files: ListedFiles,
 ): ReadonlyArray<string> => {
   const paths = new Set<string>()
-  for (const [, code = ""] of markdown.replace(FENCED_CODE, "").matchAll(INLINE_CODE)) {
+  for (const code of targets) {
     const path = pathToCheck(code, workingFolder, files)
     if (path !== null) paths.add(path)
   }
   return [...paths]
+}
+
+// Nothing checks a path outside the working folder, so only a name with an extension passes for a file there.
+export const outsideFileShaped = (code: string): boolean => {
+  const target = code.replace(LINE_TAIL, "")
+  return EXTENSION.test(target.slice(target.lastIndexOf("/") + 1))
 }
 
 export const inlineCodeTarget = (

@@ -3,6 +3,7 @@ import type { RepoInfo } from "../rules/branch-pr.ts"
 import type { IssueReference } from "../rules/issue-reference.ts"
 import type { PrStatus } from "../rules/reference-statuses.ts"
 import type { Reference } from "../rules/references.ts"
+import { onceADay } from "../rules/repeated-failures.ts"
 
 const CACHE_FOR = 5 * 60_000
 
@@ -12,9 +13,7 @@ export interface Cached<T> {
 }
 
 export interface Watch {
-  readonly stop: () => void
   dueAt: number
-  lastTickAt: number
   fetchedAt: number
   pushedAt: number | undefined
   fetching: boolean
@@ -30,6 +29,10 @@ export interface GithubState {
   // By working folder: a lookup that failed is not run again for a few minutes.
   readonly repoFailures: Map<string, Cached<unknown>>
   readonly watched: Map<string, Watch>
+  // One poll ticks every watched pull request; null while none is watched.
+  readonly prTicker: { stop: (() => void) | null }
+  // By `GH_TOKEN`, "" for gh's active account: no status read before then.
+  readonly prsPausedUntil: Map<string, number>
   readonly finished: Set<string>
   readonly sessionPushedAt: Map<string, number>
   readonly seenBranch: Map<string, string | null>
@@ -38,8 +41,11 @@ export interface GithubState {
   readonly closedIssues: Set<string>
   readonly readingIssues: Set<string>
   // Tool call ids by session.
-  readonly creating: Map<string, Set<string>>
+  // Session → tool call id → tool name.
+  readonly creating: Map<string, Map<string, string>>
   readonly pushing: Map<string, Set<string>>
+  // The last transcript event handled by session, so events keep their order while one reads a full event.
+  readonly following: Map<string, Promise<void>>
   readonly issueReferences: Map<string, Cached<IssueReference | null>>
   readonly readingReferences: Map<string, Promise<IssueReference | null>>
   readonly lookups: { count: number; readonly waiting: Array<() => void> }
@@ -57,6 +63,8 @@ export const newState = (ctx: ServerContext): GithubState => ({
   repos: new Map(),
   repoFailures: new Map(),
   watched: new Map(),
+  prTicker: { stop: null },
+  prsPausedUntil: new Map(),
   finished: new Set(),
   sessionPushedAt: new Map(),
   seenBranch: new Map(),
@@ -66,6 +74,7 @@ export const newState = (ctx: ServerContext): GithubState => ({
   readingIssues: new Set(),
   creating: new Map(),
   pushing: new Map(),
+  following: new Map(),
   issueReferences: new Map(),
   readingReferences: new Map(),
   lookups: { count: 0, waiting: [] },
@@ -84,5 +93,23 @@ export const fresh = <T>(
   return hit !== undefined && Date.now() - hit.at < maxAge ? hit.value : undefined
 }
 
+// Every `fresh` read keeps an entry at most CACHE_FOR, so an older one is never read again.
+export const dropExpired = (github: GithubState, now = Date.now()) => {
+  const caches: ReadonlyArray<Map<string, Cached<unknown>>> = [
+    github.projectAccounts,
+    github.tokens,
+    github.repos,
+    github.repoFailures,
+    github.issueReferences,
+    github.references,
+    github.statuses,
+  ]
+  for (const cache of caches) {
+    for (const [key, { at }] of cache) if (now - at >= CACHE_FOR) cache.delete(key)
+  }
+}
+
+const warn = onceADay((line) => console.warn(line))
+
 export const report = (what: string, error: unknown) =>
-  console.warn(`github: ${what}: ${error instanceof Error ? error.message : String(error)}`)
+  warn(`github: ${what}: ${error instanceof Error ? error.message : String(error)}`)

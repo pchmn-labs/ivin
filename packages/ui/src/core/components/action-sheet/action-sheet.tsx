@@ -1,5 +1,5 @@
 import type { ActionSheetProps } from "@ivin/plugin-api/ui"
-import { Icon } from "../icon/icon.tsx"
+import { Icon } from "@ivin/kit"
 import { KeyHints } from "../key-hints/key-hints.tsx"
 import "./action-sheet.css"
 

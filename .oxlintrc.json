@@ -16,7 +16,18 @@
     "typescript/no-unnecessary-type-assertion": "error",
     "typescript/no-misused-spread": "error",
     "typescript/prefer-promise-reject-errors": "error",
-    "typescript/consistent-type-imports": "error"
+    "typescript/consistent-type-imports": "error",
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "jsonc-parser",
+            "message": "Import jsonc-parser/lib/esm/main.js: the package's default UMD build fails at runtime once bundled."
+          }
+        ]
+      }
+    ]
   },
   "ignorePatterns": [
     ".agents/**",
@@ -38,6 +49,10 @@
               {
                 "name": "electron",
                 "message": "Imports of electron are not allowed in this layer, see docs/adr/0001-code-grouped-by-subject-and-layered-by-test.md"
+              },
+              {
+                "name": "jsonc-parser",
+                "message": "Import jsonc-parser/lib/esm/main.js: the package's default UMD build fails at runtime once bundled."
               },
               {
                 "name": "react",
@@ -83,6 +98,10 @@
           "error",
           {
             "paths": [
+              {
+                "name": "jsonc-parser",
+                "message": "Import jsonc-parser/lib/esm/main.js: the package's default UMD build fails at runtime once bundled."
+              },
               {
                 "name": "electron",
                 "message": "Imports of electron are not allowed in this layer, see docs/adr/0001-code-grouped-by-subject-and-layered-by-test.md"
@@ -300,7 +319,71 @@
       }
     },
     {
-      "files": ["packages/ui/src/**/*.tsx"],
+      "files": ["packages/kit/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [],
+            "patterns": [
+              {
+                "group": [
+                  "**",
+                  "!react",
+                  "!react/**",
+                  "!react-dom",
+                  "!react-dom/**",
+                  "!@base-ui/react/**",
+                  "!@phosphor-icons/core/**",
+                  "!./**",
+                  "!../**",
+                  "../**/ui/**",
+                  "../**/plugin-api/**",
+                  "../**/apps/**"
+                ],
+                "message": "@ivin/kit imports only React, Base UI, Phosphor and its own files: ivin app create copies it into a mini-app, which has nothing else"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/kit/src/**/*.test.ts", "packages/kit/src/**/*.test.tsx"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [],
+            "patterns": [
+              {
+                "group": [
+                  "**",
+                  "!react",
+                  "!react/**",
+                  "!react-dom",
+                  "!react-dom/**",
+                  "!@base-ui/react/**",
+                  "!@phosphor-icons/core/**",
+                  "!vitest",
+                  "!vitest/**",
+                  "!vitest-browser-react",
+                  "!@vitest/**",
+                  "!./**",
+                  "!../**",
+                  "../**/ui/**",
+                  "../**/plugin-api/**",
+                  "../**/apps/**"
+                ],
+                "message": "A test of @ivin/kit imports only what the kit does and its test runner"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/ui/src/**/*.tsx", "packages/kit/src/**/*.tsx"],
       "plugins": ["react"],
       "rules": {
         "react/refs": "off",
@@ -329,19 +412,19 @@
             "forbid": [
               {
                 "element": "button",
-                "message": "use Button or IconButton from core/components/button instead of a native <button>, see docs/conventions/ui.md#styles"
+                "message": "use Button or IconButton from @ivin/kit instead of a native <button>, see docs/conventions/ui.md#styles"
               },
               {
                 "element": "input",
-                "message": "use TextField from core/components/text-field, or OptionList from core/components/option-list for a choice, instead of a native <input>, see docs/conventions/ui.md#styles"
+                "message": "use TextField from @ivin/kit, or OptionList from core/components/option-list for a choice, instead of a native <input>, see docs/conventions/ui.md#styles"
               },
               {
                 "element": "select",
-                "message": "use Select from core/components/select instead of a native <select>, see docs/conventions/ui.md#styles"
+                "message": "use Select from @ivin/kit instead of a native <select>, see docs/conventions/ui.md#styles"
               },
               {
                 "element": "textarea",
-                "message": "use TextArea from core/components/text-field instead of a native <textarea>, see docs/conventions/ui.md#styles"
+                "message": "use TextArea from @ivin/kit instead of a native <textarea>, see docs/conventions/ui.md#styles"
               }
             ]
           }
@@ -359,6 +442,7 @@
       "files": [
         "packages/ui/src/modules/file/ui/committed-base.tsx",
         "packages/ui/src/modules/file/ui/session-markdown.tsx",
+        "packages/ui/src/modules/plugin/ui/installed-section.tsx",
         "packages/ui/src/modules/project/ui/project-icon-picker.tsx",
         "packages/ui/src/modules/project/ui/project-rail.tsx",
         "packages/ui/src/modules/project/ui/project-select.tsx",
@@ -368,19 +452,27 @@
         "packages/ui/src/modules/session/ui/checkout-sync.tsx",
         "packages/ui/src/modules/session/ui/draft-images.tsx",
         "packages/ui/src/modules/session/ui/draft-files.tsx",
+        "packages/ui/src/modules/plugin/ui/plugin-projects-cell.tsx",
+        "packages/ui/src/modules/plugin/ui/plugin-projects-popup.tsx",
         "packages/ui/src/modules/session/ui/draft-pastes.tsx",
         "packages/ui/src/modules/session/ui/pick-working-folder.tsx",
         "packages/ui/src/modules/session/ui/run-options-menu.tsx",
+        "packages/ui/src/modules/session/ui/status-popover.tsx",
         "packages/ui/src/modules/session/ui/working-folder-picker.tsx",
         "packages/ui/src/modules/session/ui/workspace-folder-picker.tsx",
         "packages/ui/src/modules/setting/ui/list-setting.tsx",
+        "packages/ui/src/modules/setting/ui/variables-setting.tsx",
         "packages/ui/src/modules/transcript/ui/attached-file.tsx",
-        "packages/ui/src/modules/transcript/ui/background-fold.tsx",
+        "packages/ui/src/modules/transcript/ui/background-tasks-sheet.tsx",
+        "packages/ui/src/modules/transcript/ui/earlier-steps-line.tsx",
         "packages/ui/src/modules/transcript/ui/image-marker.tsx",
         "packages/ui/src/modules/transcript/ui/image-thumbnail.tsx",
         "packages/ui/src/modules/transcript/ui/pasted-text.tsx",
         "packages/ui/src/modules/transcript/ui/selection-menu-popup.tsx",
+        "packages/ui/src/modules/transcript/ui/todo-list.tsx",
+        "packages/ui/src/modules/transcript/ui/turn-todos.tsx",
         "packages/ui/src/modules/transcript/ui/turn-work.tsx",
+        "packages/ui/src/modules/update/ui/agent-updates-button.tsx",
         "packages/ui/src/modules/update/ui/update-button.tsx",
         "packages/ui/src/modules/view/ui/view-dialog.tsx",
         "packages/ui/src/modules/view/ui/window-view.tsx",
@@ -392,7 +484,7 @@
       }
     },
     {
-      "files": ["packages/ui/src/**/*.test.tsx"],
+      "files": ["packages/ui/src/**/*.test.tsx", "packages/kit/src/**/*.test.tsx"],
       "plugins": ["react"],
       "rules": {
         "react/forbid-dom-props": "off",

@@ -62,6 +62,10 @@ button.iv-key-cap__key:active {
   animation: iv-key-cap-pulse var(--iv-duration-pulse) ease-in-out infinite;
 }
 
+:root[data-window-hidden] .iv-key-cap__dot {
+  animation-play-state: paused;
+}
+
 @keyframes iv-key-cap-pulse {
   50% {
     opacity: 0.3;

@@ -1,9 +1,25 @@
+import { PluginRpcs } from "@ivin/contracts/plugin"
+import { SettingRpcs } from "@ivin/contracts/setting"
 import { Effect, Layer, Stream } from "effect"
 import { expect, test } from "vitest"
 import { layerFsUserPlugins } from "../modules/plugin/adapters/fs-user-plugins.ts"
 import { SettingsFile } from "../modules/setting/usecases/settings-file.ts"
+import { layerPluginDomainServices, pluginHandlers } from "./handlers/plugin.ts"
+import { layerSettingServices, settingHandlers } from "./handlers/setting.ts"
+import { layerPluginSettingDeclarations } from "./plugin-setting-declarations.ts"
 import { packageJson, tempDir, writePlugin } from "./plugin-test-server.ts"
-import { type Client, makeClient, serverLayer } from "./test-server.ts"
+import { type ClientOf, testBaseServerFor } from "./test-server-base.ts"
+
+const PluginSettingRpcs = PluginRpcs.merge(SettingRpcs)
+type Client = ClientOf<typeof PluginSettingRpcs>
+const { makeClient, serverLayer } = testBaseServerFor(
+  PluginSettingRpcs,
+  Layer.mergeAll(pluginHandlers, settingHandlers),
+  layerSettingServices.pipe(
+    Layer.provideMerge(layerPluginSettingDeclarations),
+    Layer.provideMerge(layerPluginDomainServices),
+  ),
+)
 
 const withPlugins = <A, E>(
   home: string,

@@ -5,11 +5,11 @@ import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
 import { PluginsProvider } from "../../../app/plugin-host.tsx"
-import { type FakeServer, makeFakeServer } from "../../../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { makeRegistry } from "../../../core/test-registry.ts"
 import { deletedImageIdsAtom } from "../../transcript/atoms/delete-images.ts"
 import { SessionView } from "./session-view.tsx"
+import { makeSessionServer, type SessionServer } from "./test-session-server.ts"
 import {
   draftThumbnails,
   field,
@@ -65,7 +65,7 @@ test("a draft's images and text survive a session switch", async () => {
   expect((field().element() as HTMLElement).innerText).toContain("keep")
 })
 
-const seedTranscript = (server: FakeServer) => {
+const seedTranscript = (server: SessionServer) => {
   const message = (
     id: string,
     position: number,
@@ -89,7 +89,7 @@ const seedTranscript = (server: FakeServer) => {
 }
 
 test("a sent image opens full screen; the arrows move through the session's images and Escape returns to the thumbnail of the image it closes on", async () => {
-  const server = makeFakeServer()
+  const server = makeSessionServer()
   server.openProject("/p")
   addSession(server, "s1", 3)
   seedTranscript(server)
@@ -114,8 +114,29 @@ test("a sent image opens full screen; the arrows move through the session's imag
   await expect.element(page.getByRole("button", { name: "View image #2" }).first()).toHaveFocus()
 })
 
+test("the thumbnails of a sent image load its thumbnail file, the full-screen view the image itself", async () => {
+  const server = makeSessionServer()
+  server.openProject("/p")
+  addSession(server, "s1", 3)
+  seedTranscript(server)
+  await render(view(server, "s1"))
+  const thumbnail = "ivin-image://s1/img-1.png?thumbnail"
+  const sources = (selector: string) =>
+    [...document.querySelectorAll(`${selector} img`)].map((image) => image.getAttribute("src"))
+
+  await expect.poll(() => sources(".iv-message-images")).toContain(thumbnail)
+  await expect.poll(() => sources(".iv-image-marker")).toContain(thumbnail)
+  await page.getByRole("button", { name: "View image #1" }).first().click()
+
+  const viewer = page.getByRole("dialog").element()
+  await expect
+    .poll(() => viewer.querySelector(".iv-image-viewer__image")?.getAttribute("src"))
+    .toBe("ivin-image://s1/img-1.png")
+  await expect.poll(() => sources(".iv-image-viewer__strip")).toContain(thumbnail)
+})
+
 test("an image in an agent's answer opens alone full screen, and Escape returns to it", async () => {
-  const server = makeFakeServer()
+  const server = makeSessionServer()
   server.openProject("/p")
   addSession(server, "s1", 0)
   server.seedItems("s1", [
@@ -145,8 +166,8 @@ test("an image in an agent's answer opens alone full screen, and Escape returns 
   await expect.element(image).toHaveFocus()
 })
 
-test("the full-screen view draws the images of its strip only as they scroll into view", async () => {
-  const server = makeFakeServer()
+test("the full-screen view draws the images of its strip only near its view, and takes out those far from it", async () => {
+  const server = makeSessionServer()
   server.openProject("/p")
   addSession(server, "s1", 80)
   const numbers = Array.from({ length: 80 }, (_, i) => i + 1)
@@ -171,13 +192,18 @@ test("the full-screen view draws the images of its strip only as they scroll int
     .toHaveTextContent("Image #1 · 1 of 80")
 
   const strip = page.getByRole("dialog").element().querySelector(".iv-image-viewer__strip")!
-  await vi.waitFor(() => expect(strip.querySelectorAll("img").length).toBeGreaterThan(0))
+  const drawn = (id: string) => strip.querySelector(`[data-image-id="${id}"] img`) !== null
+  await vi.waitFor(() => expect(drawn("img-1")).toBe(true))
   expect(strip.querySelectorAll("button")).toHaveLength(80)
   expect(strip.querySelectorAll("img").length).toBeLessThan(40)
+
+  strip.scrollLeft = strip.scrollWidth
+  await vi.waitFor(() => expect(drawn("img-80")).toBe(true))
+  await vi.waitFor(() => expect(drawn("img-1")).toBe(false))
 })
 
 test("a deleted image keeps its place in the message and says it was deleted in the full-screen view", async () => {
-  const server = makeFakeServer()
+  const server = makeSessionServer()
   server.openProject("/p")
   addSession(server, "s1", 2)
   server.seedItems("s1", [
@@ -216,7 +242,7 @@ test("a deleted image keeps its place in the message and says it was deleted in 
 })
 
 test("an image deleted from the settings while its transcript is loaded shows as deleted at once", async () => {
-  const server = makeFakeServer()
+  const server = makeSessionServer()
   server.openProject("/p")
   addSession(server, "s1", 3)
   seedTranscript(server)
@@ -236,4 +262,27 @@ test("an image deleted from the settings while its transcript is loaded shows as
     .element(page.getByRole("button", { name: "Image #2, deleted" }).first())
     .toBeVisible()
   await expect.element(page.getByRole("button", { name: "View image #3" }).first()).toBeVisible()
+})
+
+test("a right click on the full-screen image copies it to the clipboard as a PNG, and the arrows stay in its menu", async () => {
+  const write = vi.spyOn(navigator.clipboard, "write").mockResolvedValue()
+  await mount()
+  await expect.element(field()).toBeVisible()
+  paste([png("a.png"), png("b.png")])
+  await draftThumbnails().first().click()
+  await expect.element(page.getByRole("dialog")).toBeVisible()
+  const image = page.getByRole("dialog").element().querySelector(".iv-image-viewer__image")!
+  image.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
+  await expect.poll(() => document.activeElement?.closest('[role="menu"]')).toBeTruthy()
+  await userEvent.keyboard("{ArrowRight}")
+  // The open menu hides the dialog from the accessibility tree.
+  expect(document.querySelector(".iv-image-viewer__title")?.textContent).toContain("1 of 2")
+  await page.getByRole("menuitem", { name: "Copy image" }).click()
+
+  await expect.poll(() => write.mock.calls.length).toBe(1)
+  const [item] = write.mock.calls[0]![0]
+  const blob = await item!.getType("image/png")
+  expect(blob.type).toBe("image/png")
+  expect(blob.size).toBeGreaterThan(0)
+  write.mockRestore()
 })

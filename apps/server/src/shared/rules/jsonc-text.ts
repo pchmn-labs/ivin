@@ -9,7 +9,7 @@ import {
   type Node,
   type ParseError,
   printParseErrorCode,
-} from "jsonc-parser/lib/esm/main.js" // Its default UMD build breaks once bundled.
+} from "jsonc-parser/lib/esm/main.js"
 
 export type JsoncParseError = {
   readonly code: string

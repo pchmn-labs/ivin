@@ -8,6 +8,7 @@
   "ivin": {
     "id": "files",
     "name": "Files",
+    "description": "The sidebar's Files tab, a tree of the session's working folder, and the file view.",
     "ui": "src/ui.tsx",
     "views": {
       "file": {

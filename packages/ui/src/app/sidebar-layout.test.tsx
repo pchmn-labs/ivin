@@ -15,7 +15,7 @@ const layout = (value: "rail" | "strip") => ({
   problem: null,
 })
 
-const mountApp = async (options: { layout?: "rail" | "strip"; failVersion?: boolean } = {}) => {
+const mountApp = async (options: { layout?: "rail" | "strip" } = {}) => {
   const server = makeFakeServer({
     project: { path: "/dev/ivin", name: "ivin", lastOpenedAt: DateTime.makeUnsafe(0) },
   })
@@ -32,7 +32,6 @@ const mountApp = async (options: { layout?: "rail" | "strip"; failVersion?: bool
   server.openTab("s1")
   server.openProject("/dev/ivin")
   if (options.layout !== undefined) server.setUserSettings(layout(options.layout))
-  if (options.failVersion === true) server.failNextCall("server.getVersion")
   await page.viewport(1280, 800)
   await mountServer(server)
   await expect.element(projectName()).toHaveTextContent("ivin")
@@ -91,22 +90,4 @@ test("a project with sessions waiting on the user says how many in the strip and
   await expect
     .element(page.getByRole("menuitemradio", { name: "other · 1 waiting for you" }))
     .toBeVisible()
-})
-
-test("with the strip, the gear ends the strip, not the top row, and shows when the server is lost", async () => {
-  await mountApp({ layout: "strip", failVersion: true })
-  const top = page.getByTestId("sidebar-top-row")
-  await expect.element(page.getByRole("button", { name: "Settings" })).toBeVisible()
-  await expect.element(page.getByTestId("server-lost")).toBeVisible()
-  await expect.element(top.getByRole("button", { name: "Settings" })).not.toBeInTheDocument()
-})
-
-test("with the rail, the gear is at the rail's foot and nothing shows while the server answers", async () => {
-  await mountApp({ layout: "rail" })
-  // The window draws the strip until the settings arrive.
-  await expect.element(rail()).toBeVisible()
-  await expect.element(rail().getByRole("button", { name: "Settings" })).toBeVisible()
-  const top = page.getByTestId("sidebar-top-row")
-  await expect.element(top.getByRole("button", { name: "Settings" })).not.toBeInTheDocument()
-  await expect.element(page.getByTestId("server-lost")).not.toBeInTheDocument()
 })

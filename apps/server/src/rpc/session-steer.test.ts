@@ -1,4 +1,5 @@
-import type { HarnessOutput } from "@ivin/contracts/transcript"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { type HarnessOutput, TranscriptRpcs } from "@ivin/contracts/transcript"
 import {
   scriptedLater,
   scriptedRead,
@@ -6,9 +7,11 @@ import {
   type ScriptedOptions,
   type ScriptedSend,
 } from "@ivin/harness"
-import { Deferred, Effect } from "effect"
+import { Deferred, Effect, Layer } from "effect"
 import type { DatabaseSync } from "node:sqlite"
 import { expect, test } from "vitest"
+import { layerSessionServices, sessionHandlers } from "./handlers/session.ts"
+import { transcriptHandlers } from "./handlers/transcript.ts"
 import {
   idle,
   running,
@@ -17,9 +20,18 @@ import {
   itemsOf as items,
   sessionOf,
   untilSession,
+  interruptShown,
 } from "./test-scripts.ts"
-import { newDatabase, withServer as withTestServer, type Client } from "./test-server.ts"
+import { type ClientOf, newDatabase, testServerFor } from "./test-server.ts"
 import { until } from "./test-waits.ts"
+
+const SessionSteerRpcs = SessionRpcs.merge(TranscriptRpcs)
+type Client = ClientOf<typeof SessionSteerRpcs>
+const { withServer: withTestServer } = testServerFor(
+  SessionSteerRpcs,
+  Layer.mergeAll(sessionHandlers, transcriptHandlers),
+  layerSessionServices,
+)
 
 const withServer = <A, E>(
   db: DatabaseSync,
@@ -217,7 +229,7 @@ test("the next message clears the unread messages", async () => {
     (client) =>
       Effect.gen(function* () {
         const id = yield* startWithSteers(client, ["m2"])
-        yield* client["session.interrupt"]({ sessionId: id })
+        yield* interruptShown(client, id)
         yield* untilSession(client, id, (s) => s.unreadMessages.length === 1)
         const after = yield* client["session.sendMessage"]({
           sessionId: id,

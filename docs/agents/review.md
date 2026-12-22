@@ -9,3 +9,4 @@ What a change to ivin can break that `pnpm lint` and the tests do not show. The 
 - **Sessions and worktrees at once.** Several sessions run together, often in worktrees of the same repository. A read then a write across an `await` (a git command, a file under `~/.ivin`, a SQLite row) races with another session doing the same.
 - **Server feeds.** A watcher of a server feed has a bounded buffer and, when it overflows, gets a snapshot instead of the events it missed. Code that needs to see every event is wrong.
 - **Resources.** A process, watcher, subscription or timer opened outside an Effect `Scope` or a plugin's `ctx` outlives its session, tab or plugin.
+- **Low-value tests.** Flag new or changed tests that violate `docs/conventions/README.md` ("Tests"): looks, copy, attributes, library defaults, trivial helpers or lookup maps, presentational components, or cases already tested at another layer (unless added for a bug fix).

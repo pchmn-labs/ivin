@@ -1,5 +1,6 @@
 import type {
   BackgroundTask,
+  FirstMessageFailure,
   Harness,
   RelaunchFailure,
   RenamedBy,
@@ -34,6 +35,7 @@ export class SessionStore extends Context.Service<
     ) => Effect.Effect<void>
     readonly droppedTurn: (id: string) => Effect.Effect<string | null>
     readonly setDroppedTurn: (id: string, messageId: string | null) => Effect.Effect<void>
+    readonly setTurn: (id: string, turn: number) => Effect.Effect<void>
     readonly setRunOptions: (id: string, options: RunOptions) => Effect.Effect<void>
     // Forgets the agent conversation and the confirmed run options, which belong to the old harness.
     readonly setHarness: (id: string, harness: Harness, options: RunOptions) => Effect.Effect<void>
@@ -43,6 +45,10 @@ export class SessionStore extends Context.Service<
     readonly setRelaunchFailure: (
       id: string,
       failure: RelaunchFailure | null,
+    ) => Effect.Effect<void>
+    readonly setFirstMessageFailure: (
+      id: string,
+      failure: FirstMessageFailure | null,
     ) => Effect.Effect<void>
     readonly addPendingMessage: (id: string, message: PendingMessage) => Effect.Effect<void>
     // Null when the message is not pending, such as one that started a turn.
@@ -72,6 +78,11 @@ export class SessionStore extends Context.Service<
       at: Session["statusChangedAt"],
       waitingFor?: WaitingFor,
     ) => Effect.Effect<void>
+    // False unless the session is unseen since the status change at `statusChangedAt`.
+    readonly markSeen: (
+      id: string,
+      statusChangedAt: Session["statusChangedAt"],
+    ) => Effect.Effect<boolean>
     readonly setBackgroundTasks: (
       id: string,
       tasks: readonly BackgroundTask[],

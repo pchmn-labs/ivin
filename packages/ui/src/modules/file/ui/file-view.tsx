@@ -4,11 +4,8 @@ import type { FileNotRead } from "@ivin/contracts/file"
 import { Cause } from "effect"
 import { useContext, useEffect, useMemo, useState, type ReactNode } from "react"
 import { AsyncResult } from "effect/reactivity"
-import { Button } from "../../../core/components/button/button.tsx"
+import { Button, ErrorMessage, Icon, Segmented } from "@ivin/kit"
 import { CodeView, editingCommands } from "../../../core/components/code-view/code-view.tsx"
-import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
-import { Icon } from "../../../core/components/icon/icon.tsx"
-import { Segmented } from "../../../core/components/segmented/segmented.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
 import { errorTag } from "../../../shared/rules/error-tag.ts"
 import { useCommandHandler } from "../../command/hooks/use-command-handler.ts"
@@ -18,7 +15,7 @@ import { editorExtensionsAtom } from "../../plugin/atoms/contributions.ts"
 import { useLanguageServer } from "../../language-server/hooks/use-language-server.ts"
 import { LanguageNoticeBar } from "../../language-server/ui/language-notice.tsx"
 import { fileContentOf } from "../atoms/read-file.ts"
-import { fileEditOf } from "../atoms/file-edit.ts"
+import { fileEditOf, showFileText } from "../atoms/file-edit.ts"
 import { fileScrollOf } from "../atoms/file-scroll.ts"
 import { shownLinesOf } from "../atoms/shown-lines.ts"
 import { writeFileAtom } from "../atoms/write-file.ts"
@@ -35,6 +32,7 @@ import {
 } from "../rules/file-reading.ts"
 import { showInFolderLabel } from "../rules/show-in-folder.ts"
 import { byteSize } from "../../../shared/rules/byte-size.ts"
+import { ImageContextMenu } from "./image-context-menu.tsx"
 import "./file-view.css"
 
 export function FileView({
@@ -60,6 +58,10 @@ export function FileView({
   useEffect(() => () => registry.set(shownLinesAtom, undefined), [registry, shownLinesAtom])
   const editAtom = fileEditOf(sessionId, workingFolder, path)
   const edit = useAtomValue(editAtom)
+  useEffect(
+    () => showFileText(registry, sessionId, workingFolder, path),
+    [registry, sessionId, workingFolder, path],
+  )
   const pluginExtensions = useAtomValue(editorExtensionsAtom)
   const write = useAtomSet(writeFileAtom)
   const save = (force = false) => write({ sessionId, workingFolder, path, force })
@@ -275,15 +277,17 @@ function ImageView({
         {controls}
       </FileHead>
       <div className="iv-file-view__stage" data-actual-size={actualSize || undefined}>
-        <img
-          className="iv-file-view__image"
-          src={src}
-          alt={fileName(path)}
-          onLoad={(event) =>
-            setSize(`${event.currentTarget.naturalWidth} × ${event.currentTarget.naturalHeight}`)
-          }
-          onError={() => setFailed(true)}
-        />
+        <ImageContextMenu src={src}>
+          <img
+            className="iv-file-view__image"
+            src={src}
+            alt={fileName(path)}
+            onLoad={(event) =>
+              setSize(`${event.currentTarget.naturalWidth} × ${event.currentTarget.naturalHeight}`)
+            }
+            onError={() => setFailed(true)}
+          />
+        </ImageContextMenu>
       </div>
     </>
   )

@@ -1,10 +1,15 @@
 import { AsyncResult } from "effect/reactivity"
 import { expect, test, vi } from "vitest"
 import { selectProjectAtom } from "../modules/project/atoms/select-project.ts"
+import { composeFakeServer } from "./fake-server/core.ts"
+import { fakeLogSlice } from "./fake-server/log.ts"
+import { fakeProjectSlice } from "./fake-server/project.ts"
 import { makeTestRegistry } from "./test-registry.ts"
 
 test("an RPC that fails is reported to the server", async () => {
-  const { registry, server } = makeTestRegistry()
+  const { registry, server } = makeTestRegistry(
+    composeFakeServer(fakeLogSlice(), fakeProjectSlice()),
+  )
   registry.mount(selectProjectAtom)
 
   registry.set(selectProjectAtom, "/not/open")
@@ -17,7 +22,9 @@ test("an RPC that fails is reported to the server", async () => {
 })
 
 test("an RPC that succeeds reports nothing", async () => {
-  const { registry, server } = makeTestRegistry({ project: "/open" })
+  const { registry, server } = makeTestRegistry(
+    composeFakeServer(fakeLogSlice(), fakeProjectSlice({ project: "/open" })),
+  )
   registry.mount(selectProjectAtom)
 
   registry.set(selectProjectAtom, "/open")

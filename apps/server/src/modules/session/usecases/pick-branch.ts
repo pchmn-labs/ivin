@@ -7,6 +7,7 @@ import { sessionProjectFolder } from "./session-project-folder.ts"
 import { isBusy } from "../rules/busy-session.ts"
 import { SessionRuns } from "./session-runs.ts"
 import { SessionStore } from "./session-store.ts"
+import { SessionMiniApps } from "./session-mini-apps.ts"
 import { SessionTerminals } from "./session-terminals.ts"
 
 export const pickBranch = (sessionId: string, name: string, remote: boolean) =>
@@ -50,6 +51,7 @@ export const pickBranch = (sessionId: string, name: string, remote: boolean) =>
     const path = pick.kind === "move" ? pick.path : session.workingFolder
     yield* store.setWorkingFolder(sessionId, path, pick.branch, path !== repository)
     yield* (yield* SessionTerminals).closeOutside(sessionId, path)
+    yield* (yield* SessionMiniApps).stopEditsOutside(sessionId, path)
     yield* runs.record(session, {
       type: "working_folder",
       path,

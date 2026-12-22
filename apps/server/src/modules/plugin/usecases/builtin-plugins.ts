@@ -1,4 +1,5 @@
 import { Context } from "effect"
+import type { SlotDeclaration } from "../rules/slot-declarations.ts"
 
 export interface BuiltinPlugin {
   readonly id: string
@@ -7,6 +8,10 @@ export interface BuiltinPlugin {
   // The prebuilt halves' file names in the built-in folder; null for a half the plugin lacks.
   readonly ui: string | null
   readonly server: string | null
+  // The text of the stylesheet `ivin.style` names; null when the plugin has none.
+  readonly style?: string | null
+  // What its sources' `declare module "@ivin/plugin-api/ui"` add to `SlotProps`, since the app ships no source.
+  readonly slotDeclarations?: ReadonlyArray<SlotDeclaration>
 }
 
 export interface BuiltinPluginsService {

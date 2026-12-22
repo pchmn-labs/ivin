@@ -4,10 +4,15 @@ import { DateTime } from "effect"
 import { expect, test } from "vitest"
 import { page } from "vitest/browser"
 import { render } from "vitest-browser-react"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
+import { composeFakeServer, makeFakeClock } from "../../../core/fake-server/core.ts"
+import { fakeProjectSlice } from "../../../core/fake-server/project.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
+import { fakeSettingSlice } from "../../../core/fake-server/setting.ts"
+import { fakeTabSlice } from "../../../core/fake-server/tab.ts"
+import { fakeTranscriptSlice } from "../../../core/fake-server/transcript.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
-import { TabBar } from "../../tab/ui/tab-bar.tsx"
+import { TestTabBar } from "../../tab/ui/test-tab-bar.tsx"
 import { Announcements } from "./announcements.tsx"
 
 const approval = (id: string, sessionId: string, command: string): TranscriptItem => ({
@@ -24,9 +29,19 @@ const approval = (id: string, sessionId: string, command: string): TranscriptIte
 })
 
 const setup = async (options: { waiting?: boolean } = {}) => {
-  const server = makeFakeServer({
+  const clock = makeFakeClock()
+  const project = fakeProjectSlice({
     project: { path: "/p", name: "p", lastOpenedAt: DateTime.makeUnsafe(0) },
+    clock,
   })
+  const transcript = fakeTranscriptSlice()
+  const session = fakeSessionSlice({ clock, transcript: transcript.shared })
+  const tabSlice = fakeTabSlice({
+    sessions: session.sessions,
+    saveSession: session.saveSession,
+    hasProject: project.hasProject,
+  })
+  const server = composeFakeServer(project, session, tabSlice, transcript, fakeSettingSlice())
   server.sessions.set("s1", makeTestSession({ id: "s1", title: "Fix the cart" }))
   server.sessions.set(
     "s2",
@@ -41,7 +56,7 @@ const setup = async (options: { waiting?: boolean } = {}) => {
   server.openTab("s1")
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
-      <TabBar projectPath="/p" />
+      <TestTabBar projectPath="/p" />
       <Announcements projectPath="/p" />
     </RegistryProvider>,
   )

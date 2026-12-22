@@ -1,7 +1,7 @@
 import { RegistryContext } from "@effect/atom-react"
 import type { Project } from "@ivin/contracts/project"
 import { useContext } from "react"
-import { IconButton } from "../core/components/button/button.tsx"
+import { IconButton } from "@ivin/kit"
 import { runCommand } from "../modules/command/atoms/run-command.ts"
 import { useKeyHint } from "../modules/keybinding/hooks/use-key-hint.ts"
 import { ProjectSelect } from "../modules/project/ui/project-select.tsx"

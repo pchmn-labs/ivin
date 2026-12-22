@@ -43,6 +43,10 @@
   animation: iv-pulse var(--iv-duration-pulse) var(--iv-ease-out) infinite;
 }
 
+:root[data-window-hidden] .iv-status-mark[data-status="working"] .iv-status-mark__dot {
+  animation: none;
+}
+
 .iv-status-mark__label {
   color: var(--iv-text-muted);
   font-size: var(--iv-text-sm);

@@ -6,10 +6,38 @@
   --iv-text-mono: 13px;
   position: absolute;
   inset: 0;
+  display: flex;
+  flex-direction: column;
   container: iv-transcript / inline-size;
   color: var(--iv-text-prose);
   font-size: var(--iv-text-md);
   line-height: var(--iv-text-md-lh);
+}
+
+.iv-transcript__body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.iv-transcript__top,
+.iv-transcript__bottom {
+  flex: none;
+  width: 100%;
+}
+
+.iv-transcript__bottom {
+  max-width: var(--iv-content-width);
+  margin: 0 auto;
+}
+
+.iv-transcript__top:empty,
+.iv-transcript__top:has(> iv-plugin):not(:has(> :not(iv-plugin), > iv-plugin:not(:empty))),
+.iv-transcript__bottom:empty,
+.iv-transcript__bottom:has(> iv-plugin):not(:has(> :not(iv-plugin), > iv-plugin:not(:empty))),
+.iv-transcript__slot:empty,
+.iv-transcript__slot:has(> iv-plugin):not(:has(> :not(iv-plugin), > iv-plugin:not(:empty))) {
+  display: none;
 }
 
 .iv-transcript__list {
@@ -65,6 +93,19 @@
   width: fit-content;
   max-width: max(calc(100% - 3 * var(--iv-control-xs) - 4 * var(--iv-space-half) - 76px), 75%);
   margin-left: auto;
+}
+
+.iv-transcript__item[data-type="working_folder"] > iv-plugin > .iv-stack {
+  align-items: safe flex-end;
+  text-align: end;
+
+  .iv-disclosure__summary {
+    justify-content: safe flex-end;
+  }
+
+  .iv-disclosure--row > .iv-disclosure__body {
+    padding-left: 0;
+  }
 }
 
 /* The row of actions below already spaces it from the next row. */
@@ -146,10 +187,12 @@
   }
 }
 
-/* As tall as the folded working folder line it stands for. */
+/* As tall as the folded working folder line it stands for, and on the same side. */
 .iv-transcript__folder-due {
   display: flex;
   align-items: center;
+  justify-content: safe flex-end;
+  text-align: end;
   gap: var(--iv-space-1);
   min-height: 24px;
 }
@@ -166,12 +209,15 @@
   padding-bottom: var(--iv-control-xs);
 }
 
-.iv-transcript__item:empty {
+/* A contribution sits in an iv-plugin element, which stays empty when it draws nothing. */
+.iv-transcript__item:empty,
+.iv-transcript__item:has(> iv-plugin):not(:has(> :not(iv-plugin), > iv-plugin:not(:empty))) {
   padding: 0;
 }
 
 /* A turn-end plugin may render nothing; the row's other children keep it above zero height. */
-.iv-transcript__turn-end:empty {
+.iv-transcript__turn-end:empty,
+.iv-transcript__turn-end:has(> iv-plugin):not(:has(> :not(iv-plugin), > iv-plugin:not(:empty))) {
   display: none;
 }
 

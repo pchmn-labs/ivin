@@ -30,6 +30,18 @@ export type HarnessCheck = typeof HarnessCheck.Type
 export const Harnesses = Schema.Struct({ harnesses: Schema.Array(HarnessCheck), default: Harness })
 export type Harnesses = typeof Harnesses.Type
 
+// Both versions are null for a harness that is not installed, runs no program or did not tell its version.
+export const HarnessVersion = Schema.Struct({
+  harness: Harness,
+  installed: Schema.NullOr(Schema.String),
+  // A version newer than `installed`, found by the last check.
+  available: Schema.NullOr(Schema.String),
+  updating: Schema.Boolean,
+  // Of what the user last asked for. `read`: the program did not tell its version. `unchanged`: the update ended well and installed nothing newer.
+  failure: Schema.NullOr(Schema.Literals(["read", "check", "update", "unchanged"])),
+})
+export type HarnessVersion = typeof HarnessVersion.Type
+
 export const SkillInstall = Schema.Struct({
   name: Schema.String,
   path: Schema.String,
@@ -45,6 +57,7 @@ export const Diagnosis = Schema.Struct({
     problem: Schema.NullOr(KeybindingsFileProblem),
   }),
   harnesses: Schema.Array(HarnessCheck),
+  versions: Schema.Array(HarnessVersion),
   // Empty when no harness takes skills.
   skills: Schema.Array(SkillInstall),
 })
@@ -60,9 +73,18 @@ export const ServerRpcs = RpcGroup.make(
     payload: { harness: Harness },
     success: Schema.NullOr(HarnessRunOptions),
   }),
+  // The versions known now, then at each change.
+  Rpc.make("server.watchHarnessVersions", {
+    success: Schema.Array(HarnessVersion),
+    stream: true,
+  }),
+  // Reads the installed versions again and sends no request.
+  Rpc.make("server.readHarnessVersions", { success: Schema.Array(HarnessVersion) }),
+  // Asks for each harness's latest version now, and answers once all are known or failed.
+  Rpc.make("server.checkHarnessUpdates", { success: Schema.Array(HarnessVersion) }),
+  // Answers once the update started: `server.watchHarnessVersions` tells how it ends.
+  Rpc.make("server.updateHarness", { payload: { harness: Harness } }),
   Rpc.make("server.doctor", { success: Diagnosis }),
-  // The default harness, or else the first one installed; looked up on the PATH again at each call.
-  Rpc.make("server.checkHarness", { success: HarnessCheck }),
   // The folder `~` stands for in a path the agent writes.
   Rpc.make("server.getHomeFolder", { success: HomeFolder }),
 )

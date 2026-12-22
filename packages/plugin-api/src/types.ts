@@ -36,6 +36,87 @@ export type TerminalState =
   | { readonly _tag: "exited"; readonly code: number | null }
   | { readonly _tag: "failed"; readonly shell: string }
 
+export type MiniAppDisplay = "page" | "window" | "background"
+
+// One of the six project hues, by `--iv-project-hue-<n>`.
+export type MiniAppAccent = "hue-0" | "hue-1" | "hue-2" | "hue-3" | "hue-4" | "hue-5"
+
+export type MiniAppPermission =
+  | "notify.show"
+  | "composer.propose"
+  | "sessions.read"
+  | "sessions.send"
+  | "sessions.create"
+  | "tabs.read"
+  | "transcript.read"
+  | "annotations.read"
+  | "annotations.write"
+  | "approvals.request"
+  | "commands.run"
+
+export type MiniAppRunState =
+  // No process, after a stop or before a start.
+  | { readonly _tag: "stopped" }
+  | { readonly _tag: "installing" }
+  // `restarts` counts the restarts after exits in the restart limit's window.
+  | { readonly _tag: "starting"; readonly restarts: number }
+  | { readonly _tag: "running"; readonly port: number }
+  | { readonly _tag: "failed"; readonly reason: string; readonly restarts: number }
+
+// A mini-app's process from one folder; `sessionId` is set in edit mode, the run of that session's working folder.
+export interface MiniAppRun {
+  readonly folder: string
+  readonly sessionId: string | null
+  readonly projectPath: string | null
+  readonly state: MiniAppRunState
+}
+
+// Why `useMiniAppRun` has no run to follow: `notTrusted` is a copy that differs from the trusted version,
+// `notFound` a mini-app or folder that is gone. `text` is written for the user.
+export interface MiniAppRunFailure {
+  readonly kind: "notTrusted" | "notFound" | "other"
+  readonly text: string
+}
+
+// `run` is undefined until the server answers; `failure` is set when it refused to attach.
+export interface MiniAppRunView {
+  readonly run: MiniAppRun | undefined
+  readonly failure: MiniAppRunFailure | undefined
+}
+
+// `new` and `changed` wait for the user's trust; a user mini-app is always `trusted`.
+export type MiniAppTrust = "trusted" | "new" | "changed"
+
+// `id` is the mini-app's folder; `hash` is what `useTrustMiniApp` trusts. `icon` is the manifest's, an icon name or not.
+export interface MiniApp {
+  readonly id: string
+  readonly scope: "project" | "user"
+  readonly projectPath: string | null
+  readonly name: string
+  readonly description: string
+  readonly icon: string
+  readonly display: MiniAppDisplay
+  readonly accent: MiniAppAccent | null
+  readonly permissions: ReadonlyArray<MiniAppPermission>
+  readonly commands: ReadonlyArray<{ readonly id: string; readonly title: string }>
+  readonly hasEdit: boolean
+  readonly trust: MiniAppTrust
+  readonly permissionsChanged: boolean
+  readonly hash: string
+  readonly runs: ReadonlyArray<MiniAppRun>
+}
+
+// A folder under `.ivin/apps/` whose `app.json` is missing or breaks a rule; `message` says which.
+export interface InvalidMiniApp {
+  readonly folder: string
+  readonly message: string
+}
+
+export interface MiniApps {
+  readonly apps: ReadonlyArray<MiniApp>
+  readonly invalid: ReadonlyArray<InvalidMiniApp>
+}
+
 // `title` is the user's name for the terminal, else the foreground process. `busy`: a process other
 // than the shell runs in the foreground.
 export interface Terminal {
@@ -104,6 +185,7 @@ export interface Settings {
   readonly window: {
     readonly layout: "panels" | "plane"
     readonly surface: "flat" | "relief"
+    readonly colorScheme: "system" | "light" | "dark"
     readonly historyButtons: boolean
   }
   readonly sidebar: { readonly layout: "rail" | "strip" }
@@ -114,10 +196,19 @@ export interface Settings {
   readonly agents: {
     readonly stopWhenIdleMinutes: number
     readonly promptSuggestions: boolean
-    readonly defaultHarness: "claude" | "opencode"
+    readonly defaultHarness: "claude" | "opencode" | "agy"
+    readonly sessionMessages: "ask" | "allow"
+    readonly sessionMessageDepth: number
   }
-  readonly claude: RunDefaults
-  readonly opencode: RunDefaults
+  readonly claude: {
+    readonly model: string | null
+    readonly effort: string | null
+    readonly permissionMode: string | null
+    readonly showThinking: boolean
+    readonly env: Readonly<Record<string, string>>
+  }
+  readonly opencode: AgentSettings
+  readonly agy: AgentSettings
   readonly updates: { readonly automaticCheck: boolean; readonly beta: boolean }
   readonly webPages: { readonly maxLoaded: number }
   // Each plugin's own settings by plugin id, as its manifest declares them.
@@ -129,6 +220,11 @@ export interface RunDefaults {
   readonly model: string | null
   readonly effort: string | null
   readonly permissionMode: string | null
+}
+
+export interface AgentSettings extends RunDefaults {
+  // The environment variables the user added to the agent's processes.
+  readonly env: Readonly<Record<string, string>>
 }
 
 export type PluginSettingValue =
@@ -195,16 +291,57 @@ export interface ImageData extends ImageRef {
   readonly base64: string
 }
 
+// Who sent a user message the user did not type; `title` is the sending session's when it sent.
+export type MessageSender =
+  | { readonly _tag: "session"; readonly sessionId: string; readonly title: string }
+  | { readonly _tag: "plugin"; readonly pluginId: string }
+  | { readonly _tag: "miniApp"; readonly name: string }
+
 export interface PendingMessage {
   readonly id: string
   readonly text: string
   readonly images: ReadonlyArray<ImageRef>
+  readonly sender?: MessageSender | undefined
+  readonly chainDepth?: number | undefined
 }
 
 export interface RelaunchFailure {
   readonly previous: RunOptions
   readonly message: string
   readonly error: string | null
+}
+
+export type SendMessageError =
+  | { readonly _tag: "SessionNotFound"; readonly sessionId: string }
+  | {
+      readonly _tag: "WorktreeNotCreated"
+      readonly sessionId: string
+      readonly reason:
+        | "git"
+        | "fetch_timed_out"
+        | "no_default_branch"
+        | "not_a_worktree"
+        | "not_a_project_folder"
+      readonly folder?: string | undefined
+    }
+  | { readonly _tag: "WorkingFolderDeleted"; readonly sessionId: string }
+  | {
+      readonly _tag: "ProjectNotTrusted"
+      readonly path: string
+      readonly folders?: ReadonlyArray<string>
+    }
+  | {
+      readonly _tag: "HarnessNotInstalled"
+      readonly sessionId: string
+      readonly harness: Session["harness"]
+      readonly program: string | null
+    }
+
+// The first message a plugin or a mini-app gave `sessions.create`, which was not sent.
+// `error`: null for an unexpected failure.
+export interface FirstMessageFailure {
+  readonly message: string
+  readonly error: SendMessageError | null
 }
 
 export interface BackgroundTask {
@@ -218,6 +355,7 @@ export interface BackgroundTask {
 
 export interface Session {
   readonly id: string
+  // A workspace project's is the path of its `.code-workspace` file, not a folder.
   readonly projectPath: string
   readonly workingFolder: string
   readonly inWorktree: boolean
@@ -225,12 +363,13 @@ export interface Session {
   readonly started: boolean
   readonly workingFolderDeleted: boolean
   readonly title: string
-  readonly harness: "claude" | "codex" | "acp" | "opencode" | "scripted"
+  readonly harness: "claude" | "codex" | "acp" | "opencode" | "agy" | "scripted"
   readonly providerSessionId: string | null
   readonly model: string
   readonly effort: string
   readonly permissionMode: string
   readonly relaunchFailure: RelaunchFailure | null
+  readonly firstMessageFailure: FirstMessageFailure | null
   readonly pendingMessages: ReadonlyArray<PendingMessage>
   readonly unreadMessages: ReadonlyArray<PendingMessage>
   readonly promptSuggestion: string | null
@@ -238,22 +377,26 @@ export interface Session {
   readonly waitingFor: "approval" | "question" | null
   readonly backgroundTasks: ReadonlyArray<BackgroundTask>
   readonly statusChangedAt: UtcDateTime
+  readonly unseen: boolean
   readonly createdAt: UtcDateTime
   readonly lastActivityAt: UtcDateTime
   readonly archivedAt: UtcDateTime | null
   readonly lastImageNumber: number
+  // The turns the agent has started, 0 before the first.
+  readonly turn: number
 }
 
 // Null until the session has any usage.
 export type SessionUsage = {
-  readonly contextTokens: number
+  // Null when the agent compacted its context after it last reported the size.
+  readonly contextTokens: number | null
   readonly contextSize: number | null
   readonly model: string | null
   readonly inputTokens: number
   readonly outputTokens: number
   readonly cacheReadTokens: number
   readonly cacheWriteTokens: number
-  readonly costUsd: number
+  readonly costUsd: number | null
 } | null
 
 export type ChangeStatus = "modified" | "added" | "deleted" | "renamed" | "untracked"
@@ -404,12 +547,33 @@ export interface MessageItem extends ItemFields {
   readonly text: string
   readonly images: ReadonlyArray<ImageRef>
   readonly steer: boolean
+  readonly sender?: MessageSender | undefined
 }
 
 export interface ThinkingItem extends ItemFields {
   readonly type: "thinking"
   readonly parentToolCallId?: string | undefined
   readonly text: string
+  // Set by a harness whose thoughts head their own step in a turn's work.
+  readonly headsStep?: boolean | undefined
+}
+
+export interface ShortenedInputField {
+  readonly path: string
+  readonly size: number
+}
+
+export interface ToolCallFileChange {
+  readonly path: string
+  readonly added: number
+  readonly removed: number
+  readonly created: boolean | null
+}
+
+export interface Todo {
+  readonly id: string
+  readonly text: string
+  readonly status: "pending" | "in_progress" | "completed" | "cancelled"
 }
 
 export interface ToolCallItem extends ItemFields {
@@ -417,10 +581,19 @@ export interface ToolCallItem extends ItemFields {
   readonly parentToolCallId?: string | undefined
   readonly toolCallId: string
   readonly name: string
-  readonly kind: "command" | "read" | "edit" | "search" | "skill" | "agent" | "other"
+  readonly kind: "command" | "read" | "edit" | "search" | "skill" | "agent" | "todo" | "other"
   readonly input: unknown
+  readonly inputSizes?: ReadonlyArray<ShortenedInputField> | undefined
   readonly status: "running" | "done" | "error"
   readonly output: string | null
+  readonly outputSize?: number | undefined
+  readonly fileChange?: ToolCallFileChange | null | undefined
+  // The agent's whole to-do list after this call, when the call changed it.
+  readonly todos?: ReadonlyArray<Todo> | undefined
+  // The list since then, when another agent changed one of its to-dos.
+  readonly latestTodos?: ReadonlyArray<Todo> | undefined
+  // The user closed the list as this call left it.
+  readonly todosClosed?: boolean | undefined
 }
 
 export interface ApprovalItem extends ItemFields {
@@ -430,6 +603,21 @@ export interface ApprovalItem extends ItemFields {
   readonly name: string
   readonly input: unknown
   readonly decision: "allow" | "deny" | "unanswered" | null
+  // Set when a plugin's server half asked for the approval, not the agent.
+  readonly asked?: PluginApproval | undefined
+  // The id of the plugin's choice picked.
+  readonly choice?: string | undefined
+}
+
+export interface PluginApproval {
+  readonly plugin: string
+  readonly title: string
+  readonly detail: string | null
+  readonly choices: ReadonlyArray<{
+    readonly id: string
+    readonly label: string
+    readonly deny?: boolean | undefined
+  }>
 }
 
 export interface QuestionItem extends ItemFields {

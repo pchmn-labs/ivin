@@ -1,5 +1,6 @@
 import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
+import { ProjectNotFound } from "./project.ts"
 import { PluginFetchFailed, PluginFetchRequest, PluginFetchResponse } from "./plugin-fetch.ts"
 
 // The app's own instances, which a plugin's bundle reads from `HOST_MODULES_GLOBAL` on `globalThis`.
@@ -15,6 +16,18 @@ export const HOST_MODULES_GLOBAL = "__ivinHostModules"
 
 // The plugin host's own instances, which a server half's bundle reads from `HOST_MODULES_GLOBAL`.
 export const SERVER_HOST_MODULES = ["@ivin/plugin-api/server"] as const
+
+// The first part of every slot name the app declares, which no plugin id may take.
+export const HOST_SLOT_PREFIXES = [
+  "sidebar",
+  "tabBar",
+  "session",
+  "transcript",
+  "composer",
+  "window",
+  "settings",
+  "onboarding",
+] as const
 
 export const ViewPlacement = Schema.Literals(["subView", "sheet", "dialog", "page", "window"])
 export type ViewPlacement = typeof ViewPlacement.Type
@@ -44,6 +57,9 @@ export const UserPlugin = Schema.Union([
     views: Schema.Array(ViewDeclaration),
     settingsSection: Schema.optionalKey(Schema.String),
     icon: Schema.optionalKey(Schema.String),
+    slots: Schema.optionalKey(Schema.Array(Schema.String)),
+    // The text of the stylesheet `ivin.style` names.
+    style: Schema.optionalKey(Schema.String),
   }),
   Schema.TaggedStruct("failed", { id: Schema.String, reason: Schema.String }),
   // The plugin is gone from the window: disabled, deleted, or no longer trusted.
@@ -63,6 +79,7 @@ export const PluginPermissions = Schema.Struct({
   harness: Schema.Array(Schema.String),
   exec: Schema.Array(Schema.String),
   fetch: Schema.Array(Schema.String),
+  sessions: Schema.Array(Schema.String),
 })
 export type PluginPermissions = typeof PluginPermissions.Type
 
@@ -102,6 +119,36 @@ export const ProjectPluginChange = Schema.Struct({
 })
 export type ProjectPluginChange = typeof ProjectPluginChange.Type
 
+// Where an external plugin was installed from; `path` and `ref` are null when the install gave none.
+export const ExternalPluginSource = Schema.Struct({
+  url: Schema.String,
+  path: Schema.NullOr(Schema.String),
+  ref: Schema.NullOr(Schema.String),
+  commit: Schema.String,
+})
+export type ExternalPluginSource = typeof ExternalPluginSource.Type
+
+// An external plugin as a project plugin is shown, with where it came from; it has no full trust.
+export const ExternalPlugin = Schema.Struct({
+  ...ProjectPlugin.fields,
+  source: ExternalPluginSource,
+})
+export type ExternalPlugin = typeof ExternalPlugin.Type
+
+// git's or the check's own message: the url cannot be cloned, the folder holds no plugin, or its id is taken.
+export class PluginNotInstalled extends Schema.TaggedError<PluginNotInstalled>()(
+  "PluginNotInstalled",
+  { reason: Schema.String },
+) {}
+
+// `pinned`: the source names a commit, so nothing was fetched.
+export const ExternalPluginUpdate = Schema.Struct({
+  id: Schema.String,
+  outcome: Schema.Literals(["updated", "unchanged", "pinned"]),
+  commit: Schema.String,
+})
+export type ExternalPluginUpdate = typeof ExternalPluginUpdate.Type
+
 export const ProjectPlugins = Schema.Struct({
   // The project's folder.
   project: Schema.String,
@@ -132,6 +179,35 @@ export type StartupNotice = typeof StartupNotice.Type
 export const PluginFailure = Schema.Struct({ id: Schema.String, reason: Schema.String })
 export type PluginFailure = typeof PluginFailure.Type
 
+// A plugin on only in these projects, by path; a plugin not listed is on in every project.
+export const PluginOnlyIn = Schema.Struct({
+  id: Schema.String,
+  projects: Schema.Array(Schema.String),
+})
+export type PluginOnlyIn = typeof PluginOnlyIn.Type
+
+// `project` null: no project is selected, where only a plugin on in every project shows.
+export const isPluginOnIn = (
+  onlyIn: ReadonlyArray<PluginOnlyIn>,
+  id: string,
+  project: string | null,
+) => {
+  const entry = onlyIn.find((item) => item.id === id)
+  return entry === undefined || (project !== null && entry.projects.includes(project))
+}
+
+// A project plugin is on in the projects that ship it: the user picks no project for it.
+export class PluginProjectsFixed extends Schema.TaggedError<PluginProjectsFixed>()(
+  "PluginProjectsFixed",
+  { id: Schema.String },
+) {}
+
+// Safe mode reads no pick, so it cannot change one.
+export class PluginProjectsInSafeMode extends Schema.TaggedError<PluginProjectsInSafeMode>()(
+  "PluginProjectsInSafeMode",
+  { id: Schema.String },
+) {}
+
 export class PluginNotFound extends Schema.TaggedError<PluginNotFound>()("PluginNotFound", {
   id: Schema.String,
 }) {}
@@ -144,7 +220,7 @@ export class PluginNotLocked extends Schema.TaggedError<PluginNotLocked>()("Plug
 export const PluginHalfState = Schema.Literals(["none", "active", "failed", "disabled"])
 export type PluginHalfState = typeof PluginHalfState.Type
 
-export const PluginSource = Schema.Literals(["builtin", "user", "project"])
+export const PluginSource = Schema.Literals(["builtin", "user", "project", "external"])
 export type PluginSource = typeof PluginSource.Type
 
 // The worker of the plugin host a server half runs in: one for the built-in plugins, one for the user and project plugins,
@@ -158,6 +234,8 @@ export type PluginGroup = typeof PluginGroup.Type
 export const PluginStatus = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
+  // One line saying what the plugin does; absent when its manifest gives none.
+  description: Schema.optional(Schema.String),
   source: PluginSource,
   ui: PluginHalfState,
   server: PluginHalfState,
@@ -165,8 +243,70 @@ export const PluginStatus = Schema.Struct({
   group: Schema.optional(PluginGroup),
   // Why a project plugin does not run at all: it uses the id of a built-in or user plugin.
   refusal: Schema.optional(Schema.String),
+  // Absolute path of a user plugin's folder; absent for the others.
+  folder: Schema.optional(Schema.String),
+  // The projects the plugin is on in; absent when it is on in every project.
+  projects: Schema.optional(Schema.Array(Schema.String)),
+  // True when the user turned it off everywhere.
+  off: Schema.optional(Schema.Boolean),
+  // Absent when its manifest cannot be read, or a project plugin is refused.
+  permissions: Schema.optional(PluginPermissions),
+  // Where an external plugin was installed from; absent for the others.
+  installedFrom: Schema.optional(ExternalPluginSource),
+  // An external plugin whose files the user has not trusted yet: `new` runs nothing, `changed` runs the version trusted before.
+  waitsForTrust: Schema.optional(Schema.Literals(["new", "changed"])),
 })
 export type PluginStatus = typeof PluginStatus.Type
+
+export const PluginCommand = Schema.Struct({
+  command: Schema.String,
+  plugin: Schema.String,
+  // What the command takes and returns, as its plugin wrote it; null when it gave none.
+  description: Schema.NullOr(Schema.String),
+  // The JSON schema of its arguments when the command is an agent tool; absent otherwise.
+  input: Schema.optional(Schema.Json),
+})
+export type PluginCommand = typeof PluginCommand.Type
+
+// A component a UI half added to a slot, as the window shows it.
+export const SlotContribution = Schema.Struct({
+  slot: Schema.String,
+  id: Schema.String,
+  pluginId: Schema.String,
+  order: Schema.Number,
+  replaces: Schema.NullOr(Schema.String),
+  tool: Schema.NullOr(Schema.String),
+})
+export type SlotContribution = typeof SlotContribution.Type
+
+export const PluginSpecSlot = Schema.Struct({
+  name: Schema.String,
+  // The plugin that declares the slot; null for one the app draws.
+  plugin: Schema.NullOr(Schema.String),
+  // The props' type as the declaration writes it; null when the manifest lists the slot and no `declare module` types it.
+  props: Schema.NullOr(Schema.String),
+  // The comment above the declaration.
+  doc: Schema.NullOr(Schema.String),
+  // Null while no window is connected.
+  contributions: Schema.NullOr(Schema.Array(SlotContribution)),
+})
+export type PluginSpecSlot = typeof PluginSpecSlot.Type
+
+export const PluginSpec = Schema.Struct({
+  plugins: Schema.Array(PluginStatus),
+  slots: Schema.Array(PluginSpecSlot),
+  commands: Schema.Array(PluginCommand),
+  // Absolute paths of the `@ivin/plugin-api` declaration files; null when the server runs without plugins or cannot find them.
+  types: Schema.NullOr(
+    Schema.Struct({
+      ui: Schema.String,
+      hostContext: Schema.String,
+      server: Schema.String,
+      types: Schema.String,
+    }),
+  ),
+})
+export type PluginSpec = typeof PluginSpec.Type
 
 export const HostLog = Schema.Struct({ id: Schema.String, line: Schema.String })
 export type HostLog = typeof HostLog.Type
@@ -197,6 +337,12 @@ export const PluginRpcs = RpcGroup.make(
   // The plugins prebuilt with the app, all at once: the window starts once they are active.
   Rpc.make("plugin.listBuiltin", { success: Schema.Array(UserPlugin) }),
   Rpc.make("plugin.reportFailure", { payload: PluginFailure }),
+  // The window's slot contributions, each time they change.
+  Rpc.make("plugin.reportContributions", {
+    payload: { contributions: Schema.Array(SlotContribution) },
+  }),
+  // `ivin plugin spec`: what a plugin can build on in the running app.
+  Rpc.make("plugin.spec", { success: PluginSpec }),
   // Oldest first; empty when the plugin never failed.
   Rpc.make("plugin.readLog", {
     payload: { id: Schema.String },
@@ -204,10 +350,22 @@ export const PluginRpcs = RpcGroup.make(
   }),
   Rpc.make("plugin.status", { success: Schema.Array(PluginStatus) }),
   // Turns a plugin off or on, also for the window and server half that run; kept across relaunches.
+  // With `project`, only in that project; without, in every project.
   Rpc.make("plugin.setEnabled", {
-    payload: { id: Schema.String, enabled: Schema.Boolean },
-    error: PluginNotFound,
+    payload: {
+      id: Schema.String,
+      enabled: Schema.Boolean,
+      project: Schema.optional(Schema.String),
+    },
+    error: Schema.Union([
+      PluginNotFound,
+      PluginProjectsFixed,
+      PluginProjectsInSafeMode,
+      ProjectNotFound,
+    ]),
   }),
+  // Again on each change.
+  Rpc.make("plugin.onlyIn", { success: Schema.Array(PluginOnlyIn), stream: true }),
   // The plugins of every trusted project, again on each change; empty list when no project ships one.
   Rpc.make("plugin.projectPlugins", { success: Schema.Array(ProjectPlugins), stream: true }),
   Rpc.make("plugin.trust", {
@@ -218,13 +376,52 @@ export const PluginRpcs = RpcGroup.make(
     payload: { project: Schema.String, enabled: Schema.Boolean },
   }),
   Rpc.make("plugin.markChangesSeen", { payload: { project: Schema.String } }),
+  // The external plugins, again on each change; the trust is given only through `plugin.trustExternal`, which the CLI cannot call.
+  Rpc.make("plugin.externalPlugins", { success: Schema.Array(ExternalPlugin), stream: true }),
+  Rpc.make("plugin.trustExternal", {
+    payload: { id: Schema.String, hash: Schema.String },
+    error: Schema.Union([PluginNotFound, PluginContentChanged]),
+  }),
+  // Clones the repository and installs the plugin it holds, waiting for the user's trust; returns its id.
+  Rpc.make("plugin.install", {
+    payload: {
+      url: Schema.String,
+      path: Schema.optional(Schema.String),
+      ref: Schema.optional(Schema.String),
+    },
+    success: Schema.Struct({ id: Schema.String, name: Schema.String, commit: Schema.String }),
+    error: PluginNotInstalled,
+  }),
+  Rpc.make("plugin.update", {
+    payload: { id: Schema.String },
+    success: ExternalPluginUpdate,
+    error: Schema.Union([PluginNotFound, PluginNotInstalled]),
+  }),
+  Rpc.make("plugin.uninstall", { payload: { id: Schema.String }, error: PluginNotFound }),
   Rpc.make("plugin.lock", {
     payload: { id: Schema.String },
     error: Schema.Union([PluginNotFound, PluginNotLocked]),
   }),
+  // The server halves' commands, sorted by id: what `ivin run` and `ctx.commands.run` can call.
+  // With `sessionId`, a mini-app's tools only when that session's project can call them.
+  Rpc.make("plugin.commands", {
+    payload: { sessionId: Schema.optional(Schema.String) },
+    success: Schema.Array(PluginCommand),
+  }),
   // `ivin run`: any plugin's command, with its result.
   Rpc.make("plugin.run", {
-    payload: { command: Schema.String, args: Schema.Json },
+    // The session the command runs for, which an agent tool needs.
+    payload: {
+      command: Schema.String,
+      args: Schema.Json,
+      sessionId: Schema.optional(Schema.String),
+    },
+    success: Schema.Json,
+    error: Schema.Union([CommandNotFound, CommandFailed]),
+  }),
+  // `ivin mcp`: an agent tool called by the session's agent; no time limit, as it may wait on the user.
+  Rpc.make("plugin.callTool", {
+    payload: { command: Schema.String, args: Schema.Json, sessionId: Schema.String },
     success: Schema.Json,
     error: Schema.Union([CommandNotFound, CommandFailed]),
   }),

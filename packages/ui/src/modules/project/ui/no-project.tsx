@@ -1,7 +1,6 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import { AsyncResult } from "effect/reactivity"
-import { Button } from "../../../core/components/button/button.tsx"
-import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
+import { Button, ErrorMessage } from "@ivin/kit"
 import { Stack } from "../../../core/components/stack/stack.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
 import { projectsAtom } from "../atoms/list-projects.ts"

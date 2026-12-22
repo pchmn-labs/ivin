@@ -1,7 +1,7 @@
-import type { ShellInstall } from "@ivin/contracts/cli"
+import { CliRpcs, type ShellInstall } from "@ivin/contracts/cli"
 import { Cause, Effect } from "effect"
 import { AsyncResult, Atom } from "effect/reactivity"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { installFailureMessage } from "../rules/shell-install-message.ts"
 import { getShellInstallAtom } from "./get-shell-install.ts"
 
@@ -9,7 +9,7 @@ import { getShellInstallAtom } from "./get-shell-install.ts"
 export const installInShellAtom = serverRuntime
   .fn<void>()(() =>
     Effect.gen(function* () {
-      const client = yield* ServerClient
+      const client = yield* rpcClient(CliRpcs)
       const install = yield* client["cli.installInShell"]()
       yield* Atom.refresh(getShellInstallAtom)
       return install

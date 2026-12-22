@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "vitest"
 import { page, userEvent } from "vitest/browser"
-import type { FakeServer } from "../core/fake-server-client.ts"
+import type { FakeServer } from "../core/fake-server/types.ts"
 import {
   fileView,
   folder,
@@ -55,11 +55,13 @@ const composer = () => page.getByRole("textbox", { name: "Message" })
 const fullWidthButton = () => card().getByRole("button", { name: "Full width" })
 const besideButton = () => card().getByRole("button", { name: "Beside chat" })
 const toggleKeys = `{${mod}>}{Shift>}{Enter}{/Shift}{/${mod}}`
-// ctrl+mod is Ctrl alone where mod is Ctrl.
-const ctrlMod =
-  mod === "Meta" ? ["{Control>}{Meta>}", "{/Meta}{/Control}"] : ["{Control>}", "{/Control}"]
-const nextKeys = `${ctrlMod[0]}{ArrowRight}${ctrlMod[1]}`
-const previousKeys = `${ctrlMod[0]}{ArrowLeft}${ctrlMod[1]}`
+const [nextKeys, previousKeys] =
+  mod === "Meta"
+    ? [
+        "{Control>}{Meta>}{ArrowRight}{/Meta}{/Control}",
+        "{Control>}{Meta>}{ArrowLeft}{/Meta}{/Control}",
+      ]
+    : ["{Control>}{PageDown}{/Control}", "{Control>}{PageUp}{/Control}"]
 
 const seedTwoFiles = (
   server: FakeServer,
@@ -225,17 +227,42 @@ test("a mode switch the server refuses goes back", async () => {
   await expect.element(card().getByText(/could not switch/)).not.toBeInTheDocument()
 })
 
-test("the file tab list holds only tabs: its close buttons and separator are hidden from screen readers", async () => {
+test("a turn that ends while a full-width file hides the chat stays unseen until the Session tab shows it", async () => {
   const server = makeServer()
-  seedTwoFiles(server, { fullWidth: true })
   await mount(server)
-  await expect.element(rowTab("Session")).toBeVisible()
+  await openTwoFiles()
+  await fullWidthButton().click()
+  await expect.element(composer()).not.toBeInTheDocument()
 
-  const list = card().getByRole("tablist", { name: "Open files" }).element()
-  const hidden = list.querySelectorAll(".iv-tab__close, .iv-sub-view-card__separator")
-  expect(hidden).toHaveLength(3)
-  for (const element of hidden) {
-    expect(element.getAttribute("aria-hidden")).toBe("true")
-    if (element.tagName === "BUTTON") expect(element.getAttribute("tabindex")).toBe("-1")
-  }
+  server.setStatus("s1", "working")
+  server.setStatus("s1", "idle")
+  await expect.element(sessionTab("Checkout flow").getByText("Idle, not seen")).toBeInTheDocument()
+  expect(server.markedSeen).toEqual([])
+
+  await rowTab("Session").click()
+  await expect.element(composer()).toBeVisible()
+  await expect
+    .element(sessionTab("Checkout flow").getByText("Idle, not seen"))
+    .not.toBeInTheDocument()
+  expect(server.markedSeen).toEqual(["s1"])
+})
+
+test("Open a view follows the last file's tab, and stays in the card when the tabs overflow", async () => {
+  const server = makeServer()
+  seedSubViews(
+    server,
+    ["README.md", "logo.png", "bundle.js", "src/main.ts"].map((path) => fileView(path)),
+  )
+  await mount(server)
+  const launcher = card().getByRole("button", { name: "Open a view" })
+  await expect.element(launcher).toBeVisible()
+  const rect = (locator: { element: () => Element }) => locator.element().getBoundingClientRect()
+  const gap = rect(launcher).left - rect(rowTab("main.ts")).right
+  expect(gap).toBeGreaterThanOrEqual(0)
+  expect(gap).toBeLessThan(12)
+
+  card().element().style.flex = "0 0 280px"
+  expect(rect(rowTab("main.ts")).right).toBeGreaterThan(rect(launcher).left)
+  expect(rect(launcher).right).toBeLessThanOrEqual(rect(fullWidthButton()).left)
+  expect(rect(fullWidthButton()).right).toBeLessThanOrEqual(rect(card()).right)
 })

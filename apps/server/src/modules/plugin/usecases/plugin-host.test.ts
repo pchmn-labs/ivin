@@ -7,15 +7,19 @@ import {
   type RunningPluginHost,
 } from "./plugin-host.ts"
 
-test("the plugin host starts only once the login shell's PATH is read", async () => {
+test("the plugin host process starts only once the login shell's PATH is read, the server's own workers at once", async () => {
   let launched = 0
+  let launchedInServer = 0
   const gate = Effect.runSync(Deferred.make<void>())
-  const host = Layer.succeed(PluginHost)({
-    launch: Effect.sync(() => {
-      launched++
-      return {} as RunningPluginHost
-    }),
+  const launch = Effect.sync(() => {
+    launched++
+    return {} as RunningPluginHost
   })
+  const launchInServer = Effect.sync(() => {
+    launchedInServer++
+    return {} as RunningPluginHost
+  })
+  const host = Layer.succeed(PluginHost)({ launch, launchInServer })
   const pathRead = Layer.succeed(LoginShellPath)({
     ready: Deferred.await(gate).pipe(Effect.as(null)),
   })
@@ -23,9 +27,12 @@ test("the plugin host starts only once the login shell's PATH is read", async ()
   await Effect.runPromise(
     Effect.gen(function* () {
       const launcher = yield* PluginHost
-      const launching = yield* launcher!.launch.pipe(Effect.scoped, Effect.forkChild)
+      const launching = yield* Effect.all([launcher!.launch, launcher!.launchInServer], {
+        concurrency: "unbounded",
+      }).pipe(Effect.scoped, Effect.forkChild)
       yield* Effect.yieldNow
       expect(launched).toBe(0)
+      expect(launchedInServer).toBe(1)
 
       yield* Deferred.succeed(gate, undefined)
       yield* Fiber.join(launching)

@@ -1,6 +1,6 @@
 {
   "name": "@ivin/ui",
-  "version": "0.1.0-beta.3",
+  "version": "0.1.0-beta.7",
   "private": true,
   "type": "module",
   "exports": {
@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vp dev",
     "build": "vp build",
+    "shot": "node scripts/shoot-prototype.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -35,6 +36,7 @@
     "@headless-tree/core": "^1.8.0",
     "@headless-tree/react": "^1.8.0",
     "@ivin/contracts": "workspace:*",
+    "@ivin/kit": "workspace:*",
     "@ivin/plugin-api": "workspace:*",
     "@ivin/state": "workspace:*",
     "@lezer/highlight": "^1.2.5",

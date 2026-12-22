@@ -21,36 +21,54 @@ export const indexFiles = (paths: ReadonlyArray<string>): FileIndex => ({
   last: null,
 })
 
-// `text` and `query` are lower case. The positions of the query's letters in `text`, in order, each as early as it can be; null if one is missing.
-const lettersIn = (text: string, query: string, from = 0): Array<number> | null => {
+// `text` and `chars` are lower case. The positions of the query's characters in `text`, in order, each as early as it can be; null if one is missing.
+const lettersIn = (
+  text: string,
+  chars: ReadonlyArray<string>,
+  startIndex: number,
+  from = 0,
+): Array<number> | null => {
   const found: Array<number> = []
-  for (const letter of query) {
-    const at = text.indexOf(letter, from)
+  for (let i = startIndex; i < chars.length; i++) {
+    const ch = chars[i]!
+    const at = text.indexOf(ch, from)
     if (at === -1) return null
     found.push(at)
-    from = at + 1
+    from = at + ch.length
   }
   return found
 }
 
-const hasLetters = (text: string, query: string) => {
+const hasLetters = (text: string, chars: ReadonlyArray<string>) => {
   let from = 0
-  for (const letter of query) {
-    from = text.indexOf(letter, from) + 1
-    if (from === 0) return false
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i]!
+    const at = text.indexOf(ch, from)
+    if (at === -1) return false
+    from = at + ch.length
   }
   return true
 }
 
-// The tightest run of the query's letters: try each place its first letter appears.
-const tightest = (text: string, query: string): Array<number> | null => {
+// The tightest run of the query's characters: try each place its first character appears.
+const tightest = (text: string, chars: ReadonlyArray<string>): Array<number> | null => {
+  const first = chars[0]
+  if (first === undefined) return []
   let best: Array<number> | null = null
-  for (let start = text.indexOf(query[0] ?? ""); start !== -1;) {
-    const rest = lettersIn(text, query.slice(1), start + 1)
-    if (rest === null) break
-    const found = [start, ...rest]
-    if (best === null || spread(found) < spread(best)) best = found
-    start = text.indexOf(query[0] ?? "", start + 1)
+  let bestSpread = Infinity
+  for (
+    let start = text.indexOf(first);
+    start !== -1;
+    start = text.indexOf(first, start + first.length)
+  ) {
+    const tail = lettersIn(text, chars, 1, start + first.length)
+    if (tail === null) break
+    const last = tail.length > 0 ? tail[tail.length - 1]! : start
+    const span = last - start
+    if (span < bestSpread) {
+      bestSpread = span
+      best = [start, ...tail]
+    }
   }
   return best
 }
@@ -82,31 +100,38 @@ export const rankFiles = (
     index.sorted ??= [...index.paths].sort()
     return index.sorted.slice(0, limit).map((path) => ({ path, nameMatch: null }))
   }
+  const chars = Array.from(letters)
   // Every letter of a longer query is in the files the shorter one matched.
   const last = index.last
-  const candidates =
-    last !== null && letters.startsWith(last.letters) ? last.matches : index.paths.keys()
+  const previous = last !== null && letters.startsWith(last.letters) ? last.matches : null
+  const paths = index.paths
+  const lowers = index.lower
+  const nameStarts = index.nameStarts
+  const count = previous !== null ? previous.length : paths.length
   const matches: Array<number> = []
   const best: Array<Scored> = []
+  let worst: Scored | undefined
   // No match is tighter than the letters side by side at the name's start.
-  const floor = nameScore(letters.length - 1, 0)
-  for (const at of candidates) {
-    const lower = index.lower[at] ?? ""
-    if (!hasLetters(lower, letters)) continue
+  const floor = nameScore(chars.length - 1, 0)
+  for (let i = 0; i < count; i++) {
+    const at = previous !== null ? previous[i]! : i
+    const lower = lowers[at] ?? ""
+    if (!hasLetters(lower, chars)) continue
     matches.push(at)
-    const path = index.paths[at] ?? ""
-    if (best.length === limit && beforeScore(floor, path, best[limit - 1]!) >= 0) continue
-    const nameStart = index.nameStarts[at] ?? 0
-    const nameMatch = tightest(lower.slice(nameStart), letters)
+    const path = paths[at] ?? ""
+    if (worst !== undefined && beforeScore(floor, path, worst) >= 0) continue
+    const nameStart = nameStarts[at] ?? 0
+    const nameMatch = tightest(lower.slice(nameStart), chars)
     const scored: Scored =
       nameMatch !== null
         ? { path, nameMatch, score: nameScore(spread(nameMatch), nameMatch[0] ?? 0) }
-        : { path, nameMatch: null, score: PATH_MATCH + spread(tightest(lower, letters) ?? []) }
-    if (best.length === limit && before(scored, best[limit - 1]!) >= 0) continue
+        : { path, nameMatch: null, score: PATH_MATCH + spread(tightest(lower, chars) ?? []) }
+    if (worst !== undefined && before(scored, worst) >= 0) continue
     let place = best.length
     while (place > 0 && before(scored, best[place - 1]!) < 0) place--
     best.splice(place, 0, scored)
     if (best.length > limit) best.pop()
+    if (best.length === limit) worst = best[limit - 1]
   }
   index.last = { letters, matches }
   return best.map(({ path, nameMatch }) => ({ path, nameMatch }))
@@ -126,10 +151,11 @@ export const rankNames = <T>(
 ): ReadonlyArray<RankedName<T>> => {
   const letters = query.replaceAll(/\s/g, "").toLowerCase()
   if (letters === "") return items.map((item) => ({ item, match: [] }))
+  const chars = Array.from(letters)
   const scored: Array<RankedName<T> & { readonly score: number; readonly length: number }> = []
   for (const item of items) {
     const name = nameOf(item)
-    const match = tightest(name.toLowerCase(), letters)
+    const match = tightest(name.toLowerCase(), chars)
     if (match === null) continue
     scored.push({
       item,

@@ -1,0 +1,109 @@
+.iv-agent-updates-button {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--iv-space-1);
+  min-width: var(--iv-control-sm);
+  height: var(--iv-control-sm);
+  padding: 0 5px;
+  border: 0;
+  border-radius: var(--iv-radius-md);
+  background: transparent;
+  cursor: default;
+  -webkit-app-region: no-drag;
+  transition:
+    background-color var(--iv-duration-fast) ease-out,
+    transform var(--iv-duration-press) var(--iv-ease-out);
+}
+
+.iv-agent-updates-button[data-compact] {
+  flex-direction: column;
+  height: auto;
+  padding: 5px;
+}
+
+.iv-agent-updates-button:active {
+  transform: scale(0.97);
+}
+
+.iv-agent-updates-button[data-popup-open] {
+  background: var(--iv-bg-active);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .iv-agent-updates-button:not([data-popup-open]):hover {
+    background: var(--iv-bg-hover);
+  }
+}
+
+.iv-status-popover.iv-agent-updates {
+  width: 264px;
+  padding: var(--iv-space-1) var(--iv-space-2) var(--iv-space-1) var(--iv-space-3);
+}
+
+.iv-agent-updates__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.iv-agent-updates__list .iv-error-message {
+  padding-bottom: var(--iv-space-2);
+}
+
+.iv-agent-updates__row {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+  height: 44px;
+}
+
+.iv-agent-updates__mark {
+  display: grid;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  place-items: center;
+  color: var(--iv-text-muted);
+}
+
+.iv-agent-updates__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.iv-agent-updates__name {
+  color: var(--iv-text);
+  font-size: var(--iv-text-md);
+  font-weight: var(--iv-weight-medium);
+  line-height: var(--iv-text-md-lh);
+}
+
+.iv-agent-updates__versions {
+  color: var(--iv-text-muted);
+  font-size: var(--iv-text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--iv-text-xs-lh);
+}
+
+.iv-agent-updates__action {
+  display: grid;
+  flex: none;
+  min-width: 56px;
+  height: var(--iv-control-sm);
+  align-items: center;
+  justify-items: center;
+}
+
+.iv-agent-updates__state {
+  display: grid;
+  color: var(--iv-text-muted);
+}
+
+.iv-agent-updates__state[data-done] {
+  color: var(--iv-accent);
+}

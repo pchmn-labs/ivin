@@ -10,7 +10,9 @@ import {
   NotificationProvider,
   NotificationViewport,
 } from "../../../core/components/notification/notification.tsx"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakeProjectSlice } from "../../../core/fake-server/project.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { updateStateAtom } from "../atoms/update-state.ts"
 import { UpdateReadyNotice } from "./update-ready-notice.tsx"
@@ -42,9 +44,12 @@ function Registry() {
 
 const show = async (state: UpdateState) => {
   Object.assign(window, { ivin: desktop })
-  const server = makeFakeServer({
-    project: { path: "/p", name: "p", lastOpenedAt: DateTime.makeUnsafe(0) },
-  })
+  const server = composeFakeServer(
+    fakeProjectSlice({
+      project: { path: "/p", name: "p", lastOpenedAt: DateTime.makeUnsafe(0) },
+    }),
+    fakeSessionSlice(),
+  )
   await render(
     <RegistryProvider
       initialValues={[

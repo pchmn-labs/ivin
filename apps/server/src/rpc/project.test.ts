@@ -1,6 +1,18 @@
-import { Effect } from "effect"
+import { ProjectRpcs } from "@ivin/contracts/project"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { TabRpcs } from "@ivin/contracts/tab"
+import { Effect, Layer } from "effect"
 import { expect, test } from "vitest"
-import { newDatabase, withServer as serve } from "./test-server.ts"
+import { projectHandlers } from "./handlers/project.ts"
+import { sessionHandlers } from "./handlers/session.ts"
+import { layerTabServices, tabHandlers } from "./handlers/tab.ts"
+import { newDatabase, testServerFor } from "./test-server.ts"
+
+const { withServer: serve } = testServerFor(
+  ProjectRpcs.merge(SessionRpcs, TabRpcs),
+  Layer.mergeAll(projectHandlers, sessionHandlers, tabHandlers),
+  layerTabServices,
+)
 
 const withServer = <A, E>(
   db: ReturnType<typeof newDatabase>,

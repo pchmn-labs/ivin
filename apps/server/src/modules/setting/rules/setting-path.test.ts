@@ -60,3 +60,31 @@ test("a value is read at a leaf or a section, and the whole settings at no path"
   expect(valueAt(settings, "tabs.stopAgentOnClose.x")).toBeUndefined()
   expect(valueAt(settings, "toString")).toBeUndefined()
 })
+
+test("an agent's variables take names and strings, and a refused one is named with its reason", () => {
+  expect(checkSetting("claude.env", { CLAUDE_CONFIG_DIR: "/work", EMPTY: "" })).toEqual({
+    ok: true,
+  })
+  for (const value of ["A=1", ["A"], null]) {
+    expect(checkSetting("claude.env", value)).toEqual({
+      ok: false,
+      reason: "invalidValue",
+      expected: "variables",
+    })
+  }
+  for (const [name, value] of [
+    ["PATH", "/bin"],
+    ["IVIN_SESSION_ID", "s1"],
+    ["", "1"],
+    ["A=B", "1"],
+    ["A B", "1"],
+    ["A", 1],
+    ["A", "a\0b"],
+  ] as const) {
+    expect(checkSetting("agy.env", { FINE: "1", [name]: value })).toMatchObject({
+      ok: false,
+      expected: "variables",
+      variable: { name },
+    })
+  }
+})

@@ -19,9 +19,9 @@ import {
   commitAll,
   committedChangesIn,
   committedDiffIn,
+  withFileServer as withServer,
   write,
 } from "./test-file-repo.ts"
-import { withServer } from "./test-server.ts"
 
 // Real git: several commands per call, slower when the suite runs other git tests beside it.
 vi.setConfig({ testTimeout: 10_000 })

@@ -1,7 +1,6 @@
 import { useAtom, useAtomSet } from "@effect/atom-react"
 import { useRef } from "react"
-import { Button } from "../../../core/components/button/button.tsx"
-import { Dialog } from "../../../core/components/dialog/dialog.tsx"
+import { Button, Dialog } from "@ivin/kit"
 import { closeProjectAtom } from "../../project/atoms/close-project.ts"
 import { archiveSessionAtom } from "../atoms/archive-session.ts"
 import { deleteSessionAtom } from "../atoms/delete-session.ts"

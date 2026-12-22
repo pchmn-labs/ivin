@@ -2,34 +2,43 @@ import type { HostComponents } from "@ivin/plugin-api/ui"
 import { ActionSheet } from "../core/components/action-sheet/action-sheet.tsx"
 import { KeyHints } from "../core/components/key-hints/key-hints.tsx"
 import { Block } from "../core/components/block/block.tsx"
-import { Button, IconButton } from "../core/components/button/button.tsx"
+import {
+  Button,
+  IconButton,
+  CodeBlock,
+  Dialog,
+  EmptyMessage,
+  ErrorMessage,
+  Icon,
+  Menu,
+  Tooltip,
+  Chips,
+  SearchField,
+  LabeledSwitch,
+  ListRow,
+  Pill,
+  StatusDot,
+  Select,
+  ListSection,
+  RelativeTime,
+} from "@ivin/kit"
 import { ChangeList } from "../core/components/change-list/change-list.tsx"
-import { CodeBlock } from "../core/components/code-block/code-block.tsx"
-import { Dialog } from "../core/components/dialog/dialog.tsx"
-import { EmptyMessage } from "../core/components/empty-message/empty-message.tsx"
-import { ErrorMessage } from "../core/components/error-message/error-message.tsx"
 import { Disclosure } from "../core/components/disclosure/disclosure.tsx"
-import { Icon } from "../core/components/icon/icon.tsx"
-import { Menu } from "../core/components/menu/menu.tsx"
 import { OptionList } from "../core/components/option-list/option-list.tsx"
 import { ChoiceList } from "../core/components/choice-list/choice-list.tsx"
 import { Steps } from "../core/components/steps/steps.tsx"
 import { Stack } from "../core/components/stack/stack.tsx"
 import { MeterCard } from "../core/components/meter-card/meter-card.tsx"
+import { UsageReportCard } from "../modules/transcript/ui/usage-report-card.tsx"
 import { StatusMark } from "../core/components/status-mark/status-mark.tsx"
 import { SetupCheck } from "../core/components/setup-check/setup-check.tsx"
 import { Text } from "../core/components/text/text.tsx"
-import { Tooltip } from "../core/components/tooltip/tooltip.tsx"
-import { Tree } from "../core/components/tree/tree.tsx"
+import { LazyTree as Tree } from "../core/components/tree/lazy-tree.tsx"
 import { QuickPick } from "../core/components/quick-pick/quick-pick.tsx"
-import { Chips } from "../core/components/chips/chips.tsx"
-import { SearchField } from "../core/components/search-field/search-field.tsx"
-import { LabeledSwitch } from "../core/components/switch/labeled-switch.tsx"
-import { ListRow } from "../core/components/list-row/list-row.tsx"
-import { Pill } from "../core/components/pill/pill.tsx"
-import { Select } from "../core/components/select/select.tsx"
+import { Card, CardGrid } from "../core/components/card/card.tsx"
+import { LetterTile } from "../core/components/letter-tile/letter-tile.tsx"
+import { PageBody } from "../core/components/page-body/page-body.tsx"
 import { StatusTile } from "../core/components/status-tile/status-tile.tsx"
-import { ListSection } from "../core/components/list-section/list-section.tsx"
 import { CommittedBase } from "../modules/file/ui/committed-base.tsx"
 import { FilePath } from "../modules/file/ui/file-path.tsx"
 import { ChangeChip } from "../core/components/file-changes/change-chip.tsx"
@@ -42,10 +51,10 @@ import { ReferenceChip } from "../core/components/reference-chip/reference-chip.
 import { ReferenceLine } from "../core/components/reference-chip/reference-line.tsx"
 import { ReferenceSummary } from "../core/components/reference-chip/reference-summary.tsx"
 import { PluginProjectMark } from "../modules/project/ui/plugin-project-mark.tsx"
-import { RelativeTime } from "../modules/session/ui/relative-time.tsx"
 import { PluginHarnessMark } from "../modules/session/ui/plugin-harness-mark.tsx"
 import { SessionMark } from "../modules/session/ui/session-mark.tsx"
 import { ComposerFrame } from "../modules/session/ui/composer-frame.tsx"
+import { StatusPopover } from "../modules/session/ui/status-popover.tsx"
 import { MessageField } from "../modules/session/ui/message-field.tsx"
 import { PickWorkingFolder } from "../modules/session/ui/pick-working-folder.tsx"
 import { RunOptionsMenu } from "../modules/session/ui/run-options-menu.tsx"
@@ -58,7 +67,26 @@ import {
   HostTextSearchResults,
 } from "./host-file-views.tsx"
 import { HostTextField } from "./host-text-field.tsx"
+import { HostSessionActions } from "../modules/transcript/ui/session-actions.tsx"
+import { HostTranscriptMarks } from "../modules/transcript/ui/transcript-marks.tsx"
 import { HostSlot } from "./slot-renderer.tsx"
+import {
+  HostArchivedSessions,
+  HostHistoryButtons,
+  HostProjectActionsMenu,
+  HostProjectIconPicker,
+  HostProjectSelect,
+  HostTabs,
+  HostUpdateButton,
+} from "./host-frame-components.tsx"
+import { TabList } from "../core/components/tab/tab.tsx"
+import { HostTab } from "../modules/tab/ui/tab-item.tsx"
+import { ProjectRail } from "../modules/project/ui/project-rail.tsx"
+import { ProjectStrip } from "../modules/project/ui/project-strip.tsx"
+import { SettingsButton } from "../modules/setting/ui/settings-button.tsx"
+import { Split } from "../core/components/split/split.tsx"
+import { ResizeHandle } from "../core/components/resize-handle/resize-handle.tsx"
+import { Collapsible } from "../core/components/collapsible/collapsible.tsx"
 import { MessageImages } from "../modules/transcript/ui/message-images.tsx"
 import { MessageText } from "../modules/transcript/ui/message-text.tsx"
 import { TerminalScreen } from "../modules/terminal/ui/terminal-screen.tsx"
@@ -81,6 +109,7 @@ export const hostComponents = {
   StatusMark,
   SetupCheck,
   MeterCard,
+  UsageReportCard,
   Markdown: SessionMarkdown,
   FilePath,
   ChangeChip,
@@ -117,6 +146,7 @@ export const hostComponents = {
   RunOptionsMenu,
   MessageField,
   ComposerFrame,
+  StatusPopover,
   FileView: HostFileView,
   DiffView: HostDiffView,
   AllChanges: HostAllChanges,
@@ -126,6 +156,11 @@ export const hostComponents = {
   WebPage,
   StatusTile,
   Pill,
+  Card,
+  CardGrid,
+  StatusDot,
+  LetterTile,
+  PageBody,
   SessionCardTrigger,
   ReferenceChip,
   ReferenceSummary,
@@ -133,4 +168,21 @@ export const hostComponents = {
   Select,
   SettingRow,
   SettingList,
+  Tabs: HostTabs,
+  TabList,
+  Tab: HostTab,
+  ProjectSelect: HostProjectSelect,
+  ProjectStrip,
+  ProjectRail,
+  ProjectIconPicker: HostProjectIconPicker,
+  ProjectActionsMenu: HostProjectActionsMenu,
+  ArchivedSessions: HostArchivedSessions,
+  UpdateButton: HostUpdateButton,
+  SettingsButton,
+  HistoryButtons: HostHistoryButtons,
+  Split,
+  ResizeHandle,
+  Collapsible,
+  TurnMarks: HostTranscriptMarks,
+  SessionActions: HostSessionActions,
 } satisfies HostComponents

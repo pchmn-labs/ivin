@@ -9,15 +9,48 @@ test("a manifest with an id and a UI entry is valid, and its name defaults to it
     manifest: {
       id: "hello-world",
       name: "hello-world",
+      description: null,
       ui: "src/ui.tsx",
       server: null,
-      permissions: { harness: [], exec: [], fetch: [] },
+      permissions: { harness: [], exec: [], fetch: [], sessions: [] },
       settings: [],
       views: [],
       settingsSection: null,
       icon: null,
+      slots: [],
+      style: null,
     },
   })
+})
+
+test("a manifest's description is ivin.description, else package.json's description", () => {
+  const read = (json: object) => readManifest(JSON.stringify(json))
+  expect(
+    read({ description: "Top", ivin: { id: "x", ui: "a.tsx", description: "Own" } }),
+  ).toMatchObject({ kind: "valid", manifest: { description: "Own" } })
+  expect(read({ description: "Top", ivin: { id: "x", ui: "a.tsx" } })).toMatchObject({
+    kind: "valid",
+    manifest: { description: "Top" },
+  })
+  expect(
+    read({ description: "Top", ivin: { id: "x", ui: "a.tsx", description: " " } }),
+  ).toMatchObject({ kind: "valid", manifest: { description: "Top" } })
+  expect(read({ ivin: { id: "x", ui: "a.tsx", description: 3 } })).toMatchObject({
+    kind: "invalid",
+    reason: expect.stringContaining("ivin.description"),
+  })
+  expect(read({ description: ["a"], ivin: { id: "x", ui: "a.tsx" } })).toMatchObject({
+    kind: "invalid",
+    reason: expect.stringContaining("description in package.json"),
+  })
+})
+
+test("a manifest declares slots named after its id, and a stylesheet", () => {
+  expect(
+    readManifest(
+      manifest({ id: "test", ui: "src/ui.tsx", slots: ["test.row-end"], style: "src/style.css" }),
+    ),
+  ).toMatchObject({ kind: "valid", manifest: { slots: ["test.row-end"], style: "src/style.css" } })
 })
 
 test("a manifest may name the section of the settings page that shows its settings", () => {
@@ -55,6 +88,11 @@ test.each([
   [manifest({ id: "x" }), "ivin.ui or ivin.server"],
   [manifest({ id: "x", server: 3 }), "ivin.server"],
   [manifest({ id: "x", ui: "" }), "ivin.ui"],
+  [manifest({ id: "x", ui: "src/ui.tsx", slots: ["row-end"] }), "ivin.slots"],
+  [manifest({ id: "x", ui: "src/ui.tsx", slots: ["other.row-end"] }), "ivin.slots"],
+  [manifest({ id: "x", ui: "src/ui.tsx", slots: ["x.a", "x.a"] }), "ivin.slots"],
+  [manifest({ id: "sidebar", ui: "src/ui.tsx", slots: ["sidebar.extra"] }), "ivin.id"],
+  [manifest({ id: "x", ui: "src/ui.tsx", style: "src/style.scss" }), "ivin.style"],
 ])("%s is invalid, saying %s", (text, reason) => {
   const reading = readManifest(text)
   expect(reading.kind).toBe("invalid")
@@ -62,7 +100,12 @@ test.each([
 })
 
 test("a manifest carries its declared permissions", () => {
-  const permissions = { harness: ["beforeSpawn"], exec: ["gh"], fetch: ["*.github.com"] }
+  const permissions = {
+    harness: ["beforeSpawn"],
+    exec: ["gh"],
+    fetch: ["*.github.com"],
+    sessions: ["send", "create"],
+  }
   const reading = readManifest(manifest({ id: "x", ui: "src/ui.tsx", permissions }))
   expect(reading.kind === "valid" && reading.manifest.permissions).toEqual(permissions)
 })

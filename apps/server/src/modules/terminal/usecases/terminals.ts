@@ -16,8 +16,10 @@ import {
   Schedule,
   Scope,
   Stream,
+  SubscriptionRef,
 } from "effect"
-import { appendScrollback } from "../rules/scrollback.ts"
+import { PluginBridge } from "../../plugin/usecases/plugin-bridge.ts"
+import { type Scrollback, scrollback } from "../rules/scrollback.ts"
 import { isBusy, isInsideFolder, shellName } from "../rules/terminal-launch.ts"
 import { Pty, type PtyProcess } from "./pty.ts"
 import { TerminalLaunchOf } from "./terminal-launch.ts"
@@ -62,7 +64,7 @@ interface Entry {
   heard: boolean
   run: Scope.Closeable | null
   process: PtyProcess | null
-  buffer: string
+  buffer: Scrollback
   readonly subscribers: Set<Subscriber>
   // Until the first shell starts: the size its screen sends, and what is typed before.
   readonly sized: Deferred.Deferred<{ readonly cols: number; readonly rows: number }>
@@ -114,6 +116,11 @@ export const layerTerminals = Layer.effect(Terminals)(
   Effect.gen(function* () {
     const pty = yield* Pty
     const launchOf = yield* TerminalLaunchOf
+    const untilWindowVisible = SubscriptionRef.changes((yield* PluginBridge).windowVisible).pipe(
+      Stream.filter((visible) => visible),
+      Stream.take(1),
+      Stream.runDrain,
+    )
     const scope = yield* Effect.scope
     const entries = new Map<string, Entry>()
     const changes = yield* PubSub.sliding<string>(16)
@@ -129,13 +136,13 @@ export const layerTerminals = Layer.effect(Terminals)(
     const publishData = (entry: Entry, data: string) =>
       Effect.gen(function* () {
         entry.heard = true
-        entry.buffer = appendScrollback(entry.buffer, data, SCROLLBACK_LIMIT)
+        entry.buffer.append(data)
         for (const subscriber of entry.subscribers) {
           if (subscriber.queued + data.length > BEHIND_LIMIT) {
             yield* Queue.clear(subscriber.queue)
             subscriber.queued = 0
             Queue.offerUnsafe(subscriber.queue, {
-              event: { _tag: "reset", data: entry.buffer },
+              event: { _tag: "reset", data: entry.buffer.read() },
               size: 0,
             })
           } else {
@@ -176,6 +183,7 @@ export const layerTerminals = Layer.effect(Terminals)(
 
     const watchForeground = (entry: Entry, process: PtyProcess) =>
       Effect.gen(function* () {
+        yield* untilWindowVisible
         const name = shellName(yield* process.foreground)
         if (entry.process !== process || name === "") return
         const busy = isBusy(name, entry.shell)
@@ -290,7 +298,7 @@ export const layerTerminals = Layer.effect(Terminals)(
             heard: false,
             run: null,
             process: null,
-            buffer: "",
+            buffer: scrollback(SCROLLBACK_LIMIT),
             subscribers: new Set(),
             sized: yield* Deferred.make<{ readonly cols: number; readonly rows: number }>(),
             started: false,
@@ -298,6 +306,7 @@ export const layerTerminals = Layer.effect(Terminals)(
           }
           entries.set(entry.id, entry)
           entry.foreground = shellName(launchOf(input.sessionId).command)
+          changed(entry)
           yield* startWhenSized(entry).pipe(Effect.forkIn(scope))
           return viewOf(entry)
         }),
@@ -307,7 +316,7 @@ export const layerTerminals = Layer.effect(Terminals)(
           if (entry.state._tag === "running") return viewOf(entry)
           if (entry.run !== null) yield* Scope.close(entry.run, Exit.void)
           entry.run = null
-          entry.buffer = ""
+          entry.buffer.clear()
           yield* resetSubscribers(entry, "")
           yield* startRun(entry, cols, rows)
           return viewOf(entry)
@@ -369,7 +378,7 @@ export const layerTerminals = Layer.effect(Terminals)(
               queued: 0,
             }
             Queue.offerUnsafe(subscriber.queue, {
-              event: { _tag: "reset", data: entry.buffer },
+              event: { _tag: "reset", data: entry.buffer.read() },
               size: 0,
             })
             entry.subscribers.add(subscriber)

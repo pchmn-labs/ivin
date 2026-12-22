@@ -5,8 +5,6 @@ import {
   ListRow,
   ListSection,
   Menu,
-  RelativeTime,
-  SessionLocation,
   SessionCardTrigger,
   SessionMark,
   Slot,
@@ -22,7 +20,6 @@ import {
   useRunCommand,
   useSelectedSessionId,
   useSessionActions,
-  useSessionLocation,
   useSessions,
   useTabs,
   useSessionListStatus,
@@ -44,7 +41,6 @@ function SessionRow({
   const openTab = useOpenTab()
   const { rename, failure: renameFailure } = useRenameSession(session)
   const [draft, setDraft] = useState<string | null>(null)
-  const location = useSessionLocation(session)
   const actions = useSessionActions(session)
 
   const menu: ReadonlyArray<MenuItem> = [
@@ -98,15 +94,13 @@ function SessionRow({
                 waitingFor={session.waitingFor}
                 harness={session.harness}
                 projectPath={session.projectPath}
+                sessionId={session.id}
+                unseen={session.unseen}
                 tasks={session.backgroundTasks}
               />
             </span>
           }
           title={<span data-testid="session-title">{session.title}</span>}
-          {...(location.kind !== "folder" && {
-            subtitle: <SessionLocation location={location} compact />,
-          })}
-          meta={<RelativeTime at={session.lastActivityAt} />}
           subtitleMeta={<Slot slot="session.badge" props={{ session }} />}
           actions={
             <Menu

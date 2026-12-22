@@ -3,10 +3,11 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { HarnessRunOptions } from "@ivin/contracts/session"
 import type { HarnessOutput } from "@ivin/contracts/transcript"
-import { Effect, Fiber, Stream } from "effect"
+import { Context, Effect, Fiber, Layer, Stream } from "effect"
 import { TestClock } from "effect/testing"
 import { expect, test, vi } from "vitest"
 import { HarnessProvider } from "../../../shared/harness-provider.ts"
+import { HarnessVariables, type Variables } from "../../../shared/harness-variables.ts"
 import { FALLBACK_MODELS } from "../rules/run-options.ts"
 import { layerClaude, layerClaudeWith } from "./claude-provider.ts"
 import { withFakeClaude } from "./test-fake-claude.ts"
@@ -58,8 +59,9 @@ real(
           extraDirectories: [],
           providerSessionId: null,
         })
+        const id = crypto.randomUUID()
         yield* harness.send({
-          id: crypto.randomUUID(),
+          id,
           text: "Count from 1 to 500, one number per line.",
           images: [],
         })
@@ -70,7 +72,7 @@ real(
             Effect.suspend(() => {
               seen.push(output)
               return output.type === "delta" && seen.filter((o) => o.type === "delta").length === 1
-                ? harness.interrupt
+                ? harness.interrupt({ openedBy: id })
                 : Effect.void
             }),
         )
@@ -183,6 +185,32 @@ const fs = require("node:fs")
 process.stdin.on("data", (d) => fs.appendFileSync(process.env.FAKE_LOG ?? "stdin.log", d))
 `
 
+test("each line Claude Code writes is recorded as written, a line it cannot decode included", async () => {
+  const lines: string[] = []
+  await withFakeClaude(
+    `console.log('{"type":"system","subtype":"status","status":"requesting"}')
+console.log("not json")
+setInterval(() => {}, 1000)`,
+    (dir) =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          const harness = yield* (yield* HarnessProvider).start({
+            sessionId: "s1",
+            cwd: dir,
+            options: { model: "haiku", effort: "low", permissionMode: "manual" },
+            extraDirectories: [],
+            providerSessionId: null,
+            record: (line) => lines.push(line),
+          })
+          yield* Stream.runDrain(harness.events).pipe(Effect.ignore, Effect.forkScoped)
+          yield* Effect.promise(() => vi.waitFor(() => expect(lines).toHaveLength(2)))
+        }).pipe(Effect.provide(layerClaude), Effect.scoped),
+      ),
+  )
+
+  expect(lines).toEqual(['{"type":"system","subtype":"status","status":"requesting"}', "not json"])
+})
+
 test("answering a request that is not open fails with a HarnessError", async () => {
   const error = await withFakeClaude("setInterval(() => {}, 1000)", (dir) =>
     Effect.runPromise(
@@ -218,7 +246,7 @@ setInterval(() => {}, 1000)`,
             extraDirectories: [],
             providerSessionId: null,
           })
-          yield* harness.interrupt
+          yield* harness.interrupt({ after: null })
           yield* Effect.promise(() =>
             vi.waitFor(() => expect(existsSync(log) && readFileSync(log, "utf8")).toContain("\n"), {
               timeout: 800,
@@ -236,6 +264,61 @@ setInterval(() => {}, 1000)`,
     },
   )
 })
+
+test("a Stop for a turn that ended sends no interrupt once the agent started the queued message", async () => {
+  await withFakeClaude(
+    `const fs = require("node:fs")
+const result = { type: "result", subtype: "success", is_error: false, result: "" }
+const requesting = { type: "system", subtype: "status", status: "requesting" }
+let turns = 0
+require("node:readline").createInterface({ input: process.stdin }).on("line", (text) => {
+  fs.appendFileSync(process.env.FAKE_LOG, text + "\\n")
+  const line = JSON.parse(text)
+  if (line.type !== "user") return
+  turns += 1
+  const started = { type: "command_lifecycle", command_uuid: line.uuid, state: "started" }
+  if (turns === 2) console.log(JSON.stringify(result))
+  console.log(JSON.stringify(started))
+  console.log(JSON.stringify(requesting))
+})`,
+    async (dir) => {
+      const log = join(dir, "stdin.log")
+      process.env["FAKE_LOG"] = log
+      await Effect.runPromise(
+        Effect.gen(function* () {
+          const harness = yield* (yield* HarnessProvider).start({
+            sessionId: "s1",
+            cwd: dir,
+            options: { model: "haiku", effort: "low", permissionMode: "manual" },
+            extraDirectories: [],
+            providerSessionId: null,
+          })
+          yield* harness.send({ id: "first", text: "one", images: [] })
+          yield* harness.send({ id: "second", text: "two", images: [] })
+          yield* Stream.runDrain(
+            Stream.takeUntil(
+              harness.events,
+              (o) => o.type === "message_read" && o.messageId === "second",
+            ),
+          ).pipe(Effect.timeout("3 seconds"))
+          yield* harness.interrupt({ openedBy: "first" })
+          yield* harness.interrupt({ openedBy: "second" })
+          yield* Effect.promise(() =>
+            vi.waitFor(() => expect(readFileSync(log, "utf8")).toContain("interrupt"), {
+              timeout: 800,
+            }),
+          )
+        }).pipe(Effect.provide(layerClaude), Effect.scoped),
+      )
+
+      const interrupts = readFileSync(log, "utf8")
+        .trim()
+        .split("\n")
+        .filter((line) => JSON.parse(line).request?.subtype === "interrupt")
+      expect(interrupts).toHaveLength(1)
+    },
+  )
+}, 10_000)
 
 test("stopTask writes a stop_task control request for the task to stdin", async () => {
   await withFakeClaude(
@@ -314,6 +397,46 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (t
       )
 
       expect(statuses).toHaveLength(2)
+    },
+  )
+}, 10_000)
+
+test("with thinking text off, the thinking Claude Code still sends is dropped", async () => {
+  const fixture = join(import.meta.dirname, "../rules/fixtures/thinking.jsonl")
+  await withFakeClaude(
+    `const lines = require("node:fs").readFileSync(${JSON.stringify(fixture)}, "utf8").trim().split("\\n")
+require("node:readline").createInterface({ input: process.stdin }).on("line", (text) => {
+  if (JSON.parse(text).type === "user") for (const line of lines) console.log(line)
+})`,
+    async (dir) => {
+      const run = (thinkingText: boolean) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            const harness = yield* (yield* HarnessProvider).start({
+              sessionId: "s1",
+              cwd: dir,
+              options: { model: "haiku", effort: "low", permissionMode: "manual" },
+              extraDirectories: [],
+              providerSessionId: null,
+              thinkingText,
+            })
+            yield* harness.send({ id: "a", text: "hi", images: [] })
+            return yield* Stream.runCollect(
+              Stream.takeUntil(harness.events, (o) => o.type === "status" && o.status === "idle"),
+            ).pipe(Effect.timeout("3 seconds"))
+          }).pipe(Effect.provide(layerClaude), Effect.scoped),
+        )
+      const thinks = (outputs: ReadonlyArray<HarnessOutput>) =>
+        outputs.filter(
+          (o) => o.type === "thinking" || (o.type === "delta" && o.kind === "thinking"),
+        ).length
+
+      const on = await run(true)
+      const off = await run(false)
+
+      expect(thinks(on)).toBeGreaterThan(0)
+      expect(thinks(off)).toBe(0)
+      expect(off.some((o) => o.type === "assistant_text")).toBe(true)
     },
   )
 }, 10_000)
@@ -654,6 +777,37 @@ test("a run that lists other names makes the next listing ask Claude again", asy
     )
 
     expect(names).toEqual([["review"], ["review", "added"]])
+  })
+})
+
+test("the models and commands are asked again once the user's variables change, and again when they change back", async () => {
+  let variables: Variables = {}
+  const layer = layerClaude.pipe(
+    Layer.provide(
+      Layer.succeedContext(Context.make(HarnessVariables, () => Effect.sync(() => variables))),
+    ),
+  )
+  // Asks twice with each value, and gives the starts there were after each.
+  const startsAfterEach = <A, E>(dir: string, ask: Effect.Effect<A, E, HarnessProvider>) =>
+    Effect.runPromise(
+      Effect.forEach([{}, { ACCOUNT: "work" }, {}], (next) =>
+        Effect.gen(function* () {
+          variables = next
+          yield* ask
+          yield* ask
+          return readFileSync(join(dir, "starts.log"), "utf8").trim().split("\n").length
+        }),
+      ).pipe(Effect.provide(layer)),
+    )
+
+  await withFakeClaude(answerInitialize, async (dir) => {
+    process.env["FAKE_LOG"] = join(dir, "starts.log")
+    const models = Effect.flatMap(HarnessProvider, ({ runOptions }) => runOptions)
+    expect(await startsAfterEach(dir, models)).toEqual([1, 2, 3])
+  })
+  await withFakeCommands(async (dir, list) => {
+    list("review")
+    expect(await startsAfterEach(dir, listCommandsIn(dir))).toEqual([1, 2, 3])
   })
 })
 

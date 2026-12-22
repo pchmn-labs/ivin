@@ -1,0 +1,160 @@
+.iv-variables-setting {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The ground reaches past the title on the left only: on the right it ends with the page's hairlines. */
+.iv-variables-setting__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--iv-space-4);
+  width: calc(100% + var(--iv-space-2));
+  height: var(--iv-control-md);
+  margin: -4px 0 -4px calc(-1 * var(--iv-space-2));
+  padding: 0 var(--iv-space-2);
+  border: 0;
+  border-radius: var(--iv-radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .iv-variables-setting__toggle:hover,
+  .iv-variables-setting__cell:hover:not(:disabled) {
+    background: var(--iv-bg-hover);
+  }
+}
+
+.iv-variables-setting__toggle:focus-visible,
+.iv-variables-setting__cell:focus-visible {
+  outline: 2px solid var(--iv-focus-ring);
+  outline-offset: -2px;
+}
+
+.iv-variables-setting__count {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--iv-space-1);
+  height: 20px;
+  color: var(--iv-text-muted);
+  font-size: var(--iv-text-sm);
+  line-height: 20px;
+}
+
+.iv-variables-setting__chevron {
+  display: flex;
+  transition: transform var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-variables-setting__chevron[data-open] {
+  transform: rotate(90deg);
+}
+
+.iv-variables-setting__description {
+  margin-top: var(--iv-space-1);
+}
+
+.iv-variables-setting__body {
+  margin-top: var(--iv-space-3);
+  overflow: hidden;
+  border: 1px solid var(--iv-border);
+  border-radius: var(--iv-radius-lg);
+}
+
+.iv-variables-setting__body[hidden] {
+  display: none;
+}
+
+.iv-variables-setting__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.iv-variables-setting__item {
+  padding: 3px;
+  border-bottom: 1px solid var(--iv-border);
+}
+
+.iv-variables-setting__line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--iv-space-2);
+  min-height: var(--iv-control-md);
+}
+
+/* The field's own border and padding, so the text stays put when the line turns into fields. */
+.iv-variables-setting__cell {
+  min-width: 0;
+  height: var(--iv-control-md);
+  padding: 0 var(--iv-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--iv-radius-md);
+  background: transparent;
+  color: var(--iv-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.iv-variables-setting__mono,
+.iv-variables-setting__cell {
+  font-family: var(--iv-font-mono);
+  font-size: var(--iv-text-sm);
+}
+
+.iv-variables-setting__cell[data-column="value"] {
+  color: var(--iv-text-muted);
+}
+
+.iv-variables-setting__cell:disabled {
+  cursor: default;
+}
+
+.iv-variables-setting__text {
+  display: block;
+  overflow: hidden;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
+  white-space: nowrap;
+}
+
+.iv-variables-setting__end {
+  display: flex;
+  width: 52px;
+  justify-content: flex-end;
+}
+
+.iv-variables-setting__remove {
+  opacity: 0;
+  transition: opacity var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-variables-setting__item:hover .iv-variables-setting__remove,
+.iv-variables-setting__item:focus-within .iv-variables-setting__remove {
+  opacity: 1;
+}
+
+.iv-variables-setting__problem {
+  padding: var(--iv-space-1) calc(var(--iv-space-2) + 1px);
+}
+
+.iv-variables-setting__failure {
+  padding-top: var(--iv-space-1);
+}
+
+.iv-variables-setting__body > .iv-variables-setting__failure {
+  padding: var(--iv-space-1) var(--iv-space-3);
+  border-bottom: 1px solid var(--iv-border);
+}
+
+.iv-variables-setting__add {
+  display: flex;
+  padding: 3px;
+}

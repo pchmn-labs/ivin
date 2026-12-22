@@ -17,7 +17,7 @@ import {
   LoginShellPath,
   type LoginShellPathService,
 } from "../../../shared/usecases/login-shell-path.ts"
-import { commandOf, withOverrides } from "../rules/git-overrides.ts"
+import { commandOf, gitEnv, withOverrides } from "../rules/git-overrides.ts"
 import { type GitTimeLimit, timeLimitOf } from "../rules/git-time-limit.ts"
 import { hasOwnCommits, isSquashMerged, mergeAddsNothing } from "../rules/merge-state.ts"
 import { type CommitRange, Git, GitError, type GrepRequest } from "../usecases/git.ts"
@@ -94,7 +94,7 @@ const spawnGit = (
       "git",
       withOverrides(args),
       // A fetch must never wait on a credential prompt nobody can answer.
-      { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }, maxBuffer },
+      { cwd, env: gitEnv(process.env), maxBuffer },
       (error, stdout) => {
         if (!error) return resume(Effect.succeed(stdout))
         const failure = error as ExecFailure
@@ -150,7 +150,7 @@ const grepStream = (cwd: string, args: readonly string[]) =>
       Effect.sync(() => {
         const child = spawn("git", withOverrides(args), {
           cwd,
-          env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+          env: gitEnv(process.env),
           stdio: ["ignore", "pipe", "pipe"],
         })
         let rest = ""
@@ -198,7 +198,7 @@ const streamPaths = (
     return yield* Effect.callback<string[], GitError>((resume, signal) => {
       const child = spawn("git", withOverrides(args), {
         cwd,
-        env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+        env: gitEnv(process.env),
         stdio: ["ignore", "pipe", "pipe"],
       })
       const paths: string[] = []
@@ -498,6 +498,23 @@ const methods: Untrusted = {
           // check-ignore exits 1 when nothing is ignored, and 128 outside a repository.
           Effect.orElseSucceed(() => new Set<string>()),
         ),
+  ignoredFolders: (folder) =>
+    Effect.gen(function* () {
+      const listed = nulSeparated(
+        yield* git(folder, [
+          "ls-files",
+          "-z",
+          "--others",
+          "--ignored",
+          "--exclude-standard",
+          "--directory",
+        ]),
+      )
+        .filter((path) => path.endsWith("/"))
+        .map((path) => path.slice(0, -1))
+      // A folder holding only ignored files is listed too, though new files in it are not ignored.
+      return yield* methods.ignoredNames(folder, listed)
+    }).pipe(Effect.orElseSucceed(() => new Set<string>())),
   ignoredFilesMatching: (repo, patternsFile) =>
     Effect.gen(function* () {
       const matching = nulSeparated(
@@ -553,7 +570,11 @@ const methods: Untrusted = {
         { concurrency: "unbounded" },
       )
       const deleted = new Set(deletedPaths)
-      return listed.filter((path) => !deleted.has(path)).slice(0, FILE_LIST_LIMIT + 1)
+      // Sorted as the file list is, so the list is kept as it is instead of copied sorted.
+      return listed
+        .filter((path) => !deleted.has(path))
+        .sort()
+        .slice(0, FILE_LIST_LIMIT + 1)
     }).pipe(Effect.catch(nullOutsideRepository)),
   grep,
   listChanges,

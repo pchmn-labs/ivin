@@ -1,7 +1,6 @@
 import { useState } from "react"
 import type { ReviewComment } from "@ivin/contracts/review-comment"
-import { Button } from "../../../core/components/button/button.tsx"
-import { Icon } from "../../../core/components/icon/icon.tsx"
+import { Button, Icon } from "@ivin/kit"
 import { quoteText } from "../rules/quote-text.ts"
 import "./review-comment.css"
 

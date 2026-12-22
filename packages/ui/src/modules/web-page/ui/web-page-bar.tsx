@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react"
-import { IconButton } from "../../../core/components/button/button.tsx"
-import { Icon } from "../../../core/components/icon/icon.tsx"
-import { TextField } from "../../../core/components/text-field/text-field.tsx"
+import { IconButton, Icon, TextField } from "@ivin/kit"
 import { addressOf, addressParts } from "../rules/web-address.ts"
 import "./web-page-bar.css"
 
 export interface WebPageBarProps {
   readonly url: string
+  // What the agent does on the page, shown in place of the address.
+  readonly agent: string | null
   readonly loading: boolean
   readonly canGoBack: boolean
   readonly canGoForward: boolean
@@ -103,6 +103,12 @@ export function WebPageBar(props: WebPageBarProps) {
       </span>
       {editing ? (
         <AddressField url={url} onNavigate={props.onNavigate} onDone={() => setEditing(false)} />
+      ) : props.agent !== null ? (
+        <span className="iv-web-page-bar__address iv-web-page-bar__agent" role="status" title={url}>
+          <Icon name="robot" size={14} />
+          <span>Agent</span>
+          <span className="iv-web-page-bar__agent-action">{props.agent}</span>
+        </span>
       ) : (
         <button
           type="button"

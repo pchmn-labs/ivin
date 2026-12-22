@@ -6,6 +6,7 @@ import { render } from "vitest-browser-react"
 import { defineUi } from "@ivin/plugin-api/ui"
 import { makeFakeServer } from "../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../core/server-client.ts"
+import { makeTestSession } from "../core/test-session.ts"
 import { PluginsProvider } from "./plugin-host.tsx"
 import type { UiPluginEntry } from "../modules/plugin/atoms/activate-plugin.ts"
 import { Slot } from "./slot-renderer.tsx"
@@ -144,6 +145,68 @@ test("a slot whose code is still loading shows the loading indicator, then its c
   expect(page.getByRole("status", { name: "Loading" }).elements()).toHaveLength(0)
 })
 
+test("a session header contribution shows nothing while its code loads", async () => {
+  type Module = { default: () => React.ReactNode }
+  let arrive: ((module: Module) => void) | undefined
+  const header: UiPluginEntry = {
+    manifest: { id: "heavy" },
+    activate: defineUi((ctx) => {
+      ctx.slots.add(
+        "session.header",
+        lazy(() => new Promise<Module>((resolve) => (arrive = resolve))),
+        {
+          name: "header",
+        },
+      )
+    }),
+  }
+  await render(
+    <RegistryProvider initialValues={[[serverClientLayerAtom, makeFakeServer().layer]]}>
+      <PluginsProvider plugins={[header]}>
+        <Slot
+          slot="session.header"
+          props={{ session: makeTestSession({ id: "s1", title: "Session" }) }}
+        />
+      </PluginsProvider>
+    </RegistryProvider>,
+  )
+  await vi.waitFor(() => expect(arrive).toBeDefined())
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  expect(page.getByRole("status", { name: "Loading" }).elements()).toHaveLength(0)
+
+  arrive!({ default: () => <span>Header part</span> })
+  await expect.element(page.getByText("Header part")).toBeVisible()
+})
+
+test("a failing session header contribution renders nothing and reports it", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {})
+  const server = makeFakeServer()
+  const broken: UiPluginEntry = {
+    manifest: { id: "broken" },
+    activate: defineUi((ctx) => {
+      ctx.slots.add(
+        "session.header",
+        () => {
+          throw new Error("boom")
+        },
+        { name: "header" },
+      )
+    }),
+  }
+  await render(
+    <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
+      <PluginsProvider plugins={[broken]}>
+        <Slot
+          slot="session.header"
+          props={{ session: makeTestSession({ id: "s1", title: "Session" }) }}
+        />
+      </PluginsProvider>
+    </RegistryProvider>,
+  )
+  await vi.waitFor(() => expect(server.pluginFailures[0]?.id).toBe("broken"))
+  expect(page.getByRole("alert").elements()).toHaveLength(0)
+})
+
 test("a slot whose code fails to load shows the slot's failure and reports it", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {})
   const server = makeFakeServer()
@@ -152,4 +215,41 @@ test("a slot whose code fails to load shows the slot's failure and reports it", 
     .element(page.getByRole("alert"))
     .toHaveTextContent("plugin heavy failed — see ivin plugin logs heavy")
   await vi.waitFor(() => expect(server.pluginFailures[0]?.id).toBe("heavy"))
+})
+
+test("a plugin off in a session's project adds nothing to its slot, and what it replaces shows again", async () => {
+  const server = makeFakeServer()
+  server.pluginsOnlyIn.push({ id: "b", projects: ["/a"] })
+  const header = (projectPath: string, testId: string) => (
+    <div data-testid={testId}>
+      <Slot
+        slot="session.header"
+        props={{ session: makeTestSession({ id: testId, title: "t", projectPath }) }}
+      />
+    </div>
+  )
+  const plugins = [
+    {
+      manifest: { id: "a" },
+      activate: defineUi((ctx) => {
+        ctx.slots.add("session.header", () => <span>A</span>, { name: "h" })
+      }),
+    },
+    {
+      manifest: { id: "b" },
+      activate: defineUi((ctx) => {
+        ctx.slots.add("session.header", () => <span>B</span>, { replaces: "a/h" })
+      }),
+    },
+  ]
+  await render(
+    <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
+      <PluginsProvider plugins={plugins}>
+        {header("/a", "in-a")}
+        {header("/b", "in-b")}
+      </PluginsProvider>
+    </RegistryProvider>,
+  )
+  const text = (testId: string) => document.querySelector(`[data-testid="${testId}"]`)!.textContent
+  await vi.waitFor(() => expect([text("in-a"), text("in-b")]).toEqual(["B", "A"]))
 })

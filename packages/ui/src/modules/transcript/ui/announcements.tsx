@@ -1,5 +1,5 @@
 import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react"
-import { formatToolInput } from "@ivin/plugin-api/ui"
+import { approvalSubject } from "@ivin/plugin-api/ui"
 import { useCallback, useContext, useEffect, useRef, useState } from "react"
 import { sessionsOf } from "../../session/atoms/list-sessions.ts"
 import { isRunning } from "../../session/rules/is-running.ts"
@@ -82,7 +82,7 @@ function useApprovalAnnouncement(projectPath: string): Announcement {
     for (const { key, title, item } of waits) {
       if (seen.has(key) || item === undefined) continue
       seen.add(key)
-      announce(approvalAnnouncement(title, formatToolInput(item.name, item.input)))
+      announce(approvalAnnouncement(title, approvalSubject(item)))
     }
   }, [projectPath, listed, waits, announce])
   return announcement

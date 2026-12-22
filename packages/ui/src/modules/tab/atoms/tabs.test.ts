@@ -1,6 +1,10 @@
 import { tabKey } from "@ivin/contracts/tab"
 import { AsyncResult } from "effect/reactivity"
 import { expect, test, vi } from "vitest"
+import { composeFakeServer, makeFakeClock } from "../../../core/fake-server/core.ts"
+import { fakeProjectSlice } from "../../../core/fake-server/project.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
+import { fakeTabSlice } from "../../../core/fake-server/tab.ts"
 import { makeTestRegistry } from "../../../core/test-registry.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
 import { projectsAtom } from "../../project/atoms/list-projects.ts"
@@ -15,8 +19,20 @@ import { reorderTabsAtom } from "./reorder-tabs.ts"
 
 const project = "/project"
 
+const makeTabRegistry = () => {
+  const clock = makeFakeClock()
+  const projectSlice = fakeProjectSlice({ project, clock })
+  const session = fakeSessionSlice({ clock })
+  const tab = fakeTabSlice({
+    sessions: session.sessions,
+    saveSession: session.saveSession,
+    hasProject: projectSlice.hasProject,
+  })
+  return makeTestRegistry(composeFakeServer(projectSlice, session, tab))
+}
+
 const setup = async () => {
-  const { registry, server } = makeTestRegistry({ project: "/project" })
+  const { registry, server } = makeTabRegistry()
   const tabs = tabsOf(project).value
   registry.mount(tabs)
   registry.mount(createSessionAtom)
@@ -131,7 +147,7 @@ test("a reorder the server refuses is rolled back", async () => {
 })
 
 const seeded = () => {
-  const { registry, server } = makeTestRegistry({ project: "/project" })
+  const { registry, server } = makeTabRegistry()
   for (const id of ["s1", "s2"]) {
     server.sessions.set(id, makeTestSession({ id, projectPath: project, title: id }))
     server.openTab(id)
@@ -206,4 +222,18 @@ test("closing two tabs at once drops the edits of the one that closed, not of th
 
   await vi.waitFor(() => expect(ids()).toContain("session-1"))
   expect(registry.get(unsavedPathsOf("session-1"))).toEqual(["a.md"])
+})
+
+test("closing a tab drops the text of its files, but not an unsaved edit", async () => {
+  const { registry, server } = await setup()
+  const folder = server.sessions.get("session-1")!.workingFolder
+  const read = fileEditOf("session-1", folder, "read.md")
+  const edited = fileEditOf("session-1", folder, "edited.md")
+  registry.set(read, { ...noEdit, base: { text: "a", version: "1" } })
+  registry.set(edited, { ...noEdit, base: { text: "a", version: "1" }, draft: "b" })
+
+  registry.set(closeTabAtom, { projectPath: project, sessionId: "session-1" })
+
+  await vi.waitFor(() => expect(registry.get(read)).toBe(noEdit))
+  expect(registry.get(edited).draft).toBe("b")
 })

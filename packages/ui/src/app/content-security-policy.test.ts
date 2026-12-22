@@ -12,9 +12,14 @@ const directives = new Map(
   }),
 )
 
-test("the renderer refuses a request to another origin: connect-src falls back to default-src 'self'", () => {
+test("the renderer fetches only from its own origin and the sent images", () => {
   expect(directives.get("default-src")).toEqual(["'self'"])
-  expect(directives.has("connect-src")).toBe(false)
+  expect(directives.get("connect-src")).toEqual(["'self'", "ivin-image:"])
+})
+
+test("a page cannot rebase its URLs or submit a form", () => {
+  expect(directives.get("base-uri")).toEqual(["'none'"])
+  expect(directives.get("form-action")).toEqual(["'none'"])
 })
 
 test("no directive allows a remote origin or any origin", () => {

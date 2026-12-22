@@ -1,0 +1,33 @@
+.iv-collapsible__trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-1);
+  width: 100%;
+  min-height: 24px;
+  padding: 0 var(--iv-space-1);
+  border: none;
+  border-radius: var(--iv-radius-sm);
+  color: var(--iv-text-muted);
+  font: inherit;
+  text-align: start;
+  background: transparent;
+}
+
+.iv-collapsible__trigger:hover {
+  color: var(--iv-text);
+}
+
+.iv-collapsible__chevron {
+  display: inline-flex;
+  transition: rotate var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-collapsible__trigger[data-panel-open] .iv-collapsible__chevron {
+  rotate: 90deg;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iv-collapsible__chevron {
+    transition: none;
+  }
+}

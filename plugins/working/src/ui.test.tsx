@@ -78,12 +78,21 @@ const session = (
   projectPath: string,
   status: Session["status"],
   minutes = 0,
-) => makeTestSession({ id, title, projectPath, status, statusChangedAt: minutesAgo(minutes) })
+  unseen = false,
+) =>
+  makeTestSession({
+    id,
+    title,
+    projectPath,
+    status,
+    unseen,
+    statusChangedAt: minutesAgo(minutes),
+  })
 
 const panel = () => page.getByTestId("working-panel")
 const group = (label: string) => page.getByRole("region", { name: label })
 
-test("a waiting session shows under Needs you with its harness, and only a running one with its elapsed time", async () => {
+test("a waiting session shows under Needs you with its harness, and only a running one with how long it has worked", async () => {
   await mountPanel(
     [
       session("on-screen", "Fix the cart", "/shop", "working"),
@@ -98,10 +107,10 @@ test("a waiting session shows under Needs you with its harness, and only a runni
   await expect.element(needsYou.getByText("Write the post")).toBeVisible()
   expect(needsYou.getByText("Claude").elements()).toHaveLength(1)
   await expect.element(needsYou.getByText("blog")).toHaveClass("iv-visually-hidden")
-  expect(needsYou.getByText("12 min").query()).toBeNull()
+  expect(needsYou.getByText(/Working for/).query()).toBeNull()
   await expect.element(needsYou.getByText("Waiting for you")).toBeVisible()
   await expect.element(group("Running").getByText("Add search")).toBeVisible()
-  await expect.element(group("Running").getByText("3 min")).toBeVisible()
+  await expect.element(group("Running").getByText("Working for 3m")).toBeVisible()
   expect(page.getByText("Fix the cart").query()).toBeNull()
   expect(page.getByText("Old idea").query()).toBeNull()
 })
@@ -137,18 +146,28 @@ test("the head counts the sessions that need you only while the panel is folded"
   await expect.element(page.getByText(/1 needs you/)).toBeVisible()
 })
 
-test("the groups' labels are for screen readers only", async () => {
-  await mountPanel([session("runs", "Add search", "/shop", "working")], null)
+test("an unseen idle or failed session shows under Finished, and opens its tab when clicked", async () => {
+  const { opened } = await mountPanel(
+    [
+      session("done", "Write the post", "/blog", "idle", 5, true),
+      session("broke", "Add search", "/shop", "failed", 2, true),
+    ],
+    null,
+  )
 
-  await expect.element(group("Running").getByRole("heading")).toBeInTheDocument()
-  const label = group("Running").getByRole("heading").element()
-  expect(label.getBoundingClientRect().width).toBeLessThanOrEqual(1)
+  const finished = group("Finished")
+  await expect.element(finished.getByText("Write the post")).toBeVisible()
+  await expect.element(finished.getByText("Add search")).toBeVisible()
+  await expect.element(page.getByText(/^Working · 2/)).toBeVisible()
+
+  await finished.getByText("Write the post").click()
+  expect(opened).toEqual(["done"])
 })
 
-test("the panel is absent when no session outside the one on screen runs or waits", async () => {
+test("the panel is absent when no session outside the one on screen runs, waits or is unseen", async () => {
   await mountPanel(
     [
-      session("on-screen", "Fix the cart", "/shop", "waiting"),
+      session("on-screen", "Fix the cart", "/shop", "idle", 0, true),
       session("rests", "Idle", "/blog", "idle"),
     ],
     "on-screen",
@@ -169,16 +188,6 @@ test("a waiting session shows the command it asks for, and Allow answers it with
 
   expect(answers).toEqual([{ sessionId: "waits", requestId: "waits-request", allow: true }])
   expect(opened).toEqual([])
-})
-
-test("a command continued over several lines with backslashes shows on one line", async () => {
-  await mountPanel([session("waits", "Write the post", "/blog", "waiting")], null, {
-    transcripts: { waits: [approval("waits", "git commit -m wip \\\n  --no-verify")] },
-  })
-
-  await expect
-    .element(page.getByTestId("working-command"))
-    .toHaveTextContent("git commit -m wip --no-verify")
 })
 
 test("Deny answers no, and a failed answer shows the host's message with a retry", async () => {
@@ -221,40 +230,6 @@ test("a session waiting on questions shows a question mark and the first questio
 
   await expect.element(page.getByTestId("working-question")).toHaveTextContent("Which runner?")
   expect(page.getByRole("button", { name: /^Allow/ }).query()).toBeNull()
-})
-
-test("a long question truncates inside its row", async () => {
-  await page.viewport(280, 600)
-  const question: TranscriptItem = {
-    id: "waits-question",
-    sessionId: "waits",
-    position: 1,
-    at: 0,
-    type: "question",
-    requestId: "waits-question",
-    toolCallId: null,
-    questions: [
-      {
-        question: "Where should the Archive all and Delete all buttons go in the sidebar?".repeat(
-          3,
-        ),
-        header: "Place",
-        options: [],
-        multiSelect: false,
-      },
-    ],
-    status: "open",
-    answers: [],
-  }
-  await mountPanel(
-    [{ ...session("waits", "Write the post", "/blog", "waiting"), waitingFor: "question" }],
-    null,
-    { transcripts: { waits: [question] } },
-  )
-
-  await expect.element(page.getByTestId("working-question")).toBeVisible()
-  const shown = page.getByTestId("working-question").element() as HTMLElement
-  expect(shown.scrollWidth).toBeGreaterThan(shown.clientWidth)
 })
 
 test("a session in background runs under Running with its first task and how many others", async () => {

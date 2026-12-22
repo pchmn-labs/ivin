@@ -1,5 +1,6 @@
 import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
+import { EnvironmentVariables } from "./environment-variable.ts"
 import { RunDefaults, UserHarness, noRunDefaults } from "./harness.ts"
 
 export const Settings = Schema.Struct({
@@ -15,6 +16,7 @@ export const Settings = Schema.Struct({
   window: Schema.Struct({
     layout: Schema.Literals(["plane", "panels"]),
     surface: Schema.Literals(["flat", "relief"]),
+    colorScheme: Schema.Literals(["system", "light", "dark"]),
     historyButtons: Schema.Boolean,
   }),
   sidebar: Schema.Struct({ layout: Schema.Literals(["rail", "strip"]) }),
@@ -26,9 +28,16 @@ export const Settings = Schema.Struct({
     stopWhenIdleMinutes: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
     promptSuggestions: Schema.Boolean,
     defaultHarness: UserHarness,
+    sessionMessages: Schema.Literals(["ask", "allow"]),
+    sessionMessageDepth: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   }),
-  claude: RunDefaults,
-  opencode: RunDefaults,
+  claude: Schema.Struct({
+    ...RunDefaults.fields,
+    showThinking: Schema.Boolean,
+    env: EnvironmentVariables,
+  }),
+  opencode: Schema.Struct({ ...RunDefaults.fields, env: EnvironmentVariables }),
+  agy: Schema.Struct({ ...RunDefaults.fields, env: EnvironmentVariables }),
   updates: Schema.Struct({ automaticCheck: Schema.Boolean, beta: Schema.Boolean }),
   webPages: Schema.Struct({ maxLoaded: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)) }),
 })
@@ -38,14 +47,21 @@ export const defaultSettings: Settings = {
   tabs: { stopAgentOnClose: true, newTabPosition: "end" },
   worktrees: { removeOnTabClose: true, newSessionFolder: "checkout" },
   files: { folderIcons: true },
-  window: { layout: "plane", surface: "flat", historyButtons: true },
+  window: { layout: "plane", surface: "flat", colorScheme: "system", historyButtons: true },
   sidebar: { layout: "strip" },
   transcript: { stepLine: "onHover", messageActions: "inline" },
-  agents: { stopWhenIdleMinutes: 10, promptSuggestions: true, defaultHarness: "claude" },
-  claude: noRunDefaults,
-  opencode: noRunDefaults,
+  agents: {
+    stopWhenIdleMinutes: 10,
+    promptSuggestions: true,
+    defaultHarness: "claude",
+    sessionMessages: "ask",
+    sessionMessageDepth: 0,
+  },
+  claude: { ...noRunDefaults, showThinking: true, env: {} },
+  opencode: { ...noRunDefaults, env: {} },
+  agy: { ...noRunDefaults, env: {} },
   updates: { automaticCheck: true, beta: false },
-  webPages: { maxLoaded: 8 },
+  webPages: { maxLoaded: 4 },
 }
 
 export const defaultSettingsFor = (version: string): Settings => ({
@@ -128,6 +144,23 @@ export const settingSections: ReadonlyArray<SettingSection> = [
           "Once a turn ends, the composer offers the message the agent predicts you will send next, which Tab or → takes. Off, the composer shows none, and the agent is not asked for one.",
       },
       {
+        path: "agents.sessionMessages",
+        label: "An agent sends a message to another session",
+        description:
+          "An agent can list the other sessions of its project, read their messages and send them one, which starts a turn there. Asking shows each first message toward a session in the sending session, to allow for that session or always.",
+        choices: choicesOf(Settings.fields.agents.fields.sessionMessages, {
+          ask: "After asking",
+          allow: "Without asking",
+        }),
+      },
+      {
+        path: "agents.sessionMessageDepth",
+        label: "Ask after messages between agents",
+        description:
+          "When agents have answered each other this many times without your message in between, the next one asks first, even without asking otherwise. 0 never asks.",
+        count: { min: 0, unit: "messages" },
+      },
+      {
         path: "worktrees.newSessionFolder",
         label: "A new session starts in",
         description:
@@ -139,9 +172,9 @@ export const settingSections: ReadonlyArray<SettingSection> = [
       },
       {
         path: "worktrees.removeOnTabClose",
-        label: "Remove a merged worktree when its tab closes",
+        label: "Remove merged worktrees",
         description:
-          "Closing a session's tab deletes its worktree once the branch is merged and nothing in it is left uncommitted. Off, worktrees stay until you remove them.",
+          "Deletes a worktree once its branch is merged and nothing in it is left uncommitted: when its session's tab closes, and in the background after ivin starts and every 6 hours while it is open. A worktree with an open tab, a running agent or an open terminal stays. Off, worktrees stay until you remove them.",
       },
     ],
   },
@@ -149,7 +182,7 @@ export const settingSections: ReadonlyArray<SettingSection> = [
     key: "harnesses",
     title: "Agents",
     description:
-      "The agent a new session runs on, and the model, effort and permission mode it starts with.",
+      "The agent a new session runs on, the model, effort and permission mode it starts with, whether Claude Code sends its thinking, and each agent's environment variables and version.",
     settings: [
       {
         path: "agents.defaultHarness",
@@ -159,6 +192,7 @@ export const settingSections: ReadonlyArray<SettingSection> = [
         choices: choicesOf(Settings.fields.agents.fields.defaultHarness, {
           claude: "Claude Code",
           opencode: "OpenCode",
+          agy: "Antigravity",
         }),
       },
       {
@@ -180,6 +214,18 @@ export const settingSections: ReadonlyArray<SettingSection> = [
           "The permission mode a new Claude Code session starts with. A project's own default wins over it. Empty, or a mode Claude Code no longer offers, takes Claude Code's own default.",
       },
       {
+        path: "claude.showThinking",
+        label: "Show thinking",
+        description:
+          "Claude Code sends the text of its thinking, which shows folded among a turn's steps. Off, Claude Code is not asked for it, so its thinking does not show. A change applies to the Claude Code sessions started or relaunched after it.",
+      },
+      {
+        path: "claude.env",
+        label: "Environment variables",
+        description:
+          "Values are saved as plain text that agents can read. Do not put secrets here.",
+      },
+      {
         path: "opencode.model",
         label: "OpenCode model",
         description:
@@ -197,14 +243,55 @@ export const settingSections: ReadonlyArray<SettingSection> = [
         description:
           "The permission mode a new OpenCode session starts with. A project's own default wins over it. Empty, or a mode OpenCode no longer offers, takes OpenCode's own default.",
       },
+      {
+        path: "opencode.env",
+        label: "Environment variables",
+        description:
+          "Values are saved as plain text that agents can read. Do not put secrets here.",
+      },
+      {
+        path: "agy.model",
+        label: "Antigravity model",
+        description:
+          "The model a new Antigravity session starts with. A project's own default wins over it. Empty, or a model Antigravity no longer offers, takes Antigravity's own default.",
+      },
+      {
+        path: "agy.effort",
+        label: "Antigravity effort",
+        description:
+          "The effort a new Antigravity session starts with. A project's own default wins over it. Empty, or an effort Antigravity no longer offers, takes Antigravity's own default.",
+      },
+      {
+        path: "agy.permissionMode",
+        label: "Antigravity permission mode",
+        description:
+          "The permission mode a new Antigravity session starts with. A project's own default wins over it. Empty, or a mode Antigravity no longer offers, takes Antigravity's own default.",
+      },
+      {
+        path: "agy.env",
+        label: "Environment variables",
+        description:
+          "Values are saved as plain text that agents can read. Do not put secrets here.",
+      },
     ],
   },
   {
     key: "appearance",
     title: "Appearance",
     description:
-      "How the window lays out the sidebar and the session area, and how its surfaces look.",
+      "Light or dark, how the window lays out the sidebar and the session area, and how its surfaces look.",
     settings: [
+      {
+        path: "window.colorScheme",
+        label: "Light or dark",
+        description:
+          "System follows the light or dark appearance of your operating system, and changes with it. Light and Dark keep ivin in that one, web pages and the terminal included.",
+        choices: choicesOf(Settings.fields.window.fields.colorScheme, {
+          system: "System",
+          light: "Light",
+          dark: "Dark",
+        }),
+      },
       {
         path: "window.layout",
         label: "Layout",
@@ -300,13 +387,14 @@ export const settingSections: ReadonlyArray<SettingSection> = [
   {
     key: "updates",
     title: "Updates",
-    description: "How ivin gets a new version of itself.",
+    description:
+      "How ivin gets a new version of itself, and learns of new versions of your agents.",
     settings: [
       {
         path: "updates.automaticCheck",
         label: "Check for updates automatically",
         description:
-          "ivin looks for a new release when it starts and every hour, downloads it in the background and replaces itself when you restart. Off, ivin sends no request until you run Check for updates.",
+          "ivin looks for a new release when it starts and every hour, downloads it in the background and replaces itself when you restart. It also looks for new versions of your agents every 3 hours, and installs one only when you click Update in Agents. Off, ivin sends no request until you run Check for updates.",
       },
       {
         path: "updates.beta",
@@ -339,7 +427,7 @@ export const listItemsText = (items: ReadonlyArray<PluginSettingField>): string 
 
 export const SettingsFileProblem = Schema.Struct({
   reason: Schema.Literals(["notJson", "notAnObject", "invalidSetting"]),
-  // The dotted path of the invalid setting, such as "tabs.stopAgentOnClose".
+  // The dotted path of the invalid setting, such as "tabs.stopAgentOnClose", or of a variable, such as "claude.env.PATH".
   setting: Schema.NullOr(Schema.String),
 })
 export type SettingsFileProblem = typeof SettingsFileProblem.Type
@@ -450,8 +538,11 @@ export class SettingValueInvalid extends Schema.TaggedError<SettingValueInvalid>
       "stringOrNull",
       "oneOf",
       "list",
+      "variables",
     ]),
     allowed: Schema.optional(Schema.Array(Schema.String)),
+    // The first variable refused, with the reason to show.
+    variable: Schema.optional(Schema.Struct({ name: Schema.String, problem: Schema.String })),
     items: Schema.optional(Schema.Array(PluginSettingField)),
   },
 ) {}

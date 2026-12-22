@@ -1,6 +1,9 @@
 import type { Harness } from "@ivin/contracts/harness"
 import { AnnotationTarget } from "@ivin/contracts/annotation"
 import { CommandFailed, CommandNotFound, type HostCall } from "@ivin/contracts/plugin"
+import { WorkingFolderChoice } from "@ivin/contracts/session"
+import { ApprovalChoice } from "@ivin/contracts/transcript"
+import type { WebPageDriverRequest } from "@ivin/contracts/web-page"
 import { Cause, Duration, Effect, Option, Queue, Schema, Stream } from "effect"
 import { apiValues } from "../rules/api-values.ts"
 import { settingChanges } from "../rules/plugin-setting-changes.ts"
@@ -15,8 +18,10 @@ import {
   type WatchedKind,
 } from "./plugin-bridge.ts"
 import type { RunningPluginHost } from "./plugin-host.ts"
+import { LoginShellPath } from "../../../shared/usecases/login-shell-path.ts"
 import { PluginCallFailed, PluginServices } from "./plugin-services.ts"
 import { PluginStorage } from "./plugin-storage.ts"
+import { makeAgentToolCalls } from "./agent-tool-calls.ts"
 import { makePollScheduler } from "./poll-scheduler.ts"
 import { reportPluginFailure } from "./report-plugin-failure.ts"
 
@@ -72,8 +77,19 @@ export const serveHost = (
     const bridge = yield* PluginBridge
     const services = yield* PluginServices
     const storage = yield* PluginStorage
+    const loginShellPath = yield* LoginShellPath
     const subscribers = new Map<WatchedKind | "settingChanged" | "beforeSpawn", Set<string>>()
-    const commands = new Map<string, string>()
+    const commands = new Map<
+      string,
+      {
+        readonly owner: string
+        readonly description: string | null
+        // The JSON schema of an agent tool's arguments.
+        readonly input: Json | undefined
+      }
+    >()
+
+    const toolCalls = yield* makeAgentToolCalls
 
     const timeLimitReason = `It took more than ${Duration.toSeconds(Duration.fromInputUnsafe(plugins.callLimit))} s.`
 
@@ -83,11 +99,12 @@ export const serveHost = (
       payload: Json,
     ) => host.dispatch({ id, kind, payload })
 
+    const isBridgeKind = (kind: string): kind is WatchedKind =>
+      (BRIDGE_KINDS as ReadonlyArray<string>).includes(kind)
     const subscribe = (id: string, kind: WatchedKind | "settingChanged" | "beforeSpawn") => {
       const set = subscribers.get(kind) ?? new Set<string>()
       subscribers.set(kind, set.add(id))
-      if ((BRIDGE_KINDS as ReadonlyArray<string>).includes(kind))
-        bridge.watch(kind as WatchedKind, true)
+      if (isBridgeKind(kind)) bridge.watch(kind, true)
     }
     const subscribersOf = (kind: WatchedKind | "settingChanged" | "beforeSpawn") =>
       plugins.order().filter((id) => subscribers.get(kind)?.has(id))
@@ -104,17 +121,38 @@ export const serveHost = (
       ),
     )
 
-    const runCommand = (command: string, args: Json) =>
+    const dispatchCommand = (
+      owner: string,
+      command: string,
+      args: Json,
+      sessionId: string | null,
+      call: string | null = null,
+    ) => dispatch(owner, "command", { command, args, sessionId, call })
+
+    const runCommand = (command: string, args: Json, sessionId: string | null) =>
       Effect.gen(function* () {
-        const owner = commands.get(command)
+        const owner = commands.get(command)?.owner
         if (owner === undefined) return yield* new CommandNotFound({ command })
-        return yield* dispatch(owner, "command", { command, args }).pipe(
+        return yield* dispatchCommand(owner, command, args, sessionId).pipe(
           Effect.timeoutOrElse({
             duration: plugins.callLimit,
             orElse: () => Effect.fail(new CommandFailed({ command, reason: timeLimitReason })),
           }),
           Effect.catchTag("PluginHandlerFailed", ({ reason }) =>
             Effect.fail(new CommandFailed({ command, reason })),
+          ),
+        )
+      })
+
+    const callTool = (command: string, args: Json, sessionId: string | null) =>
+      Effect.gen(function* () {
+        const tool = commands.get(command)
+        if (tool?.input === undefined) return yield* new CommandNotFound({ command })
+        return yield* toolCalls.run((call) =>
+          dispatchCommand(tool.owner, command, args, sessionId, call).pipe(
+            Effect.catchTag("PluginHandlerFailed", ({ reason }) =>
+              Effect.fail(new CommandFailed({ command, reason })),
+            ),
           ),
         )
       })
@@ -158,7 +196,18 @@ export const serveHost = (
         return { env, warnings } satisfies SpawnOutcome
       })
 
-    bridge.connect({ beforeSpawn, runCommand })
+    const listCommands = Effect.sync(() =>
+      [...commands]
+        .map(([command, { owner, description, input }]) => ({
+          command,
+          plugin: owner,
+          description,
+          ...(input === undefined ? {} : { input }),
+        }))
+        .toSorted((a, b) => a.command.localeCompare(b.command)),
+    )
+
+    bridge.connect({ beforeSpawn, runCommand, callTool, listCommands })
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
         bridge.connect(null)
@@ -232,6 +281,44 @@ export const serveHost = (
               session === null ? { missing: true } : { value: session as Json },
             ),
           )
+        case "sessions.send":
+          return Effect.gen(function* () {
+            yield* checkPluginCall(id, plugins.permissions(id), { member: "sessions.send" })
+            const sessionId = yield* stringArg(args, "sessionId")
+            const text = yield* stringArg(args, "text")
+            return (yield* services.sendMessage(sessionId, text, {
+              _tag: "plugin",
+              pluginId: id,
+            })) as Json
+          })
+        case "sessions.create":
+          return Effect.gen(function* () {
+            yield* checkPluginCall(id, plugins.permissions(id), { member: "sessions.create" })
+            const projectPath = yield* stringArg(args, "projectPath")
+            const text = args["text"]
+            const workingFolder = args["workingFolder"]
+            if (text !== null && typeof text !== "string")
+              return yield* Effect.fail(fail("text must be a string"))
+            const decoded =
+              workingFolder === undefined
+                ? undefined
+                : Option.getOrUndefined(
+                    Schema.decodeUnknownOption(WorkingFolderChoice)(workingFolder),
+                  )
+            if (workingFolder !== undefined && decoded === undefined)
+              return yield* Effect.fail(fail("workingFolder is not a working folder choice"))
+            return (yield* services.createSession({
+              projectPath,
+              text,
+              workingFolder: decoded,
+              sender: { _tag: "plugin", pluginId: id },
+            })) as Json
+          })
+        case "transcript.getEvent":
+          return stringArg(args, "eventId").pipe(
+            Effect.flatMap((eventId) => services.getTranscriptEvent(eventId)),
+            Effect.map((event) => (event === null ? { missing: true } : { value: event as Json })),
+          )
         case "storage.get":
           return stringArg(args, "key").pipe(
             Effect.flatMap((key) => storage.get(id, key)),
@@ -254,17 +341,76 @@ export const serveHost = (
               ),
             ),
           )
+        case "settings.set":
+          return stringArg(args, "key").pipe(
+            Effect.flatMap((key) => services.setPluginSetting(id, key, args["value"] ?? null)),
+            Effect.as(null),
+          )
+        case "views.open":
+          return Effect.gen(function* () {
+            const sessionId = yield* stringArg(args, "sessionId")
+            const view = yield* stringArg(args, "view")
+            const params = argsOf(args["params"] ?? null)
+            yield* services.openSubView(sessionId, { view, params })
+            return null
+          })
+        case "webPages.drive":
+          return services
+            .driveWebPage(args as unknown as WebPageDriverRequest)
+            .pipe(Effect.map((result) => (result === undefined ? null : (result as Json))))
         case "commands.register":
           return stringArg(args, "command").pipe(
             Effect.map((command) => {
-              commands.set(command, id)
+              const description = args["description"]
+              const input = args["input"]
+              commands.set(command, {
+                owner: id,
+                description: typeof description === "string" ? description : null,
+                input:
+                  typeof input === "object" && input !== null && !Array.isArray(input)
+                    ? input
+                    : undefined,
+              })
+              return null
+            }),
+          )
+        case "commands.unregister":
+          return stringArg(args, "command").pipe(
+            Effect.map((command) => {
+              if (commands.get(command)?.owner === id) commands.delete(command)
               return null
             }),
           )
         case "commands.run":
           return stringArg(args, "command").pipe(
-            Effect.flatMap((command) => runCommand(command, args["args"] ?? null)),
+            Effect.flatMap((command) => runCommand(command, args["args"] ?? null, null)),
           )
+        case "approvals.request":
+          return Effect.gen(function* () {
+            const sessionId = yield* stringArg(args, "sessionId")
+            const title = yield* stringArg(args, "title")
+            const detail = args["detail"]
+            const choices = yield* Option.match(
+              Schema.decodeUnknownOption(Schema.NonEmptyArray(ApprovalChoice))(args["choices"]),
+              {
+                onNone: () =>
+                  Effect.fail(fail("choices must be a non-empty list of { id, label, deny? }")),
+                onSome: Effect.succeed,
+              },
+            )
+            if (new Set(choices.map((choice) => choice.id)).size < choices.length)
+              return yield* fail("each choice needs an id of its own")
+            const choice = yield* toolCalls.untilCancelled(
+              args["call"],
+              services.askApproval(sessionId, {
+                plugin: id,
+                title,
+                detail: typeof detail === "string" ? detail : null,
+                choices,
+              }),
+            )
+            return { choice }
+          })
         case "poll.register": {
           const every = args["every"]
           return stringArg(args, "key").pipe(
@@ -281,12 +427,16 @@ export const serveHost = (
             Effect.flatMap((key) => scheduler.stop(id, key)),
             Effect.as(null),
           )
-        case "permission.check":
-          return checkPluginCall(
-            id,
-            plugins.permissions(id),
-            args["call"] as unknown as PluginCall,
-          ).pipe(Effect.as(null))
+        case "permission.check": {
+          const call = args["call"] as unknown as PluginCall
+          const checked = checkPluginCall(id, plugins.permissions(id), call)
+          if (call?.member !== "exec") return checked.pipe(Effect.as(null))
+          // A worker of the server may have started before the read: it takes the PATH agents get.
+          return checked.pipe(
+            Effect.andThen(loginShellPath.ready),
+            Effect.map(() => ({ path: process.env["PATH"] ?? null })),
+          )
+        }
         case "fetch":
           return Option.match(Schema.decodeUnknownOption(PluginFetchRequest)(args["request"]), {
             onNone: () => Effect.fail(fail("request is not a fetch request")),
@@ -375,8 +525,9 @@ export const serveHost = (
       // What a plugin registered goes with its deactivation: its handlers die in the host.
       forget: (id: string) =>
         Effect.suspend(() => {
-          for (const set of subscribers.values()) set.delete(id)
-          for (const [command, owner] of commands) if (owner === id) commands.delete(command)
+          for (const [kind, set] of subscribers)
+            if (set.delete(id) && set.size === 0 && isBridgeKind(kind)) bridge.watch(kind, false)
+          for (const [command, { owner }] of commands) if (owner === id) commands.delete(command)
           return scheduler.stopPlugin(id)
         }),
     }

@@ -1,16 +1,17 @@
+import { SessionRpcs } from "@ivin/contracts/session"
+import { TranscriptRpcs, type TranscriptItem } from "@ivin/contracts/transcript"
 import { Effect } from "effect"
 import { Atom, AsyncResult } from "effect/reactivity"
-import type { TranscriptItem } from "@ivin/contracts/transcript"
 
 type ToolCallItem = Extract<TranscriptItem, { type: "tool_call" }>
 import { foregroundAgentRun, knownTasks, type TaskItem } from "../rules/background-tasks.ts"
 import { strongFamily } from "@ivin/state/strong-family"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
-import { openSessionsAtom } from "../../session/atoms/open-sessions.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
+import { backgroundTasksOf, workingFolderOf } from "../../session/atoms/open-sessions.ts"
 import { subViewsOf } from "../../tab/atoms/list-sub-views.ts"
 import { sheetViewsOf } from "../../view/atoms/overlay-views.ts"
 import type { SubView } from "@ivin/contracts/tab"
-import { transcriptOf } from "./get-items.ts"
+import { sameItems, transcriptOf } from "./get-items.ts"
 
 // The loaded page's tasks, running or ended, in the order they started.
 export const tasksOf = strongFamily((sessionId: string) =>
@@ -18,14 +19,13 @@ export const tasksOf = strongFamily((sessionId: string) =>
     get(transcriptOf(sessionId).list.items).filter(
       (item): item is TaskItem => item.type === "task",
     ),
-  ),
+  ).pipe(Atom.withEquality(sameItems)),
 )
 
 export const taskOf = strongFamily((sessionId: string) =>
   strongFamily((taskId: string) =>
     Atom.readable((get) => {
-      const background =
-        get(openSessionsAtom).find((session) => session.id === sessionId)?.backgroundTasks ?? []
+      const background = get(backgroundTasksOf(sessionId)) ?? []
       const tasks = get(tasksOf(sessionId))
       const task = knownTasks(sessionId, background, tasks).find((t) => t.taskId === taskId)
       if (task !== undefined) return task
@@ -43,9 +43,7 @@ export const TASK_VIEW = "tool-calls/task"
 export const taskShownOf = strongFamily((sessionId: string) =>
   strongFamily((taskId: string) =>
     Atom.readable((get) => {
-      const workingFolder = get(openSessionsAtom).find(
-        (session) => session.id === sessionId,
-      )?.workingFolder
+      const workingFolder = get(workingFolderOf(sessionId))
       if (workingFolder === undefined) return false
       const isTask = (view: SubView | null | undefined) =>
         view?.view === TASK_VIEW && view.params["taskId"] === taskId
@@ -65,7 +63,7 @@ export const taskStepsOf = strongFamily((sessionId: string) =>
   strongFamily((toolCallId: string) => {
     const stored = serverRuntime.atom(
       Effect.gen(function* () {
-        const client = yield* ServerClient
+        const client = yield* rpcClient(TranscriptRpcs)
         return yield* client["transcript.getTaskItems"]({ sessionId, toolCallId })
       }),
     )
@@ -76,7 +74,7 @@ export const taskStepsOf = strongFamily((sessionId: string) =>
       for (const item of get(transcriptOf(sessionId).list.items).filter(isStepOf(toolCallId)))
         byId.set(item.id, item)
       return [...byId.values()].toSorted((a, b) => a.position - b.position)
-    })
+    }).pipe(Atom.withEquality(sameItems))
   }),
 )
 
@@ -85,7 +83,7 @@ export const taskOutputOf = strongFamily((sessionId: string) =>
   strongFamily((taskId: string) =>
     serverRuntime.atom(
       Effect.gen(function* () {
-        const client = yield* ServerClient
+        const client = yield* rpcClient(SessionRpcs)
         return yield* client["session.taskOutput"]({ sessionId, taskId })
       }),
     ),

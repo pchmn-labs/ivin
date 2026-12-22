@@ -7,8 +7,9 @@ import { fileIconsAtom } from "../../../modules/plugin/atoms/contributions.ts"
 import { fileIconOf } from "../../../modules/plugin/rules/file-icon.ts"
 import { highlightStyle } from "../code-view/highlight-style.ts"
 import { languageNameOf, type LanguageName } from "../code-view/language-name.ts"
+import { languageIn } from "../code-view/language-in.ts"
 import { loadLanguage } from "../code-view/languages.ts"
-import { Icon } from "../icon/icon.tsx"
+import { Icon } from "@ivin/kit"
 import { lineParts, matchesOn, type Token } from "./line-parts.ts"
 import "../code-view/code-view.css"
 import "./text-search-results.css"
@@ -23,10 +24,7 @@ const loaded = new Map<LanguageName, Promise<Language | null>>()
 const languageOf = (name: LanguageName) => {
   let language = loaded.get(name)
   if (language === undefined) {
-    language = loadLanguage[name]().then(
-      (extension) => ("language" in extension ? extension.language : extension) as Language | null,
-      () => null,
-    )
+    language = loadLanguage[name]().then(languageIn, () => null)
     loaded.set(name, language)
   }
   return language

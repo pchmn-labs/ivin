@@ -6,11 +6,11 @@ import {
   Markdown,
   MessageImages,
   MessageText,
-  MeterCard,
   Stack,
   Text,
+  UsageReportCard,
   defineUi,
-  useNow,
+  parseUsageReport,
 } from "@ivin/plugin-api/ui"
 import type {
   CompactionItem,
@@ -18,9 +18,8 @@ import type {
   SlotProps,
   WorkingFolderItem,
 } from "@ivin/plugin-api/ui"
-import { timeUntilReset } from "./rules/reset-time.ts"
-import { capitalize, parseUsageReport } from "./rules/usage-report.ts"
-import type { UsageGroup, UsageMeter, UsageReport, UsageTable } from "./rules/usage-report.ts"
+
+import { SenderLine } from "./ui/sender-line.tsx"
 
 const PastedTextView = lazy(() =>
   import("./ui/pasted-text-view.tsx").then((m) => ({ default: m.PastedTextView })),
@@ -89,58 +88,8 @@ function Compaction({ item }: { item: CompactionItem }) {
   )
 }
 
-// Agent text goes into Markdown as plain text, never as syntax.
-const plain = (text: string) => text.replace(/[\\`*_{}[\]()#+\-.!|<>~]/g, "\\$&")
-
-const tableMarkdown = (table: UsageTable) =>
-  [
-    `| ${plain(table.title)} | % of usage |`,
-    "| --- | ---: |",
-    ...table.rows.map((row) => `| ${plain(row.name)} | ${row.share}% |`),
-  ].join("\n")
-
-const groupMarkdown = (group: UsageGroup) =>
-  [
-    plain(group.title),
-    group.tips.map((tip) => `- **${tip.share}%** ${plain(tip.text)}`).join("\n"),
-    ...group.tables.map(tableMarkdown),
-    group.other.map(plain).join("\n\n"),
-  ]
-    .filter((part) => part !== "")
-    .join("\n\n")
-
-const resetDetail = (meter: UsageMeter, now: number) => {
-  if (meter.reset === undefined) return undefined
-  const left = timeUntilReset(meter, now)
-  return left === undefined ? capitalize(meter.reset) : `${capitalize(meter.reset)} (${left})`
-}
-
-function UsageReportView({ report, sessionId }: { report: UsageReport; sessionId: string }) {
-  const now = useNow(30_000)
-  return (
-    <MeterCard
-      data-testid="usage-report"
-      meters={report.meters.map((meter) => {
-        const detail = resetDetail(meter, now)
-        return {
-          label: meter.label,
-          value: meter.percent,
-          valueLabel: `${meter.percent}%`,
-          ...(detail !== undefined && { detail }),
-        }
-      })}
-    >
-      {report.groups.length > 0 && (
-        <Disclosure summary="What's contributing to your usage?">
-          <Markdown text={report.groups.map(groupMarkdown).join("\n\n")} sessionId={sessionId} />
-        </Disclosure>
-      )}
-    </MeterCard>
-  )
-}
-
 function Message({ item, sessionId }: SlotProps["transcript.message"]) {
-  // Thinking stays in the transcript data but is not shown, as in the agent CLIs.
+  // A turn's steps draw thinking themselves.
   if (item.type === "thinking") return null
   if (item.type === "interruption") {
     return (
@@ -233,15 +182,23 @@ function Message({ item, sessionId }: SlotProps["transcript.message"]) {
     )
   }
   if (item.role === "user") {
-    return (
+    const bubble = (
       <Block tone="bubble">
         <MessageImages sessionId={sessionId} images={item.images} />
-        <MessageText sessionId={sessionId} text={item.text} images={item.images} />
+        <MessageText sessionId={sessionId} itemId={item.id} text={item.text} images={item.images} />
       </Block>
+    )
+    if (item.sender === undefined) return bubble
+    return (
+      <Stack gap={1} align={item.steer ? "start" : "end"}>
+        <SenderLine sender={item.sender} />
+        {bubble}
+      </Stack>
     )
   }
   const usage = item.parentToolCallId === undefined ? parseUsageReport(item.text) : null
-  if (usage !== null) return <UsageReportView report={usage} sessionId={sessionId} />
+  if (usage !== null)
+    return <UsageReportCard report={usage} sessionId={sessionId} data-testid="usage-report" />
   return <Markdown text={item.text} sessionId={sessionId} />
 }
 

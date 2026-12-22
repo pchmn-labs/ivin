@@ -1,6 +1,6 @@
 import type { ProjectDefaults } from "@ivin/contracts/harness"
 import type { OpenProjects, Project, ProjectIcon } from "@ivin/contracts/project"
-import { Context, type Effect } from "effect"
+import { Context, type Effect, type Stream } from "effect"
 
 export class ProjectStore extends Context.Service<
   ProjectStore,
@@ -12,6 +12,7 @@ export class ProjectStore extends Context.Service<
     readonly folders: (path: string) => Effect.Effect<readonly string[] | null>
     readonly isKnown: (path: string) => Effect.Effect<boolean>
     readonly anyKnown: Effect.Effect<boolean>
+    readonly listKnown: Effect.Effect<readonly string[]>
     readonly listOpen: Effect.Effect<OpenProjects>
     // Appends at the end of the list; no-op if already open.
     readonly addOpen: (path: string) => Effect.Effect<void>
@@ -24,5 +25,7 @@ export class ProjectStore extends Context.Service<
     readonly saveDefaults: (path: string, defaults: ProjectDefaults) => Effect.Effect<void>
     readonly trust: (path: string) => Effect.Effect<void>
     readonly trustedProjects: Effect.Effect<ReadonlyArray<string>>
+    // Emits after a project opens, closes or is trusted; only changes made by this server.
+    readonly changes: Stream.Stream<void>
   }
 >()("ivin/server/ProjectStore") {}

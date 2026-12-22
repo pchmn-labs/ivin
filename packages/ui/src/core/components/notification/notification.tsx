@@ -1,9 +1,9 @@
 import { Toast } from "@base-ui/react/toast"
 import type { NotificationKind, NotifyOptions } from "@ivin/plugin-api/ui"
 import { createContext, type ReactNode, useContext } from "react"
-import { Icon, type IconName } from "../icon/icon.tsx"
+import { Icon, type IconName } from "@ivin/kit"
 import { MOST_SHOWN, notificationManager, SHOWN_FOR } from "./notification-manager.ts"
-import "../button/button.css"
+import "@ivin/kit/button/button.css"
 import "./notification.css"
 
 export type { NotificationKind, NotifyOptions }
@@ -38,6 +38,23 @@ function Notifications() {
 
 const ProviderMounted = createContext(false)
 
+const viewports = new Set<HTMLElement>()
+const viewportListeners = new Set<(viewport: HTMLElement) => void>()
+
+// Each viewport on screen now and each one mounted later: they come and go with the views that draw them.
+export const watchNotificationViewports = (listener: (viewport: HTMLElement) => void) => {
+  for (const viewport of viewports) listener(viewport)
+  viewportListeners.add(listener)
+  return () => void viewportListeners.delete(listener)
+}
+
+const trackViewport = (viewport: HTMLElement | null) => {
+  if (viewport === null) return
+  viewports.add(viewport)
+  for (const listener of viewportListeners) listener(viewport)
+  return () => void viewports.delete(viewport)
+}
+
 // Above the views that draw the viewport, so the notifications outlive a view that remounts.
 export function NotificationProvider({ children }: { children: ReactNode }) {
   return (
@@ -51,7 +68,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 export function NotificationViewport() {
   if (!useContext(ProviderMounted)) return null
   return (
-    <Toast.Viewport className="iv-notifications">
+    <Toast.Viewport className="iv-notifications" ref={trackViewport}>
       <Notifications />
     </Toast.Viewport>
   )

@@ -40,6 +40,8 @@
   min-height: 0;
   padding: var(--iv-space-1) var(--iv-space-2) var(--iv-space-3);
   overflow-y: auto;
+  /* Opaque, or on macOS Chromium draws a block of the scrolling list in another shade. */
+  background: var(--iv-bg-card);
 }
 
 .iv-archived-session-list__rows {

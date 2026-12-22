@@ -16,10 +16,18 @@ export interface KeybindingConflict {
   readonly userCommand: string
 }
 
+// `mac` limits a default keybinding to macOS (true) or to the other platforms (false).
+export interface PlatformKeybinding extends Keybinding {
+  readonly mac?: boolean
+}
+
+export const isOnPlatform = (keybinding: PlatformKeybinding, { mac }: Platform): boolean =>
+  keybinding.mac === undefined || keybinding.mac === mac
+
 const REMOVAL = "-"
 
 export const resolveKeybindings = (input: {
-  readonly defaults: ReadonlyArray<Keybinding>
+  readonly defaults: ReadonlyArray<PlatformKeybinding>
   readonly user: ReadonlyArray<Keybinding>
   readonly platform: Platform
 }): {
@@ -34,6 +42,7 @@ export const resolveKeybindings = (input: {
   const removals = user.filter((k) => k.command.startsWith(REMOVAL))
   const added = user.filter((k) => !k.command.startsWith(REMOVAL))
   const defaults = input.defaults
+    .filter((d) => isOnPlatform(d, input.platform))
     .map(read)
     .filter((k) => k !== null)
     .filter(

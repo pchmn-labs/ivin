@@ -22,6 +22,7 @@ import {
   useKeyHint,
   useOfferedRunOptions,
   useSendMessage,
+  useFirstMessageFailure,
   useRecallMessage,
   useSendNow,
   useWithdrawMessage,
@@ -41,7 +42,8 @@ import {
 } from "@ivin/plugin-api/ui"
 import { useCommandCompletion } from "./hooks/use-command-completion.tsx"
 import { useFileCompletion } from "./hooks/use-file-completion.tsx"
-import { pendingText, withRelaunchMessage } from "./rules/draft.ts"
+import { useUnsentMessage } from "./hooks/use-unsent-message.ts"
+import { pendingText } from "./rules/draft.ts"
 import { changedRunOption, goBackLabel, relaunchFailureText } from "./rules/relaunch-failure.ts"
 
 function PendingSheet({ session }: { session: Session }) {
@@ -118,6 +120,8 @@ function Composer({ sessionId }: { sessionId: string }) {
   const offered = useOfferedRunOptions(sessionId)
   const harnesses = useHarnesses()
   const setHarness = useSetHarness(sessionId)
+  const [switchingHarness, setSwitchingHarness] = useState(false)
+  const switchRun = useRef(0)
   const [harnessFailure, setHarnessFailure] = useState<
     (ActionFailure & { harness: Session["harness"] }) | null
   >(null)
@@ -125,7 +129,19 @@ function Composer({ sessionId }: { sessionId: string }) {
     (ActionFailure & { options: Partial<RunOptions> }) | null
   >(null)
   const relaunchFailure = session?.relaunchFailure ?? null
-  const relaunchFailureKey = relaunchFailure && JSON.stringify(relaunchFailure)
+  const relaunchMessage = useUnsentMessage(
+    `relaunch:${sessionId}`,
+    relaunchFailure,
+    draft,
+    setDraft,
+  )
+  const firstMessageFailure = useFirstMessageFailure(sessionId)
+  const firstMessage = useUnsentMessage(
+    `first-message:${sessionId}`,
+    firstMessageFailure,
+    draft,
+    setDraft,
+  )
   const [menu, setMenu] = useState<RunOptionsMenuState>({ open: false, start: "model" })
 
   const sessionLoaded = session !== undefined
@@ -139,11 +155,6 @@ function Composer({ sessionId }: { sessionId: string }) {
     field.current?.focus()
   }, [sessionLoaded])
 
-  useEffect(() => {
-    if (relaunchFailure !== null)
-      setDraft((current) => withRelaunchMessage(current, relaunchFailure))
-  }, [relaunchFailureKey])
-
   const changeRunOptions = (options: Partial<RunOptions>) => {
     setOptionsFailure(null)
     void setRunOptions(options).then((failed) => {
@@ -153,7 +164,10 @@ function Composer({ sessionId }: { sessionId: string }) {
 
   const changeHarness = (harness: Session["harness"]) => {
     setHarnessFailure(null)
+    const run = ++switchRun.current
+    setSwitchingHarness(true)
     void setHarness(harness).then((failed) => {
+      if (switchRun.current === run) setSwitchingHarness(false)
       if (failed !== undefined) setHarnessFailure({ harness, ...failed })
     })
   }
@@ -217,9 +231,14 @@ function Composer({ sessionId }: { sessionId: string }) {
       tone="danger"
       icon="circle-alert"
       title={relaunchFailureText(offered, session, relaunchFailure.previous)}
-      note="Your message is back in the field."
+      note={relaunchMessage.note}
       actions={
         <>
+          {!relaunchMessage.inField && (
+            <Button variant="ghost" size="sm" onClick={relaunchMessage.copy}>
+              Copy message
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"
@@ -240,9 +259,37 @@ function Composer({ sessionId }: { sessionId: string }) {
       }
       data-testid="composer-relaunch-failure"
     >
+      {!relaunchMessage.inField && (
+        <Text as="p" size="xs" tone="muted" lines={3}>
+          {relaunchFailure.message}
+        </Text>
+      )}
       {relaunchFailure.error !== null && (
         <Text as="p" size="xs" tone="muted" mono lines={3}>
           {relaunchFailure.error}
+        </Text>
+      )}
+    </ActionSheet>
+  )
+
+  const firstMessageSheet = firstMessageFailure && (
+    <ActionSheet
+      tone="danger"
+      icon="circle-alert"
+      title={firstMessageFailure.text}
+      note={firstMessage.note}
+      {...(!firstMessage.inField && {
+        actions: (
+          <Button variant="ghost" size="sm" onClick={firstMessage.copy}>
+            Copy message
+          </Button>
+        ),
+      })}
+      data-testid="composer-first-message-failure"
+    >
+      {!firstMessage.inField && (
+        <Text as="p" size="xs" tone="muted" lines={3}>
+          {firstMessageFailure.message}
         </Text>
       )}
     </ActionSheet>
@@ -258,6 +305,7 @@ function Composer({ sessionId }: { sessionId: string }) {
             <Slot slot="composer.above" props={{ session, isEmptyComposer }} />
             <PendingSheet session={session} />
             {relaunchSheet}
+            {firstMessageSheet}
           </>
         )
       }
@@ -277,7 +325,7 @@ function Composer({ sessionId }: { sessionId: string }) {
         working={session?.status === "working"}
         footer={
           <Stack direction="row" align="end" justify="between" gap={2}>
-            <Stack direction="row" align="center" gap={3}>
+            <Stack direction="row" align="center" gap={1}>
               <IconButton
                 icon="plus"
                 label="Attach files"
@@ -290,6 +338,7 @@ function Composer({ sessionId }: { sessionId: string }) {
                   session={session}
                   harnesses={harnesses}
                   onHarnessChange={changeHarness}
+                  switching={switchingHarness}
                   offered={offered}
                   previous={relaunchFailure?.previous ?? null}
                   state={menu}

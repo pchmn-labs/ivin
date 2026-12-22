@@ -38,7 +38,13 @@
 }
 
 /* Hidden, not removed: the popup keeps its size for the next session it shows. */
-.iv-session-card:not(:has(.iv-session-card__sections:not(:empty, [data-previous] *))) {
+/* A contribution sits in an iv-plugin element, which stays empty when it draws nothing. */
+.iv-session-card:not(
+  :has(
+    .iv-session-card__sections:not([data-previous] *) > :not(iv-plugin),
+    .iv-session-card__sections:not([data-previous] *) > iv-plugin:not(:empty)
+  )
+) {
   visibility: hidden;
 }
 
@@ -64,6 +70,12 @@
 
 .iv-session-card__run-options > .iv-harness-mark {
   flex: none;
+}
+
+.iv-session-card__age {
+  flex: none;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
 }
 
 .iv-session-card__title {

@@ -1,10 +1,12 @@
 import type { WorkingFolderChoice } from "@ivin/contracts/session"
-import { strongFamily } from "@ivin/state/strong-family"
+import { makeKeyedValues } from "@ivin/state/keyed-values"
 import { Atom } from "effect/reactivity"
 import { settingsAtom } from "../../setting/atoms/settings.ts"
 
-export const workingFolderChoiceOf = strongFamily((_sessionId: string) => {
-  const userChoice = Atom.make<WorkingFolderChoice | null>(null).pipe(Atom.keepAlive)
+export const workingFolderChoices = makeKeyedValues<WorkingFolderChoice | null>(null)
+
+export const workingFolderChoiceOf = Atom.family((sessionId: string) => {
+  const userChoice = workingFolderChoices.of(sessionId)
   return Atom.writable(
     (get): WorkingFolderChoice =>
       get(userChoice) ??
@@ -12,5 +14,5 @@ export const workingFolderChoiceOf = strongFamily((_sessionId: string) => {
         ? { kind: "new_worktree" }
         : { kind: "checkout" }),
     (ctx, choice: WorkingFolderChoice) => ctx.set(userChoice, choice),
-  ).pipe(Atom.keepAlive)
+  )
 })

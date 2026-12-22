@@ -27,7 +27,7 @@ _Avoid_: cwd, workspace
 The folder a session's Files tab shows: its working folder, unless the user picks another of the project's checkouts or worktrees, which moves neither the agent nor the Changes tab.
 
 **Session**:
-One agent conversation, bound to a project, a working folder, a branch, a harness and its run options, and owning a transcript. Its status is preparing worktree, working, waiting (for an approval or a question), in background (no turn runs, but a task does), idle or failed. An **archived** session is hidden from the sidebar, with no tab and no running agent, until the user restores it.
+One agent conversation, bound to a project, a working folder, a branch, a harness and its run options, and owning a transcript. Its status is preparing worktree, working, waiting (for an approval or a question), in background (no turn runs, but a task does), idle or failed. An **unseen** session is idle or failed since a turn that ended while it was not on screen in a focused window, and stays so until it is shown there or its tab is closed. An **archived** session is hidden from the sidebar, with no tab and no running agent, until the user restores it. A **first message failure** is the failure to send the first message a plugin or a mini-app gave when it created the session.
 _Avoid_: conversation, chat, thread
 
 **Harness**:
@@ -44,6 +44,18 @@ _Avoid_: history, log, conversation
 **Event**:
 One normalised entry of a transcript, such as a user message, a tool call or an approval request. A streamed token is not an event.
 _Avoid_: message (for anything but a user or assistant message), log entry
+
+**Recording**:
+The file of each message a session's harness exchanged with its agent, before ivin decoded it into events, in the format of the harness's test fixtures.
+_Avoid_: raw log, wire log
+
+**Sender**:
+Who sent a user message that the user did not type: another **session**, a plugin or a mini-app.
+_Avoid_: origin, source, author
+
+**Chain depth**:
+How many messages between sessions led to a message: one more than the message that opened the sending **turn**, which is zero for a message the user typed.
+_Avoid_: hop count, loop count
 
 **Image marker**:
 `[Image #N]` in a user message's text: where the session's image N stands.
@@ -64,11 +76,15 @@ The read model derived from a transcript's events, which the UI and plugins read
 A subagent or a command the agent runs in the background: it outlives the turn that started it, and its end makes the agent start a turn to report it. It belongs to the agent, so stopping the agent stops it.
 _Avoid_: job, background job, process
 
+**To-do list**:
+The list an agent keeps of what it has to do, shown to the user while it works. Each **to-do** is pending, in progress, completed or cancelled, and only the agent changes it. A subagent has its own list.
+_Avoid_: plan (a permission mode), checklist, step, task
+
 **Turn**:
-A user message that the agent reads while idle, and everything the agent does in answer to it, up to the next such message. The steers it reads on its way belong to it. Its **work** runs from its first item to its last tool call; its **answer** is the agent's text after that call, once the turn has ended.
+A user message that the agent reads while idle, and everything the agent does in answer to it, up to the next such message. The steers it reads on its way belong to it. Its **work** runs from its first item to its last tool call or thinking with text; its **answer** is the agent's text after that, once the turn has ended.
 
 **Step**:
-One sentence the agent writes in a turn's work and the tool calls that follow it, up to its next sentence. A steer heads a step too.
+One sentence the agent writes in a turn's work and the tool calls and thinking that follow it, up to its next sentence. A steer heads a step too, and so does a thought from a harness whose thoughts head steps (OpenCode); any other thought is one of the step's rows.
 
 **Steer**:
 A user message the agent reads while a turn runs, when a tool call ends: it joins that turn instead of starting one. Until the agent reads it, it is **pending**.
@@ -83,7 +99,7 @@ The message the harness predicts the user will send next, offered in the empty c
 _Avoid_: ghost text, autocomplete
 
 **Approval**:
-An agent's request to run a tool that the user allows or denies, together with that decision. One still open when its turn ends stays unanswered.
+A request the user allows or denies in a session, together with that decision: the agent's, to run a tool, or a plugin's, such as an **allowed site**. One still open when its turn ends, or when the agent cancels the **agent tool** call that asked for it, stays unanswered.
 _Avoid_: permission, permission prompt
 
 **Question**:
@@ -98,7 +114,7 @@ A comment the user writes on lines of a diff, kept per session until sent to the
 _Avoid_: annotation (which is metadata written by plugins, the CLI or the agent)
 
 **Skill**:
-A folder of instructions an agent reads when its task calls for it. ivin ships its own, `ivin-customize` and `ivin-plugin`.
+A folder of instructions an agent reads when its task calls for it. ivin ships its own, `ivin-settings`, `ivin-plugin` and `ivin-app`.
 
 **Agent command**:
 A skill or a command of the harness itself that the user runs by starting a message with `/name`, such as `/compact`. The harness runs it, not ivin.
@@ -129,9 +145,21 @@ An http or https address the user clicks in ivin, opened in a web page or in the
 A page of the web shown inside ivin's window, with no access to ivin.
 _Avoid_: webview, browser tab
 
+**Allowed site**:
+A host name on which the user lets the agent read and act on **web pages**, for one session or always.
+_Avoid_: site permission, whitelist
+
 **Plugin**:
 A folder with a manifest and up to two halves, a server half and a UI half, that adds a feature to ivin through the plugin API. ivin's own features are plugins too.
 _Avoid_: extension, add-on
+
+**External plugin**:
+A plugin that ivin installed from a source it records, such as a git repository, and updates from that source. It runs only content the user trusted. A plugin the user writes or links in their plugins folder is not one.
+_Avoid_: installed plugin, git plugin, remote plugin
+
+**Mini-app**:
+A web app with its own backend process, described by an `app.json` in a project's `.ivin/apps/` or in `~/.ivin/apps/`, that ivin starts and shows in a tab and that also runs without ivin. It is not a plugin and not a view; "app" alone means ivin.
+_Avoid_: app, widget, tool
 
 **Quarantine**:
 The state of a user or project plugin whose server half runs alone in a worker of its own, so that a plugin that blocks stalls no other.
@@ -148,6 +176,10 @@ One thing a plugin adds to ivin: a component in a slot, a command, a keybinding,
 
 **Command**:
 An action with an id and a title that the user, a keybinding, the CLI or a plugin can run.
+
+**Agent tool**:
+A tool the agent can call through the MCP server ivin gives every agent: one of ivin's own, such as `link`, or a **command** of a plugin's server half.
+_Avoid_: MCP tool (which also names the harness's own), agent command (which is the harness's)
 
 **Log**:
 The file where ivin writes the raw errors of the server and the UI, for the agent debugging ivin.

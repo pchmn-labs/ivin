@@ -11,3 +11,4 @@ An agent's answer often names a file outside the session's working folder: the u
 ## Consequences
 
 - The user can read any file the agent names; the agent could already read it, since it runs as the user.
+- An image file reaches the window at a URL the desktop app serves only when the server signed its path, so the window cannot name a path of its own.

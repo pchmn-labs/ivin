@@ -1,5 +1,7 @@
+import { ProjectRpcs } from "@ivin/contracts/project"
+import { TabRpcs } from "@ivin/contracts/tab"
 import { Effect } from "effect"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { projectsAtom } from "../../project/atoms/list-projects.ts"
 import { tabsOf } from "./list-tabs.ts"
 
@@ -8,12 +10,13 @@ export const openTabAtom = serverRuntime.fn<{
   readonly after?: string | undefined
 }>()(
   Effect.fnUntraced(function* ({ sessionId, after }) {
-    const client = yield* ServerClient
-    const tabs = yield* client["tab.open"]({ sessionId, after })
+    const tabClient = yield* rpcClient(TabRpcs)
+    const tabs = yield* tabClient["tab.open"]({ sessionId, after })
     yield* tabsOf(tabs.projectPath).set(tabs)
     const projects = yield* projectsAtom.get
     if (projects !== null && projects.selectedPath !== tabs.projectPath) {
-      yield* projectsAtom.set(yield* client["project.select"]({ path: tabs.projectPath }))
+      const projectClient = yield* rpcClient(ProjectRpcs)
+      yield* projectsAtom.set(yield* projectClient["project.select"]({ path: tabs.projectPath }))
     }
     return tabs
   }),

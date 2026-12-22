@@ -1,16 +1,17 @@
 # A plugin declares the harness, exec and fetch calls it makes, and ivin refuses the others
 
-A plugin can change how agents are spawned, run a program and reach a host through its `ctx`. Nothing told the user what a project plugin does when they trust it, and nothing stopped a plugin from calling what it never meant to. So a plugin lists in its manifest's `permissions` the hooks, programs and hosts it uses, and its `ctx` refuses every other call:
+A plugin can change how agents are spawned, run a program, reach a host and send a message to a session or create one through its `ctx`. Nothing told the user what a project plugin does when they trust it, and nothing stopped a plugin from calling what it never meant to. So a plugin lists in its manifest's `permissions` the hooks, programs, hosts and session calls it uses, and its `ctx` refuses every other call:
 
 ```json
 "permissions": {
   "harness": ["beforeSpawn"],
   "exec": ["gh", "git"],
-  "fetch": ["api.github.com"]
+  "fetch": ["api.github.com"],
+  "sessions": ["send", "create"]
 }
 ```
 
-The check sits where the call crosses into the server or the plugin host, so a UI half cannot skip it. The permissions limit `ctx` only: a server half is Node code and can reach the file system and the network without it. ivin says so in the trust prompt, and never words a permission as a limit on the plugin's code. `ctx.commands.run` calls another plugin's command, which runs with that plugin's permissions.
+The check sits where the call crosses into the server or the plugin host. The permissions limit `ctx` only: a server half is Node code and can reach the file system and the network without it, and the server halves in one worker of the plugin host can change each other. Every UI half runs in the window's page, so it can reach what the window reaches, the requests of other plugins included. ivin says so in the trust prompt, and never words a permission as a limit on the plugin's code. `ctx.commands.run` calls another plugin's command, which runs with that plugin's permissions.
 
 ## Considered options
 

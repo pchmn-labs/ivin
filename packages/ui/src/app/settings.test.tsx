@@ -1,67 +1,16 @@
-import { RegistryContext, RegistryProvider } from "@effect/atom-react"
-import { builtinPlugins } from "../core/test-builtin-plugins.ts"
-import { useContext, useEffect } from "react"
-import type { AtomRegistry } from "effect/reactivity"
 import { ShellCommandNotOurs, ShellFoldersRefused } from "@ivin/contracts/cli"
-import { defaultSettings, type PluginSetting } from "@ivin/contracts/setting"
-import { DateTime } from "effect"
+import type { HarnessVersion } from "@ivin/contracts/server"
+import { defaultSettings } from "@ivin/contracts/setting"
 import { afterEach, expect, test, vi } from "vitest"
 import { page, userEvent } from "vitest/browser"
-import { render } from "vitest-browser-react"
-import { contributionsAtom } from "../modules/plugin/atoms/contributions.ts"
-import {
-  settingsPageOpenAtom,
-  settingsSectionAtom,
-} from "../modules/setting/atoms/settings-page.ts"
-import { fakeRunOptions, makeFakeServer } from "../core/fake-server-client.ts"
-import { serverClientLayerAtom } from "../core/server-client.ts"
-import { AppState, untilKeybindings } from "../core/test-app-state.tsx"
-import { App } from "./app.tsx"
+import { fakeRunOptions } from "../core/fake-server/run-options.ts"
+import { untilKeybindings } from "../core/test-app-state.tsx"
+import { mountApp, openSection, sections } from "./settings-test-helpers.tsx"
 
 const mod = navigator.platform.includes("Mac") ? "Meta" : "Control"
 const stopAgent = () => page.getByRole("switch", { name: "Stop the agent when its tab closes" })
-const removeWorktree = () =>
-  page.getByRole("switch", { name: "Remove a merged worktree when its tab closes" })
+const removeWorktree = () => page.getByRole("switch", { name: "Remove merged worktrees" })
 const idleLimit = () => page.getByRole("textbox", { name: "Stop an idle agent after" })
-const sections = () => page.getByRole("navigation", { name: "Settings sections" })
-
-let registryOfApp: AtomRegistry.AtomRegistry
-function CaptureRegistry() {
-  const registry = useContext(RegistryContext)
-  useEffect(() => {
-    registryOfApp = registry
-  }, [registry])
-  return null
-}
-
-const mountApp = async (
-  options: Pick<NonNullable<Parameters<typeof makeFakeServer>[0]>, "otherHarnesses"> = {},
-) => {
-  const server = makeFakeServer({
-    project: { path: "/dev/ivin", name: "ivin", lastOpenedAt: DateTime.makeUnsafe(0) },
-    ...options,
-  })
-  await page.viewport(1280, 800)
-  await render(
-    <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
-      <CaptureRegistry />
-      <AppState />
-      <App plugins={builtinPlugins} />
-    </RegistryProvider>,
-  )
-  await expect.element(page.getByTestId("project-name")).toHaveTextContent("ivin")
-  return server
-}
-
-const showSection = (key: string) => {
-  registryOfApp.set(settingsSectionAtom, key)
-  registryOfApp.set(settingsPageOpenAtom, true)
-}
-const openSection = async (key: string, title: string) => {
-  showSection(key)
-  await expect.element(page.getByRole("heading", { name: title })).toBeVisible()
-}
-
 const openSettingsFile = vi.fn<() => Promise<string | null>>()
 afterEach(() => openSettingsFile.mockReset())
 Object.defineProperty(window, "ivin", {
@@ -112,7 +61,9 @@ test("the keyboard alone reaches each section and changes its setting", async ()
 
   await userEvent.keyboard("{ArrowUp}")
   await expect.element(sections().getByRole("button", { name: "Sessions" })).toHaveFocus()
+  await expect.element(removeWorktree()).toBeEnabled()
   ;(removeWorktree().element() as HTMLElement).focus()
+  await expect.element(removeWorktree()).toHaveFocus()
   await userEvent.keyboard(" ")
   await expect.element(removeWorktree()).not.toBeChecked()
 
@@ -380,383 +331,6 @@ test("the cli.installInShell command opens the Command line section and installs
   await expect.element(sections().getByRole("button", { name: "Command line" })).toHaveFocus()
 })
 
-const prsSettings: PluginSetting[] = [
-  {
-    pluginId: "prs",
-    pluginName: "Session PRs",
-    key: "foldThreshold",
-    type: "number",
-    default: 2,
-    title: "Fold after",
-    description: "Pull requests listed before the rest fold.",
-    value: 2,
-    ignored: false,
-  },
-  {
-    pluginId: "prs",
-    pluginName: "Session PRs",
-    key: "compact",
-    type: "boolean",
-    default: false,
-    title: "Compact rows",
-    description: "Tighter rows.",
-    value: true,
-    ignored: false,
-  },
-  {
-    pluginId: "prs",
-    pluginName: "Session PRs",
-    key: "label",
-    type: "string",
-    default: "PR",
-    title: "Label",
-    description: "The word before a number.",
-    value: "PR",
-    ignored: true,
-  },
-  {
-    pluginId: "prs",
-    pluginName: "Session PRs",
-    key: "layout",
-    type: "string",
-    default: "rail",
-    values: ["rail", "strip"],
-    title: "Layout",
-    description: "How rows sit.",
-    value: "rail",
-    ignored: false,
-  },
-]
-
-test("a plugin's settings show in a section built from its manifest, and a change is written", async () => {
-  const server = await mountApp()
-  server.setUserSettings({ settings: defaultSettings, problem: null, pluginSettings: prsSettings })
-  await openSection("plugin:prs", "Session PRs")
-
-  await expect.element(page.getByRole("heading", { name: "Session PRs" })).toBeVisible()
-  await expect.element(page.getByText("Pull requests listed before the rest fold.")).toBeVisible()
-  await expect.element(page.getByRole("textbox", { name: "Fold after" })).toHaveValue("2")
-  await expect.element(page.getByRole("switch", { name: "Compact rows" })).toBeChecked()
-  await expect.element(page.getByText("prs.foldThreshold")).toBeVisible()
-
-  await userEvent.click(page.getByRole("switch", { name: "Compact rows" }))
-  await expect.element(page.getByRole("switch", { name: "Compact rows" })).not.toBeChecked()
-
-  const fold = page.getByRole("textbox", { name: "Fold after" })
-  await userEvent.clear(fold)
-  await userEvent.type(fold, "5{Enter}")
-  await expect.element(fold).toHaveValue("5")
-  await userEvent.clear(fold)
-  await userEvent.type(fold, "many")
-  await expect.element(page.getByText("Enter a number.")).toBeVisible()
-})
-
-test("a plugin setting whose value in the file is the wrong type says its default is used", async () => {
-  const server = await mountApp()
-  server.setUserSettings({ settings: defaultSettings, problem: null, pluginSettings: prsSettings })
-  await openSection("plugin:prs", "Session PRs")
-
-  await expect
-    .element(
-      page.getByText(
-        "prs.label in ~/.ivin/settings.json takes a string. Its default is used until you fix it.",
-      ),
-    )
-    .toBeVisible()
-  await expect.element(page.getByText(/prs.layout in ~\/.ivin/)).not.toBeInTheDocument()
-})
-
-test("a plugin's own settings.section replaces the generated one", async () => {
-  const server = await mountApp()
-  const registry = registryOfApp
-  server.setUserSettings({ settings: defaultSettings, problem: null, pluginSettings: prsSettings })
-  registry.set(contributionsAtom, [
-    ...registry.get(contributionsAtom),
-    {
-      id: "prs/settings",
-      pluginId: "prs",
-      slot: "settings.section",
-      component: () => <p>Custom PR settings</p>,
-      order: 0,
-      replaces: undefined,
-      tool: undefined,
-      title: undefined,
-      description: undefined,
-      badge: undefined,
-      icon: undefined,
-      command: undefined,
-    },
-  ])
-  showSection("plugin:prs")
-
-  await expect.element(page.getByText("Custom PR settings")).toBeVisible()
-  await expect.element(page.getByRole("textbox", { name: "Fold after" })).not.toBeInTheDocument()
-})
-
-const DAY = 86_400_000
-const daysField = () => page.getByRole("textbox", { name: "Delete images older than" })
-
-const openImages = async () => {
-  const server = await mountApp()
-  server.seedStoredImages([
-    { id: "old", sessionId: "s-old", bytes: 2.5 * 1024 * 1024, sentAt: Date.now() - 40 * DAY },
-    {
-      id: "new",
-      sessionId: "s-new",
-      bytes: Math.round(1.2 * 1024 * 1024),
-      sentAt: Date.now() - 2 * DAY,
-    },
-  ])
-  await openSection("storage", "Storage")
-  return server
-}
-
-test("the Storage section shows the space the sent images take; deleting the images older than N days asks first with the space it frees, then shows the new size", async () => {
-  await openImages()
-  await expect.element(page.getByText("3.7 MB")).toBeVisible()
-  await expect.element(page.getByText("2 images")).toBeVisible()
-  await expect.element(page.getByText("1 image · 2.5 MB")).toBeVisible()
-
-  await page.getByRole("button", { name: "Delete…", exact: true }).click()
-  const dialog = page.getByRole("dialog")
-  await expect
-    .element(dialog.getByRole("heading"))
-    .toHaveTextContent("Delete 1 image sent more than 30 days ago?")
-  await expect.element(dialog.getByText(/This frees 2\.5 MB\./)).toBeVisible()
-  await dialog.getByRole("button", { name: "Delete images" }).click()
-
-  await expect.element(page.getByText("1.2 MB")).toBeVisible()
-  await expect.element(page.getByText("No image is older than 30 days.")).toBeVisible()
-  await expect.element(page.getByRole("button", { name: "Delete…", exact: true })).toBeDisabled()
-})
-
-test("a smaller number of days takes more images, Cancel deletes nothing, and a number of days that is not a whole number of 1 or more is refused next to the field", async () => {
-  await openImages()
-
-  await daysField().fill("1")
-  // The inactive sessions' row below shows the same two images.
-  await expect.element(page.getByText("2 images · 3.7 MB").first()).toBeVisible()
-  await page.getByRole("button", { name: "Delete…", exact: true }).click()
-  await expect
-    .element(page.getByRole("dialog").getByRole("heading"))
-    .toHaveTextContent("Delete 2 images sent more than 1 day ago?")
-  await page.getByRole("button", { name: "Cancel" }).click()
-
-  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument()
-  await expect.element(page.getByText("3.7 MB", { exact: true })).toBeVisible()
-
-  await daysField().fill("0")
-  await expect.element(page.getByText("Enter a whole number of days, 1 or more.")).toBeVisible()
-  await expect.element(page.getByRole("button", { name: "Delete…", exact: true })).toBeDisabled()
-})
-
-test("Delete all asks first with the space it frees, then says no image is stored", async () => {
-  await openImages()
-
-  await page.getByRole("button", { name: "Delete all…" }).click()
-  const dialog = page.getByRole("dialog")
-  await expect.element(dialog.getByRole("heading")).toHaveTextContent("Delete all 2 images?")
-  await expect.element(dialog.getByText(/This frees 3\.7 MB\./)).toBeVisible()
-  await dialog.getByRole("button", { name: "Delete all images" }).click()
-
-  await expect.element(page.getByText("No image is stored.")).toBeVisible()
-  await expect.element(page.getByRole("button", { name: "Delete all…" })).toBeDisabled()
-})
-
-test("a delete that fails says so under its row, and Retry deletes", async () => {
-  const server = await openImages()
-  server.failNextCall("transcript.deleteImages")
-
-  await page.getByRole("button", { name: "Delete all…" }).click()
-  await page.getByRole("dialog").getByRole("button", { name: "Delete all images" }).click()
-
-  await expect.element(page.getByText("The images could not be deleted. Try again.")).toBeVisible()
-  await page.getByRole("button", { name: "Retry" }).click()
-  await expect.element(page.getByText("No image is stored.")).toBeVisible()
-})
-
-test("deleting the images of inactive sessions asks first with the space it frees, then shows the new size", async () => {
-  await openImages()
-  await expect.element(page.getByText("2 images · 3.7 MB")).toBeVisible()
-
-  await page.getByRole("button", { name: "Delete the images of inactive sessions…" }).click()
-  const dialog = page.getByRole("dialog")
-  await expect
-    .element(dialog.getByRole("heading"))
-    .toHaveTextContent("Delete 2 images of inactive sessions?")
-  await expect.element(dialog.getByText(/This frees 3\.7 MB\./)).toBeVisible()
-  await dialog.getByRole("button", { name: "Delete images" }).click()
-
-  await expect.element(page.getByText("No inactive session has an image.")).toBeVisible()
-  await expect.element(page.getByText("No image is stored.")).toBeVisible()
-})
-
-test("the sections are listed in an App group, then a Plugins group", async () => {
-  await mountApp()
-  await openSection("sessions", "Sessions")
-
-  const names = (group: string) =>
-    sections()
-      .getByRole("list", { name: group })
-      .getByRole("button")
-      .elements()
-      .map((button) => button.textContent)
-  expect(names("App")).toEqual([
-    "Sessions",
-    "Agents",
-    "Appearance",
-    "Files",
-    "Views",
-    "Keybindings",
-    "Storage",
-    "Updates",
-    "Command line",
-  ])
-  expect(names("Plugins")).toEqual(["Installed", "Trust", "github"])
-})
-
-test("Installed puts a plugin that failed first, with its log, and the running ones in a table", async () => {
-  const server = await mountApp()
-  server.pluginStatuses.push(
-    { id: "files", name: "Files", source: "builtin", ui: "active", server: "active" },
-    { id: "release-notes", name: "Release notes", source: "user", ui: "active", server: "none" },
-    { id: "my-linter", name: "my-linter", source: "user", ui: "none", server: "failed" },
-  )
-  server.pluginFailures.push({ id: "my-linter", reason: "Cannot find module 'eslint'" })
-  await openSection("installed", "Installed")
-
-  await expect.element(page.getByText("Needs you · 1")).toBeVisible()
-  await expect.element(page.getByText("Running · 2")).toBeVisible()
-  await expect.element(sections().getByRole("img", { name: "A plugin failed" })).toBeVisible()
-  const rows = page.getByRole("row").elements()
-  expect(rows.map((row) => row.textContent)).toEqual([
-    "PluginFromRunsState",
-    "Release notesUserUIActive",
-    "FilesBuilt-inUI + serverActive",
-  ])
-
-  await page.getByRole("button", { name: "Show the log of my-linter" }).click()
-  await expect.element(page.getByText("Cannot find module 'eslint'")).toBeVisible()
-
-  await page.getByRole("button", { name: "Release notes" }).click()
-  await expect.element(page.getByText("It has no settings.")).toBeVisible()
-})
-
-test("Installed says so when no plugin is installed, and the sections show no failure mark", async () => {
-  await mountApp()
-  await openSection("installed", "Installed")
-  await expect.element(page.getByText("No plugin is installed.")).toBeVisible()
-  await expect
-    .element(sections().getByRole("img", { name: "A plugin failed" }))
-    .not.toBeInTheDocument()
-})
-
-const linkRules = (value: PluginSetting["value"]): PluginSetting => ({
-  pluginId: "links",
-  pluginName: "Links",
-  key: "rules",
-  type: "list",
-  items: [
-    {
-      key: "pattern",
-      type: "string",
-      title: "Pattern",
-      format: "regex",
-      tryLabel: "Try an address",
-    },
-    { key: "openIn", type: "string", title: "Open in", values: ["ivin", "Default browser"] },
-  ],
-  itemName: "rule",
-  default: [],
-  title: "Rules by address",
-  description: "Where links open.",
-  value,
-  ignored: false,
-})
-
-const ruleNames = () =>
-  page
-    .getByRole("button", { name: /^Edit rule/ })
-    .all()
-    .map((rule) => rule.element().getAttribute("aria-label") ?? "")
-
-test("a list setting is edited, reordered and tried with the keyboard only, and each change is written", async () => {
-  const server = await mountApp()
-  server.setUserSettings({
-    settings: defaultSettings,
-    problem: null,
-    pluginSettings: [linkRules([{ pattern: "figma", openIn: "Default browser" }])],
-  })
-  await openSection("plugin:links", "Links")
-
-  await userEvent.click(page.getByRole("button", { name: "Add a rule" }))
-  await expect.element(page.getByRole("textbox", { name: "Rule 2, Pattern" })).toHaveFocus()
-  await userEvent.keyboard("github{Enter}")
-  await expect
-    .element(page.getByRole("button", { name: "Edit rule 2: github, ivin" }))
-    .toHaveFocus()
-
-  await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}")
-  await expect
-    .poll(ruleNames)
-    .toEqual(["Edit rule 1: github, ivin", "Edit rule 2: figma, Default browser"])
-  await expect
-    .element(page.getByRole("button", { name: "Edit rule 1: github, ivin" }))
-    .toHaveFocus()
-
-  await userEvent.fill(page.getByRole("textbox", { name: "Try an address" }), "https://figma.com")
-  await expect.element(page.getByText("Rule 2 matches.")).toBeVisible()
-
-  await userEvent.click(page.getByRole("button", { name: "Remove rule 1" }))
-  await userEvent.click(page.getByRole("button", { name: "Remove rule 1" }))
-  await expect.element(page.getByText("No rules yet.")).toBeVisible()
-  await expect.element(page.getByRole("button", { name: "Add a rule" })).toHaveFocus()
-})
-
-test("a rule whose pattern is not a valid regex says why on its row, and Escape drops an edit", async () => {
-  const server = await mountApp()
-  server.setUserSettings({
-    settings: defaultSettings,
-    problem: null,
-    pluginSettings: [linkRules([{ pattern: "(", openIn: "ivin" }])],
-  })
-  await openSection("plugin:links", "Links")
-
-  await expect.element(page.getByText("Not a valid regex: unterminated group.")).toBeVisible()
-  await userEvent.click(page.getByRole("button", { name: "Edit rule 1: (, ivin" }))
-  await userEvent.keyboard("abc{Escape}")
-  await expect.element(page.getByRole("button", { name: "Edit rule 1: (, ivin" })).toHaveFocus()
-})
-
-test("a list the file reports from an earlier save does not replace the one being saved, and a later edit of the file shows", async () => {
-  const server = await mountApp()
-  const figma = { pattern: "figma", openIn: "Default browser" }
-  const state = (value: PluginSetting["value"], ignored = false) => ({
-    settings: defaultSettings,
-    problem: null,
-    pluginSettings: [{ ...linkRules(value), ignored }],
-  })
-  server.setUserSettings(state([figma]))
-  await openSection("plugin:links", "Links")
-
-  const write = server.holdNextCall("setting.set")
-  await userEvent.click(page.getByRole("button", { name: "Add a rule" }))
-  await expect.element(page.getByRole("textbox", { name: "Rule 2, Pattern" })).toHaveFocus()
-  await userEvent.keyboard("zoom{Enter}")
-  await expect.poll(ruleNames).toHaveLength(2)
-  // Flagged, so the page shows that this earlier state has landed.
-  server.setUserSettings(state([], true))
-  await expect.element(page.getByText(/^links\.rules in ~\/\.ivin/)).toBeVisible()
-  await expect
-    .poll(ruleNames)
-    .toEqual(["Edit rule 1: figma, Default browser", "Edit rule 2: zoom, ivin"])
-
-  write.release()
-  await expect.element(page.getByText(/^links\.rules in ~\/\.ivin/)).not.toBeInTheDocument()
-  server.setUserSettings(state([figma]))
-  await expect.poll(ruleNames).toEqual(["Edit rule 1: figma, Default browser"])
-})
-
 const mountAgents = async () => {
   const server = await mountApp({
     otherHarnesses: [{ id: "opencode", runOptions: fakeRunOptions }],
@@ -806,4 +380,167 @@ test("Agents for one project saves its own agent apart from the settings, and Re
 
   await page.getByRole("button", { name: "Reset" }).click()
   await vi.waitFor(() => expect(server.projectDefaults.get("/dev/ivin")?.harness).toBeNull())
+})
+
+test("Agents shows a loading state while an agent's models are still loading instead of saying it is not installed", async () => {
+  const server = await mountApp({
+    otherHarnesses: [{ id: "opencode", runOptions: fakeRunOptions }],
+  })
+  const getOptions = server.holdNextCall("server.getRunOptions")
+  await openSection("harnesses", "Agents")
+
+  const row = page.getByTestId("agent-defaults-claude")
+  await expect.element(row.getByText("Loading models…")).toBeVisible()
+  await expect.element(row.getByText("Claude is not installed.")).not.toBeInTheDocument()
+
+  getOptions.release()
+  await expect.element(row.getByRole("button", { name: "Claude run options" })).toBeVisible()
+})
+
+const outdatedClaude: HarnessVersion = {
+  harness: "claude",
+  installed: "2.1.300",
+  available: "2.1.354",
+  updating: false,
+  failure: null,
+}
+
+test("Update in Agents updates an agent, and a failure stays with the offer", async () => {
+  const server = await mountAgents()
+  server.setHarnessVersions([outdatedClaude])
+
+  const row = page.getByTestId("agent-defaults-claude")
+  await expect.element(row.getByText("Claude 2.1.354 is available.")).toBeVisible()
+
+  await row.getByRole("button", { name: "Update Claude" }).click()
+  await vi.waitFor(() => expect(server.updatedHarnesses).toEqual(["claude"]))
+
+  server.setHarnessVersions([{ ...outdatedClaude, updating: true }])
+  await expect.element(row.getByText("Updating Claude…")).toBeVisible()
+  await expect.element(row.getByRole("button", { name: "Update Claude" })).not.toBeInTheDocument()
+
+  server.setHarnessVersions([{ ...outdatedClaude, failure: "update" }])
+  await expect.element(row.getByText(/Claude was not updated/)).toBeVisible()
+  await expect.element(row.getByRole("button", { name: "Update Claude" })).toBeVisible()
+})
+
+test("Check for updates in Agents says when every agent is up to date", async () => {
+  const server = await mountAgents()
+  server.harnessChecks.answer = [{ ...outdatedClaude, installed: "2.1.354", available: null }]
+
+  await page.getByRole("button", { name: "Check for updates" }).click()
+
+  await expect.element(page.getByText("Your agents are up to date.")).toBeVisible()
+  expect(server.harnessChecks.count).toBe(1)
+})
+
+const variablesOfClaude = () => page.getByRole("button", { name: /^Environment variables/ }).first()
+
+test("an agent's variables are added, changed and removed with the keyboard alone", async () => {
+  const server = await mountAgents()
+  const env = () => server.userSettings().claude.env
+  const toggle = variablesOfClaude()
+  await expect.poll(() => toggle.element().textContent).toContain("No env vars")
+  ;(toggle.element() as HTMLElement).focus()
+  await userEvent.keyboard("{Enter}")
+  const add = page.getByRole("button", { name: "Add a variable" })
+  await expect.element(add).toBeEnabled()
+
+  await userEvent.tab()
+  await expect.element(add).toHaveFocus()
+  await userEvent.keyboard("{Enter}")
+  await expect.element(page.getByRole("textbox", { name: "Name" })).toHaveFocus()
+  await userEvent.keyboard("FIRST")
+  await userEvent.tab()
+  await userEvent.keyboard("1{Enter}")
+  await vi.waitFor(() => expect(env()).toEqual({ FIRST: "1" }))
+
+  const line = page.getByRole("button", { name: "Edit FIRST: 1" })
+  await expect.element(line).toHaveFocus()
+  await userEvent.keyboard("{Enter}")
+  await expect.element(page.getByRole("textbox", { name: "Name" })).toHaveFocus()
+  await userEvent.tab()
+  await userEvent.keyboard("2{Enter}")
+  await vi.waitFor(() => expect(Object.keys(env())).toEqual(["FIRST"]))
+  expect(env()["FIRST"]).toContain("2")
+
+  await expect.element(page.getByRole("button", { name: /^Edit FIRST/ })).toHaveFocus()
+  await userEvent.tab()
+  await userEvent.keyboard("{Enter}")
+  await vi.waitFor(() => expect(env()).toEqual({}))
+  await expect.element(add).toHaveFocus()
+})
+
+test("a refused or duplicate name shows next to the variable, keeps what was typed and saves nothing", async () => {
+  const server = await mountAgents()
+  server.setUserSettings({
+    settings: { ...defaultSettings, claude: { ...defaultSettings.claude, env: { TAKEN: "1" } } },
+    problem: null,
+  })
+  await expect.poll(() => variablesOfClaude().element().textContent).toContain("1 env var")
+  await variablesOfClaude().click()
+  await page.getByRole("button", { name: "Add a variable" }).click()
+  const name = page.getByRole("textbox", { name: "Name" })
+
+  await name.fill("PATH")
+  await userEvent.keyboard("{Enter}")
+  await expect.element(page.getByText(/^ivin sets PATH itself/)).toBeVisible()
+  await name.fill("TAKEN")
+  await expect.element(page.getByText("TAKEN is already in the list.")).toBeVisible()
+
+  await variablesOfClaude().click()
+  await variablesOfClaude().click()
+  await expect.element(name).toHaveValue("TAKEN")
+  expect(server.userSettings().claude.env).toEqual({ TAKEN: "1" })
+})
+
+test("a variable removed from the file while it is edited keeps what was typed, and Done adds it back", async () => {
+  const server = await mountAgents()
+  const withVariables = (env: Record<string, string>) =>
+    server.setUserSettings({
+      settings: { ...defaultSettings, claude: { ...defaultSettings.claude, env } },
+      problem: null,
+    })
+  withVariables({ EDITED: "old", OTHER: "1" })
+  await variablesOfClaude().click()
+  await page.getByRole("button", { name: "Edit EDITED: old" }).click()
+  await page.getByRole("textbox", { name: "Value" }).fill("typed")
+
+  withVariables({})
+  await expect.element(page.getByRole("button", { name: "Edit OTHER: 1" })).not.toBeInTheDocument()
+  await expect.element(page.getByRole("textbox", { name: "Value" })).toHaveValue("typed")
+
+  await page.getByRole("button", { name: "Done" }).click()
+  await vi.waitFor(() => expect(server.userSettings().claude.env).toEqual({ EDITED: "typed" }))
+})
+
+test("a failed save of the variables shows its message, keeps them, and Retry saves them", async () => {
+  const server = await mountAgents()
+  await variablesOfClaude().click()
+  await page.getByRole("button", { name: "Add a variable" }).click()
+  await page.getByRole("textbox", { name: "Name" }).fill("KEPT")
+  server.failNextCall("setting.set")
+  await userEvent.keyboard("{Enter}")
+
+  await expect.element(page.getByText("The setting was not saved.")).toBeVisible()
+  await expect.element(page.getByRole("button", { name: "Edit KEPT: empty" })).toBeVisible()
+  expect(server.userSettings().claude.env).toEqual({})
+
+  await page.getByRole("button", { name: "Retry" }).click()
+  await vi.waitFor(() => expect(server.userSettings().claude.env).toEqual({ KEPT: "" }))
+  await expect.element(page.getByText("The setting was not saved.")).not.toBeInTheDocument()
+})
+
+test("the models are asked for again once the agent's variables change", async () => {
+  const server = await mountAgents()
+  await expect.element(page.getByRole("button", { name: "Claude run options" })).toBeVisible()
+  const asked = () => server.callsOf("server.getRunOptions")
+  const before = asked()
+
+  server.setUserSettings({
+    settings: { ...defaultSettings, claude: { ...defaultSettings.claude, env: { A: "1" } } },
+    problem: null,
+  })
+
+  await vi.waitFor(() => expect(asked()).toBe(before + 1))
 })

@@ -1,39 +1,43 @@
 import { expect, test } from "vitest"
-import { formatTokens, formatUsage, usageTooltipLines } from "./total-usage.ts"
+import type { SessionUsage } from "@ivin/plugin-api/ui"
+import { contextShare, formatUsage, usageTooltipLines } from "./total-usage.ts"
 
-const usage = {
-  contextTokens: 51_200,
-  contextSize: 200_000 as number | null,
-  model: "claude-sonnet-5-5" as string | null,
-  inputTokens: 1000,
-  outputTokens: 340,
-  cacheReadTokens: 60_000,
-  cacheWriteTokens: 2500,
-  costUsd: 1.234,
+type Usage = NonNullable<SessionUsage>
+
+const base: Usage = {
+  contextTokens: 47_500,
+  contextSize: 1_000_000,
+  model: "gemini-4-neon",
+  inputTokens: 50_000,
+  outputTokens: 1_200,
+  cacheReadTokens: 10_000,
+  cacheWriteTokens: 0,
+  costUsd: null,
 }
 
-test("tokens under a thousand show as they are, above in thousands or millions with one decimal", () => {
-  expect(formatTokens(842)).toBe("842")
-  expect(formatTokens(51_234)).toBe("51.2k")
-  expect(formatTokens(200_000)).toBe("200k")
-  expect(formatTokens(999_990)).toBe("1M")
-  expect(formatTokens(1_234_567)).toBe("1.2M")
+test("formatUsage omits the cost when costUsd is null and includes it when present", () => {
+  expect(formatUsage(base)).toBe("47.5k tokens (5%)")
+  expect(formatUsage({ ...base, costUsd: 0 })).toBe("47.5k tokens (5%) • $0.00")
+  expect(formatUsage({ ...base, costUsd: 0.42 })).toBe("47.5k tokens (5%) • $0.42")
 })
 
-test("the line reads tokens, their share of the context and the cost with two decimals", () => {
-  expect(formatUsage(usage)).toBe("51.2k tokens (26%) • $1.23")
-})
-
-test("the line drops the share while the context size is unknown", () => {
-  expect(formatUsage({ ...usage, contextTokens: 842, contextSize: null })).toBe(
-    "842 tokens • $1.23",
-  )
-})
-
-test("the tooltip gives the context against its size, the session's tokens, the cost and the model", () => {
-  expect(usageTooltipLines(usage)).toEqual([
-    "Context 51.2k / 200k (26%)",
-    "Input 1k · Output 340 · Cache read 60k · Cache write 2.5k",
-    "$1.23 · claude-sonnet-5-5",
+test("usageTooltipLines omits the cost when null and drops the footer line when both cost and model are null", () => {
+  expect(usageTooltipLines(base)).toEqual([
+    "Context 47.5k / 1M (5%)",
+    "Input 50k · Output 1.2k · Cache read 10k · Cache write 0",
+    "gemini-4-neon",
   ])
+  expect(usageTooltipLines({ ...base, model: null })).toEqual([
+    "Context 47.5k / 1M (5%)",
+    "Input 50k · Output 1.2k · Cache read 10k · Cache write 0",
+  ])
+  expect(usageTooltipLines({ ...base, costUsd: 0.42 })).toEqual([
+    "Context 47.5k / 1M (5%)",
+    "Input 50k · Output 1.2k · Cache read 10k · Cache write 0",
+    "$0.42 · gemini-4-neon",
+  ])
+})
+
+test("a context compacted since its last size has no share of the window", () => {
+  expect(contextShare({ ...base, contextTokens: null })).toBeNull()
 })

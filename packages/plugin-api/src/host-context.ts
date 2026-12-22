@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react"
+import { createContext, useContext, type ReactNode } from "react"
 import type {
   AgentCommand,
   Annotation,
@@ -10,7 +10,10 @@ import type {
   HarnessRunOptions,
   ImageData,
   Json,
+  MiniAppRunView,
+  MiniApps,
   OpenProjects,
+  PageTab,
   QuestionAnswer,
   QuestionItem,
   RunOptions,
@@ -20,21 +23,24 @@ import type {
   Tab,
   TaskItem,
   Terminal,
+  ToolCallItem,
   TextSearchFile,
+  TranscriptItem,
   TextRange,
   TextSearchQuery,
   ViewParams,
   ViewPlacement,
 } from "./types.ts"
+import type { MenuItem } from "./components/controls.ts"
+import type { HostComponents } from "./components/host-components.ts"
 import type {
   DragReorderOptions,
   ErrorMessageProps,
-  HarnessChoice,
-  HostComponents,
-  MenuItem,
   ReorderItem,
   ReorderPlacement,
-} from "./components.ts"
+} from "./components/layout.ts"
+import type { HarnessChoice } from "./components/composer.ts"
+import type { IconName } from "./components/marks.ts"
 
 export type EntryKind = "file" | "folder"
 
@@ -46,11 +52,19 @@ export interface ActionFailure {
 // What a failed action shows in place: its message, with Retry when running it again can help.
 export type ActionError = Pick<ErrorMessageProps, "message" | "onRetry">
 
+export type ToolCallReading = { readonly item: ToolCallItem } | { readonly failure: ActionFailure }
+
 // `none`: the session's harness takes no agent commands.
 export type AgentCommandListing =
   | { readonly kind: "none" }
   | { readonly kind: "loading" }
   | { readonly kind: "listed"; readonly commands: ReadonlyArray<AgentCommand> }
+  | { readonly kind: "failed"; readonly failure: ActionFailure }
+
+// `text`: what the session's harness answers `/usage` with.
+export type AccountUsageReading =
+  | { readonly kind: "loading" }
+  | { readonly kind: "read"; readonly text: string }
   | { readonly kind: "failed"; readonly failure: ActionFailure }
 
 // `deleted`: the session's working folder no longer exists.
@@ -184,6 +198,38 @@ export interface TerminalSize {
   readonly rows: number
 }
 
+// A contribution of a slot as `useContributions` lists it; drawing it goes through `<Slot only={id}>`.
+export interface ContributionInfo {
+  readonly id: string
+  readonly pluginId: string
+  readonly title: string | undefined
+  readonly icon: IconName | undefined
+  // Drawn inside its plugin's failure boundary; undefined when it has none.
+  readonly badge: ReactNode
+  readonly command: string | undefined
+}
+
+// The sidebar's `sidebar.panel` contribution on screen, which the sidebar's commands change.
+export interface SidebarPanel {
+  // Its contribution id, after `replaces`; null when no panel shows.
+  readonly shown: string | null
+  readonly show: (id: string) => void
+  // True once a key asked to move the focus into the shown panel, until `takeFocusRequest` is called.
+  readonly focusRequested: boolean
+  readonly takeFocusRequest: () => void
+}
+
+// A creature from `seed` in `hue` (a field left out keeps the current one), the name's letter, the
+// image in `file` or the one kept, or what the name gives back.
+export type ProjectIconChange =
+  | { readonly kind: "creature"; readonly seed?: number; readonly hue?: number }
+  | { readonly kind: "letter"; readonly hue?: number }
+  | { readonly kind: "image"; readonly file?: string }
+  | { readonly kind: "reset" }
+
+// An update of ivin the desktop app downloads (`ready` once it is downloaded); null when there is none.
+export type AvailableUpdate = { readonly version: string; readonly ready: boolean } | null
+
 export interface UiHost {
   readonly useSession: (sessionId: string) => Session | undefined
   // Every open project's sessions, project by project in their order, each newest activity first.
@@ -218,16 +264,17 @@ export interface UiHost {
   readonly useAnnotations: (sessionId: string, kind: string) => ReadonlyArray<Annotation>
   // Removes an annotation of any namespace, or returns why it could not.
   readonly useRemoveAnnotation: () => (id: string) => Promise<ActionFailure | undefined>
-  // Runs a command a server half registered, as `ivin run` does.
-  readonly useRunServerCommand: () => (
+  // Runs a command a server half registered, as `ivin run` does; `R` is what the caller expects, not checked.
+  // The function stays the same across renders, so an effect may list it in its dependencies.
+  readonly useRunServerCommand: () => <R = Json>(
     command: string,
     args?: Json,
-  ) => Promise<{ readonly value: Json } | { readonly failure: string }>
-  readonly useAnswerApproval: (
-    sessionId: string,
-  ) => (answer: {
+  ) => Promise<{ readonly value: R } | { readonly failure: string }>
+  readonly useAnswerApproval: (sessionId: string) => (answer: {
     readonly requestId: string
     readonly allow: boolean
+    // The id of the choice picked on an approval a plugin asked for.
+    readonly choice?: string
   }) => Promise<ActionFailure | undefined>
   readonly useAnswerQuestion: (
     sessionId: string,
@@ -253,6 +300,10 @@ export interface UiHost {
     readonly send: (draft: Draft) => void
     readonly failure: ActionError | null
   }
+  // The session's first message failure: the text that was not sent, and what the composer says about it.
+  readonly useFirstMessageFailure: (
+    sessionId: string,
+  ) => { readonly message: string; readonly text: string } | null
   // Puts a message sent in any session of the project in the draft, with its images; `newer` past
   // the newest gives back the replaced draft. `recalling` until the user changes the recalled draft.
   readonly useRecallMessage: (sessionId: string) => {
@@ -367,6 +418,12 @@ export interface UiHost {
     readonly listing: AgentCommandListing
     readonly refresh: () => void
   }
+  // Runs `/usage` in a process of the session's harness apart from its agent, while a component
+  // uses it; `refresh` runs it again. Offer it only when `useAgentCommands` lists `usage`.
+  readonly useAccountUsage: (sessionId: string) => {
+    readonly reading: AccountUsageReading
+    readonly refresh: () => void
+  }
   // Every file of the session's working folder that git does not ignore; `paths` as above.
   readonly useListFiles: () => (sessionId: string, folder?: string) => Promise<FileListing>
   // Searched again after each change on disk; a new query stops the search still running.
@@ -434,9 +491,17 @@ export interface UiHost {
     itemId: string,
     options?: { readonly light?: "message" | TextRange },
   ) => Promise<ActionFailure | undefined>
+  // Reads a shortened tool call with its whole output and input from the server.
+  readonly useReadToolCall: () => (sessionId: string, itemId: string) => Promise<ToolCallReading>
   // A background task of the session, running or ended, or a subagent the turn waits for, whose
   // taskId is its call's toolCallId; undefined once the session no longer knows it.
   readonly useTask: (sessionId: string, taskId: string) => TaskItem | undefined
+  // The session's items with these ids, read from the server when the transcript has not loaded
+  // them; undefined while they are read, and an item the session no longer has is left out.
+  readonly useTranscriptItems: (
+    sessionId: string,
+    itemIds: ReadonlyArray<string>,
+  ) => ReadonlyArray<TranscriptItem> | undefined
   // A command task's output so far, read again every second while it runs.
   readonly useTaskOutput: (sessionId: string, taskId: string) => string
   // The user's ~/.ivin/settings.json over the defaults, kept up to date with the file.
@@ -467,8 +532,89 @@ export interface UiHost {
     title: string | null,
   ) => Promise<ActionFailure | undefined>
   readonly useCloseTerminal: () => (terminalId: string) => Promise<ActionFailure | undefined>
+  // The mini-apps of the project (none when null) and of `~/.ivin/apps/`, with their runs; undefined until the first list arrives.
+  readonly useMiniApps: (projectPath: string | null) => MiniApps | undefined
+  // The run of the mini-app from `folder` (its own folder when absent). While mounted and `enabled`
+  // it holds the run and starts it: a `page` mini-app stops a few seconds after its last holder unmounts.
+  // `run` is undefined until the server answers, and while not enabled; `failure` when it refuses.
+  // A refused attach is tried again whenever `retryOn` changes.
+  // `projectPath` is the project of the tab that holds a user mini-app; a project mini-app ignores it.
+  readonly useMiniAppRun: (
+    appId: string,
+    folder?: string,
+    enabled?: boolean,
+    retryOn?: string,
+    projectPath?: string,
+  ) => MiniAppRunView
+  // The run's output so far, kept up to date while mounted; empty when the run does not exist.
+  readonly useMiniAppOutput: (appId: string, folder?: string, projectPath?: string) => string
+  readonly useStartMiniApp: () => (
+    appId: string,
+    folder?: string,
+    projectPath?: string,
+  ) => Promise<ActionFailure | undefined>
+  // Without `folder`, stops every run of the mini-app.
+  readonly useStopMiniApp: () => (
+    appId: string,
+    folder?: string,
+    projectPath?: string,
+  ) => Promise<ActionFailure | undefined>
+  readonly useRestartMiniApp: () => (
+    appId: string,
+    folder?: string,
+    projectPath?: string,
+  ) => Promise<ActionFailure | undefined>
+  // Trusts the content `hash` names, the one the user was shown.
+  readonly useTrustMiniApp: () => (
+    appId: string,
+    hash: string,
+  ) => Promise<ActionFailure | undefined>
+  // Turns on full trust for the project: its later changes to plugins and mini-apps run without a question.
+  readonly useTrustProjectFully: () => (projectPath: string) => Promise<ActionFailure | undefined>
+  // Runs the mini-app's `edit` command from the session's working folder, which this trusts for the run.
+  readonly useStartMiniAppEdit: () => (
+    appId: string,
+    sessionId: string,
+  ) => Promise<ActionFailure | undefined>
+  // Opens the mini-app in a window of its own, or brings that window forward; the window holds the run
+  // until it closes. Without `folder`, it shows the edit-mode run while there is one. Desktop app only.
+  readonly useOpenMiniAppWindow: () => (
+    appId: string,
+    project: string | null,
+    folder?: string,
+  ) => ActionFailure | undefined
+  readonly useCloseMiniAppWindow: () => (
+    appId: string,
+    project: string | null,
+    folder?: string,
+  ) => void
   // Keeps the page of the `WebPage` with this `pageKey` while the calling component is mounted, shown or not.
   readonly useKeepWebPage: (pageKey: string) => void
+  // What the agent does on the page with this `pageKey`, until a moment after its last call; null otherwise.
+  readonly useWebPageAgent: (pageKey: string) => string | null
+  // The slot's contributions that show, in order, after `replaces`; none while the plugin that
+  // declares the slot is missing, off or failed.
+  readonly useContributions: (slot: string) => ReadonlyArray<ContributionInfo>
+  // Selects an open project, as the `project.select` command does.
+  readonly useSelectProject: () => (projectPath: string) => void
+  // Asks for a folder to open as a project, as the `project.open` command does.
+  readonly useOpenFolder: () => () => void
+  // Closes the project, asking first when its sessions have work running.
+  readonly useCloseProject: () => (projectPath: string) => void
+  readonly useSetProjectIcon: () => (
+    projectPath: string,
+    change: ProjectIconChange,
+  ) => Promise<ActionFailure | undefined>
+  // How many sessions of each open project wait on the user, by project path.
+  readonly useWaitingCounts: () => Readonly<Record<string, number>>
+  readonly useSidebarPanel: () => SidebarPanel
+  // Shows the selected project's archived sessions in the sidebar, in place of its panels.
+  readonly useShowArchivedSessions: () => () => void
+  readonly useArchivedSessionsShown: () => boolean
+  readonly useAvailableUpdate: () => AvailableUpdate
+  // Closes a tab of the selected project, asking first as its close button does.
+  readonly useCloseTab: () => (tab: Tab) => void
+  readonly useSelectPageTab: () => (tab: PageTab) => void
   readonly components: HostComponents
 }
 

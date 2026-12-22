@@ -1,10 +1,18 @@
-import { beforeAll, expect, test } from "vitest"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { layerHarnesses, layerScripted } from "@ivin/harness"
+import { Layer } from "effect"
+import { expect, test } from "vitest"
 import { createSession } from "../modules/session/usecases/create-session.ts"
 import { listSessions } from "../modules/session/usecases/list-sessions.ts"
 import { renameSession } from "../modules/session/usecases/rename-session.ts"
-import { buildCli, runCli, withCliServer } from "./cli-server.ts"
+import { cliServerFor, runCli } from "./cli-server.ts"
+import { layerSessionServices, sessionHandlers } from "./handlers/session.ts"
 
-beforeAll(buildCli, 60_000)
+const { withCliServer } = cliServerFor(
+  SessionRpcs,
+  sessionHandlers,
+  layerSessionServices.pipe(Layer.provideMerge(layerHarnesses([layerScripted([])]))),
+)
 
 // IVIN_SESSION_ID is set even outside a session, as the tests may themselves run in an ivin session's agent.
 const rename = (

@@ -66,11 +66,11 @@ export const dropIndex = (from: number, target: number, after: boolean): number 
   return at > from ? at - 1 : at
 }
 
-export const replacedItem = (
-  items: ReadonlyArray<PluginSettingListItem>,
+export const replacedItem = <Item>(
+  items: ReadonlyArray<Item>,
   index: number,
-  item: PluginSettingListItem,
-): ReadonlyArray<PluginSettingListItem> =>
+  item: Item,
+): ReadonlyArray<Item> =>
   index === items.length ? [...items, item] : items.map((old, at) => (at === index ? item : old))
 
 export const fieldText = (field: PluginSettingField, value: PluginSettingScalar | undefined) =>
@@ -78,38 +78,42 @@ export const fieldText = (field: PluginSettingField, value: PluginSettingScalar 
 
 // A list saved from the page, shown until the file is read with it, since the file can still report
 // an earlier save and the next edit would build on that.
-export interface PendingList {
-  readonly items: ReadonlyArray<PluginSettingListItem>
+export interface PendingList<Item = PluginSettingListItem> {
+  readonly items: ReadonlyArray<Item>
   readonly text: string
   // The file, as JSON, when the list was saved, and once its write ended.
   readonly over: string
   readonly settledOn: string | null
   // The file was read with another list since the save, so reading this one again is no echo of the old file.
   readonly changed: boolean
+  // The lists this one replaced before the file held them: their echo is no change made outside the page.
+  readonly earlier: ReadonlyArray<string>
 }
 
-export const pendingList = (
-  items: ReadonlyArray<PluginSettingListItem>,
+export const pendingList = <Item>(
+  items: ReadonlyArray<Item>,
   written: string,
-): PendingList => ({
+  replaced: PendingList<Item> | null = null,
+): PendingList<Item> => ({
   items,
   text: JSON.stringify(items),
   over: written,
   settledOn: null,
   changed: false,
+  earlier: replaced === null ? [] : [...replaced.earlier, replaced.text],
 })
 
 // Null once the file holds the list, or changed after the write ended, as when it failed or was edited meanwhile.
-export const pendingAfter = (
-  pending: PendingList | null,
+export const pendingAfter = <Item>(
+  pending: PendingList<Item> | null,
   written: string,
   writing: boolean,
-): PendingList | null => {
+): PendingList<Item> | null => {
   if (pending === null) return null
   const changed = pending.changed || written !== pending.over
   if (pending.text === written && (changed || !writing)) return null
   const next = changed === pending.changed ? pending : { ...pending, changed }
-  if (writing) return next
+  if (writing || next.earlier.includes(written)) return next
   if (next.settledOn === null) return { ...next, settledOn: written }
   return written === next.settledOn ? next : null
 }

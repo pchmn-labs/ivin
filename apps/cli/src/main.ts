@@ -1,25 +1,42 @@
 import { Cause, Effect, Exit, Option } from "effect"
 import { parseArgs } from "node:util"
 import {
+  type CommandFailed,
   type Command,
   commandHelp,
   type Input,
   exitCode,
   mainHelp,
+  type Result,
   sharedOptions,
+  type UsageError,
 } from "./command.ts"
 import { socketPathOf, withServer } from "./connection.ts"
+import { appCreate } from "./app-create.ts"
+import { appList } from "./app-list.ts"
+import { appLogs } from "./app-logs.ts"
+import { appRestart, appStart, appStop } from "./app-run.ts"
 import { doctor } from "./doctor.ts"
 import { link } from "./link.ts"
+import { mcp } from "./mcp.ts"
 import { pluginCheck } from "./plugin-check.ts"
+import { pluginCommands } from "./plugin-commands.ts"
 import { pluginDisable, pluginEnable } from "./plugin-set-enabled.ts"
+import { pluginInstall } from "./plugin-install.ts"
 import { pluginList } from "./plugin-list.ts"
 import { pluginLock } from "./plugin-lock.ts"
 import { pluginLogs } from "./plugin-logs.ts"
 import { pluginNew } from "./plugin-new.ts"
 import { pluginReload } from "./plugin-reload.ts"
+import { pluginSpec } from "./plugin-spec.ts"
+import { pluginUninstall } from "./plugin-uninstall.ts"
+import { pluginUpdate } from "./plugin-update.ts"
 import { runPluginCommand } from "./run.ts"
 import { sessionAnnotate } from "./session-annotate.ts"
+import { sessionInspect } from "./session-inspect.ts"
+import { sessionList } from "./session-list.ts"
+import { sessionRead } from "./session-read.ts"
+import { sessionSend } from "./session-send.ts"
 import { sessionRename } from "./session-rename.ts"
 import { settingsGet } from "./settings-get.ts"
 import { settingsSet } from "./settings-set.ts"
@@ -29,8 +46,21 @@ const commands: readonly Command[] = [
   runPluginCommand,
   sessionAnnotate,
   sessionRename,
+  sessionInspect,
+  sessionList,
+  sessionRead,
+  sessionSend,
   link,
+  mcp,
+  appCreate,
+  appList,
+  appStart,
+  appStop,
+  appRestart,
+  appLogs,
   pluginList,
+  pluginCommands,
+  pluginSpec,
   pluginLock,
   pluginLogs,
   pluginReload,
@@ -38,6 +68,9 @@ const commands: readonly Command[] = [
   pluginEnable,
   pluginCheck,
   pluginNew,
+  pluginInstall,
+  pluginUpdate,
+  pluginUninstall,
   settingsGet,
   settingsSet,
 ]
@@ -47,6 +80,7 @@ interface Outcome {
   readonly text: string
   readonly json: Record<string, unknown>
   readonly toStderr?: boolean
+  readonly silent?: boolean
 }
 
 const failure = (code: number, reason: string, message: string, text = message): Outcome => ({
@@ -125,6 +159,11 @@ const runCommand = async (
   const invalid = command.check?.(input) ?? null
   if (invalid !== null) return usageError(invalid.message, commandHelp(command))
 
+  if (command.local === true) {
+    const outcome = localOutcome(await Effect.runPromiseExit(localRun(command, input)))
+    return command.stdio === true ? { ...outcome, silent: true } : outcome
+  }
+
   const socketPath = socketPathOf(process.env)
   if (socketPath === null) {
     return failure(
@@ -136,10 +175,7 @@ const runCommand = async (
   const exit = await Effect.runPromiseExit(
     withServer(socketPath, command.run(input), command.timeLimitSeconds),
   )
-  if (Exit.isSuccess(exit)) {
-    const { ok, text, json } = exit.value
-    return { code: ok ? exitCode.ok : exitCode.failed, text, json: { ok, ...json } }
-  }
+  if (Exit.isSuccess(exit)) return resultOutcome(exit.value)
   const error = Option.getOrUndefined(Cause.findErrorOption(exit.cause))
   if (error?._tag === "NotRunning") {
     return failure(
@@ -163,11 +199,31 @@ const runCommand = async (
   )
 }
 
+const resultOutcome = ({ ok, text, json }: Result): Outcome => ({
+  code: ok ? exitCode.ok : exitCode.failed,
+  text,
+  json: { ok, ...json },
+})
+
+// A local command never reads `Server`.
+const localRun = (command: Command, input: Input) =>
+  command.run(input) as Effect.Effect<Result, UsageError | CommandFailed>
+
+const localOutcome = (exit: Exit.Exit<Result, UsageError | CommandFailed>): Outcome => {
+  if (Exit.isSuccess(exit)) return resultOutcome(exit.value)
+  const error = Option.getOrUndefined(Cause.findErrorOption(exit.cause))
+  if (error?._tag === "UsageError") return failure(exitCode.usage, "usage", error.message)
+  if (error?._tag === "CommandFailed") return failure(exitCode.failed, error.reason, error.message)
+  return failure(exitCode.failed, "failed", "The command failed.")
+}
+
 const args = process.argv.slice(2)
 const outcome = await run(args)
 const json = outcome.asJson ?? args.includes("--json")
 const stream = outcome.toStderr && !json ? process.stderr : process.stdout
 // Writes to a pipe are asynchronous on macOS: exiting before they drain would cut the output.
-stream.write(`${json ? JSON.stringify(outcome.json) : outcome.text}\n`, () =>
-  process.exit(outcome.code),
-)
+if (outcome.silent === true) process.stdout.write("", () => process.exit(outcome.code))
+else
+  stream.write(`${json ? JSON.stringify(outcome.json) : outcome.text}\n`, () =>
+    process.exit(outcome.code),
+  )

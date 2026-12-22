@@ -67,12 +67,27 @@ export class AttachedFileRefused extends Schema.TaggedError<AttachedFileRefused>
   },
 ) {}
 
+// `title` is the sending session's at the time it sent, for when it is gone.
+export const MessageSender = Schema.Union([
+  Schema.TaggedStruct("session", { sessionId: Schema.String, title: Schema.String }),
+  Schema.TaggedStruct("plugin", { pluginId: Schema.String }),
+  Schema.TaggedStruct("miniApp", { name: Schema.String }),
+])
+export type MessageSender = typeof MessageSender.Type
+
+// A message the user typed has neither `sender` nor `chainDepth`.
+export const SentBy = {
+  sender: Schema.optional(MessageSender),
+  chainDepth: Schema.optional(Schema.Int),
+}
+
 const UserMessageBody = Schema.Struct({
   type: Schema.Literal("user_message"),
   text: Schema.String,
   // Absent on messages stored before images existed.
   images: Schema.optional(Schema.Array(ImageRef)),
   steer: Schema.optional(Schema.Boolean),
+  ...SentBy,
 })
 // A step of a background subagent names the tool call that started it, and joins that task's run.
 const parentToolCallId = { parentToolCallId: Schema.optional(Schema.String) }
@@ -84,33 +99,65 @@ const AssistantTextBody = Schema.Struct({
 const ThinkingBody = Schema.Struct({
   type: Schema.Literal("thinking"),
   text: Schema.String,
+  // Set by a harness whose thoughts head their own step in a turn's work.
+  headsStep: Schema.optional(Schema.Boolean),
   ...parentToolCallId,
 })
+// A field of a tool call's input whose long text was cut to its start; `size` counts its characters.
+export const ShortenedInputField = Schema.Struct({
+  // Dotted path from the input, such as `old_string` or `edits.0.new_string`.
+  path: Schema.String,
+  size: Schema.Int,
+})
+export type ShortenedInputField = typeof ShortenedInputField.Type
+
 const ToolCallBody = Schema.Struct({
   type: Schema.Literal("tool_call"),
   toolCallId: Schema.String,
   name: Schema.String,
   input: Schema.Unknown,
+  inputSizes: Schema.optional(Schema.Array(ShortenedInputField)),
   ...parentToolCallId,
 })
 const ToolResultBody = Schema.Struct({
   type: Schema.Literal("tool_result"),
   toolCallId: Schema.String,
   output: Schema.String,
+  outputSize: Schema.optional(Schema.Int),
   isError: Schema.Boolean,
   ...parentToolCallId,
 })
+export const ApprovalChoice = Schema.Struct({
+  id: Schema.String,
+  label: Schema.String,
+  // The choice Escape picks, which counts as a deny.
+  deny: Schema.optional(Schema.Boolean),
+})
+export type ApprovalChoice = typeof ApprovalChoice.Type
+
+// An approval a plugin's server half asked for, in place of the agent's tool name and input.
+export const PluginApproval = Schema.Struct({
+  plugin: Schema.String,
+  title: Schema.String,
+  detail: Schema.NullOr(Schema.String),
+  choices: Schema.Array(ApprovalChoice),
+})
+export type PluginApproval = typeof PluginApproval.Type
+
 const ApprovalRequestBody = Schema.Struct({
   type: Schema.Literal("approval_request"),
   requestId: Schema.String,
   toolCallId: Schema.NullOr(Schema.String),
   name: Schema.String,
   input: Schema.Unknown,
+  asked: Schema.optional(PluginApproval),
 })
 const ApprovalDecisionBody = Schema.Struct({
   type: Schema.Literal("approval_decision"),
   requestId: Schema.String,
   allow: Schema.Boolean,
+  // The id of the plugin's choice picked.
+  choice: Schema.optional(Schema.String),
 })
 export const QuestionOption = Schema.Struct({
   label: Schema.String,
@@ -169,6 +216,9 @@ const UsageBody = Schema.Struct({
 const ContextBody = Schema.Struct({
   type: Schema.Literal("context"),
   tokens: Schema.Int,
+  // Cumulative cost of one provider session when the harness reports it in session updates rather than per turn.
+  costUsd: Schema.optional(Schema.NullOr(Schema.Number)),
+  costSessionId: Schema.optional(Schema.NullOr(Schema.String)),
 })
 const ErrorBody = Schema.Struct({
   type: Schema.Literal("error"),
@@ -204,6 +254,12 @@ const TaskEndedBody = Schema.Struct({
 // The user stopped a background task; the task's own end comes as `task_ended`.
 const taskStopFields = { taskId: Schema.String, description: Schema.String }
 const TaskStopBody = Schema.Struct({ type: Schema.Literal("task_stop"), ...taskStopFields })
+
+// The user closed the main agent's unfinished to-do list, as tool call `toolCallId` left it.
+const TodoListClosedBody = Schema.Struct({
+  type: Schema.Literal("todo_list_closed"),
+  toolCallId: Schema.String,
+})
 
 const InterruptionBody = Schema.Struct({ type: Schema.Literal("interruption") })
 
@@ -290,6 +346,7 @@ export const HarnessEvent = Schema.Union([
   WorkingFolderBody.mapFields((f) => ({ ...f, ...raw })),
   RunOptionBody.mapFields((f) => ({ ...f, ...raw })),
   TaskStopBody.mapFields((f) => ({ ...f, ...raw })),
+  TodoListClosedBody.mapFields((f) => ({ ...f, ...raw })),
 ])
 export type HarnessEvent = typeof HarnessEvent.Type
 
@@ -298,6 +355,7 @@ export const HarnessDelta = Schema.Struct({
   type: Schema.Literal("delta"),
   kind: Schema.Literals(["assistant_text", "thinking"]),
   text: Schema.String,
+  headsStep: Schema.optional(Schema.Boolean),
 })
 export type HarnessDelta = typeof HarnessDelta.Type
 
@@ -371,8 +429,16 @@ export const TranscriptEvent = Schema.Union([
   WorkingFolderBody.mapFields((f) => ({ ...f, ...stored })),
   RunOptionBody.mapFields((f) => ({ ...f, ...stored })),
   TaskStopBody.mapFields((f) => ({ ...f, ...stored })),
+  TodoListClosedBody.mapFields((f) => ({ ...f, ...stored })),
 ])
 export type TranscriptEvent = typeof TranscriptEvent.Type
+
+const typesOf = <T extends string>(union: { readonly members: readonly unknown[] }) =>
+  union.members.map(
+    (member) => (member as { fields: { type: { literal: T } } }).fields.type.literal,
+  )
+
+export const transcriptEventTypes = typesOf<TranscriptEvent["type"]>(TranscriptEvent)
 
 const itemFields = {
   id: Schema.String,
@@ -390,6 +456,8 @@ export const ToolKind = Schema.Literals([
   "search",
   "skill",
   "agent",
+  // Changes the agent's to-do list.
+  "todo",
   "other",
 ])
 export type ToolKind = typeof ToolKind.Type
@@ -402,24 +470,60 @@ export const MessageItem = Schema.Struct({
   text: Schema.String,
   images: Schema.Array(ImageRef),
   steer: Schema.Boolean,
+  sender: Schema.optional(MessageSender),
 })
 export const ThinkingItem = Schema.Struct({
   ...itemFields,
   type: Schema.Literal("thinking"),
   text: Schema.String,
+  headsStep: Schema.optional(Schema.Boolean),
   ...parentToolCallId,
 })
+// The file an Edit, MultiEdit or Write call changed, with the counts a closed row shows.
+export const ToolCallFileChange = Schema.Struct({
+  path: Schema.String,
+  added: Schema.Int,
+  removed: Schema.Int,
+  created: Schema.NullOr(Schema.Boolean),
+})
+export type ToolCallFileChange = typeof ToolCallFileChange.Type
+
+export const TodoStatus = Schema.Literals(["pending", "in_progress", "completed", "cancelled"])
+export type TodoStatus = typeof TodoStatus.Type
+
+export const Todo = Schema.Struct({
+  // The same in each version of one agent's list.
+  id: Schema.String,
+  text: Schema.String,
+  status: TodoStatus,
+})
+export type Todo = typeof Todo.Type
+
 export const ToolCallItem = Schema.Struct({
   ...itemFields,
   type: Schema.Literal("tool_call"),
   toolCallId: Schema.String,
   name: Schema.String,
   kind: ToolKind,
+  // Long strings in the input are cut to their start, their lengths listed in `inputSizes`.
   input: Schema.Unknown,
+  inputSizes: Schema.optional(Schema.Array(ShortenedInputField)),
   status: Schema.Literals(["running", "done", "error"]),
+  // The start of the output when it was shortened; the whole output otherwise.
   output: Schema.NullOr(Schema.String),
+  // Characters in the whole output; absent on an item sent before this field existed.
+  outputSize: Schema.optional(Schema.Int),
+  // Null when the call changed no file; absent on an item sent before this field existed.
+  fileChange: Schema.optional(Schema.NullOr(ToolCallFileChange)),
+  // The agent's whole to-do list after this call, when the call changed it.
+  todos: Schema.optional(Schema.Array(Todo)),
+  // The list since then, when another agent changed one of its to-dos.
+  latestTodos: Schema.optional(Schema.Array(Todo)),
+  // The user closed the list as this call left it.
+  todosClosed: Schema.optional(Schema.Boolean),
   ...parentToolCallId,
 })
+export type ToolCallItem = typeof ToolCallItem.Type
 
 export const ApprovalItem = Schema.Struct({
   ...itemFields,
@@ -429,6 +533,8 @@ export const ApprovalItem = Schema.Struct({
   name: Schema.String,
   input: Schema.Unknown,
   decision: Schema.NullOr(Schema.Literals(["allow", "deny", "unanswered"])),
+  asked: Schema.optional(PluginApproval),
+  choice: Schema.optional(Schema.String),
 })
 
 export const QuestionItem = Schema.Struct({
@@ -518,6 +624,8 @@ export const TranscriptItem = Schema.Union([
 ])
 export type TranscriptItem = typeof TranscriptItem.Type
 
+export const transcriptItemTypes = typesOf<TranscriptItem["type"]>(TranscriptItem)
+
 export const UserMessageEntry = Schema.Struct({
   id: Schema.String,
   position: Schema.Int,
@@ -545,14 +653,15 @@ export type TranscriptPage = typeof TranscriptPage.Type
 // Null while the session has no model request. Input, output, cache and cost sum its `usage` events.
 export const SessionUsage = Schema.NullOr(
   Schema.Struct({
-    contextTokens: Schema.Int,
+    // Null when the agent compacted its context after it last reported the size.
+    contextTokens: Schema.NullOr(Schema.Int),
     contextSize: Schema.NullOr(Schema.Int),
     model: Schema.NullOr(Schema.String),
     inputTokens: Schema.Int,
     outputTokens: Schema.Int,
     cacheReadTokens: Schema.Int,
     cacheWriteTokens: Schema.Int,
-    costUsd: Schema.Number,
+    costUsd: Schema.NullOr(Schema.Number),
   }),
 )
 export type SessionUsage = typeof SessionUsage.Type
@@ -568,6 +677,7 @@ export const TranscriptItemChange = Schema.Union([
     position: Schema.Int,
     kind: Schema.Literals(["message", "thinking"]),
     text: Schema.String,
+    headsStep: Schema.optional(Schema.Boolean),
   }),
   // Every item at `position` or after it is gone, the streamed ones included.
   Schema.Struct({
@@ -617,6 +727,12 @@ export const TranscriptRpcs = RpcGroup.make(
   Rpc.make("transcript.getTaskItems", {
     payload: { sessionId: Schema.String, toolCallId: Schema.String },
     success: Schema.Array(TranscriptItem),
+  }),
+  // The tool call as stored, with its whole output and input.
+  Rpc.make("transcript.getToolCall", {
+    payload: { sessionId: Schema.String, itemId: Schema.String },
+    success: ToolCallItem,
+    error: TranscriptItemNotFound,
   }),
   // Every image the user sent in the session, in transcript order.
   Rpc.make("transcript.listImages", {

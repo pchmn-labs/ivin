@@ -3,7 +3,8 @@ import type { ActionFailure } from "@ivin/plugin-api/ui"
 import { Cause, Effect, Exit } from "effect"
 import { AtomRegistry } from "effect/reactivity"
 import { useCallback, useContext } from "react"
-import { jumpToItemOf, type JumpLight } from "../atoms/jump-to-item.ts"
+import { jumpToItemOf } from "../atoms/jump-to-item.ts"
+import type { JumpLight } from "../atoms/jump-target.ts"
 import { jumpFailure } from "../rules/jump-failure.ts"
 
 export function useJumpToItem() {

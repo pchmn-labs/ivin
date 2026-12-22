@@ -62,7 +62,10 @@ test("a disabled plugin leaves the window and the plugin host, shows disabled, a
       source: "user",
       ui: "disabled",
       server: "disabled",
+      off: true,
       group: "shared",
+      folder: join(home, "plugins", "greeter"),
+      permissions: { harness: [], exec: [], fetch: [], sessions: [] },
     },
   ])
   expect(first.unknown).toMatchObject({ _tag: "PluginNotFound", id: "nope" })
@@ -75,7 +78,7 @@ test("a disabled plugin leaves the window and the plugin host, shows disabled, a
         const listed = yield* client["plugin.list"]().pipe(
           Stream.take(1),
           Stream.runCollect,
-          Effect.timeoutOption(1500),
+          Effect.timeoutOption(400),
         )
         return { listed, run: yield* hi(client), status: yield* client["plugin.status"]() }
       }),
@@ -97,7 +100,7 @@ test("a disabled plugin leaves the window and the plugin host, shows disabled, a
   expect(enabled).toBe("hello")
 })
 
-test("a missing or malformed list of disabled plugins disables nothing", async () => {
+test.concurrent("a missing or malformed list of disabled plugins disables nothing", async () => {
   const home = tempDir("home")
   writePlugin(home, "greeter", greeter("hello"))
   writeFileSync(join(home, "disabled-plugins.json"), "{not json")
@@ -153,13 +156,14 @@ test("safe mode loads only the built-in plugins, and ignores the list of disable
         ui: "none",
         server: "active",
         group: "builtin",
+        permissions: { harness: [], exec: [], fetch: [], sessions: [] },
       },
     ],
     projects: [],
   })
 })
 
-test("in safe mode a user plugin can still be disabled, so the next launch leaves it off", async () => {
+test.concurrent("in safe mode a user plugin can still be disabled, so the next launch leaves it off", async () => {
   const home = tempDir("home")
   writePlugin(home, "greeter", greeter("user"))
 

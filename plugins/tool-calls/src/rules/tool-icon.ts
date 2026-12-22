@@ -7,6 +7,7 @@ const ICONS: Readonly<Record<ToolCallItem["kind"], IconProps["name"]>> = {
   search: "search",
   skill: "sparkles",
   agent: "robot",
+  todo: "list-checks",
   other: "wrench",
 }
 

@@ -75,7 +75,11 @@ test("Allow on a Working panel row answers the approval of another project's ses
     await openProject(app, "blog")
     await sidebar.getByRole("button", { name: "Allow: Run the tests" }).click()
 
-    await expect(sidebar.getByTestId("working-panel")).toHaveCount(0)
+    // Its turn then ends off screen, so it moves to Finished until it is opened.
+    await expect(sidebar.getByRole("region", { name: "Needs you" })).toHaveCount(0)
+    await expect(
+      sidebar.getByRole("region", { name: "Finished" }).getByText("Run the tests"),
+    ).toBeVisible()
     await expect(window.getByTestId("project-name")).toHaveText("blog")
   } finally {
     await app.close()

@@ -1,12 +1,9 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { SubView } from "@ivin/contracts/tab"
 import { useRef } from "react"
-import { Button, IconButton } from "../../../core/components/button/button.tsx"
-import { Dialog } from "../../../core/components/dialog/dialog.tsx"
-import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
+import { Button, IconButton, Dialog, ErrorMessage, Tooltip } from "@ivin/kit"
 import type { MarkName } from "../../../core/components/harness-mark/harness-mark.tsx"
 import { ResizeHandle } from "../../../core/components/resize-handle/resize-handle.tsx"
-import { Tooltip } from "../../../core/components/tooltip/tooltip.tsx"
 import { useCommandHandler } from "../../command/hooks/use-command-handler.ts"
 import { fileName } from "../../file/rules/file-name.ts"
 import { useKeyHint } from "../../keybinding/hooks/use-key-hint.ts"
@@ -136,20 +133,22 @@ export function SubViewCard({
         />
       )}
       <div className="iv-sub-view-card__row">
-        <SubViewTabs
-          sessionId={sessionId}
-          workingFolder={workingFolder}
-          subViews={subViews}
-          selected={selected}
-          fullWidth={fullWidth}
-          onSession={onSession}
-          harnessMark={harnessMark}
-          isUnsaved={isUnsaved}
-          closeFile={closeFile}
-          closeMany={closeMany}
-          showSession={showSession}
-        />
-        <ViewLauncherMenu />
+        <div className="iv-sub-view-card__tabs">
+          <SubViewTabs
+            sessionId={sessionId}
+            workingFolder={workingFolder}
+            subViews={subViews}
+            selected={selected}
+            fullWidth={fullWidth}
+            onSession={onSession}
+            harnessMark={harnessMark}
+            isUnsaved={isUnsaved}
+            closeFile={closeFile}
+            closeMany={closeMany}
+            showSession={showSession}
+          />
+          <ViewLauncherMenu />
+        </div>
         {fullWidth ? (
           <Tooltip content={besideHint}>
             <Button variant="ghost" size="sm" icon="split" onClick={() => void switchMode(false)}>

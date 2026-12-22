@@ -1,8 +1,10 @@
-import { Duration, Effect, Fiber, Layer, Stream } from "effect"
+import { Deferred, Duration, Effect, Fiber, Layer, Stream } from "effect"
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { expect, test, vi } from "vitest"
+import { expect, inject, test, vi } from "vitest"
+import type {} from "../../../../../../tools/test-setup/cli-global-setup.ts"
+import { LoginShellPath } from "../../../shared/usecases/login-shell-path.ts"
 import { NO_PERMISSIONS } from "../rules/permissions.ts"
 import { BuiltinPlugins } from "../usecases/builtin-plugins.ts"
 import { PluginBridge } from "../usecases/plugin-bridge.ts"
@@ -19,7 +21,7 @@ import { layerFsUserPlugins } from "./fs-user-plugins.ts"
 // Each test starts Node and compiles with Rolldown.
 vi.setConfig({ testTimeout: 30_000 })
 
-const hostEntry = join(import.meta.dirname, "../../../plugin-host.ts")
+const hostEntry = inject("pluginHostEntry")
 
 const home = () => mkdtempSync(join(tmpdir(), "ivin-home-"))
 
@@ -61,6 +63,7 @@ const withHost = <A>(
     readonly reload: (folder: string) => Effect.Effect<void>
   }) => Effect.Effect<A>,
   builtins: Parameters<typeof builtinPlugins>[0] = {},
+  loginShellPath: Layer.Layer<never> = Layer.empty,
 ) =>
   Effect.runPromise(
     Effect.gen(function* () {
@@ -71,10 +74,10 @@ const withHost = <A>(
       const fiber = yield* Effect.forkChild(
         runPluginHost({
           ...defaultPluginHostTimings,
-          heartbeatEvery: Duration.millis(50),
-          heartbeatTimeout: Duration.millis(500),
+          heartbeatEvery: Duration.millis(25),
+          heartbeatTimeout: Duration.millis(300),
           restartDelay: Duration.millis(10),
-          stopLimit: Duration.millis(500),
+          stopLimit: Duration.millis(250),
         }),
       )
       const result = yield* use({
@@ -93,6 +96,7 @@ const withHost = <A>(
           layerPluginReloads,
           layerFsUserPlugins(ivinHome),
           builtinPlugins(builtins),
+          loginShellPath,
           layerChildPluginHost(process.execPath, hostEntry),
         ),
       ),
@@ -102,7 +106,7 @@ const withHost = <A>(
 
 const until = (condition: Effect.Effect<boolean>) =>
   Effect.gen(function* () {
-    while (!(yield* condition)) yield* Effect.sleep(Duration.millis(20))
+    while (!(yield* condition)) yield* Effect.sleep(Duration.millis(10))
   })
 
 test("a server half's console output reaches its plugin's log", async () => {
@@ -121,6 +125,35 @@ export const activate = defineServer(() => { console.log("hello from activate") 
     }),
   )
   expect(lines.join("\n")).toContain("hello from activate")
+})
+
+test("a built-in plugin's exec, asked before the login shell's PATH is read, runs with that PATH", async () => {
+  const before = process.env["PATH"]
+  const asked = Effect.runSync(Deferred.make<void>())
+  const read = Effect.runSync(Deferred.make<null>())
+  const server = `export const activate = (ctx) => {
+  void ctx.exec(process.execPath, ["-p", "process.env.PATH"]).then(({ stdout }) => console.log(stdout.trim()))
+}`
+  try {
+    const lines = await withHost(
+      home(),
+      ({ logOf }) =>
+        Effect.gen(function* () {
+          yield* Deferred.await(asked)
+          process.env["PATH"] = "/from-login-shell"
+          yield* Deferred.succeed(read, null)
+          yield* until(Effect.map(logOf("runs"), (log) => log.length > 0))
+          return yield* logOf("runs")
+        }),
+      { runs: { server, permissions: { exec: [process.execPath] } } },
+      Layer.succeed(LoginShellPath)({
+        ready: Effect.andThen(Deferred.succeed(asked, undefined), Deferred.await(read)),
+      }),
+    )
+    expect(lines.join("\n")).toContain("/from-login-shell")
+  } finally {
+    process.env["PATH"] = before
+  }
 })
 
 test("a server half that loops forever in activate is disabled for blocking, and the others come back active", async () => {
@@ -286,7 +319,13 @@ test("a process a server half started with ctx.exec is killed when the plugin is
 }`,
     (host, lines) =>
       Effect.gen(function* () {
-        yield* Effect.sleep(Duration.millis(300))
+        // A second active plugin keeps the worker alive to log the exit.
+        const keeper = join(mkdtempSync(join(tmpdir(), "ivin-keeper-")), "keeper.mjs")
+        writeFileSync(keeper, "export const activate = () => {}")
+        yield* host
+          .activate({ id: "keeper", file: keeper, group: "shared", dataDir: null })
+          .pipe(Effect.orDie)
+        yield* Effect.sleep(Duration.millis(100))
         yield* host.deactivate("runs")
         yield* until(Effect.sync(() => lines.length > 0))
         return lines
@@ -318,9 +357,9 @@ test("an interval a server half set with ctx.setInterval stops when the plugin i
       Effect.gen(function* () {
         yield* until(Effect.sync(() => lines.length > 1))
         yield* host.deactivate("ticks")
-        yield* Effect.sleep(Duration.millis(50))
+        yield* Effect.sleep(Duration.millis(30))
         const count = lines.length
-        yield* Effect.sleep(Duration.millis(150))
+        yield* Effect.sleep(Duration.millis(80))
         return lines.length - count
       }),
   )
@@ -364,7 +403,7 @@ test("a saved plugin that loops forever in its quarantine worker is disabled whi
     Effect.gen(function* () {
       yield* until(Effect.map(halves.get("b-edited"), (state) => state === "active"))
       yield* until(
-        bridge.runCommand("fine.ping", null).pipe(
+        bridge.runCommand("fine.ping", null, null).pipe(
           Effect.map((value) => value === "pong"),
           Effect.catch(() => Effect.succeed(false)),
         ),
@@ -376,7 +415,7 @@ test("a saved plugin that loops forever in its quarantine worker is disabled whi
       while ((yield* halves.get("b-edited")) !== "disabled") {
         seen.push(
           yield* bridge
-            .runCommand("fine.ping", null)
+            .runCommand("fine.ping", null, null)
             .pipe(Effect.timeout(Duration.millis(400)), Effect.orDie),
         )
         yield* Effect.sleep(Duration.millis(50))
@@ -400,8 +439,8 @@ const blockingCulprit = (
           host.dispatch({ id: "blocker", ...dispatchBlocker } as never).pipe(Effect.ignore),
         )
       }
-      yield* Effect.sleep(Duration.millis(300))
-      const answered = yield* host.ping("shared").pipe(Effect.timeoutOption(Duration.millis(300)))
+      yield* Effect.sleep(Duration.millis(150))
+      const answered = yield* host.ping("shared").pipe(Effect.timeoutOption(Duration.millis(350)))
       return { answered: answered._tag === "Some", culprit: yield* host.culprit("shared") }
     }),
   )
@@ -409,7 +448,7 @@ const blockingCulprit = (
 test("a command that loops forever holds the worker, and the host names its plugin", async () => {
   const held = await blockingCulprit(
     `export const activate = (ctx) => { ctx.commands.register("spin", () => { while (true) {} }) }`,
-    { kind: "command", payload: { command: "spin", args: null } },
+    { kind: "command", payload: { command: "blocker.spin", args: null } },
   )
   expect(held).toEqual({ answered: false, culprit: "blocker" })
 })
@@ -444,7 +483,7 @@ test("a server half that starts looping after its activate is disabled for block
   writePlugin(
     ivinHome,
     "b-later",
-    `export const activate = (ctx) => { ctx.setInterval(() => { while (true) {} }, 300) }`,
+    `export const activate = (ctx) => { ctx.setInterval(() => { while (true) {} }, 50) }`,
   )
   const lines = await withHost(ivinHome, ({ halves, logOf }) =>
     Effect.gen(function* () {
@@ -475,7 +514,7 @@ test("a user plugin that loops forever is disabled, and a built-in plugin keeps 
   writePlugin(
     ivinHome,
     "loops",
-    `export const activate = (ctx) => { ctx.setInterval(() => { while (true) {} }, 300) }`,
+    `export const activate = (ctx) => { ctx.setInterval(() => { while (true) {} }, 50) }`,
   )
   const core = await withHost(
     ivinHome,
@@ -486,7 +525,7 @@ test("a user plugin that loops forever is disabled, and a built-in plugin keeps 
         while ((yield* halves.get("loops")) !== "disabled") {
           answers.push(
             yield* bridge
-              .runCommand("core.ping", null)
+              .runCommand("core.ping", null, null)
               .pipe(Effect.timeout(Duration.millis(400)), Effect.orDie),
           )
           yield* Effect.sleep(Duration.millis(50))
@@ -515,17 +554,17 @@ test("a user plugin that calls process.exit in a command is disabled for stoppin
       Effect.gen(function* () {
         yield* until(Effect.map(halves.get("quits"), (state) => state === "active"))
         yield* until(Effect.map(halves.get("core"), (state) => state === "active"))
-        yield* bridge.runCommand("quits.now", null).pipe(Effect.ignore)
+        yield* bridge.runCommand("quits.now", null, null).pipe(Effect.ignore)
         yield* until(Effect.map(logOf("quits"), (log) => log.length > 0))
         // The first stop only moves it to quarantine; it runs again there.
         yield* until(Effect.map(halves.isQuarantined("quits"), Boolean))
         yield* until(Effect.map(halves.get("quits"), (state) => state === "active"))
         // Its command is registered a moment after its activate returned.
         while ((yield* halves.get("quits")) !== "disabled") {
-          yield* bridge.runCommand("quits.now", null).pipe(Effect.ignore)
+          yield* bridge.runCommand("quits.now", null, null).pipe(Effect.ignore)
           yield* Effect.sleep(Duration.millis(50))
         }
-        expect(yield* bridge.runCommand("core.ping", null).pipe(Effect.orDie)).toBe("pong")
+        expect(yield* bridge.runCommand("core.ping", null, null).pipe(Effect.orDie)).toBe("pong")
         return { quits: yield* logOf("quits"), core: yield* logOf("core") }
       }),
     builtinCore,
@@ -548,7 +587,7 @@ test("when one of two user plugins blocks, the other is activated again in the n
   writePlugin(
     ivinHome,
     "b-loops",
-    `export const activate = (ctx) => { ctx.setInterval(() => { while (true) {} }, 300) }`,
+    `export const activate = (ctx) => { ctx.setInterval(() => { while (true) {} }, 50) }`,
   )
   const state = await withHost(ivinHome, ({ halves, bridge, logOf }) =>
     Effect.gen(function* () {
@@ -561,7 +600,7 @@ test("when one of two user plugins blocks, the other is activated again in the n
       )
       // Its command is registered a moment after its activate logged.
       yield* until(
-        bridge.runCommand("fine.ping", null).pipe(
+        bridge.runCommand("fine.ping", null, null).pipe(
           Effect.map((value) => value === "pong"),
           Effect.catch(() => Effect.succeed(false)),
         ),
@@ -572,13 +611,13 @@ test("when one of two user plugins blocks, the other is activated again in the n
   expect(state).toBe("active")
 })
 
-test("a worker stuck in a synchronous native call gets the whole host restarted, and the culprit disabled", async () => {
+test("a worker stuck in a synchronous native call gets the host process killed, and the culprit disabled", async () => {
   const ivinHome = home()
   writePlugin(
     ivinHome,
     "stuck",
     `import { execFileSync } from "node:child_process"
-export const activate = (ctx) => { ctx.setInterval(() => { execFileSync("sleep", ["8"]) }, 300) }`,
+export const activate = (ctx) => { ctx.setInterval(() => { execFileSync("sleep", ["3"]) }, 50) }`,
   )
   const logs = await withHost(
     ivinHome,
@@ -590,6 +629,64 @@ export const activate = (ctx) => { ctx.setInterval(() => { execFileSync("sleep",
     builtinCore,
   )
   expect(logs.join("\n")).toContain("Disabled for blocking")
+})
+
+test("a built-in plugin that loops forever is disabled, and the other built-in plugin comes back in a new worker of the server", async () => {
+  const logs = await withHost(
+    home(),
+    ({ halves, bridge, logOf }) =>
+      Effect.gen(function* () {
+        yield* until(Effect.map(halves.get("loops"), (state) => state === "disabled"))
+        yield* until(Effect.map(logOf("core"), (log) => coreStarts(log) === 2))
+        yield* until(
+          bridge.runCommand("core.ping", null, null).pipe(
+            Effect.map((value) => value === "pong"),
+            Effect.catch(() => Effect.succeed(false)),
+          ),
+        )
+        return yield* logOf("loops")
+      }),
+    {
+      ...builtinCore,
+      loops: {
+        server: `export const activate = (ctx) => { ctx.setInterval(() => { while (true) {} }, 50) }`,
+      },
+    },
+  )
+  expect(logs.join("\n")).toContain("Disabled for blocking")
+})
+
+test("a built-in plugins' worker stuck in a synchronous native call is left, and their server halves stay off while user plugins keep running", async () => {
+  const ivinHome = home()
+  writePlugin(
+    ivinHome,
+    "fine",
+    `export const activate = (ctx) => { ctx.commands.register("fine.ping", () => "pong") }`,
+  )
+  const logs = await withHost(
+    ivinHome,
+    ({ halves, bridge, logOf }) =>
+      Effect.gen(function* () {
+        yield* until(Effect.map(halves.get("core"), (state) => state === "failed"))
+        expect(yield* halves.get("stuck")).toBe("disabled")
+        yield* until(
+          bridge.runCommand("fine.ping", null, null).pipe(
+            Effect.map((value) => value === "pong"),
+            Effect.catch(() => Effect.succeed(false)),
+          ),
+        )
+        return yield* logOf("core")
+      }),
+    {
+      ...builtinCore,
+      stuck: {
+        server: `import { execFileSync } from "node:child_process"
+export const activate = (ctx) => { ctx.setInterval(() => { execFileSync("sleep", ["2"]) }, 50) }`,
+      },
+    },
+  )
+  expect(coreStarts(logs)).toBe(1)
+  expect(logs.join("\n")).toContain("off until ivin restarts")
 })
 
 test("harness.beforeSpawn merges in load order across the two workers", async () => {

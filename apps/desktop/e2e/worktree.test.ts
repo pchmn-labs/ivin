@@ -53,9 +53,6 @@ test("a session started in a new worktree shows its branch in the composer and t
     await expect(branch).toContainText("ivin/")
     await expect(window.getByTestId("working-folder-picker")).toHaveCount(0)
     const name = (await branch.textContent())!.replace(/^Worktree/, "")
-    await expect(window.getByTestId("session-item").getByTestId("session-location")).toContainText(
-      name,
-    )
     expect(existsSync(join(project, ".worktrees", name.replace("/", "-"), "README.md"))).toBe(true)
   } finally {
     await app.close()

@@ -18,7 +18,9 @@ export const offeredValues = (
   current: string,
 ): ReadonlyArray<OfferedValue> => {
   const values: ReadonlyArray<OfferedValue> = offered?.[option].values ?? []
-  return values.some((offer) => offer.value === current) ? values : [unnamed(current), ...values]
+  return current === "" || values.some((offer) => offer.value === current)
+    ? values
+    : [unnamed(current), ...values]
 }
 
 export const nameOf = (offered: HarnessRunOptions | null, option: RunOption, value: string) =>

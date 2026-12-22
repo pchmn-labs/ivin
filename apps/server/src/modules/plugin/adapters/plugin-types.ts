@@ -2,6 +2,7 @@ import { existsSync } from "node:fs"
 import { createRequire } from "node:module"
 import { dirname, join } from "node:path"
 import type { TypePaths } from "../rules/plugin-template.ts"
+import type { PluginApiFiles } from "../usecases/user-plugins.ts"
 
 // The desktop app ships these in a folder of its own (`tsdown.config.ts`, `electron-builder.yml`) and names it to the server; without it, a source checkout reads its own packages.
 const shippedIn = (toolsFolder: string | undefined) =>
@@ -41,16 +42,22 @@ export const pluginTypePaths = (toolsFolder: string | undefined): TypePaths => {
   return paths
 }
 
-export const typescriptFile = (toolsFolder: string | undefined) => {
-  const shipped = shippedIn(toolsFolder)
-  return shipped === null
-    ? createRequire(import.meta.url).resolve("typescript-compiler-api")
-    : join(shipped, "typescript", "typescript.cjs")
+export const pluginApiFiles = (toolsFolder: string | undefined): PluginApiFiles => {
+  const [pattern = ""] = pluginTypePaths(toolsFolder)["@ivin/plugin-api/*"] ?? []
+  const file = (name: string) => pattern.replace("*", name)
+  return {
+    ui: file("ui"),
+    hostContext: file("host-context"),
+    server: file("server"),
+    types: file("types"),
+  }
 }
 
-export const checkWorkerFile = (toolsFolder: string | undefined) => {
-  const shipped = shippedIn(toolsFolder)
-  return shipped === null
-    ? join(import.meta.dirname, "ts-check-worker.ts")
-    : join(shipped, "ts-check-worker.js")
+export const tscFile = (tsgoFolder: string | undefined) => {
+  if (tsgoFolder !== undefined) return join(tsgoFolder, "lib", "tsc")
+  const fromTypescript = createRequire(
+    createRequire(import.meta.url).resolve("typescript/package.json"),
+  )
+  const native = `@typescript/typescript-${process.platform}-${process.arch}/package.json`
+  return join(dirname(fromTypescript.resolve(native)), "lib", "tsc")
 }

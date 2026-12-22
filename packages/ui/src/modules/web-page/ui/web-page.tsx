@@ -1,8 +1,6 @@
 import type { WebPageProps } from "@ivin/plugin-api/ui"
 import { useEffect, useImperativeHandle, useRef, useState } from "react"
-import { EmptyMessage } from "../../../core/components/empty-message/empty-message.tsx"
-import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
-import { Icon } from "../../../core/components/icon/icon.tsx"
+import { EmptyMessage, ErrorMessage, Icon } from "@ivin/kit"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
 import { openInDefaultBrowser } from "../adapters/open-external.ts"
 import { holdWebPage, webPagesBridge } from "../adapters/web-pages.ts"
@@ -64,7 +62,7 @@ export function WebPage({ url, pageKey, project, bar, onStateChange, ref }: WebP
   })
   useEffect(() => {
     if (state === undefined) return
-    const { failure: failed, waking: _waking, ...rest } = state
+    const { failure: failed, waking: _waking, agent: _agent, ...rest } = state
     reportState.current?.({ ...rest, failed: failed !== null })
   }, [state])
 
@@ -78,6 +76,7 @@ export function WebPage({ url, pageKey, project, bar, onStateChange, ref }: WebP
       {bar && bridge !== null && (
         <WebPageBar
           url={shownUrl}
+          agent={state?.agent ?? null}
           loading={state?.loading ?? !blank}
           canGoBack={state?.canGoBack ?? false}
           canGoForward={state?.canGoForward ?? false}

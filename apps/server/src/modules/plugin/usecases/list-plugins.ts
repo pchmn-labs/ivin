@@ -18,9 +18,12 @@ export const loadUiHalf = (
 ): Effect.Effect<UserPlugin | null, never, UiHalfPermissions> => {
   const reading = readManifest(folder.manifest)
   if (reading.kind === "invalid") return failed(folder.label ?? folder.name, reading.reason)
-  const { id, name, ui, views, permissions, settingsSection, icon } = reading.manifest
+  const { id, name, ui, views, permissions, settingsSection, icon, slots, style } = reading.manifest
   if (ui === null) return Effect.succeed(null)
-  return plugins.compile({ id, path: folder.path, entry: ui, half: "ui" }).pipe(
+  return Effect.all([
+    plugins.compile({ id, path: folder.path, entry: ui, half: "ui" }),
+    style === null ? Effect.succeed(null) : plugins.readStyle(folder.path, style),
+  ]).pipe(
     Effect.tap(() =>
       Effect.flatMap(UiHalfPermissions, (known) =>
         Effect.sync(() => known.set(id, "folder", permissions)),
@@ -34,7 +37,7 @@ export const loadUiHalf = (
             `ivin.settingsSection "${settingsSection}" is not a settings section (${settingsSectionKeys.join(", ")}): its settings have their own entry under Plugins.`,
           ),
     ),
-    Effect.map((bundle): UserPlugin => ({
+    Effect.map(([bundle, styleText]): UserPlugin => ({
       _tag: "compiled",
       id,
       name,
@@ -42,6 +45,8 @@ export const loadUiHalf = (
       views,
       ...(settingsSection !== null && { settingsSection }),
       ...(icon !== null && { icon }),
+      ...(slots.length > 0 && { slots }),
+      ...(styleText !== null && { style: styleText }),
     })),
     Effect.catchTag("PluginNotCompiled", ({ reason }) => failed(id, reason)),
   )

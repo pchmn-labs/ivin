@@ -1,14 +1,17 @@
 import type { Harness, PendingMessage, RunOptions, Session } from "@ivin/contracts/session"
-import type { HarnessEvent, HarnessOutput } from "@ivin/contracts/transcript"
+import type { HarnessEvent, HarnessOutput, PluginApproval } from "@ivin/contracts/transcript"
 import { extraDirectoriesOf } from "./extra-directories.ts"
 import { HarnessError, Harnesses, type RequestAnswer } from "@ivin/harness"
 import { Cause, Effect, Exit, Fiber, Option, Scope, Stream } from "effect"
 import { PluginBridge } from "../../plugin/usecases/plugin-bridge.ts"
 import { guarded, logError } from "../../log/usecases/log-error.ts"
 import { type FirstTurn, firstTurnOutcome, runOptionsOf } from "../rules/run-options.ts"
-import { type UserMessage, userMessageEvent } from "../rules/user-message.ts"
+import { agentToolNames, builtInAgentTools } from "@ivin/contracts/agent-tool"
+import { ivinMcpServers } from "../rules/ivin-mcp-server.ts"
+import { type UserMessage, agentTextOf, userMessageEvent } from "../rules/user-message.ts"
 import { followAgentWorktree } from "./follow-agent-worktree.ts"
 import { SessionFeed } from "./session-feed.ts"
+import { SessionRecordings } from "./session-recordings.ts"
 import { setSessionStatus } from "./session-status.ts"
 import { SessionStore } from "./session-store.ts"
 import type { TranscriptWriter } from "./transcript-writer.ts"
@@ -19,6 +22,8 @@ export interface AgentRun {
   readonly options: RunOptions
   readonly busy: () => boolean
   readonly turn: () => number
+  // The chain depth of the message that opened the current or last turn; 0 for one the user typed.
+  readonly chainDepth: () => number
   readonly hasTasks: () => boolean
   // The prompt of the current turn while the agent has only thought and written; null otherwise.
   readonly droppable: () => UserMessage | PendingMessage | null
@@ -35,6 +40,8 @@ export interface AgentRun {
   readonly withdraw: (messageId: string) => Effect.Effect<boolean, HarnessError>
   // False when no request of the answer's kind is open under its id.
   readonly answer: (answer: RequestAnswer) => Effect.Effect<boolean>
+  // An approval a plugin asks for: the id of the choice picked, or null when the turn ends first.
+  readonly ask: (request: PluginApproval) => Effect.Effect<string | null>
   readonly interrupt: Effect.Effect<void>
   // Removes the run and stops recording what the agent emits; its process lives until `end`.
   readonly detach: Effect.Effect<void>
@@ -47,6 +54,7 @@ export interface AgentRun {
 
 export interface AgentRunHooks {
   readonly promptSuggestions: Effect.Effect<boolean>
+  readonly thinkingText: Effect.Effect<boolean>
   readonly turnEnded: (run: AgentRun) => Effect.Effect<void>
   // Runs first when the run ends, whatever ends it.
   readonly ended: (run: AgentRun) => Effect.Effect<void>
@@ -129,9 +137,13 @@ const buildRun = (
     const storedProviderSessionId = yield* sessions.providerSessionId(session.id)
     let droppedTurn = yield* sessions.droppedTurn(session.id)
     const options = runOptionsOf(session)
-    const spawn = yield* (yield* PluginBridge).beforeSpawn(session.id, session.harness)
+    const bridge = yield* PluginBridge
+    const spawn = yield* bridge.beforeSpawn(session.id, session.harness)
+    const agentTools = [...builtInAgentTools, ...agentToolNames(yield* bridge.listCommands).keys()]
     for (const warning of spawn.warnings)
       yield* writer.record({ type: "error", message: warning, raw: null })
+    const recordings = yield* SessionRecordings
+    yield* recordings.prune
     const harness = yield* provider
       .start({
         sessionId: session.id,
@@ -141,7 +153,10 @@ const buildRun = (
         providerSessionId: storedProviderSessionId,
         dropTurn: droppedTurn,
         env: spawn.env,
+        mcpServers: ivinMcpServers(session.id, agentTools),
         promptSuggestions: yield* hooks.promptSuggestions,
+        thinkingText: yield* hooks.thinkingText,
+        record: (line) => recordings.append(session.id, line),
       })
       .pipe(Scope.provide(scope))
 
@@ -151,7 +166,14 @@ const buildRun = (
     // The file each running task writes its output to, until the run ends.
     const taskFiles = new Map<string, string>()
     let busy = false
-    let turn = 0
+    let turn = session.turn
+    let chainDepth = 0
+    // Null for a turn the agent opened itself, named instead by the last message read before it.
+    let opening: string | null = null
+    let openedAfter: string | null = null
+    let lastRead: string | null = null
+    // Sent while idle: it opens the next turn, which the agent may report before reading it.
+    let nextOpening: string | null = null
     let started = false
     let turnEndedSinceLastMessage = false
     let droppable: UserMessage | PendingMessage | null = null
@@ -179,6 +201,7 @@ const buildRun = (
         .pipe(
           Effect.andThen(guarded("stop agent", Scope.close(scope, Exit.void))),
           Effect.andThen(guarded("close open requests", writer.closeRequests)),
+          Effect.andThen(guarded("publish last activity", writer.closeActivity)),
           Effect.andThen(
             guarded("move pending messages to unread", sessions.markPendingUnread(session.id)),
           ),
@@ -212,7 +235,9 @@ const buildRun = (
         if (!started) firstTurn = { message: message.text, error: null }
         started = true
         turnEndedSinceLastMessage = false
-        return clearSuggestion.pipe(Effect.andThen(harness.send(message)))
+        return clearSuggestion.pipe(
+          Effect.andThen(harness.send({ ...message, text: agentTextOf(message) })),
+        )
       }).pipe(Effect.catchTag("HarnessError", fail))
 
     const run: AgentRun = {
@@ -221,6 +246,7 @@ const buildRun = (
       options,
       busy: () => busy,
       turn: () => turn,
+      chainDepth: () => chainDepth,
       hasTasks: writer.hasOpenTasks,
       droppable: () => droppable,
       taskOutput: (taskId) =>
@@ -234,23 +260,36 @@ const buildRun = (
         Effect.gen(function* () {
           // Mid-turn, a worktree the agent just made would be taken for one that was already there.
           if (!busy) yield* follower.turnStarted
-          if (!busy) droppable = message
+          if (!busy) {
+            droppable = message
+            opening = message.id
+            nextOpening = message.id
+            chainDepth = message.chainDepth ?? 0
+          }
           yield* writer.record(userMessageEvent(message), message.id)
           yield* send(message)
         }),
       steer: send,
       withdraw: harness.withdraw,
       answer: (answer) =>
-        writer
-          .decide(answer)
-          .pipe(
-            Effect.tap((open) =>
-              open
-                ? harness.respond(answer).pipe(Effect.catchTag("HarnessError", fail))
-                : Effect.void,
-            ),
+        writer.decide(answer, busy).pipe(
+          Effect.tap((asker) =>
+            asker === "agent"
+              ? harness.respond(answer).pipe(Effect.catchTag("HarnessError", fail))
+              : Effect.void,
           ),
-      interrupt: harness.interrupt,
+          Effect.map((asker) => asker !== null),
+        ),
+      // A background task may call a tool once the turn has ended.
+      ask: (request) =>
+        writer.ask(
+          request,
+          () => busy || writer.hasOpenTasks(),
+          () => busy,
+        ),
+      interrupt: Effect.suspend(() =>
+        harness.interrupt(opening === null ? { after: openedAfter } : { openedBy: opening }),
+      ),
       detach,
       end,
       stop,
@@ -268,8 +307,14 @@ const buildRun = (
         const steer = busy
         droppable = steer ? null : message
         busy = true
-        if (!steer) turn += 1
-        if (!steer) yield* follower.turnStarted
+        if (!steer) {
+          turn += 1
+          chainDepth = message.chainDepth ?? 0
+          opening = message.id
+          nextOpening = null
+          yield* sessions.setTurn(session.id, turn)
+          yield* follower.turnStarted
+        }
         yield* writer.record(userMessageEvent(message, steer), message.id)
         if (!steer) yield* clearSuggestion
         if (!steer) yield* setStatus(session.id, "working")
@@ -290,8 +335,10 @@ const buildRun = (
       })
     const handle = (output: HarnessOutput) => {
       if (!keepsTurnDroppable(output)) droppable = null
-      if (output.type === "message_read")
+      if (output.type === "message_read") {
+        lastRead = output.messageId
         return forgetDroppedTurn.pipe(Effect.andThen(readMessage(output.messageId)))
+      }
       if (output.type === "delta") return writer.stream(output)
       if (output.type === "task_output_file") {
         taskFiles.set(output.taskId, output.path)
@@ -327,19 +374,32 @@ const buildRun = (
           )
       }
       // A compaction can open a turn with no running status, and the agent queues what it is sent meanwhile.
-      if (output.type === "compaction_started" && !busy) {
+      const opensTurn =
+        !busy &&
+        (output.type === "compaction_started" ||
+          (output.type === "status" && output.status === "running"))
+      if (opensTurn) {
         turn += 1
-        busy = true
+        opening = nextOpening
+        openedAfter = lastRead
+        nextOpening = null
       }
+      if (output.type === "compaction_started") busy = true
       if (output.type === "status") {
-        if (output.status === "running" && !busy) turn += 1
         busy = output.status === "running"
         if (output.status === "idle") turnEndedSinceLastMessage = true
       }
       if (output.type === "error" && firstTurn !== null) firstTurn.error ??= output.message
       const turnEnded = output.type === "status" && output.status === "idle"
       const turnStarted = output.type === "status" && output.status === "running"
-      return (turnEnded ? endFirstTurn : turnStarted ? clearSuggestion : Effect.void).pipe(
+      // A running status publishes the turn with the working status; a compaction sets none.
+      const savedTurn = opensTurn
+        ? sessions
+            .setTurn(session.id, turn)
+            .pipe(Effect.andThen(output.type === "compaction_started" ? publish : Effect.void))
+        : Effect.void
+      return savedTurn.pipe(
+        Effect.andThen(turnEnded ? endFirstTurn : turnStarted ? clearSuggestion : Effect.void),
         Effect.andThen(writer.record(output)),
         Effect.andThen(output.type === "status" ? writer.turnStatus(output.status) : Effect.void),
         Effect.andThen(follower.observe(output)),

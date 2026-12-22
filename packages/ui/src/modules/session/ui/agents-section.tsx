@@ -1,24 +1,23 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import { UserHarness, type ProjectDefaults, type RunDefaults } from "@ivin/contracts/harness"
+import type { HarnessVersion } from "@ivin/contracts/server"
 import type { HarnessRunOptions, RunOptions } from "@ivin/contracts/session"
 import type { RunOption } from "@ivin/contracts/transcript"
 import { AsyncResult } from "effect/reactivity"
-import { useState, type ReactNode } from "react"
-import { Button } from "../../../core/components/button/button.tsx"
+import { Fragment, useState, type ReactNode } from "react"
+import { Button, ErrorMessage, Icon, Pill, Select } from "@ivin/kit"
 import { ColumnMenu } from "../../../core/components/column-menu/column-menu.tsx"
-import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
 import { HarnessMark } from "../../../core/components/harness-mark/harness-mark.tsx"
-import { Icon } from "../../../core/components/icon/icon.tsx"
-import { Pill } from "../../../core/components/pill/pill.tsx"
-import { Select } from "../../../core/components/select/select.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
 import { projectsAtom } from "../../project/atoms/list-projects.ts"
 import { projectDefaultsOf, setProjectDefaultsOf } from "../../project/atoms/project-defaults.ts"
 import { isInstalled, listHarnessesAtom, runOptionsOf } from "../../server/atoms/list-harnesses.ts"
+import { harnessVersionOf } from "../../server/atoms/harness-versions.ts"
 import { setSettingOf, shownSettingOf } from "../../setting/atoms/set-setting.ts"
 import { HARNESSES } from "../rules/harnesses.ts"
 import { columnsFor } from "../rules/run-option-columns.ts"
 import { RUN_OPTIONS, shownRunOptions } from "../rules/run-options.ts"
+import { AgentUpdate, AgentUpdatesRow } from "./agent-update.tsx"
 import { RunOptionsTrigger } from "./run-options-menu.tsx"
 import "./agents-section.css"
 
@@ -30,6 +29,9 @@ const markOf = (harness: UserHarness) => <HarnessMark mark={HARNESSES[harness].m
 
 const isUserHarness = (value: unknown): value is UserHarness =>
   (UserHarness.literals as ReadonlyArray<unknown>).includes(value)
+
+export const isAgentRowPath = (path: string) =>
+  path === HARNESS_PATH || RUN_OPTIONS.some((option) => path.endsWith(`.${option}`))
 
 const isSet = (values: RunDefaults) => RUN_OPTIONS.some((option) => values[option] !== null)
 
@@ -51,8 +53,13 @@ const ownDefaults = (offered: HarnessRunOptions): RunOptions =>
     permissionMode: null,
   })
 
-const useRunOptions = (harness: UserHarness) =>
-  AsyncResult.getOrElse(useAtomValue(runOptionsOf(harness)), () => null)
+const useRunOptions = (harness: UserHarness) => {
+  const result = useAtomValue(runOptionsOf(harness))
+  return {
+    offered: AsyncResult.getOrElse(result, () => null),
+    loading: AsyncResult.isInitial(result) || result.waiting,
+  }
+}
 
 function useInstalled() {
   const list = AsyncResult.getOrElse(useAtomValue(listHarnessesAtom), () => null)
@@ -140,7 +147,9 @@ function HarnessRow({
 function AgentRow({
   harness,
   offered,
+  loading,
   isDefault,
+  version = null,
   values,
   fallback,
   tag,
@@ -154,7 +163,9 @@ function AgentRow({
 }: {
   harness: UserHarness
   offered: HarnessRunOptions | null
+  loading: boolean
   isDefault: boolean
+  version?: HarnessVersion | null
   values: RunDefaults
   // What an unset value becomes.
   fallback: RunOptions | null
@@ -184,10 +195,15 @@ function AgentRow({
         <span className="iv-agents-section__title">
           <HarnessMark mark={HARNESSES[harness].mark} size={16} />
           <Text weight="medium">{nameOf(harness)}</Text>
+          {version !== null && version.installed !== null && (
+            <Text size="xs" tone="faint">
+              {version.installed}
+            </Text>
+          )}
           {isDefault && <Pill tone="muted">Default</Pill>}
         </span>
         <Text size="sm" tone="muted">
-          {offered === null ? `${nameOf(harness)} is not installed.` : description}
+          {!loading && offered === null ? `${nameOf(harness)} is not installed.` : description}
         </Text>
         {path && (
           <div className="iv-settings-page__path">
@@ -198,6 +214,14 @@ function AgentRow({
         )}
         {below}
       </div>
+      {loading && offered === null && (
+        <div className="iv-agents-section__control">
+          <span className="iv-agents-section__loading" role="status">
+            <Icon name="loader" size={12} />
+            <span>Loading models…</span>
+          </span>
+        </div>
+      )}
       {offered !== null && fallback !== null && shown !== null && (
         <div className="iv-agents-section__control">
           <ColumnMenu
@@ -251,12 +275,15 @@ function SettingsAgentRow({
   isDefault: boolean
   disabled: boolean
 }) {
-  const offered = useRunOptions(harness)
+  const { offered, loading } = useRunOptions(harness)
   const { values, save, failed } = useSettingsRunDefaults(harness)
+  const version = useAtomValue(harnessVersionOf(harness))
   return (
     <AgentRow
+      version={version}
       harness={harness}
       offered={offered}
+      loading={loading}
       isDefault={isDefault}
       values={values}
       fallback={offered && ownDefaults(offered)}
@@ -267,7 +294,12 @@ function SettingsAgentRow({
           : `A new ${nameOf(harness)} session starts with ${nameOf(harness)}'s own defaults.`
       }
       path
-      below={failed && <ErrorMessage message="The change was not saved." />}
+      below={
+        <>
+          {version !== null && <AgentUpdate name={nameOf(harness)} version={version} />}
+          {failed && <ErrorMessage message="The change was not saved." />}
+        </>
+      }
       resetLabel={`Use ${nameOf(harness)}'s defaults`}
       save={save}
       reset={() => RUN_OPTIONS.forEach((option) => save(option, null))}
@@ -276,7 +308,13 @@ function SettingsAgentRow({
   )
 }
 
-function SettingsLevel({ disabled }: { disabled: boolean }) {
+function SettingsLevel({
+  disabled,
+  agentSettings,
+}: {
+  disabled: boolean
+  agentSettings: (harness: UserHarness) => ReactNode
+}) {
   const installed = useInstalled()
   const shown = useAtomValue(shownSettingOf(HARNESS_PATH))
   const save = useAtomSet(setSettingOf(HARNESS_PATH))
@@ -291,13 +329,12 @@ function SettingsLevel({ disabled }: { disabled: boolean }) {
         below={shown.failure !== null && <ErrorMessage message={shown.failure} />}
         disabled={disabled}
       />
+      <AgentUpdatesRow />
       {UserHarness.literals.map((choice) => (
-        <SettingsAgentRow
-          key={choice}
-          harness={choice}
-          isDefault={choice === harness}
-          disabled={disabled}
-        />
+        <Fragment key={choice}>
+          <SettingsAgentRow harness={choice} isDefault={choice === harness} disabled={disabled} />
+          {agentSettings(choice)}
+        </Fragment>
       ))}
     </>
   )
@@ -318,12 +355,13 @@ function ProjectAgentRow({
   save: (values: RunDefaults) => void
   disabled: boolean
 }) {
-  const offered = useRunOptions(harness)
+  const { offered, loading } = useRunOptions(harness)
   const settings = useSettingsRunDefaults(harness)
   return (
     <AgentRow
       harness={harness}
       offered={offered}
+      loading={loading}
       isDefault={isDefault}
       values={values}
       fallback={offered && resolved(offered, settings.values)}
@@ -391,7 +429,14 @@ function ProjectLevel({ path, name }: { path: string; name: string }) {
   )
 }
 
-export function AgentsSection({ disabled }: { disabled: boolean }) {
+// `agentSettings`: an agent's app-wide settings other than its run options, which a project cannot set.
+export function AgentsSection({
+  disabled,
+  agentSettings,
+}: {
+  disabled: boolean
+  agentSettings: (harness: UserHarness) => ReactNode
+}) {
   const [scope, setScope] = useState(ALL_PROJECTS)
   const { projects } = useAtomValue(projectsAtom.value)
   const project = projects.find(({ path }) => path === scope)
@@ -421,7 +466,7 @@ export function AgentsSection({ disabled }: { disabled: boolean }) {
         />
       </li>
       {project === undefined ? (
-        <SettingsLevel disabled={disabled} />
+        <SettingsLevel disabled={disabled} agentSettings={agentSettings} />
       ) : (
         <ProjectLevel key={project.path} path={project.path} name={project.name} />
       )}

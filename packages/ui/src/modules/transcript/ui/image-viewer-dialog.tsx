@@ -3,14 +3,14 @@ import { useAtom, useAtomValue } from "@effect/atom-react"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Fragment, useEffect, useRef } from "react"
-import { IconButton } from "../../../core/components/button/button.tsx"
-import { Icon } from "../../../core/components/icon/icon.tsx"
+import { IconButton, Icon } from "@ivin/kit"
+import { ImageContextMenu } from "../../file/ui/image-context-menu.tsx"
 import { draftOf } from "../../session/atoms/draft.ts"
 import { draftImages } from "../../session/rules/draft.ts"
 import { deletedImageIdsAtom } from "../atoms/delete-images.ts"
 import { type ImageViewerState, imageViewerAtom, shownImageId } from "../atoms/image-viewer.ts"
 import { sessionImagesOf } from "../atoms/list-images.ts"
-import { imageSrc } from "../atoms/sent-images.ts"
+import { imageSrc, thumbnailSrc } from "../atoms/sent-images.ts"
 import { isImageDeleted } from "../rules/image-deleted.ts"
 import { imageDataUrl } from "../rules/image-url.ts"
 import { withoutImageMarkers } from "../rules/message-parts.ts"
@@ -24,6 +24,7 @@ interface Entry {
   readonly group: string
   readonly caption: string
   readonly src: string
+  readonly thumbnail: string
   readonly deleted: boolean
 }
 
@@ -48,6 +49,7 @@ function useEntries(state: ImageViewerState): ReadonlyArray<Entry> {
         group: "markdown",
         caption: state.alt,
         src: state.src,
+        thumbnail: state.src,
         deleted: false,
       },
     ]
@@ -59,6 +61,7 @@ function useEntries(state: ImageViewerState): ReadonlyArray<Entry> {
       group: "draft",
       caption: `${image.name} · Not sent yet`,
       src: imageDataUrl(image),
+      thumbnail: imageDataUrl(image),
       deleted: false,
     }))
   }
@@ -68,6 +71,7 @@ function useEntries(state: ImageViewerState): ReadonlyArray<Entry> {
     group: image.messageId,
     caption: quote(image.messageText),
     src: imageSrc(sessionId, image),
+    thumbnail: thumbnailSrc(sessionId, image),
     deleted: isImageDeleted(image, deletedIds),
   }))
 }
@@ -93,6 +97,8 @@ function Viewer({ state, onStep }: { state: ImageViewerState; onStep: (id: strin
   stepRef.current = step
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      // The image's open context menu moves through its items with the arrows.
+      if (event.target instanceof Element && event.target.closest('[role="menu"]')) return
       if (event.key === "ArrowLeft") stepRef.current(-1)
       else if (event.key === "ArrowRight") stepRef.current(1)
       else return
@@ -129,7 +135,9 @@ function Viewer({ state, onStep }: { state: ImageViewerState; onStep: (id: strin
           </div>
         ) : (
           current && (
-            <img key={current.id} className="iv-image-viewer__image" src={current.src} alt="" />
+            <ImageContextMenu key={current.id} src={current.src}>
+              <img className="iv-image-viewer__image" src={current.src} alt="" />
+            </ImageContextMenu>
           )
         )}
         {!single && (
@@ -169,7 +177,7 @@ function Viewer({ state, onStep }: { state: ImageViewerState; onStep: (id: strin
                 current={entry.id === shownId}
                 deleted={entry.deleted}
                 lazy
-                src={entry.src}
+                src={entry.thumbnail}
                 onOpen={() => onStep(entry.id)}
               />
             </Fragment>

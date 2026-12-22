@@ -1,6 +1,10 @@
+import { KeybindingRpcs } from "@ivin/contracts/keybinding"
 import { Effect, Stream } from "effect"
 import { expect, test } from "vitest"
-import { withServer } from "./test-server.ts"
+import { keybindingHandlers } from "./handlers/keybinding.ts"
+import { testBaseServerFor } from "./test-server-base.ts"
+
+const { withServer } = testBaseServerFor(KeybindingRpcs, keybindingHandlers)
 
 const watchWhileFileIs = (texts: ReadonlyArray<string | null>) =>
   withServer(

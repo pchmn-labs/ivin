@@ -1,16 +1,34 @@
-import { expect, test, vi } from "vitest"
+import { afterEach, expect, test, vi } from "vitest"
 import type { TranscriptItem } from "@ivin/contracts/transcript"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
+import { fakeTranscriptSlice } from "../../../core/fake-server/transcript.ts"
 import { makeTestRegistry } from "../../../core/test-registry.ts"
 import { sessionsOf } from "../../session/atoms/list-sessions.ts"
 import { transcriptOf } from "./get-items.ts"
 
+afterEach(() => vi.unstubAllGlobals())
+
+const makeSetup = () =>
+  makeTestRegistry(composeFakeServer(fakeSessionSlice(), fakeTranscriptSlice()))
+
 const setup = async () => {
-  const { registry, server } = makeTestRegistry()
+  const { registry, server } = makeSetup()
   // Mounting another server atom first avoids a crash when the feed is the first to build the runtime.
   registry.mount(sessionsOf("/p").ids)
   const transcript = transcriptOf("s1")
   registry.mount(transcript.view)
   await vi.waitFor(() => expect(registry.get(transcript.view).loaded).toBe(true))
+  return { registry, server, transcript }
+}
+
+// Fed while its tab is open, as `tabTranscriptsAtom` does, with no view on screen.
+const setupOffScreen = async () => {
+  const { registry, server } = makeSetup()
+  registry.mount(sessionsOf("/p").ids)
+  const transcript = transcriptOf("s1")
+  registry.mount(transcript.list.ids)
+  await vi.waitFor(() => expect(registry.get(transcript.paging).loaded).toBe(true))
   return { registry, server, transcript }
 }
 
@@ -48,8 +66,30 @@ test("deltas are applied in one write per frame, creating the item at its positi
   )
 })
 
-test("an upsert after deltas wins over the pending text", async () => {
-  const { registry, server, transcript } = await setup()
+test("only a shown transcript asks for an animation frame to apply its deltas", async () => {
+  const requestFrame = vi.fn((run: () => void) => setTimeout(run, 0))
+  vi.stubGlobal("requestAnimationFrame", requestFrame)
+  const { registry, server, transcript } = await setupOffScreen()
+
+  server.pushChange(delta("a", "hidden"))
+  await vi.waitFor(() =>
+    expect(registry.get(transcript.list.item("a"))).toMatchObject({ text: "hidden" }),
+  )
+  expect(requestFrame).not.toHaveBeenCalled()
+
+  registry.mount(transcript.view)
+  server.pushChange(delta("a", ", shown"))
+  await vi.waitFor(() =>
+    expect(registry.get(transcript.list.item("a"))).toMatchObject({ text: "hidden, shown" }),
+  )
+  expect(requestFrame).toHaveBeenCalledOnce()
+})
+
+test.each([
+  ["shown", () => setup()],
+  ["off screen", () => setupOffScreen()],
+])("an upsert after deltas wins over the pending text of a transcript %s", async (_, start) => {
+  const { registry, server, transcript } = await start()
   const stored: TranscriptItem = {
     id: "a",
     sessionId: "s1",
@@ -73,7 +113,7 @@ test("an upsert after deltas wins over the pending text", async () => {
 })
 
 test("a feed that fails marks the transcript failed, and refreshing it loads the transcript", async () => {
-  const { registry, server } = makeTestRegistry()
+  const { registry, server } = makeSetup()
   registry.mount(sessionsOf("/p").ids)
   server.failNextCall("transcript.watchItems")
   const transcript = transcriptOf("s1")

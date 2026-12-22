@@ -17,18 +17,26 @@ test("a setting in the file replaces its default, and one left out falls back to
       tabs: { stopAgentOnClose: false, newTabPosition: "afterCurrent" as const },
       worktrees: { removeOnTabClose: false, newSessionFolder: "checkout" as const },
       files: { folderIcons: false },
-      window: { layout: "plane" as const, surface: "flat" as const, historyButtons: true },
+      window: {
+        layout: "plane" as const,
+        surface: "flat" as const,
+        colorScheme: "system" as const,
+        historyButtons: true,
+      },
       sidebar: { layout: "rail" as const },
       transcript: { stepLine: "onHover" as const, messageActions: "floating" as const },
       agents: {
         stopWhenIdleMinutes: 0,
         promptSuggestions: true,
         defaultHarness: "claude" as const,
+        sessionMessages: "ask" as const,
+        sessionMessageDepth: 0,
       },
       claude: defaultSettings.claude,
       opencode: defaultSettings.opencode,
+      agy: defaultSettings.agy,
       updates: { automaticCheck: true, beta: false },
-      webPages: { maxLoaded: 8 },
+      webPages: { maxLoaded: 4 },
     },
     problem: null,
   }
@@ -37,10 +45,10 @@ test("a setting in the file replaces its default, and one left out falls back to
     "tabs": { "stopAgentOnClose": false, "newTabPosition": "afterCurrent" },
     "worktrees": { "newSessionFolder": "newWorktree" },
     "files": { "folderIcons": false },
-    "window": { "layout": "plane", "surface": "relief", "historyButtons": false },
+    "window": { "layout": "plane", "surface": "relief", "colorScheme": "light", "historyButtons": false },
     "sidebar": { "layout": "rail" },
     "transcript": { "stepLine": "always", "messageActions": "inline" },
-    "agents": { "stopWhenIdleMinutes": 0, "promptSuggestions": false, "defaultHarness": "opencode" },
+    "agents": { "stopWhenIdleMinutes": 0, "promptSuggestions": false, "defaultHarness": "opencode", "sessionMessages": "allow", "sessionMessageDepth": 6 },
     "opencode": { "model": "anthropic/sonnet", "effort": "" },
     "webPages": { "maxLoaded": 3 },
     "editor": { "fontSize": 13 },
@@ -50,12 +58,19 @@ test("a setting in the file replaces its default, and one left out falls back to
       tabs: { stopAgentOnClose: false, newTabPosition: "afterCurrent" as const },
       worktrees: { removeOnTabClose: true, newSessionFolder: "newWorktree" },
       files: { folderIcons: false },
-      window: { layout: "plane", surface: "relief", historyButtons: false },
+      window: { layout: "plane", surface: "relief", colorScheme: "light", historyButtons: false },
       sidebar: { layout: "rail" },
       transcript: { stepLine: "always", messageActions: "inline" },
-      agents: { stopWhenIdleMinutes: 0, promptSuggestions: false, defaultHarness: "opencode" },
+      agents: {
+        stopWhenIdleMinutes: 0,
+        promptSuggestions: false,
+        defaultHarness: "opencode",
+        sessionMessages: "allow",
+        sessionMessageDepth: 6,
+      },
       claude: defaultSettings.claude,
-      opencode: { model: "anthropic/sonnet", effort: null, permissionMode: null },
+      opencode: { model: "anthropic/sonnet", effort: null, permissionMode: null, env: {} },
+      agy: defaultSettings.agy,
       updates: { automaticCheck: true, beta: false },
       webPages: { maxLoaded: 3 },
     },
@@ -123,4 +138,21 @@ test("a beta install reads betas as on until the file sets them", () => {
     reason: "invalidSetting",
     setting: "updates.beta",
   })
+})
+
+test("each agent has its own variables, and a refused one is named and keeps the last valid settings", () => {
+  const valid = readWithDefaults(initial, '{ "opencode": { "env": { "OPENCODE_FLAGS": "todo" } } }')
+  expect(valid.settings.opencode.env).toEqual({ OPENCODE_FLAGS: "todo" })
+  expect(valid.settings.claude.env).toEqual({})
+
+  for (const [env, setting] of [
+    ['{ "PATH": "/bin" }', "opencode.env.PATH"],
+    ['{ "A": 1 }', "opencode.env.A"],
+    ['["A"]', "opencode.env"],
+  ]) {
+    expect(readWithDefaults(valid, `{ "opencode": { "env": ${env} } }`)).toEqual({
+      settings: valid.settings,
+      problem: { reason: "invalidSetting", setting },
+    })
+  }
 })

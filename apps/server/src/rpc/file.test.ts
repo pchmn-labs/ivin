@@ -1,5 +1,6 @@
-import { FILE_SIZE_LIMIT, IMAGE_SIZE_LIMIT } from "@ivin/contracts/file"
+import { FILE_LIST_LIMIT, FILE_SIZE_LIMIT, IMAGE_SIZE_LIMIT } from "@ivin/contracts/file"
 import { Effect, Stream } from "effect"
+import { execFileSync } from "node:child_process"
 import {
   chmodSync,
   readdirSync,
@@ -17,8 +18,13 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { git } from "./git-fixture.ts"
-import { callIn, commitAll as commitAllIn, write } from "./test-file-repo.ts"
-import { type Client, withServer } from "./test-server.ts"
+import {
+  callIn,
+  commitAll as commitAllIn,
+  type FileRepoClient as Client,
+  withFileServer as withServer,
+  write,
+} from "./test-file-repo.ts"
 
 // Real git: over 1 s when the suite runs other git tests beside it.
 vi.setConfig({ testTimeout: 5000 })
@@ -197,24 +203,28 @@ test("a file above the size limit is reported with its size, and one at the limi
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])
 
-test("a raster image is returned in base64 with its MIME type, an svg as text", async () => {
+// The path a signed file URL names; the desktop app checks its signature.
+const pathOfUrl = (url: string) =>
+  url.startsWith("ivin-file://image/")
+    ? Buffer.from(new URL(url).pathname.split("/")[2] ?? "", "base64url").toString()
+    : null
+
+const imageAt = (path: string, mimeType = "image/png") => ({
+  kind: "image",
+  mimeType,
+  url: expect.toSatisfy((url: string) => pathOfUrl(url) === path),
+  size: PNG.byteLength,
+  version: expect.any(String),
+})
+
+test("a raster image is returned as a URL with its MIME type, an svg as text", async () => {
   writeFileSync(join(project, "shot.png"), PNG)
   writeFileSync(join(project, "UP.JPG"), PNG)
   write(join(project, "logo.svg"), "<svg/>")
 
   expect(await readIn(project, "shot.png", "UP.JPG", "logo.svg")).toEqual([
-    {
-      kind: "image",
-      mimeType: "image/png",
-      data: PNG.toString("base64"),
-      version: expect.any(String),
-    },
-    {
-      kind: "image",
-      mimeType: "image/jpeg",
-      data: PNG.toString("base64"),
-      version: expect.any(String),
-    },
+    imageAt(join(project, "shot.png")),
+    imageAt(join(project, "UP.JPG"), "image/jpeg"),
     { kind: "text", text: "<svg/>", version: expect.any(String) },
   ])
 })
@@ -337,12 +347,7 @@ test("reads a text file and an image outside the working folder", async () => {
     ),
   ).toEqual([
     { kind: "text", text: "hello\n", version: expect.any(String) },
-    {
-      kind: "image",
-      mimeType: "image/png",
-      data: PNG.toString("base64"),
-      version: expect.any(String),
-    },
+    imageAt(join(root, "elsewhere/shot.png")),
     { kind: "too_large", size: IMAGE_SIZE_LIMIT + 1, limit: IMAGE_SIZE_LIMIT },
     { kind: "binary" },
   ])
@@ -502,6 +507,55 @@ test("listing files fails for a deleted working folder and an unknown session", 
   ).toBe("SessionNotFound")
 })
 
+// Index entries only: the files are never written, and skip-worktree keeps them from counting as deleted.
+const indexOnly = (entries: string) => {
+  execFileSync("git", ["update-index", "--add", "--index-info"], { cwd: project, input: entries })
+  execFileSync("git", ["update-index", "--skip-worktree", "--stdin"], {
+    cwd: project,
+    input: entries.replace(/^\S+ \S+ 0\t/gm, ""),
+  })
+}
+
+const emptyBlob = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+
+test("a repository with more tracked files than the list limit lists the limit, marked truncated", async () => {
+  initRepo()
+  indexOnly(
+    Array.from(
+      { length: FILE_LIST_LIMIT + 1 },
+      (_, i) => `100644 ${emptyBlob} 0\td${i % 100}/file-${i}.ts\n`,
+    ).join(""),
+  )
+
+  const list = await filesIn(project)
+
+  expect(list).toMatchObject({ truncated: true })
+  expect(typeof list !== "string" && "paths" in list && list.paths).toHaveLength(FILE_LIST_LIMIT)
+})
+
+test("a merge conflict among deleted paths does not hide that the list is truncated", async () => {
+  initRepo()
+  const deleted = Array.from(
+    { length: FILE_LIST_LIMIT - 2 },
+    (_, i) => `100644 ${emptyBlob} 0\ta/gone-${i}.ts\n`,
+  ).join("")
+  const conflict = [1, 2, 3].map((stage) => `100644 ${emptyBlob} ${stage}\ta/zz-conflict.ts\n`)
+  const present = Array.from(
+    { length: FILE_LIST_LIMIT + 1 },
+    (_, i) => `100644 ${emptyBlob} 0\tb/file-${i}.ts\n`,
+  ).join("")
+  execFileSync("git", ["update-index", "--add", "--index-info"], {
+    cwd: project,
+    input: deleted + conflict.join("") + present,
+  })
+  execFileSync("git", ["update-index", "--skip-worktree", "--stdin"], {
+    cwd: project,
+    input: present.replace(/^\S+ \S+ 0\t/gm, ""),
+  })
+
+  expect(await filesIn(project)).toMatchObject({ truncated: true })
+})
+
 // Opens the watch of a new session of `projectPath`, and runs `use` once the OS watcher reports
 // events: it has no ready signal, and a change made right after it opens can be lost.
 const watchIn = <A, E>(
@@ -517,7 +571,9 @@ const watchIn = <A, E>(
       const { id } = yield* client["session.create"]({ projectPath })
       const pull = yield* Stream.toPull(client["file.watch"]({ sessionId: id }))
       const next = pull.pipe(
-        Effect.map((changes) => changes.map((change) => change.paths)),
+        Effect.map((changes) =>
+          changes.flatMap((change) => ("paths" in change ? [change.paths] : [])),
+        ),
         Effect.timeout("10 seconds"),
       )
       const probes = Effect.gen(function* () {

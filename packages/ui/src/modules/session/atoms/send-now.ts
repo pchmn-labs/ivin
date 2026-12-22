@@ -1,14 +1,15 @@
-import { strongFamily } from "@ivin/state/strong-family"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { makeKeyedValues } from "@ivin/state/keyed-values"
 import { Cause, Effect } from "effect"
 import { Atom } from "effect/reactivity"
 import type { ActionFailure } from "@ivin/plugin-api/ui"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { sendNowFailure } from "../rules/failure-message.ts"
 import { sessionsOf } from "./list-sessions.ts"
 
-export const sendNowFailureOf = strongFamily((_sessionId: string) =>
-  Atom.make<ActionFailure | null>(null).pipe(Atom.keepAlive),
-)
+export const sendNowFailures = makeKeyedValues<ActionFailure | null>(null)
+
+export const sendNowFailureOf = sendNowFailures.of
 
 export const sendNowAtom = serverRuntime
   .fn<{
@@ -16,7 +17,7 @@ export const sendNowAtom = serverRuntime
     readonly sessionId: string
   }>()(
     Effect.fnUntraced(function* ({ projectPath, sessionId }) {
-      const client = yield* ServerClient
+      const client = yield* rpcClient(SessionRpcs)
       yield* Atom.set(sendNowFailureOf(sessionId), null)
       yield* client["session.sendNow"]({ sessionId }).pipe(
         Effect.flatMap((session) => sessionsOf(projectPath).upsert([session])),

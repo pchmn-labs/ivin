@@ -1,10 +1,11 @@
 import type { Session } from "@ivin/contracts/session"
-import { Context, Effect, FiberSet, Layer, Semaphore } from "effect"
+import type { Harnesses } from "@ivin/harness"
+import { Context, Duration, Effect, FiberSet, Layer, Schedule, Semaphore } from "effect"
 import { logFailure } from "../../log/usecases/log-error.ts"
-import type { ProjectStore } from "../../project/usecases/project-store.ts"
+import { ProjectStore } from "../../project/usecases/project-store.ts"
 import type { WorkingFolderRoot } from "../../project/usecases/working-folder-root.ts"
 import type { CurrentSettings } from "../../setting/usecases/current-settings.ts"
-import type { WorkingFolders } from "../../worktree/usecases/working-folders.ts"
+import { WorkingFolders } from "../../worktree/usecases/working-folders.ts"
 import type { Git } from "../../worktree/usecases/git.ts"
 import type { OpenTerminals } from "../../worktree/usecases/open-terminals.ts"
 import type { OriginFetch } from "../../worktree/usecases/origin-fetch.ts"
@@ -23,6 +24,13 @@ export class WorktreeCleanup extends Context.Service<
       sessionIds: readonly string[],
       deletedSessions?: readonly Session[],
     ) => Effect.Effect<void>
+    // Checks every known project, one at a time, reusing a fetch of origin younger than `fetchReuse`.
+    readonly checkAllProjects: (fetchReuse: Duration.Input) => Effect.Effect<void>
+    // Never returns: run it forked, once the window is shown.
+    readonly checkRegularly: (options: {
+      readonly firstAfter: Duration.Input
+      readonly every: Duration.Input
+    }) => Effect.Effect<never>
     // Waits for the cleanups started so far.
     readonly settled: Effect.Effect<void>
   }
@@ -33,6 +41,7 @@ export const layerWorktreeCleanup = Layer.effect(WorktreeCleanup)(
     const context = yield* Effect.context<
       | CurrentSettings
       | Git
+      | Harnesses
       | ProjectStore
       | WorkingFolderRoot
       | WorkingFolders
@@ -46,6 +55,20 @@ export const layerWorktreeCleanup = Layer.effect(WorktreeCleanup)(
     const fibers = yield* FiberSet.make()
     // One pass at a time, so two never judge the same worktree.
     const passes = yield* Semaphore.make(1)
+    const checkAllProjects = (fetchReuse: Duration.Input) =>
+      Effect.gen(function* () {
+        const scope = {
+          kind: "everySession",
+          fetchReuseMs: Duration.toMillis(fetchReuse),
+        } as const
+        const folders = yield* WorkingFolders
+        for (const projectPath of yield* (yield* ProjectStore).listKnown) {
+          if (!(yield* folders.exists(projectPath))) continue
+          yield* passes
+            .withPermits(1)(removeMergedWorktrees(projectPath, [], [], scope))
+            .pipe(Effect.catchCause((cause) => logFailure("worktree cleanup", cause)))
+        }
+      }).pipe(Effect.provideContext(context))
     return {
       afterTabsClosed: (projectPath, sessionIds, deletedSessions = []) =>
         FiberSet.run(
@@ -57,6 +80,17 @@ export const layerWorktreeCleanup = Layer.effect(WorktreeCleanup)(
               Effect.provideContext(context),
             ),
         ).pipe(Effect.asVoid),
+      checkAllProjects,
+      checkRegularly: ({ firstAfter, every }) =>
+        Effect.sleep(firstAfter).pipe(
+          // A fetch from half an interval ago is recent enough; a tab closing fetches anew.
+          Effect.andThen(
+            checkAllProjects(Duration.toMillis(every) / 2).pipe(
+              Effect.repeat(Schedule.spaced(every)),
+            ),
+          ),
+          Effect.andThen(Effect.never),
+        ),
       settled: FiberSet.awaitEmpty(fibers),
     }
   }),

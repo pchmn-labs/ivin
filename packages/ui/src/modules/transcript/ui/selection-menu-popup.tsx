@@ -1,7 +1,7 @@
 import { Popover } from "@base-ui/react/popover"
 import { useRef, useState, type KeyboardEvent, type RefObject } from "react"
 import type { TranscriptActionContribution } from "../../plugin/atoms/contributions.ts"
-import { Icon } from "../../../core/components/icon/icon.tsx"
+import { Icon } from "@ivin/kit"
 import "./selection-menu.css"
 
 export interface SelectionMenuProps {

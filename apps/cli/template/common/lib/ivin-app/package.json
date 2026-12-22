@@ -1,0 +1,6 @@
+{
+  "name": "@ivin/app",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts"
+}

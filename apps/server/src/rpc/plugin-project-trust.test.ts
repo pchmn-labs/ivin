@@ -1,21 +1,49 @@
-import { Effect, Fiber, Stream } from "effect"
-import { readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs"
+import { PluginRpcs } from "@ivin/contracts/plugin"
+import { ProjectRpcs } from "@ivin/contracts/project"
+import { Effect, Fiber, Layer, type Scope, Stream } from "effect"
+import { readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import type { DatabaseSync } from "node:sqlite"
 import { expect, test, vi } from "vitest"
+import { layerFsUserPlugins } from "../modules/plugin/adapters/fs-user-plugins.ts"
 import { projectPluginKey } from "../modules/plugin/rules/project-plugin-trust.ts"
-import { watchPluginFolders } from "../modules/plugin/usecases/watch-plugin-folders.ts"
 import { PluginReloads } from "../modules/plugin/usecases/plugin-reloads.ts"
-import {
-  bundlePath,
-  packageJson,
-  tempDir,
-  withServer,
-  writeFiles,
-  type Client,
-} from "./plugin-test-server.ts"
-import { forkWatch } from "./test-waits.ts"
+import { watchPluginFolders } from "../modules/plugin/usecases/watch-plugin-folders.ts"
+import { layerPluginDomainServices, pluginHandlers } from "./handlers/plugin.ts"
+import { layerProjectStandalone, projectHandlers } from "./handlers/project.ts"
 import { withPluginServer } from "./plugin-ctx-server.ts"
-import { newDatabase } from "./test-server.ts"
+import { layerPluginProjects } from "./plugin-projects.ts"
+import { bundlePath, packageJson, tempDir, writeFiles } from "./plugin-test-server.ts"
+import { type ClientOf, newDatabase, testBaseServerFor } from "./test-server-base.ts"
+import { forkWatch, until } from "./test-waits.ts"
+
+const PluginProjectRpcs = PluginRpcs.merge(ProjectRpcs)
+type Client = ClientOf<typeof PluginProjectRpcs>
+const { makeClient, serverLayer } = testBaseServerFor(
+  PluginProjectRpcs,
+  Layer.mergeAll(pluginHandlers, projectHandlers),
+  layerPluginDomainServices.pipe(
+    Layer.provideMerge(layerPluginProjects),
+    Layer.provideMerge(layerProjectStandalone),
+  ),
+)
+
+const withServer = <A, E>(
+  home: string,
+  use: (client: Client) => Effect.Effect<A, E, PluginReloads | Scope.Scope>,
+  { db, safe = false }: { db?: DatabaseSync; safe?: boolean } = {},
+) =>
+  Effect.runPromise(
+    makeClient().pipe(
+      Effect.flatMap(use),
+      Effect.provide(
+        serverLayer(db === undefined ? {} : { db }).pipe(
+          Layer.provideMerge(layerFsUserPlugins(home, undefined, undefined, { safe })),
+        ),
+      ),
+      Effect.scoped,
+    ),
+  )
 
 vi.setConfig({ testTimeout: 60_000 })
 
@@ -206,7 +234,7 @@ test("new permissions are asked even with full trust, and the trusted version ke
   expect(result.asked).toMatchObject({
     state: "changed",
     permissionsChanged: true,
-    permissions: { harness: [], exec: ["git"], fetch: [] },
+    permissions: { harness: [], exec: ["git"], fetch: [], sessions: [] },
   })
   expect(result.running).toContain("v1")
 })
@@ -230,34 +258,69 @@ test("a project that is not trusted offers and runs nothing", async () => {
   expect(result.status).toEqual([])
 })
 
-test("a project trusted while the server runs offers its plugins to a window that already listens", async () => {
-  const { home, project, db } = setup()
-  db.prepare("DELETE FROM trusted_projects WHERE path = ?").run(project)
-  let trusted = false
-
+test("a project opened and trusted while the server runs offers its plugins to a window that already listens", async () => {
+  const { home, project: written } = setup()
+  const project = realpathSync(written)
+  const db = newDatabase({ trusted: false })
   const offered = await withServer(
     home,
     (client) =>
       Effect.gen(function* () {
         yield* Effect.forkScoped(watchPluginFolders)
-        return yield* client["plugin.projectPlugins"]().pipe(
-          Stream.tap(() =>
-            Effect.sync(() => {
-              if (trusted) return
-              trusted = true
-              db.prepare("INSERT INTO trusted_projects (path) VALUES (?)").run(project)
-            }),
+        const listening = yield* forkWatch(client["plugin.projectPlugins"](), (listed) =>
+          listed.pipe(
+            Stream.filter((projects) => projects.length > 0),
+            Stream.take(1),
+            Stream.runCollect,
+            Effect.timeout("15 seconds"),
           ),
-          Stream.filter((projects) => projects.length > 0),
-          Stream.take(1),
-          Stream.runCollect,
-          Effect.timeout("15 seconds"),
         )
+        yield* client["project.open"]({ path: project, trust: true })
+        return yield* Fiber.join(listening)
       }),
     { db },
   )
 
   expect(offered[0]?.[0]?.plugins[0]?.state).toBe("new")
+})
+
+test("an open trusted project's plugin edits are watched, and closing the project stops it", async () => {
+  const { home, project, db, edit } = setup()
+  const key = projectPluginKey(project, "hello")
+
+  const result = await withServer(
+    home,
+    (client) =>
+      Effect.gen(function* () {
+        const reloads = yield* PluginReloads
+        const requests = yield* reloads.subscribe
+        const seen: string[] = []
+        yield* requests.pipe(
+          Stream.runForEach((request) => Effect.sync(() => void seen.push(request.folder))),
+          Effect.forkScoped,
+        )
+        yield* Effect.forkScoped(watchPluginFolders)
+        yield* Effect.sleep("500 millis")
+        yield* client["project.open"]({ path: project })
+        yield* Effect.sleep("1 second")
+        seen.length = 0
+        edit(hello("v2"))
+        yield* until(
+          Effect.sync(() => seen),
+          (names) => names.includes(key),
+          5000,
+        )
+        yield* client["project.close"]({ path: project })
+        yield* Effect.sleep("500 millis")
+        seen.length = 0
+        edit(hello("v3"))
+        yield* Effect.sleep("1500 millis")
+        return seen.filter((name) => name === key)
+      }),
+    { db },
+  )
+
+  expect(result).toEqual([])
 })
 
 test.each([
@@ -430,3 +493,26 @@ test.each(["user", "builtin"] as const)(
     ).toEqual([expect.objectContaining({ name: "Original", ui: "active" })])
   },
 )
+
+test("a trusted workspace's plugins are found in the folder that holds its .code-workspace file", async () => {
+  const home = tempDir("home")
+  const parent = tempDir("workspace")
+  writeFiles(join(parent, "api"), { "readme.md": "api" })
+  const workspace = join(parent, "both.code-workspace")
+  writeFileSync(workspace, JSON.stringify({ folders: [{ path: "api" }] }))
+  writeFiles(join(parent, ".ivin", "plugins", "hello"), hello("v1"))
+  const db = newDatabase({ trusted: false })
+
+  const projects = await withServer(
+    home,
+    (client) =>
+      Effect.gen(function* () {
+        yield* client["project.open"]({ path: workspace, trust: true })
+        return yield* firstSnapshot(client)
+      }),
+    { db },
+  )
+
+  expect(projects.map((project) => project.project)).toEqual([workspace])
+  expect(projects[0]?.plugins[0]).toMatchObject({ state: "new" })
+})

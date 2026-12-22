@@ -1,6 +1,6 @@
 {
   "name": "@ivin/server",
-  "version": "0.1.0-beta.3",
+  "version": "0.1.0-beta.7",
   "private": true,
   "type": "module",
   "scripts": {
@@ -19,10 +19,10 @@
     "jsonc-parser": "3.3.1",
     "node-pty": "1.1.0",
     "pnpm": "11.29.0",
-    "rolldown": "1.3.3",
-    "typescript-compiler-api": "npm:typescript@^5.9.0"
+    "rolldown": "1.3.3"
   },
   "devDependencies": {
+    "@ivin/app": "workspace:*",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "react": "19.3.1",

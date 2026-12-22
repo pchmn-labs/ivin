@@ -28,6 +28,7 @@ export const createSession = (projectPath: string) =>
       providerSessionId: null,
       ...(yield* newSessionRunOptionsOf(projectPath, provider)),
       relaunchFailure: null,
+      firstMessageFailure: null,
       pendingMessages: [],
       unreadMessages: [],
       promptSuggestion: null,
@@ -35,10 +36,12 @@ export const createSession = (projectPath: string) =>
       status: "idle",
       waitingFor: null,
       statusChangedAt: now,
+      unseen: false,
       createdAt: now,
       lastActivityAt: now,
       archivedAt: null,
       lastImageNumber: 0,
+      turn: 0,
     }
     yield* store.insert(session)
     yield* (yield* PluginBridge).publishLife({ kind: "sessionCreated", session })

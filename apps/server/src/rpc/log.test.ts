@@ -1,10 +1,24 @@
-import { Effect } from "effect"
+import { LogRpcs } from "@ivin/contracts/log"
+import { ProjectRpcs } from "@ivin/contracts/project"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { Effect, Layer } from "effect"
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { expect, test } from "vitest"
 import { layerErrorLogFile } from "../modules/log/adapters/error-log-file.ts"
-import { type Client, makeClient, serverLayer } from "./test-server.ts"
+import { logHandlers } from "./handlers/log.ts"
+import { projectHandlers } from "./handlers/project.ts"
+import { layerSessionServices, sessionHandlers } from "./handlers/session.ts"
+import { type ClientOf, testServerFor } from "./test-server.ts"
+
+const LogTestRpcs = LogRpcs.merge(ProjectRpcs, SessionRpcs)
+type Client = ClientOf<typeof LogTestRpcs>
+const { makeClient, serverLayer } = testServerFor(
+  LogTestRpcs,
+  Layer.mergeAll(logHandlers, projectHandlers, sessionHandlers),
+  layerSessionServices,
+)
 
 const withServer = <A, E>(logPath: string, use: (client: Client) => Effect.Effect<A, E>) =>
   Effect.runPromise(

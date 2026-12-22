@@ -1,4 +1,4 @@
-import { strongFamily } from "@ivin/state/strong-family"
+import { makeKeyedValues } from "@ivin/state/keyed-values"
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 import type { PendingMessage } from "@ivin/contracts/session"
@@ -7,9 +7,9 @@ import { withUnreadMessages, type UnreadMessage } from "../rules/draft.ts"
 import { draftOf } from "./draft.ts"
 
 // Ids of the unread messages already put in the draft, kept because the composer remounts on each tab switch.
-const takenUnreadOf = strongFamily((_sessionId: string) =>
-  Atom.make<ReadonlyArray<string>>([]).pipe(Atom.keepAlive),
-)
+export const takenUnread = makeKeyedValues<ReadonlyArray<string>>([])
+
+const takenUnreadOf = takenUnread.of
 
 export const takeUnreadMessagesAtom = Atom.fn<{
   readonly sessionId: string

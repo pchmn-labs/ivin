@@ -26,6 +26,8 @@ export class PluginNotMade extends Data.TaggedError("PluginNotMade")<{
 }> {}
 
 export interface UserPluginsService {
+  // `~/.ivin/plugins`.
+  readonly root: string
   readonly folders: Effect.Effect<ReadonlyArray<PluginFolder>>
   // The names of the plugin folders whose files changed, once per burst of changes; a folder that appears counts.
   readonly changes: Stream.Stream<string>
@@ -47,16 +49,31 @@ export interface UserPluginsService {
     readonly half: "ui" | "server"
   }) => Effect.Effect<string, PluginNotCompiled>
   readonly bundlePath: (name: string) => string
+  // The text of the plugin's stylesheet, `file` relative to its folder; fails when it leads out of it or cannot be read.
+  readonly readStyle: (path: string, file: string) => Effect.Effect<string, PluginNotCompiled>
   // The folder a plugin keeps its own data in; the plugin host creates it.
   readonly dataFolder: (id: string) => string
   readonly removeData: (id: string) => Effect.Effect<void>
   readonly lock: (path: string) => Effect.Effect<void, PluginNotLocked>
   readonly appendLog: (id: string, line: string) => Effect.Effect<void>
   readonly readLog: (id: string) => Effect.Effect<ReadonlyArray<string>>
-  // The type errors of the plugin's sources against its tsconfig.json, one line each.
+  // The manifest's and the stylesheet's problems, then the type errors of the plugin's sources against its tsconfig.json, one line each.
   readonly check: (path: string) => Effect.Effect<ReadonlyArray<string>, PluginNotChecked>
   // Writes the starting files of a plugin in its own new folder and returns the folder's path.
   readonly create: (id: string) => Effect.Effect<string, PluginNotMade>
+  // The `@ivin/plugin-api` declaration files the plugins' tsconfig.json resolves to; null when they cannot be found.
+  readonly apiFiles: Effect.Effect<PluginApiFiles | null>
+  // Null when the file cannot be read.
+  readonly readText: (path: string) => Effect.Effect<string | null>
+  // The text of each TypeScript file in the folder, outside `node_modules`.
+  readonly readSources: (folder: string) => Effect.Effect<ReadonlyArray<string>>
+}
+
+export interface PluginApiFiles {
+  readonly ui: string
+  readonly hostContext: string
+  readonly server: string
+  readonly types: string
 }
 
 // Null when the server runs without a plugins folder: no user plugin loads.

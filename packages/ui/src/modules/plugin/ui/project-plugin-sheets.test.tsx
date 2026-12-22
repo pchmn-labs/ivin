@@ -4,7 +4,9 @@ import { DateTime } from "effect"
 import { expect, test } from "vitest"
 import { render } from "vitest-browser-react"
 import { page } from "vitest/browser"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakePluginSlice } from "../../../core/fake-server/plugin.ts"
+import { fakeProjectSlice } from "../../../core/fake-server/project.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { ProjectPluginSheets } from "./project-plugin-sheets.tsx"
 
@@ -16,14 +18,17 @@ const changed: ProjectPlugin = {
   files: [{ path: "server.ts", status: "M" }],
   diff: "@@ -1 +1 @@\n-old line\n+new line\n",
   permissionsChanged: false,
-  permissions: { harness: [], exec: ["gh"], fetch: [] },
+  permissions: { harness: [], exec: ["gh"], fetch: [], sessions: [] },
   hasServer: true,
 }
 
 const mount = async (plugin: ProjectPlugin = changed) => {
-  const server = makeFakeServer({
-    project: { path: "/dev/shop", name: "shop", lastOpenedAt: DateTime.makeUnsafe(0) },
-  })
+  const server = composeFakeServer(
+    fakeProjectSlice({
+      project: { path: "/dev/shop", name: "shop", lastOpenedAt: DateTime.makeUnsafe(0) },
+    }),
+    fakePluginSlice(),
+  )
   server.projectPlugins.push({
     project: "/dev/shop",
     projectName: "shop",
@@ -46,7 +51,7 @@ test("reviewing a changed plugin shows its diff, and trusting that version sends
 
   await page.getByRole("button", { name: "Review" }).click()
   await expect.element(page.getByText("+new line")).toBeVisible()
-  await expect.element(page.getByText("Runs gh")).toBeVisible()
+  await expect.element(page.getByText("gh", { exact: true })).toBeVisible()
   await page.getByRole("button", { name: "Trust this version" }).click()
 
   expect(server.pluginTrusts).toEqual([{ project: "/dev/shop", id: "pr-checks", hash: "abc" }])

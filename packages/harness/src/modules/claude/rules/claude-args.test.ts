@@ -17,31 +17,10 @@ test("each extra directory is passed with its own --add-dir, before --resume", (
   expect(claudeArgs(options, null)).not.toContain("--add-dir")
 })
 
-const offered = claudeRunOptions([])
-const efforts = offered.effort.values.map((effort) => effort.value)
-const permissionModes = offered.permissionMode.values.map((mode) => mode.value)
-
 test("the effort and the permission mode are passed with --effort and --permission-mode", () => {
   const args = claudeArgs({ ...options, effort: "max", permissionMode: "acceptEdits" }, null)
   expect(valueAfter(args, "--effort")).toBe("max")
   expect(valueAfter(args, "--permission-mode")).toBe("acceptEdits")
-})
-
-test("claude offers its five efforts and six permission modes", () => {
-  expect(efforts).toEqual(["low", "medium", "high", "xhigh", "max"])
-  expect(permissionModes).toEqual([
-    "manual",
-    "acceptEdits",
-    "auto",
-    "dontAsk",
-    "plan",
-    "bypassPermissions",
-  ])
-})
-
-test("with no listed model, claude offers its four aliases and starts on sonnet", () => {
-  expect(offered.model.values).toEqual(FALLBACK_MODELS)
-  expect(offered.model.default).toBe("sonnet")
 })
 
 test("a listed model set without sonnet starts on its first model", () => {
@@ -57,4 +36,30 @@ test("a resume that drops a turn names the line it resumes at", () => {
 test("claude is asked for prompt suggestions unless they are turned off", () => {
   expect(claudeArgs(options, null)).toContain("--prompt-suggestions")
   expect(claudeArgs(options, null, [], null, false)).not.toContain("--prompt-suggestions")
+})
+
+test("claude is asked for its thinking text unless it is turned off", () => {
+  expect(claudeArgs(options, null)).toContain("--thinking-display")
+  expect(claudeArgs(options, null, [], null, true, false)).not.toContain("--thinking-display")
+})
+
+test("an MCP server goes in --mcp-config, and its tools are allowed so the agent never asks for them", () => {
+  const args = claudeArgs(options, null, [], null, true, true, [
+    { name: "ivin", command: "ivin", args: ["mcp"], env: { IVIN_SESSION_ID: "s1" }, tools: [] },
+  ])
+  const config = JSON.parse(args[args.indexOf("--mcp-config") + 1]!) as unknown
+  expect(config).toEqual({
+    mcpServers: {
+      ivin: { type: "stdio", command: "ivin", args: ["mcp"], env: { IVIN_SESSION_ID: "s1" } },
+    },
+  })
+  expect(args[args.indexOf("--allowedTools") + 1]).toBe("mcp__ivin")
+  expect(claudeArgs(options, null)).not.toContain("--mcp-config")
+})
+
+test("a conversation that is not kept leaves no session in Claude Code's history", () => {
+  expect(claudeArgs(options, null)).not.toContain("--no-session-persistence")
+  expect(claudeArgs(options, null, [], null, true, true, [], false)).toContain(
+    "--no-session-persistence",
+  )
 })

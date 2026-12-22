@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import {
   Button,
   Disclosure,
@@ -10,7 +10,7 @@ import {
   Stack,
   Text,
   defineUi,
-  formatToolInput,
+  approvalSubject,
   useAnswerApproval,
   useOpenTab,
   usePendingApproval,
@@ -22,7 +22,7 @@ import {
   type ActionFailure,
   type Session,
 } from "@ivin/plugin-api/ui"
-import { elapsed } from "./rules/elapsed.ts"
+import { workingFor } from "./rules/working-for.ts"
 import { workingSessions } from "./rules/working-sessions.ts"
 
 // Lines continued with a backslash are one shell line; past that, only the first line shows.
@@ -37,42 +37,31 @@ const backgroundLine = (tasks: Session["backgroundTasks"]) =>
 function Detail({
   harness,
   project,
-  question,
-  background,
+  text,
+  testId,
+  mono = false,
 }: {
   harness: Session["harness"]
   project: string
-  question?: string
-  background?: string
+  text: ReactNode
+  testId?: string
+  mono?: boolean
 }) {
   return (
     <Stack as="span" direction="row" gap={1} align="center">
       <Text visuallyHidden>{project}</Text>
       <HarnessMark harness={harness} size={12} />
-      {question === undefined ? null : (
-        <>
-          <Text size="xs" tone="faint">
-            ·
-          </Text>
-          <Stack as="span" grow>
-            <Text size="xs" tone="muted" truncate data-testid="working-question">
-              {question}
-            </Text>
-          </Stack>
-        </>
-      )}
-      {background === undefined ? null : (
-        <>
-          <Text size="xs" tone="faint">
-            ·
-          </Text>
-          <Stack as="span" grow>
-            <Text size="xs" tone="muted" truncate data-testid="working-background">
-              {background}
-            </Text>
-          </Stack>
-        </>
-      )}
+      <Stack as="span" grow>
+        <Text
+          size="xs"
+          tone="muted"
+          mono={mono}
+          truncate
+          {...(testId !== undefined && { "data-testid": testId })}
+        >
+          {text}
+        </Text>
+      </Stack>
     </Stack>
   )
 }
@@ -84,7 +73,12 @@ function WaitingRow({ session, project }: { session: Session; project: string })
   const question = usePendingQuestion(session.id)?.questions[0]?.question
   const [sending, setSending] = useState(false)
   const [failure, setFailure] = useState<(ActionFailure & { allow: boolean }) | null>(null)
-  const command = pending === undefined ? undefined : formatToolInput(pending.name, pending.input)
+  const command = pending === undefined ? undefined : approvalSubject(pending)
+  // A plugin's title is prose, not a command.
+  const mono = pending?.asked === undefined
+  // A plugin may offer no choice on one side; the button for that side then has nothing to pick.
+  const canAllow = pending?.asked?.choices.some(({ deny }) => deny !== true) ?? true
+  const canDeny = pending?.asked?.choices.some(({ deny }) => deny === true) ?? true
 
   const respond = (allow: boolean) => {
     if (pending === undefined || sending) return
@@ -111,45 +105,52 @@ function WaitingRow({ session, project }: { session: Session; project: string })
           />
         }
         title={session.title}
-        {...(command === undefined
-          ? {
-              subtitle: (
-                <Detail
-                  harness={session.harness}
-                  project={project}
-                  {...(question !== undefined && { question })}
-                />
-              ),
-            }
-          : { tooltip: { text: command, label: "Approval needed", mono: true } })}
+        subtitle={
+          command === undefined ? (
+            <Detail
+              harness={session.harness}
+              project={project}
+              text={question ?? "Needs you"}
+              {...(question !== undefined && { testId: "working-question" })}
+            />
+          ) : (
+            <Detail
+              harness={session.harness}
+              project={project}
+              text={commandLine(command)}
+              testId="working-command"
+              mono={mono}
+            />
+          )
+        }
         {...(command !== undefined && {
+          tooltip: { text: command, label: "Approval needed", mono },
           below: (
             <Stack direction="column" gap={2} grow>
-              <Text size="xs" code truncate data-testid="working-command">
-                {commandLine(command)}
-              </Text>
               <Stack direction="row" gap={1} align="center">
-                <Stack as="span" grow>
-                  <Detail harness={session.harness} project={project} />
-                </Stack>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={sending}
-                  aria-label={`Allow: ${session.title}`}
-                  onClick={() => respond(true)}
-                >
-                  Allow
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={sending}
-                  aria-label={`Deny: ${session.title}`}
-                  onClick={() => respond(false)}
-                >
-                  Deny
-                </Button>
+                <Stack as="span" grow />
+                {canAllow && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={sending}
+                    aria-label={`Allow: ${session.title}`}
+                    onClick={() => respond(true)}
+                  >
+                    Allow
+                  </Button>
+                )}
+                {canDeny && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={sending}
+                    aria-label={`Deny: ${session.title}`}
+                    onClick={() => respond(false)}
+                  >
+                    Deny
+                  </Button>
+                )}
               </Stack>
               {failure && (
                 <ErrorMessage
@@ -165,7 +166,11 @@ function WaitingRow({ session, project }: { session: Session; project: string })
   )
 }
 
-function RunningRow({ session, project, now }: { session: Session; project: string; now: number }) {
+function WorkingFor({ since }: { since: number }) {
+  return <>{workingFor(since, useNow(15_000))}</>
+}
+
+function RunningRow({ session, project }: { session: Session; project: string }) {
   const openTab = useOpenTab()
   return (
     <Stack as="li">
@@ -183,15 +188,51 @@ function RunningRow({ session, project, now }: { session: Session; project: stri
         }
         title={session.title}
         subtitle={
+          session.status === "in_background" ? (
+            <Detail
+              harness={session.harness}
+              project={project}
+              text={backgroundLine(session.backgroundTasks) ?? "In background"}
+              testId="working-background"
+            />
+          ) : (
+            <Detail
+              harness={session.harness}
+              project={project}
+              text={<WorkingFor since={session.statusChangedAt.epochMilliseconds} />}
+            />
+          )
+        }
+      />
+    </Stack>
+  )
+}
+
+function FinishedRow({ session, project }: { session: Session; project: string }) {
+  const openTab = useOpenTab()
+  return (
+    <Stack as="li">
+      <ListRow
+        data-testid="working-session"
+        onSelect={() => openTab(session.id)}
+        leading={
+          <SessionMark
+            status={session.status}
+            waitingFor={session.waitingFor}
+            harness={session.harness}
+            projectPath={session.projectPath}
+            sessionId={session.id}
+            unseen={session.unseen}
+          />
+        }
+        title={session.title}
+        subtitle={
           <Detail
             harness={session.harness}
             project={project}
-            {...(session.status === "in_background" && {
-              background: backgroundLine(session.backgroundTasks) ?? "In background",
-            })}
+            text={session.status === "failed" ? "Failed" : "Finished"}
           />
         }
-        meta={elapsed(session.statusChangedAt.epochMilliseconds, now)}
       />
     </Stack>
   )
@@ -200,13 +241,14 @@ function RunningRow({ session, project, now }: { session: Session; project: stri
 function Panel({
   needsYou,
   running,
+  finished,
   projectNames,
 }: {
   needsYou: ReadonlyArray<Session>
   running: ReadonlyArray<Session>
+  finished: ReadonlyArray<Session>
   projectNames: ReadonlyMap<string, string>
 }) {
-  const now = useNow(15_000)
   const project = (session: Session) => projectNames.get(session.projectPath) ?? ""
   return (
     <Disclosure
@@ -215,7 +257,7 @@ function Panel({
       defaultOpen
       summary={(open) => (
         <span>
-          Working · <span>{needsYou.length + running.length}</span>
+          Working · <span>{needsYou.length + running.length + finished.length}</span>
           {!open && needsYou.length > 0 && (
             <Text size="xs" tone="attention">
               {" "}
@@ -235,7 +277,14 @@ function Panel({
       {running.length > 0 && (
         <ListSection label="Running" count={running.length} hideLabel>
           {running.map((session) => (
-            <RunningRow key={session.id} session={session} project={project(session)} now={now} />
+            <RunningRow key={session.id} session={session} project={project(session)} />
+          ))}
+        </ListSection>
+      )}
+      {finished.length > 0 && (
+        <ListSection label="Finished" count={finished.length} hideLabel>
+          {finished.map((session) => (
+            <FinishedRow key={session.id} session={session} project={project(session)} />
           ))}
         </ListSection>
       )}
@@ -245,10 +294,16 @@ function Panel({
 
 function WorkingPanel() {
   const { projects } = useProjects()
-  const { needsYou, running } = workingSessions(useSessions(), projects, useSelectedSessionId())
-  if (needsYou.length + running.length === 0) return null
+  const { needsYou, running, finished } = workingSessions(
+    useSessions(),
+    projects,
+    useSelectedSessionId(),
+  )
+  if (needsYou.length + running.length + finished.length === 0) return null
   const projectNames = new Map(projects.map((project) => [project.path, project.name]))
-  return <Panel needsYou={needsYou} running={running} projectNames={projectNames} />
+  return (
+    <Panel needsYou={needsYou} running={running} finished={finished} projectNames={projectNames} />
+  )
 }
 
 export const activate = defineUi((ctx) => {

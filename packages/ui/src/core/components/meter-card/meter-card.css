@@ -33,8 +33,9 @@
 
 .iv-meter-card__value {
   color: var(--iv-text);
-  font-size: var(--iv-text-xl);
-  line-height: var(--iv-text-xl-lh);
+  font-size: var(--iv-text-md);
+  font-weight: var(--iv-weight-medium);
+  line-height: var(--iv-text-md-lh);
   font-variant-numeric: tabular-nums;
 }
 
@@ -60,6 +61,14 @@
 .iv-meter-card__track::-webkit-meter-even-less-good-value {
   border-radius: 3px;
   background: var(--iv-accent);
+}
+
+.iv-meter-card__track[data-tone="attention"]::-webkit-meter-optimum-value {
+  background: var(--iv-attention);
+}
+
+.iv-meter-card__track[data-tone="danger"]::-webkit-meter-optimum-value {
+  background: var(--iv-danger);
 }
 
 .iv-meter-card__detail {

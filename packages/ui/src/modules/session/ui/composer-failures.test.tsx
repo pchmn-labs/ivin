@@ -5,11 +5,11 @@ import { render } from "vitest-browser-react"
 import { useState } from "react"
 import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
 import { PluginsProvider } from "../../../app/plugin-host.tsx"
-import { SidebarTabs } from "../../../app/sidebar-tabs.tsx"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
+import { SidebarPanels } from "../../../app/test-sidebar-panels.tsx"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
 import { SessionView } from "./session-view.tsx"
+import { makeSessionServer } from "./test-session-server.ts"
 
 const composerText = () =>
   (page.getByRole("textbox", { name: "Message" }).element() as HTMLElement).innerText
@@ -17,7 +17,7 @@ const composerText = () =>
 const mod = navigator.platform.includes("Mac") ? "Meta" : "Control"
 
 const mount = async (withSidebar = false) => {
-  const server = makeFakeServer()
+  const server = makeSessionServer()
   server.openProject("/p")
   for (const id of ["s1", "s2"]) {
     server.sessions.set(
@@ -38,7 +38,7 @@ const mount = async (withSidebar = false) => {
       <>
         <button onClick={() => setShown("s1")}>Show s1</button>
         <button onClick={() => setShown("s2")}>Show s2</button>
-        {withSidebar && <SidebarTabs />}
+        {withSidebar && <SidebarPanels />}
         <SessionView projectPath="/p" sessionId={shown} />
       </>
     )
@@ -182,4 +182,54 @@ test("a failed rename shows its message under the session's row, and Retry renam
   await alert.getByRole("button", { name: "Retry" }).click()
   await vi.waitFor(() => expect(server.sessions.get("s1")?.title).toBe("Plan"))
   await expect.element(page.getByRole("alert")).not.toBeInTheDocument()
+})
+
+const PREVIOUS = { model: "sonnet", effort: "high", permissionMode: "manual" } as const
+
+test("a relaunch failure's text the user removed stays removed across tab switches", async () => {
+  const server = await mount()
+  server.failRelaunch("s1", { previous: PREVIOUS, message: "rename the module", error: null })
+  await vi.waitFor(() => expect(composerText()).toBe("rename the module"))
+  await page.getByRole("textbox", { name: "Message" }).fill("")
+
+  await page.getByRole("button", { name: "Show s2" }).click()
+  await page.getByRole("button", { name: "Show s1" }).click()
+
+  await expect.element(page.getByTestId("composer-relaunch-failure")).toBeVisible()
+  expect(composerText().trim()).toBe("")
+})
+
+test("a relaunch failure over a draft keeps the draft, shows the failed text and copies it", async () => {
+  const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue()
+  const server = await mount()
+  await page.getByRole("textbox", { name: "Message" }).fill("my draft")
+  server.failRelaunch("s1", { previous: PREVIOUS, message: "split the tests", error: null })
+
+  const sheet = page.getByTestId("composer-relaunch-failure")
+  await expect.element(sheet.getByText("split the tests")).toBeVisible()
+  await expect.element(sheet.getByText("Your draft is kept.")).toBeVisible()
+  expect(composerText()).toBe("my draft")
+
+  await sheet.getByRole("button", { name: "Copy message" }).click()
+  expect(writeText).toHaveBeenCalledWith("split the tests")
+  await expect.element(sheet.getByText("Copied. Your draft is kept.")).toBeVisible()
+
+  writeText.mockRejectedValueOnce(new Error("denied"))
+  await sheet.getByRole("button", { name: "Copy message" }).click()
+  await expect.element(sheet.getByText("The message could not be copied. Retry.")).toBeVisible()
+})
+
+test("the same relaunch failure again, after a retry, puts its text back again", async () => {
+  const server = await mount()
+  const failure = { previous: PREVIOUS, message: "retry me", error: "boom" }
+  server.failRelaunch("s1", failure)
+  await vi.waitFor(() => expect(composerText()).toBe("retry me"))
+
+  await page.getByRole("textbox", { name: "Message" }).click()
+  await userEvent.keyboard("{Enter}")
+  await expect.element(page.getByTestId("composer-relaunch-failure")).not.toBeInTheDocument()
+  await vi.waitFor(() => expect(composerText().trim()).toBe(""))
+  server.failRelaunch("s1", failure)
+
+  await vi.waitFor(() => expect(composerText()).toBe("retry me"))
 })

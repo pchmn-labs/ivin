@@ -1,6 +1,7 @@
 import type { TranscriptItemChange } from "@ivin/contracts/transcript"
 import type { Harnesses } from "@ivin/harness"
 import { Effect, Stream } from "effect"
+import { shortenItem } from "../rules/shorten-tool-call.ts"
 import { getItems } from "./get-items.ts"
 import { ItemFeed } from "./item-feed.ts"
 import { TranscriptStore } from "./transcript-store.ts"
@@ -16,7 +17,7 @@ const currentItems = (sessionId: string, before: number) =>
       .toSorted((a, b) => a.position - b.position)
     return [
       { type: "page", page },
-      ...older.map((item): TranscriptItemChange => ({ type: "upsert", item })),
+      ...older.map((item): TranscriptItemChange => ({ type: "upsert", item: shortenItem(item) })),
     ] satisfies TranscriptItemChange[]
   })
 

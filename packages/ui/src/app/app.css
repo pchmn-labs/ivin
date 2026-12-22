@@ -46,6 +46,8 @@
 }
 
 .iv-app__main {
+  /* The last track, so it still fills the window once the sidebar is closed. */
+  grid-column: -2;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -99,7 +101,7 @@
 }
 
 .iv-app[data-window-layout="panels"] .iv-tab-view__split[data-full-width] .iv-sub-view-card {
-  border-left: 1px solid var(--iv-border);
+  border-left: 1px solid transparent;
 }
 
 /* On the ground, the selected tab takes the shadow and highlight of the card it shows, a lit edge of its own, and in dark a lighter fill so it stands out. */
@@ -175,42 +177,6 @@
 
 .iv-app[data-window-layout="panels"] .iv-app__card-top {
   border-bottom-color: transparent;
-}
-
-.iv-app__card-body {
-  display: grid;
-  flex: 1;
-  grid-template-columns: var(--iv-rail-width) minmax(0, 1fr);
-  min-height: 0;
-}
-
-.iv-app__card-body[data-layout="strip"] {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.iv-app__bottom {
-  position: relative;
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  max-height: var(--iv-sidebar-bottom-height, 45%);
-  min-height: 0;
-  border-top: 1px solid var(--iv-border);
-}
-
-.iv-app__bottom:has(.iv-app__bottom-scroll:empty) {
-  display: none;
-}
-
-.iv-app__bottom-scroll {
-  min-height: 0;
-  padding: 0 var(--iv-space-2) var(--iv-space-2);
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-
-.iv-app__bottom-scroll:has(> .iv-disclosure--panel:not([open]):only-child) {
-  padding-bottom: 0;
 }
 
 .iv-app__alert {

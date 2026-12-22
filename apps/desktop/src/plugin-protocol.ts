@@ -13,7 +13,26 @@ const segmentsOf = (pathname: string) => {
   }
 }
 
-export const pluginFile = async (pluginsFolder: string, url: string): Promise<string | null> => {
+export type RealpathCache = Map<string, Promise<string>>
+
+export const createRealpathCache = (): RealpathCache => new Map()
+
+const cachedRealpath = (cache: RealpathCache, path: string) => {
+  let resolved = cache.get(path)
+  if (resolved === undefined) {
+    resolved = realpath(path)
+    cache.set(path, resolved)
+    // A missing folder may appear later.
+    resolved.catch(() => cache.delete(path))
+  }
+  return resolved
+}
+
+export const pluginFile = async (
+  pluginsFolder: string,
+  url: string,
+  folders?: RealpathCache,
+): Promise<string | null> => {
   if (!URL.canParse(url)) return null
   const { hostname, pathname } = new URL(url)
   const segments = segmentsOf(pathname)
@@ -23,7 +42,7 @@ export const pluginFile = async (pluginsFolder: string, url: string): Promise<st
   try {
     // Resolved, so a symlink inside the folder cannot lead out of it.
     const [realFolder, realFile] = await Promise.all([
-      realpath(folder),
+      folders ? cachedRealpath(folders, folder) : realpath(folder),
       realpath(join(folder, ...segments)),
     ])
     return realFile.startsWith(realFolder + sep) ? realFile : null

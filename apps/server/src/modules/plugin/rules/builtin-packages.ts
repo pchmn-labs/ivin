@@ -2,10 +2,13 @@ import approvals from "../../../../../../plugins/approvals/package.json" with { 
 import browser from "../../../../../../plugins/browser/package.json" with { type: "json" }
 import changes from "../../../../../../plugins/changes/package.json" with { type: "json" }
 import composer from "../../../../../../plugins/composer/package.json" with { type: "json" }
+import defaultSidebar from "../../../../../../plugins/default-sidebar/package.json" with { type: "json" }
+import defaultTabBar from "../../../../../../plugins/default-tab-bar/package.json" with { type: "json" }
 import fileIcons from "../../../../../../plugins/file-icons/package.json" with { type: "json" }
 import github from "../../../../../../plugins/github/package.json" with { type: "json" }
 import files from "../../../../../../plugins/files/package.json" with { type: "json" }
 import inactiveSessions from "../../../../../../plugins/inactive-sessions/package.json" with { type: "json" }
+import miniApps from "../../../../../../plugins/mini-apps/package.json" with { type: "json" }
 import messages from "../../../../../../plugins/messages/package.json" with { type: "json" }
 import pins from "../../../../../../plugins/pins/package.json" with { type: "json" }
 import workItems from "../../../../../../plugins/work-items/package.json" with { type: "json" }
@@ -13,6 +16,7 @@ import questions from "../../../../../../plugins/questions/package.json" with { 
 import sessions from "../../../../../../plugins/sessions/package.json" with { type: "json" }
 import terminal from "../../../../../../plugins/terminal/package.json" with { type: "json" }
 import toolCalls from "../../../../../../plugins/tool-calls/package.json" with { type: "json" }
+import transcriptLane from "../../../../../../plugins/transcript-lane/package.json" with { type: "json" }
 import usage from "../../../../../../plugins/usage/package.json" with { type: "json" }
 import working from "../../../../../../plugins/working/package.json" with { type: "json" }
 
@@ -22,17 +26,21 @@ export const builtinPackages: ReadonlyArray<string> = [
   JSON.stringify(browser),
   JSON.stringify(changes),
   JSON.stringify(composer),
+  JSON.stringify(defaultSidebar),
+  JSON.stringify(defaultTabBar),
   JSON.stringify(fileIcons),
   JSON.stringify(files),
   JSON.stringify(github),
   JSON.stringify(inactiveSessions),
   JSON.stringify(messages),
+  JSON.stringify(miniApps),
   JSON.stringify(pins),
   JSON.stringify(workItems),
   JSON.stringify(questions),
   JSON.stringify(sessions),
   JSON.stringify(terminal),
   JSON.stringify(toolCalls),
+  JSON.stringify(transcriptLane),
   JSON.stringify(usage),
   JSON.stringify(working),
 ]

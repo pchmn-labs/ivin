@@ -10,6 +10,7 @@ import type {
 } from "@ivin/plugin-api/server"
 import type { PluginFetchResponse } from "@ivin/contracts/plugin-fetch"
 import { decodeFetchResponse, encodeFetchRequest } from "@ivin/state/plugin-fetch-wire"
+import { AsyncLocalStorage } from "node:async_hooks"
 import { execFile, type ChildProcess } from "node:child_process"
 import { existsSync } from "node:fs"
 
@@ -17,18 +18,28 @@ const EXEC_TIMEOUT = 30_000
 
 export type CallServer = (method: string, args: Json) => Promise<Json>
 
-type CommandHandler = (args: Json) => Json | Promise<Json | void> | void
+type CommandHandler = Parameters<ServerContext["commands"]["register"]>[1]
 type PollFunction = () =>
   | void
   | { readonly every: number }
   | Promise<void | { readonly every: number }>
 
+// The agent tool call a command handler runs in, through every await it starts: its approvals belong to it.
+const runningCall = new AsyncLocalStorage<{
+  readonly call: string | null
+  readonly signal: AbortSignal
+}>()
+
 const orNull = (value: Json | void | undefined): Json => (value === undefined ? null : value)
+
+const commandId = (pluginId: string, id: string) =>
+  pluginId === "" || id.includes(".") ? id : `${pluginId}.${id}`
 
 // `callServer` carries the plugin's calls to the server, which answers them.
 export const makePluginContext = (
   callServer: CallServer = () => Promise.resolve(null),
   dataDir = "",
+  pluginId = "",
 ) => {
   const controller = new AbortController()
   const disposers: Array<() => void> = []
@@ -84,6 +95,8 @@ export const makePluginContext = (
         subscribeOnce(transcriptHandlers, "transcript.subscribe")
         transcriptHandlers.push(handler)
       },
+      getEvent: (eventId) =>
+        optional("transcript.getEvent", { eventId }) as Promise<TranscriptEvent | undefined>,
     },
     sessions: {
       onCreated: (handler) => {
@@ -100,6 +113,18 @@ export const makePluginContext = (
       },
       list: () => callServer("sessions.list", null) as Promise<never>,
       get: (sessionId) => optional("sessions.get", { sessionId }) as Promise<never>,
+      send: async (sessionId, text) => {
+        await permit({ member: "sessions.send" })
+        return (await callServer("sessions.send", { sessionId, text })) as never
+      },
+      create: async ({ projectPath, text, workingFolder }) => {
+        await permit({ member: "sessions.create" })
+        return (await callServer("sessions.create", {
+          projectPath,
+          text: text ?? null,
+          ...(workingFolder === undefined ? {} : { workingFolder }),
+        })) as never
+      },
     },
     tabs: {
       onOpened: on("tabOpened", tabOf),
@@ -125,21 +150,131 @@ export const makePluginContext = (
       set: async (key, value) => void (await callServer("storage.set", { key, value })),
     },
     commands: {
-      register: (id, handler) => {
-        commands.set(id, handler)
-        void announce("commands.register", { command: id })
+      register: (id, handler, options = {}) => {
+        const command = commandId(pluginId, id)
+        commands.set(command, handler)
+        void announce("commands.register", {
+          command,
+          description: options.description ?? null,
+          ...(options.input === undefined ? {} : { input: options.input }),
+        })
+        return () => {
+          if (commands.get(command) !== handler) return
+          commands.delete(command)
+          void callServer("commands.unregister", { command }).catch(() => undefined)
+        }
       },
-      run: (id, args = null) => callServer("commands.run", { command: id, args }),
+      run: (id, args = null) =>
+        callServer("commands.run", { command: commandId(pluginId, id), args }) as Promise<never>,
+    },
+    approvals: {
+      request: async (sessionId, { title, detail, choices }) => {
+        const running = runningCall.getStore()
+        if (running?.signal.aborted === true) return null
+        const answer = (await callServer("approvals.request", {
+          ...(running?.call == null ? {} : { call: running.call }),
+          sessionId,
+          title,
+          detail: detail ?? null,
+          choices: choices.map(({ id, label, deny }) =>
+            deny === undefined ? { id, label } : { id, label, deny },
+          ),
+        })) as { choice?: string | null } | null
+        return answer?.choice ?? null
+      },
     },
     settings: {
-      get: (key) => optional("settings.get", { key }),
+      get: (key) => optional("settings.get", { key }) as Promise<never>,
+      set: async (key, value) => void (await callServer("settings.set", { key, value })),
       onChange: (handler) => {
         subscribeOnce(settingHandlers, "settings.subscribe")
         settingHandlers.push(handler)
       },
     },
+    views: {
+      open: async (sessionId, view, params = {}) =>
+        void (await callServer("views.open", { sessionId, view, params })),
+    },
+    webPages: {
+      list: (prefix) => callServer("webPages.drive", { kind: "list", prefix }) as Promise<never>,
+      open: (key, url, options) =>
+        callServer("webPages.drive", {
+          kind: "open",
+          key,
+          url,
+          ...(options?.project === undefined ? {} : { project: options.project }),
+          allowedHosts: [...(options?.allowedHosts ?? [])],
+        }) as Promise<never>,
+      navigate: (key, url, options) =>
+        callServer("webPages.drive", {
+          kind: "navigate",
+          key,
+          url,
+          allowedHosts: [...options.allowedHosts],
+        }) as Promise<never>,
+      close: async (key) => void (await callServer("webPages.drive", { kind: "close", key })),
+      snapshot: (key, options) =>
+        callServer("webPages.drive", {
+          kind: "snapshot",
+          key,
+          allowedHosts: [...options.allowedHosts],
+        }) as Promise<never>,
+      readText: (key, options) =>
+        callServer("webPages.drive", {
+          kind: "read_text",
+          key,
+          allowedHosts: [...options.allowedHosts],
+        }) as Promise<never>,
+      screenshot: (key, options) =>
+        callServer("webPages.drive", {
+          kind: "screenshot",
+          key,
+          allowedHosts: [...options.allowedHosts],
+        }) as Promise<never>,
+      console: (key, options) =>
+        callServer("webPages.drive", {
+          kind: "console",
+          key,
+          allowedHosts: [...options.allowedHosts],
+        }) as Promise<never>,
+      click: (key, ref, options) =>
+        callServer("webPages.drive", {
+          kind: "click",
+          key,
+          ref,
+          allowedHosts: [...options.allowedHosts],
+        }) as Promise<never>,
+      type: (key, ref, text, options) =>
+        callServer("webPages.drive", {
+          kind: "type",
+          key,
+          ref,
+          text,
+          ...(options.clear === undefined ? {} : { clear: options.clear }),
+          ...(options.submit === undefined ? {} : { submit: options.submit }),
+          allowedHosts: [...options.allowedHosts],
+        }) as Promise<never>,
+      press: (key, keyName, options) =>
+        callServer("webPages.drive", {
+          kind: "press",
+          key,
+          keyName,
+          ...(options.ref === undefined ? {} : { ref: options.ref }),
+          allowedHosts: [...options.allowedHosts],
+        }) as Promise<never>,
+      evaluate: (key, expression, options) =>
+        callServer("webPages.drive", {
+          kind: "evaluate",
+          key,
+          expression,
+          allowedHosts: [...options.allowedHosts],
+        }) as Promise<never>,
+    },
     exec: async (program, args, options = {}) => {
-      await permit({ member: "exec", binary: program })
+      const answer = (await callServer("permission.check", {
+        call: { member: "exec", binary: program },
+      })) as { path?: unknown } | null
+      if (typeof answer?.path === "string") process.env["PATH"] = answer.path
       const timeout = options.timeout ?? EXEC_TIMEOUT
       return new Promise<ExecResult>((resolve, reject) => {
         const child = execFile(
@@ -220,7 +355,11 @@ export const makePluginContext = (
     // Done when the server knows everything `activate` registered.
     registered: async () => void (await Promise.all(registering.splice(0))),
     // What the server tells the plugin: the handlers' results, or what a handler threw.
-    dispatch: async (kind: string, payload: Json): Promise<Json> => {
+    dispatch: async (
+      kind: string,
+      payload: Json,
+      signal: AbortSignal = new AbortController().signal,
+    ): Promise<Json> => {
       const data = (payload ?? {}) as { [key: string]: Json }
       switch (kind) {
         case "transcript":
@@ -254,7 +393,16 @@ export const makePluginContext = (
           const handler = commands.get(data["command"] as string)
           if (handler === undefined)
             throw new Error(`No command named ${data["command"] as string}.`)
-          return orNull(await handler(data["args"] ?? null))
+          const sessionId = data["sessionId"]
+          const call = data["call"]
+          return orNull(
+            await runningCall.run({ call: typeof call === "string" ? call : null, signal }, () =>
+              handler(data["args"] ?? null, {
+                sessionId: typeof sessionId === "string" ? sessionId : null,
+                signal,
+              }),
+            ),
+          )
         }
         case "beforeSpawn": {
           let env: Record<string, string> = {}

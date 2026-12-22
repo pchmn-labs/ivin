@@ -1,0 +1,18 @@
+.iv-page-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--iv-space-5);
+  min-height: 0;
+  padding: var(--iv-space-5) var(--iv-space-6);
+  overflow-y: auto;
+}
+
+.iv-page-body[data-centered] {
+  align-items: center;
+  justify-content: center;
+}
+
+.iv-page-body[data-centered] > * {
+  width: min(560px, 100%);
+}

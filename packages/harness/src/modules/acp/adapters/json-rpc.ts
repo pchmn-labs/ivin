@@ -1,6 +1,7 @@
-import { createInterface } from "node:readline"
 import type { Readable, Writable } from "node:stream"
+import { type ReadLine, type TooLongLine, boundedLines } from "../../../shared/bounded-lines.ts"
 import type { AcpMessage, AcpSide } from "../rules/decode-acp.ts"
+import { envelopeHead } from "../rules/envelope-head.ts"
 
 export class RpcError extends Error {
   readonly code: number | null
@@ -13,8 +14,8 @@ export class RpcError extends Error {
 type Id = number | string
 
 export interface RpcHandlers {
-  // Every message of both sides, in the order written; a request's promise settles after it.
-  readonly onMessage?: (side: AcpSide, message: AcpMessage) => void
+  // Every message of both sides, in the order written, with its JSON line; a request's promise settles after it.
+  readonly onMessage?: (side: AcpSide, message: AcpMessage, line: string) => void
   readonly onNotification?: (method: string, params: unknown) => void
   readonly onRequest?: (id: Id, method: string, params: unknown) => void
   // A write failed while the agent may still run: nothing more can reach it.
@@ -50,11 +51,29 @@ export const rpcConnection = (
     { resolve: (value: unknown) => void; reject: (error: RpcError) => void }
   >()
   const write = (message: AcpMessage) => {
-    handlers.onMessage?.("client", message)
-    if (!closed) input.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`)
+    const line = JSON.stringify({ jsonrpc: "2.0", ...message })
+    handlers.onMessage?.("client", message, line)
+    if (!closed) input.write(`${line}\n`)
   }
-  const lines = createInterface({ input: output, crlfDelay: Infinity })
-  lines.on("line", (line) => {
+  const lines = output.pipe(boundedLines())
+  // A line too long to parse still gets its request answered, or its answer's request rejected.
+  const settleTooLong = ({ tooLong, head }: TooLongLine) => {
+    const { id, keys } = envelopeHead(head)
+    const reason = `The agent sent a message too long to read (${tooLong} bytes).`
+    if (keys.has("method")) {
+      if (id !== undefined) write({ id, error: { code: -32600, message: reason } })
+      return
+    }
+    if (!keys.has("result") && !keys.has("error")) return
+    // An answer whose id came after the cut may be any request's.
+    const settled = id === undefined ? [...pending.keys()] : [String(id)]
+    for (const key of settled) {
+      pending.get(key)?.reject(new RpcError(reason))
+      pending.delete(key)
+    }
+  }
+  lines.on("data", (line: ReadLine) => {
+    if (typeof line !== "string") return settleTooLong(line)
     let message: unknown
     try {
       message = JSON.parse(line)
@@ -63,7 +82,7 @@ export const rpcConnection = (
     }
     if (typeof message !== "object" || message === null) return
     const { id, method, params, result, error } = message as AcpMessage
-    handlers.onMessage?.("agent", message)
+    handlers.onMessage?.("agent", message, line)
     if (typeof method === "string") {
       if (id != null) handlers.onRequest?.(id, method, params)
       else handlers.onNotification?.(method, params)
@@ -81,7 +100,7 @@ export const rpcConnection = (
     for (const waiter of pending.values()) waiter.reject(new RpcError(reason))
     pending.clear()
   }
-  lines.on("close", () => close("The agent closed its output"))
+  lines.on("end", () => close("The agent closed its output"))
   input.on("error", (error) => {
     if (closed) return
     close("The agent closed its input")

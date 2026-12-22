@@ -5,15 +5,18 @@ import type {
   PluginSettingScalar,
 } from "@ivin/contracts/setting"
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react"
-import { Button, IconButton } from "../../../core/components/button/button.tsx"
+import {
+  Button,
+  IconButton,
+  EmptyMessage,
+  ErrorMessage,
+  Icon,
+  Select,
+  Switch,
+  TextField,
+} from "@ivin/kit"
 import { useDragReorder } from "../../../core/components/drag-reorder/drag-reorder.ts"
-import { EmptyMessage } from "../../../core/components/empty-message/empty-message.tsx"
-import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
-import { Icon } from "../../../core/components/icon/icon.tsx"
-import { Select } from "../../../core/components/select/select.tsx"
-import { Switch } from "../../../core/components/switch/switch.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
-import { TextField } from "../../../core/components/text-field/text-field.tsx"
 import { isMac } from "../../keybinding/adapters/platform.ts"
 import {
   dropIndex,
@@ -274,7 +277,7 @@ export function ListSetting({
   }, [writtenText, writing])
   const items = pending?.items ?? written
   const save = (next: Items) => {
-    setPending(pendingList(next, writtenText))
+    setPending((current) => pendingList(next, writtenText, current))
     write(next)
   }
   const noun = setting.itemName ?? "item"

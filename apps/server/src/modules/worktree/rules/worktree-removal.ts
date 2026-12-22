@@ -9,7 +9,7 @@ export interface SessionUse {
 
 export interface RemovalCandidate {
   readonly path: string
-  // `sweep`: a worktree under `.worktrees/` that no session whose tab just closed was in.
+  // `sweep`: a worktree under `.worktrees/` that no stored session works in.
   readonly origin: "closedSession" | "sweep"
 }
 
@@ -44,7 +44,9 @@ export const removalCandidates = (
   )
   for (const session of sessions) {
     const path = session.workingFolder
-    if (!session.tabJustClosed || !session.inWorktree || session.workingFolderDeleted) continue
+    if (!session.inWorktree || session.workingFolderDeleted) continue
+    // Long after its tab closed, a session's worktree outside `.worktrees/` may be the user's own.
+    if (!session.tabJustClosed && !isInside(path, `${projectPath}/.worktrees`)) continue
     if (removable.has(path)) candidates.set(path, { path, origin: "closedSession" })
   }
   for (const path of removable) {

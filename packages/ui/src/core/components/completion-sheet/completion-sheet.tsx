@@ -1,6 +1,6 @@
 import type { CompletionFilter, CompletionItem } from "@ivin/plugin-api/ui"
 import { lazy, type ReactNode } from "react"
-import { LazyOnOpen } from "../lazy-on-open/lazy-on-open.tsx"
+import { LazyOnOpen } from "@ivin/kit"
 
 export interface CompletionSheetProps {
   readonly open: boolean

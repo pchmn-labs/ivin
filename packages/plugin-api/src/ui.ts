@@ -23,12 +23,14 @@ import type {
   IssueAnnotationData,
   Json,
   MessageItem,
+  MessageSender,
   OfferedModel,
   OfferedValue,
   OpenProjects,
   PendingMessage,
   PrAnnotationData,
   Project,
+  ProjectIcon,
   Question,
   QuestionAnswer,
   QuestionItem,
@@ -36,6 +38,17 @@ import type {
   RunOptionItem,
   TaskItem,
   TaskStopItem,
+  MiniApp,
+  MiniAppAccent,
+  MiniAppDisplay,
+  MiniAppPermission,
+  MiniAppRun,
+  MiniAppRunState,
+  MiniAppRunFailure,
+  MiniAppRunView,
+  MiniAppTrust,
+  MiniApps,
+  InvalidMiniApp,
   Terminal,
   TerminalState,
   RunOptions,
@@ -45,8 +58,10 @@ import type {
   PageTab,
   SessionTab,
   Settings,
-  Tab,
+  ShortenedInputField,
+  Tab as OpenTab,
   ThinkingItem,
+  ToolCallFileChange,
   ToolCallItem,
   TranscriptItem,
   UtcDateTime,
@@ -62,13 +77,19 @@ import type {
   TranscriptTurn,
   MarkedItem,
 } from "./types.ts"
-import type { CompletionSource, DragReorderOptions, IconName } from "./components.ts"
+import type { CompletionSource } from "./components/composer.ts"
+import type { DragReorderOptions } from "./components/layout.ts"
+import type { IconName } from "./components/marks.ts"
 import { HostContext, useHost } from "./host-context.ts"
+import { Tab as TabComponent } from "./components/frame.ts"
 import type {
+  AccountUsageReading,
   ActionError,
   ActionFailure,
   AgentCommandListing,
+  AvailableUpdate,
   ChangeKind,
+  ContributionInfo,
   ChangeListing,
   ChangeListingOf,
   CommittedChangeListing,
@@ -81,10 +102,13 @@ import type {
   OutsideListing,
   FolderListing,
   LineMatch,
+  ProjectIconChange,
   SessionLocationLabel,
+  SidebarPanel,
   TerminalSize,
   TextSearchFound,
   TextSearchResult,
+  ToolCallReading,
   UiHost,
 } from "./host-context.ts"
 
@@ -110,12 +134,14 @@ export type {
   IssueAnnotationData,
   Json,
   MessageItem,
+  MessageSender,
   OfferedModel,
   OfferedValue,
   OpenProjects,
   PendingMessage,
   PrAnnotationData,
   Project,
+  ProjectIcon,
   Question,
   QuestionAnswer,
   QuestionItem,
@@ -123,6 +149,17 @@ export type {
   RunOptionItem,
   TaskItem,
   TaskStopItem,
+  MiniApp,
+  MiniAppAccent,
+  MiniAppDisplay,
+  MiniAppPermission,
+  MiniAppRun,
+  MiniAppRunState,
+  MiniAppRunFailure,
+  MiniAppRunView,
+  MiniAppTrust,
+  MiniApps,
+  InvalidMiniApp,
   Terminal,
   TerminalState,
   RunOptions,
@@ -132,8 +169,9 @@ export type {
   PageTab,
   SessionTab,
   Settings,
-  Tab,
+  ShortenedInputField,
   ThinkingItem,
+  ToolCallFileChange,
   ToolCallItem,
   TranscriptItem,
   UtcDateTime,
@@ -149,7 +187,12 @@ export type {
   TextRange,
   TranscriptTurn,
   MarkedItem,
+  ToolCallReading,
 }
+// As a type, a tab of the selected project; as a component, the host's drawing of one in the tab bar.
+export type Tab = OpenTab
+export const Tab = TabComponent
+
 export type AnnotationOf<K extends string> = Omit<Annotation, "data"> & {
   readonly data: AnnotationDataOf<K>
 }
@@ -166,10 +209,27 @@ export type MessageSlotItem =
 export interface SlotProps {
   "transcript.message": { readonly item: MessageSlotItem; readonly sessionId: string }
   "transcript.toolCall": { readonly item: ToolCallItem; readonly sessionId: string }
-  // Under the answer of a turn that ended, with the turn's tool calls.
-  "transcript.turnEnd": { readonly sessionId: string; readonly calls: ReadonlyArray<ToolCallItem> }
+  // Under the answer of a turn that ended with tool calls. `turnId` is its user message's id, as `TranscriptTurn.id`, or its first loaded item's while paging cuts the turn.
+  // `isLast` is false once another turn starts, a `/compact` included.
+  "transcript.turnEnd": {
+    readonly sessionId: string
+    readonly turnId: string
+    readonly isLast: boolean
+    readonly calls: ReadonlyArray<ToolCallItem>
+  }
   "transcript.approval": { readonly item: ApprovalItem; readonly sessionId: string }
   "transcript.question": { readonly item: QuestionItem; readonly sessionId: string }
+  // Fixed band above the transcript, under the session header.
+  "transcript.top": { readonly sessionId: string }
+  // Fixed band under the transcript, above the composer, beside `composer.above`.
+  "transcript.bottom": { readonly sessionId: string }
+  // Inside the transcript scroll, before the first loaded message, shown only once the oldest page is loaded.
+  "transcript.start": { readonly sessionId: string }
+  // Inside the transcript scroll, after the last row.
+  "transcript.end": { readonly sessionId: string }
+  // Narrow side lane beside the transcript rows; shows a dot at rest and opens on hover or focus.
+  "transcript.left": { readonly sessionId: string }
+  "transcript.right": { readonly sessionId: string }
   // The composer under the session's transcript, mounted again when the tab shows another session.
   "session.composer": { readonly sessionId: string }
   "composer.status": { readonly sessionId: string }
@@ -189,12 +249,18 @@ export interface SlotProps {
   "settings.section": Record<string, never>
   // After the session's title, on its sidebar row and on its tab.
   "session.badge": { readonly session: Session }
+  // The session header's free space, between the session menu and the actions; hidden while a file covers the header in full width.
+  "session.header": { readonly session: Session }
   // A section of the card that opens after a hover on the session's row or tab, under the session's summary.
   "session.card": { readonly session: Session }
   // Under the question's bubble in the card of a turn's mark; while one renders, the card drops the start of the answer.
   "transcript.markCard": { readonly sessionId: string; readonly turn: TranscriptTurn }
   // A step of the first-run onboarding, after the agent's, under the contribution's `title` and `description`.
   "onboarding.step": Record<string, never>
+  // What the sidebar shows under its top row. Only the first contribution shows: a replacement declares `replaces`.
+  "sidebar.body": Record<string, never>
+  // What the tab bar shows after the window's buttons. Only the first contribution shows, as for `sidebar.body`.
+  "tabBar.body": Record<string, never>
 }
 
 export type SlotName = keyof SlotProps
@@ -321,6 +387,10 @@ export interface TranscriptMessageAction {
 
 export type TranscriptAction = TranscriptSelectionAction | TranscriptMessageAction
 
+export type TranscriptRowDecision = "show" | "hide" | "fold"
+
+export type TranscriptRowFilter = (item: TranscriptItem) => TranscriptRowDecision
+
 export interface TranscriptMarks {
   // Called on each render of the column of marks; the turns holding these items take the marked colour.
   readonly useMarked: (sessionId: string) => ReadonlyArray<MarkedItem>
@@ -340,7 +410,11 @@ export interface MessageMarks {
 
 export interface HighlightedRange extends TextRange {
   // Shown over the range's first line while the pointer is on the range.
-  readonly action?: { readonly title: string; readonly icon: IconName; readonly run: () => unknown }
+  readonly action?: {
+    readonly title: string
+    readonly icon: IconName
+    readonly run: () => unknown
+  }
 }
 
 export interface Highlights {
@@ -375,6 +449,8 @@ export interface ViewLive {
   readonly closing?: ViewClosing
   // The web address the view shows now: a web link the user clicks to it selects this view.
   readonly url?: string
+  // Drawn in place of the tab's icon, in the accent colour, while the view is not on screen: something happens in it.
+  readonly activity?: { readonly icon: IconName; readonly label: string }
 }
 
 export interface ViewOptions {
@@ -463,6 +539,11 @@ export interface UiContext {
   readonly transcriptActions: {
     add: (action: TranscriptAction) => void
   }
+  readonly transcript: {
+    // Pure, synchronous filter applied before rendering each transcript item; "hide" omits it, "fold" shows it behind the host's one-line fold.
+    // Returns a disposer that removes the filter.
+    addFilter: (filter: TranscriptRowFilter) => () => void
+  }
   // Which turns' marks the column of marks draws in the marked colour; the app picks the colour.
   readonly transcriptMarks: {
     add: (marks: TranscriptMarks) => void
@@ -522,7 +603,10 @@ export type {
   ActionError,
   ActionFailure,
   AgentCommandListing,
+  AccountUsageReading,
+  AvailableUpdate,
   ChangeKind,
+  ContributionInfo,
   ChangeListing,
   ChangeListingOf,
   CommittedChangeListing,
@@ -535,21 +619,44 @@ export type {
   OutsideListing,
   FolderListing,
   LineMatch,
+  ProjectIconChange,
   SessionLocationLabel,
+  SidebarPanel,
   TerminalSize,
   TextSearchFound,
   TextSearchResult,
   UiHost,
 }
-export * from "./components.ts"
+export * from "./components/composer.ts"
+export * from "./components/controls.ts"
+export * from "./components/files.ts"
+export * from "./components/frame.ts"
+export * from "./components/host-components.ts"
+export * from "./components/layout.ts"
+export * from "./components/lists.ts"
+export * from "./components/marks.ts"
+export * from "./components/session.ts"
+export * from "./components/sheets.ts"
+export * from "./components/surfaces.ts"
+export { fileChangeHunksOf, fileChangeOf, type FileChangeCall } from "./file-changes.ts"
 export { entryNameProblem, freeCopyName, pasteName, type EntryNameProblem } from "./file-name.ts"
 export { roleOf, type AnnotationRole } from "./annotation-role.ts"
 export { prStatusPills, type PrStatus, type StatusPill } from "./pr-status-pills.ts"
-
+export {
+  parseUsageReport,
+  usageTone,
+  type UsageGroup,
+  type UsageMeter,
+  type UsageReport,
+  type UsageTable,
+  type UsageTip,
+} from "./usage-report.ts"
 export const Slot = <S extends SlotName>(props: {
   readonly slot: S
   readonly props: SlotProps[S]
   readonly tool?: string
+  // Draws only the contribution with this id, as `useContributions` gives it.
+  readonly only?: string
 }) => createElement(useHost().components.Slot, props)
 
 export const UiHostProvider = ({ host, children }: { host: UiHost; children?: ReactNode }) =>
@@ -580,6 +687,8 @@ export const useRenameSession = (session: Session) => useHost().useRenameSession
 export const useSessionLocation = (session: Session) => useHost().useSessionLocation(session)
 export const useDraft = (sessionId: string) => useHost().useDraft(sessionId)
 export const useSendMessage = (sessionId: string) => useHost().useSendMessage(sessionId)
+export const useFirstMessageFailure = (sessionId: string) =>
+  useHost().useFirstMessageFailure(sessionId)
 export const useRecallMessage = (sessionId: string) => useHost().useRecallMessage(sessionId)
 export const useTakeUnreadMessages = (sessionId: string) =>
   useHost().useTakeUnreadMessages(sessionId)
@@ -608,6 +717,7 @@ export const useCopyEntry = () => useHost().useCopyEntry()
 export const useTrashEntry = () => useHost().useTrashEntry()
 export const useRevealEntry = () => useHost().useRevealEntry()
 export const useAgentCommands = (sessionId: string) => useHost().useAgentCommands(sessionId)
+export const useAccountUsage = (sessionId: string) => useHost().useAccountUsage(sessionId)
 export const useListFiles = () => useHost().useListFiles()
 export const useListOutsideFolder = () => useHost().useListOutsideFolder()
 export const useBrowsableFolders = (sessionId: string) => useHost().useBrowsableFolders(sessionId)
@@ -628,8 +738,11 @@ export const useChanges = <K extends ChangeKind>(sessionId: string, kind: K) =>
 export const useOpenDiff = () => useHost().useOpenDiff()
 export const useDiffOnScreen = (sessionId: string) => useHost().useDiffOnScreen(sessionId)
 export const useTask = (sessionId: string, taskId: string) => useHost().useTask(sessionId, taskId)
+export const useTranscriptItems = (sessionId: string, itemIds: ReadonlyArray<string>) =>
+  useHost().useTranscriptItems(sessionId, itemIds)
 export const useTaskOutput = (sessionId: string, taskId: string) =>
   useHost().useTaskOutput(sessionId, taskId)
+export const useReadToolCall = () => useHost().useReadToolCall()
 export const useSettings = () => useHost().useSettings()
 export const useDiscardChanges = () => useHost().useDiscardChanges()
 export const useTerminals = (sessionId: string) => useHost().useTerminals(sessionId)
@@ -639,8 +752,41 @@ export const useOpenTerminal = () => useHost().useOpenTerminal()
 export const useRestartTerminal = () => useHost().useRestartTerminal()
 export const useRenameTerminal = () => useHost().useRenameTerminal()
 export const useCloseTerminal = () => useHost().useCloseTerminal()
+export const useMiniApps = (projectPath: string | null) => useHost().useMiniApps(projectPath)
+export const useMiniAppRun = (
+  appId: string,
+  folder?: string,
+  enabled?: boolean,
+  retryOn?: string,
+  projectPath?: string,
+) => useHost().useMiniAppRun(appId, folder, enabled, retryOn, projectPath)
+export const useMiniAppOutput = (appId: string, folder?: string, projectPath?: string) =>
+  useHost().useMiniAppOutput(appId, folder, projectPath)
+export const useStartMiniApp = () => useHost().useStartMiniApp()
+export const useStopMiniApp = () => useHost().useStopMiniApp()
+export const useRestartMiniApp = () => useHost().useRestartMiniApp()
+export const useTrustMiniApp = () => useHost().useTrustMiniApp()
+export const useTrustProjectFully = () => useHost().useTrustProjectFully()
+export const useStartMiniAppEdit = () => useHost().useStartMiniAppEdit()
+export const useOpenMiniAppWindow = () => useHost().useOpenMiniAppWindow()
+export const useCloseMiniAppWindow = () => useHost().useCloseMiniAppWindow()
 export const useKeepWebPage = (pageKey: string) => useHost().useKeepWebPage(pageKey)
-export { formatToolInput } from "./format-tool-input.ts"
+export const useWebPageAgent = (pageKey: string) => useHost().useWebPageAgent(pageKey)
+export const useContributions = (slot: SlotName) => useHost().useContributions(slot)
+export const useSelectProject = () => useHost().useSelectProject()
+export const useOpenFolder = () => useHost().useOpenFolder()
+export const useCloseProject = () => useHost().useCloseProject()
+export const useSetProjectIcon = () => useHost().useSetProjectIcon()
+export const useWaitingCounts = () => useHost().useWaitingCounts()
+export const useSidebarPanel = () => useHost().useSidebarPanel()
+export const useShowArchivedSessions = () => useHost().useShowArchivedSessions()
+export const useArchivedSessionsShown = () => useHost().useArchivedSessionsShown()
+export const useAvailableUpdate = () => useHost().useAvailableUpdate()
+export const useCloseTab = () => useHost().useCloseTab()
+export const useSelectPageTab = () => useHost().useSelectPageTab()
+export { isIconName } from "./is-icon-name.ts"
+export { miniAppTile } from "./mini-app-tile.ts"
+export { approvalSubject, formatToolInput } from "./format-tool-input.ts"
 export { statusLabel } from "./status-label.ts"
 export { useFileList } from "./use-file-list.ts"
 export { useNow } from "./use-now.ts"

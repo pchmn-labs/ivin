@@ -7,13 +7,29 @@ import { page } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
 import { PluginsProvider } from "../../../app/plugin-host.tsx"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakeAnnotationSlice } from "../../../core/fake-server/annotation.ts"
+import { fakePluginSlice } from "../../../core/fake-server/plugin.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
+import { fakeSettingSlice } from "../../../core/fake-server/setting.ts"
+import { fakeTranscriptSlice } from "../../../core/fake-server/transcript.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
-import { PAGE_SIZE, transcriptOf } from "../atoms/get-items.ts"
+import { OFF_SCREEN_FLUSH_MS, PAGE_SIZE, transcriptOf } from "../atoms/get-items.ts"
 import { loadItemsBeforeAtom } from "../atoms/load-items-before.ts"
 import { fromEnd, message, scrollEvent, scroller, toolCall, userMessage } from "../test-items.ts"
 import { type FirstWorktree, TranscriptView } from "./transcript-view.tsx"
+
+const makeFakeServer = () => {
+  const transcript = fakeTranscriptSlice()
+  return composeFakeServer(
+    fakeSessionSlice({ transcript: transcript.shared }),
+    transcript,
+    fakeSettingSlice(),
+    fakeAnnotationSlice(),
+    fakePluginSlice(),
+  )
+}
 
 // The image files the transcript asks the window to load: one per <img> it has drawn.
 const loadedImages = () =>
@@ -59,7 +75,7 @@ test("the transcript stays put when scrolled up and follows when at the bottom",
   await expect.element(page.getByText("message 41", { exact: true })).toBeVisible()
 })
 
-test("a transcript of 200 images loads only the images of the rows on screen", async () => {
+test("a transcript of 200 images loads only the images of the rows near the screen, and takes out those far from it", async () => {
   const server = makeFakeServer()
   server.seedItems(
     "s1",
@@ -87,7 +103,8 @@ test("a transcript of 200 images loads only the images of the rows on screen", a
   )
 
   await expect.element(page.getByText("shot 199", { exact: false })).toBeVisible()
-  await vi.waitFor(() => expect(loadedImages()).toContain("ivin-image://s1/img-200.png"))
+  const last = "ivin-image://s1/img-200.png?thumbnail"
+  await vi.waitFor(() => expect(loadedImages()).toContain(last))
   const onScreen = new Set(loadedImages())
   expect(onScreen.size).toBeLessThan(20)
 
@@ -96,6 +113,10 @@ test("a transcript of 200 images loads only the images of the rows on screen", a
     expect(loadedImages().some((src) => !onScreen.has(src))).toBe(true)
   })
   expect(new Set(loadedImages()).size).toBeLessThan(200)
+  await vi.waitFor(() => {
+    scroller().scrollTop = 0
+    expect(loadedImages()).not.toContain(last)
+  })
 })
 
 const longAnswer = (position: number, lines = 30) =>
@@ -176,6 +197,38 @@ test("a transcript left at its end opens again at its end, with the items that c
   })
 
   await expect.element(page.getByText("message 44", { exact: true })).toBeVisible()
+})
+
+test("a streaming transcript opens with the text that came while it was off screen", async () => {
+  const server = makeFakeServer()
+  server.seedItems("s1", fortyMessages())
+  const screen = await render(switchableView(server, true))
+  await expect.element(page.getByText("message 39", { exact: true })).toBeVisible()
+  const setTimer = window.setTimeout.bind(window)
+  // The off-screen timer never fires, so only opening the view can apply the text.
+  const timers = vi
+    .spyOn(window, "setTimeout")
+    .mockImplementation(((run: TimerHandler, ms?: number, ...args: unknown[]) =>
+      ms === OFF_SCREEN_FLUSH_MS ? 0 : setTimer(run, ms, ...args)) as typeof window.setTimeout)
+  try {
+    await screen.rerender(switchableView(server, false))
+    await expect.element(page.getByTestId("transcript")).not.toBeInTheDocument()
+    server.pushChange({
+      type: "delta",
+      sessionId: "s1",
+      itemId: "streamed",
+      position: 40,
+      kind: "message",
+      text: "still streaming",
+    })
+    await expect
+      .poll(() => timers.mock.calls.some(([, ms]) => ms === OFF_SCREEN_FLUSH_MS))
+      .toBe(true)
+    await screen.rerender(switchableView(server, true))
+    await expect.element(page.getByText("still streaming", { exact: true })).toBeVisible()
+  } finally {
+    timers.mockRestore()
+  }
 })
 
 let registry!: AtomRegistry.AtomRegistry
@@ -503,4 +556,34 @@ test("the worktree placeholder goes when the first message makes no worktree aft
   await expect.element(page.getByTestId("preparing-worktree")).not.toBeInTheDocument()
   await screen.rerender(view(undefined))
   await expect.element(page.getByTestId("preparing-worktree")).not.toBeInTheDocument()
+})
+
+test("a changed file's preview builds its diff when it opens", async () => {
+  const server = makeFakeServer()
+  server.seedItems("s1", editedTurn("answer"))
+  server.sessions.set("s1", makeTestSession({ id: "s1", started: false, title: "New session" }))
+
+  await render(
+    <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
+      <div style={{ height: 400 }}>
+        <PluginsProvider plugins={builtinPlugins}>
+          <TranscriptView sessionId="s1" />
+        </PluginsProvider>
+      </div>
+    </RegistryProvider>,
+  )
+
+  await expect.element(page.getByText("Changed 1 file", { exact: true })).toBeVisible()
+  expect(page.getByLabelText("Change preview").query()).toBeNull()
+  await page.getByRole("button", { name: /a\.ts/ }).hover()
+  await expect.element(page.getByLabelText("Change preview")).toBeVisible()
+  await expect
+    .poll(
+      () =>
+        page
+          .getByLabelText("Change preview")
+          .element()
+          .querySelector('.iv-diff-text__line[data-kind="added"]')?.textContent,
+    )
+    .toContain("b")
 })

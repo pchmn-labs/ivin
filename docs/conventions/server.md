@@ -4,8 +4,9 @@ Reasons: [ADR-0001](../adr/0001-code-grouped-by-subject-and-layered-by-test.md).
 
 ```
 apps/server/src/
-  rpc/                  the entry point: one handler per RPC, which runs a use case with its Layers;
-                        `handlers.ts` composes the Layers that need no configuration
+  rpc/                  the entry point: `handlers/<subject>.ts` holds each subject's RPC handlers and
+                        service Layers; `handlers.ts` and `handlers/services.ts` compose them all,
+                        and `test-server.ts` mounts only the slices a test exercises
   modules/<subject>/
     rules/              pure and synchronous
     usecases/           Effect programs, one file per intention, the ports they declare,
@@ -34,7 +35,7 @@ Reasons: [ADR-0012](../adr/0012-server-modules-import-each-other-in-one-order.md
 6. annotation, review-comment
 7. session
 8. tab, terminal
-9. file, server, language-server, onboarding
+9. file, server, language-server, onboarding, mini-app
 
 Modules on the same line import none of each other; a port between two of them has its Layer built in `rpc/`, as `rpc/plugin-setting-declarations.ts` does for the plugin manifests `setting` reads. A module that needs one above it declares a port in its `usecases/`, and the module above provides its Layer, as `tab` does for `SessionTabs` and `ProjectTabs`, and `terminal` for `SessionTerminals`, `ProjectTerminals` and `OpenTerminals`. An adapter may read another module's tables when the port it implements asks about them: `AnnotationStore` answers whether a session or a project exists.
 

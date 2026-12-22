@@ -1,5 +1,5 @@
 import type { SettingListProps, SettingRowProps } from "@ivin/plugin-api/ui"
-import { LoadingRows } from "../../../core/components/loading-rows/loading-rows.tsx"
+import { LoadingRows } from "@ivin/kit"
 import { Text } from "../../../core/components/text/text.tsx"
 import "./settings-page.css"
 
@@ -11,9 +11,10 @@ export function SettingRow({
   descriptionId,
   control,
   below,
-}: SettingRowProps & { readonly descriptionId?: string }) {
+  nested,
+}: SettingRowProps & { readonly descriptionId?: string; readonly nested?: boolean | undefined }) {
   return (
-    <li className="iv-settings-page__setting">
+    <li className="iv-settings-page__setting" data-nested={nested || undefined}>
       <div className="iv-settings-page__setting-text">
         <Text weight="medium">{title}</Text>
         {description === undefined ? null : (

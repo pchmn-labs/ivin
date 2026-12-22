@@ -26,7 +26,12 @@ export const foldDeltas = (
               images: [],
               steer: false,
             }
-          : { ...base, type: "thinking", text: delta.text },
+          : {
+              ...base,
+              type: "thinking",
+              text: delta.text,
+              ...(delta.headsStep ? { headsStep: true } : {}),
+            },
       )
     } else if (current.type === "message" || current.type === "thinking") {
       folded.set(delta.itemId, { ...current, text: current.text + delta.text })

@@ -13,11 +13,25 @@ test("the dragged item stays between the list's ends", () => {
   expect(clampOffset(spans, 1, 20)).toBe(20)
 })
 
-test("the dragged item takes the place of each item whose middle it passed", () => {
+test("a wide item takes the place of a narrow one at either end of the list", () => {
+  const wideFirst = [
+    { start: 0, size: 180 },
+    { start: 184, size: 80 },
+  ]
+  expect(targetIndex(wideFirst, 0, clampOffset(wideFirst, 0, 500))).toBe(1)
+  const wideLast = [
+    { start: 0, size: 80 },
+    { start: 84, size: 180 },
+  ]
+  expect(targetIndex(wideLast, 1, clampOffset(wideLast, 1, -500))).toBe(0)
+})
+
+test("the dragged item takes the place of each item whose middle its leading edge passed", () => {
   expect(targetIndex(spans, 1, 0)).toBe(1)
-  expect(targetIndex(spans, 1, -90)).toBe(0)
-  expect(targetIndex(spans, 1, 60)).toBe(1)
-  expect(targetIndex(spans, 1, 90)).toBe(2)
+  expect(targetIndex(spans, 1, -60)).toBe(0)
+  expect(targetIndex(spans, 1, 50)).toBe(1)
+  expect(targetIndex(spans, 1, -50)).toBe(1)
+  expect(targetIndex(spans, 1, 60)).toBe(2)
   expect(targetIndex(spans, 0, clampOffset(spans, 0, 500))).toBe(2)
   expect(targetIndex(spans, 2, clampOffset(spans, 2, -500))).toBe(0)
 })

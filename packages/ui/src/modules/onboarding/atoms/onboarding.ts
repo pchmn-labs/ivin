@@ -1,11 +1,12 @@
+import { OnboardingRpcs } from "@ivin/contracts/onboarding"
 import { Effect } from "effect"
 import { Atom, AsyncResult } from "effect/reactivity"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 
 const onboardingStateAtom = serverRuntime
   .atom(
     Effect.gen(function* () {
-      const client = yield* ServerClient
+      const client = yield* rpcClient(OnboardingRpcs)
       return yield* client["onboarding.get"]()
     }),
   )

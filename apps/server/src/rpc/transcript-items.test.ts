@@ -1,13 +1,24 @@
-import { DatabaseSync } from "node:sqlite"
-import type { HarnessOutput, TranscriptItem } from "@ivin/contracts/transcript"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { type HarnessOutput, type TranscriptItem, TranscriptRpcs } from "@ivin/contracts/transcript"
 import type { ScriptedElement } from "@ivin/harness"
-import { Effect, Stream } from "effect"
+import { Effect, Layer, Stream } from "effect"
+import { DatabaseSync } from "node:sqlite"
 import { expect, test } from "vitest"
-import { idle, running, said } from "./test-scripts.ts"
-import { newDatabase, withServer as withTestServer, type Client } from "./test-server.ts"
 import { migrations, runMigrations } from "../shared/adapters/migrations.ts"
+import { layerSessionServices, sessionHandlers } from "./handlers/session.ts"
+import { transcriptHandlers } from "./handlers/transcript.ts"
+import { idle, running, said, interruptShown } from "./test-scripts.ts"
+import { type ClientOf, newDatabase, testServerFor } from "./test-server.ts"
 import { until } from "./test-waits.ts"
 import { trustEveryFolder } from "./trust-every-folder.ts"
+
+const TranscriptItemsRpcs = SessionRpcs.merge(TranscriptRpcs)
+type Client = ClientOf<typeof TranscriptItemsRpcs>
+const { withServer: withTestServer } = testServerFor(
+  TranscriptItemsRpcs,
+  Layer.mergeAll(sessionHandlers, transcriptHandlers),
+  layerSessionServices,
+)
 
 const withServer = <A, E>(
   db: DatabaseSync,
@@ -125,7 +136,7 @@ const scriptedSession = (db: DatabaseSync) =>
       yield* untilStatus(client, id, "idle")
       yield* client["session.sendMessage"]({ sessionId: id, messageId: "m4", text: "more" })
       yield* untilStatus(client, id, "waiting")
-      yield* client["session.interrupt"]({ sessionId: id })
+      yield* interruptShown(client, id)
       yield* untilStatus(client, id, "idle")
       // New options start a second run, which carries on from the items the first one stored.
       yield* client["session.setRunOptions"]({
@@ -258,7 +269,7 @@ test("stopping a session that waits for an approval leaves the approval unanswer
         const { id } = yield* client["session.create"]({ projectPath: "/p" })
         yield* client["session.sendMessage"]({ sessionId: id, messageId: "m1", text: "go" })
         yield* untilStatus(client, id, "waiting")
-        yield* client["session.interrupt"]({ sessionId: id })
+        yield* interruptShown(client, id)
         const page = yield* until(
           everything(client, id),
           (page) =>
@@ -361,7 +372,13 @@ const usage = (
   raw: null,
 })
 
-const context = (tokens: number): HarnessOutput => ({ type: "context", tokens, raw: null })
+const context = (tokens: number, costUsd?: number, costSessionId?: string): HarnessOutput => ({
+  type: "context",
+  tokens,
+  ...(costUsd === undefined ? {} : { costUsd }),
+  ...(costSessionId === undefined ? {} : { costSessionId }),
+  raw: null,
+})
 
 test("a session's usage sums its turns, keeps the latest context and grows with each model request", async () => {
   const db = newDatabase()
@@ -428,4 +445,118 @@ test("a session's usage sums its turns, keeps the latest context and grows with 
     cacheWriteTokens: 9,
     costUsd: 0.75,
   })
+})
+
+test("a session's usage takes the latest cumulative cost per provider session and sums across new conversations", async () => {
+  const db = newDatabase()
+  const totals = await withServer(
+    db,
+    [
+      [running, context(40, 0.12, "ses_1"), usage(100, 20, null, { contextSize: 200_000 }), idle],
+      [
+        running,
+        context(90, 0.35, "ses_1"),
+        context(95),
+        usage(50, 10, null, { contextSize: 200_000 }),
+        idle,
+      ],
+      [running, context(30, 0.15, "ses_2"), usage(25, 5, null, { contextSize: 200_000 }), idle],
+    ],
+    (client) =>
+      Effect.gen(function* () {
+        const { id } = yield* client["session.create"]({ projectPath: "/p" })
+        yield* client["session.sendMessage"]({ sessionId: id, messageId: "m1", text: "first" })
+        yield* untilStatus(client, id, "idle")
+        const first = yield* client["transcript.watchUsage"]({ sessionId: id }).pipe(
+          Stream.take(1),
+          Stream.runCollect,
+        )
+        yield* client["session.sendMessage"]({ sessionId: id, messageId: "m2", text: "second" })
+        yield* untilStatus(client, id, "idle")
+        const second = yield* client["transcript.watchUsage"]({ sessionId: id }).pipe(
+          Stream.take(1),
+          Stream.runCollect,
+        )
+        yield* client["session.sendMessage"]({ sessionId: id, messageId: "m3", text: "third" })
+        yield* untilStatus(client, id, "idle")
+        const third = yield* client["transcript.watchUsage"]({ sessionId: id }).pipe(
+          Stream.take(1),
+          Stream.runCollect,
+        )
+        return { first, second, third }
+      }),
+  )
+
+  expect(totals.first).toEqual([expect.objectContaining({ contextTokens: 40, costUsd: 0.12 })])
+  expect(totals.second).toEqual([expect.objectContaining({ contextTokens: 95, costUsd: 0.35 })])
+  expect(totals.third).toEqual([expect.objectContaining({ contextTokens: 30, costUsd: 0.5 })])
+})
+
+test("a session's usage has no context size from a compaction with no size after it until a new size", async () => {
+  const compacted = (
+    afterTokens: number | null,
+    outcome: "completed" | "failed" = "completed",
+  ): HarnessOutput => ({
+    type: "compaction_ended",
+    outcome,
+    auto: false,
+    beforeTokens: 400,
+    afterTokens,
+    reason: null,
+    raw: null,
+  })
+  const db = newDatabase()
+  const totals = await withServer(
+    db,
+    [
+      [
+        running,
+        context(400),
+        usage(400, 10, null),
+        compacted(null),
+        compacted(null, "failed"),
+        idle,
+      ],
+      [running, context(50), usage(50, 5, null), idle],
+      [running, compacted(30), idle],
+    ],
+    (client) =>
+      Effect.gen(function* () {
+        const { id } = yield* client["session.create"]({ projectPath: "/p" })
+        const after = (text: string) =>
+          Effect.gen(function* () {
+            yield* client["session.sendMessage"]({ sessionId: id, messageId: text, text })
+            yield* untilStatus(client, id, "idle")
+            return yield* client["transcript.watchUsage"]({ sessionId: id }).pipe(
+              Stream.take(1),
+              Stream.runCollect,
+            )
+          })
+        return { compacted: yield* after("a"), next: yield* after("b"), sized: yield* after("c") }
+      }),
+  )
+
+  expect(totals.compacted).toEqual([expect.objectContaining({ contextTokens: null })])
+  expect(totals.next).toEqual([expect.objectContaining({ contextTokens: 50 })])
+  expect(totals.sized).toEqual([expect.objectContaining({ contextTokens: 50 })])
+})
+
+test("a session's usage leaves costUsd null when no event reports a cost", async () => {
+  const db = newDatabase()
+  const total = await withServer(
+    db,
+    [[running, context(40), usage(100, 20, null, { contextSize: 200_000, model: "m-1" }), idle]],
+    (client) =>
+      Effect.gen(function* () {
+        const { id } = yield* client["session.create"]({ projectPath: "/p" })
+        yield* client["session.sendMessage"]({ sessionId: id, messageId: "m1", text: "go" })
+        yield* untilStatus(client, id, "idle")
+        return yield* client["transcript.watchUsage"]({ sessionId: id }).pipe(
+          Stream.take(1),
+          Stream.runCollect,
+        )
+      }),
+  )
+
+  expect(total).toEqual([expect.objectContaining({ contextTokens: 40, costUsd: null })])
 })

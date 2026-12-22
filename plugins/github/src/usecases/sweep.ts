@@ -4,14 +4,15 @@ import { isFinished } from "../rules/pr-status.ts"
 import { lookUpBranchPr } from "./look-up-branch-pr.ts"
 import { openIssueUrls, refreshIssues } from "./refresh-issues.ts"
 import { resolveCitations } from "./resolve-citations.ts"
-import { report, type GithubState } from "./state.ts"
+import { dropExpired, report, type GithubState } from "./state.ts"
 import { watchPr } from "./watch-prs.ts"
 
 const ISSUE_EVERY = 10 * 60_000
 
 const sweep = async (github: GithubState) => {
   const { ctx } = github
-  for (const session of await ctx.sessions.list()) {
+  const sessions = await ctx.sessions.list()
+  for (const session of sessions) {
     // Its branch and citations need its folder; the pull requests it holds do not.
     if (!session.workingFolderDeleted)
       await lookUpBranchPr(github, session).catch((error) => report("branch lookup", error))
@@ -28,7 +29,8 @@ const sweep = async (github: GithubState) => {
     if (!session.workingFolderDeleted)
       await resolveCitations(github, session).catch((error) => report("citations", error))
   }
-  await refreshIssues(github, await openIssueUrls(github, await ctx.sessions.list()), ISSUE_EVERY)
+  await refreshIssues(github, await openIssueUrls(github, sessions), ISSUE_EVERY)
+  dropExpired(github)
 }
 
 // A sweep asked for while one runs joins it: the poll's first tick comes while the start's sweep runs.

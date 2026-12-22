@@ -34,9 +34,22 @@
   padding: 0 calc((var(--iv-tab-row-height) - var(--iv-tab-height)) / 2);
 }
 
-.iv-sub-view-card__scroll {
+.iv-sub-view-card__tabs {
   display: flex;
   flex: 1;
+  align-items: center;
+  gap: var(--iv-space-1);
+  min-width: 0;
+  height: 100%;
+}
+
+.iv-sub-view-card__tabs > .iv-tab-list {
+  flex: 0 1 auto;
+}
+
+.iv-sub-view-card__scroll {
+  display: flex;
+  flex: 0 1 auto;
   align-items: center;
   gap: var(--iv-space-1);
   min-width: 0;
@@ -101,4 +114,9 @@
   animation: iv-scrolled-fade linear both;
   animation-timeline: scroll(self block);
   animation-range: 0 var(--iv-space-6);
+}
+
+.iv-sub-view-card__activity {
+  display: flex;
+  color: var(--iv-accent);
 }

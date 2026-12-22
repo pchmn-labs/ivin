@@ -1,4 +1,7 @@
+/* The 16px icon of a tab sits as far from the tab's left edge as from its top and bottom. */
 .iv-main-top-bar {
+  --iv-tab-padding: calc((var(--iv-tab-height) - 16px) / 2);
+
   display: flex;
   flex: none;
   align-items: center;
@@ -8,6 +11,11 @@
   padding: 0 var(--iv-space-2) 0 calc((var(--iv-tab-row-height) - var(--iv-tab-height)) / 2);
   box-shadow: inset 0 -1px 0 var(--iv-border);
   -webkit-app-region: drag;
+}
+
+/* The tab bar's plugin draws controls that must take clicks, whatever its stylesheet says. */
+.iv-main-top-bar iv-plugin > * {
+  -webkit-app-region: no-drag;
 }
 
 .iv-main-top-bar > .iv-shell-controls {

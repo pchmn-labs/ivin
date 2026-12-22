@@ -2,21 +2,19 @@ import { RegistryProvider } from "@effect/atom-react"
 import type { Harness, SessionStatus } from "@ivin/contracts/session"
 import { defaultSettings } from "@ivin/contracts/setting"
 import { DateTime } from "effect"
-import type { ReactNode } from "react"
 import { expect, test } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
+import { composeFakeServer, makeFakeClock } from "../../../core/fake-server/core.ts"
+import { fakeProjectSlice } from "../../../core/fake-server/project.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
+import { fakeSettingSlice } from "../../../core/fake-server/setting.ts"
+import { fakeTabSlice } from "../../../core/fake-server/tab.ts"
+import { fakeTerminalSlice } from "../../../core/fake-server/terminal.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
 import { isMac } from "../../keybinding/adapters/platform.ts"
-import { useKeyboardHandler } from "../../keybinding/hooks/use-keyboard-handler.ts"
-import { TabBar } from "./tab-bar.tsx"
-
-function WithKeys({ children }: { children: ReactNode }) {
-  useKeyboardHandler()
-  return children
-}
+import { TestTabBar } from "./test-tab-bar.tsx"
 
 const setup = async (
   status: SessionStatus,
@@ -28,9 +26,21 @@ const setup = async (
     terminals?: ReadonlyArray<{ title: string; busy: boolean }>
   } = {},
 ) => {
-  const server = makeFakeServer({
+  const clock = makeFakeClock()
+  const project = fakeProjectSlice({
     project: { path: "/p", name: "p", lastOpenedAt: DateTime.makeUnsafe(0) },
+    clock,
   })
+  const setting = fakeSettingSlice()
+  const session = fakeSessionSlice({ clock })
+  const tab = fakeTabSlice({
+    sessions: session.sessions,
+    saveSession: session.saveSession,
+    hasProject: project.hasProject,
+    stopAgentOnClose: () => setting.current.settings.tabs.stopAgentOnClose,
+  })
+  const terminal = fakeTerminalSlice({ clock, sessions: session.sessions })
+  const server = composeFakeServer(project, setting, session, tab, terminal)
   if (options.stopAgentOnClose === false || options.newTabPosition) {
     server.setUserSettings({
       settings: {
@@ -60,9 +70,7 @@ const setup = async (
   for (const terminal of options.terminals ?? []) server.terminals.add("s1", terminal)
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
-      <WithKeys>
-        <TabBar projectPath="/p" />
-      </WithKeys>
+      <TestTabBar projectPath="/p" />
     </RegistryProvider>,
   )
   await expect.element(page.getByTestId("tab").first()).toBeVisible()
@@ -185,16 +193,6 @@ test("mod+W closes the selected tab, and asks first when its agent works", async
 
   await userEvent.keyboard(`{${mod}>}w{/${mod}}`)
   await expect.element(page.getByTestId("tab")).not.toBeInTheDocument()
-})
-
-test("the tab list holds only tabs: its close buttons are out of the Tab order and hidden from screen readers", async () => {
-  await setup("idle", { others: ["a"] })
-  const list = page.getByRole("tablist", { name: "Open tabs" }).element()
-  for (const close of list.querySelectorAll("[data-testid=tab-close]")) {
-    expect(close.getAttribute("tabindex")).toBe("-1")
-    expect(close.closest("[aria-hidden=true]")).not.toBeNull()
-  }
-  expect(page.getByRole("button", { name: /^Close / }).query()).toBeNull()
 })
 
 const selectA = async () => {

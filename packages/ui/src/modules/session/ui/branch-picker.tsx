@@ -9,8 +9,7 @@ import {
   ComposerMenuNote,
   type ComposerMenuItem,
 } from "../../../core/components/composer-menu/composer-menu.tsx"
-import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
-import { Icon } from "../../../core/components/icon/icon.tsx"
+import { ErrorMessage, Icon } from "@ivin/kit"
 import { KeyHints } from "../../../core/components/key-hints/key-hints.tsx"
 import { branchesOf } from "../../worktree/atoms/list-branches.ts"
 import { pickBranchAtom } from "../atoms/pick-branch.ts"

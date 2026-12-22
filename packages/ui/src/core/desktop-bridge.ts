@@ -21,6 +21,8 @@ export interface DesktopWebPageState {
   readonly failure: string | null
   // Loading again after sleeping: the page's view stays hidden, and `capture` gives its last look.
   readonly waking: boolean
+  // What the agent does on the page, until a moment after its last call; null when it does nothing.
+  readonly agent: string | null
 }
 
 export interface DesktopWebPageBounds {
@@ -28,6 +30,35 @@ export interface DesktopWebPageBounds {
   readonly y: number
   readonly width: number
   readonly height: number
+}
+
+// A mini-app's window of its own; `key` names its run, so a reloaded window holds it again.
+export interface DesktopMiniAppWindow {
+  readonly key: string
+  readonly appId: string
+  readonly folder: string | null
+  readonly project: string | null
+}
+
+// What a mini-app's window shows: the page at `url` once the mini-app answers, else `status`.
+export interface DesktopMiniAppWindowContent {
+  readonly url?: string
+  readonly status: {
+    readonly name: string
+    readonly letter: string
+    readonly line: string
+    readonly tone: "muted" | "danger"
+    readonly busy: boolean
+    readonly colors: {
+      readonly background: string
+      readonly text: string
+      readonly muted: string
+      readonly danger: string
+      readonly tile: string
+      readonly tileText: string
+    }
+    readonly font: string
+  }
 }
 
 declare global {
@@ -78,6 +109,11 @@ declare global {
       readonly reportSettled: () => void
       // Moves the macOS traffic lights onto the layout's top row.
       readonly setWindowLayout: (layout: "panels" | "plane") => void
+      // Sets the light or dark appearance every page of the app follows through `prefers-color-scheme`.
+      readonly setColorScheme: (scheme: "system" | "light" | "dark") => void
+      // Whether the OS window has the focus, a web page view inside it included.
+      readonly getWindowFocused: () => Promise<boolean>
+      readonly onWindowFocus: (listener: (focused: boolean) => void) => () => void
       // Opens an http or https address in the system's default browser. Null once opened, else why not.
       readonly openExternal: (url: string) => Promise<string | null>
       // A web link the window did not route itself, such as a plugin's `window.open`; `otherPlace` when ⌘ was held.
@@ -99,11 +135,25 @@ declare global {
         // A PNG data URL of what the page shows, or null.
         readonly capture: (key: string) => Promise<string | null>
         readonly close: (key: string) => void
+        // The window's tokens the agent's cues over a page draw with.
+        readonly setLook?: (look: Record<string, string>) => void
         readonly onState: (
           listener: (key: string, state: DesktopWebPageState) => void,
         ) => () => void
         // A link the page opens in a new window, which the window loads in that page or sends out.
         readonly onNewWindow: (listener: (key: string, url: string) => void) => () => void
+      }
+      // Mini-app windows the desktop app opens beside the window, each with no access to ivin.
+      readonly miniAppWindows: {
+        // Brings the window with this key forward, or opens one.
+        readonly open: (window: DesktopMiniAppWindow) => void
+        readonly show: (key: string, content: DesktopMiniAppWindowContent) => void
+        readonly close: (key: string) => void
+        readonly list: () => Promise<ReadonlyArray<DesktopMiniAppWindow>>
+        // The open windows, after each one opens or closes.
+        readonly onChange: (
+          listener: (windows: ReadonlyArray<DesktopMiniAppWindow>) => void,
+        ) => () => void
       }
     }
   }

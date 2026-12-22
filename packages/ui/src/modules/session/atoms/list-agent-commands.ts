@@ -1,12 +1,13 @@
+import { SessionRpcs } from "@ivin/contracts/session"
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 
 export const agentCommandsOf = Atom.family((sessionId: string) =>
   serverRuntime
     .atom(
       Effect.gen(function* () {
-        const client = yield* ServerClient
+        const client = yield* rpcClient(SessionRpcs)
         return yield* client["session.listAgentCommands"]({ sessionId })
       }),
     )

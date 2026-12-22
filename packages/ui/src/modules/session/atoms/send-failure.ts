@@ -1,5 +1,4 @@
-import { strongFamily } from "@ivin/state/strong-family"
-import { Atom } from "effect/reactivity"
+import { makeKeyedValues } from "@ivin/state/keyed-values"
 import type { ActionFailure, Draft } from "@ivin/plugin-api/ui"
 
 export interface SendFailure extends ActionFailure {
@@ -7,6 +6,6 @@ export interface SendFailure extends ActionFailure {
 }
 
 // The last send of the session that failed, kept for its composer to show when it mounts.
-export const sendFailureOf = strongFamily((_sessionId: string) =>
-  Atom.make<SendFailure | null>(null).pipe(Atom.keepAlive),
-)
+export const sendFailures = makeKeyedValues<SendFailure | null>(null)
+
+export const sendFailureOf = sendFailures.of

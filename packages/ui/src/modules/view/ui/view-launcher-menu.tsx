@@ -1,15 +1,14 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react"
 import { useContext } from "react"
-import { IconButton } from "../../../core/components/button/button.tsx"
-import { Menu } from "../../../core/components/menu/menu.tsx"
+import { IconButton, Menu } from "@ivin/kit"
 import { runCommand } from "../../command/atoms/run-command.ts"
 import { useCommandKeys } from "../../keybinding/hooks/use-key-hint.ts"
-import { viewLaunchersAtom } from "../atoms/view-launchers.ts"
+import { shownViewLaunchersAtom } from "../atoms/view-launchers.ts"
 
 // The "+" of the sub-view row; with no plugin contributing a launcher there is no button.
 export function ViewLauncherMenu() {
   const registry = useContext(RegistryContext)
-  const launchers = useAtomValue(viewLaunchersAtom)
+  const launchers = useAtomValue(shownViewLaunchersAtom)
   const keyOf = useCommandKeys()
   if (launchers.length === 0) return null
   return (

@@ -5,7 +5,9 @@ import { DateTime } from "effect"
 import { afterEach, expect, test, vi } from "vitest"
 import { page } from "vitest/browser"
 import { render } from "vitest-browser-react"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakeProjectSlice } from "../../../core/fake-server/project.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
 import { AppState, untilOpenSessions } from "../../../core/test-app-state.tsx"
@@ -34,9 +36,12 @@ afterEach(() => {
 
 const show = async (state: UpdateState | null, agents: ReadonlyArray<SessionStatus> = []) => {
   Object.assign(window, { ivin: desktop })
-  const server = makeFakeServer({
-    project: { path: "/p", name: "p", lastOpenedAt: DateTime.makeUnsafe(0) },
-  })
+  const server = composeFakeServer(
+    fakeProjectSlice({
+      project: { path: "/p", name: "p", lastOpenedAt: DateTime.makeUnsafe(0) },
+    }),
+    fakeSessionSlice(),
+  )
   agents.forEach((status, index) =>
     server.sessions.set(
       `s${index}`,

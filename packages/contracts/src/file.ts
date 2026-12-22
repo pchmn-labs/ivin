@@ -56,6 +56,13 @@ export type FileListUnchanged = typeof FileListUnchanged.Type
 export const FolderChange = Schema.Struct({ paths: Schema.Array(Schema.String) })
 export type FolderChange = typeof FolderChange.Type
 
+// The watch of `folder` failed: no change in it reaches the stream any more. The raw error is in the server's log.
+export const FolderWatchStopped = Schema.Struct({
+  watchStopped: Schema.Literal(true),
+  folder: Schema.String,
+})
+export type FolderWatchStopped = typeof FolderWatchStopped.Type
+
 // `path` as the client sent it, relative to the session's working folder.
 export class PathOutsideWorkingFolder extends Schema.TaggedError<PathOutsideWorkingFolder>()(
   "PathOutsideWorkingFolder",
@@ -94,13 +101,14 @@ export const FILE_SIZE_LIMIT = 2 * 1024 * 1024
 export const IMAGE_SIZE_LIMIT = 10 * 1024 * 1024
 
 // `version` identifies the bytes read, for `file.writeFile` to tell whether the file changed since.
-// `image`: a raster image, told by its extension, in base64; an SVG reads as text.
+// `image`: a raster image, told by its extension, at a URL the desktop app serves; an SVG reads as text.
 export const FileContent = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("text"), text: Schema.String, version: Schema.String }),
   Schema.Struct({
     kind: Schema.Literal("image"),
     mimeType: Schema.String,
-    data: Schema.String,
+    url: Schema.String,
+    size: Schema.Number,
     version: Schema.String,
   }),
   Schema.Struct({ kind: Schema.Literal("too_large"), size: Schema.Number, limit: Schema.Number }),
@@ -477,7 +485,7 @@ export const FileRpcs = RpcGroup.make(
   // The paths created, changed or deleted on disk, a batch at a time; what git ignores is left out.
   Rpc.make("file.watch", {
     payload: { folder: Schema.optionalKey(Schema.String), sessionId: Schema.String },
-    success: FolderChange,
+    success: Schema.Union([FolderChange, FolderWatchStopped]),
     error: Schema.Union([FolderNotBrowsable, SessionNotFound, WorkingFolderDeleted]),
     stream: true,
   }),

@@ -16,3 +16,7 @@ export const resolveFrom = (base: string, path: string): string => {
   }
   return `/${names.join("/")}`
 }
+
+// A `.git` entry at any depth of the folder: a repository's internals, or a worktree's pointer file.
+export const isInsideGitFolder = (root: string, path: string): boolean =>
+  isWithin(root, path) && path.slice(root.length).split("/").includes(".git")

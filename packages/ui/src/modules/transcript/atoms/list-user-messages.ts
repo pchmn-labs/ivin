@@ -1,7 +1,7 @@
-import type { UserMessageEntry } from "@ivin/contracts/transcript"
+import { TranscriptRpcs, type UserMessageEntry } from "@ivin/contracts/transcript"
 import { Effect } from "effect"
 import { Atom, AsyncResult } from "effect/reactivity"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { messageMarks, stableMarks } from "../rules/message-marks.ts"
 import { transcriptOf } from "./get-items.ts"
 
@@ -9,7 +9,7 @@ import { transcriptOf } from "./get-items.ts"
 export const userMessagesOf = Atom.family((sessionId: string) =>
   serverRuntime.atom(
     Effect.gen(function* () {
-      const client = yield* ServerClient
+      const client = yield* rpcClient(TranscriptRpcs)
       return yield* client["transcript.listUserMessages"]({ sessionId })
     }),
   ),

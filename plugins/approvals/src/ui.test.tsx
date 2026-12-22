@@ -108,15 +108,6 @@ test("a composer with text keeps its keys", async () => {
   expect(answer).not.toHaveBeenCalled()
 })
 
-test("a denied approval keeps to one line, truncated, with the full text in the title", async () => {
-  const long = approval("deny")
-  await mount([{ ...long, input: { command: "echo first\necho second" } }])
-  const record = page.getByTestId("approval-decision")
-  await expect.element(record).toHaveTextContent("Denied: echo first")
-  await expect.element(record).not.toHaveTextContent("second")
-  await expect.element(record).toHaveAttribute("title", "echo first\necho second")
-})
-
 test("a denied approval leaves one line and an allowed one leaves none", async () => {
   await mount([approval("deny")])
   await expect.element(page.getByTestId("approval-decision")).toHaveTextContent("Denied: pnpm test")
@@ -166,12 +157,39 @@ test("a failure a retry cannot fix shows no Retry", async () => {
   expect(alert.getByRole("button", { name: "Retry" }).query()).toBeNull()
 })
 
-test("a command of one very long line stays inside the sheet, with both options reachable", async () => {
-  await page.viewport(500, 600)
-  const command = `curl -X POST https://api.northwind-industries-holdings.example.com/v2/${"segment/".repeat(25)}export?${"q=value&".repeat(20)}`
-  await mount([{ ...approval(null), input: { command } }])
+const asked = (decision: ApprovalItem["decision"], choice?: string): ApprovalItem => ({
+  ...approval(decision),
+  toolCallId: null,
+  name: "Allow the agent on example.com?",
+  input: "",
+  asked: {
+    plugin: "browser",
+    title: "Allow the agent on example.com?",
+    detail: "It can read and act on its pages.",
+    choices: [
+      { id: "session", label: "Allow for this session" },
+      { id: "always", label: "Always allow" },
+      { id: "deny", label: "Deny", deny: true },
+    ],
+  },
+  ...(choice === undefined ? {} : { choice }),
+})
 
-  await expect.element(page.getByRole("radio", { name: "Allow" })).toBeInViewport()
-  await expect.element(page.getByRole("radio", { name: /^Deny/ })).toBeInViewport()
-  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
+test("an approval a plugin asked for shows its title and choices, and answers with the choice picked", async () => {
+  const answer = await mount([asked(null)])
+  await expect.element(page.getByText("Allow the agent on example.com?")).toBeVisible()
+  await expect.element(page.getByText("It can read and act on its pages.")).toBeVisible()
+  await page.getByRole("radio", { name: "Always allow" }).click()
+  expect(answer).toHaveBeenCalledExactlyOnceWith({
+    requestId: "r1",
+    allow: true,
+    choice: "always",
+  })
+})
+
+test("Esc picks the plugin's deny choice", async () => {
+  const answer = await mount([asked(null)])
+  page.getByRole("radio", { name: "Allow for this session" }).element().focus()
+  await userEvent.keyboard("{Escape}")
+  expect(answer).toHaveBeenCalledExactlyOnceWith({ requestId: "r1", allow: false, choice: "deny" })
 })

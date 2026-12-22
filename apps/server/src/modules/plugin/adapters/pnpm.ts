@@ -1,4 +1,4 @@
-import { execFile } from "node:child_process"
+import { type ChildProcess, execFile } from "node:child_process"
 import { readFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 import { dirname, join } from "node:path"
@@ -25,16 +25,16 @@ export const runPnpm = (
   ivinHome: string,
   cwd: string,
   args: ReadonlyArray<string>,
+  { onSpawn }: { readonly onSpawn?: (child: ChildProcess) => void } = {},
 ) =>
   new Promise<PnpmRun>((resolve) => {
-    execFile(
+    const child = execFile(
       process.execPath,
       [
         join(pnpmFolder, "bin", "pnpm.mjs"),
         ...args,
         "--ignore-workspace",
         "--ignore-scripts",
-        "--config.auto-install-peers=false",
         `--store-dir=${join(ivinHome, "cache", "pnpm-store")}`,
         `--config.cache-dir=${join(ivinHome, "cache", "pnpm-cache")}`,
       ],
@@ -52,4 +52,5 @@ export const runPnpm = (
       },
       (error, stdout, stderr) => resolve({ ok: error === null, output: `${stdout}\n${stderr}` }),
     )
+    onSpawn?.(child)
   })

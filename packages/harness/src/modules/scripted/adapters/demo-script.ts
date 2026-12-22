@@ -409,6 +409,172 @@ const demoSubagentTurn: readonly HarnessOutput[] = [
   { type: "status", status: "idle", raw: null },
 ]
 
+// Stops on a thinking item, so the turn stays on its streaming row.
+const demoThinkingTurn: readonly HarnessOutput[] = [
+  { type: "status", status: "running", raw: null },
+  {
+    type: "tool_call",
+    toolCallId: "demo-thinking-read",
+    name: "Read",
+    input: { file_path: "src/orders/list.tsx" },
+    raw: null,
+  },
+  {
+    type: "tool_result",
+    toolCallId: "demo-thinking-read",
+    output: "export function OrderList() {}",
+    isError: false,
+    raw: null,
+  },
+  {
+    type: "thinking",
+    headsStep: true,
+    text: "Reviewing the order list. The empty page crashes because the list reads the first row before it checks the count, so the fix belongs in the component and the tests need a case with no rows at all.",
+    raw: null,
+  },
+]
+
+// Thoughts that do not head a step, as Claude sends them: rows among the calls.
+const demoThoughtRowsTurn: readonly HarnessOutput[] = [
+  { type: "status", status: "running", raw: null },
+  {
+    type: "thinking",
+    text: "The user wants the empty order list fixed. I should find where the list reads its first page before changing anything.",
+    raw: null,
+  },
+  { type: "assistant_text", text: "I'll find where the order list reads its page.", raw: null },
+  ...call("demo-rows-grep", "Grep", { pattern: "OrderList" }, "src/orders/list.tsx"),
+  {
+    type: "thinking",
+    text: "The list maps over `orders` before the first page arrives. A default empty array fixes the crash, and a test should render an empty page.",
+    raw: null,
+  },
+  ...call(
+    "demo-rows-read",
+    "Read",
+    { file_path: "src/orders/list.tsx" },
+    "export function OrderList() {}",
+  ),
+  { type: "assistant_text", text: "The list now starts from an empty array.", raw: null },
+  { type: "context", tokens: demoContextTokens, raw: null },
+  { type: "usage", ...demoUsage, raw: null },
+  { type: "status", status: "idle", raw: null },
+]
+
+// Ended thoughts that head their step, as OpenCode sends them, beside a sentence's step.
+const demoThoughtHeadingsTurn: readonly HarnessOutput[] = [
+  { type: "status", status: "running", raw: null },
+  {
+    type: "thinking",
+    headsStep: true,
+    text: "**Finding the order list**\n\nThe crash comes from the list, so I look for where it reads its page.",
+    raw: null,
+  },
+  ...call("demo-headings-grep", "Grep", { pattern: "OrderList" }, "src/orders/list.tsx"),
+  { type: "assistant_text", text: "I'll read the list before changing it.", raw: null },
+  ...call(
+    "demo-headings-read",
+    "Read",
+    { file_path: "src/orders/list.tsx" },
+    "export function OrderList() {}",
+  ),
+  {
+    type: "thinking",
+    headsStep: true,
+    text: "**Planning the fix**\n\nA default empty array fixes the crash.",
+    raw: null,
+  },
+  ...call("demo-headings-edit", "Edit", { file_path: "src/orders/list.tsx" }, "ok"),
+  { type: "assistant_text", text: "The list now starts from an empty array.", raw: null },
+  { type: "context", tokens: demoContextTokens, raw: null },
+  { type: "usage", ...demoUsage, raw: null },
+  { type: "status", status: "idle", raw: null },
+]
+
+const demoTodos = (id: string, done: number) =>
+  call(
+    id,
+    "TodoWrite",
+    {
+      todos: [
+        "Find where the order list reads its first page",
+        "Give the list an empty default",
+        "Add a test that renders an empty page",
+        "Run the type checker",
+        "Update the changelog",
+      ].map((content, index) => ({
+        content,
+        status: index < done ? "completed" : index === done ? "in_progress" : "pending",
+      })),
+    },
+    "ok",
+  )
+
+const demoTodoWork: readonly HarnessOutput[] = [
+  { type: "status", status: "running", raw: null },
+  { type: "assistant_text", text: "I'll reproduce the crash first.", raw: null },
+  ...call("demo-todo-bash", "Bash", { command: "pnpm dev --seed empty" }, "TypeError"),
+  ...demoTodos("demo-todo-1", 0),
+  { type: "assistant_text", text: "I'll look for what reads the first page.", raw: null },
+  ...call("demo-todo-grep", "Grep", { pattern: "OrderList" }, "src/orders/list.tsx"),
+  ...call("demo-todo-read", "Read", { file_path: "src/orders/list.tsx" }, "export function…"),
+  { type: "assistant_text", text: "An empty default is enough.", raw: null },
+  ...demoTodos("demo-todo-2", 1),
+  ...call("demo-todo-edit", "Edit", { file_path: "src/orders/list.tsx" }, "ok"),
+  { type: "assistant_text", text: "The test renders the list with no order.", raw: null },
+  ...demoTodos("demo-todo-3", 2),
+  ...call("demo-todo-write", "Edit", { file_path: "src/orders/list.test.ts" }, "ok"),
+]
+
+// Never ends, for the list as the agent works.
+const demoTodoRunningTurn: readonly HarnessOutput[] = [
+  ...demoTodoWork,
+  { type: "assistant_text", text: "Now I'll run the tests of the module.", raw: null },
+  {
+    type: "tool_call",
+    toolCallId: "demo-todo-test",
+    name: "Bash",
+    input: { command: "pnpm test src/orders" },
+    raw: null,
+  },
+]
+
+const demoTodoLeftTurn: readonly HarnessOutput[] = [
+  ...demoTodoWork,
+  ...demoTodos("demo-todo-4", 3),
+  {
+    type: "assistant_text",
+    text: "The list no longer crashes on an empty page. I have not run the type checker or updated the changelog.",
+    raw: null,
+  },
+  { type: "context", tokens: demoContextTokens, raw: null },
+  { type: "usage", ...demoUsage, raw: null },
+  { type: "status", status: "idle", raw: null },
+]
+
+// Antigravity's answer to /usage, as agy writes it.
+const demoAntigravityUsageTurn: readonly HarnessOutput[] = [
+  { type: "status", status: "running", raw: null },
+  {
+    type: "assistant_text",
+    text: [
+      "### Session",
+      "- Context: 184320 / 1048576 tokens (18%)",
+      "- Total tokens: 412870",
+      "",
+      "### Quota",
+      "- **Gemini Models**",
+      "  - Weekly Limit Remaining: 82% (resets 2026-12-27 20:35 CET)",
+      "  - Five Hour Limit Remaining: 29% (resets 2026-12-21 01:35 CET)",
+      "- **Claude and GPT models**",
+      "  - Weekly Limit Remaining: 100%",
+      "  - Five Hour Limit Remaining: 100%",
+    ].join("\n"),
+    raw: null,
+  },
+  { type: "status", status: "idle", raw: null },
+]
+
 export const demoShotScript: readonly (readonly ScriptedElement[])[] = [
   demoTurn,
   demoWorkTurn,
@@ -417,7 +583,35 @@ export const demoShotScript: readonly (readonly ScriptedElement[])[] = [
   demoSteerTurn,
   demoBackgroundTurn,
   demoSubagentTurn,
+  demoThinkingTurn,
+  demoThoughtRowsTurn,
+  demoThoughtHeadingsTurn,
+  demoTodoRunningTurn,
+  demoTodoLeftTurn,
+  demoAntigravityUsageTurn,
 ]
+
+// The shot scenarios start each turn in a fresh session, by the message that asks for it.
+const demoShotTurns: ReadonlyArray<readonly [RegExp, readonly ScriptedElement[]]> = [
+  [/^(How many files are there|Document the order totals)/, demoTurn],
+  [/^(The order list crashes|Fix the empty order page)/, demoWorkTurn],
+  [/^Add tests for the order totals/, demoQuestionTurn],
+  [/^Does the orders folder type check/, demoTypecheckTurn],
+  [/^Run the tests/, demoSteerTurn],
+  [/^Start the dev server/, demoBackgroundTurn],
+  [/^Review the branch/, demoSubagentTurn],
+  [/^Think about the empty order list/, demoThinkingTurn],
+  [/^Think between the calls/, demoThoughtRowsTurn],
+  [/^Think with titles/, demoThoughtHeadingsTurn],
+  [/^Work through the to-dos/, demoTodoRunningTurn],
+  [/^Leave two to-dos/, demoTodoLeftTurn],
+  [/^\/usage$/, demoAntigravityUsageTurn],
+]
+
+export const demoShotTurnFor = (text: string): number | undefined => {
+  const turn = demoShotTurns.find(([pattern]) => pattern.test(text))?.[1]
+  return turn === undefined ? undefined : demoShotScript.indexOf(turn)
+}
 
 const skill = (
   name: string,
@@ -448,6 +642,13 @@ export const demoAgentCommands: readonly AgentCommand[] = [
   {
     name: "review",
     description: "Review a pull request.",
+    argumentHint: null,
+    kind: "command",
+    source: null,
+  },
+  {
+    name: "usage",
+    description: "Show plan usage limits.",
     argumentHint: null,
     kind: "command",
     source: null,

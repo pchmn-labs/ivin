@@ -1,6 +1,10 @@
 import { tabKey } from "@ivin/contracts/tab"
 import { expect, test, vi } from "vitest"
 import { AsyncResult } from "effect/reactivity"
+import { composeFakeServer, makeFakeClock } from "../../../core/fake-server/core.ts"
+import { fakeProjectSlice } from "../../../core/fake-server/project.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
+import { fakeTabSlice } from "../../../core/fake-server/tab.ts"
 import { makeTestRegistry } from "../../../core/test-registry.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
 import { fileEditOf, unsavedPathsOf } from "../../file/atoms/file-edit.ts"
@@ -16,7 +20,16 @@ import { sessionActionFailureOf } from "./session-action-failure.ts"
 const project = "/p"
 
 const setup = async () => {
-  const { registry, server } = makeTestRegistry()
+  const clock = makeFakeClock()
+  let tab!: ReturnType<typeof fakeTabSlice>
+  const projectSlice = fakeProjectSlice({ clock })
+  const session = fakeSessionSlice({
+    clock,
+    onArchive: (archived) => void tab.removeTab(archived),
+    onDelete: (deleted) => void tab.removeTab(deleted),
+  })
+  tab = fakeTabSlice({ sessions: session.sessions, hasProject: projectSlice.hasProject })
+  const { registry, server } = makeTestRegistry(composeFakeServer(projectSlice, session, tab))
   server.openProject(project)
   for (const id of ["s1", "s2"]) {
     server.sessions.set(id, makeTestSession({ id, title: `Session ${id}`, projectPath: project }))

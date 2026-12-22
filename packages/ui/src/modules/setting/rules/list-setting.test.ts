@@ -83,3 +83,13 @@ test("once the write ended, a later change of the file replaces the saved list",
   expect(pendingAfter(settled, text("a"), false)).toBe(settled)
   expect(pendingAfter(settled, text("c"), false)).toBeNull()
 })
+
+test("the file's echo of a list saved just before the last one does not replace the last one", () => {
+  const first = saving("b")(text("a", "b"))
+  const last = pendingList([], text("a", "b"), first)
+  const settled = pendingAfter(last, text("a", "b"), false)
+  const echoed = pendingAfter(settled, text("b"), false)
+  expect(echoed?.items).toEqual([])
+  expect(pendingAfter(echoed, text(), false)).toBeNull()
+  expect(pendingAfter(echoed, text("c"), false)).toBeNull()
+})

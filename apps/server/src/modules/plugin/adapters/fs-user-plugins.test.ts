@@ -68,3 +68,19 @@ test("a kept copy that does not hash to its name is missing, and keeping it agai
   expect(result.renewed).toBe(result.kept)
   expect(result.again).toBe(result.kept)
 })
+
+test("a plugin's log becomes an archive past 1 MB, and reading it gives the archive's lines then the new ones", async () => {
+  const { run } = setup()
+  const line = "x".repeat(9_999)
+
+  const lines = await run((plugins) =>
+    Effect.gen(function* () {
+      for (let i = 0; i < 120; i++) yield* plugins.appendLog("demo", `${i} ${line}`)
+      return yield* plugins.readLog("demo")
+    }),
+  )
+
+  expect(lines).toHaveLength(120)
+  expect(lines[0]).toMatch(/^0 /)
+  expect(lines.at(-1)).toMatch(/^119 /)
+})

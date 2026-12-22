@@ -8,7 +8,9 @@
   "ivin": {
     "id": "browser",
     "name": "Browser",
+    "description": "Opens web pages inside ivin as a sub-view or a dialog.",
     "icon": "globe",
+    "server": "src/server.ts",
     "ui": "src/ui.tsx",
     "views": {
       "page": {
@@ -60,6 +62,25 @@
         "default": false,
         "title": "Separate storage per project",
         "description": "Gives the web pages of each project their own cookies and site data, so each project starts with none and you sign in to sites again. Turning it off returns to the storage shared by every project, with its earlier sign-ins. A page already open keeps its storage until it is closed or ivin restarts."
+      },
+      "agentTools": {
+        "type": "boolean",
+        "default": true,
+        "title": "Let agents drive web pages",
+        "description": "Gives each session's agent tools to open, read and act on its web pages, after you allow each site. Turning it off removes the tools from the next session started."
+      },
+      "allowedSites": {
+        "type": "list",
+        "items": {
+          "host": {
+            "type": "string",
+            "title": "Host"
+          }
+        },
+        "itemName": "site",
+        "default": [],
+        "title": "Allowed sites",
+        "description": "Hosts on which agents can read and act on web pages without asking again. Each site is matched by its exact host name."
       }
     }
   }

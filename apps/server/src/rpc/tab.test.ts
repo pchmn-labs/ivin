@@ -1,11 +1,26 @@
-import { tabKey } from "@ivin/contracts/tab"
-import type { ScriptedElement } from "@ivin/harness"
+import { ProjectRpcs } from "@ivin/contracts/project"
+import { SessionRpcs } from "@ivin/contracts/session"
+import { SettingRpcs } from "@ivin/contracts/setting"
+import { tabKey, TabRpcs } from "@ivin/contracts/tab"
 import type { HarnessOutput } from "@ivin/contracts/transcript"
-import { Effect, Stream } from "effect"
+import type { ScriptedElement } from "@ivin/harness"
+import { Effect, Layer, Stream } from "effect"
 import type { DatabaseSync } from "node:sqlite"
 import { expect, test } from "vitest"
-import { newDatabase, withServer as withTestServer, type Client } from "./test-server.ts"
+import { projectHandlers } from "./handlers/project.ts"
+import { sessionHandlers } from "./handlers/session.ts"
+import { settingHandlers } from "./handlers/setting.ts"
+import { layerTabServices, tabHandlers } from "./handlers/tab.ts"
+import { type ClientOf, newDatabase, testServerFor } from "./test-server.ts"
 import { until } from "./test-waits.ts"
+
+const TabTestRpcs = ProjectRpcs.merge(SessionRpcs, SettingRpcs, TabRpcs)
+type Client = ClientOf<typeof TabTestRpcs>
+const { withServer: withTestServer } = testServerFor(
+  TabTestRpcs,
+  Layer.mergeAll(projectHandlers, sessionHandlers, settingHandlers, tabHandlers),
+  layerTabServices,
+)
 
 interface Harness {
   readonly settings?: ReadonlyArray<string | null>

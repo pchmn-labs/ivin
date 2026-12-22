@@ -1,15 +1,21 @@
-import { Effect, Stream } from "effect"
+import { defaultSettings, type Settings, SettingRpcs } from "@ivin/contracts/setting"
+import { Effect, Layer, Stream } from "effect"
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { isDeepStrictEqual } from "node:util"
-import { beforeAll, expect, test } from "vitest"
-import { defaultSettings, type Settings } from "@ivin/contracts/setting"
+import { expect, test } from "vitest"
 import { readSettingsFile } from "../modules/setting/rules/read-settings-file.ts"
 import { CurrentSettings } from "../modules/setting/usecases/current-settings.ts"
-import { buildCli, runCli, withCliServer } from "./cli-server.ts"
+import { cliServerFor, runCli } from "./cli-server.ts"
+import { layerSettingServices, settingHandlers } from "./handlers/setting.ts"
+import { layerPluginSettingDeclarations } from "./plugin-setting-declarations.ts"
 
-beforeAll(buildCli, 60_000)
+const { withCliServer } = cliServerFor(
+  SettingRpcs,
+  settingHandlers,
+  layerSettingServices.pipe(Layer.provideMerge(layerPluginSettingDeclarations)),
+)
 
 const text = `{
     // Keep agents running when their tab closes.
@@ -188,4 +194,17 @@ test("ivin settings reads and writes a setting a plugin declares", async () => {
   expect(get.stdout).toBe("2\n")
   expect(set.code).toBe(0)
   expect(set.file).toMatch(/"prs": \{\s*"foldThreshold": 4\s*\}/)
+}, 20_000)
+
+test("ivin settings writes and prints an agent's variables, and says why it refuses one", async () => {
+  const written = await settings(["set", "claude.env", '{"CLAUDE_CODE_ENABLE_TODO_TOOLS":"1"}'])
+  const printed = await settings(["get", "claude"], '{ "claude": { "env": { "A": "1" } } }')
+  const refused = await settings(["set", "claude.env", '{"PATH":"/bin"}'])
+
+  expect(written.code).toBe(0)
+  expect(written.applied?.claude.env).toEqual({ CLAUDE_CODE_ENABLE_TODO_TOOLS: "1" })
+  expect(printed.stdout).toContain('claude.env = {"A":"1"}\n')
+  expect(refused.code).toBe(1)
+  expect(refused.stderr).toContain('claude.env cannot hold "PATH": ivin sets PATH itself')
+  expect(refused.file).toBe(text)
 }, 20_000)

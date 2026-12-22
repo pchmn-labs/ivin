@@ -20,12 +20,20 @@ export const layerHarnessAfterLoginShellPath = <E, R>(
     Effect.gen(function* () {
       const inner = yield* HarnessProvider
       const { ready } = yield* LoginShellPath
-      const { completeText, listCommands } = inner
+      const { completeText, listCommands, updates } = inner
       return {
         ...inner,
         // A provider may cache its first answer, so it must not run before the read ends.
         runOptions: Effect.andThen(ready, inner.runOptions),
         program: Effect.andThen(ready, inner.program),
+        updates:
+          updates === null
+            ? null
+            : {
+                ...updates,
+                installedVersion: Effect.andThen(ready, updates.installedVersion),
+                update: Effect.andThen(ready, updates.update),
+              },
         completeText:
           completeText === null
             ? null

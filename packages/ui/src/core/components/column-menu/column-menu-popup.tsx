@@ -1,8 +1,7 @@
 import { Popover } from "@base-ui/react/popover"
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react"
-import { Icon } from "../icon/icon.tsx"
+import { Icon, SearchField } from "@ivin/kit"
 import { KeyHints } from "../key-hints/key-hints.tsx"
-import { SearchField } from "../search-field/search-field.tsx"
 import type { ColumnMenuColumn, ColumnMenuProps } from "./column-menu.tsx"
 import "./column-menu.css"
 
@@ -18,35 +17,73 @@ const usable = (columns: ReadonlyArray<ColumnMenuColumn>, { column, row }: Spot)
   return item !== undefined && !item.disabled
 }
 
+const checkedRowOf = (column: ColumnMenuColumn): number => {
+  const items = itemsOf(column)
+  const checked = items.findIndex((item) => item.checked && !item.disabled)
+  if (checked >= 0) return checked
+  return items.findIndex((item) => item.checked)
+}
+
+const columnSignatures = (columns: ReadonlyArray<ColumnMenuColumn>) =>
+  columns.map(
+    (column) =>
+      `${column.key}:${itemsOf(column)
+        .map((item) => item.value)
+        .join("\0")}`,
+  )
+
+const startRowOf = (column: ColumnMenuColumn): number => {
+  const items = itemsOf(column)
+  const checked = items.findIndex((item) => item.checked && !item.disabled)
+  return checked >= 0
+    ? checked
+    : Math.max(
+        0,
+        items.findIndex((item) => !item.disabled),
+      )
+}
+
 const startSpot = (columns: ReadonlyArray<ColumnMenuColumn>, startColumn?: string): Spot => {
   const column = Math.max(
     0,
     columns.findIndex((candidate) => candidate.key === startColumn),
   )
-  const items = itemsOf(columns[column]!)
-  const checked = items.findIndex((item) => item.checked && !item.disabled)
-  return {
-    column,
-    row:
-      checked >= 0
-        ? checked
-        : Math.max(
-            0,
-            items.findIndex((item) => !item.disabled),
-          ),
+  return { column, row: startRowOf(columns[column]!) }
+}
+
+// Offset inside `ancestor` in unscaled layout pixels, so an opening scale transform does not cut scroll short.
+const offsetTopIn = (element: HTMLElement, ancestor: HTMLElement): number | null => {
+  let top = 0
+  let current: HTMLElement | null = element
+  while (current !== null && current !== ancestor) {
+    top += current.offsetTop
+    current = current.offsetParent as HTMLElement | null
   }
+  return current === ancestor ? top : null
 }
 
 // scrollIntoView would leave the option under the column's sticky heading.
 const revealUnderHeading = (option: HTMLElement) => {
   const column = option.closest<HTMLElement>(".iv-column-menu__column")
   if (!column) return
-  const heading = column.querySelector<HTMLElement>(".iv-column-menu__heading")
-  const view = column.getBoundingClientRect()
-  const box = option.getBoundingClientRect()
-  const top = view.top + (heading?.offsetHeight ?? 0)
-  if (box.top < top) column.scrollTop -= top - box.top
-  else if (box.bottom > view.bottom) column.scrollTop += box.bottom - view.bottom
+  const top = offsetTopIn(option, column)
+  if (top === null) return
+  const heading = column.querySelector<HTMLElement>(".iv-column-menu__heading")?.offsetHeight ?? 0
+  const bottom = top + option.offsetHeight
+  if (top < column.scrollTop + heading) column.scrollTop = Math.max(0, top - heading)
+  else if (bottom > column.scrollTop + column.clientHeight)
+    column.scrollTop = bottom - column.clientHeight
+}
+
+const centerUnderHeading = (option: HTMLElement) => {
+  const column = option.closest<HTMLElement>(".iv-column-menu__column")
+  if (!column) return
+  const top = offsetTopIn(option, column)
+  if (top === null) return
+  const heading = column.querySelector<HTMLElement>(".iv-column-menu__heading")?.offsetHeight ?? 0
+  const visible = column.clientHeight - heading
+  const slack = Math.max(0, (visible - option.offsetHeight) / 2)
+  column.scrollTop = Math.max(0, top - heading - slack)
 }
 
 const isTyping = (event: KeyboardEvent) =>
@@ -98,14 +135,45 @@ export default function ColumnMenuPopup({
   const id = useId()
   const body = useRef<HTMLDivElement>(null)
   const [spot, setSpot] = useState<Spot>(() => startSpot(columns, startColumn))
+  const previousSignatures = useRef<ReadonlyArray<string>>([])
   const optionId = ({ column, row }: Spot) => `${id}-${column}-${row}`
   const current = columns[spot.column]
   const highlighted = current && itemsOf(current)[spot.row]
+  const signatures = columnSignatures(columns)
+  const signaturesKey = signatures.join("\x1f")
 
   useEffect(() => {
     if (open) setSpot(startSpot(columns, startColumn))
     // Only on opening: a pick re-renders the columns and must keep the highlight.
   }, [open, startColumn])
+
+  useEffect(() => {
+    if (!open) {
+      previousSignatures.current = []
+      return
+    }
+    const previous = previousSignatures.current
+    previousSignatures.current = signatures
+    const changed = columns
+      .map((column, index) =>
+        signatures[index] !== previous[index] && !column.search?.value ? index : -1,
+      )
+      .filter((index) => index >= 0)
+    if (changed.length === 0) return
+    if (previous.length > 0 && changed.includes(spot.column)) {
+      setSpot({ column: spot.column, row: startRowOf(columns[spot.column]!) })
+    }
+    // On opening, the popup is laid out only after this effect.
+    const frame = requestAnimationFrame(() => {
+      for (const columnIndex of changed) {
+        const row = checkedRowOf(columns[columnIndex]!)
+        if (row < 0) continue
+        const option = document.getElementById(optionId({ column: columnIndex, row }))
+        if (option) centerUnderHeading(option)
+      }
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [open, signaturesKey])
 
   useEffect(() => {
     if (!open) return
@@ -269,6 +337,12 @@ export default function ColumnMenuPopup({
                         </div>
                       ))}
                     </div>
+                    {column.loading !== undefined && (
+                      <div className="iv-column-menu__loading" role="status">
+                        <Icon name="loader" size={12} />
+                        <span>{column.loading}</span>
+                      </div>
+                    )}
                     {column.search?.value && itemsOf(column).length === 0 && (
                       <div className="iv-column-menu__note">
                         No match for “{column.search.value}”

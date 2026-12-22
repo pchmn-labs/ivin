@@ -7,6 +7,7 @@ import { KeybindingsFile } from "../../keybinding/usecases/keybindings-file.ts"
 import { readSettingsFile } from "../../setting/rules/read-settings-file.ts"
 import { SettingsFile } from "../../setting/usecases/settings-file.ts"
 import { SkillInstallation } from "../../skill/usecases/skill-installation.ts"
+import { HarnessVersions } from "./harness-versions.ts"
 import { ServerInfo } from "./server-info.ts"
 
 const currentText = (contents: Stream.Stream<string | null>) =>
@@ -17,14 +18,16 @@ export const doctor = Effect.gen(function* () {
   const settingsFile = yield* SettingsFile
   const keybindingsFile = yield* KeybindingsFile
   const { providers } = yield* Harnesses
-  const skills = yield* SkillInstallation
-  const [settingsText, keybindingsText, harnesses] = yield* Effect.all(
+  const { readInstalled } = yield* HarnessVersions
+  const skills = yield* yield* SkillInstallation
+  const [settingsText, keybindingsText, harnesses, versions] = yield* Effect.all(
     [
       currentText(settingsFile.contents),
       currentText(keybindingsFile.contents),
       Effect.forEach(providers, (provider) =>
         Effect.map(provider.program, (program) => ({ id: provider.id, program })),
       ),
+      readInstalled,
     ],
     { concurrency: "unbounded" },
   )
@@ -43,6 +46,7 @@ export const doctor = Effect.gen(function* () {
       problem: readKeybindingsFile({ keybindings: [], problem: null }, keybindingsText).problem,
     },
     harnesses,
+    versions,
     skills,
   }
   return diagnosis

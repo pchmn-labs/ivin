@@ -20,7 +20,7 @@ export class TranscriptStore extends Context.Service<
   {
     readonly append: (
       event: TranscriptEvent,
-      change: { readonly item: TranscriptItem | null; readonly openMessageId: string | null },
+      change: { readonly items: readonly TranscriptItem[]; readonly openMessageId: string | null },
       // Written to the session's last activity in the same transaction.
       touchedAt: DateTime.Utc | null,
     ) => Effect.Effect<void>
@@ -55,6 +55,18 @@ export class TranscriptStore extends Context.Service<
     readonly itemsOfTask: (
       sessionId: string,
       toolCallId: string,
+    ) => Effect.Effect<readonly TranscriptItem[]>
+    readonly item: (sessionId: string, itemId: string) => Effect.Effect<TranscriptItem | undefined>
+    readonly event: (eventId: string) => Effect.Effect<TranscriptEvent | undefined>
+    // In order, those of every type when `type` is null.
+    readonly events: (
+      sessionId: string,
+      type: TranscriptEvent["type"] | null,
+    ) => Effect.Effect<readonly TranscriptEvent[]>
+    // In order, a task's steps included, those of every type when `type` is null.
+    readonly items: (
+      sessionId: string,
+      type: TranscriptItem["type"] | null,
     ) => Effect.Effect<readonly TranscriptItem[]>
     readonly usageTotal: (sessionId: string) => Effect.Effect<SessionUsage>
     readonly itemState: (sessionId: string) => Effect.Effect<ItemState>

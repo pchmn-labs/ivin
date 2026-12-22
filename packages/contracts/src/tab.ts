@@ -75,6 +75,12 @@ export const TabSubViews = Schema.Struct({
 })
 export type TabSubViews = typeof TabSubViews.Type
 
+export const PushedSubViews = Schema.Struct({
+  workingFolder: Schema.String,
+  subViews: TabSubViews,
+})
+export type PushedSubViews = typeof PushedSubViews.Type
+
 export const TabRpcs = RpcGroup.make(
   // Selects the session's tab, creating it at the end of its project's bar, or right after the tab whose `tabKey` is `after`.
   Rpc.make("tab.open", {
@@ -103,6 +109,10 @@ export const TabRpcs = RpcGroup.make(
     success: ProjectTabs,
   }),
   Rpc.make("tab.list", { payload: { projectPath: Schema.String }, success: ProjectTabs }),
+  // A project's tabs each time a plugin or a mini-app opens one there, for the window to show.
+  Rpc.make("tab.watchPushed", { success: ProjectTabs, stream: true }),
+  // A session's sub-views each time a plugin opens one there, for the window to show.
+  Rpc.make("tab.watchPushedSubViews", { success: PushedSubViews, stream: true }),
   // Those opened in another working folder than the session's are closed first.
   Rpc.make("tab.listSubViews", {
     payload: { sessionId: Schema.String },

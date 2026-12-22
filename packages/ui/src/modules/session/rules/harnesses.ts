@@ -24,6 +24,12 @@ export const HARNESSES: Record<Harness, HarnessDisplay> = {
     mark: "opencode",
     maxImageBytes: FIVE_MB,
   },
+  agy: {
+    name: "Antigravity",
+    providerName: "Antigravity",
+    mark: "agy",
+    maxImageBytes: FIVE_MB,
+  },
   scripted: {
     name: "the scripted agent",
     providerName: "scripted agent",

@@ -1,8 +1,10 @@
+import { TranscriptRpcs } from "@ivin/contracts/transcript"
+import { makeKeyedValues } from "@ivin/state/keyed-values"
 import { strongFamily } from "@ivin/state/strong-family"
 import { Effect, Semaphore } from "effect"
 import { Atom } from "effect/reactivity"
 import type { ActionFailure } from "@ivin/plugin-api/ui"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { readStoredImage } from "./read-stored-image.ts"
 import { emptyDraft, nextImageNumber, withUnreadMessages } from "../rules/draft.ts"
 import {
@@ -15,13 +17,13 @@ import {
 } from "../rules/recall.ts"
 import { draftOf } from "./draft.ts"
 
-export const recallOf = strongFamily((_sessionId: string) =>
-  Atom.make<Recall | null>(null).pipe(Atom.keepAlive),
-)
+export const recalls = makeKeyedValues<Recall | null>(null)
 
-export const recallFailureOf = strongFamily((_sessionId: string) =>
-  Atom.make<ActionFailure | null>(null).pipe(Atom.keepAlive),
-)
+export const recallOf = recalls.of
+
+export const recallFailures = makeKeyedValues<ActionFailure | null>(null)
+
+export const recallFailureOf = recallFailures.of
 
 const step = Effect.fnUntraced(function* (
   sessionId: string,
@@ -39,7 +41,7 @@ const step = Effect.fnUntraced(function* (
   if (recall === null) {
     yield* Atom.set(recallAtom, null)
     if (direction === "newer") return
-    const client = yield* ServerClient
+    const client = yield* rpcClient(TranscriptRpcs)
     const messages = yield* client["transcript.listSentMessages"]({ projectPath }).pipe(
       Effect.catchCause(() => Effect.succeed(null)),
     )
@@ -79,15 +81,13 @@ const step = Effect.fnUntraced(function* (
 // One step at a time, so each press of a key moves one message even while the last one loads.
 export const recallMessageOf = strongFamily((sessionId: string) => {
   const oneAtATime = Semaphore.makeUnsafe(1)
-  return serverRuntime
-    .fn<{
-      readonly projectPath: string
-      readonly lastImageNumber: number
-      readonly direction: RecallDirection
-    }>()(
-      ({ projectPath, lastImageNumber, direction }) =>
-        oneAtATime.withPermits(1)(step(sessionId, projectPath, lastImageNumber, direction)),
-      { concurrent: true },
-    )
-    .pipe(Atom.keepAlive)
+  return serverRuntime.fn<{
+    readonly projectPath: string
+    readonly lastImageNumber: number
+    readonly direction: RecallDirection
+  }>()(
+    ({ projectPath, lastImageNumber, direction }) =>
+      oneAtATime.withPermits(1)(step(sessionId, projectPath, lastImageNumber, direction)),
+    { concurrent: true },
+  )
 })

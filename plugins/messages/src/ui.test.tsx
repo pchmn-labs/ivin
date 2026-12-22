@@ -6,10 +6,14 @@ import { UiHostProvider } from "@ivin/plugin-api/ui"
 import type { SlotProps } from "@ivin/plugin-api/ui"
 import { activate } from "./ui.tsx"
 
-const mount = async (item: SlotProps["transcript.message"]["item"]) => {
+const mount = async (
+  item: SlotProps["transcript.message"]["item"],
+  overrides: Partial<typeof testUiHost> = {},
+) => {
   const Message = activatePlugin(activate, "messages")("transcript.message")
   const host = {
     ...testUiHost,
+    ...overrides,
   }
   await render(
     <UiHostProvider host={host}>
@@ -34,11 +38,6 @@ test("an assistant message renders Markdown", async () => {
   await expect.element(page.getByRole("table")).toBeVisible()
 })
 
-test("a user message stays plain text", async () => {
-  await mount({ ...base, type: "message", role: "user", text: "**not bold**", images: [] })
-  await expect.element(page.getByText("**not bold**")).toBeVisible()
-})
-
 test("a user message shows its images as thumbnails, and each marker in its text as the image's marker", async () => {
   await mount({
     ...base,
@@ -52,30 +51,27 @@ test("a user message shows its images as thumbnails, and each marker in its text
   expect(document.body.textContent).not.toContain("[Image #2]")
 })
 
-test("thinking is not shown", async () => {
-  await mount({ ...base, type: "thinking", text: "secret reasoning" })
-  expect(page.getByText("secret reasoning").query()).toBeNull()
-})
-
-test("an error item is shown as an alert", async () => {
-  await mount({ ...base, type: "error", message: "The run failed" })
-  await expect.element(page.getByRole("alert")).toHaveTextContent("Error: The run failed")
-})
-
-test("an interruption is shown as a short note", async () => {
-  await mount({ ...base, type: "interruption" })
-  await expect.element(page.getByText("Interrupted")).toBeVisible()
-})
-
-test("a stopped task is shown as a note naming it", async () => {
-  await mount({
-    ...base,
-    type: "task_stop",
-    taskId: "k1",
-    description: "Wait 900 seconds in the background",
-  })
-  await expect.element(page.getByText("Stopped")).toBeVisible()
-  await expect.element(page.getByText("Wait 900 seconds in the background")).toBeVisible()
+test("a message another session sent names that session by its current title, which opens it", async () => {
+  const opened: string[] = []
+  await mount(
+    {
+      ...base,
+      type: "message",
+      role: "user",
+      text: "the tab bar is done",
+      images: [],
+      sender: { _tag: "session", sessionId: "s2", title: "Tab bar" },
+    },
+    {
+      useSessions: () => [{ id: "s2", title: "Refactor the tab bar" }] as never,
+      useOpenTab: () => (sessionId: string) => void opened.push(sessionId),
+    },
+  )
+  await expect
+    .element(page.getByTestId("message-sender"))
+    .toHaveTextContent("From sessionRefactor the tab bar")
+  await page.getByRole("button", { name: "Refactor the tab bar" }).click()
+  expect(opened).toEqual(["s2"])
 })
 
 const worktree = {
@@ -104,44 +100,6 @@ test("a new worktree under a .worktrees/ that git does not ignore says what to a
   expect(note.element().textContent).toContain("Add .worktrees/ to .gitignore")
 })
 
-const checkout = { path: "/repo", inWorktree: false, branch: "main" }
-
-test.each([
-  [
-    "the agent entering a worktree",
-    { cause: "adoption" },
-    "Moved to the worktree on",
-    "feat/login",
-  ],
-  [
-    "the agent leaving a worktree",
-    { ...checkout, cause: "adoption" },
-    "Back in the checkout on",
-    "main",
-  ],
-  ["a folder picked after a deletion", { cause: "pick" }, "Moved to the worktree on", "feat/login"],
-  ["a pick of the checkout", { ...checkout, cause: "pick" }, "Moved to the checkout on", "main"],
-] as const)("%s says where the session moved", async (_, change, phrase, branch) => {
-  await mount({ ...worktree, ...change, worktreesIgnored: true })
-  await expect.element(page.getByText(phrase)).toBeVisible()
-  await expect.element(page.getByText(branch, { exact: true })).toBeVisible()
-})
-
-test("a branch picked in the branch picker names the branch and the folder it is checked out in", async () => {
-  await mount({
-    ...worktree,
-    path: "/repo",
-    inWorktree: false,
-    branch: "fix/typo",
-    cause: "branch_picker",
-    worktreesIgnored: true,
-  })
-  await expect.element(page.getByText("Switched to")).toBeVisible()
-  await expect.element(page.getByText("fix/typo")).toBeVisible()
-  await page.getByText("Switched to").click()
-  await expect.element(page.getByText("/repo", { exact: true })).toBeVisible()
-})
-
 const compaction = { ...base, type: "compaction" as const, auto: false, reason: null }
 
 test("a compaction that ran shows the tokens before and after", async () => {
@@ -167,6 +125,19 @@ test("the answer to /usage shows a meter for each limit", async () => {
   await expect.element(page.getByRole("meter", { name: "Current session" })).toBeVisible()
   await expect.element(page.getByRole("meter", { name: "Current week · Fable" })).toBeVisible()
   await expect.element(page.getByText("Resets Dec 2 at 2:29pm")).toBeVisible()
+})
+
+test("Antigravity's answer to /usage shows a meter for each limit", async () => {
+  await mount({
+    ...base,
+    type: "message",
+    role: "assistant",
+    text: "### Session\n- Context: 0 / 1048576 tokens (0%)\n- Total tokens: 0\n\n### Quota\n- **Gemini Models**\n  - Weekly Limit Remaining: 82%\n  - Five Hour Limit Remaining: 29%",
+    images: [],
+  })
+  await expect
+    .element(page.getByRole("meter", { name: "Five hour · Gemini" }))
+    .toHaveAttribute("value", "71")
 })
 
 test("the detail of /usage opens on a table for each list of the agent", async () => {

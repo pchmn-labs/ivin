@@ -16,6 +16,14 @@ In the production app, a fast scroll from the end to the first message of a 1,00
 
 The cost is the jump far back: every row between the oldest loaded one and the target mounts in one frame. A CPU profile had already shown that mounting a row (Markdown and layout) is the cost, not the list.
 
+## What plugins change in the list
+
+Plugins change which rows the list draws, not how it draws them. A plugin's filter (`ui.transcript.addFilter`) says for each item `show`, `hide` or `fold`; the list applies every active filter before it draws, so a hidden item is never mounted, and a folded one is the app's one-line row. A row keeps its key whatever the filters say, so a filter that comes or goes while a message streams does not mount the message again. When a filter changes, the view goes back to the first row in view that the filter keeps.
+
+Plugins add around the rows through slots: `transcript.top` and `transcript.bottom` outside the scroll, `transcript.start` and `transcript.end` inside it, and the lanes `transcript.left` and `transcript.right` beside it. The column of marks stays one column measured against the rows, not a part of each row, so a lane adds nothing to the cost of mounting a row.
+
+A row contribution that returns `null` to hide its row was rejected: the list would still mount and measure the row.
+
 ## Considered options
 
 - **Keeping Virtuoso and guessing heights closer**: rejected because any guess leaves a correction from script for each row that differs, which is what the user saw. Virtuoso was kept once before over virtua, which measured slower (28.9 against 37.1 fps scrolling on CI) and needed the scroll behaviours written by hand.

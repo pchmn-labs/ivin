@@ -3,8 +3,7 @@ import type { ProjectPlugin, ProjectPluginChange, ProjectPlugins } from "@ivin/c
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 import { ActionSheet } from "../../../core/components/action-sheet/action-sheet.tsx"
-import { Button } from "../../../core/components/button/button.tsx"
-import { ErrorMessage } from "../../../core/components/error-message/error-message.tsx"
+import { Button, ErrorMessage } from "@ivin/kit"
 import { Text } from "../../../core/components/text/text.tsx"
 import { selectedProjectAtom } from "../../project/atoms/selected-project.ts"
 import { markChangesSeenOf } from "../atoms/mark-changes-seen.ts"
@@ -12,7 +11,6 @@ import { projectPluginsAtom } from "../atoms/project-plugins.ts"
 import { useSetFullTrust, useTrustProjectPlugin } from "../hooks/use-trust-project-plugin.ts"
 import { FULL_TRUST_WARNING } from "../rules/full-trust-copy.ts"
 import { unseenChanges, waitingPlugins } from "../rules/project-plugin-queue.ts"
-import { permissionWords } from "../rules/permission-words.ts"
 import { PluginReview } from "./plugin-review.tsx"
 import "./project-plugin-sheets.css"
 
@@ -85,7 +83,8 @@ function TrustSheet({
             heading={isNew ? "Files it would run" : "What changed since you trusted it"}
             files={plugin.files}
             diff={plugin.diff}
-            permissions={permissionWords(plugin.permissions, plugin.hasServer)}
+            permissions={plugin.permissions}
+            hasServer={plugin.hasServer}
           />
         )}
         {own.failure !== null && <ErrorMessage message={own.failure} onRetry={own.trust} />}

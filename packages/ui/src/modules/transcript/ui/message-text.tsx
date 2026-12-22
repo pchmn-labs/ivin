@@ -1,12 +1,12 @@
 import { useAtomValue } from "@effect/atom-react"
-import { useState } from "react"
+import { memo, useState } from "react"
 import { AsyncResult } from "effect/reactivity"
 import type { MessageTextProps } from "@ivin/plugin-api/ui"
-import { openSessionsAtom } from "../../session/atoms/open-sessions.ts"
+import { projectPathOf } from "../../session/atoms/open-sessions.ts"
 import { projectsAtom } from "../../project/atoms/list-projects.ts"
 import { agentCommandsOf } from "../../session/atoms/list-agent-commands.ts"
 import { deletedImageIdsAtom } from "../atoms/delete-images.ts"
-import { imageSrc } from "../atoms/sent-images.ts"
+import { imageSrc, thumbnailSrc } from "../atoms/sent-images.ts"
 import { agentCommandTag } from "../rules/agent-command-tag.ts"
 import { isImageDeleted } from "../rules/image-deleted.ts"
 import { leadingAgentCommand } from "../rules/leading-agent-command.ts"
@@ -19,9 +19,16 @@ import { AttachedFileChip, AttachedFileMarker, useOpenAttachedFile } from "./att
 import { useOpenSessionImage } from "./message-images.tsx"
 import "./message-images.css"
 
-export function MessageText({ sessionId, text, images }: MessageTextProps) {
+export const MessageText = memo(function MessageText({
+  sessionId,
+  itemId,
+  text,
+  images,
+}: MessageTextProps) {
   const openImage = useOpenSessionImage(sessionId)
-  const openPastedText = useOpenPastedText(sessionId)
+  const openPaste = useOpenPastedText(sessionId)
+  const openPastedText = (pasted: string, index: number) =>
+    openPaste(pasted, itemId === undefined ? undefined : { itemId, index })
   const openFile = useOpenAttachedFile(sessionId)
   const [hotPaste, setHotPaste] = useState<number | null>(null)
   const deletedIds = useAtomValue(deletedImageIdsAtom)
@@ -38,7 +45,7 @@ export function MessageText({ sessionId, text, images }: MessageTextProps) {
               text={pasted}
               hot={hotPaste === at}
               onHot={(hot) => setHotPaste(hot ? at : null)}
-              onOpen={() => void openPastedText(pasted)}
+              onOpen={() => void openPastedText(pasted, at)}
             />
           ))}
         </div>
@@ -60,7 +67,7 @@ export function MessageText({ sessionId, text, images }: MessageTextProps) {
                 text={part.text}
                 hot={hotPaste === at}
                 onHot={(hot) => setHotPaste(hot ? at : null)}
-                onOpen={() => void openPastedText(part.text)}
+                onOpen={() => void openPastedText(part.text, at)}
               />
             )
           }
@@ -80,6 +87,7 @@ export function MessageText({ sessionId, text, images }: MessageTextProps) {
               imageId={part.image.id}
               number={part.image.number}
               src={imageSrc(sessionId, part.image)}
+              thumbnail={thumbnailSrc(sessionId, part.image)}
               deleted={isImageDeleted(part.image, deletedIds)}
               onOpen={() => openImage(part.image.id)}
             />
@@ -88,7 +96,7 @@ export function MessageText({ sessionId, text, images }: MessageTextProps) {
       </p>
     </>
   )
-}
+})
 
 function TextPart({ sessionId, text, first }: { sessionId: string; text: string; first: boolean }) {
   const command = first ? leadingAgentCommand(text) : null
@@ -126,7 +134,7 @@ function SentAgentCommandCard({
   anchor: HTMLElement
 }) {
   const result = useAtomValue(agentCommandsOf(sessionId))
-  const projectPath = useAtomValue(openSessionsAtom).find((s) => s.id === sessionId)?.projectPath
+  const projectPath = useAtomValue(projectPathOf(sessionId))
   const projectName =
     useAtomValue(projectsAtom.value).projects.find((p) => p.path === projectPath)?.name ?? ""
   const command = AsyncResult.isSuccess(result)

@@ -1,12 +1,14 @@
+import { PluginRpcs } from "@ivin/contracts/plugin"
 import { Stream } from "effect"
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { beforeAll, expect, test } from "vitest"
+import { expect, test } from "vitest"
 import { listPlugins } from "../modules/plugin/usecases/list-plugins.ts"
-import { buildCli, runCli, withCliServer } from "./cli-server.ts"
+import { cliServerFor, runCli } from "./cli-server.ts"
+import { layerPluginDomainServices, pluginHandlers } from "./handlers/plugin.ts"
 
-beforeAll(buildCli, 60_000)
+const { withCliServer } = cliServerFor(PluginRpcs, pluginHandlers, layerPluginDomainServices)
 
 const homeWithBrokenPlugin = () => {
   const home = mkdtempSync(join(tmpdir(), "ivin-home-"))
@@ -46,35 +48,50 @@ test("a plugin that never failed has an empty log, and a missing id exits 2", as
   expect(missing.stderr).toContain("ivin plugin logs needs a plugin id")
 }, 10_000)
 
-test("ivin plugin list shows each plugin's halves, and a plugin whose manifest is invalid as failed", async () => {
+test("ivin plugin list shows each plugin's halves, description and folder, and a plugin whose manifest is invalid as failed", async () => {
   const ivinHome = homeWithBrokenPlugin()
   const folder = join(ivinHome, "plugins", "serverside")
   mkdirSync(join(folder, "src"), { recursive: true })
   writeFileSync(
     join(folder, "package.json"),
-    JSON.stringify({ ivin: { id: "serverside", server: "src/server.ts" } }),
+    JSON.stringify({
+      description: "Runs beside ivin.",
+      ivin: { id: "serverside", server: "src/server.ts" },
+    }),
   )
   writeFileSync(join(folder, "src/server.ts"), "export const activate = () => {}")
 
-  const run = await withCliServer(
-    (socketPath) => runCli(["plugin", "list", "--json"], { IVIN_SOCKET: socketPath }),
-    {
-      ivinHome,
-    },
+  const [run, text] = await withCliServer(
+    async (socketPath) => [
+      await runCli(["plugin", "list", "--json"], { IVIN_SOCKET: socketPath }),
+      await runCli(["plugin", "list"], { IVIN_SOCKET: socketPath }),
+    ],
+    { ivinHome },
   )
 
+  expect(text.stdout).toContain("in: every project\n  Runs beside ivin.")
   expect(JSON.parse(run.stdout)).toEqual({
     ok: true,
     plugins: [
-      { id: "broken", name: "broken", source: "user", ui: "failed", server: "failed" },
+      {
+        id: "broken",
+        name: "broken",
+        source: "user",
+        ui: "failed",
+        server: "failed",
+        folder: join(ivinHome, "plugins", "broken"),
+      },
       // No plugin host runs in this server.
       {
         id: "serverside",
         name: "serverside",
+        description: "Runs beside ivin.",
         source: "user",
         ui: "none",
         server: "disabled",
         group: "shared",
+        folder,
+        permissions: { harness: [], exec: [], fetch: [], sessions: [] },
       },
     ],
   })

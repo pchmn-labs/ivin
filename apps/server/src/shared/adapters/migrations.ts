@@ -423,6 +423,55 @@ export const migrations: readonly Migration[] = [
     sql: `ALTER TABLE project_icons ADD COLUMN shown TEXT;
     UPDATE project_icons SET shown = 'image' WHERE image_media_type IS NOT NULL`,
   },
+  {
+    version: 40,
+    sql: "ALTER TABLE sessions ADD COLUMN unseen INTEGER NOT NULL DEFAULT 0",
+  },
+  {
+    version: 41,
+    sql: `CREATE TABLE mini_app_trust (
+      project TEXT NOT NULL,
+      app TEXT NOT NULL,
+      hash TEXT NOT NULL,
+      permissions TEXT NOT NULL,
+      PRIMARY KEY (project, app)
+    )`,
+  },
+  {
+    version: 42,
+    sql: "ALTER TABLE sessions ADD COLUMN first_message_failure TEXT",
+  },
+  {
+    version: 43,
+    // SQLite uses a partial index only when the query names its type as a literal.
+    sql: `CREATE INDEX usage_events_by_session ON transcript_events (session_id, sequence) WHERE type = 'usage';
+    CREATE INDEX context_events_by_session ON transcript_events (session_id, sequence) WHERE type = 'context'`,
+  },
+  {
+    version: 44,
+    sql: `CREATE TABLE external_plugin_trust (
+      plugin TEXT PRIMARY KEY,
+      hash TEXT NOT NULL,
+      permissions TEXT NOT NULL
+    )`,
+  },
+  {
+    version: 45,
+    sql: "ALTER TABLE sessions ADD COLUMN turn INTEGER NOT NULL DEFAULT 0",
+  },
+  {
+    version: 46,
+    sql: "CREATE INDEX compaction_ends_by_session ON transcript_events (session_id, sequence) WHERE type = 'compaction_ended'",
+  },
+  {
+    version: 47,
+    sql: "CREATE INDEX project_plugin_changes_by_project ON project_plugin_changes (project, id)",
+  },
+  {
+    version: 48,
+    sql: `CREATE INDEX todo_lists_by_agent ON transcript_items (session_id, parent_tool_call_id, position)
+      WHERE type = 'tool_call' AND payload ->> '$.todos' IS NOT NULL`,
+  },
 ]
 
 const inTransaction = <A, E>(db: DatabaseSync, body: Effect.Effect<A, E>) =>

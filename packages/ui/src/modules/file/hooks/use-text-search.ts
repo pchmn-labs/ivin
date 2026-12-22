@@ -3,7 +3,7 @@ import type { TextSearchFound, TextSearchQuery, TextSearchResult } from "@ivin/p
 import { Cause } from "effect"
 import { Atom, AsyncResult } from "effect/reactivity"
 import { useContext, useEffect, useRef, useState } from "react"
-import { openSessionsAtom } from "../../session/atoms/open-sessions.ts"
+import { workingFolderOf } from "../../session/atoms/open-sessions.ts"
 import { searchTextOf, type TextSearchState } from "../atoms/search-text.ts"
 import { folderChangesOf } from "../atoms/watch-folder.ts"
 import { textSearchFailure } from "../rules/text-search-failure.ts"
@@ -26,8 +26,7 @@ const resultOf = (
 
 export function useTextSearch(sessionId: string, query: TextSearchQuery | null, folder?: string) {
   const registry = useContext(RegistryContext)
-  const workingFolder =
-    useAtomValue(openSessionsAtom).find((session) => session.id === sessionId)?.workingFolder ?? ""
+  const workingFolder = useAtomValue(workingFolderOf(sessionId)) ?? ""
   const searched = folder ?? workingFolder
   const [run, setRun] = useState(0)
   const searching = query !== null && query.text !== ""

@@ -14,6 +14,7 @@ What the design adds to the [glossary](../../GLOSSARY.md)'s terms in the `file` 
 - `ChangeFeed` counts a batch before any reader gets it, so a reader never gets a listing older than the batch it reads after.
 - Committed changes compare against the merge base from local refs with no fetch, so what the base gained since (squash merges included) stays out. The base the user picks never changes a pull request.
 - Discarding changes discards only the paths the user confirmed, so a file the agent writes while the dialog is open stays.
+- A watch that fails, of the folder or of a linked worktree's git folder, sends one `watchStopped` item naming the folder, which the UI announces while the session's tab stays open. The watcher's queue holds each path once until it is read, so it grows with the folder, not with its events.
 - The UI keys changes and watches by session and working folder, since a watch keeps the folder it opened with.
 
 ## Writing

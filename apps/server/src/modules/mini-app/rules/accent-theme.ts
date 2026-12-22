@@ -1,0 +1,44 @@
+import type { MiniAppAccent, MiniAppTheme } from "@ivin/contracts/mini-app"
+import { hueOf, shiftNeutrals } from "./hue-shift.ts"
+
+// The theme with the hue in place of the window's accent, and its tinted neutrals moved to the hue.
+// The tokens are computed, so every token derived from the accent holds its value as text.
+export const themeWithAccent = (
+  theme: MiniAppTheme,
+  accent: MiniAppAccent | null,
+): MiniAppTheme => {
+  if (accent === null) return theme
+  const { tokens } = theme
+  const hue = `--iv-project-${accent}`
+  const from = { accent: tokens["--iv-accent"], contrast: tokens["--iv-accent-contrast"] }
+  const to = {
+    accent: tokens[hue],
+    hover: tokens[`${hue}-hover`],
+    contrast: tokens[`${hue}-contrast`],
+  }
+  if (
+    from.accent === undefined ||
+    from.contrast === undefined ||
+    to.accent === undefined ||
+    to.hover === undefined ||
+    to.contrast === undefined
+  ) {
+    return theme
+  }
+  const hueAngle = hueOf(to.accent)
+  const next: Record<string, string> = {}
+  for (const [name, value] of Object.entries(tokens)) {
+    const recoloured = value.replaceAll(from.accent, to.accent)
+    next[name] =
+      hueAngle === null || name.startsWith("--iv-project-")
+        ? recoloured
+        : shiftNeutrals(recoloured, hueAngle)
+  }
+  next["--iv-accent-hover"] = to.hover
+  next["--iv-accent-contrast"] = to.contrast
+  // Flat's checked switch thumb is the accent's contrast; Relief's is a token of its own.
+  if (tokens["--iv-switch-thumb-checked"] === from.contrast) {
+    next["--iv-switch-thumb-checked"] = to.contrast
+  }
+  return { ...theme, tokens: next }
+}

@@ -4,13 +4,13 @@ import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
 import { PluginsProvider } from "../../../app/plugin-host.tsx"
-import { makeFakeServer } from "../../../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
 import { SessionView } from "./session-view.tsx"
+import { makeSessionServer } from "./test-session-server.ts"
 
 const mount = async (extraBranches = 0) => {
-  const server = makeFakeServer()
+  const server = makeSessionServer()
   server.openProject("/p")
   server.sessions.set("s1", makeTestSession({ id: "s1", title: "t" }))
   server.branches.push(

@@ -9,6 +9,7 @@ import { Data, Effect } from "effect"
 import { sessionIn } from "./session-in.ts"
 import { ChangeFeed } from "./change-feed.ts"
 import { limitFiles } from "../rules/file-list.ts"
+import { listKey } from "../rules/remembered-lists.ts"
 import { FolderReader } from "./folder-reader.ts"
 import { prefixed, projectFoldersOf, repositoriesIn, type Repository } from "./repositories.ts"
 import { gitFailed } from "./git-failed.ts"
@@ -61,18 +62,23 @@ export const listFiles = (sessionId: string, folder?: string, held?: string) =>
 
     return yield* feed
       .remember(
-        `${sessionId}\n${folder ?? ""}`,
+        listKey(sessionId, folder),
         generation,
+        sources.map((source) => source.folder),
         Effect.gen(function* () {
-          const paths: string[] = []
+          const lists: ReadonlyArray<string>[] = []
           let complete = true
           for (const source of sources) {
             const listed = yield* filesIn(sessionId, source)
             if ("incomplete" in listed) complete = false
-            for (const path of "incomplete" in listed ? listed.incomplete : listed)
-              paths.push(source.repository === null ? path : prefixed(source.repository, path))
+            const paths = "incomplete" in listed ? listed.incomplete : listed
+            const { repository } = source
+            lists.push(
+              repository === null ? paths : paths.map((path) => prefixed(repository, path)),
+            )
           }
-          const list = limitFiles(paths, FILE_LIST_LIMIT)
+          // One list is passed as it is, so a sorted one is held once.
+          const list = limitFiles(lists.length === 1 ? lists[0]! : lists.flat(), FILE_LIST_LIMIT)
           return complete ? list : yield* new IncompleteList({ list })
         }),
       )

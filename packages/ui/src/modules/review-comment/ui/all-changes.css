@@ -38,6 +38,11 @@
   overflow-y: auto;
 }
 
+.iv-all-changes__file--undrawn {
+  /* Close to a small diff's height, so the scroll bar barely moves as files are drawn. */
+  min-height: var(--iv-all-changes-file-height, 200px);
+}
+
 .iv-all-changes__file-head {
   position: sticky;
   top: 0;

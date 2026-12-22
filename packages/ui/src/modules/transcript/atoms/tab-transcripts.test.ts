@@ -1,5 +1,10 @@
 import { expect, test, vi } from "vitest"
 import type { TranscriptItem } from "@ivin/contracts/transcript"
+import { composeFakeServer, makeFakeClock } from "../../../core/fake-server/core.ts"
+import { fakeProjectSlice } from "../../../core/fake-server/project.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
+import { fakeTabSlice } from "../../../core/fake-server/tab.ts"
+import { fakeTranscriptSlice } from "../../../core/fake-server/transcript.ts"
 import { makeTestRegistry } from "../../../core/test-registry.ts"
 import { createSessionAtom } from "../../session/atoms/create-session.ts"
 import { archiveSessionAtom } from "../../session/atoms/archive-session.ts"
@@ -25,7 +30,20 @@ const message = (sessionId: string, id: string, position: number): TranscriptIte
 })
 
 const setup = async () => {
-  const { registry, server } = makeTestRegistry({ project })
+  const clock = makeFakeClock()
+  let tab!: ReturnType<typeof fakeTabSlice>
+  const projectSlice = fakeProjectSlice({ project, clock })
+  const transcriptSlice = fakeTranscriptSlice()
+  const session = fakeSessionSlice({
+    clock,
+    transcript: transcriptSlice.shared,
+    onArchive: (s) => void tab.removeTab(s),
+    onDelete: (s) => void tab.removeTab(s),
+  })
+  tab = fakeTabSlice({ sessions: session.sessions, hasProject: projectSlice.hasProject })
+  const { registry, server } = makeTestRegistry(
+    composeFakeServer(projectSlice, session, tab, transcriptSlice),
+  )
   registry.mount(tabsOf(project).value)
   registry.mount(createSessionAtom)
   registry.mount(openTabAtom)

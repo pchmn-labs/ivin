@@ -1,18 +1,22 @@
 {
   "name": "@ivin/contracts",
-  "version": "0.1.0-beta.3",
+  "version": "0.1.0-beta.7",
   "private": true,
   "type": "module",
   "exports": {
+    "./agent-tool": "./src/agent-tool.ts",
     "./annotation": "./src/annotation.ts",
     "./attached-file": "./src/attached-file.ts",
     "./cli": "./src/cli.ts",
     "./diff": "./src/diff.ts",
+    "./environment-variable": "./src/environment-variable.ts",
     "./file": "./src/file.ts",
+    "./file-url": "./src/file-url.ts",
     "./harness": "./src/harness.ts",
     "./jsonc": "./src/jsonc.ts",
     "./keybinding": "./src/keybinding.ts",
     "./log": "./src/log.ts",
+    "./mini-app": "./src/mini-app.ts",
     "./onboarding": "./src/onboarding.ts",
     "./pasted-text": "./src/pasted-text.ts",
     "./plugin": "./src/plugin.ts",
@@ -29,6 +33,8 @@
     "./terminal": "./src/terminal.ts",
     "./transcript": "./src/transcript.ts",
     "./update": "./src/update.ts",
+    "./version": "./src/version.ts",
+    "./web-page": "./src/web-page.ts",
     "./worktree": "./src/worktree.ts"
   },
   "scripts": {

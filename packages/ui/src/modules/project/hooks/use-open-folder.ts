@@ -24,6 +24,7 @@ export function useOpenFolder() {
   }
   return {
     openFolder: () => void openFolder(),
+    openPath: (path: string) => void open(path),
     retry: (path: string) => void open(path),
     trust: (path: string) => void open(path, true),
   }

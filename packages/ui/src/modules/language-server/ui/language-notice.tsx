@@ -1,4 +1,4 @@
-import { Button } from "../../../core/components/button/button.tsx"
+import { Button } from "@ivin/kit"
 import type { LanguageNotice } from "../rules/notice.ts"
 import "./language-notice.css"
 

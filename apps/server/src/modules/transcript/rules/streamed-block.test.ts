@@ -8,7 +8,11 @@ const text = (value: string): HarnessDelta => ({
   kind: "assistant_text",
   text: value,
 })
-const thinking = (value: string): HarnessDelta => ({ type: "delta", kind: "thinking", text: value })
+const thinking = (value: string): HarnessDelta => ({
+  type: "delta",
+  kind: "thinking",
+  text: value,
+})
 
 test("the first delta reserves an id at the next position, and later deltas keep it", () => {
   const first = applyDelta(null, emptyItemState, 4, text("Hel"), () => "new")
@@ -22,12 +26,24 @@ test("thinking deltas target a thinking item", () => {
   expect(change).toEqual({ itemId: "t", position: 1, kind: "thinking", text: "hm" })
 })
 
+test("a thinking delta that heads a step says so on each change", () => {
+  const heading: HarnessDelta = { ...thinking("hm"), headsStep: true }
+  const first = applyDelta(null, emptyItemState, 0, heading, () => "t")
+  const second = applyDelta(first.block, emptyItemState, 0, heading, () => "u")
+  expect([first.change, second.change]).toEqual([
+    { itemId: "t", position: 1, kind: "thinking", text: "hm", headsStep: true },
+    { itemId: "t", position: 1, kind: "thinking", text: "hm", headsStep: true },
+  ])
+})
+
 const openMessage: ItemState = {
   openToolCalls: new Map(),
   openRequests: new Map(),
   openTasks: new Map(),
   openCompaction: null,
   failedCompactionReason: null,
+  todoLists: new Map(),
+  turnAt: 0,
   openMessage: {
     id: "m",
     sessionId: "s",
@@ -80,4 +96,32 @@ test("status and usage leave the block open, any item-producing event closes it"
     blockAfterEvent(block, { type: "tool_call", toolCallId: "t", name: "n", input: {}, ...raw }),
   ).toBeNull()
   expect(blockAfterEvent(block, { type: "assistant_text", text: "a", ...raw })).toBeNull()
+})
+
+test("a task that starts or ends, and an approval answered, while the agent writes leave its block open", () => {
+  const block = applyDelta(null, emptyItemState, 0, text("a"), () => "new").block
+  const raw = { raw: null }
+  expect(
+    blockAfterEvent(block, {
+      type: "task_started",
+      taskId: "s",
+      toolCallId: "t",
+      kind: "agent",
+      description: "d",
+      ...raw,
+    }),
+  ).toBe(block)
+  expect(
+    blockAfterEvent(block, {
+      type: "task_ended",
+      taskId: "s",
+      outcome: "completed",
+      summary: "",
+      output: null,
+      ...raw,
+    }),
+  ).toBe(block)
+  expect(
+    blockAfterEvent(block, { type: "approval_decision", requestId: "r", allow: true, ...raw }),
+  ).toBe(block)
 })

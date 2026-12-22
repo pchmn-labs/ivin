@@ -17,11 +17,23 @@ files:
         "!plugin-worker*.js",
         "!plugin-tools/**",
         "!tsgo/**",
-        "!ts-check-worker.js",
         "!builtin-plugins/**",
       ]
   - from: ../../packages/ui/dist
     to: renderer
+  - from: ../../plugins
+    to: plugins
+    # The window reads only a plugin's assets here: its code, manifest and theme JSON ship compiled in `builtin-plugins`.
+    filter:
+      [
+        "**/*",
+        "!**/*.ts",
+        "!**/*.tsx",
+        "!**/package.json",
+        "!**/README.md",
+        "!**/fixtures/**",
+        "!**/file-icons/theme/*.json",
+      ]
   - package.json
 extraResources:
   - from: ../cli/dist
@@ -38,27 +50,12 @@ extraResources:
     to: skills
   - from: ../server/dist/plugin-tools
     to: plugin-tools
-  - from: ../server/dist/ts-check-worker.js
-    to: plugin-tools/ts-check-worker.js
   - from: ../server/dist/tsgo
     to: tsgo
   - from: ../server/dist/pnpm
     to: pnpm
   - from: ../server/dist/builtin-plugins
     to: builtin-plugins
-  - from: ../../plugins
-    to: plugins
-    # The window reads only a plugin's assets here: its code, manifest and theme JSON ship compiled in `builtin-plugins`.
-    filter:
-      [
-        "**/*",
-        "!**/*.ts",
-        "!**/*.tsx",
-        "!**/package.json",
-        "!**/README.md",
-        "!**/fixtures/**",
-        "!**/file-icons/theme/*.json",
-      ]
 # Worker threads, native bindings and executables cannot load from the asar; `webp-encoder.ts`, Rolldown's loader and node-pty's `spawn-helper` point here.
 # electron-builder matches a file from outside this folder against a mangled path (`../server/dist/x` becomes `ist/x`): start each pattern with `**/`.
 asarUnpack:
@@ -67,6 +64,9 @@ asarUnpack:
   - "**/wasm/*.wasm"
   - "**/rolldown-binding.node"
   - "**/node-pty/**"
+electronLanguages: ["en", "en_US"]
+electronFuses:
+  enableNodeOptionsEnvironmentVariable: false
 extraMetadata:
   main: main.js
 mac:

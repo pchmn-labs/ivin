@@ -1,5 +1,5 @@
 import type { SettingsFileInvalid } from "@ivin/contracts/setting"
-import { findNodeAtLocation } from "jsonc-parser/lib/esm/main.js" // Its default UMD build breaks once bundled.
+import { findNodeAtLocation } from "jsonc-parser/lib/esm/main.js"
 import { parseJsoncTree, withJsoncEdit } from "../../../shared/rules/jsonc-text.ts"
 
 type Refusal = Pick<SettingsFileInvalid, "reason" | "parseError">

@@ -1,6 +1,9 @@
 import { expect, test, vi } from "vitest"
-import { AsyncResult } from "effect/reactivity"
+import { AsyncResult, type AtomRegistry } from "effect/reactivity"
 import type { TranscriptItem } from "@ivin/contracts/transcript"
+import { composeFakeServer } from "../../../core/fake-server/core.ts"
+import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
+import { fakeTranscriptSlice } from "../../../core/fake-server/transcript.ts"
 import { makeTestRegistry } from "../../../core/test-registry.ts"
 import { sessionsOf } from "../../session/atoms/list-sessions.ts"
 import { PAGE_SIZE, transcriptOf } from "./get-items.ts"
@@ -19,13 +22,15 @@ const usage = (position: number): TranscriptItem => ({
   costUsd: 0.5,
 })
 
-const total = (registry: ReturnType<typeof makeTestRegistry>["registry"]) => {
+const total = (registry: AtomRegistry.AtomRegistry) => {
   const result = registry.get(usageOf("s1"))
   return AsyncResult.isSuccess(result) ? result.value : "waiting"
 }
 
 test("the usage total covers the whole session, loaded or not, and survives dropping older pages", async () => {
-  const { registry, server } = makeTestRegistry()
+  const { registry, server } = makeTestRegistry(
+    composeFakeServer(fakeSessionSlice(), fakeTranscriptSlice()),
+  )
   registry.mount(sessionsOf("/p").ids)
   server.seedItems(
     "s1",

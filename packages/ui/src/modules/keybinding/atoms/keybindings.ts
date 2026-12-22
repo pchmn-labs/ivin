@@ -1,13 +1,17 @@
-import type { Keybinding } from "@ivin/contracts/keybinding"
+import { KeybindingRpcs } from "@ivin/contracts/keybinding"
 import { Effect, Stream } from "effect"
 import { Atom, AsyncResult } from "effect/reactivity"
-import { ServerClient, serverRuntime } from "../../../core/server-client.ts"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 import { commandsAtom } from "../../command/atoms/commands.ts"
 import { commandRows } from "../rules/keybindings-section.ts"
-import { resolveKeybindings, unreadableKeys } from "../rules/resolve-keybindings.ts"
+import {
+  type PlatformKeybinding,
+  resolveKeybindings,
+  unreadableKeys,
+} from "../rules/resolve-keybindings.ts"
 import { GO_TO_TAB_NUMBERS, goToTabCommand } from "../../tab/rules/tab-to-select.ts"
 
-export interface DefaultKeybinding extends Keybinding {
+export interface DefaultKeybinding extends PlatformKeybinding {
   readonly pluginId: string | null
 }
 
@@ -28,6 +32,7 @@ export const coreKeybindings: ReadonlyArray<DefaultKeybinding> = [
   { key: "mod+u", command: "composer.attachFiles", when: "composer", pluginId: null },
   { key: "arrowup", command: "composer.previousMessage", when: "composer", pluginId: null },
   { key: "arrowdown", command: "composer.nextMessage", when: "composer", pluginId: null },
+  { key: "mod+shift+l", command: "todo.toggle", when: null, pluginId: null },
   { key: "mod+shift+backspace", command: "session.archive", when: null, pluginId: null },
   { key: "mod+shift+a", command: "session.showArchived", when: null, pluginId: null },
   { key: "mod+backspace", command: "session.delete", when: "archivedSessions", pluginId: null },
@@ -51,8 +56,17 @@ export const coreKeybindings: ReadonlyArray<DefaultKeybinding> = [
   { key: "mod+shift+w", command: "tab.closeFile", when: null, pluginId: null },
   { key: "mod+s", command: "file.save", when: null, pluginId: null },
   { key: "mod+shift+enter", command: "tab.toggleFullWidth", when: null, pluginId: null },
-  { key: "ctrl+mod+arrowright", command: "tab.nextCardTab", when: null, pluginId: null },
-  { key: "ctrl+mod+arrowleft", command: "tab.previousCardTab", when: null, pluginId: null },
+  // Elsewhere ctrl+mod is Ctrl, and Ctrl+arrows move the caret by word.
+  { key: "ctrl+mod+arrowright", command: "tab.nextCardTab", when: null, pluginId: null, mac: true },
+  {
+    key: "ctrl+mod+arrowleft",
+    command: "tab.previousCardTab",
+    when: null,
+    pluginId: null,
+    mac: true,
+  },
+  { key: "ctrl+pagedown", command: "tab.nextCardTab", when: null, pluginId: null, mac: false },
+  { key: "ctrl+pageup", command: "tab.previousCardTab", when: null, pluginId: null, mac: false },
   { key: "mod+shift+o", command: "view.moveTo", when: null, pluginId: null },
   { key: "mod+shift+m", command: "composer.chooseModel", when: "composer", pluginId: null },
   { key: "mod+shift+e", command: "composer.chooseEffort", when: "composer", pluginId: null },
@@ -115,7 +129,7 @@ export const userKeybindingsAtom = serverRuntime
   .atom(
     Stream.unwrap(
       Effect.gen(function* () {
-        const client = yield* ServerClient
+        const client = yield* rpcClient(KeybindingRpcs)
         return client["keybinding.watch"]()
       }),
     ),

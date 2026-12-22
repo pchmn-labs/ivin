@@ -1,4 +1,5 @@
 import type { Session } from "@ivin/contracts/session"
+import { Harnesses } from "@ivin/harness"
 import { Effect } from "effect"
 import { CurrentSettings } from "../../setting/usecases/current-settings.ts"
 import { isWorkspaceFile, workspaceName } from "../../project/rules/workspace-file.ts"
@@ -29,11 +30,17 @@ import { sessionProjectFolder } from "./session-project-folder.ts"
 import { SessionStore } from "./session-store.ts"
 import { SessionTabs } from "./session-tabs.ts"
 
-const fetchOrigin = (repository: string) =>
+// `afterTabsClosed` judges the project folders of the sessions whose tabs just closed, and fetches
+// origin anew so that a pull request merged a moment ago counts; `everySession` is the background check.
+export type CleanupScope =
+  | { readonly kind: "afterTabsClosed" }
+  | { readonly kind: "everySession"; readonly fetchReuseMs: number }
+
+const fetchOrigin = (repository: string, scope: CleanupScope) =>
   Effect.gen(function* () {
-    // A pull request merged since the last fetch must count as merged.
+    const reuseMs = scope.kind === "everySession" ? scope.fetchReuseMs : 0
     yield* (yield* OriginFetch)
-      .fetch(repository, { reuseMs: 0, afterFailure: "retry" })
+      .fetch(repository, { reuseMs, afterFailure: "retry" })
       .pipe(Effect.catch((error) => Effect.logWarning(`could not fetch ${repository}`, error)))
   })
 
@@ -46,22 +53,33 @@ const sessionUses = (
   deletedSessions: readonly Session[],
 ) =>
   Effect.gen(function* () {
-    const sessions = [
-      ...(yield* (yield* SessionStore).listByProject(projectPath)),
-      ...deletedSessions,
-    ]
-    const open = new Set(yield* (yield* SessionTabs).openSessionIds(projectPath))
+    // Another project's session, a workspace's one included, may work in this project's worktrees:
+    // it keeps them while in use, but is never judged here.
+    const sessions = [...(yield* (yield* SessionStore).listAll), ...deletedSessions]
+    const tabs = yield* SessionTabs
+    const open = new Set<string>()
+    for (const path of new Set(sessions.map((session) => session.projectPath)))
+      for (const id of yield* tabs.openSessionIds(path)) open.add(id)
     const runs = yield* SessionRuns
     const closed = new Set(closedSessionIds)
     return yield* Effect.forEach(sessions, (session) =>
       runs.isRunning(session.id).pipe(
         Effect.map((running) => ({
           ...session,
+          inWorktree: session.inWorktree && session.projectPath === projectPath,
           tabJustClosed: closed.has(session.id),
           inUse: running || open.has(session.id),
         })),
       ),
     )
+  })
+
+const forgetFolder = (folder: string) =>
+  Effect.gen(function* () {
+    const { providers } = yield* Harnesses
+    yield* Effect.forEach(providers, (provider) => provider.forgetFolder(folder), {
+      discard: true,
+    })
   })
 
 // Run once the closed sessions' agents have stopped: a running agent keeps its worktree.
@@ -70,19 +88,20 @@ export const removeMergedWorktrees = (
   projectPath: string,
   closedSessionIds: readonly string[],
   deletedSessions: readonly Session[] = [],
+  scope: CleanupScope = { kind: "afterTabsClosed" },
 ) =>
   Effect.gen(function* () {
     const { worktrees } = yield* (yield* CurrentSettings).get
     if (!worktrees.removeOnTabClose) return
     const uses = sessionUses(projectPath, closedSessionIds, deletedSessions)
     const sessions = isWorkspaceFile(projectPath)
-      ? yield* removeMergedWorkspaceWorktrees(projectPath, uses)
-      : yield* removeMergedCheckoutWorktrees(projectPath, uses, `${projectPath}/.worktrees`)
+      ? yield* removeMergedWorkspaceWorktrees(projectPath, uses, scope)
+      : yield* removeMergedCheckoutWorktrees(projectPath, uses, `${projectPath}/.worktrees`, scope)
     if (sessions === null) return
     const deleted = new Set(deletedSessions.map((session) => session.id))
     yield* checkWorkingFolders(
       projectPath,
-      sessions.filter((session) => !deleted.has(session.id)),
+      sessions.filter((session) => session.projectPath === projectPath && !deleted.has(session.id)),
     )
   })
 
@@ -92,11 +111,22 @@ const removeMergedCheckoutWorktrees = (
   projectPath: string,
   uses: SessionUses,
   sweptFolder: string | null,
+  scope: CleanupScope,
 ) =>
   Effect.gen(function* () {
     const git = yield* Git
-    if (!(yield* git.hasRemote(projectPath, "origin"))) return null
-    yield* fetchOrigin(projectPath)
+    // A folder that is no longer a git repository has nothing to remove.
+    const hasOrigin = yield* git
+      .hasRemote(projectPath, "origin")
+      .pipe(
+        Effect.catch((error) =>
+          Effect.logDebug(`could not list the remotes of ${projectPath}`, error).pipe(
+            Effect.as(false),
+          ),
+        ),
+      )
+    if (!hasOrigin) return null
+    yield* fetchOrigin(projectPath, scope)
     const target = yield* newWorktreeBase(projectPath)
     if (target === null) return null
 
@@ -117,6 +147,7 @@ const removeMergedCheckoutWorktrees = (
         // A tab may have reopened, an agent started or a terminal opened while git answered.
         if (isInUse(path, yield* uses) || (yield* terminalOpenIn(path))) return
         yield* git.removeWorktree(projectPath, path)
+        yield* forgetFolder(path)
       }).pipe(
         Effect.catch((error) =>
           Effect.logWarning(`could not clean up the worktree ${path}`, error),
@@ -128,20 +159,29 @@ const removeMergedCheckoutWorktrees = (
 
 // The worktrees of one project folder a closed session was in, then the working folders. The project
 // folders are not swept: their `.worktrees/` may hold another project's sessions.
-const removeMergedWorkspaceWorktrees = (workspace: string, uses: SessionUses) =>
+const removeMergedWorkspaceWorktrees = (
+  workspace: string,
+  uses: SessionUses,
+  scope: CleanupScope,
+) =>
   Effect.gen(function* () {
-    const closed = (yield* uses).filter((s) => s.tabJustClosed && s.inWorktree)
+    const judged = (yield* uses).filter(
+      (s) =>
+        s.inWorktree &&
+        !s.workingFolderDeleted &&
+        (scope.kind === "everySession" ? !s.inUse : s.tabJustClosed),
+    )
     const folders = new Set<string>()
-    for (const session of closed) {
+    for (const session of judged) {
       const folder = yield* sessionProjectFolder(session)
       if (folder !== null) folders.add(folder)
     }
-    for (const folder of folders) yield* removeMergedCheckoutWorktrees(folder, uses, null)
-    return yield* removeMergedWorkingFolders(workspace, uses)
+    for (const folder of folders) yield* removeMergedCheckoutWorktrees(folder, uses, null, scope)
+    return yield* removeMergedWorkingFolders(workspace, uses, scope)
   })
 
 // A working folder goes only once each of its worktrees could go, and it holds nothing else.
-const removeMergedWorkingFolders = (workspace: string, uses: SessionUses) =>
+const removeMergedWorkingFolders = (workspace: string, uses: SessionUses, scope: CleanupScope) =>
   Effect.gen(function* () {
     const git = yield* Git
     const files = yield* WorkingFolders
@@ -162,7 +202,7 @@ const removeMergedWorkingFolders = (workspace: string, uses: SessionUses) =>
         targets.set(repository, null)
         continue
       }
-      yield* fetchOrigin(repository)
+      yield* fetchOrigin(repository, scope)
       targets.set(
         repository,
         yield* newWorktreeBase(repository).pipe(Effect.orElseSucceed(() => null)),
@@ -204,6 +244,7 @@ const removeMergedWorkingFolders = (workspace: string, uses: SessionUses) =>
         for (const worktree of folder.worktrees)
           yield* git.removeWorktree(worktree.repository, worktree.path)
         yield* files.remove(path)
+        yield* forgetFolder(path)
       }).pipe(
         Effect.catch((error) =>
           Effect.logWarning(`could not clean up the working folder ${path}`, error),

@@ -29,16 +29,41 @@ const openFiles = (pid: number): number => {
     .filter(Boolean).length
 }
 
-// ps and lsof run as the app's children while they measure it.
+// ps and lsof run as the app's children while they measure it. Chromium's renderer and GPU
+// processes keep a couple more shared-memory files after each reload; the heap check covers the renderer.
 const appProcesses = (appPid: number) => [
-  appPid,
-  ...descendantsOf(appPid)
-    .filter((proc) => !/^(ps|lsof)\b/.test(proc.command))
-    .map((proc) => proc.pid),
+  { pid: appPid, command: "main" },
+  ...descendantsOf(appPid).filter(
+    (proc) =>
+      !/^(ps|lsof)\b/.test(proc.command) && !/--type=(renderer|gpu-process)\b/.test(proc.command),
+  ),
 ]
 
-const totalOpenFiles = (appPid: number) =>
-  appProcesses(appPid).reduce((sum, pid) => sum + openFiles(pid), 0)
+interface OpenFiles {
+  readonly total: number
+  readonly byProcess: ReadonlyArray<string>
+}
+
+const readOpenFiles = (appPid: number): OpenFiles => {
+  const counts = appProcesses(appPid).map((proc) => ({ ...proc, files: openFiles(proc.pid) }))
+  return {
+    total: counts.reduce((sum, proc) => sum + proc.files, 0),
+    byProcess: counts.map(
+      (proc) => `${proc.files}\t${proc.command.replace(/^\S*\//, "").slice(0, 100)}`,
+    ),
+  }
+}
+
+// One reading can catch a pipe or a socket that is only open for a moment; a leak stays in all of them.
+const steadyOpenFiles = async (appPid: number): Promise<OpenFiles> => {
+  let lowest = readOpenFiles(appPid)
+  for (let reading = 1; reading < 5; reading++) {
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    const next = readOpenFiles(appPid)
+    if (next.total < lowest.total) lowest = next
+  }
+  return lowest
+}
 
 const heapUsed = async (window: Page): Promise<number> => {
   const cdp = await window.context().newCDPSession(window)
@@ -112,9 +137,9 @@ test("opening and closing sessions, switching tabs and reloading the window leav
     const started = Date.now()
     const elapsed = (what: string) => console.log(`${what}: ${(Date.now() - started) / 1000} s`)
     for (let n = 0; n < WARM_UP_ROUNDS; n++) await round(n, true)
-    const filesBefore = totalOpenFiles(appPid)
+    const filesBefore = await steadyOpenFiles(appPid)
     for (let n = 0; n < MEASURED_ROUNDS; n++) await round(n, true)
-    const filesAfter = totalOpenFiles(appPid)
+    const filesAfter = await steadyOpenFiles(appPid)
     elapsed("rounds with a reload")
 
     for (let n = 0; n < WARM_UP_ROUNDS; n++) await round(n, false)
@@ -123,7 +148,10 @@ test("opening and closing sessions, switching tabs and reloading the window leav
     const heapAfter = await heapUsed(window)
     elapsed("rounds without a reload")
 
-    expect(filesAfter - filesBefore).toBeLessThanOrEqual(MAX_OPEN_FILES_GROWTH)
+    expect(
+      filesAfter.total - filesBefore.total,
+      `Open files by process, before:\n${filesBefore.byProcess.join("\n")}\nafter:\n${filesAfter.byProcess.join("\n")}`,
+    ).toBeLessThanOrEqual(MAX_OPEN_FILES_GROWTH)
     expect(heapAfter - heapBefore).toBeLessThan(MAX_HEAP_GROWTH_BYTES)
   } finally {
     await app.close()

@@ -33,6 +33,19 @@ test("the worktrees under .worktrees/ that no session in use is in are swept, ot
   ).toEqual([{ path: "/repo/.worktrees/feat-a", origin: "sweep" }])
 })
 
+test("the worktree of a stored session not in use is a session candidate, whenever its tab closed", () => {
+  expect(
+    removalCandidates("/repo", worktrees, [
+      session("/repo/.worktrees/feat-a"),
+      session("/repo/.worktrees/feat-b", { inUse: true }),
+    ]),
+  ).toEqual([{ path: "/repo/.worktrees/feat-a", origin: "closedSession" }])
+  expect(removalCandidates("/repo", worktrees, [session("/elsewhere/feat-c")])).toEqual([
+    { path: "/repo/.worktrees/feat-a", origin: "sweep" },
+    { path: "/repo/.worktrees/feat-b", origin: "sweep" },
+  ])
+})
+
 test("a worktree on a detached HEAD is never a candidate", () => {
   expect(
     removalCandidates(

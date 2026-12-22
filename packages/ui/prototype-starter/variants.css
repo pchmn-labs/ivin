@@ -1,0 +1,5 @@
+.proto-example {
+  padding: var(--iv-space-2) var(--iv-space-3);
+  color: var(--iv-text-muted);
+  font-size: var(--iv-text-sm);
+}

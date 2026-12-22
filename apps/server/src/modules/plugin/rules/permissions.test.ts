@@ -12,8 +12,13 @@ describe("readPermissions", () => {
     expect(readPermissions(undefined)).toEqual({ kind: "valid", permissions: NO_PERMISSIONS })
   })
 
-  test("reads the three lists", () => {
-    const value = { harness: ["beforeSpawn"], exec: ["gh", "git"], fetch: ["api.github.com"] }
+  test("reads the four lists", () => {
+    const value = {
+      harness: ["beforeSpawn"],
+      exec: ["gh", "git"],
+      fetch: ["api.github.com"],
+      sessions: ["send", "create"],
+    }
     expect(readPermissions(value)).toEqual({ kind: "valid", permissions: value })
   })
 
@@ -35,6 +40,7 @@ describe("readPermissions", () => {
     ["a non-string entry", { exec: [3] }, "ivin.permissions.exec"],
     ["an empty entry", { exec: [""] }, "ivin.permissions.exec"],
     ["harness *", { harness: ["*"] }, "ivin.permissions.harness"],
+    ["an unknown session call", { sessions: ["delete"] }, "ivin.permissions.sessions"],
     ["an unknown hook", { harness: ["afterSpawn"] }, "ivin.permissions.harness"],
     ["a URL as a host", { fetch: ["https://api.github.com"] }, "ivin.permissions.fetch"],
     ["a host with a path", { fetch: ["api.github.com/v3"] }, "ivin.permissions.fetch"],
@@ -58,6 +64,23 @@ describe("permits harness.beforeSpawn", () => {
     expect(permits(NO_PERMISSIONS, call)).toEqual({
       allowed: false,
       missing: "harness: beforeSpawn",
+    })
+  })
+})
+
+describe("permits sessions", () => {
+  test("send and create apart", () => {
+    expect(permits(NO_PERMISSIONS, { member: "sessions.send" })).toEqual({
+      allowed: false,
+      missing: "sessions: send",
+    })
+    expect(permits(NO_PERMISSIONS, { member: "sessions.create" })).toEqual({
+      allowed: false,
+      missing: "sessions: create",
+    })
+    expect(permits(declared({ sessions: ["create"] }), { member: "sessions.send" })).toEqual({
+      allowed: false,
+      missing: "sessions: send",
     })
   })
 })

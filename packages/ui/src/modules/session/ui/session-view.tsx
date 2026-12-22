@@ -8,9 +8,10 @@ import { NotificationViewport } from "../../../core/components/notification/noti
 import { sessionsOf } from "../atoms/list-sessions.ts"
 import { useCommandHandler } from "../../command/hooks/use-command-handler.ts"
 import { useArchiveFromKey } from "../hooks/use-session-actions.ts"
+import { useMarkSeen } from "../hooks/use-mark-seen.ts"
 import { interruptSessionAtom } from "../atoms/interrupt-session.ts"
 import { isAgentBusy, isRunning } from "../rules/is-running.ts"
-import { Icon } from "../../../core/components/icon/icon.tsx"
+import { Icon } from "@ivin/kit"
 import { Text } from "../../../core/components/text/text.tsx"
 import { statusLabel } from "@ivin/plugin-api/ui"
 import { ImageViewer } from "../../transcript/ui/image-viewer.tsx"
@@ -19,6 +20,7 @@ import { ViewDialog } from "../../view/ui/view-dialog.tsx"
 import { ViewSheet } from "../../view/ui/view-sheet.tsx"
 import { sheetViewsOf } from "../../view/atoms/overlay-views.ts"
 import { Slot } from "../../../app/slot-renderer.tsx"
+import { ComposerSession } from "./composer-session.ts"
 import "./session-view.css"
 
 function OpenSession({
@@ -44,6 +46,8 @@ function OpenSession({
   )?.name
   const workingFolder = session?.workingFolder
   useCloseViewsOnMove(sessionId, workingFolder)
+  // `notifications` is false while a full-width file hides the chat.
+  useMarkSeen(session, notifications)
   const sheetViews = useAtomValue(sheetViewsOf(sessionId, workingFolder ?? ""))
   const sheetOpen = sheetViews.selected !== null
   const interrupt = useAtomSet(interruptSessionAtom)
@@ -79,7 +83,6 @@ function OpenSession({
             sessionId={sessionId}
             live={isRunning(status)}
             sessionGone={session === undefined && sessionsLoaded}
-            background={session?.backgroundTasks ?? []}
             firstWorktree={firstWorktree}
             sideActions={sideActions}
           />
@@ -102,7 +105,9 @@ function OpenSession({
         {workingFolder !== undefined && (
           <ViewSheet sessionId={sessionId} workingFolder={workingFolder} />
         )}
-        <Slot key={sessionId} slot="session.composer" props={{ sessionId }} />
+        <ComposerSession value={sessionId}>
+          <Slot key={sessionId} slot="session.composer" props={{ sessionId }} />
+        </ComposerSession>
       </div>
       <ImageViewer sessionId={sessionId} />
       {workingFolder !== undefined && (

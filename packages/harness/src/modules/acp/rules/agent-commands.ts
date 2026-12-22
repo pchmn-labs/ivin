@@ -27,3 +27,27 @@ export const commandsOfUpdate = (params: unknown): AgentCommand[] | null => {
     source: null,
   }))
 }
+
+// The names of the skills the agent reads from the project's folders and from the user's home.
+export interface SkillNames {
+  readonly project: ReadonlySet<string>
+  readonly user: ReadonlySet<string>
+}
+
+// A name listed twice is the agent's own command shadowing a skill: the agent runs its own, listed first.
+export const labelCommands = (
+  commands: readonly AgentCommand[],
+  skills: SkillNames,
+): AgentCommand[] => {
+  const counts = new Map<string, number>()
+  for (const { name } of commands) counts.set(name, (counts.get(name) ?? 0) + 1)
+  const seen = new Set<string>()
+  return commands.flatMap((command) => {
+    if (seen.has(command.name)) return []
+    seen.add(command.name)
+    if (counts.get(command.name)! > 1) return [command]
+    if (skills.project.has(command.name)) return [{ ...command, kind: "skill", source: "project" }]
+    if (skills.user.has(command.name)) return [{ ...command, kind: "skill", source: "user" }]
+    return [command]
+  })
+}

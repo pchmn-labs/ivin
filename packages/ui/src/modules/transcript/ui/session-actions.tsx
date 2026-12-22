@@ -2,13 +2,13 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react"
 import type { SessionAction } from "@ivin/plugin-api/ui"
 import { Popover } from "@base-ui/react/popover"
 import { useContext, useState, type ComponentType, type ReactElement } from "react"
-import { ContributionBoundary, useReportPluginError } from "../../../app/slot-renderer.tsx"
-import { IconButton } from "../../../core/components/button/button.tsx"
-import { Icon } from "../../../core/components/icon/icon.tsx"
+import { ContributionBoundary, Slot, useReportPluginError } from "../../../app/slot-renderer.tsx"
+import { IconButton, Icon } from "@ivin/kit"
 import { runCommand } from "../../command/atoms/run-command.ts"
 import { useKeyHint } from "../../keybinding/hooks/use-key-hint.ts"
-import { sessionActionsAtom } from "../../plugin/atoms/contributions.ts"
-import { viewLaunchersAtom } from "../../view/atoms/view-launchers.ts"
+import { sessionActionsAtom, shownSessionActionsAtom } from "../../plugin/atoms/contributions.ts"
+import { shownViewLaunchersAtom, viewLaunchersAtom } from "../../view/atoms/view-launchers.ts"
+import { TranscriptLaneContext } from "./transcript-lane-context.ts"
 import "./session-actions.css"
 import { TranscriptSide } from "./transcript-side.tsx"
 
@@ -28,11 +28,21 @@ export function SessionActions({
   sessionId: string
   placement: Placement
 }) {
-  const actions = useAtomValue(sessionActionsAtom)
-  const launchers = useAtomValue(viewLaunchersAtom)
+  const actions = useAtomValue(shownSessionActionsAtom)
+  const launchers = useAtomValue(shownViewLaunchersAtom)
+  // Keyed by place among all, not among those shown: a button keeps its own hooks when another plugin's goes.
+  const allActions = useAtomValue(sessionActionsAtom)
+  const allLaunchers = useAtomValue(viewLaunchersAtom)
   const entries: ReadonlyArray<Entry> = [
-    ...actions.map(({ pluginId, action }, at): Entry => ({ key: `a${at}`, pluginId, action })),
-    ...launchers.map(({ pluginId, ...action }, at): Entry => ({ key: `l${at}`, pluginId, action })),
+    ...actions.map((entry): Entry => ({
+      key: `a${allActions.indexOf(entry)}`,
+      pluginId: entry.pluginId,
+      action: entry.action,
+    })),
+    ...launchers.map((launcher): Entry => {
+      const { pluginId, ...action } = launcher
+      return { key: `l${allLaunchers.indexOf(launcher)}`, pluginId, action }
+    }),
   ].sort((a, b) => (a.action.order ?? 0) - (b.action.order ?? 0))
   if (entries.length === 0) return null
   return (
@@ -166,13 +176,24 @@ function ActionCard({
   )
 }
 
+// Host component for `transcript.right`: renders the session actions only while the session header is hidden.
+export function HostSessionActions({ sessionId }: { sessionId: string }) {
+  const { sideActions } = useContext(TranscriptLaneContext)
+  if (!sideActions) return null
+  return <SessionActions sessionId={sessionId} placement="side" />
+}
+
+const BLANK_LANE = { sideActions: true }
+
 // A session with no transcript yet has no column of marks, but keeps its buttons.
 export function BlankSessionActions({ sessionId }: { sessionId: string }) {
   return (
     <div className="iv-blank-side">
-      <TranscriptSide>
-        <SessionActions sessionId={sessionId} placement="side" />
-      </TranscriptSide>
+      <TranscriptLaneContext.Provider value={BLANK_LANE}>
+        <TranscriptSide side="right">
+          <Slot slot="transcript.right" props={{ sessionId }} />
+        </TranscriptSide>
+      </TranscriptLaneContext.Provider>
     </div>
   )
 }

@@ -1,9 +1,13 @@
+import { ProjectRpcs } from "@ivin/contracts/project"
 import { Effect } from "effect"
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { expect, test } from "vitest"
-import { newDatabase, withServer } from "./test-server.ts"
+import { layerProjectStandalone, projectHandlers } from "./handlers/project.ts"
+import { newDatabase, testBaseServerFor } from "./test-server-base.ts"
+
+const { withServer } = testBaseServerFor(ProjectRpcs, projectHandlers, layerProjectStandalone)
 
 const scratch = () => mkdtempSync(join(tmpdir(), "ivin-icon-source-"))
 const image = (name: string, bytes = 100) => {

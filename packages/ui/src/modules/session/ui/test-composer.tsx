@@ -4,10 +4,10 @@ import { page } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
 import { PluginsProvider } from "../../../app/plugin-host.tsx"
-import { type FakeServer, makeFakeServer } from "../../../core/fake-server-client.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
 import { SessionView } from "./session-view.tsx"
+import { makeSessionServer, type SessionServer } from "./test-session-server.ts"
 
 export const PIXEL =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
@@ -15,11 +15,11 @@ export const PIXEL =
 export const png = (name: string) =>
   new File([Uint8Array.from(atob(PIXEL), (c) => c.charCodeAt(0))], name, { type: "image/png" })
 
-export const addSession = (server: FakeServer, id: string, lastImageNumber = 0) => {
+export const addSession = (server: SessionServer, id: string, lastImageNumber = 0) => {
   server.sessions.set(id, makeTestSession({ id, title: id, lastImageNumber }))
 }
 
-export const view = (server: FakeServer, sessionId: string) => (
+export const view = (server: SessionServer, sessionId: string) => (
   <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
     <PluginsProvider plugins={builtinPlugins}>
       <SessionView projectPath="/p" sessionId={sessionId} />
@@ -28,7 +28,7 @@ export const view = (server: FakeServer, sessionId: string) => (
 )
 
 export const mount = async ({ lastImageNumber = 0 } = {}) => {
-  const server = makeFakeServer()
+  const server = makeSessionServer()
   server.openProject("/p")
   addSession(server, "s1", lastImageNumber)
   const screen = await render(view(server, "s1"))

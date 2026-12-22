@@ -24,9 +24,7 @@ import { isMac } from "../../../modules/keybinding/adapters/platform.ts"
 import { fileIconsAtom } from "../../../modules/plugin/atoms/contributions.ts"
 import { fileIconOf } from "../../../modules/plugin/rules/file-icon.ts"
 import { settingsAtom } from "../../../modules/setting/atoms/settings.ts"
-import { Icon } from "../icon/icon.tsx"
-import { ContextMenu } from "../menu/menu.tsx"
-import { TextField } from "../text-field/text-field.tsx"
+import { Icon, ContextMenu, TextField } from "@ivin/kit"
 import "./tree.css"
 
 export type { TreeEdit, TreeProps, TreeRow }

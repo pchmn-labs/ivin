@@ -1,4 +1,4 @@
-import { HOST_MODULES_GLOBAL, type UserPlugin } from "@ivin/contracts/plugin"
+import { HOST_MODULES_GLOBAL, PluginRpcs, type UserPlugin } from "@ivin/contracts/plugin"
 import { Effect, Layer, type Scope, Stream } from "effect"
 import {
   existsSync,
@@ -17,9 +17,16 @@ import * as jsxRuntime from "react/jsx-runtime"
 import { layerFsUserPlugins } from "../modules/plugin/adapters/fs-user-plugins.ts"
 import { readManifest } from "../modules/plugin/rules/manifest.ts"
 import type { PluginReloads } from "../modules/plugin/usecases/plugin-reloads.ts"
-import { type Client, makeClient, serverLayer } from "./test-server.ts"
+import { layerPluginDomainServices, pluginHandlers } from "./handlers/plugin.ts"
+import { type ClientOf, testBaseServerFor } from "./test-server-base.ts"
 
-export type { Client }
+const { makeClient, serverLayer } = testBaseServerFor(
+  PluginRpcs,
+  pluginHandlers,
+  layerPluginDomainServices,
+)
+
+export type Client = ClientOf<typeof PluginRpcs>
 
 export const tempDir = (prefix: string) => mkdtempSync(join(tmpdir(), `ivin-${prefix}-`))
 

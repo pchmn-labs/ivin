@@ -5,6 +5,7 @@ import { FileRpcs } from "./file.ts"
 import { KeybindingRpcs } from "./keybinding.ts"
 import { LanguageServerRpcs } from "./language-server.ts"
 import { LogRpcs } from "./log.ts"
+import { MiniAppRpcs } from "./mini-app.ts"
 import { OnboardingRpcs } from "./onboarding.ts"
 import { PluginRpcs } from "./plugin.ts"
 import { ProjectRpcs } from "./project.ts"
@@ -24,6 +25,7 @@ export const Rpcs = ServerRpcs.merge(
   KeybindingRpcs,
   LanguageServerRpcs,
   LogRpcs,
+  MiniAppRpcs,
   OnboardingRpcs,
   PluginRpcs,
   ProjectRpcs,
@@ -41,16 +43,34 @@ type AnyRpc = RpcGroup.Rpcs<typeof Rpcs>
 // A new `ivin` command adds the RPCs it calls here.
 const cliSocketTags = [
   "annotation.add",
+  "miniApp.appsFolder",
+  "miniApp.attach",
+  "miniApp.list",
+  "miniApp.output",
+  "miniApp.restart",
+  "miniApp.start",
+  "miniApp.stop",
+  "plugin.callTool",
   "plugin.check",
+  "plugin.commands",
   "plugin.create",
+  "plugin.install",
   "plugin.lock",
   "plugin.readLog",
   "plugin.reload",
   "plugin.run",
   "plugin.setEnabled",
+  "plugin.spec",
   "plugin.status",
+  "plugin.uninstall",
+  "plugin.update",
   "server.doctor",
+  "session.inspect",
+  "session.list",
+  "session.listOthers",
+  "session.readMessages",
   "session.rename",
+  "session.sendToSession",
   "setting.get",
   "setting.set",
 ] as const satisfies ReadonlyArray<AnyRpc["_tag"]>
