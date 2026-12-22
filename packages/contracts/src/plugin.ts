@@ -142,10 +142,32 @@ export const ExternalPlugin = Schema.Struct({
 })
 export type ExternalPlugin = typeof ExternalPlugin.Type
 
-// git's or the check's own message: the url cannot be cloned, the folder holds no plugin, or its id is taken.
+export const PluginInstallProblem = Schema.Literals([
+  // git refused the url or the ref; `gitOutput` is what it said.
+  "notFetched",
+  "noFolder",
+  "badRef",
+  "noPlugin",
+  "badManifest",
+  "idOfBuiltin",
+  "idOfUserPlugin",
+  "idInstalled",
+  // An update found another plugin at the recorded source.
+  "idChanged",
+  "noPluginsFolder",
+])
+export type PluginInstallProblem = typeof PluginInstallProblem.Type
+
+// `reason` is worded for the CLI; the window writes its own message from `problem`.
 export class PluginNotInstalled extends Schema.TaggedError<PluginNotInstalled>()(
   "PluginNotInstalled",
-  { reason: Schema.String },
+  {
+    problem: PluginInstallProblem,
+    reason: Schema.String,
+    gitOutput: Schema.optional(Schema.String),
+    // The id that is taken, or that the source now has.
+    id: Schema.optional(Schema.String),
+  },
 ) {}
 
 // `pinned`: the source names a commit, so nothing was fetched.

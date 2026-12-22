@@ -1,0 +1,40 @@
+.iv-install-plugin {
+  padding: 6px;
+}
+
+.iv-install-plugin__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--iv-space-2);
+}
+
+.iv-install-plugin__url {
+  flex: 2 1 220px;
+}
+
+.iv-install-plugin__folder {
+  flex: 1 1 72px;
+}
+
+.iv-install-plugin__ref {
+  flex: 0 1 84px;
+}
+
+.iv-install-plugin__end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--iv-space-1);
+  margin-left: auto;
+}
+
+.iv-install-failure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-2);
+}
+
+.iv-install-plugin .iv-install-failure {
+  padding: var(--iv-space-2);
+}

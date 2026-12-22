@@ -29,6 +29,7 @@ export function Button({
       type={type}
       disabled={disabled}
       onClick={onClick}
+      data-icon={icon}
       className={`iv-button iv-button--${variant} iv-button--${size}`}
     >
       {icon === undefined ? null : <Icon name={icon} size={size === "md" ? 14 : 12} />}

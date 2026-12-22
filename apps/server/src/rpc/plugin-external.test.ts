@@ -163,12 +163,12 @@ test("install fails with the reason, and leaves nothing behind", async () => {
   writePlugin(home, "mine", hello("mine"))
   const repo = repository({ "README.md": "no plugin", ...prefixed("sub", hello("v1")) })
 
-  const reasons = await withServer(home, (client) =>
+  const failures = await withServer(home, (client) =>
     Effect.gen(function* () {
       const fail = (request: { url: string; path?: string; ref?: string }) =>
         client["plugin.install"](request).pipe(
           Effect.flip,
-          Effect.map((error) => error.reason),
+          Effect.map(({ problem, reason, gitOutput }) => ({ problem, reason, gitOutput })),
         )
       return {
         unreachable: yield* fail({ url: join(home, "missing") }),
@@ -182,14 +182,29 @@ test("install fails with the reason, and leaves nothing behind", async () => {
     }),
   )
 
-  expect(reasons.unreachable).toMatch(/^Could not fetch .*missing/)
-  expect(reasons.noRef).toMatch(/nope/)
-  expect(reasons.noFolder).toBe(`Could not fetch ${repo}: The repository has no folder elsewhere.`)
-  expect(reasons.option).toMatch(/is not a branch, tag or commit id/)
+  expect(failures.unreachable.reason).toMatch(/^Could not fetch .*missing/)
+  expect(failures.noRef.reason).toMatch(/nope/)
+  expect(failures.noFolder.reason).toBe(
+    `Could not fetch ${repo}: The repository has no folder elsewhere.`,
+  )
+  expect(failures.option.reason).toMatch(/is not a branch, tag or commit id/)
   expect(existsSync(join(home, "ran"))).toBe(false)
-  expect(reasons.outside).toBe("--path ../x leads out of the repository.")
-  expect(reasons.noManifest).toBe(`${repo} has no package.json, so it holds no ivin plugin.`)
-  expect(reasons.takenByUser).toContain(join(home, "plugins", "mine"))
+  expect(failures.outside.reason).toBe("--path ../x leads out of the repository.")
+  expect(failures.noManifest.reason).toBe(
+    `${repo} has no package.json, so it holds no ivin plugin.`,
+  )
+  expect(failures.takenByUser.reason).toContain(join(home, "plugins", "mine"))
+  expect(Object.values(failures).map(({ problem }) => problem)).toEqual([
+    "notFetched",
+    "notFetched",
+    "noFolder",
+    "noFolder",
+    "badRef",
+    "noPlugin",
+    "idOfUserPlugin",
+  ])
+  expect(failures.noRef.gitOutput).toMatch(/nope/)
+  expect(failures.noFolder.gitOutput).toBeUndefined()
   expect(readdirSync(join(home, "external-plugins"))).toEqual([])
 })
 

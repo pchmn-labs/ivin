@@ -5,7 +5,8 @@
   display: inline-flex;
   align-items: center;
   gap: var(--iv-space-1);
-  max-width: 180px;
+  /* The cell, and the space the negative margin takes back. */
+  max-width: calc(100% + var(--iv-space-2));
   height: var(--iv-control-sm);
   margin-left: calc(-1 * var(--iv-space-2));
   padding: 0 var(--iv-space-2);

@@ -27,6 +27,8 @@ export const updateExternalPlugin = (id: string) =>
       const manifest = yield* fetchedManifest(fetched, where)
       if (manifest.id !== id) {
         return yield* new PluginNotInstalled({
+          problem: "idChanged",
+          id: manifest.id,
           reason: `The plugin at ${where} now has the id ${manifest.id}. Uninstall ${id}, then install it again.`,
         })
       }

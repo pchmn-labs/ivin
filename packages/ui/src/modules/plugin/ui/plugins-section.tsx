@@ -1,7 +1,6 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { ProjectPlugin, ProjectPluginChange, ProjectPlugins } from "@ivin/contracts/plugin"
 import { AsyncResult } from "effect/reactivity"
-import { useState } from "react"
 import { Button, EmptyMessage, ErrorMessage, LoadingRows, Switch, relativeTime } from "@ivin/kit"
 import { Disclosure } from "../../../core/components/disclosure/disclosure.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
@@ -12,57 +11,17 @@ import { useSetFullTrust, useTrustProjectPlugin } from "../hooks/use-trust-proje
 import { FULL_TRUST_WARNING } from "../rules/full-trust-copy.ts"
 import { unseenChanges } from "../rules/project-plugin-queue.ts"
 import { PluginReview } from "./plugin-review.tsx"
+import { WaitingPluginCard } from "./waiting-plugin-card.tsx"
 import "./plugins-section.css"
 
 export function WaitingPlugin({ project, plugin }: { project: string; plugin: ProjectPlugin }) {
-  const [reviewing, setReviewing] = useState(false)
   const own = useTrustProjectPlugin(project, plugin)
-  const isNew = plugin.state === "new"
   return (
-    <li className="iv-plugins-section__waiting">
-      <div className="iv-plugins-section__line">
-        <Text weight="medium">{plugin.name}</Text>
-        <Text size="sm" tone="muted">
-          {isNew ? "Not running" : "Running the version you trusted"}
-        </Text>
-        <span className="iv-plugins-section__buttons">
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label={`${reviewing ? "Hide" : "Review"} ${plugin.name}`}
-            aria-expanded={reviewing}
-            onClick={() => setReviewing(!reviewing)}
-          >
-            {reviewing ? "Hide" : "Review"}
-          </Button>
-          <Button
-            size="sm"
-            variant="primary"
-            aria-label={`Trust this version of ${plugin.name}`}
-            disabled={own.trusting}
-            onClick={own.trust}
-          >
-            Trust this version
-          </Button>
-        </span>
-      </div>
-      {plugin.permissionsChanged && !isNew && (
-        <Text size="xs" tone="faint">
-          Its declared permissions changed, so full trust does not cover it.
-        </Text>
-      )}
-      {reviewing && (
-        <PluginReview
-          heading={isNew ? "Files it would run" : "What changed since you trusted it"}
-          files={plugin.files}
-          diff={plugin.diff}
-          permissions={plugin.permissions}
-          methodDescriptions={plugin.methodDescriptions}
-          hasServer={plugin.hasServer}
-        />
-      )}
-      {own.failure !== null && <ErrorMessage message={own.failure} onRetry={own.trust} />}
-    </li>
+    <WaitingPluginCard
+      plugin={plugin}
+      {...own}
+      permissionsChanged="Its declared permissions changed, so full trust does not cover it."
+    />
   )
 }
 
