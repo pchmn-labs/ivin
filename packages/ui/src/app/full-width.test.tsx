@@ -249,7 +249,10 @@ test("a turn that ends while a full-width file hides the chat stays unseen until
 
 test("Open a view follows the last file's tab, and stays in the card when the tabs overflow", async () => {
   const server = makeServer()
-  seedTwoFiles(server)
+  seedSubViews(
+    server,
+    ["README.md", "logo.png", "bundle.js", "src/main.ts"].map((path) => fileView(path)),
+  )
   await mount(server)
   const launcher = card().getByRole("button", { name: "Open a view" })
   await expect.element(launcher).toBeVisible()
@@ -258,7 +261,7 @@ test("Open a view follows the last file's tab, and stays in the card when the ta
   expect(gap).toBeGreaterThanOrEqual(0)
   expect(gap).toBeLessThan(12)
 
-  card().element().style.flex = "0 0 200px"
+  card().element().style.flex = "0 0 280px"
   expect(rect(rowTab("main.ts")).right).toBeGreaterThan(rect(launcher).left)
   expect(rect(launcher).right).toBeLessThanOrEqual(rect(fullWidthButton()).left)
   expect(rect(fullWidthButton()).right).toBeLessThanOrEqual(rect(card()).right)
