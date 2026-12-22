@@ -12,12 +12,17 @@ export const clampOffset = (spans: ReadonlyArray<Span>, from: number, offset: nu
   return Math.min(max, Math.max(min, offset))
 }
 
-// The index the dragged item takes: past every item whose middle its own middle reached.
+// The index the dragged item takes: past every item whose middle its leading edge reached.
 export const targetIndex = (spans: ReadonlyArray<Span>, from: number, offset: number): number => {
   const middleOf = (span: Span) => span.start + span.size / 2
-  const middle = middleOf(spans[from]!) + offset
-  const after = spans.slice(from + 1).filter((span) => middleOf(span) <= middle).length
-  const before = spans.slice(0, from).filter((span) => middleOf(span) >= middle).length
+  const dragged = spans[from]!
+  // Its own middle would never reach a narrower item's at the end, where clampOffset stops it.
+  const after = spans
+    .slice(from + 1)
+    .filter((span) => middleOf(span) <= end(dragged) + offset).length
+  const before = spans
+    .slice(0, from)
+    .filter((span) => middleOf(span) >= dragged.start + offset).length
   return from + after - before
 }
 
