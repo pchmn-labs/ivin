@@ -517,6 +517,8 @@ export const ToolCallItem = Schema.Struct({
   fileChange: Schema.optional(Schema.NullOr(ToolCallFileChange)),
   // The agent's whole to-do list after this call, when the call changed it.
   todos: Schema.optional(Schema.Array(Todo)),
+  // The list since then, when another agent changed one of its to-dos.
+  latestTodos: Schema.optional(Schema.Array(Todo)),
   // The user closed the list as this call left it.
   todosClosed: Schema.optional(Schema.Boolean),
   ...parentToolCallId,

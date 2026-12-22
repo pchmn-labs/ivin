@@ -230,7 +230,7 @@ export const transcriptOf = strongFamily((sessionId: string) => {
           return previous.work
         const all = turnWork(rowId, workItems, turnItems)
         // The agent changed the list in a later turn, where it shows from then on.
-        const built = holdsTodos ? all : { ...all, todoCall: null }
+        const built = holdsTodos ? all : { ...all, todoList: null }
         previous = { items: workItems, turn: turnItems, holdsTodos, work: built }
         return built
       })

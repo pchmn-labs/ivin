@@ -673,3 +673,34 @@ test("a long list shows the to-dos around the current one, and never hides a sin
   expect(shownTodos(20, 3)).toEqual({ from: 0, to: 6 })
   expect(shownTodos(20, 16)).toEqual({ from: 14, to: 20 })
 })
+
+test("a turn stopped or failed right after a change of the list has no answer", () => {
+  const ends: TranscriptItem[] = [
+    { ...base("end"), type: "interruption" },
+    { ...base("end"), type: "error", message: "gone" },
+  ]
+  const outcomes = ends.map((end) => {
+    const turn = [user("u"), text("plan"), todoCall("l1", "ip"), end]
+    const row = transcriptRows(turn).find((row) => row.type === "work")!
+    const work = turn.filter((item) => row.type === "work" && row.itemIds.includes(item.id))
+    return turnWork("w", work, turn).outcome
+  })
+  expect(outcomes).toEqual(["stopped", "failed"])
+})
+
+test("a to-do another agent checked off keeps the steps made for it", () => {
+  const first = todoCall("l1", "ip") as Extract<TranscriptItem, { type: "tool_call" }>
+  const latest = todoCall("later", "cp") as typeof first
+  const list = { ...first, latestTodos: latest.todos! }
+  expect(outlineOf([list, call("a")])).toMatchObject({
+    groups: [
+      ["1", ["a"]],
+      ["2", []],
+    ],
+    current: "2",
+  })
+  expect(outlineOf([list, call("a"), todoCall("l2", "ci"), call("b")])?.groups).toEqual([
+    ["1", ["a"]],
+    ["2", ["b"]],
+  ])
+})

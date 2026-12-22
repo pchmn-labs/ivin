@@ -55,12 +55,14 @@ const agentOf = (state: ItemState, call: ToolCallItem, change: TodoChange) => {
   const own = call.parentToolCallId ?? MAIN_AGENT
   if (change.type === "list" || change.type === "add") return own
   const holds = (list: ToolCallItem | undefined) =>
-    list?.todos?.some((todo) => todo.id === change.id) === true
+    listNow(list).some((todo) => todo.id === change.id)
   if (holds(state.todoLists.get(own))) return own
   return [...state.todoLists]
     .toSorted(([, a], [, b]) => b.position - a.position)
     .find(([, list]) => holds(list))?.[0]
 }
+
+const listNow = (call: ToolCallItem | undefined) => call?.latestTodos ?? call?.todos ?? []
 
 const withTodos = (state: ItemState, call: ToolCallItem, change: TodoChange) => {
   const agent = agentOf(state, call, change)
@@ -72,13 +74,15 @@ const withTodos = (state: ItemState, call: ToolCallItem, change: TodoChange) => 
     change.type === "add" &&
     last !== undefined &&
     last.position < state.turnAt &&
-    !hasTodosLeft(last.todos ?? [])
-  const todos = applyTodoChange(gone ? [] : (last?.todos ?? []), change, call.id)
+    !hasTodosLeft(listNow(last))
+  const todos = applyTodoChange(gone ? [] : listNow(last), change, call.id)
   const own = agent === (call.parentToolCallId ?? MAIN_AGENT)
   const item: ToolCallItem = own ? { ...call, todos } : call
   // Results can come out of order, and the agent's last call is the one that holds its list.
+  const late = own && last !== undefined && last.position > call.position
+  if (late && change.type === "list") return { state, item }
   const { todosClosed: _, ...holder } =
-    own && (last === undefined || last.position < call.position) ? item : { ...last!, todos }
+    own && !late ? item : late ? { ...last, todos } : { ...last!, latestTodos: todos }
   return {
     state: { ...state, todoLists: new Map(state.todoLists).set(agent, holder) },
     item,

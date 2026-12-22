@@ -70,10 +70,23 @@ test("results that come out of order leave the whole list on the agent's last ca
   expect(shown(items)).toEqual(["2 pending", "1 pending"])
 })
 
+test("a whole list whose result comes late does not replace a newer one", () => {
+  const list = (status: "pending" | "completed"): TodoChange => ({
+    type: "list",
+    todos: [{ text: "One", status }],
+  })
+  const [older, newer] = [call(list("pending")), call(list("completed"))]
+  const items = derive(user, older[0]!, newer[0]!, newer[1]!, older[1]!)
+
+  expect(listOf(items)?.todos?.[0]?.status).toBe("completed")
+})
+
 test("a to-do belongs to the agent that created it, whichever agent updates it", () => {
   const items = derive(user, ...add("1"), ...add("2", "agent"), ...complete("1", "agent"))
 
-  expect(shown(items)).toEqual(["1 completed"])
+  // The call keeps the list its steps were made with.
+  expect(shown(items)).toEqual(["1 pending"])
+  expect(listOf(items)?.latestTodos?.map((todo) => todo.status)).toEqual(["completed"])
   expect(shown(items, "agent")).toEqual(["2 pending"])
 })
 
@@ -108,4 +121,16 @@ test("a list sent whole keeps the id of a to-do that moved or was reworded", () 
   expect(ids(before, list("Two", "One", "Two"))).toEqual(["a:1", "a:0", "a:2"])
   expect(ids(before, list("One", "Two again", "Two"))).toEqual(["a:0", "a:1", "a:2"])
   expect(ids(before, list("Three", "One", "Two", "Two"))).toEqual(["b:0", "a:0", "a:1", "a:2"])
+})
+
+test("a list sent whole that replaces another gets ids of its own", () => {
+  const list = (status: "completed" | "pending", ...texts: string[]): TodoChange => ({
+    type: "list",
+    todos: texts.map((text) => ({ text, status })),
+  })
+  const done = applyTodoChange([], list("completed", "One", "Two"), "a")
+  const ids = (change: TodoChange) => applyTodoChange(done, change, "b").map((todo) => todo.id)
+
+  expect(ids(list("pending", "Three", "Four"))).toEqual(["b:0", "b:1"])
+  expect(ids(list("pending", "One", "Four"))).toEqual(["a:0", "b:1"])
 })

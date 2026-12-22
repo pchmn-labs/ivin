@@ -355,7 +355,7 @@ export const TurnWork = memo(function TurnWork({
   const toggle = (key: string, open: boolean) => setFold({ sessionId, key, open: !open })
   const open = turnFold ?? turnOpenByDefault(work, live)
   const hasSteps = work.steps.length > 0 || work.outline !== null
-  const left = live ? null : work.todoCall
+  const left = live ? null : work.todoList
   const stepView = (step: Step) => {
     const index = work.steps.indexOf(step)
     return (
@@ -395,7 +395,7 @@ export const TurnWork = memo(function TurnWork({
           <TurnLine work={work} live={live} stopping={stopping} />
         </button>
       )}
-      {left?.todos && !left.todosClosed && todosLeft(left.todos) > 0 && (
+      {left && !left.closed && todosLeft(left.todos) > 0 && (
         <TodosLeft sessionId={sessionId} toolCallId={left.toolCallId} todos={left.todos} />
       )}
       {open && work.outline !== null && (

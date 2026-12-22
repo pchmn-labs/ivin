@@ -26,6 +26,7 @@ import { sessions } from "./shot/scenarios/sessions.ts"
 import { settings } from "./shot/scenarios/settings.ts"
 import { terminal } from "./shot/scenarios/terminal.ts"
 import { thinking } from "./shot/scenarios/thinking.ts"
+import { todoList } from "./shot/scenarios/todo-list.ts"
 import { transcript } from "./shot/scenarios/transcript.ts"
 import { updates } from "./shot/scenarios/updates.ts"
 import { usage } from "./shot/scenarios/usage.ts"
@@ -40,6 +41,7 @@ const scenarios: readonly Scenario[] = [
   palette,
   transcript,
   thinking,
+  todoList,
   usage,
   questions,
   approvals,

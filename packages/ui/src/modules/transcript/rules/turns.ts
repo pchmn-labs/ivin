@@ -1,4 +1,4 @@
-import type { ToolKind, TranscriptItem } from "@ivin/contracts/transcript"
+import type { Todo, ToolKind, TranscriptItem } from "@ivin/contracts/transcript"
 import { isTodoCall, todoOutline, type TodoOutline, type TodoVersion } from "./todo-outline.ts"
 
 type MessageItem = Extract<TranscriptItem, { type: "message" }>
@@ -43,6 +43,8 @@ const isCompactCommand = (item: TranscriptItem) =>
 const workEnd = (items: ReadonlyArray<TranscriptItem>) => {
   const last = items.findLastIndex(isWork)
   if (items.slice(last + 1).some(isAssistantText)) return last
+  // A turn cut short after a change of the list has no answer.
+  if (items.some((item) => item.type === "interruption" || item.type === "error")) return last
   let end = last
   while (end >= 0 && (isTodoCall(items[end]!) || items[end]!.type === "usage")) end--
   return end >= 0 && isAssistantText(items[end]!)
@@ -155,6 +157,13 @@ export interface Step {
 
 export type Outcome = "answered" | "stopped" | "failed" | "silent"
 
+export interface TodoList {
+  // The call the list is as of, which closing it names.
+  readonly toolCallId: string
+  readonly todos: ReadonlyArray<Todo>
+  readonly closed: boolean
+}
+
 export interface TurnWork {
   readonly steps: ReadonlyArray<Step>
   readonly calls: number
@@ -164,8 +173,8 @@ export interface TurnWork {
   readonly endAt: number
   readonly outcome: Outcome
   readonly outline: TodoOutline | null
-  // The turn's last call that changed the agent's to-do list.
-  readonly todoCall: ToolCallItem | null
+  // The agent's to-do list as the turn left it.
+  readonly todoList: TodoList | null
 }
 
 export const turnWork = (
@@ -219,6 +228,12 @@ export const turnWork = (
       listChanged = false
     }
   }
+  if (todoCall?.latestTodos) versions.push({ from: steps.length, todos: todoCall.latestTodos })
+  const todoList = todoCall && {
+    toolCallId: todoCall.toolCallId,
+    todos: todoCall.latestTodos ?? todoCall.todos ?? [],
+    closed: todoCall.todosClosed === true,
+  }
   const built: Step[] = steps.map((step) => {
     const calls = step.children.filter((c): c is ToolCallItem => c.type === "tool_call")
     return { ...step, calls, failed: calls.filter((c) => c.status === "error").length }
@@ -242,7 +257,7 @@ export const turnWork = (
     endAt: Math.max(0, ...turn.map((item) => item.at)),
     outcome,
     outline: todoOutline(built, versions),
-    todoCall,
+    todoList,
   }
 }
 

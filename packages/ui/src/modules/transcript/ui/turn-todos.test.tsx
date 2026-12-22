@@ -149,6 +149,22 @@ test("a list of 20 to-dos shows those around the one in progress, and the keyboa
   await expect.poll(() => headings().length).toBe(5)
 })
 
+test("a long list hides part of the to-dos checked off together", async () => {
+  const { user, call, list } = items()
+  await mount(
+    [
+      user("u"),
+      list("l1", todosOf("i".padEnd(12, "p"))),
+      call("a"),
+      list("l2", todosOf("cccccccci".padEnd(12, "p"))),
+      call("b"),
+    ],
+    true,
+  )
+  await expect.element(page.getByTestId("earlier-todos")).toHaveTextContent("6 earlier to-dos")
+  expect(headings()[0]).toBe("Done: To-do 7Done: To-do 8")
+})
+
 test("a click on a to-do on several lines opens its steps without moving it", async () => {
   const { user, call, list, text } = items()
   const long = (n: number) => `To-do ${n} ${"with a title that goes on ".repeat(12)}`
@@ -189,6 +205,7 @@ test("an unfinished list stays under the ended turn until it is closed, and come
   await userEvent.keyboard("{Enter}")
   await expect.poll(() => left().query()).toBeNull()
   expect(server.closedTodoLists).toEqual(["l1"])
+  await expect.poll(() => document.activeElement).toBe(turnLine().element())
 
   server.pushItem(user("u2"))
   server.pushItem(list("l2", todosOf("cci")))

@@ -2,7 +2,7 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { Todo } from "@ivin/contracts/transcript"
 import { Icon, IconButton } from "@ivin/kit"
 import { Exit } from "effect"
-import { useState, type ReactNode } from "react"
+import { useRef, useState, type ReactNode, type Ref } from "react"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
 import { useCommandHandler } from "../../command/hooks/use-command-handler.ts"
 import { closeTodoListAtom } from "../../session/atoms/close-todo-list.ts"
@@ -21,6 +21,7 @@ function TodoList({
   boxed = false,
   onToggle,
   close,
+  ref,
 }: {
   todos: ReadonlyArray<Todo>
   title: string
@@ -30,9 +31,11 @@ function TodoList({
   boxed?: boolean
   onToggle: (byKey: boolean) => void
   close?: ReactNode
+  ref?: Ref<HTMLDivElement>
 }) {
   return (
     <div
+      ref={ref}
       className="iv-todo-list"
       role="group"
       aria-label="To-do list"
@@ -104,13 +107,21 @@ export function TodosLeft({
 }) {
   const fold = useListFold(sessionId, "todos-left")
   useCommandHandler("todo.toggle", () => fold.toggle(true))
+  const box = useRef<HTMLDivElement>(null)
   const closeList = useAtomSet(closeTodoListAtom, { mode: "promiseExit" })
   const close = async () => {
+    const button = document.activeElement
+    const turnLine = box.current?.closest(".iv-turn")?.querySelector<HTMLElement>(".iv-turn__line")
     const exit = await closeList({ sessionId, toolCallId })
-    if (Exit.isFailure(exit)) notify({ message: "Could not close the to-do list. Try again." })
+    if (Exit.isSuccess(exit)) {
+      // The button leaves with the list, and would take the keyboard's place with it.
+      if (document.activeElement === button || document.activeElement === document.body)
+        turnLine?.focus()
+    } else notify({ message: "Could not close the to-do list. Try again." })
   }
   return (
     <TodoList
+      ref={box}
       todos={paused(todos)}
       title={todosLeftLabel(todos)}
       paused

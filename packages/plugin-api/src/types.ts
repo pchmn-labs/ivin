@@ -584,6 +584,8 @@ export interface ToolCallItem extends ItemFields {
   readonly fileChange?: ToolCallFileChange | null | undefined
   // The agent's whole to-do list after this call, when the call changed it.
   readonly todos?: ReadonlyArray<Todo> | undefined
+  // The list since then, when another agent changed one of its to-dos.
+  readonly latestTodos?: ReadonlyArray<Todo> | undefined
   // The user closed the list as this call left it.
   readonly todosClosed?: boolean | undefined
 }

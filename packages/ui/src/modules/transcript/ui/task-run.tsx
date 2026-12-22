@@ -36,11 +36,11 @@ export function AgentRun({
 
   return (
     <div className="iv-turn" data-testid="task-run" data-live={running || undefined}>
-      {!preview && work.todoCall?.todos && (
+      {!preview && work.todoList && (
         <SubagentTodos
           sessionId={sessionId}
           taskId={task.id}
-          todos={work.todoCall.todos}
+          todos={work.todoList.todos}
           running={running}
         />
       )}

@@ -99,6 +99,7 @@ function TodoSection({
   sessionId,
   rowId,
   group,
+  shown,
   current,
   live,
   stepView,
@@ -106,6 +107,8 @@ function TodoSection({
   sessionId: string
   rowId: string
   group: Group
+  // The part of the group a long list shows.
+  shown: ReadonlyArray<Todo>
   current: boolean
   live: boolean
   stepView: (step: Step) => ReactNode
@@ -115,12 +118,7 @@ function TodoSection({
   const hasSteps = group.steps.length > 0
   return (
     <>
-      <Heading
-        todos={group.todos}
-        live={live}
-        open={open}
-        onToggle={hasSteps ? toggle : undefined}
-      />
+      <Heading todos={shown} live={live} open={open} onToggle={hasSteps ? toggle : undefined} />
       {open && hasSteps && (
         <LastSteps
           sessionId={sessionId}
@@ -189,15 +187,14 @@ export function TurnTodos({
   const { todos, groups, currentId } = outline
   const at = live && currentId !== null ? todos.findIndex((todo) => todo.id === currentId) : -1
   const { from, to } = shownTodos(todos.length, at === -1 ? firstLeft(todos) : at)
-  const end = (group: Group) => group.start + group.todos.length
-  const isCurrent = (group: Group) => at >= group.start && at < end(group)
+  const isCurrent = (group: Group) => at >= group.start && at < group.start + group.todos.length
+  const first = earlier.open ? 0 : from
+  const last = more.open ? todos.length : to
+  const shownIn = (group: Group) =>
+    group.todos.slice(Math.max(0, first - group.start), Math.max(0, last - group.start))
   const drawn = groups.filter((group) =>
-    onlyCurrent
-      ? isCurrent(group)
-      : (earlier.open || end(group) > from) && (more.open || group.start < to),
+    onlyCurrent ? isCurrent(group) : shownIn(group).length > 0,
   )
-  const hiddenBefore = groups.filter((group) => end(group) <= from).flatMap((group) => group.todos)
-  const hiddenAfter = groups.filter((group) => group.start >= to).flatMap((group) => group.todos)
 
   return (
     <div ref={box} className="iv-turn__steps" data-todos>
@@ -209,12 +206,7 @@ export function TurnTodos({
             steps={outline.before}
             stepView={stepView}
           />
-          <MoreTodos
-            count={hiddenBefore.length}
-            which="earlier"
-            open={earlier.open}
-            onToggle={earlier.toggle}
-          />
+          <MoreTodos count={from} which="earlier" open={earlier.open} onToggle={earlier.toggle} />
         </>
       )}
       {drawn.map((group) => (
@@ -223,6 +215,7 @@ export function TurnTodos({
             sessionId={sessionId}
             rowId={rowId}
             group={group}
+            shown={onlyCurrent ? group.todos : shownIn(group)}
             current={isCurrent(group)}
             live={live}
             stepView={stepView}
@@ -230,12 +223,7 @@ export function TurnTodos({
         </Fragment>
       ))}
       {!onlyCurrent && (
-        <MoreTodos
-          count={hiddenAfter.length}
-          which="more"
-          open={more.open}
-          onToggle={more.toggle}
-        />
+        <MoreTodos count={todos.length - to} which="more" open={more.open} onToggle={more.toggle} />
       )}
       <LastSteps
         sessionId={sessionId}

@@ -1,10 +1,11 @@
 import type { Todo } from "@ivin/contracts/transcript"
 import type { TodoChange } from "@ivin/harness"
 
-export const hasTodosLeft = (todos: readonly Todo[]) =>
-  todos.some((todo) => todo.status === "pending" || todo.status === "in_progress")
-
 type SentTodo = Extract<TodoChange, { type: "list" }>["todos"][number]
+
+const isDone = ({ status }: SentTodo) => status === "completed" || status === "cancelled"
+
+export const hasTodosLeft = (todos: readonly Todo[]) => todos.some((todo) => !isDone(todo))
 
 // A to-do keeps its id while its text stays, or when only its text changed in the list.
 const wholeList = (
@@ -24,9 +25,12 @@ const wholeList = (
   const same = sent.map(
     ({ text }, index) => inPlace[index] ?? take([...free].find((old) => old.text === text)),
   )
+  // With no text in common, or a done to-do that is not done any more, it is another list.
+  const sameList = sameLength && same.some((old) => old !== undefined)
   return sent.map((todo, index) => {
     const old = before[index]
-    const known = same[index] ?? (sameLength && old && free.has(old) ? old : undefined)
+    const reworded = old && free.has(old) && (!isDone(old) || isDone(todo))
+    const known = same[index] ?? (sameList && reworded ? old : undefined)
     return { ...todo, id: known?.id ?? `${callId}:${index}` }
   })
 }
