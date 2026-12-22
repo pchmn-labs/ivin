@@ -28,6 +28,10 @@ export function useProjectActions(project: Project) {
         // The command also opens a closed sidebar, where the list shows.
         onSelect: () => runCommand(registry, "session.showArchived"),
       },
+      {
+        label: "Worktrees",
+        onSelect: () => runCommand(registry, "project.showWorktrees"),
+      },
       ...(hasMiniApps
         ? [{ label: "Mini-apps", onSelect: () => runCommand(registry, MINI_APPS_COMMAND) }]
         : []),

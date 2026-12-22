@@ -1,0 +1,26 @@
+.iv-checkbox {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--iv-text-faint);
+  border-radius: 4px;
+  background: var(--iv-bg-raised);
+}
+
+.iv-checkbox[data-checked] {
+  border-color: var(--iv-accent);
+  background: var(--iv-accent);
+}
+
+.iv-checkbox[data-readonly] {
+  opacity: var(--iv-opacity-disabled);
+}
+
+.iv-checkbox__mark {
+  display: inline-flex;
+  color: var(--iv-accent-contrast);
+}

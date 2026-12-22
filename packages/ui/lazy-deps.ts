@@ -1,5 +1,6 @@
-// Imported on demand by the code view and the terminal; pre-bundled, or Vite reloads the page at the first import.
+// Imported on demand by the code view, the terminal and the Worktrees dialog; pre-bundled, or Vite reloads the page at the first import.
 export const lazyDeps = [
+  "@base-ui/react/checkbox",
   "@codemirror/lang-css",
   "@codemirror/lang-go",
   "@codemirror/lang-html",

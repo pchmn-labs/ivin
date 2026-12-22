@@ -50,6 +50,7 @@ import {
   settingsPageOpenAtom,
   settingsSectionAtom,
 } from "../modules/setting/atoms/settings-page.ts"
+import { ProjectWorktrees } from "../modules/worktree/ui/project-worktrees.tsx"
 import { useUpdateCommands } from "../modules/update/hooks/use-update-commands.ts"
 import { SettingsNav } from "../modules/setting/ui/settings-nav.tsx"
 import { useApplyColorScheme } from "../modules/setting/hooks/use-color-scheme.ts"
@@ -272,6 +273,7 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
                   </MainAreaBoundary>
                 </main>
                 <SessionActionDialog />
+                <ProjectWorktrees key={projectPath} projectPath={projectPath} />
                 <Announcements projectPath={projectPath} />
                 <Slot slot="window.overlay" props={{}} />
               </div>
