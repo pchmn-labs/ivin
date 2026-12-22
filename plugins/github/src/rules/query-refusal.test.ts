@@ -11,6 +11,7 @@ test.each([
   ["a default value in braces", "query($a: In = { b: [1] }) { c(a: $a) }"],
   ["the word in a string", 'query { search(query: "} mutation { a }") { b } }'],
   ["the word in a block string", 'query { search(query: """} \\""" mutation { a }""") { b } }'],
+  ["Windows line ends", "# a query\r\nquery {\r\n  a\r\n}\r\n"],
   ["the word in a comment", "# mutation { a }\nquery { b # } mutation {\n }"],
 ])("%s runs", (_name, document) => {
   expect(queryRefusal(document)).toBeNull()
@@ -32,6 +33,10 @@ test.each([
   ],
   ["a mutation after an empty string", '{ a(b: "") } mutation { c(d: "") }'],
   ["a mutation after a block string", '{ a(b: """ " """) } mutation { c(d: """ " """) }'],
+  [
+    "a mutation in what only looks like a block string, opened in a comment after a carriage return",
+    'fragment F on R { i(l: [ #\r"""\n "a"]) { n } } mutation { a } # """]) { n } } query { v }',
+  ],
   ["a schema definition", "type A { b: C }"],
   ["a fragment alone", "fragment f on A { b }"],
   ["an empty document", " # nothing\n"],

@@ -1354,7 +1354,7 @@ test("a workspace's references come from each project folder's repository once, 
 })
 
 const GRAPHQL =
-  "gh api graphql -f query=query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) {"
+  "gh api -i graphql -f query=query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) {"
 
 test("the open pull requests' statuses are read by number, in batches at once, and kept while cached", async () => {
   const numbers = Array.from({ length: 30 }, (_, i) => i + 1)
@@ -1401,6 +1401,27 @@ test("the open pull requests' statuses are read by number, in batches at once, a
   })
   await plugin.callMethod("github.referenceStatuses", { sessionId: "s1" })
   expect(plugin.calls.filter((call) => call.args[0] === "api")).toHaveLength(2)
+})
+
+test("the composer's statuses are not read while the account is out of points", async () => {
+  const reset = Math.floor(Date.now() / 1000) + 600
+  const open = JSON.stringify([{ number: 1, title: "PR", state: "OPEN", updatedAt: "" }])
+  const plugin = await startPlugin({
+    sessions: [makeSession("s1")],
+    replies: [
+      REPO,
+      ["gh pr list --repo pchmn-labs/ivin --state open", open],
+      [
+        STATUS,
+        `HTTP/2.0 200 OK\nX-Ratelimit-Remaining: 0\nX-Ratelimit-Reset: ${reset}\n\n{"data":{}}`,
+      ],
+    ],
+  })
+  await plugin.callMethod("github.query", { projectPath: "/shop", query: "{ viewer { login } }" })
+  expect(await plugin.callMethod("github.referenceStatuses", { sessionId: "s1" })).toEqual({
+    statuses: [],
+  })
+  expect(fetches(plugin)).toBe(1)
 })
 
 test("an explicit related role survives the status copy of a created issue", async () => {

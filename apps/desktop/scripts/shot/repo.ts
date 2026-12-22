@@ -57,7 +57,7 @@ export const formatTotal = (cents: number, currency = "EUR") =>
         name: "pr-checks",
         ui: "src/ui.tsx",
         server: "src/server.ts",
-        permissions: { exec: ["gh"], fetch: ["api.github.com"] },
+        permissions: { exec: ["gh"], fetch: ["api.github.com"], methods: ["github.query"] },
       },
     }),
   )

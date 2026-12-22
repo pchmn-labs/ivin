@@ -4,10 +4,16 @@ const UNREADABLE = "github.query cannot read the document: its brackets or strin
 const CLOSES: Readonly<Record<string, string>> = { ")": "(", "]": "[", "}": "{" }
 
 // A string left open matches as one `"`, which no other token gives.
-const TOKEN = /#[^\n\r]*|"""(?:\\"""|[^])*?"""|"(?:\\.|[^"\\\n\r])*"|[A-Za-z_]\w*|[^\s,\uFEFF]/g
+const TOKEN = /#[^\n]*|"""(?:\\"""|[^])*?"""|"(?:\\.|[^"\\\n\r])*"|[A-Za-z_]\w*|[^\s,\uFEFF]/g
+
+// GitHub ends a comment at a line feed only: read otherwise, a lone carriage return could hide a mutation.
+const LONE_RETURN = /\r(?!\n)/
 
 // Why a GraphQL document cannot run, null when it holds only queries and fragments.
 export const queryRefusal = (document: string): string | null => {
+  if (LONE_RETURN.test(document)) {
+    return "github.query cannot read the document: it holds a carriage return with no line feed."
+  }
   const open: string[] = []
   let betweenDefinitions = true
   let queries = 0
