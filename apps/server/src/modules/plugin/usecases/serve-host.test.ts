@@ -11,13 +11,17 @@ import { serveHost } from "./serve-host.ts"
 const session = { id: "s1" } as Session
 
 // Plugins `a` and `b` on a host that answers every dispatch and keeps what it was sent.
+type Call = (id: string, method: string, args: HostCall["args"]) => Effect.Effect<HostReply>
+
 const withHost = <A>(
   use: (host: {
-    readonly call: (id: string, method: string, args: HostCall["args"]) => Effect.Effect<HostReply>
+    readonly call: Call
     readonly publish: (event: PluginEvent) => Effect.Effect<void>
     // The transcript event types or event names sent, by plugin, once the queue is empty.
     readonly sent: Effect.Effect<ReadonlyArray<string>>
   }) => Effect.Effect<A>,
+  // What happens while a plugin handles an event.
+  whileHandling: (id: string, call: Call) => Effect.Effect<unknown> = () => Effect.void,
 ) =>
   Effect.runPromise(
     Effect.gen(function* () {
@@ -28,7 +32,10 @@ const withHost = <A>(
         calls: Stream.fromQueue(calls),
         reply: (reply: HostReply) => Queue.offer(replies, reply).pipe(Effect.asVoid),
         dispatch: (dispatch: HostDispatch) =>
-          Queue.offer(dispatched, dispatch).pipe(Effect.as(null)),
+          Queue.offer(dispatched, dispatch).pipe(
+            Effect.andThen(Effect.suspend(() => whileHandling(dispatch.id, call))),
+            Effect.as(null),
+          ),
       } as unknown as RunningPluginHost
       yield* serveHost(host, {
         order: () => ["a", "b"],
@@ -37,7 +44,7 @@ const withHost = <A>(
       })
       const bridge = yield* PluginBridge
       let callId = 0
-      const call = (id: string, method: string, args: HostCall["args"]) =>
+      const call: Call = (id, method, args) =>
         Queue.offer(calls, { callId: ++callId, id, method, args }).pipe(
           Effect.andThen(Queue.take(replies)),
         )
@@ -91,4 +98,20 @@ test("a plugin that unsubscribed is sent nothing more, and another plugin still 
     }),
   )
   expect(sent).toEqual(["b session.created"])
+})
+
+test("a plugin that keeps only a type filter while an earlier plugin handles an event is not sent that event of another type", async () => {
+  const sent = await withHost(
+    ({ call, publish, sent }) =>
+      Effect.gen(function* () {
+        yield* call("a", "events.subscribe", { name: "transcript.event" })
+        yield* call("b", "events.subscribe", { name: "transcript.event" })
+        yield* call("b", "events.subscribe", { name: "transcript.event", type: "tool_call" })
+        yield* publish(transcript("status"))
+        return yield* sent
+      }),
+    (id, call) =>
+      id === "a" ? call("b", "events.unsubscribe", { name: "transcript.event" }) : Effect.void,
+  )
+  expect(sent).toEqual(["a status"])
 })

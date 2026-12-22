@@ -133,11 +133,10 @@ export const serveHost = (
       const types = subscriptions.get(name)?.get(id)
       if (types?.delete(type) === true && types.size === 0) dropPlugin(id, name)
     }
-    const subscribersOf = (event: PluginEvent) =>
-      plugins.order().filter((id) => {
-        const types = subscriptions.get(event.kind)?.get(id)
-        return types !== undefined && (types.has(null) || types.has(transcriptTypeOf(event)))
-      })
+    const hears = (id: string, event: PluginEvent) => {
+      const types = subscriptions.get(event.kind)?.get(id)
+      return types !== undefined && (types.has(null) || types.has(transcriptTypeOf(event)))
+    }
 
     const scheduler = yield* makePollScheduler(bridge.windowVisible, (plugin, key) =>
       dispatch(plugin, "poll", { key }).pipe(
@@ -503,9 +502,14 @@ export const serveHost = (
     yield* Queue.take(bridge.events).pipe(
       Effect.flatMap((event) =>
         Effect.forEach(
-          subscribersOf(event),
+          plugins.order(),
           (id) =>
-            dispatchEvent(id, event.kind, apiValues(objectOf(event)) as Json).pipe(
+            // Read at its turn: it may have unsubscribed while an earlier plugin handled the event.
+            Effect.suspend(() =>
+              hears(id, event)
+                ? dispatchEvent(id, event.kind, apiValues(objectOf(event)) as Json)
+                : Effect.succeed(null),
+            ).pipe(
               Effect.catchTag("PluginHandlerFailed", ({ reason }) =>
                 reportPluginFailure(id, reason),
               ),
