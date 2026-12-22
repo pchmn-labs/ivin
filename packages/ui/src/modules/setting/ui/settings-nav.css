@@ -9,9 +9,14 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: var(--iv-space-1);
+  gap: var(--iv-space-3);
   height: var(--iv-list-head-height);
-  padding: 0 var(--iv-space-2) 0 var(--iv-space-1);
+  padding: 0 var(--iv-space-2) 0 var(--iv-space-4);
+}
+
+/* The arrow, not its button's edge, lines up with the icons of the rows below. */
+.iv-settings-nav__head > .iv-button {
+  margin: 0 calc((14px - var(--iv-control-sm)) / 2);
 }
 
 .iv-settings-nav__title {
