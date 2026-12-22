@@ -93,7 +93,10 @@ export function useWorktreesDialog(projectPath: string, close: () => void) {
       left.delete(answer.path)
       if (answer.branchesKept.length > 0)
         notify({
-          message: `The worktree was deleted, but git kept its branch ${answer.branchesKept[0]}.`,
+          message:
+            answer._tag === "kept"
+              ? `Only part of the worktree was deleted, and git kept its branch ${answer.branchesKept[0]}.`
+              : `The worktree was deleted, but git kept its branch ${answer.branchesKept[0]}.`,
         })
       if (answer._tag === "kept") {
         keep(worktree, answer.reason, answer.worktree)

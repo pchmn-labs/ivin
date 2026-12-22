@@ -396,3 +396,26 @@ test("a session of a project opened through a link keeps the worktree, which tha
   expect(fromProject.get(path)).toMatchObject({ use: "tab", canGo: false })
   expect([...fromLink.keys()]).toEqual([])
 })
+
+test("a pull request two sessions link shows the state the latest link says", async () => {
+  const { project } = clone()
+  const path = addWorktree(project, "shared")
+  const states = await withServer(project, (client) =>
+    Effect.gen(function* () {
+      const link = (sessionId: string, state: "open" | "merged") =>
+        client["annotation.add"]({
+          target: { _tag: "session", sessionId },
+          ns: "github",
+          kind: "pr",
+          data: { url: "https://github.com/o/r/pull/7", relation: "created", state },
+        })
+      const older = yield* startSession(client, project, { kind: "existing_worktree", path })
+      yield* link(older.id, "open")
+      const newer = yield* startSession(client, project, { kind: "existing_worktree", path })
+      yield* client["tab.open"]({ sessionId: newer.id })
+      yield* link(newer.id, "merged")
+      return yield* readStates(client, project)
+    }),
+  )
+  expect(states.get(path)?.pullRequests).toMatchObject([{ state: "merged" }])
+})

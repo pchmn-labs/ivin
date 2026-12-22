@@ -475,11 +475,13 @@ const methods: Untrusted = {
     ]).pipe(Effect.asVoid),
   deleteBranch: (repo, branch, commit) =>
     Effect.gen(function* () {
-      const tip = (yield* git(repo, ["rev-parse", "--verify", `refs/heads/${branch}`])).trim()
-      if (tip !== commit)
-        return yield* new GitError({ message: `${branch} moved to ${tip} from ${commit}` })
-      // `-d` refuses a squash-merged branch.
-      yield* git(repo, ["branch", "--quiet", "-D", "--", branch])
+      const holder = (yield* methods.listWorktrees(repo)).find((entry) => entry.branch === branch)
+      if (holder !== undefined)
+        return yield* new GitError({ message: `${branch} is checked out in ${holder.path}` })
+      // `branch -D` would also delete a commit added since `commit` was read.
+      yield* git(repo, ["update-ref", "--no-deref", "-d", `refs/heads/${branch}`, commit])
+      // The upstream `branch -D` would forget; most branches have none.
+      yield* orNull(git(repo, ["config", "--local", "--remove-section", `branch.${branch}`]))
     }),
   holdsSubmodules: (folder) =>
     Effect.gen(function* () {

@@ -166,13 +166,15 @@ const linksOf = <A extends { readonly url: string; readonly relation: string }>(
   annotations: readonly Annotation[],
   decode: (data: unknown) => Option.Option<A>,
 ) => {
-  const byUrl = new Map<string, A>()
-  for (const { data } of annotations) {
+  const found = annotations.flatMap(({ data, updatedAt }) => {
     const link = Option.getOrNull(decode(data))
-    // Oldest first: the newest says the current state, when it says one.
-    if (link !== null) byUrl.set(link.url, { ...byUrl.get(link.url), ...link })
-  }
-  const links = [...byUrl.values()]
+    return link === null ? [] : [{ link, at: DateTime.toEpochMillis(updatedAt) }]
+  })
+  const byUrl = new Map<string, A>()
+  // The latest says the current state, when it says one.
+  for (const { link } of found.toSorted((a, b) => a.at - b.at))
+    byUrl.set(link.url, { ...byUrl.get(link.url), ...link })
+  const links = [...new Set(found.map(({ link }) => link.url))].map((url) => byUrl.get(url)!)
   const isSubject = (link: A) => roleOf(link) === "subject"
   return [...links.filter(isSubject), ...links.filter((link) => !isSubject(link))]
 }

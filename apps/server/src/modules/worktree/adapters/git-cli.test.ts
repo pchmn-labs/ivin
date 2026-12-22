@@ -83,3 +83,45 @@ test("ignoredFolders lists the ignored folders without a tracked file, not the i
 
   expect([...folders]).toEqual(["node_modules"])
 })
+
+test("deleteBranch keeps a branch that moved or is checked out, and deletes its upstream with it", async () => {
+  const run = (...args: string[]) =>
+    execFileSync(
+      "git",
+      [
+        "-c",
+        "user.name=ivin",
+        "-c",
+        "user.email=ivin@example.com",
+        "-c",
+        "commit.gpgsign=false",
+      ].concat(args),
+      { cwd: dir, encoding: "utf8" },
+    ).trim()
+  run("init", "-q", "-b", "main")
+  run("commit", "-q", "--allow-empty", "-m", "first")
+  const read = run("rev-parse", "HEAD")
+  run("commit", "-q", "--allow-empty", "-m", "second")
+  const tip = run("rev-parse", "HEAD")
+  run("branch", "feat")
+  run("config", "branch.feat.merge", "refs/heads/feat")
+  const remove = (branch: string, commit: string) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        return yield* (yield* Git).deleteBranch(dir, branch, commit).pipe(
+          Effect.as("deleted"),
+          Effect.catch(() => Effect.succeed("kept")),
+        )
+      }).pipe(
+        Effect.provide(
+          layerGitCliWith({ short: "5 seconds", long: "1 minutes" }).pipe(Layer.provide(trustAll)),
+        ),
+      ),
+    )
+
+  expect(await remove("feat", read)).toBe("kept")
+  expect(await remove("main", tip)).toBe("kept")
+  expect(await remove("feat", tip)).toBe("deleted")
+  expect(run("branch", "--format=%(refname:short)")).toBe("main")
+  expect(run("config", "--local", "--list")).not.toContain("branch.feat")
+})
