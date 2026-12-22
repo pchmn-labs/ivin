@@ -133,20 +133,22 @@ export function SubViewCard({
         />
       )}
       <div className="iv-sub-view-card__row">
-        <SubViewTabs
-          sessionId={sessionId}
-          workingFolder={workingFolder}
-          subViews={subViews}
-          selected={selected}
-          fullWidth={fullWidth}
-          onSession={onSession}
-          harnessMark={harnessMark}
-          isUnsaved={isUnsaved}
-          closeFile={closeFile}
-          closeMany={closeMany}
-          showSession={showSession}
-        />
-        <ViewLauncherMenu />
+        <div className="iv-sub-view-card__tabs">
+          <SubViewTabs
+            sessionId={sessionId}
+            workingFolder={workingFolder}
+            subViews={subViews}
+            selected={selected}
+            fullWidth={fullWidth}
+            onSession={onSession}
+            harnessMark={harnessMark}
+            isUnsaved={isUnsaved}
+            closeFile={closeFile}
+            closeMany={closeMany}
+            showSession={showSession}
+          />
+          <ViewLauncherMenu />
+        </div>
         {fullWidth ? (
           <Tooltip content={besideHint}>
             <Button variant="ghost" size="sm" icon="split" onClick={() => void switchMode(false)}>
