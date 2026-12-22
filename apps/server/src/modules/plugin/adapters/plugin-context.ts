@@ -18,8 +18,9 @@ export type CallServer = (method: string, args: Json) => Promise<Json>
 
 type CommandHandler = Parameters<ServerContext["commands"]["register"]>[1]
 interface EventListener {
-  // The transcript events it wants; null for every one, and for the other events.
+  // The transcript event type and the annotation kind it wants, null for every one.
   readonly type: string | null
+  readonly kind: string | null
   readonly handler: (event: { readonly [key: string]: Json }) => void
 }
 type PollFunction = () =>
@@ -72,18 +73,19 @@ export const makePluginContext = (
     const answer = (await callServer(method, args)) as { value?: Json } | null
     return answer !== null && "value" in answer ? answer.value : undefined
   }
-  const listen = (name: string, { type, handler }: EventListener) => {
+  const listen = (name: string, { type, kind, handler }: EventListener) => {
     const listeners = eventListeners.get(name) ?? new Set()
     eventListeners.set(name, listeners)
-    const subscribed = () => [...listeners].some((other) => other.type === type)
-    if (!subscribed()) void announce("events.subscribe", { name, type })
-    const listener = { type, handler }
+    const subscribed = () =>
+      [...listeners].some((other) => other.type === type && other.kind === kind)
+    if (!subscribed()) void announce("events.subscribe", { name, type, kind })
+    const listener = { type, kind, handler }
     listeners.add(listener)
     return () => {
       if (!listeners.delete(listener) || subscribed()) return
       // After a reload, the subscription under this id is the new version's.
       if (controller.signal.aborted) return
-      void callServer("events.unsubscribe", { name, type }).catch(() => undefined)
+      void callServer("events.unsubscribe", { name, type, kind }).catch(() => undefined)
     }
   }
   const permit = async (call: Json) => void (await callServer("permission.check", { call }))
@@ -94,13 +96,14 @@ export const makePluginContext = (
     events: {
       on: ((
         name: string,
-        filter: { readonly type?: string } | EventListener["handler"],
+        filter: { readonly type?: string; readonly kind?: string } | EventListener["handler"],
         handler?: EventListener["handler"],
       ) =>
         typeof filter === "function"
-          ? listen(name, { type: null, handler: filter })
+          ? listen(name, { type: null, kind: null, handler: filter })
           : listen(name, {
               type: filter.type ?? null,
+              kind: filter.kind ?? null,
               handler: handler!,
             })) as ServerContext["events"]["on"],
     },
@@ -355,9 +358,12 @@ export const makePluginContext = (
         case "event": {
           const event = data["event"] as { readonly [key: string]: Json }
           const transcriptType = (event["event"] as { readonly type?: Json } | undefined)?.type
+          const annotationKind = (event["annotation"] as { readonly kind?: Json } | undefined)?.kind
           const listeners = eventListeners.get(data["name"] as string) ?? new Set()
           const matching = [...listeners].filter(
-            ({ type }) => type === null || type === transcriptType,
+            ({ type, kind }) =>
+              (type === null || type === transcriptType) &&
+              (kind === null || kind === annotationKind),
           )
           for (const listener of matching) {
             // An earlier handler of this event may have stopped this one.

@@ -1,4 +1,12 @@
-import { type IvinApp, type IvinTheme, IvinError, NOT_IN_IVIN, connectToIvin } from "@ivin/app"
+import {
+  type IvinApp,
+  type IvinTheme,
+  type Json,
+  IvinError,
+  NOT_IN_IVIN,
+  connectToIvin,
+} from "@ivin/app"
+import { AnnotationRpcs } from "@ivin/contracts/annotation"
 import { MiniAppRpcs, type MiniAppWindowRequest } from "@ivin/contracts/mini-app"
 import { CommandNotFound, PluginRpcs } from "@ivin/contracts/plugin"
 import { ProjectRpcs } from "@ivin/contracts/project"
@@ -21,6 +29,7 @@ import {
   type MiniAppLauncherService,
 } from "../modules/mini-app/usecases/mini-app-launcher.ts"
 import { PluginBridge } from "../modules/plugin/usecases/plugin-bridge.ts"
+import { annotationHandlers } from "./handlers/annotation.ts"
 import { layerMiniAppServices as layerServices, miniAppHandlers } from "./handlers/mini-app.ts"
 import { pluginHandlers } from "./handlers/plugin.ts"
 import { projectHandlers } from "./handlers/project.ts"
@@ -32,6 +41,7 @@ import { type ClientOf, testServerFor } from "./test-server.ts"
 import { until as waitUntil } from "./test-waits.ts"
 
 const MiniAppChannelRpcs = MiniAppRpcs.merge(
+  AnnotationRpcs,
   PluginRpcs,
   ProjectRpcs,
   SessionRpcs,
@@ -42,6 +52,7 @@ type Client = ClientOf<typeof MiniAppChannelRpcs>
 const { makeClient, serverLayer } = testServerFor(
   MiniAppChannelRpcs,
   Layer.mergeAll(
+    annotationHandlers,
     miniAppHandlers,
     pluginHandlers,
     projectHandlers,
@@ -623,6 +634,60 @@ test("a connection with a type filter is sent no transcript event of another typ
     },
   )
   expect(lines).toEqual(["tool_call"])
+})
+
+test("a mini-app hears of its project's annotations of the kind it asked for, those of a deleted session included, and of no other project's", async () => {
+  const world = newWorld({ permissions: { annotations: ["read"] } })
+  const project = realFolder("ivin-ch-project-")
+  const elsewhere = realFolder("ivin-ch-elsewhere-")
+  const log = await withChannel(world, (client, env) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* client["project.open"]({ path: project })
+        const log: string[] = []
+        const app = yield* connected(env, async ({ events }) => {
+          events.on("annotation.changed", { kind: "pr" }, ({ annotation, previous }) =>
+            log.push(`${annotation.data.checks} after ${previous?.data.checks}`),
+          )
+          events.on("annotation.removed", ({ annotation }) =>
+            log.push(
+              `removed ${annotation.ns} ${annotation.kind} ${JSON.stringify(annotation.data)}`,
+            ),
+          )
+        })
+        const inside = yield* client["session.create"]({ projectPath: project })
+        const outside = yield* client["session.create"]({ projectPath: elsewhere })
+        yield* promise(() => app.annotations.list({ _tag: "session", sessionId: inside.id }))
+        const annotate = (sessionId: string, kind: string, data: Json) =>
+          client["annotation.add"]({
+            target: { _tag: "session", sessionId },
+            ns: "github",
+            kind,
+            data,
+          })
+        const pr = (checks: string) => ({
+          url: "https://github.com/acme/shop/pull/1",
+          relation: "created",
+          checks,
+        })
+        yield* annotate(outside.id, "pr", pr("failing"))
+        yield* client["session.delete"]({ sessionId: outside.id })
+        yield* annotate(inside.id, "pr", pr("pending"))
+        yield* annotate(inside.id, "pr", pr("passing"))
+        yield* annotate(inside.id, "note", 1)
+        yield* promise(() => until(() => (log.length === 2 ? true : undefined)))
+        yield* client["session.delete"]({ sessionId: inside.id })
+        yield* promise(() => until(() => (log.length === 4 ? true : undefined)))
+        return log
+      }),
+    ),
+  )
+  expect(log).toEqual([
+    "pending after undefined",
+    "passing after pending",
+    `removed github pr ${JSON.stringify({ url: "https://github.com/acme/shop/pull/1", relation: "created", checks: "passing" })}`,
+    "removed github note 1",
+  ])
 })
 
 test("a session a mini-app creates with a first message shows in its project's tab bar and sends it", async () => {

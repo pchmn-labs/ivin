@@ -516,6 +516,10 @@ export type AnnotationDataOf<K extends string> = K extends keyof AnnotationKinds
   ? AnnotationKinds[K]
   : Json
 
+export type AnnotationOf<K extends string> = Omit<Annotation, "data"> & {
+  readonly data: AnnotationDataOf<K>
+}
+
 export interface QuestionOption {
   readonly label: string
   readonly description: string

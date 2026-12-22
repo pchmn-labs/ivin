@@ -55,14 +55,17 @@ export const layerSqliteAnnotationStore = Layer.effect(AnnotationStore)(
     const db = yield* Database
     const decoding = makeRowDecoding()
     return {
-      targetExists: (target) =>
-        Effect.sync(
-          () =>
-            (target._tag === "session"
-              ? db.prepare("SELECT 1 FROM sessions WHERE id = ?").get(target.sessionId)
-              : db.prepare("SELECT 1 FROM projects WHERE path = ?").get(target.projectPath)) !==
-            undefined,
-        ),
+      projectPathOf: (target) =>
+        Effect.sync(() => {
+          const row = (
+            target._tag === "session"
+              ? db
+                  .prepare("SELECT project_path AS path FROM sessions WHERE id = ?")
+                  .get(target.sessionId)
+              : db.prepare("SELECT path FROM projects WHERE path = ?").get(target.projectPath)
+          ) as { path: string } | undefined
+          return row?.path ?? null
+        }),
       find: (id) =>
         decoding((report) => {
           const row = db.prepare(`SELECT ${COLUMNS} FROM annotations WHERE id = ?`).get(id) as
@@ -86,6 +89,20 @@ export const layerSqliteAnnotationStore = Layer.effect(AnnotationStore)(
         ),
       save: (annotation, key) =>
         decoding((report) => {
+          const before =
+            key === null
+              ? undefined
+              : (db
+                  .prepare(
+                    `SELECT ${COLUMNS} FROM annotations
+                     WHERE target_type = ? AND target_id = ? AND ns = ? AND kind = ? AND key = ?`,
+                  )
+                  .get(
+                    ...targetColumns(annotation.target),
+                    annotation.ns,
+                    annotation.kind,
+                    key,
+                  ) as unknown as AnnotationRow | undefined)
           const row = db
             .prepare(
               `INSERT INTO annotations (${COLUMNS}, key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -103,7 +120,10 @@ export const layerSqliteAnnotationStore = Layer.effect(AnnotationStore)(
               DateTime.toEpochMillis(annotation.updatedAt),
               key,
             ) as unknown as AnnotationRow
-          return toAnnotation(row, report) ?? annotation
+          return {
+            saved: toAnnotation(row, report) ?? annotation,
+            previous: (before && toAnnotation(before, report)) ?? null,
+          }
         }),
       remove: (id) =>
         Effect.sync(() => {

@@ -34,7 +34,7 @@ export const deleteSession = (sessionId: string) =>
     yield* (yield* ImageStore).removeSession(sessionId)
     // Copies left by a failure here are swept at the next start; the rest of the deletion must run.
     yield* (yield* AttachedFileStore).removeSession(sessionId).pipe(Effect.ignoreCause)
-    yield* removeTargetAnnotations({ _tag: "session", sessionId })
+    yield* removeTargetAnnotations({ _tag: "session", sessionId }, projectPath)
     yield* clearReviewComments(sessionId)
     yield* (yield* SessionFileLists).forget(sessionId)
     yield* (yield* SessionRecordings).remove(sessionId)

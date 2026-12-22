@@ -204,12 +204,19 @@ A session's `projectPath` is the project's folder, or the path of its `.code-wor
 | `session.deleted` | `{ sessionId }` |
 | `tab.opened`, `tab.closed` | `{ tab }` |
 | `transcript.event` | `{ session, event }` |
+| `annotation.changed` (added, or its data changed) | `{ annotation, previous }`, `previous` null for a new one |
+| `annotation.removed` | `{ annotation }`, as it was |
 | `setting.changed` (one of the plugin's own settings) | `{ key, value }` |
 
 ```ts
 ctx.events.on("session.deleted", ({ sessionId }) => forget(sessionId));
 const stop = ctx.events.on("transcript.event", { type: "tool_call" }, ({ session, event }) => {});
+ctx.events.on("annotation.changed", { kind: "pr" }, ({ annotation, previous }) => {
+  if (annotation.data.checks === "failing" && previous?.data.checks !== "failing") warn(annotation);
+});
 ```
+
+The `annotation.` events cover the annotations of every plugin, mini-app and the CLI, on sessions and projects: `annotation.ns` says who wrote it. They take the filter `{ kind }`, which types the data of a `pr`, an `issue` and a `citation`. A pull request linked to three sessions sends one event per annotation, so at least three: group them by `annotation.data.url`. Writing a `pr`, `issue` or `citation` again with the same data sends nothing; any other kind has no key, so each write adds an annotation and sends an event, and a handler that writes the kind it listens to would loop. Deleting a session sends `annotation.removed` for each annotation it had.
 
 `transcript.event` takes the filter `{ type }`: use it rather than testing `event.type`, since ivin then sends the plugin no other. An unknown name is a type error, and an error in `ivin plugin logs <id>`. An event can be missed, while the plugin is off or when too many wait: a plugin that needs the exact state reads it when it starts (`ctx.sessions.list()`, `ctx.settings.get(key)`), after it called `ctx.events.on`. To keep data per session, clean it up in `session.deleted`; `ctx.sessions.get` finding no session does not mean it was deleted, since it leaves out archived ones too. To run something beside a session's tab, start and stop it in `tab.opened` and `tab.closed`: they come once per tab however it opens or closes, and a tab is `{ projectPath, sessionId }` for a session's or `{ projectPath, view, params }` for a page's.
 

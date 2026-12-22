@@ -1,3 +1,4 @@
+import type { Annotation } from "@ivin/contracts/annotation"
 import type { Harness } from "@ivin/contracts/harness"
 import { CommandNotFound, type CommandFailed, type PluginCommand } from "@ivin/contracts/plugin"
 import type { Session } from "@ivin/contracts/session"
@@ -19,6 +20,21 @@ export type PluginEvent =
   | { readonly kind: "session.started"; readonly session: Session }
   | SessionLifeEvent
   | { readonly kind: "tab.opened" | "tab.closed"; readonly tab: Tab }
+  | AnnotationEvent
+
+// `projectPath` is the target's project; null when the target is no longer stored.
+type AnnotationEvent =
+  | {
+      readonly kind: "annotation.changed"
+      readonly annotation: Annotation
+      readonly previous: Annotation | null
+      readonly projectPath: string | null
+    }
+  | {
+      readonly kind: "annotation.removed"
+      readonly annotation: Annotation
+      readonly projectPath: string | null
+    }
 
 export type SessionLifeEvent =
   | {

@@ -1,6 +1,7 @@
 import type {
   Annotation,
   AnnotationDataOf,
+  AnnotationOf,
   AnnotationTarget,
   Json,
   Session,
@@ -131,8 +132,19 @@ export interface WebPageEvaluateResult {
   readonly navigatedTo?: string
 }
 
+// Those of every plugin, mini-app and the CLI, on sessions and projects: `annotation.ns` says whose.
+export interface AnnotationEvents<K extends string = string> {
+  // Added, or its data changed; writing the same data again sends nothing. `previous` is null for a new one.
+  readonly "annotation.changed": {
+    readonly annotation: AnnotationOf<K>
+    readonly previous: AnnotationOf<K> | null
+  }
+  // As it was. Deleting a session sends one per annotation it had.
+  readonly "annotation.removed": { readonly annotation: AnnotationOf<K> }
+}
+
 // The events of `ctx.events.on`, each with the object its handler gets.
-export interface PluginEvents {
+export interface PluginEvents extends AnnotationEvents {
   readonly "session.created": { readonly session: Session }
   // When its first user message is stored; comes along with that write's `session.changed`.
   readonly "session.started": { readonly session: Session }
@@ -161,6 +173,12 @@ export interface ServerContext {
         name: "transcript.event",
         filter: { readonly type: string },
         handler: (event: PluginEvents["transcript.event"]) => void,
+      ): () => void
+      // Only the annotations of that `kind`; ivin sends the plugin no other.
+      <E extends keyof AnnotationEvents, K extends string>(
+        name: E,
+        filter: { readonly kind: K },
+        handler: (event: AnnotationEvents<K>[E]) => void,
       ): () => void
       <E extends keyof PluginEvents>(name: E, handler: (event: PluginEvents[E]) => void): () => void
     }
@@ -326,6 +344,7 @@ export const defineServer = (activate: ServerPlugin): ServerPlugin => activate
 export { roleOf, type AnnotationRole } from "./annotation-role.ts"
 export type {
   Annotation,
+  AnnotationOf,
   AnnotationTarget,
   IssueAnnotationData,
   Json,

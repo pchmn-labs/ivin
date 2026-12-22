@@ -106,7 +106,7 @@ The SDK offers what a plugin's server `ctx` offers, less `exec`, `fetch` and `ha
 - `sessions: ["create"]`: `sessions.create({ projectPath?, text?, workingFolder? })` opens the session's tab at the end of the project's bar and resolves once it exists; `text` is its first message. `projectPath` defaults to the mini-app's project.
 - `tabs: ["read"]`: the `tab.` events.
 - `transcript: ["read"]`: `transcript.getEvent(id)` and `transcript.event`.
-- `annotations: ["read"]` and `["write"]`: `annotations.list`, `listAll`, and `add`, `remove` in the namespace `app.<folder name>`, on targets of the mini-app's project.
+- `annotations: ["read"]` and `["write"]`: `annotations.list`, `listAll`, and `add`, `remove` in the namespace `app.<folder name>`, on targets of the mini-app's project; `["read"]` also gives the `annotation.` events.
 - `approvals: ["request"]`: `approvals.request(sessionId, { title, detail?, choices })`, shown in the session's transcript while its turn runs; it resolves with null when the turn ends first or, asked from an agent tool's handler, when the agent cancels that call.
 - `commands: ["run"]`: `commands.run(id, args?)` runs a plugin's or a mini-app's command; the window's own commands are not reachable.
 - No permission: `onThemeChanged(handler)` gives ivin's theme (`tokens` of `--iv-*`, `surface`, `colorScheme`) now and at each change; the default template's page applies it with `style.setProperty`; a `--bare` page does not.
@@ -121,8 +121,12 @@ The SDK offers what a plugin's server `ctx` offers, less `exec`, `fetch` and `ha
 | `session.deleted` | `{ sessionId }` |
 | `tab.opened`, `tab.closed` | `{ tab }` |
 | `transcript.event` | `{ session, event }` |
+| `annotation.changed` (added, or its data changed) | `{ annotation, previous }`, `previous` null for a new one |
+| `annotation.removed` | `{ annotation }`, as it was |
 
 `events.on("transcript.event", { type: "tool_call" }, handler)` gets the transcript events of one type only: use it rather than testing `event.type`, since ivin then sends no other. An event can be missed, while the mini-app is not connected or when too many wait: a mini-app that needs the exact state reads it when it starts, with `sessions.list()`, after it called `events.on`.
+
+The `annotation.` events cover the annotations of every plugin, mini-app and the CLI, on sessions and projects: `annotation.ns` says who wrote it. `events.on("annotation.changed", { kind: "pr" }, handler)` gets one kind only, with its data typed for `pr`, `issue` and `citation`. A pull request linked to three sessions sends one event per annotation, so at least three: group them by `annotation.data.url`. Writing a `pr`, `issue` or `citation` again with the same data sends nothing; any other kind has no key, so each write adds an annotation and sends an event, and a handler that writes the kind it listens to would loop. Deleting a session sends `annotation.removed` for each annotation it had.
 
 Every call and event covers the mini-app's project only. A handler without its permission gets no event, and the refusal is printed to the process's output.
 

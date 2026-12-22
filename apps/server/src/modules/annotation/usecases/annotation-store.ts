@@ -5,14 +5,18 @@ export class AnnotationStore extends Context.Service<
   AnnotationStore,
   {
     readonly find: (id: string) => Effect.Effect<Annotation | null>
-    // True when the session or project the target names is stored, archived sessions included.
-    readonly targetExists: (target: AnnotationTarget) => Effect.Effect<boolean>
+    // The project of the session or project the target names, archived sessions included; null when it is not stored.
+    readonly projectPathOf: (target: AnnotationTarget) => Effect.Effect<string | null>
     readonly list: (
       target: AnnotationTarget,
       kind: string | null,
     ) => Effect.Effect<readonly Annotation[]>
     // With a key, updates the target's annotation of the same ns, kind and key, keeping its id.
-    readonly save: (annotation: Annotation, key: string | null) => Effect.Effect<Annotation>
+    // `previous` is that annotation before the write, null when there was none.
+    readonly save: (
+      annotation: Annotation,
+      key: string | null,
+    ) => Effect.Effect<{ readonly saved: Annotation; readonly previous: Annotation | null }>
     readonly remove: (id: string) => Effect.Effect<void>
     readonly removeByTarget: (target: AnnotationTarget) => Effect.Effect<void>
   }

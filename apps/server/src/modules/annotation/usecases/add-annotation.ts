@@ -6,8 +6,9 @@ import {
 } from "@ivin/contracts/annotation"
 import { ProjectNotFound } from "@ivin/contracts/project"
 import { SessionNotFound } from "@ivin/contracts/session"
-import { DateTime, Effect } from "effect"
+import { DateTime, Effect, Equal } from "effect"
 import type { Json } from "effect/Schema"
+import { PluginBridge } from "../../plugin/usecases/plugin-bridge.ts"
 import { annotationKey, type KindDefinition } from "../rules/annotation-key.ts"
 import { AnnotationFeed } from "./annotation-feed.ts"
 import { AnnotationStore } from "./annotation-store.ts"
@@ -17,9 +18,10 @@ const definitionOf = (kind: string): KindDefinition | undefined =>
     ? annotationKinds[kind as keyof typeof annotationKinds]
     : undefined
 
-const ensureTarget = (target: AnnotationTarget) =>
+const projectOfTarget = (target: AnnotationTarget) =>
   Effect.gen(function* () {
-    if (yield* (yield* AnnotationStore).targetExists(target)) return
+    const projectPath = yield* (yield* AnnotationStore).projectPathOf(target)
+    if (projectPath !== null) return projectPath
     return yield* target._tag === "session"
       ? Effect.fail(new SessionNotFound({ sessionId: target.sessionId }))
       : Effect.fail(new ProjectNotFound({ path: target.projectPath }))
@@ -27,7 +29,7 @@ const ensureTarget = (target: AnnotationTarget) =>
 
 export const addAnnotation = (target: AnnotationTarget, ns: string, kind: string, data: Json) =>
   Effect.gen(function* () {
-    yield* ensureTarget(target)
+    const projectPath = yield* projectOfTarget(target)
     const keyed = annotationKey(definitionOf(kind), data)
     if (keyed === "invalid") return yield* new AnnotationDataInvalid({ kind })
     const now = yield* DateTime.now
@@ -40,7 +42,13 @@ export const addAnnotation = (target: AnnotationTarget, ns: string, kind: string
       createdAt: now,
       updatedAt: now,
     }
-    const saved = yield* (yield* AnnotationStore).save(annotation, keyed.key)
+    const { saved, previous } = yield* (yield* AnnotationStore).save(annotation, keyed.key)
     yield* (yield* AnnotationFeed).publish({ _tag: "changed", annotation: saved })
+    if (previous === null || !Equal.equals(previous.data, saved.data)) {
+      yield* (yield* PluginBridge).publish(
+        "annotation.changed",
+        Effect.succeed({ kind: "annotation.changed", annotation: saved, previous, projectPath }),
+      )
+    }
     return saved
   })

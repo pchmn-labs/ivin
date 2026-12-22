@@ -57,6 +57,14 @@ test("a call is allowed only when app.json declares its permission", () => {
   expect(
     checkChannelCall("events.subscribe", { event: "tab.opened", type: "x" }, ["tabs.read"]),
   ).toMatchObject({ kind: "refused", code: ErrorCode.invalidParams })
+  const prs = { event: "annotation.removed", kind: "pr" }
+  expect(checkChannelCall("events.subscribe", prs, ["annotations.read"])).toEqual({
+    kind: "allowed",
+  })
+  expect(checkChannelCall("events.subscribe", prs, ["annotations.write"])).toMatchObject({
+    kind: "refused",
+    code: ErrorCode.notPermitted,
+  })
   expect(checkChannelCall("events.subscribe", { event: "nope" }, [])).toMatchObject({
     kind: "refused",
     code: ErrorCode.invalidParams,

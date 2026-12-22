@@ -84,13 +84,13 @@ export const fakeCtx = (start: Start = {}) => {
     events: {
       on: (
         name: string,
-        filter: { readonly type: string } | ((event: never) => void),
+        filter: { readonly type?: string; readonly kind?: string } | ((event: never) => void),
         handler?: (event: never) => void,
       ) => {
         listeners.push(
           typeof filter === "function"
             ? { name, type: null, handler: filter }
-            : { name, type: filter.type, handler: handler! },
+            : { name, type: filter.type ?? null, handler: handler! },
         )
         return () => {}
       },
