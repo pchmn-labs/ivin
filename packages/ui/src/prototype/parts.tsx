@@ -1,6 +1,4 @@
-import { Button } from "../core/components/button/button.tsx"
-import { Dialog } from "../core/components/dialog/dialog.tsx"
-import { Icon } from "../core/components/icon/icon.tsx"
+import { Button, Dialog, Icon } from "@ivin/kit"
 import { StatusTile } from "../core/components/status-tile/status-tile.tsx"
 import { PreviewCard } from "@base-ui/react/preview-card"
 import type { IconName, ReferenceCard, Tone } from "@ivin/plugin-api/ui"

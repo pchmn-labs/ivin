@@ -1,7 +1,5 @@
 import { type ComponentType, useState } from "react"
-import { IconButton } from "../core/components/button/button.tsx"
-import { Icon } from "../core/components/icon/icon.tsx"
-import { Menu } from "../core/components/menu/menu.tsx"
+import { Icon, IconButton, Menu } from "@ivin/kit"
 import "../core/components/block/block.css"
 import { useWorktrees } from "./model.ts"
 

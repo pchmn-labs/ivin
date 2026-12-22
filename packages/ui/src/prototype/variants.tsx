@@ -1,7 +1,5 @@
 import { useState } from "react"
-import { Button } from "../core/components/button/button.tsx"
-import { Dialog } from "../core/components/dialog/dialog.tsx"
-import { Segmented } from "../core/components/segmented/segmented.tsx"
+import { Button, Dialog, Segmented } from "@ivin/kit"
 import { Steps } from "../core/components/steps/steps.tsx"
 import { lossOf, plural, reasonOf, verdictOf, type Verdict, type Worktree } from "./model.ts"
 import {
