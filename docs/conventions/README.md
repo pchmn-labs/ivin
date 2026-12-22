@@ -62,6 +62,8 @@ The `node` test project puts a failing `claude` first on the PATH, so a test tha
 
 A test does not depend on timing: a browser test waits for what the user would see (`expect.element`, `expect.poll`), never for a fixed delay or a number of frames. Find the cause in the app or the test, never hide it with `--retry` or a longer wait.
 
+While iterating, run the test files you touch. Run `pnpm test:changed` once, after the review's findings are fixed: it reaches every test that imports what you changed, and the CI runs the same set again.
+
 On a pull request, the CI runs only the tests the changes reach through imports; a push to `main` runs them all. A test that fails only on `main` reads a file or a process its changed code does not import.
 
 ## Flat packages

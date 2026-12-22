@@ -20,7 +20,7 @@ Single-context: one `GLOSSARY.md` for the domain's terms and `docs/adr/` for its
 
 `docs/architecture/` is the design the code follows, one file per module, and `DESIGN.md` the design the UI follows. A PR updates one of them only when it changes a rule or a decision written there. `DESIGN.md` is written by hand: never regenerate it from the code.
 
-`docs/conventions/` says how code is written. `docs/finished-features.md` lists what a feature the user sees is often missing.
+`docs/conventions/` says how code is written and tested. `docs/finished-features.md` lists what a feature the user sees is often missing.
 
 ### Tools
 
