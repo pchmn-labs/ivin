@@ -39,6 +39,7 @@ const load = () => {
   frame.src = `./frame.html${search()}`
 }
 const setActive = (i: number) => {
+  if (items.length === 0) return
   current = (i + items.length) % items.length
   mark()
   mount()
