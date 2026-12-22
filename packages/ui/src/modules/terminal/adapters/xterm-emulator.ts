@@ -77,6 +77,10 @@ export const createXtermEmulator = ({
 }: TerminalEmulatorOptions): TerminalEmulator => {
   // Read on the host once open: a container may redefine a token, as the side card does `--iv-bg-card`.
   let token = tokenReader(document.documentElement)
+  // xterm.js activates a link on any button.
+  const activateLink = (event: MouseEvent, url: string) => {
+    if (event.button !== 2) openLink(url, event)
+  }
   const term = new Terminal({
     fontFamily: token("--iv-font-terminal"),
     fontSize: 12,
@@ -88,7 +92,7 @@ export const createXtermEmulator = ({
     // A program set for a light terminal writes in black, which a dark theme would hide.
     minimumContrastRatio: 4.5,
     linkHandler: {
-      activate: (event, url) => openLink(url, event),
+      activate: activateLink,
       // The text of such a link can hide another address.
       hover: (_event, url) => {
         if (term.element) term.element.title = url
@@ -101,7 +105,7 @@ export const createXtermEmulator = ({
   const search = new SearchAddon()
   term.loadAddon(fit)
   term.loadAddon(search)
-  term.loadAddon(new WebLinksAddon((event, url) => openLink(url, event)))
+  term.loadAddon(new WebLinksAddon(activateLink))
   term.loadAddon(new UnicodeGraphemesAddon())
   term.unicode.activeVersion = "15-graphemes"
   term.attachCustomKeyEventHandler((event) => {

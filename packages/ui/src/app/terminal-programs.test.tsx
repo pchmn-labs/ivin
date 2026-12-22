@@ -49,6 +49,7 @@ test("a link a program puts on a text opens without a dialog, and shows its addr
   const link = card().getByText("PR #7")
   await link.hover({ force: true })
   await expect.poll(() => document.querySelector(".xterm")?.getAttribute("title")).toBe(prUrl)
+  await link.click({ force: true, button: "right" })
   await link.click({ force: true })
   await expect.poll(() => desktop.openExternal.mock.calls).toEqual([[prUrl]])
   expect(confirm).not.toHaveBeenCalled()

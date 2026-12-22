@@ -6,13 +6,20 @@ const isControlCharacter = (
 ) =>
   event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && /^[a-z]$/i.test(event.key)
 
+// While an input method composes, Enter confirms its text, which xterm.js must send first.
 const isShiftEnter = (
-  event: Pick<KeyboardEvent, "metaKey" | "ctrlKey" | "shiftKey" | "altKey" | "key">,
-) => event.key === "Enter" && event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey
+  event: Pick<KeyboardEvent, "metaKey" | "ctrlKey" | "shiftKey" | "altKey" | "key" | "isComposing">,
+) =>
+  event.key === "Enter" &&
+  event.shiftKey &&
+  !event.metaKey &&
+  !event.ctrlKey &&
+  !event.altKey &&
+  !event.isComposing
 
 // Keys with ⌘ or Ctrl that a keybinding of the window takes go to it; every other key goes to the shell.
 export const routeKey = (
-  event: Pick<KeyboardEvent, "metaKey" | "ctrlKey" | "shiftKey" | "altKey" | "key">,
+  event: Pick<KeyboardEvent, "metaKey" | "ctrlKey" | "shiftKey" | "altKey" | "key" | "isComposing">,
   boundToWindow: boolean,
   enterWhileExited: boolean,
 ): KeyRoute => {
