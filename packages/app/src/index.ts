@@ -538,12 +538,12 @@ export const connectToIvin = (env: NodeJS.ProcessEnv = process.env): IvinApp => 
     events: {
       on: (
         name: string,
-        filter: { readonly type: string } | EventListener["handler"],
+        filter: { readonly type?: string } | EventListener["handler"],
         handler?: EventListener["handler"],
       ) =>
         typeof filter === "function"
           ? on(name, { type: null, handler: filter })
-          : on(name, { type: filter.type, handler: handler! }),
+          : on(name, { type: filter.type ?? null, handler: handler! }),
     },
     sessions: {
       list: () => request("sessions.list", {}) as Promise<ReadonlyArray<IvinSession>>,

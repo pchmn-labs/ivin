@@ -94,13 +94,13 @@ export const makePluginContext = (
     events: {
       on: ((
         name: string,
-        filter: { readonly type: string } | EventListener["handler"],
+        filter: { readonly type?: string } | EventListener["handler"],
         handler?: EventListener["handler"],
       ) =>
         typeof filter === "function"
           ? listen(name, { type: null, handler: filter })
           : listen(name, {
-              type: filter.type,
+              type: filter.type ?? null,
               handler: handler!,
             })) as ServerContext["events"]["on"],
     },
