@@ -425,6 +425,15 @@ const trusting = (
     ]),
   ) as unknown as GitShape
 
+const hasSubmodule = (folder: string, counts: (path: string) => boolean) =>
+  Effect.gen(function* () {
+    const gitDir = yield* methods.gitDir(folder)
+    if (gitDir !== null && existsSync(join(gitDir, "modules"))) return true
+    const isCounted = (entry: string) =>
+      entry.startsWith("160000 ") && counts(entry.slice(entry.indexOf("\t") + 1))
+    return (yield* streamPaths(folder, ["ls-files", "-z", "--stage"], 1, isCounted)).length > 0
+  })
+
 const methods: Untrusted = {
   listWorktrees: (repo) =>
     git(repo, ["worktree", "list", "--porcelain"]).pipe(
@@ -484,15 +493,9 @@ const methods: Untrusted = {
       yield* orNull(git(repo, ["config", "--local", "--remove-section", `branch.${branch}`]))
     }),
   hasInitializedSubmodules: (folder) =>
-    methods
-      .gitDir(folder)
-      .pipe(Effect.map((gitDir) => gitDir !== null && existsSync(join(gitDir, "modules")))),
-  holdsSubmodules: (folder) =>
-    Effect.gen(function* () {
-      if (yield* methods.hasInitializedSubmodules(folder)) return true
-      const isSubmodule = (entry: string) => entry.startsWith("160000 ")
-      return (yield* streamPaths(folder, ["ls-files", "-z", "--stage"], 1, isSubmodule)).length > 0
-    }),
+    // A submodule cloned by hand keeps its git folder inside itself.
+    hasSubmodule(folder, (path) => existsSync(join(folder, path, ".git"))),
+  holdsSubmodules: (folder) => hasSubmodule(folder, () => true),
   commitsOnNoOtherBranch: (folder, branch) =>
     git(folder, [
       "rev-list",

@@ -205,10 +205,10 @@ const gitWouldRefuse = (folder: WorkingFolder) =>
 const removeEmptyWorkingFolders = (workspaceFolder: string, uses: SessionUses) =>
   Effect.gen(function* () {
     const files = yield* WorkingFolders
-    const sessions = yield* uses
     for (const name of yield* files.entries(workspaceFolder)) {
       const path = `${workspaceFolder}/${name}`
-      if (isInUse(path, sessions) || (yield* terminalOpenIn(path))) continue
+      if ((yield* files.entries(path)).length > 0) continue
+      if (isInUse(path, yield* uses) || (yield* terminalOpenIn(path))) continue
       yield* files.removeIfEmpty(path).pipe(
         Effect.flatMap((removed) => (removed ? forgetFolder(path) : Effect.void)),
         Effect.catch((error) =>
@@ -281,6 +281,8 @@ const removeMergedWorkingFolders = (workspace: string, uses: SessionUses, scope:
         if (!(yield* holdsOnlyWhatIvinMade(folder))) return
         if (isInUse(path, yield* uses) || (yield* terminalOpenIn(path))) return
         yield* markWorkingFolderLost(path)
+        // Read again right before it is deleted: an edit made meanwhile is on no branch.
+        if (!(yield* holdsOnlyWhatIvinMade(folder))) return
         yield* files.remove(`${path}/${WORKING_FOLDER_AGENTS_FILE}`)
         for (const worktree of folder.worktrees) {
           yield* git.removeWorktree(worktree.repository, worktree.path)

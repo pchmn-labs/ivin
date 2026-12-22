@@ -125,3 +125,31 @@ test("deleteBranch keeps a branch that moved or is checked out, and deletes its 
   expect(run("branch", "--format=%(refname:short)")).toBe("main")
   expect(run("config", "--local", "--list")).not.toContain("branch.feat")
 })
+
+test("a submodule counts as initialized once cloned, even by hand with its git folder inside it", async () => {
+  const run = (cwd: string, ...args: string[]) =>
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], {
+      cwd,
+      encoding: "utf8",
+    }).trim()
+  const lib = join(dir, "lib")
+  const repo = join(dir, "repo")
+  for (const folder of [lib, repo]) {
+    mkdirSync(folder)
+    run(folder, "init", "-q")
+  }
+  run(lib, "commit", "-q", "--allow-empty", "-m", "first")
+  run(repo, "update-index", "--add", "--cacheinfo", `160000,${run(lib, "rev-parse", "HEAD")},sub`)
+  const isInitialized = () =>
+    Effect.runPromise(
+      Effect.flatMap(Git, (git) => git.hasInitializedSubmodules(repo)).pipe(
+        Effect.provide(
+          layerGitCliWith({ short: "5 seconds", long: "1 minutes" }).pipe(Layer.provide(trustAll)),
+        ),
+      ),
+    )
+
+  expect(await isInitialized()).toBe(false)
+  run(repo, "clone", "-q", lib, "sub")
+  expect(await isInitialized()).toBe(true)
+})
