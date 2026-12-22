@@ -19,9 +19,6 @@ test("setting a project's account keeps it in the plugin's storage, also for a .
     login: null,
   })
   expect(await spawnEnv(github, "s1")).toBeUndefined()
-  await expect(
-    setProjectAccount(github, { projectPath: workspace, login: "--evil" }),
-  ).rejects.toThrow()
 })
 
 test("an account chosen back when it was kept in the repo's git config is still read", async () => {

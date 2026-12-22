@@ -19,8 +19,8 @@ const active = (client: Client, count: number) =>
     (status) => status.filter((plugin) => plugin.server === "active").length === count,
   )
 
-const run = (client: Client, command: string, args: object | null = null) =>
-  client["plugin.run"]({ command, args })
+const run = (client: Client, method: string, args: object | null = null) =>
+  client["plugin.run"]({ method, args })
 
 test("ctx.exec adds env for the run only, and kills a program that runs over its timeout", async () => {
   const home = tempDir("home")
@@ -28,12 +28,12 @@ test("ctx.exec adds env for the run only, and kills a program that runs over its
     home,
     "runner",
     `export const activate = (ctx) => {
-  ctx.commands.register("runner.env", async () => {
+  ctx.methods.register("env", {}, async () => {
     const withEnv = await ctx.exec("sh", ["-c", "printf %s \\"$PLUGIN_TEST_VAR\\""], { env: { PLUGIN_TEST_VAR: "yes" } })
     const without = await ctx.exec("sh", ["-c", "printf %s \\"$PLUGIN_TEST_VAR\\""])
     return { withEnv: withEnv.stdout, without: without.stdout }
   })
-  ctx.commands.register("runner.slow", async () => {
+  ctx.methods.register("slow", {}, async () => {
     try {
       await ctx.exec("sleep", ["5"], { timeout: 200 })
       return "finished"
@@ -67,7 +67,7 @@ test("ctx.sessions lists open sessions, gets one, and session.changed comes when
     `export const activate = (ctx) => {
   const changes = []
   ctx.events.on("session.changed", ({ session }) => changes.push(session.title))
-  ctx.commands.register("watcher.read", async (args) => ({
+  ctx.methods.register("read", {}, async (args) => ({
     changes,
     listed: (await ctx.sessions.list()).map((s) => s.id),
     got: (await ctx.sessions.get(args.id))?.id ?? null,
@@ -102,7 +102,7 @@ test("ctx.annotations.listAll reads another plugin's annotation, which list does
     home,
     "writer",
     `export const activate = (ctx) => {
-  ctx.commands.register("writer.add", (args) =>
+  ctx.methods.register("add", {}, (args) =>
     ctx.annotations.add({ _tag: "session", sessionId: args.id }, { kind: "note", data: { from: "writer" } }).then(() => null))
 }`,
   )
@@ -110,7 +110,7 @@ test("ctx.annotations.listAll reads another plugin's annotation, which list does
     home,
     "reader",
     `export const activate = (ctx) => {
-  ctx.commands.register("reader.read", async (args) => {
+  ctx.methods.register("read", {}, async (args) => {
     const target = { _tag: "session", sessionId: args.id }
     return {
       own: (await ctx.annotations.list(target, "note")).length,

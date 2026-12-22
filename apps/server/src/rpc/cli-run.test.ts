@@ -27,16 +27,20 @@ const { withCliServer } = cliServerFor(
 // Starts the plugin host and compiles with Rolldown.
 vi.setConfig({ testTimeout: 60_000 })
 
-test("ivin run runs a server half's command and prints its result as JSON", async () => {
+test("ivin run runs a server half's method and prints its result as JSON", async () => {
   const ivinHome = tempDir("home")
   writePlugin(ivinHome, "calc", {
     "package.json": packageJson({ id: "calc", server: "src/server.ts" }),
     "src/server.ts": `export const activate = (ctx) => {
-  ctx.commands.register("calc.add", ({ a, b }) => ({ sum: a + b }))
+  ctx.methods.register(
+    "add",
+    { args: { type: "object", properties: { a: { type: "number" } }, required: ["a", "b"] } },
+    ({ a, b }) => ({ sum: a + b }),
+  )
 }`,
   })
 
-  const { ran, unknown } = await withCliServer(
+  const { ran, wrong, unknown } = await withCliServer(
     async (socketPath) => {
       const env = { IVIN_SOCKET: socketPath }
       await expect
@@ -49,6 +53,7 @@ test("ivin run runs a server half's command and prints its result as JSON", asyn
         .toBe(0)
       return {
         ran: await runCli(["run", "calc.add", "--args", '{"a":2,"b":3}'], env),
+        wrong: await runCli(["run", "calc.add", "--args", '{"a":"2","b":3}', "--json"], env),
         unknown: await runCli(["run", "nope"], env),
       }
     },
@@ -56,17 +61,20 @@ test("ivin run runs a server half's command and prints its result as JSON", asyn
   )
 
   expect(JSON.parse(ran.stdout)).toEqual({ sum: 5 })
+  expect(wrong.code).toBe(1)
+  expect(`${wrong.stdout}${wrong.stderr}`).toContain("invalid_args")
+  expect(`${wrong.stdout}${wrong.stderr}`).toContain("a must be number")
   expect(unknown.code).toBe(1)
-  expect(unknown.stderr).toContain("No plugin registered the command nope")
+  expect(unknown.stderr).toContain("No plugin registered the method nope")
 })
 
-test("ivin plugin commands lists each server command with its plugin and description", async () => {
+test("ivin plugin methods lists each method with its plugin, description and schema", async () => {
   const ivinHome = tempDir("home")
   writePlugin(ivinHome, "calc", {
     "package.json": packageJson({ id: "calc", server: "src/server.ts" }),
     "src/server.ts": `export const activate = (ctx) => {
-  ctx.commands.register("calc.add", ({ a, b }) => ({ sum: a + b }), { description: "{ a, b }. Returns { sum }." })
-  ctx.commands.register("reset", () => null)
+  ctx.methods.register("add", { description: "Returns { sum }.", args: { type: "object" } }, ({ a, b }) => ({ sum: a + b }))
+  ctx.methods.register("reset", {}, () => null)
 }`,
   })
 
@@ -74,20 +82,26 @@ test("ivin plugin commands lists each server command with its plugin and descrip
     async (socketPath) => {
       const env = { IVIN_SOCKET: socketPath }
       await expect
-        .poll(async () => (await runCli(["plugin", "commands", "--json"], env)).stdout, {
+        .poll(async () => (await runCli(["plugin", "methods", "--json"], env)).stdout, {
           timeout: 30_000,
         })
         .toContain("calc.reset")
-      return runCli(["plugin", "commands", "--json"], env)
+      return runCli(["plugin", "methods", "--json"], env)
     },
     { ivinHome, pluginHostEntry: hostEntry },
   )
 
-  const { commands } = JSON.parse(listed.stdout) as {
-    commands: ReadonlyArray<{ command: string; plugin: string; description: string | null }>
+  const { methods } = JSON.parse(listed.stdout) as {
+    methods: ReadonlyArray<{ method: string; plugin: string; description: string | null }>
   }
-  expect(commands.filter(({ plugin }) => plugin === "calc")).toEqual([
-    { command: "calc.add", plugin: "calc", description: "{ a, b }. Returns { sum }." },
-    { command: "calc.reset", plugin: "calc", description: null },
+  expect(methods.filter(({ plugin }) => plugin === "calc")).toEqual([
+    {
+      method: "calc.add",
+      plugin: "calc",
+      description: "Returns { sum }.",
+      args: { type: "object" },
+      agentTool: false,
+    },
+    { method: "calc.reset", plugin: "calc", description: null, agentTool: false },
   ])
 })

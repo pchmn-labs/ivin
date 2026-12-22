@@ -1,9 +1,10 @@
-import { PluginActivateFailed, PluginHandlerFailed, PluginHostRpcs } from "@ivin/contracts/plugin"
+import { PluginActivateFailed, PluginHostRpcs } from "@ivin/contracts/plugin"
 import { layerClientProtocolMessagePort } from "@ivin/state/rpc-client-protocol"
 import { Deferred, Effect, Layer, Stream, type Schema } from "effect"
 import { RpcClient } from "effect/rpc"
 import { spawn } from "node:child_process"
 import { dirname, extname, join } from "node:path"
+import { handlerFailed } from "../rules/method-failure.ts"
 import {
   PluginHost,
   PluginHostNotStarted,
@@ -36,7 +37,7 @@ const launchInServer = (entry: string) =>
       dispatch: (dispatch) =>
         Effect.tryPromise({
           try: (signal) => workers.dispatch(dispatch, signal) as Promise<Schema.Json>,
-          catch: (error) => new PluginHandlerFailed({ reason: reason(error) }),
+          catch: handlerFailed,
         }),
       culprit: (group) => Effect.sync(() => workers.culprit(group)),
       restartGroup: (group) => Effect.promise(() => workers.restartGroup(group)),

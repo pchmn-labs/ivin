@@ -1,16 +1,4 @@
-import type { Annotation, Json, TextRange } from "@ivin/plugin-api/ui"
-
-export interface PinData {
-  readonly itemId: string
-  readonly position: number
-  readonly role: "user" | "assistant"
-  // When the message was sent, which the list shows.
-  readonly at: number
-  // The pinned part; absent for a whole message.
-  readonly range?: TextRange
-  // The message's start, for a whole message.
-  readonly excerpt?: string
-}
+import type { Annotation, PinData, TextRange } from "@ivin/plugin-api/ui"
 
 export interface Pin extends PinData {
   readonly id: string
@@ -93,9 +81,3 @@ export const stepPin = (
   if (at === -1) return step === 1 ? pins[0] : pins.at(-1)
   return pins[(at + step + pins.length) % pins.length]
 }
-
-export const isPinData = (value: Json): value is Json & PinData =>
-  pinOf({ id: "", ns: "pins", data: value } as Annotation) !== null
-
-export const pinArgs = (sessionId: string, pins: ReadonlyArray<PinData>) =>
-  ({ sessionId, pins }) as unknown as Json

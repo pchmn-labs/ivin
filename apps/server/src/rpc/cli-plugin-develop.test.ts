@@ -67,6 +67,45 @@ test("ivin plugin check prints each type error and exits 1", async () => {
   expect(run.stderr).toMatch(/src\/ui\.tsx\(2,\d+\): error TS2345/)
 })
 
+test("ivin plugin check reports a wrong argument to a built-in plugin's method, and types one a plugin adds", async () => {
+  const ivinHome = tempDir("home")
+
+  const run = await withCliServer(
+    async (socketPath) => {
+      const env = { IVIN_SOCKET: socketPath }
+      await runCli(["plugin", "new", "demo"], env)
+      writeFileSync(
+        join(ivinHome, "plugins", "demo", "src", "ui.tsx"),
+        `import { defineUi, useCallMethod } from "@ivin/plugin-api/ui"
+declare module "@ivin/plugin-api/ui" {
+  interface PluginMethods {
+    "demo.add": { args: { a: number }; result: { sum: number } }
+  }
+}
+export const activate = defineUi((ctx) => {
+  ctx.slots.add("window.overlay", () => {
+    const call = useCallMethod()
+    void call("github.reference", { sessionId: "s1", number: 45 })
+    void call("demo.add", { a: 1 })
+    void call("github.reference", { sessionId: "s1", number: "45" })
+    void call("demo.add", { a: "1" })
+    return null
+  })
+})
+`,
+      )
+      return runCli(["plugin", "check", "demo"], env)
+    },
+    { ivinHome },
+  )
+
+  expect(run.code).toBe(1)
+  const lines = [...run.stderr.matchAll(/src\/ui\.tsx\((\d+),\d+\): error/g)].map(
+    ([, line]) => line,
+  )
+  expect(lines).toEqual(["12", "13"])
+})
+
 test("ivin plugin check, reload and new refuse what they cannot act on", async () => {
   const run = await withCliServer(
     async (socketPath) => {

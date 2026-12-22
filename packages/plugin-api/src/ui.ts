@@ -627,6 +627,8 @@ export type {
   TextSearchResult,
   UiHost,
 }
+// A star, so that `declare module "@ivin/plugin-api/ui"` can augment `PluginMethods`.
+export type * from "./methods.ts"
 export * from "./components/composer.ts"
 export * from "./components/controls.ts"
 export * from "./components/files.ts"
@@ -677,7 +679,7 @@ export const useUsage = (sessionId: string) => useHost().useUsage(sessionId)
 export const useAnnotations = <K extends string>(sessionId: string, kind: K) =>
   useHost().useAnnotations(sessionId, kind) as ReadonlyArray<AnnotationOf<K>>
 export const useRemoveAnnotation = () => useHost().useRemoveAnnotation()
-export const useRunServerCommand = () => useHost().useRunServerCommand()
+export const useCallMethod = () => useHost().useCallMethod()
 export const useAnswerApproval = (sessionId: string) => useHost().useAnswerApproval(sessionId)
 export const useAnswerQuestion = (sessionId: string) => useHost().useAnswerQuestion(sessionId)
 export const useSessionActions = (session: Session) => useHost().useSessionActions(session)

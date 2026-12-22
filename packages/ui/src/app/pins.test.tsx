@@ -27,7 +27,7 @@ function KeptTranscript() {
 }
 
 // The pins plugin's server half, its annotations kept by the fake server.
-const serveThePinsCommands = (server: ReturnType<typeof makeFakeServer>) => {
+const serveThePinsMethods = (server: ReturnType<typeof makeFakeServer>) => {
   const ctx = {
     annotations: {
       add: (target: AnnotationTarget, { kind, data }: { kind: string; data: Json }) =>
@@ -41,9 +41,9 @@ const serveThePinsCommands = (server: ReturnType<typeof makeFakeServer>) => {
           client["annotation.list"]({ target, kind: kind ?? null }),
         ),
     },
-    commands: {
-      register: (id: string, handler: (args: Json) => Promise<Json | void>) =>
-        void server.pluginCommands.set(id, async (args) => handler(args)),
+    methods: {
+      register: (name: string, _options: unknown, handler: (args: Json) => Promise<Json | void>) =>
+        void server.pluginMethods.set(`pins.${name}`, async (args) => handler(args)),
     },
   } as unknown as ServerContext
   void activatePinsServer(ctx)
@@ -52,7 +52,7 @@ const serveThePinsCommands = (server: ReturnType<typeof makeFakeServer>) => {
 const opened = async () => {
   const server = makeFakeServer()
   server.seedItems("s1", turns)
-  serveThePinsCommands(server)
+  serveThePinsMethods(server)
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
       <KeptTranscript />
@@ -151,7 +151,7 @@ test("the Unpin of a pinned part stays while the pointer crosses the gap up to i
 
 test("a click on a pin in the Pins card brings an answer whose page is not loaded on screen", async () => {
   const server = await opened()
-  await server.pluginCommands.get("pins.add")!({
+  await server.pluginMethods.get("pins.add")!({
     sessionId: "s1",
     pins: [{ itemId: "m3", position: 3, role: "assistant", at: 0, excerpt: "answer 3" }],
   })

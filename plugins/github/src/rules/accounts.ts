@@ -1,32 +1,6 @@
-import type { SetupCheckProps } from "@ivin/plugin-api/ui"
-import type { GhAccount } from "./auth-status.ts"
-import { isRecord } from "./is-record.ts"
+import type { GhAccount, MethodResult, SetupCheckProps } from "@ivin/plugin-api/ui"
 
-type Value = unknown
-
-export type AccountsResult =
-  | { readonly accounts: ReadonlyArray<GhAccount> }
-  // `missing`: gh itself could not be found.
-  | { readonly error: string; readonly missing?: boolean }
-
-export const readAccounts = (value: Value): AccountsResult => {
-  if (isRecord(value) && typeof value.error === "string")
-    return { error: value.error, ...(value.missing === true && { missing: true }) }
-  if (isRecord(value) && Array.isArray(value.accounts)) {
-    const accounts = value.accounts.filter(
-      (account): account is GhAccount =>
-        isRecord(account) &&
-        typeof account.host === "string" &&
-        typeof account.login === "string" &&
-        typeof account.active === "boolean",
-    )
-    return { accounts }
-  }
-  return { error: "ivin could not read the accounts gh knows." }
-}
-
-export const readLogin = (value: Value): string | null =>
-  isRecord(value) && typeof value.login === "string" ? value.login : null
+export type AccountsResult = MethodResult<"github.accounts">
 
 // The empty value is the Select's "gh's active account".
 export const accountOptions = (

@@ -9,12 +9,15 @@ vi.setConfig({ testTimeout: 60_000 })
 
 const mine = (text: string) => ({
   "package.json": packageJson({ id: "mine", server: "src/server.ts" }),
-  "src/server.ts": `export const activate = (ctx) => ctx.commands.register("mine.hi", () => ${JSON.stringify(text)})`,
+  "src/server.ts": `export const activate = (ctx) => ctx.methods.register("hi", {}, () => ${JSON.stringify(text)})`,
 })
 
 const hi = (client: Client) =>
-  client["plugin.run"]({ command: "mine.hi", args: null }).pipe(
-    Effect.catchTag("CommandNotFound", () => Effect.succeed(null)),
+  client["plugin.run"]({ method: "mine.hi", args: null }).pipe(
+    Effect.catchIf(
+      (error) => error.code === "not_found",
+      () => Effect.succeed(null),
+    ),
   )
 
 const pending = (client: Client) =>

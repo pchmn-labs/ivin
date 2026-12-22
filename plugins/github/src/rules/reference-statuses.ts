@@ -1,7 +1,7 @@
-import type { Json } from "@ivin/plugin-api/server"
+import type { GithubReferenceStatus, MethodResult } from "@ivin/plugin-api/server"
 import { isRecord } from "./is-record.ts"
 import { checksOf, mergeOf, reviewOf } from "./pr-status.ts"
-import type { Reference, ReferenceStatus } from "./references.ts"
+import type { Reference } from "./references.ts"
 
 export const STATUS_BATCH = 25
 
@@ -47,7 +47,7 @@ export const rollupOf = (pr: Record<string, unknown>): unknown[] => {
 
 export interface PrStatus {
   readonly number: number
-  readonly status: ReferenceStatus
+  readonly status: GithubReferenceStatus
 }
 
 export const readPrStatuses = (output: string): ReadonlyArray<PrStatus> => {
@@ -78,36 +78,18 @@ export const readPrStatuses = (output: string): ReadonlyArray<PrStatus> => {
   })
 }
 
-export const prStatusJson = ({ number, status }: PrStatus): Json => ({
-  number,
-  status: JSON.parse(JSON.stringify(status)) as Json,
-})
-
 // Keyed by `statusKey`, since two repositories can both have a #12.
-export const readStatusList = (value: unknown): ReadonlyMap<string, ReferenceStatus> =>
-  new Map(
-    (isRecord(value) && Array.isArray(value.statuses) ? value.statuses : []).flatMap(
-      (entry: unknown): ReadonlyArray<[string, ReferenceStatus]> =>
-        isRecord(entry) && typeof entry.number === "number" && isRecord(entry.status)
-          ? [
-              [
-                statusKey(
-                  typeof entry.repository === "string" ? entry.repository : undefined,
-                  entry.number,
-                ),
-                entry.status as ReferenceStatus,
-              ],
-            ]
-          : [],
-    ),
-  )
+export const statusesByKey = ({
+  statuses,
+}: MethodResult<"github.referenceStatuses">): ReadonlyMap<string, GithubReferenceStatus> =>
+  new Map(statuses.map(({ repository, number, status }) => [statusKey(repository, number), status]))
 
 const statusKey = (repository: string | undefined, number: number) =>
   `${repository ?? ""}#${number}`
 
 export const withStatuses = (
   references: ReadonlyArray<Reference>,
-  statuses: ReadonlyMap<string, ReferenceStatus>,
+  statuses: ReadonlyMap<string, GithubReferenceStatus>,
 ): ReadonlyArray<Reference> =>
   statuses.size === 0
     ? references

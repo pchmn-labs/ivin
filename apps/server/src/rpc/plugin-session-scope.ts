@@ -1,4 +1,4 @@
-import { CommandNotFound, isPluginOnIn, type PluginCommand } from "@ivin/contracts/plugin"
+import { callNotFound, isPluginOnIn, type PluginMethod } from "@ivin/contracts/plugin"
 import { Context, Effect } from "effect"
 import { PluginBridge } from "../modules/plugin/usecases/plugin-bridge.ts"
 import { pluginsOnlyIn } from "../modules/plugin/usecases/plugins-only-in.ts"
@@ -18,21 +18,21 @@ const onInSession = (sessionId: string) =>
     return (pluginId: string) => isPluginOnIn(onlyIn, pluginId, projectPath)
   })
 
-export const commandsForSession = (
-  commands: ReadonlyArray<PluginCommand>,
+export const methodsForSession = (
+  methods: ReadonlyArray<PluginMethod>,
   sessionId: string | undefined,
 ) =>
   sessionId === undefined
-    ? Effect.succeed(commands)
-    : Effect.map(onInSession(sessionId), (isOn) => commands.filter(({ plugin }) => isOn(plugin)))
+    ? Effect.succeed(methods)
+    : Effect.map(onInSession(sessionId), (isOn) => methods.filter(({ plugin }) => isOn(plugin)))
 
 // A tool of a plugin off in the session's project is refused as if it did not exist.
-export const checkToolInSession = (command: string, sessionId: string) =>
+export const checkToolInSession = (method: string, sessionId: string) =>
   Effect.gen(function* () {
-    const listed = yield* Effect.flatMap(PluginBridge, (bridge) => bridge.listCommands)
-    const owner = listed.find((item) => item.command === command)
+    const listed = yield* Effect.flatMap(PluginBridge, (bridge) => bridge.listMethods)
+    const owner = listed.find((item) => item.method === method)
     if (owner === undefined) return
     if (!(yield* onInSession(sessionId))(owner.plugin)) {
-      return yield* new CommandNotFound({ command })
+      return yield* callNotFound(method)
     }
   })

@@ -139,7 +139,7 @@ const buildRun = (
     const options = runOptionsOf(session)
     const bridge = yield* PluginBridge
     const spawn = yield* bridge.beforeSpawn(session.id, session.harness)
-    const agentTools = [...builtInAgentTools, ...agentToolNames(yield* bridge.listCommands).keys()]
+    const agentTools = [...builtInAgentTools, ...agentToolNames(yield* bridge.listMethods).keys()]
     for (const warning of spawn.warnings)
       yield* writer.record({ type: "error", message: warning, raw: null })
     const recordings = yield* SessionRecordings

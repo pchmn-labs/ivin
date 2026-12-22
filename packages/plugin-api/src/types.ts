@@ -52,7 +52,7 @@ export type MiniAppPermission =
   | "annotations.read"
   | "annotations.write"
   | "approvals.request"
-  | "commands.run"
+  | "methods.call"
 
 export type MiniAppRunState =
   // No process, after a stop or before a start.
@@ -705,7 +705,7 @@ export type TranscriptItem =
   | TaskStopItem
 
 // A piece of a message's drawn text: offsets in the text the row shows, the row of actions left out.
-export interface TextRange {
+export type TextRange = {
   readonly start: number
   readonly end: number
   // The text between them, which finds the piece again when the offsets no longer match.

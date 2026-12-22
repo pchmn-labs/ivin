@@ -21,15 +21,17 @@ const mount = async (
     (args: Json) => { value: Json } | { failure: string } | Promise<{ value: Json }>
   >,
 ) => {
-  const calls: Array<{ command: string; args: Json | undefined }> = []
+  const calls: Array<{ method: string; args: Json | undefined }> = []
   const Section = activatePlugin(activate, "github")("settings.section")
   const host: UiHost = {
     ...testUiHost,
     useProjects: () => ({ projects, selectedPath: "/shop" }),
-    useRunServerCommand: () => async (command, args) => {
-      calls.push({ command, args })
-      return answers[command]!(args ?? null) as never
-    },
+    useCallMethod:
+      () =>
+      async (method, ...[args]) => {
+        calls.push({ method, args: args })
+        return answers[method]!(args ?? null) as never
+      },
   }
   await render(
     <UiHostProvider host={host}>
@@ -56,7 +58,7 @@ test("choosing an account for a project saves it, and a failure shows under the 
   await page.getByLabelText("gh account for shop").click()
   await page.getByRole("option", { name: "ada-work" }).click()
   expect(calls.at(-1)).toEqual({
-    command: "github.setProjectAccount",
+    method: "github.setProjectAccount",
     args: { projectPath: "/shop", login: "ada-work" },
   })
 

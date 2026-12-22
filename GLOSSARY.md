@@ -179,10 +179,15 @@ A named place in the UI where plugins render their components, such as a session
 One thing a plugin adds to ivin: a component in a slot, a command, a keybinding, a theme.
 
 **Command**:
-An action with an id and a title that the user, a keybinding, the CLI or a plugin can run.
+An action with an id and a title that the user or a keybinding can run, added by ivin, a plugin or a mini-app.
+_Avoid_: method (which a plugin's code offers to other code)
+
+**Method**:
+A function a plugin offers, which another plugin, the window, a mini-app, the CLI or an agent calls by its id, such as `github.reference`. It takes arguments and returns a result, or fails with a code.
+_Avoid_: server command, command (which the user runs)
 
 **Agent tool**:
-A tool the agent can call through the MCP server ivin gives every agent: one of ivin's own, such as `link`, or a **command** of a plugin's server half.
+A tool the agent can call through the MCP server ivin gives every agent: one of ivin's own, such as `link`, a **method** its plugin marked as one, or a **command** a mini-app described for the agent.
 _Avoid_: MCP tool (which also names the harness's own), agent command (which is the harness's)
 
 **Log**:

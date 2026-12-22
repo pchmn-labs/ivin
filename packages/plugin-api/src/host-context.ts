@@ -9,7 +9,6 @@ import type {
   GitStatusEntry,
   HarnessRunOptions,
   ImageData,
-  Json,
   MiniAppRunView,
   MiniApps,
   OpenProjects,
@@ -41,6 +40,7 @@ import type {
 } from "./components/layout.ts"
 import type { HarnessChoice } from "./components/composer.ts"
 import type { IconName } from "./components/marks.ts"
+import type { MethodFailure, MethodParameters, MethodResult } from "./methods.ts"
 
 export type EntryKind = "file" | "folder"
 
@@ -264,12 +264,12 @@ export interface UiHost {
   readonly useAnnotations: (sessionId: string, kind: string) => ReadonlyArray<Annotation>
   // Removes an annotation of any namespace, or returns why it could not.
   readonly useRemoveAnnotation: () => (id: string) => Promise<ActionFailure | undefined>
-  // Runs a command a server half registered, as `ivin run` does; `R` is what the caller expects, not checked.
+  // Calls a method of any plugin by its full id; the result is typed by `PluginMethods`, not checked.
   // The function stays the same across renders, so an effect may list it in its dependencies.
-  readonly useRunServerCommand: () => <R = Json>(
-    command: string,
-    args?: Json,
-  ) => Promise<{ readonly value: R } | { readonly failure: string }>
+  readonly useCallMethod: () => <K extends string>(
+    id: K,
+    ...args: MethodParameters<K>
+  ) => Promise<{ readonly value: MethodResult<K> } | MethodFailure>
   readonly useAnswerApproval: (sessionId: string) => (answer: {
     readonly requestId: string
     readonly allow: boolean

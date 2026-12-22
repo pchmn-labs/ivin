@@ -258,15 +258,17 @@ export const PluginStatus = Schema.Struct({
 })
 export type PluginStatus = typeof PluginStatus.Type
 
-export const PluginCommand = Schema.Struct({
-  command: Schema.String,
+export const PluginMethod = Schema.Struct({
+  // The full id a caller gives, `<plugin id>.<name>`; a mini-app's agent tool has its command's id.
+  method: Schema.String,
   plugin: Schema.String,
-  // What the command takes and returns, as its plugin wrote it; null when it gave none.
+  // What the method does and returns, as its plugin wrote it; null when it gave none.
   description: Schema.NullOr(Schema.String),
-  // The JSON schema of its arguments when the command is an agent tool; absent otherwise.
-  input: Schema.optional(Schema.Json),
+  // The JSON schema of its arguments; absent when it declares none.
+  args: Schema.optional(Schema.Json),
+  agentTool: Schema.Boolean,
 })
-export type PluginCommand = typeof PluginCommand.Type
+export type PluginMethod = typeof PluginMethod.Type
 
 // A component a UI half added to a slot, as the window shows it.
 export const SlotContribution = Schema.Struct({
@@ -295,7 +297,7 @@ export type PluginSpecSlot = typeof PluginSpecSlot.Type
 export const PluginSpec = Schema.Struct({
   plugins: Schema.Array(PluginStatus),
   slots: Schema.Array(PluginSpecSlot),
-  commands: Schema.Array(PluginCommand),
+  methods: Schema.Array(PluginMethod),
   // Absolute paths of the `@ivin/plugin-api` declaration files; null when the server runs without plugins or cannot find them.
   types: Schema.NullOr(
     Schema.Struct({
@@ -303,6 +305,7 @@ export const PluginSpec = Schema.Struct({
       hostContext: Schema.String,
       server: Schema.String,
       types: Schema.String,
+      methods: Schema.String,
     }),
   ),
 })
@@ -311,14 +314,18 @@ export type PluginSpec = typeof PluginSpec.Type
 export const HostLog = Schema.Struct({ id: Schema.String, line: Schema.String })
 export type HostLog = typeof HostLog.Type
 
-export class CommandNotFound extends Schema.TaggedError<CommandNotFound>()("CommandNotFound", {
-  command: Schema.String,
+// A plugin's method or a mini-app's command that gave no result.
+export class CallFailed extends Schema.TaggedError<CallFailed>()("CallFailed", {
+  // The method or the command called.
+  id: Schema.String,
+  // One of the plugin API's `MethodErrorCode`, or a code of the method's own.
+  code: Schema.String,
+  reason: Schema.String,
+  details: Schema.optional(Schema.Json),
 }) {}
 
-export class CommandFailed extends Schema.TaggedError<CommandFailed>()("CommandFailed", {
-  command: Schema.String,
-  reason: Schema.String,
-}) {}
+export const callNotFound = (id: string) =>
+  new CallFailed({ id, code: "not_found", reason: `No method or command has the id ${id}.` })
 
 // The reason is the check's own message: a plugin whose tsconfig.json cannot be read.
 export class PluginCheckFailed extends Schema.TaggedError<PluginCheckFailed>()(
@@ -402,28 +409,34 @@ export const PluginRpcs = RpcGroup.make(
     payload: { id: Schema.String },
     error: Schema.Union([PluginNotFound, PluginNotLocked]),
   }),
-  // The server halves' commands, sorted by id: what `ivin run` and `ctx.commands.run` can call.
+  // The server halves' methods, sorted by id, and the mini-apps' agent tools.
   // With `sessionId`, a mini-app's tools only when that session's project can call them.
-  Rpc.make("plugin.commands", {
+  Rpc.make("plugin.methods", {
     payload: { sessionId: Schema.optional(Schema.String) },
-    success: Schema.Array(PluginCommand),
+    success: Schema.Array(PluginMethod),
   }),
-  // `ivin run`: any plugin's command, with its result.
+  // The window's `useCallMethod`; the CLI socket does not serve it, so its caller is the window.
+  Rpc.make("plugin.callMethod", {
+    payload: { method: Schema.String, args: Schema.Json },
+    success: Schema.Json,
+    error: CallFailed,
+  }),
+  // `ivin run`: any plugin's method or mini-app's command, with its result.
   Rpc.make("plugin.run", {
-    // The session the command runs for, which an agent tool needs.
     payload: {
-      command: Schema.String,
+      method: Schema.String,
       args: Schema.Json,
+      // The session whose terminal or agent ran the CLI.
       sessionId: Schema.optional(Schema.String),
     },
     success: Schema.Json,
-    error: Schema.Union([CommandNotFound, CommandFailed]),
+    error: CallFailed,
   }),
   // `ivin mcp`: an agent tool called by the session's agent; no time limit, as it may wait on the user.
   Rpc.make("plugin.callTool", {
-    payload: { command: Schema.String, args: Schema.Json, sessionId: Schema.String },
+    payload: { method: Schema.String, args: Schema.Json, sessionId: Schema.String },
     success: Schema.Json,
-    error: Schema.Union([CommandNotFound, CommandFailed]),
+    error: CallFailed,
   }),
   // A UI half's `ctx.fetch`, checked against its manifest's permissions.
   Rpc.make("plugin.fetch", {
@@ -459,7 +472,12 @@ export class PluginActivateFailed extends Schema.TaggedError<PluginActivateFaile
 
 export class PluginHandlerFailed extends Schema.TaggedError<PluginHandlerFailed>()(
   "PluginHandlerFailed",
-  { reason: Schema.String },
+  {
+    reason: Schema.String,
+    // A failed method's; absent for any other handler.
+    code: Schema.optional(Schema.String),
+    details: Schema.optional(Schema.Json),
+  },
 ) {}
 
 // A `ctx` call a server half makes: the host asks, the server answers through `pluginHost.reply`.
@@ -474,8 +492,14 @@ export type HostCall = typeof HostCall.Type
 
 export const HostReply = Schema.Struct({
   callId: Schema.Number,
-  // The error's message when the call failed.
-  failure: Schema.NullOr(Schema.String),
+  failure: Schema.NullOr(
+    Schema.Struct({
+      message: Schema.String,
+      // A failed `methods.call`'s; absent for any other call.
+      code: Schema.optional(Schema.String),
+      details: Schema.optional(Schema.Json),
+    }),
+  ),
   value: Schema.Json,
 })
 export type HostReply = typeof HostReply.Type
@@ -483,7 +507,7 @@ export type HostReply = typeof HostReply.Type
 // What the server tells a plugin's half happened, or asks of it.
 export const HostDispatch = Schema.Struct({
   id: Schema.String,
-  kind: Schema.Literals(["event", "command", "beforeSpawn", "poll"]),
+  kind: Schema.Literals(["event", "method", "beforeSpawn", "poll"]),
   payload: Schema.Json,
 })
 export type HostDispatch = typeof HostDispatch.Type

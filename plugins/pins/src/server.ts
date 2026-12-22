@@ -1,30 +1,56 @@
-import { defineServer, type Json } from "@ivin/plugin-api/server"
-import { isPinData, pinsInOrder, wholePin } from "./rules/pins.ts"
+import { defineServer } from "@ivin/plugin-api/server"
+import { pinsInOrder, wholePin } from "./rules/pins.ts"
 
 const target = (sessionId: string) => ({ _tag: "session" as const, sessionId })
 
-const argsOf = (args: Json) => {
-  const { sessionId, pins } = (args ?? {}) as { sessionId?: unknown; pins?: unknown }
-  if (typeof sessionId !== "string" || !Array.isArray(pins) || !pins.every(isPinData))
-    throw new Error("Expected { sessionId, pins }.")
-  return { sessionId, pins }
+const PINS_ARGS = {
+  type: "object",
+  properties: {
+    sessionId: { type: "string" },
+    pins: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          itemId: { type: "string" },
+          position: { type: "number" },
+          role: { enum: ["user", "assistant"] },
+          at: { type: "number", description: "When the message was sent, in epoch milliseconds." },
+          range: {
+            type: "object",
+            description: "The pinned part; absent for a whole message.",
+            properties: {
+              start: { type: "number" },
+              end: { type: "number" },
+              text: { type: "string" },
+            },
+            required: ["start", "end", "text"],
+          },
+          excerpt: { type: "string", description: "The message's start, for a whole message." },
+        },
+        required: ["itemId", "position", "role", "at"],
+      },
+    },
+  },
+  required: ["sessionId", "pins"],
 }
 
 export const activate = defineServer((ctx) => {
-  ctx.commands.register(
-    "pins.add",
-    async (args) => {
-      const { sessionId, pins } = argsOf(args)
+  ctx.methods.register<"pins.add">(
+    "add",
+    { description: "Pins each to the session; returns null.", args: PINS_ARGS },
+    async ({ sessionId, pins }) => {
       for (const data of pins) await ctx.annotations.add(target(sessionId), { kind: "pin", data })
     },
-    { description: "{ sessionId, pins: [pin data] }. Pins each to the session; returns null." },
   )
 
-  // Pins a whole message, or unpins it when it is pinned already.
-  ctx.commands.register(
-    "pins.toggle",
-    async (args) => {
-      const { sessionId, pins } = argsOf(args)
+  ctx.methods.register<"pins.toggle">(
+    "toggle",
+    {
+      description: "Pins the first one's whole message, or unpins it; returns null.",
+      args: PINS_ARGS,
+    },
+    async ({ sessionId, pins }) => {
       const [data] = pins
       if (data === undefined) return
       const pinned = wholePin(
@@ -34,19 +60,14 @@ export const activate = defineServer((ctx) => {
       if (pinned !== undefined) await ctx.annotations.remove(pinned.id)
       else await ctx.annotations.add(target(sessionId), { kind: "pin", data })
     },
-    {
-      description:
-        "{ sessionId, pins: [pin data] }. Pins the first one's whole message, or unpins it; returns null.",
-    },
   )
 
-  ctx.commands.register(
-    "pins.remove",
-    async (args) => {
-      const { id } = (args ?? {}) as { id?: unknown }
-      if (typeof id !== "string") throw new Error("Expected { id }.")
-      await ctx.annotations.remove(id)
+  ctx.methods.register<"pins.remove">(
+    "remove",
+    {
+      description: "Removes the pin annotation with that id; returns null.",
+      args: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
     },
-    { description: "{ id }. Removes the pin annotation with that id; returns null." },
+    ({ id }) => ctx.annotations.remove(id),
   )
 })

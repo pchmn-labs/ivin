@@ -1,8 +1,4 @@
-export interface GhAccount {
-  readonly host: string
-  readonly login: string
-  readonly active: boolean
-}
+import type { GhAccount } from "@ivin/plugin-api/server"
 
 const LOGGED_IN = /Logged in to (\S+) account (\S+)/
 const ACTIVE = /Active account:\s*(true|false)/

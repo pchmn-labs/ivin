@@ -1,3 +1,4 @@
+import type { MethodArgs, MethodErrorCode, MethodParameters, MethodResult } from "./methods.ts"
 import type {
   Annotation,
   AnnotationDataOf,
@@ -37,21 +38,53 @@ export interface ExecResult {
   readonly exitCode: number | null
 }
 
-// What an agent tool returns to the model: text and images, as the MCP server ivin gives the agent passes them on.
-// A type, not an interface, so that it is a `Json` a handler can return.
-export type AgentToolResult = {
-  readonly content: ReadonlyArray<
-    | { readonly type: "text"; readonly text: string }
-    // `data` is the image in base64.
-    | { readonly type: "image"; readonly data: string; readonly mimeType: string }
-  >
-}
+// Who called a method; a mini-app's `id` is the absolute path of its folder.
+export type MethodCaller =
+  | { readonly kind: "plugin"; readonly id: string }
+  | { readonly kind: "miniApp"; readonly id: string }
+  | { readonly kind: "window" }
+  // `ivin run`; `sessionId` is the session it ran in, null outside any.
+  | { readonly kind: "cli"; readonly sessionId: string | null }
+  | { readonly kind: "agent"; readonly sessionId: string }
 
-export interface CommandCall {
-  // The session whose agent called the tool, or that `ivin run` ran in; null from another plugin or the UI half.
-  readonly sessionId: string | null
+export interface MethodCall {
+  readonly caller: MethodCaller
   // Aborted when the agent cancels the tool call, or its MCP server closes, while the handler runs.
   readonly signal: AbortSignal
+}
+
+export type MethodOptions = {
+  // What it does and returns, for `ivin plugin methods` and the agent.
+  readonly description?: string
+} & (
+  | {
+      // The JSON Schema of the arguments, checked before each call. Without it, the handler gets any JSON.
+      readonly args?: { readonly [key: string]: Json }
+      readonly agentTool?: false
+    }
+  | {
+      readonly args: { readonly [key: string]: Json }
+      // The agent of every session may call it. A string result reaches the model as text, an `AgentToolResult` as is, anything else as JSON.
+      readonly agentTool: true
+    }
+)
+
+// `github.reference` is registered as `reference`; any name for a K that is no full id, as when the caller names no method.
+type NameOf<K extends string> = K extends `${string}.${infer Name}` ? Name : string
+type Returned<K extends string> =
+  null extends MethodResult<K> ? MethodResult<K> | void : MethodResult<K>
+
+// What a failed `ctx.methods.call` rejects with, and what a handler throws to fail with a code and JSON details of its own.
+// ivin's codes are its own: a handler that throws one, or any other error, fails with `failed`.
+export class MethodError extends Error {
+  readonly code: MethodErrorCode | (string & {})
+  readonly details: Json | undefined
+  constructor(code: MethodErrorCode | (string & {}), message: string, details?: Json) {
+    super(message)
+    this.name = "MethodError"
+    this.code = code
+    this.details = details
+  }
 }
 
 export interface ApprovalChoice {
@@ -203,21 +236,20 @@ export interface ServerContext {
   }
   // The plugin's own folder, `<ivin home>/data/<plugin id>/`, for data too big for `storage`. It exists before `activate`, only the user can read it, and ivin deletes it when the user removes the plugin.
   readonly dataDir: string
-  readonly commands: {
-    // An id with no dot is registered as `<plugin id>.<id>`, the id another plugin, the UI half and `ivin run` run it by.
-    // `description` says what it takes and returns, for `ivin plugin commands` and the agent.
-    // `input`, the JSON schema of `args`, makes it an agent tool; a string result reaches the model as text, an `AgentToolResult` as is, anything else as JSON.
-    // Returns a function that unregisters the command.
-    readonly register: (
-      id: string,
-      handler: (args: Json, call: CommandCall) => Json | Promise<Json | void> | void,
-      options?: {
-        readonly description?: string
-        readonly input?: { readonly [key: string]: Json }
-      },
+  // The functions plugins offer to each other, the window, mini-apps, `ivin run` and the agent.
+  readonly methods: {
+    // Registered as `<plugin id>.<name>`; `name` has no dot. Returns a function that unregisters it.
+    // Name the method, as in `register<"github.reference">("reference", …)`, to type the handler from `PluginMethods`.
+    readonly register: <K extends string = string>(
+      name: NameOf<K>,
+      options: MethodOptions,
+      handler: (args: MethodArgs<K>, call: MethodCall) => Returned<K> | Promise<Returned<K>>,
     ) => () => void
-    // A command with its result; an id with no dot is this plugin's own. `R` is what the caller expects, not checked.
-    readonly run: <R = Json>(id: string, args?: Json) => Promise<R>
+    // By its full id, also for the plugin's own. The result is typed by `PluginMethods`, not checked. Rejects with a `MethodError`.
+    readonly call: <K extends string>(
+      id: K,
+      ...args: MethodParameters<K>
+    ) => Promise<MethodResult<K>>
   }
   readonly approvals: {
     // Shown in the session's transcript while its agent's turn or a background task runs; resolves with the id of the choice picked, or null when neither runs or the turn ends first.
@@ -323,6 +355,8 @@ export type ServerPlugin = (ctx: ServerContext) => void | Promise<void>
 
 export const defineServer = (activate: ServerPlugin): ServerPlugin => activate
 
+// A star, so that `declare module "@ivin/plugin-api/server"` can augment `PluginMethods`.
+export type * from "./methods.ts"
 export { roleOf, type AnnotationRole } from "./annotation-role.ts"
 export type {
   Annotation,

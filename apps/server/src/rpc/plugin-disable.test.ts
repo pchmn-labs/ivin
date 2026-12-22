@@ -18,12 +18,15 @@ vi.setConfig({ testTimeout: 60_000 })
 const greeter = (text: string) => ({
   "package.json": packageJson({ id: "greeter", ui: "src/ui.tsx", server: "src/server.ts" }),
   "src/ui.tsx": "export const activate = () => 1\n",
-  "src/server.ts": `export const activate = (ctx) => ctx.commands.register("greeter.hi", () => ${JSON.stringify(text)})`,
+  "src/server.ts": `export const activate = (ctx) => ctx.methods.register("hi", {}, () => ${JSON.stringify(text)})`,
 })
 
-const hi = (client: Client, command = "greeter.hi") =>
-  client["plugin.run"]({ command, args: null }).pipe(
-    Effect.catchTag("CommandNotFound", () => Effect.succeed(null)),
+const hi = (client: Client, method = "greeter.hi") =>
+  client["plugin.run"]({ method, args: null }).pipe(
+    Effect.catchIf(
+      (error) => error.code === "not_found",
+      () => Effect.succeed(null),
+    ),
   )
 
 test("a disabled plugin leaves the window and the plugin host, shows disabled, and stays off for the next server until enabled", async () => {
@@ -115,7 +118,7 @@ test("safe mode loads only the built-in plugins, and ignores the list of disable
   const project = tempDir("project")
   const builtins = tempDir("builtins")
   writeFiles(builtins, {
-    "server.mjs": `export const activate = (ctx) => ctx.commands.register("core.hi", () => "built-in")`,
+    "server.mjs": `export const activate = (ctx) => ctx.methods.register("hi", {}, () => "built-in")`,
     "index.json": JSON.stringify([
       {
         id: "core",
@@ -128,7 +131,7 @@ test("safe mode loads only the built-in plugins, and ignores the list of disable
   writePlugin(home, "greeter", greeter("user"))
   writeFiles(join(project, ".ivin", "plugins", "mine"), {
     "package.json": packageJson({ id: "mine", server: "src/server.ts" }),
-    "src/server.ts": `export const activate = (ctx) => ctx.commands.register("mine.hi", () => "project")`,
+    "src/server.ts": `export const activate = (ctx) => ctx.methods.register("hi", {}, () => "project")`,
   })
   writeFileSync(join(home, "disabled-plugins.json"), JSON.stringify(["core"]))
 

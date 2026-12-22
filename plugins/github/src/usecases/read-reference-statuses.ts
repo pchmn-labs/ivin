@@ -1,8 +1,7 @@
-import type { Json, Session } from "@ivin/plugin-api/server"
+import type { MethodArgs, MethodResult, Session } from "@ivin/plugin-api/server"
 import { GhError } from "../rules/gh-failure.ts"
 import {
   batches,
-  prStatusJson,
   prStatusQuery,
   readPrStatuses,
   STATUS_BATCH,
@@ -65,14 +64,17 @@ const statusesIn = async (github: GithubState, session: Session, repo: string) =
 }
 
 // The status of each open pull request of the repositories, for the composer's `#`.
-export const readReferenceStatuses = async (github: GithubState, args: Json) => {
+export const readReferenceStatuses = async (
+  github: GithubState,
+  args: MethodArgs<"github.referenceStatuses">,
+): Promise<MethodResult<"github.referenceStatuses">> => {
   const repositories = await repositoriesOf(github, args)
   const read = await Promise.all(
     repositories.map(async (entry) =>
       "repo" in entry
         ? (await statusesIn(github, entry.session, entry.repo)).map((status) => ({
             repository: entry.repo,
-            ...(prStatusJson(status) as Record<string, Json>),
+            ...status,
           }))
         : [],
     ),

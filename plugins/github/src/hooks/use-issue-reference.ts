@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react"
-import { useRunServerCommand } from "@ivin/plugin-api/ui"
-import type { FoundReference } from "../rules/issue-reference.ts"
+import { useCallMethod, type GithubReference } from "@ivin/plugin-api/ui"
 
 const KEEP_FOR = 5 * 60_000
 const RETRY_AFTER = 60_000
 const MAX_ENTRIES = 200
 
 interface Entry {
-  readonly reference: FoundReference | null
+  readonly reference: GithubReference | null
   readonly at: number
   readonly keepFor: number
 }
@@ -36,7 +35,7 @@ const remember = (key: string, entry: Entry) => {
 
 // Null until the server answers, and for a number that is not the repository's or a URL gh cannot read.
 export const useIssueReference = (sessionId: string, target: number | string | null) => {
-  const run = useRunServerCommand()
+  const call = useCallMethod()
   const key = `${sessionId} ${target}`
   const subscribeToKey = useCallback((listener: () => void) => subscribe(key, listener), [key])
   const entry = useSyncExternalStore(subscribeToKey, () => entries.get(key))
@@ -47,17 +46,17 @@ export const useIssueReference = (sessionId: string, target: number | string | n
     loading.add(key)
     const args =
       typeof target === "number" ? { sessionId, number: target } : { sessionId, url: target }
-    void run("github.reference", args).then((result) => {
+    void call("github.reference", args).then((result) => {
       loading.delete(key)
       // A failed lookup keeps the last answer and asks again sooner.
       remember(
         key,
         "value" in result
-          ? { reference: result.value as FoundReference | null, at: Date.now(), keepFor: KEEP_FOR }
+          ? { reference: result.value, at: Date.now(), keepFor: KEEP_FOR }
           : { reference: known?.reference ?? null, at: Date.now(), keepFor: RETRY_AFTER },
       )
       for (const listener of listeners.get(key) ?? []) listener()
     })
-  }, [key, sessionId, target, run])
+  }, [key, sessionId, target, call])
   return entry?.reference ?? null
 }

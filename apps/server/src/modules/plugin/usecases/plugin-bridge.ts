@@ -1,7 +1,7 @@
 import type { Harness } from "@ivin/contracts/harness"
-import { CommandNotFound, type CommandFailed, type PluginCommand } from "@ivin/contracts/plugin"
+import { callNotFound, type CallFailed, type PluginMethod } from "@ivin/contracts/plugin"
 import type { Session } from "@ivin/contracts/session"
-import type { Tab } from "@ivin/plugin-api/server"
+import type { MethodCaller, Tab } from "@ivin/plugin-api/server"
 import {
   Context,
   Effect,
@@ -53,27 +53,33 @@ export interface PluginBridgeService {
   ) => Effect.Effect<PubSub.Subscription<PluginEvent>, never, Scope.Scope>
   readonly windowVisible: SubscriptionRef.SubscriptionRef<boolean>
   readonly beforeSpawn: (sessionId: string, harness: Harness) => Effect.Effect<SpawnOutcome>
-  readonly runCommand: RunCommand
+  readonly callMethod: CallMethod
   // An agent tool only, with no time limit.
-  readonly callTool: RunCommand
+  readonly callTool: CallTool
   // Empty while the plugin host is down.
-  readonly listCommands: Effect.Effect<ReadonlyArray<PluginCommand>>
+  readonly listMethods: Effect.Effect<ReadonlyArray<PluginMethod>>
   // Set by the run that owns the plugin host while it is up, null when it is down.
   readonly connect: (
     runner: {
       readonly beforeSpawn: (sessionId: string, harness: Harness) => Effect.Effect<SpawnOutcome>
-      readonly runCommand: RunCommand
-      readonly callTool: RunCommand
-      readonly listCommands: Effect.Effect<ReadonlyArray<PluginCommand>>
+      readonly callMethod: CallMethod
+      readonly callTool: CallTool
+      readonly listMethods: Effect.Effect<ReadonlyArray<PluginMethod>>
     } | null,
   ) => void
 }
 
-type RunCommand = (
-  command: string,
+type CallMethod = (
+  method: string,
   args: Schema.Json,
-  sessionId: string | null,
-) => Effect.Effect<Schema.Json, CommandNotFound | CommandFailed>
+  caller: MethodCaller,
+) => Effect.Effect<Schema.Json, CallFailed>
+
+type CallTool = (
+  method: string,
+  args: Schema.Json,
+  sessionId: string,
+) => Effect.Effect<Schema.Json, CallFailed>
 
 export class PluginBridge extends Context.Service<PluginBridge, PluginBridgeService>()(
   "ivin/server/PluginBridge",
@@ -160,20 +166,20 @@ export const layerPluginBridge = Layer.effect(PluginBridge)(
             ? Effect.succeed(NO_SPAWN_CHANGE)
             : runner.beforeSpawn(sessionId, harness),
         ),
-      runCommand: (command, args, sessionId) =>
+      callMethod: (method, args, caller) =>
         Effect.suspend(() =>
           runner === null
-            ? Effect.fail(new CommandNotFound({ command }))
-            : runner.runCommand(command, args, sessionId),
+            ? Effect.fail(callNotFound(method))
+            : runner.callMethod(method, args, caller),
         ),
-      callTool: (command, args, sessionId) =>
+      callTool: (method, args, sessionId) =>
         Effect.suspend(() =>
           runner === null
-            ? Effect.fail(new CommandNotFound({ command }))
-            : runner.callTool(command, args, sessionId),
+            ? Effect.fail(callNotFound(method))
+            : runner.callTool(method, args, sessionId),
         ),
-      listCommands: Effect.suspend(() =>
-        runner === null ? Effect.succeed([]) : runner.listCommands,
+      listMethods: Effect.suspend(() =>
+        runner === null ? Effect.succeed([]) : runner.listMethods,
       ),
       connect: (next) => void (runner = next),
     }

@@ -18,14 +18,14 @@ const listener = (home: string, activate: string) =>
     "src/server.ts": `export const activate = (ctx) => {
   const log = []
   ${activate}
-  ctx.commands.register("listener.log", () => log)
-  ctx.commands.register("listener.status", async (args) => (await ctx.sessions.get(args.id))?.status ?? null)
+  ctx.methods.register("log", {}, () => log)
+  ctx.methods.register("status", {}, async (args) => (await ctx.sessions.get(args.id))?.status ?? null)
 }`,
   })
 
 const logOf = (client: Client, done: (log: string[]) => boolean) =>
   until(
-    client["plugin.run"]({ command: "listener.log", args: null }).pipe(
+    client["plugin.run"]({ method: "listener.log", args: null }).pipe(
       Effect.orElseSucceed(() => [] as unknown),
     ),
     (value) => Array.isArray(value) && done(value as string[]),
@@ -54,7 +54,7 @@ test("a server half hears a session start once, its changes with the previous st
         yield* ready(client)
         const { id: sessionId } = yield* client["session.create"]({ projectPath: "/p" })
         const idle = until(
-          client["plugin.run"]({ command: "listener.status", args: { id: sessionId } }),
+          client["plugin.run"]({ method: "listener.status", args: { id: sessionId } }),
           (status) => status === "idle",
         )
         yield* client["session.sendMessage"]({ sessionId, messageId: "m1", text: "First" })

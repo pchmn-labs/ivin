@@ -1,4 +1,4 @@
-import type { IconName, ReferenceChipProps, Tone } from "@ivin/plugin-api/ui"
+import type { GithubReference, IconName, ReferenceChipProps, Tone } from "@ivin/plugin-api/ui"
 import { isRecord } from "./is-record.ts"
 import { labelColor } from "./label-color.ts"
 
@@ -26,20 +26,11 @@ export const referenceTarget = (text: string): number | string | null => {
   return URL.canParse(url) ? url : null
 }
 
-export type ReferenceState = "open" | "draft" | "merged" | "closed" | "completed" | "not_planned"
+type StateOf<K extends GithubReference["kind"]> = Extract<GithubReference, { kind: K }>["state"]
 
-export interface IssueReference {
-  readonly url: string
-  readonly repo: string
-  readonly number: number
-  readonly kind: "issue" | "pr"
-  readonly state: ReferenceState
-  readonly title: string
-  readonly excerpt: string
-  readonly author: string | null
-  readonly updatedAt: number | null
-  readonly labels: ReadonlyArray<{ readonly name: string; readonly color?: string }>
-}
+type WithoutRepositoryTest<T> = T extends unknown ? Omit<T, "otherRepository"> : never
+
+export type IssueReference = WithoutRepositoryTest<GithubReference>
 
 const EXCERPT_LENGTH = 280
 
@@ -55,15 +46,19 @@ export const plainExcerpt = (body: string): string =>
     .trim()
     .slice(0, EXCERPT_LENGTH)
 
-const stateOf = (issue: Record<string, unknown>, pr: boolean): ReferenceState => {
+const stateOf = (issue: Record<string, unknown>, pr: boolean) => {
   if (pr) {
     const pull = isRecord(issue.pull_request) ? issue.pull_request : {}
-    if (typeof pull.merged_at === "string") return "merged"
-    if (issue.state === "closed") return "closed"
-    return issue.draft === true ? "draft" : "open"
+    const kind = "pr" as const
+    if (typeof pull.merged_at === "string") return { kind, state: "merged" as const }
+    if (issue.state === "closed") return { kind, state: "closed" as const }
+    return { kind, state: issue.draft === true ? ("draft" as const) : ("open" as const) }
   }
-  if (issue.state !== "closed") return "open"
-  return issue.state_reason === "not_planned" ? "not_planned" : "completed"
+  const kind = "issue" as const
+  if (issue.state !== "closed") return { kind, state: "open" as const }
+  return issue.state_reason === "not_planned"
+    ? { kind, state: "not_planned" as const }
+    : { kind, state: "completed" as const }
 }
 
 // The output of `gh api repos/<repo>/issues/<number>`, which answers pull requests too.
@@ -86,8 +81,7 @@ export const readIssueReference = (output: string, repo: string): IssueReference
     url: issue.html_url,
     repo: named,
     number: issue.number,
-    kind: pr ? "pr" : "issue",
-    state: stateOf(issue, pr),
+    ...stateOf(issue, pr),
     title: issue.title,
     excerpt: typeof issue.body === "string" ? plainExcerpt(issue.body) : "",
     author: isRecord(issue.user) && typeof issue.user.login === "string" ? issue.user.login : null,
@@ -104,24 +98,22 @@ export const readIssueReference = (output: string, repo: string): IssueReference
 
 type Look = { readonly icon: IconName; readonly tone: Tone; readonly label: string }
 
-const ISSUE_LOOK: Partial<Record<ReferenceState, Look>> = {
+const ISSUE_LOOK: Record<StateOf<"issue">, Look> = {
   open: { icon: "issue-open", tone: "hue-0", label: "Open" },
   completed: { icon: "circle-check", tone: "hue-3", label: "Closed" },
   not_planned: { icon: "issue-not-planned", tone: "muted", label: "Not planned" },
 }
 
 // The pull request status tile's icons and colours.
-const PR_LOOK: Partial<Record<ReferenceState, Look>> = {
+const PR_LOOK: Record<StateOf<"pr">, Look> = {
   open: { icon: "git-pull-request", tone: "hue-0", label: "Open" },
   draft: { icon: "git-pull-request-draft", tone: "muted", label: "Draft" },
   merged: { icon: "git-merge", tone: "hue-3", label: "Merged" },
   closed: { icon: "git-pull-request-closed", tone: "hue-4", label: "Closed" },
 }
 
-export type FoundReference = IssueReference & { readonly otherRepository: boolean }
-
-export const referenceChip = (reference: FoundReference): ReferenceChipProps => {
-  const look = (reference.kind === "pr" ? PR_LOOK : ISSUE_LOOK)[reference.state] ?? ISSUE_LOOK.open!
+export const referenceChip = (reference: GithubReference): ReferenceChipProps => {
+  const look = reference.kind === "pr" ? PR_LOOK[reference.state] : ISSUE_LOOK[reference.state]
   return {
     icon: look.icon,
     tone: look.tone,

@@ -19,7 +19,7 @@ const withHost = <A>(
     readonly publish: (event: PluginEvent) => Effect.Effect<void>
     // The transcript event types or event names sent, by plugin, once the queue is empty.
     readonly sent: Effect.Effect<ReadonlyArray<string>>
-  }) => Effect.Effect<A>,
+  }) => Effect.Effect<A, never, PluginBridge>,
   // What happens while a plugin handles an event.
   whileHandling: (id: string, call: Call) => Effect.Effect<unknown> = () => Effect.void,
 ) =>
@@ -114,4 +114,24 @@ test("a plugin that keeps only a type filter while an earlier plugin handles an 
       id === "a" ? call("b", "events.unsubscribe", { name: "transcript.event" }) : Effect.void,
   )
   expect(sent).toEqual(["a status"])
+})
+
+test("a plugin's method gets the plugin's own id, and a name that holds another plugin's is refused", async () => {
+  const { named, registered } = await withHost(({ call }) =>
+    Effect.gen(function* () {
+      const bridge = yield* PluginBridge
+      const method = { description: null, agentTool: false }
+      yield* call("a", "methods.register", { ...method, name: "hi" })
+      const named = yield* call("a", "methods.register", { ...method, name: "b.hi" })
+      // Unregistering reaches the plugin's own methods only.
+      yield* call("b", "methods.register", { ...method, name: "stays" })
+      yield* call("a", "methods.unregister", { name: "stays" })
+      return { named, registered: yield* bridge.listMethods }
+    }),
+  )
+  expect(named.failure?.message).toContain('"b.hi" is not a method\'s name')
+  expect(registered.map(({ method, plugin }) => ({ method, plugin }))).toEqual([
+    { method: "a.hi", plugin: "a" },
+    { method: "b.stays", plugin: "b" },
+  ])
 })

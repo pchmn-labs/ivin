@@ -15,8 +15,8 @@ export const activate = (ctx) => {
   const file = join(ctx.dataDir, "launches.txt")
   const launches = (existsSync(file) ? Number(readFileSync(file, "utf8")) : 0) + 1
   writeFileSync(file, String(launches))
-  ctx.commands.register("keeper.launches", () => launches)
-  ctx.commands.register("keeper.sql", () => {
+  ctx.methods.register("launches", {}, () => launches)
+  ctx.methods.register("sql", {}, () => {
     const db = new DatabaseSync(join(ctx.dataDir, "notes.db"))
     db.exec("CREATE TABLE IF NOT EXISTS notes (text TEXT)")
     db.prepare("INSERT INTO notes (text) VALUES (?)").run("hi")
@@ -30,11 +30,14 @@ const makeKeeper = (home: string) =>
     "src/server.ts": keeper,
   })
 
-const run = (client: Client, command: string) =>
+const run = (client: Client, method: string) =>
   until(
-    client["plugin.run"]({ command, args: null }).pipe(
+    client["plugin.run"]({ method, args: null }).pipe(
       Effect.map((value) => ({ value })),
-      Effect.catchTag("CommandNotFound", () => Effect.succeed(null)),
+      Effect.catchIf(
+        (error) => error.code === "not_found",
+        () => Effect.succeed(null),
+      ),
     ),
     (result) => result !== null,
   ).pipe(Effect.map((result) => result!.value))

@@ -1,8 +1,6 @@
-import type { Json, Session } from "@ivin/plugin-api/server"
+import type { GithubReference, MethodArgs, Session } from "@ivin/plugin-api/server"
 import { GhError } from "../rules/gh-failure.ts"
 import { githubIssueUrl, githubPrUrl } from "../rules/github-url.ts"
-import { sessionIdArg } from "../rules/command-args.ts"
-import { isRecord } from "../rules/is-record.ts"
 import { readIssueReference, type IssueReference } from "../rules/issue-reference.ts"
 import { gh, repoOf } from "./gh.ts"
 import { fresh, type GithubState } from "./state.ts"
@@ -55,32 +53,22 @@ export const readReferenceIn = async (
 }
 
 // The issue or pull request a session's number or URL names, for the composer's `#`.
-export const readReference = async (github: GithubState, args: Json) => {
-  const sessionId = sessionIdArg(args)
-  const number = isRecord(args) ? args.number : undefined
-  const url = isRecord(args) && typeof args.url === "string" ? args.url : null
-  const target =
-    url === null
-      ? null
-      : /^https:\/\/github\.com\/([^/]+\/[^/]+)\/(?:issues|pull)\/(\d+)$/.exec(
-          githubIssueUrl(url) ?? githubPrUrl(url) ?? "",
-        )
-  if (
-    sessionId === null ||
-    (target === null && !(typeof number === "number" && Number.isSafeInteger(number)))
-  ) {
-    throw new Error("A session id and an issue number or URL are required.")
-  }
-  const session = await github.ctx.sessions.get(sessionId)
+export const readReference = async (
+  github: GithubState,
+  args: MethodArgs<"github.reference">,
+): Promise<GithubReference | null> => {
+  const session = await github.ctx.sessions.get(args.sessionId)
   if (session === undefined) return null
-  if (target === null) {
+  if (!("url" in args)) {
     const repo = await repoOf(github, session, { retry: true })
     const reference =
-      repo === null
-        ? null
-        : await readReferenceIn(github, session, repo.nameWithOwner, number as number)
+      repo === null ? null : await readReferenceIn(github, session, repo.nameWithOwner, args.number)
     return reference === null ? null : { ...reference, otherRepository: false }
   }
+  const target = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/(?:issues|pull)\/(\d+)$/.exec(
+    githubIssueUrl(args.url) ?? githubPrUrl(args.url) ?? "",
+  )
+  if (target === null) throw new Error("The URL is not that of a GitHub issue or pull request.")
   const [reference, repo] = await Promise.all([
     readReferenceIn(github, session, target[1]!, Number(target[2])),
     repoOf(github, session, { retry: true }).catch(() => null),

@@ -7,7 +7,7 @@ import type {
   MiniAppWindowRequest,
 } from "@ivin/contracts/mini-app"
 import { AnnotationTarget } from "@ivin/contracts/annotation"
-import { CommandFailed, CommandNotFound, type PluginCommand } from "@ivin/contracts/plugin"
+import { CallFailed, callNotFound, type PluginMethod } from "@ivin/contracts/plugin"
 import { type Session, WorkingFolderChoice } from "@ivin/contracts/session"
 import { ApprovalChoice } from "@ivin/contracts/transcript"
 import {
@@ -40,6 +40,7 @@ import { TabStore } from "../../tab/usecases/tab-store.ts"
 import { themeWithAccent } from "../rules/accent-theme.ts"
 import {
   ErrorCode,
+  type MethodFailureData,
   type RequestId,
   appCommandId,
   checkChannelCall,
@@ -109,6 +110,7 @@ interface ChannelState {
 class CallRefused extends Data.TaggedError("CallRefused")<{
   readonly code: number
   readonly message: string
+  readonly data?: MethodFailureData
 }> {}
 
 const refuse = (code: number, message: string) => Effect.fail(new CallRefused({ code, message }))
@@ -138,16 +140,16 @@ export class MiniAppChannels extends Context.Service<
       args: Json,
       // The project the user or agent acts in, when known.
       projectPath?: string,
-    ) => Effect.Effect<Json, CommandNotFound | CommandFailed>
+    ) => Effect.Effect<Json, CallFailed>
     // The declared commands with an `input` schema, as agent tools; with `sessionId`, those its
     // project can call, each with the declaration `callTool` would reach.
-    readonly tools: (sessionId?: string) => Effect.Effect<ReadonlyArray<PluginCommand>>
+    readonly tools: (sessionId?: string) => Effect.Effect<ReadonlyArray<PluginMethod>>
     // No time limit, as for a plugin's agent tool.
     readonly callTool: (
       command: string,
       args: Json,
-      sessionId: string | null,
-    ) => Effect.Effect<Json, CommandNotFound | CommandFailed>
+      sessionId: string,
+    ) => Effect.Effect<Json, CallFailed>
     readonly windowRequests: Stream.Stream<MiniAppWindowRequest>
     readonly setTheme: (theme: MiniAppTheme) => Effect.Effect<void>
     // Set once the services above the mini-app module are built.
@@ -453,22 +455,22 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
             )
             return { choice }
           }
-          case "commands.run": {
-            const command = yield* textParam(params, "command")
+          case "methods.call": {
+            const id = yield* textParam(params, "method")
             const args = (params["args"] ?? null) as Json
-            return yield* bridge.runCommand(command, args, null).pipe(
-              Effect.catchTag("CommandNotFound", (notFound) =>
-                runCommand(command, args, owner.project ?? undefined).pipe(
-                  Effect.catchTag("CommandNotFound", () => Effect.fail(notFound)),
-                ),
+            const caller = { kind: "miniApp", id: owner.appId } as const
+            return yield* bridge.callMethod(id, args, caller).pipe(
+              Effect.catchIf(
+                ({ code }) => code === "not_found",
+                () => runCommand(id, args, owner.project ?? undefined),
               ),
-              Effect.mapError((error) =>
-                error._tag === "CommandNotFound"
-                  ? new CallRefused({
-                      code: ErrorCode.failed,
-                      message: `No command named ${error.command}.`,
-                    })
-                  : new CallRefused({ code: ErrorCode.failed, message: error.reason }),
+              Effect.mapError(
+                ({ code, reason, details }) =>
+                  new CallRefused({
+                    code: ErrorCode.failed,
+                    message: reason,
+                    data: { code, ...(details !== undefined && { details }) },
+                  }),
               ),
             )
           }
@@ -688,7 +690,7 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
                 state.manifest.permissions,
               )
               if (check.kind === "refused") {
-                connection.write(errorLine(message.id, check.code, check.message))
+                connection.write(errorLine(message.id, check.code, check.message, check.data))
                 return
               }
               if (inFlight >= MAX_CALLS_PER_CONNECTION) {
@@ -703,7 +705,9 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
               yield* call(state, message.method, message.params).pipe(
                 Effect.map((result) => resultLine(message.id, result)),
                 Effect.catch((refused) =>
-                  Effect.succeed(errorLine(message.id, refused.code, refused.message)),
+                  Effect.succeed(
+                    errorLine(message.id, refused.code, refused.message, refused.data),
+                  ),
                 ),
                 Effect.flatMap((answer) => Effect.sync(() => connection.write(answer))),
                 Effect.catchCause((cause) =>
@@ -784,12 +788,12 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
       projectPath: string | undefined,
       limited: boolean,
       call: string | null = null,
-    ): Effect.Effect<Json, CommandNotFound | CommandFailed> =>
+    ): Effect.Effect<Json, CallFailed> =>
       Effect.gen(function* () {
         const state = channelFor(command, projectPath, !limited)
         const connection = state?.connection ?? null
         if (state === undefined || connection === null) {
-          return yield* new CommandNotFound({ command })
+          return yield* callNotFound(command)
         }
         const declared = declaredIn(state, command)!
         const id = state.nextId++
@@ -798,8 +802,9 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
         // A drop while this waited has failed the pending calls already, not this one.
         if (state.connection !== connection) {
           state.pending.delete(id)
-          return yield* new CommandFailed({
-            command,
+          return yield* new CallFailed({
+            id: command,
+            code: "failed",
             reason: "The mini-app's channel closed before it answered.",
           })
         }
@@ -822,13 +827,18 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
           Effect.ensuring(Effect.sync(() => state.pending.delete(id))),
         )
         if (Option.isNone(answer)) {
-          return yield* new CommandFailed({
-            command,
+          return yield* new CallFailed({
+            id: command,
+            code: "timed_out",
             reason: `The mini-app did not answer in ${Duration.toSeconds(Duration.fromInputUnsafe(limit))} s.`,
           })
         }
         if (answer.value.kind === "error") {
-          return yield* new CommandFailed({ command, reason: answer.value.message })
+          return yield* new CallFailed({
+            id: command,
+            code: "failed",
+            reason: answer.value.message,
+          })
         }
         return (answer.value.result ?? null) as Json
       })
@@ -917,35 +927,37 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
               if (command.input !== undefined) ids.add(appCommandId(state.owner.dir, command.id))
             }
           }
-          const tools: PluginCommand[] = []
+          const tools: PluginMethod[] = []
           for (const id of ids) {
             const state = channelFor(id, projectPath, true)
             const declared = state === undefined ? undefined : declaredIn(state, id)
             if (state === undefined || declared?.input === undefined) continue
             tools.push({
-              command: id,
+              method: id,
               plugin: annotationNs(state.owner.dir),
               description: declared.description ?? declared.title,
-              input: declared.input,
+              args: declared.input,
+              agentTool: true,
             })
           }
-          return tools.toSorted((a, b) => a.command.localeCompare(b.command))
+          return tools.toSorted((a, b) => a.method.localeCompare(b.method))
         }),
       callTool: (command, args, sessionId) =>
         Effect.gen(function* () {
           if (channelFor(command, undefined, true) === undefined) {
-            return yield* new CommandNotFound({ command })
+            return yield* callNotFound(command)
           }
-          const session = sessionId === null ? null : yield* toolSession(sessionId)
+          const session = yield* toolSession(sessionId)
           // Without its session, the call has no project to keep it in.
-          if (sessionId !== null && session === null) {
-            return yield* new CommandFailed({
-              command,
+          if (session === null) {
+            return yield* new CallFailed({
+              id: command,
+              code: "failed",
               reason: `No session ${sessionId} in an open project.`,
             })
           }
           return yield* toolCalls.run((call) =>
-            sendCommand(command, args, session?.projectPath, false, call),
+            sendCommand(command, args, session.projectPath, false, call),
           )
         }),
       windowRequests: Stream.unwrap(

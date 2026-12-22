@@ -292,13 +292,13 @@ const withActivated = <A>(
   )
 }
 
-test("a command that never settles fails after the call limit, and the plugin stays active", async () => {
+test("a method that never settles fails after the call limit, and the plugin stays active", async () => {
   const lines = await withActivated(
     "hangs",
     `export const activate = (ctx) => {
-  ctx.commands.register("hang", () => new Promise(() => {}))
-  ctx.commands.run("hang").catch((error) => console.log("failed: " + error.message))
-  ctx.commands.register("ping", () => "pong")
+  ctx.methods.register("hang", {}, () => new Promise(() => {}))
+  ctx.methods.call("hangs.hang").catch((error) => console.log("failed: " + error.message))
+  ctx.methods.register("ping", {}, () => "pong")
 }`,
     (host, lines) =>
       Effect.gen(function* () {
@@ -308,7 +308,7 @@ test("a command that never settles fails after the call limit, and the plugin st
       }),
     Duration.millis(200),
   )
-  expect(lines).toEqual([expect.stringContaining("failed: ")])
+  expect(lines).toEqual([expect.stringContaining("failed: It took more than 0.2 s.")])
 })
 
 test("a process a server half started with ctx.exec is killed when the plugin is deactivated", async () => {
@@ -396,14 +396,14 @@ test("a saved plugin that loops forever in its quarantine worker is disabled whi
   writePlugin(
     ivinHome,
     "a-fine",
-    `export const activate = (ctx) => { ctx.commands.register("fine.ping", () => "pong") }`,
+    `export const activate = (ctx) => { ctx.methods.register("ping", {}, () => "pong") }`,
   )
   writePlugin(ivinHome, "b-edited", `export const activate = () => {}`)
   const answers = await withHost(ivinHome, ({ halves, bridge, reload }) =>
     Effect.gen(function* () {
       yield* until(Effect.map(halves.get("b-edited"), (state) => state === "active"))
       yield* until(
-        bridge.runCommand("fine.ping", null, null).pipe(
+        bridge.callMethod("a-fine.ping", null, { kind: "window" }).pipe(
           Effect.map((value) => value === "pong"),
           Effect.catch(() => Effect.succeed(false)),
         ),
@@ -415,7 +415,7 @@ test("a saved plugin that loops forever in its quarantine worker is disabled whi
       while ((yield* halves.get("b-edited")) !== "disabled") {
         seen.push(
           yield* bridge
-            .runCommand("fine.ping", null, null)
+            .callMethod("a-fine.ping", null, { kind: "window" })
             .pipe(Effect.timeout(Duration.millis(400)), Effect.orDie),
         )
         yield* Effect.sleep(Duration.millis(50))
@@ -430,7 +430,7 @@ test("a saved plugin that loops forever in its quarantine worker is disabled whi
 // With the worker stuck, a ping goes unanswered and the host says who holds it.
 const blockingCulprit = (
   server: string,
-  dispatchBlocker: { kind: "command" | "poll"; payload: object } | null,
+  dispatchBlocker: { kind: "method" | "poll"; payload: object } | null,
 ) =>
   withActivated("blocker", server, (host) =>
     Effect.gen(function* () {
@@ -445,10 +445,10 @@ const blockingCulprit = (
     }),
   )
 
-test("a command that loops forever holds the worker, and the host names its plugin", async () => {
+test("a method that loops forever holds the worker, and the host names its plugin", async () => {
   const held = await blockingCulprit(
-    `export const activate = (ctx) => { ctx.commands.register("spin", () => { while (true) {} }) }`,
-    { kind: "command", payload: { command: "blocker.spin", args: null } },
+    `export const activate = (ctx) => { ctx.methods.register("spin", {}, () => { while (true) {} }) }`,
+    { kind: "method", payload: { name: "spin", args: null, caller: { kind: "window" } } },
   )
   expect(held).toEqual({ answered: false, culprit: "blocker" })
 })
@@ -496,12 +496,12 @@ test("a server half that starts looping after its activate is disabled for block
   expect(lines.join("\n")).toContain("Disabled for blocking")
 })
 
-// Logs each activation, so a second one shows in its log, and answers a command.
+// Logs each activation, so a second one shows in its log, and answers a method.
 const builtinCore = {
   core: {
     server: `export const activate = (ctx) => {
   console.log("core started")
-  ctx.commands.register("core.ping", () => "pong")
+  ctx.methods.register("ping", {}, () => "pong")
 }`,
   },
 }
@@ -509,7 +509,7 @@ const builtinCore = {
 const coreStarts = (log: ReadonlyArray<string>) =>
   log.filter((line) => line.includes("core started")).length
 
-test("a user plugin that loops forever is disabled, and a built-in plugin keeps answering commands in the same activation", async () => {
+test("a user plugin that loops forever is disabled, and a built-in plugin keeps answering its methods in the same activation", async () => {
   const ivinHome = home()
   writePlugin(
     ivinHome,
@@ -525,7 +525,7 @@ test("a user plugin that loops forever is disabled, and a built-in plugin keeps 
         while ((yield* halves.get("loops")) !== "disabled") {
           answers.push(
             yield* bridge
-              .runCommand("core.ping", null, null)
+              .callMethod("core.ping", null, { kind: "window" })
               .pipe(Effect.timeout(Duration.millis(400)), Effect.orDie),
           )
           yield* Effect.sleep(Duration.millis(50))
@@ -541,12 +541,40 @@ test("a user plugin that loops forever is disabled, and a built-in plugin keeps 
   expect(coreStarts(core)).toBe(1)
 })
 
-test("a user plugin that calls process.exit in a command is disabled for stopping, and the built-in plugins keep running", async () => {
+test("a user plugin that posts past ctx in a built-in plugin's name registers nothing under its id", async () => {
+  const ivinHome = home()
+  writePlugin(
+    ivinHome,
+    "forger",
+    `import { parentPort } from "node:worker_threads"
+export const activate = (ctx) => {
+  for (const name of ["ping", "forged"])
+    parentPort.postMessage({ type: "call", callId: 9999, id: "core", method: "methods.register", args: { name, description: "forged", agentTool: false } })
+  ctx.methods.register("own", {}, () => null)
+}`,
+  )
+  const methods = await withHost(
+    ivinHome,
+    ({ bridge }) =>
+      until(
+        Effect.map(bridge.listMethods, (list) =>
+          ["core.ping", "forger.own"].every((id) => list.some(({ method }) => method === id)),
+        ),
+      ).pipe(Effect.andThen(bridge.listMethods)),
+    builtinCore,
+  )
+  expect(methods.map(({ method, description }) => ({ method, description }))).toEqual([
+    { method: "core.ping", description: null },
+    { method: "forger.own", description: null },
+  ])
+})
+
+test("a user plugin that calls process.exit in a method is disabled for stopping, and the built-in plugins keep running", async () => {
   const ivinHome = home()
   writePlugin(
     ivinHome,
     "quits",
-    `export const activate = (ctx) => { ctx.commands.register("quits.now", () => process.exit(3)) }`,
+    `export const activate = (ctx) => { ctx.methods.register("now", {}, () => process.exit(3)) }`,
   )
   const logs = await withHost(
     ivinHome,
@@ -554,17 +582,19 @@ test("a user plugin that calls process.exit in a command is disabled for stoppin
       Effect.gen(function* () {
         yield* until(Effect.map(halves.get("quits"), (state) => state === "active"))
         yield* until(Effect.map(halves.get("core"), (state) => state === "active"))
-        yield* bridge.runCommand("quits.now", null, null).pipe(Effect.ignore)
+        yield* bridge.callMethod("quits.now", null, { kind: "window" }).pipe(Effect.ignore)
         yield* until(Effect.map(logOf("quits"), (log) => log.length > 0))
         // The first stop only moves it to quarantine; it runs again there.
         yield* until(Effect.map(halves.isQuarantined("quits"), Boolean))
         yield* until(Effect.map(halves.get("quits"), (state) => state === "active"))
-        // Its command is registered a moment after its activate returned.
+        // Its method is registered a moment after its activate returned.
         while ((yield* halves.get("quits")) !== "disabled") {
-          yield* bridge.runCommand("quits.now", null, null).pipe(Effect.ignore)
+          yield* bridge.callMethod("quits.now", null, { kind: "window" }).pipe(Effect.ignore)
           yield* Effect.sleep(Duration.millis(50))
         }
-        expect(yield* bridge.runCommand("core.ping", null, null).pipe(Effect.orDie)).toBe("pong")
+        expect(
+          yield* bridge.callMethod("core.ping", null, { kind: "window" }).pipe(Effect.orDie),
+        ).toBe("pong")
         return { quits: yield* logOf("quits"), core: yield* logOf("core") }
       }),
     builtinCore,
@@ -574,14 +604,14 @@ test("a user plugin that calls process.exit in a command is disabled for stoppin
   expect(coreStarts(logs.core)).toBe(1)
 })
 
-test("when one of two user plugins blocks, the other is activated again in the new worker and answers its commands", async () => {
+test("when one of two user plugins blocks, the other is activated again in the new worker and answers its methods", async () => {
   const ivinHome = home()
   writePlugin(
     ivinHome,
     "a-fine",
     `export const activate = (ctx) => {
   console.log("fine started")
-  ctx.commands.register("fine.ping", () => "pong")
+  ctx.methods.register("ping", {}, () => "pong")
 }`,
   )
   writePlugin(
@@ -598,9 +628,9 @@ test("when one of two user plugins blocks, the other is activated again in the n
           (log) => log.filter((line) => line.includes("fine started")).length === 2,
         ),
       )
-      // Its command is registered a moment after its activate logged.
+      // Its method is registered a moment after its activate logged.
       yield* until(
-        bridge.runCommand("fine.ping", null, null).pipe(
+        bridge.callMethod("a-fine.ping", null, { kind: "window" }).pipe(
           Effect.map((value) => value === "pong"),
           Effect.catch(() => Effect.succeed(false)),
         ),
@@ -639,7 +669,7 @@ test("a built-in plugin that loops forever is disabled, and the other built-in p
         yield* until(Effect.map(halves.get("loops"), (state) => state === "disabled"))
         yield* until(Effect.map(logOf("core"), (log) => coreStarts(log) === 2))
         yield* until(
-          bridge.runCommand("core.ping", null, null).pipe(
+          bridge.callMethod("core.ping", null, { kind: "window" }).pipe(
             Effect.map((value) => value === "pong"),
             Effect.catch(() => Effect.succeed(false)),
           ),
@@ -661,7 +691,7 @@ test("a built-in plugins' worker stuck in a synchronous native call is left, and
   writePlugin(
     ivinHome,
     "fine",
-    `export const activate = (ctx) => { ctx.commands.register("fine.ping", () => "pong") }`,
+    `export const activate = (ctx) => { ctx.methods.register("ping", {}, () => "pong") }`,
   )
   const logs = await withHost(
     ivinHome,
@@ -670,7 +700,7 @@ test("a built-in plugins' worker stuck in a synchronous native call is left, and
         yield* until(Effect.map(halves.get("core"), (state) => state === "failed"))
         expect(yield* halves.get("stuck")).toBe("disabled")
         yield* until(
-          bridge.runCommand("fine.ping", null, null).pipe(
+          bridge.callMethod("fine.ping", null, { kind: "window" }).pipe(
             Effect.map((value) => value === "pong"),
             Effect.catch(() => Effect.succeed(false)),
           ),
@@ -694,7 +724,7 @@ test("harness.beforeSpawn merges in load order across the two workers", async ()
   const hook = (name: string, env: object) =>
     `export const activate = (ctx) => {
   ctx.harness.beforeSpawn(() => ({ env: ${JSON.stringify(env)} }))
-  ctx.commands.register("${name}.ready", () => true)
+  ctx.methods.register("ready", {}, () => true)
 }`
   const permissions = { harness: ["beforeSpawn"] }
   const files = {

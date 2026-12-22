@@ -166,7 +166,19 @@ const pluginHost = {
   minify,
   outDir: "dist",
   fixedExtension: false,
-  deps: { alwaysBundle: [/^effect/, /^@ivin\//], onlyBundle: false },
+  deps: {
+    // ajv checks the arguments of plugins' methods; the packages after it are its dependencies.
+    alwaysBundle: [
+      /^effect/,
+      /^@ivin\//,
+      /^ajv/,
+      /^fast-deep-equal/,
+      /^fast-uri/,
+      /^json-schema-traverse/,
+      /^require-from-string/,
+    ],
+    onlyBundle: false,
+  },
 } satisfies PackUserConfig
 
 // The plugin host starts it by name, from its own folder.

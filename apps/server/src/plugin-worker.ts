@@ -9,6 +9,7 @@ import { format } from "node:util"
 import { pathToFileURL } from "node:url"
 import { parentPort, workerData } from "node:worker_threads"
 import { makePluginContext } from "./modules/plugin/adapters/plugin-context.ts"
+import { errorOf, failureOf } from "./modules/plugin/rules/method-failure.ts"
 import { writeRunning } from "./plugin-running.ts"
 
 if (parentPort === null) throw new Error("The plugin worker runs inside the plugin host.")
@@ -93,7 +94,7 @@ const reply = ({ callId, failure, value }: HostReply) => {
   const waiting = pending.get(callId)
   pending.delete(callId)
   if (failure === null) waiting?.resolve(value)
-  else waiting?.reject(new Error(failure))
+  else waiting?.reject(errorOf({ ...failure, reason: failure.message }))
 }
 
 const activate = (id: string, file: string, dataDir: string | null) =>
@@ -110,7 +111,6 @@ const activate = (id: string, file: string, dataDir: string | null) =>
     const context = makePluginContext(
       (method, args) => callServer(id, method, args) as never,
       folder,
-      id,
     )
     active.set(id, context)
     await module.activate(context.ctx)
@@ -124,7 +124,7 @@ const dispatch = (requestId: number, id: string, kind: string, payload: unknown)
   const controller = new AbortController()
   // Only an agent tool call, which carries a call token, is aborted when the host stops waiting.
   const call = (payload as { call?: unknown } | null)?.call
-  if (kind === "command" && typeof call === "string") dispatches.set(requestId, controller)
+  if (kind === "method" && typeof call === "string") dispatches.set(requestId, controller)
   return inPlugin(id, async () => {
     const context = active.get(id)
     if (context === undefined) throw new Error("The plugin is not active.")
@@ -169,7 +169,7 @@ const answer = (requestId: number, run: () => unknown) => {
           type: "result",
           requestId,
           ok: false,
-          reason: error instanceof Error ? error.message : String(error),
+          ...failureOf(error),
         }),
     )
 }

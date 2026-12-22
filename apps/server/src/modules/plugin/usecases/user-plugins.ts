@@ -74,6 +74,7 @@ export interface PluginApiFiles {
   readonly hostContext: string
   readonly server: string
   readonly types: string
+  readonly methods: string
 }
 
 // Null when the server runs without a plugins folder: no user plugin loads.

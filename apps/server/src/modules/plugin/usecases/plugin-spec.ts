@@ -44,7 +44,7 @@ const activePlugins = (active: ReadonlySet<string>) =>
 export const pluginSpec = Effect.gen(function* () {
   const plugins = yield* UserPlugins
   const statuses = yield* listPluginStatus
-  const commands = yield* Effect.flatMap(PluginBridge, (bridge) => bridge.listCommands)
+  const methods = yield* Effect.flatMap(PluginBridge, (bridge) => bridge.listMethods)
   const contributions = yield* Effect.flatMap(SlotContributions, (window) => window.current)
   const contributionsTo = (slot: string) =>
     contributions === null
@@ -85,7 +85,7 @@ export const pluginSpec = Effect.gen(function* () {
   return {
     plugins: statuses,
     slots,
-    commands,
+    methods,
     types: apiFiles,
   } satisfies PluginSpec
 })

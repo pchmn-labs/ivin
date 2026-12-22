@@ -7,16 +7,11 @@ import {
   SettingRow,
   Text,
   useProjects,
-  useRunServerCommand,
+  useCallMethod,
+  type GhAccount,
   type Project,
 } from "@ivin/plugin-api/ui"
-import type { GhAccount } from "../rules/auth-status.ts"
-import {
-  accountOptions,
-  readAccounts,
-  readLogin,
-  type AccountsResult,
-} from "../rules/command-results.ts"
+import { accountOptions, type AccountsResult } from "../rules/accounts.ts"
 
 function ProjectRow({
   project,
@@ -25,16 +20,16 @@ function ProjectRow({
   project: Project
   accounts: ReadonlyArray<GhAccount>
 }) {
-  const run = useRunServerCommand()
+  const call = useCallMethod()
   const [login, setLogin] = useState<string | null | undefined>(undefined)
   const [failure, setFailure] = useState<string | null>(null)
 
   useEffect(() => {
     let current = true
-    void run("github.projectAccount", { projectPath: project.path }).then((result) => {
+    void call("github.projectAccount", { projectPath: project.path }).then((result) => {
       if (!current) return
       if ("failure" in result) setFailure(result.failure)
-      else setLogin(readLogin(result.value))
+      else setLogin(result.value.login)
     })
     return () => {
       current = false
@@ -43,13 +38,16 @@ function ProjectRow({
 
   const choose = async (value: string) => {
     const next = value === "" ? null : value
-    const result = await run("github.setProjectAccount", { projectPath: project.path, login: next })
+    const result = await call("github.setProjectAccount", {
+      projectPath: project.path,
+      login: next,
+    })
     if ("failure" in result) {
       setFailure(result.failure)
       return
     }
     setFailure(null)
-    setLogin(readLogin(result.value))
+    setLogin(result.value.login)
   }
 
   return (
@@ -72,15 +70,15 @@ function ProjectRow({
 
 export function SettingsSection() {
   const { projects } = useProjects()
-  const run = useRunServerCommand()
+  const call = useCallMethod()
   const [result, setResult] = useState<AccountsResult | null>(null)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let current = true
-    void run("github.accounts").then((answer) => {
+    void call("github.accounts").then((answer) => {
       if (!current) return
-      setResult("failure" in answer ? { error: answer.failure } : readAccounts(answer.value))
+      setResult("failure" in answer ? { error: answer.failure } : answer.value)
     })
     return () => {
       current = false

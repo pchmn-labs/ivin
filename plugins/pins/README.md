@@ -14,4 +14,4 @@ The UI half contributes:
 - a session action, "Pins", whose icon counts the pins and whose card lists them; a click jumps to a pin and lights it, the x removes it;
 - "Next pin" and "Previous pin" (`pins.next`, `pins.previous`), with no default key, going round from the pin jumped to last.
 
-A transcript action runs outside React, so it reaches the server command and the jump through the `window.overlay` component (`hooks/use-acts.ts`), mounted while a project is open.
+A transcript action runs outside React, so it reaches the server half's methods and the jump through the `window.overlay` component (`hooks/use-acts.ts`), mounted while a project is open.

@@ -14,7 +14,7 @@ export type IvinPermission =
   | "annotations.read"
   | "annotations.write"
   | "approvals.request"
-  | "commands.run"
+  | "methods.call"
 
 export interface IvinTheme {
   // Every `--iv-*` custom property of ivin's window, by name, as the window computes it.
@@ -277,11 +277,11 @@ export interface IvinApp {
   readonly approvals: {
     readonly request: (sessionId: string, request: IvinApprovalRequest) => Promise<string | null>
   }
-  // `commands.run`: a plugin's or a mini-app's command, which runs with its owner's permissions;
-  // the window's own commands are not reachable.
-  // `R` is what the caller expects, not checked.
-  readonly commands: {
-    readonly run: <R = Json>(id: string, args?: Json) => Promise<R>
+  // `methods.call`: a plugin's method (`<plugin id>.<name>`) or a mini-app's command, which runs with
+  // its owner's permissions; the window's own commands are not reachable.
+  // `R` is what the caller expects, not checked. Rejects with an `IvinError` that has a `methodCode`.
+  readonly methods: {
+    readonly call: <R = Json>(id: string, args?: Json) => Promise<R>
   }
   // Runs when ivin runs the command `id` declared in app.json; its result goes back to the caller.
   // A command declared with an `input` schema is also a tool of the agents of the run's project's
@@ -294,10 +294,20 @@ export interface IvinApp {
 
 export class IvinError extends Error {
   readonly code: number
-  constructor(code: number, message: string) {
+  // Why a `methods.call` failed: `not_found`, `invalid_args`, `not_permitted`, `timed_out`, `failed`
+  // or a code of the method's own, with its details. Undefined for any other call.
+  readonly methodCode: string | undefined
+  readonly details: Json | undefined
+  constructor(
+    code: number,
+    message: string,
+    method?: { readonly code: string; readonly details?: Json },
+  ) {
     super(message)
     this.name = "IvinError"
     this.code = code
+    this.methodCode = method?.code
+    this.details = method?.details
   }
 }
 
@@ -320,7 +330,11 @@ type Message = {
   readonly method?: string
   readonly params?: unknown
   readonly result?: unknown
-  readonly error?: { readonly code?: number; readonly message?: string }
+  readonly error?: {
+    readonly code?: number
+    readonly message?: string
+    readonly data?: { readonly code: string; readonly details?: Json }
+  }
 }
 
 const none = () => () => {}
@@ -345,7 +359,7 @@ const outside = (): IvinApp => {
     transcript: { getEvent: refuse },
     annotations: { add: refuse, remove: refuse, list: refuse, listAll: refuse },
     approvals: { request: refuse },
-    commands: { run: refuse },
+    methods: { call: refuse },
     onCommand: none,
     onThemeChanged: none,
     close: () => {},
@@ -441,6 +455,7 @@ export const connectToIvin = (env: NodeJS.ProcessEnv = process.env): IvinApp => 
           new IvinError(
             message.error.code ?? -32000,
             message.error.message ?? "ivin refused the call.",
+            message.error.data,
           ),
         )
       } else {
@@ -589,9 +604,9 @@ export const connectToIvin = (env: NodeJS.ProcessEnv = process.env): IvinApp => 
         return (answer as { choice: string | null }).choice
       },
     },
-    commands: {
-      run: <R>(id: string, args: Json = null) =>
-        request("commands.run", { command: id, args }) as Promise<R>,
+    methods: {
+      call: <R>(id: string, args: Json = null) =>
+        request("methods.call", { method: id, args }) as Promise<R>,
     },
     onCommand: (id, handler) => {
       commands.set(id, handler)

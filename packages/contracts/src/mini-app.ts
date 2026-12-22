@@ -1,6 +1,6 @@
 import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
-import { CommandFailed, CommandNotFound } from "./plugin.ts"
+import { CallFailed } from "./plugin.ts"
 import { SessionNotFound, WorkingFolderDeleted } from "./session.ts"
 
 export const MiniAppDisplay = Schema.Literals(["page", "window", "background"])
@@ -22,7 +22,7 @@ export const MiniAppPermission = Schema.Literals([
   "annotations.read",
   "annotations.write",
   "approvals.request",
-  "commands.run",
+  "methods.call",
 ])
 export type MiniAppPermission = typeof MiniAppPermission.Type
 
@@ -233,7 +233,7 @@ export const MiniAppRpcs = RpcGroup.make(
       projectPath: Schema.optionalKey(Schema.String),
     },
     success: Schema.Json,
-    error: Schema.Union([CommandNotFound, CommandFailed]),
+    error: CallFailed,
   }),
   // For the window: what the mini-apps ask it to show, while subscribed.
   Rpc.make("miniApp.windowRequests", { success: MiniAppWindowRequest, stream: true }),

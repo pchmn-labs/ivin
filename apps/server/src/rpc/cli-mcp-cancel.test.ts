@@ -35,8 +35,9 @@ const writeSlowPlugin = () => {
     "package.json": packageJson({ id: "slow", server: "src/server.ts" }),
     "src/server.ts": `export const activate = (ctx) => {
   const calls = []
-  ctx.commands.register(
+  ctx.methods.register(
     "wait",
+    { description: "Waits until cancelled", agentTool: true, args: { type: "object" } },
     async (_args, { signal }) => {
       const call = { aborted: false }
       calls.push(call)
@@ -44,9 +45,8 @@ const writeSlowPlugin = () => {
       call.aborted = true
       return "done"
     },
-    { description: "Waits until cancelled", input: { type: "object" } },
   )
-  ctx.commands.register("calls", () => calls)
+  ctx.methods.register("calls", {}, () => calls)
 }`,
   })
   return ivinHome
@@ -68,10 +68,10 @@ const startMcp = (env: Record<string, string>) => {
   return { answers, closed, send, end: () => child.stdin.end() }
 }
 
-// The plugin registers its commands one host call each, in no set order.
+// The plugin registers its methods one host call each, in no set order.
 const untilRegistered = (env: Record<string, string>) =>
   expect
-    .poll(async () => (await runCli(["plugin", "commands", "--json"], env)).stdout, {
+    .poll(async () => (await runCli(["plugin", "methods", "--json"], env)).stdout, {
       timeout: 30_000,
     })
     .toMatch(/slow\.calls[\s\S]*slow\.wait|slow\.wait[\s\S]*slow\.calls/)

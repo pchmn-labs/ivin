@@ -1,5 +1,6 @@
-import { PluginRpcs } from "@ivin/contracts/plugin"
-import { Effect, Layer, SubscriptionRef } from "effect"
+import { type CallFailed, PluginRpcs } from "@ivin/contracts/plugin"
+import type { MethodCaller } from "@ivin/plugin-api/server"
+import { Effect, Layer, type Schema, SubscriptionRef } from "effect"
 import { layerSqlitePluginStorage } from "../../modules/plugin/adapters/sqlite-plugin-storage.ts"
 import { layerSqliteExternalPluginTrust } from "../../modules/plugin/adapters/sqlite-external-plugin-trust.ts"
 import { layerSqliteProjectPluginTrust } from "../../modules/plugin/adapters/sqlite-project-plugin-trust.ts"
@@ -37,7 +38,7 @@ import { watchExternalPlugins } from "../../modules/plugin/usecases/watch-extern
 import { watchPlugins } from "../../modules/plugin/usecases/watch-plugins.ts"
 import { watchProjectPlugins } from "../../modules/plugin/usecases/watch-project-plugins.ts"
 import { PluginMiniAppCommands } from "../plugin-mini-app-commands.ts"
-import { checkToolInSession, commandsForSession } from "../plugin-session-scope.ts"
+import { checkToolInSession, methodsForSession } from "../plugin-session-scope.ts"
 import { logFailures } from "./log-failures.ts"
 
 export const layerPluginAdapters = Layer.mergeAll(
@@ -58,6 +59,16 @@ export const layerPluginState = Layer.mergeAll(
 )
 
 export const layerPluginDomainServices = Layer.mergeAll(layerPluginAdapters, layerPluginState)
+
+const isNotFound = ({ code }: CallFailed) => code === "not_found"
+
+// A plugin's method, or the mini-app's command with that id.
+const callAny = (id: string, args: Schema.Json, caller: MethodCaller) =>
+  Effect.flatMap(PluginBridge, (bridge) => bridge.callMethod(id, args, caller)).pipe(
+    Effect.catchIf(isNotFound, () =>
+      Effect.flatMap(PluginMiniAppCommands, (channels) => channels.runCommand(id, args)),
+    ),
+  )
 
 // Built once per connection, so a window's contributions go when its connection closes.
 export const pluginHandlers = PluginRpcs.toLayer(
@@ -88,46 +99,27 @@ export const pluginHandlers = PluginRpcs.toLayer(
         "plugin.uninstall": ({ id }) => uninstallExternalPlugin(id),
         "plugin.lock": ({ id }) => lockPlugin(id),
         // A mini-app's commands that declare an `input` are agent tools too.
-        "plugin.commands": ({ sessionId }) =>
+        "plugin.methods": ({ sessionId }) =>
           Effect.all([
-            Effect.flatMap(PluginBridge, (bridge) => bridge.listCommands).pipe(
-              Effect.flatMap((commands) => commandsForSession(commands, sessionId)),
+            Effect.flatMap(PluginBridge, (bridge) => bridge.listMethods).pipe(
+              Effect.flatMap((methods) => methodsForSession(methods, sessionId)),
             ),
             Effect.flatMap(PluginMiniAppCommands, (channels) => channels.tools(sessionId)),
-          ]).pipe(
-            Effect.map(([plugins, apps]) => {
-              // `plugin.callTool` tries a plugin's tool first.
-              const pluginTools = new Set(
-                plugins.flatMap(({ command, input }) => (input === undefined ? [] : [command])),
-              )
-              return [...plugins, ...apps.filter(({ command }) => !pluginTools.has(command))]
-            }),
-          ),
-        // A mini-app's command when no plugin registered one with that id.
-        "plugin.run": ({ command, args, sessionId }) =>
-          Effect.flatMap(PluginBridge, (bridge) =>
-            bridge.runCommand(command, args, sessionId ?? null),
-          ).pipe(
-            Effect.catchTag("CommandNotFound", (notFound) =>
+          ]).pipe(Effect.map(([plugins, apps]) => [...plugins, ...apps])),
+        "plugin.callMethod": ({ method, args }) => callAny(method, args, { kind: "window" }),
+        "plugin.run": ({ method, args, sessionId }) =>
+          callAny(method, args, { kind: "cli", sessionId: sessionId ?? null }),
+        "plugin.callTool": ({ method, args, sessionId }) =>
+          checkToolInSession(method, sessionId).pipe(
+            Effect.andThen(
+              Effect.flatMap(PluginBridge, (bridge) => bridge.callTool(method, args, sessionId)),
+            ),
+            Effect.catchIf(isNotFound, () =>
               Effect.flatMap(PluginMiniAppCommands, (channels) =>
-                channels.runCommand(command, args),
-              ).pipe(Effect.catchTag("CommandNotFound", () => Effect.fail(notFound))),
+                channels.callTool(method, args, sessionId),
+              ),
             ),
           ),
-        "plugin.callTool": ({ command, args, sessionId }) =>
-          checkToolInSession(command, sessionId)
-            .pipe(
-              Effect.andThen(
-                Effect.flatMap(PluginBridge, (bridge) => bridge.callTool(command, args, sessionId)),
-              ),
-            )
-            .pipe(
-              Effect.catchTag("CommandNotFound", (notFound) =>
-                Effect.flatMap(PluginMiniAppCommands, (channels) =>
-                  channels.callTool(command, args, sessionId),
-                ).pipe(Effect.catchTag("CommandNotFound", () => Effect.fail(notFound))),
-              ),
-            ),
         "plugin.fetch": ({ id, request }) => fetchForUiHalf(id, request),
         "plugin.setWindowVisible": ({ visible }) =>
           Effect.flatMap(PluginBridge, (bridge) =>

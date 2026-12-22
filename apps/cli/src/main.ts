@@ -20,7 +20,7 @@ import { doctor } from "./doctor.ts"
 import { link } from "./link.ts"
 import { mcp } from "./mcp.ts"
 import { pluginCheck } from "./plugin-check.ts"
-import { pluginCommands } from "./plugin-commands.ts"
+import { pluginMethods } from "./plugin-methods.ts"
 import { pluginDisable, pluginEnable } from "./plugin-set-enabled.ts"
 import { pluginInstall } from "./plugin-install.ts"
 import { pluginList } from "./plugin-list.ts"
@@ -31,7 +31,7 @@ import { pluginReload } from "./plugin-reload.ts"
 import { pluginSpec } from "./plugin-spec.ts"
 import { pluginUninstall } from "./plugin-uninstall.ts"
 import { pluginUpdate } from "./plugin-update.ts"
-import { runPluginCommand } from "./run.ts"
+import { runMethod } from "./run.ts"
 import { sessionAnnotate } from "./session-annotate.ts"
 import { sessionInspect } from "./session-inspect.ts"
 import { sessionList } from "./session-list.ts"
@@ -43,7 +43,7 @@ import { settingsSet } from "./settings-set.ts"
 
 const commands: readonly Command[] = [
   doctor,
-  runPluginCommand,
+  runMethod,
   sessionAnnotate,
   sessionRename,
   sessionInspect,
@@ -59,7 +59,7 @@ const commands: readonly Command[] = [
   appRestart,
   appLogs,
   pluginList,
-  pluginCommands,
+  pluginMethods,
   pluginSpec,
   pluginLock,
   pluginLogs,

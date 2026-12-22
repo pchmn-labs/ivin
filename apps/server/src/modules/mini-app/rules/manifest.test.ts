@@ -89,7 +89,7 @@ test.each([
   ],
   [
     { name: "A", start: "x", permissions: { root: ["all"] } },
-    'permissions: "root" is not a group (notify, composer, sessions, tabs, transcript, annotations, approvals, commands).',
+    'permissions: "root" is not a group (notify, composer, sessions, tabs, transcript, annotations, approvals, methods).',
   ],
   [
     { name: "A", start: "x", permissions: { sessions: "read" } },
