@@ -1,11 +1,11 @@
 import { existsSync } from "node:fs"
 import { readFile, readdir, stat } from "node:fs/promises"
 import { homedir } from "node:os"
-import { basename, dirname, join } from "node:path"
+import { basename, dirname, join, resolve } from "node:path"
 import { Effect } from "effect"
 import type { SkillNames } from "../rules/agent-commands.ts"
 
-// Relative to each folder from the working folder up to its git root, and to the user's home.
+// Relative to each folder from the working folder up to its git root, and to the user's home unless absolute.
 export interface SkillFolders {
   readonly project: readonly string[]
   readonly home: readonly string[]
@@ -78,7 +78,7 @@ export const readSkillNames = (
           folders.project.map((path) => join(root, path)),
         ),
       ),
-      skillsIn(folders.home.map((path) => join(home, path))),
+      skillsIn(folders.home.map((path) => resolve(home, path))),
     ])
     return { project, user }
   })

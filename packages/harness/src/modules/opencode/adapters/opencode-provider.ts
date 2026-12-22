@@ -24,28 +24,27 @@ export const openCodeAgent: AcpAgent = {
   install: "npm install -g opencode-ai",
   updates: openCodeUpdates,
   skillsFolder: null,
-  skillFolders: {
-    project: [".opencode/skills", ".opencode/skill", ".claude/skills", ".agents/skills"],
-    home: [".config/opencode/skills", ".config/opencode/skill", ".claude/skills", ".agents/skills"],
+  skillFolders: (env) => {
+    const config = join(env["XDG_CONFIG_HOME"] || ".config", "opencode")
+    return {
+      project: [".opencode/skills", ".opencode/skill", ".claude/skills", ".agents/skills"],
+      home: [join(config, "skills"), join(config, "skill"), ".claude/skills", ".agents/skills"],
+    }
   },
-  completeText: (prompt) => completeTextWithOpenCode(prompt, COMPLETE_TEXT_TIMEOUT),
+  completeText: (prompt, env) => completeTextWithOpenCode(prompt, COMPLETE_TEXT_TIMEOUT, env),
   permissionModes: openCodePermissionModes,
   modelName: openCodeModelName,
-  sessionEffort: (effort, model) =>
-    Effect.map(readTuiState, (tuiState) => sessionEffort(effort, tuiState, model)),
+  sessionEffort: (effort, model, env) =>
+    Effect.map(readTuiState(env), (tuiState) => sessionEffort(effort, tuiState, model)),
   toolKinds: OPENCODE_TOOL_KINDS,
   todoChange,
   tasks: openCodeTasks,
   thoughtsHeadSteps: true,
   refusesOtherFolder,
   // OpenCode keeps every session in one database.
-  providerFiles: () =>
+  providerFiles: (_, env) =>
     existingPaths([
-      join(
-        process.env["XDG_DATA_HOME"] || join(homedir(), ".local", "share"),
-        "opencode",
-        "opencode.db",
-      ),
+      join(env["XDG_DATA_HOME"] || join(homedir(), ".local", "share"), "opencode", "opencode.db"),
     ]),
 }
 

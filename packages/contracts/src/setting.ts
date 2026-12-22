@@ -1,5 +1,6 @@
 import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
+import { EnvironmentVariables } from "./environment-variable.ts"
 import { RunDefaults, UserHarness, noRunDefaults } from "./harness.ts"
 
 export const Settings = Schema.Struct({
@@ -30,9 +31,13 @@ export const Settings = Schema.Struct({
     sessionMessages: Schema.Literals(["ask", "allow"]),
     sessionMessageDepth: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   }),
-  claude: Schema.Struct({ ...RunDefaults.fields, showThinking: Schema.Boolean }),
-  opencode: RunDefaults,
-  agy: RunDefaults,
+  claude: Schema.Struct({
+    ...RunDefaults.fields,
+    showThinking: Schema.Boolean,
+    env: EnvironmentVariables,
+  }),
+  opencode: Schema.Struct({ ...RunDefaults.fields, env: EnvironmentVariables }),
+  agy: Schema.Struct({ ...RunDefaults.fields, env: EnvironmentVariables }),
   updates: Schema.Struct({ automaticCheck: Schema.Boolean, beta: Schema.Boolean }),
   webPages: Schema.Struct({ maxLoaded: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)) }),
 })
@@ -52,9 +57,9 @@ export const defaultSettings: Settings = {
     sessionMessages: "ask",
     sessionMessageDepth: 0,
   },
-  claude: { ...noRunDefaults, showThinking: true },
-  opencode: noRunDefaults,
-  agy: noRunDefaults,
+  claude: { ...noRunDefaults, showThinking: true, env: {} },
+  opencode: { ...noRunDefaults, env: {} },
+  agy: { ...noRunDefaults, env: {} },
   updates: { automaticCheck: true, beta: false },
   webPages: { maxLoaded: 4 },
 }
@@ -177,7 +182,7 @@ export const settingSections: ReadonlyArray<SettingSection> = [
     key: "harnesses",
     title: "Agents",
     description:
-      "The agent a new session runs on, the model, effort and permission mode it starts with, whether Claude Code sends its thinking, and each agent's version.",
+      "The agent a new session runs on, the model, effort and permission mode it starts with, whether Claude Code sends its thinking, and each agent's environment variables and version.",
     settings: [
       {
         path: "agents.defaultHarness",
@@ -215,6 +220,12 @@ export const settingSections: ReadonlyArray<SettingSection> = [
           "Claude Code sends the text of its thinking, which shows folded among a turn's steps. Off, Claude Code is not asked for it, so its thinking does not show. A change applies to the Claude Code sessions started or relaunched after it.",
       },
       {
+        path: "claude.env",
+        label: "Environment variables",
+        description:
+          "Values are saved as plain text that agents can read. Do not put secrets here.",
+      },
+      {
         path: "opencode.model",
         label: "OpenCode model",
         description:
@@ -233,6 +244,12 @@ export const settingSections: ReadonlyArray<SettingSection> = [
           "The permission mode a new OpenCode session starts with. A project's own default wins over it. Empty, or a mode OpenCode no longer offers, takes OpenCode's own default.",
       },
       {
+        path: "opencode.env",
+        label: "Environment variables",
+        description:
+          "Values are saved as plain text that agents can read. Do not put secrets here.",
+      },
+      {
         path: "agy.model",
         label: "Antigravity model",
         description:
@@ -249,6 +266,12 @@ export const settingSections: ReadonlyArray<SettingSection> = [
         label: "Antigravity permission mode",
         description:
           "The permission mode a new Antigravity session starts with. A project's own default wins over it. Empty, or a mode Antigravity no longer offers, takes Antigravity's own default.",
+      },
+      {
+        path: "agy.env",
+        label: "Environment variables",
+        description:
+          "Values are saved as plain text that agents can read. Do not put secrets here.",
       },
     ],
   },
@@ -404,7 +427,7 @@ export const listItemsText = (items: ReadonlyArray<PluginSettingField>): string 
 
 export const SettingsFileProblem = Schema.Struct({
   reason: Schema.Literals(["notJson", "notAnObject", "invalidSetting"]),
-  // The dotted path of the invalid setting, such as "tabs.stopAgentOnClose".
+  // The dotted path of the invalid setting, such as "tabs.stopAgentOnClose", or of a variable, such as "claude.env.PATH".
   setting: Schema.NullOr(Schema.String),
 })
 export type SettingsFileProblem = typeof SettingsFileProblem.Type
@@ -515,8 +538,11 @@ export class SettingValueInvalid extends Schema.TaggedError<SettingValueInvalid>
       "stringOrNull",
       "oneOf",
       "list",
+      "variables",
     ]),
     allowed: Schema.optional(Schema.Array(Schema.String)),
+    // The first variable refused, with the reason to show.
+    variable: Schema.optional(Schema.Struct({ name: Schema.String, problem: Schema.String })),
     items: Schema.optional(Schema.Array(PluginSettingField)),
   },
 ) {}

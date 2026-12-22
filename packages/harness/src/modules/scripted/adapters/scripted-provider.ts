@@ -173,7 +173,7 @@ export const layerScripted = (
       runOptions: Effect.as(beforeRunOptions, runOptions),
       program: Effect.succeed(program),
       updates: updates ?? null,
-      skillsFolder: null,
+      skillsFolder: Effect.succeed(null),
       completeText: completeText ?? null,
       listCommands: listCommands ?? null,
       forgetFolder: () => Effect.void,

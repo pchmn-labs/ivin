@@ -15,6 +15,7 @@ export {
   type TurnRef,
   type UserMessage,
 } from "./shared/harness-provider.ts"
+export { HarnessVariables, type Variables } from "./shared/harness-variables.ts"
 export { Harnesses, harnessesOf, layerHarnesses, type Provider } from "./shared/harnesses.ts"
 export {
   demoAgentCommands,

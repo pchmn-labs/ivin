@@ -23,6 +23,15 @@ ivin settings set tabs.stopAgentOnClose false
 
 The settings live in `~/.ivin/settings.json`, a JSON file with comments. Change them with `ivin settings set` rather than by editing the file: it checks the path and the value's type, keeps the file's comments, and ivin applies the change at once. The value is read as JSON, else as a string. An unknown path lists the known ones.
 
+`claude.env`, `opencode.env` and `agy.env` hold the environment variables ivin adds to every process of that agent:
+
+```sh
+ivin settings get claude.env
+ivin settings set claude.env '{"CLAUDE_CODE_ENABLE_TODO_TOOLS":"1"}'
+```
+
+`set` replaces all of the agent's variables, so read them first and write them back with your change. An agent gets them the next time it starts; a running one, you included, keeps the values it started with. `PATH` and names starting with `IVIN_` are refused, because ivin sets them. The values are plain text any agent can read: do not put a secret there, and tell the user so if they ask you to.
+
 ## Attach another fact to this session
 
 ```sh

@@ -195,3 +195,16 @@ test("ivin settings reads and writes a setting a plugin declares", async () => {
   expect(set.code).toBe(0)
   expect(set.file).toMatch(/"prs": \{\s*"foldThreshold": 4\s*\}/)
 }, 20_000)
+
+test("ivin settings writes and prints an agent's variables, and says why it refuses one", async () => {
+  const written = await settings(["set", "claude.env", '{"CLAUDE_CODE_ENABLE_TODO_TOOLS":"1"}'])
+  const printed = await settings(["get", "claude"], '{ "claude": { "env": { "A": "1" } } }')
+  const refused = await settings(["set", "claude.env", '{"PATH":"/bin"}'])
+
+  expect(written.code).toBe(0)
+  expect(written.applied?.claude.env).toEqual({ CLAUDE_CODE_ENABLE_TODO_TOOLS: "1" })
+  expect(printed.stdout).toContain('claude.env = {"A":"1"}\n')
+  expect(refused.code).toBe(1)
+  expect(refused.stderr).toContain('claude.env cannot hold "PATH": ivin sets PATH itself')
+  expect(refused.file).toBe(text)
+}, 20_000)

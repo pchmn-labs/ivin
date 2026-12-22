@@ -1,3 +1,4 @@
+import type { EnvironmentVariables } from "@ivin/contracts/environment-variable"
 import { SettingRpcs, type PluginSettingValue } from "@ivin/contracts/setting"
 import { Cause, Effect } from "effect"
 import { Atom, AsyncResult } from "effect/reactivity"
@@ -13,7 +14,7 @@ const choiceOf = Atom.family((_path: string) =>
 
 // One per setting, so a change to one does not interrupt the save of another.
 export const setSettingOf = Atom.family((path: string) =>
-  serverRuntime.fn<PluginSettingValue | null>()((value) =>
+  serverRuntime.fn<PluginSettingValue | EnvironmentVariables | null>()((value) =>
     Effect.gen(function* () {
       const client = yield* rpcClient(SettingRpcs)
       const watched = yield* Atom.get(watchedSettingsAtom)

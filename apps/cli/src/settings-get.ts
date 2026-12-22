@@ -6,8 +6,11 @@ import { settingFailed } from "./settings-failure.ts"
 const isSection = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
+// Below its section, a setting is one line even when its value is an object, such as `claude.env`.
+const isSetting = (path: string) => path.includes(".")
+
 const linesOf = (value: unknown, path: string): string[] =>
-  isSection(value)
+  isSection(value) && !isSetting(path)
     ? Object.entries(value).flatMap(([key, inner]) =>
         linesOf(inner, path === "" ? key : `${path}.${key}`),
       )
@@ -30,7 +33,10 @@ export const settingsGet: Command = {
       )
       return {
         ok: true,
-        text: isSection(value) ? linesOf(value, path ?? "").join("\n") : JSON.stringify(value),
+        text:
+          isSection(value) && !isSetting(path ?? "")
+            ? linesOf(value, path ?? "").join("\n")
+            : JSON.stringify(value),
         json: { path, value },
       }
     }).pipe(Effect.catchTag("RpcClientError", Effect.die)),

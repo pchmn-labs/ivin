@@ -205,9 +205,10 @@ export interface Settings {
     readonly effort: string | null
     readonly permissionMode: string | null
     readonly showThinking: boolean
+    readonly env: Readonly<Record<string, string>>
   }
-  readonly opencode: RunDefaults
-  readonly agy: RunDefaults
+  readonly opencode: AgentSettings
+  readonly agy: AgentSettings
   readonly updates: { readonly automaticCheck: boolean; readonly beta: boolean }
   readonly webPages: { readonly maxLoaded: number }
   // Each plugin's own settings by plugin id, as its manifest declares them.
@@ -219,6 +220,11 @@ export interface RunDefaults {
   readonly model: string | null
   readonly effort: string | null
   readonly permissionMode: string | null
+}
+
+export interface AgentSettings extends RunDefaults {
+  // The environment variables the user added to the agent's processes.
+  readonly env: Readonly<Record<string, string>>
 }
 
 export type PluginSettingValue =

@@ -25,12 +25,14 @@ export const askInitialize = <A>(
   cwd: string,
   read: (line: unknown, requestId: string) => A | undefined,
   timeout: Duration.Input,
+  env: NodeJS.ProcessEnv,
   extraDirectories: readonly string[] = [],
 ) =>
   Effect.acquireUseRelease(
     Effect.sync(() =>
       spawn("claude", [...ARGS, ...addDirArgs(extraDirectories)], {
         cwd,
+        env,
         stdio: ["pipe", "pipe", "ignore"],
         detached: true,
       }),

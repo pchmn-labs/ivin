@@ -15,7 +15,7 @@ import {
   layerScripted,
 } from "@ivin/harness"
 import { WorktreeCleanup } from "./modules/session/usecases/worktree-cleanup.ts"
-import { Cause, Deferred, Effect, Fiber, Layer } from "effect"
+import { Cause, Context, Deferred, Effect, Fiber, Layer, Stream } from "effect"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 import { parseArgs } from "node:util"
@@ -45,10 +45,14 @@ import { layerChildMiniAppLauncher } from "./modules/mini-app/adapters/child-min
 import { layerFsMiniAppFiles } from "./modules/mini-app/adapters/fs-mini-app-files.ts"
 import { layerUnixMiniAppSockets } from "./modules/mini-app/adapters/unix-mini-app-sockets.ts"
 import { layerFsSettingsFile } from "./modules/setting/adapters/fs-settings-file.ts"
+import {
+  HarnessVariableChanges,
+  layerUserHarnessVariables,
+} from "./modules/setting/usecases/user-harness-variables.ts"
 import { SettingDefaults } from "./modules/setting/usecases/setting-defaults.ts"
 import { HarnessVersions } from "./modules/server/usecases/harness-versions.ts"
 import type { SkillInstall } from "@ivin/contracts/server"
-import { installSkills } from "./modules/skill/adapters/fs-skill-install.ts"
+import { installSkills, skillsFolders } from "./modules/skill/adapters/fs-skill-install.ts"
 import { SkillInstallation } from "./modules/skill/usecases/skill-installation.ts"
 import { layerServicesWith } from "./rpc/handlers/services.ts"
 import { finishOnboarding } from "./modules/onboarding/usecases/finish-onboarding.ts"
@@ -288,11 +292,21 @@ const startup = Effect.gen(function* () {
   // Read in the background: only git and agents wait for it, through `LoginShellPath`.
   if (onLoginShellPath) yield* Effect.forkScoped(adoptLoginShellPath)
   else yield* Deferred.succeed(loginShellFolders, null)
-  const skillsInstalled = yield* Deferred.make<ReadonlyArray<SkillInstall>>()
+  const firstSkillInstall = yield* Deferred.make<void>()
+  let skillInstalls: ReadonlyArray<SkillInstall> = []
+  const layerSettingsFile = Layer.merge(
+    layerFsSettingsFile(ivinHome),
+    Layer.succeed(SettingDefaults)(defaultSettingsFor(pkg.version)),
+  )
+  const harnessVariables = yield* Layer.build(
+    layerUserHarnessVariables.pipe(Layer.provide(layerSettingsFile)),
+  )
   const context = yield* Layer.build(
     Layer.mergeAll(
       layerServicesWith(layerSessionRuns, layerDesktopWebPageDriver),
-      Layer.succeed(SkillInstallation)(Deferred.await(skillsInstalled)),
+      Layer.succeed(SkillInstallation)(
+        Effect.map(Deferred.await(firstSkillInstall), () => skillInstalls),
+      ),
     ).pipe(
       Layer.provideMerge(
         Layer.mergeAll(
@@ -304,14 +318,16 @@ const startup = Effect.gen(function* () {
           layerFsSessionRecordings(join(dirname(logPath as string), "sessions")),
           layerHarnesses(
             harnessLayers.map((layer) =>
-              layerHarnessAfterLoginShellPath(layer).pipe(Layer.provide(layerLoginShellPath)),
+              layerHarnessAfterLoginShellPath(layer).pipe(
+                Layer.provide(layerLoginShellPath),
+                Layer.provide(Layer.succeedContext(harnessVariables)),
+              ),
             ),
           ),
           layerLoginShellPath,
           layerLogger,
           layerFsKeybindingsFile(ivinHome),
-          layerFsSettingsFile(ivinHome),
-          Layer.succeed(SettingDefaults)(defaultSettingsFor(pkg.version)),
+          layerSettingsFile,
           layerFsUserPlugins(
             ivinHome,
             pnpmFolder,
@@ -377,11 +393,21 @@ const startup = Effect.gen(function* () {
   // Main restarts a server that stops, and waits for this before it says the window may connect.
   parentPort.postMessage({ type: "ready" })
   yield* Effect.forkScoped(
-    installSkills(skillsSource).pipe(
-      Effect.catchCause((cause) =>
-        Effect.as(Effect.logError("the skill install stopped", cause), []),
+    // Again when a variable moves the folder a harness reads its skills from.
+    Context.get(harnessVariables, HarnessVariableChanges).pipe(
+      Stream.mapEffect(() => skillsFolders),
+      Stream.changesWith((a, b) => [...a].join("\n") === [...b].join("\n")),
+      Stream.runForEach((folders) =>
+        installSkills(skillsSource, folders).pipe(
+          Effect.catchCause((cause) =>
+            Effect.as(Effect.logError("the skill install stopped", cause), []),
+          ),
+          Effect.flatMap((installs) => {
+            skillInstalls = installs
+            return Deferred.succeed(firstSkillInstall, undefined)
+          }),
+        ),
       ),
-      Effect.flatMap((installs) => Deferred.succeed(skillsInstalled, installs)),
       Effect.provide(context),
     ),
   )

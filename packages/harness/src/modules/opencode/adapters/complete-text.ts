@@ -8,16 +8,17 @@ import { completeTextArgs, completeTextConfig, runResultOf } from "../rules/run-
 
 const STDOUT_LIMIT = 1 << 20
 
-export const completeTextWithOpenCode = (prompt: string, timeout: Duration.Input) =>
+export const completeTextWithOpenCode = (
+  prompt: string,
+  timeout: Duration.Input,
+  env: NodeJS.ProcessEnv,
+) =>
   Effect.acquireUseRelease(
     // A folder with no project, so no AGENTS.md or project config comes along.
     Effect.sync(() =>
       spawn("opencode", completeTextArgs(prompt), {
         cwd: tmpdir(),
-        env: {
-          ...process.env,
-          [CONFIG_VARIABLE]: completeTextConfig(process.env[CONFIG_VARIABLE]),
-        },
+        env: { ...env, [CONFIG_VARIABLE]: completeTextConfig(env[CONFIG_VARIABLE]) },
         stdio: ["ignore", "pipe", "pipe"],
         // npm's `opencode` is a launcher: the binary it starts must stop with it.
         detached: true,

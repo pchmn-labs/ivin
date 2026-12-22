@@ -5,6 +5,7 @@ import { HarnessError } from "../../../shared/harness-provider.ts"
 import { commandsOfUpdate } from "../rules/agent-commands.ts"
 import { INITIALIZE_PARAMS, capabilitiesOf, sessionParams } from "../rules/capabilities.ts"
 import { type ConfigOption, configOptionsOf } from "../rules/config-options.ts"
+import type { Variables } from "../../../shared/harness-variables.ts"
 import { type AgentCommandLine, spawnAgent, stopAgent } from "./agent-process.ts"
 import { rpcConnection } from "./json-rpc.ts"
 
@@ -52,10 +53,11 @@ export const askSession = (
   extraDirectories: readonly string[],
   timeout: Duration.Input,
   killGrace: Duration.Input,
+  variables: Variables,
   waitForCommands = true,
 ) =>
   Effect.acquireUseRelease(
-    Effect.sync(() => spawnAgent(agent, cwd, {})),
+    Effect.sync(() => spawnAgent(agent, cwd, variables)),
     (process) =>
       Effect.tryPromise({
         try: () => ask(process, cwd, extraDirectories, waitForCommands),

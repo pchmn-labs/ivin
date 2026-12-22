@@ -18,6 +18,7 @@ import { PluginsSection } from "../../plugin/ui/plugins-section.tsx"
 import { CommandLineSection } from "./command-line-section.tsx"
 import { ListSetting } from "./list-setting.tsx"
 import { ImagesSection } from "./images-section.tsx"
+import { VariablesSetting } from "./variables-setting.tsx"
 import { SettingsFileProblem } from "./settings-file-problem.tsx"
 import { UpdatesPanel } from "../../update/ui/updates-panel.tsx"
 import { AgentsSection, isAgentRowPath } from "../../session/ui/agents-section.tsx"
@@ -244,14 +245,12 @@ export function SettingsPage() {
   const agentSettings = (harness: string) =>
     section.settings
       .filter((setting) => setting.path.startsWith(`${harness}.`) && !isAgentRowPath(setting.path))
-      .map((setting) => (
-        <SettingRow
-          key={setting.path}
-          setting={setting}
-          disabled={problem !== null || !loaded}
-          nested
-        />
-      ))
+      .map((setting) => {
+        const Row = setting.path === `${harness}.env` ? VariablesSetting : SettingRow
+        return (
+          <Row key={setting.path} setting={setting} disabled={problem !== null || !loaded} nested />
+        )
+      })
   const rows = (
     <ul className="iv-settings-page__list">
       {section.key === "commandLine" ? (

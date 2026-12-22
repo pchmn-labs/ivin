@@ -7,12 +7,17 @@ import { completeTextArgs, printResultOf } from "../rules/print-output.ts"
 
 const STDOUT_LIMIT = 1 << 20
 
-export const completeTextWithAgy = (prompt: string, timeout: Duration.Input) =>
+export const completeTextWithAgy = (
+  prompt: string,
+  timeout: Duration.Input,
+  env: NodeJS.ProcessEnv,
+) =>
   Effect.acquireUseRelease(
     // A folder with no project, so no AGENTS.md or project rules come along.
     Effect.sync(() =>
       spawn("agy", completeTextArgs(prompt), {
         cwd: tmpdir(),
+        env,
         stdio: ["ignore", "pipe", "pipe"],
         detached: true,
       }),

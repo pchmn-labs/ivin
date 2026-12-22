@@ -142,13 +142,13 @@ const fakeAgent = (overrides: Partial<AcpAgent> = {}): AcpAgent => {
     command: process.execPath,
     args: [script],
     install: "",
-    updates: {
+    updates: () => ({
       installedVersion: Effect.succeed("1.0.0"),
       latestVersion: Effect.succeed,
       update: Effect.void,
-    },
+    }),
     skillsFolder: null,
-    skillFolders: { project: [], home: [] },
+    skillFolders: () => ({ project: [], home: [] }),
     completeText: null,
     permissionModes: agentModes,
     modelName: plainModelName,
