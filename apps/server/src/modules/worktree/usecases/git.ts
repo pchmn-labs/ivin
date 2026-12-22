@@ -81,6 +81,8 @@ export class Git extends Context.Service<
       branch: string,
       commit: string,
     ) => Effect.Effect<void, GitError>
+    // Git refuses to remove such a worktree; it removes one whose submodules were never initialized.
+    readonly hasInitializedSubmodules: (folder: string) => Effect.Effect<boolean, GitError>
     // Those of the index, and those once checked out here.
     readonly holdsSubmodules: (folder: string) => Effect.Effect<boolean, GitError>
     // HEAD's commits that no local or remote branch other than `branch` holds.

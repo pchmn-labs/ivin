@@ -1,15 +1,29 @@
 import { Effect, Layer } from "effect"
 import { constants, existsSync } from "node:fs"
-import { copyFile, lstat, mkdir, readdir, realpath, rm, stat, writeFile } from "node:fs/promises"
+import {
+  copyFile,
+  lstat,
+  mkdir,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  rmdir,
+  stat,
+  writeFile,
+} from "node:fs/promises"
 import { dirname, join, relative } from "node:path"
 import {
   FileNotCopied,
+  FileNotRead,
   FolderNotRead,
   FolderNotRemoved,
   WorkingFolders,
 } from "../usecases/working-folders.ts"
 
 const STAT_BATCH = 64
+
+const NOT_AN_EMPTY_FOLDER = new Set(["ENOENT", "ENOTDIR", "ENOTEMPTY", "EEXIST"])
 
 export const layerFsWorkingFolders = Layer.succeed(WorkingFolders)({
   exists: (path) => Effect.sync(() => existsSync(path)),
@@ -58,6 +72,15 @@ export const layerFsWorkingFolders = Layer.succeed(WorkingFolders)({
       }
       return times
     }),
+  read: (path) =>
+    Effect.tryPromise({
+      try: () =>
+        readFile(path, "utf8").catch((error: NodeJS.ErrnoException) => {
+          if (error.code === "ENOENT") return null
+          throw error
+        }),
+      catch: (cause) => new FileNotRead({ path, cause }),
+    }),
   write: (path, content) => Effect.promise(() => writeFile(path, content).catch(() => undefined)),
   copyKeepingExisting: (from, to) =>
     Effect.tryPromise({
@@ -72,6 +95,18 @@ export const layerFsWorkingFolders = Layer.succeed(WorkingFolders)({
   remove: (path) =>
     Effect.tryPromise({
       try: () => rm(path, { recursive: true, force: true }),
+      catch: (cause) => new FolderNotRemoved({ path, cause }),
+    }),
+  removeIfEmpty: (path) =>
+    Effect.tryPromise({
+      try: () =>
+        rmdir(path).then(
+          () => true,
+          (error: NodeJS.ErrnoException) => {
+            if (NOT_AN_EMPTY_FOLDER.has(error.code ?? "")) return false
+            throw error
+          },
+        ),
       catch: (cause) => new FolderNotRemoved({ path, cause }),
     }),
 })

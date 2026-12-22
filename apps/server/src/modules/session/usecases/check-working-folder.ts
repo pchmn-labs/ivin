@@ -3,6 +3,7 @@ import { Effect } from "effect"
 import { isWorkspaceFile } from "../../project/rules/workspace-file.ts"
 import { WorkingFolders } from "../../worktree/usecases/working-folders.ts"
 import { linkedWorktrees } from "../../worktree/rules/linked-worktrees.ts"
+import { isInside } from "../../worktree/rules/worktree-removal.ts"
 import { Git } from "../../worktree/usecases/git.ts"
 import { SessionFeed } from "./session-feed.ts"
 import { SessionStore } from "./session-store.ts"
@@ -13,11 +14,24 @@ const markDeleted = (deleted: readonly Session[]) =>
   Effect.gen(function* () {
     const store = yield* SessionStore
     const feed = yield* SessionFeed
-    for (const session of deleted) {
-      yield* store.markWorkingFolderDeleted(session.id)
-      yield* feed.publish(session.id)
+    const marked = new Set<string>()
+    for (const { id, workingFolder } of deleted) {
+      if (!(yield* store.markWorkingFolderDeleted(id, workingFolder))) continue
+      marked.add(id)
+      yield* feed.publish(id)
     }
-    return new Set(deleted.map((session) => session.id))
+    return marked
+  })
+
+// Before the folder is removed, so that no agent runs in one left half removed.
+export const markWorkingFolderLost = (path: string) =>
+  Effect.gen(function* () {
+    const sessions = yield* (yield* SessionStore).listAll
+    yield* markDeleted(
+      sessions.filter(
+        (session) => isInside(session.workingFolder, path) && !session.workingFolderDeleted,
+      ),
+    )
   })
 
 // Sessions of one project, so one `git worktree list` answers for all of them.

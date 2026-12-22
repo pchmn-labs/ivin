@@ -15,6 +15,11 @@ export class FolderNotRemoved extends Data.TaggedError("FolderNotRemoved")<{
   readonly cause: unknown
 }> {}
 
+export class FileNotRead extends Data.TaggedError("FileNotRead")<{
+  readonly path: string
+  readonly cause: unknown
+}> {}
+
 export class WorkingFolders extends Context.Service<
   WorkingFolders,
   {
@@ -33,11 +38,15 @@ export class WorkingFolders extends Context.Service<
       folder: string,
       files: readonly string[],
     ) => Effect.Effect<readonly (number | null)[]>
+    // Null when the file is gone.
+    readonly read: (path: string) => Effect.Effect<string | null, FileNotRead>
     // Replaces the file; a failure to write it is not an error.
     readonly write: (path: string, content: string) => Effect.Effect<void>
     // Creates the missing folders above `to`; a file already at `to` is kept.
     readonly copyKeepingExisting: (from: string, to: string) => Effect.Effect<void, FileNotCopied>
     // The folder and what is in it; no-op when it is gone.
     readonly remove: (path: string) => Effect.Effect<void, FolderNotRemoved>
+    // False when it is gone, holds anything or is no folder.
+    readonly removeIfEmpty: (path: string) => Effect.Effect<boolean, FolderNotRemoved>
   }
 >()("ivin/server/WorkingFolders") {}

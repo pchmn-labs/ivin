@@ -5,6 +5,8 @@ import { isWorkspaceFile, workspaceName } from "../../project/rules/workspace-fi
 import { WorkingFolderRoot } from "../../project/usecases/working-folder-root.ts"
 import { isDefaultBranch } from "../../worktree/rules/default-branch.ts"
 import {
+  isUneditedAgentsFile,
+  type WorkingFolder,
   type WorkingFolderWorktree,
   WORKING_FOLDER_AGENTS_FILE,
   workspaceFolderPath,
@@ -12,6 +14,7 @@ import {
 import {
   isInUse,
   isRemovable,
+  isRemovalCutShort,
   removalCandidates,
   workingFolderState,
   type WorktreeState,
@@ -21,11 +24,12 @@ import {
   listWorktreesOrNone,
   workspaceWorkingFolders,
 } from "../../worktree/usecases/list-worktrees.ts"
+import { lockReasonOf } from "../../worktree/usecases/lock-reason.ts"
 import { newWorktreeBase } from "../../worktree/usecases/new-worktree-base.ts"
 import { OpenTerminals } from "../../worktree/usecases/open-terminals.ts"
 import { OriginFetch } from "../../worktree/usecases/origin-fetch.ts"
 import { WorkingFolders } from "../../worktree/usecases/working-folders.ts"
-import { checkWorkingFolders } from "./check-working-folder.ts"
+import { checkWorkingFolders, markWorkingFolderLost } from "./check-working-folder.ts"
 import { forgetFolder } from "./forget-folder.ts"
 import { sessionActivities } from "./session-activities.ts"
 import { sessionProjectFolder } from "./session-project-folder.ts"
@@ -61,7 +65,7 @@ const sessionUses = (
         ...session,
         inWorktree: session.inWorktree && session.projectPath === projectPath,
         tabJustClosed: closed.has(session.id),
-        inUse: agentRunning || tabOpen,
+        inUse: agentRunning || tabOpen || session.status === "preparing_worktree",
       }),
     )
   })
@@ -177,6 +181,43 @@ const removeMergedWorkspaceWorktrees = (
     return yield* removeMergedWorkingFolders(workspace, uses, scope)
   })
 
+const holdsOnlyWhatIvinMade = (folder: WorkingFolder) =>
+  Effect.gen(function* () {
+    const files = yield* WorkingFolders
+    const names = new Set(folder.worktrees.map((w) => w.path.slice(folder.path.length + 1)))
+    names.add(WORKING_FOLDER_AGENTS_FILE)
+    if ((yield* files.entries(folder.path)).some((name) => !names.has(name))) return false
+    const agentsFile = yield* files.read(`${folder.path}/${WORKING_FOLDER_AGENTS_FILE}`)
+    return agentsFile === null || isUneditedAgentsFile(agentsFile, folder)
+  })
+
+// Asked before the sessions are marked: git would refuse at every check.
+const gitWouldRefuse = (folder: WorkingFolder) =>
+  Effect.gen(function* () {
+    const git = yield* Git
+    if ((yield* lockReasonOf(folder.worktrees)) !== null) return true
+    for (const { path } of folder.worktrees)
+      if (yield* git.hasInitializedSubmodules(path)) return true
+    return false
+  })
+
+// What a removal cut short leaves once its worktrees are gone: no `git worktree list` names it.
+const removeEmptyWorkingFolders = (workspaceFolder: string, uses: SessionUses) =>
+  Effect.gen(function* () {
+    const files = yield* WorkingFolders
+    for (const name of yield* files.entries(workspaceFolder)) {
+      const path = `${workspaceFolder}/${name}`
+      if ((yield* files.entries(path)).length > 0) continue
+      if (isInUse(path, yield* uses) || (yield* terminalOpenIn(path))) continue
+      yield* files.removeIfEmpty(path).pipe(
+        Effect.flatMap((removed) => (removed ? forgetFolder(path) : Effect.void)),
+        Effect.catch((error) =>
+          Effect.logWarning(`could not remove the empty folder ${path}`, error),
+        ),
+      )
+    }
+  })
+
 // A working folder goes only once each of its worktrees could go, and it holds nothing else.
 const removeMergedWorkingFolders = (workspace: string, uses: SessionUses, scope: CleanupScope) =>
   Effect.gen(function* () {
@@ -206,29 +247,25 @@ const removeMergedWorkingFolders = (workspace: string, uses: SessionUses, scope:
       )
     }
 
+    const workspaceFolder = workspaceFolderPath(
+      (yield* WorkingFolderRoot).path,
+      workspaceName(workspace),
+    )
     const sessions = yield* uses
     const candidates = removalCandidates(
       workspace,
       folders.map((folder) => ({
         path: folder.path,
-        // Any detached worktree keeps the folder; the branches need not be the same.
-        branch: folder.worktrees.some((w) => w.branch === null) ? null : folder.path,
+        branch: folder.branch,
       })),
       sessions,
-      workspaceFolderPath((yield* WorkingFolderRoot).path, workspaceName(workspace)),
+      workspaceFolder,
     )
 
     yield* Effect.forEach(candidates, ({ path, origin }) =>
       Effect.gen(function* () {
         if (yield* terminalOpenIn(path)) return
         const folder = folders.find((f) => f.path === path)!
-        const names = new Set(folder.worktrees.map((w) => w.path.slice(path.length + 1)))
-        if (
-          (yield* files.entries(path)).some(
-            (name) => !names.has(name) && name !== WORKING_FOLDER_AGENTS_FILE,
-          )
-        )
-          return
         const states: WorktreeState[] = []
         const tips = new Map<string, string | null>()
         for (const worktree of folder.worktrees) {
@@ -238,8 +275,15 @@ const removeMergedWorkingFolders = (workspace: string, uses: SessionUses, scope:
           const clean = yield* git.isClean(worktree.path)
           states.push({ clean, ...(yield* git.isMergedInto(worktree.path, target)) })
         }
-        if (!isRemovable(origin, workingFolderState(states))) return
+        const judgedAs = isRemovalCutShort(path, sessions) ? "closedSession" : origin
+        if (!isRemovable(judgedAs, workingFolderState(states))) return
+        if (yield* gitWouldRefuse(folder)) return
+        if (!(yield* holdsOnlyWhatIvinMade(folder))) return
         if (isInUse(path, yield* uses) || (yield* terminalOpenIn(path))) return
+        yield* markWorkingFolderLost(path)
+        // Read again right before it is deleted: an edit made meanwhile is on no branch.
+        if (!(yield* holdsOnlyWhatIvinMade(folder))) return
+        yield* files.remove(`${path}/${WORKING_FOLDER_AGENTS_FILE}`)
         for (const worktree of folder.worktrees) {
           yield* git.removeWorktree(worktree.repository, worktree.path)
           yield* deleteMergedBranch(
@@ -248,7 +292,8 @@ const removeMergedWorkingFolders = (workspace: string, uses: SessionUses, scope:
             tips.get(worktree.path) ?? null,
           )
         }
-        yield* files.remove(path)
+        // A file added meanwhile is not lost.
+        yield* files.removeIfEmpty(path)
         yield* forgetFolder(path)
       }).pipe(
         Effect.catch((error) =>
@@ -256,5 +301,7 @@ const removeMergedWorkingFolders = (workspace: string, uses: SessionUses, scope:
         ),
       ),
     )
-    return sessions
+    yield* removeEmptyWorkingFolders(workspaceFolder, uses)
+    // Read again: a session marked above may have moved to another folder since.
+    return yield* uses
   })

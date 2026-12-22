@@ -69,8 +69,8 @@ export class SessionStore extends Context.Service<
       // Omitted: the session is in a worktree when its folder is not the project's.
       inWorktree?: boolean,
     ) => Effect.Effect<void>
-    // Cleared by the next `setWorkingFolder`.
-    readonly markWorkingFolderDeleted: (id: string) => Effect.Effect<void>
+    // Cleared by the next `setWorkingFolder`. False when the session has moved to another folder.
+    readonly markWorkingFolderDeleted: (id: string, workingFolder: string) => Effect.Effect<boolean>
     // Keeps `statusChangedAt` when the status is already `status`.
     readonly setStatus: (
       id: string,

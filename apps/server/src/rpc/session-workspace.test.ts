@@ -7,6 +7,8 @@ import { WorktreeRpcs, type WorktreeState } from "@ivin/contracts/worktree"
 import type { StartInput } from "@ivin/harness"
 import { Effect, Layer, Option, Stream } from "effect"
 import {
+  appendFileSync,
+  chmodSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -699,6 +701,104 @@ test("closing the tabs removes a working folder whose worktrees are all merged, 
       "main",
     ])
 }, 20_000)
+
+const startWithTab = (client: Client, workspace: string) =>
+  Effect.gen(function* () {
+    const created = yield* client["session.create"]({ projectPath: workspace })
+    yield* client["tab.open"]({ sessionId: created.id })
+    return yield* sendFirst(client, created.id, { kind: "new_worktree" })
+  })
+
+const closeTab = (client: Client, sessionId: string) =>
+  Effect.gen(function* () {
+    yield* client["tab.close"]({ sessionId })
+    yield* (yield* WorktreeCleanup).settled
+  })
+
+test("a merged working folder whose AGENTS.md was edited is kept, and one as ivin wrote it goes after the workspace's folders are reordered", async () => {
+  const { root, worktrees, workspace, apiApp, webApp } = cloneWorkspace()
+  withOrigins(root, apiApp, webApp)
+  const { edited, untouched } = await withServer(worktrees, [], (client) =>
+    Effect.gen(function* () {
+      yield* openTrusted(client, workspace)
+      const edited = yield* startWithTab(client, workspace)
+      const untouched = yield* startWithTab(client, workspace)
+      appendFileSync(join(edited.workingFolder, "AGENTS.md"), "- run the tests\n")
+      writeFileSync(
+        workspace,
+        JSON.stringify({ folders: [{ path: "web/app" }, { path: "api/app" }] }),
+      )
+      yield* closeTab(client, edited.id)
+      yield* closeTab(client, untouched.id)
+      return { edited, untouched }
+    }),
+  )
+
+  expect(readdirSync(edited.workingFolder).sort()).toEqual(["AGENTS.md", "app", "app-2"])
+  expect(existsSync(untouched.workingFolder)).toBe(false)
+}, 20_000)
+
+test("a merged working folder git would refuse to remove is left whole, its session still in it", async () => {
+  const { root, worktrees, workspace, apiApp, webApp } = cloneWorkspace()
+  withOrigins(root, apiApp, webApp)
+  const { session, listed } = await withServer(worktrees, [], (client) =>
+    Effect.gen(function* () {
+      yield* openTrusted(client, workspace)
+      const session = yield* startWithTab(client, workspace)
+      git(webApp, "worktree", "lock", join(session.workingFolder, "app-2"))
+      yield* closeTab(client, session.id)
+      return { session, listed: yield* client["session.list"]({ projectPath: workspace }) }
+    }),
+  )
+
+  expect(readdirSync(session.workingFolder).sort()).toEqual(["AGENTS.md", "app", "app-2"])
+  expect(listed).toMatchObject([{ id: session.id, workingFolderDeleted: false }])
+}, 20_000)
+
+test("a removal that fails partway leaves a folder no agent runs in, and the next check finishes it", async () => {
+  const { root, worktrees, workspace, apiApp, webApp } = cloneWorkspace()
+  withOrigins(root, apiApp, webApp)
+  // Git deletes the worktree's files, then fails to forget it.
+  const gitWorktrees = join(apiApp, ".git", "worktrees")
+  const starts: StartInput[] = []
+  const { session, left, listed, refused } = await withServer(worktrees, starts, (client) =>
+    Effect.gen(function* () {
+      yield* openTrusted(client, workspace)
+      const session = yield* startWithTab(client, workspace)
+      chmodSync(gitWorktrees, 0o555)
+      yield* closeTab(client, session.id)
+      const left = readdirSync(session.workingFolder)
+      const listed = yield* client["session.list"]({ projectPath: workspace })
+      const refused = yield* sendFirst(client, session.id).pipe(Effect.flip)
+      chmodSync(gitWorktrees, 0o755)
+      yield* (yield* WorktreeCleanup).checkAllProjects(0)
+      return { session, left, listed, refused }
+    }),
+  )
+
+  expect(left).toEqual(["app-2"])
+  expect(listed).toMatchObject([{ id: session.id, workingFolderDeleted: true }])
+  expect(refused).toMatchObject({ _tag: "WorkingFolderDeleted" })
+  expect(starts).toHaveLength(1)
+  expect(existsSync(session.workingFolder)).toBe(false)
+}, 20_000)
+
+test("the check removes the empty folders under the workspace's folder, and keeps those holding anything", async () => {
+  const { worktrees, workspace } = cloneWorkspace()
+  const empty = join(worktrees, "ivin", "ivin-empty")
+  const holding = join(worktrees, "ivin", "ivin-holding")
+  mkdirSync(empty, { recursive: true })
+  mkdirSync(join(holding, "notes"), { recursive: true })
+  await withServer(worktrees, [], (client) =>
+    Effect.gen(function* () {
+      yield* openTrusted(client, workspace)
+      yield* (yield* WorktreeCleanup).checkAllProjects(0)
+    }),
+  )
+
+  expect(existsSync(empty)).toBe(false)
+  expect(existsSync(holding)).toBe(true)
+})
 
 test("deleting a working folder deletes its worktree and branch in each repository, and names files outside them first", async () => {
   const { root, worktrees, workspace, apiApp, webApp } = cloneWorkspace()

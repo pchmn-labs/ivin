@@ -352,10 +352,15 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
              working_folder_deleted = 0 WHERE id = ?`,
           ).run(workingFolder, branch, inWorktree === undefined ? null : Number(inWorktree), id)
         }),
-      markWorkingFolderDeleted: (id) =>
-        Effect.sync(() => {
-          db.prepare("UPDATE sessions SET working_folder_deleted = 1 WHERE id = ?").run(id)
-        }),
+      markWorkingFolderDeleted: (id, workingFolder) =>
+        Effect.sync(
+          () =>
+            db
+              .prepare(
+                "UPDATE sessions SET working_folder_deleted = 1 WHERE id = ? AND working_folder = ?",
+              )
+              .run(id, workingFolder).changes > 0,
+        ),
       setStatus: (id, status, at, waitingFor = null) =>
         Effect.sync(() => {
           const waiting = status === "waiting" ? waitingFor : null

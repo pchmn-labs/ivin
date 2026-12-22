@@ -1,5 +1,11 @@
 import { expect, test } from "vitest"
-import { isInUse, isRemovable, removalCandidates, type SessionUse } from "./worktree-removal.ts"
+import {
+  isInUse,
+  isRemovable,
+  isRemovalCutShort,
+  removalCandidates,
+  type SessionUse,
+} from "./worktree-removal.ts"
 
 const session = (workingFolder: string, use: Partial<SessionUse> = {}): SessionUse => ({
   workingFolder,
@@ -110,4 +116,12 @@ test("a worktree is in use while a session in use works in it or in one of its f
   expect(isInUse("/repo/.worktrees/feat-a", sessions)).toBe(true)
   expect(isInUse("/repo/.worktrees/feat-ab", sessions)).toBe(false)
   expect(isInUse("/repo/.worktrees/feat-a", [session("/repo/.worktrees/feat-a")])).toBe(false)
+})
+
+test("a removal was cut short when every session of the folder has lost it", () => {
+  const lost = session("/w/a", { workingFolderDeleted: true })
+
+  expect(isRemovalCutShort("/w/a", [lost, session("/w/b")])).toBe(true)
+  expect(isRemovalCutShort("/w/a", [lost, session("/w/a")])).toBe(false)
+  expect(isRemovalCutShort("/w/a", [session("/w/b")])).toBe(false)
 })
