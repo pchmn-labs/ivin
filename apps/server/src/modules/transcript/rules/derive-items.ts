@@ -82,7 +82,11 @@ const withTodos = (state: ItemState, call: ToolCallItem, change: TodoChange) => 
   const late = own && last !== undefined && last.position > call.position
   if (late && change.type === "list") return { state, item }
   const { todosClosed: _, ...holder } =
-    own && !late ? item : late ? { ...last, todos } : { ...last!, latestTodos: todos }
+    own && !late
+      ? item
+      : late && last.latestTodos === undefined
+        ? { ...last, todos }
+        : { ...last!, latestTodos: todos }
   return {
     state: { ...state, todoLists: new Map(state.todoLists).set(agent, holder) },
     item,

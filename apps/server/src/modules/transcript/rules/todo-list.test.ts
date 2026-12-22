@@ -90,6 +90,16 @@ test("a to-do belongs to the agent that created it, whichever agent updates it",
   expect(shown(items, "agent")).toEqual(["2 pending"])
 })
 
+test("a result that comes after another agent's change joins the current list", () => {
+  const [first, second] = [add("1"), add("2")]
+  const late = [user, first[0]!, ...second, ...complete("2", "agent"), first[1]!]
+  const latest = (items: readonly TranscriptItem[]) =>
+    listOf(items)?.latestTodos?.map((todo) => `${todo.id} ${todo.status}`)
+
+  expect(latest(derive(...late))).toEqual(["2 completed", "1 pending"])
+  expect(shown(derive(...late, ...complete("1")))).toEqual(["2 completed", "1 completed"])
+})
+
 test("a finished list is replaced by the to-dos of a later turn, and an unfinished one goes on", () => {
   const finished = [user, ...add("1"), ...complete("1")]
 
