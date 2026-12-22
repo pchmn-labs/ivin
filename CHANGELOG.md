@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.0-beta.8](https://github.com/pchmn-labs/ivin/compare/v0.1.0-beta.7...v0.1.0-beta.8) (2026-12-22)
+
+### Features
+
+* set environment variables per agent in the settings ([#954](https://github.com/pchmn-labs/ivin/issues/954)) ([5178858](https://github.com/pchmn-labs/ivin/commit/5178858162c51d1b02be02b5cdfa56eeb419db82)), closes [#943](https://github.com/pchmn-labs/ivin/issues/943)
+* show the agent's to-do list in the turn, with the steps made for each to-do ([#952](https://github.com/pchmn-labs/ivin/issues/952)) ([0061ea1](https://github.com/pchmn-labs/ivin/commit/0061ea161f49a9c771405a39f63eb34d65be6750)), closes [#870](https://github.com/pchmn-labs/ivin/issues/870)
+* **ui:** show background tasks in a sheet above the composer ([#951](https://github.com/pchmn-labs/ivin/issues/951)) ([98d6bbd](https://github.com/pchmn-labs/ivin/commit/98d6bbd4280dfab6e9de18c6ba42d7e1673149f1)), closes [#950](https://github.com/pchmn-labs/ivin/issues/950)
+* **worktree:** add a Worktrees dialog that shows a project's worktrees and deletes the checked ones ([#959](https://github.com/pchmn-labs/ivin/issues/959)) ([fb05c44](https://github.com/pchmn-labs/ivin/commit/fb05c44c9dc9c531eff2fb0da6ee6f0151477c8d)), closes [#733](https://github.com/pchmn-labs/ivin/issues/733)
+
+### Bug Fixes
+
+* **ui:** open program links, break lines, keep text readable and scroll by line in the terminal ([#960](https://github.com/pchmn-labs/ivin/issues/960)) ([e41fea3](https://github.com/pchmn-labs/ivin/commit/e41fea357fe799cebbc302b9d9854b8d8e11978f))
+* **worktree:** keep a working folder with an edited AGENTS.md and finish a removal cut short ([#963](https://github.com/pchmn-labs/ivin/issues/963)) ([0f9fd7b](https://github.com/pchmn-labs/ivin/commit/0f9fd7ba757d6c39547fc5094a68debb0c02e863)), closes [#741](https://github.com/pchmn-labs/ivin/issues/741)
+
 ## [0.1.0-beta.7](https://github.com/pchmn-labs/ivin/compare/v0.1.0-beta.6...v0.1.0-beta.7) (2026-12-22)
 
 ### Features
