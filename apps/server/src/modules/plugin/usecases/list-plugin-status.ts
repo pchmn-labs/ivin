@@ -3,6 +3,7 @@ import { Effect } from "effect"
 import { readManifest } from "../rules/manifest.ts"
 import { groupOfSource, quarantineGroup } from "../rules/plugin-group.ts"
 import { BuiltinPlugins } from "./builtin-plugins.ts"
+import { describeMethods } from "./describe-methods.ts"
 import { resolveExternalPlugins } from "./external-plugins-resolved.ts"
 import { ExternalPlugins } from "./external-plugins.ts"
 import { PluginHost } from "./plugin-host.ts"
@@ -167,7 +168,11 @@ export const listPluginStatus = Effect.gen(function* () {
     }
   }
   const onlyIn = new Map((yield* pluginsOnlyIn).map(({ id, projects }) => [id, projects]))
-  return statuses.map((status) => {
+  const described = yield* describeMethods(
+    statuses,
+    ({ permissions }) => permissions?.methods ?? [],
+  )
+  return described.map((status) => {
     const projects = onlyIn.get(status.id)
     // A refused plugin shares its id with the one that runs: that one's projects are not its own.
     return projects === undefined || disabled.has(status.id) || status.refusal !== undefined

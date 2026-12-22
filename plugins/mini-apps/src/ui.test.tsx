@@ -21,6 +21,7 @@ const miniApp = (change: Partial<MiniApp> = {}): MiniApp => ({
   display: "page",
   accent: null,
   permissions: ["composer.propose"],
+  methods: [],
   commands: [],
   hasEdit: true,
   trust: "trusted",

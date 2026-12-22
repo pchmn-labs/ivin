@@ -37,9 +37,13 @@ export const runGhWithToken = async (
   github: GithubState,
   args: ReadonlyArray<string>,
   token: string,
+  input?: string,
 ): Promise<ExecResult> => {
   try {
-    return await github.ctx.exec("gh", args, token === "" ? {} : { env: { GH_TOKEN: token } })
+    return await github.ctx.exec("gh", args, {
+      ...(token !== "" && { env: { GH_TOKEN: token } }),
+      ...(input !== undefined && { input }),
+    })
   } catch (error) {
     throw new GhError(
       classifyGhFailure({ rejected: error instanceof Error ? error.message : String(error) }),

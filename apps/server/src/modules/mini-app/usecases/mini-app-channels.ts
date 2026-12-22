@@ -73,6 +73,7 @@ export interface ChannelManifest {
   readonly name: string
   readonly accent: MiniAppAccent | null
   readonly permissions: ReadonlyArray<MiniAppPermission>
+  readonly methods: ReadonlyArray<string>
   readonly commands: ReadonlyArray<MiniAppCommand>
 }
 
@@ -466,7 +467,7 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
             const id = yield* textParam(params, "method")
             const args = (params["args"] ?? null) as Json
             const caller = { kind: "miniApp", id: owner.appId } as const
-            return yield* bridge.callMethod(id, args, caller).pipe(
+            return yield* bridge.callMethod(id, args, caller, state.manifest.methods).pipe(
               Effect.catchIf(
                 ({ code }) => code === "not_found",
                 () => runCommand(id, args, owner.project ?? undefined),

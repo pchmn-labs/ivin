@@ -98,6 +98,7 @@ export const serveHost = (
     // The ids of the running plugins, in load order.
     readonly order: () => ReadonlyArray<string>
     readonly permissions: (id: string) => Permissions
+    readonly protects: (id: string, name: string) => boolean
     readonly callLimit: Duration.Input
   },
 ) =>
@@ -172,10 +173,46 @@ export const serveHost = (
         ),
       )
 
-    const callMethod = (id: string, args: Json, caller: MethodCaller) =>
+    const isProtected = ({ owner, name }: RegisteredMethod) => plugins.protects(owner, name)
+
+    const checkProtected = (
+      id: string,
+      method: RegisteredMethod,
+      caller: MethodCaller,
+      listed: ReadonlyArray<string>,
+    ) => {
+      const refuse = (reason: string) =>
+        Effect.fail(new CallFailed({ id, code: "not_permitted", reason }))
+      if (!isProtected(method)) return Effect.void
+      switch (caller.kind) {
+        case "plugin":
+          return caller.id === method.owner
+            ? Effect.void
+            : checkPluginCall(caller.id, plugins.permissions(caller.id), {
+                member: "methods.call",
+                method: id,
+              }).pipe(Effect.catchTag("PluginCallFailed", ({ reason }) => refuse(reason)))
+        case "miniApp":
+          return listed.includes(id)
+            ? Effect.void
+            : refuse(`${id} needs "${id}" in permissions.methods of app.json.`)
+        default:
+          return refuse(
+            `${id} is protected: only a plugin or a mini-app that lists it in its permissions can call it.`,
+          )
+      }
+    }
+
+    const callMethod = (
+      id: string,
+      args: Json,
+      caller: MethodCaller,
+      listed: ReadonlyArray<string> = [],
+    ) =>
       Effect.gen(function* () {
         const method = methods.get(id)
         if (method === undefined) return yield* callNotFound(id)
+        yield* checkProtected(id, method, caller, listed)
         return yield* dispatchMethod(id, method, args, caller).pipe(
           Effect.timeoutOrElse({
             duration: plugins.callLimit,
@@ -188,6 +225,7 @@ export const serveHost = (
     const callTool = (id: string, args: Json, sessionId: string) =>
       Effect.gen(function* () {
         const tool = methods.get(id)
+        if (tool !== undefined) yield* checkProtected(id, tool, { kind: "agent", sessionId }, [])
         if (tool?.agentTool !== true) return yield* callNotFound(id)
         return yield* toolCalls.run((call) =>
           dispatchMethod(id, tool, args, { kind: "agent", sessionId }, call),
@@ -235,13 +273,19 @@ export const serveHost = (
 
     const listMethods = Effect.sync(() =>
       [...methods]
-        .map(([method, { owner, description, args, agentTool }]) => ({
-          method,
-          plugin: owner,
-          description,
-          ...(args === undefined ? {} : { args }),
-          agentTool,
-        }))
+        .map(([method, registered]) => {
+          const { owner, description, args, agentTool } = registered
+          const guarded = isProtected(registered)
+          return {
+            method,
+            plugin: owner,
+            description,
+            ...(args === undefined ? {} : { args }),
+            // An agent's call would be refused, so its agent is not offered it.
+            agentTool: agentTool && !guarded,
+            ...(guarded && { protected: true }),
+          }
+        })
         .toSorted((a, b) => a.method.localeCompare(b.method)),
     )
 

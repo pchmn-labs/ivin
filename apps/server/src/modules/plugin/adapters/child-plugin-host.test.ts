@@ -271,6 +271,7 @@ const withActivated = <A>(
       yield* serveHost(host, {
         order: () => [id],
         permissions: () => ({ ...NO_PERMISSIONS, exec: ["*"] }),
+        protects: () => false,
         callLimit,
       })
       const lines: string[] = []

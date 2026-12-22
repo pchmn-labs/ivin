@@ -7,17 +7,38 @@ const declared = (permissions: Partial<Permissions>): Permissions => ({
   ...permissions,
 })
 
+describe("the methods permission", () => {
+  test("a method is listed by its full id", () => {
+    expect(readPermissions({ methods: ["github.query"] }).kind).toBe("valid")
+    for (const id of ["query", "*", "github.*", "github.", ".query", "a.b.c"]) {
+      expect(readPermissions({ methods: [id] }).kind).toBe("invalid")
+    }
+  })
+
+  test("allows the methods it lists and names the missing one", () => {
+    const permissions = { ...NO_PERMISSIONS, methods: ["github.query"] }
+    expect(permits(permissions, { member: "methods.call", method: "github.query" })).toEqual({
+      allowed: true,
+    })
+    expect(permits(permissions, { member: "methods.call", method: "github.other" })).toEqual({
+      allowed: false,
+      missing: "methods: github.other",
+    })
+  })
+})
+
 describe("readPermissions", () => {
   test("a manifest without permissions declares none", () => {
     expect(readPermissions(undefined)).toEqual({ kind: "valid", permissions: NO_PERMISSIONS })
   })
 
-  test("reads the four lists", () => {
+  test("reads the five lists", () => {
     const value = {
       harness: ["beforeSpawn"],
       exec: ["gh", "git"],
       fetch: ["api.github.com"],
       sessions: ["send", "create"],
+      methods: ["github.query"],
     }
     expect(readPermissions(value)).toEqual({ kind: "valid", permissions: value })
   })

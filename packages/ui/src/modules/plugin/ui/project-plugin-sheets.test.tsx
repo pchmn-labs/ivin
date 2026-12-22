@@ -18,7 +18,7 @@ const changed: ProjectPlugin = {
   files: [{ path: "server.ts", status: "M" }],
   diff: "@@ -1 +1 @@\n-old line\n+new line\n",
   permissionsChanged: false,
-  permissions: { harness: [], exec: ["gh"], fetch: [], sessions: [] },
+  permissions: { harness: [], exec: ["gh"], fetch: [], sessions: [], methods: [] },
   hasServer: true,
 }
 

@@ -438,6 +438,7 @@ export const layerMiniApps = Layer.effect(MiniApps)(
               display: manifest.display,
               accent: manifest.accent,
               permissions: manifest.permissions,
+              methods: manifest.methods,
               commands: manifest.commands,
               hasEdit: manifest.edit !== null,
               trust: decision.state,

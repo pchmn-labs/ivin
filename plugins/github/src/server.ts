@@ -9,6 +9,7 @@ import { readReference } from "./usecases/read-reference.ts"
 import { refresh } from "./usecases/refresh.ts"
 import { spawnEnv } from "./usecases/spawn-env.ts"
 import { newState, report } from "./usecases/state.ts"
+import { runQuery } from "./usecases/run-query.ts"
 import { sweepOnce } from "./usecases/sweep.ts"
 
 const SWEEP_EVERY = 60_000
@@ -121,6 +122,24 @@ export const activate = defineServer(async (ctx: ServerContext) => {
       },
     },
     (args) => setProjectAccount(github, args),
+  )
+
+  ctx.methods.register<"github.query">(
+    "query",
+    {
+      description:
+        "Runs a GraphQL query as the project's gh account and returns its data. Refuses a mutation or a subscription. Fails with rate_limited and { until } (epoch milliseconds) while the account has no GraphQL points left.",
+      args: {
+        type: "object",
+        properties: {
+          projectPath: { type: "string", minLength: 1 },
+          query: { type: "string", minLength: 1 },
+          variables: { type: "object" },
+        },
+        required: ["projectPath", "query"],
+      },
+    },
+    (args) => runQuery(github, args),
   )
 
   ctx.harness.beforeSpawn(({ sessionId }) => spawnEnv(github, sessionId))

@@ -12,6 +12,9 @@
     "icon": "github",
     "server": "src/server.ts",
     "ui": "src/ui.tsx",
+    "protectedMethods": {
+      "query": "Read GitHub with the project's account"
+    },
     "permissions": {
       "exec": [
         "gh",

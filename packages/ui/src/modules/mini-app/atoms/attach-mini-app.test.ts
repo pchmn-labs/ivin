@@ -18,6 +18,7 @@ const app: MiniApp = {
   display: "page",
   accent: null,
   permissions: [],
+  methods: [],
   commands: [],
   hasEdit: true,
   trust: "trusted",

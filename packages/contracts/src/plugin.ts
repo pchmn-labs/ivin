@@ -80,8 +80,14 @@ export const PluginPermissions = Schema.Struct({
   exec: Schema.Array(Schema.String),
   fetch: Schema.Array(Schema.String),
   sessions: Schema.Array(Schema.String),
+  // The protected methods of other plugins, by full id.
+  methods: Schema.Array(Schema.String),
 })
 export type PluginPermissions = typeof PluginPermissions.Type
+
+// What the protected methods a manifest lists do, by full id; one whose plugin is missing has no entry.
+export const MethodDescriptions = Schema.Record(Schema.String, Schema.String)
+export type MethodDescriptions = typeof MethodDescriptions.Type
 
 export const ProjectPluginState = Schema.Literals(["new", "changed", "trusted"])
 export type ProjectPluginState = typeof ProjectPluginState.Type
@@ -100,6 +106,7 @@ export const ProjectPlugin = Schema.Struct({
   // The manifest's permissions differ from the trusted version's: full trust does not cover this change.
   permissionsChanged: Schema.Boolean,
   permissions: PluginPermissions,
+  methodDescriptions: Schema.optionalKey(MethodDescriptions),
   // A server half runs Node code, which its permissions do not limit.
   hasServer: Schema.Boolean,
 })
@@ -251,6 +258,7 @@ export const PluginStatus = Schema.Struct({
   off: Schema.optional(Schema.Boolean),
   // Absent when its manifest cannot be read, or a project plugin is refused.
   permissions: Schema.optional(PluginPermissions),
+  methodDescriptions: Schema.optionalKey(MethodDescriptions),
   // Where an external plugin was installed from; absent for the others.
   installedFrom: Schema.optional(ExternalPluginSource),
   // An external plugin whose files the user has not trusted yet: `new` runs nothing, `changed` runs the version trusted before.
@@ -267,6 +275,8 @@ export const PluginMethod = Schema.Struct({
   // The JSON schema of its arguments; absent when it declares none.
   args: Schema.optional(Schema.Json),
   agentTool: Schema.Boolean,
+  // Only a plugin or a mini-app that lists it in its permissions can call it.
+  protected: Schema.optionalKey(Schema.Boolean),
 })
 export type PluginMethod = typeof PluginMethod.Type
 

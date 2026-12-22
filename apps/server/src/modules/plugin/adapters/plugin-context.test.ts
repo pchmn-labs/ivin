@@ -200,3 +200,13 @@ test("a handler stopped once the plugin is disposed leaves the subscription a re
   stop()
   expect(calls.map(({ method }) => method)).toEqual(["events.subscribe"])
 })
+
+test("exec writes its input to the program, and one that never reads it still gives its exit code", async () => {
+  const { ctx } = makePluginContext()
+  expect(await ctx.exec("cat", [], { input: '{"a":1}' })).toMatchObject({
+    stdout: '{"a":1}',
+    exitCode: 0,
+  })
+  const ignored = await ctx.exec("false", [], { input: "x".repeat(1_000_000) })
+  expect(ignored.exitCode).toBe(1)
+})

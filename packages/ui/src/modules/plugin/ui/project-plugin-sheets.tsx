@@ -84,6 +84,7 @@ function TrustSheet({
             files={plugin.files}
             diff={plugin.diff}
             permissions={plugin.permissions}
+            methodDescriptions={plugin.methodDescriptions}
             hasServer={plugin.hasServer}
           />
         )}

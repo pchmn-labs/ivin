@@ -97,7 +97,11 @@ function DeclaredPermissions({ status }: { status: PluginStatus }) {
   if (status.permissions === undefined) return null
   // `group` is set exactly when the plugin has a server half, whatever its state.
   return (
-    <PluginPermissions permissions={status.permissions} hasServer={status.group !== undefined} />
+    <PluginPermissions
+      permissions={status.permissions}
+      methodDescriptions={status.methodDescriptions}
+      hasServer={status.group !== undefined}
+    />
   )
 }
 

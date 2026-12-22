@@ -16,6 +16,7 @@ import {
 import { batches } from "../rules/reference-statuses.ts"
 import { runGhWithToken } from "./gh.ts"
 import { envFor } from "./project-account.ts"
+import { pauseAccount, pauseOf } from "./rate-limit-pause.ts"
 import { prHolders, writePr } from "./pr-annotations.ts"
 import { readReferenceIn } from "./read-reference.ts"
 import { report, type GithubState, type Watch } from "./state.ts"
@@ -174,15 +175,15 @@ const fetchPrs = async (github: GithubState, urls: Iterable<string>) => {
     }
     await Promise.all(
       [...byAccount].map(async ([account, targets]) => {
-        const paused = github.prsPausedUntil.get(account) ?? 0
-        if (now < paused) {
+        const paused = pauseOf(github, account)
+        if (paused !== null) {
           for (const target of targets) target.pr.dueAt = paused
           return
         }
         for (const batch of batches(targets, PR_BATCH)) {
           const until = await readBatch(github, account, batch)
           if (until === null) continue
-          github.prsPausedUntil.set(account, until)
+          await pauseAccount(github, account, until)
           for (const target of targets) target.pr.dueAt = Math.max(target.pr.dueAt, until)
           return
         }

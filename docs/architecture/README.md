@@ -89,7 +89,7 @@ A project plugin lives in the agent's working directory, so a file write could b
 
 An external plugin follows the same rule with no full trust, its trust kept by plugin id instead of by project. The server fetches it with git, without prompts, into a hidden folder of `~/.ivin/external-plugins/` and moves it into place, so `update` leaves no state of an earlier version. The trust is given only through `plugin.trustExternal`, which the CLI socket does not serve. [ADR-0037](../adr/0037-an-external-plugin-runs-only-content-the-user-trusted-in-the-app.md). [ADR-0019](../adr/0019-a-project-plugin-runs-only-content-the-user-trusted-unless-the-project-has-full-trust.md), [ADR-0010](../adr/0010-ivin-asks-the-user-to-trust-a-project-folder-before-running-git-or-an-agent-in-it.md).
 
-There is no sandbox: plugins are local code chosen by the user, as in VS Code. A manifest's `permissions` list the `ctx` calls a plugin may make (`exec`, `harness`, `fetch`, `sessions`) and ivin refuses the others; they never limit its code ([ADR-0011](../adr/0011-a-plugin-declares-the-harness-exec-and-fetch-calls-it-makes.md)).
+There is no sandbox: plugins are local code chosen by the user, as in VS Code. A manifest's `permissions` list the `ctx` calls a plugin may make (`exec`, `harness`, `fetch`, `sessions`) and the protected methods of other plugins it calls (`methods`), and ivin refuses the others; they never limit its code ([ADR-0011](../adr/0011-a-plugin-declares-the-harness-exec-and-fetch-calls-it-makes.md)).
 
 ### Error isolation
 

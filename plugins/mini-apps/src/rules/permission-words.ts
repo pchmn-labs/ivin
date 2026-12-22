@@ -1,4 +1,4 @@
-import type { MiniAppPermission } from "@ivin/plugin-api/ui"
+import type { MiniApp, MiniAppPermission } from "@ivin/plugin-api/ui"
 
 const WORDS: Record<MiniAppPermission, string> = {
   "notify.show": "Show a notification in ivin",
@@ -14,4 +14,15 @@ const WORDS: Record<MiniAppPermission, string> = {
   "methods.call": "Call plugins' methods and run mini-apps' commands",
 }
 
-export const permissionWords = (permission: MiniAppPermission): string => WORDS[permission]
+// A protected method shows as its id alone when the plugin that describes it is missing.
+export const declaredPermissions = ({
+  permissions,
+  methods,
+  methodDescriptions = {},
+}: Pick<MiniApp, "permissions" | "methods" | "methodDescriptions">) => [
+  ...permissions.map((id) => ({ id: id as string, words: WORDS[id] })),
+  ...methods.map((id) => ({
+    id,
+    words: Object.hasOwn(methodDescriptions, id) ? methodDescriptions[id]! : id,
+  })),
+]

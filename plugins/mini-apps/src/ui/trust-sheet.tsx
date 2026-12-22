@@ -11,7 +11,7 @@ import {
   type MiniApp,
 } from "@ivin/plugin-api/ui"
 import { useState } from "react"
-import { permissionWords } from "../rules/permission-words.ts"
+import { declaredPermissions } from "../rules/permission-words.ts"
 import { FULL_TRUST_WARNING, trustTitle } from "../rules/trust-copy.ts"
 
 function useTrust(app: MiniApp, project: string) {
@@ -56,6 +56,7 @@ function useTrust(app: MiniApp, project: string) {
 }
 
 function TrustDetails({ app, failure }: { app: MiniApp; failure: ActionFailure | null }) {
+  const permissions = declaredPermissions(app)
   return (
     <Stack gap={3}>
       <Text size="sm" tone="muted">
@@ -73,24 +74,17 @@ function TrustDetails({ app, failure }: { app: MiniApp; failure: ActionFailure |
         <Text size="xs" tone="faint" weight="medium">
           It may ask ivin to
         </Text>
-        {app.permissions.length === 0 ? (
+        {permissions.length === 0 ? (
           <Text size="sm" tone="muted">
             Nothing: it declares no permission.
           </Text>
         ) : (
           <Stack as="ul" gap={1}>
-            {app.permissions.map((permission) => (
-              <Stack
-                key={permission}
-                as="li"
-                direction="row"
-                gap={3}
-                align="baseline"
-                justify="between"
-              >
-                <Text size="sm">{permissionWords(permission)}</Text>
+            {permissions.map(({ id, words }) => (
+              <Stack key={id} as="li" direction="row" gap={3} align="baseline" justify="between">
+                <Text size="sm">{words}</Text>
                 <Text size="xs" tone="faint" mono>
-                  {permission}
+                  {id}
                 </Text>
               </Stack>
             ))}

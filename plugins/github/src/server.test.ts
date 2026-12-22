@@ -751,6 +751,31 @@ test("once GitHub's points run out, no status is read until they come back", asy
   expect(plugin.prAnnotations("s1")[0]).not.toHaveProperty("error")
 })
 
+test.each(["the status checks", "github.query"])(
+  "when %s reach the rate limit, the other stops too",
+  async (first) => {
+    const reset = Math.floor(Date.now() / 1000) + 20 * 60
+    const plugin = await withCreatedPr({
+      replies: [
+        [
+          STATUS,
+          `HTTP/2.0 200 OK\nX-Ratelimit-Remaining: 0\nX-Ratelimit-Reset: ${reset}\n\n{"data":{}}`,
+        ],
+      ],
+    })
+    const query = () =>
+      plugin.callMethod("github.query", { projectPath: "/shop", query: "{ viewer { login } }" })
+    if (first === "github.query") {
+      await query()
+      await tickFor(plugin, 60_000)
+    } else {
+      await plugin.tick(POLL)
+      await expect(query()).rejects.toMatchObject({ code: "rate_limited" })
+    }
+    expect(fetches(plugin)).toBe(1)
+  },
+)
+
 test("a link written by the CLI gets polled, and its status keeps the CLI's relation", async () => {
   const plugin = await startPlugin({
     sessions: [makeSession("s1")],

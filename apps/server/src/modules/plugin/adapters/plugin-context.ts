@@ -334,6 +334,11 @@ export const makePluginContext = (
           },
         )
         children.add(child)
+        if (options.input !== undefined) {
+          // A program that ends without reading its input breaks the pipe: its exit code is what counts.
+          child.stdin?.on("error", () => undefined)
+          child.stdin?.end(options.input)
+        }
       })
     },
     fetch: async (input, init) => {

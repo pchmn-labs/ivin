@@ -12,16 +12,28 @@ export type PluginCall =
   | { readonly member: "fetch"; readonly url: string }
   | { readonly member: "sessions.send" }
   | { readonly member: "sessions.create" }
+  | { readonly member: "methods.call"; readonly method: string }
 
 export type Verdict =
   | { readonly allowed: true }
   | { readonly allowed: false; readonly missing: string }
 
-export const NO_PERMISSIONS: Permissions = { harness: [], exec: [], fetch: [], sessions: [] }
+export const NO_PERMISSIONS: Permissions = {
+  harness: [],
+  exec: [],
+  fetch: [],
+  sessions: [],
+  methods: [],
+}
 
 const HARNESS_HOOKS = ["beforeSpawn"]
 const SESSION_CALLS = ["send", "create"]
 const HOST = /^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/i
+
+const METHOD_ID = /^[a-z0-9]+(-[a-z0-9]+)*\.[^\s.*]+$/
+
+// `<plugin id>.<name>`, as a caller writes it.
+export const isMethodId = (id: string) => METHOD_ID.test(id)
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
@@ -59,13 +71,16 @@ const acceptsHost = (entry: string) =>
     ? null
     : `"${entry}" is not a host name, "*.host" or "*" (no scheme, port or path).`
 
+const acceptsMethod = (entry: string) =>
+  isMethodId(entry) ? null : `"${entry}" is not a method's id, such as "github.query".`
+
 export const readPermissions = (value: unknown): PermissionsReading => {
   if (value === undefined) return { kind: "valid", permissions: NO_PERMISSIONS }
   if (!isRecord(value)) return invalid("ivin.permissions in package.json must be an object.")
   for (const key of Object.keys(value)) {
     if (!Object.hasOwn(NO_PERMISSIONS, key)) {
       return invalid(
-        `ivin.permissions.${key} is not a permission (harness, exec, fetch, sessions).`,
+        `ivin.permissions.${key} is not a permission (${Object.keys(NO_PERMISSIONS).join(", ")}).`,
       )
     }
   }
@@ -73,12 +88,13 @@ export const readPermissions = (value: unknown): PermissionsReading => {
   const exec = readList("exec", value["exec"], acceptsBinary)
   const fetch = readList("fetch", value["fetch"], acceptsHost)
   const sessions = readList("sessions", value["sessions"], acceptsSessionCall)
-  for (const list of [harness, exec, fetch, sessions]) {
+  const methods = readList("methods", value["methods"], acceptsMethod)
+  for (const list of [harness, exec, fetch, sessions, methods]) {
     if (typeof list === "string") return invalid(list)
   }
   return {
     kind: "valid",
-    permissions: { harness, exec, fetch, sessions } as Permissions,
+    permissions: { harness, exec, fetch, sessions, methods } as Permissions,
   }
 }
 
@@ -108,6 +124,10 @@ const checks: {
     permissions.sessions.includes("create")
       ? { allowed: true }
       : { allowed: false, missing: "sessions: create" },
+  "methods.call": (permissions, { method }) =>
+    permissions.methods.includes(method)
+      ? { allowed: true }
+      : { allowed: false, missing: `methods: ${method}` },
   exec: (permissions, { binary }) =>
     permissions.exec.includes("*") || permissions.exec.includes(binary)
       ? { allowed: true }

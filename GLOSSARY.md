@@ -183,7 +183,7 @@ An action with an id and a title that the user or a keybinding can run, added by
 _Avoid_: method (which a plugin's code offers to other code)
 
 **Method**:
-A function a plugin offers, which another plugin, the window, a mini-app, the CLI or an agent calls by its id, such as `github.reference`. It takes arguments and returns a result, or fails with a code.
+A function a plugin offers, which another plugin, the window, a mini-app, the CLI or an agent calls by its id, such as `github.reference`. It takes arguments and returns a result, or fails with a code. A **protected method** is one that only its own plugin, or a plugin or mini-app that lists it in its permissions, can call.
 _Avoid_: server command, command (which the user runs)
 
 **Agent tool**:

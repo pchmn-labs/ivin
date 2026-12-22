@@ -55,6 +55,7 @@ const run = async (shot: Shot) => {
       description: "The staging cluster's pods, their restarts and their last logs.",
       start: "node server.mjs",
       permissions: ["composer.propose"],
+      methods: [],
     },
     { "server.mjs": SERVER },
   )

@@ -108,7 +108,7 @@ The SDK offers what a plugin's server `ctx` offers, less `exec`, `fetch` and `ha
 - `transcript: ["read"]`: `transcript.getEvent(id)` and `transcript.event`.
 - `annotations: ["read"]` and `["write"]`: `annotations.list`, `listAll`, and `add`, `remove` in the namespace `app.<folder name>`, on targets of the mini-app's project; `["read"]` also gives the `annotation.` events.
 - `approvals: ["request"]`: `approvals.request(sessionId, { title, detail?, choices })`, shown in the session's transcript while its turn runs; it resolves with null when the turn ends first or, asked from an agent tool's handler, when the agent cancels that call.
-- `methods: ["call"]`: `methods.call(id, args?)` calls a plugin's method (`ivin plugin methods` lists them) or runs a mini-app's command; the window's own commands are not reachable.
+- `methods: ["call"]`: `methods.call(id, args?)` calls a plugin's method (`ivin plugin methods` lists them) or runs a mini-app's command; the window's own commands are not reachable. A protected method, which `ivin plugin methods` marks, also needs its full id beside `"call"`: with `"methods": ["call", "github.query"]`, `methods.call("github.query", { projectPath, query })` reads GitHub with the project's account. Without it, the call fails with the `methodCode` `not_permitted`.
 - No permission: `onThemeChanged(handler)` gives ivin's theme (`tokens` of `--iv-*`, `surface`, `colorScheme`) now and at each change; the default template's page applies it with `style.setProperty`; a `--bare` page does not.
 
 `events.on(name, handler)` listens to an event and returns a function that stops the handler, which receives one object:

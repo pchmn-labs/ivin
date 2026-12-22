@@ -1,5 +1,6 @@
 import type { ExecResult } from "@ivin/plugin-api/server"
-import { classifyGhFailure, type GhFailure } from "./gh-failure.ts"
+import type { GhFailure } from "./gh-failure.ts"
+import { failureOfError, readGraphqlResponse } from "./graphql-response.ts"
 import { isRecord } from "./is-record.ts"
 import { ROLLUP_FIELDS, rollupOf } from "./reference-statuses.ts"
 
@@ -31,20 +32,6 @@ export interface PrBatch {
   readonly pausedUntil: number | null
 }
 
-const RATE_LIMITED = new Set(["RATE_LIMIT", "RATE_LIMITED"])
-
-const header = (headers: string, name: string): number | null => {
-  const value = new RegExp(`^${name}:\\s*(\\d+)`, "im").exec(headers)?.[1]
-  return value === undefined ? null : Number(value)
-}
-
-const failureOf = (error: Record<string, unknown>): GhFailure => {
-  const detail = typeof error.message === "string" ? error.message : ""
-  if (RATE_LIMITED.has(String(error.type))) return { kind: "rate-limit", detail }
-  if (error.type === "NOT_FOUND") return { kind: "not-found", detail }
-  return { kind: "other", detail }
-}
-
 const viewOf = (pr: Record<string, unknown>): string => {
   const { commits: _commits, closingIssuesReferences, ...fields } = pr
   return JSON.stringify({
@@ -59,41 +46,17 @@ const viewOf = (pr: Record<string, unknown>): string => {
 
 // Reads the output of `gh api -i graphql` on `prBatchQuery(urls)`, headers first.
 export const readPrBatch = (result: ExecResult, count: number, now: number): PrBatch => {
-  const split = result.stdout.startsWith("HTTP/") ? result.stdout.search(/\r?\n\r?\n/) : -1
-  const headers = split === -1 ? "" : result.stdout.slice(0, split)
-  const body = split === -1 ? result.stdout : result.stdout.slice(split).trim()
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(body)
-  } catch {
-    parsed = null
-  }
-  const errors = (isRecord(parsed) && Array.isArray(parsed.errors) ? parsed.errors : []).filter(
-    isRecord,
-  )
-  const hasPayload = isRecord(parsed) && (isRecord(parsed.data) || errors.length > 0)
-  const unnamed = errors.find((error) => !Array.isArray(error.path))
-  const whole: GhFailure | null =
-    unnamed !== undefined
-      ? failureOf(unnamed)
-      : !hasPayload
-        ? result.exitCode === 0
-          ? { kind: "other", detail: "" }
-          : classifyGhFailure({ stderr: result.stderr })
-        : null
-  const reset = header(headers, "x-ratelimit-reset")
-  const limited = whole?.kind === "rate-limit" || header(headers, "x-ratelimit-remaining") === 0
-  // Without the reset header, the hour's window can end any time: read again in a few minutes.
-  const pausedUntil = limited ? (reset === null ? now + 5 * 60_000 : reset * 1000) : null
-  const data = isRecord(parsed) && isRecord(parsed.data) ? parsed.data : {}
+  const response = readGraphqlResponse(result, now)
+  const { errors, failure, pausedUntil } = response
+  const data = response.data ?? {}
   const views = Array.from({ length: count }, (_, index): string | GhFailure => {
     const alias = `p${index}`
     const repository = data[alias]
     const pr = isRecord(repository) ? repository.pullRequest : null
     if (isRecord(pr)) return viewOf(pr)
     const own = errors.find((error) => Array.isArray(error.path) && error.path[0] === alias)
-    if (own !== undefined) return failureOf(own)
-    return whole ?? { kind: "not-found", detail: "" }
+    if (own !== undefined) return failureOfError(own)
+    return failure ?? { kind: "not-found", detail: "" }
   })
   return { views, pausedUntil }
 }

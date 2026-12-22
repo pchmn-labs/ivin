@@ -131,3 +131,68 @@ test("a method's own code and details reach the calling plugin and the window, a
     offToWindow: { code: "not_found" },
   })
 })
+
+test("a protected method answers its own plugin and one that lists it, and refuses every other caller", async () => {
+  const home = tempDir("home")
+  const vault = {
+    id: "vault",
+    server: "src/server.ts",
+    protectedMethods: { open: "Open the vault" },
+  }
+  for (const [id, manifest, server] of [
+    [
+      "vault",
+      vault,
+      `export const activate = (ctx) => {
+        ctx.methods.register("open", { agentTool: true, args: { type: "object" } }, () => "open")
+        ctx.methods.register("own", {}, () => ctx.methods.call("vault.open", {}))
+      }`,
+    ],
+    ["asker", { id: "asker", server: "src/server.ts" }, ASKER_PLUGIN],
+    [
+      "lister",
+      { id: "lister", server: "src/server.ts", permissions: { methods: ["vault.open", "no.one"] } },
+      ASKER_PLUGIN,
+    ],
+  ] as const) {
+    writePlugin(home, id, { "package.json": packageJson(manifest), "src/server.ts": server })
+  }
+  const result = await withPluginServer(home, (client) =>
+    Effect.gen(function* () {
+      const methods = yield* until(client["plugin.methods"]({}), (listed) =>
+        ["asker.ask", "lister.ask", "vault.own"].every((id) =>
+          listed.some(({ method }) => method === id),
+        ),
+      )
+      const { id: sessionId } = yield* client["session.create"]({ projectPath: "/p" })
+      const call = { method: "vault.open", args: {} }
+      const status = yield* client["plugin.status"]()
+      return {
+        open: methods.find(({ method }) => method === "vault.open"),
+        own: yield* client["plugin.callMethod"]({ method: "vault.own", args: null }),
+        listed: yield* client["plugin.callMethod"]({
+          method: "lister.ask",
+          args: { method: "vault.open", args: {} },
+        }),
+        unlisted: yield* ask(client, "vault.open", {}),
+        window: yield* Effect.flip(client["plugin.callMethod"](call)),
+        cli: yield* Effect.flip(client["plugin.run"](call)),
+        agent: yield* Effect.flip(client["plugin.callTool"]({ ...call, sessionId })),
+        log: yield* client["plugin.readLog"]({ id: "asker" }),
+        described: status.find(({ id }) => id === "lister")?.methodDescriptions,
+      }
+    }),
+  )
+  const refused = { code: "not_permitted" }
+  expect(result).toMatchObject({
+    open: { agentTool: false, protected: true },
+    own: "open",
+    listed: { value: "open" },
+    unlisted: refused,
+    window: refused,
+    cli: refused,
+    agent: refused,
+  })
+  expect(result.log.join("\n")).toContain("methods: vault.open")
+  expect(result.described).toEqual({ "vault.open": "Open the vault" })
+})

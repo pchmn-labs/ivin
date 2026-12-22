@@ -752,7 +752,11 @@ test("a session a mini-app creates with a first message shows in its project's t
 
 test("a mini-app calls a plugin's method, which can fail with a code and details, annotates its project and asks for an approval", async () => {
   const world = newWorld({
-    permissions: { methods: ["call"], annotations: ["read", "write"], approvals: ["request"] },
+    permissions: {
+      methods: ["call", "k8s.pods"],
+      annotations: ["read", "write"],
+      approvals: ["request"],
+    },
   })
   const project = realFolder("ivin-ch-project-")
   const result = await withChannel(world, (client, env) =>
@@ -763,9 +767,9 @@ test("a mini-app calls a plugin's method, which can fail with a code and details
         const bridge = yield* PluginBridge
         bridge.connect({
           beforeSpawn: () => Effect.succeed({ env: {}, warnings: [] }),
-          callMethod: (id, args, caller) =>
+          callMethod: (id, args, caller, listed) =>
             id === "k8s.pods"
-              ? Effect.succeed({ ran: id, args, caller })
+              ? Effect.succeed({ ran: id, args, caller, listed: [...(listed ?? [])] })
               : Effect.fail(
                   new CallFailed({
                     id,
@@ -801,6 +805,7 @@ test("a mini-app calls a plugin's method, which can fail with a code and details
     ran: "k8s.pods",
     args: { ns: "default" },
     caller: { kind: "miniApp", id: expect.stringMatching(/\/apps\/demo$/) },
+    listed: ["k8s.pods"],
   })
   expect(result.failed).toMatchObject({
     message: "No cluster.",

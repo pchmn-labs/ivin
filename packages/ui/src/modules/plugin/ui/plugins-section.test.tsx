@@ -24,7 +24,7 @@ const mount = async (fullTrust: boolean) => {
         files: [{ path: "server.ts", status: "M" }],
         diff: "",
         permissionsChanged: false,
-        permissions: { harness: [], exec: [], fetch: [], sessions: [] },
+        permissions: { harness: [], exec: [], fetch: [], sessions: [], methods: [] },
         hasServer: false,
       },
     ],
