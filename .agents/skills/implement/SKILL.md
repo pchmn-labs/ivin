@@ -7,7 +7,6 @@ Take the work from a ticket (and its spec), a spec or the plan in the conversati
 
 - **UI no one has seen.** Before building, list what the work adds that the user sees or operates, each with where it is already shown: the design of record, the app, or the ticket's prototype (one made for earlier work shows only what it draws). When an item is shown nowhere, or the user rejects a UI you built, stop, ask the user to run `/prototype` in this session, and build the variant they choose. Do not offer design options in the conversation instead.
 - **Prototype branch.** When the ticket names one, start from it and revert its commit last: the pull request keeps it in its history, the default branch never gets it.
-- **Tests.** `docs/conventions/README.md` says what gets a test.
 - **Other sessions share the repo.** Revert a file with `git restore <path>`, never a whole-tree `git checkout -- .`.
 - **Builders.** Delegate only parts on separate files that can each be built and checked alone, once the contracts between them are written, to fresh-context subagents on a lighter model than yours. A builder owns its part's checks: read its diff, do not run them again.
 - **End** on the pull request's URL; do not wait for its checks.

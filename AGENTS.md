@@ -20,7 +20,7 @@ Single-context: one `GLOSSARY.md` for the domain's terms and `docs/adr/` for its
 
 `docs/architecture/` is the design the code follows, one file per module, and `DESIGN.md` the design the UI follows. A PR updates one of them only when it changes a rule or a decision written there. `DESIGN.md` is written by hand: never regenerate it from the code.
 
-`docs/conventions/` says how code is written and tested. `docs/finished-features.md` lists what a feature the user sees is often missing.
+`docs/conventions/` says how code is written. `docs/finished-features.md` lists what a feature the user sees is often missing.
 
 ### Tools
 
@@ -38,9 +38,13 @@ Tickets, pull requests, ADRs, docs and questions use plain words and the glossar
 
 One branch per ticket, `<type>/<issue-number>-<slug>` (`<type>/<slug>` without a ticket), in its own worktree under `.worktrees/`, cut from a fresh `origin/main` (work that builds on another branch, such as a prototype branch, starts from that branch): another session may be working in the main checkout. Commits never land directly on `main`.
 
+### Tests
+
+`docs/conventions/README.md` says what gets a test. While working, run only the test files you touch. Run `pnpm test:changed` once, when the code is final: the CI runs the same set again.
+
 ### Pull requests
 
-One PR per ticket, against `main`, titled as a conventional commit, since a squash merge takes the title, with a body that follows `.github/pull_request_template.md` when the repo has one. Run the `code-review` skill on the branch before opening it, and fix each finding or say in the PR why it stays. Then run `pnpm test:changed`, once: until there, run only the test files you touch, since the CI runs the same set again.
+One PR per ticket, against `main`, titled as a conventional commit, since a squash merge takes the title, with a body that follows `.github/pull_request_template.md` when the repo has one. Run the `code-review` skill on the branch before opening it, and fix each finding or say in the PR why it stays.
 
 Everything written to the tracker, the code, the commits and the docs is in English.
 
