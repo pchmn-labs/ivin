@@ -783,6 +783,9 @@ test("a mini-app calls a plugin's method, which can fail with a code and details
         })
         const app = yield* connected(env)
         const ran = yield* promise(() => app.methods.call("k8s.pods", { ns: "default" }))
+        const elsewhere = yield* refusal(() =>
+          app.methods.call("k8s.pods", { projectPath: "/elsewhere" }),
+        )
         const failed = yield* refusal(() => app.methods.call("k8s.nodes"))
         const nameless = yield* refusal(() => app.methods.call(""))
         const target = { _tag: "project", projectPath: project } as const
@@ -797,7 +800,7 @@ test("a mini-app calls a plugin's method, which can fail with a code and details
         const outside = yield* refusal(() =>
           app.annotations.list({ _tag: "project", projectPath: "/elsewhere" }),
         )
-        return { ran, failed, nameless, mine, choice, outside }
+        return { ran, elsewhere, failed, nameless, mine, choice, outside }
       }),
     ),
   )
@@ -807,6 +810,7 @@ test("a mini-app calls a plugin's method, which can fail with a code and details
     caller: { kind: "miniApp", id: expect.stringMatching(/\/apps\/demo$/) },
     listed: ["k8s.pods"],
   })
+  expect(result.elsewhere).toMatchObject({ methodCode: "not_permitted" })
   expect(result.failed).toMatchObject({
     message: "No cluster.",
     methodCode: "no_cluster",

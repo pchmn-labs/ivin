@@ -1,7 +1,11 @@
 const NOT_A_QUERY = "github.query runs queries only: the document holds"
 const UNREADABLE = "github.query cannot read the document: its brackets or strings do not close."
 
-const CLOSES: Readonly<Record<string, string>> = { ")": "(", "]": "[", "}": "{" }
+const CLOSES = new Map([
+  [")", "("],
+  ["]", "["],
+  ["}", "{"],
+])
 
 // A string left open matches as one `"`, which no other token gives.
 const TOKEN = /#[^\n]*|"""(?:\\"""|[^])*?"""|"(?:\\.|[^"\\\n\r])*"|[A-Za-z_]\w*|[^\s,\uFEFF]/g
@@ -28,7 +32,7 @@ export const queryRefusal = (document: string): string | null => {
       betweenDefinitions = false
     }
     if (token === "(" || token === "[" || token === "{") open.push(token)
-    const opening = CLOSES[token]
+    const opening = CLOSES.get(token)
     if (opening === undefined) continue
     if (open.pop() !== opening) return UNREADABLE
     // A definition ends with its selection set; a variable's default value closes inside parentheses.

@@ -5,6 +5,7 @@ import { NO_PERMISSIONS, type Permissions } from "../rules/permissions.ts"
 import { PLUGIN_GROUPS, isQuarantine, quarantineGroup } from "../rules/plugin-group.ts"
 import { BuiltinPlugins, type BuiltinPlugin } from "./builtin-plugins.ts"
 import { PluginHost } from "./plugin-host.ts"
+import { ProjectPluginUpdates } from "./project-plugin-updates.ts"
 import { PluginReloads, builtinKey, builtinKeyId, type ReloadRequest } from "./plugin-reloads.ts"
 import { PluginSwitches, disabledPlugins } from "./plugin-switches.ts"
 import { pluginFolders } from "./project-plugins.ts"
@@ -283,7 +284,10 @@ const supervise = (registry: Registry, inbox: Queue.Queue<Work>, timings: Plugin
     const served = yield* serveHost(host, {
       order: () => [...registry.files.keys()],
       permissions: (id) => registry.permissions.get(id) ?? NO_PERMISSIONS,
-      protects: (id, name) => Object.hasOwn(registry.protectedMethods.get(id) ?? {}, name),
+      protection: (id, name) => {
+        const methods = registry.protectedMethods.get(id) ?? {}
+        return Object.hasOwn(methods, name) ? methods[name]! : null
+      },
       callLimit: timings.callLimit,
     })
     const startedAt = yield* Clock.currentTimeMillis
@@ -536,6 +540,8 @@ const supervise = (registry: Registry, inbox: Queue.Queue<Work>, timings: Plugin
           yield* activate(change.start)
         }
         yield* reloads.complete(request.folder)
+        // The descriptions of protected methods are those of the version that runs from now on.
+        yield* (yield* ProjectPluginUpdates).publish
         for (const group of groups.keys()) {
           if (isQuarantine(group) && membersOf(group).length === 0) yield* closeGroup(group)
         }

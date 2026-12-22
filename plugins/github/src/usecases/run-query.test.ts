@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { fakeCtx, type Start } from "../test-ctx.ts"
-import { pauseAccount, pauseOf } from "./rate-limit-pause.ts"
 import { runQuery } from "./run-query.ts"
 import { newState } from "./state.ts"
 
@@ -103,13 +102,18 @@ test("a rate limit GitHub answers with fails the query with the time it ends", a
   })
 })
 
-test("an account that is also gh's active one shares its pause with the projects that name none", async () => {
-  const { github } = setUp([
-    ["gh auth token --hostname github.com", "tok-bob\n"],
+test("an account that is also gh's active one shares its pause with the projects that name none, until gh switches", async () => {
+  const active = "gh auth token --hostname github.com"
+  const reset = Math.floor(Date.now() / 1000) + 600
+  const { github, reply, queries } = setUp([
+    [active, "tok-bob\n"],
     [BOB, "tok-bob\n"],
+    [API, answer({ data: { a: 1 } }, 0, reset)],
   ])
-  const until = Date.now() + 60_000
-  await pauseAccount(github, "tok-bob", until)
-  expect(pauseOf(github, "")).toBe(until)
-  expect(pauseOf(github, "tok-eve")).toBeNull()
+  const ask = (projectPath: string) => runQuery(github, { projectPath, query: QUERY })
+  await ask("/shop")
+  await expect(ask("/blog")).rejects.toMatchObject({ code: "rate_limited" })
+  reply(active, "tok-eve\n")
+  expect(await ask("/blog")).toEqual({ a: 1 })
+  expect(queries().at(-1)!.options?.env).toEqual({ GH_TOKEN: "tok-eve" })
 })

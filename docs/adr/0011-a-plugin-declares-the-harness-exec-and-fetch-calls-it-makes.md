@@ -20,7 +20,7 @@ A plugin protects a method when the user should see who calls it. Its manifest n
 "protectedMethods": { "query": "Read GitHub with the project's account" }
 ```
 
-ivin refuses a protected method, with the code `not_permitted`, to a plugin or a mini-app that does not list its full id under `methods`. The window, `ivin run` and the agent have no manifest to list it in, so they are always refused. A plugin can call its own. The trust prompt shows each listed method with its description, or its id alone when the plugin that protects it is missing. The descriptions are in the manifest, not only in the code, so that the prompt can show them before the plugin runs. A plugin can offer a protected method again through one of its own that anyone can call: ivin accepts this, since the permission informs the user and does not limit the plugin's code.
+ivin refuses a protected method, with the code `not_permitted`, to a plugin or a mini-app that does not list its full id under `methods`. The window, `ivin run` and the agent have no manifest to list it in, so they are always refused. A plugin can call its own. A mini-app can pass a protected method only a `projectPath` its run acts in ([ADR-0036](0036-a-mini-apps-channel-offers-what-a-plugins-server-half-reaches-and-can-send-a-message-to-a-session.md)). The trust prompt shows each listed method with its description, or its id alone when the plugin that protects it is missing. The descriptions are in the manifest, not only in the code, so that the prompt can show them before the plugin runs. A plugin can offer a protected method again through one of its own that anyone can call: ivin accepts this, since the permission informs the user and does not limit the plugin's code.
 
 ## Considered options
 

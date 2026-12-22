@@ -98,7 +98,8 @@ export const serveHost = (
     // The ids of the running plugins, in load order.
     readonly order: () => ReadonlyArray<string>
     readonly permissions: (id: string) => Permissions
-    readonly protects: (id: string, name: string) => boolean
+    // What the running plugin's manifest says a protected method does; null for one it does not protect.
+    readonly protection: (id: string, name: string) => string | null
     readonly callLimit: Duration.Input
   },
 ) =>
@@ -173,7 +174,7 @@ export const serveHost = (
         ),
       )
 
-    const isProtected = ({ owner, name }: RegisteredMethod) => plugins.protects(owner, name)
+    const protectionOf = ({ owner, name }: RegisteredMethod) => plugins.protection(owner, name)
 
     const checkProtected = (
       id: string,
@@ -183,7 +184,7 @@ export const serveHost = (
     ) => {
       const refuse = (reason: string) =>
         Effect.fail(new CallFailed({ id, code: "not_permitted", reason }))
-      if (!isProtected(method)) return Effect.void
+      if (protectionOf(method) === null) return Effect.void
       switch (caller.kind) {
         case "plugin":
           return caller.id === method.owner
@@ -275,15 +276,15 @@ export const serveHost = (
       [...methods]
         .map(([method, registered]) => {
           const { owner, description, args, agentTool } = registered
-          const guarded = isProtected(registered)
+          const protection = protectionOf(registered)
           return {
             method,
             plugin: owner,
             description,
             ...(args === undefined ? {} : { args }),
             // An agent's call would be refused, so its agent is not offered it.
-            agentTool: agentTool && !guarded,
-            ...(guarded && { protected: true }),
+            agentTool: agentTool && protection === null,
+            ...(protection !== null && { protected: protection }),
           }
         })
         .toSorted((a, b) => a.method.localeCompare(b.method)),

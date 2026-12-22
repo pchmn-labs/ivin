@@ -314,7 +314,13 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
         return latest
       })
 
-    const call = (state: ChannelState, method: string, params: Record<string, unknown>) =>
+    // `listed`: the protected methods of the manifest the call was checked against.
+    const call = (
+      state: ChannelState,
+      method: string,
+      params: Record<string, unknown>,
+      listed: ReadonlyArray<string>,
+    ) =>
       Effect.gen(function* () {
         const { owner } = state
         switch (method) {
@@ -466,8 +472,23 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
           case "methods.call": {
             const id = yield* textParam(params, "method")
             const args = (params["args"] ?? null) as Json
+            const projectPath = Option.getOrNull(
+              Schema.decodeUnknownOption(Schema.Struct({ projectPath: Schema.String }))(args),
+            )?.projectPath
+            // A mini-app's permission stays in its project (ADR-0036), and the method cannot tell which that is.
+            if (
+              listed.includes(id) &&
+              projectPath !== undefined &&
+              !(yield* inScope(owner, projectPath))
+            ) {
+              return yield* new CallRefused({
+                code: ErrorCode.failed,
+                message: `The project ${projectPath} is not the mini-app's.`,
+                data: { code: "not_permitted" },
+              })
+            }
             const caller = { kind: "miniApp", id: owner.appId } as const
-            return yield* bridge.callMethod(id, args, caller, state.manifest.methods).pipe(
+            return yield* bridge.callMethod(id, args, caller, listed).pipe(
               Effect.catchIf(
                 ({ code }) => code === "not_found",
                 () => runCommand(id, args, owner.project ?? undefined),
@@ -691,11 +712,8 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
                 )
                 return
               }
-              const check = checkChannelCall(
-                message.method,
-                message.params,
-                state.manifest.permissions,
-              )
+              const { permissions, methods } = state.manifest
+              const check = checkChannelCall(message.method, message.params, permissions)
               if (check.kind === "refused") {
                 connection.write(errorLine(message.id, check.code, check.message, check.data))
                 return
@@ -715,7 +733,7 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
               inFlight++
               // Apart from the line loop: an approval waits for the user, and a command's answer
               // from this same connection must still be read meanwhile.
-              yield* call(state, message.method, message.params).pipe(
+              yield* call(state, message.method, message.params, methods).pipe(
                 Effect.map((result) => resultLine(message.id, result)),
                 Effect.catch((refused) =>
                   Effect.succeed(

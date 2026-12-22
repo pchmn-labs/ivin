@@ -275,8 +275,8 @@ export const PluginMethod = Schema.Struct({
   // The JSON schema of its arguments; absent when it declares none.
   args: Schema.optional(Schema.Json),
   agentTool: Schema.Boolean,
-  // Only a plugin or a mini-app that lists it in its permissions can call it.
-  protected: Schema.optionalKey(Schema.Boolean),
+  // Its text in `ivin.protectedMethods`; set when only a plugin or a mini-app that lists it in its permissions can call it.
+  protected: Schema.optionalKey(Schema.String),
 })
 export type PluginMethod = typeof PluginMethod.Type
 

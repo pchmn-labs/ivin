@@ -12,7 +12,7 @@ export const methodText = ({
   protected: guarded,
 }: PluginMethod) =>
   [
-    `${method}  (${plugin}${agentTool ? ", agent tool" : ""}${guarded === true ? ", protected" : ""})`,
+    `${method}  (${plugin}${agentTool ? ", agent tool" : ""}${guarded !== undefined ? ", protected" : ""})`,
     `  ${description ?? "no description"}`,
     ...(args === undefined ? [] : [`  args: ${JSON.stringify(args)}`]),
   ].join("\n")

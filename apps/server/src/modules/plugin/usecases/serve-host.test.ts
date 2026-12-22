@@ -40,7 +40,7 @@ const withHost = <A>(
       yield* serveHost(host, {
         order: () => ["a", "b"],
         permissions: () => NO_PERMISSIONS,
-        protects: () => false,
+        protection: () => null,
         callLimit: "1 second",
       })
       const bridge = yield* PluginBridge

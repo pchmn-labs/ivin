@@ -9,7 +9,7 @@ import {
 } from "../rules/reference-statuses.ts"
 import { runGh } from "./gh.ts"
 import { readReferenceList, REFERENCES_FOR, repositoriesOf } from "./list-references.ts"
-import { envFor } from "./project-account.ts"
+import { queryToken } from "./project-account.ts"
 import { pauseAccount, pauseOf } from "./rate-limit-pause.ts"
 import { fresh, type GithubState } from "./state.ts"
 
@@ -21,7 +21,7 @@ const readStatuses = async (
   numbers: ReadonlyArray<number>,
 ) => {
   const [owner, name] = repo.split("/")
-  const account = (await envFor(github, session.projectPath))?.GH_TOKEN ?? ""
+  const account = await queryToken(github, session.projectPath)
   if (pauseOf(github, account) !== null) throw new GhError({ kind: "rate-limit", detail: "" })
   const read = await Promise.allSettled(
     batches(numbers, STATUS_BATCH).map(async (batch) => {
@@ -39,10 +39,10 @@ const readStatuses = async (
           `name=${name}`,
         ],
         session,
-        { named: true },
+        { named: true, token: account },
       )
       const { data, failure, pausedUntil } = readGraphqlResponse(result, Date.now())
-      if (pausedUntil !== null) await pauseAccount(github, account, pausedUntil)
+      if (pausedUntil !== null) pauseAccount(github, account, pausedUntil)
       if (failure !== null) throw new GhError(failure)
       if (result.exitCode !== 0) throw new GhError(classifyGhFailure({ stderr: result.stderr }))
       return readPrStatuses(data)

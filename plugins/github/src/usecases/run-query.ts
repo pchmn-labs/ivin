@@ -3,7 +3,7 @@ import { GhError, queryFailure } from "../rules/gh-failure.ts"
 import { readGraphqlResponse } from "../rules/graphql-response.ts"
 import { queryRefusal } from "../rules/query-refusal.ts"
 import { runGhWithToken } from "./gh.ts"
-import { projectLogin, requireToken } from "./project-account.ts"
+import { activeToken, projectLogin, requireToken } from "./project-account.ts"
 import { pauseAccount, pauseOf } from "./rate-limit-pause.ts"
 import type { GithubState } from "./state.ts"
 
@@ -25,7 +25,7 @@ export const runQuery = async (
   if (refusal !== null) throw new MethodError("not_a_query", refusal)
   const login = await projectLogin(github, projectPath)
   try {
-    const token = login === null ? "" : await requireToken(github, login)
+    const token = login === null ? await activeToken(github) : await requireToken(github, login)
     const paused = pauseOf(github, token)
     if (paused !== null) throw rateLimited(paused)
     // gh's own fields cannot carry every JSON value, and one that starts with `@` would read a file.
@@ -36,7 +36,7 @@ export const runQuery = async (
       JSON.stringify({ query, variables }),
     )
     const { data, errors, failure, pausedUntil } = readGraphqlResponse(result, Date.now())
-    if (pausedUntil !== null) await pauseAccount(github, token, pausedUntil)
+    if (pausedUntil !== null) pauseAccount(github, token, pausedUntil)
     if (failure?.kind === "rate-limit" && pausedUntil !== null) throw rateLimited(pausedUntil)
     if (errors.length > 0) {
       throw new MethodError(

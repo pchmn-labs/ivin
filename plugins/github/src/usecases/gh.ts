@@ -14,9 +14,14 @@ export const runGh = async (
   github: GithubState,
   args: ReadonlyArray<string>,
   session: Session,
-  { named = false }: { readonly named?: boolean } = {},
+  { named = false, token }: { readonly named?: boolean; readonly token?: string } = {},
 ): Promise<ExecResult> => {
-  const env = await envFor(github, session.projectPath)
+  const env =
+    token === undefined
+      ? await envFor(github, session.projectPath)
+      : token === ""
+        ? undefined
+        : { GH_TOKEN: token }
   try {
     return await github.ctx.exec("gh", args, {
       cwd:

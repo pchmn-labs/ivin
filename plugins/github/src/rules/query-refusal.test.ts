@@ -8,6 +8,7 @@ test.each([
     "query Q($n: Int = 1) { a(first: $n) { ...f } } fragment f on A { b }",
   ],
   ["a query named mutation", "query mutation { mutation: viewer { login } }"],
+  ["an alias named after an object's own member", "{ constructor: viewer { toString: login } }"],
   ["a default value in braces", "query($a: In = { b: [1] }) { c(a: $a) }"],
   ["the word in a string", 'query { search(query: "} mutation { a }") { b } }'],
   ["the word in a block string", 'query { search(query: """} \\""" mutation { a }""") { b } }'],

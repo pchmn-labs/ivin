@@ -31,7 +31,7 @@ export interface GithubState {
   readonly watched: Map<string, Watch>
   // One poll ticks every watched pull request; null while none is watched.
   readonly prTicker: { stop: (() => void) | null }
-  // By `GH_TOKEN`, "" for gh's active account: no GraphQL query before then.
+  // By token, "" when gh gave none: no GraphQL query before then.
   readonly pausedUntil: Map<string, number>
   readonly finished: Set<string>
   readonly sessionPushedAt: Map<string, number>

@@ -65,6 +65,7 @@ export const miniAppHandlers = MiniAppRpcs.toLayer(
       "miniApp.watch": ({ projectPath }) =>
         Stream.unwrap(Effect.map(MiniApps, (apps) => apps.watch(projectPath))).pipe(
           Stream.mapEffect(withMethodDescriptions),
+          Stream.changesWith((a, b) => JSON.stringify(a) === JSON.stringify(b)),
         ),
       "miniApp.list": ({ folder }) =>
         Effect.flatMap(MiniApps, (apps) => apps.list(folder)).pipe(

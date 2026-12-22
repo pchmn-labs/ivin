@@ -15,7 +15,7 @@ import {
 } from "../rules/pr-status.ts"
 import { batches } from "../rules/reference-statuses.ts"
 import { runGhWithToken } from "./gh.ts"
-import { envFor } from "./project-account.ts"
+import { queryToken } from "./project-account.ts"
 import { pauseAccount, pauseOf } from "./rate-limit-pause.ts"
 import { prHolders, writePr } from "./pr-annotations.ts"
 import { readReferenceIn } from "./read-reference.ts"
@@ -162,6 +162,7 @@ const fetchPrs = async (github: GithubState, urls: Iterable<string>) => {
   try {
     const now = Date.now()
     const byAccount = new Map<string, Target[]>()
+    const tokens = new Map<string, string>()
     for (const { url, pr } of claimed) {
       pr.fetchedAt = now
       pr.dueAt = now + POLL_EVERY
@@ -170,7 +171,9 @@ const fetchPrs = async (github: GithubState, urls: Iterable<string>) => {
         unwatch(github, url)
         continue
       }
-      const account = (await envFor(github, holders[0]!.session.projectPath))?.GH_TOKEN ?? ""
+      const { projectPath } = holders[0]!.session
+      const account = tokens.get(projectPath) ?? (await queryToken(github, projectPath))
+      tokens.set(projectPath, account)
       byAccount.set(account, [...(byAccount.get(account) ?? []), { url, pr, holders }])
     }
     await Promise.all(
@@ -183,7 +186,7 @@ const fetchPrs = async (github: GithubState, urls: Iterable<string>) => {
         for (const batch of batches(targets, PR_BATCH)) {
           const until = await readBatch(github, account, batch)
           if (until === null) continue
-          await pauseAccount(github, account, until)
+          pauseAccount(github, account, until)
           for (const target of targets) target.pr.dueAt = Math.max(target.pr.dueAt, until)
           return
         }

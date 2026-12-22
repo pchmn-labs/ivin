@@ -96,3 +96,17 @@ export const envFor = async (
   const token = await tokenOf(github, login)
   return token === null ? undefined : { GH_TOKEN: token }
 }
+
+// Not cached: `gh auth switch` changes it at any time.
+export const activeToken = async ({ ctx }: GithubState): Promise<string> => {
+  try {
+    const result = await ctx.exec("gh", ["auth", "token", "--hostname", "github.com"])
+    return result.exitCode === 0 ? result.stdout.trim() : ""
+  } catch {
+    return ""
+  }
+}
+
+// The token to run a query with and to pause, gh's active account's when the project names none; "" lets gh say what is wrong.
+export const queryToken = async (github: GithubState, projectPath: string): Promise<string> =>
+  (await envFor(github, projectPath))?.GH_TOKEN ?? (await activeToken(github))
