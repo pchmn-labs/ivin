@@ -50,7 +50,7 @@ Everything written to the tracker, the code, the commits and the docs is in Engl
 
 ### Design
 
-Read `docs/design/prototype.md` before building a prototype: its rules win over the skill's.
+Only the user starts a prototype, with `/prototype`. Read `docs/design/prototype.md` before building one: its rules win over the skill's.
 
 Build a component on `@ivin/kit` or Base UI, whatever library a skill suggests.
 
