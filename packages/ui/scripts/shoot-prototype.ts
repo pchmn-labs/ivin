@@ -44,7 +44,10 @@ try {
   const page = await context.newPage()
   const errors = errorsOf(page)
   await page.goto(url)
-  await page.locator(".proto-picker[data-ready]").waitFor()
+  await page
+    .locator(".proto-picker[data-ready]")
+    .waitFor({ timeout: 15_000 })
+    .catch((error: unknown) => errors.push(String(error)))
   const variants = await page.locator(".proto-picker-item:not(.proto-picker-replay)").count()
   const cases = await page
     .locator('[name="case"] option')
@@ -57,7 +60,8 @@ try {
     .flatMap((v) =>
       cases.filter((id) => values.case?.includes(id) ?? true).map((id) => ({ v, case: id })),
     )
-  if (shots.length === 0) report("shot", [`No such variant or case. The cases: ${cases.join(" ")}`])
+  if (variants > 0 && shots.length === 0)
+    report("shot", [`No such variant or case. The cases: ${cases.join(" ")}`])
   const written: string[] = []
   await runSeveral(shots, async (shot) => {
     const name = `${shot.v}-${shot.case}-${values.theme}-${values.width}`

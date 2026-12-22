@@ -13,7 +13,7 @@ export const servePrototype = async (root: string) => {
   return { url: vite.resolvedUrls!.local[0]!, close: () => vite.close() }
 }
 
-export const errorsOf = (page: Page): ReadonlyArray<string> => {
+export const errorsOf = (page: Page): string[] => {
   const errors: string[] = []
   page.on("pageerror", (error) => errors.push(error.message))
   page.on("console", (line) => {

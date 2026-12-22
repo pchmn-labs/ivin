@@ -13,7 +13,11 @@ export const openPrototype: BrowserCommand<[folder: string, text: string]> = asy
   try {
     const errors = errorsOf(page)
     await page.goto(url)
-    await page.frameLocator("iframe").getByText(text).waitFor({ timeout: 15_000 })
+    await page
+      .frameLocator("iframe")
+      .getByText(text)
+      .waitFor({ timeout: 15_000 })
+      .catch((error: unknown) => errors.push(String(error)))
     return [...errors]
   } finally {
     await page.close()
