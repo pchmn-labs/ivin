@@ -33,6 +33,7 @@
   padding-bottom: var(--iv-space-2);
 }
 
+.iv-composer:has(.iv-tasks-sheet) .iv-pick-working-folder,
 .iv-composer:has(.iv-action-sheet) .iv-message-field {
   border-top-left-radius: 0;
   border-top-right-radius: 0;

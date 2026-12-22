@@ -20,6 +20,7 @@ import { ViewDialog } from "../../view/ui/view-dialog.tsx"
 import { ViewSheet } from "../../view/ui/view-sheet.tsx"
 import { sheetViewsOf } from "../../view/atoms/overlay-views.ts"
 import { Slot } from "../../../app/slot-renderer.tsx"
+import { ComposerSession } from "./composer-session.ts"
 import "./session-view.css"
 
 function OpenSession({
@@ -104,7 +105,9 @@ function OpenSession({
         {workingFolder !== undefined && (
           <ViewSheet sessionId={sessionId} workingFolder={workingFolder} />
         )}
-        <Slot key={sessionId} slot="session.composer" props={{ sessionId }} />
+        <ComposerSession value={sessionId}>
+          <Slot key={sessionId} slot="session.composer" props={{ sessionId }} />
+        </ComposerSession>
       </div>
       <ImageViewer sessionId={sessionId} />
       {workingFolder !== undefined && (

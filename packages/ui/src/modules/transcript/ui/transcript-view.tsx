@@ -44,7 +44,6 @@ export function TranscriptView({
   sessionId: string
   live?: boolean
   sessionGone?: boolean
-  // The tasks the agent rests on; the fold under the last turn lists them.
   firstWorktree?: FirstWorktree | undefined
   // The session's actions in the side lane, while the session header is not shown.
   sideActions?: boolean

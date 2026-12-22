@@ -1,7 +1,7 @@
 import { RegistryContext, useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { BackgroundTask } from "@ivin/contracts/session"
-import { Exit } from "effect"
-import { useContext, useEffect, useState, type ReactNode } from "react"
+import { DateTime, Exit } from "effect"
+import { useContext, useState, type ReactNode } from "react"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
 import { Button, Icon } from "@ivin/kit"
 import { foldOf, setFoldAtom } from "../atoms/folds.ts"
@@ -54,10 +54,10 @@ function TaskRow({
 }: {
   sessionId: string
   task: TaskItem
-  lead?: ReactNode
+  lead?: ReactNode | undefined
 }) {
   const setFold = useAtomSet(setFoldAtom)
-  const key = `task:${task.taskId}`
+  const key = useFoldKey(sessionId, `task:${task.taskId}`)
   const open = useAtomValue(foldOf(sessionId)(key)) ?? false
   const active = useAtomValue(taskShownOf(sessionId)(task.taskId))
   const registry = useContext(RegistryContext)
@@ -152,19 +152,22 @@ export function BackgroundTasksSheet({ sessionId }: { sessionId: string }) {
   return tasks.length === 0 ? null : <Sheet sessionId={sessionId} tasks={tasks} />
 }
 
+// Each wait has folds of its own, closed at first: the approval or the question gets the room.
+const useFoldKey = (sessionId: string, key: string) => {
+  const session = useAtomValue(openSessionOf(sessionId))
+  return session?.status === "waiting"
+    ? `${key}:waiting:${DateTime.toEpochMillis(session.statusChangedAt)}`
+    : key
+}
+
 function Sheet({ sessionId, tasks }: { sessionId: string; tasks: ReadonlyArray<BackgroundTask> }) {
   const setFold = useAtomSet(setFoldAtom)
   const items = useAtomValue(tasksOf(sessionId))
-  const open = useAtomValue(foldOf(sessionId)(FOLD_KEY)) ?? false
-  const waiting = useAtomValue(openSessionOf(sessionId))?.status === "waiting"
+  const key = useFoldKey(sessionId, FOLD_KEY)
+  const open = useAtomValue(foldOf(sessionId)(key)) ?? false
   const running = runningTasks(sessionId, tasks, items)
-  const only = running.length === 1 ? running[0] : undefined
-  const label = `${tasks.length} ${tasks.length === 1 ? "task" : "tasks"} in background`
-
-  // Leaves the room to the approval or the question that docks above.
-  useEffect(() => {
-    if (waiting) setFold({ sessionId, key: FOLD_KEY, open: false })
-  }, [waiting, sessionId, setFold])
+  const alone = running.length === 1
+  const label = `${tasks.length} ${alone ? "task" : "tasks"} in background`
 
   return (
     <div
@@ -174,33 +177,33 @@ function Sheet({ sessionId, tasks }: { sessionId: string; tasks: ReadonlyArray<B
       aria-label={label}
       data-testid="background-tasks-sheet"
     >
-      {only !== undefined ? (
+      {!alone && (
+        <button
+          type="button"
+          className="iv-tasks-sheet__line"
+          aria-expanded={open}
+          data-testid="background-line"
+          onClick={() => setFold({ sessionId, key, open: !open })}
+        >
+          <RunningDot />
+          {label}
+          <span className="iv-tasks-sheet__chevron" data-open={open || undefined}>
+            <Icon name="chevron-right" size={12} />
+          </span>
+        </button>
+      )}
+      {/* One list for one or many, so a row keeps its focus and "Stopping…" when the others end. */}
+      {(alone || open) && (
         <div className="iv-tasks-sheet__list">
-          <TaskRow key={only.taskId} sessionId={sessionId} task={only} lead={<RunningDot />} />
+          {running.map((task) => (
+            <TaskRow
+              key={task.taskId}
+              sessionId={sessionId}
+              task={task}
+              lead={alone ? <RunningDot /> : undefined}
+            />
+          ))}
         </div>
-      ) : (
-        <>
-          <button
-            type="button"
-            className="iv-tasks-sheet__line"
-            aria-expanded={open}
-            data-testid="background-line"
-            onClick={() => setFold({ sessionId, key: FOLD_KEY, open: !open })}
-          >
-            <RunningDot />
-            {label}
-            <span className="iv-tasks-sheet__chevron" data-open={open || undefined}>
-              <Icon name="chevron-right" size={12} />
-            </span>
-          </button>
-          {open && (
-            <div className="iv-tasks-sheet__list">
-              {running.map((task) => (
-                <TaskRow key={task.taskId} sessionId={sessionId} task={task} />
-              ))}
-            </div>
-          )}
-        </>
       )}
     </div>
   )
