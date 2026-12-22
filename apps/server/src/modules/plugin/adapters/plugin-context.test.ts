@@ -93,7 +93,7 @@ test("a stopped handler receives nothing more, the event's others still do, and 
   expect(seen).toHaveLength(3)
   expect(calls.at(-1)).toEqual({
     method: "events.unsubscribe",
-    args: { name: "session.deleted", type: null },
+    args: { name: "session.deleted", type: null, kind: null },
   })
 })
 
@@ -116,6 +116,25 @@ test("a filtered and an unfiltered handler each get a matching transcript event 
   await send("transcript.event", { session: {}, event: { type: "tool_call" } })
   await send("transcript.event", { session: {}, event: { type: "status" } })
   expect(seen).toEqual(["all tool_call", "filtered tool_call", "all status"])
+})
+
+test("handlers on two annotation kinds subscribe apart, and each gets the annotations of its own kind", async () => {
+  const { ctx, calls, send } = eventContext()
+  const seen: string[] = []
+  ctx.events.on("annotation.changed", { kind: "pr" }, ({ annotation }) =>
+    seen.push(annotation.data.url),
+  )
+  const stop = ctx.events.on("annotation.changed", { kind: "note" }, () => seen.push("note"))
+  await send("annotation.changed", { annotation: { kind: "pr", data: { url: "u" } } })
+  await send("annotation.changed", { annotation: { kind: "note", data: null } })
+  expect(seen).toEqual(["u", "note"])
+  stop()
+  const name = "annotation.changed"
+  expect(calls).toEqual([
+    { method: "events.subscribe", args: { name, type: null, kind: "pr" } },
+    { method: "events.subscribe", args: { name, type: null, kind: "note" } },
+    { method: "events.unsubscribe", args: { name, type: null, kind: "note" } },
+  ])
 })
 
 test("a handler stopped once the plugin is disposed leaves the subscription a reload made alone", () => {

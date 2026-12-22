@@ -27,6 +27,7 @@ import {
   Stream,
 } from "effect"
 import { apiValues } from "../../plugin/rules/api-values.ts"
+import { filterValueOf, readEventFilter } from "../../plugin/rules/event-filter.ts"
 import {
   type PluginEvent,
   PluginBridge,
@@ -101,7 +102,7 @@ interface ChannelState {
   readonly pending: Map<RequestId, Deferred.Deferred<Answer>>
   // The connection's event subscriptions, by event name.
   readonly watchers: Map<string, Fiber.Fiber<void>>
-  // By event name, the transcript event types the connection asked for, null for every event.
+  // By event name, the filter values the connection asked for, null for every event.
   readonly wanted: Map<string, Set<string | null>>
   readonly lock: Semaphore.Semaphore
 }
@@ -121,6 +122,12 @@ type Services = PluginServices["Service"]
 // `name` is one `checkChannelCall` let through.
 const watchedKindOf = (name: string) =>
   name === "session.statusChanged" ? "session.changed" : (name as WatchedKind)
+
+// `params` are ones `checkChannelCall` let through.
+const filterOf = (params: Record<string, unknown>) => {
+  const filter = readEventFilter(params["event"] as string, params)
+  return "value" in filter ? filter.value : null
+}
 
 const annotationNs = (dir: string) => `app.${dir}`
 
@@ -473,18 +480,10 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
             )
           }
           case "events.subscribe":
-            yield* subscribe(
-              state,
-              params["event"] as string,
-              (params["type"] as string | undefined) ?? null,
-            )
+            yield* subscribe(state, params["event"] as string, filterOf(params))
             return null
           case "events.unsubscribe":
-            yield* unsubscribe(
-              state,
-              params["event"] as string,
-              (params["type"] as string | undefined) ?? null,
-            )
+            yield* unsubscribe(state, params["event"] as string, filterOf(params))
             return null
           default:
             return yield* refuse(ErrorCode.methodNotFound, `ivin has no call named ${method}.`)
@@ -508,6 +507,17 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
           case "tab.opened":
           case "tab.closed":
             return (yield* inScope(owner, event.tab.projectPath)) ? { tab: event.tab } : null
+          case "annotation.changed":
+          case "annotation.removed": {
+            // Not looked up by session: a deleted session's annotations are removed after it.
+            const { annotation, projectPath } = event
+            if (projectPath === null || !(yield* inScope(owner, projectPath))) return null
+            return apiValues(
+              event.kind === "annotation.changed"
+                ? { annotation, previous: event.previous }
+                : { annotation },
+            )
+          }
           default:
             break
         }
@@ -534,19 +544,15 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
       })
 
     // Sends the event to the connection until it drops; a reconnect subscribes again from now.
-    const subscribe = (state: ChannelState, name: string, type: string | null) =>
+    const subscribe = (state: ChannelState, name: string, filter: string | null) =>
       Effect.gen(function* () {
         const connection = state.connection
         if (connection === null) return
-        state.wanted.set(name, (state.wanted.get(name) ?? new Set()).add(type))
+        state.wanted.set(name, (state.wanted.get(name) ?? new Set()).add(filter))
         if (state.watchers.has(name)) return
         const wants = (event: PluginEvent) => {
-          const types = state.wanted.get(name)
-          if (types === undefined || types.has(null)) return types !== undefined
-          return (
-            event.kind === "transcript.event" &&
-            types.has((event.event as { readonly type: string }).type)
-          )
+          const filters = state.wanted.get(name)
+          return filters !== undefined && (filters.has(null) || filters.has(filterValueOf(event)))
         }
         // Subscribed before the call answers, so an event right after the answer is not missed.
         const scope = yield* Scope.make()
@@ -581,10 +587,10 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
         state.watchers.set(name, fiber)
       })
 
-    const unsubscribe = (state: ChannelState, name: string, type: string | null) =>
+    const unsubscribe = (state: ChannelState, name: string, filter: string | null) =>
       Effect.gen(function* () {
-        const types = state.wanted.get(name)
-        if (types?.delete(type) !== true || types.size > 0) return
+        const filters = state.wanted.get(name)
+        if (filters?.delete(filter) !== true || filters.size > 0) return
         state.wanted.delete(name)
         const watcher = state.watchers.get(name)
         state.watchers.delete(name)

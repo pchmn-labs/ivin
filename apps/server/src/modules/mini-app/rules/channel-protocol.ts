@@ -1,4 +1,5 @@
 import type { MiniAppPermission } from "@ivin/contracts/mini-app"
+import { readEventFilter } from "../../plugin/rules/event-filter.ts"
 
 export const ErrorCode = {
   parse: -32700,
@@ -122,6 +123,8 @@ export const EVENT_PERMISSION = new Map<string, MiniAppPermission>([
   ["tab.opened", "tabs.read"],
   ["tab.closed", "tabs.read"],
   ["transcript.event", "transcript.read"],
+  ["annotation.changed", "annotations.read"],
+  ["annotation.removed", "annotations.read"],
 ])
 
 export type CallCheck =
@@ -139,7 +142,7 @@ export const checkChannelCall = (
   permissions: ReadonlyArray<MiniAppPermission>,
 ): CallCheck => {
   if (method === "events.subscribe" || method === "events.unsubscribe") {
-    const { event, type } = params
+    const { event } = params
     const permission = typeof event === "string" ? EVENT_PERMISSION.get(event) : undefined
     if (permission === undefined) {
       return {
@@ -148,11 +151,12 @@ export const checkChannelCall = (
         message: `ivin has no event named ${JSON.stringify(event)}.`,
       }
     }
-    if (type !== undefined && (event !== "transcript.event" || typeof type !== "string")) {
+    const filter = readEventFilter(event as string, params)
+    if ("refusal" in filter) {
       return {
         kind: "refused",
         code: ErrorCode.invalidParams,
-        message: `${String(event)} takes no such filter: only transcript.event takes { type }.`,
+        message: filter.refusal,
       }
     }
     return permissions.includes(permission)

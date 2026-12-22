@@ -149,6 +149,58 @@ export interface IvinAnnotation {
   readonly updatedAt: UtcDateTime
 }
 
+export type IvinAnnotationRole = "subject" | "related"
+
+export interface IvinPrAnnotationData {
+  readonly url: string
+  readonly relation: "created" | "referenced" | "reviewed" | "branch"
+  readonly role?: IvinAnnotationRole
+  readonly title?: string
+  readonly state?: "open" | "draft" | "merged" | "closed"
+  readonly checks?: "pending" | "passing" | "failing"
+  readonly checkCounts?: {
+    readonly passed: number
+    readonly failed: number
+    readonly pending: number
+  }
+  readonly review?: "approved" | "changes_requested" | "review_required"
+  readonly merge?: "ready" | "blocked" | "conflict"
+  readonly activityAt?: string
+  readonly error?: string
+  readonly closes?: ReadonlyArray<string>
+  readonly mentions?: ReadonlyArray<string>
+  // The branches it merges into and from, without the remote's name.
+  readonly base?: string
+  readonly head?: string
+  // Found from the session's branch or created in the session, whatever its relation became since.
+  readonly fromBranch?: boolean
+}
+
+export interface IvinIssueAnnotationData {
+  readonly url: string
+  readonly relation: "created" | "referenced" | "resolved"
+  readonly role?: IvinAnnotationRole
+  readonly title?: string
+  readonly state?: "open" | "completed" | "not_planned"
+  readonly activityAt?: string
+}
+
+export interface IvinCitationAnnotationData {
+  readonly kind: "issue" | "pr"
+  readonly number: number
+}
+
+export interface IvinAnnotationKinds {
+  readonly pr: IvinPrAnnotationData
+  readonly issue: IvinIssueAnnotationData
+  readonly citation: IvinCitationAnnotationData
+}
+
+// The data of a kind ivin defines has that kind's shape; any other kind's is JSON.
+export type IvinAnnotationOf<K extends string> = Omit<IvinAnnotation, "data"> & {
+  readonly data: K extends keyof IvinAnnotationKinds ? IvinAnnotationKinds[K] : Json
+}
+
 export interface IvinApprovalRequest {
   readonly title: string
   readonly detail?: string
@@ -183,8 +235,19 @@ const runningCall = new AsyncLocalStorage<{
 
 type Unsubscribe = () => void
 
+// `annotations.read`; those of every plugin, mini-app and the CLI: `annotation.ns` says whose.
+export interface IvinAnnotationEvents<K extends string = string> {
+  // Added, or its data changed; writing the same data again sends nothing. `previous` is null for a new one.
+  readonly "annotation.changed": {
+    readonly annotation: IvinAnnotationOf<K>
+    readonly previous: IvinAnnotationOf<K> | null
+  }
+  // As it was. Deleting a session sends one per annotation it had.
+  readonly "annotation.removed": { readonly annotation: IvinAnnotationOf<K> }
+}
+
 // The events of `events.on`, each with the object its handler gets and the permission it needs.
-export interface IvinEvents {
+export interface IvinEvents extends IvinAnnotationEvents {
   // `sessions.read`, as are all the `session.` events.
   readonly "session.created": { readonly session: IvinSession }
   // When its first message is stored.
@@ -228,6 +291,12 @@ export interface IvinApp {
         name: "transcript.event",
         filter: { readonly type: string },
         handler: (event: IvinEvents["transcript.event"]) => void,
+      ): Unsubscribe
+      // Only the annotations of that `kind`; ivin sends the mini-app no other.
+      <E extends keyof IvinAnnotationEvents, K extends string>(
+        name: E,
+        filter: { readonly kind: K },
+        handler: (event: IvinAnnotationEvents<K>[E]) => void,
       ): Unsubscribe
       <E extends keyof IvinEvents>(name: E, handler: (event: IvinEvents[E]) => void): Unsubscribe
     }
@@ -304,8 +373,9 @@ export class IvinError extends Error {
 export const NOT_IN_IVIN = -32010
 
 interface EventListener {
-  // The transcript events it wants; null for every one, and for the other events.
+  // The transcript event type and the annotation kind it wants, null for every one.
   readonly type: string | null
+  readonly kind: string | null
   readonly handler: (event: never) => void
 }
 
@@ -464,8 +534,14 @@ export const connectToIvin = (env: NodeJS.ProcessEnv = process.env): IvinApp => 
     }
     const listeners = eventListeners.get(message.method)
     if (listeners !== undefined && (message.id === undefined || message.id === null)) {
-      const type = (message.params as { event?: { type?: string } }).event?.type
-      const matching = [...listeners].filter((other) => other.type === null || other.type === type)
+      const { event, annotation } = message.params as {
+        event?: { type?: string }
+        annotation?: { kind?: string }
+      }
+      const matching = [...listeners].filter(
+        ({ type, kind }) =>
+          (type === null || type === event?.type) && (kind === null || kind === annotation?.kind),
+      )
       for (const listener of matching) {
         // An earlier handler of this event may have stopped this one.
         if (listeners.has(listener)) listener.handler(message.params as never)
@@ -506,17 +582,18 @@ export const connectToIvin = (env: NodeJS.ProcessEnv = process.env): IvinApp => 
     return () => void set.delete(listener)
   }
 
-  const on = (event: string, { type, handler }: EventListener): Unsubscribe => {
+  const on = (event: string, { type, kind, handler }: EventListener): Unsubscribe => {
     const listeners = eventListeners.get(event) ?? new Set()
     eventListeners.set(event, listeners)
-    const subscribed = () => [...listeners].some((other) => other.type === type)
-    const params = { event, ...(type !== null && { type }) }
+    const subscribed = () =>
+      [...listeners].some((other) => other.type === type && other.kind === kind)
+    const params = { event, ...(type !== null && { type }), ...(kind !== null && { kind }) }
     if (!subscribed()) {
       request("events.subscribe", params).catch((error: IvinError) => {
         if (closedWith === null) console.error(`ivin refused ${event}: ${error.message}`)
       })
     }
-    const listener = { type, handler }
+    const listener = { type, kind, handler }
     listeners.add(listener)
     return () => {
       if (!listeners.delete(listener) || subscribed()) return
@@ -538,12 +615,12 @@ export const connectToIvin = (env: NodeJS.ProcessEnv = process.env): IvinApp => 
     events: {
       on: (
         name: string,
-        filter: { readonly type?: string } | EventListener["handler"],
+        filter: { readonly type?: string; readonly kind?: string } | EventListener["handler"],
         handler?: EventListener["handler"],
       ) =>
         typeof filter === "function"
-          ? on(name, { type: null, handler: filter })
-          : on(name, { type: filter.type ?? null, handler: handler! }),
+          ? on(name, { type: null, kind: null, handler: filter })
+          : on(name, { type: filter.type ?? null, kind: filter.kind ?? null, handler: handler! }),
     },
     sessions: {
       list: () => request("sessions.list", {}) as Promise<ReadonlyArray<IvinSession>>,

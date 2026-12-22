@@ -1,6 +1,7 @@
 import type { Session } from "@ivin/contracts/session"
 import { Harnesses } from "@ivin/harness"
 import { Context, Effect, FiberSet, Layer } from "effect"
+import type { PluginBridge } from "../../plugin/usecases/plugin-bridge.ts"
 import { addAnnotation } from "../../annotation/usecases/add-annotation.ts"
 import type { AnnotationFeed } from "../../annotation/usecases/annotation-feed.ts"
 import type { AnnotationStore } from "../../annotation/usecases/annotation-store.ts"
@@ -38,7 +39,13 @@ const readFirstMessage = (session: Session, text: string) =>
 export const layerFirstMessageReading = Layer.effect(FirstMessageReading)(
   Effect.gen(function* () {
     const context = yield* Effect.context<
-      Harnesses | SessionStore | SessionFeed | AnnotationStore | AnnotationFeed | ProjectStore
+      | Harnesses
+      | SessionStore
+      | SessionFeed
+      | AnnotationStore
+      | AnnotationFeed
+      | PluginBridge
+      | ProjectStore
     >()
     const fibers = yield* FiberSet.make()
     return {

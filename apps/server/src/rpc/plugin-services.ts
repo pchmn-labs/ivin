@@ -12,6 +12,7 @@ import { AnnotationStore } from "../modules/annotation/usecases/annotation-store
 import { listAnnotations } from "../modules/annotation/usecases/list-annotations.ts"
 import { removeAnnotation } from "../modules/annotation/usecases/remove-annotation.ts"
 import { apiValues } from "../modules/plugin/rules/api-values.ts"
+import type { PluginBridge } from "../modules/plugin/usecases/plugin-bridge.ts"
 import { PluginCallFailed, PluginServices } from "../modules/plugin/usecases/plugin-services.ts"
 import { WebPageDriver } from "../modules/plugin/usecases/web-page-driver.ts"
 import { SessionRuns } from "../modules/session/usecases/session-runs.ts"
@@ -33,7 +34,7 @@ export const layerPluginServices = Layer.effect(PluginServices)(
     const runs = yield* SessionRuns
     const tabPushes = yield* TabPushes
     const webPages = yield* WebPageDriver
-    const context = yield* Effect.context<AnnotationStore | AnnotationFeed>()
+    const context = yield* Effect.context<AnnotationStore | AnnotationFeed | PluginBridge>()
     const settingContext = yield* Effect.context<Effect.Services<ReturnType<typeof setSetting>>>()
     const subViewContext = yield* Effect.context<Effect.Services<ReturnType<typeof openSubView>>>()
     const sessionContext = yield* Effect.context<
@@ -49,7 +50,7 @@ export const layerPluginServices = Layer.effect(PluginServices)(
         sendMessage(sessionId, crypto.randomUUID(), text, [], undefined, { sender }),
       )
     const failing = <A, E extends { readonly _tag: string }>(
-      effect: Effect.Effect<A, E, AnnotationStore | AnnotationFeed>,
+      effect: Effect.Effect<A, E, AnnotationStore | AnnotationFeed | PluginBridge>,
     ) =>
       effect.pipe(
         Effect.provideContext(context),

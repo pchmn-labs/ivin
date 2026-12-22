@@ -5,6 +5,7 @@ import type {
   AgentCommand,
   Annotation,
   AnnotationDataOf,
+  AnnotationOf,
   AnnotationTarget,
   ApprovalItem,
   BrowsableFolder,
@@ -116,6 +117,7 @@ export type {
   AgentCommand,
   Annotation,
   AnnotationDataOf,
+  AnnotationOf,
   AnnotationTarget,
   ApprovalItem,
   BrowsableFolder,
@@ -193,9 +195,6 @@ export type {
 export type Tab = OpenTab
 export const Tab = TabComponent
 
-export type AnnotationOf<K extends string> = Omit<Annotation, "data"> & {
-  readonly data: AnnotationDataOf<K>
-}
 export type MessageSlotItem =
   | MessageItem
   | ThinkingItem

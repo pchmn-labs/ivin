@@ -6,6 +6,7 @@ import { ApprovalChoice } from "@ivin/contracts/transcript"
 import type { WebPageDriverRequest } from "@ivin/contracts/web-page"
 import { Cause, Duration, Effect, Option, Queue, Schema, Stream } from "effect"
 import { apiValues } from "../rules/api-values.ts"
+import { filterValueOf, readEventFilter } from "../rules/event-filter.ts"
 import { settingChanges } from "../rules/plugin-setting-changes.ts"
 import { PluginFetchRequest } from "@ivin/contracts/plugin-fetch"
 import type { Permissions, PluginCall } from "../rules/permissions.ts"
@@ -37,6 +38,8 @@ const BRIDGE_KINDS = [
   "session.deleted",
   "tab.opened",
   "tab.closed",
+  "annotation.changed",
+  "annotation.removed",
 ] as const satisfies ReadonlyArray<WatchedKind>
 
 type EventName = WatchedKind | "setting.changed"
@@ -49,12 +52,12 @@ const isEventName = (name: string): name is EventName =>
 
 const objectOf = (event: PluginEvent): object => {
   if (event.kind === "session.deleted") return { sessionId: event.sessionId }
+  if (event.kind === "annotation.changed")
+    return { annotation: event.annotation, previous: event.previous }
+  if (event.kind === "annotation.removed") return { annotation: event.annotation }
   const { kind: _kind, ...object } = event
   return object
 }
-
-const transcriptTypeOf = (event: PluginEvent) =>
-  event.kind === "transcript.event" ? (event.event as { readonly type: string }).type : null
 
 type Json = Schema.Json
 type Args = { readonly [key: string]: Json }
@@ -92,7 +95,7 @@ export const serveHost = (
     const services = yield* PluginServices
     const storage = yield* PluginStorage
     const loginShellPath = yield* LoginShellPath
-    // By event then plugin id: the transcript event types the plugin asked for, null for every event.
+    // By event then plugin id: the filter values the plugin asked for, null for every event.
     const subscriptions = new Map<EventName, Map<string, Set<string | null>>>()
     const spawnHooks = new Set<string>()
     const commands = new Map<
@@ -118,10 +121,10 @@ export const serveHost = (
     const dispatchEvent = (id: string, name: EventName, event: Json) =>
       dispatch(id, "event", { name, event })
 
-    const subscribe = (id: string, name: EventName, type: string | null) => {
+    const subscribe = (id: string, name: EventName, filter: string | null) => {
       const byPlugin = subscriptions.get(name) ?? new Map<string, Set<string | null>>()
       subscriptions.set(name, byPlugin)
-      byPlugin.set(id, (byPlugin.get(id) ?? new Set()).add(type))
+      byPlugin.set(id, (byPlugin.get(id) ?? new Set()).add(filter))
       if (isBridgeKind(name)) bridge.watch(name, true)
     }
     const dropPlugin = (id: string, name: EventName) => {
@@ -129,13 +132,13 @@ export const serveHost = (
       if (byPlugin?.delete(id) === true && byPlugin.size === 0 && isBridgeKind(name))
         bridge.watch(name, false)
     }
-    const unsubscribe = (id: string, name: EventName, type: string | null) => {
-      const types = subscriptions.get(name)?.get(id)
-      if (types?.delete(type) === true && types.size === 0) dropPlugin(id, name)
+    const unsubscribe = (id: string, name: EventName, filter: string | null) => {
+      const filters = subscriptions.get(name)?.get(id)
+      if (filters?.delete(filter) === true && filters.size === 0) dropPlugin(id, name)
     }
     const hears = (id: string, event: PluginEvent) => {
-      const types = subscriptions.get(event.kind)?.get(id)
-      return types !== undefined && (types.has(null) || types.has(transcriptTypeOf(event)))
+      const filters = subscriptions.get(event.kind)?.get(id)
+      return filters !== undefined && (filters.has(null) || filters.has(filterValueOf(event)))
     }
 
     const scheduler = yield* makePollScheduler(bridge.windowVisible, (plugin, key) =>
@@ -259,14 +262,11 @@ export const serveHost = (
         case "events.unsubscribe":
           return Effect.gen(function* () {
             const name = yield* stringArg(args, "name")
-            const type = args["type"] ?? null
             if (!isEventName(name)) return yield* fail(`ivin has no event named ${name}.`)
-            if (type !== null && (name !== "transcript.event" || typeof type !== "string"))
-              return yield* fail(
-                `${name} takes no such filter: only transcript.event takes { type }.`,
-              )
+            const filter = readEventFilter(name, args)
+            if ("refusal" in filter) return yield* fail(filter.refusal)
             const change = method === "events.subscribe" ? subscribe : unsubscribe
-            change(id, name, type)
+            change(id, name, filter.value)
             return null
           }).pipe(
             // `events.on` returns no promise, so the plugin's code never sees the refusal.
