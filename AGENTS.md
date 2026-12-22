@@ -38,6 +38,10 @@ Tickets, pull requests, ADRs, docs and questions use plain words and the glossar
 
 One branch per ticket, `<type>/<issue-number>-<slug>` (`<type>/<slug>` without a ticket), in its own worktree under `.worktrees/`, cut from a fresh `origin/main` (work that builds on another branch, such as a prototype branch, starts from that branch): another session may be working in the main checkout. Commits never land directly on `main`.
 
+### Tests
+
+`docs/conventions/README.md` says what gets a test. While working, run only the test files you touch. Run `pnpm test:changed` once, when the code is final: the CI runs the same set again.
+
 ### Pull requests
 
 One PR per ticket, against `main`, titled as a conventional commit, since a squash merge takes the title, with a body that follows `.github/pull_request_template.md` when the repo has one. Run the `code-review` skill on the branch before opening it, and fix each finding or say in the PR why it stays.

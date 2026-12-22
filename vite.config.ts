@@ -8,7 +8,10 @@ export default defineConfig({
           name: "node",
           isolate: false,
           testTimeout: 1000,
-          globalSetup: ["tools/test-setup/cli-global-setup.ts"],
+          globalSetup: [
+            "tools/test-setup/temp-folder-global-setup.ts",
+            "tools/test-setup/cli-global-setup.ts",
+          ],
           setupFiles: ["tools/test-setup/hide-real-claude.ts"],
           include: [
             "apps/*/src/**/*.test.ts",
