@@ -9,6 +9,10 @@ const IVIN_CODES: ReadonlyArray<string> = [
   "failed",
 ]
 
+// Plugins run unchecked, so the code may be anything, such as a process's numeric one.
+const isOwnCode = (code: unknown): code is string =>
+  typeof code === "string" && code !== "" && !IVIN_CODES.includes(code)
+
 const asJson = (value: unknown): Json | undefined => {
   try {
     const text = JSON.stringify(value) as string | undefined
@@ -22,8 +26,8 @@ const asJson = (value: unknown): Json | undefined => {
 export const handlerError = (error: unknown): MethodError =>
   error instanceof MethodError
     ? new MethodError(
-        IVIN_CODES.includes(error.code) ? "failed" : error.code,
-        error.message,
+        isOwnCode(error.code) ? error.code : "failed",
+        String(error.message),
         asJson(error.details),
       )
     : new MethodError("failed", error instanceof Error ? error.message : String(error))

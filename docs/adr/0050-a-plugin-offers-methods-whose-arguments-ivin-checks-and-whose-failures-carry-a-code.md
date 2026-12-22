@@ -1,6 +1,6 @@
 # A plugin offers methods, whose arguments ivin checks and whose failures carry a code
 
-A plugin's server half registers a method with `ctx.methods.register(name, options, handler)`, and another plugin, the window, a mini-app, `ivin run` or an agent calls it. ivin adds the plugin's id to the name (`reference` becomes `github.reference`) and refuses a name with a dot, so no plugin takes the name of another's method. A caller always gives the full id.
+A plugin's server half registers a method with `ctx.methods.register(name, options, handler)`, and another plugin, the window, a mini-app, `ivin run` or an agent calls it. ivin adds the plugin's id to the name (`reference` becomes `github.reference`) and refuses a name with a dot. The server and the plugin's worker both check it, so a plugin cannot register a method under the id of a plugin that runs in another worker, as the built-in ones do. The user plugins that share a worker can still change each other ([ADR-0011](0011-a-plugin-declares-the-harness-exec-and-fetch-calls-it-makes.md)). A caller always gives the full id.
 
 `options.args` is the JSON Schema of the arguments. ivin checks each call against it before the handler runs, whoever calls, so a handler does not check them by hand. The check runs in the plugin's worker: a schema that is slow to check holds that worker, not the server. `agentTool: true` offers the method to the agent; a schema alone does not.
 

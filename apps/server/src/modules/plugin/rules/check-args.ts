@@ -13,8 +13,9 @@ const newAjv = () =>
   new Ajv2020({ strict: false, allErrors: true, logger: false, validateFormats: false })
 
 const fieldOf = ({ instancePath, params }: ErrorObject) => {
-  const { missingProperty, additionalProperty } = params as Record<string, unknown>
-  const last = missingProperty ?? additionalProperty
+  const { missingProperty, additionalProperty, unevaluatedProperty, propertyName } =
+    params as Record<string, unknown>
+  const last = missingProperty ?? additionalProperty ?? unevaluatedProperty ?? propertyName
   const path = instancePath
     .split("/")
     .slice(1)
@@ -24,7 +25,9 @@ const fieldOf = ({ instancePath, params }: ErrorObject) => {
 
 const messageOf = ({ keyword, message, params }: ErrorObject) => {
   if (keyword === "required") return "is required"
-  if (keyword === "additionalProperties") return "is not a known field"
+  if (keyword === "additionalProperties" || keyword === "unevaluatedProperties")
+    return "is not a known field"
+  if (keyword === "propertyNames") return "is not an accepted name"
   if (keyword === "enum") return `must be one of ${JSON.stringify(params["allowedValues"])}`
   return message ?? "is not valid"
 }

@@ -507,6 +507,18 @@ export const serveHost = (
                 value: null,
               }),
           }),
+          // Without a reply, the plugin would wait for ever.
+          Effect.catchCause((cause) =>
+            Effect.logWarning("a plugin's call failed", cause).pipe(
+              Effect.andThen(
+                host.reply({
+                  callId: call.callId,
+                  failure: { message: "ivin failed the call.", code: "failed" },
+                  value: null,
+                }),
+              ),
+            ),
+          ),
           Effect.forkScoped,
         ),
       ),

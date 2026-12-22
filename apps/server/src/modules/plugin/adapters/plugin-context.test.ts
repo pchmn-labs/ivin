@@ -73,7 +73,9 @@ test("a name with a dot, an agent tool with no schema and a schema that is not o
   expect(() => ctx.methods.register("tool", { agentTool: true } as never, () => null)).toThrow(
     "needs args",
   )
-  expect(() => ctx.methods.register("bad", { args: { type: "nope" } }, () => null)).toThrow()
+  expect(() => ctx.methods.register("bad", { args: { type: "nope" } }, () => null)).toThrow(
+    "the method bad",
+  )
   expect(calls).toEqual([])
 })
 
@@ -90,12 +92,21 @@ test("wrong arguments fail with invalid_args naming the field, and the handler d
   expect(runs).toBe(1)
 })
 
+test("a call with no arguments gives an object to a method whose schema takes one", async () => {
+  const { ctx, run } = methodContext()
+  ctx.methods.register("list", { args: { type: "object" } }, (args) => args)
+  ctx.methods.register("any", {}, (args) => args)
+  expect(await run("list", null)).toEqual({})
+  expect(await run("any", null)).toBeNull()
+})
+
 test("a handler fails with its own code and details, and with failed when it throws ivin's code or a plain error", async () => {
   const { ctx, run } = methodContext()
   const throwing = (name: string, error: Error) =>
     ctx.methods.register(name, {}, () => Promise.reject(error))
   throwing("own", new MethodError("rate_limited", "Wait.", { seconds: 30 }))
   throwing("ivins", new MethodError("not_found", "No such pod."))
+  throwing("number", new MethodError(42 as never, "exit 42"))
   throwing("plain", new Error("boom"))
   await expect(run("own", null)).rejects.toMatchObject({
     code: "rate_limited",
@@ -106,6 +117,7 @@ test("a handler fails with its own code and details, and with failed when it thr
     code: "failed",
     message: "No such pod.",
   })
+  await expect(run("number", null)).rejects.toMatchObject({ code: "failed", message: "exit 42" })
   await expect(run("plain", null)).rejects.toMatchObject({ code: "failed", message: "boom" })
 })
 

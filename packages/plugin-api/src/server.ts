@@ -58,7 +58,8 @@ export type MethodOptions = {
   readonly description?: string
 } & (
   | {
-      // The JSON Schema of the arguments, checked before each call. Without it, the handler gets any JSON.
+      // The JSON Schema (draft 2020-12) of the arguments, checked before each call. Without it, the handler gets any JSON.
+      // A call with no arguments counts as `{}` when its `type` is `object`.
       readonly args?: { readonly [key: string]: Json }
       readonly agentTool?: false
     }

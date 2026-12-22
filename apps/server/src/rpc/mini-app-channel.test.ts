@@ -715,6 +715,7 @@ test("a mini-app calls a plugin's method, which can fail with a code and details
         const app = yield* connected(env)
         const ran = yield* promise(() => app.methods.call("k8s.pods", { ns: "default" }))
         const failed = yield* refusal(() => app.methods.call("k8s.nodes"))
+        const nameless = yield* refusal(() => app.methods.call(""))
         const target = { _tag: "project", projectPath: project } as const
         yield* promise(() => app.annotations.add(target, { kind: "note", data: { n: 1 } }))
         const mine = yield* promise(() => app.annotations.list(target))
@@ -727,7 +728,7 @@ test("a mini-app calls a plugin's method, which can fail with a code and details
         const outside = yield* refusal(() =>
           app.annotations.list({ _tag: "project", projectPath: "/elsewhere" }),
         )
-        return { ran, failed, mine, choice, outside }
+        return { ran, failed, nameless, mine, choice, outside }
       }),
     ),
   )
@@ -741,6 +742,7 @@ test("a mini-app calls a plugin's method, which can fail with a code and details
     methodCode: "no_cluster",
     details: { tried: 2 },
   })
+  expect(result.nameless).toMatchObject({ methodCode: "failed" })
   expect(result.mine.map(({ ns, kind, data }) => ({ ns, kind, data }))).toEqual([
     { ns: "app.demo", kind: "note", data: { n: 1 } },
   ])

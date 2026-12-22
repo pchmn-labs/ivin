@@ -22,6 +22,8 @@ const EXEC_TIMEOUT = 30_000
 export type CallServer = (method: string, args: Json) => Promise<Json>
 
 interface Method {
+  // What the handler gets when the caller gave no arguments.
+  readonly noArgs: Json
   readonly check: ReturnType<typeof argsCheck> | null
   readonly handler: (args: Json, call: MethodCall) => Json | Promise<Json | void> | void
 }
@@ -40,6 +42,17 @@ const runningCall = new AsyncLocalStorage<{
   readonly call: string | null
   readonly signal: AbortSignal
 }>()
+
+const checkOf = (name: string, args: { readonly [key: string]: Json }) => {
+  try {
+    return argsCheck(args)
+  } catch (error) {
+    throw new Error(
+      `The args of the method ${name} are not a JSON Schema (draft 2020-12): ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    )
+  }
+}
 
 const orNull = (value: Json | void | undefined): Json => (value === undefined ? null : value)
 
@@ -159,7 +172,8 @@ export const makePluginContext = (
         if (agentTool === true && args === undefined)
           throw new Error(`The method ${name} is an agent tool, which needs args.`)
         const method: Method = {
-          check: args === undefined ? null : argsCheck(args),
+          check: args === undefined ? null : checkOf(name, args),
+          noArgs: args?.["type"] === "object" ? {} : null,
           handler: handler as unknown as Method["handler"],
         }
         methods.set(name, method)
@@ -389,7 +403,7 @@ export const makePluginContext = (
           const name = data["name"] as string
           const method = methods.get(name)
           if (method === undefined) throw new Error(`No method named ${name}.`)
-          const args = data["args"] ?? null
+          const args = data["args"] ?? method.noArgs
           const wrong = method.check?.(args) ?? []
           if (wrong.length > 0)
             throw new MethodError("invalid_args", `Wrong arguments: ${wrongFieldsText(wrong)}.`, {

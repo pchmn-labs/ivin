@@ -23,6 +23,13 @@ test("each wrong field is named by its path", () => {
   expect(wrong(null)).toBe("the arguments must be object")
 })
 
+test("a field whose name the schema refuses is named", () => {
+  const closed = { type: "object", unevaluatedProperties: false }
+  expect(wrongFieldsText(argsCheck(closed)({ extra: 1 }))).toBe("extra is not a known field")
+  const named = { type: "object", propertyNames: { pattern: "^a" } }
+  expect(wrongFieldsText(argsCheck(named)({ bad: 1 }))).toContain("bad is not an accepted name")
+})
+
 test("a failed choice between schemas names the fields that would match one", () => {
   const either = { type: "object", anyOf: [{ required: ["number"] }, { required: ["url"] }] }
   expect(wrongFieldsText(argsCheck(either)({}))).toBe("number is required; url is required")

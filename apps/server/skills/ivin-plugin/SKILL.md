@@ -180,7 +180,7 @@ ctx.methods.register(
 ```
 
 - ivin registers it as `<id>.status`, the id every caller gives, your own plugin included. A name with a dot is refused.
-- `args` is the JSON Schema of the arguments. ivin checks them before each call, so the handler does not. Without `args`, the handler gets any JSON; a call with no arguments gives null.
+- `args` is the JSON Schema (draft 2020-12) of the arguments. ivin checks them before each call, so the handler does not. Without `args`, the handler gets any JSON; a call with no arguments gives null, or `{}` when the schema's `type` is `object`.
 - `caller` says who called: `{ kind: "plugin", id }`, `{ kind: "miniApp", id }`, `{ kind: "window" }`, `{ kind: "cli", sessionId }` (null outside a session) or `{ kind: "agent", sessionId }`.
 - `ivin plugin methods` lists every method with its description and schema. Read that list before writing what a built-in plugin already does.
 

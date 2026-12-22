@@ -693,9 +693,15 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
                 connection.write(errorLine(message.id, check.code, check.message, check.data))
                 return
               }
+              const failedData = message.method === "methods.call" ? { code: "failed" } : undefined
               if (inFlight >= MAX_CALLS_PER_CONNECTION) {
                 connection.write(
-                  errorLine(message.id, ErrorCode.failed, "Too many calls at once: wait for one."),
+                  errorLine(
+                    message.id,
+                    ErrorCode.failed,
+                    "Too many calls at once: wait for one.",
+                    failedData,
+                  ),
                 )
                 return
               }
@@ -706,14 +712,19 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
                 Effect.map((result) => resultLine(message.id, result)),
                 Effect.catch((refused) =>
                   Effect.succeed(
-                    errorLine(message.id, refused.code, refused.message, refused.data),
+                    errorLine(
+                      message.id,
+                      refused.code,
+                      refused.message,
+                      refused.data ?? failedData,
+                    ),
                   ),
                 ),
                 Effect.flatMap((answer) => Effect.sync(() => connection.write(answer))),
                 Effect.catchCause((cause) =>
                   Effect.sync(() =>
                     connection.write(
-                      errorLine(message.id, ErrorCode.failed, "ivin failed the call."),
+                      errorLine(message.id, ErrorCode.failed, "ivin failed the call.", failedData),
                     ),
                   ).pipe(Effect.andThen(Effect.logWarning("a mini-app's call failed", cause))),
                 ),
