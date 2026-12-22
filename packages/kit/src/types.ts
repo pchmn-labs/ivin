@@ -6,7 +6,8 @@ import type { IconName, IconProps } from "./icon/icon.tsx"
 export type { IconName, IconProps }
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger"
-export type ButtonSize = "sm" | "md"
+// "xs" is a round button for a row of text, with no background until hovered.
+export type ButtonSize = "xs" | "sm" | "md"
 
 export interface ButtonProps {
   readonly variant?: ButtonVariant

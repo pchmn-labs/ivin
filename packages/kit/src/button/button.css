@@ -35,6 +35,18 @@
   font-size: var(--iv-text-sm);
 }
 
+.iv-button--xs {
+  height: var(--iv-control-xs);
+  padding: 0 var(--iv-space-2);
+  border-radius: var(--iv-radius-pill);
+  font-size: var(--iv-text-xs);
+}
+
+.iv-button--icon.iv-button--xs {
+  width: var(--iv-control-xs);
+  padding: 0;
+}
+
 .iv-button--icon.iv-button--md {
   width: var(--iv-control-md);
   padding: 0;
@@ -92,6 +104,15 @@
 .iv-button--danger {
   background: var(--iv-danger-subtle);
   color: var(--iv-danger);
+}
+
+.iv-button--xs.iv-button--danger:not(:hover) {
+  background: transparent;
+}
+
+/* The row it sits on already has the hover background. */
+.iv-button--xs.iv-button--ghost:hover:not(:disabled) {
+  background: var(--iv-bg-active);
 }
 
 .iv-button--danger:hover:not(:disabled) {
