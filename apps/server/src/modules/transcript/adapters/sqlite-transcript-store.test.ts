@@ -97,7 +97,7 @@ test("an event and the session's activity time are written in one transaction", 
        permission_mode, status, status_changed_at, created_at, last_activity_at)
      VALUES ('s1', '/p', '/p', 't', 'scripted', 'm', 'e', 'p', 'idle', 1, 1, 1)`,
   ).run()
-  const change = { item: null, openMessageId: null }
+  const change = { items: [], openMessageId: null }
   const run = (id: string, sequence: number, touchedAt: DateTime.Utc | null) =>
     Effect.runSync(
       Effect.gen(function* () {

@@ -113,6 +113,7 @@ export const fakeSessionSlice = (options: FakeSessionOptions = {}) => {
   const sessionChanges = Effect.runSync(PubSub.unbounded<SessionChange>())
   const taskOutputs = new Map<string, string>()
   const stoppedTasks: string[] = []
+  const closedTodoLists: string[] = []
   const markedSeen: string[] = []
   const localChangesChoices: Array<LocalChangesChoice | "stash before pull"> = []
   let agentCommands: ReadonlyArray<AgentCommand> | null = null
@@ -394,6 +395,24 @@ export const fakeSessionSlice = (options: FakeSessionOptions = {}) => {
       }),
     "session.stopTask": ({ sessionId, taskId }: { sessionId: string; taskId: string }) =>
       Effect.sync(() => void stoppedTasks.push(`${sessionId}/${taskId}`)),
+    "session.closeTodoList": ({
+      sessionId,
+      toolCallId,
+    }: {
+      sessionId: string
+      toolCallId: string
+    }) =>
+      Effect.sync(() => {
+        closedTodoLists.push(toolCallId)
+        const items = transcript.itemsOf(sessionId)
+        const index = items.findIndex(
+          (item) => item.type === "tool_call" && item.toolCallId === toolCallId,
+        )
+        const item = items[index]
+        if (item?.type !== "tool_call") return
+        items[index] = { ...item, todosClosed: true }
+        transcript.upsert(items[index])
+      }),
     "session.listAgentCommands": ({ sessionId }: { sessionId: string }) =>
       sessions.has(sessionId)
         ? Effect.sync(() => agentCommands)
@@ -480,6 +499,8 @@ export const fakeSessionSlice = (options: FakeSessionOptions = {}) => {
       taskOutputs,
       // `<sessionId>/<taskId>` of each task `session.stopTask` was called for.
       stoppedTasks,
+      // The tool call of each to-do list `session.closeTodoList` was called for.
+      closedTodoLists,
       markedSeen,
       // What `session.listAgentCommands` returns for every session; null for a harness without them.
       get agentCommands() {

@@ -7,6 +7,7 @@ import { refusesOtherFolder } from "../rules/folder-refusal.ts"
 import { openCodeModelName } from "../rules/model-name.ts"
 import { openCodePermissionModes } from "../rules/permission-modes.ts"
 import { openCodeTasks } from "../rules/background-tasks.ts"
+import { todoChange } from "../rules/todo-change.ts"
 import { OPENCODE_TOOL_KINDS } from "../rules/tool-kinds.ts"
 import { sessionEffort } from "../rules/tui-effort.ts"
 import { openCodeUpdates } from "./updates.ts"
@@ -33,6 +34,7 @@ export const openCodeAgent: AcpAgent = {
   sessionEffort: (effort, model) =>
     Effect.map(readTuiState, (tuiState) => sessionEffort(effort, tuiState, model)),
   toolKinds: OPENCODE_TOOL_KINDS,
+  todoChange,
   tasks: openCodeTasks,
   thoughtsHeadSteps: true,
   refusesOtherFolder,

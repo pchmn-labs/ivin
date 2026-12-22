@@ -13,6 +13,9 @@ import {
   type HarnessRun,
   type ProgramUpdates,
   type UserMessage,
+  type TodoChange,
+  type ToolOutcome,
+  type ToolUse,
 } from "../../../shared/harness-provider.ts"
 import { commandsOfUpdate, labelCommands } from "../rules/agent-commands.ts"
 import { capabilitiesOf, initializeParams, sessionParams } from "../rules/capabilities.ts"
@@ -84,6 +87,7 @@ export interface AcpAgent extends AgentCommandLine {
   readonly sessionEffort?: (effort: string, model: string) => Effect.Effect<string>
   // The kind of each tool the agent names, for calls stored before this server saw one run.
   readonly toolKinds: Readonly<Record<string, ToolKind>>
+  readonly todoChange: (call: ToolUse, result: ToolOutcome) => TodoChange | null
   readonly tasks: AcpTaskExtension | null
   // Follows the tasks a session starts from outside ACP; `notice` answers whether the run took it.
   readonly watchTasks?: (
@@ -231,6 +235,7 @@ export const layerAcp = (
           Effect.promise(() => agent.providerFiles(providerSessionId).catch(() => [])),
         toolActivity: acpToolActivity(toolKind),
         toolKind,
+        todoChange: agent.todoChange,
         start: ({
           sessionId,
           cwd,

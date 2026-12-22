@@ -1,5 +1,6 @@
-import type { ToolKind, TranscriptItem } from "@ivin/contracts/transcript"
+import type { Todo, ToolKind, TranscriptItem } from "@ivin/contracts/transcript"
 import { expect, test } from "vitest"
+import { shownTodos } from "./todo-outline.ts"
 import {
   callPhrases,
   duration,
@@ -528,4 +529,147 @@ test("the last turn's row is the work row of the last user message, and none whi
   )
   expect(lastTurnRowId(transcriptRows([call("c0"), text("a0")]))).toBe("work:c0")
   expect(lastTurnRowId(transcriptRows([user("u0"), call("c0"), compact("u1")]))).toBeUndefined()
+})
+
+const STATUS = { p: "pending", i: "in_progress", c: "completed", x: "cancelled" } as const
+// "ci" is a list whose first to-do is completed and whose second is in progress.
+const todoCall = (id: string, statuses: string): TranscriptItem => ({
+  ...(call(id, "todo") as Extract<TranscriptItem, { type: "tool_call" }>),
+  todos: statuses.split("").map((status, index): Todo => ({
+    id: `${index + 1}`,
+    text: `To-do ${index + 1}`,
+    status: STATUS[status as keyof typeof STATUS],
+  })),
+})
+// Each heading's to-dos, with the calls made for them.
+const outlineOf = (work: TranscriptItem[]) => {
+  const { outline } = turnWork("w", work, work)
+  if (outline === null) return null
+  const calls = (steps: (typeof outline)["after"]) =>
+    steps.flatMap((step) => step.children.map((child) => child.id))
+  return {
+    before: calls(outline.before),
+    groups: outline.groups.map((group) => [
+      group.todos.map((todo) => todo.id).join("+"),
+      calls(group.steps),
+    ]),
+    after: calls(outline.after),
+    current: outline.currentId,
+  }
+}
+
+test("the calls made while a to-do is in progress are its steps, those before the list are apart", () => {
+  expect(
+    outlineOf([
+      text("t1"),
+      call("a"),
+      todoCall("l1", "ipp"),
+      call("b"),
+      todoCall("l2", "cip"),
+      call("c"),
+    ]),
+  ).toEqual({
+    before: ["a"],
+    groups: [
+      ["1", ["b"]],
+      ["2", ["c"]],
+      ["3", []],
+    ],
+    after: [],
+    current: "2",
+  })
+})
+
+test("a sentence written just before a change of the list heads the steps of the to-do it starts", () => {
+  const work = [todoCall("l1", "ip"), call("a"), text("next"), todoCall("l2", "ci"), call("b")]
+  const { outline } = turnWork("w", work, work)
+  expect(outline!.groups[1]!.steps.map((step) => step.sentence?.id)).toEqual(["next"])
+})
+
+test("to-dos checked off in one update share the steps made since the update before it", () => {
+  expect(
+    outlineOf([
+      todoCall("l1", "ippp"),
+      call("a"),
+      todoCall("l2", "cccp"),
+      call("b"),
+      todoCall("l3", "cccc"),
+      call("c"),
+    ]),
+  ).toEqual({
+    before: [],
+    groups: [
+      ["1+2+3", ["a"]],
+      ["4", ["b"]],
+    ],
+    after: ["c"],
+    current: null,
+  })
+})
+
+test("with no to-do ever in progress, steps go to the one checked off next", () => {
+  expect(outlineOf([todoCall("l1", "pp"), call("a"), todoCall("l2", "pc"), call("b")])).toEqual({
+    before: [],
+    groups: [
+      ["1", ["b"]],
+      ["2", ["a"]],
+    ],
+    after: [],
+    current: "1",
+  })
+})
+
+test("to-dos done in an earlier turn show as done, each without steps", () => {
+  expect(outlineOf([todoCall("l1", "cci"), call("a")])?.groups).toEqual([
+    ["1", []],
+    ["2", []],
+    ["3", ["a"]],
+  ])
+})
+
+test("a turn without a list, or whose list was emptied, has no outline", () => {
+  expect(outlineOf([call("a")])).toBeNull()
+  expect(outlineOf([todoCall("l1", "p"), call("a"), todoCall("l2", "")])).toBeNull()
+})
+
+test("calls that change the list are not steps, but one that failed is", () => {
+  const failed = call("l2", "todo", "error")
+  const work = [todoCall("l1", "i"), call("a"), failed]
+  expect(outlineOf(work)?.groups).toEqual([["1", ["a", "l2"]]])
+})
+
+test("an answer written before the last to-do is checked off stays the answer", () => {
+  const rows = transcriptRows([
+    user("u"),
+    todoCall("l1", "i"),
+    call("a"),
+    text("answer"),
+    todoCall("l2", "c"),
+  ])
+  expect(rows.at(-1)).toMatchObject({
+    itemIds: ["l1", "a", "l2"],
+    answerIds: ["answer"],
+    holdsTodos: true,
+  })
+})
+
+test("only the turn that last changed the list holds it", () => {
+  const rows = transcriptRows([
+    user("u1"),
+    todoCall("l1", "ip"),
+    user("u2"),
+    todoCall("l2", "ci"),
+    user("u3"),
+    call("a"),
+  ])
+  expect(rows.flatMap((row) => (row.type === "work" && row.holdsTodos ? [row.id] : []))).toEqual([
+    "work:u2",
+  ])
+})
+
+test("a long list shows the to-dos around the current one, and never hides a single one", () => {
+  expect(shownTodos(7, 0)).toEqual({ from: 0, to: 7 })
+  expect(shownTodos(20, 8)).toEqual({ from: 6, to: 11 })
+  expect(shownTodos(20, 3)).toEqual({ from: 0, to: 6 })
+  expect(shownTodos(20, 16)).toEqual({ from: 14, to: 20 })
 })

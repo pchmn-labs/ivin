@@ -467,6 +467,11 @@ export const migrations: readonly Migration[] = [
     version: 47,
     sql: "CREATE INDEX project_plugin_changes_by_project ON project_plugin_changes (project, id)",
   },
+  {
+    version: 48,
+    sql: `CREATE INDEX todo_lists_by_agent ON transcript_items (session_id, parent_tool_call_id, position)
+      WHERE type = 'tool_call' AND payload ->> '$.todos' IS NOT NULL`,
+  },
 ]
 
 const inTransaction = <A, E>(db: DatabaseSync, body: Effect.Effect<A, E>) =>

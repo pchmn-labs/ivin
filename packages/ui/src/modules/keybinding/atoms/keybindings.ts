@@ -32,6 +32,7 @@ export const coreKeybindings: ReadonlyArray<DefaultKeybinding> = [
   { key: "mod+u", command: "composer.attachFiles", when: "composer", pluginId: null },
   { key: "arrowup", command: "composer.previousMessage", when: "composer", pluginId: null },
   { key: "arrowdown", command: "composer.nextMessage", when: "composer", pluginId: null },
+  { key: "mod+shift+l", command: "todo.toggle", when: null, pluginId: null },
   { key: "mod+shift+backspace", command: "session.archive", when: null, pluginId: null },
   { key: "mod+shift+a", command: "session.showArchived", when: null, pluginId: null },
   { key: "mod+backspace", command: "session.delete", when: "archivedSessions", pluginId: null },

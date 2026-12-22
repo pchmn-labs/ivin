@@ -230,6 +230,63 @@ test(
   },
 )
 
+// `transcript`, whose every turn first makes a list of 10 to-dos, then checks one off after each call.
+const transcriptWithTodos = (turns: number) => {
+  const withLists = transcript(turns).items.flatMap((item): TranscriptItem[] => {
+    const list = (id: string, done: number): TranscriptItem => ({
+      ...itemFields(id, 0),
+      type: "tool_call",
+      toolCallId: id,
+      name: "TodoWrite",
+      kind: "todo",
+      input: {},
+      status: "done",
+      output: "",
+      todos: Array.from({ length: 10 }, (_, index) => ({
+        id: `${index}`,
+        text: `Change part ${index} of the transcript`,
+        status: index < done ? "completed" : index === done ? "in_progress" : "pending",
+      })),
+    })
+    if (item.type === "message" && item.role === "user") return [item, list(`l${item.id}`, 0)]
+    if (item.type === "tool_call")
+      return [item, list(`l${item.id}`, Number(item.id.split("-")[1]) + 1)]
+    return [item]
+  })
+  return withLists.map((item, position): TranscriptItem => ({
+    ...item,
+    position,
+    at: position * 1000,
+  }))
+}
+
+test(
+  "scrolling 100 turns that each have a to-do list keeps the frame rate",
+  { timeout: 120_000 },
+  async ({ annotate }) => {
+    const unfolded = new Map(
+      Array.from({ length: TURNS }, (_, turn) => [`work:u${turn}`, true] as const),
+    )
+    await mount(transcriptWithTodos(TURNS), { folds: unfolded })
+    await expect.element(page.getByText(`Step ${TURNS - 1}: what changed`)).toBeVisible()
+    await vi.waitFor(
+      async () => {
+        scroller().scrollTop = 0
+        for (let frame = 0; frame < 4; frame++) await nextFrame()
+        expect(document.querySelector('[data-row-id="u0"]')).not.toBeNull()
+      },
+      { timeout: 60_000, interval: 0 },
+    )
+
+    const fps = await measureFps(SCROLL_FRAMES, (frame) => {
+      const list = scroller()
+      list.scrollTop = ((list.scrollHeight - list.clientHeight) * frame) / SCROLL_FRAMES
+    })
+
+    await expectFps(annotate, "scrolling with to-do lists", fps)
+  },
+)
+
 test(
   "scrolling a transcript of 300 user messages with their column of marks keeps the frame rate",
   { timeout: 120_000 },

@@ -1,3 +1,4 @@
+import type { TodoChange, ToolOutcome, ToolUse } from "@ivin/harness"
 import { fileChangeOf } from "@ivin/plugin-api/file-changes"
 import type {
   HarnessEvent,
@@ -5,6 +6,7 @@ import type {
   TranscriptEvent,
   TranscriptItem,
 } from "@ivin/contracts/transcript"
+import { applyTodoChange, hasTodosLeft } from "./todo-list.ts"
 
 type MessageItem = Extract<TranscriptItem, { type: "message" }>
 type ToolCallItem = Extract<TranscriptItem, { type: "tool_call" }>
@@ -14,7 +16,13 @@ type TaskItem = Extract<TranscriptItem, { type: "task" }>
 type CompactionItem = Extract<TranscriptItem, { type: "compaction" }>
 
 // Bump when a change to these rules alters items already stored, so they are derived again.
-export const ITEMS_VERSION = 3
+export const ITEMS_VERSION = 4
+
+// How the session's harness classifies its tool calls.
+export interface HarnessTools {
+  readonly toolKind: (name: string) => ToolKind
+  readonly todoChange: (call: ToolUse, result: ToolOutcome) => TodoChange | null
+}
 
 export interface ItemState {
   readonly openMessage: MessageItem | null
@@ -23,7 +31,13 @@ export interface ItemState {
   readonly openTasks: ReadonlyMap<string, TaskItem>
   readonly openCompaction: CompactionItem | null
   readonly failedCompactionReason: string | null
+  // Each agent's last call that holds its to-do list, by the call that started the agent.
+  readonly todoLists: ReadonlyMap<string, ToolCallItem>
+  // Where the last message that opens a turn is.
+  readonly turnAt: number
 }
+
+export const MAIN_AGENT = ""
 
 export const emptyItemState: ItemState = {
   openMessage: null,
@@ -32,6 +46,44 @@ export const emptyItemState: ItemState = {
   openTasks: new Map(),
   openCompaction: null,
   failedCompactionReason: null,
+  todoLists: new Map(),
+  turnAt: 0,
+}
+
+// A harness can share one list between its agents: a to-do belongs to the agent whose call created it.
+const agentOf = (state: ItemState, call: ToolCallItem, change: TodoChange) => {
+  const own = call.parentToolCallId ?? MAIN_AGENT
+  if (change.type === "list" || change.type === "add") return own
+  const holds = (list: ToolCallItem | undefined) =>
+    list?.todos?.some((todo) => todo.id === change.id) === true
+  if (holds(state.todoLists.get(own))) return own
+  return [...state.todoLists]
+    .toSorted(([, a], [, b]) => b.position - a.position)
+    .find(([, list]) => holds(list))?.[0]
+}
+
+const withTodos = (state: ItemState, call: ToolCallItem, change: TodoChange) => {
+  const agent = agentOf(state, call, change)
+  if (agent === undefined) return { state, item: call }
+  const last = state.todoLists.get(agent)
+  // A list with nothing left went with its turn, so the to-dos of a later turn make a new one.
+  const gone =
+    agent === MAIN_AGENT &&
+    change.type === "add" &&
+    last !== undefined &&
+    last.position < state.turnAt &&
+    !hasTodosLeft(last.todos ?? [])
+  const todos = applyTodoChange(gone ? [] : (last?.todos ?? []), change, call.id)
+  const own = agent === (call.parentToolCallId ?? MAIN_AGENT)
+  const item: ToolCallItem = own ? { ...call, todos } : call
+  // Results can come out of order, and the agent's last call is the one that holds its list.
+  const { todosClosed: _, ...holder } =
+    own && (last === undefined || last.position < call.position) ? item : { ...last!, todos }
+  return {
+    state: { ...state, todoLists: new Map(state.todoLists).set(agent, holder) },
+    item,
+    ...(holder.id === item.id ? {} : { list: holder }),
+  }
 }
 
 const openRequest = (state: ItemState, item: ApprovalItem | QuestionItem): ItemState => ({
@@ -49,8 +101,13 @@ const closeRequest = (state: ItemState, requestId: string): ItemState => {
 export const applyEvent = (
   state: ItemState,
   event: TranscriptEvent,
-  toolKind: (name: string) => ToolKind,
-): { readonly state: ItemState; readonly item: TranscriptItem | null } => {
+  tools: HarnessTools,
+): {
+  readonly state: ItemState
+  readonly item: TranscriptItem | null
+  // An earlier call whose to-do list the event changed too.
+  readonly list?: ToolCallItem
+} => {
   const base = {
     id: event.id,
     sessionId: event.sessionId,
@@ -68,7 +125,15 @@ export const applyEvent = (
         steer: event.steer ?? false,
         ...(event.sender === undefined ? {} : { sender: event.sender }),
       }
-      return { state: { ...state, openMessage: null, failedCompactionReason: null }, item }
+      return {
+        state: {
+          ...state,
+          openMessage: null,
+          failedCompactionReason: null,
+          turnAt: item.steer ? state.turnAt : item.position,
+        },
+        item,
+      }
     }
     // A subagent's steps never join the agent's own open message, nor close it.
     case "assistant_text": {
@@ -114,7 +179,7 @@ export const applyEvent = (
         type: "tool_call",
         toolCallId: event.toolCallId,
         name: event.name,
-        kind: toolKind(event.name),
+        kind: tools.toolKind(event.name),
         input: event.input,
         status: "running",
         output: null,
@@ -142,7 +207,19 @@ export const applyEvent = (
       }
       const openToolCalls = new Map(state.openToolCalls)
       openToolCalls.delete(event.toolCallId)
-      return { state: { ...state, openToolCalls }, item }
+      const next = { ...state, openToolCalls }
+      const todoChange = event.isError ? null : tools.todoChange(call, { output: event.output })
+      return todoChange === null ? { state: next, item } : withTodos(next, item, todoChange)
+    }
+    case "todo_list_closed": {
+      const list = state.todoLists.get(MAIN_AGENT)
+      // The agent changed the list before the close arrived.
+      if (list?.toolCallId !== event.toolCallId) return { state, item: null }
+      const item: ToolCallItem = { ...list, todosClosed: true }
+      return {
+        state: { ...state, todoLists: new Map(state.todoLists).set(MAIN_AGENT, item) },
+        item,
+      }
     }
     case "approval_request": {
       const item: ApprovalItem = {
@@ -296,14 +373,15 @@ export const applyEvent = (
 // The items `events` create or change after `state`, each in its last form, by position.
 export const replay = (
   events: readonly TranscriptEvent[],
-  toolKind: (name: string) => ToolKind,
+  tools: HarnessTools,
   from: ItemState = emptyItemState,
 ): { readonly items: TranscriptItem[]; readonly state: ItemState } => {
   const byId = new Map<string, TranscriptItem>()
   let state = from
   for (const event of events) {
-    const next = applyEvent(state, event, toolKind)
+    const next = applyEvent(state, event, tools)
     state = next.state
+    if (next.list) byId.set(next.list.id, next.list)
     if (next.item) byId.set(next.item.id, next.item)
   }
   return { items: [...byId.values()].toSorted((a, b) => a.position - b.position), state }

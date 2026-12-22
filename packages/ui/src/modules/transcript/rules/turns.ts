@@ -1,4 +1,5 @@
 import type { ToolKind, TranscriptItem } from "@ivin/contracts/transcript"
+import { isTodoCall, todoOutline, type TodoOutline, type TodoVersion } from "./todo-outline.ts"
 
 type MessageItem = Extract<TranscriptItem, { type: "message" }>
 type ToolCallItem = Extract<TranscriptItem, { type: "tool_call" }>
@@ -16,6 +17,8 @@ export type TranscriptRow =
       readonly answerIds: ReadonlyArray<string>
       // A stopped task's line can come after the answer's last agent message.
       readonly lastAnswerMessageId?: string
+      // The main agent's to-do list is as this turn left it.
+      readonly holdsTodos?: true
     }
 
 // A subagent's steps show in its task's sheet; the server's page leaves them out too.
@@ -36,6 +39,17 @@ const isUserMessage = (item: TranscriptItem) =>
 const isCompactCommand = (item: TranscriptItem) =>
   item.type === "message" && /^\/compact(\s|$)/.test(item.text)
 
+// Where a turn's work ends. An agent can check its last to-do off after it wrote its answer.
+const workEnd = (items: ReadonlyArray<TranscriptItem>) => {
+  const last = items.findLastIndex(isWork)
+  if (items.slice(last + 1).some(isAssistantText)) return last
+  let end = last
+  while (end >= 0 && (isTodoCall(items[end]!) || items[end]!.type === "usage")) end--
+  return end >= 0 && isAssistantText(items[end]!)
+    ? items.slice(0, end + 1).findLastIndex(isWork)
+    : last
+}
+
 // Items before the first user message are a turn cut by paging.
 // The last turn gets a work row before its first tool call, for the line that says the agent works.
 export const transcriptRows = (all: ReadonlyArray<TranscriptItem>): TranscriptRow[] => {
@@ -54,19 +68,20 @@ export const transcriptRows = (all: ReadonlyArray<TranscriptItem>): TranscriptRo
     if (isUserMessage(item) || turns.length === 0) turns.push([item])
     else turns.at(-1)!.push(item)
   }
+  const list = items.findLast((item) => isTodoCall(item) && item.todos !== undefined)
   turns.forEach((turn) => {
     const user = isUserMessage(turn[0]!) ? turn[0]! : null
     const rest = user ? turn.slice(1) : turn
     if (user) rows.push({ type: "item", id: user.id, opensTurn: true })
-    const lastWork = rest.findLastIndex(isWork)
-    const answer = rest.slice(lastWork + 1).filter((item) => item.type !== "usage")
+    const lastWork = workEnd(rest)
+    const ending = rest.slice(lastWork + 1)
+    const answer = ending.filter((item) => item.type !== "usage" && !isTodoCall(item))
     const lastAnswerMessageId = answer.findLast(isAssistantText)?.id
-    if (lastWork >= 0 || (user && !isCompactCommand(user))) {
+    if (rest.some(isWork) || (user && !isCompactCommand(user))) {
       rows.push({
         type: "work",
         id: `work:${turn[0]!.id}`,
-        itemIds: rest
-          .slice(0, lastWork + 1)
+        itemIds: [...rest.slice(0, lastWork + 1), ...ending.filter(isTodoCall)]
           .filter(
             (item) => item.type !== "usage" && (item.type !== "thinking" || isShownThinking(item)),
           )
@@ -74,6 +89,7 @@ export const transcriptRows = (all: ReadonlyArray<TranscriptItem>): TranscriptRo
         turnIds: turn.map((item) => item.id),
         answerIds: answer.map((item) => item.id),
         ...(lastAnswerMessageId !== undefined && { lastAnswerMessageId }),
+        ...(list !== undefined && turn.includes(list) && { holdsTodos: true as const }),
       })
     } else {
       for (const item of answer) rows.push({ type: "item", id: item.id })
@@ -108,9 +124,10 @@ const runningTurnRows = (rows: ReadonlyArray<TranscriptRow>): ReadonlyArray<Tran
   if (!work) return rows
   const index = rows.length - 1
   const { lastAnswerMessageId: _, ...rest } = work
+  const drawn = new Set([...work.itemIds, ...work.answerIds])
   return [
     ...rows.slice(0, index),
-    { ...rest, itemIds: [...work.itemIds, ...work.answerIds], answerIds: [] },
+    { ...rest, itemIds: work.turnIds.filter((id) => drawn.has(id)), answerIds: [] },
     ...rows.slice(index + 1),
   ]
 }
@@ -146,6 +163,9 @@ export interface TurnWork {
   readonly startAt: number
   readonly endAt: number
   readonly outcome: Outcome
+  readonly outline: TodoOutline | null
+  // The turn's last call that changed the agent's to-do list.
+  readonly todoCall: ToolCallItem | null
 }
 
 export const turnWork = (
@@ -160,8 +180,20 @@ export const turnWork = (
     thought: ThinkingItem | null
     children: TranscriptItem[]
   }> = []
+  const versions: TodoVersion[] = []
+  let todoCall: ToolCallItem | null = null
+  // A step that has calls goes to the to-do they were made for, so the next call opens another.
+  let listChanged = false
   for (const item of work) {
     const last = steps.at(-1)
+    if (isTodoCall(item)) {
+      if (item.todos === undefined) continue
+      todoCall = item
+      const introduces = last !== undefined && last.children.length === 0
+      versions.push({ from: steps.length - (introduces ? 1 : 0), todos: item.todos })
+      listChanged = !introduces
+      continue
+    }
     const thought =
       item.type === "thinking" && item.headsStep && isShownThinking(item) ? item : null
     const headless =
@@ -175,9 +207,16 @@ export const turnWork = (
     else if (thought)
       steps.push({ id: item.id, steer: null, sentence: null, thought, children: [] })
     else if ((item.type !== "thinking" || isShownThinking(item)) && item.type !== "usage") {
-      if (steps.length === 0)
-        steps.push({ id: `${id}:start`, steer: null, sentence: null, thought: null, children: [] })
+      if (steps.length === 0 || (listChanged && last!.children.length > 0))
+        steps.push({
+          id: steps.length === 0 ? `${id}:start` : `${item.id}:start`,
+          steer: null,
+          sentence: null,
+          thought: null,
+          children: [],
+        })
       steps.at(-1)!.children.push(item)
+      listChanged = false
     }
   }
   const built: Step[] = steps.map((step) => {
@@ -202,6 +241,8 @@ export const turnWork = (
     startAt: turn[0]?.at ?? 0,
     endAt: Math.max(0, ...turn.map((item) => item.at)),
     outcome,
+    outline: todoOutline(built, versions),
+    todoCall,
   }
 }
 
@@ -251,7 +292,10 @@ export const SHOWN_STEPS_WHILE_LIVE = 3
 export const SHOWN_CALLS_WHILE_LIVE = 8
 
 export const earlierSteps = (work: TurnWork, live: boolean): ReadonlyArray<Step> =>
-  live ? work.steps.slice(0, Math.max(0, work.steps.length - SHOWN_STEPS_WHILE_LIVE)) : []
+  live ? beforeLastSteps(work.steps) : []
+
+export const beforeLastSteps = (steps: ReadonlyArray<Step>): ReadonlyArray<Step> =>
+  steps.slice(0, Math.max(0, steps.length - SHOWN_STEPS_WHILE_LIVE))
 
 export const earlierStepsKey = (rowId: string) => `${rowId}:earlier`
 
@@ -264,6 +308,7 @@ const LIVE_PHRASES: Record<ToolKind, (count: number) => string> = {
   search: (n) => (n === 1 ? "searching" : `searching ${n} times`),
   skill: (n) => (n === 1 ? "using a skill" : `using ${n} skills`),
   agent: (n) => (n === 1 ? "running an agent" : `running ${n} agents`),
+  todo: (n) => (n === 1 ? "updating the to-dos" : `updating the to-dos ${n} times`),
   other: (n) => (n === 1 ? "using a tool" : `using ${n} tools`),
 }
 
@@ -274,6 +319,7 @@ const PHRASES: Record<ToolKind, (count: number) => string> = {
   search: (n) => (n === 1 ? "searched" : `searched ${n} times`),
   skill: (n) => (n === 1 ? "used a skill" : `used ${n} skills`),
   agent: (n) => (n === 1 ? "ran an agent" : `ran ${n} agents`),
+  todo: (n) => (n === 1 ? "updated the to-dos" : `updated the to-dos ${n} times`),
   other: (n) => (n === 1 ? "used a tool" : `used ${n} tools`),
 }
 

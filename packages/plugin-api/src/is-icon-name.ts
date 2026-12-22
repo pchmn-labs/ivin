@@ -84,6 +84,7 @@ const ICON_NAMES = {
   layout: true,
   "hard-drives": true,
   "puzzle-piece": true,
+  "list-checks": true,
   "shield-check": true,
   keyboard: true,
   github: true,

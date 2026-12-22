@@ -12,6 +12,7 @@ import {
   type RequestAnswer,
   type StartInput,
 } from "../../../shared/harness-provider.ts"
+import { todoChange } from "../../claude/rules/todo-change.ts"
 import { toolActivity } from "../../claude/rules/tool-activity.ts"
 import { toolKind } from "../../claude/rules/tool-kind.ts"
 
@@ -180,6 +181,7 @@ export const layerScripted = (
       providerFiles: () => Effect.succeed(providerFiles),
       // Scripts replay recorded Claude output.
       toolActivity,
+      todoChange,
       toolKind,
       start: (input) =>
         Effect.gen(function* () {

@@ -255,6 +255,12 @@ const TaskEndedBody = Schema.Struct({
 const taskStopFields = { taskId: Schema.String, description: Schema.String }
 const TaskStopBody = Schema.Struct({ type: Schema.Literal("task_stop"), ...taskStopFields })
 
+// The user closed the main agent's unfinished to-do list, as tool call `toolCallId` left it.
+const TodoListClosedBody = Schema.Struct({
+  type: Schema.Literal("todo_list_closed"),
+  toolCallId: Schema.String,
+})
+
 const InterruptionBody = Schema.Struct({ type: Schema.Literal("interruption") })
 
 const CompactionStartedBody = Schema.Struct({ type: Schema.Literal("compaction_started") })
@@ -340,6 +346,7 @@ export const HarnessEvent = Schema.Union([
   WorkingFolderBody.mapFields((f) => ({ ...f, ...raw })),
   RunOptionBody.mapFields((f) => ({ ...f, ...raw })),
   TaskStopBody.mapFields((f) => ({ ...f, ...raw })),
+  TodoListClosedBody.mapFields((f) => ({ ...f, ...raw })),
 ])
 export type HarnessEvent = typeof HarnessEvent.Type
 
@@ -422,6 +429,7 @@ export const TranscriptEvent = Schema.Union([
   WorkingFolderBody.mapFields((f) => ({ ...f, ...stored })),
   RunOptionBody.mapFields((f) => ({ ...f, ...stored })),
   TaskStopBody.mapFields((f) => ({ ...f, ...stored })),
+  TodoListClosedBody.mapFields((f) => ({ ...f, ...stored })),
 ])
 export type TranscriptEvent = typeof TranscriptEvent.Type
 
@@ -448,6 +456,8 @@ export const ToolKind = Schema.Literals([
   "search",
   "skill",
   "agent",
+  // Changes the agent's to-do list.
+  "todo",
   "other",
 ])
 export type ToolKind = typeof ToolKind.Type
@@ -478,6 +488,17 @@ export const ToolCallFileChange = Schema.Struct({
 })
 export type ToolCallFileChange = typeof ToolCallFileChange.Type
 
+export const TodoStatus = Schema.Literals(["pending", "in_progress", "completed", "cancelled"])
+export type TodoStatus = typeof TodoStatus.Type
+
+export const Todo = Schema.Struct({
+  // The same in each version of one agent's list.
+  id: Schema.String,
+  text: Schema.String,
+  status: TodoStatus,
+})
+export type Todo = typeof Todo.Type
+
 export const ToolCallItem = Schema.Struct({
   ...itemFields,
   type: Schema.Literal("tool_call"),
@@ -494,6 +515,10 @@ export const ToolCallItem = Schema.Struct({
   outputSize: Schema.optional(Schema.Int),
   // Null when the call changed no file; absent on an item sent before this field existed.
   fileChange: Schema.optional(Schema.NullOr(ToolCallFileChange)),
+  // The agent's whole to-do list after this call, when the call changed it.
+  todos: Schema.optional(Schema.Array(Todo)),
+  // The user closed the list as this call left it.
+  todosClosed: Schema.optional(Schema.Boolean),
   ...parentToolCallId,
 })
 export type ToolCallItem = typeof ToolCallItem.Type

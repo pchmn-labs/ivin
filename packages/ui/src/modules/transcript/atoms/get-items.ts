@@ -206,6 +206,7 @@ export const transcriptOf = strongFamily((sessionId: string) => {
       let previous: {
         items: ReadonlyArray<TranscriptItem>
         turn: ReadonlyArray<TranscriptItem>
+        holdsTodos: boolean
         work: TurnWork
       } | null = null
       return Atom.readable((get) => {
@@ -219,10 +220,18 @@ export const transcriptOf = strongFamily((sessionId: string) => {
         const workItems = items(row.itemIds)
         const turnItems = items(row.turnIds)
         // A new item elsewhere rebuilds `rows`; the turn's work stays the same object while its items do.
-        if (previous && sameItems(previous.items, workItems) && sameItems(previous.turn, turnItems))
+        const holdsTodos = row.holdsTodos === true
+        if (
+          previous &&
+          previous.holdsTodos === holdsTodos &&
+          sameItems(previous.items, workItems) &&
+          sameItems(previous.turn, turnItems)
+        )
           return previous.work
-        const built = turnWork(rowId, workItems, turnItems)
-        previous = { items: workItems, turn: turnItems, work: built }
+        const all = turnWork(rowId, workItems, turnItems)
+        // The agent changed the list in a later turn, where it shows from then on.
+        const built = holdsTodos ? all : { ...all, todoCall: null }
+        previous = { items: workItems, turn: turnItems, holdsTodos, work: built }
         return built
       })
     }),

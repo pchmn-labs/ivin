@@ -1,6 +1,12 @@
 import type { HarnessProgram } from "@ivin/contracts/server"
 import type { AgentCommand, Harness, HarnessRunOptions, RunOptions } from "@ivin/contracts/session"
-import type { HarnessOutput, ImageData, QuestionAnswer, ToolKind } from "@ivin/contracts/transcript"
+import type {
+  HarnessOutput,
+  ImageData,
+  QuestionAnswer,
+  TodoStatus,
+  ToolKind,
+} from "@ivin/contracts/transcript"
 import { Context, Data, type Effect, type Scope, type Stream } from "effect"
 
 export class HarnessError extends Data.TaggedError("HarnessError")<{
@@ -76,6 +82,22 @@ export type ToolActivity =
   | { readonly type: "shell"; readonly command: string }
   | { readonly type: "other"; readonly text: string }
 
+// What a successful tool call did to its agent's to-do list.
+// An `id` is the harness's own; a harness that sends the whole list gives none.
+export type TodoChange =
+  | {
+      readonly type: "list"
+      readonly todos: readonly { readonly text: string; readonly status: TodoStatus }[]
+    }
+  | { readonly type: "add"; readonly id: string; readonly text: string }
+  | {
+      readonly type: "update"
+      readonly id: string
+      readonly text?: string
+      readonly status?: TodoStatus
+    }
+  | { readonly type: "remove"; readonly id: string }
+
 // A turn a message opened, or one the agent opened itself, named by the last message read before it.
 export type TurnRef = { readonly openedBy: string } | { readonly after: string | null }
 
@@ -127,5 +149,7 @@ export class HarnessProvider extends Context.Service<
     readonly providerFiles: (providerSessionId: string) => Effect.Effect<readonly string[]>
     readonly toolActivity: (call: ToolUse, result: ToolOutcome) => ToolActivity
     readonly toolKind: (name: string) => ToolKind
+    // Null for a call that changed no to-do list.
+    readonly todoChange: (call: ToolUse, result: ToolOutcome) => TodoChange | null
   }
 >()("ivin/harness/HarnessProvider") {}

@@ -564,18 +564,28 @@ export interface ToolCallFileChange {
   readonly created: boolean | null
 }
 
+export interface Todo {
+  readonly id: string
+  readonly text: string
+  readonly status: "pending" | "in_progress" | "completed" | "cancelled"
+}
+
 export interface ToolCallItem extends ItemFields {
   readonly type: "tool_call"
   readonly parentToolCallId?: string | undefined
   readonly toolCallId: string
   readonly name: string
-  readonly kind: "command" | "read" | "edit" | "search" | "skill" | "agent" | "other"
+  readonly kind: "command" | "read" | "edit" | "search" | "skill" | "agent" | "todo" | "other"
   readonly input: unknown
   readonly inputSizes?: ReadonlyArray<ShortenedInputField> | undefined
   readonly status: "running" | "done" | "error"
   readonly output: string | null
   readonly outputSize?: number | undefined
   readonly fileChange?: ToolCallFileChange | null | undefined
+  // The agent's whole to-do list after this call, when the call changed it.
+  readonly todos?: ReadonlyArray<Todo> | undefined
+  // The user closed the list as this call left it.
+  readonly todosClosed?: boolean | undefined
 }
 
 export interface ApprovalItem extends ItemFields {

@@ -10,6 +10,7 @@ import { TASK_VIEW, taskShownOf, tasksOf, taskStepsOf } from "../atoms/backgroun
 import { runOpenView } from "../../view/atoms/open-view.ts"
 import { openViewFailure } from "../../tab/rules/sub-view-failure.ts"
 import { runningTasks, type TaskItem } from "../rules/background-tasks.ts"
+import { isTodoCall } from "../rules/todo-outline.ts"
 import { AgentRun, CommandOutput } from "./task-run.tsx"
 import { ElapsedClock, LiveDot } from "./turn-work.tsx"
 import "./background-fold.css"
@@ -35,7 +36,9 @@ export function TaskMeta({ sessionId, task }: { sessionId: string; task: TaskIte
       </span>
     )
   }
-  const calls = steps.filter((item) => item.type === "tool_call")
+  const calls = steps.flatMap((item) =>
+    item.type === "tool_call" && !isTodoCall(item) ? [item] : [],
+  )
   const failed = calls.filter((call) => call.status === "error").length
   return (
     <span className="iv-task-meta" data-testid="task-meta">

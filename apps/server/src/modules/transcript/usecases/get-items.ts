@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 import { shortenItem } from "../rules/shorten-tool-call.ts"
-import { sessionToolKind } from "./session-tool-kind.ts"
+import { sessionTools } from "./session-tools.ts"
 import { ensureItems } from "./ensure-items.ts"
 import { TranscriptStore } from "./transcript-store.ts"
 
@@ -12,7 +12,7 @@ export const getItems = (
 ) =>
   Effect.gen(function* () {
     const store = yield* TranscriptStore
-    const toolKind = yield* sessionToolKind(sessionId)
+    const { toolKind } = yield* sessionTools(sessionId)
     yield* ensureItems(sessionId)
     const page = yield* store.itemsPage(sessionId, position, before, after)
     return {

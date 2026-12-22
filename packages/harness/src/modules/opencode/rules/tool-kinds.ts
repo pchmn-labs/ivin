@@ -15,4 +15,5 @@ export const OPENCODE_TOOL_KINDS: Readonly<Record<string, ToolKind>> = {
   task: "agent",
   subagent: "agent",
   skill: "skill",
+  todowrite: "todo",
 }

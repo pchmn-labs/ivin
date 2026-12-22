@@ -197,6 +197,7 @@ const lazyIcons = {
   "puzzle-piece": lazyGlyph(
     () => import("@phosphor-icons/core/assets/regular/puzzle-piece.svg?raw"),
   ),
+  "list-checks": lazyGlyph(() => import("@phosphor-icons/core/assets/regular/list-checks.svg?raw")),
   "shield-check": lazyGlyph(
     () => import("@phosphor-icons/core/assets/regular/shield-check.svg?raw"),
   ),
